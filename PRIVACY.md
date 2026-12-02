@@ -1135,6 +1135,18 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   Stripe go in the CRM tables of `openbot.db`, as rows that a person adds. Disconnect on the CRM page
   deletes the key file; the copied rows stay until a person deletes them. The key is redacted from
   logs, exports and diagnostics.
+- The email accounts of the Email page are kept in
+  `~/Library/Application Support/OpenBot/email-accounts.json` on the computer that runs OpenBot (on a
+  joined server, on that server): the address, the name, the user name, the IMAP and SMTP server
+  settings, and the password, encrypted by the operating system's secret storage. The app window
+  never receives the password back. Tags and sender rules are kept in `email-preferences.json` in the
+  same folder. The mail itself stays on the mail server. So that the page opens at once, OpenBot keeps
+  the folder list and the first page of up to 160 mail lists (subject, sender, recipients, date, flags
+  and a short preview, no bodies or attachments) in `email-cache.bin` in the same folder, encrypted
+  with the key of the operating system's secret storage. Without secret storage it keeps no such file.
+  Remove mailbox deletes the account and its rules from these files and its mail from
+  `email-cache.bin`; turning Email off deletes `email-cache.bin`. The password is redacted from logs,
+  exports and diagnostics.
 - The xAI API key for spoken replies is kept in
   `~/Library/Application Support/OpenBot/xai-api-key.json`, encrypted by the operating system's
   secret storage. The app window never receives the key back. Remove key in **Settings → Voice**
@@ -1468,6 +1480,16 @@ Network traffic can also occur when:
   subscriptions, invoices and products of that Stripe account, when the key is connected,
   every 5 minutes, and on Sync now. OpenBot only reads: it sends no CRM data to Stripe, and the
   requests carry no other user data. Disconnect stops the requests;
+- an owner or admin adds a mailbox on the Email page. To find the server settings of an address that
+  OpenBot does not know, the computer that runs OpenBot, or the joined server, asks the domain of the
+  address for its settings file (`autoconfig.<domain>` and `<domain>/.well-known/autoconfig`, with
+  the address, as mail apps do), asks Mozilla's settings list at `autoconfig.thunderbird.net` with the
+  domain only, and reads the MX and SRV records of the domain through the system's DNS. Then it
+  connects to the IMAP and SMTP servers of the account over TLS, signs in with the password, reads
+  folders and messages, sends the messages that a user writes, and keeps one connection open to the
+  inbox, so new mail shows at once and sender rules move it. While Email is on, it also checks the
+  folders every 30 seconds and loads the mail lists that changed, also when the page is closed. These
+  connections go only to the mail servers of the account. Remove mailbox stops them;
 - the user presses Install on the 1Password page. OpenBot downloads the 1Password CLI release that it
   pins from `cache.agilebits.com`, checks its SHA-256, and keeps it in
   `~/Library/Application Support/OpenBot/provider-state/1password-cli`. The request carries no user
@@ -2028,6 +2050,27 @@ restrict or block a number that it sees as automated.
 Anyone whom the owner allowed can give the agents work. The agents run on the host with the access
 the user gave them. A hosted server that sleeps does not start for a WhatsApp message; WhatsApp keeps
 the message until the server connects again.
+
+## Email accounts
+
+The Email page connects to standard IMAP and SMTP mail accounts, such as Private Email, Gmail with an
+app password, iCloud, Yahoo, Fastmail and the mail server of a company domain. An owner or admin adds
+the mailbox; on a joined server every member of the server reads and sends the mail of its mailboxes,
+as a shared team inbox.
+
+- **Stored on the host.** The account settings and the encrypted password, as "Data stored on the
+  OpenBot computer" says, and the names and colors of tags and the sender rules. No message is stored
+  by OpenBot.
+- **Stored on the mail server.** Tags are IMAP keywords on the messages, sent mail is saved in the Sent
+  folder when the server does not do it itself, and moves, archive, trash, read and star changes are
+  changes of the messages on the server.
+- **Clean up dictation.** When you turn it on in the composer gear menu, the text that you dictate
+  goes, after the recording stops, to the model provider that you chose there (or to the default
+  provider of the computer that runs OpenBot) with a request to clean it up. Only the dictated part
+  goes; typed text and the mail in the thread do not. It is off by default.
+- **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account
+  service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
+  the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 
 ## Agent access
 

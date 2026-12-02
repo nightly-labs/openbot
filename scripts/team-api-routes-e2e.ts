@@ -319,6 +319,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -665,6 +666,7 @@ import {
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
+import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
@@ -2939,6 +2941,27 @@ const machine = new MachineAlertMonitor({
   members: () => store.listMembers(),
   onError: (message) => logged.push(message),
 });
+const emailDirectory = join(root, "email-user-data");
+mkdirSync(emailDirectory, { recursive: true });
+const emailCipher = {
+  canPersist: () => true,
+  encrypt: (value: string) => Buffer.from(value, "utf8"),
+  decrypt: (value: Buffer) => value.toString("utf8"),
+};
+const dictationPrompts: string[] = [];
+const emailService = createEmailService({
+  directory: emailDirectory,
+  cipher: emailCipher,
+  onChanged: () => {
+    for (const listener of agentEventListeners) listener({ type: "email-changed" });
+  },
+  generateText: (request) => {
+    dictationPrompts.push(request.prompt);
+    return request.prompt.includes("model down")
+      ? Effect.fail({ message: "The model is not available." })
+      : Effect.succeed("```\nHi Ada, the report is ready.\n```");
+  },
+});
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
 let channelHost: TeamApiServer | null = null;
@@ -3066,8 +3089,10 @@ try {
     userDataPath: join(root, "user-data"),
     browse: (path) => agentFolders.browse(path),
   });
+  emailService.start();
   server = new TeamApiServer({
     appVersion: APP_VERSION,
+    email: emailService,
     agentCount: () => hostAgentCount,
     onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
     onClientMessage: (client) => reportClientMessage(client),
@@ -4799,6 +4824,178 @@ try {
       "an admin returns both limits to their defaults",
       adminReset.status === 200 && isDeepStrictEqual(adminReset.body, automatic),
       summary(adminReset),
+    );
+  }
+
+  {
+    const email = { capabilities: [EMAIL_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises email-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(EMAIL_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", EMAIL_ROUTES.overview, {
+      token: bobToken,
+      json: {},
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the email routes without email-v1 get 400 serverTooOld",
+      errorIs(unsupported, 400, sourceText("error.email.serverTooOld")),
+      summary(unsupported),
+    );
+    const memberSettings = await call("POST", EMAIL_ROUTES.settings, { token: bobToken, json: {}, ...email });
+    check(
+      "a member reads the email switch, and it is off by default",
+      memberSettings.status === 200 && field(memberSettings.body, "enabled") === false,
+      summary(memberSettings),
+    );
+    const memberTurnOn = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: bobToken,
+      json: { enabled: true },
+      ...email,
+    });
+    check(
+      "a member cannot turn on email",
+      errorIs(memberTurnOn, 403, sourceText("error.team.adminRequired")),
+      summary(memberTurnOn),
+    );
+    const adminTurnOn = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: adaToken,
+      json: { enabled: true },
+      ...email,
+    });
+    const memberSettingsOn = await call("POST", EMAIL_ROUTES.settings, { token: bobToken, json: {}, ...email });
+    const invalidSettings = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: adaToken,
+      json: { enabled: "yes" },
+      ...email,
+    });
+    check(
+      "an admin turns on email, members read it, and a switch that is not a boolean gets 400",
+      adminTurnOn.status === 200 &&
+        field(adminTurnOn.body, "enabled") === true &&
+        field(memberSettingsOn.body, "enabled") === true &&
+        invalidSettings.status === 400,
+      [summary(adminTurnOn), summary(memberSettingsOn), summary(invalidSettings)],
+    );
+    const memberOverview = await call("POST", EMAIL_ROUTES.overview, { token: bobToken, json: {}, ...email });
+    check(
+      "a member reads the overview, and the host has no mail account yet",
+      memberOverview.status === 200 && list(field(memberOverview.body, "accounts")).length === 0,
+      summary(memberOverview),
+    );
+    const memberDetect = await call("POST", EMAIL_ROUTES.detect, {
+      token: bobToken,
+      json: { address: "someone@gmail.com" },
+      ...email,
+    });
+    const memberAdd = await call("POST", EMAIL_ROUTES.addAccount, {
+      token: bobToken,
+      json: {
+        address: "someone@gmail.com",
+        name: "Someone",
+        username: "someone@gmail.com",
+        password: "app-password-e2e",
+        imap: { host: "imap.gmail.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.gmail.com", port: 465, security: "tls" },
+      },
+      ...email,
+    });
+    check(
+      "a member cannot detect the mail settings or add a mail account",
+      errorIs(memberDetect, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberAdd, 403, sourceText("error.team.adminRequired")),
+      [summary(memberDetect), summary(memberAdd)],
+    );
+    const adminDetect = await call("POST", EMAIL_ROUTES.detect, {
+      token: adaToken,
+      json: { address: "someone@gmail.com" },
+      ...email,
+    });
+    check(
+      "an admin detects the Gmail settings",
+      adminDetect.status === 200 && field(adminDetect.body, "imap", "host") === "imap.gmail.com",
+      summary(adminDetect),
+    );
+    const invalid = await Promise.all([
+      call("POST", EMAIL_ROUTES.detect, { token: adaToken, json: { address: "not an address" }, ...email }),
+      call("POST", EMAIL_ROUTES.list, { token: bobToken, json: {}, ...email }),
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "unknown" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "tag-create", name: "Later", hue: 999 },
+        ...email,
+      }),
+    ]);
+    check(
+      "the host refuses an email request body that is not valid",
+      invalid.every((reply) => reply.status === 400),
+      invalid.map(summary),
+    );
+    const unknownAccount = await call("POST", EMAIL_ROUTES.list, {
+      token: bobToken,
+      json: { accountId: "account-none", folderPath: "INBOX" },
+      ...email,
+    });
+    check("a list for an unknown mail account gets 404", unknownAccount.status === 404, summary(unknownAccount));
+    const tagCreate = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E follow up", hue: 200 },
+      ...email,
+    });
+    const tagId = field(tagCreate.body, "id");
+    const afterCreate = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reloaded = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      generateText: () => Effect.succeed(""),
+    });
+    const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
+    check(
+      "a member makes a tag, the overview shows it, and a new email service reads it from disk",
+      tagCreate.status === 200 &&
+        field(tagCreate.body, "ok") === true &&
+        typeof tagId === "string" &&
+        list(field(afterCreate.body, "tags")).some(
+          (tag) => field(tag, "id") === tagId && field(tag, "name") === "E2E follow up",
+        ) &&
+        reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
+      [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    const memberEnhance = await call("POST", EMAIL_ROUTES.enhance, {
+      token: bobToken,
+      json: { text: "um hi ada uh the report is is ready", provider: null, model: null },
+      ...email,
+    });
+    const failedEnhance = await call("POST", EMAIL_ROUTES.enhance, {
+      token: bobToken,
+      json: { text: "the model down test", provider: "codex", model: "gpt-5" },
+      ...email,
+    });
+    const invalidEnhance = await Promise.all([
+      call("POST", EMAIL_ROUTES.enhance, {
+        token: bobToken,
+        json: { text: "   ", provider: null, model: null },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.enhance, { token: bobToken, json: { text: "hello" }, ...email }),
+    ]);
+    check(
+      "a member cleans up dictation through the host model, and the host refuses an empty dictation",
+      memberEnhance.status === 200 &&
+        field(memberEnhance.body, "text") === "Hi Ada, the report is ready." &&
+        dictationPrompts.some((prompt) =>
+          prompt.includes("<dictation>\num hi ada uh the report is is ready\n</dictation>"),
+        ) &&
+        errorIs(failedEnhance, 502, "The model is not available.") &&
+        invalidEnhance.every((reply) => reply.status === 400),
+      [summary(memberEnhance), summary(failedEnhance), invalidEnhance.map(summary)],
     );
   }
 
@@ -18301,6 +18498,7 @@ try {
   if (channelHost) await Effect.runPromise(channelHost.stop());
   if (channelService) await Effect.runPromise(channelService.stop());
   if (server) await Effect.runPromise(server.stop());
+  await emailService.dispose();
   database.close();
   rmSync(root, { recursive: true, force: true });
 }
