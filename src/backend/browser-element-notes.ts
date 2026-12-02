@@ -190,6 +190,8 @@ export class BrowserElementNotePicker {
           label: tab.engine.scrubText(event.note.label),
           html: tab.engine.scrubText(event.note.html),
           elementText: tab.engine.scrubText(event.note.elementText),
+          selector: tab.engine.scrubText(event.note.selector),
+          source: tab.engine.scrubText(event.note.source),
           url: pageUrl(tab),
         };
         const index = notes.findIndex((entry) => entry.id === note.id);

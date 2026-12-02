@@ -46,6 +46,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     addPageText,
     browserTabs,
     changeBrowserElementNotes,
+    startedBrowserElementPickers,
   } = useConversationViewScope();
   const { t } = useText();
   const controls = createBrowserFullViewControls();
@@ -90,14 +91,13 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     parent: t("browser.elementNotes.parent"),
     openNote: t("browser.elementNotes.openNote"),
   });
-  const startedPicking = new Map<string, boolean>();
+  const startedPicking = startedBrowserElementPickers;
   const stopPicking = (tabId: string) => {
     startedPicking.delete(tabId);
     void changeBrowserElementNotes({ tabId, kind: "stop" });
   };
   const pickElements = (tabId: string, picking: boolean) => {
     if (!picking) return stopPicking(tabId);
-    startedPicking.set(tabId, false);
     void changeBrowserElementNotes({ tabId, kind: "start", labels: pickerLabels() });
   };
   const elementPicker = () =>

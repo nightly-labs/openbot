@@ -2247,6 +2247,7 @@ export class BrowserHost {
     revision: number,
     action: BrowserAction,
   ): Effect.fn.Return<BrowserSnapshot, BrowserOperationError> {
+    yield* this.#stopElementPicking(tabId);
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
       Effect.gen({ self: this }, function* () {
         if (revision !== tab.revision) {
@@ -3140,6 +3141,7 @@ export class BrowserHost {
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
     let result: BrowserCardFillResult = { filled: [], unconfirmed: [] };
     const outcome: { approval: { page: string; frames: string[] } | null } = { approval: null };
+    yield* this.#stopElementPicking(args.tabId);
     const snapshot = yield* this.#runAction(
       args.tabId,
       "fill_card",
@@ -3205,6 +3207,7 @@ export class BrowserHost {
     hooks: BrowserDynamicToolHooks,
   ): Effect.fn.Return<DynamicToolResult, BrowserOperationError> {
     yield* browserSync(() => this.#requireToolTab(params, call.args.tabId));
+    yield* this.#stopElementPicking(call.args.tabId);
     const action = yield* browserSync(() => browserInputAction(call, hooks));
     const run = <A>(readResult: ActionResultReader<A>) =>
       this.#runAction(
@@ -3399,6 +3402,7 @@ export class BrowserHost {
     call: BrowserInputCall,
     hooks: BrowserDynamicToolHooks,
   ) {
+    yield* this.#stopElementPicking(call.args.tabId);
     const action = yield* browserSync(() => browserInputAction(call, hooks));
     return yield* this.#runAction(
       call.args.tabId,
@@ -4866,6 +4870,11 @@ export class BrowserHost {
     const tab = yield* this.#requireTab(tabId);
     return yield* enqueueTabOperation(tab, operation, allowProtected);
   });
+
+  #stopElementPicking(tabId: string): Effect.Effect<void> {
+    const tab = this.#tabs.get(tabId);
+    return tab?.elementNotes?.picking ? this.#elementNotes.stop(tab).pipe(Effect.ignore) : Effect.void;
+  }
 
   readonly #runAction = Effect.fn("BrowserHost.runAction")(function* <A>(
     this: BrowserHost,

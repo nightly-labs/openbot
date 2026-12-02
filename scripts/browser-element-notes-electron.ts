@@ -156,6 +156,15 @@ async function main(): Promise<void> {
     );
     recordCases("escape-stops-picking-and-keeps-notes");
 
+    await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "start", labels: LABELS }));
+    await settled(tab.id, (current) => current.elementNotes?.picking === true);
+    await waitForPicker(contents);
+    const { revision } = await runCauseEffect(host.snapshot(tab.id));
+    await runCauseEffect(host.act(tab.id, revision, { type: "scroll", deltaY: 40 }));
+    await settled(tab.id, (current) => current.elementNotes?.picking === false);
+    assert.equal(notesOf(tab.id).length, 2);
+    recordCases("agent-action-stops-picking");
+
     const taken = await runCauseEffect(host.takeElementNotes(tab.id));
     assert.deepEqual(
       taken.map((note) => note.text),

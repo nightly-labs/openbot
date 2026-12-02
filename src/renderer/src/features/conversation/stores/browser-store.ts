@@ -746,8 +746,17 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (await setBrowserControl(tabId, "release")) takenBrowserTabIds.delete(tabId);
   }
 
+  const startedBrowserElementPickers = new Map<string, boolean>();
+  function trackElementPicker(change: BrowserElementNotesChange) {
+    if (change.kind === "start") startedBrowserElementPickers.set(change.tabId, false);
+    else if (change.kind === "stop") startedBrowserElementPickers.delete(change.tabId);
+    else if (change.kind === "open" && !browserTabs().find((tab) => tab.id === change.tabId)?.elementNotes?.picking)
+      startedBrowserElementPickers.set(change.tabId, false);
+  }
+
   async function changeBrowserElementNotes(change: BrowserElementNotesChange) {
     if (!browserInteractionAvailable() || closingBrowserTabIds.has(change.tabId)) return;
+    trackElementPicker(change);
     const agentId = deps.props.agent?.id;
     const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
     try {
@@ -971,5 +980,6 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     releaseBrowserControl,
     changeBrowserElementNotes,
     takeBrowserElementNotes,
+    startedBrowserElementPickers,
   };
 }

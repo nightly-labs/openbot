@@ -195,12 +195,12 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   function send(text: string) {
     const tab = adapterProps.tab;
     const notes = elementNotes();
-    if (tab && notes.length > 0 && !editingDeliveryId()) {
-      const tabId = tab.id;
-      submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), () => void takeBrowserElementNotes(tabId));
-      return;
-    }
     const asked = question();
+    if (tab && notes.length > 0 && !asked?.first) {
+      const tabId = tab.id;
+      const takeNotes = () => void takeBrowserElementNotes(tabId);
+      if (submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), takeNotes)) return;
+    }
     if (asked?.first && !editingDeliveryId()) {
       const answer = text.trim();
       if (!answer) return;
