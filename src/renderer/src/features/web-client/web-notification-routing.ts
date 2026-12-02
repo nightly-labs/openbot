@@ -82,7 +82,9 @@ export function createWebNotificationRouting(options: {
   function refreshLevels(hostId: string): void {
     void levelsOf(hostId);
   }
-  function notify(hostId: string, event: AgentEvent, agents: ClientAgentSummary[]): void {
+  function notify(hostId: string, received: AgentEvent, agents: ClientAgentSummary[]): void {
+    if (teammateTurnCompleted(received)) return;
+    const event = received.type === "thread-turn-completed" ? received.turn : received;
     if (event.type === "runtime-snapshot") {
       for (const key of settledRequestKeys(hostId, event.snapshot, waitingRequests)) waitingRequests.delete(key);
       withdrawSettledWebAgentNotifications(hostId, event.snapshot);
@@ -94,7 +96,6 @@ export function createWebNotificationRouting(options: {
       if (requestKey) waitingRequests.delete(requestKey);
       return;
     }
-    if (teammateTurnCompleted(event)) return;
     const { muted, level } = untrack(() => notifications.state(hostId));
     if (muted) return;
     const agentId = agentEventAgentId(event);
