@@ -1139,6 +1139,7 @@ class Pool {
     );
     if (!archive) return;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
+    this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'stopped'`,
@@ -1234,6 +1235,7 @@ class Pool {
       this.#undoMove(machine, host, server);
       return;
     }
+    this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, observed_state = 'awaiting_payment', updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'

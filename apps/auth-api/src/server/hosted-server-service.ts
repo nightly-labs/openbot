@@ -3221,7 +3221,7 @@ function hostedPoolClaim(secret: string, serverId: string, hostId: string) {
   return hmacSha256(secret, `openbot-hosted-pool-claim:v1:${serverId}:${hostId}`);
 }
 
-function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
+export function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
   return currency === "usd" || currency === "brl"
     ? ["WDC-02", "AMS-01", "FRA-01", "CEU-01"]
     : ["AMS-01", "FRA-01", "CEU-01"];

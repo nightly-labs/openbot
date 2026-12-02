@@ -166,6 +166,7 @@ async function run() {
      VALUES (?, ?, ?, 1, ?, ?, ?, ?)`,
   );
   machine.run("leaseweb:101", "AMS-01", "VPS01", null, "hash-101", null, null);
+  machine.run("leaseweb:104", "WDC-02", "VPS01", null, "hash-104", null, null);
   machine.run("leaseweb:102", "AMS-01", "VPS03", 5, null, null, null);
   machine.run("leaseweb:103", "AMS-01", "VPS02", null, null, null, null);
   machine.run("contabo:202500001", "CEU-01", "VPS01", null, null, null, null);
@@ -183,7 +184,9 @@ async function run() {
   const alerts: string[] = [];
   const t0 = Date.UTC(2026, 11, 2, 12);
   const refill = (now: number) => {
-    database.prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = 'leaseweb:101'").run(now - 10_000);
+    database
+      .prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id IN ('leaseweb:101', 'leaseweb:104')")
+      .run(now - 10_000);
     return Effect.runPromiseExit(
       refillContaboPool({
         database: sqliteD1(database),
@@ -219,7 +222,7 @@ async function run() {
     { first, orphan: row(`contabo:${orphan}`) },
   );
   check(
-    "it buys up to 3 machines of VPS01 and VPS03, counting ready machines at every provider and its own machines in progress",
+    "it buys up to 3 machines of VPS01 and VPS03, counting ready machines of the euro locations at every provider and its own machines in progress",
     first?.ordered === 4 &&
       contabo.orders.filter((order) => order.productId === "V153").length === 2 &&
       contabo.orders.filter((order) => order.productId === "V155").length === 2 &&

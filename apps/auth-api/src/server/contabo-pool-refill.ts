@@ -9,11 +9,11 @@ import {
 import { contaboPoolUserData } from "./contabo-pool-user-data";
 import { randomToken, sha256 } from "./crypto";
 import type { HostedPoolAlert } from "./hosted-pool-alert";
-import { POOL_SEEN_WITHIN_MS } from "./hosted-server-service";
+import { POOL_SEEN_WITHIN_MS, poolLocations } from "./hosted-server-service";
 
-export const CONTABO_POOL_BUFFER = 3;
+const CONTABO_POOL_BUFFER = 3;
 export const CONTABO_SELF_PREPARE_STALE_MS = 45 * 60_000;
-export const CONTABO_REFILL_LEASE_MS = 10 * 60_000;
+const CONTABO_REFILL_LEASE_MS = 10 * 60_000;
 const POOL_REFERENCE = "pool";
 const CONTABO_LOCATION = "CEU-01";
 const LOCATION_OF_REGION: Readonly<Record<string, string>> = { [CONTABO_REGION]: CONTABO_LOCATION };
@@ -33,6 +33,7 @@ const ALIVE_STATUSES: ReadonlySet<string> = new Set([
 ]);
 const FREE_SQL =
   "p.removed_at IS NULL AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = p.host_id)";
+const COUNTED_LOCATIONS = poolLocations("eur");
 
 class ContaboPoolStoreError extends Schema.TaggedError<ContaboPoolStoreError>()("ContaboPoolStoreError", {
   message: Schema.String,
@@ -46,7 +47,7 @@ export interface ContaboPoolRefill {
   now: number;
 }
 
-export interface ContaboPoolRefillResult {
+interface ContaboPoolRefillResult {
   adopted: number;
   ordered: number;
   prepared: number;
@@ -115,8 +116,10 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
     database
       .prepare(
         `SELECT p.host_id, p.product, p.assign_token_hash, p.seen_at, p.prepare_requested_at
-         FROM operator_hosts p WHERE ${FREE_SQL}`,
+         FROM operator_hosts p WHERE ${FREE_SQL}
+           AND p.location IN (${COUNTED_LOCATIONS.map(() => "?").join(", ")})`,
       )
+      .bind(...COUNTED_LOCATIONS)
       .all<FreeRow>(),
   )).results;
   const dead: string[] = [];

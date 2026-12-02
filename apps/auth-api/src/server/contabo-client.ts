@@ -9,7 +9,7 @@ const IMAGE_NAMES = ["ubuntu-26.04", "ubuntu-24.04"];
 const OPERATOR_KEY_SECRET_PREFIX = "openbot-operator-";
 
 export const CONTABO_REGION = "EU";
-export const CONTABO_PERIOD_MONTHS = 12;
+const CONTABO_PERIOD_MONTHS = 12;
 
 export class ContaboApiError extends Schema.TaggedError<ContaboApiError>()("ContaboApiError", {
   status: Schema.Number,
