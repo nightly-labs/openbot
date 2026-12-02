@@ -107,7 +107,7 @@ import {
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
 import { stopReadAloud } from "@/features/voice/model/message-reading";
 import { useConnectionAppearance } from "@/features/workspace/components/use-connection-appearance";
-import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
+import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
@@ -1930,16 +1930,17 @@ export const ChatMessageList = memo(function ChatMessageList({
     collapse: useRoutineCollapsePreference.getState().enabled,
     groups: new Map(),
   }));
+  const managesRoutines = useMobileWorkspaceSelector((current) => current.canManageEvents(target.serverId));
   const openRoutine = useMemo(
     () =>
-      target.kind === "agent"
+      target.kind === "agent" && managesRoutines
         ? (routineId: string) =>
             router.push({
               pathname: "/agent-info/[agentId]/routine",
               params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
             })
         : null,
-    [target.kind, target.id, target.serverId],
+    [target.kind, target.id, target.serverId, managesRoutines],
   );
   const routineRowType = useCallback(
     (message: VisibleMessage) => rowType(message, routineGroupsState),
