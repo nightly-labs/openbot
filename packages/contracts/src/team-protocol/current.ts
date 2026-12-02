@@ -228,6 +228,7 @@ import { SERVER_SAFE_MODE_CAPABILITY } from "./server-safe-mode-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "./setting-link-markers-v1";
 import { SHARED_TABLES_CAPABILITY } from "./shared-tables-v1";
 import { SIDE_QUESTION_CAPABILITY, SIDE_QUESTION_THREADS_CAPABILITY } from "./side-question-v1";
+import { SIDE_THREAD_TURN_CAPABILITY } from "./side-thread-turn-v1";
 import { SIDEBAR_FOLDERS_CAPABILITY } from "./sidebar-folders-v1";
 import { SIDEBAR_PINS_CAPABILITY } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CAPABILITY } from "./sign-in-relay-deep-link-v1";
@@ -942,6 +943,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [EMAIL_DRAFTS_CAPABILITY, V10],
   [EMAIL_ORDER_CAPABILITY, V10],
   [BROWSER_ELEMENT_NOTES_CAPABILITY, V10],
+  [SIDE_THREAD_TURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

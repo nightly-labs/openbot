@@ -1,4 +1,5 @@
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { runningThreadTurn } from "@openbot/team-client/dynamic-island-coordinator";
 import { computeAgentAvatarMoods } from "@openbot/ui/features/agents/agent-avatar-mood";
 import { computeSidebarAgentStates } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-types";
@@ -24,8 +25,8 @@ export function createAgentActivity() {
     const turns = { ...activeTurns() };
     const subagents = subagentTurns();
     for (const agent of agentList()) {
-      const running = agentTasks.snapshot(agent.id)?.tasks.find((task) => task.state === "running");
-      if (running && !turns[agent.id]) turns[agent.id] = running.activeTurnId ?? running.id;
+      const running = runningThreadTurn(agentTasks.snapshot(agent.id));
+      if (running && !turns[agent.id]) turns[agent.id] = running;
       const subagentTurn = subagents[agent.id];
       if (subagentTurn && !turns[agent.id]) turns[agent.id] = subagentTurn;
     }

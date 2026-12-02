@@ -148,7 +148,7 @@ export class PushNotificationService {
   readonly #options: PushNotificationOptions;
   readonly #now: () => number;
   readonly #registrations = new Map<string, Registration>();
-  readonly #computerInput = new Map<string, { memberId: string; at: number }>();
+  readonly #computerInput = new Map<string, { memberId: string; at: number; showsSideThreads: boolean }>();
   readonly #voiceCalls = new Map<
     string,
     { agentIds: ReadonlySet<string>; threadIds: ReadonlySet<string>; until: number }
@@ -177,21 +177,22 @@ export class PushNotificationService {
     this.#awayAfterMs = options.awayAfterMs ?? DESKTOP_USE_MS;
   }
 
-  computerInput(sessionId: string, memberId: string, idleSeconds: number): boolean {
+  computerInput(sessionId: string, memberId: string, idleSeconds: number, showsSideThreads: boolean): boolean {
     const now = this.#now();
     for (const [other, input] of this.#computerInput) {
       if (now - input.at >= this.#awayAfterMs) this.#computerInput.delete(other);
     }
     const at = now - idleSeconds * 1_000;
-    if (now - at < this.#awayAfterMs) this.#computerInput.set(sessionId, { memberId, at });
+    if (now - at < this.#awayAfterMs) this.#computerInput.set(sessionId, { memberId, at, showsSideThreads });
     else this.#computerInput.delete(sessionId);
     return [...this.#registrations.values()].some((registration) => registration.stored.memberId === memberId);
   }
 
-  #lastUseElsewhere(memberId: string, sessionId: string): number | null {
+  #lastUseElsewhere(memberId: string, sessionId: string, sideThread: boolean): number | null {
     let last = this.#options.lastUseElsewhere(memberId, sessionId);
     for (const [other, input] of this.#computerInput) {
-      if (other !== sessionId && input.memberId === memberId && (last === null || input.at > last)) last = input.at;
+      if (other === sessionId || input.memberId !== memberId || (sideThread && !input.showsSideThreads)) continue;
+      if (last === null || input.at > last) last = input.at;
     }
     return last;
   }
@@ -321,18 +322,18 @@ export class PushNotificationService {
     const subject = eventSubject(event, thread !== null);
     if (!subject) return;
     const now = this.#now();
-    const desktopNotifies = !thread || thread.routine;
+    const sideThread = thread !== null && !thread.routine;
     const targets = (only ? [only] : [...this.#registrations.values()]).filter((registration) => {
       if (
-        thread &&
-        !thread.routine &&
+        sideThread &&
         (!registration.capabilities.has(PUSH_NOTIFICATION_THREADS_CAPABILITY) ||
           registration.stored.threadReplies === false)
       )
         return false;
       return this.#reaches(registration, received, subject.agentId, {
-        desktopNotifies,
-        hostEvent: desktopNotifies ? event : received,
+        desktopNotifies: true,
+        sideThread,
+        hostEvent: event,
         now,
         only,
       });
@@ -500,6 +501,7 @@ export class PushNotificationService {
     agentId: string | null,
     delivery: {
       desktopNotifies: boolean;
+      sideThread?: boolean;
       hostEvent: AgentEvent | null;
       now: number;
       only: Registration | undefined;
@@ -522,7 +524,7 @@ export class PushNotificationService {
     if (agentId !== null && this.#options.hiddenAgentIds(protocol, registration.capabilities, memberId).has(agentId))
       return false;
     const used = delivery.desktopNotifies
-      ? this.#lastUseElsewhere(memberId, sessionId)
+      ? this.#lastUseElsewhere(memberId, sessionId, delivery.sideThread === true)
       : this.#options.lastUseElsewhere(memberId, sessionId);
     return !(
       (used !== null && now - used < this.#awayAfterMs) ||

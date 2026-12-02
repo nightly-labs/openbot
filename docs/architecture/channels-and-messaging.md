@@ -196,22 +196,32 @@ registration of the session in `openbot-push-notifications-v1.json` (`threadRepl
 phone registers again. A request for input, an approval or a browser step of a side thread does not
 read the choice. The level, the mute, the preview and the Live Activity check apply as for the
 agent's chat, but the Live Activity shows the replies and the failed turn of the agent's own chat
-only, so it never replaces the notification of a side thread turn. The desktop notification and the
-completion sound still use routine thread turns only. So for the turn of another side thread, the
-phone stays quiet only while the member uses OpenBot: the window of the host's desktop app has focus,
-or the member sent, answered, or typed from another session in the last 30 seconds. Input in another
-app on a computer does not count for it, because no desktop then tells about that turn. A host does
-not keep such a turn for a phone that does not take it.
+only, so it never replaces the notification of a side thread turn. The desktop notification uses
+each side thread turn, and the completion sound uses routine thread turns only. So the phone stays
+quiet as for the agent's chat: the window of the host's desktop app has focus, the host's desktop
+shows the notification, the member sent, answered, or typed from another session in the last 30
+seconds, or the member used a joined desktop that shows side thread turns (`side-thread-turn-v1`).
+Input on an older joined desktop does not count for a side thread turn, because it does not tell
+about that turn. A host does not keep such a turn for a phone that does not take it.
 
 A joined desktop and the web client get the routine thread turn through the optional
-`routine-thread-turn-v1` capability (`packages/contracts/src/team-protocol/routine-thread-turn-v1.ts`).
-The host sends a client with the capability a `routine-thread-turn-completed` event with the agent,
+`routine-thread-turn-v1` capability (`packages/contracts/src/team-protocol/routine-thread-turn-v1.ts`),
+and the turn of another side thread through the optional `side-thread-turn-v1` capability
+(`packages/contracts/src/team-protocol/side-thread-turn-v1.ts`). The host sends a client with the
+capability a `routine-thread-turn-completed` or `side-thread-turn-completed` event with the agent,
 the thread, the task, the turn and its status, and the client changes it back to
-`thread-turn-completed`. The desktop then notifies as for the host's own routine thread, and reads
-the preview from the task through `/v1/agent-tasks/read`. The web client notifies the turn as a
-`turn-completed`. The phone app also gets the event and ignores it, because the host's push already
-tells the phone. A host does not send the event of another side thread, and a client without the
-capability gets nothing, as before.
+`thread-turn-completed` with `routine` set from the event type. The desktop then notifies as for the
+host's own thread, reads the preview from the task through `/v1/agent-tasks/read`, and opens the
+thread on a click. The web client notifies the turn as a `turn-completed` and opens the agent's chat.
+The phone app also gets the events and ignores them, because the host's push already tells the
+phone. A client without a capability does not get its events, as before. The report that a thread
+that the agent started sends to the agent's chat starts a turn with the origin `agent`, which does
+not notify (`teammateTurnCompleted`), so each finished side thread notifies once.
+
+The Dynamic Island and the Live Activity show an agent as working while one of its side threads
+runs. The coordinator reads the running thread from `agent-tasks-changed`
+(`runningThreadTurn`), as the sidebar does, because the queue of an agent does not list the
+messages of its side threads.
 
 The notification data has the thread of the event, not a task id, and the phone does not know the
 thread of an agent's own chat. So the app (`outside-target.ts`, used by `(app)/_layout.tsx`) opens

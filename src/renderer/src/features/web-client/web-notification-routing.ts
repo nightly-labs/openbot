@@ -82,7 +82,10 @@ export function createWebNotificationRouting(options: {
   function refreshLevels(hostId: string): void {
     void levelsOf(hostId);
   }
-  function notify(hostId: string, event: AgentEvent, agents: ClientAgentSummary[]): void {
+  function notify(hostId: string, received: AgentEvent, agents: ClientAgentSummary[]): void {
+    if (teammateTurnCompleted(received)) return;
+    const event = received.type === "thread-turn-completed" ? received.turn : received;
+    const sound = received.type !== "thread-turn-completed" || received.routine;
     if (event.type === "runtime-snapshot") {
       for (const key of settledRequestKeys(hostId, event.snapshot, waitingRequests)) waitingRequests.delete(key);
       withdrawSettledWebAgentNotifications(hostId, event.snapshot);
@@ -94,12 +97,11 @@ export function createWebNotificationRouting(options: {
       if (requestKey) waitingRequests.delete(requestKey);
       return;
     }
-    if (teammateTurnCompleted(event)) return;
     const { muted, level } = untrack(() => notifications.state(hostId));
     if (muted) return;
     const agentId = agentEventAgentId(event);
     if (agentId === null) {
-      show(hostId, event, agents, level);
+      show(hostId, event, agents, level, sound);
       return;
     }
     if (requestKey) waitingRequests.add(requestKey);
@@ -108,12 +110,18 @@ export function createWebNotificationRouting(options: {
       const current = untrack(() => notifications.state(hostId));
       if (current.muted) return;
       const hidden = untrack(() => options.hiddenAgentIds(hostId)).has(agentId);
-      show(hostId, event, agents, agentNotificationLevel(current.level, levels, agentId, hidden));
+      show(hostId, event, agents, agentNotificationLevel(current.level, levels, agentId, hidden), sound);
     });
   }
-  function show(hostId: string, event: AgentEvent, agents: ClientAgentSummary[], level: ServerNotificationLevel) {
+  function show(
+    hostId: string,
+    event: AgentEvent,
+    agents: ClientAgentSummary[],
+    level: ServerNotificationLevel,
+    sound: boolean,
+  ) {
     if (level === "nothing") return;
-    if (event.type === "turn-completed" && level === "all") playCompletionSoundForAgentEvent(event, agents);
+    if (sound && event.type === "turn-completed" && level === "all") playCompletionSoundForAgentEvent(event, agents);
     const threadId = agentEventRequestThread(event);
     showWebAgentNotification({
       hostId,

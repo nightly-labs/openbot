@@ -361,12 +361,12 @@ try {
     return { shown: shownSince(from), opened: opened.slice(opens) };
   });
 
-  await step("A turn of a side thread that is not a routine thread shows no desktop notification", async () => {
+  await step("A turn of a side thread notifies at the level All, as a routine thread does", async () => {
     await setLevel("all");
     const from = shown.length;
     desktop(sideThreadFinished);
     desktop(routineFinished);
-    assert.deepEqual(shownSince(from), [english("notification.finished")]);
+    assert.deepEqual(shownSince(from), [english("notification.finished"), english("notification.finished")]);
     return { shown: shownSince(from) };
   });
 
@@ -383,6 +383,7 @@ try {
   await step("Only when it needs me: requests notify, a finished turn does not", async () => {
     const from = shown.length;
     desktop(finished);
+    desktop(sideThreadFinished);
     desktop(prompt(2));
     desktop(browserStep(3));
     assert.deepEqual(shownSince(from), [english("notification.needsInput"), english("notification.needsBrowserStep")]);
@@ -458,17 +459,17 @@ try {
     return { sent: 0 };
   });
 
-  await step("The phone tells the owner about a side thread turn, which the desktop does not show", async () => {
+  await step("The phone stays quiet for a side thread turn, which the desktop shows", async () => {
     await setLevel("all");
-    assert.equal(await phoneCount([finished, routineFinished, sideThreadFinished]), 1);
-    return { sent: 1 };
+    assert.equal(await phoneCount([finished, routineFinished, sideThreadFinished]), 0);
+    return { sent: 0 };
   });
 
   await step("The phone tells the owner when the desktop does not", async () => {
     await setLevel("all", true);
     assert.equal(
-      await phoneCount([browserStep(9), finished, routineFinished]),
-      3,
+      await phoneCount([browserStep(9), finished, routineFinished, sideThreadFinished]),
+      4,
       "A muted desktop kept the phone quiet.",
     );
     await setLevel("nothing");
