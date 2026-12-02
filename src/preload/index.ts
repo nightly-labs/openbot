@@ -1656,6 +1656,7 @@ const openbotApi: OpenBotDesktopApi = {
       windowModel: decodeBrowserWindowModelUpdate,
       windowEvent: decodeBrowserWindowEvent,
       openLocalSignIn: decodeVoid,
+      restartLocalSignIn: decodeVoid,
       finishLocalSignIn: decodeBrowserLocalSignInResult,
       answerHttpSignIn: decodeVoid,
     }),

@@ -1898,6 +1898,7 @@ export const IPC_ENDPOINTS = {
     windowModel: event<BrowserWindowModel>()("browser:window-model-event"),
     windowEvent: event<BrowserWindowEvent>()("browser:window-event"),
     openLocalSignIn: request<BrowserLocalSignInInput, void>()("browser:local-sign-in-open"),
+    restartLocalSignIn: request<string, void>()("browser:local-sign-in-restart"),
     finishLocalSignIn: request<BrowserLocalSignInFinish, BrowserLocalSignInResult | null>()(
       "browser:local-sign-in-finish",
     ),

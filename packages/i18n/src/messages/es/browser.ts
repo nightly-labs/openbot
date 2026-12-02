@@ -177,8 +177,9 @@ export const messages = {
   "browser.signIn.windowClosed":
     "La ventana de inicio de sesión está cerrada. Selecciona Listo para enviar el inicio de sesión o abre la ventana de nuevo.",
   "browser.signIn.reopen": "Abrir la ventana de inicio de sesión",
+  "browser.signIn.restart": "Empezar de nuevo",
   "browser.signIn.sending": "Enviando a {server}…",
-  "browser.signIn.sent": "Sesión iniciada en {site} en {server}",
+  "browser.signIn.sent": "Inicio de sesión de {site} enviado a {server}",
   "browser.signIn.notFound":
     "OpenBot no encontró un inicio de sesión para {site}. Inicia sesión en la ventana y selecciona Listo.",
   "browser.signIn.failed": "OpenBot no pudo enviar el inicio de sesión.",

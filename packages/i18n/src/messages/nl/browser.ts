@@ -184,8 +184,9 @@ export const messages = {
   "browser.signIn.windowClosed":
     "Het inlogvenster is gesloten. Kies Klaar om de login te sturen, of open het venster opnieuw.",
   "browser.signIn.reopen": "Inlogvenster openen",
+  "browser.signIn.restart": "Opnieuw beginnen",
   "browser.signIn.sending": "Versturen naar {server}…",
-  "browser.signIn.sent": "Ingelogd bij {site} op {server}",
+  "browser.signIn.sent": "Login voor {site} verstuurd naar {server}",
   "browser.signIn.notFound":
     "OpenBot heeft geen login voor {site} gevonden. Log in in het venster en kies daarna Klaar.",
   "browser.signIn.failed": "OpenBot kon de login niet versturen.",

@@ -177,8 +177,9 @@ export const messages = {
   "browser.signIn.windowClosed":
     "Oturum açma penceresi kapalı. Oturumu göndermek için Bitti'yi seçin veya pencereyi yeniden açın.",
   "browser.signIn.reopen": "Oturum açma penceresini aç",
+  "browser.signIn.restart": "Baştan başla",
   "browser.signIn.sending": "{server} sunucusuna gönderiliyor…",
-  "browser.signIn.sent": "{server} üzerinde {site} oturumu açıldı",
+  "browser.signIn.sent": "{site} oturumu {server} sunucusuna gönderildi",
   "browser.signIn.notFound": "OpenBot {site} için oturum bulamadı. Pencerede oturum açın, sonra Bitti'yi seçin.",
   "browser.signIn.failed": "OpenBot oturumu gönderemedi.",
   "browser.httpSignIn.title": "{site} sitesinde oturum aç",
