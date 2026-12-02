@@ -268,9 +268,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (refused) {
       const body = this.#redact(refused[1] ?? "");
       const guardrail = openRouterGuardrailPatterns(body);
-      if (guardrail) {
-        return guardrail.length
-          ? sourceText("error.provider.openrouterGuardrailBlockedPatterns", { patterns: guardrail.join(", ") })
+      if (guardrail !== null) {
+        return guardrail
+          ? sourceText("error.provider.openrouterGuardrailBlockedPatterns", { patterns: guardrail })
           : sourceText("error.provider.openrouterGuardrailBlocked");
       }
       const reason = piRefusalReason(body);
@@ -1541,12 +1541,20 @@ const OpenRouterGuardrailBody = Schema.fromJsonString(
   Schema.Union([OpenRouterGuardrailMetadata, Schema.Struct({ error: OpenRouterGuardrailMetadata })]),
 );
 
-function openRouterGuardrailPatterns(body: string): string[] | null {
+const GUARDRAIL_PATTERN_LIST_LIMIT = 60;
+
+function openRouterGuardrailPatterns(body: string): string | null {
   if (!OPENROUTER_GUARDRAIL_BLOCK.test(body)) return null;
   const decoded = Schema.decodeUnknownOption(OpenRouterGuardrailBody)(body.trim());
   const metadata = Option.isSome(decoded) ? ("error" in decoded.value ? decoded.value.error : decoded.value) : null;
-  const patterns = metadata?.metadata.patterns ?? [];
-  return patterns.filter((pattern) => /^[\w -]{1,60}$/u.test(pattern)).slice(0, 5);
+  let list = "";
+  for (const pattern of metadata?.metadata.patterns ?? []) {
+    if (!/^[\w -]+$/u.test(pattern)) continue;
+    const next = list ? `${list}, ${pattern}` : pattern;
+    if (next.length > GUARDRAIL_PATTERN_LIST_LIMIT) break;
+    list = next;
+  }
+  return list;
 }
 
 function piRefusalReason(body: string): string | null {
