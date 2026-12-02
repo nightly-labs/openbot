@@ -1752,8 +1752,8 @@ export class OpenBotToolRouter {
     if (!claims.signedIn())
       return openBotToolFailure(
         claims.signInFromTerminal
-          ? "This OpenBot server is signed out of its account, so it cannot make a command, and nobody can open it until it signs in again. Tell the user to sign it in again with `openbot login` on the server: `sudo openbot login` over SSH, `docker exec -it openbot openbot login` in Docker, or the setup page of the server when it has one. Do not run an install command or `openbot logout` on this server."
-          : "The user is not signed in to OpenBot, so OpenBot cannot make a command. Ask them to sign in, then try again.",
+          ? "This server is signed out of its OpenBot account, so OpenBot made no install command. Nobody can open this server in the app until it is signed in again. Tell the user this in plain words, with no error text. Then give them one way to sign it in again: the setup page of the server when it has one, or `sudo openbot login` on the server over SSH (`docker exec -it openbot openbot login` in Docker). Do not run an install command or `openbot logout` on this server."
+          : "OpenBot is signed out, so it made no install command. Tell the user this in plain words, with no error text: sign in to OpenBot again on the sign-in screen, then ask again.",
       );
     if (!this.#requestedByPerson(senderAgentId, params.turnId, params.threadId))
       return openBotToolFailure(
