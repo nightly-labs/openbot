@@ -14,6 +14,7 @@ import {
   folderLabel,
   folderTree,
   freeTagHue,
+  movedTo,
   placeSources,
   roleFolder,
   ruleOf,
@@ -28,6 +29,10 @@ export type EmailFolderNaming =
   | { kind: "rename"; accountId: string; path: string };
 
 export type EmailTagNaming = { kind: "new"; key?: string | undefined } | { kind: "rename"; tagId: string };
+
+export type EmailOrderItem =
+  | { kind: "tag"; tagId: string }
+  | { kind: "folder"; accountId: string; parent: string | null; path: string };
 
 export interface EmailComposeDraft {
   accountId: string;
@@ -54,6 +59,9 @@ interface EmailViewStore {
   tagNaming: EmailTagNaming | null;
   dragKey: string | null;
   dropTarget: string | null;
+  ordering: EmailOrderItem | null;
+  orderTarget: string | null;
+  orderNote: { text: string } | null;
   replies: Record<string, string>;
 }
 
@@ -65,6 +73,14 @@ export function folderTarget(accountId: string, path: string): string {
 
 export function tagTarget(tagId: string): string {
   return `tag:${tagId}`;
+}
+
+export function sectionTarget(section: "tags" | { accountId: string }): string {
+  return section === "tags" ? "section:tags" : `section:folders:${section.accountId}`;
+}
+
+export function orderTarget(item: EmailOrderItem): string {
+  return item.kind === "tag" ? tagTarget(item.tagId) : folderTarget(item.accountId, item.path);
 }
 
 function sendersOf(threads: readonly EmailListItem[]): EmailSender[] {
@@ -95,6 +111,9 @@ export function createEmailView(
     tagNaming: null,
     dragKey: null,
     dropTarget: null,
+    ordering: null,
+    orderTarget: null,
+    orderNote: null,
     replies: {},
   });
 
@@ -257,22 +276,24 @@ export function createEmailView(
     setState((draft) => {
       delete draft.replies[key];
     });
-  const toggleCollapsed = (accountId: string, path: string) => {
-    const id = folderTarget(accountId, path);
+  const toggleCollapsedId = (id: string) =>
     setState((draft) => {
       draft.collapsed = draft.collapsed.includes(id)
         ? draft.collapsed.filter((item) => item !== id)
         : [...draft.collapsed, id];
     });
-  };
+  const toggleCollapsed = (accountId: string, path: string) => toggleCollapsedId(folderTarget(accountId, path));
   const isCollapsed = (accountId: string, path: string) => state.collapsed.includes(folderTarget(accountId, path));
+  const toggleSection = (id: string) => toggleCollapsedId(id);
+  const isSectionCollapsed = (id: string) => state.collapsed.includes(id);
 
   const startNewFolder = (accountId: string, parentPath: string | null, key?: string, sender?: boolean) =>
     setState((draft) => {
       draft.tagNaming = null;
       draft.naming = { kind: "new", accountId, parentPath, key, sender: sender === true };
-      if (parentPath !== null)
-        draft.collapsed = draft.collapsed.filter((id) => id !== folderTarget(accountId, parentPath));
+      const opened = new Set([sectionTarget({ accountId })]);
+      if (parentPath !== null) opened.add(folderTarget(accountId, parentPath));
+      draft.collapsed = draft.collapsed.filter((id) => !opened.has(id));
     });
   const startRename = (accountId: string, path: string) =>
     setState((draft) => {
@@ -345,6 +366,7 @@ export function createEmailView(
     setState((draft) => {
       draft.naming = null;
       draft.tagNaming = { kind: "new", key };
+      draft.collapsed = draft.collapsed.filter((id) => id !== sectionTarget("tags"));
     });
   const startRenameTag = (tagId: string) =>
     setState((draft) => {
@@ -418,6 +440,73 @@ export function createEmailView(
     return true;
   };
 
+  const canReorder = () => model.canManage && model.canReorder;
+  const siblingsOf = (item: EmailOrderItem): string[] =>
+    item.kind === "tag"
+      ? tags().map((tag) => tag.id)
+      : childrenOf(item.accountId, item.parent).map((entry) => entry.folder.path);
+  const orderId = (item: EmailOrderItem) => (item.kind === "tag" ? item.tagId : item.path);
+  const indexOf = (item: EmailOrderItem) => siblingsOf(item).indexOf(orderId(item));
+  const reorder = (item: EmailOrderItem, index: number) => {
+    const siblings = siblingsOf(item);
+    const next = movedTo(siblings, orderId(item), index);
+    if (next.every((id, position) => id === siblings[position])) return;
+    if (item.kind === "tag") model.reorderTags(next);
+    else {
+      const group = new Set(siblings);
+      let position = 0;
+      const paths = tree(item.accountId).map((entry) =>
+        group.has(entry.folder.path) ? (next[position++] ?? entry.folder.path) : entry.folder.path,
+      );
+      model.reorderFolders(item.accountId, paths);
+    }
+    setState((draft) => {
+      draft.orderNote = {
+        text: t("email.side.moved", { position: next.indexOf(orderId(item)) + 1, total: next.length }),
+      };
+    });
+  };
+  const canMoveBy = (item: EmailOrderItem, offset: -1 | 1) => {
+    const index = indexOf(item) + offset;
+    return canReorder() && index >= 0 && index < siblingsOf(item).length;
+  };
+  const moveBy = (item: EmailOrderItem, offset: -1 | 1) => {
+    if (canMoveBy(item, offset)) reorder(item, indexOf(item) + offset);
+  };
+  const sameGroup = (left: EmailOrderItem, right: EmailOrderItem) =>
+    left.kind === "tag"
+      ? right.kind === "tag"
+      : right.kind === "folder" && left.accountId === right.accountId && left.parent === right.parent;
+  const canOrderDrop = (target: EmailOrderItem) => {
+    const source = state.ordering;
+    return source !== null && sameGroup(source, target) && orderId(source) !== orderId(target);
+  };
+  const orderMark = (item: EmailOrderItem): "before" | "after" | undefined => {
+    const source = state.ordering;
+    if (!source || state.orderTarget !== orderTarget(item) || !canOrderDrop(item)) return undefined;
+    return indexOf(item) < indexOf(source) ? "before" : "after";
+  };
+  const startOrder = (item: EmailOrderItem) =>
+    setState((draft) => {
+      draft.ordering = item;
+      draft.orderTarget = null;
+    });
+  const endOrder = () =>
+    setState((draft) => {
+      draft.ordering = null;
+      draft.orderTarget = null;
+    });
+  const setOrderTarget = (target: string | null) =>
+    setState((draft) => {
+      draft.orderTarget = target;
+    });
+  const dropOrder = (target: EmailOrderItem) => {
+    const source = state.ordering;
+    const allowed = canOrderDrop(target);
+    endOrder();
+    if (source && allowed) reorder(source, indexOf(target));
+  };
+
   return {
     model,
     data,
@@ -462,6 +551,17 @@ export function createEmailView(
     clearReply,
     toggleCollapsed,
     isCollapsed,
+    toggleSection,
+    isSectionCollapsed,
+    canReorder,
+    canMoveBy,
+    moveBy,
+    canOrderDrop,
+    orderMark,
+    startOrder,
+    endOrder,
+    setOrderTarget,
+    dropOrder,
     startNewFolder,
     startRename,
     cancelNaming,
