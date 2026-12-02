@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isOpenableAttachmentName } from "@openbot/contracts/attachment-files";
 import { Effect } from "effect";
-import { AttachmentFiles } from "../src/backend/attachment-files";
+import { AttachmentFiles, type StoredDraft, type StoredGeneratedAttachment } from "../src/backend/attachment-files";
 
 const workspace = dirname(dirname(import.meta.filename));
 const artifactPath = join(workspace, ".openbot-build", "attachment-name-e2e.json");
@@ -19,6 +19,11 @@ const cases = [
   { source: "Report (final), Q&A #2.md", expected: "Report (final), Q&A #2.md" },
   { source: "👩\u200D👩\u200D👧 family plan.md", expected: "👩\u200D👩\u200D👧 family plan.md" },
   { source: "Zażółć gęślą jaźń.md", expected: "Zażółć gęślą jaźń.md" },
+  {
+    source: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} Plan.md",
+    expected: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} Plan.md",
+  },
+  { source: "a\u{E0068}\u{E0069}b.md", expected: "ab.md" },
   { source: "invoice\u202Egpj.md", expected: "invoicegpj.md" },
   { source: 'a<b>c|d?e*f:g"h.md', expected: "a-b-c-d-e-f-g-h.md" },
   { source: "x$(id)`y`'z'%20.md", expected: "x-(id)-y-z-20.md" },
@@ -49,11 +54,16 @@ async function run() {
     await Effect.runPromise(files.initialize());
     const paths = await Promise.all(cases.map((item, index) => writeSource(root, index, item.source)));
 
-    const sources = await Promise.all(paths.map(async (path) => ({ path, handle: await open(path, "r") })));
-    const generated = await Effect.runPromise(files.stageGenerated({ sources })).finally(() =>
-      Promise.all(sources.map((source) => source.handle.close())),
-    );
-    const drafts = await Effect.runPromise(files.prepareDrafts(paths, []));
+    const generated: StoredGeneratedAttachment[] = [];
+    const drafts: StoredDraft[] = [];
+    for (const path of paths) {
+      const handle = await open(path, "r");
+      const staged = await Effect.runPromise(files.stageGenerated({ sources: [{ path, handle }] })).finally(() =>
+        handle.close(),
+      );
+      generated.push(...staged);
+      drafts.push(...(await Effect.runPromise(files.prepareDrafts([path], []))));
+    }
 
     const results = [];
     for (const [index, item] of cases.entries()) {
