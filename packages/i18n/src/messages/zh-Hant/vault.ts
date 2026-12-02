@@ -90,7 +90,7 @@ export const messages = {
   "vault.importMenu": "從 CSV 匯入",
   "vault.importTitle": "從 CSV 檔案匯入",
   "vault.importDescription":
-    "從 1Password、Bitwarden、Chrome、Edge、Firefox、Safari、Apple Passwords、LastPass 或 Proton Pass 匯出的 CSV 檔案匯入登入資訊。OpenBot 在這台電腦上讀取該檔案，不會上傳。",
+    "從 1Password、Bitwarden、Chrome、Edge、Firefox、Safari、Apple Passwords、LastPass、NordPass 或 Proton Pass 匯出的 CSV 檔案匯入登入資訊。OpenBot 在這台電腦上讀取該檔案，不會上傳。",
   "vault.importChoose": "選擇 CSV 檔案",
   "vault.importDone": "已匯入：{imported}。已跳過：{skipped}。",
   "vault.unavailableTitle": "這台電腦無法保管金鑰",

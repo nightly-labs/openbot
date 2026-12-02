@@ -101,7 +101,7 @@ export const messages = {
   "vault.importMenu": "ייבוא מ-CSV",
   "vault.importTitle": "ייבוא מקובץ CSV",
   "vault.importDescription":
-    "אפשר לייבא התחברויות מקובץ CSV שיוצא מ-1Password, Bitwarden, Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass או Proton Pass. OpenBot קורא את הקובץ במחשב הזה ואינו מעלה אותו.",
+    "אפשר לייבא התחברויות מקובץ CSV שיוצא מ-1Password, Bitwarden, Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass, NordPass או Proton Pass. OpenBot קורא את הקובץ במחשב הזה ואינו מעלה אותו.",
   "vault.importChoose": "בחירת קובץ CSV",
   "vault.importDone": "יובאו: {imported}. דולגו: {skipped}.",
   "vault.unavailableTitle": "המחשב הזה אינו יכול לשמור סודות",

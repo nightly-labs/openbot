@@ -101,7 +101,7 @@ export const messages = {
   "vault.importMenu": "นำเข้าจาก CSV",
   "vault.importTitle": "นำเข้าจากไฟล์ CSV",
   "vault.importDescription":
-    "นำเข้าข้อมูลเข้าสู่ระบบจากไฟล์ CSV ที่ส่งออกจาก 1Password, Bitwarden, Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass หรือ Proton Pass OpenBot อ่านไฟล์บนคอมพิวเตอร์นี้และไม่อัปโหลดไฟล์",
+    "นำเข้าข้อมูลเข้าสู่ระบบจากไฟล์ CSV ที่ส่งออกจาก 1Password, Bitwarden, Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass, NordPass หรือ Proton Pass OpenBot อ่านไฟล์บนคอมพิวเตอร์นี้และไม่อัปโหลดไฟล์",
   "vault.importChoose": "เลือกไฟล์ CSV",
   "vault.importDone": "นำเข้าแล้ว: {imported} ข้าม: {skipped}",
   "vault.unavailableTitle": "คอมพิวเตอร์นี้เก็บข้อมูลลับไม่ได้",
