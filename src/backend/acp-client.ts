@@ -2005,7 +2005,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               ),
             );
             const schemaLimit = this.#flavor.mcpToolSchemaLimitBytes;
-            const checked = schemaLimit === undefined ? usable : yield* withinToolSchemaLimit(usable, schemaLimit);
+            const checked =
+              schemaLimit === undefined
+                ? usable
+                : yield* withinToolSchemaLimit(usable, schemaLimit, this.options.confine === undefined);
             const handoff = acpMcpServers(
               checked,
               ownMcpServerNames,
