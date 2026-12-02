@@ -110,7 +110,7 @@ also sets the allow list from `HOSTED_SERVERS_TEST_ALLOW_LIST` and the developer
 `HOSTED_SERVERS_DEVELOPER_KEY` from `.env.dev`.
 
 `scripts/stripe-flows-e2e.ts` checks the plan flows against the sandbox and a local Worker: renewal,
-failed renewal, cancel at the period end, plan change, renew, delete, another account's server, a
+failed renewal, cancel at the period end, plan change, self-serve plan change (`plan-change-self-serve`), renew, delete, another account's server, a
 deleted customer, a refund, a dispute, the welcome email of a first plan, and the storage tiers
 (`storage-tier`, which needs the storage Prices of the bootstrap). The `license-*`
 scenarios check the license: buy, Checkout, one open Checkout page, change users, the user count,
@@ -519,6 +519,14 @@ cannot read it. The Worker checks the host credential and `LIVE_ACTIVITY_RATE_LI
 APNs payload itself, and stores and logs nothing. An update that shows an event that notifies the
 member has an `alert` with the sound of the phone and "OpenBot" as its only text (iOS shows the text
 on Apple Watch only); a host cannot give the text.
+
+`POST /v2/remote/hosts/:hostId/android-live-update` forwards a sealed Android Live Update through
+Firebase Cloud Messaging. It takes `{ machineToken, token, sessionId, event, sealed, timestamp,
+staleAt, urgent }`, checks the host credential, its own key in `LIVE_ACTIVITY_RATE_LIMITER`
+(`live-update:host:<hostId>`) and the session, and sends a data message with no readable content:
+`liveUpdate`, `timestamp`, `staleAt` and `sealed`, with priority `HIGH` when `urgent`, a 15-minute
+TTL and the collapse key `openbot-live-update`. It needs `FCM_SERVICE_ACCOUNT` and stores and logs
+nothing.
 
 `POST /v2/remote/hosts/:hostId/notification` forwards a sealed iPhone notification in the same way.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that

@@ -12,6 +12,9 @@ export const messages = {
   "error.billing.storageUnavailable": "Este almacenamiento no está disponible para este servidor.",
   "error.billing.storagePaymentFailed":
     "El pago del almacenamiento falló. Actualiza el método de pago e inténtalo de nuevo.",
+  "error.billing.planChangeUnavailable": "Este cambio de plan no está disponible para este servidor.",
+  "error.billing.planPaymentFailed": "El pago del nuevo plan falló. Actualiza el método de pago e inténtalo de nuevo.",
+  "error.billing.planQuoteExpired": "El precio cambió. Revisa el nuevo precio e inténtalo de nuevo.",
   "error.billing.licenseExists": "Esta cuenta ya tiene una licencia. Cambia sus usuarios en su lugar.",
   "error.billing.licenseCurrency": "La licencia debe usar la moneda de tus otros planes.",
   "error.billing.planCurrency": "Un plan nuevo debe usar la moneda de tus otros planes.",

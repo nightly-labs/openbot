@@ -690,4 +690,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "이 에이전트는 컨텍스트를 압축하지 않아요.",
   "mobile.chat.context.lastCompaction": "마지막 압축: 토큰 {before} → {after}",
   "mobile.chat.context.unavailable": "이 채팅은 지금 컨텍스트를 보고하지 않습니다.",
+  "mobile.chat.liveVoice.sendNow": "지금 보내기",
 } as const satisfies PartialTranslation<typeof source>;
