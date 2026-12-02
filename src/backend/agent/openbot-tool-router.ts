@@ -1837,7 +1837,7 @@ export class OpenBotToolRouter {
     if (summary.id !== "agent.access") return summary;
     const caller = this.#hooks.listAgents().find((candidate) => candidate.id === callerId);
     if (!caller) return summary;
-    return agentAccessSummary(summary, agentPermissionLevels(caller.provider, this.#permissionLevel(caller)));
+    return agentAccessSummary(summary, agentPermissionLevels(caller.provider, this.#permissionLevel(caller), true));
   }
 
   #requireAgent(agentId: string): AgentSummary {
@@ -1898,7 +1898,7 @@ export class OpenBotToolRouter {
       ...agentAccountSetup(agent),
       access,
       permissions,
-      permissionLevels: agentPermissionLevels(agent.provider, permissions),
+      permissionLevels: agentPermissionLevels(agent.provider, permissions, true),
       computerUse,
       ...(computerUse ? { computerUseReady } : {}),
       ...(computerUseMissing.length > 0 ? { computerUseMissingPermissions: computerUseMissing } : {}),

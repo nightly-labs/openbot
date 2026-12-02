@@ -14,6 +14,7 @@ export const messages = {
   "status.agent.planStop": "หยุดวางแผน",
   "status.agent.planStopDetail": "โหมดวางแผนจะปิด และเอเจนต์จะรอข้อความถัดไปของคุณ",
   "status.agent.claudeWriteOutside": "เขียน {path} ซึ่งอยู่นอกเวิร์กสเปซของเอเจนต์ โฟลเดอร์ที่แชร์ และโฟลเดอร์ชั่วคราว",
+  "status.agent.claudeWrite": "เปลี่ยนไฟล์ {path}",
   "status.agent.contextCleared": "ล้างบริบทแล้ว แชทใหม่เริ่มต้นที่นี่",
   "status.agent.instructionsChanged": "อัปเดตคำสั่งของตัวเองแล้ว",
   "status.agent.modelSwitchedForLimit": "ถึงขีดจำกัดการใช้งานแล้ว สลับไปใช้ {model}",
