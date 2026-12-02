@@ -103,6 +103,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Discord 中的提及和私信",
   "marketplace.app.telegramTagline": "Telegram 中的群组和私聊",
   "marketplace.app.whatsappTagline": "WhatsApp 中你自己的聊天和你允许的人",
+  "marketplace.app.wechatTagline": "通过微信扫码登录进行直接对话",
   "marketplace.app.bitwardenTagline": "用共享文件夹中的登录信息登录网站",
   "marketplace.app.protonPassTagline": "用共享保管库中的登录信息登录网站",
   "marketplace.xApp.title": "X",
@@ -682,5 +683,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} 中有一部分没能移除。{failures}",
   "marketplace.error.actionFailed": "无法完成市场操作。请重试。",
   "marketplace.thisAgent": "此智能体",
-  "marketplace.app.wechatTagline": "通过微信扫码登录进行直接对话",
 } as const satisfies PartialTranslation<typeof source>;

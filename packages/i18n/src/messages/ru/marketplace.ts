@@ -121,6 +121,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Упоминания и личные сообщения в Discord",
   "marketplace.app.telegramTagline": "Группы и личные чаты в Telegram",
   "marketplace.app.whatsappTagline": "Свой чат и разрешённые люди в WhatsApp",
+  "marketplace.app.wechatTagline": "Прямые чаты через вход по QR-коду WeChat",
   "marketplace.app.bitwardenTagline": "Вход на сайты с учётными данными из общей папки",
   "marketplace.app.protonPassTagline": "Вход на сайты с учётными данными из общего хранилища",
   "marketplace.xApp.title": "X",
@@ -835,5 +836,4 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Часть {name} не удалось удалить. {failures}",
   "marketplace.error.actionFailed": "Не удалось выполнить действие в маркетплейсе. Повторите попытку.",
   "marketplace.thisAgent": "данный агент",
-  "marketplace.app.wechatTagline": "Прямые чаты через вход по QR-коду WeChat",
 } as const satisfies PartialTranslation<typeof source>;

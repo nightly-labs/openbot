@@ -106,6 +106,7 @@ export const messages = {
   "marketplace.app.discordTagline": "การกล่าวถึงและข้อความส่วนตัวใน Discord",
   "marketplace.app.telegramTagline": "กลุ่มและแชทส่วนตัวใน Telegram",
   "marketplace.app.whatsappTagline": "แชทของคุณเองและคนที่คุณอนุญาตใน WhatsApp",
+  "marketplace.app.wechatTagline": "แชทโดยตรงผ่านการเข้าสู่ระบบด้วยคิวอาร์โค้ด WeChat",
   "marketplace.app.bitwardenTagline": "ลงชื่อเข้าใช้เว็บไซต์ด้วยข้อมูลล็อกอินจากโฟลเดอร์ที่แชร์",
   "marketplace.app.protonPassTagline": "ลงชื่อเข้าใช้เว็บไซต์ด้วยข้อมูลล็อกอินจากห้องนิรภัยที่แชร์",
   "marketplace.xApp.title": "X",

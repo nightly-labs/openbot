@@ -23,6 +23,7 @@ export const messages = {
   "error.messaging.telegramServiceUnavailable":
     "OpenBot no puede conectar Telegram ahora. Inténtalo de nuevo más tarde.",
   "error.messaging.whatsappNotConnected": "Este número de WhatsApp no está conectado.",
+  "error.messaging.wechatNotConnected": "Este bot de WeChat no está conectado.",
   "error.messaging.whatsappUnsupported": "Este equipo no puede conectarse a WhatsApp.",
   "error.messaging.whatsappTooManySenders": "Un número de WhatsApp puede permitir hasta 200 contactos y grupos.",
   "error.messaging.whatsappNumberNotFound":
@@ -32,5 +33,4 @@ export const messages = {
     "Esta solicitud terminó. Pide a la persona que vuelva a escribir para obtener un código nuevo.",
   "error.messaging.memoryLimit":
     "Un espacio de trabajo conectado puede tener hasta {limit} recuerdos. Borra uno primero.",
-  "error.messaging.wechatNotConnected": "Este bot de WeChat no está conectado.",
 } as const satisfies PartialTranslation<typeof source>;
