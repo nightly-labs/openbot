@@ -249,7 +249,11 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_SYNC_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { HERMES_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/hermes-import-v1";
@@ -3527,7 +3531,11 @@ export class TeamApiServer {
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
-        if (capability === EMAIL_CAPABILITY || capability === EMAIL_SYNC_CAPABILITY)
+        if (
+          capability === EMAIL_CAPABILITY ||
+          capability === EMAIL_SYNC_CAPABILITY ||
+          capability === EMAIL_ORDER_CAPABILITY
+        )
           return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
         if (capability === WORKFLOWS_MEDIA_CAPABILITY) return this.#options.workflows !== undefined;
