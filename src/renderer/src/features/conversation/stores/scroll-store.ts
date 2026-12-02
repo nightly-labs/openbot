@@ -222,6 +222,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   );
   const rowArrivals = new Map<string, number>();
   let rowArrivalOwner: string | undefined;
+  let rowArrivalsLoaded = false;
   const drawnMessages = createMemo(() => {
     const { held } = promptHold();
     const rows = placeRoutineRunTurns(
@@ -234,9 +235,11 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     if (owner !== rowArrivalOwner) {
       rowArrivalOwner = owner;
       rowArrivals.clear();
+      rowArrivalsLoaded = false;
     }
-    const arrivedAt = pending.length > 0 && rowArrivals.size > 0 ? Date.now() : 0;
+    const arrivedAt = pending.length > 0 && rowArrivalsLoaded ? Date.now() : 0;
     for (const row of rows) if (!rowArrivals.has(row.id)) rowArrivals.set(row.id, arrivedAt);
+    if (deps.props.loaded) rowArrivalsLoaded = true;
     const drawn = placePendingByArrival(rows, pending, rowArrivals);
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
   });
