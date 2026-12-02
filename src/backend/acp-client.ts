@@ -4441,6 +4441,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#heldByBackgroundSubagent(thread))
     ) {
       yield* Effect.sleep(ACP_BACKGROUND_POLL_MS);
+      if (this.#threads.get(thread.id) !== thread) break;
       const active = thread.activeTurn;
       if ((active && !active.unprompted) || this.#openingTurns.has(thread.id)) continue;
       const updatedAt = this.#backgroundSubagentRuns(thread)
@@ -4529,7 +4530,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       started = true;
       load.then(settle, settle);
       yield* providerCall(() => load).pipe(this.#backgroundTimeout("session/load"));
-      this.#applyBackgroundEntries(thread, updates);
+      if (this.#threads.get(thread.id) === thread) this.#applyBackgroundEntries(thread, updates);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
