@@ -668,14 +668,15 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return yield* changePreferences((current) => setRule(current, folders.success, accountId, address, folderPath));
   });
 
-  const folderPreferenceChange = Effect.fn("EmailService.folderPreferenceChange")(function* (
+  const iconChange = Effect.fn("EmailService.iconChange")(function* (
     accountId: string,
-    change: (current: EmailPreferences, folders: FolderList) => PreferenceChange,
+    path: string,
+    icon: string | null,
   ) {
     if (!accounts.get(accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
     const folders = yield* Effect.result(withSession(accountId, (session) => folderList(session, accountId, true)));
     if (Result.isFailure(folders)) return failed(folders.failure) satisfies EmailApplyResult;
-    return yield* changePreferences((current) => change(current, folders.success));
+    return yield* changePreferences((current) => setFolderIcon(current, folders.success, accountId, path, icon));
   });
 
   const folderChange = Effect.fn("EmailService.folderChange")(function* (
@@ -798,9 +799,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           }),
         );
       case "folder-icon":
-        return yield* folderPreferenceChange(change.accountId, (current, folders) =>
-          setFolderIcon(current, folders, change.accountId, change.path, change.icon),
-        );
+        return yield* iconChange(change.accountId, change.path, change.icon);
       case "folder-order":
         if (!accounts.get(change.accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
         return yield* changePreferences((current) =>
