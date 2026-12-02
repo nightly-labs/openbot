@@ -34,9 +34,14 @@ jobs:
     # Electron build does not read. `api` also reads the renderer: the Worker bundles its preview
     # and web client.
     name: Detect changed areas
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      passed: ${{ steps.passed.outputs.jobs || '[]' }}
+      pass_keys: ${{ steps.passed.outputs.keys }}
       code: ${{ steps.lanes.outputs.code }}
       docs: ${{ steps.lanes.outputs.docs }}
       desktop: ${{ steps.lanes.outputs.desktop }}
@@ -45,6 +50,7 @@ jobs:
       storybook: ${{ steps.lanes.outputs.storybook }}
       schema: ${{ steps.lanes.outputs.schema }}
       surfaces: ${{ steps.lanes.outputs.surfaces }}
+      ci_runner: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,6 +78,12 @@ jobs:
           all="$changed"
           changed="$(grep -Ev "$docs" <<<"$changed" || true)"
           shared='^(package\.json|bun\.lock|bunfig\.toml|\.nvmrc|biome\.json|tsconfig[^/]*\.json|\.github/|packages/|patches/|tools/|vendor/)'
+          key_commit=HEAD
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then key_commit=HEAD^2; fi
+          entries="$(git ls-tree -r --full-tree "$key_commit" | awk -F'\t' -v OFS='\t' '{ split($1, a, " "); print $2, a[3] }' | DOCS="$docs" awk -F'\t' '$1 !~ ENVIRON["DOCS"]')"
+          lane_key() {
+            echo "key_$1=$(A="$2" B="$3" awk -F'\t' -v mode="$4" '(mode == "match" && ($1 ~ ENVIRON["A"] || $1 ~ ENVIRON["B"])) || (mode == "unless" && $1 !~ ENVIRON["A"])' <<<"$entries" | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+          }
           lane() {
             if grep -Eq "$shared|$2" <<<"$changed"; then
               echo "$1=true" >> "$GITHUB_OUTPUT"
@@ -88,6 +100,7 @@ jobs:
               echo "$1=false" >> "$GITHUB_OUTPUT"
             fi
           }
+          lane_key code "$shared" '.' match
           lane code '.'
           # Every Markdown file, before the filter above removed some of them.
           if grep -Eq "\.md$|^scripts/check-doc-links\.ts$" <<<"$all" || grep -Eq "$shared" <<<"$changed"; then
@@ -103,6 +116,46 @@ jobs:
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
           cat "$GITHUB_OUTPUT"
 
+      - name: Find jobs that already passed
+        id: passed
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          LANES: ${{ toJSON(steps.lanes.outputs) }}
+        run: |
+          flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces] | join(",")' <<<"$LANES")"
+          tree="$(git rev-parse 'HEAD^2^{tree}')"
+          declare -A lane=([check]=tree [browser]=code [tests-desktop]=code [signal-e2e]=code [automation-cli-e2e]=code [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=code [surfaces]=code [mobile-share-sender-e2e]=code [mobile-ota-e2e]=code [mobile-runtime]=code [api]=code [storybook]=code)
+          declare -A shards=([check]=1 [browser]=2 [tests-desktop]=2 [signal-e2e]=3 [automation-cli-e2e]=1 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-share-sender-e2e]=1 [mobile-ota-e2e]=1 [mobile-runtime]=1 [api]=4 [storybook]=1)
+          keys='{}'
+          passed='[]'
+          for job in "${!lane[@]}"; do
+            if [ "${lane[$job]}" = tree ]; then
+              input="$tree"
+            else
+              input="$(jq -r --arg k "key_${lane[$job]}" '.[$k]' <<<"$LANES")"
+            fi
+            key="ci-pass-$job-$(printf '%s %s' "$flags" "$input" | sha256sum | cut -c1-20)"
+            keys="$(jq -c --arg j "$job" --arg k "$key" '. + {($j): $k}' <<<"$keys")"
+            found="$(curl -fsS --header "authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/$REPOSITORY/actions/caches?ref=$REF&key=$key-&per_page=100" \
+              | jq -r '.actions_caches[].key' || true)"
+            complete=true
+            for shard in $(seq 1 "${shards[$job]}"); do
+              grep -qxF "$key-$shard" <<<"$found" || complete=false
+            done
+            if [ "$complete" = true ]; then
+              passed="$(jq -c --arg j "$job" '. + [$j]' <<<"$passed")"
+            fi
+          done
+          echo "keys=$keys" >> "$GITHUB_OUTPUT"
+          echo "jobs=$passed" >> "$GITHUB_OUTPUT"
+          echo "Jobs that already passed with the same inputs: $passed"
+
   check:
     # `check:desktop` is this job and `browser` together, in that order. The
     # browser smoke test starts the real Electron binary under xvfb on another
@@ -115,8 +168,8 @@ jobs:
     # no Markdown change. A Markdown-only change runs only the link check.
     name: Check
     needs: detect
-    if: ${{ !cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true') }}
-    runs-on: ubuntu-latest
+    if: ${{ (!cancelled() && (needs.detect.result != 'success' || needs.detect.outputs.code == 'true' || needs.detect.outputs.docs == 'true')) && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'check') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 60
     env:
       CODE: ${{ needs.detect.result != 'success' || needs.detect.outputs.code == 'true' }}
@@ -141,6 +194,10 @@ jobs:
 
       - name: Check Markdown links and anchors
         run: bun run check:doc-links
+
+      - name: Check the CI shards
+        if: env.CODE == 'true'
+        run: bun run check:ci-shards
 
       - name: Check desktop application
         if: env.CODE == 'true'
@@ -182,6 +239,12 @@ jobs:
               git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
               bun scripts/released-schema-fixtures.ts --check
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['check'] }}-${{ matrix.shard || 1 }}
+
   browser:
     # The smoke test starts the real Electron binary and opens windows, so it
     # needs a display. Ubuntu runners have none, so it runs under xvfb, where
@@ -191,9 +254,13 @@ jobs:
     # a binary cache.
     name: Browser smoke
     needs: detect
-    if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'browser') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2]' || '[0]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -205,29 +272,47 @@ jobs:
           - name: Install a virtual display
             shell: bash
             run: |
+              command -v xvfb-run >/dev/null && exit 0
               sudo apt-get update
               sudo apt-get install --no-install-recommends --yes xvfb
 
       - name: Run the browser smoke test
+        if: matrix.shard == 1 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser
 
       - name: Run the agent browser session E2E
+        if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-agent-session
 
       - name: Run the browser steps E2E
+        if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-steps
 
       - name: Run the browser dialogs E2E
+        if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-dialogs
 
       - name: Run the browser idle freeze E2E
+        if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-idle-freeze
 
       - name: Run the browser fingerprint E2E
+        if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-fingerprint
 
       - name: Run the browser ambiguous targets E2E
+        if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-ambiguous-targets
+
+      - name: Run the main stall stack E2E
+        if: matrix.shard == 2 || matrix.shard == 0
+        run: bun run test:main-stall-stack
+
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['browser'] }}-${{ matrix.shard || 1 }}
 
   tests-desktop:
     # ubuntu-latest gives 4 vCPUs, so vitest runs 3 workers and the job is
@@ -237,8 +322,8 @@ jobs:
     # test:durations` when the two shards below stop finishing together.
     name: Tests (desktop ${{ matrix.shard }}/2)
     needs: detect
-    if: needs.detect.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.code == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'tests-desktop') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -256,14 +341,24 @@ jobs:
       - name: Run desktop tests
         run: bun run test:desktop -- --shard=${{ matrix.shard }}/2
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['tests-desktop'] }}-${{ matrix.shard || 1 }}
+
   signal-e2e:
     # Starts the real Signal service with throwaway secrets and checks its secret and
     # authentication rules over HTTP and WebSocket. It needs no external service.
     name: Signal E2E
     needs: detect
-    if: needs.detect.outputs.remote == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.remote == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'signal-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3]' || '[0]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -274,82 +369,95 @@ jobs:
           install: ignore-scripts
 
       - name: Run the Signal E2E test
+        if: matrix.shard == 3 || matrix.shard == 0
         run: bun run test:signal
 
       - name: Run the Signal cross-home E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:signal-cross-home
 
       - name: Run the Signal host home check E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:signal-host-home-check
       - name: Run the Signal same-home handoff E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:signal-handoff
       - name: Run the Signal ingress on any home E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:signal-ingress-any-home
+      - name: Run the Signal home stop webhook gate E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:signal-home-stop-gate
       - name: Run the Signal host home ingress E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:signal-host-home-ingress
+      - name: Run the revocation latency E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:revocation-latency
+      - name: Run the Signal ingress resume E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:signal-ingress-resume
+      - name: Run the ingress combined tickets E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:ingress-combined-tickets
 
       - name: Run the host Signal home follow E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:host-signal-home-follow
 
       - name: Run the direct remote protocol E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:remote-protocol
 
       - name: Run the account service server list E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:host-list-batch
 
       - name: Run the owner transfer server list E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:owner-transfer-host-list
 
       - name: Run the owner transfer server drop E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:owner-transfer-host-drop
 
       - name: Run the client home watch E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:client-home-watch
 
       - name: Run the web hidden host peers E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:web-hidden-host-peers
 
       - name: Run the browser extension reconnect backoff E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:browser-extension-reconnect-backoff
 
       - name: Run the account service database replica E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:d1-replica-reads
 
       - name: Run the account service request session E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:d1-request-session
 
       - name: Run the account access token E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:account-access-token
 
       - name: Run the host live client E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:host-live-client
 
       - name: Run the account live presence client E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:account-live-presence-client
 
       - name: Upload the Signal E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: signal-security-e2e
+          name: signal-security-e2e-${{ matrix.shard }}
           path: |
             .openbot-build/signal-security-e2e/
             .openbot-build/signal-cross-home/
@@ -361,20 +469,30 @@ jobs:
             .openbot-build/account-live-presence-client/
             .openbot-build/signal-handoff/
             .openbot-build/signal-ingress-any-home/
+            .openbot-build/signal-home-stop-gate/
+            .openbot-build/signal-ingress-resume/
+            .openbot-build/ingress-combined-tickets-e2e/
             .openbot-build/signal-host-home-ingress/
+            .openbot-build/revocation-latency-e2e/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
             .openbot-build/d1-request-session-e2e/
             .openbot-build/account-access-token/
           if-no-files-found: ignore
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['signal-e2e'] }}-${{ matrix.shard || 1 }}
+
   automation-cli-e2e:
     # Runs `openbot-cli` with Node against the real Local scripts server on a loopback port, with
     # an in-memory agent service. It needs no Electron, display or external service.
     name: Local scripts CLI E2E
     needs: detect
-    if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'automation-cli-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -396,14 +514,20 @@ jobs:
           path: .openbot-build/automation-cli-e2e/
           if-no-files-found: ignore
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['automation-cli-e2e'] }}-${{ matrix.shard || 1 }}
+
   team-api-routes-e2e:
     # Drives the real Team API server over HTTP on a loopback port, with the real team store and
     # direct-message store on temporary files and an in-memory agent service. It needs no Electron,
     # display or external service.
     name: Team API routes E2E
     needs: detect
-    if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'team-api-routes-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -420,6 +544,10 @@ jobs:
       - name: Run the Apple Watch relay host E2E test
         if: ${{ !cancelled() }}
         run: bun run test:watch-relay-host
+
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:live-activity-send-window
 
       - name: Run the CRM Team API E2E test
         if: ${{ !cancelled() }}
@@ -445,6 +573,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:account-activity-reporter
 
+      - name: Run the server usage reporter E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:server-usage-reporter
+
+      - name: Run the analytics region default E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:analytics-region-default
+
       - name: Run the release version comparator E2E test
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
@@ -458,11 +594,18 @@ jobs:
             .openbot-build/team-api-routes-e2e/
             .openbot-build/crm-team-api-e2e/
             .openbot-build/watch-relay-host-e2e/
+            .openbot-build/live-activity-send-window-e2e/
             .openbot-build/sync/
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
           if-no-files-found: ignore
+
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['team-api-routes-e2e'] }}-${{ matrix.shard || 1 }}
 
   reverse-actions-e2e:
     # Runs the released Team API adapters and the reverse actions (revoke and reconnect, mute and
@@ -471,9 +614,13 @@ jobs:
     # a power loss filled with zeros. It needs no Electron, display or external service.
     name: Team API and reverse actions E2E
     needs: detect
-    if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'reverse-actions-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3]' || '[0]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -484,559 +631,585 @@ jobs:
           install: ignore-scripts
 
       - name: Run the Team API legacy clients E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:team-legacy-clients
 
+      - name: Run the Team API backpressure E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:team-api-backpressure
+
       - name: Run the Team API protocol 10 E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:team-protocol-v10
 
       - name: Run the Team protocol decoder E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:team-protocol-decoders
 
       - name: Run the conversation ownership E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:conversation-ownership
 
       - name: Run the Team WebRTC wire parity E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:team-webrtc-wire-parity
 
       - name: Run the remote viewer proxy E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:remote-viewer-proxy
       - name: Run the server safe mode E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:server-safe-mode
 
       - name: Run the Team session revoke and reconnect E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:team-session-revoke
 
       - name: Run the sign-in relay paste E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:sign-in-relay-paste
 
       - name: Run the sign-in relay replay E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:sign-in-relay-replay
 
       - name: Run the MCP member access E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:mcp-member-access
 
       - name: Run the shared plugin catalog E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:plugin-catalog
 
       - name: Run the server mute and unmute E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:server-mute
 
       - name: Run the desktop and phone notification E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:desktop-notifications
 
       - name: Run the phone notification away and Live Activity E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:push-notification-away
 
       - name: Run the computer activity phone notification E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:computer-activity
 
+      - name: Run the Android Live Update E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:live-update-android
+
       - name: Run the notification summary E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:notification-summary
 
       - name: Run the side thread notification and Live Activity link E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:thread-notifications
 
       - name: Run the routine pause and resume E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:routine-pause-resume
 
       - name: Run the routine time zone move E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:routine-timezone-move
 
       - name: Run the routine overnight window E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:routine-overnight-window
 
       - name: Run the agent open-wait tools E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-waits-tools
 
       - name: Run the side-thread open-wait E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-waits-side-thread
 
       - name: Run the browser takeover deadline E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:browser-takeover-deadline
 
       - name: Run the agent hide and restore E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-hide-restore
 
       - name: Run the agent create retry E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-create-retry
 
       - name: Run the update host takeover E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:update-host-takeover
 
+      - name: Run the macOS staged update quit E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:mac-staged-update-quit
+
       - name: Run the hosted update idle wait E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:hosted-update-idle-wait
 
       - name: Run the hosted stuck setup restart E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:hosted-stuck-setup-restart
 
       - name: Run the hosted watchdog E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:hosted-watchdog
 
       - name: Run the messaging pause and resume E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:messaging-pause-resume
 
       - name: Run the Discord role list and reply context E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:messaging-discord-access
 
       - name: Run the Discord embeds E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:messaging-discord-embeds
 
       - name: Run the place history E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:messaging-place-history
 
       - name: Run the Telegram answer mentions E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:messaging-telegram-mentions
 
       - name: Run the Slack ping reply E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:messaging-slack-ping-reply
 
       - name: Run the turn input E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:turn-input
 
       - name: Run the zero-filled settings file E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:zero-filled-settings
 
       - name: Run the server key rotation E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:host-key-rotation
 
       - name: Run the provider update during a turn E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:provider-update-busy
 
       - name: Run the automatic provider update E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:provider-update-automatic
 
       - name: Run the provider CLI removal E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:provider-runtime-remove
 
       - name: Run the provider session after a process exit E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:provider-exit-session
 
       - name: Run the ACP subagent card E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-subagents
 
       - name: Run the Codex subagent steps E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:codex-subagent-steps
 
       - name: Run the subagent status and failure alert E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:subagent-status
 
       - name: Run the hung Codex app-server E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:codex-hung-app-server
 
       - name: Run the Codex mid-turn compaction E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:codex-midturn-compaction
 
       - name: Run the Codex missing rollout backfill E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:codex-missing-rollout
 
       - name: Run the Codex idle thread release E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:codex-idle-thread-release
 
       - name: Run the Codex usage metering E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:codex-usage-metering
 
       - name: Run the Codex usage reset E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:codex-usage-reset
 
       - name: Run the Codex model capacity retry E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:codex-capacity-retry
 
       - name: Run the Codex warning banner E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:codex-warning-banner
 
       - name: Run the Codex lost steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:codex-lost-steer
 
       - name: Run the usage read pacing E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:usage-read-pacing
 
       - name: Run the routine session E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:routine-fresh-session
 
       - name: Run the routine failure report E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:routine-report-failure
 
       - name: Run the routine skipped runs report E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:routine-skipped-runs-report
 
       - name: Run the agent webhook routine E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-webhook-routine
 
+      - name: Run the webhook event file E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:webhook-event-file
+
       - name: Run the agent channel management E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-channel-manage
 
       - name: Run the agent channel creation E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-channel-create
 
       - name: Run the Library folders agent tool E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:library-folders
 
       - name: Run the workflow folders E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:workflow-folders
 
       - name: Run the agent workflow gate E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-workflow-gate
 
       - name: Run the pinned message agent tool E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pinned-message-agent-tool
 
       - name: Run the messaging owner card E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:messaging-owner-card
 
       - name: Run the agent profile accounts E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:agent-profile-accounts
 
       - name: Run the browser profile agents E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:browser-profile-agents
 
       - name: Run the agent browser profile tool E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-browser-profile-tool
 
       - name: Run the agent delete tool E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-delete-tool
 
       - name: Run the agent commit co-author tool E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-commit-co-author-tool
 
       - name: Run the Claude usage after a resume E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:claude-usage-resume
 
       - name: Run the Claude background hold at low memory E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:claude-background-hold
 
       - name: Run the Claude turn context after a runtime refresh E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:claude-turn-context
 
       - name: Run the Claude late steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:claude-late-steer
 
       - name: Run the Claude steer during a tool call E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:claude-steer-now
 
       - name: Run the Claude message during a question E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:question-steer-order
 
       - name: Run the steer before the turn id E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:steer-before-turn-id
 
       - name: Run the provider session reuse E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:provider-session-reuse
 
       - name: Run the backup model failover E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:backup-model-failover
 
       - name: Run the Codex empty lead turn E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:codex-empty-lead-turn
 
       - name: Run the ZIP attachment E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:zip-attachments
 
       - name: Run the MP4 attachment E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:mp4-attachments
 
       - name: Run the SVG attachment E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:svg-attachments
 
       - name: Run the any file attachment E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:any-file-attachments
 
       - name: Run the channel notifications and channel settings E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:channel-notifications
 
       - name: Run the agent MCP server tools E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-mcp-tools
 
       - name: Run the MCP sign-in client refusal E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:mcp-sign-in-client-refused
 
       - name: Run the MCP sign-in client metadata document E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:mcp-sign-in-client-metadata-document
 
       - name: Run the unreadable MCP server row E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:mcp-server-unreadable-row
 
       - name: Run the agent bulk settings E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-update-agents
 
+      - name: Run the Gemini usage E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:antigravity-usage
+
       - name: Run the Gemini accounts E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:antigravity-accounts
 
       - name: Run the Gemini usage metering E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:antigravity-usage-metering
 
       - name: Run the Gemini quota failover E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity-quota-failover
 
       - name: Run the Gemini failing session E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity-failing-session
 
       - name: Run the Gemini account verification link E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity-verification-link
 
       - name: Run the Gemini Windows zip E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:antigravity-windows-zip
 
       - name: Run the workflow model steps E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-model-steps
 
       - name: Run the credit media workflow E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:credit-media-workflow
 
       - name: Run the credit media agent tools E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:credit-media-agent-tools
 
       - name: Run the credit media analytics E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:credit-media-analytics
 
       - name: Run the workflow paid media E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:workflow-paid-media
 
       - name: Run the credit media payer switch E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:credit-media-payer-switch
 
       - name: Run the workflow Discord E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-discord
 
       - name: Run the workflow Telegram E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-telegram
 
       - name: Run the workflow Slack E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-slack
 
       - name: Run the workflow channel output E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-channel-output
 
       - name: Run the workflow agent tools E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:workflow-agent-tools
 
       - name: Run the workflow join E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:workflow-join
 
       - name: Run the workflow agent step E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-agent-step
 
       - name: Run the workflow answers E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-answers
 
       - name: Run the workflow output templates E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:workflow-output-templates
 
       - name: Run the workflow trigger fields E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-trigger-fields
 
       - name: Run the workflow file codec E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:workflow-file-codec
 
       - name: Run the workflow format E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-format
 
       - name: Run the workflow schedule E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:workflow-schedule
 
       - name: Run the provider image MIME E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:provider-image-mime
 
       - name: Run the workflow step settings E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-step-settings
 
       - name: Run the workflow Team API E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:workflow-team-api
 
       - name: Run the instance transfer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:instance-transfer
 
       - name: Run the Discord files to GitHub E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:discord-github-files
 
       - name: Run the OpenCode usage metering E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:opencode-usage-metering
 
       - name: Run the Claude API key E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:claude-api-key
 
       - name: Run the Claude stored sign-in E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:claude-stored-sign-in
 
       - name: Run the Cursor usage E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:cursor-usage
 
       - name: Run the Cursor key accounts E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:cursor-key-accounts
 
       - name: Run the OpenCode Go usage E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:opencode-go-usage
 
       - name: Run the Pi sign-in outside OpenBot E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:pi-sign-in-watch
 
       - name: Run the provider launch order E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:provider-launch-order
 
       - name: Run the agent API key E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-api-keys
 
       - name: Run the remote connect analytics E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:remote-connect-analytics
 
       - name: Run the mobile reconnect E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:mobile-reconnect
 
       - name: Run the mobile agent list E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:mobile-agent-list
 
       - name: Run the memory review E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:memory-review
 
       - name: Run the memory changes wire E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:memory-changes-wire
 
       - name: Run the local skill revision E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:skill-revision
+
+      - name: Run the agent terminal E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:agent-terminal
 
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: reverse-actions-e2e
+          name: reverse-actions-e2e-${{ matrix.shard }}
           path: |
+            .openbot-build/agent-terminal-e2e/
             .openbot-build/team-api-legacy-clients-e2e/
+            .openbot-build/team-api-backpressure-e2e/
             .openbot-build/team-protocol-v10-e2e/
             .openbot-build/team-webrtc-wire-parity-e2e/
             .openbot-build/remote-viewer-proxy-e2e/
@@ -1049,6 +1222,7 @@ jobs:
             .openbot-build/desktop-notifications-e2e/
             .openbot-build/push-notification-away-e2e/
             .openbot-build/computer-activity-e2e/
+            .openbot-build/live-update-android-e2e/
             .openbot-build/notification-summary-e2e/
             .openbot-build/thread-notifications-e2e/
             .openbot-build/routine-pause-resume-e2e/
@@ -1060,6 +1234,7 @@ jobs:
             .openbot-build/agent-hide-restore-e2e/
             .openbot-build/agent-create-retry-e2e/
             .openbot-build/update-host-takeover-e2e/
+            .openbot-build/mac-staged-update-quit-e2e/
             .openbot-build/hosted-update-idle-wait-e2e/
             .openbot-build/hosted-stuck-setup-restart-e2e/
             .openbot-build/hosted-watchdog-e2e/
@@ -1121,6 +1296,7 @@ jobs:
             .openbot-build/agent-mcp-tools-e2e/
             .openbot-build/mcp-server-unreadable-row-e2e/
             .openbot-build/agent-update-agents-e2e/
+            .openbot-build/antigravity-usage-e2e/
             .openbot-build/antigravity-accounts-e2e/
             .openbot-build/antigravity-usage-metering-e2e/
             .openbot-build/antigravity-quota-failover-e2e/
@@ -1165,6 +1341,12 @@ jobs:
             .openbot-build/skill-revision-e2e.json
           if-no-files-found: ignore
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['reverse-actions-e2e'] }}-${{ matrix.shard || 1 }}
+
   provider-fakes-e2e:
     # Runs the real ACP provider drivers (custom agents, OpenCode, Cline) over fake agents from
     # `scripts/provider-fakes/`. The fakes speak ACP on stdio as the released CLIs do, or replay a
@@ -1172,9 +1354,13 @@ jobs:
     # It also runs the agent database host start test, which starts the real host with Node.
     name: Provider fakes E2E
     needs: detect
-    if: needs.detect.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'provider-fakes-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2]' || '[0]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1185,158 +1371,158 @@ jobs:
           install: ignore-scripts
 
       - name: Run the custom ACP agents E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:custom-agents
 
       - name: Run the custom ACP agent login shell PATH E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:custom-agents:login-path
 
       - name: Run the Codex login shell PATH E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:codex:login-path
 
       - name: Run the Antigravity login shell PATH E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity:login-path
 
       - name: Run the Antigravity MCP load failure E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity-mcp-load-failure
 
       - name: Run the Antigravity expired token E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity-expired-token
 
       - name: Run the Antigravity tool filter E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:antigravity-tool-filter
 
       - name: Run the ACP additional directories E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-directories
 
       - name: Run the ACP flavors E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-flavors
 
       - name: Run the ACP MCP server names E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-mcp-names
 
       - name: Run the Copilot MCP relay E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:copilot-mcp-relay
 
       - name: Run the ACP turn stall E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:acp-turn-stall
 
       - name: Run the agent database host start E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:agent-database-host-start
 
       - name: Run the versioned JSON stores E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:versioned-json-stores
 
       - name: Run the ACP instructions once E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-instructions-once
 
       - name: Run the ACP audio input E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-audio-input
 
       - name: Run the Antigravity steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:antigravity-steer
 
       - name: Run the Devin steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:devin-steer
 
       - name: Run the Grok steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:grok-steer
 
       - name: Run the OpenCode steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:opencode-steer
 
       - name: Run the custom agent steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:custom-agent-steer
 
       - name: Run the Grok question E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:grok-question
 
       - name: Run the Grok partial model list E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:grok-partial-model-list
 
       - name: Run the Pi steer E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:pi-steer
 
       - name: Run the Pi idle release E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:pi-idle-release
 
       - name: Run the Muse instructions once E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:muse-instructions-once
 
       - name: Run the provider conformance E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:provider-conformance
 
       - name: Run the OpenCode expired key E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:opencode-expired-key
 
       - name: Run the OpenCode downgraded session E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:opencode-downgraded-session
 
       - name: Run the OpenCode service failure E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:opencode-service-failure
 
       - name: Run the OpenCode thought interleave E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:opencode-thought-interleave
 
       - name: Run the OpenCode background turn E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:opencode-background-turn
 
       - name: Run the Cursor stream closed E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:cursor-stream-closed
 
       - name: Run the Cursor model set E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:cursor-model-set
 
       - name: Run the Cline free models E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:cline-free-models
 
       - name: Run the Cline plan limit failover E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:cline-plan-limit-failover
 
       - name: Run the recorded provider transcripts E2E test
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:provider-transcript-replay
 
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: provider-fakes-e2e
+          name: provider-fakes-e2e-${{ matrix.shard }}
           path: |
             .openbot-build/custom-acp-agent-e2e/
             .openbot-build/custom-acp-agent-login-path-e2e/
@@ -1377,6 +1563,12 @@ jobs:
             .openbot-build/provider-transcript-replay-e2e/
           if-no-files-found: ignore
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['provider-fakes-e2e'] }}-${{ matrix.shard || 1 }}
+
   surfaces:
     # `desktop:typecheck` covers only the desktop projects, so without this job
     # `apps/mobile`, `apps/site-router`, `packages/team-client`, `remote/api`,
@@ -1392,8 +1584,8 @@ jobs:
     # daemon.
     name: Surfaces
     needs: detect
-    if: needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'surfaces') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1446,13 +1638,32 @@ jobs:
       - name: Validate the remote Compose files
         run: bun run remote:check:compose
 
+      - name: Run the Live Activity send window E2E test
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
+        run: bun run test:live-activity-send-window
+
+      - name: Upload the Live Activity send window report
+        if: ${{ !cancelled() && needs.detect.outputs.desktop != 'true' && needs.detect.outputs.api != 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-activity-send-window-report-surfaces
+          path: .openbot-build/live-activity-send-window-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['surfaces'] }}-${{ matrix.shard || 1 }}
+
   mobile-share-sender-e2e:
     # Builds the page that the iOS share extension runs and drives it in the runner's Chrome, as the
     # extension's web view does. It needs no host, display or external service.
     name: Share extension page E2E
     needs: detect
-    if: needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'mobile-share-sender-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1486,13 +1697,19 @@ jobs:
           path: .openbot-build/mobile-stream-reconcile-e2e/report.json
           if-no-files-found: ignore
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['mobile-share-sender-e2e'] }}-${{ matrix.shard || 1 }}
+
   mobile-ota-e2e:
     # Runs the update server of the mobile app on a local bucket and the real publish commands, then
     # asks for updates as a phone does. It needs no device and no external service.
     name: Mobile update server E2E
     needs: detect
-    if: needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'mobile-ota-e2e') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1530,6 +1747,12 @@ jobs:
             .openbot-build/mobile-release-announcement-e2e.json
           if-no-files-found: ignore
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['mobile-ota-e2e'] }}-${{ matrix.shard || 1 }}
+
   mobile-runtime:
     # Says when a pull request makes a new native runtime version of the mobile app. Such a change
     # reaches phones only with a store build, and after it `main` cannot go over the air to the
@@ -1537,8 +1760,8 @@ jobs:
     # refuses such a commit in any case. See apps/mobile/README.md#over-the-air-updates.
     name: Mobile runtime version
     needs: detect
-    if: github.event_name == 'pull_request' && needs.detect.outputs.surfaces == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (github.event_name == 'pull_request' && needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'mobile-runtime') }}
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1577,6 +1800,12 @@ jobs:
         if: steps.inputs.outputs.changed == 'true'
         run: bun scripts/mobile-ota.ts compare-runtime --base-dir "$RUNNER_TEMP/base"
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['mobile-runtime'] }}-${{ matrix.shard || 1 }}
+
   api:
     # `check:api` ends with `api:build:check`, the preview build of the Worker. For a pull request
     # from this repository, this job uploads that build. It has no write token, and its only secret
@@ -1586,9 +1815,13 @@ jobs:
     # that skips this lane, or fails it, keeps the preview of its last commit that built one.
     name: API
     needs: detect
-    if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    if: ${{ (needs.detect.outputs.api == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'api') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && (matrix.shard == 1 && '["openbot-ci-big"]' || '["openbot-ci"]') || '["ubuntu-latest"]') }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3, 4]' || '[0]') }}
     permissions:
       contents: read
     steps:
@@ -1619,10 +1852,33 @@ jobs:
           install: ignore-scripts
 
       - name: Check API
-        run: bun run check:api
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t parts < <(jq -r '.scripts["check:api"]' package.json | sed 's/ *&& */\n/g')
+          mapfile -t scripts < <(printf '%s\n' "${parts[@]}" | sed -n 's/^ *bun run \([^ ]*\) *$/\1/p')
+          [ "${#scripts[@]}" -gt 2 ]
+          [ "${#scripts[@]}" -eq "${#parts[@]}" ]
+          last=$((${#scripts[@]} - 1))
+          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
+          declare -A load=([2]=0 [3]=0 [4]=39)
+          mine=()
+          while read -r cost name; do
+            best=2
+            for shard in 3 4; do
+              if [ "${load[$shard]}" -lt "${load[$best]}" ]; then best=$shard; fi
+            done
+            load[$best]=$((load[$best] + cost))
+            if [ "$best" -eq "$SHARD" ]; then mine+=("$name"); fi
+          done < <(for i in $(seq 1 $((last - 1))); do echo "${weight[${scripts[$i]}]:-10} ${scripts[$i]}"; done | sort -k1,1nr -k2,2)
+          if [ "$SHARD" -eq 1 ]; then mine=("${scripts[0]}" "${scripts[$last]}"); fi
+          if [ "$SHARD" -eq 0 ]; then mine=("${scripts[@]}"); fi
+          for name in "${mine[@]}"; do
+            bun run "$name"
+          done
 
       - name: Upload preview build
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && (matrix.shard == 1 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: cloudflare-preview
@@ -1633,10 +1889,22 @@ jobs:
           retention-days: 3
 
       - name: Run the account Worker cost E2E test
+        if: matrix.shard == 1 || matrix.shard == 0
         run: bun run test:worker-cost
+      - name: Run the revocation latency E2E test
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:revocation-latency
+      - name: Upload the revocation latency report
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: revocation-latency-report
+          path: .openbot-build/revocation-latency-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload the account Worker cost report
-        if: ${{ !cancelled() }}
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: worker-cost-report
@@ -1644,11 +1912,77 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Run the billing D1 split E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:billing-d1-split
+      - name: Upload the billing D1 split report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: billing-d1-split-report
+          path: .openbot-build/billing-d1-split/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the host truth shadow E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        run: bun run test:host-truth-shadow
+      - name: Upload the host truth shadow report
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: host-truth-shadow-report
+          path: .openbot-build/host-truth-shadow/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the billing D1 dual write E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:billing-d1-dual-write
+      - name: Upload the billing D1 dual write report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: billing-d1-dual-write-report
+          path: .openbot-build/billing-d1-dual-write/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the session truth shadow E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:session-truth-shadow
+      - name: Upload the session truth shadow report
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: session-truth-shadow-report
+          path: .openbot-build/session-truth-shadow/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the Live Activity send window E2E test
+        if: ${{ (!cancelled() && needs.detect.outputs.desktop != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:live-activity-send-window
+
+      - name: Upload the Live Activity send window report
+        if: ${{ (!cancelled() && needs.detect.outputs.desktop != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: live-activity-send-window-report-api
+          path: .openbot-build/live-activity-send-window-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['api'] }}-${{ matrix.shard || 1 }}
+
   storybook:
     name: Storybook build
     needs: detect
-    if: needs.detect.outputs.storybook == 'true'
-    runs-on: ubuntu-latest
+    if: ${{ (needs.detect.outputs.storybook == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'storybook') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1665,6 +1999,12 @@ jobs:
           # This output is not published. Skip Solid's per-component docgen analysis.
           OPENBOT_STORYBOOK_CHECK: "true"
 
+      - name: Remember that this job passed
+        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
+        uses: ./.github/actions/ci-pass
+        with:
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['storybook'] }}-${{ matrix.shard || 1 }}
+
   all-checks-pass:
     # A summary of every job. Branch protection requires `Check`, not this job. A lane that
     # `detect` skipped counts as passed; a failed or cancelled job, including `detect` itself,
@@ -1672,7 +2012,7 @@ jobs:
     name: All required checks pass
     if: always()
     needs: [detect, check, browser, tests-desktop, signal-e2e, automation-cli-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, surfaces, mobile-share-sender-e2e, mobile-ota-e2e, api, storybook]
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Fail on a failed or cancelled job
@@ -1889,6 +2229,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: ../../node_modules/.bin/wrangler d1 migrations apply DB --remote --config wrangler.jsonc
+
+      - name: Apply production billing D1 migrations
+        if: steps.order.outputs.deploy == 'true'
+        working-directory: apps/auth-api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: ../../node_modules/.bin/wrangler d1 migrations apply BILLING_DB --remote --config wrangler.jsonc
 
       - name: Deploy public site router
         if: steps.order.outputs.deploy == 'true'

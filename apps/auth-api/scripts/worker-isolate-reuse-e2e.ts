@@ -521,8 +521,8 @@ async function creditCases() {
     valid,
   );
   check(
-    "credits: the account reads use one round trip and no welcome-grant SELECT",
-    valid.counts.accountRoundTrips === 1 &&
+    "credits: the account reads use two round trips (main, then billing server balances) and no welcome-grant SELECT",
+    valid.counts.accountRoundTrips === 2 &&
       valid.counts.primaryWrites === 0 &&
       !valid.queries.some((query) => query.includes("SELECT 1 AS issued FROM credit_grants")),
     valid.counts,
@@ -533,16 +533,16 @@ async function creditCases() {
   const first = record("credits: first visit issues the welcome grant", await creditsRequest());
   check(
     "credits: a first visit issues the welcome grant and shows it in the balance",
-    creditsAre(first, { balance: 65, welcome: 10, servers: SERVER }) && first.counts.primaryWrites === 2,
+    creditsAre(first, { balance: 65, welcome: 10, servers: SERVER }) && first.counts.primaryWrites === 3,
     first,
   );
   const second = record("credits: second visit after the welcome grant", await creditsRequest(first.bookmark));
   check(
-    "credits: the next visit with the returned bookmark writes nothing and uses one account round trip",
+    "credits: the next visit with the returned bookmark writes nothing and uses two account round trips",
     first.bookmark !== null &&
       creditsAre(second, { balance: 65, welcome: 10, servers: SERVER }) &&
       second.counts.primaryWrites === 0 &&
-      second.counts.accountRoundTrips === 1,
+      second.counts.accountRoundTrips === 2,
     second,
   );
   const noBookmark = record("credits: next visit with no bookmark on a stale replica", await creditsRequest());

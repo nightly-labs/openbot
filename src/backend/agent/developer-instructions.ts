@@ -109,6 +109,7 @@ export interface VaultContents {
 }
 
 export interface DeveloperInstructionOptions {
+  folders?: readonly string[];
   passwordVault?: boolean;
   vaultItems?: VaultContents;
   memoryLimit?: number;
@@ -132,6 +133,7 @@ export interface DeveloperInstructionOptions {
   mcpApps?: boolean;
   deferredMcpServers?: readonly string[];
   catalogAsMcpTools?: boolean;
+  openCodeExecute?: boolean;
   toolCatalog?: string;
   instructionsFileName?: AgentInstructionFileName;
   instructionsFile?: PromptInstructionsFile | null;
@@ -358,6 +360,33 @@ export const SESSION_RELOAD_NOTE = [
   "</openbot_session_reload>",
 ].join("\n");
 
+const OPENBOT_STOP_START = "<openbot_stop>";
+
+export type OpenBotStop = "stalled" | "toolLoop" | "compaction" | "capacity" | "quiet" | "agent";
+
+export interface StopNote {
+  readonly text: string;
+}
+
+const OPENBOT_STOP_REASONS: Record<OpenBotStop, string> = {
+  stalled: "your provider sent nothing for a long time",
+  toolLoop: "the same tool call failed again and again",
+  compaction: "the compaction of your context did not end",
+  capacity: "your model was at capacity, so OpenBot moved the work to another model",
+  quiet: "you had called the no-update tool and sent nothing more",
+  agent: "the agent that sent you the request stopped that work",
+};
+
+export function openBotStopNote(stop: OpenBotStop): string {
+  return [
+    OPENBOT_STOP_START,
+    `OpenBot note, not a message from the user. OpenBot stopped a recent turn of yours because ${OPENBOT_STOP_REASONS[stop]}. The user did not stop it.`,
+    "A tool result that says the user interrupted, stopped or declined a call came from this stop, not from the user. Do not tell the user that they stopped or interrupted your work, and do not ask the user for permission to continue because of this stop.",
+    "An action that this stop ended possibly ran in part: check its result before you do it again. This note does not approve a risky action.",
+    "</openbot_stop>",
+  ].join("\n");
+}
+
 export function isTurnContextBlock(text: string): boolean {
   return [
     MEMORY_BLOCK_START,
@@ -369,12 +398,13 @@ export function isTurnContextBlock(text: string): boolean {
     STEER_NOTE_START,
     BACKGROUND_WAKE_START,
     SESSION_RELOAD_START,
+    OPENBOT_STOP_START,
   ].some((start) => text.startsWith(`${start}\n`));
 }
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_steer|openbot_background_wake|openbot_session_reload)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }
@@ -408,7 +438,7 @@ export function developerInstructions(
       description: agent.description.trim(),
     }),
   );
-  const folders = existingAgentFolders(agent);
+  const folders = options.folders ?? existingAgentFolders(agent);
   const excluded = workspaceExcludedFolders(agent);
   const instructionsFileName = options.instructionsFileName ?? "AGENTS.md";
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
@@ -422,10 +452,14 @@ export function developerInstructions(
       agent.provider === "codex"
         ? " In exec, ALL_TOOLS omits openbot, openbot_browser and image_gen tools; call them directly. Open a local image, or one for image_gen to copy, with openbot.read_image: view_image in exec drops a file over 6 MB. image_gen makes GPT Image pictures; use openbot.generate_image only when the user asks for OpenBot credits or names a model of another maker."
         : // OpenCode Code Mode puts only the direct tools under `tools.openbot`. A model that read
-          agent.provider === "opencode"
+          agent.provider === "opencode" || options.openCodeExecute === true
           ? ` In execute, tools.openbot and tools.openbot_browser have only your listed tools; run each other tool as tools.openbot.tool_call({ name: "openbot.create_agent", arguments: {…} }), never as tools.openbot.create_agent or tools.openbot_browser.click. Send execute code as plain JavaScript, never in a \`\`\` fence; when execute fails with "The called value is not a function" at line 1, col 1, remove the fence and send the code again. Call ${ROUTINE_NO_UPDATE_TOOL} in execute as tools.openbot.${ROUTINE_NO_UPDATE_TOOL}({}), never as a separate tool; when OpenCode refuses it with "No tool named", answer only ${ROUTINE_NO_UPDATE_MARKER}.${
               process.platform === "win32"
                 ? " In execute, write Windows paths with forward slashes, such as C:/Users/…: JavaScript drops a single backslash. In shell commands, use only straight quotes and plain hyphens: OpenCode refuses a command with a curly quote or an en or em dash (invalid-structure). Write such a character as $([char]0x2013) inside double quotes, or read the text from a file."
+                : ""
+            }${
+              options.openCodeExecute === true
+                ? " Call OpenCode's own tools, such as websearch and shell, directly, never inside execute."
                 : ""
             }`
           : // Grok CLI 1.0.77 gives MCP tools to the model only through its `search_tool` and
@@ -478,7 +512,7 @@ export function developerInstructions(
             ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Their tools are only in execute, and openbot.tool_search does not find them. When a tool of one is not listed there, find it with search(...) inside execute and call the path that it returns.`
             : // Antigravity 1.5 leaves the tools over its schema budget out of the tool list and of
               agent.provider === "antigravity"
-              ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. Run a missing tool with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}.`
+              ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try.`
               : `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one is not in your tool list, find it with tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.`,
         ]
       : []),
@@ -546,7 +580,7 @@ export function developerInstructions(
     agentComputerUseEnabled(agent) && options.computerUseNotReady
       ? computerUseNotReadyRule(options.serverHost === true)
       : agentComputerUseEnabled(agent)
-        ? `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task outside the embedded browser, never ${agent.provider === "claude" ? "" : "Codex Computer Use, the Sky computer use service, or "}another desktop-control plugin: they show no OpenBot cursor and can fight this one for the pointer.${options.agentCursorDrawn ? " OpenBot draws your cursor at each point that you click, scroll or move_cursor to in another app, also when the driver refuses its own cursor overlay." : ""}${options.computerUseOnWayland ? " On this Wayland desktop, video recording can be unavailable: when start_recording with record_video true answers video_active false and does not ask you to install ffmpeg, call stop_recording and do not try video again; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot record video on this desktop, and offer screenshots instead." : ""}${options.computerUseInputRefused ? " On this desktop, OpenBot cannot send keys or clicks to other apps. Where a window offers an accessibility action, such as set_value on a text field, use it. When typing, a key or a click is refused, do not retry it and do not change its delivery mode; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot type or click in apps on this desktop, and say that you can still read windows and take screenshots." : inputRefusalRules(options.computerUseOnWayland === true, options.computerUseForegroundInput === true)}${process.platform === "win32" ? WINDOWS_MENU_RULE : ""} After each action, read its structuredContent, or its JSON copy at the end of the result text: refused or suspected_noop means that the action did not happen, so do not report it as done; unverifiable means read the window again and report what you saw; a delivery.mode of foreground took the screen from the user. browser_consent_required means that OpenBot cannot use the user's own browser profiles: do not call browser_prepare; say so in one plain sentence and continue in openbot_browser, with request_takeover for a sign-in. Select a window by its title and size, never the first match: most windows are small empty helpers. Pixel coordinates apply only to the main display; on another display, use the element token, or the element_index with the window_id and snapshot_id of the same read. Take the shortest path and do not repeat reads; use query or include_screenshot false when you only need an element. Read ${COMPUTER_USE_GUIDE_URI} before the first GUI action of a conversation.${agent.provider === "pi" || isKeyOnlyProvider(agent.provider) ? ` ${piComputerUseGuideStep()}` : ""}`
+        ? `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task outside the embedded browser, never ${agent.provider === "claude" ? "" : "Codex Computer Use, the Sky computer use service, or "}another desktop-control plugin: they show no OpenBot cursor and can fight this one for the pointer.${options.agentCursorDrawn ? " OpenBot draws your cursor at each point that you click, scroll or move_cursor to in another app, also when the driver refuses its own cursor overlay." : ""}${options.computerUseOnWayland ? " On this Wayland desktop, video recording can be unavailable: when start_recording with record_video true answers video_active false and does not ask you to install ffmpeg, call stop_recording and do not try video again; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot record video on this desktop, and offer screenshots instead." : ""}${options.computerUseInputRefused ? " On this desktop, OpenBot cannot send keys or clicks to other apps. Where a window offers an accessibility action, such as set_value on a text field, use it. When typing, a key or a click is refused, do not retry it and do not change its delivery mode; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot type or click in apps on this desktop, and say that you can still read windows and take screenshots." : inputRefusalRules(options.computerUseOnWayland === true, options.computerUseForegroundInput === true)}${process.platform === "win32" ? WINDOWS_MENU_RULE : ""} After each action, read its structuredContent, or its JSON copy at the end of the result text: refused or suspected_noop means that the action did not happen, so do not report it as done; unverifiable means read the window again and report what you saw; a delivery.mode of foreground took the screen from the user. browser_consent_required means that OpenBot cannot use the user's own browser profiles: do not call browser_prepare; say so in one plain sentence and continue in openbot_browser, with request_takeover for a sign-in. Select a window by its title and size, never the first match: most windows are small empty helpers. Pixel coordinates apply only to the main display; on another display, use the element token, or the element_index with the window_id and snapshot_id of the same read. Take the shortest path and do not repeat reads; use query or include_screenshot false when you only need an element. Read ${COMPUTER_USE_GUIDE_URI} before the first GUI action of a conversation.${agent.provider === "pi" || isKeyOnlyProvider(agent.provider) ? ` ${piComputerUseGuideStep()}` : ""}${agent.provider === "antigravity" && options.deferredMcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) ? ` When a ${COMPUTER_USE_MCP_SERVER_NAME} tool, such as list_windows or click, is not in your tool list, or a call says that it is not enabled, run it with openbot.tool_call, such as {"name":"${COMPUTER_USE_MCP_SERVER_NAME}.list_windows","arguments":{}}; its schema is in <appDataDir>/mcp/${COMPUTER_USE_MCP_SERVER_NAME}/<tool>.json.` : ""}`
         : options.computerUseInOwnChat
           ? "This conversation runs next to your own chat, and only your own chat uses Computer Use. Here, do not control desktop applications outside the embedded browser or use another desktop-control plugin; when the task needs one, say so, so that the user can continue that step in your own chat."
           : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
@@ -575,11 +609,9 @@ function memoryInstructions(
   enabled: boolean,
   options: Pick<DeveloperInstructionOptions, "memoryReview" | "skillRevision">,
 ): string[] {
-  const skills = `Keep reusable procedures in skills, with generic steps and no personal data; confirm before you uninstall a shared skill.${
-    options.skillRevision
-      ? " When the user corrects how you follow one of your local skills (id local-skill-…), or you fix a failed step of one, revise it in the same turn with openbot.revise_skill: change only that step, keep it generic, and tell the user in one sentence. Not for a one-time preference; to undo, publish the revision before."
-      : ""
-  }`;
+  const skills = options.skillRevision
+    ? "Keep reusable procedures in skills, with generic steps and no personal data; confirm before you uninstall a shared skill. When the user corrects how you follow one of your local skills (id local-skill-…), or you fix a failed step of one, revise it in the same turn with openbot.revise_skill: change only that step, keep it generic, and tell the user in one sentence. Not for a one-time preference; to undo, publish the revision before."
+    : "Save skills only if the user asks or agrees; generic steps, no private data; confirm before you uninstall a shared skill.";
   if (!enabled)
     return [
       "The user turned OpenBot memory off for you: you have no OpenBot saved memories, and openbot.search_memories, openbot.remember and openbot.forget_memory do not work. When an MCP app with memory tools is connected, such as Mem0, search it when a past preference, decision, or fact could help and before you ask the user to repeat one, and save durable preferences and facts there. When no memory app is connected and the user asks you to remember something, say that memory is off and that the user can turn on OpenBot memory in your settings or connect a memory app.",

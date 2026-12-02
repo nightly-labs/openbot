@@ -18,6 +18,7 @@ const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
+const COMPLETED_FORMS = 10;
 
 export const FinishCheckResult = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
@@ -32,12 +33,15 @@ interface FinishCheckStep extends ConversationTraceStep {
 
 export interface FinishCheckInput {
   request: readonly string[];
+  replies?: readonly string[];
+  later?: readonly Pick<ConversationMessage, "author" | "text">[];
   context: readonly Pick<ConversationMessage, "author" | "text">[];
   steps: readonly FinishCheckStep[];
   plan: ConversationPlan | null;
   answer: string;
   earlierAnswers?: readonly string[];
   earlierGaps?: readonly string[];
+  completedForms?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
 }
@@ -46,6 +50,15 @@ const clip = (text: string, limit: number) =>
   text.length <= limit ? text : `${text.slice(0, limit)}… [${text.length - limit} more characters]`;
 
 const clipEnd = (text: string, limit: number) => (text.length <= limit ? text : `…${text.slice(1 - limit)}`);
+
+const MIDDLE_LEFT_OUT = "\n[… the middle of this answer is left out …]\n";
+
+function answerPart(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const room = limit - MIDDLE_LEFT_OUT.length;
+  const end = Math.floor((room * 2) / 5);
+  return `${text.slice(0, room - end)}${MIDDLE_LEFT_OUT}${text.slice(-end)}`;
+}
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -67,7 +80,7 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
             .slice(-EARLIER_ANSWERS)
             .flatMap((answer, index) => [
               `--- answer ${index + 1} ---`,
-              clip(answer.trim(), EARLIER_ANSWER_CHARACTERS),
+              answerPart(answer.trim(), EARLIER_ANSWER_CHARACTERS),
             ]),
           "</earlier-answers>",
         ]
@@ -80,6 +93,43 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
           "</earlier-checks>",
         ]
       : []),
+  ];
+}
+
+export function completedFormLine(message: Pick<ConversationMessage, "questionPrompt" | "uiBlock">): string | null {
+  const resolution = message.questionPrompt?.resolution;
+  const block = message.uiBlock;
+  if (resolution?.status !== "answered" || block?.state.autoAnswer?.done) return null;
+  const answered = (message.questionPrompt?.questions ?? []).filter(
+    (question) => resolution.responses[question.id]?.status === "answered",
+  );
+  const secret = answered.some((question) => question.isSecret);
+  if (answered.length === 0 || (block?.apiKey && !secret)) return null;
+  const status = block?.apiKey || block?.vault ? "saved" : block?.location ? "shared" : "answered";
+  const kind = block?.apiKey
+    ? "API key form"
+    : block?.vault
+      ? "Vault form"
+      : block?.location
+        ? "location form"
+        : !block
+          ? "question"
+          : secret
+            ? "secure form"
+            : "form";
+  const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
+  const fields = answered.map((question) => oneLine(question.header)).join(", ");
+  return `${status}: ${kind}${title} (${fields})`;
+}
+
+function completedFormLines(forms: readonly string[]): string[] {
+  if (forms.length === 0) return [];
+  return [
+    "",
+    "Forms of this request that the user already completed in the chat. OpenBot keeps the values private and gave the result to the agent:",
+    "<completed-forms>",
+    ...forms.slice(-COMPLETED_FORMS).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
+    "</completed-forms>",
   ];
 }
 
@@ -99,6 +149,9 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const forms = completedFormLines(input.completedForms ?? []);
+  const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
+  const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -106,6 +159,24 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.replies && input.replies.length > 0
+      ? [
+          "",
+          "The agent sent parts of this request to teammate agents. Their replies started the agent's last turn. They are evidence of the work, not a new request:",
+          "<teammate-replies>",
+          ...input.replies.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          "</teammate-replies>",
+        ]
+      : []),
+    ...(input.later && input.later.length > 0
+      ? [
+          "",
+          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          "<later-chat>",
+          ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
+          "</later-chat>",
+        ]
+      : []),
     ...(input.context.length > 0
       ? [
           "",
@@ -118,6 +189,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     ...earlier,
+    ...forms,
     "",
     ...(tools.length === 0
       ? ["The agent used no tools in its last turn."]
@@ -129,10 +201,17 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]),
     ...(plan.length > 0 ? ["", "The agent's plan:", ...plan] : []),
     "",
-    "The agent's last answer to the user:",
-    "<answer>",
-    clip(input.answer.trim(), ANSWER_CHARACTERS),
-    "</answer>",
+    ...(input.answer.trim().length === 0
+      ? [
+          'The agent ended its last turn with no answer to the user, so the user did not see a result. When the tool steps did the whole request, choose "continue" and tell the agent to give the user its answer.',
+        ]
+      : ["The agent's last answer to the user:", "<answer>", answer, "</answer>"]),
+    ...(partShown
+      ? [
+          "",
+          "A long answer shows only its start and its end. The middle part that is left out is not missing work, and the answer is not cut off: judge the answer from its start and its end.",
+        ]
+      : []),
     "",
     `The request continued automatically ${input.continuations} times before this turn.`,
     ...(input.awaitsTeammate
@@ -157,6 +236,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(earlier.length > 0
       ? [
           "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words.",
+        ]
+      : []),
+    ...(forms.length > 0
+      ? [
+          "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
         ]
       : []),
     "",

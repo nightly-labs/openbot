@@ -952,6 +952,18 @@ desktop and the web client show a waiting row with a timer in the chat or the th
 wakes the agent. A host without the capability never sends it, so the client shows no row. Only a
 Claude agent reports background work. The iPhone app does not show the row.
 
+### Plan steps
+
+`agent-plan-steps-v1` (protocol 10) gives a client the plan step of each agent's running turn (see
+`team-protocol/agent-plan-steps-v1.ts`). It adds `planSteps` beside the frozen keys of the `snapshot`
+of the `runtime-snapshot` event: one entry for each running turn whose plan has 2 or more steps, with
+`botId`, `turnId`, `current` and `total`. `current` is the step in progress, or the first step that is
+not completed. The backend sends a new runtime snapshot when the step of a plan changes. The host adds
+the field only for a connection that advertises the capability, and filters it as the rest of the
+snapshot. The iPhone Live Activity shows "Step N of M" while one agent works. The host's Live Activity
+push and the app's own update read the same value, so the two agree. A host without the capability
+never sends it, so the phone shows no step.
+
 ### Queue window
 
 `queue-window-v1` keeps the queue snapshot of a long-lived agent inside one WebRTC frame. The
@@ -1041,14 +1053,14 @@ the `browser-takeover-requested` event and in `pendingBrowserTakeovers`, only fo
 the desktop app shows the button for a web tab. With the reason, the card asks only for the sign-in
 on this computer and has no "I'm done" button. A sign-in that sets cookies completes the takeover of
 that tab.
-The window also sends by itself (`src/main/browser-sign-in-page.ts`): after a page with a sign-in
-address or a visible password field, a new `HttpOnly` cookie of the site, and then a page of the site
-that is not a sign-in step. For the pages only, the site also includes the other subdomains of the
-same registrable domain (`tldts`, private suffixes kept apart), because some sites sign in on one
-subdomain and then show the page on another (#11219). The cookies and the page storage keep the
-scope above. This is a guess, so after that send the desktop reads the server's tab list. When the
-tab still shows a sign-in step, it opens the window's page in the tab (with `browser-navigation`) and reads the list again. The window closes only when the tab left the sign-in
-steps; otherwise it stays open and waits for the next cookie. Done sends without this check.
+The window does not send by itself. A site can show more steps after it sets its session cookie, for
+example a verification code on a page with no sign-in word in its address, so only Done sends
+(#17404). After a send that set cookies, when the window shows a page of the site that is not a
+sign-in step (`src/main/browser-sign-in-page.ts`) and the server tab still shows a sign-in step, the
+desktop opens the window's page in the tab (with `browser-navigation`). For the pages only, the site
+also includes the other subdomains of the same registrable domain (`tldts`, private suffixes kept
+apart), because some sites sign in on one subdomain and then show the page on another (#11219). The
+cookies and the page storage keep the scope above.
 The desktop discards the window's session after a send that set cookies, on Cancel, and at shutdown.
 A failed send keeps it, so Done can try again. The web client has no menu item: a web page cannot
 read the cookies of another site.
@@ -1058,7 +1070,7 @@ read the cookies of another site.
 Some sites keep the sign-in in the page storage (localStorage), not in a cookie (#8686). `storage` is
 null, or the origin of the window's page and its pairs, at most 1000 pairs and 262,144 characters in
 all. The window reads the page storage in its isolated world when the page is on the tab's host,
-at each check and at Done, and keeps the last copy, so a closed window still sends it. The host sets
+after each page load and at Done, and keeps the last copy, so a closed window still sends it. The host sets
 the cookies as `browser-sign-in` does. It writes the pairs only when the tab shows the same origin,
 keeps the other pairs of that origin, and loads the tab again when it set a cookie or a pair. A
 desktop uses this route when the server advertises the capability, and `browser-sign-in` with
@@ -1225,6 +1237,8 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `host-signal-home-v1` | Read (any member) the Signal servers of the host with the latency that the host measures, and choose (owner or admin) one or automatic. Protocol 10 only | `hostAdmin` |
 | `host-voice-model-v1` | Read the speech recognition model of the host and its downloads, and select, download, stop or remove a model. Owner or admin. Only a server in server mode, a hosted server or a server on a computer advertises it: the desktop app of a person keeps the model in its own Settings > Voice. Protocol 10 only | `hostAdmin` |
 | `host-turn-limits-v1` | Read and set the turns at the same time on the host (1 to 128, unlimited, or automatic) and the default task limit of an agent (1 to 64). Owner or admin. Protocol 9 only | `hostAdmin` |
+| `host-agent-limit-v1` | Read and set the most agents on the host (1 to 500, or the default 100). Owner or admin. Protocol 10 | `hostAdmin` |
+| `large-agent-lists-v1` | The client decodes agent lists of up to 500 agents. Above 100 agents, the host refuses a client without it. Protocol 10 | none |
 | `host-personality-v1` | Read (any member) and set (owner or admin) the response style of the agents | `hostAdmin` |
 | `host-key-rotation-v1` | Change the host's key. Owner only: an admin gets 403 | none: only the mobile app sends it |
 | `host-restart-v1` | Restart a self-hosted or hosted server now. Owner or admin. Only a host in server mode or a hosted server advertises it. Protocol 9 only | `hostAdmin` |
@@ -1347,6 +1361,22 @@ the memory of a server, no limit on a desktop computer. `automaticTurnLimit` giv
 value can be above it; low memory still holds a new turn. `agentTaskLimit` is the task limit of an
 agent with no limit of its own; `null` is `defaultAgentTaskLimit` (4). A save starts the turns that a
 higher limit lets start. `openbot status` shows the limit that runs.
+
+`host-agent-limit-v1` reads and sets the most agents on the host (`openbot-host-agent-limit-v1.json`,
+Server Settings › Agent defaults › Agents on this server). `limit` is 1 to 500; `null` is `defaultLimit`
+(100). `agentCount` is the number of agents now. A create, a duplicate, an import, a Hermes import and a
+transfer above the limit fail with "A host can have up to {limit} agents." (409 on the Team API) or
+"A server can have at most {limit} agents.". A lower limit does not remove agents; it only stops new ones.
+
+Releases before `large-agent-lists-v1` decode at most 100 agents in a list. While the host has more than
+100 agents, it answers each request of a client without `large-agent-lists-v1` (after the protocol gate)
+with 426 `client_update_required`, and closes its event socket with 1008: at the capability
+declaration, or at the next event for a socket that was open before. `/v1/compatibility`, an attachment
+upload (`POST /v1/attachments`), an attachment delete and a message to an agent stay open: their answers
+have no agent list, and the mobile share extension (protocol 9) uses only these. The
+desktop shows its compatibility screen; the web client, mobile and the browser extension show the error
+text. The developer decided on 2026-11-30 to refuse these clients only on a host with more than 100
+agents; a host with 100 or fewer agents serves them as before.
 
 `host-personality-v1` reads and sets how the agents of a server talk while they work
 (`openbot-server-personality-v1.json`, Server settings → Personality). `natural`, the default, tells

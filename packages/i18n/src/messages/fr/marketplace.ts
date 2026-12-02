@@ -150,6 +150,7 @@ export const messages = {
     "Répondez à un post sur X et mentionnez @openbot_. La réponse vous attend dans la discussion X.",
   "marketplace.app.onePasswordCategory": "Gestion des identifiants et des connexions",
   "marketplace.app.yourApps": "Vos apps",
+  "marketplace.app.off": "Désactivée",
   "marketplace.app.addCustom": "Ajout personnalisé",
   "marketplace.app.server": "Serveur",
   "marketplace.app.command": "Commande",
@@ -508,7 +509,7 @@ export const messages = {
     "Publiez un résumé de cette pull request dans le canal de notre équipe.",
   "marketplace.plugin.composio.prompt.apps": "Quelles apps et actions pouvez-vous utiliser via Composio ?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Vous la trouverez dans votre compte Composio, sous Settings > Sessions & API Key.",
+    "Utilisez la clé Composio Connect qui commence par ck_. Vous la trouverez dans votre compte Composio, sous Settings > Sessions & API Key. Une clé de projet qui commence par ak_ ne fonctionne pas ici, car elle a besoin de sa propre adresse de session.",
   "marketplace.plugin.neon.tagline": "Projets, branches et migrations Postgres",
   "marketplace.plugin.neon.description":
     "Neon permet aux agents de lister les projets et les branches, d’exécuter du SQL, de lire les schémas des tables, de tester des changements de schéma sur une branche temporaire, de trouver les requêtes lentes et de chercher dans la documentation Neon. Chaque utilisateur se connecte à son propre compte Neon dans le navigateur et peut choisir un accès en lecture seule lors de l’autorisation. Avec un accès complet, les agents peuvent exécuter du SQL qui modifie ou supprime des données, et créer, réinitialiser ou supprimer des branches, des bases de données et des projets. Neon recommande son serveur MCP pour le développement et les tests, pas pour les bases de données de production.",

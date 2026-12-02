@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "Voltooi de stap op {host}",
   "prompt.browser.cancelled": "Geannuleerd",
   "prompt.browser.reload":
-    "OpenBot kon het wachtwoord of de code niet helemaal invullen. Controleer de pagina en vul in wat ontbreekt. Rond het inloggen af en laad daarna de browserpagina opnieuw voordat je “Ik ben klaar” kiest. De pagina kan pas weer worden geïnspecteerd nadat ze opnieuw is geladen.",
+    "OpenBot kon het wachtwoord of de code niet helemaal invullen. De velden kunnen weer leeg zijn. Vul alle waarden opnieuw in en rond elke controle op de pagina af. Rond het inloggen af en laad daarna de browserpagina opnieuw voordat je “Ik ben klaar” kiest. De pagina kan pas weer worden geïnspecteerd nadat ze opnieuw is geladen.",
   "prompt.browser.continuing": "{name} gaat verder.",
   "prompt.browser.cancelledBody": "De browserstap is geannuleerd.",
   "prompt.browser.pendingBody":
@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Input vereist. {question}",
   "prompt.mediaApproval.imageTitle": "Afbeelding maken",
   "prompt.mediaApproval.videoTitle": "Video maken",
+  "prompt.mediaApproval.allowed": "Toegestaan",
+  "prompt.mediaApproval.denied": "Geweigerd",
   "prompt.mediaApproval.imageModel": "Afbeeldingsmodel",
   "prompt.mediaApproval.videoModel": "Videomodel",
   "prompt.mediaApproval.duration": "Duur",

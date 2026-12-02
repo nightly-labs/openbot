@@ -140,6 +140,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "在 X 上回复帖子并提及 @openbot_。回答会在 X 聊天中等你。",
   "marketplace.app.onePasswordCategory": "登录与凭据管理",
   "marketplace.app.yourApps": "你的应用",
+  "marketplace.app.off": "已关闭",
   "marketplace.app.addCustom": "添加自定义项",
   "marketplace.app.server": "服务器",
   "marketplace.app.command": "命令",
@@ -426,7 +427,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "把这个拉取请求的摘要发到我们的团队频道。",
   "marketplace.plugin.composio.prompt.apps": "通过 Composio 你能使用哪些应用和操作？",
 
-  "marketplace.plugin.composio.hint.apiKey": "可在你的 Composio 账号的 Settings > Sessions & API Key 中找到。",
+  "marketplace.plugin.composio.hint.apiKey":
+    "请使用以 ck_ 开头的 Composio Connect 密钥。可在你的 Composio 账号的 Settings > Sessions & API Key 中找到。以 ak_ 开头的项目密钥需要自己的会话地址，因此无法在这里使用。",
   "marketplace.plugin.neon.tagline": "Postgres 项目、分支与迁移",
   "marketplace.plugin.neon.description":
     "Neon 让助手列出项目和分支、运行 SQL、读取表结构、在临时分支上测试结构变更、查找慢查询，并搜索 Neon 文档。每位用户通过浏览器登录自己的 Neon 账号，并可在授权时选择只读访问。在完全访问模式下，助手可以运行修改或删除数据的 SQL，并创建、重置或删除分支、数据库和项目。Neon 建议将其 MCP 服务器用于开发和测试，而不是生产数据库。",

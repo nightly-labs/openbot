@@ -73,6 +73,9 @@ serveFakeAcpAgent(
       if (silentNew && count > 1) return;
       peer.reply(request, setup(`s-${process.pid}-${count}`));
     },
+    "session/close": (request, peer) => {
+      if (!silentNew) peer.reply(request, {});
+    },
     "session/load": restore,
     "session/resume": restore,
     "session/set_config_option": (request, peer) =>
