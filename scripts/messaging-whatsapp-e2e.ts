@@ -1788,6 +1788,15 @@ try {
           .some((entry) => entry.id === ownerReply.key.id),
         "The owner's message to an allowed contact was not saved.",
       );
+      const contactHistory = await readHistory(agents, { place: `${LID_FRIEND}@s.whatsapp.net` });
+      assert.ok(
+        contactHistory.messages.some((entry) => entry.text === "On my way, 10 minutes"),
+        "messaging_history did not return the owner's message to an allowed contact.",
+      );
+      assert.ok(
+        contactHistory.note.includes("90 days") && !contactHistory.note.includes("from their phone"),
+        `WhatsApp history note still says phone messages are not saved: ${contactHistory.note}`,
+      );
       assert.equal(
         agents.messaging.history.recent(id, unknownJid, null, 200).length,
         0,
