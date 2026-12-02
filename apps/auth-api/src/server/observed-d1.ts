@@ -5,7 +5,7 @@ import {
   d1RequestTarget,
 } from "./d1-request-session";
 
-type D1FailureClass = "overloaded" | "constraint" | "network" | "other";
+type D1FailureClass = "overloaded" | "constraint" | "schema" | "network" | "other";
 
 type D1RetryOutcome = "none" | "succeeded" | "failed";
 
@@ -18,6 +18,8 @@ const READ_ONLY_SQL = /^\s*(SELECT|WITH)\b/i;
 const WRITE_KEYWORD = /\b(INSERT|UPDATE|DELETE|REPLACE|UPSERT)\b/i;
 
 type DatabaseReads = "request" | "replica" | "primary";
+
+export type D1ReadSampler = (sql: string, values: readonly unknown[]) => void;
 
 const observedDatabases = new WeakMap<D1Database, D1Database>();
 const replicaDatabases = new WeakMap<D1Database, D1Database>();
@@ -33,10 +35,11 @@ function rememberUnrecovered(failure: D1FailureClass): void {
   if (failure === "overloaded") unrecoveredOverloadAt = Date.now();
 }
 
-function d1FailureClass(error: unknown): D1FailureClass {
+export function d1FailureClass(error: unknown): D1FailureClass {
   const message = error instanceof Error ? error.message : String(error);
   if (/overloaded/i.test(message)) return "overloaded";
   if (/constraint failed/i.test(message)) return "constraint";
+  if (/no such (table|column)/i.test(message)) return "schema";
   if (/network connection lost|connection reset|internal error|timed? ?out/i.test(message)) return "network";
   return "other";
 }
@@ -83,18 +86,24 @@ class ObservedStatement implements D1PreparedStatement {
   constructor(
     readonly source: D1PreparedStatement,
     readonly sql: string,
+    readonly sampler?: D1ReadSampler,
+    readonly values: readonly unknown[] = [],
   ) {
     this.#readOnly = isReadOnly(sql);
   }
 
   bind(...values: unknown[]): D1PreparedStatement {
-    return new ObservedStatement(this.source.bind(...values), this.sql);
+    return new ObservedStatement(this.source.bind(...values), this.sql, this.sampler, values);
+  }
+
+  async #read<T>(operation: D1Operation, call: () => Promise<T>): Promise<T> {
+    const result = await observedCall(operation, this.#readOnly, call);
+    if (this.sampler && this.#readOnly) this.sampler(this.sql, this.values);
+    return result;
   }
 
   first<T>(column?: string): Promise<T | null> {
-    return observedCall("first", this.#readOnly, () =>
-      column === undefined ? this.source.first<T>() : this.source.first<T>(column),
-    );
+    return this.#read("first", () => (column === undefined ? this.source.first<T>() : this.source.first<T>(column)));
   }
 
   run<T>(): Promise<D1Result<T>> {
@@ -102,16 +111,16 @@ class ObservedStatement implements D1PreparedStatement {
   }
 
   all<T>(): Promise<D1Result<T>> {
-    return observedCall("all", this.#readOnly, () => this.source.all<T>());
+    return this.#read("all", () => this.source.all<T>());
   }
 
   raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
   raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
   raw<T = unknown[]>(options?: { columnNames?: boolean }): Promise<[string[], ...T[]] | T[]> {
     if (options?.columnNames) {
-      return observedCall("raw", this.#readOnly, () => this.source.raw<T>({ columnNames: true }));
+      return this.#read("raw", () => this.source.raw<T>({ columnNames: true }));
     }
-    return observedCall("raw", this.#readOnly, () => this.source.raw<T>());
+    return this.#read("raw", () => this.source.raw<T>());
   }
 }
 
@@ -146,6 +155,7 @@ class ObservedDatabase implements D1Database {
   constructor(
     readonly source: D1Database,
     readonly reads: DatabaseReads,
+    readonly sampler?: D1ReadSampler,
   ) {}
 
   #target(): D1Database | D1DatabaseSession {
@@ -157,7 +167,7 @@ class ObservedDatabase implements D1Database {
   }
 
   prepare(query: string): D1PreparedStatement {
-    return new ObservedStatement(this.#target().prepare(query), query);
+    return new ObservedStatement(this.#target().prepare(query), query, this.sampler);
   }
 
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
@@ -193,6 +203,10 @@ function observedWith(database: D1Database, reads: DatabaseReads, known: WeakMap
   const observed = new ObservedDatabase(source, reads);
   known.set(source, observed);
   return observed;
+}
+
+export function sampledD1(database: D1Database, sampler: D1ReadSampler): D1Database {
+  return new ObservedDatabase(database instanceof ObservedDatabase ? database.source : database, "request", sampler);
 }
 
 export function replicaD1(database: D1Database): D1Database {
