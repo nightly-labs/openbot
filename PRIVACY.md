@@ -714,10 +714,12 @@ plan is cancelled with a refund. Backblaze deletes each archive by itself 16 day
 made. The account service keeps the other values of the archive with the server record.
 
 When the plan of a server on a virtual server changes to a plan that needs a larger virtual server,
-an operator moves the server through the same kind of archive. The old virtual server stops OpenBot,
+OpenBot moves the server through the same kind of archive, when no one uses it or when you
+select "Move now". The old virtual server stops OpenBot,
 encrypts and sends the archive to Backblaze B2 in the same way, and is then erased. A virtual server of
 the new plan gets the data back from the archive, and the archive is deleted within a day after that.
-The account service keeps the time when the move started until the move ends.
+The account service keeps the time when you asked for the move and the time when the move started,
+until the move starts and ends.
 
 ## Central data retention
 
