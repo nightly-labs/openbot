@@ -215,7 +215,14 @@ function isClaudeContextOverflow(provider: AgentProvider, message: string): bool
 }
 
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
-  return (provider === "pi" || isKeyOnlyProvider(provider)) && classifyFailure(message) === "context_too_long";
+  return (
+    (provider === "pi" || isKeyOnlyProvider(provider)) &&
+    (classifyFailure(message) === "context_too_long" || isUnreadRequestBody(message))
+  );
+}
+
+function isUnreadRequestBody(message: string): boolean {
+  return /\bfailed to read request body\b/iu.test(message) && /\b400\b/u.test(message);
 }
 
 const SMALL_CONTEXT_WINDOW = 64_000;
