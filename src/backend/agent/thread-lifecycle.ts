@@ -237,6 +237,7 @@ export class ThreadLifecycle {
   readonly #archiveRetries: CodexArchiveRetries;
   readonly #pendingRuntimeRefreshes = new Set<string>();
   readonly #mcpRuntimeRefreshes = new Set<string>();
+  readonly #threadRuntimeRefreshes = new Map<string, number>();
   readonly #pendingStarts = new Map<string, number>();
   readonly #pendingMainStarts = new Map<string, number>();
   readonly #idleReleases = new Map<string, Deferred.Deferred<void>>();
@@ -287,6 +288,22 @@ export class ThreadLifecycle {
 
   runtimeRefreshPending(agentId: string): boolean {
     return this.#pendingRuntimeRefreshes.has(agentId);
+  }
+
+  threadRuntimeMarks(): Map<string, number> {
+    return new Map(
+      this.#store
+        .list()
+        .flatMap((agent) => this.#store.database.activeProviderSessionThreads(agent.id))
+        .map((threadId) => [threadId, this.#threadRuntimeRefreshes.get(threadId) ?? 0]),
+    );
+  }
+
+  threadRuntimeUnchanged(threadId: string, mark: number): boolean {
+    return (
+      (this.#threadRuntimeRefreshes.get(threadId) ?? 0) === mark &&
+      this.#store.database.listProviderSessions(threadId).some((session) => session.state === "active")
+    );
   }
 
   readonly refreshAgentRuntime = Effect.fn("ThreadLifecycle.refreshAgentRuntime")(function* (
@@ -1626,6 +1643,7 @@ export class ThreadLifecycle {
     threadId: string,
     reloadProvider: AgentProvider | null = null,
   ) {
+    this.#threadRuntimeRefreshes.set(threadId, (this.#threadRuntimeRefreshes.get(threadId) ?? 0) + 1);
     const sessions = this.#store.database.listProviderSessions(threadId).filter((one) => one.state === "active");
     if (reloadProvider && sessions.length > 0 && sessions.every((one) => one.provider === reloadProvider)) {
       for (const session of sessions) {

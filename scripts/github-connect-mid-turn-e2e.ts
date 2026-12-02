@@ -20,6 +20,7 @@ const PROVIDER = "pi";
 const MODEL = "probe/fake-coder";
 const MID_TURN = "MID-TURN-CONNECT";
 const NEXT_TURN = "NEXT-TURN-AFTER-CONNECT";
+const OTHER_REFRESH = "OTHER-REFRESH-MID-TURN";
 const root = await mkdtemp(join(tmpdir(), "openbot-github-mid-turn-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -120,6 +121,7 @@ const mcpServer = createServer((request: IncomingMessage, response: ServerRespon
 
 let githubConnected = false;
 let connectDuringTurn: (() => Promise<void>) | null = null;
+let refreshDuringTurn: (() => Promise<void>) | null = null;
 
 function streamChunk(delta: StreamDelta, finish: string | null): string {
   const value = {
@@ -132,7 +134,8 @@ function streamChunk(delta: StreamDelta, finish: string | null): string {
   return `data: ${JSON.stringify(value)}${NL}${NL}`;
 }
 
-function turnOf(userText: string): typeof MID_TURN | typeof NEXT_TURN | null {
+function turnOf(userText: string): typeof MID_TURN | typeof NEXT_TURN | typeof OTHER_REFRESH | null {
+  if (userText.includes(OTHER_REFRESH)) return OTHER_REFRESH;
   if (userText.includes(NEXT_TURN)) return NEXT_TURN;
   if (userText.includes(MID_TURN)) return MID_TURN;
   return null;
@@ -170,6 +173,11 @@ const modelServer = createServer((request: IncomingMessage, response: ServerResp
       const connect = connectDuringTurn;
       connectDuringTurn = null;
       await connect();
+    }
+    if (turnName === OTHER_REFRESH && calls.length === 0 && refreshDuringTurn) {
+      const refresh = refreshDuringTurn;
+      refreshDuringTurn = null;
+      await refresh();
     }
     const turn: TurnRecord = { suggestion: null, toolSearch: null, ghConfigDirectory: null };
     for (const [index, called] of calls.entries()) recordToolResult(turn, called, results[index] ?? "");
@@ -401,10 +409,13 @@ try {
   };
   await send(`${MID_TURN} push my repository to GitHub`);
   await send(`${NEXT_TURN} push my repository to GitHub`);
+  refreshDuringTurn = () => runCauseEffect(agents.refreshAllAgentRuntimes("now"));
+  await send(`${OTHER_REFRESH} push my repository to GitHub`);
 
   const mid = report.turns[MID_TURN];
   const next = report.turns[NEXT_TURN];
-  assert.ok(mid && next, "Both turns reached the fake model.");
+  const other = report.turns[OTHER_REFRESH];
+  assert.ok(mid && next && other, "All turns reached the fake model.");
   assert.equal(mid.suggestion?.status, "connected_next_turn", "The mid-turn answer says that GitHub comes next turn.");
   assert.match(mid.suggestion?.next ?? "", /send the request again/u, "The mid-turn answer asks for a new message.");
   assert.doesNotMatch(mid.toolSearch ?? "", /create_repository/u, "The mid-turn session has no GitHub tools.");
@@ -412,6 +423,7 @@ try {
   assert.equal(next.suggestion?.status, "connected", "The next turn gets the usual connected answer.");
   assert.match(next.toolSearch ?? "", /create_repository/u, "The next turn finds the GitHub tools.");
   assert.equal(next.ghConfigDirectory, ghConfigDirectory, "The next turn has the GitHub sign-in.");
+  assert.equal(other.suggestion?.status, "connected", "A refresh for another reason keeps the usual connected answer.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
