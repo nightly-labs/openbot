@@ -121,6 +121,16 @@ export interface EmailSettings {
 
 export const DEFAULT_EMAIL_SETTINGS: EmailSettings = { enabled: false };
 
+export interface EmailFolderPlace {
+  accountId: string;
+  path: string;
+}
+
+export interface EmailOrder {
+  tags: string[];
+  folders: EmailFolderPlace[];
+}
+
 export interface EmailSyncStatus {
   accountId: string;
   loaded: number;
@@ -133,6 +143,7 @@ export interface EmailOverview {
   folders: EmailFolder[];
   tags: EmailTag[];
   rules: EmailRule[];
+  order?: EmailOrder;
   sync?: EmailSyncStatus[];
 }
 
@@ -267,6 +278,8 @@ export type EmailChange =
   | { kind: "tag-create"; name: string; hue: number }
   | { kind: "tag-update"; tagId: string; name?: string; hue?: number }
   | { kind: "tag-delete"; tagId: string }
+  | { kind: "tag-order"; tagIds: string[] }
+  | { kind: "folder-order"; accountId: string; paths: string[] }
   | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null };
 
 export type EmailChangeKind = EmailChange["kind"];
@@ -457,6 +470,28 @@ export function isEmailSettings(value: unknown): value is EmailSettings {
   return isDynamicRecord(value) && hasOnly(value, ["enabled"]) && isBoolean(value.enabled);
 }
 
+function isFolderPaths(value: unknown): value is string[] {
+  return isListOf(value, EMAIL_LIMITS.folders, isFolderPath) && new Set(value).size === value.length;
+}
+
+export function isEmailFolderPlace(value: unknown): value is EmailFolderPlace {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "path"]) &&
+    isIdentifier(value.accountId) &&
+    isFolderPath(value.path)
+  );
+}
+
+export function isEmailOrder(value: unknown): value is EmailOrder {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["tags", "folders"]) &&
+    isTagIds(value.tags) &&
+    isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolderPlace)
+  );
+}
+
 export function isEmailSyncStatus(value: unknown): value is EmailSyncStatus {
   return (
     isDynamicRecord(value) &&
@@ -480,6 +515,7 @@ export function isEmailOverview(value: unknown): value is EmailOverview {
     isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolder) &&
     isListOf(value.tags, EMAIL_LIMITS.tags, isEmailTag) &&
     isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule) &&
+    isOptional(value.order, isEmailOrder) &&
     isOptional(value.sync, isEmailSyncStatusList)
   );
 }
@@ -680,6 +716,8 @@ const CHANGE_KEYS: Record<EmailChangeKind, readonly string[]> = {
   "tag-create": ["name", "hue"],
   "tag-update": ["tagId", "name", "hue"],
   "tag-delete": ["tagId"],
+  "tag-order": ["tagIds"],
+  "folder-order": ["accountId", "paths"],
   "rule-set": ["accountId", "address", "folderPath"],
 };
 
@@ -697,6 +735,8 @@ const CHANGE_KINDS: readonly EmailChangeKind[] = [
   "tag-create",
   "tag-update",
   "tag-delete",
+  "tag-order",
+  "folder-order",
   "rule-set",
 ];
 
@@ -741,6 +781,10 @@ function isChangeBody(value: DynamicRecord, kind: EmailChangeKind): boolean {
       );
     case "tag-delete":
       return isIdentifier(value.tagId);
+    case "tag-order":
+      return isTagIds(value.tagIds);
+    case "folder-order":
+      return isIdentifier(value.accountId) && isFolderPaths(value.paths);
     case "rule-set":
       return (
         isIdentifier(value.accountId) && isEmailAddress(value.address) && isNullable(value.folderPath, isFolderPath)
