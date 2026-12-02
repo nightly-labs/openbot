@@ -139,6 +139,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "في انتظار الدفع",
   "mobile.server.hosted.state.setup": "جارٍ الإعداد",
   "mobile.server.hosted.state.restoring": "جارٍ استعادة البيانات",
+  "mobile.server.hosted.state.moving": "جارٍ النقل",
   "mobile.server.hosted.state.starting": "جارٍ التشغيل",
   "mobile.server.hosted.state.running": "قيد التشغيل",
   "mobile.server.hosted.state.stopped": "متوقف",

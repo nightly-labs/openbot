@@ -9,6 +9,7 @@ import {
   PARAKEET_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_FILES,
   SUPERTONIC_MODEL_FILES,
+  WHISPER_TURBO_MODEL_FILES,
 } from "@openbot/contracts/speech-models";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -79,32 +80,6 @@ const BARK_PLUS_MODEL_FILES: readonly VoiceModelFile[] = [
   },
 ];
 
-const WHISPER_TURBO_MODEL_REVISION = "2ca6ff69fc878651b770880507669577ac41c2ff";
-const WHISPER_TURBO_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/${WHISPER_TURBO_MODEL_REVISION}`;
-
-export const WHISPER_TURBO_MODEL_DIRECTORY = "whisper-turbo-int8";
-
-const WHISPER_TURBO_MODEL_FILES: readonly VoiceModelFile[] = [
-  {
-    name: "turbo-encoder.int8.onnx",
-    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-encoder.int8.onnx`,
-    bytes: 674_716_297,
-    sha256: "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
-  },
-  {
-    name: "turbo-decoder.onnx",
-    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-decoder.onnx`,
-    bytes: 636_209_532,
-    sha256: "b24db5d90fa230c5eaa6b823d74862ced9e0d1dc3e01ec46601968e8db0e09ec",
-  },
-  {
-    name: "turbo-tokens.txt",
-    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-tokens.txt`,
-    bytes: 816_730,
-    sha256: "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
-  },
-];
-
 const COHERE_TRANSCRIBE_MODEL_REVISION = "156a470cf08eefe706a0004f3c52d9ee567ca7a0";
 const COHERE_TRANSCRIBE_MODEL_BASE_URL = `https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/${COHERE_TRANSCRIBE_MODEL_REVISION}`;
 
@@ -144,6 +119,7 @@ export {
   PARAKEET_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
   SUPERTONIC_MODEL_DIRECTORY,
+  WHISPER_TURBO_MODEL_DIRECTORY,
 } from "@openbot/contracts/speech-models";
 
 const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = {

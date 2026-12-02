@@ -6,4 +6,17 @@ export const messages = {
   "extension.browser.shareTabs": "Browsertabbladen delen",
   "extension.browser.shareTabsDescription":
     "Laat agents titels en pagina-adressen van geopende tabbladen zonder queryparameters zien, en vraag eerst voordat een tabblad wordt gebruikt.",
+  "extension.signIn.withApp": "Naar mijn OpenBot-apps sturen",
+  "extension.signIn.appDescription": "We sturen een inlogverzoek naar OpenBot op je computer en je telefoon.",
+  "extension.signIn.email": "E-mail",
+  "extension.signIn.approveTitle": "Keur goed op je apparaat",
+  "extension.signIn.approveBody": "Open OpenBot op een van je apparaten en kies dit nummer.",
+  "extension.signIn.number": "Nummer {value}",
+  "extension.signIn.deniedTitle": "Verzoek geweigerd",
+  "extension.signIn.deniedBody": "Iemand heeft het geweigerd in de OpenBot-app. Niemand is ingelogd.",
+  "extension.signIn.blockedTitle": "Verkeerd nummer",
+  "extension.signIn.blockedBody": "Iemand koos een ander nummer in de OpenBot-app. Niemand is ingelogd.",
+  "extension.signIn.expiredTitle": "Verzoek verlopen",
+  "extension.signIn.expiredBody": "Niemand antwoordde binnen 5 minuten. Niemand is ingelogd.",
+  "extension.signIn.rateLimited": "Te veel inlogverzoeken. Probeer het over {minutes} min. opnieuw.",
 } as const satisfies PartialTranslation<typeof source>;

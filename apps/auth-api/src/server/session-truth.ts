@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { type Duration, Effect, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { primaryD1 } from "./observed-d1";
 import {
@@ -45,9 +45,16 @@ export interface SessionTruth {
   }) => void;
 }
 
-class SessionTruthError extends Schema.TaggedError<SessionTruthError>()("SessionTruthError", {}) {}
+const SessionTruthFailure = Schema.Literals(["d1", "object", "timeout"]);
+type SessionTruthFailure = typeof SessionTruthFailure.Type;
+
+class SessionTruthError extends Schema.TaggedError<SessionTruthError>()("SessionTruthError", {
+  reason: SessionTruthFailure,
+}) {}
 
 const SESSION_TRUTH_CALL_LIMIT = "2 seconds";
+const SESSION_TRUTH_CRON_CALL_LIMIT = "5 seconds";
+const SESSION_TRUTH_SLOW_CALL_MS = 2_000;
 const SESSION_TRUTH_CONCURRENCY = 6;
 const SESSION_TRUTH_DIRECT_SYNC_LIMIT = 300;
 const SESSION_TRUTH_AUTH_LIMIT = 500;
@@ -74,6 +81,7 @@ FROM watch_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`;
 const OUTBOX_ENQUEUE_SQL = `INSERT INTO session_truth_outbox(user_id, attempts, next_attempt_at, created_at)
 VALUES (?, 0, ?, ?)
 ON CONFLICT(user_id) DO UPDATE SET
+  attempts = 0,
   next_attempt_at = MIN(session_truth_outbox.next_attempt_at, excluded.next_attempt_at),
   created_at = excluded.created_at`;
 const OUTBOX_DUE_SQL = `SELECT user_id, attempts FROM session_truth_outbox
@@ -159,15 +167,32 @@ function truthNamespace(bindings: SessionTruthBindings): DurableObjectNamespace<
   return sessionTruthMode(bindings) !== "off" && bindings.ACCOUNT_LIVE ? bindings.ACCOUNT_LIVE : null;
 }
 
-function truthCall<A>(operation: () => Promise<A>): Effect.Effect<A, SessionTruthError> {
-  return Effect.tryPromise({ try: operation, catch: () => new SessionTruthError({}) });
+function truthCall<A>(
+  operation: () => Promise<A>,
+  reason: SessionTruthFailure = "d1",
+): Effect.Effect<A, SessionTruthError> {
+  return Effect.tryPromise({ try: operation, catch: () => new SessionTruthError({ reason }) });
 }
 
-function objectCall<A>(operation: () => Promise<A>): Effect.Effect<A, SessionTruthError> {
-  return truthCall(operation).pipe(
-    Effect.timeout(SESSION_TRUTH_CALL_LIMIT),
-    Effect.mapError(() => new SessionTruthError({})),
+function objectCall<A>(
+  operation: () => Promise<A>,
+  limit: Duration.Input = SESSION_TRUTH_CALL_LIMIT,
+): Effect.Effect<A, SessionTruthError> {
+  return truthCall(operation, "object").pipe(
+    Effect.timeoutOrElse({
+      duration: limit,
+      orElse: () => Effect.fail(new SessionTruthError({ reason: "timeout" })),
+    }),
   );
+}
+
+function failureCounts(kind: string, reasons: readonly SessionTruthFailure[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const reason of reasons) {
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    counts.set(`${kind}.${reason}`, (counts.get(`${kind}.${reason}`) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function truthObject(namespace: DurableObjectNamespace<AccountLive>, userId: string) {
@@ -245,9 +270,10 @@ const syncUser = Effect.fn("SessionTruth.syncUser")(function* (
   database: D1Database,
   namespace: DurableObjectNamespace<AccountLive>,
   userId: string,
+  limit: Duration.Input,
 ) {
   const snapshot = yield* readSnapshot(database, userId);
-  yield* objectCall(() => truthObject(namespace, userId).sessionTruthSync(snapshot));
+  yield* objectCall(() => truthObject(namespace, userId).sessionTruthSync(snapshot), limit);
   return snapshot.readAt;
 });
 
@@ -292,6 +318,7 @@ function enqueueUsers(database: D1Database, userIds: readonly string[], now: num
 export const syncSessionTruthUsers = Effect.fn("SessionTruth.syncUsers")(function* (
   bindings: SessionTruthBindings,
   userIds: readonly (string | null | undefined)[],
+  limit: Duration.Input = SESSION_TRUTH_CALL_LIMIT,
 ) {
   const namespace = truthNamespace(bindings);
   const users = uniqueUsers(userIds);
@@ -300,16 +327,27 @@ export const syncSessionTruthUsers = Effect.fn("SessionTruth.syncUsers")(functio
   const results = yield* Effect.forEach(
     direct,
     (userId) =>
-      syncUser(bindings.DB, namespace, userId).pipe(
+      syncUser(bindings.DB, namespace, userId, limit).pipe(
         Effect.as(null),
-        Effect.catch(() => Effect.succeed(userId)),
+        Effect.catch((error) => Effect.succeed({ userId, reason: error.reason })),
       ),
     { concurrency: SESSION_TRUTH_CONCURRENCY },
   );
-  const failed = results.filter((userId): userId is string => userId !== null);
+  const failed = results.filter((result) => result !== null);
   const now = Date.now();
-  if (failed.length > 0) yield* countNow(bindings.DB, now, "sync.failed", failed.length);
-  yield* enqueueUsers(bindings.DB, [...failed, ...users.slice(SESSION_TRUTH_DIRECT_SYNC_LIMIT)], now);
+  yield* addCounts(
+    bindings.DB,
+    now,
+    failureCounts(
+      "sync.failed",
+      failed.map((result) => result.reason),
+    ),
+  );
+  yield* enqueueUsers(
+    bindings.DB,
+    [...failed.map((result) => result.userId), ...users.slice(SESSION_TRUTH_DIRECT_SYNC_LIMIT)],
+    now,
+  );
 });
 
 const settlingIds = Effect.fn("SessionTruth.settlingIds")(function* (
@@ -354,15 +392,20 @@ const compareWith = Effect.fn("SessionTruth.compare")(function* (
   now: number,
 ) {
   const settling = yield* settlingIds(bindings.DB, userId, now);
+  const started = Date.now();
   const result = yield* objectCall(
     async (): Promise<SessionTruthCheckResult> =>
       await truthObject(namespace, userId).sessionTruthCheck({ check, now, settling }),
+    SESSION_TRUTH_CRON_CALL_LIMIT,
   );
+  if (Date.now() - started > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(bindings.DB, now, "compare.slow");
   yield* recordCheck(bindings, userId, check.kind, result, now);
 });
 
 function quietly(bindings: SessionTruthBindings, work: Effect.Effect<void, SessionTruthError>): Effect.Effect<void> {
-  return work.pipe(Effect.catch(() => countNow(bindings.DB, Date.now(), "compare.failed")));
+  return work.pipe(
+    Effect.catch((error) => addCounts(bindings.DB, Date.now(), failureCounts("compare.failed", [error.reason]))),
+  );
 }
 
 export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTruthSchedule): SessionTruth | null {
@@ -461,31 +504,33 @@ const deliverSessionTruthOutbox = Effect.fn("SessionTruth.deliverOutbox")(functi
   const outcomes = yield* Effect.forEach(
     due,
     (row) =>
-      syncUser(database, namespace, row.user_id).pipe(
-        Effect.map((readAt) => ({ row, readAt, synced: true })),
-        Effect.catch(() => Effect.succeed({ row, readAt: now, synced: false })),
+      syncUser(database, namespace, row.user_id, SESSION_TRUTH_CRON_CALL_LIMIT).pipe(
+        Effect.map((readAt) => ({ row, readAt, failure: null })),
+        Effect.catch((error) => Effect.succeed({ row, readAt: now, failure: error.reason })),
       ),
     { concurrency: SESSION_TRUTH_CONCURRENCY },
   );
   const statements: D1PreparedStatement[] = [];
-  let dropped = 0;
-  for (const { row, readAt, synced } of outcomes) {
-    const attempts = row.attempts + 1;
-    if (synced || attempts >= SESSION_TRUTH_OUTBOX_TRIES) {
-      if (!synced) dropped += 1;
+  const failures: SessionTruthFailure[] = [];
+  let stuck = 0;
+  for (const { row, readAt, failure } of outcomes) {
+    if (failure === null) {
       statements.push(database.prepare(OUTBOX_DONE_SQL).bind(row.user_id, readAt));
       continue;
     }
+    failures.push(failure);
+    const attempts = row.attempts + 1;
+    if (attempts >= SESSION_TRUTH_OUTBOX_TRIES) stuck += 1;
     statements.push(
       database.prepare(OUTBOX_RETRY_SQL).bind(attempts, now + retryDelay(row.attempts), row.user_id, readAt),
     );
   }
   yield* truthCall(() => database.batch(statements));
-  const counts = new Map<string, number>();
-  const delivered = outcomes.filter((outcome) => outcome.synced).length;
+  const counts = failureCounts("outbox.retry", failures);
+  const delivered = outcomes.length - failures.length;
   if (delivered > 0) counts.set("outbox.delivered", delivered);
-  if (outcomes.length - delivered - dropped > 0) counts.set("outbox.retried", outcomes.length - delivered - dropped);
-  if (dropped > 0) counts.set("outbox.dropped", dropped);
+  if (failures.length - stuck > 0) counts.set("outbox.retried", failures.length - stuck);
+  if (stuck > 0) counts.set("outbox.stuck", stuck);
   yield* addCounts(database, now, counts);
 });
 
@@ -541,6 +586,7 @@ const syncDeletedSessionTruthUsers = Effect.fn("SessionTruth.syncDeletedUsers")(
   yield* syncSessionTruthUsers(
     bindings,
     subjects.filter((userId) => !present.has(userId)),
+    SESSION_TRUTH_CRON_CALL_LIMIT,
   );
   yield* saveProgress(database, "users", { ...progress, cursor: String(last.id) }, now);
 });
@@ -565,7 +611,7 @@ const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (bindings: S
       : { cursor: last ?? progress.cursor, started_at: progress.started_at, completed_at: null },
     now,
   );
-  yield* syncSessionTruthUsers(bindings, users);
+  yield* syncSessionTruthUsers(bindings, users, SESSION_TRUTH_CRON_CALL_LIMIT);
 });
 
 export function tickSessionTruthMinute(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {

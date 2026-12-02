@@ -76,6 +76,7 @@ import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-pro
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
+import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
@@ -107,6 +108,7 @@ import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
+import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-tests-v1";
@@ -242,6 +244,7 @@ import { LayoutProvider, useLayout } from "../../layout";
 import {
   AgentUsagePanel,
   CrmScreen,
+  EmailScreen,
   ScheduleView,
   ServerLibrary,
   ServerOnboarding,
@@ -261,6 +264,7 @@ import {
   ServerSettingsOverlay,
   SharedAgentInstallOverlay,
 } from "../../WorkspaceOverlayViews";
+import { ExtensionSignInPrompt } from "../account/ExtensionSignInPrompt";
 import { createUsageRefreshPoll } from "../account/usage-refresh-poll";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
@@ -313,6 +317,7 @@ import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
+import { createEmailEnabled } from "../email/email-enabled";
 import type { FilesPort } from "../files/files-port";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
@@ -413,6 +418,7 @@ import { createWebWorkspace, type WebRuntimeFactory } from "./web-client-context
 import { createWebConversationRuntime } from "./web-conversation-runtime";
 import { createWebConversationView } from "./web-conversation-view";
 import { webCrmHost } from "./web-crm";
+import { webEmailHost } from "./web-email";
 import { createWebFileSaver } from "./web-file-download";
 import { webGitHubConnectorPort } from "./web-github-connector";
 import { createWebHostedServers } from "./web-hosted-server-state";
@@ -451,6 +457,7 @@ const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
 
 function newAgentAvatar(): Pick<FirstAgentDraft, "avatarSeed" | "avatarHue" | "avatarColor"> {
   const { avatarSeed, avatarHue } = createFirstAgentDraft();
@@ -468,7 +475,7 @@ async function reportedFailure(send: () => Promise<unknown>, options: PromptAnsw
   }
 }
 
-type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm";
+type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
 
 type WebWorkspaceProps = {
   accountId: string;
@@ -635,6 +642,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   };
   window.addEventListener("focus", reloadOwnerTransfersOnFocus);
   onCleanup(() => window.removeEventListener("focus", reloadOwnerTransfersOnFocus));
+  const [extensionSignInFocusReloads, setExtensionSignInFocusReloads] = createSignal(0);
+  let extensionSignInsLoadedAt = Date.now();
+  const reloadExtensionSignInsOnFocus = () => {
+    if (Date.now() - extensionSignInsLoadedAt >= EXTENSION_SIGN_IN_FOCUS_RELOAD_MS)
+      setExtensionSignInFocusReloads((count) => count + 1);
+  };
+  const extensionSignInEmail = () => props.accountEmail ?? "";
+  const extensionSignInReloadKey = () => `${workspace.extensionSignInNotices()}:${extensionSignInFocusReloads()}`;
+  window.addEventListener("focus", reloadExtensionSignInsOnFocus);
+  onCleanup(() => window.removeEventListener("focus", reloadExtensionSignInsOnFocus));
   let unlistedHostLoads = 0;
   const ownerTransfersReloadKey = createMemo<string | undefined>((previous) => {
     if (workspace.state.hostsLoading) return previous;
@@ -1215,9 +1232,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           backupModels: backupModels && {
             automatic: backupModels.automatic,
-            order: backupModels.order.map(({ provider, model, providerAccountId }) => {
+            order: backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => {
               const choice: Record<string, string> = { provider, model };
               if (providerAccountId !== undefined) choice.providerAccountId = providerAccountId;
+              if (reasoningEffort !== undefined) choice.reasoningEffort = reasoningEffort;
               return choice;
             }),
           },
@@ -1492,6 +1510,27 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (!id) return;
       setCrmConnectorsRequest(id);
       void openHostPage(id, "crm", button);
+    };
+  }
+  const emailAllowed = () => workspace.state.capabilities.includes(EMAIL_CAPABILITY);
+  const emailHost = webEmailHost({ request: () => hostRequest(), onHostEvent: workspace.onHostEvent });
+  const emailServerId = createMemo(() => (emailAllowed() ? server()?.id : undefined));
+  const emailSwitch = createEmailEnabled(
+    createMemo(() => (emailServerId() === undefined ? undefined : { ...emailHost })),
+  );
+  const emailSupported = () => emailAllowed() && emailSwitch.enabled() === true;
+  createEffect(
+    () =>
+      page() === "email" && workspace.state.status === "online" && (!emailAllowed() || emailSwitch.enabled() === false),
+    (unsupported) => {
+      if (unsupported) setHostPage(null);
+    },
+  );
+  function emailRailAction(): ((button: HTMLElement) => void) | undefined {
+    if (!emailSupported()) return undefined;
+    return (button) => {
+      const id = server()?.id;
+      if (id) void openHostPage(id, "email", button);
     };
   }
   function workflowsRailAction(): (() => void) | undefined {
@@ -3193,6 +3232,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onProviders={providersRailAction()}
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
+              onEmail={emailRailAction()}
               onUsage={(button) => {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
@@ -3301,7 +3341,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     page() === "schedule" ||
                     page() === "workflows" ||
                     page() === "library" ||
-                    page() === "crm"
+                    page() === "crm" ||
+                    page() === "email"
                       ? server()
                       : undefined
                   }
@@ -3491,6 +3532,27 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               />
                             </Loading>
                           )}
+                        </Show>
+                      </Match>
+                      <Match when={page() === "email"}>
+                        <Show when={target().id} keyed>
+                          <Loading>
+                            <EmailScreen
+                              host={emailHost}
+                              canManage={() => canAdministerServer(workspace.state.host?.role)}
+                              canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
+                              serverId={target().id}
+                              dictation={
+                                workspace.runtime.admin &&
+                                workspace.state.capabilities.includes(VOICE_TRANSCRIPTION_CAPABILITY)
+                                  ? { runtime }
+                                  : null
+                              }
+                              models={models}
+                              sendShortcut={deviceSendShortcut()}
+                              people={() => workspace.state.presence?.members ?? []}
+                            />
+                          </Loading>
                         </Show>
                       </Match>
                       <Match when={page() === "schedule"}>
@@ -3759,6 +3821,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       />
                     )}
                   </Show>
+                  <ExtensionSignInPrompt
+                    calls={{
+                      list: () => {
+                        extensionSignInsLoadedAt = Date.now();
+                        return accountCalls.listExtensionSignIns();
+                      },
+                      answer: (id, number) => accountCalls.answerExtensionSignIn(id, number),
+                      deny: (id, snooze) => accountCalls.denyExtensionSignIn(id, snooze),
+                      unsnooze: () => accountCalls.unsnoozeExtensionSignIn(),
+                    }}
+                    email={extensionSignInEmail()}
+                    reloadKey={extensionSignInReloadKey()}
+                  />
                   <JoinServerOverlay
                     open={joinOpen()}
                     inviteUrl={props.inviteUrl ?? ""}
@@ -3789,6 +3864,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         notifications={notificationSettings}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        extensionSignInReloadKey={extensionSignInReloadKey()}
                       />
                     </Loading>
                   </Show>
@@ -3902,6 +3978,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserProfiles={browserProfileSettings()}
                         vault={vaultSettings()}
                         crm={crmHost}
+                        email={emailHost}
                         instanceTransfer={instanceTransferSettings()}
                         agentImport={
                           workspace.state.capabilities.includes(AGENT_IMPORT_CAPABILITY)
@@ -4367,6 +4444,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
+                  onSentMessageMissing={(agentId) => {
+                    if (
+                      workspace.state.status === "online" &&
+                      agentId === workspace.state.selectedId &&
+                      workspace.conversation()?.around !== true
+                    )
+                      void workspace.refresh();
+                  }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;
                     if (!id) return { messageIds: [], total: 0 };
