@@ -75,7 +75,7 @@ const answer = (message) => {
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      return reply(params.threadId, turnId, text.includes("MARKER-ONLY") ? MARKER : "All good.");
+      return reply(params.threadId, turnId, text.includes("MARKER-ONLY") ? MARKER : text.includes("SILENT-ONLY") ? "[silent]" : "All good.");
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -209,8 +209,42 @@ async function sendInChat(agentId: string, text: string) {
   };
 }
 
+const person = { id: "local", name: "Alex" };
+
 async function askInChannel(leadId: string, text: string) {
-  const person = { id: "local", name: "Alex" };
+  return inChannel(leadId, text.toLowerCase(), (channelId) =>
+    runCauseEffect(
+      agents.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text,
+          recipientAgentId: leadId,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        person,
+      ),
+    ).then(() => undefined),
+  );
+}
+
+async function testRoutineInChannel(leadId: string, instruction: string) {
+  return inChannel(leadId, "routine test", async (channelId) => {
+    const routine = agents.createChannelRoutine({
+      channelId,
+      name: "Morning check",
+      instruction,
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+    });
+    await runCauseEffect(agents.testChannelRoutine({ channelId, routineId: routine.id }));
+  });
+}
+
+async function inChannel(leadId: string, name: string, start: (channelId: string) => Promise<void>) {
   const channelId = randomUUID();
   await runCauseEffect(
     agents.channels.command(
@@ -219,7 +253,7 @@ async function askInChannel(leadId: string, text: string) {
         operationId: randomUUID(),
         channelId,
         draft: {
-          name: text.toLowerCase(),
+          name,
           title: "",
           instructions: "",
           members: [{ agentId: leadId }],
@@ -235,20 +269,7 @@ async function askInChannel(leadId: string, text: string) {
       if (entry.author.kind === "agent") seen.add(entry.message.text);
   }, 5);
   try {
-    await runCauseEffect(
-      agents.channels.command(
-        {
-          type: "send",
-          operationId: randomUUID(),
-          channelId,
-          text,
-          recipientAgentId: leadId,
-          replyToMessageId: null,
-          attachmentDraftIds: [],
-        },
-        person,
-      ),
-    );
+    await start(channelId);
     const task = await waitFor("the channel task to end", () =>
       agents.channels.store
         .tasks(channelId)
@@ -316,6 +337,25 @@ try {
     assert.ok(
       outcome.agentMessages.some((entry) => entry.text === "All good."),
       `The channel shows the answer: ${JSON.stringify(outcome)}`,
+    );
+    return outcome;
+  });
+
+  await check("a Hermes silent marker answer is not posted in a channel", async () => {
+    const outcome = await askInChannel(lead.id, "SILENT-ONLY nothing to add");
+    assert.equal(outcome.state, "completed", JSON.stringify(outcome));
+    assert.ok(
+      !outcome.seen.some((text) => text.trim() !== "" && "[silent]".startsWith(text.trim().toLowerCase())),
+      `No part of the silent marker was posted: ${JSON.stringify(outcome)}`,
+    );
+    return outcome;
+  });
+
+  await check("a manual channel routine Test run still shows its marker answer", async () => {
+    const outcome = await testRoutineInChannel(lead.id, "MARKER-ONLY report what changed");
+    assert.ok(
+      outcome.agentMessages.some((entry) => entry.text === MARKER),
+      `The Test run shows the answer that a scheduled run hides: ${JSON.stringify(outcome)}`,
     );
     return outcome;
   });

@@ -2921,7 +2921,8 @@ export class TurnLifecycle {
             )
           : quietChannelRun
             ? settleQuietChannelTurn(snapshot, turnId)
-            : deliveries.every(({ delivery }) => delivery.sender.kind !== "routine") &&
+            : !channelTurn &&
+              deliveries.every(({ delivery }) => delivery.sender.kind !== "routine") &&
               dropNoUpdateAnswers(snapshot, turnId));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
       if (settles && running?.unprompted && deliveries.length === 0 && running.continues.length > 0)

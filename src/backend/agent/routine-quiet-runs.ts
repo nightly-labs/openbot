@@ -149,7 +149,10 @@ export function isNoUpdateMarkerText(message: ConversationMessage): boolean {
   if (message.author !== "assistant" || !isTextAnswer(message)) return false;
   const text = message.text.trim();
   return message.status === "streaming"
-    ? text !== "" && (ROUTINE_NO_UPDATE_MARKER.startsWith(text) || isNoUpdateAnswer(text))
+    ? text !== "" &&
+        (ROUTINE_NO_UPDATE_MARKER.startsWith(text) ||
+          HERMES_SILENT_MARKER.startsWith(text.toLowerCase()) ||
+          isNoUpdateAnswer(text))
     : isNoUpdateAnswer(text);
 }
 
