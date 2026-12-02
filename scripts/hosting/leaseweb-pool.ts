@@ -657,7 +657,7 @@ class Pool {
       method: "PUT",
       body: JSON.stringify({ reference }),
     });
-    if (!response.ok) throw new Error(`Leaseweb refused the reference of VPS ${machine.id}: ${response.status}.`);
+    if (!response.ok) throw new Error(`Leaseweb refused the reference of ${machine.host}: ${response.status}.`);
   }
 
   #work() {
@@ -827,10 +827,26 @@ class Pool {
       return;
     }
     const api = this.#contaboApi();
+    const notStored = await this.#contaboPoolNotStored();
+    if (notStored.length > 0) {
+      throw new Error(`${notStored.join(", ")} have the reference ${POOL_REFERENCE} and are not in D1. Run add first.`);
+    }
     const image = await api.ubuntuImage();
     const keys = await this.#contaboKeys();
     for (let bought = 0; bought < count; bought += 1) {
-      const host = `contabo:${await api.create(product, image.imageId, keys, POOL_REFERENCE)}`;
+      let id: string;
+      try {
+        id = await api.create(product, image.imageId, keys, POOL_REFERENCE);
+      } catch (error) {
+        const sold = await this.#contaboPoolNotStored().catch(() => []);
+        throw new Error(
+          sold.length > 0
+            ? `The order failed, and Contabo shows ${sold.join(", ")} not in D1. Check the order, then run add.`
+            : "The order failed. Check the Contabo panel for a new instance before you buy again.",
+          { cause: error },
+        );
+      }
+      const host = `contabo:${id}`;
       try {
         this.#insertHost(host, location, tier);
       } catch (error) {
@@ -840,6 +856,19 @@ class Pool {
         `Bought ${host} with ${image.name}. It is in the pool. Run prepare ${host} when Contabo shows it running.`,
       );
     }
+  }
+
+  async #contaboPoolNotStored() {
+    const stored = new Set(
+      this.#rows(
+        "SELECT host_id FROM operator_hosts WHERE host_id LIKE 'contabo:%'",
+        z.object({ host_id: z.string() }),
+      ).map((row) => row.host_id),
+    );
+    return (await this.#contaboApi().instances())
+      .filter((instance) => isPoolReference(instance.displayName ?? null))
+      .map((instance) => `contabo:${instance.instanceId}`)
+      .filter((host) => !stored.has(host));
   }
 
   remove(hosts: string[]) {
@@ -942,7 +971,7 @@ class Pool {
 
   async #runService(row: WorkRow, state: "stopped" | "running") {
     const machine = await this.#machine(row.operator_host);
-    logger.info(`${state === "stopped" ? "Stop" : "Start"} OpenBot on VPS ${machine.id} (server ${row.server_id}).`);
+    logger.info(`${state === "stopped" ? "Stop" : "Start"} OpenBot on ${machine.host} (server ${row.server_id}).`);
     if (!this.#apply) return;
     this.#remote(
       machine,
@@ -969,10 +998,11 @@ class Pool {
       return;
     }
     const machine = await this.#machine(row.operator_host);
-    logger.info(`Reinstall VPS ${machine.id}: server ${row.server_id} is deleted.`);
+    logger.info(`Reinstall ${machine.host}: server ${row.server_id} is deleted.`);
     if (!this.#apply) return;
+    const eraseKeys = await this.#eraseKeys(machine);
     this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
-    await this.#erase(machine);
+    await this.#erase(machine, eraseKeys);
     await this.#setReference(machine, POOL_REFERENCE);
     const changes = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
@@ -981,7 +1011,7 @@ class Pool {
     );
     logger.info(
       changes === 1
-        ? `VPS ${machine.id} is free. Run prepare to offer it for a new server.`
+        ? `${machine.host} is free. Run prepare to offer it for a new server.`
         : `The row of server ${row.server_id} changed.`,
     );
   }
@@ -1024,9 +1054,10 @@ class Pool {
       return;
     }
     const machine = await this.#machine(row.operator_host);
-    logger.info(`Archive server ${row.server_id} from VPS ${machine.id} in B2, then reinstall the VPS.`);
+    logger.info(`Archive server ${row.server_id} from ${machine.host} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
     const { b2, wrapSecret } = this.#archiveKeys();
+    const eraseKeys = await this.#eraseKeys(machine);
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const server = literal(row.server_id, SERVER_ID_PATTERN);
     this.#remote(machine, "bash -s", {
@@ -1036,8 +1067,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     });
     const started = Date.now();
     const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
-    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0)
-      throw new Error(`VPS ${machine.id} has no server data.`);
+    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
     const objectKey = `${ARCHIVE_REGION}/${row.server_id}/${Date.now()}.tar.age`;
     const archiveKey = newArchiveKey();
     const uploadId = await startUpload(b2, objectKey);
@@ -1071,7 +1101,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
            AND plan_ended_at = ${literal(row.plan_ended_at)}`,
       );
       if (stored !== 1) {
-        logger.warn(`Server ${row.server_id} changed during its archive. It stays on VPS ${machine.id}.`);
+        logger.warn(`Server ${row.server_id} changed during its archive. It stays on ${machine.host}.`);
         return;
       }
       kept = true;
@@ -1085,26 +1115,26 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'stopped'`,
     );
     if (released !== 1) {
-      logger.warn(`Server ${row.server_id} was renewed after its archive. It stays on VPS ${machine.id}.`);
+      logger.warn(`Server ${row.server_id} was renewed after its archive. It stays on ${machine.host}.`);
       await this.#deleteStoredArchive({ object_key: objectKey, version_id: versionId, server_id: row.server_id });
       return;
     }
     this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
     try {
       await this.#setReference(machine, POOL_REFERENCE);
-      await this.#erase(machine);
+      await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} is in B2, but VPS ${machine.id} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} is in B2, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
-    logger.info(`VPS ${machine.id} is free. Run prepare to offer it for a new server.`);
+    logger.info(`${machine.host} is free. Run prepare to offer it for a new server.`);
     await this.#alert(
       [
         `📦 **Archived** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
         `${row.server_id.slice(0, 8)} · ${gigabytes(archivedBytes)} in B2`,
-        `VPS ${machine.id} free`,
+        `${machine.host} free`,
         end === "payment_failed" ? "payment failed" : "cancelled",
         elapsedText(Date.now() - started),
       ].join(" · "),
@@ -1143,18 +1173,22 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     );
   }
 
-  async #erase(machine: Vps) {
+  async #eraseKeys(machine: Vps) {
+    return machine.provider === "contabo" ? await this.#contaboKeys() : [];
+  }
+
+  async #erase(machine: Vps, contaboKeys: number[]) {
     const oldKeys = this.#hostKeys(machine);
-    if (oldKeys === "") throw new Error(`VPS ${machine.id} does not answer on SSH, so it is not reinstalled.`);
+    if (oldKeys === "") throw new Error(`${machine.host} does not answer on SSH, so it is not reinstalled.`);
     if (machine.provider === "contabo") {
       const api = this.#contaboApi();
-      await api.reinstall(machine.id, (await api.ubuntuImage()).imageId, await this.#contaboKeys());
+      await api.reinstall(machine.id, (await api.ubuntuImage()).imageId, contaboKeys);
     } else {
       const response = await this.#leaseweb(machine.key, `/${machine.id}/reinstall`, {
         method: "PUT",
         body: JSON.stringify({ imageId: IMAGE }),
       });
-      if (!response.ok) throw new Error(`Leaseweb refused the reinstall of VPS ${machine.id}: ${response.status}.`);
+      if (!response.ok) throw new Error(`Leaseweb refused the reinstall of ${machine.host}: ${response.status}.`);
     }
     await this.#waitForReinstall(machine, oldKeys);
     this.#forgetHostKeys(machine);
@@ -1167,7 +1201,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       const keys = this.#hostKeys(machine);
       if (keys !== "" && keys !== oldKeys) return;
     }
-    throw new Error(`VPS ${machine.id} did not finish its reinstall in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
+    throw new Error(`${machine.host} did not finish its reinstall in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
   }
   #forgetHostKeys(machine: Vps) {
     if (!machine.address) return;
@@ -1198,7 +1232,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     command: string,
     options: { input?: string; capture?: boolean; quiet?: boolean; password?: string | undefined } = {},
   ) {
-    if (!machine.address) throw new Error(`VPS ${machine.id} has no public IPv4 address.`);
+    if (!machine.address) throw new Error(`${machine.host} has no public IPv4 address.`);
     const args = ["-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=20", "-o", "ConnectionAttempts=3"];
     args.push("-o", "ServerAliveInterval=15");
     const env = { ...process.env };
@@ -1261,6 +1295,9 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     );
     if (used[0]) throw new Error(`${id} has server ${used[0].server_id}. It is not free.`);
     const machine = await this.#machine(id);
+    if (machine.provider === "contabo" && (machine.state !== "running" || !machine.address)) {
+      throw new Error(`${id} is ${machine.state} at Contabo. Wait until it is running, then run the command again.`);
+    }
     if (!isPoolReference(machine.reference)) throw new Error(`${id} does not have the reference ${POOL_REFERENCE}.`);
     if (product && machine.product !== product) {
       throw new Error(`${id} is a ${machine.product}, and this plan needs a ${product}.`);
@@ -1352,7 +1389,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       );
     }
     const response = await this.#leaseweb(machine.key, `/${machine.id}/credentials/OPERATING_SYSTEM/root`);
-    if (!response.ok) throw new Error(`Leaseweb gave no root password for VPS ${machine.id}: ${response.status}.`);
+    if (!response.ok) throw new Error(`Leaseweb gave no root password for ${machine.host}: ${response.status}.`);
     return z.object({ password: z.string().min(1) }).parse(await response.json()).password;
   }
 
@@ -1360,7 +1397,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const keys = this.#operatorKeys();
     const password = this.#machineState(machine) === null ? await this.#rootPassword(machine) : undefined;
     if (password !== undefined)
-      logger.info(`VPS ${machine.id} has no key of this computer. Sign in one time with the root password.`);
+      logger.info(`${machine.host} has no key of this computer. Sign in one time with the root password.`);
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
     const hostname = `${HOSTNAME_PREFIX[machine.provider]}-${machine.id}`;
     this.#remote(machine, "bash -s", { input: prepareScript(hostname, release, authApi, keys), password });
@@ -1384,7 +1421,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
         if (now !== "" && now !== before) return;
       } catch {}
     }
-    throw new Error(`VPS ${machine.id} did not start again in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
+    throw new Error(`${machine.host} did not start again in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
   }
 
   #isReady(id: string) {
@@ -1420,7 +1457,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
        WHERE host_id = ${host} AND removed_at IS NULL
          AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
     );
-    if (changes !== 1) throw new Error(`VPS ${machine.id} is not a free machine of the pool any more.`);
+    if (changes !== 1) throw new Error(`${machine.host} is not a free machine of the pool any more.`);
     try {
       this.#remote(machine, "bash -s", { input: hostingCopy() });
       this.#remote(machine, `bash ${MACHINE_HOSTING}/move-from-boat.sh offer ${machine.host}`, {
@@ -1437,7 +1474,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     while (!this.#isReady(machine.host)) {
       if (Date.now() > deadline) {
         throw new Error(
-          `VPS ${machine.id} has its token, and the account service did not get a question from it in ${OFFER_WAIT_MS / 60_000} minutes.`,
+          `${machine.host} has its token, and the account service did not get a question from it in ${OFFER_WAIT_MS / 60_000} minutes.`,
         );
       }
       await delay(5_000);
@@ -1469,8 +1506,9 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       } else logger.info(`${id}: install OpenBot ${release.version}, run the bootstrap, and restart.`);
       if (!this.#apply) continue;
       const started = Date.now();
+      const eraseKeys = erase ? await this.#eraseKeys(machine) : [];
       this.#withdrawOffer(id);
-      if (erase) await this.#erase(machine);
+      if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
       else if (upgrade) this.#upgradeMachine(machine, release);
       await this.#offer(machine);
@@ -1683,7 +1721,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     for (;;) {
       const state = this.#customState(machine);
       if (state?.online) return state;
-      if (Date.now() > deadline) throw new Error(`OpenBot on VPS ${machine.id} is not online after 5 minutes.`);
+      if (Date.now() > deadline) throw new Error(`OpenBot on ${machine.host} is not online after 5 minutes.`);
       await delay(10_000);
     }
   }
@@ -1913,11 +1951,11 @@ bash ${MACHINE_HOSTING}/leaseweb-bootstrap.sh '${keys}'
   #showCustomState(machine: Vps, owner: string) {
     const state = this.#customState(machine);
     if (state === null) {
-      logger.info(`No key of this computer signs in to VPS ${machine.id}: the bootstrap did not run.`);
+      logger.info(`No key of this computer signs in to ${machine.host}: the bootstrap did not run.`);
       return;
     }
     logger.info(
-      `VPS ${machine.id}: hostname ${state.hostname}, bootstrap ${state.bootstrapped ? "done" : "not done"}, ` +
+      `${machine.host}: hostname ${state.hostname}, bootstrap ${state.bootstrapped ? "done" : "not done"}, ` +
         `OpenBot ${state.version || "not running"}, ${signedIn(state, owner)}, ` +
         `${state.online ? "online" : "not online"}.`,
     );

@@ -1382,12 +1382,17 @@ Unlike Leaseweb, the script buys a Contabo machine through the API (`buy`).
   the default user `root`, and the display name `pool`. Contabo has no root password that the script can
   read, so `buy` and each reinstall give the operator keys of at most 500 characters (the limit of a
   Contabo secret) as SSH key secrets named `openbot-operator-<hash>`. One of them must be a key of this
-  computer. `prepare` then runs the bootstrap, which installs all the operator keys.
+  computer. `prepare` then runs the bootstrap, which installs all the operator keys. A reinstall by
+  `sync` (deleted or archived server) or `prepare --reinstall` thus needs `OPERATOR_KEYS_HOST` too; it
+  reads the keys before it changes D1 or the machine.
+- `buy` refuses to order while an instance with the reference `pool` is not in D1, so that an order
+  that timed out is not placed two times. Run `add` for it first.
+- `prepare` and `move` refuse a Contabo instance that is not `running` yet.
 - The display name of a Contabo instance is its reference, with the same scheme as
   [Leaseweb references](#leaseweb-references). `free` also lists each Contabo instance with no display name.
 - The hostname is `ctb-<instance ID>`.
 - Contabo configures the network with no DHCP. The egress rules of the bootstrap thus use the IPv4
-  default gateway when the machine has no DHCP lease.
+  default gateway when the machine has no DHCP lease and no saved router.
 - `apps/auth-api/.env.production` must have `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
   `CONTABO_API_USER` and `CONTABO_API_PASSWORD`, from the API page of the Contabo customer panel. Without
   them, the script refuses each command on a Contabo machine, and `sync` warns that no key shows it.
