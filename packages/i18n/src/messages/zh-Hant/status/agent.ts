@@ -173,6 +173,7 @@ export const messages = {
   "status.agent.nextStepContinues": "助手在下一步之前停下了。繼續工作（{current}/{limit}）。",
   "status.agent.planContinues": "計劃還有未完成的步驟。助手繼續工作（{current}/{limit}）。",
   "status.agent.planStopped": "助手已停止，但計劃還有未完成的步驟。傳送訊息即可繼續。",
+  "status.agent.turnStopped": "助手已停止。",
   "status.agent.continuationLimitReached": "請求完成前助手已停止，且無法再自動繼續。傳送訊息即可繼續。",
   "status.agent.compactionContinues": "助手壓縮上下文時連線中斷。助手將繼續工作。",
   "status.agent.providerExitContinues": "助手在完成回答前停止了。助手將繼續工作。",
