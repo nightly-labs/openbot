@@ -585,15 +585,11 @@ function attachAppInput(
   getTranslate: () => AppTranslate,
   { closesBrowserTabs, quitShortcut }: { closesBrowserTabs: boolean; quitShortcut: QuitShortcut | null },
 ): void {
-  let inspectElementModifierPressed = false;
   if (quitShortcut) window.on("blur", () => quitShortcut.handleBlur(window));
   window.webContents.on("before-input-event", (event, input) => {
     if (quitShortcut?.handleInput(window, input)) {
       event.preventDefault();
       return;
-    }
-    if (input.key.toLowerCase() === "shift") {
-      inspectElementModifierPressed = input.type === "keyDown";
     }
     if (isToggleDevToolsShortcut(input)) {
       event.preventDefault();
@@ -650,11 +646,6 @@ function attachAppInput(
     setImmediate(() => void Effect.runPromise(services.browser.close(tabId)).catch(() => undefined));
   });
   window.webContents.on("context-menu", (event, params) => {
-    if (inspectElementModifierPressed) {
-      event.preventDefault();
-      window.webContents.inspectElement(params.x, params.y);
-      return;
-    }
     const items = chatContextMenuItems({
       selectionText: params.selectionText,
       isEditable: params.isEditable,
@@ -702,9 +693,6 @@ function attachAppInput(
         };
       }),
     ).popup({ window });
-  });
-  window.on("blur", () => {
-    inspectElementModifierPressed = false;
   });
 }
 

@@ -762,6 +762,10 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     if (!store) throw new Error(currentText().t("webClient.error.saveEndpointOffline"));
     return store.updateCustomProvider(value);
   };
+  const refreshEndpoints = () =>
+    void customProviders()
+      ?.refreshCustomProviders()
+      .catch(() => undefined);
   const settings: HostProviderSettings = {
     get acpRegistry() {
       return registry();
@@ -868,12 +872,13 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get onShown() {
       const store = detection();
       const readsUse = providerUseServerId() !== undefined;
-      if (!store && !readsUse) return undefined;
       return () => {
+        refreshEndpoints();
         if (store) void store.scan();
         if (readsUse) refreshProviderUse();
       };
     },
+    refreshCustomProviders: refreshEndpoints,
     connection,
   };
   return {
