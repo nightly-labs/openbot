@@ -154,6 +154,10 @@ export const messages = {
     other: "تم نقل {count} رسالة. يذهب البريد الجديد إلى هناك أيضًا.",
   },
   "email.toast.senderNew": "يذهب البريد الجديد من {address} إلى هناك أيضًا.",
+  "email.toast.syncTitle": "تحميل بريد {address}",
+  "email.toast.syncProgress": "{loaded} من {total}",
+  "email.toast.limitedTitle": "خادم البريد يحدّ من {address}",
+  "email.toast.limitedRetry": "يحاول OpenBot مرة أخرى في {time}",
 
   "email.compose.new": "رسالة جديدة",
   "email.compose.from": "من",

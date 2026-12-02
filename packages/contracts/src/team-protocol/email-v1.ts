@@ -1,4 +1,5 @@
 import {
+  type EmailSyncStatus,
   isEmailAccountInput,
   isEmailAccountPatch,
   isEmailAccountRef,
@@ -18,6 +19,7 @@ import {
   isEmailSettings,
   isEmailSuggestInput,
   isEmailSuggestResult,
+  isEmailSyncStatusList,
   isEmailThread,
   isEmailThreadInput,
 } from "../ipc-email";
@@ -30,6 +32,7 @@ export const EMAIL_CAPABILITY = "email-v1";
 export const EMAIL_SUGGEST_CAPABILITY = "email-suggest-v1";
 
 export const EMAIL_FILES_CAPABILITY = "email-files-v1";
+export const EMAIL_SYNC_CAPABILITY = "email-sync-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
@@ -66,6 +69,13 @@ export function emailEvent(value: unknown): EmailEvent | null {
 const fileOnly: AdminDecoder = () => {
   throw new Error("Invalid email attachment.");
 };
+export type EmailSyncEvent = { type: "email-sync-changed"; accounts: EmailSyncStatus[] };
+
+export function emailSyncEvent(value: unknown): EmailSyncEvent | null {
+  if (!isDynamicRecord(value) || value.type !== "email-sync-changed" || !isEmailSyncStatusList(value.accounts))
+    return null;
+  return { type: "email-sync-changed", accounts: value.accounts };
+}
 
 function guarded(guard: (value: unknown) => boolean, label: string): AdminDecoder {
   return (value) => {

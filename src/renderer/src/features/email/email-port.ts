@@ -20,6 +20,7 @@ import type {
   EmailSettings,
   EmailSuggestInput,
   EmailSuggestResult,
+  EmailSyncStatus,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -51,6 +52,7 @@ export interface EmailHost {
   discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
   onChanged(listener: (cause: EmailChangeCause) => void): () => void;
+  onSync(listener: (accounts: EmailSyncStatus[]) => void): () => void;
 }
 
 export function desktopEmailHost(serverId: string): EmailHost {
@@ -91,6 +93,10 @@ export function desktopEmailHost(serverId: string): EmailHost {
         reconnect();
       };
     },
+    onSync: (listener) =>
+      window.openbot.agent.onScopedEvent((scoped) => {
+        if (scoped.serverId === serverId && scoped.event.type === "email-sync-changed") listener(scoped.event.accounts);
+      }),
   };
 }
 

@@ -250,6 +250,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_SYNC_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
@@ -3520,9 +3521,13 @@ export class TeamApiServer {
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
-        if (capability === EMAIL_CAPABILITY) return this.#options.email !== undefined;
-        if (capability === EMAIL_SUGGEST_CAPABILITY) return this.#options.email !== undefined;
-        if (capability === EMAIL_FILES_CAPABILITY) return this.#options.email !== undefined;
+        if (
+          capability === EMAIL_CAPABILITY ||
+          capability === EMAIL_SYNC_CAPABILITY ||
+          capability === EMAIL_SUGGEST_CAPABILITY ||
+          capability === EMAIL_FILES_CAPABILITY
+        )
+          return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
         if (capability === WORKFLOWS_MEDIA_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_SUNRA_CAPABILITY) return this.#options.workflows !== undefined;
@@ -3887,6 +3892,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "workflow-folders-changed") return WORKFLOW_FOLDERS_CAPABILITY;
   if (event.type === "crm-changed") return CRM_CAPABILITY;
   if (event.type === "email-changed") return EMAIL_CAPABILITY;
+  if (event.type === "email-sync-changed") return EMAIL_SYNC_CAPABILITY;
   if (event.type === "vault-changed") return VAULT_CAPABILITY;
   if (event.type === "near-wallet-changed") return NEAR_WALLET_CAPABILITY;
   if (event.type === "browser-profiles-changed") return BROWSER_PROFILES_EVENTS_CAPABILITY;

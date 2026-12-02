@@ -2,7 +2,7 @@ import type { IdleRestart as IdleRestartStatus, IdleRestartTarget, UpdateStatus 
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import type { RoutineHoldWindow } from "../backend/routine-store";
-import type { RestartReadiness } from "./update-readiness";
+import { type RestartReadiness, withoutOpenQuestions } from "./update-readiness";
 import type { UpdateService } from "./update-service";
 
 interface IdleRestartUpdater {
@@ -40,6 +40,7 @@ export class IdleRestart {
   #timer: ReturnType<typeof setTimeout> | null = null;
   #restarting = false;
   #handedOff = false;
+  #ignoresOpenQuestions = false;
 
   constructor(options: IdleRestartOptions) {
     this.#updater = options.updater;
@@ -52,7 +53,7 @@ export class IdleRestart {
     this.#pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   }
 
-  request(target: IdleRestartTarget): UpdateStatus {
+  request(target: IdleRestartTarget, options: { ignoreOpenQuestions?: boolean } = {}): UpdateStatus {
     if (this.#restarting || this.#updater.getStatus().phase === "installing") {
       throw new Error(sourceText("error.update.alreadyRestarting"));
     }
@@ -61,10 +62,8 @@ export class IdleRestart {
       if (status.managedByHost) throw new Error(sourceText("error.update.managedByHost"));
       if (status.phase !== "ready") throw new Error(sourceText("error.update.notReady"));
     }
-    if (!this.#heldSince) {
-      this.#heldSince = new Date();
-      this.#holdRoutines();
-    }
+    this.#ignoresOpenQuestions = options.ignoreOpenQuestions === true;
+    this.#hold();
     this.#log(`The user asked for a restart when idle (${target}).`);
     this.#publish({ target, waitingFor: [] });
     this.#schedule(0);
@@ -123,8 +122,11 @@ export class IdleRestart {
   });
 
   #waitsForWork(status: IdleRestartStatus): boolean {
-    const { safeToRestart, reasons } = this.#describeReadiness();
+    const readiness = this.#describeReadiness();
+    const { safeToRestart, reasons } = this.#ignoresOpenQuestions ? withoutOpenQuestions(readiness) : readiness;
     if (safeToRestart) return false;
+    if (reasons.every((reason) => reason === "open-question")) this.#release();
+    else this.#hold();
     const waitingFor = [...new Set(reasons)];
     if (waitingFor.join() !== status.waitingFor.join()) this.#publish({ ...status, waitingFor });
     this.#schedule(this.#pollMs);
@@ -132,6 +134,7 @@ export class IdleRestart {
   }
 
   #startRestart(status: IdleRestartStatus): void {
+    this.#hold();
     this.#restarting = true;
     this.#publish({ ...status, waitingFor: [] });
     this.#keepHold();
@@ -165,11 +168,20 @@ export class IdleRestart {
   #end(status: IdleRestartStatus | null): void {
     this.#clearTimer();
     this.#publish(status);
-    if (this.#heldSince && !this.#handedOff) {
-      this.#heldSince = null;
-      this.#recordHold(null);
-      this.#releaseRoutines();
-    }
+    this.#release();
+  }
+
+  #hold(): void {
+    if (this.#heldSince) return;
+    this.#heldSince = new Date();
+    this.#holdRoutines();
+  }
+
+  #release(): void {
+    if (!this.#heldSince || this.#handedOff) return;
+    this.#heldSince = null;
+    this.#recordHold(null);
+    this.#releaseRoutines();
   }
 
   #keepHold(): void {

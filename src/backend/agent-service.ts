@@ -73,6 +73,7 @@ import type {
   DeleteSharedTableInput,
   DraftAttachment,
   DuplicateAgentResult,
+  EmailSyncStatus,
   GenerateAgentProfileInput,
   HiddenAgentsSnapshot,
   HostAnalyticsInput,
@@ -2592,7 +2593,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   workBeforeRestart(): string[] {
-    return this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    const work = this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
   #queueWaitsForLimitReset(agentId: string): boolean {
@@ -3069,6 +3071,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyEmailChanged(): void {
     this.#emit({ type: "email-changed" });
+  }
+
+  notifyEmailSyncChanged(accounts: EmailSyncStatus[]): void {
+    this.#emit({ type: "email-sync-changed", accounts });
   }
 
   notifyWorkflowsChanged(workflowId: string, agentId?: string): void {

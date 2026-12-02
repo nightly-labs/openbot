@@ -131,11 +131,19 @@ export interface EmailSettings {
 
 export const DEFAULT_EMAIL_SETTINGS: EmailSettings = { enabled: false };
 
+export interface EmailSyncStatus {
+  accountId: string;
+  loaded: number;
+  total: number;
+  retryAt: string | null;
+}
+
 export interface EmailOverview {
   accounts: EmailAccount[];
   folders: EmailFolder[];
   tags: EmailTag[];
   rules: EmailRule[];
+  sync?: EmailSyncStatus[];
 }
 
 export interface EmailPerson {
@@ -491,13 +499,30 @@ export function isEmailSettings(value: unknown): value is EmailSettings {
   return isDynamicRecord(value) && hasOnly(value, ["enabled"]) && isBoolean(value.enabled);
 }
 
+export function isEmailSyncStatus(value: unknown): value is EmailSyncStatus {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "loaded", "total", "retryAt"]) &&
+    isIdentifier(value.accountId) &&
+    isCount(value.loaded) &&
+    isCount(value.total) &&
+    value.loaded <= value.total &&
+    isNullable(value.retryAt, isTimestamp)
+  );
+}
+
+export function isEmailSyncStatusList(value: unknown): value is EmailSyncStatus[] {
+  return isListOf(value, EMAIL_LIMITS.accounts, isEmailSyncStatus);
+}
+
 export function isEmailOverview(value: unknown): value is EmailOverview {
   return (
     isDynamicRecord(value) &&
     isListOf(value.accounts, EMAIL_LIMITS.accounts, isEmailAccount) &&
     isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolder) &&
     isListOf(value.tags, EMAIL_LIMITS.tags, isEmailTag) &&
-    isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule)
+    isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule) &&
+    isOptional(value.sync, isEmailSyncStatusList)
   );
 }
 

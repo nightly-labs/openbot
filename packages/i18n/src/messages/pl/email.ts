@@ -148,6 +148,10 @@ export const messages = {
     other: "Przeniesiono {count} wiadomości. Nowa poczta też tam trafi.",
   },
   "email.toast.senderNew": "Nowa poczta od {address} też tam trafi.",
+  "email.toast.syncTitle": "Wczytywanie poczty {address}",
+  "email.toast.syncProgress": "{loaded} z {total}",
+  "email.toast.limitedTitle": "Serwer poczty ogranicza {address}",
+  "email.toast.limitedRetry": "OpenBot spróbuje ponownie o {time}",
 
   "email.compose.new": "Nowy e-mail",
   "email.compose.from": "Od",

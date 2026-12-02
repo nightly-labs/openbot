@@ -135,6 +135,10 @@ export const messages = defineMessages("email", {
     other: "Moved {count} messages. New mail goes there too.",
   },
   "email.toast.senderNew": "New mail from {address} goes there too.",
+  "email.toast.syncTitle": "Loading mail for {address}",
+  "email.toast.syncProgress": "{loaded} of {total}",
+  "email.toast.limitedTitle": "The mail server limits {address}",
+  "email.toast.limitedRetry": "OpenBot tries again at {time}",
 
   "email.compose.new": "New email",
   "email.compose.from": "From",
