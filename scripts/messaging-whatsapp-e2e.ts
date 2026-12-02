@@ -1226,6 +1226,7 @@ try {
       return { pending: 3 };
     });
 
+    let groupThreadKey = "";
     await step(
       "groups: only an allowed group, only a mention starts a conversation, and a reply continues it",
       async () => {
@@ -1296,9 +1297,51 @@ try {
           false,
           "A group that is not allowed started work.",
         );
+        groupThreadKey = link.threadKey;
         return { threadKey: link.threadKey };
       },
     );
+
+    await step("group quiet turn: a dedicated number posts and deletes no status message (#20308)", async () => {
+      const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
+      assert.ok(link, "No conversation for the group mention.");
+      const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+      assert.ok(request, "No request waits in the group.");
+      const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
+      assert.ok(requestId, "The group request has no WhatsApp message.");
+      const sentBefore = phone.sent.length;
+      await runCauseEffect(mailbox.markStarting(request.delivery.id));
+      const scope = Effect.runSync(Scope.make());
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-group-no-reply" };
+      agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      const snapshot = database.readConversation(link.agentId, link.threadId);
+      snapshot.messages.push({
+        id: `${turn.turnId}:answer`,
+        turnId: turn.turnId,
+        author: "assistant",
+        text: "NO_REPLY",
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      });
+      database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
+      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+      await until(
+        () =>
+          phone.sent.some(
+            (sent) =>
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+          ),
+        "the done reaction of the quiet group turn",
+      );
+      const toGroup = phone.sent.slice(sentBefore).filter((sent) => sent.jid === GROUP);
+      assert.ok(
+        !toGroup.some((sent) => "text" in sent.content),
+        "The group got a text post for a turn with no answer.",
+      );
+      assert.ok(!toGroup.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the group.");
+      return { groupSends: toGroup.length };
+    });
 
     await step(
       "posts: one file takes the text as its caption, and a post lost with its socket goes again (#12211)",
