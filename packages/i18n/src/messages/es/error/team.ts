@@ -88,6 +88,8 @@ export const messages = {
     "Esta conexión no puede mostrar las solicitudes de un hilo lateral a otros agentes.",
   "error.team.hostTurnLimitsUnsupported":
     "Esta conexión no puede mostrar ni cambiar los límites de hilos del servidor.",
+  "error.team.hostAgentLimitUnsupported":
+    "Esta conexión no puede mostrar ni cambiar el límite de agentes del servidor.",
   "error.team.usageLimitUnsupported": "Esta conexión no puede mostrar ni cambiar los límites de uso de los agentes.",
   "error.team.hermesImportUnsupported": "Esta conexión no puede importar perfiles de Hermes desde el servidor.",
   "error.team.providerDetectionUnsupported":

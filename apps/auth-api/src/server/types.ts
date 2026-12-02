@@ -2,6 +2,8 @@ import type { AvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
 import type { Effect } from "effect";
+import type { AccountLive } from "./account-live-object";
+import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
 import type { HostState } from "./host-state-object";
@@ -10,6 +12,10 @@ import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMe
 
 export interface WorkerBindings {
   DB: D1Database;
+  BILLING_DB?: D1Database;
+  BILLING_D1_MODE?: string;
+  BILLING_D1_COMPARE_SAMPLE?: string;
+  BILLING_D1_BACKFILL_ROWS?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
@@ -22,6 +28,11 @@ export interface WorkerBindings {
   LIVE_ACTIVITY_RATE_LIMITER?: RateLimit;
   FEEDBACK_RATE_LIMITER?: RateLimit;
   WATCH_TICKET_RATE_LIMITER?: RateLimit;
+  AUTH_IP_RATE_LIMITER?: RateLimit;
+  AUTH_TICKET_IP_RATE_LIMITER?: RateLimit;
+  CONTACT_IP_RATE_LIMITER?: RateLimit;
+  NEAR_RELAY_RATE_LIMITER?: RateLimit;
+  NEAR_CREATE_RATE_LIMITER?: RateLimit;
   AUTH_EXPOSE_DEVELOPMENT_CODE?: string;
   BROWSER_EXTENSION_IDS?: string;
   EMAIL_SMTP_HOST?: string;
@@ -72,6 +83,18 @@ export interface WorkerBindings {
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
   HOST_STATE?: DurableObjectNamespace<HostState>;
   HOST_STATE_MODE?: string;
+  HOST_TRUTH_MODE?: string;
+  HOST_TRUTH_SAMPLE?: string;
+  HOST_TRUTH_SWEEP?: string;
+  HOST_LIVE_MODE?: string;
+  ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
+  ACCOUNT_LIVE_MODE?: string;
+  ACCOUNT_LIVE_TICKETS?: string;
+  SESSION_TRUTH_MODE?: string;
+  SESSION_TRUTH_COMPARE_SAMPLE?: string;
+  SESSION_TRUTH_SWEEP_USERS?: string;
+  APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
+  SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;

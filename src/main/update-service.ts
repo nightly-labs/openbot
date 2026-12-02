@@ -97,11 +97,16 @@ interface UpdateServiceEvents {
   diagnostic: [event: UpdateDiagnosticEvent];
 }
 
+export interface UpdateInstallPreparation {
+  staged: boolean;
+}
+
 interface UpdateServiceOptions {
   currentVersion: string;
   enabled: boolean;
   autoDownload: boolean;
-  beforeInstall: () => Promise<void>;
+  beforeInstall: (install: UpdateInstallPreparation) => Promise<void>;
+  stageInstall?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   checkSiblingInstances?: (() => Effect.Effect<readonly OpenBotSiblingInstance[], SiblingScanFailed>) | undefined;
   currentUid?: number | undefined;
   platform?: NodeJS.Platform;
@@ -127,7 +132,8 @@ export interface UpdateDiagnosticEvent {
   errorCode: UpdateFailureCode | null;
 }
 
-const DEFAULT_CHECK_INTERVAL = 4 * 60 * 1_000;
+const DEFAULT_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1_000;
+const DEFAULT_INITIAL_CHECK_DELAY_MS = 12_000;
 const MAX_LOG_BYTES = 1024 * 1024;
 const MAX_DIAGNOSTIC_EVENTS = 20;
 
@@ -173,6 +179,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       | "logDirectory"
       | "notInstalledVersion"
       | "shipItDirectory"
+      | "stageInstall"
       | "updaterCacheDirectory"
     > & {
       phaseTimeoutsMs: Record<UpdateBusyPhase, number>;
@@ -203,6 +210,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #activeDownload: number | null = null;
   #activeInstall: number | null = null;
   #checkRequest: Deferred.Deferred<UpdateCheckOutcome | null, UpdateOperationFailure> | null = null;
+  #staging: { version: string; result: Deferred.Deferred<void, UpdateOperationFailure> } | null = null;
   #downloadInFlight = false;
   #teardownCommitted = false;
   #requestedVersion: string | null = null;
@@ -217,8 +225,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     this.#options = {
       ...options,
       platform: options.platform ?? process.platform,
-      initialCheckDelayMs: options.initialCheckDelayMs ?? 12_000,
-      checkIntervalMs: options.checkIntervalMs ?? DEFAULT_CHECK_INTERVAL,
+      initialCheckDelayMs: options.initialCheckDelayMs ?? DEFAULT_INITIAL_CHECK_DELAY_MS,
+      checkIntervalMs: options.checkIntervalMs ?? DEFAULT_UPDATE_CHECK_INTERVAL_MS,
       phaseTimeoutsMs: {
         checking: options.checkTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.checking,
         downloading: options.downloadStallTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.downloading,
@@ -298,7 +306,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 
     this.#checksScheduled = scheduleChecks;
     if (scheduleChecks && this.#options.enabled) {
-      this.#scheduleCheck(this.#options.initialCheckDelayMs);
+      this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
     }
   }
 
@@ -306,7 +314,11 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (!this.#started) return;
     if (!this.#phaseTimer) this.#armPhaseTimer();
     if (!this.#checksScheduled || !this.#options.enabled || this.#checkTimer) return;
-    this.#scheduleCheck(this.#options.initialCheckDelayMs);
+    this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
+  }
+
+  installHandedOff(): boolean {
+    return this.#teardownCommitted;
   }
 
   getStatus(): UpdateStatus {
@@ -376,7 +388,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       message: null,
       errorCode: null,
     });
-    if (!managed && this.#options.enabled) this.#scheduleCheck(this.#options.initialCheckDelayMs);
+    if (!managed && this.#options.enabled) this.#scheduleCheck(this.#options.initialCheckDelayMs, true);
   }
 
   setHostState(state: HostUpdateState): void {
@@ -541,6 +553,65 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
+  stageUpdate(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      if (!this.#canInstall() || this.#installStarted)
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
+      if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
+      const stage = this.#stage().pipe(
+        Effect.mapError(
+          () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
+        ),
+      );
+      if (this.#staging?.version === this.#downloadedVersion) return yield* stage;
+      this.#pendingInstallRequests += 1;
+      yield* Effect.gen({ self: this }, function* () {
+        const siblings = yield* this.#siblingInstances();
+        if (siblings.length > 0)
+          return yield* new UpdateOperationFailure({ cause: new Error(this.#siblingSessionMessage(siblings)) });
+        const bundle = this.#options.platform === "darwin" ? this.#options.appBundlePath : undefined;
+        if (bundle && (yield* isOnReadOnlyVolume(bundle))) return;
+        yield* stage;
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#pendingInstallRequests -= 1;
+          }),
+        ),
+      );
+    });
+  }
+
+  #siblingInstances(): Effect.Effect<readonly OpenBotSiblingInstance[], UpdateOperationFailure> {
+    return Effect.suspend(
+      () => this.#options.checkSiblingInstances?.() ?? Effect.succeed<readonly OpenBotSiblingInstance[]>([]),
+    ).pipe(Effect.mapError(({ cause }) => new UpdateOperationFailure({ cause })));
+  }
+
+  #stage(): Effect.Effect<void, UpdateOperationFailure> {
+    return Effect.gen({ self: this }, function* () {
+      const { stageInstall } = this.#options;
+      const version = this.#downloadedVersion;
+      if (!stageInstall || version === null) return;
+      if (this.#staging?.version === version) return yield* Deferred.await(this.#staging.result);
+      const result = Deferred.makeUnsafe<void, UpdateOperationFailure>();
+      const staging = { version, result };
+      this.#staging = staging;
+      return yield* Effect.suspend(stageInstall).pipe(
+        Effect.tapError(({ cause }) =>
+          Effect.sync(() => logUpdateFailure("OpenBot could not stage the update.", cause)),
+        ),
+        Effect.onExit((exit) =>
+          Effect.gen({ self: this }, function* () {
+            yield* Deferred.done(result, exit);
+            if (Exit.isFailure(exit) && this.#staging === staging) this.#staging = null;
+          }),
+        ),
+        Effect.uninterruptible,
+      );
+    });
+  }
+
   #restartFromInstalledCopy(bundle: string): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const { restartFromInstalledCopy } = this.#options;
@@ -564,10 +635,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #install(): Effect.Effect<void, UpdateOperationFailure> {
     return Effect.gen({ self: this }, function* () {
       this.#pendingInstallRequests += 1;
-      const siblings = yield* Effect.suspend(
-        () => this.#options.checkSiblingInstances?.() ?? Effect.succeed<readonly OpenBotSiblingInstance[]>([]),
-      ).pipe(
-        Effect.mapError(({ cause }) => new UpdateOperationFailure({ cause })),
+      const siblings = yield* this.#siblingInstances().pipe(
         Effect.ensuring(
           Effect.sync(() => {
             this.#pendingInstallRequests -= 1;
@@ -600,14 +668,16 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#installStarted = true;
       this.#operation = "install";
       this.#setStatus({ phase: "installing", progress: 100, message: null, errorCode: null });
+      const staged = yield* Effect.result(this.#stage());
+      if (Result.isFailure(staged)) {
+        if (this.#installGeneration === generation) this.#reopenInstall();
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
+      }
+      if (this.#installGeneration !== generation) return;
+      this.#armPhaseTimer();
       const installed = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
           this.#teardownCommitted = true;
-          yield* updateIO(() => this.#options.beforeInstall());
-          if (this.#installGeneration !== generation) return;
-          if (this.#checkRequest) yield* Deferred.await(this.#checkRequest).pipe(Effect.catch(() => Effect.void));
-          if (this.#installGeneration !== generation) return;
-          this.#installHandedOver = true;
           if (this.#options.platform === "darwin" && this.#options.handoverPath) {
             yield* writeUpdateHandover(this.#options.handoverPath, this.#options.currentVersion, Date.now()).pipe(
               Effect.catch((error) =>
@@ -627,6 +697,11 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
               ),
             );
           }
+          yield* updateIO(() => this.#options.beforeInstall({ staged: this.#options.stageInstall !== undefined }));
+          if (this.#installGeneration !== generation) return;
+          if (this.#checkRequest) yield* Deferred.await(this.#checkRequest).pipe(Effect.catch(() => Effect.void));
+          if (this.#installGeneration !== generation) return;
+          this.#installHandedOver = true;
           yield* updateSync(() => this.#updater.quitAndInstall(false, true));
           this.#armPhaseTimer();
         }),
@@ -637,6 +712,12 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
       }
     }).pipe(Effect.uninterruptible);
+  }
+
+  #reopenInstall(): void {
+    this.#installStarted = false;
+    this.#activeInstall = null;
+    this.#markReady(this.#downloadedVersion);
   }
 
   #siblingSessionMessage(siblings: readonly OpenBotSiblingInstance[]): string {
@@ -741,9 +822,14 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
-  #scheduleCheck(delayMs: number): void {
+  #jitteredCheckDelay(delayMs: number, initial: boolean): number {
+    if (delayMs <= 0) return 0;
+    return initial ? Math.round(delayMs * (1 + Math.random())) : Math.round(delayMs * (0.75 + Math.random() * 0.5));
+  }
+
+  #scheduleCheck(delayMs: number, initial = false): void {
     if (this.#checkTimer) clearTimeout(this.#checkTimer);
-    this.#checkTimer = setTimeout(() => this.#fork(this.#check(false)), delayMs);
+    this.#checkTimer = setTimeout(() => this.#fork(this.#check(false)), this.#jitteredCheckDelay(delayMs, initial));
     this.#checkTimer.unref?.();
   }
 

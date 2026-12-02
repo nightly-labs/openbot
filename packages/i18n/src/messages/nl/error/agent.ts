@@ -116,6 +116,8 @@ export const messages = {
     "Het endpoint dat deze agent gebruikte, is verwijderd. Kies een ander model voor de agent.",
   "error.agent.turnStalled":
     "{provider} reageerde niet meer, dus OpenBot heeft deze beurt beëindigd. Stuur het bericht opnieuw, of kies een ander model.",
+  "error.agent.stepStalled":
+    "De stap “{detail}” kwam lange tijd niet verder, dus OpenBot heeft deze beurt beëindigd. Stuur het bericht opnieuw.",
   "error.agent.promptCancelled":
     "{provider} heeft dit bericht geannuleerd voordat het begon. Stuur het bericht opnieuw.",
   "error.agent.toolLoopStopped":
@@ -128,6 +130,8 @@ export const messages = {
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding. Controleer ook of {variable} onder Variabelen in de instellingen van {provider} het API-adres van je modeldienst is (vaak eindigend op /v1). Stuur daarna een bericht.",
   "error.agent.compactionLoopStopped":
     "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Zet de MCP-servers of het computergebruik uit die deze agent niet nodig heeft, en stuur dan een bericht. Als jij of de agent hebt gewijzigd wanneer {provider} comprimeert, maak die wijziging dan ongedaan.",
+  "error.agent.compactionRepeatStopped":
+    "{provider} moest deze chat in één beurt steeds opnieuw inkorten, omdat een bestand of een toolresultaat niet in het contextvenster van het model past. OpenBot heeft deze beurt gestopt. Vraag de agent een kleiner deel van het bestand te lezen, of kies een model met een groter contextvenster.",
   "error.agent.selectedGone": "De gekozen agent bestaat niet meer.",
   "error.agent.profileEndpointsChanged":
     "De aangepaste endpoints zijn gewijzigd tijdens het maken. Probeer het opnieuw.",
@@ -192,6 +196,8 @@ export const messages = {
     "Alleen werkruimte heeft {tool} nodig, maar OpenBot heeft dit niet gevonden. Installeer het, of kies Volledige toegang in de instellingen van de agent.",
   "error.agent.codexSandboxUnavailable":
     "Alleen werkruimte heeft de Codex-sandbox nodig, maar Codex kan die op deze computer niet starten, dus de opdrachten van de agent mislukken. Kies Eerst vragen of Volledige toegang in de instellingen van de agent.",
+  "error.agent.codexSandboxLinkRefused":
+    "‘Alleen werkruimte’ kan een map van deze agent niet gebruiken, omdat het pad via een koppeling loopt die een agent met ‘Alleen werkruimte’ kan wijzigen. Verwijder die koppeling of kies ‘Eerst vragen’ of ‘Volledige toegang’ in de agentinstellingen.",
   "error.agent.claudeSandboxUnavailable":
     "Alleen werkruimte heeft de Claude-sandbox nodig, maar Claude kan die op deze computer niet starten: {reason}. Kies Volledige toegang of een andere aanbieder in de instellingen van de agent.",
   "error.agent.claudeNoSandbox":
@@ -233,4 +239,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows gaf een leeg beeld. Vraag de gebruiker om de computer te ontgrendelen en beschermde inhoud te sluiten. Ook een beleid van de organisatie kan schermopname blokkeren.",
   "error.agent.screenCaptureFailed": "De schermopname is mislukt. Probeer het opnieuw.",
+  "error.agent.terminalNoAgent": "De map van deze agent staat niet op deze computer.",
+  "error.agent.terminalFailed": "De terminal kon niet starten.",
 } as const satisfies PartialTranslation<typeof source>;

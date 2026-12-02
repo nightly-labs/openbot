@@ -19,8 +19,6 @@ export const messages = defineMessages("queue", {
   "queue.item.sendNowTooltip": "Stop the agent and send this message now",
   "queue.item.sendNow": "Send now",
   "queue.item.notSteered": "Not steered",
-  "queue.item.steerFallback.providerUnsupported":
-    "This provider cannot steer a running turn, so the message waits in the queue.",
   "queue.item.steerFallback.steerFailed": "Steering did not succeed, so the message waits in the queue.",
   "queue.item.steerFallback.routineRun": "A routine is running now, so the message waits in the queue.",
   "queue.item.runAsTask": "Run in new thread",
