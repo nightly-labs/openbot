@@ -1781,14 +1781,17 @@ export class MessagingService {
     const single = files.length === 1 && !embeds.length ? files[0] : undefined;
     if (single && live.adapter.postFileWithText) {
       const captioned = yield* Effect.result(live.adapter.postFileWithText(target, text, single));
-      if (Result.isFailure(captioned))
+      if (Result.isFailure(captioned)) {
+        const unconfirmed = captioned.failure.cause;
+        if (!(unconfirmed instanceof WhatsAppPostUnconfirmed))
+          return { error: refusal(captioned.failure), failure: "unknown" as const };
+        live.adapter.rememberPost?.(target, unconfirmed.messageId, `${text}\nFiles: ${single.name}`);
         return {
           error: refusal(captioned.failure),
           failure: "unknown" as const,
-          ...(captioned.failure.cause instanceof WhatsAppPostUnconfirmed
-            ? directPing(`${text}\nFiles: ${single.name}`)
-            : {}),
+          ...directPing(`${text}\nFiles: ${single.name}`),
         };
+      }
       if (captioned.success) {
         live.adapter.rememberPost?.(target, captioned.success, `${text}\nFiles: ${single.name}`);
         return {
