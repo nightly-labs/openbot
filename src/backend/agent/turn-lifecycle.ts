@@ -33,7 +33,7 @@ import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values"
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { userErrorMessage } from "@openbot/user-errors";
+import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
 import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -2188,16 +2188,16 @@ export class TurnLifecycle {
           this.#holdCompactionFailure(errorTurnId, context, false, source);
           return;
         }
+        const answerCutOff = notification.method === "error" && classifyUserError(message) === "cut-off";
         if (
           notification.method === "error" &&
-          source.provider === "claude" &&
           agentId &&
           errorTurnId !== null &&
           this.#runningTurns.has(errorTurnId) &&
-          context.causeCode === "provider_exited"
+          ((source.provider === "claude" && context.causeCode === "provider_exited") || answerCutOff)
         ) {
           const held = this.#compactionFailures.get(errorTurnId);
-          const reason = held?.message ?? sourceText("error.agent.answerCutOff");
+          const reason = held?.message ?? (answerCutOff ? message : sourceText("error.agent.answerCutOff"));
           if (!held) this.#compactionFailures.set(errorTurnId, { message: reason, context, exited: true });
           this.#turnErrors.set(errorTurnId, reason);
           return;
