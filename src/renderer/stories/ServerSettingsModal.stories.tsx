@@ -17,6 +17,7 @@ import { createSignal, createStore } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { ServerBrowserProfilesOptions } from "../src/features/browser/ServerBrowserProfilesPanel";
+import { desktopEmailHost } from "../src/features/email/email-port";
 import { OwnerTransferPrompt } from "../src/features/servers/OwnerTransferPrompt";
 import type { ServerAuditOptions } from "../src/features/servers/ServerAuditSection";
 import type { OwnerTransferCalls } from "../src/features/servers/ServerOwnerTransferSection";
@@ -138,6 +139,10 @@ export const LocalOnline: Story = {
       apiUrl: "https://eu-west-1.gateway.example.com/openbot/servers/team_7f3c19a2",
     },
   },
+};
+
+export const ExperimentalEmail: Story = {
+  args: { initialSection: "experimental", email: desktopEmailHost(localServer.id) },
 };
 
 export const ActionError: Story = {

@@ -238,10 +238,11 @@ export const ChatComposer = memo(function ChatComposer({
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewItem = files.find((item) => item.id === previewId) ?? null;
   const query = mentionQuery(draft, cursor);
-  const [skillsOnly, setSkillsOnly] = useState(false);
+  const [skillPickerOpened, setSkillPickerOpened] = useState(false);
+  const skillsOnly = skillPickerOpened || query?.trigger === "$";
   const hasQuery = query !== null;
   useEffect(() => {
-    if (!hasQuery) setSkillsOnly(false);
+    if (!hasQuery) setSkillPickerOpened(false);
   }, [hasQuery]);
   const skillSuggestions = query
     ? mentionSkills
@@ -343,7 +344,7 @@ export const ChatComposer = memo(function ChatComposer({
     const position = mentionDraft(next).text.length;
     setCursor(position);
     pendingCursor.current = position;
-    setSkillsOnly(true);
+    setSkillPickerOpened(true);
     inputRef.current?.focus();
   }, [skillPickerVersion, onChangeDraft]);
   const fontScale = useFontScale();
@@ -838,7 +839,7 @@ export const ChatComposer = memo(function ChatComposer({
                         const position = query.start + tag.name.length + (kind === "tab" || kind === "thread" ? 1 : 2);
                         setCursor(position);
                         pendingCursor.current = position;
-                        setSkillsOnly(false);
+                        setSkillPickerOpened(false);
                         inputRef.current?.focus();
                       }}
                     >

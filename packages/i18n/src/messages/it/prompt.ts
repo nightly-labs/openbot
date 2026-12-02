@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Serve il tuo input. {question}",
   "prompt.mediaApproval.imageTitle": "Genera un'immagine",
   "prompt.mediaApproval.videoTitle": "Genera un video",
+  "prompt.mediaApproval.allowed": "Consentito",
+  "prompt.mediaApproval.denied": "Negato",
   "prompt.mediaApproval.imageModel": "Modello immagini",
   "prompt.mediaApproval.videoModel": "Modello video",
   "prompt.mediaApproval.duration": "Durata",

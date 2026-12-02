@@ -14,7 +14,7 @@ const option = (name: string) => process.argv.find((arg) => arg.startsWith(`--${
 const browserExecutable = option("browser-executable");
 const givenOrigin = option("origin");
 
-const LOCALES = ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"] as const;
+const LOCALES = ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"] as const;
 const RIGHT_TO_LEFT = new Set<string>(["ar", "he"]);
 const PAGES = ["/", "/teams", "/pricing", "/contact"] as const;
 const SITEMAP_PAGES = ["/", "/teams", "/pricing"] as const;

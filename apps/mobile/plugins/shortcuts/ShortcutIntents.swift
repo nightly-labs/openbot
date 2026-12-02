@@ -1,11 +1,15 @@
+import ActivityKit
 import AppIntents
 import Foundation
+import os
+
+private let voiceIntentLog = Logger(subsystem: "run.openbot.mobile", category: "VoiceIntent")
 
 #if canImport(OpenBotShortcuts)
   internal import OpenBotShortcuts
 #endif
 
-// The shortcuts of OpenBot: List Agents, Send Message and Open Agent.
+// The shortcuts of OpenBot: List Agents, Send Message, Open Agent and Talk to Agent.
 //
 // They run without the JavaScript of the app. iOS runs a shortcut in the background, also when the
 // app is not in memory, and there the app has no window and React Native does not run. List Agents
@@ -157,6 +161,111 @@ struct OpenAgentIntent: AppIntent {
   }
 }
 
+struct ShortcutVoiceError: Error, CustomLocalizedStringResourceConvertible {
+  let text: String
+
+  init(_ key: String, in directory: ShortcutDirectory?) {
+    text = ShortcutText.text(key, in: directory)
+  }
+
+  var localizedStringResource: LocalizedStringResource { "\(text)" }
+}
+
+@available(iOS 26.0, *)
+protocol VoiceStartingIntent: AudioRecordingIntent, LiveActivityIntent {}
+
+@available(iOS 26.0, *)
+extension VoiceStartingIntent {
+  func openApp(_ screen: String) async throws -> IntentResultContainer<Never, Never, Never, Never> {
+    voiceIntentLog.notice("Voice shortcut opens the app: screen=\(screen, privacy: .public)")
+    try await continueInForeground(alwaysConfirm: false)
+    ShortcutBridge.shared.open(shortcutPayload(["screen": screen]))
+    ShortcutVoiceActivity.releaseAudioWithoutCall()
+    return .result()
+  }
+
+  func voiceResult(
+    _ agentOf: (ShortcutDirectory) -> ShortcutDirectory.Agent?
+  ) async throws -> IntentResultContainer<Never, Never, Never, Never> {
+    guard let directory = ShortcutDirectory.read(), !directory.locked else { return try await openApp("home") }
+    guard let agent = agentOf(directory) else { return try await openApp("settings") }
+    guard ShortcutBridge.shared.listensForSends else {
+      voiceIntentLog.notice("No JavaScript listener: the app starts the call when it runs")
+      let activity = ShortcutVoiceActivity.start(for: agent, in: directory)
+      let activityState =
+        activity != nil ? "started" : ActivityAuthorizationInfo().areActivitiesEnabled ? "failed" : "off"
+      let microphone = ShortcutMicrophoneHold.shared.start(showing: activity)
+      await ShortcutVoiceActivity.keepAppRunning()
+      ShortcutBridge.shared.open(
+        shortcutPayload([
+          "screen": "voice",
+          "agentId": agent.id,
+          "serverId": agent.serverId,
+          "activity": activityState,
+          "microphone": microphone,
+        ])
+      )
+      return .result()
+    }
+    try await startVoice(agent, in: directory)
+    return .result()
+  }
+
+  func startVoice(_ agent: ShortcutDirectory.Agent, in directory: ShortcutDirectory) async throws {
+    let request = ["kind": "voice", "agentId": agent.id, "serverId": agent.serverId]
+    let answer = await ShortcutBridge.shared.send(shortcutPayload(request), limit: 19)
+    voiceIntentLog.notice("Voice start answer: \(answer ?? "none", privacy: .public)")
+    switch answer {
+    case "started":
+      return
+    case "no-voice":
+      throw ShortcutVoiceError("mobile.settings.shortcuts.voice.noVoice", in: directory)
+    default:
+      throw ShortcutVoiceError("mobile.settings.shortcuts.voice.failed", in: directory)
+    }
+  }
+}
+
+@available(iOS 26.0, *)
+struct TalkToAgentIntent: VoiceStartingIntent {
+  static let title: LocalizedStringResource = "Talk to Agent"
+  static let description = IntentDescription(
+    "Starts a voice conversation with the agent that you chose in OpenBot Settings > Shortcuts."
+  )
+  static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+  func perform() async throws -> some IntentResult {
+    try await voiceResult { $0.agent }
+  }
+}
+
+@available(iOS 26.0, *)
+struct TalkWithListedAgentIntent: VoiceStartingIntent {
+  static let title: LocalizedStringResource = "Talk with Agent"
+  static let isDiscoverable = false
+  static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
+  @Parameter(title: "Agent")
+  var agentId: String?
+
+  @Parameter(title: "Server")
+  var serverId: String?
+
+  init() {}
+
+  init(agent: ShortcutDirectory.Agent) {
+    self.agentId = agent.id
+    self.serverId = agent.serverId
+  }
+
+  func perform() async throws -> some IntentResult {
+    try await voiceResult { directory in
+      guard let agentId, let serverId else { return nil }
+      return directory.agent(id: agentId, serverId: serverId)
+    }
+  }
+}
+
 /// Opens the app: the chat of an agent, or Settings > Shortcuts. JavaScript takes the request when
 /// its screens show, so it also waits for an app that starts now.
 @available(iOS 26.0, *)
@@ -228,6 +337,12 @@ struct OpenBotAppShortcuts: AppShortcutsProvider {
       phrases: ["Open my agent in \(.applicationName)", "Open \(.applicationName) agent"],
       shortTitle: "Open Agent",
       systemImageName: "bubble.left.and.bubble.right"
+    )
+    AppShortcut(
+      intent: TalkToAgentIntent(),
+      phrases: ["Talk to my agent in \(.applicationName)", "Start a voice conversation in \(.applicationName)"],
+      shortTitle: "Talk to Agent",
+      systemImageName: "waveform"
     )
   }
 }

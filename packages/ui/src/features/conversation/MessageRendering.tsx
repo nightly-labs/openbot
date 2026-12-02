@@ -72,6 +72,8 @@ import {
   messageImageFiles,
 } from "./MarkdownMessageText";
 import { ReplyQuote } from "./ReplyQuote";
+import { ResultWave } from "./ResultWave";
+import { type MediaStep, mediaTransition } from "./result-waves";
 import {
   nextStreamingReveal,
   type StreamingRevealChunk,
@@ -91,6 +93,7 @@ function sharedContentBlocks(body: string, streaming: boolean): MessageContentBl
 }
 
 const LONG_MESSAGE_CHARACTERS = 20_000;
+const MEDIA_ARRIVAL_MS = 4000;
 const MESSAGE_PREVIEW_CHARACTERS = 3_000;
 const expandedLongMessages = new Set<string>();
 
@@ -329,6 +332,16 @@ export function MessageBody(props: {
     untrack(() => props.animate),
   );
   const streamedBody = streamingBody.body;
+  const generationStep = () => imageGenerationStatus(props.message.streaming, props.message.status);
+  const [mediaLate, setMediaLate] = createSignal(untrack(generationStep) !== "generating");
+  const awaitingMedia = () => generationStep() === "completed" && !props.message.attachments?.length && !mediaLate();
+  createEffect(awaitingMedia, (waiting) => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setMediaLate(true), MEDIA_ARRIVAL_MS);
+    return () => clearTimeout(timer);
+  });
+  const mediaStep = (): MediaStep => (awaitingMedia() ? "generating" : generationStep());
+  const mediaEnterFrom = untrack(() => (props.animate === true ? "generating" : undefined));
   const referenceOpens = () => Boolean(props.onOpenReference);
   const referenceTextId = `message-reply-${createUniqueId()}`;
   const selectionInstruction = createMemo(() =>
@@ -874,31 +887,47 @@ export function MessageBody(props: {
       </div>
       <Show when={generatedImageShown() && props.message.imageGeneration}>
         {(imageGeneration) => (
-          <ImageGeneration
-            status={imageGenerationStatus(props.message.streaming, props.message.status)}
-            prompt={imageGeneration().prompt}
-            resolution={imageGeneration().resolution}
-            aspectRatio={imageGeneration().aspectRatio}
-            attachment={props.message.attachments?.[0]}
-            error={imageGeneration().error}
-            onPreview={openAttachment}
-            onDownload={props.onDownload}
+          <ResultWave
+            media
+            step={mediaStep()}
+            enterFrom={mediaEnterFrom}
+            transition={mediaTransition}
+            render={(step) => (
+              <ImageGeneration
+                status={step()}
+                prompt={imageGeneration().prompt}
+                resolution={imageGeneration().resolution}
+                aspectRatio={imageGeneration().aspectRatio}
+                attachment={mediaAttachment(step(), props.message.attachments)}
+                error={mediaError(step(), imageGeneration().error)}
+                onPreview={openAttachment}
+                onDownload={props.onDownload}
+              />
+            )}
           />
         )}
       </Show>
       <Show when={generatedVideoShown() && props.message.videoGeneration}>
         {(videoGeneration) => (
-          <VideoGeneration
-            status={imageGenerationStatus(props.message.streaming, props.message.status)}
-            prompt={videoGeneration().prompt}
-            aspectRatio={videoGeneration().aspectRatio}
-            durationSeconds={videoGeneration().durationSeconds}
-            resolution={videoGeneration().resolution}
-            attachment={props.message.attachments?.[0]}
-            error={videoGeneration().error}
-            mediaSource={props.mediaSource}
-            onOpen={(attachment) => openAttachment(attachment)}
-            onDownload={props.onDownload}
+          <ResultWave
+            media
+            step={mediaStep()}
+            enterFrom={mediaEnterFrom}
+            transition={mediaTransition}
+            render={(step) => (
+              <VideoGeneration
+                status={step()}
+                prompt={videoGeneration().prompt}
+                aspectRatio={videoGeneration().aspectRatio}
+                durationSeconds={videoGeneration().durationSeconds}
+                resolution={videoGeneration().resolution}
+                attachment={mediaAttachment(step(), props.message.attachments)}
+                error={mediaError(step(), videoGeneration().error)}
+                mediaSource={props.mediaSource}
+                onOpen={(attachment) => openAttachment(attachment)}
+                onDownload={props.onDownload}
+              />
+            )}
           />
         )}
       </Show>
@@ -971,10 +1000,15 @@ export function MessageBody(props: {
   );
 }
 
-function imageGenerationStatus(
-  streaming: boolean | undefined,
-  status: string | undefined,
-): "generating" | "completed" | "failed" | "interrupted" {
+function mediaAttachment(step: MediaStep, attachments: readonly AttachmentSummary[] | undefined) {
+  return step === "generating" ? undefined : attachments?.[0];
+}
+
+function mediaError(step: MediaStep, error: string | undefined) {
+  return step === "generating" ? undefined : error;
+}
+
+function imageGenerationStatus(streaming: boolean | undefined, status: string | undefined): MediaStep {
   if (streaming || status === "streaming") return "generating";
   if (status === "Failed" || status === "failed") return "failed";
   if (status === "Stopped" || status === "interrupted") return "interrupted";

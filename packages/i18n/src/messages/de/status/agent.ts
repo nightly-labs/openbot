@@ -69,6 +69,8 @@ export const messages = {
     "{agents} in das gemeinsame Browser-Profil verschieben. Sie erhalten seine Anmeldungen und Cookies. Ihre offenen Tabs werden geschlossen.",
   "status.agent.browserProfileOwn":
     "{agents} jeweils ein eigenes Browser-Profil geben. Ihre offenen Tabs werden geschlossen.",
+  "status.agent.addFolders": "{agent} darf Dateien in {folders} ändern.",
+  "status.agent.newAgentFolders": "Den Agenten {agent} erstellen und ihn Dateien in {folders} ändern lassen.",
   "status.agent.feedbackSending": "Dein Feedback wird an das OpenBot-Team gesendet…",
   "status.agent.workflowDelete":
     "Den Workflow {title} mit seinen Ausführungen und Versionen löschen. Seine offenen Schritte werden beendet.",

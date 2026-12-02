@@ -342,7 +342,7 @@ export class PushNotificationService {
     const userHidden = agents.some((agent) => agent.id === subject.agentId && agent.hiddenAt !== undefined);
     const requestThread = agentEventRequestThread(event);
     const channel = requestThread ? (this.#options.channelForThread?.(requestThread) ?? null) : null;
-    let answer: string | null | undefined;
+    let answer: { id: string; text: string; createdAt: string } | null | undefined;
     for (const registration of targets) {
       const { stored } = registration;
       const { value, memberId, sessionId } = stored;
@@ -377,10 +377,14 @@ export class PushNotificationService {
             agents,
             translate,
             level,
-            { reply: answer ?? null, redact: redactText },
+            { reply: answer?.text ?? null, redact: redactText },
             eventChannel,
           ) ?? fixed)
         : fixed;
+      const preview =
+        stored.platform !== "android" && value.preview && subject.kind === "reply" && !subject.sideThread && answer
+          ? trimPushPreviewText(redactText(answer.text))
+          : undefined;
       const content: PushNotificationContent = {
         serverId: value.serverId,
         agentId: notice.agentId,
@@ -388,6 +392,14 @@ export class PushNotificationService {
         kind: subject.kind,
         title: notice.title,
         body: notice.body,
+        ...(preview && answer
+          ? {
+              messageId: answer.id,
+              createdAt: answer.createdAt,
+              previewText: preview.text,
+              ...(preview.truncated ? { previewTruncated: true } : {}),
+            }
+          : {}),
       };
       yield* this.#send(registration, content, fixed.body).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
@@ -536,8 +548,10 @@ export class PushNotificationService {
         .pipe(Effect.catch(() => Effect.succeed(null)));
       messages = page?.messages ?? null;
     }
-    const text = messages ? latestTurnAnswer(messages, event.turnId)?.text : undefined;
-    return text && !isNoUpdateAnswer(text) ? text : null;
+    const message = messages ? latestTurnAnswer(messages, event.turnId) : undefined;
+    return message?.text && !isNoUpdateAnswer(message.text)
+      ? { id: message.id, text: message.text, createdAt: message.createdAt }
+      : null;
   });
 
   #send = Effect.fn("PushNotifications.send")(function* (
@@ -547,10 +561,21 @@ export class PushNotificationService {
     shortBody: string,
   ) {
     const { stored, keys } = registration;
-    let sealed = sealPushNotification(content, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const seal = (payload: PushNotificationContent) =>
+      sealPushNotification(payload, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const {
+      messageId: _messageId,
+      createdAt: _createdAt,
+      previewText: _previewText,
+      previewTruncated: _previewTruncated,
+      ...withoutPreview
+    } = content;
+    let sealed = seal(content);
+    if (sealed.length > NOTIFICATION_SEALED_LIMIT && content.previewText !== undefined) {
+      sealed = fitPushPreviewText(content, seal) ?? seal(withoutPreview);
+    }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
-      const short = { ...content, title: content.title.slice(0, 64), body: shortBody };
-      sealed = sealPushNotification(short, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+      sealed = seal({ ...withoutPreview, title: withoutPreview.title.slice(0, 64), body: shortBody });
     }
     const request = relayRequest(stored, sealed, Math.floor(this.#now() / 1_000));
     if (!request) return;
@@ -739,6 +764,45 @@ function eventSubject(event: AgentEvent, sideThread: boolean): PushNotificationS
     default:
       return null;
   }
+}
+
+const PUSH_PREVIEW_TEXT_LIMIT = 1_500;
+
+function trimPushPreviewText(text: string): { text: string; truncated: boolean } | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  const characters = Array.from(trimmed);
+  if (characters.length <= PUSH_PREVIEW_TEXT_LIMIT) return { text: trimmed, truncated: false };
+  return {
+    text: `${characters
+      .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
+      .join("")
+      .trimEnd()}…`,
+    truncated: true,
+  };
+}
+
+function fitPushPreviewText(
+  content: PushNotificationContent,
+  seal: (payload: PushNotificationContent) => string,
+): string | null {
+  if (!content.previewText) return null;
+  const characters = Array.from(content.previewText);
+  let low = 1;
+  let high = characters.length - 1;
+  let best: string | null = null;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = `${characters.slice(0, mid).join("").trimEnd()}…`;
+    const sealed = seal({ ...content, previewText: candidate, previewTruncated: true });
+    if (sealed.length <= NOTIFICATION_SEALED_LIMIT) {
+      best = sealed;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
 }
 
 export class PushNotificationSendFailure extends Schema.TaggedError<PushNotificationSendFailure>()(

@@ -43,7 +43,15 @@ export interface AppPort {
   auth: CompanySignInCalls &
     Pick<
       OpenBotDesktopApi["auth"],
-      "listOwnerTransfers" | "acceptOwnerTransfer" | "declineOwnerTransfer" | "onOwnerTransfersChanged"
+      | "listOwnerTransfers"
+      | "acceptOwnerTransfer"
+      | "declineOwnerTransfer"
+      | "onOwnerTransfersChanged"
+      | "listExtensionSignInRequests"
+      | "answerExtensionSignInRequest"
+      | "denyExtensionSignInRequest"
+      | "unsnoozeExtensionSignIn"
+      | "onExtensionSignInRequestsChanged"
     >;
   hostedServers: OpenBotDesktopApi["hostedServers"];
   routineFeed: OpenBotDesktopApi["routineFeed"];

@@ -865,6 +865,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (this.options.profileGeneration && prompt.images && !(yield* this.#modelReadsImages(thread)))
       return yield* providerFailure(new Error(sourceText("error.workflow.modelImageUnsupported")));
     if (thread.turn) return yield* providerFailure(this.#turnActiveError(thread.turn));
+    this.#turnContext.noteStop(thread.id, params);
     const context = this.#turnContext.take(thread.id, prompt.message.startsWith("/"));
     const message = context.length > 0 ? [...context, prompt.message].join("\n\n") : prompt.message;
     const turn = this.#openTurn(

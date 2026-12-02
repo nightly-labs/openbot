@@ -1,0 +1,63 @@
+.plan-change-header {
+  gap: var(--openbot-space-2);
+}
+
+.plan-change-header .ui-heading,
+.plan-change-header .ui-text {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.plan-change-receipt.billing-lifecycle-receipt {
+  margin: 0;
+}
+
+.billing-lifecycle-receipt > .plan-change-total {
+  padding-top: var(--openbot-space-3);
+  border-top: 1px solid var(--openbot-border);
+}
+
+.plan-change-steps {
+  display: grid;
+  gap: var(--openbot-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-change-step {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+
+.plan-change-step svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.plan-change-step-done {
+  color: var(--openbot-success);
+}
+
+.plan-change-step-next {
+  color: var(--openbot-text-muted);
+}
+
+.plan-change-step-spin {
+  color: var(--openbot-text-muted);
+  animation: plan-change-step-spin 1s linear infinite;
+}
+
+@keyframes plan-change-step-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-change-step-spin {
+    animation: none;
+  }
+}

@@ -62,7 +62,9 @@ each call, in a light query with no JSON subqueries.
 ## Fill and invalidation
 
 - Each change path writes D1 first, then calls `invalidate()`. Invalidation adds 1 to the generation
-  and deletes all copies.
+  and deletes all copies. A session end and a `signal_home` change call `invalidate("access")`: it
+  deletes the credential, the session copies and the bookmark, and keeps `v1:listing`, because these
+  changes do not change a column of the listing.
 - A read that finds no copy, or a copy of 10 min or more, reads D1. Then it calls
   `fill(generation, now, entries)` with the copies and the newest D1 bookmark of the read. The object
   refuses the fill when the generation changed after the read, so a slow reader cannot put back an
@@ -259,3 +261,6 @@ Go back at any step: set `HOST_STATE_MODE` to `off` and deploy. To remove the cl
 | validate-batch calls a day (459k) | Route share (3,533 / 16,180) times 2.1M tickets; not counted |
 | Rollback across a Durable Object migration is refused | Not tested; no Cloudflare API call was made |
 | `wrangler versions upload` does not apply a Durable Object migration | Cloudflare Versions documentation as remembered; not tested. Checked in the installed Wrangler that `migrations` is inherited and `durable_objects` is not |
+
+The copy of the host truth (host credential, memberships, sessions) for step 5.3 is in
+[host-truth-shadow.md](host-truth-shadow.md).

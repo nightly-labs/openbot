@@ -67,6 +67,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "مطلوب إدخال. {question}",
   "prompt.mediaApproval.imageTitle": "إنشاء صورة",
   "prompt.mediaApproval.videoTitle": "إنشاء فيديو",
+  "prompt.mediaApproval.allowed": "مسموح",
+  "prompt.mediaApproval.denied": "مرفوض",
   "prompt.mediaApproval.imageModel": "نموذج الصور",
   "prompt.mediaApproval.videoModel": "نموذج الفيديو",
   "prompt.mediaApproval.duration": "المدة",

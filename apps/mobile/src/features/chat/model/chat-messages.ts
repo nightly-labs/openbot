@@ -1,6 +1,6 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import { isNarrationItemId, isProgressBubbleItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
@@ -252,7 +252,9 @@ function shownProgressUpdate(
   shown: Set<string>,
 ): boolean {
   return (
-    message.status !== "streaming" && isNarrationItemId(message.id, provider) && showsNarration(message.text, shown)
+    message.status !== "streaming" &&
+    isProgressBubbleItemId(message.id, provider) &&
+    showsNarration(message.text, shown)
   );
 }
 

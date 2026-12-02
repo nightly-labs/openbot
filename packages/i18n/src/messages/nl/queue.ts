@@ -20,8 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "Stop de agent en verzend dit bericht nu",
   "queue.item.sendNow": "Nu verzenden",
   "queue.item.notSteered": "Niet bijgestuurd",
-  "queue.item.steerFallback.providerUnsupported":
-    "Deze aanbieder kan een lopende beurt niet bijsturen, dus het bericht wacht in de wachtrij.",
   "queue.item.steerFallback.steerFailed": "Bijsturen is niet gelukt, dus het bericht wacht in de wachtrij.",
   "queue.item.steerFallback.routineRun": "Er draait nu een routine, dus het bericht wacht in de wachtrij.",
   "queue.item.runAsTask": "Uitvoeren in nieuwe thread",

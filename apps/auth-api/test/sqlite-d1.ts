@@ -14,3 +14,12 @@ export function migratedDatabase(last?: string): DatabaseSync {
 export function migration(name: string): string {
   return readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 }
+
+export function migratedBillingDatabase(): DatabaseSync {
+  const database = new DatabaseSync(":memory:");
+  database.exec("PRAGMA foreign_keys = ON");
+  for (const name of readdirSync(new URL("../migrations-billing/", import.meta.url)).sort()) {
+    database.exec(readFileSync(new URL(`../migrations-billing/${name}`, import.meta.url), "utf8"));
+  }
+  return database;
+}

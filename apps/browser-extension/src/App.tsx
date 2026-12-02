@@ -174,19 +174,17 @@ export function App() {
         keyed
         fallback={
           <Show when={login().status !== "loading" || sessionCheck.slow()}>
-            <div class="ext-login">
-              <SignInScreen
-                login={login()}
-                onRetry={checkSession}
-                onRequestEmailCode={requestCode}
-                onVerifyEmailCode={verify}
-                onReset={async () => {
-                  emailStart = null;
-                  setLogin({ status: "signed_out" });
-                }}
-                onSignedIn={(next) => signedIn(next, "web")}
-              />
-            </div>
+            <SignInScreen
+              login={login()}
+              onRetry={checkSession}
+              onRequestEmailCode={requestCode}
+              onVerifyEmailCode={verify}
+              onReset={async () => {
+                emailStart = null;
+                setLogin({ status: "signed_out" });
+              }}
+              onSignedIn={signedIn}
+            />
           </Show>
         }
       >

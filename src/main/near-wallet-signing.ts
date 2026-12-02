@@ -3,13 +3,19 @@ import { createServer, type Server } from "node:http";
 import type { Socket } from "node:net";
 import type { Intent, SignedData } from "@near-intents-agent-api/sdk";
 import type { NearOwnerAction, NearPasskeyBackup } from "@openbot/contracts/ipc";
+import {
+  NEAR_WALLET_SIGNING_ORIGIN,
+  NEAR_WALLET_SIGNING_PAGE_PATH,
+  type NearWalletSigningPage,
+  type NearWalletSigningReturn,
+} from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { z } from "zod";
 import { parseDeepLink } from "./deep-link-router";
 import type { NearOwner } from "./near-wallet-store";
 
-export const NEAR_SIGNING_PATH = "/near/sign";
-export const NEAR_PASSKEY_WALLET_ORIGIN = "https://nearintents.openbot.run";
+export const NEAR_SIGNING_PATH = NEAR_WALLET_SIGNING_PAGE_PATH;
+export const NEAR_PASSKEY_WALLET_ORIGIN = NEAR_WALLET_SIGNING_ORIGIN;
 const NEAR_SIGNATURE_DEV_PATH = "/near-signature";
 const NEAR_SIGNING_TIMEOUT_MS = 10 * 60_000;
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "[::1]"]);
@@ -53,6 +59,7 @@ interface SigningFragment {
   userId?: string;
   intent?: NearIntentToSign;
   port?: number;
+  return?: "web";
 }
 
 const base64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
@@ -161,6 +168,7 @@ function signingIntent(
 
 interface Session {
   nonce: string;
+  fragment: SigningFragment;
   request: NearSigningRequest;
   owner: NearOwner | null;
   challenge: string | null;
@@ -187,7 +195,6 @@ export class NearSigningCanceled extends Error {}
 export class NearOwnerSigning {
   readonly #options: NearSigningOptions;
   #session: Session | null = null;
-  #url: string | null = null;
   #server: { port: number; close: () => Promise<void> } | null = null;
 
   constructor(options: NearSigningOptions) {
@@ -198,7 +205,12 @@ export class NearOwnerSigning {
     return this.#session !== null;
   }
 
-  async sign(request: NearSigningRequest, owner: NearOwner | null): Promise<NearSigningResult> {
+  async sign(
+    request: NearSigningRequest,
+    owner: NearOwner | null,
+    openOnHost = true,
+    onOpen?: () => void,
+  ): Promise<NearSigningResult> {
     if (this.#session) throw new Error(sourceText("error.connector.nearSigningBusy"));
     const nonce = randomToken(32);
     const checkOwner = request.kind === "check" ? owner : null;
@@ -217,21 +229,29 @@ export class NearOwnerSigning {
       ...(intent ? { intent } : {}),
       ...(port ? { port } : {}),
     };
-    const url = `${this.#options.pageOrigin}${NEAR_SIGNING_PATH}#${Buffer.from(JSON.stringify(fragment)).toString("base64url")}`;
     const done = new Promise<NearSigningResult>((resolve, reject) => {
       const timer = setTimeout(
         () => this.#end(nonce, new Error(sourceText("error.connector.nearSigningExpired"))),
         this.#options.timeoutMs ?? NEAR_SIGNING_TIMEOUT_MS,
       );
-      this.#session = { nonce, request, owner, challenge, resolve, reject, timer };
+      this.#session = { nonce, fragment, request, owner, challenge, resolve, reject, timer };
     });
-    this.#url = url;
-    await this.#options.openExternal(url).catch(() => undefined);
+    onOpen?.();
+    if (openOnHost) await this.#options.openExternal(this.#pageUrl(fragment)).catch(() => undefined);
     return done;
   }
 
   async reopen(): Promise<void> {
-    if (this.#url) await this.#options.openExternal(this.#url);
+    const session = this.#session;
+    if (session) await this.#options.openExternal(this.#pageUrl(session.fragment));
+  }
+
+  page(returnTo: NearWalletSigningReturn): NearWalletSigningPage | null {
+    const session = this.#session;
+    if (!session) return null;
+    if (returnTo === "app") return { url: this.#pageUrl(session.fragment), nonce: session.nonce };
+    const { port: _port, ...fragment } = session.fragment;
+    return { url: this.#pageUrl({ ...fragment, return: "web" }), nonce: session.nonce };
   }
 
   cancel(): void {
@@ -292,11 +312,14 @@ export class NearOwnerSigning {
     return { kind: "webauthn", credential: sent };
   }
 
+  #pageUrl(fragment: SigningFragment): string {
+    return `${this.#options.pageOrigin}${NEAR_SIGNING_PATH}#${Buffer.from(JSON.stringify(fragment)).toString("base64url")}`;
+  }
+
   #end(nonce: string, error: Error | null, result?: NearSigningResult): void {
     const session = this.#session;
     if (!session || session.nonce !== nonce) return;
     this.#session = null;
-    this.#url = null;
     clearTimeout(session.timer);
     void this.#closeServer();
     if (error || !result) session.reject(error ?? new Error(sourceText("error.connector.nearSigningInvalid")));

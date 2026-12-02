@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Ajan sayısı ayarı, NEAR kripto cüzdanı, kendi kendine devam eden ajanlar ve aşağıdaki birçok düzeltme, bir sunucuda yalnızca sunucu bu sürümdeyse çalışır.",
+      "Dahili tarayıcıda kullandığınız web sitelerine bir kez daha oturum açın. Bundan sonra bu oturumlar OpenBot yeniden başlatıldığında veya bir güncelleme kurulduğunda da açık kalır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Yerel bir ajanın yan panelinde Terminal bölmesini kullanın. Ajanın klasöründe başlayan tam bir terminaldir. Bölmeyi kapattığınızda kabuk çalışmaya devam eder. Ajanı sildiğinizde veya OpenBot'tan çıktığınızda sona erer.",
+          "Yan panel sekmesini sürükleyerek sırasını değiştirin, başka bir gruba taşıyın veya bir grubu bölün. Kesikli bir alan, sekmenin nereye gideceğini gösterir. Yan panelde en fazla 3 grup olabilir.",
+          "Bir sunucunun kaç ajana sahip olabileceğini ayarlayın. Sahipler ve yöneticiler, Sunucu ayarları › Ajan varsayılanları › Bu sunucudaki ajanlar bölümünde 1 ile 500 arasında seçim yapar. Varsayılan değer 100 olarak kalır. Bir sunucuda 100'den fazla ajan varken, eski sürüm OpenBot uygulamaları güncellenene kadar o sunucuya bağlanamaz.",
+          "Web uygulamasının mesaj kutusunda dikte edin. Sunucu metni kendi konuşma tanıma modeliyle yazar ve konuştuğunuz dili kendisi bulur. Sunucunun 0.78.0 veya daha yeni bir sürümde olması gerekir.",
+          "Katıldığınız bir sunucunun NEAR kripto cüzdanını kurun. Sahipler ve yöneticiler bunu masaüstü uygulamasında veya web istemcisinde, Sunucu ayarları › Vault › Kripto bölümünden yapar. Geçiş anahtarı imzası bilgisayarınızın tarayıcısında açılır. Bu sunucunun sohbet ödeme kartları da çalışır.",
+          "Barındırılan bir sunucunun planını Faturalandırma bölümünden değiştirin. Sunucunun menüsünde \"Planı değiştir\" seçeneğini seçin. Yükseltme hemen başlar ve yalnızca dönemin kalan günleri için ödersiniz. Daha küçük bir plan yenilemede başlar. Yükseltmeden sonra sunucu, kimse kullanmadığında veya \"Şimdi taşı\" seçtiğinizde yeni planın makinesine taşınır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "\"Sohbetlerde uzak içeriği yükle\" yeniden varsayılan olarak açık. Ajan sayfaları hemen çalışır; sohbetlerdeki resimler, site simgeleri ve diyagramlar 0.81.0 öncesinde olduğu gibi tıklamadan yüklenir. Ayarı kapattıysanız kapalı kalır. Sahipler ve yöneticiler bunu Sunucu ayarları › Genel › Gizlilik bölümünden kapatabilir.",
+          "Sessize alınmış bir ajan okunmamış sayısını göstermez. Okunmamış yanıtları klasör sayılarına, Okunmamış sekmesine, Okunmamış filtresine veya ajan yuvasına eklenmez. Soru ve onaylar yine görünür. Sayıyı yeniden görmek için ajanın sesini açın.",
+          "Katıldığınız ve daha önce açtığınız bir sunucu, ona geçtiğinizde ajanlarını ve sohbetlerini hemen gösterir. OpenBot yeni verileri arka planda yükler ve yükleme ekranı göstermez.",
+          "Hesap havuzu artık ajanları Gemini hesapları arasında taşımaz. Google, bir araç tarafından otomatik olarak değiştirilen hesapları askıya alabilir. Her Gemini ajanı, sizin seçtiğiniz hesapta kalır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Yanıt vermeden turunu bitiren bir ajan, iş tamamlanmadığında artık kendi kendine devam eder. Önceden istek bir bildirimle durur ve yeniden sormanız gerekirdi.",
+          "Planında açık adımları olan bir ajan, bunların üzerinde çalışmaya devam ettiği sürece devam eder. Önceden bir adımı tamamlandı olarak işaretlemeyen bir turdan sonra duruyordu ve bir mesaj göndermeniz veya \"Çalışmaya devam et\" düğmesine tıklamanız gerekiyordu.",
+          "Bir mesaj dizisi yanıtınızı veya onayınızı bekleyen bir ajan artık kenar çubuğunda \"Size ihtiyacı var\" bölümünde görünür. Bu mesaj dizisini açmak için ajana tıklayın. Önceden orada yalnızca ana sohbetteki sorular görünüyordu ve soruyu Mesaj dizileri sayfasında aramanız gerekiyordu.",
+          "Yeni bir mesaj geldiğinde sohbet artık eski bir mesaja geri sıçramaz. Önceden bu, sabitlenmiş bir mesajı, arama sonucunu, yanıt bağlantısını veya bir bildirimi açtığınızda ve sohbet onu gösteremediğinde oluyordu. Artık sohbet bir kez o yere gider ve sonra bulunduğunuz yerde kalır.",
+          "Windows'ta birkaç GPU sürücüsü sıfırlamasından sonra OpenBot artık kapanmaz. Ajanlar ve rutinler çalışmaya devam eder. GPU sorun çıkarmaya devam ederse OpenBot, ajanlar boştayken bir kez yeniden başlar ve bir sonraki başlatmaya kadar CPU ile çizer.",
+          "macOS'ta başka bir Space'e kaydırdığınızda veya geçtiğinizde OpenBot sizi kendi Space'ine geri çekmez. Önceden Dynamic Island veya ajan yuvası, tam ekranda bile kısa süre sonra macOS'u OpenBot penceresine geri götürüyordu.",
+          "Uzun sohbetleriniz varsa OpenBot artık başlangıçtan sonra saniyelerce donmaz. Eski sohbet olaylarının arka plan temizliği artık kısa adımlarla çalışır ve uygulama açıldıktan 1 dakika sonra başlar. Düzeltmeyi almak için sunucunun bu sürümde olması gerekir."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

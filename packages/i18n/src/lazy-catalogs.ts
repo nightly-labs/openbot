@@ -64,6 +64,10 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
     Promise.all([import("./messages/ru/index"), import("./messages/ru/source"), import("./messages/ru/format")]).then(
       ([app, source, format]) => ({ app: app.ru, source: source.source, format: format.messages }),
     ),
+  th: () =>
+    Promise.all([import("./messages/th/index"), import("./messages/th/source"), import("./messages/th/format")]).then(
+      ([app, source, format]) => ({ app: app.th, source: source.source, format: format.messages }),
+    ),
   tr: () =>
     Promise.all([import("./messages/tr/index"), import("./messages/tr/source"), import("./messages/tr/format")]).then(
       ([app, source, format]) => ({ app: app.tr, source: source.source, format: format.messages }),
@@ -72,6 +76,12 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
     Promise.all([import("./messages/zh/index"), import("./messages/zh/source"), import("./messages/zh/format")]).then(
       ([app, source, format]) => ({ app: app.zh, source: source.source, format: format.messages }),
     ),
+  "zh-Hant": () =>
+    Promise.all([
+      import("./messages/zh-Hant/index"),
+      import("./messages/zh-Hant/source"),
+      import("./messages/zh-Hant/format"),
+    ]).then(([app, source, format]) => ({ app: app.zhHant, source: source.source, format: format.messages })),
 };
 
 const loaded = new Map<TranslatedLocale, LocaleCatalogs>([["en", { app: en, source: enSource, format: enFormat }]]);

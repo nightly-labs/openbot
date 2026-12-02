@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "入力が必要です。{question}",
   "prompt.mediaApproval.imageTitle": "画像を生成",
   "prompt.mediaApproval.videoTitle": "動画を生成",
+  "prompt.mediaApproval.allowed": "許可済み",
+  "prompt.mediaApproval.denied": "拒否済み",
   "prompt.mediaApproval.imageModel": "画像モデル",
   "prompt.mediaApproval.videoModel": "動画モデル",
   "prompt.mediaApproval.duration": "長さ",

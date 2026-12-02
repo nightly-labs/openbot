@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { issueAccessToken } from "../src/server/access-tokens";
 import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
-import { withAccountLiveCredits } from "../src/server/account-live";
+import { accountLiveStore, withAccountLiveCredits } from "../src/server/account-live";
 import { AccountLive } from "../src/server/account-live-object";
 import { accountLiveResponse } from "../src/server/account-live-route";
 import {
@@ -67,6 +67,7 @@ export type ProbeRequest =
   | { op: "profile"; userId: string }
   | { op: "credits"; userId: string }
   | { op: "writes"; userId: string }
+  | { op: "sign-in-requests"; userId: string }
   | { op: "access-token"; userId: string; expiresInMs: number }
   | { op: "revoke"; userId: string }
   | { op: "outbox" };
@@ -143,6 +144,11 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     await env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ?")
       .bind(Date.now(), request.userId)
       .run();
+    return { ok: true };
+  }
+  if (request.op === "sign-in-requests") {
+    const store = accountLiveStore(env);
+    if (store) await Effect.runPromise(store.signInRequests(request.userId));
     return { ok: true };
   }
   if (request.op === "writes") {

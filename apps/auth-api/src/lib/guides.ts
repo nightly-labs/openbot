@@ -21,6 +21,15 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
   imageLayout: "headline",
   articles: publishedFirst([
     {
+      slug: "upgrade-openbot-hosted-server",
+      title: "How to Upgrade Your OpenBot Hosted Server",
+      description:
+        "Upgrade your OpenBot hosted server in Billing. Review the prorated charge, follow the server move, and learn how to switch to a smaller plan at renewal.",
+      publishedAt: "2026-12-02",
+      author: NEWS_AUTHOR,
+      imageHeadline: { topic: "OPENBOT HOSTED SERVERS", lines: ["Upgrade your", "hosted server."] },
+    },
+    {
       slug: "is-openbot-open-source",
       title: "Is OpenBot Open Source? License, GitHub and Commercial Use",
       description:

@@ -627,6 +627,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Création",
   "settings.hostedServers.state.starting": "Démarrage",
   "settings.hostedServers.state.restoring": "Restauration des données",
+  "settings.hostedServers.state.moving": "Déplacement vers {plan}",
   "settings.hostedServers.state.running": "En marche",
   "settings.hostedServers.state.stopping": "Arrêt en cours",
   "settings.hostedServers.state.stopped": "Arrêté",
@@ -900,4 +901,9 @@ export const messages = {
   "settings.transfer.copy.open": "Ouvrir {server}",
   "settings.transfer.copy.loadFailed": "Les agents n’ont pas pu être lus",
   "settings.transfer.copy.failed": "La copie n’a pas abouti",
+  "settings.profile.extensionSignIn.title": "Demandes de connexion de l’extension",
+  "settings.profile.extensionSignIn.snoozed": "Masquées jusqu’à {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Masquées jusqu’à ce que vous les réactiviez.",
+  "settings.profile.extensionSignIn.turnOn": "Réactiver",
+  "settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
 } as const satisfies PartialTranslation<typeof source>;

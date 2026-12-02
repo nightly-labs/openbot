@@ -32,6 +32,7 @@ export const messages = {
   },
   "usage.costEstimate": "Estimación de API · USD",
   "usage.knownTokens": "Tokens conocidos sin lecturas de caché",
+  "usage.missingUsage": "Algunos turnos con {providers} no tienen datos de tokens. Estos totales no los incluyen.",
   "usage.provider.shareOfCost": "{share} del coste conocido",
   "usage.provider.shareOfTokens": "{share} de los tokens conocidos",
   "usage.dailyCost": "Coste diario",

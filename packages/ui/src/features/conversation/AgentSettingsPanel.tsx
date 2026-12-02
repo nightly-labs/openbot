@@ -133,7 +133,7 @@ import {
   revealSettingRow,
   waitForSettingRow,
 } from "./agent-setting-links";
-import { BackupModelsPage } from "./BackupModels";
+import { type BackupModelPicker, BackupModelsPage } from "./BackupModels";
 
 export interface AgentRuntimeSettings {
   provider: AgentProviderId;
@@ -166,6 +166,7 @@ export interface AgentSettingsPanelProps {
   busyMessageModeEditable?: boolean;
   busyMessageDefaultIsHost?: boolean;
   backupModelsEditable?: boolean;
+  backupModelEffortEditable?: boolean;
   folders?: AgentFolderCalls | undefined;
   usageLimited?: ((choice: AgentModelChoice) => boolean) | undefined;
   providerFailed?: ((choice: AgentModelChoice) => boolean) | undefined;
@@ -859,6 +860,19 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     }
   }
 
+  const backupModelPicker = (): BackupModelPicker | undefined => {
+    if (!props.backupModelEffortEditable) return undefined;
+    return {
+      agentStatus: props.agentStatus,
+      modelOptions: props.modelOptions,
+      followedEffort: props.agent.usageLimitReturn?.reasoningEffort ?? draft.runtime.reasoningEffort,
+      runtimeStatuses: props.providerRuntimeStatuses,
+      customProviders: props.customProviders,
+      customAgents: props.customAgents,
+      workspaceOnly: workspaceAccessEnforced(props.agent),
+    };
+  };
+
   const ownModel = (): AgentModelChoice =>
     props.agent.usageLimitReturn ?? {
       provider: draft.runtime.provider,
@@ -1504,6 +1518,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   limited: props.usageLimited,
                   failed: props.providerFailed,
                 }}
+                picker={backupModelPicker()}
                 onChange={(next) => void saveBackupModels(next)}
               />
             </Show>

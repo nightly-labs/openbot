@@ -22,6 +22,7 @@ const projectsDir = join(claudeConfig, "projects", "stand-in");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const QUEUED_MESSAGE = "Message that waits behind the stale turn.";
+const TURN_EVENTS = ["turn/started", "turn/completed"];
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -97,8 +98,12 @@ interface ClientEvents {
   diagnostic: [message: string, origin?: DiagnosticOrigin];
 }
 
-const droppedTurnEvents: string[] = [];
-const lostTurnEvents = { active: true, dropped: droppedTurnEvents };
+const lostTurnEvents: { drop: string[]; dropped: string[]; hold: boolean; held: AppServerNotification[] } = {
+  drop: TURN_EVENTS,
+  dropped: [],
+  hold: false,
+  held: [],
+};
 
 class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   readonly provider = "claude";
@@ -111,11 +116,12 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     this.#real = new ClaudeAgentClient(cli);
     this.readHistory = this.#real.readHistory;
     this.#real.on("notification", (notification) => {
-      if (
-        lostTurnEvents.active &&
-        (notification.method === "turn/started" || notification.method === "turn/completed")
-      ) {
+      if (lostTurnEvents.drop.includes(notification.method)) {
         lostTurnEvents.dropped.push(notification.method);
+        return;
+      }
+      if (lostTurnEvents.hold && notification.method === "turn/completed") {
+        lostTurnEvents.held.push(notification);
         return;
       }
       this.emit("notification", notification);
@@ -148,6 +154,10 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   }
 
   request<T>(method: string, params: unknown, decoder: ResponseDecoder<T>, timeoutMs?: number) {
+    if (method === "turn/interrupt") {
+      lostTurnEvents.hold = false;
+      for (const notification of lostTurnEvents.held.splice(0)) this.emit("notification", notification);
+    }
     if (!this.#real.running) return this.#real.request(method, params, decoder, timeoutMs);
     switch (method) {
       case "account/read":
@@ -206,11 +216,19 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
   }
 }
 
+interface StopCase {
+  turnId: string;
+  droppedEvents: string[];
+  queuedBeforeStop: string | undefined;
+  queuedRanInTime: boolean;
+  turnEnds: number;
+  afterStop: { activeTurnId: string | null; stopped: string | undefined; queued: string | undefined };
+}
+
 const report: {
-  staleTurnId?: string;
-  droppedEvents?: string[];
-  beforeStop?: { queued: string | undefined };
-  afterStop?: { activeTurnId: string | null; queued: string | undefined };
+  noStartRecord?: StopCase;
+  startRecorded?: StopCase;
+  lateTurnEnd?: StopCase;
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -228,6 +246,10 @@ const agents = new AgentService({
   busyMessageMode: () => "queue",
   clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
 });
+const turnEnds: string[] = [];
+agents.on("event", (event) => {
+  if (event.type === "turn-completed") turnEnds.push(event.turnId);
+});
 const deliveryStatus = (agentId: string, deliveryId: string) =>
   agents.listQueue(agentId).deliveries.find((delivery) => delivery.id === deliveryId)?.status;
 try {
@@ -243,30 +265,84 @@ try {
       model: CLAUDE_MODEL,
     }),
   );
-  await waitFor("Claude to end the first turn", () => lostTurnEvents.dropped.includes("turn/completed"));
-  const conversation = await runCauseEffect(agents.readConversation(agent.id));
-  const turnId = conversation.activeTurnId;
-  assert.ok(turnId, "The chat keeps the turn that Claude ended as active.");
-  report.staleTurnId = turnId;
-  report.droppedEvents = [...lostTurnEvents.dropped];
-  lostTurnEvents.active = false;
+  const firstDelivery = () => agents.listQueue(agent.id).deliveries[0]?.id;
 
-  const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: QUEUED_MESSAGE }));
-  const queuedId = receipt.deliveries[0]?.id;
-  assert.ok(queuedId, "The new message has a delivery.");
-  report.beforeStop = { queued: deliveryStatus(agent.id, queuedId) };
-  assert.equal(report.beforeStop.queued, "queued", "The new message waits behind the stale turn.");
+  const stopCase = async (
+    label: string,
+    stoppedId: string,
+    turnEnded: () => boolean,
+    stops: number,
+  ): Promise<StopCase> => {
+    await waitFor(`Claude to end the ${label} turn`, turnEnded);
+    const conversation = await runCauseEffect(agents.readConversation(agent.id));
+    const turnId = conversation.activeTurnId;
+    assert.ok(turnId, `The chat keeps the ${label} turn as active.`);
+    const droppedEvents = lostTurnEvents.dropped.splice(0);
+    lostTurnEvents.drop = [];
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: QUEUED_MESSAGE }));
+    const queuedId = receipt.deliveries[0]?.id;
+    assert.ok(queuedId, "The new message has a delivery.");
+    const queuedBeforeStop = deliveryStatus(agent.id, queuedId);
+    assert.equal(queuedBeforeStop, "queued", `The new message waits behind the ${label} turn.`);
+    await Promise.all(Array.from({ length: stops }, () => runCauseEffect(agents.interrupt(agent.id, turnId))));
+    const queuedRanInTime = await waitFor(
+      "the queued message to run after Stop",
+      () => deliveryStatus(agent.id, queuedId) === "completed",
+      10_000,
+    ).catch(() => false);
+    const after = await runCauseEffect(agents.readConversation(agent.id));
+    return {
+      turnId,
+      droppedEvents,
+      queuedBeforeStop,
+      queuedRanInTime,
+      turnEnds: turnEnds.filter((ended) => ended === turnId).length,
+      afterStop: {
+        activeTurnId: after.activeTurnId,
+        stopped: deliveryStatus(agent.id, stoppedId),
+        queued: deliveryStatus(agent.id, queuedId),
+      },
+    };
+  };
 
-  await runCauseEffect(agents.interrupt(agent.id, turnId));
-  await waitFor(
-    "the queued message to run after Stop",
-    () => deliveryStatus(agent.id, queuedId) === "completed",
-    10_000,
-  ).catch(() => null);
-  const after = await runCauseEffect(agents.readConversation(agent.id));
-  report.afterStop = { activeTurnId: after.activeTurnId, queued: deliveryStatus(agent.id, queuedId) };
-  assert.notEqual(report.afterStop.activeTurnId, turnId, "Stop ends the stale turn.");
-  assert.equal(report.afterStop.queued, "completed", "The queued message runs after Stop.");
+  const firstId = firstDelivery();
+  assert.ok(firstId, "The first message has a delivery.");
+  report.noStartRecord = await stopCase("first", firstId, () => lostTurnEvents.dropped.includes("turn/completed"), 1);
+  assert.notEqual(
+    report.noStartRecord.afterStop.activeTurnId,
+    report.noStartRecord.turnId,
+    "Stop ends the stale turn.",
+  );
+  assert.equal(report.noStartRecord.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
+  assert.equal(report.noStartRecord.afterStop.queued, "completed", "The queued message runs after Stop.");
+
+  lostTurnEvents.drop = ["turn/completed"];
+  const second = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Second." }));
+  const secondId = second.deliveries[0]?.id;
+  assert.ok(secondId, "The second message has a delivery.");
+  report.startRecorded = await stopCase(
+    "started",
+    secondId,
+    () => lostTurnEvents.dropped.includes("turn/completed"),
+    2,
+  );
+  assert.deepEqual(report.startRecorded.droppedEvents, ["turn/completed"], "OpenBot got the start of the turn.");
+  assert.notEqual(
+    report.startRecorded.afterStop.activeTurnId,
+    report.startRecorded.turnId,
+    "Stop ends a started turn that Claude no longer runs.",
+  );
+  assert.equal(report.startRecorded.afterStop.stopped, "interrupted", "The stopped turn ends as interrupted.");
+  assert.equal(report.startRecorded.turnEnds, 1, "Two Stops end the turn one time.");
+  assert.equal(report.startRecorded.afterStop.queued, "completed", "The queued message runs after Stop.");
+
+  lostTurnEvents.hold = true;
+  const third = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Third." }));
+  const thirdId = third.deliveries[0]?.id;
+  assert.ok(thirdId, "The third message has a delivery.");
+  report.lateTurnEnd = await stopCase("late", thirdId, () => lostTurnEvents.held.length > 0, 1);
+  assert.equal(report.lateTurnEnd.afterStop.stopped, "completed", "A turn end that arrives with Stop wins.");
+  assert.equal(report.lateTurnEnd.afterStop.queued, "completed", "The queued message runs after the late turn end.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

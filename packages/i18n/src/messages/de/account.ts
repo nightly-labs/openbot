@@ -114,4 +114,29 @@ export const messages = {
   "account.language.next": "Nächste Sprache",
   "account.language.continue": "Weiter",
   "account.language.change": "Sprache ändern",
+  "account.extensionSignIn.pendingTitle": "Bei der Erweiterung anmelden?",
+  "account.extensionSignIn.pendingBody":
+    "Chrome auf {platform} möchte sich als {email} anmelden. Wähle die Zahl, die die Erweiterung zeigt.",
+  "account.extensionSignIn.pendingBodyUnknown":
+    "Chrome möchte sich als {email} anmelden. Wähle die Zahl, die die Erweiterung zeigt.",
+  "account.extensionSignIn.numbers": "Zahlen",
+  "account.extensionSignIn.deny": "Ablehnen",
+  "account.extensionSignIn.snooze": "Pausieren",
+  "account.extensionSignIn.snooze1h": "Für 1 Stunde",
+  "account.extensionSignIn.snooze8h": "Für 8 Stunden",
+  "account.extensionSignIn.snooze24h": "Für 24 Stunden",
+  "account.extensionSignIn.snoozeOff": "Bis ich sie wieder einschalte",
+  "account.extensionSignIn.approvedTitle": "Erweiterung angemeldet",
+  "account.extensionSignIn.approvedBody": "Die Erweiterung nutzt jetzt {email}.",
+  "account.extensionSignIn.blockedTitle": "Anmeldung blockiert",
+  "account.extensionSignIn.blockedBody": "Die Zahl stimmte nicht. Niemand wurde angemeldet.",
+  "account.extensionSignIn.snoozedTitle": "Anmeldeanfragen pausiert",
+  "account.extensionSignIn.snoozedBody":
+    "OpenBot hat diese Anfrage abgelehnt. Neue Anmeldeanfragen der Erweiterung bleiben bis {time} ausgeblendet.",
+  "account.extensionSignIn.snoozedBodyOff":
+    "OpenBot hat diese Anfrage abgelehnt. Neue Anmeldeanfragen der Erweiterung bleiben ausgeblendet, bis du sie unter Einstellungen > Profil wieder einschaltest.",
+  "account.extensionSignIn.expiredTitle": "Anfrage abgelaufen",
+  "account.extensionSignIn.expiredBody": "Die Erweiterung wartet nicht mehr. Starte in der Erweiterung neu.",
+  "account.extensionSignIn.failed": "Die Anmeldeanfrage konnte nicht beantwortet werden.",
+  "account.extensionSignIn.undo": "Rückgängig",
 } as const satisfies PartialTranslation<typeof source>;

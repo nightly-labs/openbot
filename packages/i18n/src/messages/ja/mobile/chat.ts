@@ -698,4 +698,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "このエージェントはコンテキストを圧縮しません。",
   "mobile.chat.context.lastCompaction": "前回の圧縮: {before} → {after} トークン",
   "mobile.chat.context.unavailable": "このチャットは現在コンテキストを報告していません。",
+  "mobile.chat.liveVoice.sendNow": "今すぐ送信",
 } as const satisfies PartialTranslation<typeof source>;

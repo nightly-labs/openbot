@@ -96,6 +96,7 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
     error: state.error,
     exit: state.exit,
     speakerId: null,
+    spoke: false,
     available: input.active && liveVoiceWebRtc !== null && codexMissingServer !== input.serverId,
     micOpen: state.connected && state.phase === "listening",
     level,

@@ -15,6 +15,12 @@ export const CrmPage = lazy(() => import("./features/crm/CrmPage").then((module)
 export const CrmScreen = lazy(() =>
   import("./features/crm/CrmScreen").then((module) => ({ default: module.CrmScreen })),
 );
+export const EmailPage = lazy(() =>
+  import("./features/email/EmailPage").then((module) => ({ default: module.EmailPage })),
+);
+export const EmailScreen = lazy(() =>
+  import("./features/email/EmailScreen").then((module) => ({ default: module.EmailScreen })),
+);
 export const ServerLibrary = lazy(() =>
   import("./features/files/ServerLibrary").then((module) => ({ default: module.ServerLibrary })),
 );

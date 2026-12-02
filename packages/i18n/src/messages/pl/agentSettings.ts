@@ -110,6 +110,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "Pytaj przed przełączeniem",
   "agentSettings.backupModels.order": "Kolejność",
   "agentSettings.backupModels.listLabel": "Modele zapasowe w kolejności",
+  "agentSettings.backupModels.position": "Model zapasowy {position}",
   "agentSettings.backupModels.empty": "Nie ustawiono kolejności. {name} proponuje każdy dostępny model.",
   "agentSettings.backupModels.add": "Dodaj model zapasowy",
   "agentSettings.backupModels.moveUp": "Przesuń {model} w górę",

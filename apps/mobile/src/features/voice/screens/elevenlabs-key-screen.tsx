@@ -47,7 +47,9 @@ export function ElevenLabsKeyScreen() {
       await saveVoiceSettings(
         use === "recognition"
           ? { recognition: "elevenlabs", elevenLabsVoice: kept }
-          : { engine: "elevenlabs", elevenLabsVoice: kept },
+          : use === "setup"
+            ? { elevenLabsVoice: kept }
+            : { engine: "elevenlabs", elevenLabsVoice: kept },
       );
       void haptics.notification("success");
       setState({ phase: "idle", error: null });

@@ -701,4 +701,5 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.context.noAuto": "This agent does not compact its context.",
   "mobile.chat.context.lastCompaction": "Last compaction: {before} → {after} tokens",
   "mobile.chat.context.unavailable": "This chat does not report its context now.",
+  "mobile.chat.liveVoice.sendNow": "Send now",
 });

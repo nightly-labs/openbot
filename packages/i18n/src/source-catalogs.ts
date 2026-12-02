@@ -13,10 +13,12 @@ import { source as nl } from "./messages/nl/source";
 import { source as pl } from "./messages/pl/source";
 import { source as pt } from "./messages/pt/source";
 import { source as ru } from "./messages/ru/source";
+import { source as th } from "./messages/th/source";
 import { source as tr } from "./messages/tr/source";
 import { source as zh } from "./messages/zh/source";
+import { source as zhHant } from "./messages/zh-Hant/source";
 
-const catalogs = { en, ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, tr, zh } as const;
+const catalogs = { en, ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, th, tr, zh, "zh-Hant": zhHant } as const;
 
 export function sourceTranslation(locale: TranslatedLocale): PartialTranslation<typeof en> | undefined {
   return catalogs[locale];

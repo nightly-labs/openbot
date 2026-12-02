@@ -2,6 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isWorkflowStepKind,
+  WORKFLOW_ANSWER_FIELD,
   WORKFLOW_VIDEO_VOICES,
   type WorkflowEdge,
   type WorkflowFields,
@@ -23,6 +24,24 @@ export function unsupportedNode(node: WorkflowNode): boolean {
   if (node.kind === "trigger") return node.fields.trigger === "message";
   if (node.kind === "output") return node.fields.target === "file";
   return false;
+}
+
+export function walksAlike(left: WorkflowGraph, right: WorkflowGraph, fromNodeId: string): boolean {
+  const start = { triggerNodeId: null, fromNodeId };
+  const reached = new Set([...runScope(left, start, new Set()).nodes, ...runScope(right, start, new Set()).nodes]);
+  return walkKey(left, reached) === walkKey(right, reached);
+}
+
+function walkKey(graph: WorkflowGraph, reached: ReadonlySet<string>): string {
+  const nodes = graph.nodes
+    .filter((node) => isWorkflowStepKind(node.kind) && reached.has(node.id))
+    .map((node) => [node.id, node.kind, node.fields[WORKFLOW_ANSWER_FIELD] ?? ""].join("\u0000"))
+    .sort();
+  const edges = graph.edges
+    .filter((edge) => reached.has(edge.from) || reached.has(edge.to))
+    .map((edge) => [edge.from, edge.to, edge.type, edge.branch ?? ""].join("\u0000"))
+    .sort();
+  return JSON.stringify([nodes, edges]);
 }
 
 export interface RunStart {

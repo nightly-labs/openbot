@@ -218,6 +218,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.hosted.state.payment": "Waiting for payment",
   "mobile.server.hosted.state.setup": "Setting up",
   "mobile.server.hosted.state.restoring": "Restoring data",
+  "mobile.server.hosted.state.moving": "Moving",
   "mobile.server.hosted.state.starting": "Starting",
   "mobile.server.hosted.state.running": "Running",
   "mobile.server.hosted.state.stopped": "Stopped",

@@ -109,6 +109,17 @@ private struct AgentRow: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
+      Button(intent: TalkWithListedAgentIntent(agent: agent)) {
+        Image(systemName: "waveform")
+          .font(.body.weight(.semibold))
+          .foregroundStyle(.tertiary)
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(
+        ShortcutText.text("mobile.settings.shortcuts.card.talk", in: directory, name: agent.name)
+      )
       Button(intent: MessageAgentIntent(agent: agent)) {
         Image(systemName: "bubble.left.fill")
           .font(.body.weight(.semibold))

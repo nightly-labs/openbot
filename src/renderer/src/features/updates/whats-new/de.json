@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Einstellung „Agenten auf diesem Server“, die NEAR-Krypto-Wallet, die Agenten, die von selbst weiterarbeiten, und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat.",
+      "Melde dich einmal neu bei den Websites an, die du im eingebauten Browser nutzt. Ab jetzt bleiben diese Anmeldungen nach einem Neustart von OpenBot oder nach einem Update erhalten."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Nutze einen Terminal-Bereich in der Seitenleiste eines lokalen Agenten. Er ist ein vollständiges Terminal, das im Ordner des Agenten startet. Die Shell läuft weiter, wenn du den Bereich schließt. Sie endet, wenn du den Agenten löschst oder OpenBot beendest.",
+          "Ziehe einen Tab der Seitenleiste, um seine Reihenfolge zu ändern, ihn in eine andere Gruppe zu verschieben oder eine Gruppe zu teilen. Eine gestrichelte Zone zeigt, wohin der Tab kommt. Die Seitenleiste hat höchstens 3 Gruppen.",
+          "Lege fest, wie viele Agenten ein Server haben kann. Eigentümer und Admins wählen 1 bis 500 unter Servereinstellungen › Standardwerte für Agenten › Agenten auf diesem Server. Der Standardwert bleibt 100. Solange ein Server mehr als 100 Agenten hat, können sich OpenBot-Apps einer älteren Version nicht mit ihm verbinden, bis sie aktualisiert sind.",
+          "Diktiere im Nachrichtenfeld der Web-App. Der Server schreibt den Text mit seinem eigenen Spracherkennungsmodell, das die Sprache erkennt, die du sprichst. Der Server muss Version 0.78.0 oder neuer haben.",
+          "Richte die NEAR-Krypto-Wallet eines verbundenen Servers ein. Eigentümer und Admins tun das unter Servereinstellungen › Vault › Krypto, in der Desktop-App oder im Web-Client. Die Passkey-Signatur öffnet sich im Browser deines Computers. Chat-Zahlungskarten für diesen Server funktionieren ebenfalls.",
+          "Ändere den Tarif eines gehosteten Servers unter Abrechnung. Wähle „Tarif ändern“ im Menü des Servers. Ein Upgrade startet sofort, und du zahlst nur für die restlichen Tage des Zeitraums. Ein kleinerer Tarif startet bei der Verlängerung. Nach einem Upgrade zieht der Server auf eine Maschine des neuen Tarifs um, wenn niemand ihn nutzt, oder wenn du „Jetzt umziehen“ wählst."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Externe Inhalte in Chats laden“ ist wieder standardmäßig an. Agentenseiten laufen sofort, und Bilder, Website-Symbole und Diagramme in Chats laden ohne Klick, wie vor 0.81.0. Wenn du die Einstellung ausgeschaltet hast, bleibt sie aus. Eigentümer und Admins können sie unter Servereinstellungen › Allgemein › Datenschutz ausschalten.",
+          "Ein stummgeschalteter Agent zeigt keine Anzahl ungelesener Nachrichten. Seine ungelesenen Antworten zählen nicht zu den Zählern der Ordner, zum Tab „Ungelesen“, zum Filter „Ungelesen“ oder zum Agenten-Dock. Eine Frage oder eine Genehmigung wird weiterhin angezeigt. Hebe die Stummschaltung auf, um die Anzahl wieder zu sehen.",
+          "Ein verbundener Server, den du vorher geöffnet hast, zeigt seine Agenten und Chats sofort, wenn du zu ihm wechselst. OpenBot lädt die neuen Daten im Hintergrund und zeigt keinen Ladebildschirm.",
+          "Ein Kontenpool verschiebt Agenten nicht mehr zwischen Gemini-Konten. Google kann Konten sperren, die ein Tool automatisch wechselt. Jeder Gemini-Agent bleibt bei dem Konto, das du für ihn wählst."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Agent, der seine Runde ohne Antwort beendet, arbeitet jetzt von selbst weiter, wenn die Arbeit nicht fertig ist. Vorher stoppte die Anfrage mit einem Hinweis, und du musstest erneut fragen.",
+          "Ein Agent mit offenen Schritten in seinem Plan arbeitet weiter, solange er daran arbeitet. Vorher hielt er nach einer Runde an, die keinen Schritt als erledigt markierte, und du musstest eine Nachricht senden oder auf „Weiterarbeiten“ klicken.",
+          "Ein Agent, dessen Thread auf deine Antwort oder Genehmigung wartet, erscheint jetzt unter „Braucht dich“ in der Seitenleiste. Klicke auf den Agenten, um diesen Thread zu öffnen. Vorher zeigten nur Fragen im Hauptchat dort etwas, und du musstest die Frage auf der Seite „Threads“ suchen.",
+          "Ein Chat springt bei einer neuen Nachricht nicht mehr zu einer alten Nachricht zurück. Vorher geschah das, nachdem du eine alte Nachricht aus einer angehefteten Nachricht, einem Suchergebnis, einem Antwortlink oder einer Benachrichtigung geöffnet hattest und der Chat sie nicht zeigen konnte. Jetzt springt der Chat einmal dorthin und bleibt dann an der Stelle, an der du bist.",
+          "Unter Windows schließt sich OpenBot nach einigen GPU-Treiber-Zurücksetzungen nicht mehr. Agenten und Routinen laufen weiter. Wenn die GPU weiter ausfällt, startet OpenBot einmal neu, wenn die Agenten untätig sind, und zeichnet mit der CPU bis zum nächsten Start.",
+          "Unter macOS holt OpenBot dich nicht mehr auf seinen Space zurück, wenn du zu einem anderen Space wischst oder wechselst. Vorher holte macOS einen Moment später das OpenBot-Fenster zurück, ausgelöst durch die Dynamic Island oder das Agenten-Dock, auch aus dem Vollbildmodus.",
+          "OpenBot friert nach einem Start bei langen Chats nicht mehr für Sekunden ein. Die Bereinigung alter Chat-Ereignisse im Hintergrund läuft jetzt in kurzen Schritten und startet 1 Minute nach dem Öffnen der App. Ein Server muss diese Version haben, um die Korrektur zu erhalten."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

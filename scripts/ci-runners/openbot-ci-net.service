@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenBot CI bridge and firewall
+After=network-online.target docker.service ufw.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/openbot-ci/net.sh
+
+[Install]
+WantedBy=multi-user.target
