@@ -2772,6 +2772,10 @@ export async function createApplicationServices({
           message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
         })),
       ),
+    drafts: {
+      read: (id) => mailbox.draftFile(id),
+      discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
+    },
   });
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(

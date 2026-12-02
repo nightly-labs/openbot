@@ -1,5 +1,7 @@
 import {
   canSendFromEmailAddress,
+  type DraftAttachment,
+  EMAIL_LIMITS,
   type EmailAccount,
   type EmailAccountInput,
   type EmailDetectResult,
@@ -7,6 +9,7 @@ import {
   type EmailFolder,
   type EmailFolderRole,
   type EmailMessage,
+  type EmailMessageRef,
   type EmailOverview,
   type EmailOwner,
   type EmailPerson,
@@ -86,6 +89,9 @@ export interface EmailModel {
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
   send(input: EmailSendInput, restore: () => void): void;
   suggestReplies(input: EmailSuggestInput, fresh: boolean): Promise<EmailSuggestedReply[] | null>;
+  saveAttachment(accountId: string, ref: EmailMessageRef, part: string): Promise<void>;
+  addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
+  discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
 }
 
@@ -125,6 +131,7 @@ export const EMAIL_ERROR_KEYS = {
   keywords: "error.email.keywords",
   duplicate: "error.email.duplicate",
   missing: "error.email.missing",
+  "too-large": "error.email.tooLarge",
 } as const satisfies Record<EmailErrorCode, AppTextKey>;
 
 export const FOLDER_ICONS = [
@@ -385,8 +392,41 @@ export function replySubject(subject: string): string {
   return REPLY_PREFIX.test(subject) ? subject : `Re: ${subject}`;
 }
 
-export function attachmentNames(messages: readonly EmailMessage[]): string[] {
-  return [...new Set(messages.flatMap((message) => message.attachments.map((file) => file.name)))];
+export function replyAllAddresses(
+  account: EmailOwner,
+  messages: readonly EmailMessage[],
+  skip: readonly string[],
+): string[] {
+  const source = [...messages].reverse().find((message) => !message.outgoing) ?? messages.at(-1);
+  if (!source) return [];
+  const seen = new Set(skip.map((address) => address.trim().toLowerCase()));
+  const addresses: string[] = [];
+  for (const person of [...source.to, ...source.cc]) {
+    const key = person.address.trim().toLowerCase();
+    if (seen.has(key) || !isEmailAddress(key) || ownsEmailAddress(account, key)) continue;
+    seen.add(key);
+    addresses.push(person.address.trim());
+  }
+  return addresses.slice(0, EMAIL_LIMITS.recipients);
+}
+
+export interface EmailThreadFile {
+  key: string;
+  ref: EmailMessageRef;
+  part: string;
+  name: string;
+  size: number;
+}
+
+export function threadFiles(messages: readonly EmailMessage[]): EmailThreadFile[] {
+  const files = new Map<string, EmailThreadFile>();
+  for (const message of [...messages].reverse())
+    for (const file of message.attachments) {
+      if (files.has(file.name)) continue;
+      const key = `${message.ref.folderPath}\u001f${message.ref.uid}\u001f${file.part}\u001f${file.name}`;
+      files.set(file.name, { key, ref: message.ref, part: file.part, name: file.name, size: file.size });
+    }
+  return [...files.values()].reverse();
 }
 
 export function addressesOf(account: { address: string; aliases: readonly string[] }): string[] {

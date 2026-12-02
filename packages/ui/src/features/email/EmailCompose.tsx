@@ -1,4 +1,10 @@
-import { canSendFromEmailAddress, EMAIL_LIMITS, type EmailAccount, emailDomainOf } from "@openbot/contracts/ipc";
+import {
+  canSendFromEmailAddress,
+  type DraftAttachment,
+  EMAIL_LIMITS,
+  type EmailAccount,
+  emailDomainOf,
+} from "@openbot/contracts/ipc";
 import {
   AtSign,
   Button,
@@ -10,6 +16,8 @@ import {
   IconButton,
   Input,
   Mic,
+  Paperclip,
+  ReplyAll,
   Send,
   Settings,
   Spinner,
@@ -20,6 +28,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { appendVoiceTranscript } from "../../voice-recording";
+import { ComposerAttachmentRow } from "../conversation/ComposerAttachmentRow";
 import { isSendShortcutKey, type SendShortcut } from "../conversation/send-shortcut";
 import { voiceButtonLabel } from "../conversation/VoiceRecordingMorph";
 import {
@@ -32,13 +41,16 @@ import {
 } from "./EmailDictation";
 import { MenuMark } from "./EmailParts";
 import { type EmailReplySuggester, SuggestionPanel } from "./EmailSuggestions";
+import { createEmailFiles, type EmailFileHost, isFileDrag } from "./email-files";
 import { addressesOf, addressList, isAddressList } from "./email-model";
 import type { EmailComposeDraft, EmailViewState } from "./email-state";
 
 export interface EmailDraft {
   to: string[];
+  cc: string[];
   subject: string;
   text: string;
+  attachments: DraftAttachment[];
 }
 
 interface SuggestionState {
@@ -51,7 +63,12 @@ export function Composer(props: {
   label: string;
   initial: string;
   initialTo?: readonly string[];
+  initialCc?: readonly string[];
+  replyAll?: readonly string[];
   initialSubject?: string;
+  initialFiles?: readonly DraftAttachment[];
+  files?: EmailFileHost | undefined;
+  onFilesChange?: ((files: DraftAttachment[]) => void) | undefined;
   compose?: boolean;
   fromField?: JSX.Element;
   class?: string;
@@ -66,8 +83,17 @@ export function Composer(props: {
   const [text, setTextSignal] = createSignal(untrack(() => props.initial));
   const [to, setTo] = createSignal(untrack(() => props.initialTo?.join(", ") ?? ""));
   const [subject, setSubject] = createSignal(untrack(() => props.initialSubject ?? ""));
+  const [cc, setCc] = createSignal(untrack(() => props.initialCc?.join(", ") ?? ""));
+  const [ccShown, setCcShown] = createSignal(untrack(() => (props.initialCc?.length ?? 0) > 0));
   let toField: HTMLInputElement | undefined;
+  let ccField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
+  let fileField: HTMLInputElement | undefined;
+  const files = createEmailFiles({
+    host: () => props.files,
+    initial: untrack(() => props.initialFiles ?? []),
+    onChange: untrack(() => props.onFilesChange),
+  });
   onSettled(() => {
     if (props.compose) toField?.focus();
   });
@@ -139,7 +165,37 @@ export function Composer(props: {
     setText(next);
   };
   const toValid = () => !props.compose || isAddressList(to());
-  const ready = () => text().trim().length > 0 && toValid() && !dictating() && !held();
+  const ccValid = () => !ccShown() || cc().trim().length === 0 || isAddressList(cc());
+  const hasContent = () => text().trim().length > 0 || files.attached().length > 0;
+  const ready = () => hasContent() && toValid() && ccValid() && !files.busy() && !dictating() && !held();
+  const replyAllVariant = () => (ccShown() ? "secondary" : "ghost");
+  const showCc = () => {
+    setCcShown(true);
+    queueMicrotask(() => ccField?.focus());
+  };
+  const replyingAll = () => (ccShown() ? "true" : "false");
+  const toggleReplyAll = () => {
+    if (untrack(ccShown)) {
+      setCcShown(false);
+      setCc("");
+      return;
+    }
+    setCc(props.replyAll?.join(", ") ?? "");
+    setCcShown(true);
+  };
+  const ccRow = () => (
+    <label class="email-composer-field">
+      <span>{t("email.compose.cc")}</span>
+      <Input
+        ref={ccField}
+        aria-label={t("email.compose.cc")}
+        value={cc()}
+        placeholder={t("email.compose.toPlaceholder")}
+        invalid={!ccValid()}
+        onValueChange={setCc}
+      />
+    </label>
+  );
 
   return (
     <form
@@ -147,14 +203,31 @@ export function Composer(props: {
       aria-label={props.label}
       data-phase={dictationPhase(ownVoice())}
       data-preview={previewFlag()}
+      onDragOver={(event) => {
+        if (props.files && isFileDrag(event)) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (!props.files || !isFileDrag(event)) return;
+        event.preventDefault();
+        files.add([...(event.dataTransfer?.files ?? [])]);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready()) return;
-        const draft = { to: addressList(to()), subject: subject().trim(), text: text() };
+        const draft = {
+          to: addressList(to()),
+          cc: ccShown() ? addressList(cc()) : [],
+          subject: subject().trim(),
+          text: text(),
+          attachments: files.take(),
+        };
         props.onSend(draft, () => {
           setTo(draft.to.join(", "));
+          setCc(draft.cc.join(", "));
+          setCcShown(draft.cc.length > 0);
           setSubject(draft.subject);
           setText(draft.text);
+          files.restore(draft.attachments);
         });
         if (!props.compose) setText("");
         setSuggestionsOpen(false);
@@ -167,17 +240,25 @@ export function Composer(props: {
             <span>{t("email.compose.from")}</span>
             {props.fromField}
           </div>
-          <label class="email-composer-field">
-            <span>{t("email.compose.to")}</span>
-            <Input
-              ref={toField}
-              aria-label={t("email.compose.to")}
-              value={to()}
-              placeholder={t("email.compose.toPlaceholder")}
-              invalid={to().trim().length > 0 && !toValid()}
-              onValueChange={setTo}
-            />
-          </label>
+          <div class="email-composer-field">
+            <label class="email-composer-field-input">
+              <span>{t("email.compose.to")}</span>
+              <Input
+                ref={toField}
+                aria-label={t("email.compose.to")}
+                value={to()}
+                placeholder={t("email.compose.toPlaceholder")}
+                invalid={to().trim().length > 0 && !toValid()}
+                onValueChange={setTo}
+              />
+            </label>
+            <Show when={!ccShown()}>
+              <Button type="button" variant="ghost" size="xs" onClick={showCc}>
+                {t("email.compose.addCc")}
+              </Button>
+            </Show>
+          </div>
+          <Show when={ccShown()}>{ccRow()}</Show>
           <label class="email-composer-field">
             <span>{t("email.compose.subject")}</span>
             <Input
@@ -189,6 +270,9 @@ export function Composer(props: {
             />
           </label>
         </div>
+      </Show>
+      <Show when={!props.compose && ccShown()}>
+        <div class="email-composer-fields">{ccRow()}</div>
       </Show>
       <Textarea
         ref={textField}
@@ -204,6 +288,13 @@ export function Composer(props: {
           event.preventDefault();
           event.currentTarget.form?.requestSubmit();
         }}
+      />
+      <ComposerAttachmentRow
+        attachments={files.attached()}
+        uploads={files.uploads()}
+        removeDisabled={dictating()}
+        onRemove={files.remove}
+        onRemoveUpload={files.cancelUpload}
       />
       <Show when={suggestion.open && props.suggest}>
         {(suggest) => (
@@ -247,6 +338,29 @@ export function Composer(props: {
             </IconButton>
           )}
         </Show>
+        <Show when={props.files}>
+          <IconButton
+            variant="ghost"
+            label={t("email.compose.attach")}
+            disabled={dictating() || held()}
+            onClick={() => fileField?.click()}
+          >
+            <Paperclip aria-hidden="true" />
+          </IconButton>
+          <Input
+            ref={fileField}
+            class="sr-only"
+            type="file"
+            multiple
+            tabindex={-1}
+            aria-label={t("email.compose.attach")}
+            onChange={(event) => {
+              const chosen = [...(event.currentTarget.files ?? [])];
+              event.currentTarget.value = "";
+              files.add(chosen);
+            }}
+          />
+        </Show>
         <Show when={props.suggest}>
           <IconButton
             variant={suggestVariant()}
@@ -256,6 +370,17 @@ export function Composer(props: {
             onClick={() => (untrack(() => suggestion.open) ? closeSuggestions() : setSuggestionsOpen(true))}
           >
             <WandSparkles aria-hidden="true" />
+          </IconButton>
+        </Show>
+        <Show when={!props.compose && (props.replyAll?.length ?? 0) > 0}>
+          <IconButton
+            variant={replyAllVariant()}
+            label={t("email.compose.replyAll")}
+            aria-pressed={replyingAll()}
+            disabled={dictating()}
+            onClick={toggleReplyAll}
+          >
+            <ReplyAll aria-hidden="true" />
           </IconButton>
         </Show>
         <Show when={voicePhase() === "recording"}>
@@ -458,7 +583,15 @@ export function FromMenu(props: { account: EmailAccount; value: string; onChange
   );
 }
 
-const BLANK_DRAFT: EmailComposeDraft = { accountId: "", from: "", to: [], subject: "", text: "" };
+const BLANK_DRAFT: EmailComposeDraft = {
+  accountId: "",
+  from: "",
+  to: [],
+  cc: [],
+  subject: "",
+  text: "",
+  attachments: [],
+};
 
 export function NewEmail(props: { view: EmailViewState }) {
   return (
@@ -486,7 +619,10 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
           label={t("email.compose.new")}
           initial={saved.text}
           initialTo={saved.to}
+          initialCc={saved.cc}
           initialSubject={saved.subject}
+          initialFiles={saved.attachments}
+          files={view.model}
           fromField={
             <Show when={account()}>
               {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={setFrom} />}
@@ -500,10 +636,11 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 accountId,
                 from: sender,
                 to: draft.to,
-                cc: [],
+                cc: draft.cc,
                 subject: draft.subject,
                 text: draft.text,
                 replyTo: null,
+                attachments: draft.attachments.map((file) => file.id),
               },
               () => view.openDraft({ accountId, from: sender, ...draft }),
             );

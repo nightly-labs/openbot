@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import type {
   EmailErrorCode,
   EmailListPage,
@@ -8,11 +9,13 @@ import type {
 import { EMAIL_ADMIN_ROUTES, EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import type { EmailFile } from "../email/email-operations";
 import { EmailError } from "../email/email-operations";
 import {
   parseEmailAccountInput,
   parseEmailAccountPatch,
   parseEmailAccountRef,
+  parseEmailAttachment,
   parseEmailChange,
   parseEmailDetect,
   parseEmailEnhance,
@@ -40,6 +43,7 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   keywords: 400,
   duplicate: 400,
   missing: 404,
+  "too-large": 413,
 };
 
 function parse<A>(decode: (value: unknown) => A, body: unknown): A {
@@ -107,11 +111,21 @@ function fittedThread(thread: EmailThread): EmailThread {
   return fitted({ ...thread, messages });
 }
 
+function sendEmailFile(response: ServerResponse, file: EmailFile): "handled" {
+  response.writeHead(200, {
+    "Content-Type": file.type,
+    "Content-Length": String(file.bytes.byteLength),
+    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+  });
+  response.end(file.bytes);
+  return "handled";
+}
+
 export async function routeEmail(
   context: TeamApiRequestContext,
   email: TeamApiEmail | undefined,
 ): Promise<RouteOutcome> {
-  const { method, url, capabilities, member, request, json } = context;
+  const { method, url, capabilities, member, request, response, json } = context;
   const path = url.pathname;
   if (method !== "POST" || !EMAIL_PATHS.has(path)) return "unmatched";
   if (!email || !capabilities.has(EMAIL_CAPABILITY)) throw new HttpError(400, sourceText("error.email.serverTooOld"));
@@ -146,6 +160,8 @@ export async function routeEmail(
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
     case EMAIL_ROUTES.suggest:
       return json(200, await run(email.suggest(parse(parseEmailSuggest, body))));
+    case EMAIL_ROUTES.attachment:
+      return sendEmailFile(response, await run(email.attachment(parse(parseEmailAttachment, body))));
   }
   return "unmatched";
 }

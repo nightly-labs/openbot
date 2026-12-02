@@ -1,9 +1,12 @@
 import type {
+  AttachmentDataInput,
+  DraftAttachment,
   EmailAccountInput,
   EmailAccountPatch,
   EmailAccountRef,
   EmailAccountResult,
   EmailApplyResult,
+  EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
@@ -38,6 +41,9 @@ export interface EmailHost {
   send(input: EmailSendInput): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
+  saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
+  addFiles(files: readonly File[]): Promise<DraftAttachment[]>;
+  discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
   onChanged(listener: (cause: EmailChangeCause) => void): () => void;
 }
@@ -58,6 +64,12 @@ export function desktopEmailHost(serverId: string): EmailHost {
     send: (input) => api().send(input, serverId),
     enhance: (input) => api().enhance(input, serverId),
     suggest: (input) => api().suggest(input, serverId),
+    saveAttachment: (input) => api().saveAttachment(input, serverId),
+    addFiles: async (files) =>
+      window.openbot.agent.importAttachmentData(await Promise.all(files.map(fileData)), serverId),
+    discardFiles(ids) {
+      for (const id of ids) void window.openbot.agent.discardDraftAttachment(id, serverId).catch(() => undefined);
+    },
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {
       const events = window.openbot.agent.onScopedEvent((scoped) => {
@@ -75,4 +87,8 @@ export function desktopEmailHost(serverId: string): EmailHost {
       };
     },
   };
+}
+
+export async function fileData(file: File): Promise<AttachmentDataInput> {
+  return { name: file.name, mimeType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) };
 }

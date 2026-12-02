@@ -108,6 +108,7 @@ async function main(): Promise<void> {
         subject: marker,
         text: body,
         replyTo: null,
+        attachments: [],
       });
       if (!sent.ok) throw new Error(`send refused: ${sent.error}`);
       await page.getByRole("button", { name: "Email", exact: true }).first().click();

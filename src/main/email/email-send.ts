@@ -75,10 +75,17 @@ export const verifySmtp = Effect.fn("EmailSend.verify")(function* (access: MailA
   yield* withTransport(access, (transport) => transport.verify());
 });
 
+export interface MailFile {
+  filename: string;
+  contentType: string;
+  content: Buffer;
+}
+
 export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   account: StoredEmailAccount,
   input: EmailSendInput,
   reply: ReplyHeaders | null,
+  files: readonly MailFile[],
 ) {
   const composer = new MailComposer({
     from: { name: account.name, address: input.from },
@@ -89,6 +96,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
     date: new Date(),
     messageId: `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`,
     ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
+    ...(files.length > 0 ? { attachments: [...files] } : {}),
     xMailer: false,
     disableFileAccess: true,
     disableUrlAccess: true,

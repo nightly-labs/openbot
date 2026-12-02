@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { other: "이전 메시지 {count}개" },
   "email.thread.attachments": "첨부 파일",
+  "email.attachment.save": "{name} 저장",
   "email.thread.truncated": "이 메시지는 너무 길어서 전체를 표시할 수 없어요.",
   "email.thread.loading": "스레드 불러오는 중",
 
@@ -141,6 +142,10 @@ export const messages = {
   "email.compose.otherAddress": "다른 주소",
   "email.compose.to": "받는 사람",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "참조",
+  "email.compose.addCc": "참조 추가",
+  "email.compose.replyAll": "전체 답장",
+  "email.compose.attach": "파일 첨부",
   "email.compose.subject": "제목",
   "email.compose.message": "메시지",
   "email.compose.placeholder": "메시지 작성",

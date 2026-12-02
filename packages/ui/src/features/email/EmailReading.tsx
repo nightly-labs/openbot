@@ -1,4 +1,10 @@
-import { canSendFromEmailAddress, EMAIL_LIMITS, type EmailAccount, type EmailMessage } from "@openbot/contracts/ipc";
+import {
+  canSendFromEmailAddress,
+  EMAIL_LIMITS,
+  type EmailAccount,
+  type EmailMessage,
+  type EmailPerson,
+} from "@openbot/contracts/ipc";
 import {
   Archive,
   ArrowDown,
@@ -32,14 +38,16 @@ import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import {
-  attachmentNames,
   EMAIL_KEYS,
   type EmailListItem,
+  type EmailThreadFile,
   paragraphsOf,
+  replyAllAddresses,
   replyFrom,
   replyTarget,
   senderName,
   snippetOf,
+  threadFiles,
 } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
@@ -62,6 +70,7 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
       </Button>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
         <div class="email-message-body">
+          <MessagePeople message={props.message} />
           <For each={paragraphsOf(props.message.text)}>{(paragraph) => <p>{paragraph}</p>}</For>
           <Show when={props.message.truncated}>
             <p class="email-message-note">{t("email.thread.truncated")}</p>
@@ -69,6 +78,36 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
         </div>
       </Show>
     </article>
+  );
+}
+
+function PeopleLine(props: { label: string; people: readonly EmailPerson[] }) {
+  return (
+    <Show when={props.people.length > 0}>
+      <div class="email-message-people-line">
+        <dt>{props.label}</dt>
+        <dd>
+          <For each={props.people}>
+            {(person, index) => (
+              <>
+                <span title={person.address}>{senderName(person)}</span>
+                <Show when={index() < props.people.length - 1}>{", "}</Show>
+              </>
+            )}
+          </For>
+        </dd>
+      </div>
+    </Show>
+  );
+}
+
+function MessagePeople(props: { message: EmailMessage }) {
+  const { t } = useText();
+  return (
+    <dl class="email-message-people">
+      <PeopleLine label={t("email.compose.to")} people={props.message.to} />
+      <PeopleLine label={t("email.compose.cc")} people={props.message.cc} />
+    </dl>
   );
 }
 
@@ -103,18 +142,46 @@ function ThreadMessages(props: { messages: EmailMessage[] }) {
   );
 }
 
-function Attachments(props: { names: string[] }) {
+function ThreadFile(props: { file: EmailThreadFile; onSave: (file: EmailThreadFile) => Promise<void> }) {
+  const { t, format } = useText();
+  const [saving, setSaving] = createSignal(false);
+  const save = async () => {
+    if (untrack(saving)) return;
+    setSaving(true);
+    try {
+      await props.onSave(props.file);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <li>
+      <Button
+        type="button"
+        variant="ghost"
+        class="email-file"
+        aria-label={t("email.attachment.save", { name: props.file.name })}
+        aria-busy={saving() ? "true" : undefined}
+        disabled={props.file.part === ""}
+        onClick={() => void save()}
+      >
+        <Show when={saving()} fallback={<File aria-hidden="true" />}>
+          <Spinner size="sm" />
+        </Show>
+        <span class="email-file-name">{props.file.name}</span>
+        <span class="email-file-size">{format.fileSize(props.file.size)}</span>
+      </Button>
+    </li>
+  );
+}
+
+function Attachments(props: { files: EmailThreadFile[]; onSave: (file: EmailThreadFile) => Promise<void> }) {
   const { t } = useText();
   return (
-    <Show when={props.names.length > 0}>
+    <Show when={props.files.length > 0}>
       <ul class="email-files" aria-label={t("email.thread.attachments")}>
-        <For each={props.names}>
-          {(name) => (
-            <li class="email-file">
-              <File aria-hidden="true" />
-              {name}
-            </li>
-          )}
+        <For each={props.files} keyed={(file) => file.key}>
+          {(file) => <ThreadFile file={file()} onSave={props.onSave} />}
         </For>
       </ul>
     </Show>
@@ -431,10 +498,18 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
     );
   };
   const suggester = () => (props.messages.length > 0 ? suggest : undefined);
+  const replyAll = () => {
+    const current = account();
+    return current ? replyAllAddresses(current, props.messages, [target().to.address, from()]) : [];
+  };
   return (
     <Composer
       label={t("email.compose.replyTo", { name: senderName(target().to) })}
       initial={untrack(() => view.state.replies[key] ?? "")}
+      initialFiles={untrack(() => view.state.replyFiles[key] ?? [])}
+      replyAll={replyAll()}
+      files={view.model}
+      onFilesChange={(files) => view.setReplyFiles(key, files)}
       onTextChange={(text) => view.setReply(key, text)}
       voice={view.voice}
       suggest={suggester()}
@@ -447,14 +522,16 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             accountId: props.item.accountId,
             from: untrack(from),
             to: [reply.to.address],
-            cc: [],
+            cc: draft.cc,
             subject: reply.subject,
             text: draft.text,
             replyTo: reply.replyTo,
+            attachments: draft.attachments.map((file) => file.id),
           },
           () => {
             restore();
             view.setReply(key, draft.text);
+            view.setReplyFiles(key, draft.attachments);
             if (view.data.selectedKey !== key) view.select(key);
           },
         );
@@ -486,7 +563,10 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
         >
           {(list) => (
             <>
-              <Attachments names={attachmentNames(list())} />
+              <Attachments
+                files={threadFiles(list())}
+                onSave={(file) => view.model.saveAttachment(props.item.accountId, file.ref, file.part)}
+              />
               <For each={[props.item.key]} keyed>
                 {() => <ThreadMessages messages={list()} />}
               </For>

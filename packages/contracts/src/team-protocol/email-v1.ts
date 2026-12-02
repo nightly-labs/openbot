@@ -4,6 +4,7 @@ import {
   isEmailAccountRef,
   isEmailAccountResult,
   isEmailApplyResult,
+  isEmailAttachmentInput,
   isEmailChange,
   isEmailDetectInput,
   isEmailDetectResult,
@@ -40,6 +41,7 @@ export const EMAIL_ROUTES = {
   send: "/v1/email/send",
   enhance: "/v1/email/enhance",
   suggest: "/v1/email/suggest",
+  attachment: "/v1/email/attachment",
 } as const;
 
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
@@ -56,6 +58,10 @@ export function emailEvent(value: unknown): EmailEvent | null {
   if (!isDynamicRecord(value) || value.type !== "email-changed") return null;
   return { type: "email-changed" };
 }
+
+const fileOnly: AdminDecoder = () => {
+  throw new Error("Invalid email attachment.");
+};
 
 function guarded(guard: (value: unknown) => boolean, label: string): AdminDecoder {
   return (value) => {
@@ -96,4 +102,5 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
     EMAIL_ROUTES.suggest,
     adminRoute(guarded(isEmailSuggestInput, "reply request"), guarded(isEmailSuggestResult, "reply suggestions")),
   ],
+  [EMAIL_ROUTES.attachment, adminRoute(guarded(isEmailAttachmentInput, "attachment request"), fileOnly)],
 ]);

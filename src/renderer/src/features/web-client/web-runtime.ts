@@ -2148,7 +2148,7 @@ function channelPictureVersion(source: string, channelId: string): string | null
   }
 }
 
-function decodeWebFile(value: unknown): WebFile {
+export function decodeWebFile(value: unknown): WebFile {
   if (!isDynamicRecord(value)) throw new Error(currentText().t("error.remote.invalidData"));
   const base64 = requiredString(value, "base64");
   const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;

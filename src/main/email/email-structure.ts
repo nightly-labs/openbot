@@ -25,6 +25,15 @@ function isAttachmentNode(node: MessageStructureObject): boolean {
   return Boolean(fileName(node)) && disposition !== "inline" && !type.startsWith("multipart/");
 }
 
+const BASE64_LINE_BYTES = 57;
+const BASE64_LINE_LENGTH = 78;
+
+function decodedSize(node: MessageStructureObject): number {
+  const size = Math.max(0, Math.floor(node.size ?? 0));
+  if (node.encoding?.toLowerCase() !== "base64") return size;
+  return Math.floor((size * BASE64_LINE_BYTES) / BASE64_LINE_LENGTH);
+}
+
 function walk(node: MessageStructureObject, visit: (node: MessageStructureObject) => void): void {
   visit(node);
   if (node.type.toLowerCase() === "message/rfc822") return;
@@ -56,8 +65,9 @@ export function attachmentsOf(structure: MessageStructureObject | undefined): Em
     if (found.length >= EMAIL_LIMITS.attachments || !isAttachmentNode(node)) return;
     found.push({
       name: fileName(node).slice(0, EMAIL_LIMITS.fileName),
-      size: Math.max(0, Math.floor(node.size ?? 0)),
+      size: decodedSize(node),
       type: node.type.toLowerCase().slice(0, EMAIL_LIMITS.mimeType),
+      part: partKey(node),
     });
   });
   return found;

@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { one: "הודעה קודמת אחת", two: "שתי הודעות קודמות", other: "{count} הודעות קודמות" },
   "email.thread.attachments": "קבצים מצורפים",
+  "email.attachment.save": "שמירת {name}",
   "email.thread.truncated": "ההודעה הזו ארוכה מכדי להציג אותה במלואה.",
   "email.thread.loading": "טוען את השרשור",
 
@@ -143,6 +144,10 @@ export const messages = {
   "email.compose.otherAddress": "כתובת אחרת",
   "email.compose.to": "אל",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "עותק",
+  "email.compose.addCc": "הוספת עותק",
+  "email.compose.replyAll": "השב לכולם",
+  "email.compose.attach": "צירוף קבצים",
   "email.compose.subject": "נושא",
   "email.compose.message": "הודעה",
   "email.compose.placeholder": "כתיבת הודעה",

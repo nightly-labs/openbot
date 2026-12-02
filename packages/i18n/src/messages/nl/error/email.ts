@@ -19,6 +19,7 @@ export const messages = {
   "error.email.keywords": "Deze mailserver kan geen tags op berichten bewaren.",
   "error.email.duplicate": "Dit bestaat al.",
   "error.email.missing": "Dit bestaat niet meer. Laad de e-mail opnieuw.",
+  "error.email.tooLarge": "De bestanden zijn te groot. Verstuur minder of kleinere bestanden.",
   "error.email.secretStorage": "OpenBot kan het mailwachtwoord niet op deze computer opslaan.",
   "error.email.saveFailed": "OpenBot kan de e-mailinstellingen niet op deze computer opslaan.",
   "error.email.noReply": "Het model heeft geen antwoord geschreven. Probeer het opnieuw.",

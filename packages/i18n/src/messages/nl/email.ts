@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { one: "{count} eerder bericht", other: "{count} eerdere berichten" },
   "email.thread.attachments": "Bijlagen",
+  "email.attachment.save": "{name} opslaan",
   "email.thread.truncated": "Dit bericht is te lang om volledig te tonen.",
   "email.thread.loading": "Gesprek laden",
 
@@ -142,6 +143,10 @@ export const messages = {
   "email.compose.otherAddress": "Ander adres",
   "email.compose.to": "Aan",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "Cc",
+  "email.compose.addCc": "Cc toevoegen",
+  "email.compose.replyAll": "Allen antwoorden",
+  "email.compose.attach": "Bestanden bijvoegen",
   "email.compose.subject": "Onderwerp",
   "email.compose.message": "Bericht",
   "email.compose.placeholder": "Schrijf een bericht",

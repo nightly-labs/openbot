@@ -101,6 +101,7 @@ export const messages = {
     other: "{count} رسالة سابقة",
   },
   "email.thread.attachments": "المرفقات",
+  "email.attachment.save": "حفظ {name}",
   "email.thread.truncated": "هذه الرسالة أطول من أن تُعرض كاملة.",
   "email.thread.loading": "جارٍ تحميل السلسلة",
 
@@ -160,6 +161,10 @@ export const messages = {
   "email.compose.otherAddress": "عنوان آخر",
   "email.compose.to": "إلى",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "نسخة",
+  "email.compose.addCc": "إضافة نسخة",
+  "email.compose.replyAll": "الرد على الكل",
+  "email.compose.attach": "إرفاق ملفات",
   "email.compose.subject": "الموضوع",
   "email.compose.message": "الرسالة",
   "email.compose.placeholder": "اكتب رسالة",

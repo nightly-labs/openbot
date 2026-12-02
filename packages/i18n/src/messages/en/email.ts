@@ -86,6 +86,7 @@ export const messages = defineMessages("email", {
 
   "email.thread.earlier": { one: "{count} earlier message", other: "{count} earlier messages" },
   "email.thread.attachments": "Attachments",
+  "email.attachment.save": "Save {name}",
   "email.thread.truncated": "This message is too long to show in full.",
   "email.thread.loading": "Loading the thread",
 
@@ -141,6 +142,10 @@ export const messages = defineMessages("email", {
   "email.compose.otherAddress": "Other address",
   "email.compose.to": "To",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "Cc",
+  "email.compose.addCc": "Add Cc",
+  "email.compose.replyAll": "Reply all",
+  "email.compose.attach": "Attach files",
   "email.compose.subject": "Subject",
   "email.compose.message": "Message",
   "email.compose.placeholder": "Write a message",

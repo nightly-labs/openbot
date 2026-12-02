@@ -26,6 +26,10 @@ export const EMAIL_LIMITS = {
   threadMessages: 100,
   recipients: 100,
   attachments: 100,
+  sendFiles: 10,
+  sendBytes: 25 * 1024 * 1024,
+  fileBytes: 100 * 1024 * 1024,
+  part: 64,
   fileName: 255,
   mimeType: 255,
   tags: 100,
@@ -58,6 +62,7 @@ export const EMAIL_ERROR_CODES = [
   "keywords",
   "duplicate",
   "missing",
+  "too-large",
 ] as const;
 export type EmailErrorCode = (typeof EMAIL_ERROR_CODES)[number];
 
@@ -189,6 +194,13 @@ export interface EmailAttachment {
   name: string;
   size: number;
   type: string;
+  part: string;
+}
+
+export interface EmailAttachmentInput {
+  accountId: string;
+  ref: EmailMessageRef;
+  part: string;
 }
 
 export interface EmailMessage {
@@ -279,6 +291,7 @@ export interface EmailSendInput {
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
+  attachments: string[];
 }
 
 export type EmailSendResult = { ok: true } | { ok: false; error: EmailErrorCode };
@@ -562,12 +575,30 @@ export function isEmailThreadInput(value: unknown): value is EmailThreadInput {
   );
 }
 
+const PART_PATTERN = /^(\d+(\.\d+)*)?$/;
+
+function isPart(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_LIMITS.part) && PART_PATTERN.test(value);
+}
+
 function isAttachment(value: unknown): value is EmailAttachment {
   return (
     isDynamicRecord(value) &&
     isBoundedString(value.name, EMAIL_LIMITS.fileName) &&
     isCount(value.size) &&
-    isBoundedString(value.type, EMAIL_LIMITS.mimeType)
+    isBoundedString(value.type, EMAIL_LIMITS.mimeType) &&
+    isPart(value.part)
+  );
+}
+
+export function isEmailAttachmentInput(value: unknown): value is EmailAttachmentInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "ref", "part"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageRef(value.ref) &&
+    isPart(value.part) &&
+    value.part.length > 0
   );
 }
 
@@ -765,7 +796,7 @@ export function isEmailApplyResult(value: unknown): value is EmailApplyResult {
 export function isEmailSendInput(value: unknown): value is EmailSendInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo"]) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "attachments"]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
@@ -773,7 +804,9 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isListOf(value.cc, EMAIL_LIMITS.recipients, isEmailAddress) &&
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
-    isNullable(value.replyTo, isEmailMessageRef)
+    isNullable(value.replyTo, isEmailMessageRef) &&
+    isListOf(value.attachments, EMAIL_LIMITS.sendFiles, isIdentifier) &&
+    new Set(value.attachments).size === value.attachments.length
   );
 }
 

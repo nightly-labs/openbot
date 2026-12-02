@@ -333,6 +333,7 @@ import {
 import {
   decodeEmailAccountResult,
   decodeEmailApplyResult,
+  decodeEmailAttachmentSaved,
   decodeEmailDetectResult,
   decodeEmailEnhanceResult,
   decodeEmailListPage,
@@ -1011,6 +1012,7 @@ const openbotApi: OpenBotDesktopApi = {
     send: decodeEmailSendResult,
     enhance: decodeEmailEnhanceResult,
     suggest: decodeEmailSuggestResult,
+    saveAttachment: decodeEmailAttachmentSaved,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,

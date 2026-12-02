@@ -1500,7 +1500,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     };
   }
   const emailAllowed = () => workspace.state.capabilities.includes(EMAIL_CAPABILITY);
-  const emailHost = webEmailHost({ request: () => hostRequest(), onHostEvent: workspace.onHostEvent });
+  const emailHost = webEmailHost({
+    request: () => hostRequest(),
+    download: () => hostAdmin().download,
+    importFiles: (data) => runtime.agent.importAttachmentData(data, server()?.id ?? ""),
+    discardFile: (id) => runtime.agent.discardDraftAttachment(id, server()?.id ?? ""),
+    onHostEvent: workspace.onHostEvent,
+  });
   const emailServerId = createMemo(() => (emailAllowed() ? server()?.id : undefined));
   const emailSwitch = createEmailEnabled(
     createMemo(() => (emailServerId() === undefined ? undefined : { ...emailHost })),

@@ -1,4 +1,8 @@
+import { writeFile } from "node:fs/promises";
+import { basename } from "node:path";
+import type { EmailAttachmentInput } from "@openbot/contracts/ipc";
 import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import {
   decodeRemoteEmailAccountResult,
@@ -13,16 +17,19 @@ import {
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import { Effect } from "effect";
+import type { BrowserWindow } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { EmailOperations } from "../email/email-operations";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
+import { chooseSavePath } from "./attachment-handlers";
 import type { IpcGroupHandlers } from "./define-ipc-group";
 import {
   parseEmailAccountInput,
   parseEmailAccountPatch,
   parseEmailAccountRef,
+  parseEmailAttachment,
   parseEmailChange,
   parseEmailDetect,
   parseEmailEnhance,
@@ -42,18 +49,38 @@ interface EmailRemoteServers {
     decoder: ResponseDecoder<T>,
     init?: RemoteRequestInit,
   ): Effect.Effect<T, RemoteWorkflowError>;
+  downloadEmailAttachment(
+    input: EmailAttachmentInput,
+    serverId: string,
+  ): Effect.Effect<{ bytes: Uint8Array; name: string }, RemoteWorkflowError>;
 }
 
 interface EmailIpcDependencies {
   email: EmailOperations;
   remoteServers: EmailRemoteServers;
+  getMainWindow: () => BrowserWindow | null;
+  translate: AppTranslate;
 }
 
-export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies): Pick<IpcGroupHandlers, "email"> {
-  function remote<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
+export function emailIpcHandlers({
+  email,
+  remoteServers,
+  getMainWindow,
+  translate,
+}: EmailIpcDependencies): Pick<IpcGroupHandlers, "email"> {
+  function requireEmail(serverId: string) {
     if (!remoteServers.supportsCapability(serverId, EMAIL_CAPABILITY))
       throw new Error(sourceText("error.email.serverTooOld"));
+  }
+  function remote<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
+    requireEmail(serverId);
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+  async function saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean> {
+    const path = await chooseSavePath(getMainWindow(), translate, basename(file.name) || "attachment");
+    if (!path) return false;
+    await writeFile(path, file.bytes, { mode: 0o600 });
+    return true;
   }
   return {
     email: {
@@ -109,6 +136,13 @@ export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies)
       suggest: scopedHandler(parseEmailSuggest, {
         local: (input) => Effect.runPromise(email.suggest(input)),
         remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
+      }),
+      saveAttachment: scopedHandler(parseEmailAttachment, {
+        local: async (input) => saveFile(await Effect.runPromise(email.attachment(input))),
+        remote: async (input, serverId) => {
+          requireEmail(serverId);
+          return saveFile(await runCauseEffect(remoteServers.downloadEmailAttachment(input, serverId)));
+        },
       }),
     },
   };

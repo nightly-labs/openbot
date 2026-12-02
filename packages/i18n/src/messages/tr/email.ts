@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { one: "{count} önceki ileti", other: "{count} önceki ileti" },
   "email.thread.attachments": "Ekler",
+  "email.attachment.save": "{name} dosyasını kaydet",
   "email.thread.truncated": "Bu ileti tamamı gösterilemeyecek kadar uzun.",
   "email.thread.loading": "İleti dizisi yükleniyor",
 
@@ -142,6 +143,10 @@ export const messages = {
   "email.compose.otherAddress": "Başka adres",
   "email.compose.to": "Alıcı",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "Bilgi",
+  "email.compose.addCc": "Bilgi ekle",
+  "email.compose.replyAll": "Tümünü yanıtla",
+  "email.compose.attach": "Dosya ekle",
   "email.compose.subject": "Konu",
   "email.compose.message": "İleti",
   "email.compose.placeholder": "Bir ileti yazın",

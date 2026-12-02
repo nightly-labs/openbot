@@ -126,11 +126,12 @@ interface DemoThread {
   unread?: boolean;
   starred?: boolean;
   attachments?: EmailAttachment[];
+  cc?: EmailPerson[];
   messages: [EmailPerson, number, string][];
 }
 
 function pdf(name: string, size: number): EmailAttachment {
-  return { name, size, type: "application/pdf" };
+  return { name, size, type: "application/pdf", part: "2" };
 }
 
 const DEMO_THREADS: DemoThread[] = [
@@ -144,6 +145,7 @@ const DEMO_THREADS: DemoThread[] = [
     unread: true,
     starred: true,
     attachments: [pdf("homepage-v2-notes.pdf", 482_113)],
+    cc: [{ name: "Tom Reyes", address: "tom@lumen.design" }, ME],
     messages: [
       [
         MAYA,
@@ -413,7 +415,7 @@ function demoMessages(now: number): MockEmailMessage[] {
       ref: { folderPath, uid: nextUid(thread.accountId, folderPath) },
       from,
       to: [outgoing ? counterpart : account],
-      cc: [],
+      cc: last && !outgoing ? [...(thread.cc ?? [])] : [],
       subject: thread.subject,
       at: new Date(now - hoursAgo * 3_600_000).toISOString(),
       text,
@@ -852,6 +854,12 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return changed({ ok: true });
     },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
+    saveAttachment: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS / 3));
+      return matching(input.accountId, [input.ref]).some((message) =>
+        message.attachments.some((attachment) => attachment.part === input.part),
+      );
+    },
     suggest: async (input) => {
       await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));
       if (input.rewrite !== null) return { replies: [rewrittenDraft(input.rewrite, input.draft.trim())] };

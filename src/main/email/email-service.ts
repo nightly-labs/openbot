@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   EmailAccount,
@@ -7,6 +8,7 @@ import type {
   EmailAccountRef,
   EmailAccountResult,
   EmailApplyResult,
+  EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
   EmailEnhanceInput,
@@ -52,6 +54,7 @@ import {
   setRule,
   updateTag,
 } from "./email-apply";
+import { downloadAttachment } from "./email-attachment";
 import { BoundedCache } from "./email-cache";
 import { detectEmailSettings } from "./email-detect";
 import { enhanceDictation } from "./email-dictation";
@@ -64,7 +67,16 @@ import type { EmailPreferences } from "./email-preferences";
 import { EmailPreferenceStore } from "./email-preferences";
 import { domainOf, presetForDomain, presetForHost } from "./email-presets";
 import { type ReadMessage, readThread } from "./email-read";
-import { appendSent, composeMessage, markAnswered, replyHeaders, SmtpPool, sentFolder, verifySmtp } from "./email-send";
+import {
+  appendSent,
+  composeMessage,
+  type MailFile,
+  markAnswered,
+  replyHeaders,
+  SmtpPool,
+  sentFolder,
+  verifySmtp,
+} from "./email-send";
 import { EmailSnapshotFile } from "./email-snapshot";
 import { suggestReplies } from "./email-suggest";
 import { createEmailSync, type EmailPageInput, type EmailSync } from "./email-sync";
@@ -765,11 +777,31 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     }
   });
 
+  const draftFiles = Effect.fn("EmailService.draftFiles")(function* (ids: readonly string[]) {
+    const drafts = yield* Effect.forEach(ids, (id) =>
+      options.drafts.read(id).pipe(
+        Effect.mapError(() => emailError("server")),
+        Effect.flatMap((draft) => (draft ? Effect.succeed(draft) : Effect.fail(emailError("missing")))),
+      ),
+    );
+    const total = drafts.reduce((sum, draft) => sum + draft.size, 0);
+    if (total > EMAIL_LIMITS.sendBytes) return yield* emailError("too-large");
+    const files = yield* Effect.forEach(drafts, (draft) =>
+      Effect.tryPromise({ try: () => readFile(draft.path), catch: () => emailError("missing") }).pipe(
+        Effect.map((content) => ({ filename: draft.name, contentType: draft.mimeType, content }) satisfies MailFile),
+      ),
+    );
+    const bytes = files.reduce((sum, file) => sum + file.content.byteLength, 0);
+    if (bytes > EMAIL_LIMITS.sendBytes) return yield* emailError("too-large");
+    return files;
+  });
+
   const deliver = Effect.fn("EmailService.deliver")(function* (access: MailAccess, input: EmailSendInput) {
     const accountId = access.account.id;
     const replyTo = input.replyTo;
+    const files = yield* draftFiles(input.attachments);
     const reply = replyTo ? yield* withSession(accountId, (session) => replyHeaders(session, replyTo)) : null;
-    const message = yield* composeMessage(access.account, input, reply);
+    const message = yield* composeMessage(access.account, input, reply, files);
     yield* track(accountId, smtp.send(access, message));
     if (access.account.savesSent && !replyTo) return;
     const followUp = withSession(accountId, (session) =>
@@ -796,6 +828,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       return { ok: false, error: "missing" } satisfies EmailSendResult;
     const sent = yield* Effect.result(deliver(access.success, input));
     if (Result.isFailure(sent)) return failed(sent.failure) satisfies EmailSendResult;
+    yield* options.drafts.discard(input.attachments);
     const sentPath = rolePath(input.accountId, ["sent"]);
     yield* touched(input.accountId, sentPath === null ? [] : [sentPath], []);
     return { ok: true } satisfies EmailSendResult;
@@ -813,6 +846,11 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       messages: loaded.messages,
       now: new Date(),
     });
+  });
+
+  const attachment = Effect.fn("EmailService.attachment")(function* (input: EmailAttachmentInput) {
+    yield* load;
+    return yield* withSession(input.accountId, (session) => downloadAttachment(session, input));
   });
 
   const whileEnabled = Effect.andThen(load, () =>
@@ -839,6 +877,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     send: gated(send),
     enhance: gated((input: EmailEnhanceInput) => enhanceDictation(options.generateText, input)),
     suggest: gated(suggest),
+    attachment: gated(attachment),
     start: () => {
       const unscanned = Effect.suspend(() =>
         detectAliasesLater(

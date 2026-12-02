@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { other: "{count} 封较早的邮件" },
   "email.thread.attachments": "附件",
+  "email.attachment.save": "保存 {name}",
   "email.thread.truncated": "此邮件太长，无法完整显示。",
   "email.thread.loading": "正在加载会话",
 
@@ -141,6 +142,10 @@ export const messages = {
   "email.compose.otherAddress": "其他地址",
   "email.compose.to": "收件人",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "抄送",
+  "email.compose.addCc": "添加抄送",
+  "email.compose.replyAll": "全部回复",
+  "email.compose.attach": "附加文件",
   "email.compose.subject": "主题",
   "email.compose.message": "正文",
   "email.compose.placeholder": "写邮件",

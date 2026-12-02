@@ -2961,6 +2961,7 @@ const emailService = createEmailService({
       ? Effect.fail({ message: "The model is not available." })
       : Effect.succeed("```\nHi Ada, the report is ready.\n```");
   },
+  drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
 });
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
@@ -4955,6 +4956,7 @@ try {
       cipher: emailCipher,
       onChanged: () => {},
       generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
     });
     const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
     check(
@@ -5045,6 +5047,62 @@ try {
         !dictationPrompts.some((prompt) => prompt.includes("You write email replies")) &&
         invalidSuggest.every((reply) => reply.status === 400),
       [summary(memberSuggest), summary(memberRewrite), invalidSuggest.map(summary)],
+    );
+    const attachmentRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 }, part: "2" };
+    const memberAttachment = await call("POST", EMAIL_ROUTES.attachment, {
+      token: bobToken,
+      json: attachmentRequest,
+      ...email,
+    });
+    const invalidAttachment = await Promise.all(
+      [
+        { ...attachmentRequest, part: "" },
+        { ...attachmentRequest, part: "2/../1" },
+        { ...attachmentRequest, ref: { folderPath: "INBOX", uid: -1 } },
+        { ...attachmentRequest, extra: true },
+      ].map((json) => call("POST", EMAIL_ROUTES.attachment, { token: bobToken, json, ...email })),
+    );
+    const sendUnknownFile = await call("POST", EMAIL_ROUTES.send, {
+      token: bobToken,
+      json: {
+        accountId: "account-none",
+        from: "someone@gmail.com",
+        to: ["ada@example.com"],
+        cc: ["bob@example.com"],
+        subject: "Files",
+        text: "See the files.",
+        replyTo: null,
+        attachments: ["draft-none"],
+      },
+      ...email,
+    });
+    const sendDuplicateFiles = await call("POST", EMAIL_ROUTES.send, {
+      token: bobToken,
+      json: {
+        accountId: "account-none",
+        from: "someone@gmail.com",
+        to: ["ada@example.com"],
+        cc: [],
+        subject: "Files",
+        text: "See the files.",
+        replyTo: null,
+        attachments: ["draft-a", "draft-a"],
+      },
+      ...email,
+    });
+    check(
+      "a member asks for a mail attachment and sends with Cc and files; the host refuses a request that is not valid",
+      memberAttachment.status === 404 &&
+        invalidAttachment.every((reply) => reply.status === 400) &&
+        sendUnknownFile.status === 200 &&
+        field(sendUnknownFile.body, "ok") === false &&
+        sendDuplicateFiles.status === 400,
+      [
+        summary(memberAttachment),
+        invalidAttachment.map(summary),
+        summary(sendUnknownFile),
+        summary(sendDuplicateFiles),
+      ],
     );
   }
 

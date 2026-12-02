@@ -97,6 +97,7 @@ export const messages = {
     other: "{count} более раннего письма",
   },
   "email.thread.attachments": "Вложения",
+  "email.attachment.save": "Сохранить {name}",
   "email.thread.truncated": "Это письмо слишком длинное, чтобы показать его полностью.",
   "email.thread.loading": "Загрузка цепочки",
 
@@ -154,6 +155,10 @@ export const messages = {
   "email.compose.otherAddress": "Другой адрес",
   "email.compose.to": "Кому",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "Копия",
+  "email.compose.addCc": "Добавить копию",
+  "email.compose.replyAll": "Ответить всем",
+  "email.compose.attach": "Прикрепить файлы",
   "email.compose.subject": "Тема",
   "email.compose.message": "Сообщение",
   "email.compose.placeholder": "Напишите сообщение",

@@ -88,6 +88,7 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
+    attachments: [...input.attachments],
   };
 }
 
@@ -1278,6 +1279,24 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
         failed(error);
         return null;
       }
+    },
+    async saveAttachment(accountId, ref, part) {
+      try {
+        await host.saveAttachment({ accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
+      } catch (error) {
+        failed(error);
+      }
+    },
+    async addFiles(files) {
+      try {
+        return await host.addFiles(files);
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    discardFiles(ids) {
+      if (ids.length > 0) host.discardFiles([...ids]);
     },
     openUrl(url) {
       host.openUrl(url);

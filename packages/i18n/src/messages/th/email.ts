@@ -86,6 +86,7 @@ export const messages = {
 
   "email.thread.earlier": { other: "ข้อความก่อนหน้า {count} ข้อความ" },
   "email.thread.attachments": "ไฟล์แนบ",
+  "email.attachment.save": "บันทึก {name}",
   "email.thread.truncated": "ข้อความนี้ยาวเกินกว่าจะแสดงทั้งหมดได้",
   "email.thread.loading": "กำลังโหลดเธรด",
 
@@ -138,6 +139,10 @@ export const messages = {
   "email.compose.otherAddress": "ที่อยู่อื่น",
   "email.compose.to": "ถึง",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "สำเนา",
+  "email.compose.addCc": "เพิ่มสำเนา",
+  "email.compose.replyAll": "ตอบกลับทั้งหมด",
+  "email.compose.attach": "แนบไฟล์",
   "email.compose.subject": "หัวเรื่อง",
   "email.compose.message": "ข้อความ",
   "email.compose.placeholder": "เขียนข้อความ",

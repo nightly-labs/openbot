@@ -30,6 +30,7 @@ import type {
   DirectTypingRealtimeEvent,
   DraftAttachment,
   DuplicateAgentResult,
+  EmailAttachmentInput,
   ExportInstanceInput,
   HostedServerIssue,
   HostedServerStartStep,
@@ -63,6 +64,7 @@ import {
   decodeChannel,
   decodeRemoteAgentImportPreview,
   decodeRemoteInstanceTransferPreview,
+  EMAIL_LIMITS,
   EMPTY_AGENT_NOTIFICATION_LEVELS,
   LOCAL_SERVER_ID,
   REMOTE_DESKTOP_SETUP_CAPABILITY,
@@ -97,6 +99,7 @@ import {
   COMPUTER_ACTIVITY_ROUTES,
 } from "@openbot/contracts/team-protocol/computer-activity-v1";
 import { TEAM_MEMBER_LEAVE_CAPABILITY, type TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_CAPABILITY, FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import type { HostAppearanceEvent, ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartEvent } from "@openbot/contracts/team-protocol/host-update-v1";
@@ -2727,6 +2730,27 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       return {
         bytes: yield* remoteCall(() => fileResponseBytes(response, maxBytes)),
         name: contentDispositionFileName(response.headers.get("content-disposition"), basename(sharedPath)),
+      };
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly downloadEmailAttachment = Effect.fn("RemoteManager.downloadEmailAttachment")(
+    function* (
+      this: RemoteServerManager,
+      input: EmailAttachmentInput,
+      serverId: string,
+    ): Effect.fn.Return<{ bytes: Uint8Array; name: string }, RemoteWorkflowError, RemoteRequest> {
+      const server = yield* remoteDecode(() => this.#store.require(serverId));
+      const url = new URL(EMAIL_ROUTES.attachment, server.apiUrl);
+      const response = yield* this.#client.fetch(server, url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      return {
+        bytes: yield* remoteCall(() => fileResponseBytes(response, EMAIL_LIMITS.fileBytes)),
+        name: contentDispositionFileName(response.headers.get("content-disposition"), input.part),
       };
     },
     (operation) => this.#owned(operation),

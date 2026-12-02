@@ -214,6 +214,28 @@ shared team inbox. `email-changed` goes to each member client that has the capab
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
 
+## Cc and attachments
+
+- New email has a Cc button on the To row. It opens a Cc row. A reply has "Reply all": it fills the
+  Cc row with the To and Cc addresses of the newest incoming message of the thread
+  (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
+  the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
+- An open message shows its To and Cc lines.
+- `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
+  `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with
+  `client.download` (`src/main/email/email-attachment.ts`). The host stops at
+  `EMAIL_LIMITS.fileBytes` (100 MB) with `too-large` (HTTP 413). The desktop asks for a path and
+  writes the file with mode `0o600`. The web client gets the file response
+  (`Content-Disposition: attachment`) and saves it in the browser. The thread shows the newest file
+  for each name.
+- The composer attaches files with the paperclip button or a drop. Each file goes to the host as a
+  chat draft attachment (`importAttachmentData`), one upload at a time. The send holds the draft IDs
+  in `EmailSendInput.attachments`, at most `EMAIL_LIMITS.sendFiles` (10) and
+  `EMAIL_LIMITS.sendBytes` (25 MB) together. The host reads the drafts, adds them to the MIME
+  message, and discards them only after the server accepted the send, so Undo and a failed send put
+  the files back. A reply keeps its files in the view state while the user opens other threads. New
+  email discards its files when its composer closes without a send.
+
 ## Dictation
 
 The composer has a microphone button. `createEmailVoice`

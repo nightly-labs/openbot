@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { one: "{count} mensagem anterior", other: "{count} mensagens anteriores" },
   "email.thread.attachments": "Anexos",
+  "email.attachment.save": "Salvar {name}",
   "email.thread.truncated": "Esta mensagem é longa demais para mostrar por inteiro.",
   "email.thread.loading": "Carregando a conversa",
 
@@ -142,6 +143,10 @@ export const messages = {
   "email.compose.otherAddress": "Outro endereço",
   "email.compose.to": "Para",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "Cc",
+  "email.compose.addCc": "Adicionar Cc",
+  "email.compose.replyAll": "Responder a todos",
+  "email.compose.attach": "Anexar arquivos",
   "email.compose.subject": "Assunto",
   "email.compose.message": "Mensagem",
   "email.compose.placeholder": "Escreva uma mensagem",

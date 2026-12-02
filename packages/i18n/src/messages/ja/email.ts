@@ -87,6 +87,7 @@ export const messages = {
 
   "email.thread.earlier": { other: "以前のメッセージ {count} 件" },
   "email.thread.attachments": "添付ファイル",
+  "email.attachment.save": "{name}を保存",
   "email.thread.truncated": "このメッセージは長すぎるため、すべてを表示できません。",
   "email.thread.loading": "スレッドを読み込み中",
 
@@ -141,6 +142,10 @@ export const messages = {
   "email.compose.otherAddress": "その他のアドレス",
   "email.compose.to": "宛先",
   "email.compose.toPlaceholder": "name@company.com",
+  "email.compose.cc": "CC",
+  "email.compose.addCc": "CCを追加",
+  "email.compose.replyAll": "全員に返信",
+  "email.compose.attach": "ファイルを添付",
   "email.compose.subject": "件名",
   "email.compose.message": "本文",
   "email.compose.placeholder": "メッセージを入力",

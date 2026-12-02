@@ -1,4 +1,4 @@
-import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import type { AgentEvent, AttachmentDataInput, DraftAttachment, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { EMAIL_ROUTES, emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
@@ -14,16 +14,22 @@ import {
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
-import type { EmailHost } from "../email/email-port";
+import { type EmailHost, fileData } from "../email/email-port";
+import { createWebFileSaver } from "./web-file-download";
+import { decodeWebFile } from "./web-runtime";
 
 export interface WebEmailHostOptions {
   request: () => TeamApiRequest;
+  download: () => TeamApiRequest;
+  importFiles: (data: AttachmentDataInput[]) => Promise<DraftAttachment[]>;
+  discardFile: (id: string) => Promise<void>;
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 }
 
 export function webEmailHost(options: WebEmailHostOptions): EmailHost {
   const post = <T>(path: string, decode: (value: unknown) => T, body: unknown): Promise<T> =>
     options.request()("POST", path, decode, decodeTeamProtocolV2Json(body));
+  const save = createWebFileSaver();
   return {
     settings: () => post(EMAIL_ROUTES.settings, decodeRemoteEmailSettings, {}),
     setSettings: (input) => post(EMAIL_ROUTES.setSettings, decodeRemoteEmailSettings, input),
@@ -38,6 +44,14 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     send: (input) => post(EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
     enhance: (input) => post(EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
+    async saveAttachment(input) {
+      save(await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)));
+      return true;
+    },
+    addFiles: async (files) => options.importFiles(await Promise.all(files.map(fileData))),
+    discardFiles(ids) {
+      for (const id of ids) void options.discardFile(id).catch(() => undefined);
+    },
     openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
     onChanged: (listener) =>
       options.onHostEvent((event) => {

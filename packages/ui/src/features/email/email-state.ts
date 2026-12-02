@@ -1,4 +1,4 @@
-import type { EmailAccount, EmailFolder, EmailTag } from "@openbot/contracts/ipc";
+import type { DraftAttachment, EmailAccount, EmailFolder, EmailTag } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createStore } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
@@ -33,8 +33,10 @@ export interface EmailComposeDraft {
   accountId: string;
   from: string;
   to: string[];
+  cc: string[];
   subject: string;
   text: string;
+  attachments: DraftAttachment[];
 }
 
 export interface EmailSender {
@@ -55,6 +57,7 @@ interface EmailViewStore {
   dragKey: string | null;
   dropTarget: string | null;
   replies: Record<string, string>;
+  replyFiles: Record<string, DraftAttachment[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -96,6 +99,7 @@ export function createEmailView(
     dragKey: null,
     dropTarget: null,
     replies: {},
+    replyFiles: {},
   });
 
   const data = model.data;
@@ -253,9 +257,15 @@ export function createEmailView(
     setState((draft) => {
       draft.replies[key] = text;
     });
+  const setReplyFiles = (key: string, files: readonly DraftAttachment[]) =>
+    setState((draft) => {
+      if (files.length === 0) delete draft.replyFiles[key];
+      else draft.replyFiles[key] = [...files];
+    });
   const clearReply = (key: string) =>
     setState((draft) => {
       delete draft.replies[key];
+      delete draft.replyFiles[key];
     });
   const toggleCollapsed = (accountId: string, path: string) => {
     const id = folderTarget(accountId, path);
@@ -459,6 +469,7 @@ export function createEmailView(
     setComposing,
     openDraft,
     setReply,
+    setReplyFiles,
     clearReply,
     toggleCollapsed,
     isCollapsed,
