@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from "@openbot/ui";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, untrack } from "solid-js";
 import { useText } from "../text";
 import {
   accountCodeSignInOffered,
@@ -209,7 +209,7 @@ export function ProviderAccountRenameField(props: {
     <Input
       class="provider-picker-account-rename"
       aria-label={props.label}
-      value={props.value}
+      defaultValue={untrack(() => props.value)}
       placeholder={props.placeholder}
       maxlength={props.maxLength ?? PROVIDER_ACCOUNT_LABEL_MAX_LENGTH}
       size="sm"

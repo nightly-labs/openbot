@@ -268,6 +268,7 @@ export interface StoryProps {
   dialogSkill?: string;
   agentStates?: Readonly<Record<string, "added" | "update">>;
   xAgent?: boolean;
+  startServers?: readonly McpServerConfig[];
   children?: (context: { model: MarketplaceModel; nav: MarketplaceNavigation }) => JSX.Element;
 }
 
@@ -364,6 +365,7 @@ export function MarketplaceStory(props: StoryProps) {
     dialogSkill,
     agentStates,
     xAgent,
+    startServers,
     children,
   } = untrack(() => ({ ...props }));
   const details = connected ? CONNECTED_CONNECTOR_DETAILS : STORY_CONNECTOR_DETAILS;
@@ -417,7 +419,7 @@ export function MarketplaceStory(props: StoryProps) {
           ),
         };
       }),
-      ...STORY_MCP_SERVERS.slice(signInAppNeeded ? 1 : 0, signInAppNeeded ? 2 : 1).map(
+      ...(startServers ?? STORY_MCP_SERVERS.slice(signInAppNeeded ? 1 : 0, signInAppNeeded ? 2 : 1)).map(
         (server): MarketplaceApp => ({
           kind: "custom",
           id: `custom:${server.id}`,

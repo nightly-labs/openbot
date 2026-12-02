@@ -234,18 +234,30 @@ class WhatsAppAdapter implements MessagingAdapter {
       );
       if (Result.isSuccess(edited)) firstId = replaceMessageId;
     }
+    let unconfirmed: MessagingAdapterError | null = null;
+    const keepUnconfirmed = Effect.catch((failure: MessagingAdapterError) => {
+      const messageId = unconfirmedMessageId(failure);
+      if (messageId === null) return Effect.fail(failure);
+      unconfirmed ??= failure;
+      return Effect.succeed(messageId);
+    });
     if (firstId === null) {
-      firstId = yield* this.#send(target, { text: first, ...firstMentions });
+      firstId = yield* this.#send(target, { text: first, ...firstMentions }).pipe(keepUnconfirmed);
       if (replaceMessageId) yield* this.remove(target, replaceMessageId).pipe(Effect.catch(() => Effect.void));
     }
     for (const chunk of rest)
       yield* this.#send(target, { text: chunk, ...this.#mentions(chunk) }).pipe(
+        keepUnconfirmed,
         Effect.mapError((failure) =>
           replaceMessageId
             ? new MessagingAdapterError({ cause: new WhatsAppAnswerPartlySent(failure.cause) })
             : failure,
         ),
       );
+    if (unconfirmed) {
+      this.rememberPost(target, firstId, markdown);
+      return yield* Effect.fail(unconfirmed);
+    }
     return firstId;
   });
 
@@ -464,7 +476,11 @@ class WhatsAppAdapter implements MessagingAdapter {
       const oldest = this.#sentAt.keys().next().value;
       if (oldest !== undefined) this.#sentAt.delete(oldest);
     }
-    this.#handle.store.putPost(id, { chatJid: target.platformChannelId, threadKey: this.#threadKey(target, id) });
+    this.#handle.store.putPost(id, {
+      chatJid: target.platformChannelId,
+      threadKey: this.#threadKey(target, id),
+      own: true,
+    });
     this.#handle.chats.rememberKey(id, { fromMe: true, participant: null, text: "" });
   }
 
@@ -590,9 +606,18 @@ export function whatsAppDriver(options: WhatsAppDriverOptions): MessagingDriver 
             session: handle.session,
           }),
         );
-      return new WhatsAppTransport({ runtime, handle, identity: me, workspaceId: identity.workspaceId });
+      return new WhatsAppTransport({
+        runtime,
+        handle,
+        identity: () => ({ ...me, lid: whatsAppIdentity(handle)?.lid ?? me.lid }),
+        workspaceId: identity.workspaceId,
+      });
     },
   };
+}
+
+function unconfirmedMessageId(failure: MessagingAdapterError): string | null {
+  return failure.cause instanceof WhatsAppPostUnconfirmed ? failure.cause.messageId : null;
 }
 
 function userPart(jid: string): string | null {

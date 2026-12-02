@@ -1,0 +1,101 @@
+.result-wave-stack {
+  display: grid;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.result-wave-stack:has(.approval-card) {
+  margin: var(--openbot-space-3) 0 var(--openbot-space-6);
+  animation: approval-card-in var(--openbot-duration-slow) var(--openbot-ease-out) both;
+}
+
+:is(.agent-dock-card, .browser-dock-island-card) .result-wave-stack {
+  margin: 0;
+}
+
+.result-wave-stack .approval-card {
+  margin: 0;
+  animation: none;
+}
+
+.result-wave,
+.result-wave-card {
+  display: grid;
+  min-width: 0;
+}
+
+.result-wave-stack > .result-wave,
+.result-wave > *,
+.result-wave-card > [data-wave-layer] {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.result-wave-card > [data-wave-layer] {
+  isolation: isolate;
+}
+
+.result-wave[data-covered] {
+  z-index: -1;
+  pointer-events: none;
+}
+
+.result-wave[data-moving] > .result-wave-card {
+  align-self: start;
+  justify-self: start;
+  overflow: hidden;
+  border-radius: var(--openbot-radius-bubble);
+  background: var(--openbot-bg-surface);
+  isolation: isolate;
+}
+
+.result-wave[data-moving] > .result-wave-card .ui-block-card.ui-bubble {
+  width: 100%;
+}
+
+.result-wave[data-moving] > .result-wave-card .ui-bubble-content {
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+
+.result-wave[data-media][data-moving] {
+  overflow: clip;
+}
+
+.result-wave[data-media][data-moving] > .result-wave-card {
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-control);
+}
+
+.result-wave[data-media][data-moving] > .result-wave-card .media-generation-meta,
+.result-wave-caption :is(.image-generation-stage, .media-generation-stage) {
+  visibility: hidden;
+}
+
+.result-wave[data-media]:is([data-moving], [data-covered])
+  > .result-wave-card
+  :is(.image-generation-preview, .image-generation-canvas) {
+  transition: none;
+}
+
+.result-wave-caption:has(+ .result-wave-caption[data-next]) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .result-wave-caption {
+    transition: opacity var(--openbot-duration-normal) var(--openbot-ease-out);
+  }
+
+  .result-wave-caption[data-next] {
+    animation: result-wave-caption-in var(--openbot-duration-overlay) var(--openbot-ease-out);
+  }
+}
+
+@keyframes result-wave-caption-in {
+  from {
+    opacity: 0;
+  }
+}

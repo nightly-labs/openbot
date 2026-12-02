@@ -52,6 +52,8 @@ const USER_ONLY_PERMISSIONS: ReadonlySet<string> = new Set(["administration"]);
 const LISTING_TOKEN_MARGIN_MS = 5 * 60_000;
 const LISTING_PERMISSIONS = { metadata: "read" } as const;
 const PUBLIC_LISTING_CONCURRENCY = 4;
+const APP_JWT_LIFETIME_SECONDS = 9 * 60;
+const APP_JWT_RENEW_MARGIN_MS = 60_000;
 
 const appSchema = Schema.Struct({ id: Schema.Number });
 const installationsSchema = Schema.Struct({
@@ -174,6 +176,7 @@ export class GitHubInstallationTokens {
   readonly #options: GitHubInstallationTokensOptions;
   readonly #now: () => number;
   #key: CryptoKey | null = null;
+  #appToken: { jwt: string; expiresAt: number } | null = null;
   #appId: number | null = null;
   readonly #repositoryInstallations = new Map<string, number>();
   readonly #listingTokens = new Map<number, { token: string; expiresAt: number }>();
@@ -545,14 +548,18 @@ export class GitHubInstallationTokens {
         ),
     });
     const key = this.#key;
-    const seconds = Math.floor(this.#now() / 1000);
-    return yield* Effect.tryPromise({
+    const now = this.#now();
+    const cached = this.#appToken;
+    if (cached && cached.expiresAt - now > APP_JWT_RENEW_MARGIN_MS) return cached.jwt;
+    const seconds = Math.floor(now / 1000);
+    const expiresAtSeconds = seconds + APP_JWT_LIFETIME_SECONDS;
+    const jwt = yield* Effect.tryPromise({
       try: () =>
         new SignJWT({})
           .setProtectedHeader({ alg: "RS256", typ: "JWT" })
           .setIssuer(this.#options.clientId)
           .setIssuedAt(seconds - 60)
-          .setExpirationTime(seconds + 9 * 60)
+          .setExpirationTime(expiresAtSeconds)
           .sign(key),
       catch: () =>
         new GitHubInstallationTokensError(
@@ -561,6 +568,8 @@ export class GitHubInstallationTokens {
           "The OpenBot GitHub App could not sign a request.",
         ),
     });
+    this.#appToken = { jwt, expiresAt: expiresAtSeconds * 1000 };
+    return jwt;
   });
 
   #get<T>(
@@ -626,6 +635,7 @@ export class GitHubInstallationTokens {
       catch: () => new GitHubInstallationTokensError(502, "github_unreachable", "GitHub did not answer."),
     });
     if (response.status === 401) {
+      if (credential.kind === "app") this.#appToken = null;
       return yield* credential.kind === "user"
         ? new GitHubInstallationTokensError(401, "github_unauthorized", "GitHub refused the GitHub sign-in.")
         : new GitHubInstallationTokensError(
