@@ -1584,6 +1584,7 @@ export class ThreadLifecycle {
 
   readonly #recordLoadedMcpSet = Effect.fnUntraced(function* (this: ThreadLifecycle, agent: AgentSummary) {
     if (!RUNTIME_RELOADED_ON_RESUME.has(agent.provider)) return;
+    this.#notedMcpFingerprints.delete(agent.id);
     const fingerprint = yield* this.#agentMcpSetFingerprint(agent);
     if (fingerprint === null) this.#loadedMcpFingerprints.delete(agent.id);
     else this.#loadedMcpFingerprints.set(agent.id, fingerprint);
