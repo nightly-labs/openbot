@@ -562,7 +562,12 @@ export class TurnLifecycle {
     for (const key of this.#imageLimitedChats.keys())
       if (key.startsWith(`${agentId}\u0000`)) this.#imageLimitedChats.delete(key);
     for (const [childId, parent] of this.#codexChildren)
-      if (parent.agentId === agentId) this.#codexChildren.delete(childId);
+      if (parent.agentId === agentId) {
+        this.#codexChildren.delete(childId);
+        this.#codexChildAnswers.delete(childId);
+      }
+    for (const key of this.#codexChildReports.keys())
+      if (key.startsWith(`${agentId}\u0000`)) this.#codexChildReports.delete(key);
     for (const [threadId, stop] of this.#stopNotes) if (stop.agentId === agentId) this.#stopNotes.delete(threadId);
   }
 
@@ -4070,7 +4075,8 @@ export class TurnLifecycle {
     const kind = getString(item, "kind");
     if (kind === "started" || kind === "interacted")
       this.#codexChildren.set(childThreadId, { agentId, threadId, turnId });
-    else if (!this.#codexChildTurns.has(childThreadId)) this.#codexChildren.delete(childThreadId);
+    else if (kind !== "completed" || !this.#codexChildTurns.has(childThreadId))
+      this.#codexChildren.delete(childThreadId);
   }
 
   workingCodexChildren(
@@ -4127,15 +4133,20 @@ export class TurnLifecycle {
     turnStatus: string | null,
     answer: string | undefined,
   ): void {
-    const reports = this.#codexChildReports.get(parent.turnId) ?? [];
-    this.#codexChildReports.delete(parent.turnId);
+    const key = `${parent.agentId}\u0000${parent.threadId}`;
+    const reports = this.#codexChildReports.get(key) ?? [];
+    this.#codexChildReports.delete(key);
     if (turnStatus !== "completed" && turnStatus !== "failed") return;
     const text = answer?.trim() || "It gave no answer.";
     reports.push(
       `Subagent ${turnStatus}:\n${text.length > SUBAGENT_REPORT_ANSWER_LIMIT ? `${text.slice(0, SUBAGENT_REPORT_ANSWER_LIMIT)}\n${TASK_REPORT_CUT_MARK}` : text}`,
     );
-    if (this.#workingCodexChildren(parent.turnId).length > 0) {
-      this.#codexChildReports.set(parent.turnId, reports);
+    const siblingsWork = [...this.#codexChildren.values()].some(
+      (other) =>
+        other.agentId === parent.agentId && other.threadId === parent.threadId && !this.#runningTurns.has(other.turnId),
+    );
+    if (siblingsWork) {
+      this.#codexChildReports.set(key, reports);
       return;
     }
     if (
