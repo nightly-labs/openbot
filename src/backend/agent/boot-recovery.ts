@@ -432,7 +432,11 @@ export class BootRecovery {
   });
 
   recoverPersistedTurns(): void {
-    for (const { delivery } of this.#mailbox.unresolvedDeliveries()) this.#orphanedDeliveryIds.add(delivery.id);
+    const deliveryTurnIds = new Set<string>();
+    for (const { delivery } of this.#mailbox.unresolvedDeliveries()) {
+      this.#orphanedDeliveryIds.add(delivery.id);
+      if (delivery.turnId) deliveryTurnIds.add(delivery.turnId);
+    }
     const runningTurns = this.#store.database.readRunningTurnIds();
     for (const agent of this.threads()) {
       if (!agent.threadId) continue;
@@ -452,7 +456,9 @@ export class BootRecovery {
             changed.nearPayment.detail = sourceText("error.connector.nearUncertain");
             changed.text = nearPaymentText(changed.nearPayment);
           }
-          if (changed.status === "streaming") {
+          const settledByDelivery =
+            changed.turnId !== undefined && changed.turnId !== turnId && deliveryTurnIds.has(changed.turnId);
+          if (changed.status === "streaming" && !settledByDelivery) {
             changed.status = "interrupted";
             markIncompleteMediaGeneration(changed, "interrupted");
           }
