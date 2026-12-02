@@ -58,6 +58,7 @@ export const MCP_RECONNECT_HEADER = "X-OpenBot-Reconnect";
 type McpDropReason =
   | "command_not_found"
   | "working_directory_unsupported"
+  | "http_unsupported"
   | "name_conflict"
   | "provider_limit"
   | "unusable"
@@ -79,6 +80,8 @@ export interface McpHandoff<T> {
 }
 
 const WORKING_DIRECTORY_UNSUPPORTED = "This provider cannot start a server in a working directory.";
+
+const HTTP_UNSUPPORTED = "This provider does not support HTTP MCP servers.";
 
 const NAME_CONFLICT = "Another MCP server has the same name for this provider.";
 
@@ -372,6 +375,7 @@ export function acpMcpServers(
   form?: (name: string) => string,
   relaysStdio = false,
   limit = Number.POSITIVE_INFINITY,
+  http = true,
 ): McpHandoff<AcpMcpServer[]> {
   const entries: AcpMcpServer[] = [];
   const dropped: McpServerDrop[] = [];
@@ -415,6 +419,14 @@ export function acpMcpServers(
         ...(config.workingDirectory ? { cwd: server.workingDirectory } : {}),
       });
     } else {
+      if (!http) {
+        dropped.push({
+          name: config.name,
+          reason: "http_unsupported",
+          detail: HTTP_UNSUPPORTED,
+        });
+        continue;
+      }
       entries.push({
         type: "http",
         name,

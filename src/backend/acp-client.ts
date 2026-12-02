@@ -578,6 +578,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly sessionMcpServerName = (config: McpServerConfig, cwd: string): string =>
     acpMcpServerName(config, this.#ownMcpServerNames(cwd), this.#flavor.mcpServerName);
   readonly imageInput = (): boolean => this.#initialization?.agentCapabilities?.promptCapabilities?.image === true;
+  readonly supportsHttpMcpServers = (): boolean =>
+    this.#initialization?.agentCapabilities?.mcpCapabilities?.http === true;
   readonly turnContext = true;
   readonly #turnContext = new TurnContext();
   readonly #flavor: AcpFlavor;
@@ -2009,6 +2011,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               this.#flavor.mcpServerName,
               relaysStdio,
               Math.max(0, (this.#flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - mcp.servers.length),
+              this.supportsHttpMcpServers(),
             );
             this.options.reportMcpDrops?.(this.provider, handoff.dropped);
             let given = handoff.servers;
