@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.claudeWriteOutside": "寫入 {path}，位置在助手工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清空，將從這裡開始新對話。",
   "status.agent.instructionsChanged": "更新了它的指令",
