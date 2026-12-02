@@ -338,13 +338,7 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
-import {
-  type AgentBrowserHost,
-  FAILOVER_CAUSES,
-  isRefusedGeminiToken,
-  isStreamingDelta,
-  TurnLifecycle,
-} from "./agent/turn-lifecycle";
+import { type AgentBrowserHost, FAILOVER_CAUSES, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
 import { sideSessionUsageObserver, workflowUsageObserver } from "./agent/usage-collection";
 import { sharesFailure, toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
 import type { VideoReaderHost } from "./agent/video-reader";
@@ -1653,9 +1647,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
                   const refused = failed.causeCode === "authentication";
                   const unlicensed = isGeminiLicenseRefusal(lead.provider, failed.message);
-                  const shared =
-                    isRefusedGeminiToken(lead.provider, failed.message) ||
-                    sharesFailure(failed.causeCode, { resetDelayMs, spent, refused, notOffered: false, unlicensed });
+                  const shared = sharesFailure({
+                    causeCode: failed.causeCode,
+                    provider: lead.provider,
+                    message: failed.message,
+                    resetDelayMs,
+                    spent,
+                    unlicensed,
+                  });
                   return (
                     spent && !refused ? this.#usageLimits.spentWindowReset(lead.id, lead.model) : Effect.succeed(null)
                   ).pipe(
@@ -4636,7 +4635,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #poolMoveWaits(agentId: string): Effect.Effect<boolean> {
     const agent = this.#store.get(agentId);
-    if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#usageLimitReady(agentModelChoice(agent)))
+    if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#readyFor(agentId, agentModelChoice(agent)))
       return Effect.succeed(false);
     return this.#threads.mainRunsBackgroundWork(agent);
   }

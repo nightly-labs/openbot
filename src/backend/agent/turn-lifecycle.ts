@@ -97,12 +97,12 @@ import {
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
 import { codexAppNeedsAutoReview } from "./prompts";
 import {
-  GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
   isGeminiLicenseRefusal,
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
+  isRefusedGeminiToken,
   isUsageLimitDiagnostic,
   isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
@@ -218,10 +218,6 @@ function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: b
   return dropped
     ? sourceText("error.provider.codexSafetyBlocked", { provider, reason })
     : sourceText("error.provider.codexSafetyBlockedKept", { provider, reason });
-}
-
-export function isRefusedGeminiToken(provider: string | undefined, message: string): boolean {
-  return provider === "antigravity" && GEMINI_INVALID_CREDENTIALS.test(message);
 }
 
 const CONTINUE_CAUSES: ReadonlySet<CauseCode> = new Set([
@@ -1462,7 +1458,7 @@ export class TurnLifecycle {
     if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
     const flags = this.#failureFlags(failover);
     const { causeCode, provider } = failover.context;
-    if (!shared && !sharesFailure(causeCode, flags) && !isRefusedGeminiToken(provider, failover.message))
+    if (!shared && !sharesFailure({ causeCode, provider, message: failover.message, ...flags }))
       return this.#usageLimits.failedTurn(agentId, model, failover.message, causeCode === "empty_answer");
     const { resetDelayMs, spent, refused, notOffered, unlicensed } = flags;
     this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message, unlicensed);
