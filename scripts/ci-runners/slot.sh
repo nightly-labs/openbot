@@ -9,6 +9,7 @@ fi
 VMS="$STATE/vms"
 OVERLAY="$VMS/slot$SLOT.qcow2"
 ENVFILE="$VMS/slot$SLOT.env"
+RESULT_FILE="$VMS/slot$SLOT.result"
 NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
 TOKEN=$(cat /etc/openbot-ci/github-token)
 mkdir -p "$VMS"
@@ -43,7 +44,7 @@ api() {
 RUNNER_ID=""
 cleanup() {
   local status=$?
-  rm -f "$OVERLAY" "$ENVFILE"
+  rm -f "$OVERLAY" "$ENVFILE" "$RESULT_FILE"
   [ -n "$RUNNER_ID" ] && api -X DELETE "https://api.github.com/orgs/$ORG/actions/runners/$RUNNER_ID" >/dev/null 2>&1 || true
   record_result "$status"
 }
@@ -70,7 +71,7 @@ RUNNER_ID=$(jq -r '.runner.id' <<< "$response")
 JIT=$(jq -r '.encoded_jit_config' <<< "$response")
 
 BASE=$(readlink -f "$STATE/images/base.qcow2")
-rm -f "$OVERLAY"
+rm -f "$OVERLAY" "$RESULT_FILE"
 qemu-img create -q -f qcow2 -b "$BASE" -F qcow2 "$OVERLAY"
 ( umask 077; printf 'IP=%s.%d\nGATEWAY=%s\nDNS=%s\nJIT=%s\n' "${GATEWAY%.*}" "$((10 + SLOT))" "$GATEWAY" "$DNS" "$JIT" > "$ENVFILE" )
 truncate -s 16K "$ENVFILE"
@@ -82,7 +83,7 @@ timeout "$JOB_TIMEOUT" qemu-system-x86_64 -name "$NAME" -machine q35,accel=kvm -
   -device "virtio-net-pci,netdev=n0,mac=52:54:00:88:00:$(printf %02x "$SLOT")" \
   -device virtio-balloon-pci,free-page-reporting=on \
   -drive "file=$ENVFILE,if=virtio,format=raw,readonly=on" \
-  -display none -monitor none -serial "file:$VMS/slot$SLOT.console.log" &
+  -display none -monitor none -serial "file:$VMS/slot$SLOT.console.log" -serial "file:$RESULT_FILE" &
 VM_PID=$!
 sleep 1
 QEMU_PID=$(pgrep -P "$VM_PID" || true)
@@ -97,5 +98,9 @@ while kill -0 "$VM_PID" 2>/dev/null; do
   sleep 10
 done
 wait "$VM_PID" || true
-[ $((SECONDS - STARTED)) -ge "$MIN_VM_SECONDS" ] && VM_RAN=1
+case "$(tr -d '\0\r' 2>/dev/null < "$RESULT_FILE" || true)" in
+  *OPENBOT_CI_JOB_RAN*) VM_RAN=1 ;;
+  *OPENBOT_CI_NO_JOB*) ;;
+  *) [ $((SECONDS - STARTED)) -ge "$MIN_VM_SECONDS" ] && VM_RAN=1 ;;
+esac
 echo "vm stats: runner=$NAME lifetime=$((SECONDS - STARTED))s cpu=$((CPU_TICKS / $(getconf CLK_TCK)))s peak_rss=$((PEAK_KB / 1024))MB"

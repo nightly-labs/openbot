@@ -93,7 +93,11 @@ most 3.5 GB. The host keeps the node or validator peak plus 50 % and 4 GB, and `
 is the rest. The slots can ask for more than `SLICE_MEMORY_MAX`, because VMs seldom use all their
 memory at the same time: the highest slice use plus the full size of each added VM must stay below
 it. With 16 and 6 slots, the slice used at most 44.6 GB and 19.4 GB (60 s samples, 2026-12-01), so
-`openbot-ci` got 7 more slots (2 more big) and `openbot-ci-2` 2 more (2 more big). On
+`openbot-ci` got 7 more slots (2 more big) and `openbot-ci-2` 2 more (2 more big).
+`openbot-ci-2` breaks this rule: 3 big and 5 small VMs ask for 41 GB, 14 GB more than before. On
+2026-12-02 its slice reached the `29G` limit (peak 29.0 GB, 1580 `max` events in `memory.events`).
+The kernel took back guest file cache and stopped no VM (`oom_kill` 0). Do not add slots there; when
+`oom_kill` goes above 0, go back to 2 big slots or raise the limit. On
 2026-12-02 the big slots were full in 90 % of the samples and the small slots in 66 %, with a slice
 peak of 63.7 GB on `openbot-ci`. Two other settings on `openbot-ci` did worse. With 23 slots and
 10 big, it ran at 96 % CPU (p95) with CPU pressure 26 % (p95), and its slowest jobs took 58 %
@@ -114,10 +118,12 @@ used the other hosts' slots. `EXTRA_LABELS` in the config can still add labels.
 
 The runner units are in `openbot-ci.slice` with `CPUWeight=50` and `MemoryMax=$SLICE_MEMORY_MAX`
 (`net.sh` sets it). After a VM ends, systemd starts the slot again in 2 s. When a slot cannot
-register or start a VM, or the VM stops in less than 20 s, `slot.sh` counts a failure in
+register or start a VM, or the VM ran no job, `slot.sh` counts a failure in
 `$STATE/vms/slot<N>.failures` and waits 10 s before the next start, then longer, up to 5 minutes,
-so a GitHub outage or a broken image does not use up the token's API limit. A VM that runs clears
-the count. Do not use `RestartSteps` for this: systemd counts each normal exit too and never resets
+so a GitHub outage or a broken image does not use up the token's API limit. A VM that ran a job
+clears the count. The guest writes `OPENBOT_CI_JOB_RAN` (a runner `Worker_*.log` exists) or
+`OPENBOT_CI_NO_JOB` to its second serial port, `$STATE/vms/slot<N>.result`. An image from before
+this marker writes nothing; then a VM that ran 20 s or more counts as a job. Do not use `RestartSteps` for this: systemd counts each normal exit too and never resets
 the count, so after 6 jobs each slot waited 5 minutes between jobs. All slots together get one third of
 the CPU when `system.slice`, where the other services run, also needs it. The units have
 `OOMScoreAdjust=500`, so when the host is out of memory, the kernel stops a CI VM and not the other
