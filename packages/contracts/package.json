@@ -31,6 +31,7 @@
     "./discord-guild-grant": "./src/discord-guild-grant.ts",
     "./event-filter-value": "./src/event-filter-value.ts",
     "./company-sign-in": "./src/company-sign-in.ts",
+    "./extension-sign-in": "./src/extension-sign-in.ts",
     "./first-touch": "./src/first-touch.ts",
     "./promotion-code": "./src/promotion-code.ts",
     "./referral": "./src/referral.ts",
