@@ -109,12 +109,16 @@ export function agentWriteAreas(
   ];
 }
 
+const fixedRealPaths = Effect.fn("fixedRealPaths")(function* (paths: readonly string[], writeAreas: readonly string[]) {
+  const areas = yield* realWriteAreas(paths, writeAreas);
+  return yield* Effect.forEach(paths, (path) => fixedRealPath(path, areas), { concurrency: "unbounded" });
+});
+
 export const sandboxWritePaths = Effect.fn("sandboxWritePaths")(function* (
   paths: readonly string[],
   writeAreas: readonly string[],
 ) {
-  const areas = yield* realWriteAreas(paths, writeAreas);
-  const resolved = yield* Effect.forEach(paths, (path) => fixedRealPath(path, areas), { concurrency: "unbounded" });
+  const resolved = yield* fixedRealPaths(paths, writeAreas);
   return [
     ...new Set(
       paths.flatMap((path, index) => {
@@ -129,9 +133,7 @@ export const linkSafeRealPaths = Effect.fn("linkSafeRealPaths")(function* (
   paths: readonly string[],
   writeAreas: readonly string[],
 ) {
-  const areas = yield* realWriteAreas(paths, writeAreas);
-  const resolved = yield* Effect.forEach(paths, (path) => fixedRealPath(path, areas), { concurrency: "unbounded" });
-  return resolved.filter((path) => path !== null);
+  return (yield* fixedRealPaths(paths, writeAreas)).filter((path) => path !== null);
 });
 
 const realWriteAreas = (paths: readonly string[], writeAreas: readonly string[]) =>

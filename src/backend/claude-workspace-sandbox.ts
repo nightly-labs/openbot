@@ -151,7 +151,11 @@ export const claudeWriteOutsideRoots = Effect.fn("ClaudeWorkspace.writeOutsideRo
     const linkSafe = yield* linkSafeRealPaths(given, writeAreas);
     const canonical = yield* Effect.forEach(
       linkSafe,
-      (root) => resolveExisting(root).pipe(Effect.orElseSucceed(() => root)),
+      (root) =>
+        resolveExisting(root).pipe(
+          Effect.map((real) => (sameLetters(real, root) ? real : root)),
+          Effect.orElseSucceed(() => root),
+        ),
       { concurrency: "unbounded" },
     );
     const allowed = [...given, ...linkSafe, ...canonical];
@@ -183,6 +187,10 @@ export const claudeWriteInExcluded = Effect.fn("ClaudeWorkspace.writeInExcluded"
 
 function writableRoots(roots: readonly string[]): string[] {
   return [...roots, ...workspaceTemporaryPaths()];
+}
+
+function sameLetters(path: string, other: string): boolean {
+  return path.toLowerCase() === other.toLowerCase();
 }
 
 function writePath(value: unknown): string | null {
