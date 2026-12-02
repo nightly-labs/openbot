@@ -349,6 +349,7 @@ export const messages = {
   "chat.video.wasInterrupted": "동영상 생성이 중단되었습니다.",
   "chat.video.didNotComplete": "동영상 생성이 완료되지 않았습니다.",
   "chat.video.previewUnavailable": "생성된 동영상을 사용할 수 없습니다.",
+  "chat.video.didNotLoad": "이 동영상을 불러오지 못했습니다.",
   "chat.video.play": "동영상 재생",
   "chat.video.pause": "동영상 일시정지",
   "chat.video.position": "동영상 위치",

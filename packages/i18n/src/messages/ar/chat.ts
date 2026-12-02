@@ -509,6 +509,7 @@ export const messages = {
   "chat.video.wasInterrupted": "توقف إنشاء الفيديو قبل اكتماله.",
   "chat.video.didNotComplete": "لم يكتمل إنشاء الفيديو.",
   "chat.video.previewUnavailable": "الفيديو الذي تم إنشاؤه غير متاح.",
+  "chat.video.didNotLoad": "لم يتم تحميل هذا الفيديو.",
   "chat.video.play": "تشغيل الفيديو",
   "chat.video.pause": "إيقاف الفيديو مؤقتًا",
   "chat.video.position": "موضع الفيديو",

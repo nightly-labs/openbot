@@ -342,6 +342,7 @@ export const messages = {
   "chat.video.wasInterrupted": "動画の生成が中断されました。",
   "chat.video.didNotComplete": "動画の生成が完了しませんでした。",
   "chat.video.previewUnavailable": "生成された動画を表示できません。",
+  "chat.video.didNotLoad": "この動画を読み込めませんでした。",
   "chat.video.play": "動画を再生",
   "chat.video.pause": "動画を一時停止",
   "chat.video.position": "再生位置",

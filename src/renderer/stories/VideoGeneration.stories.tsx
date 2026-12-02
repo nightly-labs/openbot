@@ -50,6 +50,13 @@ export const Completed: Story = {
   args: { status: "completed", attachment: generatedAttachment },
 };
 
+export const PlaybackFailed: Story = {
+  args: {
+    status: "completed",
+    attachment: { ...generatedAttachment, previewUrl: "/missing-generated-video.webm" },
+  },
+};
+
 export const Failed: Story = {
   args: { status: "failed", error: "Video generation is not available on this plan." },
 };

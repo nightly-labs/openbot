@@ -1,5 +1,5 @@
 import type { AttachmentSummary, ImageGenerationAspectRatio } from "@openbot/contracts/ipc";
-import { Button } from "@openbot/ui";
+import { Button, CircleAlert, RotateCcw } from "@openbot/ui";
 import { createEffect, createStore, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { type AttachmentMediaSource, REMOTE_PREVIEW_URL } from "./AttachmentCards";
@@ -87,7 +87,7 @@ export function VideoGeneration(props: VideoGenerationProps) {
       : props.resolution;
   const lengthText = () => (length() > 0 ? clock(length()) : undefined);
   const stageRatio = () => {
-    if (failed()) return FAILED_MEDIA_RATIO;
+    if (failed() && !playbackFailed()) return FAILED_MEDIA_RATIO;
     if (player.width > 0 && player.height > 0) return `${player.width} / ${player.height}`;
     return mediaRatioValue(props.aspectRatio, "video");
   };
@@ -162,8 +162,20 @@ export function VideoGeneration(props: VideoGenerationProps) {
           <MediaGenerationCanvas />
           <MediaGenerationSpecs class="media-generation-chip" values={[lengthText(), props.resolution]} />
         </Show>
-        <Show when={failed()}>
+        <Show when={failed() && !playbackFailed()}>
           <MediaGenerationFailure />
+        </Show>
+        <Show when={playbackFailed()}>
+          <div class="media-generation-retry">
+            <CircleAlert class="image-generation-failure-mark" aria-hidden="true" />
+            <span class="media-generation-retry-text" role="alert">
+              {t("chat.video.didNotLoad")}
+            </span>
+            <Button type="button" variant="secondary" size="sm" loading={player.loading} onClick={retry}>
+              <RotateCcw aria-hidden="true" />
+              {t("common.retry")}
+            </Button>
+          </div>
         </Show>
         <Show when={ready()}>
           <VideoPlayer
@@ -202,15 +214,10 @@ export function VideoGeneration(props: VideoGenerationProps) {
           <span class="media-generation-label" data-shine={generating() ? "" : undefined}>
             {label()}
           </span>
-          <Show when={failed()}>
+          <Show when={failed() && !playbackFailed()}>
             <span class="media-generation-error" role="alert">
               {failure()}
             </span>
-          </Show>
-          <Show when={playbackFailed()}>
-            <Button type="button" variant="ghost" size="xs" class="media-generation-retry" onClick={retry}>
-              {t("common.retry")}
-            </Button>
           </Show>
           <Show when={props.prompt}>
             <span class="media-generation-prompt">{t("chat.image.prompt", { prompt: props.prompt ?? "" })}</span>

@@ -349,6 +349,7 @@ export const messages = defineMessages("chat", {
   "chat.video.wasInterrupted": "Video generation was interrupted.",
   "chat.video.didNotComplete": "Video generation did not complete.",
   "chat.video.previewUnavailable": "The generated video is unavailable.",
+  "chat.video.didNotLoad": "This video did not load.",
   "chat.video.play": "Play video",
   "chat.video.pause": "Pause video",
   "chat.video.position": "Video position",

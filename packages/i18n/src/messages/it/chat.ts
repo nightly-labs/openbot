@@ -364,6 +364,7 @@ export const messages = {
   "chat.video.wasInterrupted": "La generazione del video è stata interrotta.",
   "chat.video.didNotComplete": "La generazione del video non è stata completata.",
   "chat.video.previewUnavailable": "Il video generato non è disponibile.",
+  "chat.video.didNotLoad": "Questo video non è stato caricato.",
   "chat.video.play": "Riproduci video",
   "chat.video.pause": "Metti in pausa il video",
   "chat.video.position": "Posizione nel video",

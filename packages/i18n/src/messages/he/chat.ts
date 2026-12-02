@@ -365,6 +365,7 @@ export const messages = {
   "chat.video.wasInterrupted": "יצירת הסרטון הופסקה.",
   "chat.video.didNotComplete": "יצירת הסרטון לא הושלמה.",
   "chat.video.previewUnavailable": "הסרטון שנוצר לא זמין.",
+  "chat.video.didNotLoad": "הסרטון הזה לא נטען.",
   "chat.video.play": "הפעלת הסרטון",
   "chat.video.pause": "השהיית הסרטון",
   "chat.video.position": "מיקום בסרטון",

@@ -366,6 +366,7 @@ export const messages = {
   "chat.video.wasInterrupted": "Video oluşturma kesildi.",
   "chat.video.didNotComplete": "Video oluşturma tamamlanmadı.",
   "chat.video.previewUnavailable": "Oluşturulan video kullanılamıyor.",
+  "chat.video.didNotLoad": "Bu video yüklenmedi.",
   "chat.video.play": "Videoyu oynat",
   "chat.video.pause": "Videoyu duraklat",
   "chat.video.position": "Video konumu",

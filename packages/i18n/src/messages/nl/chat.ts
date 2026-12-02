@@ -358,6 +358,7 @@ export const messages = {
   "chat.video.wasInterrupted": "Het maken van de video is onderbroken.",
   "chat.video.didNotComplete": "Het maken van de video is niet voltooid.",
   "chat.video.previewUnavailable": "De gemaakte video is niet beschikbaar.",
+  "chat.video.didNotLoad": "Deze video is niet geladen.",
   "chat.video.play": "Video afspelen",
   "chat.video.pause": "Video pauzeren",
   "chat.video.position": "Videopositie",
