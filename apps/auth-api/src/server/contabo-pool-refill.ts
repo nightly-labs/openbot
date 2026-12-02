@@ -127,9 +127,12 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
   for (const row of freeRows) {
     const ready = row.assign_token_hash !== null && (row.seen_at ?? 0) > now - POOL_SEEN_WITHIN_MS;
     const managed = row.prepare_requested_at !== null && row.host_id.startsWith("contabo:");
+    const preparing =
+      managed &&
+      (row.assign_token_hash === null || row.seen_at === null || row.seen_at < (row.prepare_requested_at ?? 0));
     const status = managed ? instanceOf(row.host_id)?.status : undefined;
     if (managed && !ALIVE_STATUSES.has(status ?? "")) dead.push(`${row.host_id} (${status ?? "missing"})`);
-    if (ready || (managed && ALIVE_STATUSES.has(status ?? ""))) {
+    if (ready || (preparing && ALIVE_STATUSES.has(status ?? ""))) {
       counted.set(row.product, (counted.get(row.product) ?? 0) + 1);
     }
   }
@@ -164,10 +167,11 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
         `SELECT p.host_id, p.prepare_requested_at FROM operator_hosts p
          WHERE p.host_id LIKE 'contabo:%' AND ${FREE_SQL} AND p.prepare_requested_at IS NOT NULL
            AND p.prepare_requested_at <= ?
-           AND (p.assign_token_hash IS NULL OR p.seen_at IS NULL OR p.seen_at < p.prepare_requested_at)
+           AND (p.assign_token_hash IS NULL OR p.seen_at IS NULL OR p.seen_at < p.prepare_requested_at
+             OR p.seen_at <= ?)
          ORDER BY p.added_at, p.host_id`,
       )
-      .bind(now - CONTABO_SELF_PREPARE_STALE_MS)
+      .bind(now - CONTABO_SELF_PREPARE_STALE_MS, now - CONTABO_SELF_PREPARE_STALE_MS)
       .all<{ host_id: string; prepare_requested_at: number }>(),
   )).results;
   let prepared = 0;

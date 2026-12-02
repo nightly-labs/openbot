@@ -1422,8 +1422,8 @@ and the cancel terms of a 12-month order.
 
 The production Worker keeps 3 free machines of `VPS01` (Starter) and of `VPS03` (Pro) in the pool. It
 counts each free machine of the product that is ready at any provider (it asked for a server in the
-last 150 seconds), and each of its own Contabo machines that Contabo shows alive (bought, installing or
-in its self-prepare). A free machine that is neither, such as a Leaseweb VPS that waits for `prepare` or
+last 150 seconds) in a location of a euro purchase (`poolLocations("eur")`), and each of its own Contabo
+machines that Contabo shows alive and that has not asked for a server since its self-prepare. A free machine that is neither, such as a Leaseweb VPS that waits for `prepare` or
 a Contabo machine that is `stopped` or in `error`, does not count, and a dead Contabo machine of the
 Worker is named in a pool alert once an hour. It never buys `VPS02`. Decided by the developer on
 2026-12-02, with no daily limit on orders. Each run of the 5-minute cron (`refillContaboPool` in
@@ -1446,7 +1446,7 @@ Worker is named in a pool alert once an hour. It never buys `VPS02`. Decided by 
    `openbot-pool-first-offer.service` runs `move-from-boat.sh offer`, and the machine is ready. Its log is
    `/var/log/openbot-pool-self-prepare.log`.
 4. Reinstalls again, with a pool alert, each such machine that did not ask for a server 45 minutes
-   after its self-prepare. A failed reinstall request puts the machine back as it was, and the run
+   after its self-prepare, or that asked and then stopped asking for 45 minutes. A failed reinstall request puts the machine back as it was, and the run
    continues with the next machine.
 
 `prepare_requested_at` (migration 0098) tells who prepares a machine. `NULL`: an operator; the Worker

@@ -183,10 +183,10 @@ async function run() {
   });
   const alerts: string[] = [];
   const t0 = Date.UTC(2026, 11, 2, 12);
+  const polling = new Set(["leaseweb:101", "leaseweb:104"]);
   const refill = (now: number) => {
-    database
-      .prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id IN ('leaseweb:101', 'leaseweb:104')")
-      .run(now - 10_000);
+    const seen = database.prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = ?");
+    for (const hostId of polling) seen.run(now - 10_000, hostId);
     return Effect.runPromiseExit(
       refillContaboPool({
         database: sqliteD1(database),
@@ -309,6 +309,7 @@ async function run() {
   const readyHost = `contabo:${reinstalled[0]?.instanceId}`;
   const lateHost = `contabo:${reinstalled[1]?.instanceId}`;
   database.prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = ?").run(t0 + 15 * MINUTE, readyHost);
+  polling.add(readyHost);
   for (const instance of contabo.instances.values()) instance.status = "running";
   const alertsBefore = alerts.length;
   const late = t0 + 10 * MINUTE + CONTABO_SELF_PREPARE_STALE_MS + MINUTE;
@@ -410,6 +411,20 @@ async function run() {
     "a refused reinstall rolls its machine back and does not stop the other self-prepares",
     failingRun?.failed === 1 && (failingRun.prepared ?? 0) > 0 && row(`contabo:${failing}`)?.prepare_requested_at === 0,
     { failingRun, failing: row(`contabo:${failing}`) },
+  );
+  const silentHost = `contabo:${failingRun ? [...contabo.instances.values()].at(-2)?.instanceId : ""}`;
+  const silentRow = row(silentHost);
+  const silentAt = (silentRow?.prepare_requested_at ?? 0) + MINUTE;
+  database.prepare("UPDATE operator_hosts SET seen_at = ? WHERE host_id = ?").run(silentAt, silentHost);
+  const silentInstance = contabo.instances.get(Number(silentHost.slice("contabo:".length)));
+  if (silentInstance) silentInstance.status = "running";
+  const reinstallsBeforeSilent = contabo.reinstalls.length;
+  const silentRun = value(await refill(silentAt + CONTABO_SELF_PREPARE_STALE_MS + MINUTE));
+  check(
+    "a machine of the Worker that was ready and then stopped asking for a server is replaced and prepared again",
+    (silentRun?.ordered ?? 0) > 0 &&
+      contabo.reinstalls.slice(reinstallsBeforeSilent).some((item) => `contabo:${item.instanceId}` === silentHost),
+    { silentRun, silentHost, silentRow },
   );
   check(
     "a running machine of the operator is never reinstalled by the Worker",
