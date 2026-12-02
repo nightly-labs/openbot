@@ -194,6 +194,10 @@ export class ImapPool {
       return Effect.callback<PooledClient, EmailError>((resume) => {
         clients.waiters.push(resume);
         this.#grow(clients);
+        return Effect.sync(() => {
+          const index = clients.waiters.indexOf(resume);
+          if (index >= 0) clients.waiters.splice(index, 1);
+        });
       });
     });
   }

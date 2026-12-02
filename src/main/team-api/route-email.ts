@@ -67,19 +67,24 @@ function fitted<A>(value: A): A {
   return value;
 }
 
-function smallestUid(threads: readonly EmailThreadSummary[], folderPath: string): number | null {
-  const uids = threads.flatMap((thread) =>
+function cursorAfter(dropped: readonly EmailThreadSummary[], folderPath: string): number | null {
+  const uids = dropped.flatMap((thread) =>
     thread.refs.filter((ref) => ref.folderPath === folderPath).map((ref) => ref.uid),
   );
-  return uids.length === 0 ? null : Math.min(...uids);
+  return uids.length === 0 ? null : Math.max(...uids) + 1;
 }
 
 function fittedList(page: EmailListPage, folderPath: string): EmailListPage {
   let bytes = bytesOf(page);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return page;
   const threads = [...page.threads];
-  while (threads.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) bytes -= bytesOf(threads.pop()) + 1;
-  return fitted({ threads, next: smallestUid(threads, folderPath) ?? page.next });
+  const dropped: EmailThreadSummary[] = [];
+  while (threads.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
+    const thread = threads.pop();
+    if (thread) dropped.push(thread);
+    bytes -= bytesOf(thread) + 1;
+  }
+  return fitted({ threads, next: cursorAfter(dropped, folderPath) ?? page.next });
 }
 
 function oldestIndex(messages: readonly EmailMessage[]): number {

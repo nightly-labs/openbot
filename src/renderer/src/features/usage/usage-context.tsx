@@ -35,10 +35,14 @@ const context = createSimpleContext({
         return serverId === undefined ? undefined : desktopCrmHost(serverId);
       }),
     );
+    const emailServerId = createMemo(() => {
+      const server = activeServer();
+      return serverHasEmail(server) ? server.id : undefined;
+    });
     const email = createEmailEnabled(
       createMemo(() => {
-        const server = activeServer();
-        return serverHasEmail(server) ? desktopEmailHost(server.id) : undefined;
+        const serverId = emailServerId();
+        return serverId === undefined ? undefined : desktopEmailHost(serverId);
       }),
     );
     let trigger: HTMLElement | null = null;
