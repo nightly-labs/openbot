@@ -57,6 +57,14 @@ adding a module or moving ownership between workspaces.
   The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
   (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
   removal delete it too.
+  The iPhone Notification Service Extension also keeps up to 20 recent sealed main-chat reply
+  previews in `push-notification-inbox/` in the App Group
+  (`apps/mobile/plugins/notification-service/NotificationService.swift`,
+  `apps/mobile/src/features/push-notifications/push-notification-inbox.ts`) so a tapped reply shows
+  before the server connection finishes. Opening the app deletes them all and shows none that is
+  older than 24 hours. The extension deletes the previews older than 24 hours when it stores a new
+  one, so a preview stays longer only while no reply arrives and the app stays closed. Sign-out,
+  session expiry and server removal delete them.
   The paired Apple Watch keeps a copy of the agents, their states and the requests they wait on, and
   of the channels with the start of their last message (`apps/mobile/src/features/watch/`), also with
   the app lock on. It gets them from the iPhone app or

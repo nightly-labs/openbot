@@ -2539,18 +2539,27 @@ session ID. They cannot read the agent name or the text. The account service sto
 keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
-keeps in its App Group, and iOS shows the agent name and the text. A notification that the extension
-cannot open shows the app name and a fixed sentence that the app wrote, such as "You have a new
-notification. Open OpenBot to see it.", so the account service, Apple, or a host that does not have
-the keys of the phone cannot make it show its own text. The extension keeps a copy of that sentence
-without file protection, so it can show it before the first unlock after a restart. The copy holds
-only that sentence, and signing out deletes it. When the phone cannot open a notification, it keeps
-the time and the reason (for example "the keys file was locked") in a small file, and the app moves
-them into the support log of the phone. That file has no keys, names or text, and it does not leave
-the phone unless the user sends the support log. A host that has the keys can show text only in the name
-of its own server. Signing out removes the keys from the phone, asks each connected host to remove
-the registration, and makes a new phone secret. A host that does not get the request sends nothing
-more, because the account service refuses the ended session.
+keeps in its App Group, and iOS shows the agent name and the text. For main-chat replies with
+previews on, the sealed notification can also carry up to 1,500 characters of the redacted reply
+(shortened as needed to fit the sealed payload limit), its message ID, and its timestamp. The
+notification extension stores the sealed payload in the `push-notification-inbox/` folder of the
+App Group (protected until first unlock, at most 20 files) so the app can show the reply as soon as
+it opens before the host connection finishes. Opening the app deletes these files, and the app does
+not show a file that is older than 24 hours. The extension deletes the files older than 24 hours
+when it stores a new one, so a file stays longer only while no new reply notification arrives and
+the app is not opened. Sign-out, session expiry, and server removal delete them as well. A
+notification that the extension cannot open shows the app name and a fixed sentence that the app
+wrote, such as "You have a new notification. Open OpenBot to see it.", so the account service,
+Apple, or a host that does not have the keys of the phone cannot make it show its own text. The
+extension keeps a copy of that sentence without file protection, so it can show it before the first
+unlock after a restart. The copy holds only that sentence, and signing out deletes it. When the
+phone cannot open a notification, it keeps the time and the reason (for example "the keys file was
+locked") in a small file, and the app moves them into the support log of the phone. That file has no
+keys, names or text, and it does not leave the phone unless the user sends the support log. A host
+that has the keys can show text only in the name of its own server. Signing out removes the keys
+from the phone, asks each connected host to remove the registration, and makes a new phone secret.
+A host that does not get the request sends nothing more, because the account service refuses the
+ended session.
 
 Notifications only inform: they have no buttons, also on a paired Apple Watch. The app keeps its
 sign-in, the keys of the hosts and the server list choices in the iOS keychain with access after the
