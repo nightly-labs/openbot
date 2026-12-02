@@ -110,9 +110,11 @@ const Settings = createSimpleContext({
       const read = ++mcpSignInsRead;
       void desktopMarketplaceCalls()
         .mcp.listMcpSignIns(serverId)
-        .then(mcpSignInRecord, () => ({}))
+        .then(mcpSignInRecord, () => null)
         .then((states) => {
-          if (read === mcpSignInsRead) storeMcpSignIns({ serverId, states });
+          if (read !== mcpSignInsRead) return;
+          const known = mcpSignIns();
+          storeMcpSignIns({ serverId, states: states ?? (known?.serverId === serverId ? known.states : {}) });
         });
     }
     const [pendingMarketplaceListing, setPendingMarketplaceListing] = createSignal<MarketplaceListingLink | null>(null);

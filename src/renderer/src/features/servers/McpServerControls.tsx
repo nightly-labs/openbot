@@ -145,6 +145,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
       run += 1;
       setState((current) => {
         current.test = null;
+        current.alreadySignedIn = false;
       });
     });
   }
@@ -210,7 +211,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                     </ItemDescription>
                   )}
                 </Show>
-                <Show when={state.alreadySignedIn && signedIn() && !test()}>
+                <Show when={state.alreadySignedIn && signedIn() && (!test() || test()?.status === "passed")}>
                   <ItemDescription class="server-mcp-row-text" role="status">
                     {t("mcp.panel.alreadySignedIn", { name: server().name })}
                   </ItemDescription>
