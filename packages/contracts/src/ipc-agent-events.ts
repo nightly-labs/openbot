@@ -30,6 +30,7 @@ import {
   isConversationReadState,
   isConversationSnapshot,
 } from "./ipc-conversations";
+import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
@@ -85,6 +86,7 @@ export type AgentEvent =
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
+  | { type: "email-sync-changed"; accounts: EmailSyncStatus[] }
   | { type: "vault-changed" }
   | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
@@ -241,6 +243,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isIdentifier(value.workflowId) && (value.agentId === undefined || isIdentifier(value.agentId));
     case "workflow-spot-changed":
       return isWorkflowSpotEvent(value);
+    case "email-sync-changed":
+      return isEmailSyncStatusList(value.accounts);
     case "crm-changed":
     case "email-changed":
     case "vault-changed":
