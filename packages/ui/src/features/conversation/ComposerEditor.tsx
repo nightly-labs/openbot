@@ -161,8 +161,17 @@ const THREAD_SEARCH_MIN_QUERY = 3;
 const THREAD_SEARCH_DELAY_MS = 150;
 const THREAD_SEARCH_ROWS = 5;
 const PASTED_TEXT_FILE_NAME = "pasted-text.txt";
+const OFFICE_CLIPBOARD_HTML_MARKER = "urn:schemas-microsoft-com:office";
 
 const PICKER_EXIT_FALLBACK_MS = 300;
+
+function isOfficeTextPaste(clipboard: DataTransfer, files: File[]): boolean {
+  return (
+    files.every((file) => file.type.startsWith("image/")) &&
+    clipboard.getData("text/plain").trim().length > 0 &&
+    clipboard.getData("text/html").includes(OFFICE_CLIPBOARD_HTML_MARKER)
+  );
+}
 
 function leavePicker(picker: HTMLElement, parent: HTMLElement): void {
   if (!parent.isConnected || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1010,13 +1019,14 @@ export function ComposerEditor(props: ComposerEditorProps) {
             const file = item.kind === "file" ? item.getAsFile() : null;
             return file ? [file] : [];
           });
-    if (files.length > 0) {
+    if (files.length > 0 && !isOfficeTextPaste(clipboard, files)) {
       if (props.onPasteFiles) {
         event.stopPropagation();
         finishPaste(props.onPasteFiles(files, selection));
       }
       return;
     }
+    if (files.length > 0) event.stopPropagation();
 
     const pastedText = clipboard.getData("text/plain");
     const normalized = pastedText.replace(/\r\n?/g, "\n");
