@@ -1,48 +1,86 @@
 import type { TeamMemberSummary } from "@openbot/contracts/ipc";
 
-const SHARED_MAIL_SITES = new Set([
-  "163.com",
-  "aol.com",
-  "fastmail.com",
-  "gmail.com",
-  "gmx.com",
-  "gmx.de",
-  "gmx.net",
-  "googlemail.com",
-  "hey.com",
-  "hotmail.com",
-  "icloud.com",
-  "interia.pl",
-  "live.com",
-  "mac.com",
-  "mail.com",
-  "me.com",
-  "msn.com",
-  "o2.pl",
-  "onet.pl",
-  "outlook.com",
-  "pm.me",
-  "proton.me",
-  "protonmail.com",
-  "qq.com",
-  "tutanota.com",
-  "web.de",
-  "wp.pl",
-  "yahoo.com",
-  "yandex.com",
-  "yandex.ru",
-  "ymail.com",
-  "zoho.com",
+const SHARED_MAIL_NAMES = new Set([
+  "126",
+  "163",
+  "aol",
+  "btinternet",
+  "fastmail",
+  "gmail",
+  "gmx",
+  "googlemail",
+  "hey",
+  "hotmail",
+  "icloud",
+  "interia",
+  "laposte",
+  "libero",
+  "live",
+  "mac",
+  "mail",
+  "me",
+  "msn",
+  "naver",
+  "o2",
+  "onet",
+  "outlook",
+  "pm",
+  "posteo",
+  "proton",
+  "protonmail",
+  "qq",
+  "rambler",
+  "rocketmail",
+  "seznam",
+  "t-online",
+  "tuta",
+  "tutanota",
+  "web",
+  "wp",
+  "yahoo",
+  "yandex",
+  "ymail",
+  "zoho",
 ]);
 
-function siteOf(domain: string): string {
-  return domain.split(".").slice(-2).join(".");
+const PRIVATE_TOP_LEVELS = new Set([
+  "arpa",
+  "corp",
+  "example",
+  "home",
+  "internal",
+  "intranet",
+  "invalid",
+  "lan",
+  "local",
+  "localdomain",
+  "localhost",
+  "test",
+]);
+
+const REGIONAL_SECOND_LEVELS = new Set(["ac", "co", "com", "edu", "gov", "ne", "net", "or", "org"]);
+
+const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const TOP_LEVEL = /^[a-z]{2,63}$/;
+
+function publicLabels(domain: string): string[] | null {
+  const labels = domain.split(".");
+  const top = labels.at(-1) ?? "";
+  if (labels.length < 2 || !labels.every((label) => HOST_LABEL.test(label))) return null;
+  return TOP_LEVEL.test(top) && !PRIVATE_TOP_LEVELS.has(top) ? labels : null;
+}
+
+function siteLabels(labels: string[]): string[] | null {
+  const regional = (labels.at(-1) ?? "").length === 2 && REGIONAL_SECOND_LEVELS.has(labels.at(-2) ?? "");
+  if (regional && labels.length < 3) return null;
+  return labels.slice(regional ? -3 : -2);
 }
 
 function siteIcons(address: string): string[] {
-  const domain = address.slice(address.lastIndexOf("@") + 1);
-  if (!domain.includes(".") || SHARED_MAIL_SITES.has(siteOf(domain))) return [];
-  return [...new Set([siteOf(domain), domain])].flatMap((host) => [
+  const labels = publicLabels(address.slice(address.lastIndexOf("@") + 1));
+  const site = labels ? siteLabels(labels) : null;
+  if (!labels || !site || SHARED_MAIL_NAMES.has(site[0] ?? "")) return [];
+  return [...new Set([site.join("."), labels.join(".")])].flatMap((host) => [
     `https://${host}/apple-touch-icon.png`,
     `https://${host}/favicon.ico`,
   ]);

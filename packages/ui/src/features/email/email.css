@@ -767,7 +767,7 @@
 
 .email-mark[data-picture] {
   overflow: hidden;
-  background: var(--openbot-site-icon-background);
+  background: var(--openbot-paper);
 }
 
 .email-mark > img {

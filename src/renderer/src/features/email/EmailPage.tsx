@@ -20,12 +20,13 @@ function pageHost(serverId: string): EmailHost {
 }
 
 export function EmailPage(props: { serverId: string }) {
-  const { servers } = useServers();
+  const { servers, activeServerId } = useServers();
   const usage = useUsage();
   const platform = usePlatform();
   const { modelOptions } = useAgents();
   const { teamPresence } = usePresence();
   const server = () => servers().find((entry) => entry.id === props.serverId);
+  const members = () => (activeServerId() === props.serverId ? teamPresence().members : []);
   const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
   return (
     <Show when={allowed() ? props.serverId : null} keyed>
@@ -37,7 +38,7 @@ export function EmailPage(props: { serverId: string }) {
           dictation={{}}
           models={modelOptions}
           sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
-          people={() => teamPresence().members}
+          people={members}
         />
       )}
     </Show>

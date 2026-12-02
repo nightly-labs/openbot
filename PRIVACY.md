@@ -2084,7 +2084,8 @@ as a shared team inbox.
   list also asks the site of a sender's domain for its icon (`/apple-touch-icon.png`, then
   `/favicon.ico`), with no referrer, so that site can learn that someone on that network shows mail
   from it. The request carries no address and no message. Shared mail domains such as `gmail.com`
-  and `outlook.com` are not asked. While the setting is off, the list shows initials only.
+  and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
+  the list shows initials only.
 - **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.

@@ -8,15 +8,19 @@ import type { EmailViewState } from "./email-state";
 
 export type SenderPictures = (address: string) => readonly string[];
 
-const NO_PICTURES: SenderPictures = () => [];
+export interface SenderPictureSource {
+  list: SenderPictures;
+  fail: (url: string) => void;
+}
 
-export const SenderPicturesContext = createContext<SenderPictures>(NO_PICTURES);
+const NO_PICTURES: SenderPictureSource = { list: () => [], fail: () => undefined };
+
+export const SenderPicturesContext = createContext<SenderPictureSource>(NO_PICTURES);
 
 export function SenderMark(props: { person: EmailPerson; size?: "sm" | "lg" }) {
   const pictures = useContext(SenderPicturesContext);
-  const [failed, setFailed] = createSignal<readonly string[]>([]);
   const [loaded, setLoaded] = createSignal<string | null>(null);
-  const picture = () => pictures(props.person.address).find((url) => !failed().includes(url));
+  const picture = () => pictures.list(props.person.address)[0];
   const pictureShown = () => picture() !== undefined && picture() === loaded();
   return (
     <span
@@ -38,7 +42,7 @@ export function SenderMark(props: { person: EmailPerson; size?: "sm" | "lg" }) {
             referrerpolicy="no-referrer"
             hidden={loaded() !== url}
             onLoad={() => setLoaded(url)}
-            onError={() => setFailed((list) => [...list, url])}
+            onError={() => pictures.fail(url)}
           />
         )}
       </Show>

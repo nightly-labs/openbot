@@ -7,7 +7,14 @@ import { NewEmail } from "./EmailCompose";
 import { ConnectAccount } from "./EmailConnect";
 import type { EmailVoice } from "./EmailDictation";
 import { ListFilterMenu, ScopeMenu, SearchField, SenderStrip, ThreadList } from "./EmailList";
-import { focusIn, openReply, revealSelectedRow, type SenderPictures, SenderPicturesContext } from "./EmailParts";
+import {
+  focusIn,
+  openReply,
+  revealSelectedRow,
+  type SenderPictureSource,
+  type SenderPictures,
+  SenderPicturesContext,
+} from "./EmailParts";
 import { ReadingPane, ThreadTools } from "./EmailReading";
 import { EmailSide } from "./EmailSide";
 import { EMAIL_KEYS, type EmailModel } from "./email-model";
@@ -203,12 +210,17 @@ export function EmailView(props: {
   const pageObserver = new ResizeObserver(([entry]) => setPageWidth(entry?.contentRect.width ?? 0));
   onSettled(() => () => pageObserver.disconnect());
   const listMax = () => Math.min(LIST_WIDTH.max, Math.floor(pageWidth()) - sideWidth() - READING_MIN_WIDTH);
+  const [failedPictures, setFailedPictures] = createSignal<ReadonlySet<string>>(new Set());
+  const pictureSource: SenderPictureSource = {
+    list: (address) => (props.senderPictures?.(address) ?? []).filter((url) => !failedPictures().has(url)),
+    fail: (url) => setFailedPictures((current) => new Set(current).add(url)),
+  };
   const loaded = () => view.data.overview !== null;
   const connected = () => view.accounts().length > 0;
   useMailKeys(view);
 
   return (
-    <SenderPicturesContext value={(address) => props.senderPictures?.(address) ?? []}>
+    <SenderPicturesContext value={pictureSource}>
       <div
         ref={(element) => pageObserver.observe(element)}
         class="email-page"
