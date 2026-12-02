@@ -603,6 +603,8 @@ export type TeamApiBrowser = Pick<
   | "answerPermission"
   | "importSignIn"
   | "answerHttpSignIn"
+  | "changeElementNotes"
+  | "takeElementNotes"
   | "startView"
   | "dispatchViewInput"
   | "copyViewSelection"

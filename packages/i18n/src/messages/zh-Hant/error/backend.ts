@@ -60,6 +60,7 @@ export const messages = {
   "error.backend.browserLocationRequired": "傳送裝置位置以允許此請求。",
   "error.backend.browserHttpSignInInactive": "此網站不再要求登入。請重新載入頁面後重試。",
   "error.backend.browserHttpSignInUnsupported": "該遠端主機無法接收網站登入。",
+  "error.backend.browserElementNotesUnavailable": "此分頁或主機不支援頁面元素備註。",
   "error.backend.sharedDataLocalOnly": "共享資料在執行這些助手的電腦上管理。",
   "error.backend.browserUrlProtocol": "只允許使用 HTTP(S) 瀏覽器地址。",
   "error.backend.sunshineNotReady": "Sunshine 未能就緒。",
