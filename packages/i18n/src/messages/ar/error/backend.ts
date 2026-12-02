@@ -84,6 +84,9 @@ export const messages = {
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. إذا لم يتابع الوكيل، فأوقف الدور.",
   "error.backend.providerRetryingLargeContext":
     "فشل المزوّد في هذا الطلب {attempts} مرات ويحاول مرة أخرى. تستخدم هذه الدردشة {percent}% من نافذة سياق النموذج. إذا لم يتابع الوكيل، فأوقف الدور: سيضغط OpenBot الدردشة قبل الرسالة التالية.",
+  "error.backend.providerRetryingOnce": "فشل المزوّد في هذا الطلب ويحاول مرة أخرى. إذا لم يتابع الوكيل، فأوقف الدور.",
+  "error.backend.providerRetryingOnceLargeContext":
+    "فشل المزوّد في هذا الطلب ويحاول مرة أخرى. تستخدم هذه الدردشة {percent}% من نافذة سياق النموذج. إذا لم يتابع الوكيل، فأوقف الدور: سيضغط OpenBot الدردشة قبل الرسالة التالية.",
   "error.backend.sharedDataUnavailable": "البيانات المشتركة غير متاحة.",
   "error.backend.shuttingDown": "يتم إيقاف تشغيل OpenBot.",
   "error.backend.channelUnconfirmedStart": "للقناة بدء تعيين غير مؤكد. تحقق من نتيجته قبل حذفها.",

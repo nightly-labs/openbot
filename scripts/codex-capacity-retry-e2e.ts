@@ -22,6 +22,8 @@ const DISCONNECTED = "stream disconnected before completion: Connection reset by
 const NOTICE = sourceText("error.backend.providerModelAtCapacity");
 const RETRYING = sourceText("error.backend.providerRetrying", { attempts: "3" });
 const RETRYING_AGAIN = sourceText("error.backend.providerRetrying", { attempts: "4" });
+const RETRYING_ONCE = sourceText("error.backend.providerRetryingOnce");
+const LONG_WAIT_MS = 61_000;
 
 interface Retry {
   info: "disconnected" | "overloaded";
@@ -29,8 +31,13 @@ interface Retry {
 }
 const capacity: Retry = { info: "disconnected", details: AT_CAPACITY };
 const reset: Retry = { info: "disconnected", details: DISCONNECTED };
-type Step = Retry | "output";
-const isRetry = (step: Step): step is Retry => step !== "output";
+interface Wait {
+  waitMs: number;
+}
+type Step = Retry | Wait | "output";
+const isRetry = (step: Step): step is Retry => step !== "output" && !("waitMs" in step);
+const waitMs = (steps: Step[]) =>
+  steps.reduce((total, step) => total + (step !== "output" && "waitMs" in step ? step.waitMs : 0), 0);
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -87,19 +94,26 @@ const answer = (message) => {
       const threadId = params.threadId;
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId, turn: { id: turnId } } });
-      for (const [index, retry] of retries.entries()) {
-        if (retry === "output") {
-          write({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "message-" + turnId, delta: "Done." } });
-          continue;
+      const sendSteps = async () => {
+        for (const [index, retry] of retries.entries()) {
+          if (retry === "output") {
+            write({ method: "item/agentMessage/delta", params: { threadId, turnId, itemId: "message-" + turnId, delta: "Done." } });
+            continue;
+          }
+          if (retry.waitMs) {
+            await new Promise((done) => setTimeout(done, retry.waitMs));
+            continue;
+          }
+          const error = {
+            message: "Reconnecting... " + (index + 2) + "/5",
+            codexErrorInfo:
+              retry.info === "overloaded" ? "serverOverloaded" : { responseStreamDisconnected: { httpStatusCode: null } },
+            additionalDetails: retry.details,
+          };
+          write({ method: "error", params: { error, willRetry: true, threadId, turnId } });
         }
-        const error = {
-          message: "Reconnecting... " + (index + 2) + "/5",
-          codexErrorInfo:
-            retry.info === "overloaded" ? "serverOverloaded" : { responseStreamDisconnected: { httpStatusCode: null } },
-          additionalDetails: retry.details,
-        };
-        write({ method: "error", params: { error, willRetry: true, threadId, turnId } });
-      }
+      };
+      void sendSteps();
       const wait = setInterval(() => {
         if (control().release !== true) return;
         clearInterval(wait);
@@ -228,6 +242,11 @@ try {
     { name: "model at capacity", retries: [capacity, capacity, capacity], notices: [NOTICE] },
     { name: "server overloaded info", retries: [{ info: "overloaded", details: null }], notices: [NOTICE] },
     { name: "connection reset", retries: [reset, reset], notices: [] },
+    {
+      name: "connection reset after a long wait",
+      retries: [{ waitMs: LONG_WAIT_MS }, reset],
+      notices: [RETRYING_ONCE],
+    },
     { name: "capacity, then connection resets", retries: [capacity, reset, reset], notices: [NOTICE, RETRYING] },
     {
       name: "connection resets, output, connection resets",
@@ -262,7 +281,11 @@ try {
     const agentEvents = () => errorEvents.filter((event) => event.agentId === agent.id);
     const retryLines = () =>
       logLines.slice(firstLogLine).filter((line) => line.includes("A provider retries a request."));
-    await waitFor("all retries", () => retryLines().length === entry.retries.filter(isRetry).length);
+    await waitFor(
+      "all retries",
+      () => retryLines().length === entry.retries.filter(isRetry).length,
+      20_000 + waitMs(entry.retries),
+    );
     const running = agents
       .listQueue(agent.id)
       .deliveries.find((item) => item.status !== "completed" && item.status !== "failed");

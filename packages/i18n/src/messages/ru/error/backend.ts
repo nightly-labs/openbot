@@ -88,6 +88,10 @@ export const messages = {
     "Провайдер не выполнил этот запрос {attempts} раза и пробует снова. Если агент не продолжит, остановите ход.",
   "error.backend.providerRetryingLargeContext":
     "Провайдер не выполнил этот запрос {attempts} раза и пробует снова. Этот чат занимает {percent}% окна контекста модели. Если агент не продолжит, остановите ход: тогда OpenBot сожмёт чат перед следующим сообщением.",
+  "error.backend.providerRetryingOnce":
+    "Провайдер не выполнил этот запрос и пробует снова. Если агент не продолжит, остановите ход.",
+  "error.backend.providerRetryingOnceLargeContext":
+    "Провайдер не выполнил этот запрос и пробует снова. Этот чат занимает {percent}% окна контекста модели. Если агент не продолжит, остановите ход: тогда OpenBot сожмёт чат перед следующим сообщением.",
   "error.backend.sharedDataUnavailable": "Общие данные недоступны.",
   "error.backend.shuttingDown": "OpenBot завершает работу.",
   "error.backend.channelUnconfirmedStart":

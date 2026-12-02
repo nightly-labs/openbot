@@ -79,6 +79,9 @@ export const messages = {
     "提供方已 {attempts} 次未能完成这个请求，正在重试。如果智能体没有继续，请停止本轮。",
   "error.backend.providerRetryingLargeContext":
     "提供方已 {attempts} 次未能完成这个请求，正在重试。这个聊天占用模型上下文窗口的 {percent}%。如果智能体没有继续，请停止本轮：OpenBot 会在下一条消息前压缩聊天。",
+  "error.backend.providerRetryingOnce": "提供方未能完成这个请求，正在重试。如果智能体没有继续，请停止本轮。",
+  "error.backend.providerRetryingOnceLargeContext":
+    "提供方未能完成这个请求，正在重试。这个聊天占用模型上下文窗口的 {percent}%。如果智能体没有继续，请停止本轮：OpenBot 会在下一条消息前压缩聊天。",
   "error.backend.sharedDataUnavailable": "共享数据不可用。",
   "error.backend.shuttingDown": "OpenBot 正在关闭。",
   "error.backend.channelUnconfirmedStart": "该频道有一项未确认的派活启动，请在删除前确认其结果。",

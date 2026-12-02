@@ -153,8 +153,20 @@ import { codexSandboxMode } from "./workspace-sandbox";
 
 const logger = createOpenBotLogger("turn-lifecycle");
 const RETRY_NOTICE_ATTEMPTS = 3;
+const LONG_WAIT_RETRY_NOTICE_MS = 60_000;
 const CAPACITY_CAUSE: CauseCode = "provider_unavailable";
 const MODEL_AT_CAPACITY = /\bmodel is at capacity\b/iu;
+
+function providerRetryNotice(attempts: number, largeContextPercent: number | null): string {
+  if (largeContextPercent === null)
+    return attempts === 1
+      ? sourceText("error.backend.providerRetryingOnce")
+      : sourceText("error.backend.providerRetrying", { attempts: String(attempts) });
+  const percent = String(largeContextPercent);
+  return attempts === 1
+    ? sourceText("error.backend.providerRetryingOnceLargeContext", { percent })
+    : sourceText("error.backend.providerRetryingLargeContext", { attempts: String(attempts), percent });
+}
 
 function modelAtCapacity(error: DynamicRecord | null, details: string | null): boolean {
   return error?.codexErrorInfo === "serverOverloaded" || (details !== null && MODEL_AT_CAPACITY.test(details));
@@ -1453,13 +1465,15 @@ export class TurnLifecycle {
     this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message, unlicensed);
   });
 
-  #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {
+  #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined; quietForMs: number | null } {
+    const now = Date.now();
     const threadId = getString(params, "threadId");
     const agentId = threadId ? this.#conversation.agentForThread(threadId) : undefined;
-    if (agentId) this.#lastEventAt.set(agentId, Date.now());
+    if (agentId) this.#lastEventAt.set(agentId, now);
     const eventTurn = this.#runningTurns.get(getString(params, "turnId") ?? "");
-    if (eventTurn) eventTurn.lastEventAt = Date.now();
-    return { threadId, agentId };
+    const quietForMs = eventTurn ? now - eventTurn.lastEventAt : null;
+    if (eventTurn) eventTurn.lastEventAt = now;
+    return { threadId, agentId, quietForMs };
   }
 
   handleStreamingDelta(notification: AppServerNotification): void {
@@ -1522,7 +1536,7 @@ export class TurnLifecycle {
       return;
     }
     const params = notification.params;
-    const { threadId, agentId } = this.#noteEvent(params);
+    const { threadId, agentId, quietForMs } = this.#noteEvent(params);
 
     if (
       threadId &&
@@ -1948,6 +1962,7 @@ export class TurnLifecycle {
             getString(params, "turnId"),
             source.provider,
             modelAtCapacity(error, details) ? (details ?? message) : null,
+            quietForMs,
           );
           return;
         }
@@ -2195,6 +2210,7 @@ export class TurnLifecycle {
     turnId: string | null,
     provider: AgentClient["provider"],
     capacityMessage: string | null,
+    quietForMs: number | null,
   ): void {
     if (!agentId || !threadId || !turnId || !this.#runningTurns.has(turnId)) return;
     if (this.#failoverTurns.get(turnId)?.movesToBackup) return;
@@ -2205,6 +2221,7 @@ export class TurnLifecycle {
       provider,
       attempts,
       atCapacity,
+      quietForMs,
       usedPercent: this.#compaction.usedPercent(threadId),
     });
     if (atCapacity) {
@@ -2212,7 +2229,8 @@ export class TurnLifecycle {
       this.#capacityNotices.add(turnId);
       if (this.#movesToBackupAtCapacity(agentId, threadId, turnId, provider, capacityMessage)) return;
     } else {
-      if (attempts < RETRY_NOTICE_ATTEMPTS || this.#retryNotices.has(turnId)) return;
+      const afterLongWait = quietForMs !== null && quietForMs >= LONG_WAIT_RETRY_NOTICE_MS;
+      if ((attempts < RETRY_NOTICE_ATTEMPTS && !afterLongWait) || this.#retryNotices.has(turnId)) return;
       this.#retryNotices.add(turnId);
     }
     this.#deltas.flushTurn(turnId);
@@ -2222,12 +2240,7 @@ export class TurnLifecycle {
       "agent_warning",
       atCapacity
         ? sourceText("error.backend.providerModelAtCapacity")
-        : compacts && percent !== null
-          ? sourceText("error.backend.providerRetryingLargeContext", {
-              attempts: String(attempts),
-              percent: String(percent),
-            })
-          : sourceText("error.backend.providerRetrying", { attempts: String(attempts) }),
+        : providerRetryNotice(attempts, compacts ? percent : null),
       agentId,
       {
         provider,

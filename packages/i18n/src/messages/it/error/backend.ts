@@ -87,6 +87,10 @@ export const messages = {
     "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. Se l'agente non continua, interrompi il turno.",
   "error.backend.providerRetryingLargeContext":
     "Il provider non è riuscito a completare questa richiesta {attempts} volte e riprova. Questa chat usa il {percent}% della finestra di contesto del modello. Se l'agente non continua, interrompi il turno: OpenBot compatterà la chat prima del prossimo messaggio.",
+  "error.backend.providerRetryingOnce":
+    "Il provider non è riuscito a completare questa richiesta e riprova. Se l'agente non continua, interrompi il turno.",
+  "error.backend.providerRetryingOnceLargeContext":
+    "Il provider non è riuscito a completare questa richiesta e riprova. Questa chat usa il {percent}% della finestra di contesto del modello. Se l'agente non continua, interrompi il turno: OpenBot compatterà la chat prima del prossimo messaggio.",
   "error.backend.sharedDataUnavailable": "I dati condivisi non sono disponibili.",
   "error.backend.shuttingDown": "OpenBot si sta chiudendo.",
   "error.backend.channelUnconfirmedStart":
