@@ -429,13 +429,14 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       fresh,
     );
   };
+  const suggester = () => (props.messages.length > 0 ? suggest : undefined);
   return (
     <Composer
       label={t("email.compose.replyTo", { name: senderName(target().to) })}
       initial={untrack(() => view.state.replies[key] ?? "")}
       onTextChange={(text) => view.setReply(key, text)}
       voice={view.voice}
-      suggest={suggest}
+      suggest={suggester()}
       sendShortcut={view.sendShortcut()}
       fromField={<ReplyFrom account={account()} value={from()} onChange={setChosen} />}
       onSend={(draft, restore) => {

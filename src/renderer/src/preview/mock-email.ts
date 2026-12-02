@@ -851,9 +851,14 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return changed({ ok: true });
     },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
-    suggest: async (input) => ({ replies: suggestedReplies(input.instruction.trim()) }),
+    suggest: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));
+      return { replies: suggestedReplies(input.instruction.trim()) };
+    },
   };
 }
+
+const MODEL_REPLY_MS = 1_500;
 
 function suggestedReplies(instruction: string): EmailSuggestedReply[] {
   if (instruction.length > 0)

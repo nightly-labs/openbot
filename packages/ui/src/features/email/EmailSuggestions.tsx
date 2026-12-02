@@ -44,6 +44,12 @@ export function SuggestionPanel(props: {
     else setReplies(result);
   };
 
+  const cancel = () => {
+    request += 1;
+    setPending(null);
+    field?.focus();
+  };
+
   onSettled(() => {
     field?.focus();
     void run("", false);
@@ -71,6 +77,9 @@ export function SuggestionPanel(props: {
           <div class="email-suggest-status" role="status">
             <Spinner size="sm" />
             <span>{statusText()}</span>
+            <Button type="button" variant="ghost" size="xs" class="email-suggest-cancel" onClick={cancel}>
+              {t("common.cancel")}
+            </Button>
           </div>
         }
       >

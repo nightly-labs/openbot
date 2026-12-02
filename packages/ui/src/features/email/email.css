@@ -1236,11 +1236,24 @@
   -webkit-line-clamp: 2;
 }
 
+.email-suggest-cancel {
+  margin-inline-start: auto;
+}
+
 .email-suggest-custom {
   display: flex;
+  min-height: var(--openbot-control-md);
   align-items: center;
   gap: var(--openbot-space-1);
-  padding-inline: var(--openbot-space-2) 0;
+  padding-inline: var(--openbot-space-2) var(--openbot-space-0-5);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-control);
+  transition: border-color var(--openbot-duration-hover) ease;
+}
+
+.email-suggest-custom:focus-within {
+  border-color: var(--openbot-border-focus);
 }
 
 .email-suggest-custom .ui-input {

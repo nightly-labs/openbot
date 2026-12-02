@@ -170,6 +170,24 @@ async function main(): Promise<void> {
         if (after.trim().length === 0 || after === before) throw new Error("the reply did not change");
         if (!/friday/i.test(after)) throw new Error("the reply does not follow the instruction");
         return { ms, detail: `${after.length} characters` };
+      })) &&
+      (await step("cancel-stops-the-wait", async () => {
+        const before = await message.inputValue();
+        await wand.click();
+        await status.waitFor();
+        const ms = await timed(async () => {
+          await status.getByRole("button", { name: "Cancel", exact: true }).click();
+          await status.waitFor({ state: "detached" });
+        });
+        if (ms > INSTANT_MS) throw new Error(`Cancel took ${ms} ms`);
+        if ((await panel.count()) !== 1) throw new Error("Cancel closed the panel");
+        if ((await options.count()) !== 0) throw new Error("options show after Cancel");
+        const focused = await custom.evaluate((field) => field === document.activeElement);
+        if (!focused) throw new Error("the custom field does not have focus");
+        if ((await message.inputValue()) !== before) throw new Error("Cancel changed the reply");
+        await custom.press("Escape");
+        await panel.waitFor({ state: "detached" });
+        return { ms };
       }));
   } finally {
     if ((await message.count()) > 0) await message.fill("").catch(() => {});

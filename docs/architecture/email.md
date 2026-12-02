@@ -238,7 +238,10 @@ The wand button in the reply composer opens a panel between the message field an
 The panel asks `email:suggest` (`/v1/email/suggest` in `email-v1`, every member) for 3 replies at
 once. A member can also write an instruction, such as "decline and offer Friday", and press Enter:
 the host then writes 1 reply, which goes into the message field at once. A pick replaces the text of
-the message field. Escape closes the panel. The refresh button asks for 3 new replies.
+the message field. Escape closes the panel. The refresh button asks for 3 new replies. Cancel, in
+the status row while the model writes, stops the wait and puts the focus back in the instruction
+field. It does not stop the model call on the host: the panel ignores its result, and the
+controller cache keeps it.
 
 The request holds the refs of the newest `EMAIL_LIMITS.suggestThread` (12) messages of the thread,
 the From address, the instruction and the current text of the message field. The host reads the
