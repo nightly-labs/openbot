@@ -463,6 +463,11 @@ class OutputTail {
     this.keep(this.#decoder.end());
   }
 
+  clear() {
+    this.#text = "";
+    this.#cut = false;
+  }
+
   read() {
     return { text: stripVTControlCharacters(this.#text).trim(), cut: this.#cut };
   }
@@ -521,6 +526,7 @@ class TailedStdioTransport implements Transport {
       child.on("close", (code) => {
         this.#exitCode = code ?? this.#exitCode;
         this.#child = undefined;
+        this.#keepUnendedLine();
         this.#stderr.end();
         this.#markEnded();
         this.onclose?.();
@@ -547,6 +553,12 @@ class TailedStdioTransport implements Transport {
     }
   }
 
+  #keepUnendedLine() {
+    const rest = this.#pending.toString("utf8");
+    this.#pending = Buffer.alloc(0);
+    if (rest.trim()) this.#stdout.keep(rest);
+  }
+
   #receive(line: string) {
     let message: JSONRPCMessage;
     try {
@@ -556,6 +568,7 @@ class TailedStdioTransport implements Transport {
       this.onerror?.(error instanceof Error ? error : new Error(String(error)));
       return;
     }
+    this.#stdout.clear();
     this.onmessage?.(message);
   }
 
@@ -595,6 +608,7 @@ class TailedStdioTransport implements Transport {
       } catch {}
       if (signal === "SIGTERM") await stopWait(closed);
     }
+    child.stdout?.destroy();
     child.stderr?.destroy();
   }
 }
@@ -771,7 +785,7 @@ function serverExitText(error: McpServerExit, config: McpServerConfig): string {
   const code = error.code === null ? null : String(error.code);
   if (!error.output)
     return code === null
-      ? sourceText("error.backend.mcpServerExitedSilently")
+      ? sourceText("error.backend.mcpServerExited")
       : sourceText("error.backend.mcpServerExitedSilentlyWithCode", { code });
   const detail = serverOutput(error, config);
   return code === null

@@ -346,8 +346,6 @@ export const messages = {
   "error.backend.mcpServerExitedWithOutput": "Il server si è fermato prima di rispondere. Ha scritto: {detail}",
   "error.backend.mcpServerExitedWithCode":
     "Il server si è fermato con il codice di uscita {code} prima di rispondere. Ha scritto: {detail}",
-  "error.backend.mcpServerExitedSilently":
-    "Il server si è fermato prima di rispondere e non ha scritto alcun testo di errore. OpenBot lo avvia con meno variabili d'ambiente di un terminale, e non nella cartella del terminale. Se gli serve una variabile, come una chiave API, aggiungi il suo nome in Variabili d'ambiente inoltrate: il server riceve allora il valore dal computer che esegue OpenBot. Se legge file da una cartella, imposta Cartella di lavoro su quella cartella: allora solo gli agenti Claude e Codex ricevono questo server.",
   "error.backend.mcpServerExitedSilentlyWithCode":
     "Il server si è fermato con il codice di uscita {code} prima di rispondere e non ha scritto alcun testo di errore. OpenBot lo avvia con meno variabili d'ambiente di un terminale, e non nella cartella del terminale. Se gli serve una variabile, come una chiave API, aggiungi il suo nome in Variabili d'ambiente inoltrate: il server riceve allora il valore dal computer che esegue OpenBot. Se legge file da una cartella, imposta Cartella di lavoro su quella cartella: allora solo gli agenti Claude e Codex ricevono questo server.",
   "error.backend.mcpServerDownloadFailed":
