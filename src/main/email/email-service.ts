@@ -36,12 +36,14 @@ import {
   deleteFolder,
   deleteTag,
   folderIcon,
-  iconsAfterDelete,
-  iconsAfterRename,
   type MessageChangeResult,
   markFolderRead,
   moveMessages,
+  orderFolders,
+  orderTags,
   type PreferenceChange,
+  placesAfterDelete,
+  placesAfterRename,
   renameFolder,
   rulesAfterDelete,
   rulesAfterRename,
@@ -368,6 +370,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
       tags: prefs.tags,
       rules: prefs.rules,
+      order: prefs.order,
     };
   });
 
@@ -472,6 +475,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       ...current,
       rules: current.rules.filter((rule) => rule.accountId !== ref.accountId),
       icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
+      order: { ...current.order, folders: current.order.folders.filter((entry) => entry.accountId !== ref.accountId) },
     }));
     yield* restartWatcher();
     yield* changed;
@@ -622,15 +626,14 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return yield* changePreferences((current) => setRule(current, folders.success, accountId, address, folderPath));
   });
 
-  const iconChange = Effect.fn("EmailService.iconChange")(function* (
+  const folderPreferenceChange = Effect.fn("EmailService.folderPreferenceChange")(function* (
     accountId: string,
-    path: string,
-    icon: string | null,
+    change: (current: EmailPreferences, folders: FolderList) => PreferenceChange,
   ) {
     if (!accounts.get(accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
     const folders = yield* Effect.result(withSession(accountId, (session) => folderList(session, accountId, true)));
     if (Result.isFailure(folders)) return failed(folders.failure) satisfies EmailApplyResult;
-    return yield* changePreferences((current) => setFolderIcon(current, folders.success, accountId, path, icon));
+    return yield* changePreferences((current) => change(current, folders.success));
   });
 
   const folderChange = Effect.fn("EmailService.folderChange")(function* (
@@ -722,7 +725,17 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
               ? {
                   ...current,
                   rules: rulesAfterRename(current.rules, change.accountId, moved.from, moved.to, folders.delimiter),
-                  icons: iconsAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
+                  icons: placesAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
+                  order: {
+                    ...current.order,
+                    folders: placesAfterRename(
+                      current.order.folders,
+                      change.accountId,
+                      moved.from,
+                      moved.to,
+                      folders.delimiter,
+                    ),
+                  },
                 }
               : current;
           },
@@ -735,11 +748,23 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           (current, folders) => ({
             ...current,
             rules: rulesAfterDelete(current.rules, change.accountId, change.path, folders.delimiter),
-            icons: iconsAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
+            icons: placesAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
+            order: {
+              ...current.order,
+              folders: placesAfterDelete(current.order.folders, change.accountId, change.path, folders.delimiter),
+            },
           }),
         );
       case "folder-icon":
-        return yield* iconChange(change.accountId, change.path, change.icon);
+        return yield* folderPreferenceChange(change.accountId, (current, folders) =>
+          setFolderIcon(current, folders, change.accountId, change.path, change.icon),
+        );
+      case "folder-order":
+        return yield* folderPreferenceChange(change.accountId, (current, folders) =>
+          orderFolders(current, folders, change.accountId, change.paths),
+        );
+      case "tag-order":
+        return yield* changePreferences((current) => orderTags(current, change.tagIds));
       case "folder-read":
         return yield* mailChange(change.accountId, [change.path], (session) =>
           Effect.gen(function* () {

@@ -1117,6 +1117,20 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
       const overview = data.overview;
       leaveRemovedPlace((place) => place.kind === "folder" && overview !== null && !placeExists(overview, place));
     },
+    reorderTags(tagIds) {
+      void changeOverview({ kind: "tag-order", tagIds }, (overview) => {
+        overview.order = { tags: [...tagIds], folders: overview.order?.folders ?? [] };
+      });
+    },
+    reorderFolders(accountId, paths) {
+      void changeOverview({ kind: "folder-order", accountId, paths }, (overview) => {
+        const others = (overview.order?.folders ?? []).filter((place) => place.accountId !== accountId);
+        overview.order = {
+          tags: overview.order?.tags ?? [],
+          folders: [...others, ...paths.map((path) => ({ accountId, path }))],
+        };
+      });
+    },
     setFolderIcon(accountId, path, icon) {
       void changeOverview({ kind: "folder-icon", accountId, path, icon }, (overview) =>
         editFolder(overview, accountId, path, (folder) => {
