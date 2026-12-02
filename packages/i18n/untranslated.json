@@ -526,7 +526,6 @@
   "billing.order.server.bestValue": ["nl"],
   "billing.order.server.none": ["nl"],
   "billing.order.server.noneDetail": ["nl"],
-  "billing.order.server.speed": ["nl"],
   "billing.order.server.storage": ["nl"],
   "billing.order.server.summary": ["nl"],
   "billing.order.server.thisComputer": ["nl"],
