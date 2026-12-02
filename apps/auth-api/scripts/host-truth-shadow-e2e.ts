@@ -347,6 +347,14 @@ try {
     shadowChecks.every((item) => item.equal) && triggerEnded.equal === false,
     { shadowChecks, beforeDelivery: triggerEnded.equal },
   );
+  const syncs = (action: string) => budget.find((item) => item.action.startsWith(action))?.truthReads;
+  check(
+    "one sync per write: the event delivery does not sync a host that the write synced, and syncs a host that a trigger changed",
+    syncs("session end") === 1 &&
+      syncs("membership removed with an open session") === 1 &&
+      syncs("session ended by the sign-out trigger") === 1,
+    { budget },
+  );
 
   const deleteFill = await call("shadow", {
     op: "rotate",
