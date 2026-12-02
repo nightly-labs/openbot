@@ -54,14 +54,14 @@ export interface EmailFile {
   bytes: Uint8Array;
 }
 
-export interface EmailDraftFile {
+interface EmailDraftFile {
   path: string;
   name: string;
   mimeType: string;
   size: number;
 }
 
-export interface EmailDraftFiles {
+interface EmailDraftFiles {
   read(id: string): Effect.Effect<EmailDraftFile | null, unknown>;
   discard(ids: readonly string[]): Effect.Effect<void>;
 }

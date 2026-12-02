@@ -140,7 +140,7 @@ function wantedReplies(input: EmailSuggestInput) {
   return input.rewrite !== null || input.instruction.trim().length > 0 ? 1 : EMAIL_LIMITS.suggestions;
 }
 
-export function suggestPrompt(context: SuggestContext): string {
+function suggestPrompt(context: SuggestContext): string {
   return [
     "You write email replies for the user of an email app.",
     senderLine(context.sender),
@@ -206,7 +206,7 @@ function plainReply(reply: string): EmailSuggestedReply[] {
   return text.length > 0 && !text.startsWith("{") ? [{ label: "", text }] : [];
 }
 
-export function repliesFrom(reply: string, wanted: number): EmailSuggestedReply[] {
+function repliesFrom(reply: string, wanted: number): EmailSuggestedReply[] {
   const parsed = parsedReplies(reply);
   return (parsed.length > 0 ? parsed : plainReply(reply)).slice(0, wanted);
 }

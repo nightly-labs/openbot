@@ -5,7 +5,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, For, onCleanup, Show, untrack } from "solid-js";
 import { REDUCED_MOTION_QUERY } from "../../utils";
 
-export interface EmailSuggestRequest {
+interface EmailSuggestRequest {
   instruction: string;
   draft: string;
   rewrite: EmailRewrite | null;
