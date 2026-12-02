@@ -15,6 +15,7 @@ interface Report {
   shared?: { linkShown: boolean; opened: boolean; workspaceLinksInFile: number };
   workspace?: { linkInOwnMessage: number; linkInAgentReply: boolean; opened: boolean };
   quote?: { absolutePath: boolean; reopened: boolean };
+  plainText?: { wholeNameLinks: number; folderLinks: number; cutNameLinks: number };
   outside?: { opened: boolean } | { skipped: "workspace access" };
   directChat?: { sharedOpened: boolean; workspaceOpened: boolean; workspaceLinksInSharedFile: number };
   agentReplies?: string[] | undefined;
@@ -39,6 +40,13 @@ const outsideName = `e2e-channel-outside-${id}.md`;
 const outsideText = `Outside spec ${id}`;
 const outsideFile = join(OUT, `outside-${id}`, outsideName);
 const sharedFile = join(homedir(), "OpenBot", "Shared", sharedName);
+const plainFolderName = `e2e-channel-folder-${id}`;
+const plainFolder = join(homedir(), "OpenBot", "Shared", plainFolderName);
+const plainNames = {
+  whole: `e2e-plain-${id}.ai`,
+  parenFirst: `(copy) e2e-plain-${id}.ai`,
+  spaced: `e2e-cut-${id} (final).ai`,
+};
 let workspaceFile: string | null = null;
 mkdirSync(OUT, { recursive: true });
 
@@ -181,10 +189,39 @@ try {
   };
   await shot("direct-chat-preview");
 
+  await page
+    .getByRole("navigation", { name: english("sidebar.nav.label") })
+    .getByRole("button", { name: new RegExp(`^${literal(name)}[,.]`) })
+    .first()
+    .click();
+  await conversation().getByRole("heading", { level: 1, name, exact: true }).waitFor({ timeout: UI_WAIT_MS });
+  mkdirSync(plainFolder, { recursive: true });
+  for (const plainName of Object.values(plainNames)) writeFileSync(join(plainFolder, plainName), "");
+  await client.send(
+    channel.id,
+    [
+      `Saved in ~/OpenBot/Shared/${plainFolderName}/`,
+      ...Object.values(plainNames).map((plainName) => `- ~/OpenBot/Shared/${plainFolderName}/${plainName}`),
+    ].join("\n"),
+    null,
+  );
+  const plainLink = (linkName: string) =>
+    conversation().getByRole("button", { name: english("chat.file.openShared", { name: linkName }), exact: true });
+  await plainLink(plainNames.whole).first().waitFor({ timeout: UI_WAIT_MS });
+  report.plainText = {
+    wholeNameLinks: await plainLink(plainNames.whole).count(),
+    folderLinks: await plainLink("Shared file").count(),
+    cutNameLinks: await plainLink(`e2e-cut-${id}`).count(),
+  };
+  await shot("plain-text-paths");
+
   assert.equal(linkInOwnMessage, 0, "A person's message in a channel must not link a workspace path.");
   assert.equal(workspaceLinksInSharedFile, 0, "A shared file in a channel must not link a workspace path.");
   assert.equal(report.directChat?.workspaceLinksInSharedFile, 1, "A shared file in a direct chat links it.");
   assert.equal(report.quote?.absolutePath, true, "A channel quote of a workspace file must name its absolute path.");
+  assert.ok((report.plainText?.wholeNameLinks ?? 0) >= 1, "A plain-text shared file path links the file.");
+  assert.equal(report.plainText?.folderLinks, 0, "A plain-text shared path must not link its folder as a file.");
+  assert.equal(report.plainText?.cutNameLinks, 0, "A plain-text shared path must not link half a file name.");
   assert.deepEqual(report.pageErrors, []);
   report.passed = true;
 } catch (error) {
@@ -198,6 +235,7 @@ try {
 } finally {
   await client.cleanup();
   rmSync(sharedFile, { force: true });
+  rmSync(plainFolder, { recursive: true, force: true });
   if (workspaceFile) rmSync(workspaceFile, { force: true });
   rmSync(join(OUT, `outside-${id}`), { recursive: true, force: true });
   writeReport("channel-file-link-e2e", report);

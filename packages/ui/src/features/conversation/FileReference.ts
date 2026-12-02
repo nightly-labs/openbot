@@ -31,6 +31,7 @@ const UNQUOTED_PATH_PATTERNS = [
 ];
 const QUOTED_PATH_PATTERN = /(["'`])([^"'`\r\n]+)\1/gu;
 const FILENAME_CHARACTER_PATTERN = /[\p{L}\p{N}_.-]/u;
+const FILE_NAME_PATTERN = /^(?:.*\.[\p{L}\p{N}_-]+|Dockerfile|Makefile)$/iu;
 const URL_PREFIX_PATTERN = /^(?:(?:https?:)?\/\/|[A-Za-z]:\/\/)/iu;
 
 export function messageFileReferences(body: string, attachments: AttachmentSummary[] = []): MessageFileReference[] {
@@ -114,9 +115,10 @@ function isSharedFilePath(value: string): boolean {
 function sharedPathCandidates(body: string): TextRange[] {
   const ranges: TextRange[] = [];
   const seen = new Set<string>();
-  const add = (start: number, rawValue: string) => {
+  const add = (start: number, rawValue: string, quoted: boolean) => {
     const value = trimPathPunctuation(rawValue);
     if (!value || URL_PREFIX_PATTERN.test(value) || !isSharedFilePath(value)) return;
+    if (!quoted && !endsInFileName(value)) return;
     const end = start + value.length;
     const key = `${start}:${end}`;
     if (seen.has(key)) return;
@@ -127,18 +129,22 @@ function sharedPathCandidates(body: string): TextRange[] {
   for (const match of body.matchAll(QUOTED_PATH_PATTERN)) {
     const value = match[2] ?? "";
     const start = (match.index ?? 0) + (match[0]?.indexOf(value) ?? 0);
-    add(start, value);
+    add(start, value, true);
   }
 
   for (const expression of UNQUOTED_PATH_PATTERNS) {
     for (const match of body.matchAll(expression)) {
       const value = match[1] ?? match[0] ?? "";
       const offset = match[1] ? (match[0]?.indexOf(value) ?? 0) : 0;
-      add((match.index ?? 0) + offset, value);
+      add((match.index ?? 0) + offset, value, false);
     }
   }
 
   return ranges.sort((left, right) => left.start - right.start || right.end - left.end);
+}
+
+function endsInFileName(path: string): boolean {
+  return FILE_NAME_PATTERN.test(fileName(path));
 }
 
 function attachmentForPath(path: string, attachments: AttachmentSummary[]): AttachmentSummary | undefined {
