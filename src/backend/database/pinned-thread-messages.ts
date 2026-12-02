@@ -86,22 +86,24 @@ export function pinThreadMessage(
   ).run(threadId, messageId, pinnedAt, pinnedBy.kind, id, name);
 }
 
-export function threadMessagesContaining(
+export function newestThreadMessageContaining(
   db: DatabaseSync,
   threadId: string,
   quote: string,
-  limit: number,
-  offset: number,
-): ConversationMessage[] {
-  return databaseRows(
-    db
-      .prepare(
-        `SELECT message_json FROM projection_thread_messages
-         WHERE thread_id = ? AND instr(lower(json_extract(message_json, '$.text')), lower(?)) > 0
-         ORDER BY ordinal DESC LIMIT ? OFFSET ?`,
-      )
-      .all(threadId, quote, limit, offset),
-  ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+  accept: (message: ConversationMessage) => boolean,
+): ConversationMessage | null {
+  const statement = db.prepare(
+    `SELECT message_json FROM projection_thread_messages
+     WHERE thread_id = ? AND instr(lower(json_extract(message_json, '$.text')), lower(?)) > 0
+     ORDER BY ordinal DESC`,
+  );
+  for (const raw of statement.iterate(threadId, quote)) {
+    const row = databaseRow(raw);
+    if (!row) throw new Error("Invalid thread message row.");
+    const message = decodeConversationMessageJson(requiredStringColumn(row, "message_json"));
+    if (accept(message)) return message;
+  }
+  return null;
 }
 
 export function unpinThreadMessage(db: DatabaseSync, threadId: string, messageId: string): void {
