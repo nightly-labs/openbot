@@ -10,6 +10,7 @@ import type {
   TeamPresenceMember,
   UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { accountRestartsServer } from "@openbot/ui/features/servers/ServerActionItems";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, flush, onCleanup } from "solid-js";
@@ -119,7 +120,10 @@ const ServerSettings = createSimpleContext({
             identityError = text.errorMessage(error, text.t("server.settings.identityRefreshFailed"));
           }
         }
-        const canManage = server.kind === "local" ? hostStatus().configured : serverRoleCanAdminister(server);
+        const canManage =
+          server.kind === "local"
+            ? hostStatus().configured && hostStatus().message !== sourceText("status.host.removed")
+            : serverRoleCanAdminister(server);
         const canUseNetwork = server.kind === "local" || server.state === "online";
         const admin = serverAdminPort(server);
         const [presence, members, invites] = await Promise.all([
