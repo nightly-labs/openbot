@@ -82,7 +82,7 @@ const answer = (message) => {
     case "turn/start": {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = JSON.stringify(params.input || []);
-      const marker = (text.match(/HOLD_[A-Z]+/) || [])[0] || null;
+      const marker = (text.match(/HOLD_[A-Z]+/g) || []).pop() || null;
       log({ turn: turnId, marker });
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
