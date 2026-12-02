@@ -12,7 +12,7 @@ const PICKER_GLOBAL = "__openbotPicker";
 
 export type BrowserElementPin = { id: string; number: number; text: string; selector: string };
 
-export type PageElementNote = Omit<BrowserElementNote, "url">;
+type PageElementNote = Omit<BrowserElementNote, "url">;
 
 export type PickerEvent = { kind: "save"; note: PageElementNote } | { kind: "remove"; id: string } | { kind: "stop" };
 
