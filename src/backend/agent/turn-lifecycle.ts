@@ -2362,10 +2362,7 @@ export class TurnLifecycle {
   #answeredTeammateTurn(agentId: string, turnId: string): boolean {
     if (!this.#runningTurns.has(turnId) || this.#reportedFailures.has(turnId)) return false;
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
-    return (
-      deliveries.length > 0 &&
-      deliveries.every(({ delivery }) => teammateRequest(delivery) && this.#mailbox.hasOwnReplyFrom(delivery.id))
-    );
+    return deliveries.length > 0 && this.#answeredEachTeammateRequest(deliveries);
   }
 
   #answeredEachTeammateRequest(deliveries: readonly DeliveryContext[]): boolean {
