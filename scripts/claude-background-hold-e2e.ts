@@ -363,6 +363,29 @@ try {
     (await runCauseEffect(agents.readConversation(agent.id))).messages.filter(
       (message) => message.itemType === APPS_WAIT_NOTICE_ITEM_TYPE,
     );
+  await sendAndWait(agent.id, "Go on without background work.");
+  const unchanged = await appsWaitNotices();
+  step("a refresh with no app change shows no app notice", () => {
+    assert.equal(unchanged.length, 0, "The agent got no new app, so the chat must not say that one waits.");
+  });
+
+  await runCauseEffect(
+    agents.saveMcpServer({
+      config: {
+        id: "",
+        name: "held-app",
+        transport: "http",
+        enabled: true,
+        command: "",
+        args: [],
+        env: [],
+        envPassthrough: [],
+        workingDirectory: "",
+        url: "http://127.0.0.1:9/mcp",
+        headers: [],
+      },
+    }),
+  );
   for (const text of ["Use the new app without background work.", "Try it again without background work."])
     await sendAndWait(agent.id, text);
   const notices = await appsWaitNotices();

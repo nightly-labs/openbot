@@ -5,6 +5,7 @@ import {
   type AgentSummary,
   type ConversationMessage,
   type ConversationSnapshot,
+  isAppsWaitNotice,
   modelSwitchReason,
   type QueueDeliveryStatus,
   type QueueHold,
@@ -67,7 +68,8 @@ export class MailboxSync {
     else message.turnId = turnId;
     if (turnId !== null && turnId !== deliveryId)
       for (const note of snapshot.messages)
-        if (note.turnId === deliveryId && modelSwitchReason(note) !== null) note.turnId = turnId;
+        if (note.turnId === deliveryId && (modelSwitchReason(note) !== null || isAppsWaitNotice(note)))
+          note.turnId = turnId;
     message.delivery = {
       id: context.delivery.id,
       status: context.delivery.status,
