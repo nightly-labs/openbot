@@ -246,6 +246,8 @@ import type {
   BrowserBounds,
   BrowserControlState,
   BrowserDisplayState,
+  BrowserElementNote,
+  BrowserElementNotesChange,
   BrowserHttpSignInInput,
   BrowserLiveViewEvent,
   BrowserLocalSignInFinish,
@@ -387,6 +389,9 @@ import type {
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
   EmailListInput,
@@ -609,10 +614,12 @@ import type { SidebarLayoutAction, SidebarLayoutSnapshot } from "./ipc-sidebar-l
 import type { SetSidebarPinsInput, SidebarPinsSnapshot } from "./ipc-sidebar-pins";
 import type {
   CreateLocalSkillInput,
+  DeleteLibrarySkillsInput,
   HostSkillLearning,
   InstalledSkill,
   InstallLocalSkillInput,
   InstallSkillInput,
+  LibrarySkill,
   LocalSkillRevisionInput,
   MarketplaceSkillDetail,
   MarketplaceSkillPage,
@@ -1870,6 +1877,8 @@ export const IPC_ENDPOINTS = {
     thread: scopedRequest<EmailThreadInput, EmailThread>()("email:thread"),
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
+    saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
+    deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
     enhance: scopedRequest<EmailEnhanceInput, EmailEnhanceResult>()("email:enhance"),
   },
   routineResults: {
@@ -1962,6 +1971,8 @@ export const IPC_ENDPOINTS = {
       "browser:local-sign-in-finish",
     ),
     answerHttpSignIn: request<BrowserHttpSignInInput, void>()("browser:http-sign-in-answer"),
+    changeElementNotes: request<BrowserElementNotesChange, void>()("browser:element-notes-change"),
+    takeElementNotes: request<string, BrowserElementNote[]>()("browser:element-notes-take"),
   },
   browserInput: {
     sendLiveViewInput: untypedRequest("browser:send-live-view-input"),
@@ -2072,6 +2083,10 @@ export const IPC_ENDPOINTS = {
       "agent:admin:set-skill-enabled",
     ),
     readGithubSkills: scopedRequest<string, GithubSkillSource, "required">()("agent:admin:read-github-skills"),
+    listLibrarySkills: scopedQuery<LibrarySkill[], "required">()("agent:admin:list-library-skills"),
+    deleteLibrarySkills: scopedRequest<DeleteLibrarySkillsInput, void, "required">()(
+      "agent:admin:delete-library-skills",
+    ),
     addMarketplaceAgent: scopedRequest<InstallMarketplaceAgentInput, AddedAgent, "required">()(
       "agent:admin:add-marketplace-agent",
     ),

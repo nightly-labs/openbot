@@ -19,6 +19,7 @@ const HOST_TRUTH_RETRY_JITTER_MS = 15_000;
 const HOST_TRUTH_CONCURRENCY = 6;
 const HOST_TRUTH_BACKGROUND_CALL_LIMIT = "5 seconds";
 const HOST_TRUTH_READ_HOSTS = 50;
+const HOST_TRUTH_FRESH_MS = 60_000;
 const HOST_TRUTH_RETRY_BATCH = 50;
 const DEFAULT_SAMPLE = 100;
 const DEFAULT_SWEEP = 50;
@@ -45,7 +46,7 @@ interface HostTruthTarget {
   readonly namespace: DurableObjectNamespace<HostState>;
 }
 
-type HostRow = HostTruthHost & { kind: "host"; host_id: string };
+type HostRow = HostTruthHost & { kind: "host"; host_id: string; updated_at: number };
 type MembershipRow = HostTruthMembership & { kind: "membership"; host_id: string };
 type SessionRow = HostTruthSession & { kind: "session"; host_id: string };
 type TruthRow = HostRow | MembershipRow | SessionRow;
@@ -65,18 +66,24 @@ function isSessionRow(row: TruthRow): row is SessionRow {
 interface HostSync {
   readonly hostId: string;
   readonly applied: HostTruthApplied | null;
+  readonly changedAt: number | null;
+}
+
+interface HostTruthRead {
+  readonly snapshot: HostTruthSnapshot;
+  readonly changedAt: number | null;
 }
 
 const READ_TRUTH = `WITH ids(host_id) AS (SELECT value FROM json_each(?))
 SELECT 'host' AS kind, host_id, owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home,
-  NULL AS membership_id, NULL AS user_id, NULL AS role, NULL AS status,
+  updated_at, NULL AS membership_id, NULL AS user_id, NULL AS role, NULL AS status,
   NULL AS session_id, NULL AS auth_session_hash, NULL AS expires_at
 FROM remote_hosts WHERE host_id IN (SELECT host_id FROM ids)
 UNION ALL
-SELECT 'membership', host_id, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, role, status, NULL, NULL, NULL
+SELECT 'membership', host_id, NULL, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, role, status, NULL, NULL, NULL
 FROM remote_memberships WHERE host_id IN (SELECT host_id FROM ids)
 UNION ALL
-SELECT 'session', host_id, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, NULL, NULL,
+SELECT 'session', host_id, NULL, NULL, NULL, NULL, NULL, NULL, membership_id, user_id, NULL, NULL,
   session_id, auth_session_hash, expires_at
 FROM remote_sessions WHERE host_id IN (SELECT host_id FROM ids) AND ended_at IS NULL`;
 
@@ -187,23 +194,26 @@ const readSnapshots = Effect.fn("HostTruth.readSnapshots")(function* (database: 
       expires_at: row.expires_at,
     }));
     return new Map(
-      hostIds.map((hostId): [string, HostTruthSnapshot] => {
+      hostIds.map((hostId): [string, HostTruthRead] => {
         const host = hostRows.get(hostId);
         return [
           hostId,
           {
-            bookmark,
-            host: host
-              ? {
-                  owner_user_id: host.owner_user_id,
-                  auth_epoch: host.auth_epoch,
-                  machine_token_hash: host.machine_token_hash,
-                  device_public_key: host.device_public_key,
-                  signal_home: host.signal_home,
-                }
-              : null,
-            memberships: membershipRows.get(hostId) ?? [],
-            sessions: sessionRows.get(hostId) ?? [],
+            changedAt: host?.updated_at ?? null,
+            snapshot: {
+              bookmark,
+              host: host
+                ? {
+                    owner_user_id: host.owner_user_id,
+                    auth_epoch: host.auth_epoch,
+                    machine_token_hash: host.machine_token_hash,
+                    device_public_key: host.device_public_key,
+                    signal_home: host.signal_home,
+                  }
+                : null,
+              memberships: membershipRows.get(hostId) ?? [],
+              sessions: sessionRows.get(hostId) ?? [],
+            },
           },
         ];
       }),
@@ -226,15 +236,15 @@ const syncHosts = Effect.fn("HostTruth.syncHosts")(function* (
     (group) =>
       Effect.gen(function* () {
         const snapshots = yield* readSnapshots(target.database, group);
-        if (!snapshots) return group.map((hostId): HostSync => ({ hostId, applied: null }));
+        if (!snapshots) return group.map((hostId): HostSync => ({ hostId, applied: null, changedAt: null }));
         return yield* Effect.forEach(
           group,
           (hostId) => {
-            const snapshot = snapshots.get(hostId);
-            return attempt(async () => (snapshot ? truthStub(target, hostId).syncTruth(snapshot) : null)).pipe(
+            const read = snapshots.get(hostId);
+            return attempt(async () => (read ? truthStub(target, hostId).syncTruth(read.snapshot) : null)).pipe(
               Effect.timeout(callLimit),
               Effect.catch(() => Effect.succeed(null)),
-              Effect.map((applied): HostSync => ({ hostId, applied })),
+              Effect.map((applied): HostSync => ({ hostId, applied, changedAt: read?.changedAt ?? null })),
             );
           },
           { concurrency: HOST_TRUTH_CONCURRENCY },
@@ -296,8 +306,8 @@ const countKinds = Effect.fn("HostTruth.count")(function* (
   if (!counted) console.error("Host truth counter could not be written.");
 });
 
-function confirmedKind(kind: string): string {
-  return kind === "session.ending" ? "lag.session.ending" : `compare.${kind}`;
+function confirmedKind(kind: string, fresh: boolean): string {
+  return kind === "session.ending" || (fresh && kind.startsWith("host.")) ? `lag.${kind}` : `compare.${kind}`;
 }
 
 const compareHost = Effect.fn("HostTruth.compare")(function* (
@@ -326,9 +336,12 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   }
   if (!comparison.filled) return;
   const confirmed = applied.changes.length > 0;
+  const changedAt = synced?.changedAt ?? null;
+  const fresh = changedAt !== null && now - changedAt < HOST_TRUTH_FRESH_MS;
+  const kinds = comparison.differences.map((kind) => (confirmed ? confirmedKind(kind, fresh) : `stale.${kind}`));
   yield* countKinds(target.database, now, {
-    ...tally(comparison.differences.map((kind) => (confirmed ? confirmedKind(kind) : `stale.${kind}`))),
-    ...(confirmed ? { [`place.${place}`]: 1 } : {}),
+    ...tally(kinds),
+    ...(kinds.some((kind) => kind.startsWith("compare.")) ? { [`place.${place}`]: 1 } : {}),
   });
 });
 

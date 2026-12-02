@@ -121,6 +121,7 @@ export interface DeliveryPromptSources {
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
+  repeatsHandledResult?: boolean;
   externalChat?: boolean;
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
@@ -307,7 +308,7 @@ function currentTeammatePrompts(prompt: string): TeammatePrompt[] | null {
 
 function userFramedTeammateText(
   delivery: QueueDelivery,
-  answersRequest: boolean,
+  answer: "first" | "repeat" | null,
   senderAgentId: string,
   agentNames: ReadonlyMap<string, string>,
   displayText: string,
@@ -315,7 +316,14 @@ function userFramedTeammateText(
 ): string {
   const senderName = agentNames.get(senderAgentId) ?? senderAgentId;
   const teammate = `Your teammate ${senderName} (${senderAgentId})`;
-  if (answersRequest)
+  if (answer === "repeat")
+    return [
+      `${teammate} sent another result through OpenBot for a message that it already answered, and you already handled that result:`,
+      displayText,
+      "Tell the user only what is new in it, starting with the teammate's name. When nothing in it is new, do not mention it: the user already has this result. Send the teammate no acknowledgement.",
+      USER_LANGUAGE_LINE,
+    ].join("\n");
+  if (answer === "first")
     return [
       `${teammate} answered your message through OpenBot:`,
       displayText,
@@ -408,6 +416,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   const { agentNames, snapshot } = sources;
   const fromTeammate = delivery.sender.kind === "agent" && delivery.sender.agentId !== delivery.recipientAgentId;
   const answersRequest = Boolean(delivery.replyToMessageId) && sources.followsUpOwnAnswer !== true;
+  const repeatsResult = answersRequest && sources.repeatsHandledResult === true;
   const displayText = displayMessageReferences(delivery.text, delivery.attachments, agentNames, {
     fileHeadings: true,
     tags: fromTeammate ? undefined : sources.tags,
@@ -467,7 +476,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   ) {
     text = userFramedTeammateText(
       delivery,
-      answersRequest,
+      repeatsResult ? "repeat" : answersRequest ? "first" : null,
       delivery.sender.agentId,
       agentNames,
       displayText,
@@ -482,7 +491,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       ? [
           routine
             ? `This replies to a message you sent in a run of your routine "${routine.routineName}". That run has ended, so its task is below. Continue that task from this result now: do its next steps, such as a request to the next teammate, before you end this turn. ${externalChatResult ?? "Then give the result to the user naturally, starting with the teammate's name."}`
-            : `This replies to a message you sent. ${externalChatResult ?? "Give the result to the user naturally, starting with the teammate's name."}`,
+            : repeatsResult && !externalChatResult
+              ? `This replies to a message you sent, but ${senderName} already sent you a result for it, and you already handled that result. Compare the two. When this one has new information, give the user only what is new, in a few words, starting with the teammate's name. When it has nothing new, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer: the user already has this result.`
+              : `This replies to a message you sent. ${externalChatResult ?? "Give the result to the user naturally, starting with the teammate's name."}`,
           "For partial or blocked work, you still own the request: finish the rest yourself, with a follow-up, or with a better teammate; do not repeat a failed call unchanged. Give the user the blocker and its Unblock action only when the user must act. When OpenBot has a plugin for the service and it is not in your tools, call openbot.suggest_marketplace_app and end your answer with the next field of its result.",
           `Reply to the teammate only for another requested action or new information that unblocks its work, with replyToMessageId "${delivery.messageId}", never with the same request or an acknowledgement.`,
           USER_LANGUAGE_LINE,

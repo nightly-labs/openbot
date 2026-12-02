@@ -12,6 +12,7 @@ import {
   type EmailMessageRef,
   type EmailSecurity,
   type EmailServer,
+  type EmailSyncStatus,
   type EmailThreadSummary,
 } from "@openbot/contracts/ipc";
 import { redactText, registerSecretValue } from "@openbot/logging";
@@ -23,6 +24,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/email-live-smoke");
 const ARRIVAL_TIMEOUT_MS = 120_000;
 const ARRIVAL_POLL_MS = 3_000;
 const CACHED_LIST_MS = 100;
+const FIRST_SYNC_MS = 180_000;
 
 interface Step {
   name: string;
@@ -76,10 +78,31 @@ async function main(): Promise<void> {
   registerSecretValue(password, { allowShort: true });
   const username = process.env.EMAIL_SMOKE_USERNAME || address;
   const directory = await mkdtemp(join(tmpdir(), "openbot-email-smoke-"));
+  const syncEvents: EmailSyncStatus[][] = [];
+  const syncWaiters = new Set<() => void>();
+  const syncSeen = (ready: (events: readonly EmailSyncStatus[][]) => boolean) =>
+    new Promise<boolean>((resolveSeen) => {
+      const check = () => {
+        if (!ready(syncEvents)) return;
+        clearTimeout(timer);
+        syncWaiters.delete(check);
+        resolveSeen(true);
+      };
+      const timer = setTimeout(() => {
+        syncWaiters.delete(check);
+        resolveSeen(false);
+      }, FIRST_SYNC_MS);
+      syncWaiters.add(check);
+      check();
+    });
   const service = createEmailService({
     directory,
     cipher,
     onChanged: () => {},
+    onSyncChanged: (accounts) => {
+      syncEvents.push(accounts);
+      for (const wake of syncWaiters) wake();
+    },
     generateText: () => Effect.succeed(""),
   });
   const steps: Step[] = [];
@@ -135,6 +158,7 @@ async function main(): Promise<void> {
         throw new Error("the email switch did not keep its value");
       return JSON.stringify({ initial, on, off, final });
     });
+    await Effect.runPromise(service.setSettings({ enabled: true }));
     const detected = await Effect.runPromise(service.detect({ address }));
     const imap = serverOverride("IMAP", detected.imap);
     const smtp = serverOverride("SMTP", detected.smtp);
@@ -158,6 +182,27 @@ async function main(): Promise<void> {
       }));
 
     if (added) {
+      await step("first-sync-progress", async () => {
+        const id = accountId();
+        const statusOf = (event: readonly EmailSyncStatus[]) => event.find((status) => status.accountId === id);
+        const started = await syncSeen((events) => events.some((event) => (statusOf(event)?.total ?? 0) > 0));
+        if (!started) throw new Error("the first sync sent no progress");
+        const finished = await syncSeen((events) => {
+          const last = events.at(-1);
+          return last !== undefined && statusOf(last)?.total === 0;
+        });
+        if (!finished) throw new Error("the first sync did not finish");
+        const progress = syncEvents.flatMap((event) => {
+          const status = statusOf(event);
+          return status ? [`${status.loaded}/${status.total}`] : [];
+        });
+        const throttled = syncEvents.some((event) => statusOf(event)?.retryAt);
+        const overview = await Effect.runPromise(service.overview());
+        const current = overview.sync?.find((status) => status.accountId === id);
+        if (current?.total !== 0) throw new Error("the overview does not show the finished sync");
+        return JSON.stringify({ events: syncEvents.length, progress, throttled });
+      });
+
       await step("overview", async () => {
         const overview = await Effect.runPromise(service.overview());
         state.folders = overview.folders;

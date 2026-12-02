@@ -67,6 +67,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Bu site artık oturum açmanı istemiyor. Yeniden denemek için sayfayı yenile.",
   "error.backend.browserHttpSignInUnsupported": "Bu uzak ana makine bir siteye oturum açma alamaz.",
+  "error.backend.browserElementNotesUnavailable":
+    "Sayfa öğesi notları bu sekmede veya bu ana bilgisayarda kullanılamıyor.",
   "error.backend.sharedDataLocalOnly": "Paylaşılan veriler bu ajanları çalıştıran bilgisayarda yönetilir.",
   "error.backend.browserUrlProtocol": "Yalnızca HTTP(S) tarayıcı URL'lerine izin verilir.",
   "error.backend.sunshineNotReady": "Sunshine hazır hale gelmedi.",
