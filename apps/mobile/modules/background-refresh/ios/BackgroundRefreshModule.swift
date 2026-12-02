@@ -7,8 +7,10 @@ private let refreshLog = Logger(subsystem: "run.openbot.mobile", category: "Back
 private let refreshIdentifier = "run.openbot.mobile.refresh"
 private let refreshEvent = "onRefresh"
 private let expireEvent = "onExpire"
+private let graceExpireEvent = "onGraceExpire"
 private let intervalKey = "run.openbot.mobile.backgroundRefreshMinutes"
 private let listenerWaitSeconds: TimeInterval = 10
+private let graceSafetyMarginSeconds: TimeInterval = 3
 
 final class BackgroundRefreshNotScheduled: GenericException<String>, @unchecked Sendable {
   override var reason: String { "Background refresh is not scheduled: \(param)" }
@@ -123,11 +125,59 @@ private func refreshStatus() -> String {
   }
 }
 
+final class BackgroundGrace {
+  static let shared = BackgroundGrace()
+  private var taskId: UIBackgroundTaskIdentifier = .invalid
+  private var token: String?
+  private var timer: DispatchWorkItem?
+  private var onExpire: ((String) -> Void)?
+
+  func begin(seconds: Double, onExpire: @escaping (String) -> Void) -> String? {
+    end(nil)
+    guard seconds > 0 else { return nil }
+    let id = UUID().uuidString
+    let next = UIApplication.shared.beginBackgroundTask(withName: "OpenBot background grace") {
+      DispatchQueue.main.async { BackgroundGrace.shared.expire(id) }
+    }
+    guard next != .invalid else { return nil }
+    taskId = next
+    token = id
+    self.onExpire = onExpire
+    let remaining = UIApplication.shared.backgroundTimeRemaining
+    let capped =
+      remaining.isFinite && remaining > 0
+      ? min(seconds, max(0, remaining - graceSafetyMarginSeconds))
+      : seconds
+    let work = DispatchWorkItem { BackgroundGrace.shared.expire(id) }
+    timer = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, capped), execute: work)
+    return id
+  }
+
+  func end(_ id: String?) {
+    if let id, id != token { return }
+    timer?.cancel()
+    timer = nil
+    token = nil
+    onExpire = nil
+    let current = taskId
+    taskId = .invalid
+    if current != .invalid { UIApplication.shared.endBackgroundTask(current) }
+  }
+
+  private func expire(_ id: String) {
+    guard id == token else { return }
+    let callback = onExpire
+    end(id)
+    callback?(id)
+  }
+}
+
 public class BackgroundRefreshModule: Module {
   public func definition() -> ModuleDefinition {
     Name("OpenBotBackgroundRefresh")
 
-    Events(refreshEvent, expireEvent)
+    Events(refreshEvent, expireEvent, graceExpireEvent)
 
     AsyncFunction("enable") { (minutes: Int) -> String in
       BackgroundRefreshRuns.shared.listen(
@@ -151,9 +201,24 @@ public class BackgroundRefreshModule: Module {
     }
     .runOnQueue(.main)
 
+    AsyncFunction("beginGrace") { (seconds: Double) -> String? in
+      BackgroundGrace.shared.begin(seconds: seconds) { [weak self] id in
+        self?.sendEvent(graceExpireEvent, ["id": id])
+      }
+    }
+    .runOnQueue(.main)
+
+    AsyncFunction("endGrace") { (id: String?) in
+      BackgroundGrace.shared.end(id)
+    }
+    .runOnQueue(.main)
+
     OnDestroy {
       let owner = ObjectIdentifier(self)
-      DispatchQueue.main.async { BackgroundRefreshRuns.shared.stopListening(owner: owner) }
+      DispatchQueue.main.async {
+        BackgroundRefreshRuns.shared.stopListening(owner: owner)
+        BackgroundGrace.shared.end(nil)
+      }
     }
   }
 }
