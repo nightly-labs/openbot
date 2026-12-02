@@ -2,12 +2,11 @@ import type { BillingCurrency } from "@openbot/contracts/billing";
 import {
   CREDIT_POPULAR_INDEX,
   CREDIT_STOP_COUNT,
-  type CreditStop,
   creditRegularPrice,
   creditStopAt,
   creditStopPrice,
 } from "@openbot/contracts/credits";
-import { Button, Spinner, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useMemo, useState } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import { CreditAmountSlider } from "@/features/settings/components/credit-amount-slider";
@@ -34,18 +33,10 @@ export function CreditAmountPicker({
   currency,
   balance,
   colors,
-  offers,
-  pending,
-  disabled,
-  onBuy,
 }: {
   currency: BillingCurrency;
   balance: number;
   colors: CreditTierColors;
-  offers: boolean;
-  pending: boolean;
-  disabled: boolean;
-  onBuy: (stop: CreditStop) => void;
 }) {
   const { t, format } = useText();
   const [index, setIndex] = useState(CREDIT_POPULAR_INDEX);
@@ -142,19 +133,6 @@ export function CreditAmountPicker({
         ) : null}
         <RollingDigits text={price} style={PRICE_TEXT} />
       </View>
-      {offers ? (
-        <Button
-          size="lg"
-          isDisabled={disabled}
-          accessibilityLabel={t("mobile.settings.offers.buyCredits", { credits: label, price })}
-          onPress={() => onBuy(stop)}
-        >
-          {pending ? <Spinner size="sm" /> : null}
-          <Button.Label className="font-sans font-semibold">
-            {pending ? t("mobile.settings.offers.opening") : t("mobile.settings.offers.pay", { price })}
-          </Button.Label>
-        </Button>
-      ) : null}
       <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
         {t("mobile.settings.offers.balanceAfter", {
           from: format.number(balance),

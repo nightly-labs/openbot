@@ -101,7 +101,7 @@ export const messages = {
   "browser.secret.failed": "No se pudo completar la solicitud. Comprueba la conexión e inténtalo de nuevo.",
   "browser.secret.ended": "Esta solicitud de inicio de sesión terminó. Pide al agente que lo intente de nuevo.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot no usó tu inicio de sesión guardado porque el agente ejecutó un script en esta página. Para usarlo, pide al agente que recargue la página y lo intente de nuevo.",
+    "OpenBot no usó tu inicio de sesión guardado porque un agente ejecutó un script en este sitio. Para usarlo, cierra las otras pestañas de este sitio y luego pide al agente que recargue la página y lo intente de nuevo.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot no usó tu inicio de sesión guardado porque el agente eligió un campo incorrecto en la página.",
   "browser.secret.vaultSkip.loginChoice":
@@ -178,7 +178,7 @@ export const messages = {
     "La ventana de inicio de sesión está cerrada. Selecciona Listo para enviar el inicio de sesión o abre la ventana de nuevo.",
   "browser.signIn.reopen": "Abrir la ventana de inicio de sesión",
   "browser.signIn.sending": "Enviando a {server}…",
-  "browser.signIn.sent": "Sesión iniciada en {site} en {server}",
+  "browser.signIn.sent": "Inicio de sesión de {site} enviado a {server}",
   "browser.signIn.notFound":
     "OpenBot no encontró un inicio de sesión para {site}. Inicia sesión en la ventana y selecciona Listo.",
   "browser.signIn.failed": "OpenBot no pudo enviar el inicio de sesión.",

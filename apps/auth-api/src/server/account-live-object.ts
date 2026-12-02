@@ -6,6 +6,7 @@ import {
   ACCOUNT_LIVE_PRESENCE_CAP,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
+  ACCOUNT_LIVE_SIGN_IN_REQUESTS,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
   type AccountLiveTicketReply,
   type AccountLiveTicketRequest,
@@ -20,6 +21,13 @@ import { Effect, Option, Schema } from "effect";
 import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
 import { runApiEffect } from "./effect-runtime";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
+import {
+  type SessionTruthCheckInput,
+  type SessionTruthCheckResult,
+  type SessionTruthSnapshot,
+  SessionTruthStore,
+  type SessionTruthTouch,
+} from "./session-truth-store";
 import { requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
@@ -95,6 +103,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #schema: boolean;
   #ticketsInFlight = 0;
   #remote: RemoteControlPlane | null = null;
+  #truth: SessionTruthStore | null = null;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -220,6 +229,34 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       } catch {}
     }
     return sent;
+  }
+
+  signInRequests(): number {
+    let sent = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        socket.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
+        sent += 1;
+      } catch {}
+    }
+    return sent;
+  }
+
+  sessionTruthSync(snapshot: SessionTruthSnapshot): void {
+    this.#sessionTruth().sync(snapshot);
+  }
+
+  sessionTruthTouch(sessionId: string, usedAt: number): SessionTruthTouch {
+    return this.#sessionTruth().touch(sessionId, usedAt);
+  }
+
+  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult {
+    return this.#sessionTruth().check(input);
+  }
+
+  #sessionTruth(): SessionTruthStore {
+    this.#truth ??= new SessionTruthStore(this.ctx.storage);
+    return this.#truth;
   }
 
   #closeOldest(): void {
