@@ -154,6 +154,7 @@ export interface AcpFlavor {
   holdsTurnWhileAsking?: true;
   restartNoticeOnReload?: true;
   selfWakeTools?: RegExp;
+  unpromptedReplyTools?: RegExp;
   messagePerId?: true;
   resendsAnswer?: true;
   childSessionUpdates?: true;
@@ -477,6 +478,14 @@ const HERMES_MCP_SERVER_LIMIT = 16;
 
 const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
+const HERMES_AGENT_NAME = "hermes-agent";
+
+const HERMES_UNPROMPTED_REPLY_TOOLS = /^delegate_task(?::|$)/u;
+
+export function unpromptedReplyTools(flavor: AcpFlavor, agentName: string | undefined): RegExp | null {
+  return flavor.unpromptedReplyTools ?? (agentName === HERMES_AGENT_NAME ? HERMES_UNPROMPTED_REPLY_TOOLS : null);
+}
+
 export const HERMES_ACP_FLAVOR: AcpFlavor = {
   loadInsteadOfResume: { missing: (response) => response.modes == null },
   sessionNotFound: hermesSessionNotFound,
@@ -491,6 +500,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   setsConfigOnlyOnChange: true,
   resendsAnswer: true,
   subagentTools: ["delegate_task"],
+  unpromptedReplyTools: HERMES_UNPROMPTED_REPLY_TOOLS,
   turnFailure: hermesFlavorTurnFailure,
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
@@ -656,6 +666,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
     setsConfigOnlyOnChange: true,
     resendsAnswer: true,
+    unpromptedReplyTools: HERMES_UNPROMPTED_REPLY_TOOLS,
     turnFailure: (
       error,
       detail,
