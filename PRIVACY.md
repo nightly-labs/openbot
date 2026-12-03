@@ -2118,6 +2118,10 @@ as a shared team inbox.
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
   the list shows initials only.
+- **Pictures in HTML mail.** OpenBot shows HTML mail with no scripts and does not load its remote
+  pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
+  message does the device that shows it load that message's pictures from the sender's servers, over
+  HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
 - **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.

@@ -8,6 +8,7 @@ import { messages as attachment } from "./attachment";
 import { messages as billing } from "./billing";
 import { messages as browser } from "./browser";
 import { messages as channel } from "./channel";
+import { messages as chart } from "./chart";
 import { messages as chat } from "./chat";
 import { messages as composer } from "./composer";
 import { messages as computerUse } from "./computerUse";
@@ -94,6 +95,7 @@ export const en = {
   ...usage,
   ...sidebar,
   ...channel,
+  ...chart,
   ...workflow,
   ...agent,
   ...agentTemplate,

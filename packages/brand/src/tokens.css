@@ -157,6 +157,23 @@
   --openbot-chart-storage-runtimes: #c98500;
   --openbot-chart-storage-app: var(--openbot-text-dim);
 
+  --openbot-chart-1: #3987e5;
+  --openbot-chart-2: #d95926;
+  --openbot-chart-3: #199e70;
+  --openbot-chart-4: #9085e9;
+  --openbot-chart-5: #c98500;
+  --openbot-chart-6: #d55181;
+  --openbot-chart-7: #2aa3bd;
+  --openbot-chart-8: #e0524f;
+  --openbot-chart-other: var(--openbot-text-dim);
+  --openbot-chart-grid: rgba(255, 255, 255, 0.07);
+  --openbot-chart-baseline: rgba(255, 255, 255, 0.16);
+  --openbot-chart-crosshair: rgba(255, 255, 255, 0.32);
+  --openbot-chart-band-hover: rgba(255, 255, 255, 0.04);
+  --openbot-chart-area-blend: screen;
+  --openbot-chart-area-opacity: 0.28;
+  --openbot-chart-focus-fill-opacity: 0.24;
+
   --openbot-felt-plum-top: rgb(112 80 131);
   --openbot-felt-plum-bottom: rgb(74 40 92);
   --openbot-felt-raspberry-top: rgb(245 32 112);
@@ -254,12 +271,14 @@
   --openbot-font-sans: var(--openbot-font-sans-default);
   --openbot-font-mono: var(--openbot-font-mono-default);
 
+  --openbot-text-xs: 12px;
   --openbot-text-sm: 13px;
   --openbot-text-md: 14px;
   --openbot-text-lg: 15px;
   --openbot-text-xl: 16px;
   --openbot-text-2xl: 18px;
   --openbot-text-3xl: 24px;
+  --openbot-leading-xs: 16px;
   --openbot-leading-sm: 18px;
   --openbot-leading-md: 20px;
   --openbot-leading-lg: 22px;
@@ -325,6 +344,7 @@
   --openbot-icon-lg: 20px;
   --openbot-chat-entry-gap: var(--openbot-space-3);
   --openbot-chat-marker-gap: var(--openbot-space-1);
+  --openbot-chat-sender-gap: var(--openbot-space-0-5);
   --openbot-chat-marker-height: var(--openbot-control-xs);
   --openbot-chat-marker-avatar: var(--openbot-icon-md);
   --openbot-chat-marker-width: 680px;

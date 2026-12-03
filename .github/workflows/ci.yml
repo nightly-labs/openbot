@@ -34,8 +34,10 @@ jobs:
     # Electron build does not read. `api` also reads the renderer: the Worker bundles its preview
     # and web client.
     name: Detect changed areas
-    runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      CI_RUNNER: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
     permissions:
       contents: read
       actions: read
@@ -50,7 +52,8 @@ jobs:
       storybook: ${{ steps.lanes.outputs.storybook }}
       schema: ${{ steps.lanes.outputs.schema }}
       surfaces: ${{ steps.lanes.outputs.surfaces }}
-      ci_runner: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]')) && 'openbot-ci' || 'ubuntu-latest' }}
+      ci_runner: ${{ env.CI_RUNNER }}
+      overflow_runner: ${{ steps.overflow.outputs.runner || env.CI_RUNNER }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,6 +119,40 @@ jobs:
           lane surfaces '^(apps/(browser-extension|mobile|mobile-updates|site-router|status)|remote|scripts)/'
           cat "$GITHUB_OUTPUT"
 
+      - name: Choose the runner of the overflow lanes
+        id: overflow
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          BACKLOG_MIN: 8
+          GITHUB_MAX: 18
+          OVERFLOW_JOBS: 8
+        run: |
+          if [ "$CI_RUNNER" != openbot-ci ]; then
+            echo "runner=$CI_RUNNER" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          api() { curl -fsS --retry 3 --header "authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$REPOSITORY/actions/$1"; }
+          backlog=0
+          hosted=0
+          for id in $(for status in queued in_progress; do api "runs?status=$status&per_page=100"; done | jq -r --argjson self "$RUN_ID" '.workflow_runs[] | select(.id != $self) | .id' | sort -u); do
+            read -r waiting running < <(api "runs/$id/jobs?filter=latest&per_page=100" | jq -r '[
+              ([.jobs[] | select(.status == "queued" and any(.labels[]; . == "openbot-ci" or . == "openbot-ci-big"))] | length),
+              ([.jobs[] | select((.status == "queued" or .status == "in_progress") and all(.labels[]; . != "openbot-ci" and . != "openbot-ci-big" and . != "self-hosted"))] | length)
+            ] | @tsv')
+            backlog=$((backlog + waiting))
+            hosted=$((hosted + running))
+          done
+          runner=openbot-ci
+          if [ "$backlog" -ge "$BACKLOG_MIN" ] && [ $((hosted + OVERFLOW_JOBS)) -le "$GITHUB_MAX" ]; then
+            runner=ubuntu-latest
+          fi
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+          echo "Self-hosted jobs waiting: $backlog. GitHub-hosted jobs: $hosted. The overflow lanes run on $runner." | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Find jobs that already passed
         id: passed
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
@@ -129,8 +166,8 @@ jobs:
         run: |
           flags="$(jq -r '[.code, .docs, .desktop, .api, .remote, .storybook, .schema, .surfaces] | join(",")' <<<"$LANES")"
           tree="$(git rev-parse 'HEAD^2^{tree}')"
-          declare -A lane=([check]=tree [browser]=code [tests-desktop]=code [signal-e2e]=code [automation-cli-e2e]=code [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=code [surfaces]=code [mobile-share-sender-e2e]=code [mobile-ota-e2e]=code [mobile-runtime]=code [api]=code [storybook]=code)
-          declare -A shards=([check]=1 [browser]=2 [tests-desktop]=2 [signal-e2e]=3 [automation-cli-e2e]=1 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-share-sender-e2e]=1 [mobile-ota-e2e]=1 [mobile-runtime]=1 [api]=4 [storybook]=1)
+          declare -A lane=([check]=tree [browser]=code [tests-desktop]=code [signal-e2e]=code [team-api-routes-e2e]=code [reverse-actions-e2e]=code [provider-fakes-e2e]=code [surfaces]=code [mobile-runtime]=code [api]=code [storybook]=code)
+          declare -A shards=([check]=1 [browser]=2 [tests-desktop]=1 [signal-e2e]=3 [team-api-routes-e2e]=1 [reverse-actions-e2e]=3 [provider-fakes-e2e]=2 [surfaces]=1 [mobile-runtime]=1 [api]=5 [storybook]=1)
           keys='{}'
           passed='[]'
           for job in "${!lane[@]}"; do
@@ -319,20 +356,11 @@ jobs:
           key: ${{ fromJSON(needs.detect.outputs.pass_keys)['browser'] }}-${{ matrix.shard || 1 }}
 
   tests-desktop:
-    # ubuntu-latest gives 4 vCPUs, so vitest runs 3 workers and the job is
-    # CPU-bound. The suite is split across shards that run as their own
-    # runners. The split is by recorded duration rather than vitest's own file-size one - see
-    # tools/vitest/balanced-sequencer.ts for why, and run `bun run
-    # test:durations` when the two shards below stop finishing together.
-    name: Tests (desktop ${{ matrix.shard }}/2)
+    name: Tests (desktop)
     needs: detect
     if: ${{ (needs.detect.outputs.code == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'tests-desktop') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.overflow_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -343,7 +371,7 @@ jobs:
           install: ignore-scripts
 
       - name: Run desktop tests
-        run: bun run test:desktop -- --shard=${{ matrix.shard }}/2
+        run: bun run test:desktop
 
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
@@ -357,7 +385,7 @@ jobs:
     name: Signal E2E
     needs: detect
     if: ${{ (needs.detect.outputs.remote == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'signal-e2e') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.overflow_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -495,40 +523,6 @@ jobs:
         with:
           key: ${{ fromJSON(needs.detect.outputs.pass_keys)['signal-e2e'] }}-${{ matrix.shard || 1 }}
 
-  automation-cli-e2e:
-    # Runs `openbot-cli` with Node against the real Local scripts server on a loopback port, with
-    # an in-memory agent service. It needs no Electron, display or external service.
-    name: Local scripts CLI E2E
-    needs: detect
-    if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'automation-cli-e2e') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Bun
-        uses: ./.github/actions/setup-bun
-        with:
-          install: ignore-scripts
-
-      - name: Run the Local scripts CLI E2E test
-        run: bun run test:automation-cli
-
-      - name: Upload the Local scripts CLI E2E report
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: automation-cli-e2e
-          path: .openbot-build/automation-cli-e2e/
-          if-no-files-found: ignore
-
-      - name: Remember that this job passed
-        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
-        uses: ./.github/actions/ci-pass
-        with:
-          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['automation-cli-e2e'] }}-${{ matrix.shard || 1 }}
-
   team-api-routes-e2e:
     # Drives the real Team API server over HTTP on a loopback port, with the real team store and
     # direct-message store on temporary files and an in-memory agent service. It needs no Electron,
@@ -594,6 +588,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
 
+      - name: Run the Local scripts CLI E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:automation-cli
+
+      - name: Upload the Local scripts CLI E2E report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: automation-cli-e2e
+          path: .openbot-build/automation-cli-e2e/
+          if-no-files-found: ignore
+
       - name: Upload the Team API routes E2E report
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -624,7 +630,7 @@ jobs:
     name: Team API and reverse actions E2E
     needs: detect
     if: ${{ (needs.detect.outputs.desktop == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'reverse-actions-e2e') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ${{ needs.detect.outputs.overflow_runner || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1669,30 +1675,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Remember that this job passed
-        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
-        uses: ./.github/actions/ci-pass
-        with:
-          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['surfaces'] }}-${{ matrix.shard || 1 }}
-
-  mobile-share-sender-e2e:
-    # Builds the page that the iOS share extension runs and drives it in the runner's Chrome, as the
-    # extension's web view does. It needs no host, display or external service.
-    name: Share extension page E2E
-    needs: detect
-    if: ${{ (needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'mobile-share-sender-e2e') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Bun
-        uses: ./.github/actions/setup-bun
-        with:
-          install: ignore-scripts
-
       - name: Run the share extension page E2E test
+        if: ${{ !cancelled() }}
         run: bun run test:mobile-share-sender
 
       - name: Upload the share extension page E2E report
@@ -1715,35 +1699,12 @@ jobs:
           path: .openbot-build/mobile-stream-reconcile-e2e/report.json
           if-no-files-found: ignore
 
-      - name: Remember that this job passed
-        if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
-        uses: ./.github/actions/ci-pass
-        with:
-          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['mobile-share-sender-e2e'] }}-${{ matrix.shard || 1 }}
-
-  mobile-ota-e2e:
-    # Runs the update server of the mobile app on a local bucket and the real publish commands, then
-    # asks for updates as a phone does. It needs no device and no external service.
-    name: Mobile update server E2E
-    needs: detect
-    if: ${{ (needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'mobile-ota-e2e') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Bun
-        uses: ./.github/actions/setup-bun
-        with:
-          install: ignore-scripts
-
       - name: Run the mobile update server E2E test
+        if: ${{ !cancelled() }}
         run: bun run test:mobile-ota
 
-      # The release notes of an update, and the store release steps that must ignore its section.
-      # The notes test makes commits in a temporary repository.
       - name: Run the mobile OTA release notes E2E test
+        if: ${{ !cancelled() }}
         env:
           GIT_AUTHOR_NAME: ci
           GIT_AUTHOR_EMAIL: ci@example.invalid
@@ -1752,6 +1713,7 @@ jobs:
         run: bun run test:mobile-ota-notes
 
       - name: Run the mobile release announcement E2E test
+        if: ${{ !cancelled() }}
         run: bun run test:mobile-release-announcement
 
       - name: Upload the mobile update E2E reports
@@ -1769,7 +1731,7 @@ jobs:
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
         uses: ./.github/actions/ci-pass
         with:
-          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['mobile-ota-e2e'] }}-${{ matrix.shard || 1 }}
+          key: ${{ fromJSON(needs.detect.outputs.pass_keys)['surfaces'] }}-${{ matrix.shard || 1 }}
 
   mobile-runtime:
     # Says when a pull request makes a new native runtime version of the mobile app. Such a change
@@ -1779,7 +1741,7 @@ jobs:
     name: Mobile runtime version
     needs: detect
     if: ${{ (github.event_name == 'pull_request' && needs.detect.outputs.surfaces == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'mobile-runtime') }}
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -1834,12 +1796,12 @@ jobs:
     name: API
     needs: detect
     if: ${{ (needs.detect.outputs.api == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'api') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && (matrix.shard == 1 && '["openbot-ci-big"]' || '["openbot-ci"]') || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && ((matrix.shard == 1 || matrix.shard == 5) && '["openbot-ci-big"]' || '["openbot-ci"]') || '["ubuntu-latest"]') }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3, 4]' || '[0]') }}
+        shard: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '[1, 2, 3, 4, 5]' || '[0]') }}
     permissions:
       contents: read
     steps:
@@ -1930,17 +1892,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Run the billing D1 split E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
-        run: bun run test:billing-d1-split
-      - name: Upload the billing D1 split report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: billing-d1-split-report
-          path: .openbot-build/billing-d1-split/report.json
-          if-no-files-found: ignore
-          retention-days: 7
       - name: Run the host truth shadow E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
         run: bun run test:host-truth-shadow
@@ -1965,17 +1916,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Run the session truth shadow E2E test
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
-        run: bun run test:session-truth-shadow
-      - name: Upload the session truth shadow report
-        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: session-truth-shadow-report
-          path: .openbot-build/session-truth-shadow/report.json
-          if-no-files-found: ignore
-          retention-days: 7
 
       - name: Run the Live Activity send window E2E test
         if: ${{ (!cancelled() && needs.detect.outputs.desktop != 'true') && (matrix.shard == 1 || matrix.shard == 0) }}
@@ -1990,6 +1930,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Build the Worker for the shard 5 E2E tests
+        if: matrix.shard == 5 || matrix.shard == 0
+        run: bun run api:build:check
+
+      - name: Run the session truth shadow E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        run: bun run test:session-truth-shadow
+
+      - name: Upload the session truth shadow report
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: session-truth-shadow-report
+          path: .openbot-build/session-truth-shadow/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Run the billing D1 split E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        run: bun run test:billing-d1-split
+
+      - name: Upload the billing D1 split report
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: billing-d1-split-report
+          path: .openbot-build/billing-d1-split/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
         uses: ./.github/actions/ci-pass
@@ -2000,7 +1970,7 @@ jobs:
     name: Storybook build
     needs: detect
     if: ${{ (needs.detect.outputs.storybook == 'true') && !contains(fromJSON(needs.detect.outputs.passed || '[]'), 'storybook') }}
-    runs-on: ${{ fromJSON(needs.detect.outputs.ci_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.overflow_runner == 'openbot-ci' && '["openbot-ci-big"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -2029,8 +1999,8 @@ jobs:
     # fails this one.
     name: All required checks pass
     if: always()
-    needs: [detect, check, browser, tests-desktop, signal-e2e, automation-cli-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, surfaces, mobile-share-sender-e2e, mobile-ota-e2e, api, storybook]
-    runs-on: ${{ needs.detect.outputs.ci_runner || 'ubuntu-latest' }}
+    needs: [detect, check, browser, tests-desktop, signal-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, surfaces, api, storybook]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Fail on a failed or cancelled job
@@ -2055,7 +2025,7 @@ jobs:
     # `apps/auth-api`, which `api` already covers: mobile, the site router, the
     # team client and the remote stack all consume the account API, so a red
     # Surfaces is the signal that this deploy is the thing about to break them.
-    needs: [check, browser, tests-desktop, signal-e2e, automation-cli-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, api, storybook, surfaces, mobile-share-sender-e2e]
+    needs: [check, browser, tests-desktop, signal-e2e, team-api-routes-e2e, reverse-actions-e2e, provider-fakes-e2e, api, storybook, surfaces]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: cloudflare-production
