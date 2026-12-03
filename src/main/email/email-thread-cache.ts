@@ -159,7 +159,6 @@ export class EmailThreadCache {
     for (const [key, entry] of this.#entries) {
       if (entry.accountId !== accountId || !touchesRefs(entry.reads, refs)) continue;
       this.#entries.set(key, { ...entry, reads: patchedReads(entry.reads, refs, change) });
-      this.#revision += 1;
     }
   }
 
@@ -263,7 +262,7 @@ function boundedJson(threads: readonly SavedThread[], maxBytes: number): string 
   for (const { at: _at, ...thread } of threads) {
     const encoded = JSON.stringify(thread);
     const size = Buffer.byteLength(encoded);
-    if (bytes + size > maxBytes) continue;
+    if (bytes + size > maxBytes) break;
     kept.push(encoded);
     bytes += size;
   }

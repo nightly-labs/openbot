@@ -177,8 +177,9 @@ folders for a check. A sent, deleted or replaced draft is removed in the same wa
 read, send and other draft changes remove the results of the folders that they changed. A folder create, rename or delete removes all results of the account.
 
 `email-threads.bin` in the user data folder keeps the thread results, newest first, up to 24 MB,
-encrypted with the secret storage key. It is written 5 s after a change and when the app stops.
-At start, its results are stale and are checked at the first read. Remove of a mailbox drops its
+encrypted with the secret storage key. It is written 5 s after a result is added, read again or
+removed, and when the app stops. An own flag change alone does not write it: at start, its results
+are stale and are checked at the first read. Remove of a mailbox drops its
 results. Without secret storage, or when Email is off, there is no file.
 
 After a list of Inbox loads, the main process reads the newest 20 threads of that page, one at a time,
