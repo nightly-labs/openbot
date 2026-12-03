@@ -4174,15 +4174,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #turnRunsNowhere(agentId: string, turnId: string, channelLaneId?: string): boolean {
     return (
-      this.#endedTurnRunsNowhere(agentId, turnId, channelLaneId) &&
+      this.#turn.hasEnded(turnId) &&
+      this.#closedTurnRunsNowhere(agentId, turnId, channelLaneId) &&
       this.#mailbox.findDeliveriesByTurn(agentId, turnId).length === 0
     );
   }
 
-  #endedTurnRunsNowhere(agentId: string, turnId: string, channelLaneId?: string): boolean {
+  #unsavedTurnEndRunsNowhere(agentId: string, turnId: string): boolean {
+    return (
+      (this.#unsavedTurnEnds.has(turnId) || this.#turn.hasEnded(turnId)) && this.#closedTurnRunsNowhere(agentId, turnId)
+    );
+  }
+
+  #closedTurnRunsNowhere(agentId: string, turnId: string, channelLaneId?: string): boolean {
     return (
       !this.#stopping &&
-      this.#turn.hasEnded(turnId) &&
       this.#turn.turnStartedAt(turnId) === null &&
       !this.#turn.isCompleting(turnId) &&
       this.#mailbox.startingDeliveriesForAgent(agentId, channelLaneId).length === 0 &&
@@ -4194,7 +4200,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const queued = this.#mailbox.laneQueuedIds(agentId, null).join("\n");
     const turnIds = this.#mailbox
       .laneRunningTurnIds(agentId, null)
-      .filter((turnId) => this.#unsavedTurnEnds.get(turnId) !== queued && this.#endedTurnRunsNowhere(agentId, turnId));
+      .filter(
+        (turnId) => this.#unsavedTurnEnds.get(turnId) !== queued && this.#unsavedTurnEndRunsNowhere(agentId, turnId),
+      );
     if (turnIds.length === 0) return null;
     return Effect.forEach(turnIds, (turnId) => this.#settleUnsavedTurnEnd(agentId, turnId, queued), { discard: true });
   }
@@ -4206,7 +4214,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     queued: string,
   ) {
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
-    if (deliveries.length === 0 || !this.#endedTurnRunsNowhere(agentId, turnId)) return;
+    if (deliveries.length === 0 || !this.#unsavedTurnEndRunsNowhere(agentId, turnId)) return;
     const firstDelivery = deliveries[0]?.delivery.id;
     const threadId =
       this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId ??
