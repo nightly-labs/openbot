@@ -236,7 +236,7 @@ export function SidebarAgentIndicator(props: { state: () => SidebarAgentState | 
               <X aria-hidden="true" />
             </Show>
             <Show when={current().kind === "responded"}>
-              <svg viewBox="0 0 12 12">
+              <svg class="ui-glyph-16" viewBox="0 0 12 12">
                 <title>{t("sidebar.state.responded")}</title>
                 <path d="m3 6.2 1.8 1.8L9 3.8" />
               </svg>

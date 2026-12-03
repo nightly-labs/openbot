@@ -43,6 +43,7 @@ interface Report {
     textProviderEnvKey: (boolean | null)[];
     customProviderKey: (boolean | null)[];
     textCustomProviderKey: (boolean | null)[];
+    compatibleCustomProviderKey: (boolean | null)[];
     envKeyWithoutCatalog: (boolean | null)[];
     userConfigKey: (boolean | null)[];
     otherProviderKey: (boolean | null)[];
@@ -71,6 +72,7 @@ function seedOpenCodeCatalog() {
   const body = {
     opencode: { env: ["OPENCODE_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
     openai: { env: ["OPENAI_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
+    openrouter: { env: ["OPENROUTER_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
     anthropic: { env: ["ANTHROPIC_API_KEY"], models: models("chat") },
     deepseek: { env: ["DEEPSEEK_API_KEY"], models: models("chat") },
   };
@@ -201,6 +203,25 @@ try {
     textCustomProviderKey,
     [false, false],
     "A custom provider with a key but no catalog image models does not keep the tools (#17402).",
+  );
+
+  endpoints = [
+    {
+      id: "openrouter",
+      name: "OpenRouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "endpoint-key",
+      models: [{ id: "openai/gpt-5", name: "GPT" }],
+      headers: [],
+    },
+  ];
+  const compatibleCustomProviderKey = await mediaToolsOfNewProcess().finally(() => {
+    endpoints = [];
+  });
+  assert.deepEqual(
+    compatibleCustomProviderKey,
+    [false, false],
+    "A saved OpenAI-compatible custom provider with a catalog provider id does not keep the tools: OpenCode sends its id as text in each image request (#20699).",
   );
 
   const withoutCatalog = new DatabaseSync(join(openCodeData, "opencode.db"));
@@ -355,6 +376,7 @@ try {
     textProviderEnvKey,
     customProviderKey,
     textCustomProviderKey,
+    compatibleCustomProviderKey,
     envKeyWithoutCatalog,
     userConfigKey,
     otherProviderKey,

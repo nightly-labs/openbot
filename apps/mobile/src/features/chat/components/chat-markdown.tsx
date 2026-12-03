@@ -344,7 +344,7 @@ function FileBadge({ name, color, soft }: { name: string; color: string; soft: s
           {badge}
         </Text>
       ) : (
-        <FileText size={11} color={color} strokeWidth={2} />
+        <FileText size={11} color={color} />
       )}
     </View>
   );
@@ -453,7 +453,6 @@ function SkillMention({ name, app, presentation }: { name: string; app: boolean;
       <Mark
         color={presentation.style.color === undefined ? undefined : String(presentation.style.color)}
         size={chip.mark - 2 * presentation.fontScale}
-        strokeWidth={2}
       />
       <Text style={chip.label}>{name}</Text>
     </View>
@@ -468,7 +467,6 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
       <Globe
         color={presentation.style.color === undefined ? undefined : String(presentation.style.color)}
         size={chip.mark - 2 * presentation.fontScale}
-        strokeWidth={2}
       />
       <Text style={chip.label}>{name}</Text>
     </>

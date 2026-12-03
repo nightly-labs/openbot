@@ -30,7 +30,7 @@ import {
 } from "./billing-errors";
 import type { CreditPurchase } from "./billing-purchase";
 import { paymentReversal } from "./billing-sales";
-import { checkoutTax } from "./billing-tax";
+import type { CheckoutTax } from "./billing-tax";
 import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
@@ -79,7 +79,7 @@ export interface CreditServiceOptions {
   billing: D1Database;
   stripe: StripeClient;
   secretKey: string;
-  countryRequired: boolean;
+  checkoutTax: (customerId: string) => Effect.Effect<CheckoutTax | null, Failure>;
   now: () => number;
   ensureCustomer: (user: { id: string; email: string }) => Effect.Effect<string, Failure>;
   analytics?: AccountAnalytics;
@@ -219,7 +219,7 @@ export class CreditService {
   readonly #billing: D1Database;
   readonly #stripe: StripeClient;
   readonly #secretKey: string;
-  readonly #countryRequired: boolean;
+  readonly #checkoutTax: CreditServiceOptions["checkoutTax"];
   readonly #now: () => number;
   readonly #ensureCustomer: CreditServiceOptions["ensureCustomer"];
   readonly #analytics: AccountAnalytics;
@@ -231,7 +231,7 @@ export class CreditService {
     this.#billing = options.billing;
     this.#stripe = options.stripe;
     this.#secretKey = options.secretKey;
-    this.#countryRequired = options.countryRequired;
+    this.#checkoutTax = options.checkoutTax;
     this.#now = options.now;
     this.#ensureCustomer = options.ensureCustomer;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
@@ -350,7 +350,7 @@ export class CreditService {
     const price = (yield* this.#prices()).get(creditLookupKey(stop));
     if (!price || !priceHasCurrency(price, request.currency)) return yield* unavailable();
     const customerId = yield* this.#ensureCustomer(user);
-    const tax = yield* checkoutTax(this.#stripe, customerId, this.#countryRequired);
+    const tax = yield* this.#checkoutTax(customerId);
     const url = returnUrl(input.origin, input.target);
     const now = this.#now();
     const metadata: Record<string, string> = {
