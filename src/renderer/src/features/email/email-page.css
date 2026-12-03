@@ -35,4 +35,18 @@
     :is(button, input, a) {
     -webkit-app-region: no-drag;
   }
+
+  .app-frame-edge.app-frame-email-window[data-window-page-kind="titled"]
+    > .window-page
+    > .email-window-page
+    .email-head {
+    margin-inline-start: 0;
+  }
+}
+
+.app-frame-email-window .email-page::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1;
+  -webkit-app-region: drag;
 }

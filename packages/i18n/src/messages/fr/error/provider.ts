@@ -279,6 +279,8 @@ export const messages = {
     "OpenCode Go a refusé la requête. Une nouvelle clé d'API ne corrige pas ce problème. Votre forfait OpenCode Go n'est peut-être pas actif, ou OpenCode Go bloque peut-être votre réseau : certains services bloquent les VPN, les proxys ou certains pays. Vérifiez que votre forfait est actif dans OpenCode Console ou désactivez le VPN, puis réessayez. Vous pouvez aussi choisir un autre modèle.",
   "error.provider.opencodeServiceFailure":
     "OpenCode n’a pas pu terminer ce tour, car son service local a échoué. Réessayez. Si l’erreur continue, reconnectez OpenCode dans les réglages.",
+  "error.provider.opencodeEventTooLarge":
+    "OpenCode s’est arrêté, car un agent a ouvert un fichier trop volumineux pour lui. Cela a arrêté le travail de tous les agents OpenCode en même temps. Renvoyez votre message. Demandez à vos agents de ne pas ouvrir de fichiers de plus de 7 Mo environ.",
   "error.provider.opencodeStillStarting": "OpenCode n’a pas fini de se charger à temps. OpenBot va réessayer.",
   "error.provider.opencodeRateLimited":
     "Le fournisseur du modèle a refusé la requête à cause de sa limite de débit. Attendez quelques minutes ou choisissez un autre modèle, puis réessayez.\n{detail}",
@@ -593,6 +595,7 @@ export const messages = {
     "Cet agent personnalisé n’est pas enregistré. Actualisez la liste et réessayez.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. « Espace de travail seul » bloque cette action. Essayez « Accès complet ».",
+  "error.provider.customAgentModelsNotListed": "{agent} n’a pas listé ses modèles. {reason}",
   "error.provider.customAgentTooMany": "Vous pouvez enregistrer au plus {count} agents personnalisés.",
   "error.provider.customAgentEnvValueMissing": "Saisissez une valeur pour {name}.",
   "error.provider.off": "{provider} est désactivé dans OpenBot. Activez-le d’abord dans les réglages des fournisseurs.",

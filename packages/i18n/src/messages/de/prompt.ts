@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Überspringen",
   "prompt.question.chooseAll": "Wähle alles Zutreffende.",
   "prompt.question.somethingElse": "Etwas anderes",
+  "prompt.question.typeAnswer": "Gib deine Antwort ein",
   "prompt.question.emptyTitle": "Keine offenen Fragen.",
   "prompt.question.emptyBody": "Der Agent fährt fort, wenn er eine weitere Entscheidung benötigt.",
   "prompt.approval.answerFailed": "Diese Genehmigungsanfrage konnte nicht beantwortet werden. Versuche es erneut.",

@@ -100,7 +100,7 @@ import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
-import type { MailboxStore } from "../mailbox-store";
+import type { MailboxStore, TeammateRequestSender } from "../mailbox-store";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
@@ -470,6 +470,7 @@ export interface OpenBotToolRouterHooks {
   createAgent(
     input: CreateAgentInput,
     configure?: (agent: AgentSummary) => Effect.Effect<AgentSummary, ToolOperationFailed>,
+    request?: TeammateRequestSender,
   ): Effect.Effect<AgentSummary, ToolOperationFailed>;
   updateAgent(input: UpdateAgentInput, initiatingAgentId: string): Effect.Effect<AgentSummary, ToolOperationFailed>;
   ensureAgentDeletable(agentId: string): Effect.Effect<void, ToolOperationFailed>;
@@ -3481,6 +3482,17 @@ export class OpenBotToolRouter {
       : [];
   }
 
+  #turnRequestContext(agentId: string, turnId: string) {
+    const turnDeliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    const messagingReturn = turnDeliveries
+      .map(({ delivery }) => this.#mailbox.messagingOrigin(delivery.id))
+      .find((origin) => origin !== null);
+    const senderTaskId = turnDeliveries
+      .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
+      .find((taskId) => taskId !== null);
+    return { turnDeliveries, messagingReturn, senderTaskId };
+  }
+
   #memberRequesters(agentId: string, turnId: string): string[] {
     const ids = new Set<string>();
     for (const { delivery } of this.#mailbox.findDeliveriesByTurn(agentId, turnId)) {
@@ -3672,6 +3684,13 @@ export class OpenBotToolRouter {
         ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
         ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
       };
+      const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId);
+      const request: TeammateRequestSender = {
+        agentId: senderAgentId,
+        requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
+        ...(messagingReturn ? { messagingReturn } : {}),
+        ...(senderTaskId ? { senderTaskId } : {}),
+      };
       const create = (assign?: (agentId: string) => Effect.Effect<SidebarLayoutSnapshot, StoredStateFailure>) =>
         this.#hooks.createAgent(
           {
@@ -3728,12 +3747,16 @@ export class OpenBotToolRouter {
                 })
                 .pipe(toToolOperationFailed);
             }).pipe(Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause })))),
+          request,
         );
       const sidebar = this.#sidebarLayout;
       const created =
         sidebar && sectionId !== null
           ? yield* sidebar.withProfileAssignment(sectionId, create).pipe(toToolOperationFailed)
           : yield* create().pipe(toToolOperationFailed);
+      const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
+      this.#mailboxSync.syncMailboxMessages(snapshot);
+      this.#conversation.emitConversation(snapshot);
       return {
         success: true,
         contentItems: [
@@ -3820,11 +3843,16 @@ export class OpenBotToolRouter {
       );
       requireRunnableChange(target, runtime, this.#hooks.providerStatuses());
       const ownProvider = runtime.provider ?? target.provider;
-      const after: AgentModelChoice = {
-        provider: ownProvider,
-        model: runtime.model ?? target.model,
-        providerAccountId: accountFor(ownProvider),
-      };
+      const queued =
+        runtime.provider === undefined &&
+        runtime.model === undefined &&
+        runtime.reasoningEffort === undefined &&
+        providerAccountId === undefined
+          ? target.pendingRuntime
+          : undefined;
+      const after: AgentModelChoice = queued
+        ? { provider: queued.provider, model: queued.model, providerAccountId: queued.providerAccountId }
+        : { provider: ownProvider, model: runtime.model ?? target.model, providerAccountId: accountFor(ownProvider) };
       const current: AgentModelChoice = {
         provider: target.provider,
         model: target.model,
@@ -4021,13 +4049,7 @@ export class OpenBotToolRouter {
         throw new Error("expectsReply must be a boolean.");
       }
 
-      const turnDeliveries = this.#mailbox.findDeliveriesByTurn(senderAgentId, params.turnId);
-      const messagingReturn = turnDeliveries
-        .map(({ delivery }) => this.#mailbox.messagingOrigin(delivery.id))
-        .find((origin) => origin !== null);
-      const senderTaskId = turnDeliveries
-        .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
-        .find((taskId) => taskId !== null);
+      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId);
       const replyReference =
         replyToMessageId
           ?.trim()

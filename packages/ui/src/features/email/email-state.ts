@@ -1,9 +1,11 @@
 import {
   type DraftAttachment,
+  EMAIL_FOLDER_NAME_WILDCARDS,
   type EmailAccount,
   type EmailFolder,
   type EmailTag,
   emailDraftsFolder,
+  emailFolderNameAllowed,
 } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -19,6 +21,7 @@ import {
   type EmailModel,
   type EmailPlace,
   filterMatches,
+  folderDelimiter,
   folderLabel,
   folderTree,
   freeTagHue,
@@ -340,6 +343,14 @@ export function createEmailView(
         entry.path !== except &&
         sameName(entry.name, name),
     );
+  const nameRefused = (accountId: string, name: string) => {
+    const delimiter = folderDelimiter(overview(), accountId);
+    if (emailFolderNameAllowed(name, delimiter)) return false;
+    warnTaken(
+      t("email.folders.badName", { characters: [...EMAIL_FOLDER_NAME_WILDCARDS, delimiter].filter(Boolean).join(" ") }),
+    );
+    return true;
+  };
   const commitNaming = (raw: string) => {
     const naming = state.naming;
     const name = raw.trim();
@@ -354,6 +365,7 @@ export function createEmailView(
         cancelNaming();
         return true;
       }
+      if (nameRefused(naming.accountId, name)) return false;
       if (siblingTaken(naming.accountId, current?.parentPath ?? null, name, naming.path)) {
         warnTaken(t("email.folders.taken", { name }));
         return false;
@@ -362,6 +374,7 @@ export function createEmailView(
       model.renameFolder(naming.accountId, naming.path, name);
       return true;
     }
+    if (nameRefused(naming.accountId, name)) return false;
     if (siblingTaken(naming.accountId, naming.parentPath, name)) {
       warnTaken(t("email.folders.taken", { name }));
       return false;

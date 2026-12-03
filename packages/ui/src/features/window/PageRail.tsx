@@ -2,6 +2,7 @@ import { AppLogo, type AppLogoVariant, ProviderLogo } from "@openbot/brand";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { usagePaceRemainingPercent, usageTone } from "@openbot/team-client/plan-limits";
 import {
+  AppWindow,
   Bot,
   BriefcaseBusiness,
   Button,
@@ -544,6 +545,7 @@ export interface PageRailProps {
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
   onEmail?: ((button: HTMLElement) => void) | undefined;
+  onEmailWindow?: (() => void) | undefined;
   onMarketplace?: (() => void) | undefined;
   onCredits?: (() => void) | undefined;
   creditBalance?: number | undefined;
@@ -797,7 +799,14 @@ export function PageRail(props: PageRailProps) {
     }
     const onEmail = props.onEmail;
     if (onEmail) {
-      list.push({ id: "email", label: t("app.rail.email"), icon: Mail, open: onEmail });
+      const onEmailWindow = props.onEmailWindow;
+      list.push({
+        id: "email",
+        label: t("app.rail.email"),
+        icon: Mail,
+        open: onEmail,
+        menu: onEmailWindow && [{ label: t("email.page.openWindow"), icon: AppWindow, open: () => onEmailWindow() }],
+      });
     }
     return list;
   });

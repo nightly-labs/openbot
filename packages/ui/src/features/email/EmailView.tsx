@@ -1,4 +1,4 @@
-import { CircleAlert, IconButton, Mail, Search, Spinner } from "@openbot/ui";
+import { AppWindow, CircleAlert, IconButton, Mail, Search, Spinner } from "@openbot/ui";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import { createSignal, onSettled, Show } from "solid-js";
@@ -24,15 +24,37 @@ const SIDE_WIDTH = { start: 204, min: 168, max: 320 };
 const LIST_WIDTH = { start: 380, min: 280, max: 640 };
 const READING_MIN_WIDTH = 400;
 
-function PageHead(props: { title: string }) {
+type OpenWindow = (() => void) | undefined;
+
+function OpenWindowButton(props: { onOpen: OpenWindow }) {
+  const { t } = useText();
+  return (
+    <Show when={props.onOpen}>
+      {(open) => (
+        <IconButton
+          class="email-open-window"
+          variant="ghost"
+          label={t("email.page.openWindow")}
+          tooltip={t("email.page.openWindow")}
+          onClick={() => open()()}
+        >
+          <AppWindow aria-hidden="true" />
+        </IconButton>
+      )}
+    </Show>
+  );
+}
+
+function PageHead(props: { title: string; onOpenWindow: OpenWindow }) {
   return (
     <div class="email-head">
       <h2 class="email-title">{props.title}</h2>
+      <OpenWindowButton onOpen={props.onOpenWindow} />
     </div>
   );
 }
 
-function MailHeader(props: { view: EmailViewState }) {
+function MailHeader(props: { view: EmailViewState; onOpenWindow: OpenWindow }) {
   const { t } = useText();
   const view = props.view;
   return (
@@ -60,6 +82,7 @@ function MailHeader(props: { view: EmailViewState }) {
         <ListFilterMenu view={view} />
       </div>
       <Show when={view.selected()}>{(item) => <ThreadTools view={view} item={item()} />}</Show>
+      <OpenWindowButton onOpen={props.onOpenWindow} />
     </div>
   );
 }
@@ -201,6 +224,7 @@ export function EmailView(props: {
   voice?: EmailVoice | undefined;
   sendShortcut?: SendShortcut | undefined;
   senderPictures?: SenderPictures | undefined;
+  onOpenWindow?: OpenWindow;
 }) {
   const { t } = useText();
   const view = createEmailView(props.model, props.voice, () => props.sendShortcut ?? "enter");
@@ -230,7 +254,7 @@ export function EmailView(props: {
           when={loaded()}
           fallback={
             <>
-              <PageHead title={t("email.page.title")} />
+              <PageHead title={t("email.page.title")} onOpenWindow={props.onOpenWindow} />
               <LoadState failed={view.data.failed} />
             </>
           }
@@ -239,12 +263,12 @@ export function EmailView(props: {
             when={connected()}
             fallback={
               <>
-                <PageHead title={t("email.page.title")} />
+                <PageHead title={t("email.page.title")} onOpenWindow={props.onOpenWindow} />
                 <NoAccount view={view} />
               </>
             }
           >
-            <MailHeader view={view} />
+            <MailHeader view={view} onOpenWindow={props.onOpenWindow} />
             <EmailSide
               view={view}
               width={sideWidth()}

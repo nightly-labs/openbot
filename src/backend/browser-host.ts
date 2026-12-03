@@ -114,6 +114,7 @@ import {
   logUrlHost,
   normalizeBrowserUrl,
   preferredBrowserLanguageCodes,
+  withoutFragment,
 } from "./browser-policy";
 import {
   type BrowserProxyRelay,
@@ -5360,9 +5361,4 @@ function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): 
     const candidate = join(root, suffix === 1 ? name : `${stem} (${suffix})${extension}`);
     if (!reserved.has(candidate) && !existsSync(candidate)) return candidate;
   }
-}
-
-function withoutFragment(url: string): string {
-  const fragment = url.indexOf("#");
-  return fragment === -1 ? url : url.slice(0, fragment);
 }

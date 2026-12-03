@@ -81,7 +81,7 @@ type NotifyLevel = (
 
 export interface RendererForwarderDependencies {
   getMainWindow: () => BrowserWindow | null;
-  getChatWindows: () => BrowserWindow[];
+  getSecondaryWindows: () => BrowserWindow[];
   chatWindowTarget: (window: BrowserWindow) => ChatWindowTarget | null;
   getAgentService: () => Pick<AgentService, "listAgents" | "listHiddenAgents"> | null;
   getHostService: () => HostService | null;
@@ -112,7 +112,7 @@ const CHANNEL_READ_GAP_MS = 250;
 
 export function createRendererForwarders({
   getMainWindow,
-  getChatWindows,
+  getSecondaryWindows,
   chatWindowTarget,
   getAgentService,
   getHostService,
@@ -128,17 +128,18 @@ export function createRendererForwarders({
   function appWindows(): BrowserWindow[] {
     const window = getMainWindow();
     if (!window || window.isDestroyed()) return [];
-    return [window, ...getChatWindows()];
+    return [window, ...getSecondaryWindows()];
   }
 
   function appFocused(window: BrowserWindow): boolean {
-    return window.isFocused() || getChatWindows().some((chatWindow) => chatWindow.isFocused());
+    return window.isFocused() || getSecondaryWindows().some((secondary) => secondary.isFocused());
   }
 
   function windowShowsConversation(window: BrowserWindow, serverId: string, agentId: string | null): boolean {
     if (agentId === null) return true;
     const chat = chatWindowTarget(window);
-    return chat === null || (chat.serverId === serverId && chat.agentId === agentId);
+    if (chat === null) return window === getMainWindow();
+    return chat.serverId === serverId && chat.agentId === agentId;
   }
 
   function forwardAgentEvent(serverId: string, event: AgentEvent, bufferedLive = false): void {

@@ -290,6 +290,8 @@ export const messages = {
   "billing.details.vatId": "Номер НДС ЕС (необязательно)",
   "billing.details.vatIdInvalid": "Это не номер НДС выбранной страны.",
   "billing.details.companyName": "Название компании",
+  "billing.details.vatIdAdd": "Добавить номер НДС",
+  "billing.details.companyTitle": "Данные компании",
   "billing.details.addressLine1": "Адрес",
   "billing.details.addressLine2": "Адрес, строка 2 (необязательно)",
   "billing.details.postalCode": "Почтовый индекс",

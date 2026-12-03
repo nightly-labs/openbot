@@ -81,6 +81,7 @@ export interface DynamicIslandQuestionItem {
   detail?: string;
   isSecret: boolean;
   options: Array<{ label: string; description: string }> | null;
+  multiSelect?: boolean;
 }
 
 export interface DynamicIslandPromptItem {
@@ -388,6 +389,7 @@ function isQuestionItem(value: unknown): value is DynamicIslandQuestionItem {
     isShortString(value.question, INPUT_LIMITS.promptQuestion) &&
     (value.detail === undefined || isShortString(value.detail, INPUT_LIMITS.promptQuestion)) &&
     isBoolean(value.isSecret) &&
+    (value.multiSelect === undefined || isBoolean(value.multiSelect)) &&
     (value.options === null ||
       (Array.isArray(value.options) &&
         value.options.length <= INPUT_LIMITS.promptOptions &&
@@ -434,12 +436,18 @@ function isDynamicIslandAnswers(value: unknown): value is Record<string, string[
   if (entries.length === 0 || entries.length > INPUT_LIMITS.promptQuestions) return false;
   let totalLength = 0;
   for (const [questionId, answers] of entries) {
-    if (!isShortString(questionId, INPUT_LIMITS.identifier) || !Array.isArray(answers) || answers.length !== 1) {
+    if (
+      !isShortString(questionId, INPUT_LIMITS.identifier) ||
+      !Array.isArray(answers) ||
+      answers.length === 0 ||
+      answers.length > INPUT_LIMITS.promptAnswersPerQuestion
+    ) {
       return false;
     }
-    const [answer] = answers;
-    if (!isShortString(answer, INPUT_LIMITS.directMessageText)) return false;
-    totalLength += answer.length;
+    for (const answer of answers) {
+      if (!isShortString(answer, INPUT_LIMITS.directMessageText)) return false;
+      totalLength += answer.length;
+    }
   }
   return totalLength <= INPUT_LIMITS.promptAnswersTotalText;
 }

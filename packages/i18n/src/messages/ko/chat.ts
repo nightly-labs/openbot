@@ -364,6 +364,9 @@ export const messages = {
   "chat.message.attachment": "첨부 파일",
   "chat.message.showFull": "전체 메시지 보기",
   "chat.message.showLess": "간단히 보기",
+  "chat.message.stoppedBeforeText": "에이전트가 답변을 쓰기 전에 멈췄어요. 계속하려면 메시지를 보내세요.",
+  "chat.message.failedBeforeText":
+    "에이전트가 텍스트를 쓰기 전에 답변이 실패했어요. 다시 시도하려면 메시지를 보내세요.",
   "chat.actions.userLabel": "사용자 메시지 작업",
   "chat.actions.label": "{name} 메시지 작업",
   "chat.actions.addReaction": "반응 추가",
@@ -374,6 +377,8 @@ export const messages = {
   "chat.actions.reply": "{name}의 메시지에 답장",
   "chat.actions.branch": "새 스레드로 분기",
   "chat.actions.readAloud": "소리 내어 읽기",
+  "chat.actions.readAloudVoiceMissing": "답장을 소리 내어 들으려면 설정 > 음성에서 음성을 설정하세요.",
+  "chat.actions.readAloudSetUp": "음성 설정",
   "chat.actions.stopReading": "읽기 중지",
   "chat.actions.more": "추가 작업",
   "chat.menu.reply": "답장",

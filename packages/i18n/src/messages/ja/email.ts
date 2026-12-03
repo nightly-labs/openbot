@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "メール",
+  "email.page.openWindow": "新しいウインドウで開く",
   "email.page.loadFailed": "メールを読み込めませんでした。",
   "email.page.failed": "変更を保存できませんでした。",
   "email.side.label": "メールボックス",
@@ -106,6 +107,7 @@ export const messages = {
   "email.folders.name": "フォルダー名",
   "email.folders.children": "{name} 内のフォルダー",
   "email.folders.taken": "{name} という名前のフォルダーはすでにあります",
+  "email.folders.badName": "フォルダー名に {characters} は使えません",
 
   "email.tags.title": "タグ",
   "email.tags.new": "新しいタグ",
@@ -187,6 +189,7 @@ export const messages = {
   "email.compose.saved": "下書きを保存しました",
   "email.compose.saveFailed": "下書きを保存できませんでした",
   "email.compose.failed": "メールを送信できませんでした。",
+  "email.compose.tooManyRecipients": "宛先と CC のアドレスは合わせて {limit} 件以下にしてください。",
   "email.template.menu": "テンプレート",
   "email.template.trigger": "テンプレート: {template}。署名: {signature}",
   "email.template.none": "テンプレートなし",

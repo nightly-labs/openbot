@@ -13,10 +13,12 @@ import {
   encodeVoiceServerWav,
   OPENAI_VOICES,
   shortVoiceServerModel,
+  transcriptWithoutPromptEcho,
   VOICE_SERVER_VOICE_PATHS,
   voiceServerHost,
   voiceServerModelLists,
   voiceServerVoiceNames,
+  voiceTranscriptionPrompt,
 } from "@openbot/contracts/voice-server";
 import { sourceText } from "@openbot/i18n/source";
 import { fetch } from "expo/fetch";
@@ -291,6 +293,8 @@ export async function transcribeWithVoiceServer(
     form.append("model", model);
     form.append("response_format", "json");
     if (language) form.append("language", language);
+    const prompt = voiceTranscriptionPrompt(model, language);
+    if (prompt) form.append("prompt", prompt);
     return readJson(
       target,
       await exchange(
@@ -311,7 +315,7 @@ export async function transcribeWithVoiceServer(
       ),
       (value) => {
         if (!isDynamicRecord(value) || !isString(value.text)) throw invalidAnswer(target);
-        return value.text.trim();
+        return transcriptWithoutPromptEcho(value.text.trim(), prompt);
       },
     );
   } finally {

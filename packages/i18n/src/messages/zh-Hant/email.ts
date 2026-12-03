@@ -4,6 +4,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "郵件",
+  "email.page.openWindow": "在新視窗中開啟",
   "email.page.loadFailed": "無法載入郵件。",
   "email.page.failed": "無法儲存更改。",
   "email.side.label": "電子郵件",
@@ -107,6 +108,7 @@ export const messages = {
   "email.folders.name": "資料夾名稱",
   "email.folders.children": "{name} 中的資料夾",
   "email.folders.taken": "這裡已有名為 {name} 的資料夾",
+  "email.folders.badName": "資料夾名稱不能包含 {characters}",
 
   "email.tags.title": "標籤",
   "email.tags.new": "新建標籤",
@@ -188,6 +190,7 @@ export const messages = {
   "email.compose.saved": "草稿已儲存",
   "email.compose.saveFailed": "草稿未儲存",
   "email.compose.failed": "無法傳送郵件。",
+  "email.compose.tooManyRecipients": "收件人和抄送中最多使用 {limit} 個地址。",
   "email.template.menu": "範本",
   "email.template.trigger": "範本：{template}。簽名：{signature}",
   "email.template.none": "不使用範本",

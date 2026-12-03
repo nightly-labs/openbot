@@ -1,5 +1,9 @@
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { encodeVoiceServerWav } from "@openbot/contracts/voice-server";
+import {
+  encodeVoiceServerWav,
+  transcriptWithoutPromptEcho,
+  voiceTranscriptionPrompt,
+} from "@openbot/contracts/voice-server";
 import { fetch } from "expo/fetch";
 import * as Crypto from "expo-crypto";
 import { File, Paths } from "expo-file-system";
@@ -84,6 +88,8 @@ export async function transcribeWithGroq(
     form.append("model", GROQ_TRANSCRIPTION_MODEL);
     form.append("response_format", "json");
     if (language) form.append("language", language);
+    const prompt = voiceTranscriptionPrompt(GROQ_TRANSCRIPTION_MODEL, language);
+    if (prompt) form.append("prompt", prompt);
     const response = await request(
       "audio/transcriptions",
       key,
@@ -91,7 +97,7 @@ export async function transcribeWithGroq(
       TRANSCRIPTION_TIMEOUT_MS,
       signal,
     );
-    return textOf(await response.text());
+    return transcriptWithoutPromptEcho(textOf(await response.text()), prompt);
   } finally {
     try {
       if (file.exists) file.delete();

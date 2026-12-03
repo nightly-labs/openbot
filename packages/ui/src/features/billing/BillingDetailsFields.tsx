@@ -8,7 +8,7 @@ import {
   parseBillingBusiness,
   vatIdPrefix,
 } from "@openbot/contracts/billing-details";
-import { Field, Input, Label, SearchSelect } from "@openbot/ui";
+import { Building, Button, ConfirmDialog, Field, Input, Label, Pencil, SearchSelect } from "@openbot/ui";
 import { createMemo, createSignal, createUniqueId, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 
@@ -48,6 +48,10 @@ export function billingDetailsDraft(details: BillingDetails | null): BillingDeta
 
 function hasVatId(draft: BillingDetailsDraft): boolean {
   return draft.country !== null && isEuVatCountry(draft.country) && draft.vatId.trim() !== "";
+}
+
+function businessComplete(draft: BillingDetailsDraft): boolean {
+  return parseBillingBusiness(draft.companyName, draft.address) !== null;
 }
 
 export function billingDetailsRequest(draft: BillingDetailsDraft): BillingDetailsRequest | null {
@@ -108,20 +112,23 @@ export function BillingDetailsFields(props: {
     const collator = new Intl.Collator(locale());
     return [...BILLING_COUNTRIES].sort((a, b) => collator.compare(countryName(a), countryName(b)));
   });
-  const [vatIdLeft, setVatIdLeft] = createSignal(false);
+  const companyLabel = `billing-details-company-${createUniqueId()}`;
+  const companyValue = `${companyLabel}-value`;
+  const companyErrorId = `${companyLabel}-error`;
+  const [companyOpen, setCompanyOpen] = createSignal(false);
+  const companyError = () => {
+    if (!hasVatId(props.value) || billingDetailsRequest(props.value)) return undefined;
+    return t(billingDetailsProblem(props.value));
+  };
+  const companyDescribedBy = () => (companyError() ? companyErrorId : undefined);
   const euCountry = () => {
     const country = props.value.country;
     return country !== null && isEuVatCountry(country) ? country : null;
   };
-  const vatIdError = () => {
-    const country = euCountry();
-    if (!country || !vatIdLeft() || props.value.vatId.trim() === "") return undefined;
-    return normalizeVatId(country, props.value.vatId) ? undefined : t("billing.details.vatIdInvalid");
-  };
 
   return (
     <div ref={root} class="billing-details-fields">
-      <div class="ui-field">
+      <div class="ui-field billing-details-wide">
         <Label id={countryLabel}>{t("billing.details.country")}</Label>
         <SearchSelect<string>
           options={countries()}
@@ -143,26 +150,128 @@ export function BillingDetailsFields(props: {
       </div>
       <Show when={euCountry()}>
         {(country) => (
-          <Field label={t("billing.details.vatId")} error={vatIdError()}>
-            <Input
-              value={props.value.vatId}
-              placeholder={vatIdPrefix(country())}
-              autocomplete="off"
-              spellcheck={false}
-              disabled={props.disabled}
-              onValueChange={(vatId) => {
-                setVatIdLeft(false);
-                props.onChange({ ...props.value, vatId });
-              }}
-              onBlur={() => setVatIdLeft(true)}
-            />
-          </Field>
+          <>
+            <div class="ui-field billing-details-wide" data-invalid={companyError() ? "" : undefined}>
+              <Label id={companyLabel}>{t("billing.details.vatId")}</Label>
+              <Button
+                variant="outline"
+                fullWidth
+                class="billing-company-trigger"
+                aria-labelledby={`${companyLabel} ${companyValue}`}
+                aria-describedby={companyDescribedBy()}
+                disabled={props.disabled}
+                onClick={() => setCompanyOpen(true)}
+              >
+                <CompanySummary id={companyValue} value={props.value} />
+                <Pencil aria-hidden="true" />
+              </Button>
+              <Show when={companyError()}>
+                {(message) => (
+                  <div id={companyErrorId} class="ui-field-error" role="alert">
+                    {message()}
+                  </div>
+                )}
+              </Show>
+            </div>
+            <Show when={companyOpen()}>
+              <CompanyDialog
+                country={country()}
+                value={props.value}
+                onSave={props.onChange}
+                onClose={() => setCompanyOpen(false)}
+              />
+            </Show>
+          </>
         )}
       </Show>
-      <Show when={hasVatId(props.value)}>
-        <BusinessFields value={props.value} onChange={props.onChange} disabled={props.disabled} />
-      </Show>
     </div>
+  );
+}
+
+function CompanySummary(props: { id: string; value: BillingDetailsDraft }) {
+  const { t } = useText();
+  return (
+    <span id={props.id} class="billing-company-summary" data-empty={hasVatId(props.value) ? undefined : ""}>
+      <Show when={hasVatId(props.value)} fallback={t("billing.details.vatIdAdd")}>
+        <span>{props.value.vatId.trim()}</span>
+        <Show when={businessComplete(props.value)}>
+          <span class="billing-company-name">{props.value.companyName?.trim()}</span>
+        </Show>
+      </Show>
+    </span>
+  );
+}
+
+type CompanyProblem = "billing.details.vatIdInvalid" | "billing.details.businessMissing";
+
+function CompanyDialog(props: {
+  country: string;
+  value: BillingDetailsDraft;
+  onSave: (value: BillingDetailsDraft) => void;
+  onClose: () => void;
+}) {
+  const { t } = useText();
+  const [draft, setDraft] = createSignal<BillingDetailsDraft>(untrack(() => props.value));
+  const [problem, setProblem] = createSignal<CompanyProblem | null>(null);
+  const edit = (next: BillingDetailsDraft) => {
+    setProblem(null);
+    setDraft(next);
+  };
+  const finish = (next: BillingDetailsDraft) => {
+    props.onSave(next);
+    props.onClose();
+  };
+  const companyProblem = (current: BillingDetailsDraft): CompanyProblem | null => {
+    if (!normalizeVatId(props.country, current.vatId)) return "billing.details.vatIdInvalid";
+    return businessComplete(current) ? null : "billing.details.businessMissing";
+  };
+  const save = () => {
+    const current = draft();
+    if (current.vatId.trim() === "") {
+      finish({ ...props.value, vatId: "" });
+      return;
+    }
+    const found = companyProblem(current);
+    if (found) {
+      setProblem(found);
+      return;
+    }
+    finish({
+      ...props.value,
+      vatId: current.vatId,
+      companyName: current.companyName ?? "",
+      address: current.address ?? EMPTY_ADDRESS,
+    });
+  };
+  const vatIdError = () =>
+    problem() === "billing.details.vatIdInvalid" ? t("billing.details.vatIdInvalid") : undefined;
+  const businessError = () =>
+    problem() === "billing.details.businessMissing" ? t("billing.details.businessMissing") : undefined;
+  return (
+    <ConfirmDialog
+      open
+      tone="default"
+      icon={<Building />}
+      title={t("billing.details.companyTitle")}
+      confirmLabel={t("common.save")}
+      initialFocus="field"
+      error={businessError()}
+      onCancel={props.onClose}
+      onConfirm={save}
+    >
+      <div class="billing-details-fields">
+        <Field label={t("billing.details.vatId")} error={vatIdError()} class="billing-details-wide">
+          <Input
+            value={draft().vatId}
+            placeholder={vatIdPrefix(props.country)}
+            autocomplete="off"
+            spellcheck={false}
+            onValueChange={(vatId) => edit({ ...draft(), vatId })}
+          />
+        </Field>
+        <BusinessFields value={draft()} onChange={edit} />
+      </div>
+    </ConfirmDialog>
   );
 }
 
@@ -267,7 +376,7 @@ export function createBillingDetailsForm(calls: () => BillingDetailsCalls | unde
     const current = calls();
     if (!current) return true;
     if (!billingDetailsRequest(draft())) {
-      setError(t(billingDetailsProblem(draft())));
+      if (!hasVatId(draft())) setError(t(billingDetailsProblem(draft())));
       return false;
     }
     setSaving(true);

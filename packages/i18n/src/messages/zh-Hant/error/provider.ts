@@ -229,6 +229,8 @@ export const messages = {
     "OpenCode Go 拒絕了該請求。新的 API 金鑰無法解決此問題。你的 OpenCode Go 方案可能未啟用，或者 OpenCode Go 可能遮蔽了你的網路：某些服務會遮蔽 VPN、代理或某些國家/地區。請在 OpenCode Console 中確認方案已啟用，或關閉 VPN，然後重試。你也可以選擇其他模型。",
   "error.provider.opencodeServiceFailure":
     "由於本機服務故障，OpenCode 無法完成本輪對話。請重試；若錯誤持續，請在設定中重新連線 OpenCode。",
+  "error.provider.opencodeEventTooLarge":
+    "由於某個智慧體開啟了對 OpenCode 來說過大的檔案，OpenCode 已停止。這使所有 OpenCode 智慧體的工作同時停止。請重新發送訊息，並告訴智慧體不要開啟大於約 7 MB 的檔案。",
   "error.provider.opencodeStillStarting": "OpenCode 未能及時完成載入。OpenBot 會再試一次。",
   "error.provider.opencodeRateLimited":
     "由於觸發速率限制，模型供應商拒絕了該請求。請等待幾分鐘或改用其他模型後重試。\n{detail}",
@@ -503,6 +505,7 @@ export const messages = {
   "error.provider.customAgentNoSecureStorage": "該電腦沒有安全儲存，無法儲存環境變數值。請移除它們後重試。",
   "error.provider.customAgentNotSaved": "該自定義助手未儲存，請重新整理清單後重試。",
   "error.provider.customAgentWorkspaceOnly": "{reason}。「僅工作區」阻止了此操作。請嘗試「完全訪問」。",
+  "error.provider.customAgentModelsNotListed": "{agent} 未列出其模型。{reason}",
   "error.provider.customAgentTooMany": "最多隻能儲存 {count} 個自定義助手。",
   "error.provider.customAgentEnvValueMissing": "請填寫 {name} 的值。",
   "error.provider.off": "{provider} 在 OpenBot 中已關閉。請先在供應商設定中開啟它。",

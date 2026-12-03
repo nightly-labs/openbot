@@ -94,11 +94,37 @@ case $(uname -m) in
   *) fail "OpenBot has no release for this machine." ;;
 esac
 
+openbot_as=()
+
+use_service_user() {
+  openbot_as=(runuser -u "$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || echo openbot)" --)
+}
+
+claim_login() {
+  local code=0 errors
+  if [ "${#openbot_as[@]}" -eq 0 ]; then
+    { errors=$(printf '%s\n' "$claim" | "$OPENBOT" login --claim "$@" 2>&1 >&3 3>&-); } 3>&1 || code=$?
+    if [ "$code" -ne 3 ]; then
+      [ -z "$errors" ] || printf '%s\n' "$errors" >&2
+      return "$code"
+    fi
+    use_service_user
+  fi
+  printf '%s\n' "$claim" | "${openbot_as[@]}" "$OPENBOT" login --claim "$@"
+}
+
 refuse_signed_in() {
-  local status
-  status=$("$OPENBOT" status 2>/dev/null) || return 0
+  local status code=0 logout="sudo openbot logout"
+  status=$("${openbot_as[@]}" "$OPENBOT" status 2>/dev/null) || code=$?
+  if [ "$code" -eq 3 ] && [ "${#openbot_as[@]}" -eq 0 ]; then
+    use_service_user
+    code=0
+    status=$("${openbot_as[@]}" "$OPENBOT" status 2>/dev/null) || code=$?
+  fi
+  [ "$code" -eq 0 ] || return 0
+  [ "${#openbot_as[@]}" -eq 0 ] || logout="sudo -u ${openbot_as[2]} -H openbot logout"
   if grep -q '^Account: [^ ]*@' <<<"$status"; then
-    fail "This server is signed in to an account. To add it to another account, run \"sudo openbot logout\" and then this command again."
+    fail "This server is signed in to an account. To add it to another account, run \"$logout\" and then this command again."
   fi
 }
 if [ -n "$claim" ] && [ -x "$OPENBOT" ]; then refuse_signed_in; fi
@@ -133,12 +159,13 @@ if [ -n "$display_size" ] && ! grep -q OPENBOT_DISPLAY_SIZE "$setup"; then
   fail "OpenBot $version has no --display-size. Install without it, or try again after the next release."
 fi
 bash "$setup" "$service_user" "$work/squashfs-root" "$auth_api_url" ${display_size:+"$display_size"}
+openbot_as=()
 
 if [ -n "$claim" ]; then
   refuse_signed_in
   echo
-  printf '%s\n' "$claim" | "$OPENBOT" login --claim ${server_name:+--name "$server_name"}
-  status=$("$OPENBOT" status)
+  claim_login ${server_name:+--name "$server_name"}
+  status=$("${openbot_as[@]}" "$OPENBOT" status)
   grep -q '^Server: \(.* (\)\{0,1\}online)\{0,1\}$' <<<"$status" ||
     fail "The server is not online. Run \"openbot status\" and \"openbot logs\" to see why."
   echo

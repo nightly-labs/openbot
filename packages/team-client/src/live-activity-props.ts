@@ -334,7 +334,15 @@ export function liveActivityButtons(
     const { item } = presentation;
     const [question, ...others] = item.questions;
     const options = question?.options ?? [];
-    if (!question || others.length > 0 || question.isSecret || options.length === 0 || options.length > 3) return [];
+    if (
+      !question ||
+      others.length > 0 ||
+      question.isSecret ||
+      question.multiSelect ||
+      options.length === 0 ||
+      options.length > 3
+    )
+      return [];
     return options.map((option, index) => ({
       label: limit(option.label, BUTTON_LIMIT),
       prominent: index === 0,

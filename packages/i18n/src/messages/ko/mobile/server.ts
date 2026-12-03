@@ -1300,6 +1300,8 @@ export const messages = {
   "mobile.server.mcp.testDescription": "이 설정으로 한 번 연결해 도구 수를 보여줘요. 아무것도 저장되지 않아요.",
   "mobile.server.mcp.testFailed": "MCP 서버가 응답하지 않았어요.",
   "mobile.server.mcp.connected": { other: "연결됨 · 도구 {count}개" },
+  "mobile.server.mcp.noTools":
+    "연결됐지만 서버에 도구가 없어요. 서비스 자체 설정에서 켜진 도구를 확인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signInOnComputer":
     "이 MCP 서버는 로그인이 필요해요. 컴퓨터의 OpenBot에서 로그인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signIn": "로그인",

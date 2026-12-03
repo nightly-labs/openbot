@@ -71,6 +71,7 @@ import {
   type MessageImageFile,
   messageImageFiles,
 } from "./MarkdownMessageText";
+import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
 import { type MediaStep, mediaTransition } from "./result-waves";
@@ -739,6 +740,9 @@ export function MessageBody(props: {
       <Show when={props.message.kind === "error" && props.message.status}>
         {(status) => <p class="message-error-label">{status()}</p>}
       </Show>
+      <Show when={emptyEndedAnswerLabel(props.message)}>
+        {(label) => <p class="message-ended-label">{t(label())}</p>}
+      </Show>
       <Show when={props.referencedMessage}>
         {(referenced) => (
           <div
@@ -1321,7 +1325,7 @@ export function MessageMenuItems(props: MessageMenuItemsProps) {
         {(onDelete) => (
           <>
             <ContextMenu.Separator />
-            <ContextMenu.Item class="ui-action-menu-danger" onSelectAfterClose={onDelete()}>
+            <ContextMenu.Item class="ui-action-menu-danger" textValue="" onSelectAfterClose={onDelete()}>
               <Trash2 aria-hidden="true" />
               <span>{t("chat.menu.delete")}</span>
             </ContextMenu.Item>

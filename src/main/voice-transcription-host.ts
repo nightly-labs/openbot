@@ -9,8 +9,26 @@ import type {
 } from "./voice-transcription-protocol";
 
 const SAMPLE_RATE = 16_000;
+const KNOWN_ENGINES: Record<VoiceTranscriptionEngine, true> = {
+  "nemo-transducer": true,
+  whisper: true,
+  "cohere-transcribe": true,
+  "qwen3-asr": true,
+  "sense-voice": true,
+  "zipformer-transducer": true,
+};
 const WINDOWED_PARTS = { maximumSamples: 28 * SAMPLE_RATE, splitSearchSamples: 4 * SAMPLE_RATE };
 const TRANSDUCER_PARTS = { maximumSamples: 90 * SAMPLE_RATE, splitSearchSamples: 20 * SAMPLE_RATE };
+const QWEN3_ASR_PARTS = { maximumSamples: 25 * SAMPLE_RATE, splitSearchSamples: 4 * SAMPLE_RATE };
+const QWEN3_ASR_DECODING = {
+  maxTotalLen: 512,
+  maxNewTokens: 256,
+  temperature: 1e-6,
+  topP: 0.8,
+  seed: 42,
+  hotwords: "",
+};
+const SPEECH_GATED_ENGINES: readonly VoiceTranscriptionEngine[] = ["whisper", "qwen3-asr"];
 const SPLIT_WINDOW_SAMPLES = SAMPLE_RATE / 50;
 const SPEECH_ABOVE_FLOOR_DB = 10;
 const SPEECH_BELOW_PEAK_DB = 40;
@@ -51,7 +69,14 @@ interface RecognizerConfig {
       usePunct: number;
       useItn: number;
     };
-    tokens: string;
+    qwen3Asr?: typeof QWEN3_ASR_DECODING & {
+      convFrontend: string;
+      encoder: string;
+      decoder: string;
+      tokenizer: string;
+    };
+    senseVoice?: { model: string; language: string; useInverseTextNormalization: number };
+    tokens?: string;
     numThreads: number;
     provider: string;
     debug: number;
@@ -248,6 +273,45 @@ function recognizerConfig(
       },
     };
   }
+  if (engine === "qwen3-asr") {
+    return {
+      featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
+      modelConfig: {
+        qwen3Asr: {
+          convFrontend: file("conv_frontend.onnx"),
+          encoder: file("encoder.int8.onnx"),
+          decoder: file("decoder.int8.onnx"),
+          tokenizer: modelDirectory,
+          ...QWEN3_ASR_DECODING,
+        },
+        ...common,
+      },
+    };
+  }
+  if (engine === "sense-voice") {
+    return {
+      featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
+      modelConfig: {
+        senseVoice: { model: file("model.int8.onnx"), language: "", useInverseTextNormalization: 1 },
+        tokens: file("tokens.txt"),
+        ...common,
+      },
+    };
+  }
+  if (engine === "zipformer-transducer") {
+    return {
+      featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
+      modelConfig: {
+        transducer: {
+          encoder: file("encoder.int8.onnx"),
+          decoder: file("decoder.onnx"),
+          joiner: file("joiner.int8.onnx"),
+        },
+        tokens: file("tokens.txt"),
+        ...common,
+      },
+    };
+  }
   return {
     featConfig: { sampleRate: SAMPLE_RATE, featureDim: 80 },
     modelConfig: {
@@ -261,6 +325,12 @@ function recognizerConfig(
       modelType: "nemo_transducer",
     },
   };
+}
+
+function partsFor(engine: VoiceTranscriptionEngine): typeof WINDOWED_PARTS {
+  if (engine === "nemo-transducer") return TRANSDUCER_PARTS;
+  if (engine === "qwen3-asr") return QWEN3_ASR_PARTS;
+  return WINDOWED_PARTS;
 }
 
 function recognizerKey(request: VoiceTranscriptionRequest): string {
@@ -328,13 +398,14 @@ function toSamples(pcm: Uint8Array, leadingSilence: number): Float32Array {
 
 async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   const recording = toSamples(request.pcm, request.leadingSilenceSamples);
-  if (request.engine === "whisper" && !hasSpeech(request.addonPath, request.speechDetector, recording)) return "";
+  if (SPEECH_GATED_ENGINES.includes(request.engine) && !hasSpeech(request.addonPath, request.speechDetector, recording))
+    return "";
   const loaded = await recognizerFor(request);
   useLanguage(loaded, request.language);
   if (request.pcm.byteLength < 2) return "";
   const speech = loaded.engine === "whisper" ? speechOnly(recording) : undefined;
   const samples = speech ?? recording;
-  const parts = splitIntoParts(samples, loaded.engine === "nemo-transducer" ? TRANSDUCER_PARTS : WINDOWED_PARTS);
+  const parts = splitIntoParts(samples, partsFor(loaded.engine));
   let text = "";
   for (const part of parts) text = joinText(text, await decode(loaded, speech ? withEndSilence(part) : part));
   return text;
@@ -441,7 +512,8 @@ function isRequest(value: unknown): value is VoiceTranscriptionRequest {
     "modelDirectory" in value &&
     typeof value.modelDirectory === "string" &&
     "engine" in value &&
-    (value.engine === "nemo-transducer" || value.engine === "whisper" || value.engine === "cohere-transcribe") &&
+    typeof value.engine === "string" &&
+    Object.hasOwn(KNOWN_ENGINES, value.engine) &&
     "language" in value &&
     typeof value.language === "string" &&
     "leadingSilenceSamples" in value &&

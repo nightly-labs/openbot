@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Overslaan",
   "prompt.question.chooseAll": "Kies alles wat van toepassing is.",
   "prompt.question.somethingElse": "Iets anders",
+  "prompt.question.typeAnswer": "Typ je antwoord",
   "prompt.question.emptyTitle": "Er wachten geen vragen.",
   "prompt.question.emptyBody": "De agent gaat verder wanneer hij een nieuwe beslissing nodig heeft.",
   "prompt.approval.answerFailed": "Kan deze goedkeuring niet beantwoorden. Probeer het opnieuw.",

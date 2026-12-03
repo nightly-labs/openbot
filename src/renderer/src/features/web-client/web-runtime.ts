@@ -329,6 +329,7 @@ import { toast } from "@openbot/ui/toast";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { ServerAdminPort } from "../servers/servers-port";
+import { agentPictureDataUrl, agentPicturePath, readAgentPicture } from "./web-agent-pictures";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   createWebHostConnections,
@@ -501,6 +502,7 @@ export interface WebWorkspaceRuntime {
   react(input: SetMessageReactionInput): Promise<void>;
   setAvatar(agentId: string, image: AvatarImageInput | null): Promise<void>;
   agentAvatar(agentId: string, avatarUrl: string): Promise<string>;
+  hostAgentPicture?: (hostId: string, agentId: string, source: string) => Promise<string>;
   models(): Promise<ClientAgentModelOption[]>;
   status(): Promise<AgentStatus>;
   modelSources?: () => Promise<ProviderModelSourceEntry[]>;
@@ -1743,20 +1745,15 @@ export function createWebWorkspaceRuntime(
       );
     },
     async agentAvatar(agentId, avatarUrl) {
-      const version = new URL(avatarUrl).searchParams.get("v");
-      if (!version) throw new Error(currentText().t("error.remote.invalidData"));
-      const value = await request(
-        "GET",
-        `${TEAM_API_ROUTES.agent.avatar(agentId)}?${new URLSearchParams({ v: version })}`,
-      );
-      if (
-        !isDynamicRecord(value) ||
-        !isString(value.mimeType) ||
-        !isAvatarMimeType(value.mimeType) ||
-        !isString(value.base64)
-      )
-        throw new Error(currentText().t("error.remote.invalidData"));
-      return `data:${value.mimeType};base64,${value.base64}`;
+      return agentPictureDataUrl(await request("GET", agentPicturePath(agentId, avatarUrl)));
+    },
+    async hostAgentPicture(hostId, agentId, source) {
+      if (hostId === lockedHostId)
+        return readAgentPicture(accountId, hostId, agentId, source, async () =>
+          agentPictureDataUrl(await request("GET", agentPicturePath(agentId, source))),
+        );
+      if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+      return hosts.agentPicture(hostId, agentId, source);
     },
     async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId) {
       const result = await request("POST", TEAM_API_ROUTES.agent.messages(id), {

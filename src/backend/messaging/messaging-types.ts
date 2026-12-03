@@ -115,6 +115,7 @@ export interface ContextEntry {
   text: string;
   sentAt: string;
   files?: InboundFile[];
+  direction?: "incoming" | "outgoing";
 }
 
 export interface HistoryFilter {

@@ -536,6 +536,14 @@ async function speak(
   }
 }
 
+export function reportSpeechVoiceMissing(openVoiceSettings: (() => void) | undefined): void {
+  const { t } = currentText();
+  toast.info(t("chat.actions.readAloudVoiceMissing"), {
+    id: "speech-voice-missing",
+    ...(openVoiceSettings ? { action: { label: t("chat.actions.readAloudSetUp"), onClick: openVoiceSettings } } : {}),
+  });
+}
+
 function reportUnreadableLanguage(): void {
   toast.warning(currentText().t("composer.voice.languageUnsupported"), {
     id: "speech-unsupported-language",

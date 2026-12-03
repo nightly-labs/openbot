@@ -257,6 +257,8 @@ export const messages = defineMessages("billing", {
   "billing.details.vatId": "EU VAT ID (optional)",
   "billing.details.vatIdInvalid": "This is not a VAT ID of the selected country.",
   "billing.details.companyName": "Company name",
+  "billing.details.vatIdAdd": "Add VAT ID",
+  "billing.details.companyTitle": "Company details",
   "billing.details.addressLine1": "Address",
   "billing.details.addressLine2": "Address line 2 (optional)",
   "billing.details.postalCode": "Postal code",

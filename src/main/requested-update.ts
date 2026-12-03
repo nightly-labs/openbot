@@ -39,6 +39,7 @@ interface RequestedUpdateUpdater {
   checkForUpdates(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   downloadUpdate(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   installUpdate(): Effect.Effect<void, UpdateOperationFailure>;
+  assertUnattendedInstall(): Effect.Effect<void, UpdateOperationFailure>;
   stageUpdate(): Effect.Effect<void, UpdateOperationFailure>;
   setScheduledRestart(restart: ScheduledUpdateRestart | null): void;
   getAutoDownload(): boolean;
@@ -54,6 +55,7 @@ export interface RequestedUpdateOptions {
   savePreference: (change: UpdatePreferenceChange) => Effect.Effect<UpdatePreference, PreferenceFileFailure>;
   log: (message: string) => void;
   announce?: (state: HostRestartState, version: string | null) => void;
+  notInstalledVersion?: string | null;
   pollMs?: number;
   graceMs?: number;
   automaticSpreadMs?: number;
@@ -99,6 +101,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   readonly #maximumIdleWait: RequestedUpdateMaximumIdleWait | null;
   #required = false;
   #declinedVersion: string | null = null;
+  readonly #notInstalledVersion: string | null;
   #schedule: Schedule | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #spreadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -122,6 +125,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
     this.#autoInstall = options.preference.autoInstall;
     this.#clientInUse = options.clientInUse ?? null;
     this.#maximumIdleWait = options.maximumIdleWait ?? null;
+    this.#notInstalledVersion = options.notInstalledVersion ?? null;
     this.#pollMs = options.pollMs ?? DEFAULT_POLL_MS;
     this.#graceMs = options.graceMs ?? DEFAULT_GRACE_MS;
     this.#automaticSpreadMs = options.automaticSpreadMs ?? AUTOMATIC_RESTART_SPREAD_MS;
@@ -276,6 +280,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   ) {
     if (!this.#installsByItself() || status.managedByHost || !status.availableVersion) return;
     if (status.availableVersion === this.#declinedVersion) return;
+    if (status.availableVersion === this.#notInstalledVersion) return;
     if (status.phase === "available")
       yield* Effect.forkIn(this.#updater.downloadUpdate(), this.#workScope, { startImmediately: true });
     else if (status.phase === "ready") {
@@ -313,6 +318,12 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   readonly #attemptEffect = Effect.fn("RequestedUpdate.attempt")(function* (this: RequestedUpdate) {
     const schedule = this.#schedule;
     if (!schedule || this.#updater.getStatus().phase !== "ready" || this.#readyIgnoring(schedule) === null) return;
+    const unattended = yield* Effect.result(this.#updater.assertUnattendedInstall());
+    if (this.#schedule !== schedule || this.#installing) return;
+    if (Result.isFailure(unattended)) {
+      this.#installFailed(schedule, unattended.failure.cause);
+      return;
+    }
     const staged = yield* Effect.result(this.#updater.stageUpdate());
     if (this.#schedule !== schedule || this.#installing) return;
     if (Result.isFailure(staged)) {

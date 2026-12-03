@@ -19,5 +19,7 @@ export const messages = {
   "attachment.error.openFile": "ไม่สามารถเปิดไฟล์นี้ได้ ลองอีกครั้ง",
   "attachment.error.fileFallback": "ไฟล์",
   "attachment.error.fileNotFound": "ไม่พบ “{name}” ที่ตำแหน่งนี้ ไฟล์อาจถูกย้ายหรือลบไปแล้ว",
+  "attachment.error.linkBesideOriginal":
+    "ลิงก์นี้อ้างอิงจากตำแหน่งของไฟล์ต้นฉบับ แต่ไฟล์แนบไม่ได้เก็บโฟลเดอร์ของไฟล์นั้นไว้ ขอให้เอเจนต์ส่งไฟล์ที่ลิงก์ไว้มาด้วย หรือเปิดไฟล์ต้นฉบับจากโฟลเดอร์ของเอเจนต์",
   "attachment.error.previewFile": "ไม่สามารถแสดงตัวอย่าง “{name}” ได้ ลองอีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;
