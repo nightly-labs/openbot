@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "Почта",
+  "email.page.openWindow": "Открыть в новом окне",
   "email.page.loadFailed": "Не удалось загрузить почту.",
   "email.page.failed": "Не удалось сохранить изменение.",
   "email.side.label": "Почтовые ящики",
@@ -116,6 +117,7 @@ export const messages = {
   "email.folders.name": "Имя папки",
   "email.folders.children": "Папки в {name}",
   "email.folders.taken": "Папка с именем {name} здесь уже есть",
+  "email.folders.badName": "Имя папки не может содержать {characters}",
 
   "email.tags.title": "Метки",
   "email.tags.new": "Новая метка",
@@ -200,6 +202,7 @@ export const messages = {
   "email.compose.saved": "Черновик сохранён",
   "email.compose.saveFailed": "Черновик не сохранён",
   "email.compose.failed": "Не удалось отправить письмо.",
+  "email.compose.tooManyRecipients": "Укажите не более {limit} адресов в полях «Кому» и «Копия».",
   "email.template.menu": "Шаблон",
   "email.template.trigger": "Шаблон: {template}. Подпись: {signature}",
   "email.template.none": "Без шаблона",
