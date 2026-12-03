@@ -62,7 +62,6 @@ const config: KnipConfig = {
         "@a2ui/web_core",
         "@speed-highlight/core",
         "class-variance-authority",
-        "marked",
         "solid-recharts",
         "solid-sonner",
         "expo",

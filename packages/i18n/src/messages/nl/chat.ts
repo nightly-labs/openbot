@@ -288,6 +288,8 @@ export const messages = {
   "chat.preview.drawing": "Diagram tekenen…",
   "chat.preview.diagramUnavailable": "Kan de diagramtool niet laden.",
   "chat.preview.diagramInvalid": "Kan het diagram niet tekenen.",
+  "chat.preview.chartTitle": "Grafiek",
+  "chat.preview.chartInvalid": "Kan de grafiek niet tekenen.",
   "chat.preview.canvasLabel": "{title}. Sleep om te verplaatsen, scrol om te pannen, knijp of Ctrl-scrol om te zoomen.",
   "chat.preview.zoomLabel": "Zoomen",
   "chat.preview.zoomIn": "Inzoomen",

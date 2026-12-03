@@ -133,6 +133,7 @@
     "./features/connectors/connectors": "./src/features/connectors/connectors.ts",
     "./features/conversation/a2ui/A2uiSurface": "./src/features/conversation/a2ui/A2uiSurface.tsx",
     "./features/conversation/AgentActivity": "./src/features/conversation/AgentActivity.tsx",
+    "./features/conversation/chat-chart-view": "./src/features/conversation/chat-chart-view.tsx",
     "./features/conversation/AgentChatEmptyState": "./src/features/conversation/AgentChatEmptyState.tsx",
     "./features/conversation/AgentFolders": "./src/features/conversation/AgentFolders.tsx",
     "./features/conversation/HostFolderPicker": "./src/features/conversation/HostFolderPicker.tsx",
