@@ -603,15 +603,25 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       }
       const suspended = this.#connections.reportTransportError(serverId, code, message);
       if (!suspended && !this.#webrtcTransport?.isWaitingForHost(serverId)) this.#events.scheduleReconnect(serverId);
-      if (!suspended && code !== "host_unavailable" && !hostedStarting && !this.#awaitsHostRestart(serverId))
-        this.#checkLinkAfterError(serverId);
+      if (!suspended) this.#checkLinkAfterError(serverId);
       if (code === "session_revoked") this.emit("directoryInvalidated");
     });
   }
 
+  #linkCheckApplies(serverId: string): boolean {
+    return (
+      this.#connections.stateFor(serverId) === "error" &&
+      this.#connections.issueFor(serverId)?.reference?.startsWith("transport/") === true &&
+      !this.#events.isReconnectSuspended(serverId) &&
+      !this.#awaitsHostedStart(serverId) &&
+      !this.#awaitsHostRestart(serverId)
+    );
+  }
+
   #checkLinkAfterError(serverId: string): void {
     const transport = this.#webrtcTransport;
-    if (!transport?.isConnected(serverId) || this.#linkChecks.has(serverId)) return;
+    if (!transport?.isConnected(serverId) || this.#linkChecks.has(serverId) || !this.#linkCheckApplies(serverId))
+      return;
     const issue = this.#connections.issueFor(serverId);
     this.#linkChecks.add(serverId);
     this.#background(
@@ -626,15 +636,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
 
   #finishLinkCheck(serverId: string, issue: ServerConnectionIssue | null, answered: boolean): void {
     const server = this.#store.find(serverId);
-    if (
-      !answered ||
-      !server ||
-      this.#connections.stateFor(serverId) !== "error" ||
-      this.#events.isReconnectSuspended(serverId)
-    )
+    if (!answered || !server || !this.#linkCheckApplies(serverId)) return;
+    if (this.#connections.issueFor(serverId) !== issue) {
+      this.#checkLinkAfterError(serverId);
       return;
-    if (this.#connections.issueFor(serverId) === issue) this.#restoreConnected(server);
-    else this.#checkLinkAfterError(serverId);
+    }
+    this.#events.clearReconnectBackoff(serverId);
+    this.#restoreConnected(server);
   }
 
   #restoreConnected(server: StoredRemoteServerView): void {
