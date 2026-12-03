@@ -50,7 +50,13 @@ import { loadTextSize } from "@/features/settings/model/text-size";
 import { loadFullVisualPreference } from "@/features/settings/model/visual-preview";
 import { resetShareExtension } from "@/features/share/model/share-extension";
 import { resetShortcutDirectory } from "@/features/shortcuts/model/shortcut-directory";
-import { installShortcuts, resetShortcuts } from "@/features/shortcuts/shortcuts-native";
+import {
+  installShortcuts,
+  logShortcutVoice,
+  onShortcutVoiceRequest,
+  resetShortcuts,
+  shortcutDataReadable,
+} from "@/features/shortcuts/shortcuts-native";
 import { supportLog } from "@/features/support/model/support-log";
 import { installSupportLog } from "@/features/support/model/support-log-capture";
 import { checkRecognitionModels } from "@/features/voice/model/recognition-models";
@@ -222,7 +228,10 @@ export default function RootLayout() {
     void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
   }, [canvas]);
   useEffect(() => {
-    void untilForeground().then(async () => {
+    let started = false;
+    const loadSettings = async () => {
+      if (started) return;
+      started = true;
       const firstScreen = [
         loadAppearance(),
         loadTextSize(),
@@ -251,6 +260,14 @@ export default function RootLayout() {
       void loadVoiceServer().catch(() => undefined);
       supertonicModel.check();
       checkRecognitionModels();
+    };
+    void untilForeground().then(loadSettings);
+    return onShortcutVoiceRequest(() => {
+      if (started) return;
+      void shortcutDataReadable().then((readable) => {
+        logShortcutVoice(`Shortcut voice launch: settings ${readable ? "load now" : "wait for the foreground"}`);
+        if (readable) void loadSettings();
+      });
     });
   }, []);
 

@@ -131,6 +131,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Ожидает оплаты",
   "mobile.server.hosted.state.setup": "Настраивается",
   "mobile.server.hosted.state.restoring": "Восстановление данных",
+  "mobile.server.hosted.state.moving": "Перенос",
   "mobile.server.hosted.state.starting": "Запускается",
   "mobile.server.hosted.state.running": "Работает",
   "mobile.server.hosted.state.stopped": "Остановлен",

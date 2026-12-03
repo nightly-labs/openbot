@@ -573,6 +573,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "创建中",
   "settings.hostedServers.state.starting": "启动中",
   "settings.hostedServers.state.restoring": "正在恢复数据",
+  "settings.hostedServers.state.moving": "正在迁移到 {plan}",
   "settings.hostedServers.state.running": "运行中",
   "settings.hostedServers.state.stopping": "停止中",
   "settings.hostedServers.state.stopped": "已停止",
@@ -833,4 +834,9 @@ export const messages = {
   "settings.transfer.copy.open": "打开 {server}",
   "settings.transfer.copy.loadFailed": "无法读取助手",
   "settings.transfer.copy.failed": "复制未完成",
+  "settings.profile.extensionSignIn.title": "扩展程序登录请求",
+  "settings.profile.extensionSignIn.snoozed": "隐藏至 {time}。",
+  "settings.profile.extensionSignIn.snoozedOff": "隐藏，直到你重新开启。",
+  "settings.profile.extensionSignIn.turnOn": "重新开启",
+  "settings.profile.extensionSignIn.failed": "无法重新开启登录请求。",
 } as const satisfies PartialTranslation<typeof source>;

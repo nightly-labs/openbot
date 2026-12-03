@@ -5,6 +5,7 @@ import { type AgentNotificationLevelsEvent, agentNotificationLevelsEvent } from 
 import { type AgentSessionSettingsEvent, agentSessionSettingsEvent } from "./agent-session-settings-v1";
 import { withAgentTaskEventUiBlocks } from "./agent-task-ui-blocks-v1";
 import { type AgentTasksEvent, agentTasksEvent } from "./agent-tasks-v1";
+import { type BrowserElementNotesEvent, browserElementNotesEvent } from "./browser-element-notes-v1";
 import { type BrowserHttpSignInEvent, browserHttpSignInEvent } from "./browser-http-sign-in-v1";
 import { type BrowserPageStateEvent, browserPageStateEvent } from "./browser-page-state-v1";
 import { type BrowserPermissionsEvent, browserPermissionsEvent } from "./browser-permissions-v1";
@@ -14,6 +15,7 @@ import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import { type EmailEvent, type EmailSyncEvent, emailEvent, emailSyncEvent } from "./email-v1";
 import { type HostAppearanceEvent, hostAppearanceEvent } from "./host-appearance-v1";
 import { type HostTurnLimitsEvent, hostTurnLimitsEvent } from "./host-turn-limits-events-v1";
 import { type HostRestartEvent, hostRestartEvent } from "./host-update-v1";
@@ -22,6 +24,7 @@ import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
 import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
+import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
@@ -48,6 +51,7 @@ export type OptionalTeamEvent =
   | AgentSessionSettingsEvent
   | ChatColorsEvent
   | ClientBrowserCommandEvent
+  | BrowserElementNotesEvent
   | BrowserHttpSignInEvent
   | BrowserPageStateEvent
   | BrowserPermissionsEvent
@@ -73,10 +77,13 @@ export type OptionalTeamEvent =
   | RoutineFlowsEvent
   | UsageCreditsEvent
   | VaultEvent
+  | NearWalletEvent
   | WorkflowsEvent
   | WorkflowFoldersEvent
   | WorkflowSpotEvent
-  | CrmEvent;
+  | CrmEvent
+  | EmailEvent
+  | EmailSyncEvent;
 
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
@@ -91,6 +98,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentSessionSettingsEvent(value) ??
     chatColorsEvent(value) ??
     clientBrowserCommandEvent(value) ??
+    browserElementNotesEvent(value) ??
     browserHttpSignInEvent(value) ??
     browserPageStateEvent(value) ??
     browserPermissionsEvent(value) ??
@@ -116,10 +124,13 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??
     vaultEvent(value) ??
+    nearWalletEvent(value) ??
     workflowsEvent(value) ??
     workflowFoldersEvent(value) ??
     workflowSpotEvent(value) ??
-    crmEvent(value);
+    crmEvent(value) ??
+    emailEvent(value) ??
+    emailSyncEvent(value);
   return event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
 }
 

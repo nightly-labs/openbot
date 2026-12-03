@@ -165,6 +165,9 @@ export function BrowserDockSurface() {
             onOpenChat={() => perform({ type: "open-chat" })}
             onSelectAgent={(agentId) => perform({ type: "select-agent", agentId })}
             onOpenLink={(url) => perform({ type: "open-link", url })}
+            notes={dock().notes}
+            onOpenNote={(id) => perform({ type: "open-note", id })}
+            onRemoveNote={(id) => perform({ type: "remove-note", id })}
           />
         )}
       </Show>

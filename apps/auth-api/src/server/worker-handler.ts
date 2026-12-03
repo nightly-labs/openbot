@@ -14,6 +14,8 @@ import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { captureBillingSnapshot } from "./billing-snapshots";
 import { canonicalHostRedirect, permanentTrailingSlashRedirect } from "./canonical-redirect";
+import { ContaboClient } from "./contabo-client";
+import { refillContaboPool } from "./contabo-pool-refill";
 import { CreditAudit } from "./credit-audit";
 import { CreditBalanceSnapshots } from "./credit-balance-snapshots";
 import { CreditGrants } from "./credit-grants";
@@ -217,7 +219,11 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           billingCopy,
-          runApiEffect(tickSessionTruthMinute(bindings, controller.scheduledTime)),
+          runApiEffect(
+            tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
+              Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
+            ),
+          ),
           runApiEffect(
             Effect.exit(
               retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
@@ -249,12 +255,13 @@ export function createWorkerHandler(
       const [retention, sites] = await runApiEffect(
         Effect.all(
           [
-            Effect.exit(hostingThenRetention.pipe(Effect.ensuring(tickSessionTruthSweep(bindings, now)))),
+            Effect.exit(hostingThenRetention),
             Effect.exit(
               bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
             ),
             Effect.exit(tickSalesAnalytics(bindings, now)),
             Effect.exit(tickHostedPool(bindings, now)),
+            Effect.exit(tickContaboPool(bindings, now)),
             Effect.exit(tickReferralCredit(bindings)),
             Effect.exit(tickCreditHolds(bindings, now)),
             Effect.exit(tickCreditGrants(bindings, now)),
@@ -269,6 +276,7 @@ export function createWorkerHandler(
               sitesExit,
               salesExit,
               poolExit,
+              contaboExit,
               referralExit,
               holdsExit,
               grantsExit,
@@ -280,6 +288,7 @@ export function createWorkerHandler(
                 sitesExit,
                 salesExit,
                 poolExit,
+                contaboExit,
                 referralExit,
                 holdsExit,
                 grantsExit,
@@ -435,6 +444,50 @@ const tickHostedPool = Effect.fn("HostedPool.tick")(function* (bindings: SalesBi
   const { analytics, flush } = tickAnalytics(bindings);
   for (const group of groups) analytics.track(null, { name: "hosted_pool_snapshot", group });
   yield* flush;
+});
+
+type ContaboPoolBindings = Pick<WorkerBindings, "DB"> &
+  Partial<
+    Pick<
+      WorkerBindings,
+      | "CONTABO_CLIENT_ID"
+      | "CONTABO_CLIENT_SECRET"
+      | "CONTABO_API_USER"
+      | "CONTABO_API_PASSWORD"
+      | "CONTABO_POOL_AUTH_API_URL"
+      | "HOSTED_POOL_ALERT_WEBHOOK_URL"
+    >
+  >;
+
+const tickContaboPool = Effect.fn("ContaboPool.tick")(function* (bindings: ContaboPoolBindings, now: number) {
+  const clientId = bindings.CONTABO_CLIENT_ID?.trim();
+  const clientSecret = bindings.CONTABO_CLIENT_SECRET?.trim();
+  const user = bindings.CONTABO_API_USER?.trim();
+  const password = bindings.CONTABO_API_PASSWORD;
+  const authApiUrl = bindings.CONTABO_POOL_AUTH_API_URL?.trim();
+  if (!clientId || !clientSecret || !user || !password || !authApiUrl) return;
+  const send = (input: string, init: RequestInit) => fetch(input, init);
+  const alert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, send);
+  const result = yield* refillContaboPool({
+    database: bindings.DB,
+    contabo: new ContaboClient({ clientId, clientSecret, user, password }, send),
+    alert,
+    authApiUrl,
+    now,
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.gen(function* () {
+        console.error("Contabo pool refill failed.", { error: error._tag, message: error.message });
+        if (alert && new Date(now).getUTCMinutes() < 5) {
+          yield* alert(`🔴 **Pool** Contabo refill failed · ${error._tag} · ${error.message}`);
+        }
+        return null;
+      }),
+    ),
+  );
+  if (result && (result.adopted || result.ordered || result.prepared || result.failed || result.dead.length > 0)) {
+    console.info("Contabo pool refill completed.", result);
+  }
 });
 
 const checkoutReturnResponse = Effect.fn("BillingSales.returnResponse")(function* (
