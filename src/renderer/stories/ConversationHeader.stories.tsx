@@ -118,6 +118,7 @@ export const ProviderAfterThisTurn: Story = {
     },
   },
 };
+export const SwitchingModel: Story = { args: { switchingModel: true } };
 export const PinnedMessages: Story = { args: { pinnedMessages: pinnedMessages(STORY_PINS) } };
 export const ManyPinnedMessages: Story = { args: { pinnedMessages: pinnedMessages(MANY_STORY_PINS) } };
 export const NoPinnedMessages: Story = { args: { pinnedMessages: pinnedMessages([]) } };
