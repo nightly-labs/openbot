@@ -1,9 +1,11 @@
+import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
   decodeRemoteEmailAccountResult,
   decodeRemoteEmailApplyResult,
   decodeRemoteEmailDetectResult,
+  decodeRemoteEmailDraftResult,
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
@@ -24,6 +26,8 @@ import {
   parseEmailAccountRef,
   parseEmailChange,
   parseEmailDetect,
+  parseEmailDraft,
+  parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
   parseEmailSend,
@@ -33,7 +37,7 @@ import {
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 interface EmailRemoteServers {
-  supportsCapability(serverId: string, capability: typeof EMAIL_CAPABILITY): boolean;
+  supportsCapability(serverId: string, capability: typeof EMAIL_CAPABILITY | typeof EMAIL_DRAFTS_CAPABILITY): boolean;
   request<T>(
     serverId: string,
     path: string,
@@ -48,10 +52,19 @@ interface EmailIpcDependencies {
 }
 
 export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies): Pick<IpcGroupHandlers, "email"> {
-  function remote<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
-    if (!remoteServers.supportsCapability(serverId, EMAIL_CAPABILITY))
+  function remote<T>(
+    serverId: string,
+    path: string,
+    decoder: ResponseDecoder<T>,
+    body: unknown,
+    capability: typeof EMAIL_CAPABILITY | typeof EMAIL_DRAFTS_CAPABILITY = EMAIL_CAPABILITY,
+  ): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, capability))
       throw new Error(sourceText("error.email.serverTooOld"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+  function hasDrafts(serverId: string): boolean {
+    return remoteServers.supportsCapability(serverId, EMAIL_DRAFTS_CAPABILITY);
   }
   return {
     email: {
@@ -90,7 +103,13 @@ export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies)
       }),
       thread: scopedHandler(parseEmailThread, {
         local: (input) => Effect.runPromise(email.thread(input)),
-        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.thread, decodeRemoteEmailThread, input),
+        remote: ({ drafts, ...input }, serverId) =>
+          remote(
+            serverId,
+            EMAIL_ROUTES.thread,
+            decodeRemoteEmailThread,
+            drafts && hasDrafts(serverId) ? { ...input, drafts } : input,
+          ),
       }),
       apply: scopedHandler(parseEmailChange, {
         local: (change) => Effect.runPromise(email.apply(change)),
@@ -98,7 +117,29 @@ export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies)
       }),
       send: scopedHandler(parseEmailSend, {
         local: (input) => Effect.runPromise(email.send(input)),
-        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
+        remote: ({ draft, ...input }, serverId) =>
+          remote(
+            serverId,
+            EMAIL_ROUTES.send,
+            decodeRemoteEmailSendResult,
+            draft && hasDrafts(serverId) ? { ...input, draft } : input,
+          ),
+      }),
+      saveDraft: scopedHandler(parseEmailDraft, {
+        local: (input) => Effect.runPromise(email.saveDraft(input)),
+        remote: (input, serverId) =>
+          remote(serverId, EMAIL_DRAFTS_ROUTES.saveDraft, decodeRemoteEmailDraftResult, input, EMAIL_DRAFTS_CAPABILITY),
+      }),
+      deleteDraft: scopedHandler(parseEmailDraftRef, {
+        local: (input) => Effect.runPromise(email.deleteDraft(input)),
+        remote: (input, serverId) =>
+          remote(
+            serverId,
+            EMAIL_DRAFTS_ROUTES.deleteDraft,
+            decodeRemoteEmailSendResult,
+            input,
+            EMAIL_DRAFTS_CAPABILITY,
+          ),
       }),
       enhance: scopedHandler(parseEmailEnhance, {
         local: (input) => Effect.runPromise(email.enhance(input)),

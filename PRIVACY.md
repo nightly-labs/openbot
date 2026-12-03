@@ -277,7 +277,8 @@ public plugin catalog (`/v1/plugins/catalog`) from the account service without a
 the Marketplace when it opens, and a host at start and then every 30 minutes. The request carries no
 user data. The phone sends no request to a plugin vendor until the user connects
 that vendor's app. A key the user types, or the grant of a browser sign-in, goes only to the user's
-own host over the encrypted Team channel.
+own host over the encrypted Team channel. The desktop and web Marketplace also read the plugin app
+icons from the account service, so a computer sends no request to a plugin vendor to show an icon.
 Mobile properties include app version/build, iOS or Android, result, timing, bounded connection stage,
 connection step times, the kind of connection path (direct or relayed, and UDP, TCP or TLS), whether
 the phone uses a VPN or a proxy app (never its name or an address), counts, coarse attachment size buckets, and provider/model/reasoning metadata where available.
@@ -1630,8 +1631,9 @@ Network traffic can also occur when:
   repository list. The service uses it
   only to ask GitHub which repositories you can push to, and gets back short-lived installation
   tokens for those repositories. When you open the repository list, the service also gives the names
-  of the public repositories where the OpenBot GitHub App is installed, so the list shows public
-  repositories that you can read but have no own access to. It does not store or log either token, and it gets no chats, files
+  of the public repositories where the OpenBot GitHub App is installed on your own account or on an
+  account where you can already reach a repository, so the list shows public repositories that you
+  can read but have no own access to. It does not store or log either token, and it gets no chats, files
   or commands. Agents reach the GitHub MCP server through a local server on `127.0.0.1`, which adds
   the right token to each call;
 - the user approves a bug report or a feature idea that an agent wrote. Before the card, OpenBot

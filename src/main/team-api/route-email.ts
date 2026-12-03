@@ -5,6 +5,7 @@ import type {
   EmailThread,
   EmailThreadSummary,
 } from "@openbot/contracts/ipc";
+import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import { EMAIL_ADMIN_ROUTES, EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -15,6 +16,8 @@ import {
   parseEmailAccountRef,
   parseEmailChange,
   parseEmailDetect,
+  parseEmailDraft,
+  parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
   parseEmailSend,
@@ -26,7 +29,8 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 
-const EMAIL_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_ROUTES));
+const DRAFT_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_DRAFTS_ROUTES));
+const EMAIL_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_ROUTES), ...DRAFT_PATHS]);
 
 const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   auth: 502,
@@ -114,6 +118,8 @@ export async function routeEmail(
   const path = url.pathname;
   if (method !== "POST" || !EMAIL_PATHS.has(path)) return "unmatched";
   if (!email || !capabilities.has(EMAIL_CAPABILITY)) throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (DRAFT_PATHS.has(path) && !capabilities.has(EMAIL_DRAFTS_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
   switch (path) {
@@ -141,6 +147,10 @@ export async function routeEmail(
       return json(200, await run(email.apply(parse(parseEmailChange, body))));
     case EMAIL_ROUTES.send:
       return json(200, await run(email.send(parse(parseEmailSend, body))));
+    case EMAIL_DRAFTS_ROUTES.saveDraft:
+      return json(200, await run(email.saveDraft(parse(parseEmailDraft, body))));
+    case EMAIL_DRAFTS_ROUTES.deleteDraft:
+      return json(200, await run(email.deleteDraft(parse(parseEmailDraftRef, body))));
     case EMAIL_ROUTES.enhance:
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
   }
