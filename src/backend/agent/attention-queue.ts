@@ -39,9 +39,14 @@ interface AgentContext {
 }
 
 function clip(text: string, limit: number): string {
-  const characters = Array.from(text.trim());
-  if (characters.length <= limit) return characters.join("");
-  return `${characters.slice(0, limit - 1).join("")}…`;
+  const trimmed = text.trim();
+  if (trimmed.length <= limit) return trimmed;
+  let kept = "";
+  for (const character of trimmed) {
+    if (kept.length + character.length > limit - 1) break;
+    kept += character;
+  }
+  return `${kept}…`;
 }
 
 const plain = (text: string, limit: number) => clip(markdownPreviewText(text), limit);

@@ -64,7 +64,9 @@ export function useMarkThreadRead(
         queryClient.setQueryData<AttentionQueueSnapshot>(queueKey, (stored) =>
           stored
             ? {
-                items: stored.items.filter((item) => item.taskId !== state.taskId || item.kind !== "failed"),
+                items: stored.items.filter(
+                  (item) => item.taskId !== state.taskId || (item.kind !== "failed" && item.kind !== "reply"),
+                ),
               }
             : stored,
         );

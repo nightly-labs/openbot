@@ -470,12 +470,24 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   }, [unreadAgentIds, threadUnreadCounts, mutedAgentIds]);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
-  const canMarkAllRead = hasUnread && !markingAllRead && activeServerOnline;
+  const canMarkAllRead = (hasUnread || threadUnreadCounts.size > 0) && !markingAllRead && activeServerOnline;
   const markAllChatsRead = () => {
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
     setMarkingAllRead(true);
-    void markAllRead()
+    const threadReads = [...replyEntries.values()]
+      .flat()
+      .flatMap(({ item }) =>
+        item.taskId && item.messageId
+          ? [
+              workspace().markAgentThreadRead(
+                { agentId: item.agentId, taskId: item.taskId, throughMessageId: item.messageId },
+                activeServer.id,
+              ),
+            ]
+          : [],
+      );
+    void Promise.all([markAllRead(), ...threadReads])
       .catch((error: unknown) =>
         showFailureAlert(
           error,
@@ -501,8 +513,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     [queueEntries],
   );
   const listedWaitingAgentIds = useWaitingAgentIds();
-  const waitingAgentIds = attentionQueue.supported ? NO_WAITING_AGENT_IDS : listedWaitingAgentIds;
-  const agentIdsOutOfList = attentionQueue.supported ? queueAgentIds : listedWaitingAgentIds;
+  const queueShown = attentionQueue.supported && (attentionQueue.online || attentionQueue.data !== undefined);
+  const waitingAgentIds = queueShown ? NO_WAITING_AGENT_IDS : listedWaitingAgentIds;
+  const agentIdsOutOfList = queueShown ? queueAgentIds : listedWaitingAgentIds;
   const chatOrder = useChatOrderPreference((state) => state.order);
   const unreadChatIds = useMemo(
     () =>
@@ -1012,7 +1025,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                             ))
                           : null}
                       </PinnedAgentsGrid>
-                      {attentionQueue.supported ? (
+                      {queueShown ? (
                         <AttentionQueueSection
                           serverId={activeServer.id}
                           queue={attentionQueue}

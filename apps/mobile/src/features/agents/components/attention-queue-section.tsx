@@ -51,6 +51,7 @@ import { FeltCount, FeltSurface } from "@/features/agents/components/felt-surfac
 import type { AttentionQueueState } from "@/features/agents/model/use-attention-queue";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import { useAttachmentFile } from "@/features/chat/components/attachment-preview";
 import {
   agentListWaitReason,
@@ -63,7 +64,7 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { agentActivityMood } from "@/features/workspace/model/agent-activity";
+import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MenuAction } from "@/shared/components/menu-view";
@@ -162,9 +163,9 @@ const archivable = (entry: QueueEntry) => entry.item.taskId !== null && entry.ki
 const readable = (entry: QueueEntry) =>
   entry.item.taskId !== null && entry.item.messageId !== null && (entry.kind === "failed" || entry.kind === "reply");
 
-function entryHref(serverId: string, entry: QueueEntry): Href {
+function entryHref(serverId: string, entry: QueueEntry, chatHref: Href): Href {
   const { taskId, agentId } = entry.item;
-  if (!taskId) return agentChatHref(entry.agent);
+  if (!taskId) return chatHref;
   const thread: Href = { pathname: "/task/[taskId]", params: { serverId, agentId, taskId } };
   return thread;
 }
@@ -614,9 +615,14 @@ function menuActions(entry: QueueEntry, offline: boolean, canMarkRead: boolean):
 
 function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: QueueActions }) {
   const reduced = useReducedMotion();
+  const { agent } = group;
+  const activity = useAgentListActivity(agent.id);
+  const waitingChannel = useWaitingChannel(activity, agent.serverId);
+  let chatHref: Href = agentChatHref(agent);
+  if (waitingChannel && activity) chatHref = waitingChannelHref(waitingChannel.id, agent.serverId, agent.id, activity);
   return (
     <View className="pb-2">
-      <GroupHeader agent={group.agent} entries={group.entries} />
+      <GroupHeader agent={agent} entries={group.entries} activity={activity} href={chatHref} />
       <View className="gap-3" style={{ paddingStart: ITEM_INSET, paddingEnd: ROW_END_INSET }}>
         {group.entries.map((entry) => (
           <Animated.View
@@ -625,7 +631,7 @@ function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: Que
             exiting={reduced ? undefined : FadeOut.duration(160)}
             layout={reduced ? undefined : LinearTransition.duration(220)}
           >
-            <ItemBlock entry={entry} actions={actions} />
+            <ItemBlock entry={entry} actions={actions} chatHref={chatHref} />
           </Animated.View>
         ))}
       </View>
@@ -633,10 +639,19 @@ function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: Que
   );
 }
 
-function GroupHeader({ agent, entries }: { agent: MobileAgent; entries: readonly QueueEntry[] }) {
+function GroupHeader({
+  agent,
+  entries,
+  activity,
+  href,
+}: {
+  agent: MobileAgent;
+  entries: readonly QueueEntry[];
+  activity: MobileAgentActivity | undefined;
+  href: Href;
+}) {
   const { t } = useText();
   const [background] = useThemeColor(["background"]);
-  const activity = useAgentListActivity(agent.id);
   const unreadCount = useAgentListUnreadCount(agent.id) + useAgentListUnreadThreadCount(agent.id);
   const [menuKey, setMenuKey] = useState(0);
   const first = entries[0];
@@ -702,13 +717,13 @@ function GroupHeader({ agent, entries }: { agent: MobileAgent; entries: readonly
   );
   if (!isAndroid)
     return (
-      <AgentContextMenuLink agent={agent} href={agentChatHref(agent)} preview={null}>
+      <AgentContextMenuLink agent={agent} href={href} preview={null}>
         {row}
       </AgentContextMenuLink>
     );
   return (
     <View>
-      <Link href={agentChatHref(agent)} asChild>
+      <Link href={href} asChild>
         <Link.Trigger>{row}</Link.Trigger>
       </Link>
       {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={() => setMenuKey(0)} /> : null}
@@ -716,11 +731,19 @@ function GroupHeader({ agent, entries }: { agent: MobileAgent; entries: readonly
   );
 }
 
-function ItemBlock({ entry, actions }: { entry: QueueEntry; actions: QueueActions }) {
+function ItemBlock({
+  entry,
+  actions,
+  chatHref = agentChatHref(entry.agent),
+}: {
+  entry: QueueEntry;
+  actions: QueueActions;
+  chatHref?: Href;
+}) {
   const { t } = useText();
   const { serverId, offline } = actions;
   const { item, kind } = entry;
-  const href = entryHref(serverId, entry);
+  const href = entryHref(serverId, entry, chatHref);
   const pending = actions.pendingId === item.id;
   const [menuKey, setMenuKey] = useState(0);
   const title = item.title || t(KIND_STATE[kind]);
