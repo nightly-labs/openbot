@@ -428,7 +428,7 @@ export const messages = {
   "error.provider.codexHistoryItemMissing":
     "لم يتمكن Codex من متابعة هذه الدردشة، لأن عنصرًا في سجله المحفوظ مفقود. بدأ OpenBot جلسة Codex جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.codexHistoryStepIncomplete":
-    "لم يتمكن Codex من متابعة هذه الدردشة، لأن خطوة في سجله المحفوظ غير مكتملة. ستذهب رسالتك التالية إلى جلسة Codex جديدة بسجل الدردشة. أرسل طلبك مرة أخرى.",
+    "لم يتمكن Codex من متابعة هذه الدردشة، لأن خطوة في سجله المحفوظ غير مكتملة. ستذهب رسالتك التالية إلى جلسة Codex جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.codexRequestRefused":
     "رفض {provider} طلب هذه الدردشة ولم يذكر السبب. قد يحدث هذا في دردشة طويلة تحتوي على صور كثيرة. بدأ OpenBot جلسة {provider} جديدة مع سجل الدردشة. حاول مرة أخرى.",
   "error.provider.codexSafetyBlocked":

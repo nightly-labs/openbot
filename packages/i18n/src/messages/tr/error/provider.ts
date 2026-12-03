@@ -460,7 +460,7 @@ export const messages = {
   "error.provider.codexHistoryItemMissing":
     "Kayıtlı geçmişindeki bir öğe eksik olduğu için Codex bu sohbete devam edemedi. OpenBot sohbet geçmişiyle yeni bir Codex oturumu başlattı. Tekrar deneyin.",
   "error.provider.codexHistoryStepIncomplete":
-    "Kayıtlı geçmişindeki bir adım tamamlanmadığı için Codex bu sohbete devam edemedi. Sonraki mesajınız sohbet geçmişiyle yeni bir Codex oturumuna gider. İsteğinizi yeniden gönderin.",
+    "Kayıtlı geçmişindeki bir adım tamamlanmadığı için Codex bu sohbete devam edemedi. Sonraki mesajınız sohbet geçmişiyle yeni bir Codex oturumuna gider. Tekrar deneyin.",
   "error.provider.codexRequestRefused":
     "{provider}, bu sohbetin isteğini reddetti ve nedenini belirtmedi. Bu, çok sayıda görsel içeren uzun bir sohbette olabilir. OpenBot, sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Tekrar deneyin.",
   "error.provider.codexSafetyBlocked":
