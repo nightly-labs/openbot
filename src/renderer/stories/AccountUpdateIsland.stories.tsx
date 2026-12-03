@@ -22,7 +22,6 @@ const args: Parameters<typeof AccountUpdateIsland>[0] = {
   updateStatus: status({}),
   errorMessage: null,
   onUpdateAction: fn(() => Promise.resolve()),
-  onOpenDownloadPage: fn(),
 };
 
 const meta = {

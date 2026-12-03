@@ -29,15 +29,27 @@ export const writeUpdateHandover = Effect.fn("writeUpdateHandover")(function* (
 
 export const UPDATE_INSTALL_RECORD_FILE = "update-install.json";
 
-const UpdateInstallRecord = Schema.Struct({ fromVersion: Schema.String, targetVersion: Schema.String });
+const UpdateInstallRecord = Schema.Struct({
+  fromVersion: Schema.String,
+  targetVersion: Schema.String,
+  attempts: Schema.optional(Schema.Number),
+});
 const decodeInstallRecord = Schema.decodeUnknownOption(Schema.fromJsonString(UpdateInstallRecord));
+
+export interface NotInstalledUpdate {
+  readonly version: string;
+  readonly attempts: number;
+}
 
 export const writeUpdateInstallRecord = Effect.fn("writeUpdateInstallRecord")(function* (
   path: string,
   fromVersion: string,
   targetVersion: string,
+  attempts: number,
 ) {
-  yield* Effect.try(() => writeFileSync(path, JSON.stringify({ fromVersion, targetVersion }), { mode: 0o600 }));
+  yield* Effect.try(() =>
+    writeFileSync(path, JSON.stringify({ fromVersion, targetVersion, attempts }), { mode: 0o600 }),
+  );
 });
 
 export const readNotInstalledUpdate = Effect.fn("readNotInstalledUpdate")(function* (
@@ -52,8 +64,13 @@ export const readNotInstalledUpdate = Effect.fn("readNotInstalledUpdate")(functi
     Option.isSome(record) &&
     record.value.fromVersion === currentVersion &&
     record.value.targetVersion !== currentVersion
-  )
-    return record.value.targetVersion;
+  ) {
+    const notInstalled: NotInstalledUpdate = {
+      version: record.value.targetVersion,
+      attempts: record.value.attempts ?? 1,
+    };
+    return notInstalled;
+  }
   yield* Effect.try(() => rmSync(path, { force: true })).pipe(Effect.ignore);
   return null;
 });

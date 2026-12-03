@@ -32,6 +32,7 @@ export function updateIpcHandlers({
       check: handler(() => runCauseEffect(updater.checkForUpdates())),
       download: handler(() => runCauseEffect(updater.downloadUpdate())),
       install: handler(async () => {
+        if (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())) return updater.getStatus();
         if (restartWouldStopWork(describeReadiness()))
           return idleRestart.request("update", { ignoreOpenQuestions: true });
         await runCauseEffect(updater.installUpdate());

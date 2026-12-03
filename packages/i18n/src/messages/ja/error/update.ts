@@ -9,7 +9,9 @@ export const messages = {
   "error.update.installFailed":
     "アップデートをインストールできませんでした。OpenBot を終了してから開き直し、もう一度お試しください。",
   "error.update.notInstalled":
-    "前回の再起動ではアップデートがインストールされませんでした。もう一度再起動してお試しいただくか、openbot.run/download から OpenBot をダウンロードしてください。",
+    "前回の再起動ではアップデートがインストールされませんでした。もう一度再起動してお試しください。",
+  "error.update.notInstalledAgain":
+    "アップデートは再びインストールされませんでした。再起動するとダウンロードページが開きます。そこから OpenBot をインストールしてください。",
   "error.update.downloadFailed": "アップデートをダウンロードできませんでした。もう一度お試しください。",
   "error.update.signatureNotConfirmed":
     "OpenBot はアップデートを検証できませんでした。もう一度お試しください。エラーが続く場合は、openbot.run/download から OpenBot をダウンロードしてください。",
