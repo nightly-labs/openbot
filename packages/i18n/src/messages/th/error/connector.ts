@@ -53,6 +53,9 @@ export const messages = {
   "error.connector.nearUncertain": "OpenBot ไม่ทราบว่าส่งการชำระเงินแล้วหรือไม่ อย่าชำระเงินซ้ำ เจ้าของตรวจสอบประวัติกระเป๋าเงินได้",
   "error.connector.nearPaymentFailed": "การชำระเงินล้มเหลว: {detail}",
   "error.connector.nearPaymentUnknown": "การชำระเงินนี้ไม่ได้รอคำตอบอีกต่อไป",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} ถึง {recipient} ชำระแล้ว อย่าชำระซ้ำ",
+  "error.connector.nearRepeatOpen":
+    "การชำระเงิน {amount} {symbol} ถึง {recipient} ยังไม่เสร็จ อย่าชำระซ้ำ เจ้าของตรวจสอบประวัติกระเป๋าเงินได้",
   "error.connector.nearRuleFull": "กฎการชำระเงินหนึ่งข้อมีผู้รับได้สูงสุด {limit} ราย",
   "error.connector.nearRulesFull": "กระเป๋าเงินมีกฎการชำระเงินได้สูงสุด {limit} ข้อ",
   "error.connector.onePasswordCliMissing":

@@ -46,6 +46,9 @@ export const messages = {
     "OpenBot ödemenin gönderilip gönderilmediğini bilmiyor. Tekrar ödeme yapmayın. Sahip, cüzdan geçmişini kontrol edebilir.",
   "error.connector.nearPaymentFailed": "Ödeme başarısız oldu: {detail}",
   "error.connector.nearPaymentUnknown": "Bu ödeme artık bir yanıt beklemiyor.",
+  "error.connector.nearRepeatPaid": "{recipient} alıcısına {amount} {symbol} zaten ödendi. Tekrar ödeme.",
+  "error.connector.nearRepeatOpen":
+    "{recipient} alıcısına {amount} {symbol} ödemesi henüz bitmedi. Tekrar ödeme. Sahip cüzdan geçmişini kontrol edebilir.",
   "error.connector.nearRuleFull": "Bir ödeme kuralında en fazla {limit} alıcı olabilir.",
   "error.connector.nearRulesFull": "Cüzdanda en fazla {limit} ödeme kuralı olabilir.",
   "error.connector.onePasswordCliMissing":

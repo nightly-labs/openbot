@@ -49,6 +49,9 @@ export const messages = {
     "OpenBot weiß nicht, ob die Zahlung gesendet wurde. Zahle nicht noch einmal. Der Eigentümer kann den Verlauf der Wallet prüfen.",
   "error.connector.nearPaymentFailed": "Die Zahlung ist fehlgeschlagen: {detail}",
   "error.connector.nearPaymentUnknown": "Diese Zahlung wartet nicht mehr auf eine Antwort.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} an {recipient} ist bereits bezahlt. Nicht erneut bezahlen.",
+  "error.connector.nearRepeatOpen":
+    "Eine Zahlung von {amount} {symbol} an {recipient} ist noch nicht abgeschlossen. Nicht erneut bezahlen. Der Eigentümer kann den Wallet-Verlauf prüfen.",
   "error.connector.nearRuleFull": "Eine Zahlungsregel kann höchstens {limit} Empfänger haben.",
   "error.connector.nearRulesFull": "Die Wallet kann höchstens {limit} Zahlungsregeln haben.",
   "error.connector.onePasswordCliMissing":
