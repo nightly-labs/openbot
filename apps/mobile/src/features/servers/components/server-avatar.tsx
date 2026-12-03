@@ -114,7 +114,7 @@ export function ServerAvatar({
         }}
       >
         {server.kind === "local" ? (
-          <Monitor color={INK} size={size * 0.42} strokeWidth={2} />
+          <Monitor color={INK} size={size * 0.42} />
         ) : (
           <Typography weight="semibold" style={{ color: INK, fontSize: size * 0.32, lineHeight: size * 0.42 }}>
             {serverInitials(server.name)}

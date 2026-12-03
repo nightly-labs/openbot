@@ -160,7 +160,7 @@ function MenuItem({ action, colors, onPressAction }: ItemProps) {
   const Icon = typeof image === "string" ? ICONS[image] : undefined;
   const iconColor = imageColor ? String(imageColor) : color;
   const fill = typeof image === "string" && image.endsWith(".fill") ? iconColor : "none";
-  const icon = Icon ? <Icon size={18} strokeWidth={2} color={iconColor} fill={fill} /> : null;
+  const icon = Icon ? <Icon size={18} color={iconColor} fill={fill} /> : null;
   if (subactions?.length) {
     return (
       <SubMenu isDisabled={attributes?.disabled}>

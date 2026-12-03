@@ -1564,8 +1564,8 @@
 }
 
 .email-connect-icon > svg {
-  width: 22px;
-  height: 22px;
+  width: var(--openbot-icon-lg);
+  height: var(--openbot-icon-lg);
 }
 
 .email-connect h3 {
