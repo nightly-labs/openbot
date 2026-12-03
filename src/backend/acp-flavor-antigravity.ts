@@ -80,7 +80,6 @@ const GEMINI_NETWORK_FAILURE =
   /\bconnection reset by peer\b|\bunexpected EOF\b|\bforcibly closed by the remote host\b/u;
 
 const GEMINI_REQUEST_FAILURES = [
-  ["error.provider.antigravitySafetyBlocked", GEMINI_SAFETY_BLOCK],
   ["error.provider.antigravityLocationUnsupported", /\bUser location is not supported\b/iu],
   ["error.provider.antigravityLicenseRefused", GEMINI_LICENSE_REFUSED],
   [
@@ -110,6 +109,7 @@ const GEMINI_REQUEST_FAILURES = [
   ],
   ["error.provider.antigravityRequestRejected", GEMINI_INVALID_ARGUMENT],
   ["error.provider.antigravityNetwork", GEMINI_NETWORK_FAILURE],
+  ["error.provider.antigravitySafetyBlocked", GEMINI_SAFETY_BLOCK],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
 type GeminiRequestFailureKey = (typeof GEMINI_REQUEST_FAILURES)[number][0];
@@ -460,7 +460,10 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   },
   turnFailure: (error, detail, _redact, log) => geminiRequestFailure(error, detail, log),
   authRequiredSignsOut: true,
-  failureCause: (error) => (error === "refusal" ? "usage_limit" : null),
+  failureCause: (error) => {
+    if (error === "refusal") return "usage_limit";
+    return error instanceof RequestError && GEMINI_SAFETY_BLOCK.test(error.message) ? "content_blocked" : null;
+  },
   sdkHarness: {
     failedSession: (stderrLine) => GEMINI_SDK_FAILURE.exec(stderrLine)?.[1],
     answerIsFailure: GEMINI_FAILURE_ANSWER,

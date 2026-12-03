@@ -48,6 +48,7 @@ interface Report {
   ownReply?: { events: Seen[]; prompts: number; waitsAfterReply: boolean };
   safetyBlock?: Record<string, BlockedCase>;
   quotedSafetyBlock?: { events: Seen[] };
+  safetyBlockRequestError?: { events: Seen[] };
   failure?: string;
 }
 
@@ -287,6 +288,15 @@ try {
   assert.equal(quoteEvents.find((entry) => entry.method === "turn/completed")?.status, "completed");
   assert.ok(!quoteEvents.some((entry) => entry.method === "error"), "A quoted notice must not fail the turn.");
   report.quotedSafetyBlock = { events: quoteEvents };
+
+  const refused = await open("blocked-request-error", { FAKE_PROMPT_ERROR: `Internal error: ${SAFETY_BLOCK}` });
+  const refusedEvents = record(refused.client, refused.thread);
+  await startTurn(refused.client, refused.thread, false);
+  await waitFor(() => completions(refusedEvents) === 1, "the refused turn ends");
+  const refusedError = refusedEvents.find((entry) => entry.method === "error");
+  assert.equal(refusedError?.causeCode, "content_blocked", "A refused request must not move to a backup model.");
+  assert.match(refusedError?.message ?? "", /^Gemini blocked this message because of its safety rules\./u);
+  report.safetyBlockRequestError = { events: refusedEvents };
 
   report.passed = true;
 } catch (error) {
