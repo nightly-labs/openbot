@@ -32,19 +32,24 @@ A home moves from single to slots with one cold restart, with developer approval
 1. The script refuses to start when `remote-api` runs, when both slots run, or when the running slot
    is not `ready`.
 2. `docker compose up` starts the other slot. Before it listens, the new process sends
-   `/handoff/join` to the peer port.
-3. The old process seals its state, links as the old side, and answers with the snapshot
-   and the Discord flag. It does not drain yet.
-4. The new process opens the snapshot, imports the refusals, the cutoffs and the trusted resume
-   tokens, and reads the auth events since `writtenAt − 120 s` (3 s limit). Then it listens.
-5. While both run, they ping each other every 1 s, with a 1 s limit, and send the next ping only
-   after the answer. Two refused pings (no listener, or the other process is not linked) or five
-   missed pings of any kind (also no answer or an error) unlink the pair, and each process continues
-   alone. Trusted resume tokens go to the other process every 250 ms. Auth events and used tickets go
-   at once.
-6. The script waits up to 120 s for the new slot to be `ready` and `linked`. Else it stops the new
+   `/handoff/join` to the peer port and waits up to 60 s for the full answer.
+3. The old process links as the old side, seals its state, and answers with the snapshot and the
+   Discord flag. It does not drain yet.
+4. While the new process waits for the answer, it already answers `ping`, `claim-ticket`,
+   `auth-event`, `trusted` and `forward` from the old process. A ticket claim or an auth event that
+   arrives then stays in the new process, and the snapshot import adds to it. A forwarded request
+   gets 421 with the not-held marker, so the old process handles it as if it were not linked.
+5. The new process opens the snapshot, links, imports the refusals, the cutoffs and the trusted
+   resume tokens, and reads the auth events since `writtenAt − 120 s` (3 s limit). Then it listens.
+6. While both run, they ping each other every 1 s, with a 3 s limit, and send the next ping only
+   after the answer. Two refused pings (no listener, or the other process is not linked) or 30 s
+   with no answer unlink the pair, and each process continues alone. The old process counts a 409
+   from the new process as no answer until the new process answers a ping one time: a new process
+   of a release before this rule answers 409 until it has read the snapshot. Trusted resume tokens go
+   to the other process every 250 ms. Auth events and used tickets go at once.
+7. The script waits up to 120 s for the new slot to be `ready` and `linked`. Else it stops the new
    slot, and the old slot keeps all sockets.
-7. `docker compose stop -t 1080` sends SIGTERM to the old slot. The old process:
+8. `docker compose stop -t 1080` sends SIGTERM to the old slot. The old process:
    1. stops listening, so all new sockets go to the new process;
    2. closes the hello of each new socket with 1012;
    3. writes the snapshot, sends its refusals and hands over the ingress queue (in memory, never on
@@ -62,7 +67,7 @@ A home moves from single to slots with one cold restart, with developer approval
         a host on the old process;
    5. waits until 10 s after the longer series, closes the rest, flushes the trust, sends
       `/handoff/leave` with the last refusals, and exits.
-8. The script prints the drain report and the status of the new slot.
+9. The script prints the drain report and the status of the new slot.
 
 `restart: unless-stopped` does not restart a slot that `docker compose stop` stopped. SIGINT stops
 at once with no drain.
@@ -93,6 +98,15 @@ The snapshot holds IDs and times only: used ticket IDs, revoked auth epochs, rev
 session IDs, route floors, the trusted resume tokens by token ID (`jti`) with host ID, session ID,
 auth epoch and expiry, the ticket and route cutoffs, and the time of the last auth event. It holds no
 token, ticket, body or secret.
+
+On 2026-12-03 the snapshot of each home was 37–46 MB, mostly the revoked and the ended session IDs
+of the last 24 hours. The limit is 64 MB. On `signal-sg` the join answer took more than 5 s, and the
+old process unlinked after two 409 pings while the new process read the answer. The handoff failed
+and the old slot kept all sockets. The cause of the slow answer on `signal-sg` is not confirmed: on
+an Apple M-series computer, sealing, sending and opening a 44 MB snapshot takes about 300 ms. Since
+then the join waits 60 s, and the new process answers pings while it waits (step 4 above). A new
+process of an older release still waits only 5 s for the answer, so a rollback to such an image can
+still fail the handoff and need a cold restart.
 
 It is sealed with HMAC-SHA256 over `openbot-signal-state-v1.` and the payload, with the key
 `REMOTE_SESSION_SECRET`. A process refuses a snapshot when the signature is wrong, when the
@@ -129,7 +143,8 @@ A home never accepts a revoked session or a used ticket because of a handoff or 
 - **Handoff routes.** `/handoff/*` answer 404 unless the request is a `POST` from a loopback address
   on the health port with the handoff token (constant-time compare). `REMOTE_HANDOFF_TOKEN` falls
   back to `REMOTE_METRICS_TOKEN` when that has at least 32 bytes. Routes other than `join`,
-  `drain` and `status` answer 409 while the process is not linked.
+  `drain` and `status` answer 409 while the process is not linked. `ping`, `claim-ticket`,
+  `auth-event`, `trusted` and `forward` also answer while the process waits for its join answer.
 - **Forward marker.** A forwarded request carries a random per-process marker, so a request is
   forwarded at most once and an outside client cannot set it.
 - **No disk queue.** The ingress queue goes to the other process over loopback. It is never written
