@@ -111,6 +111,8 @@ export class RemoteEventRefresh {
         yield* this.#refreshConversationPage(serverId, event.agentId, event.revision);
     } else if (event.type === "queue-invalidated") {
       yield* this.#refreshQueue(serverId, event.agentId);
+    } else if (event.type === "waits-invalidated") {
+      if (this.#hasAgentWaits(serverId)) yield* this.#refreshWaits(serverId, event.agentId);
     } else if (event.type === "agent-colors-changed") {
       this.rememberAgentColors(serverId, event);
     } else if (event.type === "chat-colors-changed") {

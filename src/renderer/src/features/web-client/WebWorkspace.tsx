@@ -2607,6 +2607,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   createEffect(waitsKey, ({ agentId, supported }) => loadSelectedWaits(agentId, supported));
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type !== "waits-invalidated" || event.agentId !== workspace.state.selectedId) return;
+      loadSelectedWaits(event.agentId, workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY));
+    }),
+  );
   const visibleWaits = () => {
     const snapshot = selectedWaits();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot.waits : undefined;

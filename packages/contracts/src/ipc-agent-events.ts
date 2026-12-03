@@ -128,6 +128,7 @@ export type AgentEvent =
   | { type: "queue-invalidated"; agentId: string }
   | { type: "queue-changed"; snapshot: QueueSnapshot }
   | { type: "waits-changed"; snapshot: AgentWaitsSnapshot }
+  | { type: "waits-invalidated"; agentId: string }
   | { type: "agent-tasks-changed"; snapshot: AgentTasksSnapshot }
   | { type: "agent-task-conversation"; taskId: string; snapshot: ConversationSnapshot }
   | {
@@ -318,6 +319,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isQueueSnapshot(value.snapshot);
     case "waits-changed":
       return isAgentWaitsSnapshot(value.snapshot);
+    case "waits-invalidated":
+      return isIdentifier(value.agentId);
     case "agent-tasks-changed":
       return isAgentTasksSnapshot(value.snapshot);
     case "agent-task-conversation":
