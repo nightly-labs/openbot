@@ -119,6 +119,11 @@ function frozenUiBlock(message: AgentMessage | undefined): ConversationUiBlock |
   return block && block.state.status !== "pending" ? block : undefined;
 }
 
+function linkedFileName(path: string): string {
+  const name = decodedPath(path).split(/[/\\]/u).pop() ?? "";
+  return name.replace(/#.*$/u, "").replace(/:\d+(?::\d+)?$/u, "");
+}
+
 function rowDrawsTime(message: AgentMessage): boolean {
   return (
     !markerOnlyMessage(message) &&
@@ -1029,9 +1034,22 @@ export function ConversationTimeline() {
                     .flatMap((candidate) => candidate.attachments ?? [])
                     .filter((attachment) => attachment.name === path);
                 };
-                const turnAttachment = (path: string) => {
-                  const matches = turnAttachmentsNamed(path);
-                  return matches.length === 1 ? matches[0] : undefined;
+                const linkedAttachment = (path: string) => {
+                  const turnId = message()?.turnId;
+                  const name = linkedFileName(path);
+                  if (!turnId || !name) return undefined;
+                  const matches = new Map(
+                    timelineMessages()
+                      .filter((candidate) => candidate.turnId === turnId)
+                      .flatMap((candidate) => candidate.attachments ?? [])
+                      .filter((attachment) => attachment.name === name)
+                      .map((attachment) => [attachment.id, attachment] as const),
+                  );
+                  return matches.size === 1 ? matches.values().next().value : undefined;
+                };
+                const attachedCopy = (path: string) => {
+                  const attachment = linkedAttachment(path);
+                  return attachment ? () => attachmentAction(attachment, "open") : undefined;
                 };
                 const imageScope = () => ({
                   serverId: props.server?.id ?? "local",
@@ -1045,7 +1063,7 @@ export function ConversationTimeline() {
                 const writtenFile = (asWritten: string | undefined) => {
                   const agentId = workspaceAgentId();
                   return asWritten && agentId
-                    ? () => openWorkspaceFile(asWritten, undefined, agentId, "tab", turnAttachment(asWritten))
+                    ? () => openWorkspaceFile(asWritten, undefined, agentId, "tab", linkedAttachment(asWritten))
                     : undefined;
                 };
                 const hostless = createMemo(() => message()?.id.startsWith(PENDING_SEND_ID_PREFIX) === true);
@@ -1671,7 +1689,9 @@ export function ConversationTimeline() {
                             onOpenLink={(url) => void openExternalMessageUrl(url)}
                             onPreview={(attachment) => void previewAttachment(attachment)}
                             onAttachmentAction={attachmentAction}
-                            onOpenSharedFile={(path, asWritten) => openSharedFile(path, "tab", writtenFile(asWritten))}
+                            onOpenSharedFile={(path, asWritten) =>
+                              openSharedFile(path, "tab", writtenFile(asWritten) ?? attachedCopy(path))
+                            }
                             onOpenWorkspaceFile={
                               workspaceAgentId()
                                 ? (path, asWritten) =>
@@ -1680,7 +1700,7 @@ export function ConversationTimeline() {
                                       undefined,
                                       workspaceAgentId(),
                                       "tab",
-                                      turnAttachment(path),
+                                      linkedAttachment(path),
                                       writtenFile(asWritten),
                                     )
                                 : undefined
