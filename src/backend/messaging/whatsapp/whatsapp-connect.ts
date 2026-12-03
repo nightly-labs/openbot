@@ -9,7 +9,6 @@ import type {
 import { MESSAGING_LIMITS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { newStoreKey } from "@openbot/whatsapp/auth-store";
-import { isJidGroup } from "@openbot/whatsapp/baileys";
 import { Effect, Schema } from "effect";
 import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingCredentials, MessagingOperationFailed } from "../messaging-service";
@@ -166,7 +165,6 @@ export class WhatsAppConnect implements WhatsAppPolicy {
       .map((record) => ({
         workspaceId: record.workspaceId,
         ownNumber: this.#ownNumber(record.connectionId),
-        workingMessage: this.workingMessage(record.connectionId),
         statusReactions: this.statusReactions(record.connectionId),
         allowedSenders: this.#store.allowedSenders(record.connectionId).slice(0, MESSAGING_LIMITS.allowedSenders),
         pendingRequests: this.#requests.list(record.workspaceId),
@@ -395,14 +393,8 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     return platformChannelId.split("@")[0] !== record.workspaceId;
   }
 
-  workingMessage(connectionId: string): boolean {
-    const values = this.#credentials.get(connectionId);
-    return values ? whatsAppCredentials(values).workingMessage : true;
-  }
-
-  postsStatus(connectionId: string, platformChannelId: string): boolean {
-    if (this.#store.connection(connectionId)?.platform !== "whatsapp") return true;
-    return this.workingMessage(connectionId) && !isJidGroup(platformChannelId);
+  postsStatus(connectionId: string): boolean {
+    return this.#store.connection(connectionId)?.platform !== "whatsapp";
   }
 
   statusReactions(connectionId: string): boolean {
