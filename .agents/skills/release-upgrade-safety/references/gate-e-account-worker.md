@@ -19,6 +19,13 @@ hold:**
   `wrangler deploy`. `apps/auth-api/package.json` `deploy` and `deploy:test` are its entrypoints,
   so a change to either can redirect or reorder the whole sequence.
 
+Both paths also deploy the objects Worker (`scripts/auth-api-objects-worker.ts`) before the main
+Worker. The objects Worker holds `AccountLive`, `HostState` and `ApnsProviderToken`, and the main
+Worker binds them with `script_name`. If the main Worker deploys first, it binds classes that the
+objects Worker does not export yet. A release whose range moves a Durable Object class into or out
+of the objects Worker is a **stop** until a human reads its migration: see "Objects Worker" in
+`apps/auth-api/AGENTS.md`.
+
 Reorder those operations, drop the migration step, or split them across jobs, and production runs a
 Worker against a schema it was never deployed against — with nothing under `apps/auth-api/src/`
 modified and the gate otherwise reporting "not triggered". Re-read the order in **both** paths every
