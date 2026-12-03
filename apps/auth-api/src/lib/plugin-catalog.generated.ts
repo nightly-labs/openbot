@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "6e99d6a1084720b643b58f0107321f956d151b22245757ea61bcdc01acea5e8b",
+  catalogSha256: "73013e098137a5aba7fe9bc6372886d2d261aa2713c67474e93ce74ba0f669e8",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -241,6 +241,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39",
+    },
+    {
+      slug: "crispstats",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "36450746056134fa354bab6ae0f57417cd82425394eb07556924de14acc4180c",
     },
     {
       slug: "airtable",
@@ -3030,6 +3036,62 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://openpanel.dev",
     privacyPolicyUrl: "https://openpanel.dev/privacy",
     termsUrl: "https://openpanel.dev/terms",
+    skills: [],
+  },
+  crispstats: {
+    slug: "crispstats",
+    name: "CrispStats",
+    tagline: "Privacy-first web analytics",
+    description:
+      "CrispStats lets agents read the analytics of your websites: visitors, pages, sources and countries, live visitors, revenue by channel, goals, funnels, retention, web vitals, JavaScript errors, uptime, and traffic from AI assistants and AI crawlers. Sign in to your CrispStats account through the browser, or paste an API key from API and MCP › API keys in CrispStats. A sign-in connection can only read. With an API key that allows changes, agents can also manage goals, funnels, alerts and site settings, and each change shows a preview first and needs a confirmation.",
+    category: "data-analytics",
+    creatorName: "CrispStats",
+    iconUrl: "https://crispstats.com/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "How did my site do last week compared with the week before?" },
+      { id: "prompt-revenue", text: "Which traffic sources brought the most revenue this month?" },
+      {
+        id: "prompt-ai",
+        text: "How much of my traffic comes from AI assistants, and which pages do AI crawlers read?",
+      },
+    ],
+    apps: [
+      {
+        id: "app-crispstats-mcp",
+        name: "CrispStats",
+        description:
+          "Traffic, revenue, funnels, web vitals, errors and AI traffic, over CrispStats's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://crispstats.com/icon-512.png",
+        server: {
+          name: "crispstats",
+          transport: "http",
+          url: "https://crispstats.com/api/mcp",
+          auth: [
+            { id: "crispstats-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "crispstats-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "CrispStats API and MCP › API keys: create a key and copy it (it starts with cs_sk_).",
+                },
+              ],
+              docsUrl: "https://docs.crispstats.com/ai/connect-ai-assistants",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://crispstats.com",
+    privacyPolicyUrl: "https://crispstats.com/legal/privacy",
+    termsUrl: "https://crispstats.com/legal/terms",
     skills: [],
   },
   airtable: {
