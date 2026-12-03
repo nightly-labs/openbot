@@ -34,8 +34,7 @@ import {
   ChannelPage,
   type ChannelState,
   type ChannelText,
-  channelRowKind,
-  pausedChannelState,
+  messagingChannelState,
 } from "./ChannelParts";
 import {
   type IntegrationPageSlots,
@@ -104,6 +103,7 @@ const SLACK_TEXT = {
   summaryNoAgent: "connector.slack.summaryNoAgent",
   attentionTitle: "connector.slack.attentionTitle",
   attentionDescription: "connector.slack.attentionDescription",
+  noAgentTitle: "connector.slack.noAgentTitle",
   connect: "connector.slack.connect",
   addAgent: "connector.slack.addAgent",
   workspaceTitle: "connector.slack.workspaceTitle",
@@ -165,6 +165,7 @@ const DISCORD_TEXT = {
   summaryNoAgent: "connector.discord.summaryNoAgent",
   attentionTitle: "connector.discord.attentionTitle",
   attentionDescription: "connector.discord.attentionDescription",
+  noAgentTitle: "connector.discord.noAgentTitle",
   connect: "connector.discord.connect",
   addAgent: "connector.discord.addAgent",
   workspaceTitle: "connector.discord.workspaceTitle",
@@ -254,14 +255,13 @@ export function slackIntegrationState(
   platform: WorkspacePlatform = "slack",
   loadError?: string | null,
 ): ChannelState {
-  if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0 };
+  if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0, missingAgent: 0 };
   const text = messagingPlatformText(platform);
-  const attention = connections.filter(
-    (connection) => channelRowKind(connection) === "attention" || !slackOrchestrator(connection, agents),
-  ).length;
-  if (attention > 0) return { status: "attention", label: text.statusAttention, attention };
-  if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
-  return pausedChannelState(connections) ?? { status: "connected", label: text.statusConnected, attention };
+  const missingAgent = connections.filter((connection) => !slackOrchestrator(connection, agents)).length;
+  return messagingChannelState(connections, missingAgent, {
+    attention: text.statusAttention,
+    connected: text.statusConnected,
+  });
 }
 
 type DialogTarget = { kind: "new"; before: ReadonlySet<string> } | { kind: "existing"; workspaceId: string };
@@ -339,13 +339,7 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
       loadError={props.loadError}
       onRetry={props.onRetry}
       onConnect={openNew}
-      headerAction={
-        <Show when={orchestrators().length > 0 && needsAgent()}>
-          <Button type="button" size="sm" disabled={props.busy} onClick={openAddAgent}>
-            {t(text().addAgent)}
-          </Button>
-        </Show>
-      }
+      onAddAgent={openAddAgent}
       disconnectAllSummary={disconnectAllSummary()}
       onDisconnectAll={props.onDisconnectAll}
       tagline={props.tagline}

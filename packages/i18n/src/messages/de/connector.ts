@@ -91,6 +91,10 @@ export const messages = {
     other: "{count} Arbeitsbereiche benötigen Aufmerksamkeit",
   },
   "connector.slack.attentionDescription": "Der Status unten zeigt, was zu tun ist.",
+  "connector.slack.noAgentTitle": {
+    one: "{count} Arbeitsbereich ohne Agent",
+    other: "{count} Arbeitsbereiche ohne Agent",
+  },
   "connector.slack.connect": "Slack verbinden",
   "connector.slack.addAgent": "Agenten hinzufügen",
   "connector.slack.actionFailed": "Slack hat die Änderung nicht angenommen",
@@ -171,6 +175,10 @@ export const messages = {
     other: "{count} Discord-Server benötigen Aufmerksamkeit",
   },
   "connector.discord.attentionDescription": "Der Status unten zeigt, was zu tun ist.",
+  "connector.discord.noAgentTitle": {
+    one: "{count} Discord-Server ohne Agent",
+    other: "{count} Discord-Server ohne Agent",
+  },
   "connector.discord.connect": "Discord verbinden",
   "connector.discord.addAgent": "Agenten hinzufügen",
   "connector.discord.actionFailed": "Discord hat die Änderung nicht angenommen",
@@ -271,6 +279,10 @@ export const messages = {
     other: "{count} Chats erfordern Aufmerksamkeit",
   },
   "connector.telegram.attentionDescription": "Der Status unten zeigt, was zu tun ist.",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} Chat ohne Agent",
+    other: "{count} Chats ohne Agent",
+  },
   "connector.telegram.connect": "Telegram verbinden",
   "connector.telegram.addAgent": "Agenten hinzufügen",
   "connector.telegram.actionFailed": "Telegram hat die Änderung nicht akzeptiert",
@@ -357,6 +369,10 @@ export const messages = {
     other: "{count} Nummern erfordern Aufmerksamkeit",
   },
   "connector.whatsapp.attentionDescription": "Der Status unten zeigt, was zu tun ist.",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} Nummer ohne Agent",
+    other: "{count} Nummern ohne Agent",
+  },
   "connector.whatsapp.connect": "WhatsApp verknüpfen",
   "connector.whatsapp.addAgent": "Agenten hinzufügen",
   "connector.whatsapp.actionFailed": "WhatsApp hat die Änderung nicht akzeptiert",
