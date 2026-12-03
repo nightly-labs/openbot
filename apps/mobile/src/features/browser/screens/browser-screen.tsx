@@ -433,8 +433,10 @@ function BrowserView({
 
   const toggleKeyboard = () => {
     void haptics.impact("soft");
-    if (keyboardShown) keyboardField.current?.blur();
-    else keyboardField.current?.focus();
+    if (keyboardShown) {
+      keyboardField.current?.blur();
+      captureHardwareKeys();
+    } else keyboardField.current?.focus();
   };
 
   const typeHardwareKey = (key: HardwareKey) => {
@@ -876,10 +878,7 @@ function BrowserView({
         textContentType="none"
         style={{ position: "absolute", left: -100, top: 0, width: 1, height: 1, opacity: 0 }}
         onFocus={() => setKeyboardShown(true)}
-        onBlur={() => {
-          setKeyboardShown(false);
-          captureHardwareKeys();
-        }}
+        onBlur={() => setKeyboardShown(false)}
         onChangeText={(text) => {
           sendKeys(textChangeInputs(typed.current, text));
           typed.current = text;
