@@ -4,13 +4,10 @@ import {
   ArrowDown,
   ArrowUp,
   Button,
-  buttonVariants,
   CheckCheck,
   ChevronRight,
   ConfirmDialog,
-  ContextMenu,
   DropdownMenu,
-  Ellipsis,
   FilePen,
   Folder,
   FolderPlus,
@@ -30,7 +27,7 @@ import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
-import { FolderMark, MenuMark, SideRow, TagMark } from "./EmailParts";
+import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
 import {
   EMAIL_KEYS,
   EMAIL_PLACE_NAMES,
@@ -108,35 +105,6 @@ function FolderNameRow(props: { view: EmailViewState; name: string; depth: numbe
         onCancel={() => props.view.cancelNaming()}
       />
     </div>
-  );
-}
-
-function SideMenu(props: { label: string; menu: JSX.Element; children: JSX.Element }) {
-  return (
-    <ContextMenu.Root modal={false}>
-      <ContextMenu.Trigger as="div" class="email-side-menu">
-        {props.children}
-      </ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content aria-label={props.label}>{props.menu}</ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
-  );
-}
-
-function MoreMenu(props: { label: string; menu: JSX.Element }) {
-  return (
-    <DropdownMenu.Root placement="bottom-end" gutter={4}>
-      <DropdownMenu.Trigger
-        class={`${buttonVariants({ variant: "ghost", size: "icon-xs" })} email-folder-action`}
-        aria-label={props.label}
-      >
-        <Ellipsis aria-hidden="true" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content>{props.menu}</DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
   );
 }
 

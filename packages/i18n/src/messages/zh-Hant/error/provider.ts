@@ -170,6 +170,7 @@ export const messages = {
   "error.provider.acpSessionOpenTimedOut": "{provider} 未能及時開啟此對話，因此此訊息沒有開始。請重新發送此訊息。",
   "error.provider.serviceUnreachable": "{provider} 無法連線到其服務。請檢查網路連線。OpenBot 將重試。",
   "error.provider.serviceUnreachableRefresh": "{provider} 無法連線到其服務。請檢查網路連線，然後重新整理供應商。",
+  "error.provider.serviceUnreachableTryAgain": "{provider} 無法連線到其服務。請檢查網路連線，然後重試。",
   "error.provider.acpStartTimedOut": "{provider} 未在 {seconds} 秒內完成啟動，電腦可能正忙。",
   "error.provider.acpModelsTimedOut": "{provider} 未在 {seconds} 秒內列出模型，電腦可能正忙。",
   "error.provider.startStopped": "{provider} 連續多次啟動失敗，OpenBot 已停止嘗試。請重新整理供應商以重試。",
