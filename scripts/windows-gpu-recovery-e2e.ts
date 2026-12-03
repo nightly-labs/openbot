@@ -29,7 +29,7 @@ interface ReadyLine {
   softwareSession: boolean;
   softwareMarkerLeft: boolean;
   hardwareAccelerationEnabled: boolean;
-  gpuInUse: boolean;
+  useGpuAtStart: boolean;
   crashLimitOff: boolean;
   webglRenderer: string | null;
 }
@@ -80,7 +80,7 @@ try {
   launch = await start();
   assert.equal(launch.ready.crashLimitOff, true);
   assert.equal(launch.ready.softwareSession, false);
-  assert.equal(launch.ready.gpuInUse, true);
+  assert.equal(launch.ready.useGpuAtStart, true);
   let gpuProcess = await until(() => descendantWithType(launch.ready.pid, "gpu-process"), "a GPU process");
   for (let exit = 0; exit < 5; exit += 1) gpuProcess = await stopGpuProcess(launch, gpuProcess);
   assert.equal(existsSync(launch.restartFile), false, "5 GPU process exits do not ask for a restart");
@@ -120,6 +120,7 @@ try {
 
   launch = await start([SOFTWARE_SESSION_ARGUMENT]);
   assert.equal(launch.ready.softwareSession, true);
+  assert.equal(launch.ready.useGpuAtStart, true, "a CPU run after GPU failures keeps the saved choice");
   assert.equal(launch.ready.softwareMarkerLeft, false, "the marker does not stay for a later relaunch");
   assert.equal(launch.ready.hardwareAccelerationEnabled, false);
   assert.notEqual(launch.ready.webglRenderer, null, "the agents' browser keeps WebGL on the CPU");
@@ -130,7 +131,7 @@ try {
 
   launch = await start([], false);
   assert.equal(launch.ready.softwareSession, false);
-  assert.equal(launch.ready.gpuInUse, false, "the switch in Settings turns the GPU off");
+  assert.equal(launch.ready.useGpuAtStart, false, "the switch in Settings turns the GPU off");
   assert.equal(launch.ready.hardwareAccelerationEnabled, false);
   assert.notEqual(launch.ready.webglRenderer, null, "the agents' browser keeps WebGL on the CPU");
   const settingsLoop = await stopGpuUntilExit(launch, 40);
@@ -139,7 +140,7 @@ try {
   steps.push({ step: "the GPU is turned off in Settings", ready: launch.ready, ...settingsLoop });
 
   launch = await start([], true);
-  assert.equal(launch.ready.gpuInUse, true, "the switch on keeps the GPU");
+  assert.equal(launch.ready.useGpuAtStart, true, "the switch on keeps the GPU");
   steps.push({ step: "the GPU is on in Settings", ready: launch.ready, gpuProcessExits: 0 });
   await quit(launch);
   passed = true;

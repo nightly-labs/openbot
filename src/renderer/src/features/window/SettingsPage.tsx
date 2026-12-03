@@ -36,6 +36,7 @@ type PersonalRow = {
   descriptionKey?: AppTextKey;
   anchor?: AppTextKey;
   macOS?: boolean;
+  windows?: boolean;
 };
 
 type ServerRow = {

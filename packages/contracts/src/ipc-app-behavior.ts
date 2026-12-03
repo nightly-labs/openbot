@@ -9,7 +9,7 @@ export interface AppBehaviorPreference {
   keepAwakeOnBattery: boolean | null;
   quitGuard: QuitGuard | null;
   useGpu: boolean | null;
-  gpuInUse: boolean | null;
+  useGpuAtStart: boolean | null;
 }
 
 export interface AppBehaviorPreferenceChange {

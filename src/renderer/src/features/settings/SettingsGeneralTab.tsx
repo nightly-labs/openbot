@@ -221,7 +221,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
                 label={i18n.t("settings.useGpu.title")}
                 description={i18n.t("settings.useGpu.description")}
               />
-              <Show when={props.value.gpuInUse !== null && props.value.useGpu !== props.value.gpuInUse}>
+              <Show when={props.value.useGpuAtStart !== null && props.value.useGpu !== props.value.useGpuAtStart}>
                 <GpuRestartRow />
               </Show>
             </Show>
@@ -274,8 +274,9 @@ function GpuRestartRow() {
       const update = updatesPort().update;
       await update.restartWhenIdle(idleRestartTarget(await update.getStatus()));
     } catch (error) {
-      setRestarting(false);
       toast.error(errorMessage(error, i18n.t("update.idleRestart.requestFailed")), { error });
+    } finally {
+      setRestarting(false);
     }
   }
   return (

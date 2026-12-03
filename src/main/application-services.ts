@@ -545,7 +545,7 @@ import { WatchRelayService } from "./watch-relay-service";
 import { WatchWidgetPushFailure, WatchWidgetPushService } from "./watch-widget-push";
 import { WEBHOOK_EVENT_FILES_DIRECTORY, webhookEventFiles } from "./webhook-event-files";
 import { WebhookRelay } from "./webhook-relay";
-import { windowsGpuInUse, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
+import { windowsGpuChoiceAtStart, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 import { createWorkflowFileExporter, type WorkflowFileExporter } from "./workflow-file-export";
 import { WorkflowFoldersService } from "./workflow-folders-service";
@@ -1682,7 +1682,7 @@ export async function createApplicationServices({
     offersKeepAwake: process.platform !== "linux" && !hostedServer && !serverModeEnvironment && !localServerChild,
     offersQuitGuard: process.platform === "darwin" && !hostedServer && !serverModeEnvironment && !localServerChild,
     offersGpuChoice: process.platform === "win32" && !hostedServer && !serverModeEnvironment && !localServerChild,
-    gpuInUse: windowsGpuInUse,
+    useGpuAtStart: windowsGpuChoiceAtStart,
   });
   const loadPreferences = Effect.all(
     [

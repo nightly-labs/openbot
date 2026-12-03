@@ -632,7 +632,7 @@ const Settings = createSimpleContext({
                 : preference.keepAwakeOnBattery,
               quitGuard: quitGuardChanged ? current.quitGuard : preference.quitGuard,
               useGpu: useGpuChanged ? current.useGpu : preference.useGpu,
-              gpuInUse: preference.gpuInUse,
+              useGpuAtStart: preference.useGpuAtStart,
             }));
           }),
         settingsPort()

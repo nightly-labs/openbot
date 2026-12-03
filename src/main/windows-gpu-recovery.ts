@@ -33,10 +33,10 @@ export interface WindowsGpuRecovery {
 }
 
 let softwareRestartWanted = false;
-let gpuInUse = true;
+let gpuChoiceAtStart = true;
 
-export function windowsGpuInUse(): boolean {
-  return gpuInUse;
+export function windowsGpuChoiceAtStart(): boolean {
+  return gpuChoiceAtStart;
 }
 
 export function windowsGpuRelaunchArguments(): string[] {
@@ -65,9 +65,9 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
   app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
   const turnedOff =
     !options.server && options.userDataPath !== undefined && gpuTurnedOffInSettings(options.userDataPath);
+  gpuChoiceAtStart = !turnedOff;
   const onCpu = softwareSession || turnedOff;
   if (onCpu) {
-    gpuInUse = false;
     app.disableHardwareAcceleration();
     app.commandLine.appendSwitch("enable-unsafe-swiftshader");
     logger.warn(

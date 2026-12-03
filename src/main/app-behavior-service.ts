@@ -28,7 +28,7 @@ export class AppBehaviorService {
   readonly #offersKeepAwake: boolean;
   readonly #offersQuitGuard: boolean;
   readonly #offersGpuChoice: boolean;
-  readonly #gpuInUse: () => boolean;
+  readonly #useGpuAtStart: () => boolean;
   #keepRunningInBackground = false;
   #keepAwake = false;
   #keepAwakeOnBattery = false;
@@ -45,7 +45,7 @@ export class AppBehaviorService {
     offersKeepAwake: boolean;
     offersQuitGuard: boolean;
     offersGpuChoice: boolean;
-    gpuInUse: () => boolean;
+    useGpuAtStart: () => boolean;
   }) {
     this.#path = input.path;
     this.#loginItem = input.loginItem;
@@ -55,7 +55,7 @@ export class AppBehaviorService {
     this.#offersKeepAwake = input.offersKeepAwake;
     this.#offersQuitGuard = input.offersQuitGuard;
     this.#offersGpuChoice = input.offersGpuChoice;
-    this.#gpuInUse = input.gpuInUse;
+    this.#useGpuAtStart = input.useGpuAtStart;
   }
 
   load(): Effect.Effect<void, PreferenceFileFailure> {
@@ -112,7 +112,7 @@ export class AppBehaviorService {
       keepAwakeOnBattery: this.#offersKeepAwake ? this.#keepAwakeOnBattery : null,
       quitGuard: this.#offersQuitGuard ? this.#quitGuard : null,
       useGpu: this.#offersGpuChoice ? this.#useGpu : null,
-      gpuInUse: this.#offersGpuChoice ? this.#gpuInUse() : null,
+      useGpuAtStart: this.#offersGpuChoice ? this.#useGpuAtStart() : null,
     };
     return preference;
   });

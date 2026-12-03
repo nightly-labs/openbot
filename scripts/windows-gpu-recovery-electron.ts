@@ -1,6 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { app, BrowserWindow } from "electron";
-import { configureWindowsGpu, windowsGpuInUse, windowsGpuRelaunchArguments } from "../src/main/windows-gpu-recovery";
+import {
+  configureWindowsGpu,
+  windowsGpuChoiceAtStart,
+  windowsGpuRelaunchArguments,
+} from "../src/main/windows-gpu-recovery";
 
 function argument(name: string): string {
   const value = process.argv.find((item) => item.startsWith(`--${name}=`));
@@ -40,7 +44,7 @@ void app.whenReady().then(async () => {
       softwareSession: recovery?.softwareSession ?? false,
       softwareMarkerLeft,
       hardwareAccelerationEnabled: app.isHardwareAccelerationEnabled(),
-      gpuInUse: windowsGpuInUse(),
+      useGpuAtStart: windowsGpuChoiceAtStart(),
       crashLimitOff: app.commandLine.hasSwitch("disable-gpu-process-crash-limit"),
       webglRenderer,
     }),

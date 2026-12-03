@@ -550,7 +550,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     keepAwakeOnBattery: false,
     quitGuard: "working",
     useGpu: true,
-    gpuInUse: true,
+    useGpuAtStart: true,
   };
   let languagePreference = clone<AppLanguagePreference>(options.languagePreference ?? { language: "system" });
   const languageListeners = new Set<(preference: AppLanguagePreference) => void>();

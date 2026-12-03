@@ -28,7 +28,7 @@ export interface GeneralSettingsValue {
   restoreLastWorkspace: boolean;
   quitGuard: QuitGuard | null;
   useGpu: boolean | null;
-  gpuInUse: boolean | null;
+  useGpuAtStart: boolean | null;
   externalLinkTarget: ExternalLinkTarget;
   desktopNotifications: boolean;
   notificationPreview: boolean;
@@ -64,7 +64,7 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   restoreLastWorkspace: true,
   quitGuard: null,
   useGpu: null,
-  gpuInUse: null,
+  useGpuAtStart: null,
   externalLinkTarget: DEFAULT_EXTERNAL_LINK_PREFERENCE.target,
   desktopNotifications: true,
   notificationPreview: true,
