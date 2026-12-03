@@ -344,6 +344,34 @@ shows as a plain folder.
   for example after a restart, the send fails with `files-gone` (HTTP 409), and the user removes the
   files and attaches them again.
 
+## HTML mail and inline pictures
+
+- The host keeps the `text/html` part of a message in the optional `EmailMessage.html`, at most
+  `EMAIL_LIMITS.html` characters, with comments, scripts and the title removed (`mailHtml`). The
+  optional `EmailMessage.inline` lists the inline picture parts (`Content-ID`, part, size) that the
+  HTML uses as `cid:` URLs, at most `EMAIL_LIMITS.inlinePictures`. It lists only the types in
+  `EMAIL_INLINE_PICTURE_TYPES` (and `image/jpg`, `image/pjpeg`) up to
+  `EMAIL_LIMITS.inlinePictureBytes`, so a client never downloads a part that it refuses. An older
+  peer ignores both fields.
+  When a thread is larger than one WebRTC frame, the host first removes `html` and `inline` from the
+  oldest messages, and then removes messages. Such a message shows its plain text.
+- The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes
+  scripts, frames, forms, embedded objects, SVG, `meta`, `base` and `link`, all `on*` attributes, and
+  each link that is not `http`, `https` or `mailto`. It then shows the HTML in an `iframe` with
+  `sandbox="allow-same-origin"` (no scripts), `srcdoc`, no referrer and its own Content Security
+  Policy: `default-src 'none'`, `img-src data:`, inline styles only, no forms and no base URL. The
+  parent frame policy also applies.
+- A click on an `http` or `https` link opens the system browser through `openUrl`. A `mailto` link
+  opens a new email with its recipients and subject. Other links do nothing.
+- Remote pictures and remote style URLs do not load, so a sender cannot see when the mail is read.
+  "Show pictures" adds `https:` to `img-src` for that message until the thread closes, and changes
+  `http` picture URLs to `https`.
+- `cid:` pictures load through `email:inlinePicture` (desktop) or `EMAIL_ROUTES.attachment` (web
+  client), with the capability `email-files-v1`. The client accepts only PNG, JPEG, GIF, WebP and BMP
+  bytes up to `EMAIL_LIMITS.inlinePictureBytes` (5 MB) and shows them as `data:` URLs. It keeps the
+  newest 60 pictures. Without the capability the message shows with no inline pictures.
+- In plain text messages, `http` and `https` URLs are links.
+
 ## Dictation
 
 The composer has a microphone button. `createEmailVoice`
@@ -491,7 +519,6 @@ are not composer templates.
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
-- Attachment download and send. The page shows the names and sizes.
 - The phone app.
 - Agent access to mail.
 
@@ -519,3 +546,5 @@ are not composer templates.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.
 - `src/main/email/email-errors-redaction.test.ts` tests that the logged mail server replies have no
   saved password and no mail address.
+- `packages/ui/src/features/email/email-html.dom.test.ts` tests the HTML cleanup and the frame
+  policy.

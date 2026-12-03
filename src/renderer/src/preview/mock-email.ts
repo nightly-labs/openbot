@@ -12,6 +12,8 @@ import {
   type EmailErrorCode,
   type EmailFolder,
   type EmailFolderRole,
+  type EmailInlinePart,
+  type EmailInlinePicture,
   type EmailMessage,
   type EmailMessageRef,
   type EmailOrder,
@@ -140,9 +142,29 @@ interface DemoThread {
   unread?: boolean;
   starred?: boolean;
   attachments?: EmailAttachment[];
+  html?: string;
+  inline?: EmailInlinePart[];
   cc?: EmailPerson[];
   messages: [EmailPerson, number, string][];
 }
+
+const DEMO_INLINE_PICTURE: EmailInlinePicture = {
+  type: "image/png",
+  data: "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAAOklEQVR42u3OQQ0AAAgEoEtiMJMY3xbOBxsBSE2/EiEhISEhISEhISEhISEhISEhISEhISEhISGhOws36XB5LN9HRwAAAABJRU5ErkJggg==",
+};
+
+const DEMO_NEWSLETTER_HTML = [
+  '<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;font-family:Georgia,serif">',
+  '<tr><td align="center" style="padding:24px">',
+  '<table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px">',
+  '<tr><td style="padding:24px 32px"><img src="cid:fieldnotes-logo@fieldnotes.io" width="48" height="48" alt="Fieldnotes"></td></tr>',
+  '<tr><td style="padding:0 32px"><h1 style="margin:0 0 12px;font-size:24px;color:#1e2a22">Small studios, big ideas</h1>',
+  '<p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:#33413a">This week we visited three studios that ship with teams of five or fewer. ',
+  '<a href="https://fieldnotes.io/weekly/42" style="color:#1e785a">Read the full issue</a>.</p>',
+  '<img src="https://images.fieldnotes.io/weekly/42/cover.jpg" width="496" alt="Studio desk" style="display:block;width:100%;border-radius:6px">',
+  '<p style="margin:16px 0 24px;font-size:14px;color:#5c6b63">Reply to <a href="mailto:editor@fieldnotes.io">editor@fieldnotes.io</a> with your story.</p>',
+  "</td></tr></table></td></tr></table>",
+].join("");
 
 function pdf(name: string, size: number): EmailAttachment {
   return { name, size, type: "application/pdf", part: "2" };
@@ -220,6 +242,23 @@ const DEMO_THREADS: DemoThread[] = [
         { name: "Jonas Weber", address: "jonas@fieldnotes.io" },
         3,
         "Hi Anna,\n\nWe plan a Q1 campaign about small design studios and would like to feature Northwind. The media kit is attached. Do you have 20 minutes next week?\n\nJonas",
+      ],
+    ],
+  },
+  {
+    id: "fieldnotes-weekly",
+    accountId: NORTHWIND,
+    folderPath: "INBOX",
+    sentPath: "Sent",
+    subject: "Fieldnotes Weekly #42: Small studios, big ideas",
+    unread: true,
+    html: DEMO_NEWSLETTER_HTML,
+    inline: [{ contentId: "fieldnotes-logo@fieldnotes.io", part: "1.2", size: 160 }],
+    messages: [
+      [
+        { name: "Fieldnotes Weekly", address: "weekly@fieldnotes.io" },
+        4,
+        "Small studios, big ideas\n\nThis week we visited three studios that ship with teams of five or fewer. Read the full issue: https://fieldnotes.io/weekly/42\n\nReply to editor@fieldnotes.io with your story.",
       ],
     ],
   },
@@ -305,7 +344,7 @@ const DEMO_THREADS: DemoThread[] = [
       [
         { name: "Lea Fischer", address: "lea@buildingsmall.fm" },
         75,
-        "Hi Anna,\n\nWe would love to have you on Building Small to talk about running a 3-person studio. We record on Tuesdays, remote, about 45 minutes.\n\nLea",
+        "Hi Anna,\n\nWe would love to have you on Building Small to talk about running a 3-person studio. We record on Tuesdays, remote, about 45 minutes. Past episodes: https://buildingsmall.fm/episodes.\n\nLea",
       ],
     ],
   },
@@ -438,6 +477,8 @@ function demoMessages(now: number): MockEmailMessage[] {
       starred: last && (thread.starred ?? false),
       outgoing,
       attachments: last && !outgoing ? [...(thread.attachments ?? [])] : [],
+      ...(last && thread.html ? { html: thread.html } : {}),
+      ...(last && thread.inline ? { inline: [...thread.inline] } : {}),
     };
   });
 }
@@ -1031,6 +1072,13 @@ export function mockEmail(
       return matching(input.accountId, [input.ref]).some((message) =>
         message.attachments.some((attachment) => attachment.part === input.part),
       );
+    },
+    inlinePicture: async (input) => {
+      const found = matching(input.accountId, [input.ref]).some((message) =>
+        message.inline?.some((part) => part.part === input.part),
+      );
+      if (!found) throw new Error(sourceText("error.email.missing"));
+      return { ...DEMO_INLINE_PICTURE };
     },
     suggest: async (input) => {
       await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));

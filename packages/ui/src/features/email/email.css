@@ -1195,6 +1195,12 @@
   white-space: pre-line;
 }
 
+.email-message-body > p a {
+  color: var(--openbot-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .email-message-note {
   margin: 0;
   color: var(--openbot-text-muted);
@@ -1307,8 +1313,15 @@
   background: var(--openbot-bg-surface);
 }
 
+.email-composer-from-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .email-composer-from > svg {
   width: var(--openbot-icon-sm);
+  flex-shrink: 0;
   height: var(--openbot-icon-sm);
   color: var(--openbot-text-muted);
 }
@@ -1331,8 +1344,28 @@
 
 .email-composer-bar {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--openbot-space-1) var(--openbot-space-2);
+}
+
+.email-composer-bar > * {
+  flex-shrink: 0;
+}
+
+.email-composer-bar > .email-composer-actions {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   gap: var(--openbot-space-2);
+}
+
+.email-composer-actions > * {
+  flex-shrink: 0;
 }
 
 .email-composer-bar > .ui-icon-button:first-child {
@@ -1340,8 +1373,16 @@
 }
 
 .email-composer-listening {
+  overflow: hidden;
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.email-composer-bar > .email-composer-listening {
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .email-suggest {
@@ -1453,6 +1494,23 @@
   border-radius: var(--openbot-radius-lg);
   background: var(--openbot-email-canvas);
   pointer-events: none;
+}
+
+.email-html {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--openbot-space-2);
+  margin-block-end: var(--openbot-space-2);
+}
+
+.email-html-frame {
+  display: block;
+  width: 100%;
+  height: calc(var(--email-html-height, 160px) + 2px);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-email-canvas);
 }
 
 .email-message-body > .email-template-preview {
@@ -1795,6 +1853,8 @@
 }
 
 .email-composer-bar .email-composer-from {
+  min-width: 0;
+  flex-shrink: 1;
   margin-inline-start: 0;
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
