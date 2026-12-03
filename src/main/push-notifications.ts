@@ -334,7 +334,10 @@ export class PushNotificationService {
         !thread.routine &&
         (!registration.capabilities.has(PUSH_NOTIFICATION_THREADS_CAPABILITY) ||
           (registration.stored.threadReplies === false &&
-            !registration.capabilities.has(NOTIFICATION_RULES_CAPABILITY)))
+            !(
+              registration.capabilities.has(NOTIFICATION_RULES_CAPABILITY) &&
+              this.#options.memberRules?.(registration.stored.memberId)
+            )))
       )
         return false;
       return this.#reaches(registration, received, subject.agentId, {

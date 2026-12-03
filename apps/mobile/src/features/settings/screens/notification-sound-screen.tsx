@@ -61,7 +61,7 @@ export function NotificationSoundScreen() {
               trailing={checked ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 void haptics.selection();
-                save({ sound });
+                if (!checked) save({ sound });
                 void pushNotificationsNative?.previewSound(sound).catch(() => undefined);
               }}
             >

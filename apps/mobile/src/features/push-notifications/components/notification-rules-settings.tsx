@@ -396,7 +396,14 @@ function AddExceptionMenu({
       <Typography.Paragraph className="text-accent">{label}</Typography.Paragraph>
     </SettingsRow>
   );
-  if (off) return row;
+  if (off)
+    return (
+      <View accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: true }}>
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          {row}
+        </View>
+      </View>
+    );
   return (
     <CoveringMenuView
       accessibilityLabel={label}
