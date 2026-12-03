@@ -518,10 +518,10 @@ function joinsSkillInstall(previous: ChatMessage | undefined, row: SkillRow): pr
   );
 }
 
-function withSkillInstall(previous: SkillRow, row: SkillRow): SkillRow {
+function withSkillInstall(previous: SkillRow): SkillRow {
   const cached = groupedSkillInstalls.get(previous);
-  if (cached?.kind === "skill" && cached.id === previous.id && cached.skillName === row.skillName) return cached;
-  const grouped: SkillRow = { ...previous, skillName: row.skillName, agentCount: previous.agentCount + 1 };
+  if (cached?.kind === "skill") return cached;
+  const grouped: SkillRow = { ...previous, agentCount: previous.agentCount + 1 };
   groupedSkillInstalls.set(previous, grouped);
   return grouped;
 }
@@ -738,7 +738,7 @@ export function projectChatMessages(
     const skill = projectSkillEvent(message);
     if (skill?.kind === "skill") {
       const previous = result.at(-1);
-      if (joinsSkillInstall(previous, skill)) result[result.length - 1] = withSkillInstall(previous, skill);
+      if (joinsSkillInstall(previous, skill)) result[result.length - 1] = withSkillInstall(previous);
       else result.push(skill);
       continue;
     }

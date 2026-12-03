@@ -1978,7 +1978,9 @@ export const ChatMessageList = memo(function ChatMessageList({
     [unreadLineColor, unreadLineAnimated],
   );
   const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
-  const lastMessage = messages.at(-1);
+  const lastMessage = messages.findLast(
+    (message) => message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice",
+  );
   const keepWorkingRowId =
     onKeepWorking && canSend && !activeTurnId && !sending && !awaitingTurn && lastMessage?.kind === "plan-stopped"
       ? lastMessage.id
