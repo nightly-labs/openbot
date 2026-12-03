@@ -1509,6 +1509,7 @@ export class MessagingService {
                 authorId: message.authorId,
                 authorName,
                 platformMessageId: message.platformMessageId,
+                ...(message.mentioned ? { mentioned: true } : {}),
                 ...(replyTo ? { replyTo } : {}),
               },
               idempotencyKey: `messaging:${live.record.connectionId}:${message.dedupKey}`,
