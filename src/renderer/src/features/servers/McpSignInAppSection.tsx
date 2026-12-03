@@ -84,13 +84,25 @@ export function McpSignInAppSection(props: {
     state.clearSecret;
   const locked = () => props.disabled || state.busy !== null || state.stored === null;
 
-  async function run(
+  let running: Promise<boolean> = Promise.resolve(true);
+
+  function run(
     busy: "save" | "remove",
     action: (mcpServerId: string) => Promise<McpSignInAppState>,
     done: string,
   ): Promise<boolean> {
     const mcpServerId = props.mcpServerId;
-    if (!mcpServerId || state.busy !== null) return false;
+    if (!mcpServerId || state.busy !== null) return Promise.resolve(false);
+    running = settle(busy, mcpServerId, action, done);
+    return running;
+  }
+
+  async function settle(
+    busy: "save" | "remove",
+    mcpServerId: string,
+    action: (mcpServerId: string) => Promise<McpSignInAppState>,
+    done: string,
+  ): Promise<boolean> {
     setState((current) => {
       current.busy = busy;
       current.status = "";
@@ -129,6 +141,7 @@ export function McpSignInAppSection(props: {
   const remove = () => run("remove", props.api.remove, t("mcp.panel.appRemoved"));
 
   async function saveDraft(): Promise<boolean> {
+    await running;
     if (!props.mcpServerId || props.urlChanged || state.stored === null || !changed()) return true;
     if (state.clientId.trim() === "") {
       setState((current) => {
