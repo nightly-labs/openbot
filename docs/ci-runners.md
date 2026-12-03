@@ -202,7 +202,7 @@ downloads use `curl --retry`, because the CI VMs of the host share its address a
   script completes. The build VM uses the isolated port `ocitap0` (address `.250`), so the same
   firewall applies to the dependency scripts that run in it. A running VM keeps its old base image. The build keeps the two newest images and each
   image that a running VM uses.
-- The images use `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the host.
+- The images use the Ubuntu mirror in `APT_MIRROR` and `APT_SECURITY_MIRROR` (default `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the Hetzner hosts). A host outside Hetzner sets `http://archive.ubuntu.com/ubuntu` and `http://security.ubuntu.com/ubuntu`.
 
 The hosts get GitHub tokens from the GitHub App `ob-ci-runners` (App ID `6043542`, installation
 `188671712` on `nightly-labs`). Its only permission is the organization permission "Self-hosted
