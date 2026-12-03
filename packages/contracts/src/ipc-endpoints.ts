@@ -386,6 +386,7 @@ import type {
   EmailAccountRef,
   EmailAccountResult,
   EmailApplyResult,
+  EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
@@ -400,6 +401,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSuggestInput,
+  EmailSuggestResult,
   EmailThread,
   EmailThreadInput,
 } from "./ipc-email";
@@ -1877,9 +1880,11 @@ export const IPC_ENDPOINTS = {
     thread: scopedRequest<EmailThreadInput, EmailThread>()("email:thread"),
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
+    saveAttachment: scopedRequest<EmailAttachmentInput, boolean>()("email:save-attachment"),
     saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
     deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
     enhance: scopedRequest<EmailEnhanceInput, EmailEnhanceResult>()("email:enhance"),
+    suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
   },
   routineResults: {
     options: scopedQuery<RoutineResultConnectionOption[], "required">()("routine-results:options"),

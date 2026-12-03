@@ -69,7 +69,7 @@ export const writeDraft = Effect.fn("EmailDrafts.write")(function* (
   const replaced = input.replaces;
   if (replaced && replaced.folderPath !== path) return yield* emailError("missing");
   const reply = yield* headersFor(session, input);
-  const message = yield* composeMessage(account, input, reply);
+  const message = yield* composeMessage(account, input, reply, []);
   const uid = yield* session.withMailbox(path, () =>
     Effect.gen(function* () {
       const appended = yield* session.call((client) => client.append(path, message.raw, DRAFT_FLAGS, new Date()));
