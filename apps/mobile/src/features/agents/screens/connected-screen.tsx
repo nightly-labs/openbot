@@ -503,9 +503,16 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   }, [activeAgents, pinnedAgentIds]);
   const sidebar = sidebarByServer[activeServer.id];
   const attentionQueue = useAttentionQueue(activeServer.id);
-  const { needs: queueEntries, replies: replyEntries } = useMemo(
+  const { needs: queueEntries, replies: allReplyEntries } = useMemo(
     () => splitAttentionQueue(attentionQueueEntries(attentionQueue.data, activeAgents)),
     [attentionQueue.data, activeAgents],
+  );
+  const replyEntries = useMemo<ReadonlyMap<string, readonly QueueEntry[]>>(
+    () =>
+      mutedAgentIds.size === 0
+        ? allReplyEntries
+        : new Map([...allReplyEntries].filter(([agentId]) => !mutedAgentIds.has(agentId))),
+    [allReplyEntries, mutedAgentIds],
   );
   const canMarkAllRead = (hasUnread || replyEntries.size > 0) && !markingAllRead && activeServerOnline;
   const queueAgentIds = useMemo<ReadonlySet<string>>(
