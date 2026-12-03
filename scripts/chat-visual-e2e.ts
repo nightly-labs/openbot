@@ -8,7 +8,7 @@ import { argument, ChannelClient, connectChannelE2e, WAIT_MS, waitFor, writeRepo
 
 declare global {
   interface Window {
-    openbotPage?: { displayMode: "inline" | "fullscreen" };
+    openbotPage?: { displayMode: "inline" | "fullscreen"; sendMessage: (text: string) => Promise<unknown> };
   }
 }
 
@@ -16,6 +16,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/chat-visual-e2e");
 const UI_WAIT_MS = 30_000;
 const TITLE = "Plan picker";
 const PICK_TEXT = "I pick plan B.";
+const HELD_TEXT = "I pick plan C.";
 const CONTEXT_TEXT = "The counter shows 3.";
 const NOTE_TEXT = "Plan B costs 12 euros per month and ships on Friday.";
 const SHORTCUT_TEXT = "ships on Friday";
@@ -47,6 +48,7 @@ interface Report {
   inline?: { framesInChat: number; count: string; quoteId: string; openedInPanel: boolean };
   fullScreen?: { countBefore: string; countAfter: string; closedWithEscape: boolean };
   imageViewer?: boolean;
+  heldReply?: { pageResult: string; barText: string; composerText: string };
   pick?: { composerText: string; replyingToPage: boolean; messagesBefore: number; messagesAfter: number };
   context?: { chip: boolean; sentText: string };
   quote?: { action: boolean; button: string; shortcut: string; reopened: boolean };
@@ -197,6 +199,38 @@ try {
   const countAfter = await inlineCounter.innerText();
   report.fullScreen = { countBefore: inlineCount, countAfter, closedWithEscape };
   assert.equal(countAfter, "Count: 2", "The page loaded again in full screen.");
+
+  await desktop.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  const pageResult = await inlineCounter.evaluate(
+    (_, text) =>
+      window.openbotPage?.sendMessage(text).then(
+        () => "added",
+        () => "refused",
+      ) ?? "missing",
+    HELD_TEXT,
+  );
+  assert.equal(pageResult, "refused", "The app took the page's text with no click in the page.");
+  const heldReply = conversation(desktop).getByRole("region", { name: english("chat.visual.heldReply"), exact: true });
+  await heldReply.waitFor({ timeout: UI_WAIT_MS });
+  const barText = await heldReply.innerText();
+  assert.ok(barText.includes(HELD_TEXT), "The bar does not show the page's text.");
+  assert.ok(
+    !(await composer(desktop).innerText()).includes(HELD_TEXT),
+    "The page's text is in the composer before a click.",
+  );
+  await shot("held-reply", conversation(desktop));
+  await heldReply.getByRole("button", { name: english("chat.visual.addToMessage"), exact: true }).click();
+  await heldReply.waitFor({ state: "detached", timeout: UI_WAIT_MS });
+  const heldComposerText = await waitFor(
+    desktop,
+    "the composer holds the held text",
+    () => composer(desktop).innerText(),
+    (text) => text.includes(HELD_TEXT),
+    UI_WAIT_MS,
+  );
+  report.heldReply = { pageResult, barText, composerText: heldComposerText };
 
   await selectInNote(inlinePage, INLINE_QUOTE_TEXT);
   const actions = desktop.getByRole("toolbar", { name: english("chat.selection.label"), exact: true });
