@@ -175,6 +175,7 @@ import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
+import { predatesRemoteChatContent } from "../remote-server-summaries";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { ServerAuditStore } from "../server-audit-store";
 import { parseServerPersonality, type ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
@@ -323,7 +324,7 @@ export function hostAdminIpcHandlers({
   }
   function remoteChatContentRequest(serverId: string, route: string, body: { enabled?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY)) {
-      if (!knowsCapabilities(remoteServers.list().find((server) => server.id === serverId)))
+      if (!predatesRemoteChatContent(remoteServers.list().find((server) => server.id === serverId)))
         throw new Error(sourceText("error.remote.hostConnectionOffline"));
       return Promise.resolve(hostRemoteChatContent({ enabled: true }));
     }
@@ -743,10 +744,6 @@ export function hostAdminIpcHandlers({
       }),
     },
   };
-}
-
-function knowsCapabilities(server: ServerSummary | undefined): boolean {
-  return server?.state === "online" && !server.capabilitiesPending && server.compatibility?.negotiatedProtocol != null;
 }
 
 function wireIdentity(input: UpdateHostIdentityInput) {
