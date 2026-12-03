@@ -9,6 +9,8 @@ export const messages = defineMessages("status.provider", {
   "status.provider.retryUnreachable": "{provider} cannot connect to its server. Retry {attempt} of {maxAttempts}.",
   "status.provider.retryServerError":
     "The {provider} server is busy or has an error. Retry {attempt} of {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} cannot connect to its server and tries again.",
+  "status.provider.retryServerErrorAgain": "The {provider} server is busy or has an error. {provider} tries again.",
   "status.provider.modelRetryUnreachable":
     "{provider} cannot connect to the model provider. It tries again: attempt {attempt}.",
   "status.provider.modelRetryServerError":

@@ -9,6 +9,8 @@ export const messages = {
   "status.provider.confirmCancel": "ביטול",
   "status.provider.retryUnreachable": "{provider} לא מצליח להתחבר לשרת שלו. ניסיון {attempt} מתוך {maxAttempts}.",
   "status.provider.retryServerError": "השרת של {provider} עמוס או שיש בו שגיאה. ניסיון {attempt} מתוך {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} לא מצליח להתחבר לשרת שלו ומנסה שוב.",
+  "status.provider.retryServerErrorAgain": "השרת של {provider} עמוס או שיש בו שגיאה. {provider} מנסה שוב.",
   "status.provider.modelRetryUnreachable": "{provider} לא מצליח להתחבר לספק המודל. מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryServerError": "ספק המודל עמוס או שיש בו שגיאה. {provider} מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryOutOfMemory":

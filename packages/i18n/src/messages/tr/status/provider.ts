@@ -10,6 +10,9 @@ export const messages = {
   "status.provider.retryUnreachable": "{provider} sunucusuna bağlanamıyor. Yeniden deneme {attempt}/{maxAttempts}.",
   "status.provider.retryServerError":
     "{provider} sunucusu meşgul veya bir hata verdi. Yeniden deneme {attempt}/{maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} sunucusuna bağlanamıyor ve yeniden deniyor.",
+  "status.provider.retryServerErrorAgain":
+    "{provider} sunucusu meşgul veya bir hata verdi. {provider} yeniden deniyor.",
   "status.provider.modelRetryUnreachable":
     "{provider} model sağlayıcısına bağlanamıyor. Yeniden deniyor: deneme {attempt}.",
   "status.provider.modelRetryServerError":

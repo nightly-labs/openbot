@@ -9,6 +9,8 @@ export const messages = {
   "status.provider.confirmCancel": "ยกเลิก",
   "status.provider.retryUnreachable": "{provider} ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ของตน ลองใหม่ครั้งที่ {attempt} จาก {maxAttempts}",
   "status.provider.retryServerError": "เซิร์ฟเวอร์ของ {provider} ไม่ว่างหรือมีข้อผิดพลาด ลองใหม่ครั้งที่ {attempt} จาก {maxAttempts}",
+  "status.provider.retryUnreachableAgain": "{provider} ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ของตน กำลังลองอีกครั้ง",
+  "status.provider.retryServerErrorAgain": "เซิร์ฟเวอร์ของ {provider} ไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง",
   "status.provider.modelRetryUnreachable": "{provider} ไม่สามารถเชื่อมต่อกับผู้ให้บริการโมเดล กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryServerError": "ผู้ให้บริการโมเดลไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryOutOfMemory":
