@@ -1247,6 +1247,13 @@
   flex-direction: column;
 }
 
+.email-composer-error {
+  margin: 0;
+  padding: var(--openbot-space-1) 0;
+  color: var(--openbot-danger-text);
+  font-size: var(--openbot-text-sm);
+}
+
 .email-composer-field {
   display: flex;
   min-height: 36px;
