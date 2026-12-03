@@ -2,6 +2,7 @@ import {
   type GithubSkillSource,
   type InstalledSkill,
   type InstallSkillInput,
+  type LibrarySkill,
   LOCAL_SERVER_ID,
   type OpenBotDesktopApi,
   type SetEnabledSkillInput,
@@ -15,10 +16,12 @@ export interface SkillsPort {
     | "cancelMcpSignIn"
     | "completeMcpSignInRelay"
     | "copyMcpSignInLink"
+    | "deleteLibrarySkills"
     | "getMcpAccess"
     | "installAgentSkill"
     | "listAgentSkills"
     | "listInstalledSkills"
+    | "listLibrarySkills"
     | "listMcpServers"
     | "listMcpSignIns"
     | "mcpSignInApp"
@@ -70,6 +73,8 @@ export interface AgentSkillCalls {
   uninstall(input: UninstallSkillInput): Promise<void>;
   setEnabled(input: SetEnabledSkillInput): Promise<InstalledSkill>;
   readGithub?(link: string): Promise<GithubSkillSource>;
+  listLibrary?(): Promise<LibrarySkill[]>;
+  deleteLibrary?(skillIds: readonly string[]): Promise<void>;
   onChanged?(listener: (agentId: string) => void): () => void;
 }
 
@@ -86,6 +91,8 @@ export function agentSkillCalls(hostServerId?: string): AgentSkillCalls {
       uninstall: (input) => port.skills.uninstall(input),
       setEnabled: (input) => port.skills.setEnabled(input),
       readGithub: (link) => port.agent.readGithubSkills(link, LOCAL_SERVER_ID),
+      listLibrary: () => port.agent.listLibrarySkills(LOCAL_SERVER_ID),
+      deleteLibrary: (skillIds) => port.agent.deleteLibrarySkills({ skillIds: [...skillIds] }, LOCAL_SERVER_ID),
       onChanged,
     };
   return {
@@ -94,6 +101,8 @@ export function agentSkillCalls(hostServerId?: string): AgentSkillCalls {
     uninstall: (input) => port.agent.uninstallAgentSkill(input, hostServerId),
     setEnabled: (input) => port.agent.setAgentSkillEnabled(input, hostServerId),
     readGithub: (link) => port.agent.readGithubSkills(link, hostServerId),
+    listLibrary: () => port.agent.listLibrarySkills(hostServerId),
+    deleteLibrary: (skillIds) => port.agent.deleteLibrarySkills({ skillIds: [...skillIds] }, hostServerId),
     onChanged,
   };
 }

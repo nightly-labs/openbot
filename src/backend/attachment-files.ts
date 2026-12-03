@@ -664,6 +664,7 @@ const inspectSourceEffect = Effect.fn("Attachments.inspectSource")(function* (
 
 function sanitizeName(path: string): string {
   const value = basename(path)
+    .normalize("NFC")
     .replace(/[^\p{L}\p{M}\p{N}._ -]+/gu, "-")
     .replace(/^\.+/, "")
     .trim();
