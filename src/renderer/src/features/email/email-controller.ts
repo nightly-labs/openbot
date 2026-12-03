@@ -1015,23 +1015,32 @@ export function createEmailController(
     });
   }
 
-  function loadThreadFor(key: string): void {
+  function markThreadRead(key: string): void {
     const target = item(key);
-    if (!target) return;
-    if (target.unread) {
-      setData((draft) => {
-        draft.keptUnread = key;
-      });
-      editItem(
-        key,
-        (entry) => {
-          entry.unread = false;
-        },
-        { kind: "flags", accountId: target.accountId, refs: [...target.refs], seen: true },
-        (overview) => countIn(overview, target.accountId, target.folderPath, -1, 0),
-      );
-    }
-    void openThread(key);
+    if (!target?.unread) return;
+    setData((draft) => {
+      draft.keptUnread = key;
+    });
+    editItem(
+      key,
+      (entry) => {
+        entry.unread = false;
+      },
+      { kind: "flags", accountId: target.accountId, refs: [...target.refs], seen: true },
+      (overview) => countIn(overview, target.accountId, target.folderPath, -1, 0),
+    );
+  }
+
+  function show(key: string | null): void {
+    if (key === data.selectedKey && (key === null || data.thread?.key === key)) return;
+    threadRun += 1;
+    setData((draft) => {
+      draft.selectedKey = key;
+      draft.threadLoading = false;
+      if (draft.thread?.key !== key) draft.thread = null;
+      if (draft.keptUnread !== key) draft.keptUnread = null;
+    });
+    if (key !== null) void openThread(key);
   }
 
   function fetchThread(key: string, target: EmailListItem, fresh: boolean): Promise<EmailMessage[]> {
@@ -1205,16 +1214,10 @@ export function createEmailController(
       void loadThreads("more");
     },
     select(key) {
-      if (key === data.selectedKey && (key === null || data.thread?.key === key)) return;
-      threadRun += 1;
-      setData((draft) => {
-        draft.selectedKey = key;
-        draft.threadLoading = false;
-        if (draft.thread?.key !== key) draft.thread = null;
-        if (draft.keptUnread !== key) draft.keptUnread = null;
-      });
-      if (key !== null) loadThreadFor(key);
+      show(key);
+      if (key !== null) markThreadRead(key);
     },
+    preview: show,
     prefetch,
     setFlags(key, change) {
       const target = item(key);
