@@ -12,6 +12,9 @@ export const messages = {
   "status.provider.retryServerError": "{provider} 伺服器繁忙或出錯。第 {attempt}/{maxAttempts} 次重試。",
   "status.provider.modelRetryUnreachable": "{provider} 無法連線到模型供應商。正在重試：第 {attempt} 次。",
   "status.provider.modelRetryServerError": "模型供應商繁忙或出錯。{provider} 正在重試：第 {attempt} 次。",
+  "status.provider.modelRetryRateLimited": "模型供應商目前正在限制請求。{provider} 正在重試：第 {attempt} 次。",
+  "status.provider.modelRetryRateLimitedWait":
+    "模型供應商目前正在限制請求。{provider} 將在約 {minutes} 分鐘後重試：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":
     "模型伺服器的記憶體不足以處理此聊天。{provider} 正在重試：第 {attempt} 次。新的聊天需要的記憶體更少。",
   "status.provider.modelRetryRecovered": "模型供應商已恢復響應。",

@@ -13,6 +13,10 @@ export const messages = {
     "{provider}이(가) 모델 제공자에 연결할 수 없습니다. 다시 시도하는 중: {attempt}번째.",
   "status.provider.modelRetryServerError":
     "모델 제공자가 혼잡하거나 오류가 있습니다. {provider}이(가) 다시 시도하는 중: {attempt}번째.",
+  "status.provider.modelRetryRateLimited":
+    "모델 제공자가 지금 요청을 제한하고 있습니다. {provider}이(가) 다시 시도하는 중: {attempt}번째.",
+  "status.provider.modelRetryRateLimitedWait":
+    "모델 제공자가 지금 요청을 제한하고 있습니다. {provider}이(가) 약 {minutes}분 후 다시 시도합니다: {attempt}번째.",
   "status.provider.modelRetryOutOfMemory":
     "모델 서버의 메모리가 이 채팅에 부족합니다. {provider}이(가) 다시 시도하는 중: {attempt}번째. 새 채팅은 메모리가 덜 필요합니다.",
   "status.provider.modelRetryRecovered": "모델 제공자가 다시 응답합니다.",

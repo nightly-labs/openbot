@@ -15,6 +15,10 @@ export const messages = {
     "{provider} не может подключиться к поставщику модели. Новая попытка: {attempt}.",
   "status.provider.modelRetryServerError":
     "Поставщик модели перегружен или вернул ошибку. {provider} пробует снова: попытка {attempt}.",
+  "status.provider.modelRetryRateLimited":
+    "Поставщик модели сейчас ограничивает запросы. {provider} пробует снова: попытка {attempt}.",
+  "status.provider.modelRetryRateLimitedWait":
+    "Поставщик модели сейчас ограничивает запросы. {provider} попробует снова примерно через {minutes} мин: попытка {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Серверу модели не хватило памяти для этого чата. {provider} пробует снова: попытка {attempt}. Новому чату нужно меньше памяти.",
   "status.provider.modelRetryRecovered": "Поставщик модели снова отвечает.",

@@ -15,6 +15,10 @@ export const messages = {
     "{provider} kan geen verbinding maken met de modelaanbieder. Nieuwe poging: {attempt}.",
   "status.provider.modelRetryServerError":
     "De modelaanbieder is bezet of heeft een fout. {provider} probeert het opnieuw: poging {attempt}.",
+  "status.provider.modelRetryRateLimited":
+    "De modelaanbieder beperkt nu de verzoeken. {provider} probeert het opnieuw: poging {attempt}.",
+  "status.provider.modelRetryRateLimitedWait":
+    "De modelaanbieder beperkt nu de verzoeken. {provider} probeert het over ongeveer {minutes} min opnieuw: poging {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "De modelserver heeft niet genoeg geheugen voor deze chat. {provider} probeert het opnieuw: poging {attempt}. Een nieuwe chat heeft minder geheugen nodig.",
   "status.provider.modelRetryRecovered": "De modelaanbieder antwoordt weer.",

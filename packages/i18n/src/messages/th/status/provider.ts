@@ -11,6 +11,9 @@ export const messages = {
   "status.provider.retryServerError": "เซิร์ฟเวอร์ของ {provider} ไม่ว่างหรือมีข้อผิดพลาด ลองใหม่ครั้งที่ {attempt} จาก {maxAttempts}",
   "status.provider.modelRetryUnreachable": "{provider} ไม่สามารถเชื่อมต่อกับผู้ให้บริการโมเดล กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryServerError": "ผู้ให้บริการโมเดลไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
+  "status.provider.modelRetryRateLimited": "ผู้ให้บริการโมเดลกำลังจำกัดคำขอ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
+  "status.provider.modelRetryRateLimitedWait":
+    "ผู้ให้บริการโมเดลกำลังจำกัดคำขอ {provider} จะลองอีกครั้งในอีกประมาณ {minutes} นาที: ครั้งที่ {attempt}",
   "status.provider.modelRetryOutOfMemory":
     "เซิร์ฟเวอร์โมเดลมีหน่วยความจำไม่พอสำหรับแชทนี้ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt} แชทใหม่ใช้หน่วยความจำน้อยกว่า",
   "status.provider.modelRetryRecovered": "ผู้ให้บริการโมเดลตอบกลับอีกครั้งแล้ว",

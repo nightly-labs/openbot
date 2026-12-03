@@ -15,6 +15,10 @@ export const messages = {
     "{provider} non riesce a connettersi al fornitore del modello. Riprova: tentativo {attempt}.",
   "status.provider.modelRetryServerError":
     "Il fornitore del modello è occupato o ha un errore. {provider} riprova: tentativo {attempt}.",
+  "status.provider.modelRetryRateLimited":
+    "Il fornitore del modello sta limitando le richieste. {provider} riprova: tentativo {attempt}.",
+  "status.provider.modelRetryRateLimitedWait":
+    "Il fornitore del modello sta limitando le richieste. {provider} riprova tra circa {minutes} min: tentativo {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Il server del modello ha esaurito la memoria per questa chat. {provider} riprova: tentativo {attempt}. Una nuova chat richiede meno memoria.",
   "status.provider.modelRetryRecovered": "Il fornitore del modello risponde di nuovo.",

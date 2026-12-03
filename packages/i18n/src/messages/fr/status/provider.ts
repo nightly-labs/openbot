@@ -15,6 +15,10 @@ export const messages = {
     "{provider} ne peut pas se connecter au fournisseur du modèle. Nouvel essai : tentative {attempt}.",
   "status.provider.modelRetryServerError":
     "Le fournisseur du modèle est occupé ou en erreur. {provider} réessaie : tentative {attempt}.",
+  "status.provider.modelRetryRateLimited":
+    "Le fournisseur du modèle limite les requêtes en ce moment. {provider} réessaie : tentative {attempt}.",
+  "status.provider.modelRetryRateLimitedWait":
+    "Le fournisseur du modèle limite les requêtes en ce moment. {provider} réessaie dans environ {minutes} min : tentative {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Le serveur du modèle manque de mémoire pour cette conversation. {provider} réessaie : tentative {attempt}. Une nouvelle conversation demande moins de mémoire.",
   "status.provider.modelRetryRecovered": "Le fournisseur du modèle répond de nouveau.",

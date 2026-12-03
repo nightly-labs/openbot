@@ -3,7 +3,7 @@ import { isFreeOpencodeModel } from "@openbot/contracts/ipc";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
-import { type AcpCustomEndpoint, type AcpFlavor, type AcpRetryCause, shownFailureDetail } from "./acp-flavor";
+import { type AcpCustomEndpoint, type AcpFlavor, type AcpRetryUpdate, shownFailureDetail } from "./acp-flavor";
 import {
   isContextTooSmallFailure,
   isImageCountDiagnostic,
@@ -52,19 +52,29 @@ const TEXT_TOOL_CALL_ENDING = new RegExp(
 
 const OPENCODE_OUT_OF_MEMORY = /\bout of memory\b|\binsufficient memory\b|\bmemory limit exceeded\b/iu;
 
-function openCodeRetryUpdate(update: SessionUpdate): { attempt: number; cause: AcpRetryCause } | null {
+function nextRetryTime(value: unknown): { nextRetryAt?: number } {
+  const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(time) ? { nextRetryAt: time } : {};
+}
+
+function openCodeRetryUpdate(update: SessionUpdate): AcpRetryUpdate | null {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
   const retry = update._meta["opencode/retry"];
   if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.attempt !== "number") return null;
   const type = retry.error.type;
+  const message = String(retry.error.message ?? "");
+  const attempt = Math.max(1, retry.attempt - 1);
+  if (type === "provider.rate-limit")
+    return {
+      attempt,
+      cause: "rateLimit",
+      failure: sourceText("error.provider.opencodeRateLimited", { detail: shownFailureDetail(message) }),
+      ...nextRetryTime(retry.nextRetryAt),
+    };
   const unreachable = typeof type === "string" ? OPENCODE_RETRY_TYPES.get(type) : undefined;
   if (unreachable === undefined) return null;
-  const cause = unreachable
-    ? "unreachable"
-    : OPENCODE_OUT_OF_MEMORY.test(String(retry.error.message ?? ""))
-      ? "outOfMemory"
-      : "serverError";
-  return { attempt: Math.max(1, retry.attempt - 1), cause };
+  const cause = unreachable ? "unreachable" : OPENCODE_OUT_OF_MEMORY.test(message) ? "outOfMemory" : "serverError";
+  return { attempt, cause };
 }
 
 export function isOpenCodeStarting(error: unknown): boolean {
