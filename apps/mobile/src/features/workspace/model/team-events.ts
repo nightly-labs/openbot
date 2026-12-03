@@ -49,6 +49,15 @@ export function applyBrowserEvent(liveState: LiveWorkspaceStore, serverId: strin
   }
 }
 
+export function applyAgentErrorLink(liveState: LiveWorkspaceStore, serverId: string, event: WorkspaceTeamEvent): void {
+  if (event.type !== "error" || !event.agentId || !event.link) return;
+  const { agentId, message, link } = event;
+  liveState.update("agentErrorLinks", (current) => ({
+    ...current,
+    [serverId]: { ...current[serverId], [agentId]: { message, link } },
+  }));
+}
+
 async function refreshAgentUsageLimits(queryClient: QueryClient, scope: QueryScope, serverId: string): Promise<void> {
   const filters = { queryKey: queryKeys.agentUsageLimits(scope, serverId), exact: true };
   const readInProgress = queryClient.isFetching(filters) > 0;

@@ -112,6 +112,7 @@ export type ChatMessage =
       imageGeneration?: ImageGenerationInfo | undefined;
       videoGeneration?: VideoGenerationInfo | undefined;
       failureReason?: string;
+      failureLink?: string;
       createdAt?: string;
       reactions?: readonly ConversationReaction[] | undefined;
       progress?: true;
@@ -1032,7 +1033,11 @@ function exchangeGroup(first: ExchangeMarker, exchanges: ExchangeMarker[]): Exch
 
 const failedBubbles = new WeakMap<ChatMessage, ChatMessage>();
 
-export function withFailureReasons(messages: ChatMessage[], deliveries: readonly QueueDelivery[]): ChatMessage[] {
+export function withFailureReasons(
+  messages: ChatMessage[],
+  deliveries: readonly QueueDelivery[],
+  errorLink?: { message: string; link: string },
+): ChatMessage[] {
   const reasons = new Map<string, string>();
   for (const delivery of deliveries) {
     if (delivery.status === "failed" && delivery.error) reasons.set(delivery.id, delivery.error);
@@ -1042,9 +1047,10 @@ export function withFailureReasons(messages: ChatMessage[], deliveries: readonly
     if (message.kind !== "message" || message.author !== "user" || message.status !== "failed") return message;
     const failureReason = reasons.get(message.id);
     if (!failureReason) return message;
+    const failureLink = errorLink?.message === failureReason ? errorLink.link : undefined;
     let failed = failedBubbles.get(message);
-    if (failed?.kind !== "message" || failed.failureReason !== failureReason) {
-      failed = { ...message, failureReason };
+    if (failed?.kind !== "message" || failed.failureReason !== failureReason || failed.failureLink !== failureLink) {
+      failed = { ...message, failureReason, ...(failureLink ? { failureLink } : {}) };
       failedBubbles.set(message, failed);
     }
     return failed;
