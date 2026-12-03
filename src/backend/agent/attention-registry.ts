@@ -2644,7 +2644,12 @@ export class AttentionRegistry {
   }
 
   #recoveredAtStart(pending: PendingPrompt): boolean {
-    return pending.detached !== undefined && pending.detached.taskId === undefined && !pending.subagent;
+    return (
+      pending.detached !== undefined &&
+      pending.detached.taskId === undefined &&
+      !pending.subagent &&
+      pending.responseKind !== "mcp-elicitation"
+    );
   }
 
   noteClosedQuestions(agentId: string, publicThreadId: string, titles: readonly string[]): void {
