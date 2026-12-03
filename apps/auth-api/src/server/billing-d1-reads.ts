@@ -2,9 +2,9 @@ import { BILLING_D1_TABLES } from "./billing-d1-tables";
 import { d1FailureClass, isReadOnlySql, observedD1 } from "./observed-d1";
 
 const READY_CHECK_MS = 5_000;
-export const BILLING_D1_SYNC_STALE_MS = 3 * 60_000;
+const BILLING_D1_SYNC_STALE_MS = 3 * 60_000;
 
-export const BILLING_D1_READY_SQL = `SELECT s.synced_at,
+const BILLING_D1_READY_SQL = `SELECT s.synced_at,
        (SELECT count(*) FROM billing_d1_backfill b WHERE b.phase = 'done' AND b.epoch = s.epoch) AS done
   FROM billing_d1_state s
  WHERE s.id = 1`;
@@ -21,7 +21,7 @@ interface Readiness {
 
 const readinessByDatabase = new WeakMap<D1Database, Readiness>();
 
-export function billingD1ReadyRow(row: ReadyRow | null, now: number): boolean {
+function billingD1ReadyRow(row: ReadyRow | null, now: number): boolean {
   if (!row || row.synced_at === null) return false;
   return row.done === BILLING_D1_TABLES.length && now - row.synced_at <= BILLING_D1_SYNC_STALE_MS;
 }
