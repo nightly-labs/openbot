@@ -1482,7 +1482,9 @@ button.chat-action-target:active,
   width: 100%;
 }
 
-.message-entry-agent .ui-bubble:not(.ui-bubble-variant-ghost) .message-image-attachments {
+.message-entry-agent
+  .ui-bubble:not(.ui-bubble-variant-ghost)
+  .message-image-attachments:not(:has(.image-generation-fitted)) {
   width: 420px;
   max-width: 100%;
 }
