@@ -49,6 +49,7 @@ interface Report {
   safetyBlock?: Record<string, BlockedCase>;
   quotedSafetyBlock?: { events: Seen[] };
   safetyBlockRequestError?: { events: Seen[] };
+  rateLimitQuotingBlock?: { events: Seen[] };
   failure?: string;
 }
 
@@ -297,6 +298,17 @@ try {
   assert.equal(refusedError?.causeCode, "content_blocked", "A refused request must not move to a backup model.");
   assert.match(refusedError?.message ?? "", /^Gemini blocked this message because of its safety rules\./u);
   report.safetyBlockRequestError = { events: refusedEvents };
+
+  const limited = await open("rate-limit-quoting-block", {
+    FAKE_PROMPT_ERROR: `Internal error: RESOURCE_EXHAUSTED after the model wrote "${SAFETY_BLOCK}"`,
+  });
+  const limitedEvents = record(limited.client, limited.thread);
+  await startTurn(limited.client, limited.thread, false);
+  await waitFor(() => completions(limitedEvents) === 1, "the rate-limited turn ends");
+  const limitedError = limitedEvents.find((entry) => entry.method === "error");
+  assert.equal(limitedError?.causeCode, "rate_limit", "A rate limit that quotes the notice must keep its cause.");
+  assert.doesNotMatch(limitedError?.message ?? "", /safety rules/u);
+  report.rateLimitQuotingBlock = { events: limitedEvents };
 
   report.passed = true;
 } catch (error) {

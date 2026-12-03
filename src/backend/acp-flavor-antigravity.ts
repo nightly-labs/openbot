@@ -188,12 +188,23 @@ export function geminiSavedKeyLimitFailure(text: string, error?: unknown): strin
   );
 }
 
+function geminiRequestFailureKey(reason: string): GeminiRequestFailureKey | null {
+  if (GEMINI_VERIFICATION_REQUIRED.test(reason) || GEMINI_UNREADABLE_HISTORY.test(reason)) return null;
+  return GEMINI_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0] ?? null;
+}
+
+function geminiRequestFailureCause(error: unknown): CauseCode | null {
+  if (!(error instanceof RequestError)) return null;
+  const reason = `${error.message} ${JSON.stringify(error.data ?? "")}`.replace(GEMINI_INTERNAL_ERROR_PREFIX, "");
+  return geminiRequestFailureKey(reason) === "error.provider.antigravitySafetyBlocked" ? "content_blocked" : null;
+}
+
 function geminiRequestFailure(error: unknown, detail: string, log: (text: string) => void): string {
   if (!(error instanceof RequestError)) return detail;
   const reason = detail.replace(GEMINI_INTERNAL_ERROR_PREFIX, "");
   if (GEMINI_VERIFICATION_REQUIRED.test(reason)) return sourceText("error.provider.geminiVerificationRequired");
   if (GEMINI_UNREADABLE_HISTORY.test(reason)) return detail;
-  const key = GEMINI_REQUEST_FAILURES.find(([, pattern]) => pattern.test(reason))?.[0];
+  const key = geminiRequestFailureKey(reason);
   if (!key) return detail;
   if (key === "error.provider.antigravityToolFormatRefused") log(`Gemini turn failed: ${reason}`);
   return geminiRequestFailureText(key, reason);
@@ -460,10 +471,7 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   },
   turnFailure: (error, detail, _redact, log) => geminiRequestFailure(error, detail, log),
   authRequiredSignsOut: true,
-  failureCause: (error) => {
-    if (error === "refusal") return "usage_limit";
-    return error instanceof RequestError && GEMINI_SAFETY_BLOCK.test(error.message) ? "content_blocked" : null;
-  },
+  failureCause: (error) => (error === "refusal" ? "usage_limit" : geminiRequestFailureCause(error)),
   sdkHarness: {
     failedSession: (stderrLine) => GEMINI_SDK_FAILURE.exec(stderrLine)?.[1],
     answerIsFailure: GEMINI_FAILURE_ANSWER,
