@@ -649,6 +649,9 @@ const catchUpAuthEvents = async (since: number): Promise<boolean> => {
   }
 };
 
+const laterTime = (first: number | null, second: number | null): number | null =>
+  first === null ? second : second === null ? first : Math.max(first, second);
+
 const restoreState = async (): Promise<void> => {
   const joined = await handoff.join();
   if (joined.kind === "refused") {
@@ -669,7 +672,7 @@ const restoreState = async (): Promise<void> => {
     signal.importRefusals(opened.payload.refusals);
     signal.setCutoffs({ ticket: opened.payload.ticketCutoff, route: opened.payload.routeCutoff });
     tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
-    lastAuthEventAt = opened.payload.lastAuthEventAt;
+    lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
     if (!(await catchUpAuthEvents(opened.payload.writtenAt)))
       console.error("OpenBot Signal could not read the recent auth events. The running process gave its state.");
     console.log("OpenBot Signal joined the running process and took its state.");

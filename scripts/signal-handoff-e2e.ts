@@ -40,6 +40,9 @@ const LARGE_STATE_HOSTS = 1_000;
 const LARGE_STATE_ADMIT_BATCH = 50;
 const EVENT_LOOP_TURN_CPU_LIMIT_MS = 1_000;
 const HUNG_OLD_EXTRA_PAUSE_MS = 3_000;
+const SLOW_JOIN_ANSWER_MS = 8_000;
+const OLDER_PEER_REFUSED_PINGS = 4;
+const OLDER_PEER_ANSWERED_PINGS = 2;
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
 const SIGNAL_ID = "a";
 const HOSTS = 3;
@@ -356,6 +359,8 @@ interface ReportCounts {
     drainMilliseconds: number | null;
   };
   hungOldDrainDiscord?: { maximumOpen: number; openAtEnd: number };
+  slowJoin?: { answerDelayMilliseconds: number; joinMilliseconds: number };
+  olderNewPeer?: { refused: number; answered: number };
   crashRestartResumeChecks?: number;
   resumeCheckPhases?: string[];
 }
@@ -696,6 +701,63 @@ async function stopRunningSlots() {
 const openSince = (since: number) =>
   gatewayConnections.some((connection) => connection.openedAt >= since && connection.closedAt === null);
 
+function startSlowJoinProxy(port: number, targetPort: number, onJoinAnswered: () => void): Promise<Server> {
+  const server = createServer(async (request, response) => {
+    const body = await readBody(request);
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(request.headers))
+      if (typeof value === "string" && !["host", "connection", "content-length"].includes(name))
+        headers.set(name, value);
+    const answer = await fetch(`http://127.0.0.1:${targetPort}${request.url ?? "/"}`, {
+      method: request.method ?? "POST",
+      headers,
+      body,
+    });
+    const text = await answer.text();
+    if (request.url === "/handoff/join") {
+      await new Promise((wake) => setTimeout(wake, SLOW_JOIN_ANSWER_MS));
+      onJoinAnswered();
+    }
+    response.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "application/json" });
+    response.end(text);
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+function startOlderNewPeer(port: number, answering: () => boolean, onPing: (answered: boolean) => void) {
+  const server = createServer(async (request, response) => {
+    await readBody(request);
+    if (request.url !== "/handoff/ping") {
+      response.writeHead(409).end();
+      return;
+    }
+    const answered = answering();
+    onPing(answered);
+    if (!answered) {
+      response.writeHead(409).end();
+      return;
+    }
+    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ state: "ready" }));
+  });
+  return new Promise<Server>((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+function closeServer(server: Server) {
+  return new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+}
+
+function ticketClaims(token: string): { jti: string; exp: number } {
+  const [, payload] = token.split(".");
+  if (!payload) throw new Error("The ticket has no payload.");
+  return JSON.parse(Buffer.from(payload, "base64url").toString());
+}
+
+async function linkedStatus(port: number): Promise<boolean> {
+  const response = await handoffRequest(port, "/handoff/status");
+  const status: { linked: boolean } = await response.json();
+  return status.linked;
+}
+
 async function socketCounts(port: number): Promise<SocketCounts> {
   const response = await handoffRequest(port, "/handoff/status");
   const status: { sockets: SocketCounts } = await response.json();
@@ -781,7 +843,8 @@ async function safePath(name: string, healthPort: number, logLine: string, host:
   return `${name} logged "${logLine}" and checked the resume token with the account service (${checked} calls)`;
 }
 
-const [signalPort, healthA, healthB, controlPlanePort, discordPort] = await Promise.all([
+const [signalPort, healthA, healthB, controlPlanePort, discordPort, slowJoinProxyPort] = await Promise.all([
+  freePort(),
   freePort(),
   freePort(),
   freePort(),
@@ -1202,6 +1265,77 @@ try {
       `An event loop turn used ${EVENT_LOOP_TURN_CPU_LIMIT_MS} ms of main thread CPU or more: ${turns}`,
     );
     return `${LARGE_TRUSTED_TOKENS} trusted tokens, ${LARGE_REVOKED_SESSIONS} revoked sessions, ${LARGE_STATE_HOSTS} host sockets; longest event loop turn: ${turns}`;
+  });
+
+  await check("A new process that gets the state after 8 s joins, and the old process stays linked", async () => {
+    await stopRunningSlots();
+    const old = startSignal("L", healthA, healthB);
+    await waitReady(old);
+    let joinAnswered = false;
+    const proxy = await startSlowJoinProxy(slowJoinProxyPort, healthA, () => {
+      joinAnswered = true;
+    });
+    const joinStarted = Date.now();
+    const next = startSignal("M", healthB, slowJoinProxyPort);
+    const host = await newMember("host", "host-slow-join", "slow-join-host");
+    try {
+      let linkedDuringJoin = false;
+      while (!linkedDuringJoin && !joinAnswered) {
+        linkedDuringJoin = await linkedStatus(healthA);
+        if (!linkedDuringJoin) await new Promise((wake) => setTimeout(wake, 50));
+      }
+      expect(linkedDuringJoin && !joinAnswered, "L did not link before the join answer reached M.");
+      await admit(host, host.firstTicket);
+      expect(!joinAnswered, "The host was admitted after the join answer reached M.");
+      await waitReady(next);
+      const joinMilliseconds = Date.now() - joinStarted;
+      expect(said(next, "joined the running process"), "M did not join L.");
+      const [linkedOld, linkedNew] = await Promise.all([linkedStatus(healthA), linkedStatus(healthB)]);
+      expect(linkedOld && linkedNew, `linked after the slow join: L ${linkedOld}, M ${linkedNew}`);
+      expect(!said(old, "peer is gone") && !said(next, "peer is gone"), "A process unlinked during the slow join.");
+      const claimAnswer = await fetch(`http://127.0.0.1:${healthB}/handoff/claim-ticket`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", [HANDOFF_TOKEN_HEADER]: HANDOFF_TOKEN },
+        body: JSON.stringify(ticketClaims(host.firstTicket)),
+      });
+      const claim: { claimed: boolean } = await claimAnswer.json();
+      expect(claim.claimed === false, "M did not keep the ticket that L claimed through it during the join.");
+      counts.slowJoin = { answerDelayMilliseconds: SLOW_JOIN_ANSWER_MS, joinMilliseconds };
+      return `the join answer waited ${SLOW_JOIN_ANSWER_MS} ms; M joined in ${joinMilliseconds} ms, both stay linked, a host admitted on L during the join used M for the ticket claim, and M refuses that ticket`;
+    } finally {
+      host.peer?.socket.close();
+      await closeServer(proxy);
+    }
+  });
+
+  await check("An old process stays linked while a new process of an older release reads the state", async () => {
+    await stopRunningSlots();
+    const old = startSignal("N", healthA, healthB);
+    await waitReady(old);
+    let answering = false;
+    const pings = { refused: 0, answered: 0 };
+    const peer = await startOlderNewPeer(
+      healthB,
+      () => answering,
+      (answered) => {
+        if (answered) pings.answered += 1;
+        else pings.refused += 1;
+      },
+    );
+    try {
+      const join = await handoffRequest(healthA, "/handoff/join");
+      expect(join.ok, `join: ${join.status}`);
+      await join.text();
+      await waitFor(() => pings.refused >= OLDER_PEER_REFUSED_PINGS, "pings refused while the peer reads the state");
+      answering = true;
+      await waitFor(() => pings.answered >= OLDER_PEER_ANSWERED_PINGS, "pings answered after the peer linked");
+      const linked = await linkedStatus(healthA);
+      expect(linked && !said(old, "peer is gone"), `N unlinked after ${pings.refused} refused pings.`);
+      counts.olderNewPeer = { ...pings };
+      return `${pings.refused} pings answered 409 before the peer linked, then ${pings.answered} answered; N stays linked`;
+    } finally {
+      await closeServer(peer);
+    }
   });
 } catch (error) {
   fatal = error instanceof Error ? error.message : String(error);
