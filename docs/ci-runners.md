@@ -93,7 +93,7 @@ Macs.
 
 ## Hosts
 
-Each host also runs a validator or a node. Do not stop or change those services. The runners get
+The Hetzner hosts also run a validator or a node. Do not stop or change those services. `openbot-ci-4` runs only the runners. The runners get
 what is left after the peak memory use of the last 7 days (sysstat), with headroom.
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` |
@@ -104,7 +104,7 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 | `openbot-ci-4` | Contabo Cloud VDS XXL (`V16`): EPYC 7282, 12 cores and 24 threads, 94 GB, NVMe | nothing | 12 | 2 | `80G` | `openbot-ci-4` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
-`openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Two
+`openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Three
 hosts have big slots, so one host down does not stop the big jobs. The memory a job used (`vm stats`,
 with the guest file cache) decides its size: API shard 1 (typecheck and build) 7.0 GB, Storybook
 6.6 GB, Check 5.9 GB and Tests (desktop) 4.5 GB ask for `openbot-ci-big`; all other jobs used at
