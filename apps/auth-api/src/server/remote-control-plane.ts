@@ -315,7 +315,7 @@ type RemoteReads = "request" | "replica" | "primary";
 const START_SESSION_ROLES: RemoteMemberRole[] = ["owner", "admin", "member"];
 
 const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status,
-    s.session_id AS active_session_id, s.expires_at AS active_expires_at
+    s.session_id AS active_session_id, s.expires_at AS active_expires_at, s.started_at AS active_started_at
   FROM remote_memberships m
   LEFT JOIN remote_sessions s
     ON s.host_id = m.host_id AND s.user_id = m.user_id AND s.membership_id = m.membership_id
@@ -330,6 +330,7 @@ const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_
 type StartSessionMembershipRow = RemoteMembershipRow & {
   active_session_id: string | null;
   active_expires_at: number | null;
+  active_started_at: number | null;
 };
 
 function activeStartSession(row: StartSessionMembershipRow | null): { sessionId: string; expiresAt: number } | null {
@@ -365,6 +366,7 @@ function startSessionTruth(userId: string, row: StartSessionMembershipRow | null
       session_id: row.active_session_id,
       open: { user_id: userId, membership_id: row.membership_id, expires_at: row.active_expires_at },
       ended_at: null,
+      ...(row.active_started_at === null ? {} : { started_at: row.active_started_at }),
     },
   };
 }

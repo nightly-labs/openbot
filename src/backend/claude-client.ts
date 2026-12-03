@@ -2545,7 +2545,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const id = getString(message.message, "id");
       const model = getString(message.message, "model");
       if (runtime.resumedUsage && id && model && isRecord(message.message))
-        runtime.requestUsage.set(id, { model, usage: message.message.usage });
+        runtime.requestUsage.set(id, {
+          model,
+          usage: withLargerOutputTokens(message.message.usage, runtime.requestUsage.get(id)?.usage),
+        });
       const cacheTtl = message.parent_tool_use_id ? null : claudeCacheWriteTtlMs(message.message);
       if (cacheTtl !== null) this.#cacheTtls.set(runtime.id, cacheTtl);
     }
@@ -2696,6 +2699,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (isRecord(event) && event.type === "message_start") {
         this.#closeBlockedReply(runtime);
         runtime.streamMessage = { id: getString(event.message, "id"), thinkingBlocks: new Map<number, string>() };
+      } else if (isRecord(event) && event.type === "message_delta") {
+        const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
+        if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
       } else if (
         isRecord(event) &&
         event.type === "content_block_start" &&
@@ -4332,6 +4338,14 @@ function droppedClaudeMcpServers(rows: unknown, recovery: ClaudeMcpRecovery, now
 
 function isUuid(value: string): value is UUID {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord | null {
+  if (!isDynamicRecord(usage)) return null;
+  if (!isDynamicRecord(other) || !isNumber(other.output_tokens)) return usage;
+  return isNumber(usage.output_tokens) && usage.output_tokens >= other.output_tokens
+    ? usage
+    : { ...usage, output_tokens: other.output_tokens };
 }
 
 function claudeTurnModelUsage(
