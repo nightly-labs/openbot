@@ -814,7 +814,11 @@ open-thread limit.
 
 The agent starts a side thread with the `start_task` OpenBot tool, up to 8 open tasks. On desktop and
 the web, it opens as a tab of the agent and does not take focus. An agent has at most 50
-open tasks (`INPUT_LIMITS.agentTasks`, the size of the task list), so each open task stays visible. A message to a
+open tasks (`INPUT_LIMITS.agentTasks`, the size of the task list), so each open task stays visible. Below that
+limit, `start_task` archives nothing. When a new task would leave no free place, it archives the oldest
+idle tasks that the agent started, that hold no teammate request and that have no message from a person,
+to keep one place free for a new thread of the user, a branch or a routine (#20815). When no task
+qualifies, the new task can take the last place, and at the limit `start_task` fails. A message to a
 running task waits in the task, or steers the turn when the agent's busy-message mode is "steer"
 and the provider steers natively, as in the main chat. Stop interrupts the task turn; close moves
 the task to "Closed" on the phone and to "Archived" on desktop and the web when no message of it waits, starts or runs, and reopen moves it back. Boot recovery registers the task threads and
@@ -1096,11 +1100,12 @@ as after a usage limit, when the agent is set to switch without asking (#8406, #
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the
 narration after the turn's last tool step the answer, and removes the empty rows. Outside a channel,
-this applies whether the turn did a step or not. A turn that did a step and wrote no such narration
-ends as before: its output can be a file or an image, or teammates or subagents still work for it. A
-teammate's such turn sends the note of its work (#8214). A channel turn keeps the rule above, since
-text after `channel_result` is a step there. Voice on the desktop does not read the answer again when
-it read that narration as a progress update.
+this applies whether the turn did a step or not. In a channel, it applies only to a turn that did no
+step (#19226): text after `channel_result` is a step there, and a turn with no step has not posted a
+result. A turn that did a step and wrote no such narration ends as before: its output can be a file
+or an image, or teammates or subagents still work for it. A teammate's such turn sends the note of
+its work (#8214). Voice on the desktop does not read the answer again when it read that narration as
+a progress update.
 `scripts/codex-empty-lead-turn-e2e.ts` checks these paths.
 
 A message to an agent that runs a turn follows the busy-message mode: "steer" takes it into the

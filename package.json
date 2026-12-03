@@ -486,6 +486,7 @@
     "test:signal-host-home-check": "bun scripts/signal-host-home-check-e2e.ts",
     "test:client-home-watch": "bun scripts/client-home-watch-e2e.ts",
     "test:web-hidden-host-peers": "bun scripts/web-hidden-host-peers-e2e.ts",
+    "test:remote-peer-signal-home": "bun scripts/remote-peer-signal-home-e2e.ts",
     "test:browser-extension-reconnect-backoff": "bun scripts/browser-extension-reconnect-backoff-e2e.ts",
     "test:signal-handoff": "bun scripts/signal-handoff-e2e.ts",
     "test:signal-ingress-any-home": "bun scripts/signal-ingress-any-home-e2e.ts",
@@ -771,7 +772,8 @@
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
   },
   "patchedDependencies": {
     "@kobalte/core@2.0.0-alpha.0": "patches/@kobalte%2Fcore@2.0.0-alpha.0.patch",

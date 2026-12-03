@@ -433,6 +433,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:web-hidden-host-peers
 
+      - name: Run the remote peer saved Signal home E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:remote-peer-signal-home
+
       - name: Run the browser extension reconnect backoff E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:browser-extension-reconnect-backoff
@@ -468,6 +472,7 @@ jobs:
             .openbot-build/signal-host-home-check/
             .openbot-build/client-home-watch/
             .openbot-build/web-hidden-host-peers-e2e/
+            .openbot-build/remote-peer-signal-home-e2e/
             .openbot-build/browser-extension-reconnect-backoff-e2e/
             .openbot-build/host-live-client/
             .openbot-build/account-live-presence-client/
@@ -2267,6 +2272,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: ../../node_modules/.bin/wrangler deploy --config wrangler.email-relay.jsonc
+
+      - name: Deploy objects Worker
+        if: steps.order.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun scripts/auth-api-objects-worker.ts "${{ steps.runtime-secrets.outputs.path }}" --message "$GITHUB_SHA"
 
       - name: Deploy production Worker
         if: steps.order.outputs.deploy == 'true'
