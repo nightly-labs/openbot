@@ -1,12 +1,18 @@
 import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
-import type { AgentModelId, AgentProviderId, AgentReasoningEffort, UpdateAgentInput } from "@openbot/contracts/ipc";
+import {
+  type AgentModelId,
+  type AgentProviderId,
+  type AgentReasoningEffort,
+  agentNextProviderAccountId,
+  type UpdateAgentInput,
+} from "@openbot/contracts/ipc";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import type {
   AgentRuntimeSettings,
   AgentRuntimeSettingsPatch,
 } from "@openbot/ui/features/conversation/AgentSettingsPanel";
 import { currentText } from "@openbot/ui/text";
-import { createSignal } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { agentConversationKey } from "../conversation-keys";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 
@@ -47,8 +53,9 @@ export interface SettingsStoreDeps {
 }
 
 interface AccountPick {
-  key: string;
   accountId: string | null;
+  saving: boolean;
+  shownAccountId?: string | undefined;
 }
 
 interface RuntimeSettingsSave {
@@ -57,12 +64,40 @@ interface RuntimeSettingsSave {
 }
 
 export function createSettingsStore(deps: SettingsStoreDeps) {
-  const [accountPick, setAccountPick] = createSignal<AccountPick>();
+  const [accountPicks, setAccountPicks] = createSignal<ReadonlyMap<string, AccountPick>>(new Map());
 
   function pendingAccountPick(serverId: string, agentId: string): AccountPick | undefined {
-    const pick = accountPick();
-    return pick?.key === agentConversationKey(serverId, agentId) ? pick : undefined;
+    return accountPicks().get(agentConversationKey(serverId, agentId));
   }
+
+  function settleAccountPick(key: string, pick: AccountPick, shown: { accountId: string | undefined } | null): void {
+    if (accountPicks().get(key) !== pick) return;
+    setAccountPicks((current) => {
+      const next = new Map(current);
+      if (shown) next.set(key, { accountId: pick.accountId, saving: false, shownAccountId: shown.accountId });
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  createEffect(
+    () => {
+      const agent = deps.props.agent;
+      const shownKey = agent ? agentConversationKey(deps.props.server?.id ?? "local", agent.id) : undefined;
+      const shownAccountId = agent ? agentNextProviderAccountId(agent) : undefined;
+      return [...accountPicks()]
+        .filter(([key, pick]) => !pick.saving && (key !== shownKey || pick.shownAccountId !== shownAccountId))
+        .map(([key]) => key);
+    },
+    (settledKeys) => {
+      if (!settledKeys.length) return;
+      setAccountPicks((current) => {
+        const next = new Map(current);
+        for (const key of settledKeys) if (next.get(key)?.saving === false) next.delete(key);
+        return next;
+      });
+    },
+  );
 
   async function saveRuntimeSettings(
     settings: AgentRuntimeSettings,
@@ -80,9 +115,9 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     deps.runtimeSettingsAttempts.set(settingsKey, { generation, pending: true, settings });
     const pick =
       "providerAccountId" in updates && updates.providerAccountId !== undefined
-        ? { key: settingsKey, accountId: updates.providerAccountId }
+        ? { accountId: updates.providerAccountId, saving: true }
         : undefined;
-    if (pick) setAccountPick(pick);
+    if (pick) setAccountPicks((current) => new Map(current).set(settingsKey, pick));
     if (errorMessage) deps.setComposerError(null, target);
 
     const previousSave = deps.runtimeSettingsSaveTails.get(settingsKey);
@@ -108,7 +143,14 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
       }
       if (completePatch) baseValid = saved;
     } finally {
-      if (pick && accountPick() === pick) setAccountPick(undefined);
+      if (pick) {
+        const agent = deps.props.agent;
+        settleAccountPick(
+          settingsKey,
+          pick,
+          saved && agent?.id === agentId ? { accountId: agentNextProviderAccountId(agent) } : null,
+        );
+      }
       releaseSave(baseValid);
       if (deps.runtimeSettingsSaveTails.get(settingsKey) === saveTail) {
         deps.runtimeSettingsSaveTails.delete(settingsKey);
