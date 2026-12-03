@@ -1991,6 +1991,45 @@ const POSTIZ: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/postiz",
 };
 
+const TOKPORTAL: MarketplacePluginDetail = {
+  id: "plugin-tokportal",
+  slug: "tokportal",
+  name: "TokPortal",
+  tagline: "Managed TikTok and Instagram accounts",
+  description:
+    "Schedule posts and track results on TikTok and Instagram accounts operated by human managers. Sign in to your TokPortal workspace to check your credit balance and follow post delivery. Preview a supported order and review its cost before placing it.",
+  category: "automation",
+  creatorName: "TokPortal",
+  iconUrl: "https://raw.githubusercontent.com/tokportal/tokportal-mcp/main/assets/logo-400.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-balance", text: "What is my TokPortal credit balance?" },
+    { id: "prompt-posts", text: "Show me the delivery status of my recent posts." },
+  ],
+  apps: [
+    {
+      id: "app-tokportal-mcp",
+      name: "TokPortal",
+      description: "Schedule posts and track results on TikTok and Instagram accounts operated by human managers.",
+      iconUrl: "https://raw.githubusercontent.com/tokportal/tokportal-mcp/main/assets/logo-400.png",
+      server: {
+        name: "tokportal",
+        transport: "http",
+        url: "https://app.tokportal.com/api/ext/mcp",
+        auth: [{ id: "tokportal-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://developers.tokportal.com/mcp",
+  privacyPolicyUrl: "https://www.tokportal.com/privacy-policy",
+  termsUrl: "https://www.tokportal.com/terms-of-service",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/tokportal",
+};
+
 const TRYPOST: MarketplacePluginDetail = {
   id: "plugin-trypost",
   slug: "trypost",
@@ -10928,6 +10967,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   RESEND,
   OMNISEND,
   POSTIZ,
+  TOKPORTAL,
   TRYPOST,
   BULKPUBLISH,
   COMPOSIO,
