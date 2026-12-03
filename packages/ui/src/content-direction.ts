@@ -16,21 +16,27 @@ export function firstTextDirection(texts: Iterable<string>): "ltr" | "rtl" | und
   return undefined;
 }
 
-function hasRightToLeftWordMajority(line: string): boolean {
-  let rightToLeftLead = 0;
+const LABEL_END = /[:：]$/u;
+
+function latinFirstLineReadsRightToLeft(line: string): boolean {
+  let rightToLeftWords = 0;
+  let latinWords = 0;
   for (const word of line.split(/\s+/u)) {
     const direction = textDirection(word);
-    if (direction === "rtl") rightToLeftLead += 1;
-    else if (direction === "ltr") rightToLeftLead -= 1;
+    if (direction === "rtl") rightToLeftWords += 1;
+    else if (direction === "ltr") {
+      if (rightToLeftWords === 0 && LABEL_END.test(word)) return false;
+      latinWords += 1;
+    }
   }
-  return rightToLeftLead > 0;
+  return rightToLeftWords > latinWords;
 }
 
 export function blockDirectionOverride(text: string): "rtl" | undefined {
   let latinFirst = false;
   for (const line of text.split("\n")) {
     if (textDirection(line) !== "ltr") continue;
-    if (!hasRightToLeftWordMajority(line)) return undefined;
+    if (!latinFirstLineReadsRightToLeft(line)) return undefined;
     latinFirst = true;
   }
   return latinFirst ? "rtl" : undefined;
