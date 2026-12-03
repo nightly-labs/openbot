@@ -7,12 +7,14 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { app, session } from "electron";
 import type { AgentService } from "../backend/agent-service";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { isMissingFileError } from "../backend/file-errors";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { applicationContentType } from "./application-content-type";
 import type { AttachmentPreviews } from "./attachment-previews";
 import {
   attachmentCorsHeaders,
   attachmentDocumentHeaders,
+  type ChatVisualUnavailableText,
   chatVisualResponse,
   chatVisualUnavailableResponse,
   staticChatVisualOptions,
@@ -22,6 +24,7 @@ import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./conten
 import { filePreviewPages } from "./file-preview-pages";
 import { bytesResponse, fileResponse } from "./file-response";
 import { canAnswerRemoteRanges } from "./remote-attachment-cache";
+import { RemoteRequestError } from "./remote-server-errors";
 import type { RemoteServerManager } from "./remote-server-manager";
 import { parseRemoteAvatarUrl, remoteAttachmentPreviewSize } from "./remote-server-urls";
 import { canCheckRendererPermission, canRequestRendererPermission } from "./renderer-permissions";
@@ -73,6 +76,30 @@ export interface AttachmentProtocolDependencies {
   translate: AppTranslate;
 }
 
+type UnavailablePageReason = "missing" | "tooLarge" | "server" | "unreadable";
+
+function unavailablePageText(translate: AppTranslate, reason: UnavailablePageReason): ChatVisualUnavailableText {
+  const title = translate("chat.visual.pageUnavailable");
+  switch (reason) {
+    case "missing":
+      return { title, reason: translate("chat.visual.pageMissing"), step: translate("chat.visual.pageMakeAgain") };
+    case "tooLarge":
+      return {
+        title,
+        reason: translate("chat.visual.pageTooLarge", { megabytes: CHAT_VISUAL_PAGE_LIMIT / (1_024 * 1_024) }),
+        step: translate("chat.visual.pageMakeSmaller"),
+      };
+    case "server":
+      return {
+        title,
+        reason: translate("chat.visual.pageServerFailed"),
+        step: translate("chat.visual.pageCheckServer"),
+      };
+    case "unreadable":
+      return { title, reason: translate("chat.visual.pageUnreadable"), step: translate("chat.visual.pageMakeAgain") };
+  }
+}
+
 function asksForPreview(url: URL): boolean {
   return url.searchParams.get("preview") === "1";
 }
@@ -89,7 +116,8 @@ export function configureAttachmentProtocol({
   translate,
 }: AttachmentProtocolDependencies): void {
   const logger = createOpenBotLogger("attachment-protocol");
-  const unavailableVisual = (url: URL) => chatVisualUnavailableResponse(url, translate("chat.visual.pageUnavailable"));
+  const unavailableVisual = (url: URL, reason: UnavailablePageReason) =>
+    chatVisualUnavailableResponse(url, unavailablePageText(translate, reason));
   session.defaultSession.protocol.handle("openbot-attachment", async (request) => {
     try {
       const url = new URL(request.url);
@@ -166,11 +194,12 @@ export function configureAttachmentProtocol({
     try {
       const id = url.hostname === "file" ? url.pathname.split("/").filter(Boolean).at(-1) : undefined;
       const attachment = id ? await runCauseEffect(mailbox.resolveAttachment(id)) : null;
-      if (!attachment || !isChatVisualMimeType(attachment.mimeType)) return unavailableVisual(url);
-      if ((await stat(attachment.path)).size > CHAT_VISUAL_PAGE_LIMIT) return unavailableVisual(url);
+      if (!attachment) return unavailableVisual(url, "missing");
+      if (!isChatVisualMimeType(attachment.mimeType)) return unavailableVisual(url, "unreadable");
+      if ((await stat(attachment.path)).size > CHAT_VISUAL_PAGE_LIMIT) return unavailableVisual(url, "tooLarge");
       return chatVisualResponse(await readFile(attachment.path), {}, staticChatVisualOptions(url));
-    } catch {
-      return unavailableVisual(url);
+    } catch (error) {
+      return unavailableVisual(url, isMissingFileError(error) ? "missing" : "unreadable");
     }
   });
   session.defaultSession.protocol.handle("openbot-remote-visual", async (request) => {
@@ -179,14 +208,14 @@ export function configureAttachmentProtocol({
     try {
       const serverId = decodeURIComponent(url.hostname);
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
-      if (!serverId || !attachmentId) return unavailableVisual(url);
+      if (!serverId || !attachmentId) return unavailableVisual(url, "unreadable");
       const attachment = await runCauseEffect(remoteServers.downloadAttachment(attachmentId, serverId));
-      if (!isChatVisualMimeType(attachment.mimeType)) return unavailableVisual(url);
-      if (attachment.bytes.byteLength > CHAT_VISUAL_PAGE_LIMIT) return unavailableVisual(url);
+      if (!isChatVisualMimeType(attachment.mimeType)) return unavailableVisual(url, "unreadable");
+      if (attachment.bytes.byteLength > CHAT_VISUAL_PAGE_LIMIT) return unavailableVisual(url, "tooLarge");
       return chatVisualResponse(attachment.bytes, {}, staticChatVisualOptions(url));
     } catch (error) {
       logger.warn("A remote visual reply could not be shown.", { cause: toLogValue(error) });
-      return unavailableVisual(url);
+      return unavailableVisual(url, error instanceof RemoteRequestError && error.status === 404 ? "missing" : "server");
     }
   });
   session.defaultSession.protocol.handle("openbot-avatar", async (request) => {
