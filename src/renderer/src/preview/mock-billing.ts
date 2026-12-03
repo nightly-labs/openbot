@@ -175,7 +175,11 @@ export function createMockBilling(
     },
     getDetails: async () => ({ ...details }),
     setDetails: async (request) => {
-      details = { country: request.country, vatId: request.vatId ?? null };
+      details = {
+        country: request.country,
+        vatId: request.vatId ?? null,
+        ...(request.business ?? {}),
+      };
       return { ...details };
     },
   };
