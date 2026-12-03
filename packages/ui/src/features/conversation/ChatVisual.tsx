@@ -115,6 +115,7 @@ function VisualFrame(props: ChatVisualProps) {
   const [running, setRunning] = createSignal(false);
   const [heldReply, setHeldReply] = createSignal<string | null>(null);
   let frame: HTMLIFrameElement | undefined;
+  let pageUsed = false;
   let box: HTMLDivElement | undefined;
   let expandButton: HTMLButtonElement | undefined;
   const staticPage = createMemo(() => props.remoteContent !== true && !running());
@@ -195,7 +196,9 @@ function VisualFrame(props: ChatVisualProps) {
         setReported(message.height);
         return;
       case "focused":
-        if (document.activeElement === frame) props.onUse?.();
+        if (document.activeElement !== frame) return;
+        pageUsed = true;
+        props.onUse?.();
         return;
       case "open-link": {
         reply({});
@@ -220,7 +223,7 @@ function VisualFrame(props: ChatVisualProps) {
       case "message":
         if (!props.onMessage) return reply(null);
         if (!userActed()) {
-          setHeldReply(message.text);
+          if (pageUsed) setHeldReply(message.text);
           return reply(null);
         }
         setHeldReply(null);
@@ -348,7 +351,7 @@ function VisualFrame(props: ChatVisualProps) {
           </Show>
           <Show when={heldReply()}>
             {(text) => (
-              <section class="chat-visual-held-reply" aria-label={t("chat.visual.heldReply")}>
+              <section class="chat-visual-held-reply" aria-label={t("chat.visual.heldReply")} aria-live="polite">
                 <div class="chat-visual-held-reply-body">
                   <span>{t("chat.visual.heldReply")}</span>
                   <q class="chat-visual-held-reply-text">{text()}</q>
