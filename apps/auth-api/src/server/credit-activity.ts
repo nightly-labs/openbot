@@ -8,6 +8,7 @@ import {
 } from "@openbot/contracts/credits";
 import { Effect } from "effect";
 import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
+import { LICENSE_GRANT_PREFIX } from "./credit-grants";
 
 interface ActivityRow {
   id: string;
@@ -22,6 +23,7 @@ interface ActivityRow {
   maker: string | null;
   status: string | null;
   outcome: string | null;
+  reference: string | null;
 }
 
 const LEDGER_KINDS: Readonly<Record<string, CreditActivityKind>> = {
@@ -32,11 +34,23 @@ const LEDGER_KINDS: Readonly<Record<string, CreditActivityKind>> = {
   expiry: "expired",
 };
 
+interface WalletRow {
+  id: string;
+  sees_all: number;
+}
+
+interface ActorRow {
+  id: string;
+  name: string | null;
+}
+
 const SERVER_WALLETS_SQL = `
   SELECT h.host_id AS id,
          CASE WHEN h.owner_user_id = ?1 OR m.role = 'admin' THEN 1 ELSE 0 END AS sees_all
     FROM remote_hosts h
     JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'`;
+
+const ACTOR_NAMES_SQL = "SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?1))";
 
 const COUNTERPART_SQL = `CASE
   WHEN l.kind <> 'transfer' THEN NULL
@@ -48,7 +62,7 @@ function ledgerSql(walletFilter: string): string {
   return `SELECT l.entry_id AS id, l.kind AS kind, l.created_at AS at, l.amount_tenths AS tenths,
                  l.actor_user_id AS actor_id, l.server_id AS server_id,
                  (SELECT o.server_id FROM credit_ledger o WHERE o.entry_id = ${COUNTERPART_SQL}) AS other_server_id,
-                 NULL AS model_id, NULL AS status, NULL AS outcome
+                 NULL AS model_id, NULL AS status, NULL AS outcome, l.reference AS reference
             FROM credit_ledger l
            WHERE l.kind <> 'spend' AND ${walletFilter}
            ORDER BY l.created_at DESC
@@ -59,7 +73,7 @@ function holdsSql(walletFilter: string): string {
   return `SELECT 'hold:' || h.job_id AS id, 'generation' AS kind, h.created_at AS at,
                  CASE h.status WHEN 'held' THEN -h.credits_tenths WHEN 'charged' THEN -h.charged_tenths ELSE 0 END AS tenths,
                  h.actor_user_id AS actor_id, h.server_id AS server_id, NULL AS other_server_id,
-                 h.model_id AS model_id, h.status AS status, h.outcome AS outcome
+                 h.model_id AS model_id, h.status AS status, h.outcome AS outcome, NULL AS reference
             FROM credit_holds h
            WHERE ${walletFilter}
            ORDER BY h.created_at DESC
@@ -67,23 +81,20 @@ function holdsSql(walletFilter: string): string {
 }
 
 function serverFilter(alias: string): string {
-  return `${alias}.server_id IN (SELECT id FROM wallets)
-      AND (${alias}.actor_user_id = ?1 OR ${alias}.server_id IN (SELECT id FROM wallets WHERE sees_all = 1))`;
+  return `${alias}.server_id IN (SELECT value FROM json_each(?3))
+      AND (${alias}.actor_user_id = ?1 OR ${alias}.server_id IN (SELECT value FROM json_each(?4)))`;
 }
 
 const ACTIVITY_SQL = `
-  WITH wallets AS (${SERVER_WALLETS_SQL}),
-  entries AS (
+  WITH entries AS (
     SELECT * FROM (${ledgerSql("l.user_id = ?1")})
     UNION ALL SELECT * FROM (${ledgerSql(serverFilter("l"))})
     UNION ALL SELECT * FROM (${holdsSql("h.user_id = ?1")})
     UNION ALL SELECT * FROM (${holdsSql(serverFilter("h"))})
   )
   SELECT e.id, e.kind, e.at, e.tenths, e.actor_id, e.server_id, e.other_server_id, e.status, e.outcome,
-         CASE WHEN e.actor_id IS NOT NULL AND e.actor_id <> ?1 THEN u.name END AS actor_name,
-         COALESCE(mm.name, e.model_id) AS model_name, mm.maker AS maker
+         e.reference, NULL AS actor_name, COALESCE(mm.name, e.model_id) AS model_name, mm.maker AS maker
     FROM entries e
-    LEFT JOIN users u ON u.id = e.actor_id
     LEFT JOIN credit_media_models mm ON mm.model_id = e.model_id
    ORDER BY e.at DESC, e.id DESC
    LIMIT ?2`;
@@ -100,6 +111,12 @@ function activityStatus(row: ActivityRow): CreditActivityStatus | undefined {
   if (row.status === "held") return "running";
   if (row.status !== "released") return undefined;
   return row.outcome === "canceled" ? "canceled" : "failed";
+}
+
+const GRANT_KINDS: readonly CreditActivityKind[] = ["free", "expired"];
+
+function isLicenseGrant(row: ActivityRow, kind: CreditActivityKind): boolean {
+  return GRANT_KINDS.includes(kind) && row.reference?.startsWith(LICENSE_GRANT_PREFIX) === true;
 }
 
 function activityEntry(row: ActivityRow, userId: string): CreditActivityEntry | null {
@@ -119,15 +136,40 @@ function activityEntry(row: ActivityRow, userId: string): CreditActivityEntry | 
   if (row.maker) entry.maker = row.maker;
   const status = activityStatus(row);
   if (status) entry.status = status;
+  if (isLicenseGrant(row, kind)) entry.source = "license";
   return entry;
 }
 
+const actorNames = Effect.fn("CreditActivity.actorNames")(function* (
+  database: D1Database,
+  rows: readonly ActivityRow[],
+  userId: string,
+): Effect.fn.Return<ReadonlyMap<string, string>, BillingError | BillingOperationError> {
+  const ids = [...new Set(rows.flatMap((row) => (row.actor_id && row.actor_id !== userId ? [row.actor_id] : [])))];
+  if (ids.length === 0) return new Map();
+  const actors = yield* billingCall(() => database.prepare(ACTOR_NAMES_SQL).bind(JSON.stringify(ids)).all<ActorRow>());
+  return new Map(actors.results.flatMap((actor) => (actor.name ? [[actor.id, actor.name] as const] : [])));
+});
+
 export const creditActivity = Effect.fn("CreditActivity.read")(function* (
   database: D1Database,
+  billing: D1Database,
   userId: string,
 ): Effect.fn.Return<CreditActivity, BillingError | BillingOperationError> {
+  const wallets = yield* billingCall(() => database.prepare(SERVER_WALLETS_SQL).bind(userId).all<WalletRow>());
+  const serverIds = wallets.results.map((wallet) => wallet.id);
+  const allServerIds = wallets.results.flatMap((wallet) => (wallet.sees_all === 1 ? [wallet.id] : []));
   const rows = yield* billingCall(() =>
-    database.prepare(ACTIVITY_SQL).bind(userId, CREDIT_ACTIVITY_LIMIT).all<ActivityRow>(),
+    billing
+      .prepare(ACTIVITY_SQL)
+      .bind(userId, CREDIT_ACTIVITY_LIMIT, JSON.stringify(serverIds), JSON.stringify(allServerIds))
+      .all<ActivityRow>(),
   );
-  return { entries: rows.results.flatMap((row) => activityEntry(row, userId) ?? []) };
+  const names = yield* actorNames(database, rows.results, userId);
+  return {
+    entries: rows.results.flatMap(
+      (row) =>
+        activityEntry({ ...row, actor_name: row.actor_id ? (names.get(row.actor_id) ?? null) : null }, userId) ?? [],
+    ),
+  };
 });

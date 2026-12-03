@@ -630,6 +630,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "جارٍ الإنشاء",
   "settings.hostedServers.state.starting": "جارٍ البدء",
   "settings.hostedServers.state.restoring": "جارٍ استعادة البيانات",
+  "settings.hostedServers.state.moving": "جارٍ النقل إلى {plan}",
   "settings.hostedServers.state.running": "قيد التشغيل",
   "settings.hostedServers.state.stopping": "جارٍ الإيقاف",
   "settings.hostedServers.state.stopped": "متوقف",
@@ -965,4 +966,9 @@ export const messages = {
   "settings.transfer.copy.open": "فتح {server}",
   "settings.transfer.copy.loadFailed": "تعذرت قراءة الوكلاء",
   "settings.transfer.copy.failed": "لم يكتمل النسخ",
+  "settings.profile.extensionSignIn.title": "طلبات تسجيل الدخول من الإضافة",
+  "settings.profile.extensionSignIn.snoozed": "مخفية حتى {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "مخفية حتى تعيد تفعيلها.",
+  "settings.profile.extensionSignIn.turnOn": "تفعيل مجددًا",
+  "settings.profile.extensionSignIn.failed": "تعذّر إعادة تفعيل طلبات تسجيل الدخول.",
 } as const satisfies PartialTranslation<typeof source>;

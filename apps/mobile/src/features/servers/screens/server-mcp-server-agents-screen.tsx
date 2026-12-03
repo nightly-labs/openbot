@@ -80,7 +80,7 @@ export function ServerMcpServerAgentsScreen() {
           multiple
           disabled={action.isPending}
           disclosure={false}
-          trailing={entry.agents === null ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+          trailing={entry.agents === null ? <Check size={18} color={accent} /> : null}
           onPress={chooseAll}
         >
           <Typography.Paragraph>{t("mobile.server.mcp.access.allAgents")}</Typography.Paragraph>
@@ -114,7 +114,7 @@ export function ServerMcpServerAgentsScreen() {
                   animateIdle={false}
                 />
               }
-              trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={on ? <Check size={18} color={accent} /> : null}
               onPress={() => toggle(agent.id)}
             >
               <Typography.Paragraph numberOfLines={1}>{agent.name}</Typography.Paragraph>

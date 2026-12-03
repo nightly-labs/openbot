@@ -28,6 +28,7 @@ export const messages = {
   "usage.sessions": { other: "세션 {sessions}개" },
   "usage.costEstimate": "API 기준 추정 · USD",
   "usage.knownTokens": "확인된 토큰(캐시 읽기 제외)",
+  "usage.missingUsage": "{providers}의 일부 턴에는 토큰 데이터가 없어요. 이 합계에는 포함되지 않아요.",
   "usage.provider.shareOfCost": "확인된 비용의 {share}",
   "usage.provider.shareOfTokens": "확인된 토큰의 {share}",
   "usage.dailyCost": "일별 비용",

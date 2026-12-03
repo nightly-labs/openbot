@@ -160,6 +160,8 @@ export const messages = {
   "chat.marker.instructionsView": "Ansehen",
   "chat.marker.instructionsUndo": "Rückgängig",
   "chat.marker.instructionsUndone": "Rückgängig gemacht",
+  "chat.marker.keepWorking": "Weiterarbeiten",
+  "chat.marker.keepWorkingMessage": "Arbeite an meiner Anfrage dort weiter, wo du aufgehört hast.",
   "chat.usageLimit.title": "Nutzungslimit von {provider} erreicht",
   "chat.usageLimit.modelTitle": "Nutzungslimit von {model} erreicht",
   "chat.usageLimit.onHold": "Nachricht wartet",
@@ -373,6 +375,7 @@ export const messages = {
   "chat.video.wasInterrupted": "Die Videoerstellung wurde unterbrochen.",
   "chat.video.didNotComplete": "Die Videoerstellung wurde nicht abgeschlossen.",
   "chat.video.previewUnavailable": "Das erstellte Video ist nicht verfügbar.",
+  "chat.video.didNotLoad": "Dieses Video wurde nicht geladen.",
   "chat.video.play": "Video abspielen",
   "chat.video.pause": "Video pausieren",
   "chat.video.position": "Videoposition",
@@ -395,6 +398,9 @@ export const messages = {
   "chat.actions.reply": "Auf Nachricht von {name} antworten",
   "chat.actions.branch": "In neuem Thread abzweigen",
   "chat.actions.readAloud": "Vorlesen",
+  "chat.actions.readAloudVoiceMissing":
+    "Richte in Einstellungen > Diktat eine Stimme ein, um Antworten vorlesen zu lassen.",
+  "chat.actions.readAloudSetUp": "Stimme einrichten",
   "chat.actions.stopReading": "Vorlesen stoppen",
   "chat.actions.more": "Weitere Aktionen",
   "chat.menu.reply": "Antworten",
@@ -453,6 +459,7 @@ export const messages = {
   "chat.selection.showMore": "Weitere Aktionen anzeigen",
   "chat.selection.send": "Bearbeitungsanweisung senden",
   "chat.row.label": "Nachricht von {name}",
+  "chat.row.pinned": "Angeheftet",
   "chat.row.openChat": "Chat von {name} öffnen",
   "chat.row.reactions": "Reaktionen: {emoji}",
   "chat.row.agentReaction": "{name} hat mit {emoji} reagiert",
@@ -478,6 +485,7 @@ export const messages = {
   "chat.send.unconfirmed": "Nicht bestätigt. Prüfe den Chat, bevor du erneut sendest.",
   "chat.send.edit": "Bearbeiten",
   "chat.send.dismiss": "Ausblenden",
+  "chat.send.waitingForFailed": "Wartet auf die nicht gesendete Nachricht",
   "chat.history.olderFailed": "Ältere Nachrichten konnten nicht geladen werden.",
   "chat.messageUnavailable": "Diese Nachricht ist nicht mehr verfügbar.",
   "chat.activity.workingIn": "Arbeitet in {channel}",
@@ -554,4 +562,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Entfernt",
   "chat.feedbackWithdrawn.body":
     "Dein Bericht ist nicht mehr auf GitHub. Um einen korrigierten Bericht zu senden, bitte den Agenten darum.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Bild von {host}. Es wurde nicht geladen, weil externe Inhalte auf diesem Server aus sind.",
+  "chat.remoteContent.loadPicture": "Bild laden",
+  "chat.remoteContent.diagramNotDrawn":
+    "Dieses Diagramm kann ein Bild von einer anderen Website laden. Es wurde nicht gezeichnet, weil externe Inhalte auf diesem Server aus sind.",
+  "chat.remoteContent.loadDiagram": "Diagramm laden",
+  "chat.remoteContent.pageStatic":
+    "Ohne Skripte und externe Inhalte angezeigt, weil externe Inhalte auf diesem Server aus sind.",
+  "chat.remoteContent.runPage": "Seite starten",
 } as const satisfies PartialTranslation<typeof source>;

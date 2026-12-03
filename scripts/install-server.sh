@@ -3,6 +3,7 @@ set -euo pipefail
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
 
 RELEASES=https://github.com/nightly-labs/openbot/releases
+OPENBOT=/usr/local/bin/openbot
 service_user=""
 auth_api_url=""
 display_size=""
@@ -95,12 +96,12 @@ esac
 
 refuse_signed_in() {
   local status
-  status=$(openbot status 2>/dev/null) || return 0
+  status=$("$OPENBOT" status 2>/dev/null) || return 0
   if grep -q '^Account: [^ ]*@' <<<"$status"; then
     fail "This server is signed in to an account. To add it to another account, run \"sudo openbot logout\" and then this command again."
   fi
 }
-if [ -n "$claim" ] && command -v openbot >/dev/null; then refuse_signed_in; fi
+if [ -n "$claim" ] && [ -x "$OPENBOT" ]; then refuse_signed_in; fi
 
 missing=()
 for command in curl openssl; do command -v "$command" >/dev/null || missing+=("$command"); done
@@ -136,8 +137,8 @@ bash "$setup" "$service_user" "$work/squashfs-root" "$auth_api_url" ${display_si
 if [ -n "$claim" ]; then
   refuse_signed_in
   echo
-  printf '%s\n' "$claim" | openbot login --claim ${server_name:+--name "$server_name"}
-  status=$(openbot status)
+  printf '%s\n' "$claim" | "$OPENBOT" login --claim ${server_name:+--name "$server_name"}
+  status=$("$OPENBOT" status)
   grep -q '^Server: \(.* (\)\{0,1\}online)\{0,1\}$' <<<"$status" ||
     fail "The server is not online. Run \"openbot status\" and \"openbot logs\" to see why."
   echo

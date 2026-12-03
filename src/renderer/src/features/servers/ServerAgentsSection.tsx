@@ -18,6 +18,7 @@ import { currentText, useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { ServerAgentLimitSetting } from "./ServerAgentLimitSetting";
 import { ServerMediaApprovalSetting } from "./ServerMediaApprovalSetting";
 import { ServerTimezoneSetting } from "./ServerTimezoneSetting";
 import { ServerTurnLimitsSetting } from "./ServerTurnLimitsSetting";
@@ -90,6 +91,8 @@ export function createServerAgentsSection(
     serverCanAdminister(props.server, "host-timezone-v1") && actionsAvailable() ? props.hostTimezone : undefined;
   const turnLimits = () =>
     serverCanAdminister(props.server, "host-turn-limits-v1") && actionsAvailable() ? props.hostTurnLimits : undefined;
+  const agentLimit = () =>
+    serverCanAdminister(props.server, "host-agent-limit-v1") && actionsAvailable() ? props.hostAgentLimit : undefined;
   const voiceModel = () =>
     !local() && serverCanAdminister(props.server, "host-voice-model-v1") && actionsAvailable()
       ? props.hostVoiceModel
@@ -222,7 +225,7 @@ export function createServerAgentsSection(
   function Panel() {
     return (
       <>
-        <Show when={!state.setting && (timezone() || turnLimits())}>
+        <Show when={!state.setting && (timezone() || turnLimits() || agentLimit())}>
           <SettingsSection title={t("server.settings.threadsCard")}>
             <ItemGroup class="settings-modal-card">
               <Show when={timezone()}>
@@ -239,6 +242,17 @@ export function createServerAgentsSection(
               <Show when={turnLimits()}>
                 {(options) => (
                   <ServerTurnLimitsSetting
+                    {...options()}
+                    serverId={props.server.id}
+                    disabled={Boolean(busy())}
+                    menuMount={host.menuMount()}
+                    run={run}
+                  />
+                )}
+              </Show>
+              <Show when={agentLimit()}>
+                {(options) => (
+                  <ServerAgentLimitSetting
                     {...options()}
                     serverId={props.server.id}
                     disabled={Boolean(busy())}

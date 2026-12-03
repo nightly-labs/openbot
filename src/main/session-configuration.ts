@@ -9,12 +9,18 @@ import { runCauseEffect } from "../backend/effect-boundary";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { applicationContentType } from "./application-content-type";
 import type { AttachmentPreviews } from "./attachment-previews";
-import { attachmentCorsHeaders, attachmentDocumentHeaders, chatVisualResponse } from "./chat-visual-protocol";
+import {
+  attachmentCorsHeaders,
+  attachmentDocumentHeaders,
+  chatVisualResponse,
+  staticChatVisualOptions,
+} from "./chat-visual-protocol";
 import { inlineContentDisposition } from "./content-disposition";
 import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./content-security-policy";
 import { filePreviewPages } from "./file-preview-pages";
 import { bytesResponse, fileResponse } from "./file-response";
 import { canAnswerRemoteRanges } from "./remote-attachment-cache";
+import { RemoteRequestError } from "./remote-server-errors";
 import type { RemoteServerManager } from "./remote-server-manager";
 import { parseRemoteAvatarUrl, remoteAttachmentPreviewSize } from "./remote-server-urls";
 import { canCheckRendererPermission, canRequestRendererPermission } from "./renderer-permissions";
@@ -71,6 +77,15 @@ function asksForPreview(url: URL): boolean {
 
 function asksToOpen(url: URL): boolean {
   return url.searchParams.get("open") === "1";
+}
+
+function hostRequestStatus(error: unknown): number | null {
+  let current = error;
+  for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
+    if (current instanceof RemoteRequestError) return current.status;
+    current = current.cause;
+  }
+  return null;
 }
 
 export function configureAttachmentProtocol({
@@ -140,7 +155,11 @@ export function configureAttachmentProtocol({
       );
     } catch (error) {
       logger.warn("A remote attachment could not be shown.", { cause: toLogValue(error) });
-      return new Response("Not found", { status: 404 });
+      const hostSaysMissing = hostRequestStatus(error) === 404;
+      return new Response(hostSaysMissing ? "Not found" : "Download failed", {
+        status: hostSaysMissing ? 404 : 502,
+        headers: attachmentCorsHeaders(request.headers.get("Origin")),
+      });
     }
   });
   session.defaultSession.protocol.handle("openbot-visual", async (request) => {
@@ -152,7 +171,7 @@ export function configureAttachmentProtocol({
       if (!attachment || !isChatVisualMimeType(attachment.mimeType)) return new Response("Not found", { status: 404 });
       if ((await stat(attachment.path)).size > CHAT_VISUAL_PAGE_LIMIT)
         return new Response("Not found", { status: 404 });
-      return chatVisualResponse(await readFile(attachment.path));
+      return chatVisualResponse(await readFile(attachment.path), {}, staticChatVisualOptions(url));
     } catch {
       return new Response("Not found", { status: 404 });
     }
@@ -165,7 +184,7 @@ export function configureAttachmentProtocol({
       if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
       const attachment = await runCauseEffect(remoteServers.downloadAttachment(attachmentId, serverId));
       if (!isChatVisualMimeType(attachment.mimeType)) return new Response("Not found", { status: 404 });
-      return chatVisualResponse(attachment.bytes);
+      return chatVisualResponse(attachment.bytes, {}, staticChatVisualOptions(url));
     } catch (error) {
       logger.warn("A remote visual reply could not be shown.", { cause: toLogValue(error) });
       return new Response("Not found", { status: 404 });

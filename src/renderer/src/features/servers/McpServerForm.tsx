@@ -1,3 +1,4 @@
+import { sameSignInAddress, withOwnMcpAccount } from "@openbot/contracts/mcp-accounts";
 import {
   Button,
   Field,
@@ -17,7 +18,14 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createStore, For, onCleanup, Show, untrack } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection } from "./McpSignInAppSection";
-import { type McpServerTools, mcpTestTone, type SettledTest, useMcpRuns } from "./mcp-server-tools";
+import {
+  asksForSignInApp,
+  type McpServerTools,
+  mcpTestTone,
+  type SettledTest,
+  takesKeyOnly,
+  useMcpRuns,
+} from "./mcp-server-tools";
 import {
   emptyMcpConfig,
   isMcpHeaderName,
@@ -47,6 +55,7 @@ interface McpFormState {
   error: string;
   test: McpTestState | null;
   testConfig: McpServerConfig | null;
+  signInAppSaved: boolean;
 }
 
 const STDIO_LABEL = "STDIO";
@@ -70,18 +79,37 @@ export function McpServerForm(props: McpServerFormProps) {
     error: "",
     test: null,
     testConfig: null,
+    signInAppSaved: false,
   });
   let testRun = 0;
+  const accountId = crypto.randomUUID();
+  const submitted = (): McpServerConfig => {
+    const config = normalizeMcpConfig(state.draft);
+    const keepsAccount = props.id !== null && sameSignInAddress(state.baseline.url, config.url);
+    if (keepsAccount) return config;
+    return withOwnMcpAccount(
+      config,
+      props.tools.servers().filter((row) => row.id !== props.id),
+      accountId,
+    );
+  };
 
   const errors = createMemo(() => mcpConfigErrors(state.draft));
   const visible = (key: "name" | "command" | "url" | "headers") => (state.touched ? errors()[key] : undefined);
   const changed = () => mcpConfigChanged(state.draft, state.baseline);
   const test = createMemo(() =>
-    state.testConfig && !mcpConfigChanged(state.draft, state.testConfig) ? state.test : null,
+    state.testConfig && !mcpConfigChanged(submitted(), state.testConfig) ? state.test : null,
   );
   const signingIn = () => (state.test?.status === "signing-in" ? state.testConfig : null);
   const waiting = () => signingIn() !== null || test()?.status === "testing";
   const disabled = () => state.saving;
+  const signInAppUrlChanged = () => state.draft.url.trim() !== state.baseline.url.trim();
+  const needsSignInApp = () =>
+    props.id !== null &&
+    props.tools.signIn()?.app !== undefined &&
+    !signInAppUrlChanged() &&
+    !state.signInAppSaved &&
+    asksForSignInApp(test());
 
   let urlInput: HTMLInputElement | undefined;
   let commandInput: HTMLInputElement | undefined;
@@ -97,7 +125,7 @@ export function McpServerForm(props: McpServerFormProps) {
     });
     if (!mcpConfigIsValid(state.draft)) return null;
     const run = ++testRun;
-    const tested = normalizeMcpConfig(state.draft);
+    const tested = submitted();
     setState((current) => {
       current.test = { status: pending };
       current.testConfig = tested;
@@ -169,7 +197,7 @@ export function McpServerForm(props: McpServerFormProps) {
     let saved: McpServerConfig | null = null;
     try {
       if (!connects || (await connectBeforeSave(tested))) {
-        saved = await props.tools.save(normalizeMcpConfig(state.draft));
+        saved = await props.tools.save(submitted());
       }
     } catch (error) {
       setState((current) => {
@@ -547,10 +575,15 @@ export function McpServerForm(props: McpServerFormProps) {
               <McpSignInAppSection
                 api={app()}
                 mcpServerId={props.id}
-                urlChanged={state.draft.url.trim() !== state.baseline.url.trim()}
+                urlChanged={signInAppUrlChanged()}
                 hostName={props.tools.signIn()?.relay?.hostName}
                 relayed={props.tools.signIn()?.relay !== undefined}
                 disabled={disabled()}
+                onStored={(stored) =>
+                  setState((current) => {
+                    current.signInAppSaved = stored.app !== null;
+                  })
+                }
               />
             )}
           </Show>
@@ -563,7 +596,7 @@ export function McpServerForm(props: McpServerFormProps) {
         description={t("mcp.panel.testDescription")}
         actions={
           <>
-            <Show when={runs.canSignIn(state.draft)}>
+            <Show when={runs.canSignIn(state.draft) && !needsSignInApp() && !takesKeyOnly(test())}>
               <Button
                 type="button"
                 size="sm"

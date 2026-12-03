@@ -239,6 +239,11 @@ try {
   assert.equal((await runTurn(client, fourth, { text: "child" })).status, "completed");
   await four.until("the running background subagent", (event) => event.subagents?.[0] === "running");
   await four.until("the background subagent's end", (event) => event.subagents?.[0] === "completed");
+  assert.equal(
+    client.canReleaseProcess?.(),
+    false,
+    "The idle release keeps the process while the background watch runs, also after the subagent record ends.",
+  );
   const answer = await four.until(
     "the turn after the background subagent",
     (event) => event.method === "turn/started" && event.unprompted,
@@ -256,6 +261,51 @@ try {
       .map((item) => item?.text),
     ["The background task finished: DONE."],
     "The answer after the background subagent shows in the chat.",
+  );
+  const fifth = await startThread(client, { cwd: workspace });
+  const five = record(client, fifth);
+  assert.equal((await runTurn(client, fifth, { text: "background shell tagged" })).status, "completed");
+  const tagged = await five.until(
+    "the tagged background turn",
+    (event) => event.method === "turn/started" && event.unprompted,
+  );
+  await writeFile(join(release, fifth), "");
+  const taggedEnded = await five.until(
+    "the tagged background turn end",
+    (event) => event.method === "turn/completed" && event.turnId === tagged.turnId,
+  );
+  assert.equal(taggedEnded.status, "completed");
+  const taggedItems = five.items(tagged.turnId ?? "").filter((item) => item?.type === "agentMessage");
+  assert.deepEqual(
+    taggedItems.filter((item) => item?.phase === "final_answer").map((item) => item?.text),
+    ["The background task finished: DONE."],
+    "A background answer that grows across loads moves its leading thinking block.",
+  );
+  assert.ok(
+    taggedItems.some((item) => item?.phase === "commentary" && item.text === "The task is done."),
+    "The leading thinking block of a background answer is a thought.",
+  );
+
+  const sixth = await startThread(client, { cwd: workspace });
+  const six = record(client, sixth);
+  assert.equal((await runTurn(client, sixth, { text: "image" })).status, "completed");
+  const image = await six.until(
+    "the turn after the background image job",
+    (event) => event.method === "turn/started" && event.unprompted,
+  );
+  await writeFile(join(release, sixth), "");
+  const imageEnded = await six.until(
+    "the end of the turn after the background image job",
+    (event) => event.method === "turn/completed" && event.turnId === image.turnId,
+  );
+  assert.equal(imageEnded.status, "completed");
+  assert.deepEqual(
+    six
+      .items(image.turnId ?? "")
+      .filter((item) => item?.type === "agentMessage" && item.phase === "final_answer")
+      .map((item) => item?.text),
+    ["The background task finished: DONE."],
+    "The answer after a background image job shows in the chat.",
   );
   report.passed = true;
 } finally {

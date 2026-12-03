@@ -98,7 +98,7 @@ export const messages = {
   "browser.secret.failed": "요청을 완료할 수 없어요. 연결을 확인한 후 다시 시도해 주세요.",
   "browser.secret.ended": "이 로그인 요청은 종료되었어요. 에이전트에게 다시 시도해 달라고 요청해 주세요.",
   "browser.secret.vaultSkip.agentScript":
-    "에이전트가 이 페이지에서 스크립트를 실행해서 OpenBot이 저장된 로그인 정보를 사용하지 않았어요. 사용하려면 에이전트에게 페이지를 새로고침하고 다시 시도해 달라고 요청하세요.",
+    "에이전트가 이 사이트에서 스크립트를 실행해서 OpenBot이 저장된 로그인 정보를 사용하지 않았어요. 사용하려면 이 사이트의 다른 탭을 닫은 다음, 에이전트에게 페이지를 새로고침하고 다시 시도해 달라고 요청하세요.",
   "browser.secret.vaultSkip.fieldKind":
     "에이전트가 페이지에서 잘못된 입력란을 선택해서 OpenBot이 저장된 로그인 정보를 사용하지 않았어요.",
   "browser.secret.vaultSkip.loginChoice":
@@ -164,14 +164,13 @@ export const messages = {
   "browser.signIn.description":
     "일부 사이트는 서버에서의 로그인을 거부해요. 이 컴퓨터에서 로그인하면 OpenBot이 {site} 로그인 정보를 {server}(으)로 보내요. 그러면 {server}의 모든 에이전트와 멤버가 브라우저에서 이를 사용할 수 있어요.",
   "browser.signIn.windowOpen":
-    "열린 창에서 로그인해 주세요. 로그인이 완료되면 OpenBot이 로그인 정보를 보내요. 창이 계속 열려 있으면 완료를 선택해 주세요.",
+    "열린 창에서 로그인하고 인증 코드 같은 모든 단계를 마쳐 주세요. 그런 다음 완료를 선택해 주세요.",
   "browser.signIn.windowClosed":
     "로그인 창이 닫혔어요. 로그인 정보를 보내려면 완료를 선택하거나 창을 다시 열어 주세요.",
   "browser.signIn.reopen": "로그인 창 열기",
   "browser.signIn.sending": "{server}(으)로 보내는 중…",
-  "browser.signIn.sent": "{server}에서 {site}에 로그인했어요",
+  "browser.signIn.sent": "{site} 로그인 정보를 {server}에 보냈어요",
   "browser.signIn.notFound": "OpenBot이 {site}의 로그인 정보를 찾지 못했어요. 창에서 로그인한 후 완료를 선택해 주세요.",
-  "browser.signIn.stillSignedOut": "{server}에서 {site}의 로그인 페이지가 계속 표시돼요. 창에서 로그인을 마쳐 주세요.",
   "browser.signIn.failed": "OpenBot이 로그인 정보를 보내지 못했어요.",
   "browser.httpSignIn.title": "{site}에 로그인",
   "browser.httpSignIn.description": "이 사이트는 자체 사용자 이름과 비밀번호를 요구해요.",
@@ -246,4 +245,25 @@ export const messages = {
   "browser.location.allowAlways": "항상 허용",
   "browser.location.unavailable": "이 기기의 위치를 가져올 수 없습니다.",
   "browser.location.answerFailed": "위치 요청에 응답할 수 없습니다.",
+  "browser.elementNotes.pick": "요소에 댓글 달기",
+  "browser.elementNotes.list": "페이지 요소 메모",
+  "browser.elementNotes.open": "메모 {number}: {text}",
+  "browser.elementNotes.remove": "메모 {number} 삭제",
+  "browser.elementNotes.removeTitle": "메모 삭제",
+  "browser.elementNotes.error": "이 페이지의 메모를 변경하지 못했습니다.",
+  "browser.elementNotes.placeholder": "여기서 무엇을 바꿔야 하나요?",
+  "browser.elementNotes.add": "메모 추가",
+  "browser.elementNotes.save": "저장",
+  "browser.elementNotes.close": "닫기",
+  "browser.elementNotes.parent": "상위 요소 선택",
+  "browser.elementNotes.openNote": "메모 열기",
+  "browser.elementNotes.message.heading": "브라우저 탭 {tabId}의 페이지 요소 메모:",
+  "browser.elementNotes.message.element": "요소",
+  "browser.elementNotes.message.page": "페이지",
+  "browser.elementNotes.message.selector": "선택자",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "텍스트",
+  "browser.elementNotes.message.source": "소스",
+  "browser.elementNotes.message.hint":
+    "요소를 조작하려면 이 탭에서 css: 대상과 메모의 선택자로 openbot_browser를 호출하세요.",
 } as const satisfies PartialTranslation<typeof source>;

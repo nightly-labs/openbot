@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "表示",
   "chat.marker.instructionsUndo": "元に戻す",
   "chat.marker.instructionsUndone": "元に戻しました",
+  "chat.marker.keepWorking": "作業を続ける",
+  "chat.marker.keepWorkingMessage": "止まったところから依頼の作業を続けてください。",
   "chat.usageLimit.title": "{provider} の使用量の上限に達しました",
   "chat.usageLimit.modelTitle": "{model} の使用量の上限に達しました",
   "chat.usageLimit.onHold": "メッセージを保留中",
@@ -342,6 +344,7 @@ export const messages = {
   "chat.video.wasInterrupted": "動画の生成が中断されました。",
   "chat.video.didNotComplete": "動画の生成が完了しませんでした。",
   "chat.video.previewUnavailable": "生成された動画を表示できません。",
+  "chat.video.didNotLoad": "この動画を読み込めませんでした。",
   "chat.video.play": "動画を再生",
   "chat.video.pause": "動画を一時停止",
   "chat.video.position": "再生位置",
@@ -364,6 +367,8 @@ export const messages = {
   "chat.actions.reply": "{name} のメッセージに返信",
   "chat.actions.branch": "新しいスレッドに分岐",
   "chat.actions.readAloud": "読み上げ",
+  "chat.actions.readAloudVoiceMissing": "返信を読み上げるには、設定 > 音声 で音声を設定してください。",
+  "chat.actions.readAloudSetUp": "音声を設定",
   "chat.actions.stopReading": "読み上げを停止",
   "chat.actions.more": "その他の操作",
   "chat.menu.reply": "返信",
@@ -421,6 +426,7 @@ export const messages = {
   "chat.selection.showMore": "その他の操作を表示",
   "chat.selection.send": "編集の指示を送信",
   "chat.row.label": "{name} からのメッセージ",
+  "chat.row.pinned": "ピン留め済み",
   "chat.row.openChat": "{name} のチャットを開く",
   "chat.row.reactions": "リアクション: {emoji}",
   "chat.row.agentReaction": "{name} が {emoji} でリアクションしました",
@@ -446,6 +452,7 @@ export const messages = {
   "chat.send.unconfirmed": "未確認です。もう一度送信する前にチャットを確認してください。",
   "chat.send.edit": "編集",
   "chat.send.dismiss": "閉じる",
+  "chat.send.waitingForFailed": "送信されなかったメッセージを待っています",
   "chat.history.olderFailed": "以前のメッセージを読み込めませんでした。",
   "chat.messageUnavailable": "このメッセージはもう利用できません。",
   "chat.activity.workingIn": "{channel} で作業しています",
@@ -520,4 +527,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "削除済み",
   "chat.feedbackWithdrawn.body":
     "レポートはもう GitHub にありません。修正したレポートを送信するには、エージェントに依頼してください。",
+  "chat.remoteContent.pictureNotLoaded":
+    "{host} の画像です。このサーバーではリモートコンテンツがオフのため、読み込んでいません。",
+  "chat.remoteContent.loadPicture": "画像を読み込む",
+  "chat.remoteContent.diagramNotDrawn":
+    "この図は別のサイトから画像を読み込む可能性があります。このサーバーではリモートコンテンツがオフのため、描画していません。",
+  "chat.remoteContent.loadDiagram": "図を読み込む",
+  "chat.remoteContent.pageStatic":
+    "このサーバーではリモートコンテンツがオフのため、スクリプトとリモートコンテンツなしで表示しています。",
+  "chat.remoteContent.runPage": "ページを実行",
 } as const satisfies PartialTranslation<typeof source>;
