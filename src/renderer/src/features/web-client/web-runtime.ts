@@ -2087,7 +2087,8 @@ export function createWebWorkspaceRuntime(
           ),
         );
       const colourRouted = (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
-      if (!colourRouted || Object.entries(profile).some(([key, value]) => key !== "agentId" && value !== undefined))
+      const ownRouted = colourRouted || providerAccountId !== undefined;
+      if (!ownRouted || Object.entries(profile).some(([key, value]) => key !== "agentId" && value !== undefined))
         await request("PATCH", TEAM_API_ROUTES.agent.one(input.agentId), { ...profile });
       if (providerAccountId === undefined) return;
       await runTeamEffect(

@@ -521,6 +521,7 @@
     "test:web-sync": "bun scripts/web-sync-e2e.ts",
     "test:extension-sync": "bun scripts/browser-extension-sync-e2e.ts",
     "test:server-mute": "bun scripts/server-mute-e2e.ts",
+    "test:remote-agent-account-update": "bun scripts/remote-agent-account-update-e2e.ts",
     "test:desktop-notifications": "bun scripts/desktop-notifications-e2e.ts",
     "test:push-notification-away": "bun scripts/push-notification-away-e2e.ts",
     "test:computer-activity": "bun scripts/computer-activity-e2e.ts",

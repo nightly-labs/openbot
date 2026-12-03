@@ -44,6 +44,7 @@ import {
   type SetSidebarPinsInput,
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
+  type UpdateAgentInput,
   withFastServiceTiers,
   withKeptModels,
   withModelInputs,
@@ -354,6 +355,142 @@ function logRejectedModels<T>(models: T, source: "local" | "remote"): T {
     });
   }
   return models;
+}
+
+type RemoteAgentUpdateServers = Pick<
+  RemoteServerManager,
+  "supportsCapability" | "request" | "setAgentChatColor" | "setAgentColor" | "readAgentColors" | "agentWithColor"
+>;
+
+export async function updateRemoteAgent(
+  remoteServers: RemoteAgentUpdateServers,
+  serverId: string,
+  input: UpdateAgentInput,
+): Promise<ClientAgentSummary> {
+  if (input.access !== undefined) {
+    throw new Error(sourceText("error.agent.accessLocalOnly"));
+  }
+  if (input.computerUse !== undefined) {
+    throw new Error(sourceText("error.agent.computerUseLocalOnly"));
+  }
+  if (input.allowAutomation !== undefined) {
+    throw new Error(sourceText("error.agent.automationLocalOnly"));
+  }
+  if (input.allowNewChat !== undefined) {
+    throw new Error(sourceText("error.agent.newChatLocalOnly"));
+  }
+  if (input.quickAcknowledgement !== undefined) {
+    throw new Error(sourceText("error.agent.quickAcknowledgementLocalOnly"));
+  }
+  if (input.fastMode !== undefined || input.ultrafast !== undefined || input.memory !== undefined) {
+    throw new Error(sourceText("error.agent.settingsLocalOnly"));
+  }
+  if (input.busyMessageMode !== undefined) {
+    throw new Error(sourceText("error.agent.busyMessageModeLocalOnly"));
+  }
+  if (input.taskLimit !== undefined) {
+    throw new Error(sourceText("error.agent.taskLimitLocalOnly"));
+  }
+  if (input.backupModels !== undefined) {
+    throw new Error(sourceText("error.agent.backupModelsLocalOnly"));
+  }
+  if (input.leaveUsageLimit !== undefined) {
+    const { agentId, provider, model, reasoningEffort, providerAccountId } = input;
+    if (
+      input.leaveUsageLimit !== true ||
+      provider === undefined ||
+      model === undefined ||
+      reasoningEffort === undefined ||
+      !remoteServers.supportsCapability(serverId, AGENT_USAGE_LIMIT_CAPABILITY) ||
+      Object.entries(input).some(([key, value]) => value !== undefined && !USAGE_LIMIT_MOVE_FIELDS.has(key))
+    )
+      throw new Error(sourceText("error.team.usageLimitUnsupported"));
+    await runCauseEffect(
+      remoteServers.request(serverId, AGENT_USAGE_LIMIT_ROUTES.switch, acceptEmpty, {
+        method: "POST",
+        body: {
+          agentId,
+          provider,
+          model,
+          reasoningEffort,
+          ...(providerAccountId ? { providerAccountId } : {}),
+        },
+      }),
+    );
+    const moved = (
+      await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))
+    ).find((agent) => agent.id === agentId);
+    if (!moved) throw new Error(sourceText("error.team.agentNotFound"));
+    const agent = remoteServers.agentWithColor(serverId, moved);
+    return providerAccountId && providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
+      ? { ...agent, providerAccountId }
+      : agent;
+  }
+  const runtimeChange = remoteServers.supportsCapability(serverId, AGENT_PENDING_RUNTIME_CAPABILITY)
+    ? pendingRuntimeUpdateBody(input)
+    : null;
+  if (runtimeChange) {
+    const { agentId, providerAccountId } = input;
+    await runCauseEffect(
+      remoteServers.request(serverId, AGENT_PENDING_RUNTIME_ROUTES.update, acceptEmpty, {
+        method: "POST",
+        body: runtimeChange,
+      }),
+    );
+    const changed = (
+      await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))
+    ).find((agent) => agent.id === agentId);
+    if (!changed) throw new Error(sourceText("error.team.agentNotFound"));
+    const agent = remoteServers.agentWithColor(serverId, changed);
+    return !agent.pendingRuntime && providerAccountId && providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
+      ? { ...agent, providerAccountId }
+      : agent;
+  }
+  const { providerAccountId, avatarColor, chatColor, ...fields } = input;
+  if (providerAccountId !== undefined && !remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNTS_CAPABILITY))
+    throw new Error(sourceText("error.team.providersUnsupported"));
+  const chatColors = remoteServers.supportsCapability(serverId, CHAT_COLORS_CAPABILITY);
+  if (
+    chatColor !== undefined &&
+    !chatColors &&
+    Object.entries(input).every(([key, value]) => key === "agentId" || key === "chatColor" || value === undefined)
+  )
+    throw new Error(sourceText("error.team.chatColorsUnsupported"));
+  if (chatColors && chatColor !== undefined)
+    await runCauseEffect(remoteServers.setAgentChatColor(serverId, { agentId: input.agentId, color: chatColor }));
+  const colors = remoteServers.supportsCapability(serverId, AGENT_COLORS_CAPABILITY);
+  const { avatarHue, ...rest } = fields;
+  const update = colors && avatarColor ? rest : fields;
+  if (colors && avatarColor !== undefined)
+    await runCauseEffect(remoteServers.setAgentColor(serverId, { agentId: input.agentId, color: avatarColor }));
+  const colourRouted = (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
+  const ownRouted = colourRouted || providerAccountId !== undefined;
+  const profileChanged =
+    !ownRouted || Object.entries(update).some(([key, value]) => key !== "agentId" && value !== undefined);
+  const patched = profileChanged
+    ? await runCauseEffect(
+        remoteServers.request(serverId, TEAM_API_ROUTES.agent.one(input.agentId), decodeAgentSummary, {
+          method: "PATCH",
+          body: update,
+        }),
+      )
+    : (await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))).find(
+        (agent) => agent.id === input.agentId,
+      );
+  if (!patched) throw new Error(sourceText("error.team.agentNotFound"));
+  if (colors && avatarColor === undefined && avatarHue !== undefined)
+    await runCauseEffect(remoteServers.readAgentColors(serverId).pipe(Effect.catch(() => Effect.void)));
+  const agent = remoteServers.agentWithColor(serverId, patched);
+  if (providerAccountId === undefined) return agent;
+  await runCauseEffect(
+    remoteServers.request(serverId, PROVIDER_ACCOUNTS_ROUTES.agent, acceptEmpty, {
+      method: "POST",
+      body: { agentId: input.agentId, accountId: providerAccountId },
+    }),
+  );
+  return providerAccountId === null || providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID
+    ? agent
+    : { ...agent, providerAccountId };
 }
 
 export interface AgentIpcDependencies {
@@ -953,138 +1090,7 @@ export function agentIpcHandlers({
       }),
       updateAgent: scopedHandler(parseUpdateAgent, {
         local: (input) => runCauseEffect(service.updateAgent(input)),
-        remote: async (input, serverId) => {
-          if (input.access !== undefined) {
-            throw new Error(sourceText("error.agent.accessLocalOnly"));
-          }
-          if (input.computerUse !== undefined) {
-            throw new Error(sourceText("error.agent.computerUseLocalOnly"));
-          }
-          if (input.allowAutomation !== undefined) {
-            throw new Error(sourceText("error.agent.automationLocalOnly"));
-          }
-          if (input.allowNewChat !== undefined) {
-            throw new Error(sourceText("error.agent.newChatLocalOnly"));
-          }
-          if (input.quickAcknowledgement !== undefined) {
-            throw new Error(sourceText("error.agent.quickAcknowledgementLocalOnly"));
-          }
-          if (input.fastMode !== undefined || input.ultrafast !== undefined || input.memory !== undefined) {
-            throw new Error(sourceText("error.agent.settingsLocalOnly"));
-          }
-          if (input.busyMessageMode !== undefined) {
-            throw new Error(sourceText("error.agent.busyMessageModeLocalOnly"));
-          }
-          if (input.taskLimit !== undefined) {
-            throw new Error(sourceText("error.agent.taskLimitLocalOnly"));
-          }
-          if (input.backupModels !== undefined) {
-            throw new Error(sourceText("error.agent.backupModelsLocalOnly"));
-          }
-          if (input.leaveUsageLimit !== undefined) {
-            const { agentId, provider, model, reasoningEffort, providerAccountId } = input;
-            if (
-              input.leaveUsageLimit !== true ||
-              provider === undefined ||
-              model === undefined ||
-              reasoningEffort === undefined ||
-              !remoteServers.supportsCapability(serverId, AGENT_USAGE_LIMIT_CAPABILITY) ||
-              Object.entries(input).some(([key, value]) => value !== undefined && !USAGE_LIMIT_MOVE_FIELDS.has(key))
-            )
-              throw new Error(sourceText("error.team.usageLimitUnsupported"));
-            await runCauseEffect(
-              remoteServers.request(serverId, AGENT_USAGE_LIMIT_ROUTES.switch, acceptEmpty, {
-                method: "POST",
-                body: {
-                  agentId,
-                  provider,
-                  model,
-                  reasoningEffort,
-                  ...(providerAccountId ? { providerAccountId } : {}),
-                },
-              }),
-            );
-            const moved = (
-              await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))
-            ).find((agent) => agent.id === agentId);
-            if (!moved) throw new Error(sourceText("error.team.agentNotFound"));
-            const agent = remoteServers.agentWithColor(serverId, moved);
-            return providerAccountId && providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
-              ? { ...agent, providerAccountId }
-              : agent;
-          }
-          const runtimeChange = remoteServers.supportsCapability(serverId, AGENT_PENDING_RUNTIME_CAPABILITY)
-            ? pendingRuntimeUpdateBody(input)
-            : null;
-          if (runtimeChange) {
-            const { agentId, providerAccountId } = input;
-            await runCauseEffect(
-              remoteServers.request(serverId, AGENT_PENDING_RUNTIME_ROUTES.update, acceptEmpty, {
-                method: "POST",
-                body: runtimeChange,
-              }),
-            );
-            const changed = (
-              await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))
-            ).find((agent) => agent.id === agentId);
-            if (!changed) throw new Error(sourceText("error.team.agentNotFound"));
-            const agent = remoteServers.agentWithColor(serverId, changed);
-            return !agent.pendingRuntime && providerAccountId && providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
-              ? { ...agent, providerAccountId }
-              : agent;
-          }
-          const { providerAccountId, avatarColor, chatColor, ...fields } = input;
-          if (
-            providerAccountId !== undefined &&
-            !remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNTS_CAPABILITY)
-          )
-            throw new Error(sourceText("error.team.providersUnsupported"));
-          const chatColors = remoteServers.supportsCapability(serverId, CHAT_COLORS_CAPABILITY);
-          if (
-            chatColor !== undefined &&
-            !chatColors &&
-            Object.entries(input).every(
-              ([key, value]) => key === "agentId" || key === "chatColor" || value === undefined,
-            )
-          )
-            throw new Error(sourceText("error.team.chatColorsUnsupported"));
-          if (chatColors && chatColor !== undefined)
-            await runCauseEffect(
-              remoteServers.setAgentChatColor(serverId, { agentId: input.agentId, color: chatColor }),
-            );
-          const colors = remoteServers.supportsCapability(serverId, AGENT_COLORS_CAPABILITY);
-          const { avatarHue, ...rest } = fields;
-          const update = colors && avatarColor ? rest : fields;
-          if (colors && avatarColor !== undefined)
-            await runCauseEffect(remoteServers.setAgentColor(serverId, { agentId: input.agentId, color: avatarColor }));
-          const colourRouted = (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
-          const profileChanged =
-            !colourRouted || Object.entries(update).some(([key, value]) => key !== "agentId" && value !== undefined);
-          const patched = profileChanged
-            ? await runCauseEffect(
-                remoteServers.request(serverId, TEAM_API_ROUTES.agent.one(input.agentId), decodeAgentSummary, {
-                  method: "PATCH",
-                  body: update,
-                }),
-              )
-            : (
-                await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries))
-              ).find((agent) => agent.id === input.agentId);
-          if (!patched) throw new Error(sourceText("error.team.agentNotFound"));
-          if (colors && avatarColor === undefined && avatarHue !== undefined)
-            await runCauseEffect(remoteServers.readAgentColors(serverId).pipe(Effect.catch(() => Effect.void)));
-          const agent = remoteServers.agentWithColor(serverId, patched);
-          if (providerAccountId === undefined) return agent;
-          await runCauseEffect(
-            remoteServers.request(serverId, PROVIDER_ACCOUNTS_ROUTES.agent, acceptEmpty, {
-              method: "POST",
-              body: { agentId: input.agentId, accountId: providerAccountId },
-            }),
-          );
-          return providerAccountId === null || providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID
-            ? agent
-            : { ...agent, providerAccountId };
-        },
+        remote: (input, serverId) => updateRemoteAgent(remoteServers, serverId, input),
       }),
       setAvatar: scopedHandler(parseSetAgentAvatar, {
         local: (parsed) => runCauseEffect(service.setAvatar(parsed.agentId, parsed.image)),
