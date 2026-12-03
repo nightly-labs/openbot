@@ -63,6 +63,8 @@ export const Connecting: Story = { args: { state: "busy" } };
 
 export const Connected: Story = { args: { state: "connected" } };
 
+export const ChatAppStarting: Story = { args: { state: "starting" } };
+
 export const NeedsAttention: Story = {
   args: {
     kind: "app",

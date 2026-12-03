@@ -44,7 +44,7 @@ export type SkillRead = "idle" | "loading" | "loaded" | "failed";
 
 export type GithubSkillRead = { status: "found"; source: GithubSkillSource } | { status: "failed"; message: string };
 
-export type MarketplaceAppStatus = "connected" | "attention" | "connecting" | "idle";
+export type MarketplaceAppStatus = "connected" | "attention" | "connecting" | "starting" | "idle";
 
 export type MarketplaceAppsBlock = { reason: "checking" } | { reason: "update" | "member"; host: string };
 

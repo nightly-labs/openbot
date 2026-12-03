@@ -65,11 +65,17 @@ export function AppAction(props: {
   };
   return (
     <Show
-      when={props.app.status !== "connected"}
+      when={props.app.status !== "connected" && props.app.status !== "starting"}
       fallback={
         <Show when={list()}>
-          <Done off={customServerOff(props.app)}>
-            {t(props.app.kind === "custom" ? customServerStatus(props.app) : "marketplace.app.connected")}
+          <Done off={customServerOff(props.app) || props.app.status === "starting"}>
+            {t(
+              props.app.status === "starting"
+                ? "marketplace.app.connecting"
+                : props.app.kind === "custom"
+                  ? customServerStatus(props.app)
+                  : "marketplace.app.connected",
+            )}
           </Done>
         </Show>
       }
@@ -90,7 +96,6 @@ export function AppAction(props: {
           class={list() ? "marketplace-app-action" : undefined}
           data-status={props.app.status}
           loading={model().appBusy(props.app.id) || props.app.status === "connecting" || checking()}
-          loadingLabel={props.app.status === "connecting" ? t("marketplace.app.connecting") : undefined}
           aria-label={label()}
           onClick={connect}
         >

@@ -145,7 +145,7 @@ export function appCategories(apps: readonly MarketplaceApp[]): { category: Skil
 }
 
 export function ownedApps(apps: readonly MarketplaceApp[]): MarketplaceApp[] {
-  return apps.filter((app) => app.status === "connected" || app.status === "attention");
+  return apps.filter((app) => app.status === "connected" || app.status === "attention" || app.status === "starting");
 }
 
 export function createDetail<T>(load: () => Promise<T | undefined>) {
