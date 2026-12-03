@@ -3224,6 +3224,15 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             server && online(server) && hasCapability(capabilities, serverId, REMOTE_CHAT_CONTENT_CAPABILITY),
           );
         },
+        predatesRemoteChatContent: (serverId) => {
+          const server = servers.find((candidate) => candidate.id === serverId);
+          return Boolean(
+            server &&
+              online(server) &&
+              capabilities.has(serverId) &&
+              !hasCapability(capabilities, serverId, REMOTE_CHAT_CONTENT_CAPABILITY),
+          );
+        },
         canManageServerPersonality: (serverId) => administers(serverId, HOST_PERSONALITY_CAPABILITY),
         servesServerPersonality: (serverId) => {
           const server = servers.find((candidate) => candidate.id === serverId);
