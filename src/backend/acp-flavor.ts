@@ -42,6 +42,7 @@ export interface AcpCustomEndpoint {
   readonly hasCredentials: boolean;
   readonly stallMs?: number;
   readonly contextWindow?: number;
+  readonly localServer?: boolean;
 }
 
 export interface AcpMcpServerFailure {

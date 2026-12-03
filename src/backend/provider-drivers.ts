@@ -635,6 +635,26 @@ function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource
   return customProvidersOn(context.customProviders, "opencode");
 }
 
+const PRIVATE_IPV6_HOST = /^f[cd][0-9a-f]{2}:/u;
+
+function isLocalModelServer(baseUrl: string): boolean {
+  const host =
+    URL.parse(baseUrl)
+      ?.hostname.toLowerCase()
+      .replace(/^\[|\]$/gu, "") ?? "";
+  if (host === "localhost" || host === "::1" || host.endsWith(".local") || PRIVATE_IPV6_HOST.test(host)) return true;
+  const octets = host.split(".").map(Number);
+  if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) return false;
+  const [first = 0, second = 0] = octets;
+  return (
+    first === 127 ||
+    first === 10 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168) ||
+    (first === 100 && second >= 64 && second <= 127)
+  );
+}
+
 function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly string[] {
   const endpoints = openCodeEndpoints(context);
   return () => customProviderSecretValues(endpoints());
@@ -947,6 +967,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
                 hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
                 stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
                 ...(contextWindow === undefined ? {} : { contextWindow }),
+                localServer: isLocalModelServer(endpoint.baseUrl),
               }
             : null;
         },

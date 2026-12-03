@@ -229,8 +229,19 @@ function isPiContextOverflow(provider: AgentProvider, message: string): boolean 
 
 const SMALL_CONTEXT_WINDOW = 64_000;
 
-function openCodeCompactionFailure(contextWindow: number | null): string {
-  return contextWindow !== null && contextWindow < SMALL_CONTEXT_WINDOW
+interface ModelWindow {
+  readonly contextWindow: number | null;
+  readonly localServer: boolean;
+}
+
+const UNKNOWN_MODEL_WINDOW: ModelWindow = { contextWindow: null, localServer: false };
+
+function mayNotFitWindow({ contextWindow, localServer }: ModelWindow): boolean {
+  return contextWindow === null ? localServer : contextWindow < SMALL_CONTEXT_WINDOW;
+}
+
+function openCodeCompactionFailure(modelWindow: ModelWindow): string {
+  return mayNotFitWindow(modelWindow)
     ? sourceText("error.provider.opencodeContextTooSmall")
     : sourceText("error.provider.opencodeCompactionFailed");
 }
@@ -238,7 +249,7 @@ function openCodeCompactionFailure(contextWindow: number | null): string {
 export function refusedSessionFailure(
   provider: AgentProvider,
   message: string,
-  contextWindow: number | null = null,
+  modelWindow: ModelWindow = UNKNOWN_MODEL_WINDOW,
   imageLimitRepeated = false,
 ): string | null {
   if (isForeignReasoningError(message))
@@ -276,7 +287,7 @@ export function refusedSessionFailure(
     return sourceText("error.provider.antigravityHistoryUnreadable");
   if (isStuckAcpTurn(provider, message))
     return sourceText("error.provider.acpTurnStuck", { provider: providerLabel(provider) });
-  if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(contextWindow);
+  if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(modelWindow);
   if (isMuseMcpStartupFault(provider, message)) return sourceText("error.provider.museMcpStartupFault");
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
