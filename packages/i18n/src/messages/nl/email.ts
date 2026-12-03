@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "E-mail",
+  "email.page.openWindow": "Openen in nieuw venster",
   "email.page.loadFailed": "Kan de e-mail niet laden.",
   "email.page.failed": "Kan de wijziging niet opslaan.",
   "email.side.label": "Mailboxen",
@@ -93,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "Bijlagen",
   "email.attachment.save": "{name} opslaan",
   "email.thread.truncated": "Dit bericht is te lang om volledig te tonen.",
+  "email.thread.content": "Inhoud van het bericht",
+  "email.thread.showPictures": "Afbeeldingen tonen",
   "email.thread.loading": "Gesprek laden",
 
   "email.folders.title": "Mappen",
@@ -106,6 +109,7 @@ export const messages = {
   "email.folders.name": "Mapnaam",
   "email.folders.children": "Mappen in {name}",
   "email.folders.taken": "Hier staat al een map met de naam {name}",
+  "email.folders.badName": "Een mapnaam mag geen {characters} bevatten",
 
   "email.tags.title": "Tags",
   "email.tags.new": "Nieuwe tag",
@@ -188,6 +192,7 @@ export const messages = {
   "email.compose.saved": "Concept opgeslagen",
   "email.compose.saveFailed": "Concept niet opgeslagen",
   "email.compose.failed": "Kan de e-mail niet versturen.",
+  "email.compose.tooManyRecipients": "Gebruik maximaal {limit} adressen in Aan en Cc.",
   "email.template.menu": "Sjabloon",
   "email.template.trigger": "Sjabloon: {template}. Handtekening: {signature}",
   "email.template.none": "Geen sjabloon",

@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "E-mail",
+  "email.page.openWindow": "Ouvrir dans une fenêtre",
   "email.page.loadFailed": "Impossible de charger les e-mails.",
   "email.page.failed": "Impossible d’enregistrer la modification.",
   "email.side.label": "Boîtes mail",
@@ -93,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "Pièces jointes",
   "email.attachment.save": "Enregistrer {name}",
   "email.thread.truncated": "Ce message est trop long pour être affiché en entier.",
+  "email.thread.content": "Contenu du message",
+  "email.thread.showPictures": "Afficher les images",
   "email.thread.loading": "Chargement de la conversation",
 
   "email.folders.title": "Dossiers",
@@ -106,6 +109,7 @@ export const messages = {
   "email.folders.name": "Nom du dossier",
   "email.folders.children": "Dossiers dans {name}",
   "email.folders.taken": "Un dossier nommé {name} existe déjà ici",
+  "email.folders.badName": "Un nom de dossier ne peut pas contenir {characters}",
 
   "email.tags.title": "Étiquettes",
   "email.tags.new": "Nouvelle étiquette",
@@ -188,6 +192,7 @@ export const messages = {
   "email.compose.saved": "Brouillon enregistré",
   "email.compose.saveFailed": "Brouillon non enregistré",
   "email.compose.failed": "Impossible d’envoyer l’e-mail.",
+  "email.compose.tooManyRecipients": "Utilisez {limit} adresses au plus dans À et Cc.",
   "email.template.menu": "Modèle",
   "email.template.trigger": "Modèle : {template}. Signature : {signature}",
   "email.template.none": "Aucun modèle",

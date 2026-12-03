@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.claudeWriteOutside": "寫入 {path}，位置在助手工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清空，將從這裡開始新對話。",
   "status.agent.instructionsChanged": "更新了它的指令",
@@ -173,6 +174,7 @@ export const messages = {
   "status.agent.nextStepContinues": "助手在下一步之前停下了。繼續工作（{current}/{limit}）。",
   "status.agent.planContinues": "計劃還有未完成的步驟。助手繼續工作（{current}/{limit}）。",
   "status.agent.planStopped": "助手已停止，但計劃還有未完成的步驟。傳送訊息即可繼續。",
+  "status.agent.turnStopped": "助手已停止。",
   "status.agent.continuationLimitReached": "請求完成前助手已停止，且無法再自動繼續。傳送訊息即可繼續。",
   "status.agent.compactionContinues": "助手壓縮上下文時連線中斷。助手將繼續工作。",
   "status.agent.providerExitContinues": "助手在完成回答前停止了。助手將繼續工作。",

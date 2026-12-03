@@ -133,6 +133,7 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   historyExtent: true,
   channelAttention: true,
   agentTaskUiBlocks: true,
+  promptMultiSelect: true,
   channelIsolation: true,
   channelPicture: true,
   channelBrowser: true,

@@ -40,12 +40,14 @@ import {
   isChannelBrowser,
   isChannelDraft,
   isChannelIcon,
+  isCodexLiveVoice,
   isCustomProviderContextWindow,
   isCustomProviderHarness,
   isCustomProviderInputs,
   isCustomProviderMaxOutput,
   isCustomProviderModelEfforts,
   isServerNotificationLevel,
+  isSpeechVoice,
   type ListChannelRoutineRunsInput,
   type ListRoutineRunsInput,
   type McpServerConfig,
@@ -476,6 +478,8 @@ export class InstanceTransferService {
         avatarHue: agent.avatarHue,
         ...(agent.avatarColor ? { avatarColor: agent.avatarColor } : {}),
         ...(agent.chatColor ? { chatColor: agent.chatColor } : {}),
+        ...(agent.liveVoice ? { liveVoice: agent.liveVoice } : {}),
+        ...(agent.spokenVoice ? { spokenVoice: agent.spokenVoice } : {}),
         avatar,
         provider: agent.provider,
         model: agent.model,
@@ -1812,6 +1816,8 @@ export class InstanceTransferService {
               ...(source.busyMessageMode ? { busyMessageMode: source.busyMessageMode } : {}),
               ...(source.taskLimit === undefined ? {} : { taskLimit: source.taskLimit }),
               ...(isAvatarColor(source.chatColor) ? { chatColor: source.chatColor } : {}),
+              ...(isCodexLiveVoice(source.liveVoice) ? { liveVoice: source.liveVoice } : {}),
+              ...(isSpeechVoice(source.spokenVoice) ? { spokenVoice: source.spokenVoice } : {}),
             })
             .pipe(Effect.mapError(failure));
           yield* applyPreferences(
