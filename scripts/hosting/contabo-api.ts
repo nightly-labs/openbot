@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { BillingPlanId } from "@openbot/contracts/billing";
 import { z } from "zod";
 
@@ -10,6 +10,8 @@ export const CONTABO_SECRET_VALUE_MAX = 500;
 const IMAGE_NAMES = ["ubuntu-26.04", "ubuntu-24.04"];
 
 export const CONTABO_REGION = "EU";
+export const CONTABO_POOL_NAME = /^pool-[0-9a-f]{12}$/u;
+export const contaboPoolName = () => `pool-${randomBytes(6).toString("hex")}`;
 export const CONTABO_PERIOD_MONTHS = 12;
 export const CONTABO_LOCATION_OF_REGION: Readonly<Record<string, string>> = { EU: "CEU-01" };
 export const CONTABO_PRODUCT_OF_PLAN: Readonly<Record<BillingPlanId, string>> = {
