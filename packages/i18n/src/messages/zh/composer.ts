@@ -136,6 +136,12 @@ export const messages = {
   "composer.voice.prepareFailed": "无法准备语音模型，请重试。",
   "composer.voice.noSpeechRecorded": "没有录到语音。",
   "composer.voice.noSpeechDetected": "未检测到语音。",
+  "composer.voice.silentMicrophone": "麦克风“{microphone}”没有传来声音。",
+  "composer.voice.silentMicrophoneUnnamed": "麦克风没有传来声音。",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "打开“系统设置”→“声音”，在“输入”中选择你的麦克风。另外，请在“系统设置”→“隐私与安全性”→“麦克风”中确认已允许使用麦克风。",
+  "composer.voice.silentMicrophoneHelp.windows": "打开“设置”→“系统”→“声音”，在“输入”中选择你的麦克风。",
+  "composer.voice.silentMicrophoneHelp.linux": "打开电脑的声音设置，选择你的麦克风作为输入设备。",
   "composer.voice.readFailed": "无法朗读回复。",
   "composer.voice.languageUnsupported": "无法朗读回复。暂不支持这种语言。",
   "composer.error.saveEditTryAgain": "无法在这台电脑上保存这次编辑，请重试。",
