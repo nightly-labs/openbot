@@ -95,6 +95,7 @@ export const messages = {
   "error.agent.waitBeforeDeleteHistory":
     "Дождитесь, пока завершатся текущий ход и очередь, прежде чем удалять историю.",
   "error.agent.compactContextUnavailable": "Этот агент сейчас не может сжать свой контекст.",
+  "error.agent.compactContextNoSession": "Сейчас у агента нет контекста для сжатия в этом чате.",
   "error.agent.unknown": "Неизвестный агент: {id}",
   "error.agent.onlyUserWidensSettings":
     "Только пользователь может дать агенту полный доступ или включить управление компьютером. Попросите пользователя изменить это в настройках агента.",

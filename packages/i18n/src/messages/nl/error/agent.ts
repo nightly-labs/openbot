@@ -104,6 +104,7 @@ export const messages = {
   "error.agent.waitBeforeDeleteHistory":
     "Wacht tot de actieve beurt en de wachtrij klaar zijn voordat je de geschiedenis wist.",
   "error.agent.compactContextUnavailable": "Deze agent kan de context nu niet comprimeren.",
+  "error.agent.compactContextNoSession": "De agent heeft in deze chat nu geen context om te comprimeren.",
   "error.agent.unknown": "Onbekende agent: {id}",
   "error.agent.onlyUserWidensSettings":
     "Alleen de gebruiker kan een agent Volledige toegang geven of Computerbesturing aanzetten. Vraag de gebruiker om dit te wijzigen in de instellingen van de agent.",

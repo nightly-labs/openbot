@@ -192,6 +192,7 @@ export const messages = {
   "composer.newChat.action": "دردشة جديدة",
   "composer.context.compact": "الضغط الآن",
   "composer.context.compactFailed": "تعذّر ضغط السياق. حاول مرة أخرى.",
+  "composer.context.compactWaitTurn": "الوكيل يعمل الآن. يمكنك ضغط السياق عندما ينتهي.",
   "composer.picker.option.tab": "علامة تبويب المتصفح {name}",
   "composer.picker.option.thread": "السلسلة {name}",
   "composer.picker.section.agents": "الوكلاء",

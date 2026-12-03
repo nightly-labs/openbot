@@ -181,6 +181,7 @@ export const messages = {
   "composer.newChat.action": "แชทใหม่",
   "composer.context.compact": "บีบอัดตอนนี้",
   "composer.context.compactFailed": "บีบอัดบริบทไม่สำเร็จ ลองอีกครั้ง",
+  "composer.context.compactWaitTurn": "เอเจนต์กำลังทำงาน คุณบีบอัดบริบทได้เมื่อเอเจนต์ทำงานเสร็จ",
   "composer.picker.option.tab": "แท็บเบราว์เซอร์ {name}",
   "composer.picker.option.thread": "เธรด {name}",
   "composer.picker.section.agents": "เอเจนต์",

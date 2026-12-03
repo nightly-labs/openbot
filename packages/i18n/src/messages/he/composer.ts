@@ -189,6 +189,7 @@ export const messages = {
   "composer.newChat.action": "צ'אט חדש",
   "composer.context.compact": "כיווץ עכשיו",
   "composer.context.compactFailed": "לא ניתן לכווץ את ההקשר. יש לנסות שוב.",
+  "composer.context.compactWaitTurn": "הסוכן עובד כעת. אפשר לדחוס את ההקשר כשהוא יסיים.",
   "composer.picker.option.tab": "לשונית דפדפן {name}",
   "composer.picker.option.thread": "שרשור {name}",
   "composer.picker.section.agents": "סוכנים",

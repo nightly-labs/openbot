@@ -201,6 +201,7 @@ export const messages = {
   "composer.newChat.action": "Neuer Chat",
   "composer.context.compact": "Jetzt komprimieren",
   "composer.context.compactFailed": "Der Kontext konnte nicht komprimiert werden. Versuche es erneut.",
+  "composer.context.compactWaitTurn": "Der Agent arbeitet. Du kannst den Kontext komprimieren, wenn er fertig ist.",
   "composer.picker.option.tab": "Browser-Tab {name}",
   "composer.picker.option.thread": "Thread {name}",
   "composer.picker.section.agents": "Agenten",

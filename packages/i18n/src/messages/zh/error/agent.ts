@@ -81,6 +81,7 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "请等当前轮次和队列结束后再压缩上下文。",
   "error.agent.waitBeforeDeleteHistory": "请等当前轮次和队列结束后再删除历史记录。",
   "error.agent.compactContextUnavailable": "该助手现在无法压缩上下文。",
+  "error.agent.compactContextNoSession": "助手目前在此聊天中没有可压缩的上下文。",
   "error.agent.unknown": "未知助手：{id}",
   "error.agent.onlyUserWidensSettings": "只有用户可以给助手完全访问权限或开启 Computer Use，请让用户在助手设置中修改。",
   "error.agent.queuedMessageCreateFailed": "无法创建排队消息。",

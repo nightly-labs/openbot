@@ -195,6 +195,7 @@ export const messages = {
   "composer.newChat.action": "Nuevo chat",
   "composer.context.compact": "Compactar ahora",
   "composer.context.compactFailed": "No se pudo compactar el contexto. Inténtalo de nuevo.",
+  "composer.context.compactWaitTurn": "El agente está trabajando. Puedes compactar el contexto cuando termine.",
   "composer.picker.option.tab": "Pestaña del navegador {name}",
   "composer.picker.option.thread": "Hilo {name}",
   "composer.picker.section.agents": "Agentes",
