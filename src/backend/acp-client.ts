@@ -2798,6 +2798,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       wake,
       beforeWakeEcho: wake ? [] : null,
     };
+    if (!unprompted && !wake && this.#unpromptedReplyTools() !== null) thread.shownIds.clear();
     thread.activeTurn = turn;
     this.#threads.holdForTurn(thread);
     this.#showCommandWait(thread, false);
@@ -3784,7 +3785,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (taskTurns && !id) thread.shownTail = withShownText(thread.shownTail, update);
       else if (id && taskTurns && !thread.shownIds.has(id)) thread.shownTail = EMPTY_SHOWN_TAIL;
       if (id) thread.shownIds.add(id);
-    } else if (this.#unpromptedReplyTools() !== null) {
+    } else if (!turn.unprompted && this.#unpromptedReplyTools() !== null) {
       const id = shownEntryId(update);
       if (id) thread.shownIds.add(id);
     }
