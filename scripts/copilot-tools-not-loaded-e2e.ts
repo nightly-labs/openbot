@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -14,11 +14,13 @@ import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { runTurn, stopClients, type TurnResult } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/copilot-tools-not-loaded-e2e");
-const RUNTIME_DIRECTORY =
-  process.platform === "darwin"
-    ? "Library/Application Support/OpenBot/provider-runtimes/copilot/darwin-arm64"
-    : ".config/OpenBot/provider-runtimes/copilot/linux-x64";
-const COPILOT = process.env.OPENBOT_REAL_COPILOT_PATH ?? join(homedir(), RUNTIME_DIRECTORY, "1.0.118/bin/copilot");
+const RUNTIME_DIRECTORY = join(
+  homedir(),
+  process.platform === "darwin" ? "Library/Application Support" : ".config",
+  "OpenBot/provider-runtimes/copilot",
+  `${process.platform}-${process.arch}`,
+);
+const COPILOT = process.env.OPENBOT_REAL_COPILOT_PATH ?? newestManagedCopilot();
 const MODEL = "gpt-4o";
 
 interface CaseReport {
@@ -38,6 +40,14 @@ const copilotHome = join(root, "copilot-home");
 const clients: AgentClient[] = [];
 const openBotServers = visibleDynamicTools("copilot").map((namespace) => namespace.name);
 let requestTools: boolean[] = [];
+
+function newestManagedCopilot(): string {
+  const versions = existsSync(RUNTIME_DIRECTORY)
+    ? readdirSync(RUNTIME_DIRECTORY).filter((name) => /^\d+\.\d+\.\d+$/u.test(name))
+    : [];
+  const newest = versions.sort((left, right) => left.localeCompare(right, "en", { numeric: true })).at(-1);
+  return join(RUNTIME_DIRECTORY, newest ?? "missing", "bin", "copilot");
+}
 
 function readBody(request: IncomingMessage): Promise<string> {
   return new Promise((done, fail) => {
@@ -88,11 +98,16 @@ const server = createServer((request, response) => {
     response.end(JSON.stringify({ object: "list", data: [{ id: MODEL, object: "model" }] }));
     return;
   }
-  void readBody(request).then((text) => {
-    const body = JSON.parse(text);
-    requestTools.push(sentOpenBotTools(body));
-    answer(response, isDynamicRecord(body) && body.stream === true);
-  });
+  void readBody(request)
+    .then((text) => {
+      const body = JSON.parse(text);
+      requestTools.push(sentOpenBotTools(body));
+      answer(response, isDynamicRecord(body) && body.stream === true);
+    })
+    .catch(() => {
+      response.writeHead(400);
+      response.end();
+    });
 });
 
 async function startCopilotThread(client: AgentClient, cwd: string): Promise<string> {
@@ -150,7 +165,7 @@ try {
   await chmod(wrapper, 0o755);
 
   const client = requireProviderDriver("copilot").createClient(
-    { executable: wrapper, version: "1.0.118", source: "managed" },
+    { executable: wrapper, version: basename(dirname(dirname(COPILOT))), source: "managed" },
     60_000,
     { apiKey: () => null, customProviders: () => [], mcpServers: () => [] },
   );
