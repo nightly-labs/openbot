@@ -45,6 +45,13 @@
   gap: var(--openbot-space-1-5);
 }
 
+[data-slot="bubble"][data-variant="ghost"]
+  > [data-slot="bubble-content"]
+  > .message-content-resize:first-child:has(> .message-content-blocks:empty)
+  + .message-attachments-group {
+  margin-top: 0;
+}
+
 .message-attachments-group .message-attachments {
   width: 100%;
   margin-top: 0;

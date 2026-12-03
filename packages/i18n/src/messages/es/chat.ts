@@ -274,7 +274,17 @@ export const messages = {
   "chat.code.blockLabel": "Bloque de código {language}",
   "chat.code.copied": "Código copiado",
   "chat.code.copy": "Copiar código",
+  "chat.code.wrapLines": "Ajustar líneas largas",
   "chat.visual.loadFailed": "No se puede cargar {title}",
+  "chat.visual.pageUnavailable": "Esta página no se cargó",
+  "chat.visual.pageMissing": "El archivo de la página se eliminó o se movió.",
+  "chat.visual.pageTooLarge":
+    "La página ocupa más de {megabytes} MB. El chat solo muestra páginas de hasta {megabytes} MB.",
+  "chat.visual.pageServerFailed": "El servidor no envió la página.",
+  "chat.visual.pageUnreadable": "OpenBot no puede leer el archivo de la página.",
+  "chat.visual.pageMakeAgain": "Pide al agente que vuelva a crear la página.",
+  "chat.visual.pageMakeSmaller": "Pide al agente una página más pequeña.",
+  "chat.visual.pageCheckServer": "Comprueba que el servidor esté conectado y vuelve a abrir el chat.",
   "chat.visual.fullScreen": "Pantalla completa",
   "chat.visual.openInSidePanel": "Abrir en el panel lateral",
   "chat.visual.exitFullScreen": "Salir de pantalla completa",
@@ -386,6 +396,10 @@ export const messages = {
   "chat.message.attachment": "Archivo adjunto",
   "chat.message.showFull": "Ver mensaje completo",
   "chat.message.showLess": "Ver menos",
+  "chat.message.stoppedBeforeText":
+    "El agente se detuvo antes de escribir una respuesta. Envía un mensaje para continuar.",
+  "chat.message.failedBeforeText":
+    "La respuesta falló antes de que el agente escribiera texto. Envía un mensaje para intentarlo de nuevo.",
   "chat.actions.userLabel": "Acciones del mensaje del usuario",
   "chat.actions.label": "Acciones del mensaje de {name}",
   "chat.actions.addReaction": "Añadir reacción",

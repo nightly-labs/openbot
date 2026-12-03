@@ -343,6 +343,7 @@ import {
   decodeEmailDetectResult,
   decodeEmailDraftResult,
   decodeEmailEnhanceResult,
+  decodeEmailInlinePicture,
   decodeEmailListPage,
   decodeEmailOverview,
   decodeEmailPictureData,
@@ -699,6 +700,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   duplicateAgent: decodeDuplicateAgentResultFromMain,
   updateAgent: decodeAgent,
   setAvatar: decodeAgent,
+  setAgentVoices: decodeVoid,
   deleteAgent: decodeVoid,
   readConversation: decodeConversation,
   readConversationPage: decodeConversationPageFromMain,
@@ -1039,6 +1041,7 @@ const openbotApi: OpenBotDesktopApi = {
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
     saveAttachment: decodeEmailAttachmentSaved,
+    inlinePicture: decodeEmailInlinePicture,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,
