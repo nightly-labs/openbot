@@ -150,6 +150,12 @@ export function isMcpHeaderName(key: string): boolean {
   return !name || /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name);
 }
 
+const MCP_CREDENTIAL_HEADER = /auth|key|token|secret/i;
+
+export function hasMcpCredentialHeader(config: Pick<McpServerConfig, "headers">): boolean {
+  return config.headers.some(({ key, value }) => MCP_CREDENTIAL_HEADER.test(key) && value.trim().length > 0);
+}
+
 export function mcpConfigIsValid(config: McpServerConfig): boolean {
   return Object.keys(mcpConfigErrors(config)).length === 0;
 }

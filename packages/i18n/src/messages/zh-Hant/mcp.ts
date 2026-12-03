@@ -104,6 +104,7 @@ export const messages = {
     one: "正在 {host} 上開啟登入頁面。OpenBot 將在 {count} 分鐘後停止等待。",
     other: "正在 {host} 上開啟登入頁面。OpenBot 將在 {count} 分鐘後停止等待。",
   },
+  "mcp.panel.addSignInApp": "新增登入應用",
   "mcp.panel.appTitle": "登入應用",
   "mcp.panel.appDescription":
     "使用你在伺服器供應商註冊的 OAuth 應用。當伺服器無法自行註冊 OpenBot 時會使用它。留空則讓 OpenBot 自行註冊。",

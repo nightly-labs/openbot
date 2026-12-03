@@ -115,6 +115,7 @@ export const messages = {
     one: "Abriendo la página de inicio de sesión en {host}. OpenBot deja de esperar después de {count} minuto.",
     other: "Abriendo la página de inicio de sesión en {host}. OpenBot deja de esperar después de {count} minutos.",
   },
+  "mcp.panel.addSignInApp": "Añadir app de inicio de sesión",
   "mcp.panel.appTitle": "App de inicio de sesión",
   "mcp.panel.appDescription":
     "Usa una app OAuth que registraste con el proveedor del servidor. OpenBot la usa cuando el servidor no puede registrar OpenBot por sí mismo. Déjala vacía para que OpenBot se registre.",

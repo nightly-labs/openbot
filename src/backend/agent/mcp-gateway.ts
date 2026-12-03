@@ -12,7 +12,12 @@ import type {
   SignOutMcpServerInput,
   TestMcpServerInput,
 } from "@openbot/contracts/ipc";
-import { GITHUB_CONNECTOR_MCP_SERVER_ID, mcpConfigErrors, normalizeMcpConfig } from "@openbot/contracts/ipc";
+import {
+  GITHUB_CONNECTOR_MCP_SERVER_ID,
+  hasMcpCredentialHeader,
+  mcpConfigErrors,
+  normalizeMcpConfig,
+} from "@openbot/contracts/ipc";
 import { mcpAccountFragment, mcpAccountUrl, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { type Logger, redactSecrets, toLogValue } from "@openbot/logging";
@@ -31,7 +36,6 @@ import {
 import { McpOAuthProxy, type McpOAuthProxyTarget, mcpOAuthProxyAgentKey, mcpOAuthProxyRoute } from "../mcp-oauth-proxy";
 import {
   callMcpServerTool,
-  hasCredentialHeader,
   inspectMcpServer,
   type McpProbeOutcome,
   type McpSignInPlace,
@@ -610,7 +614,7 @@ export class McpGateway {
 
   signInOffer(config: McpServerConfig): Effect.Effect<McpSignInOffer> {
     const oauth = this.#oauth;
-    if (!oauth || config.transport !== "http" || hasCredentialHeader(config)) return Effect.succeed("none");
+    if (!oauth || config.transport !== "http" || hasMcpCredentialHeader(config)) return Effect.succeed("none");
     return oauth.signInOffer(config.url);
   }
 

@@ -112,6 +112,7 @@ export const messages = {
     one: "Apertura della pagina di accesso su {host}. OpenBot smette di aspettare dopo {count} minuto.",
     other: "Apertura della pagina di accesso su {host}. OpenBot smette di aspettare dopo {count} minuti.",
   },
+  "mcp.panel.addSignInApp": "Aggiungi un'app di accesso",
   "mcp.panel.appTitle": "App di accesso",
   "mcp.panel.appDescription":
     "Usa un'app OAuth che hai registrato presso il provider del server. OpenBot la usa quando il server non può registrare OpenBot da solo. Lascia vuoto per far registrare OpenBot.",

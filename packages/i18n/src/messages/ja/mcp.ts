@@ -109,6 +109,7 @@ export const messages = {
   "mcp.panel.signInWaitingOn": {
     other: "{host} でサインインページを開いています。OpenBot は {count} 分後に待機をやめます。",
   },
+  "mcp.panel.addSignInApp": "サインインアプリを追加",
   "mcp.panel.appTitle": "サインインアプリ",
   "mcp.panel.appDescription":
     "サーバーのプロバイダーに登録した OAuth アプリを使います。サーバーが OpenBot を自動で登録できない場合に OpenBot がこのアプリを使います。OpenBot に自動で登録させる場合は空のままにしてください。",

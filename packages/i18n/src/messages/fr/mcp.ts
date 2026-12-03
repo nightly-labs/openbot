@@ -112,6 +112,7 @@ export const messages = {
     one: "Ouverture de la page de connexion sur {host}. OpenBot cesse d’attendre après {count} minute.",
     other: "Ouverture de la page de connexion sur {host}. OpenBot cesse d’attendre après {count} minutes.",
   },
+  "mcp.panel.addSignInApp": "Ajouter une app de connexion",
   "mcp.panel.appTitle": "App de connexion",
   "mcp.panel.appDescription":
     "Utilisez une app OAuth que vous avez enregistrée auprès du fournisseur du serveur. OpenBot l’utilise quand le serveur ne peut pas enregistrer OpenBot lui-même. Laissez vide pour qu’OpenBot s’enregistre.",

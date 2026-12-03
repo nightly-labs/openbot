@@ -98,6 +98,7 @@ export const messages = {
   "mcp.panel.signInTo": "ลงชื่อเข้าใช้ {name}",
   "mcp.panel.signInWaiting": { other: "ลงชื่อเข้าใช้ในเบราว์เซอร์ให้เสร็จ OpenBot จะหยุดรอหลังจาก {count} นาที" },
   "mcp.panel.signInWaitingOn": { other: "กำลังเปิดหน้าลงชื่อเข้าใช้บน {host} OpenBot จะหยุดรอหลังจาก {count} นาที" },
+  "mcp.panel.addSignInApp": "เพิ่มแอปลงชื่อเข้าใช้",
   "mcp.panel.appTitle": "แอปลงชื่อเข้าใช้",
   "mcp.panel.appDescription":
     "ใช้แอป OAuth ที่คุณลงทะเบียนไว้กับผู้ให้บริการของเซิร์ฟเวอร์ OpenBot จะใช้แอปนี้เมื่อเซิร์ฟเวอร์ลงทะเบียน OpenBot เองไม่ได้ เว้นว่างไว้เพื่อให้ OpenBot ลงทะเบียนเอง",
