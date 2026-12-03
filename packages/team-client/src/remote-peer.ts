@@ -429,6 +429,7 @@ interface PeerState {
   receivedOnPath: { pairId: string; bytes: number } | null;
   fullSnapshotRequested: boolean;
   lastAnswerAt: number;
+  lastProgressAt: number;
   lastSignalClose: number | null;
   signalOpenedAt: number;
   offerSentAt: number | null;
@@ -1152,6 +1153,7 @@ export function createRemoteTeamPeer(
         receivedOnPath: null,
         fullSnapshotRequested: false,
         lastAnswerAt: 0,
+        lastProgressAt: 0,
         lastSignalClose: null,
         signalOpenedAt: 0,
         offerSentAt: null,
@@ -2099,6 +2101,7 @@ export function createRemoteTeamPeer(
                 : startRemoteRequestDeadline(
                     timeoutMs,
                     () => state.lastAnswerAt,
+                    () => state.lastProgressAt,
                     expire,
                     (timer) => {
                       pending.timer = timer;
@@ -2226,7 +2229,7 @@ export function createRemoteTeamPeer(
       before?.pairId === reading.pairId &&
       reading.bytesReceived - before.bytes >= TRANSPORT_PROGRESS_MIN_BYTES
     )
-      state.lastAnswerAt = performance.now();
+      state.lastProgressAt = performance.now();
     state.receivedOnPath = reading && { pairId: reading.pairId, bytes: reading.bytesReceived };
   }
 

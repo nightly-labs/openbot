@@ -255,6 +255,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     }
   >();
   readonly #lastAnswerAt = new Map<string, number>();
+  readonly #lastProgressAt = new Map<string, number>();
   readonly #lastEventSequence = new Map<string, number>();
   readonly #eventAckTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #lastTyping = new Map<string, { agentId: string | null; typing: boolean; sentAt: number }>();
@@ -750,6 +751,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         timer: startRemoteRequestDeadline(
           timeoutMs,
           () => this.#lastAnswerAt.get(hostId) ?? 0,
+          () => this.#lastProgressAt.get(hostId) ?? 0,
           () => {
             this.#pending.delete(requestId);
             reject(new TeamWebRtcRequestError(504, "remote_timeout", sourceText("error.remote.requestTimeout")));
@@ -829,6 +831,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#closes.set(hostId, (this.#closes.get(hostId) ?? 0) + 1);
     this.#hostProtocols.delete(hostId);
     this.#lastAnswerAt.delete(hostId);
+    this.#lastProgressAt.delete(hostId);
     this.#files.setPeerAuthenticated(hostId, false);
     const disconnected = yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.result);
     const disconnectError = Result.isFailure(disconnected) ? disconnected.failure.cause : undefined;
@@ -1799,7 +1802,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   };
   readonly #onProgress = (hostId: string): void => {
     if (this.#active.get(hostId)?.connected !== true) return;
-    this.#lastAnswerAt.set(hostId, performance.now());
+    this.#lastProgressAt.set(hostId, performance.now());
   };
   readonly #onError = (hostId: string, code: string, message: string): void => {
     const active = this.#active.get(hostId);

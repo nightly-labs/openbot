@@ -243,8 +243,14 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       const channel = command.channel ? state.channels[command.channel] : null;
       if (channel?.readyState !== "open" || command.data === undefined)
         throw new Error(sourceText("error.remote.channelNotOpen"));
-      if (command.channel === "rpc") noteRpcRequest(state);
-      await sendChannelPayload(state, channel, command.data);
+      if (command.channel !== "rpc") await sendChannelPayload(state, channel, command.data);
+      else {
+        awaitRpcAnswer(state);
+        await sendChannelPayload(state, channel, command.data).catch((error: unknown) => {
+          stopAwaitingRpcAnswer(state);
+          throw error;
+        });
+      }
     } else if (command.type === "open-egress") {
       const state = requirePeer(command.peerId);
       if (state.role !== "client" || !state.peerConnection || state.channels.rpc?.readyState !== "open")
@@ -813,7 +819,7 @@ function bindDataChannel(
     try {
       const data = decoder.push(event.data);
       if (data === undefined) return;
-      if (kind === "rpc") noteRpcAnswer(state);
+      if (kind === "rpc") stopAwaitingRpcAnswer(state);
       post({ type: "data", peerId: state.id, channel: kind, data });
     } catch {
       failPeer(state);
@@ -1028,14 +1034,14 @@ async function reportSelectedPath(state: PeerState, connection: RTCPeerConnectio
   post({ type: "ice-path", peerId: state.id, side: state.role, ...(await selectedPath(connection)) });
 }
 
-function noteRpcRequest(state: PeerState): void {
+function awaitRpcAnswer(state: PeerState): void {
   if (state.role !== "client") return;
   state.rpcAwaiting += 1;
   state.rpcSentAt = performance.now();
   if (state.transportProgressTimer === null) scheduleTransportProgress(state);
 }
 
-function noteRpcAnswer(state: PeerState): void {
+function stopAwaitingRpcAnswer(state: PeerState): void {
   if (state.role === "client") state.rpcAwaiting = Math.max(0, state.rpcAwaiting - 1);
 }
 

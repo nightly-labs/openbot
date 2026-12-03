@@ -288,6 +288,10 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     this.#lostWindow = null;
     this.#iceServers.clear();
     this.#peers.clear();
+    this.#failPending(message);
+  }
+
+  #failPending(message: string): void {
     for (const pending of this.#pending.values()) {
       Deferred.doneUnsafe(pending, Effect.fail(new RemoteWorkflowError({ cause: new Error(message) })));
     }
@@ -394,6 +398,7 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
         return true;
       });
       if (stopped) return;
+      this.#failPending(sourceText("error.remote.bridgeCommandFailed"));
       if (misses === LIVENESS_MISSES)
         logger.warn("The Team WebRTC bridge does not answer. It shares its process with another window, so it stays.");
     }

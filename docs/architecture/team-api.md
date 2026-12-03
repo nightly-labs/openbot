@@ -79,8 +79,9 @@ read, which replaces a dead connection. A reading with at least 1,000 more recei
 (`TRANSPORT_PROGRESS_MIN_BYTES`) counts as an answer for the 15 s read limit
 (`remoteWorkspaceReadTimeout`), so reads on a slow path wait while data arrives; the desktop
 client's WebRTC page reads the pair every 1 s while an RPC answer is due and sends
-`transport-progress` to the main process. A read fails after 5 minutes in all cases
-(`REMOTE_REQUEST_MAX_WAIT_MILLISECONDS`). A send on the desktop WebRTC page fails only when its data
+`transport-progress` to the main process. Received bytes can also come from other channels, so a
+read also fails after 60 s with no RPC answer from the host (`REMOTE_ANSWER_IDLE_MAX_MILLISECONDS`),
+and after 5 minutes in all cases (`REMOTE_REQUEST_MAX_WAIT_MILLISECONDS`). A send on the desktop WebRTC page fails only when its data
 channel sends no bytes for 60 s (`CHANNEL_STALL_MS`), as on the web and mobile peer
 (`CHANNEL_DRAIN_IDLE_MS`), so a host keeps a slow client. A connection on a TURN relay restarts ICE 60 s, 3 minutes
 and 9 minutes after it found the relay, to find a direct path; these restarts stop while 3 or fewer

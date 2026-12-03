@@ -507,17 +507,22 @@ export const resyncRemoteConversations = Effect.fn("RemoteRecovery.resyncConvers
   }
 });
 
+const REMOTE_ANSWER_IDLE_MAX_MILLISECONDS = 60_000;
+
 export function startRemoteRequestDeadline(
   timeoutMs: number,
   lastAnswerAt: () => number,
+  lastProgressAt: () => number,
   expire: () => void,
   rearm: (timer: ReturnType<typeof setTimeout>) => void,
 ): ReturnType<typeof setTimeout> {
   const sentAt = performance.now();
   const limitAt = sentAt + Math.max(timeoutMs, REMOTE_REQUEST_MAX_WAIT_MILLISECONDS);
+  const answerIdleMs = Math.max(timeoutMs, REMOTE_ANSWER_IDLE_MAX_MILLISECONDS);
   const check = () => {
     const now = performance.now();
-    const next = Math.min(Math.max(sentAt, lastAnswerAt()) + timeoutMs, limitAt);
+    const answeredAt = Math.max(sentAt, lastAnswerAt());
+    const next = Math.min(Math.max(answeredAt, lastProgressAt()) + timeoutMs, answeredAt + answerIdleMs, limitAt);
     if (now >= next) expire();
     else rearm(setTimeout(check, next - now));
   };

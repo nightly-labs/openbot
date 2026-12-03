@@ -1084,7 +1084,13 @@ export class TeamWebRtcHostPeer {
     data: string,
   ): Effect.fn.Return<void, RemoteWorkflowError, HostPeerTransport> {
     if (this.#sessionPreparation) yield* Deferred.await(this.#sessionPreparation);
-    const frame = yield* remoteDecode(() => decodeTeamProtocolV2EventFrame(data));
+    const frame = yield* remoteDecode(() => {
+      try {
+        return decodeTeamProtocolV2EventFrame(data);
+      } catch (cause) {
+        throw new Error("The client sent an invalid events frame.", { cause });
+      }
+    });
     if (!this.#eventsSocket && this.#localSessionToken) this.#connectLocalEvents(this.#localSessionToken);
     if (frame.type === "event-control") {
       const control = frame.control;
