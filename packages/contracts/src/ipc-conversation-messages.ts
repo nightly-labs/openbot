@@ -372,6 +372,18 @@ export function routineQuietStepsItemId(turnId: string): string {
   return `${turnId}:quiet-steps`;
 }
 
+const ROUTINE_QUIET_RUN_ITEM_SUFFIX = ":quiet-run";
+
+export function routineQuietRunItemId(runId: string): string {
+  return `${runId}${ROUTINE_QUIET_RUN_ITEM_SUFFIX}`;
+}
+
+export function routineQuietRunId(message: { id: string; itemType?: string }): string | null {
+  if (message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE || !message.id.endsWith(ROUTINE_QUIET_RUN_ITEM_SUFFIX))
+    return null;
+  return message.id.slice(0, -ROUTINE_QUIET_RUN_ITEM_SUFFIX.length) || null;
+}
+
 export const AGENT_WELCOME_ITEM_TYPE = "agent_welcome";
 
 export const CHANNEL_RESUME_ITEM_TYPE = "channel_resume";

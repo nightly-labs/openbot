@@ -1121,7 +1121,8 @@ function markerLabel(
   if (marker.status === "queued") return t("chat.marker.run.invoked");
   if (marker.status === "running") return t("chat.marker.run.running");
   if (marker.status === "needs-attention") return t("chat.marker.run.needsAttention");
-  if (marker.status === "succeeded") return t("chat.marker.run.completed");
+  if (marker.status === "succeeded")
+    return t(marker.quiet ? "chat.marker.run.nothingNew" : "chat.marker.run.completed");
   if (marker.status === "failed") return t("chat.marker.run.failed");
   if (marker.status === "interrupted") return t("chat.marker.run.interrupted");
   return t("chat.marker.run.cancelled");

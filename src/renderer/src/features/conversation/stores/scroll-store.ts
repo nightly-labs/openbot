@@ -36,6 +36,7 @@ import {
   expandRoutineRunGroups,
   groupRoutineRunMarkers,
   placeRoutineRunTurns,
+  quietRoutineRuns,
   quietRunStepsRow,
   type RoutineRunOpenState,
   routineRunToggleKey,
@@ -170,6 +171,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     );
   });
   const routineRunTurns = createMemo(() => routineRunTurnMessages(deps.props.messages, shownMessages()));
+  const quietRuns = createMemo(() => quietRoutineRuns(deps.props.messages));
   const userRowSeenAt = new Map<string, number>();
   let waitingQuestion:
     | { key: string; owner: string; turnId: string; requestId: string; at: number; closedAt: number | undefined }
@@ -242,6 +244,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       summarizeRoutineRunMessages(shownMessages()),
       routineRunTurns(),
       openRoutineRuns(),
+      quietRuns(),
     );
     const pending = deps.pendingMessages();
     const owner = `${deps.props.server?.id ?? "local"}:${conversationOwnerId(deps.props) ?? ""}`;

@@ -18,6 +18,7 @@ export const messages = {
   "mobile.chat.routine.running": "Routine wordt uitgevoerd",
   "mobile.chat.routine.needsAttention": "Routine vraagt aandacht",
   "mobile.chat.routine.completed": "Routine voltooid",
+  "mobile.chat.routine.nothingNew": "Niets nieuws van routine",
   "mobile.chat.routine.failed": "Routine mislukt",
   "mobile.chat.routine.interrupted": "Routine onderbroken",
   "mobile.chat.routine.cancelled": "Routine geannuleerd",

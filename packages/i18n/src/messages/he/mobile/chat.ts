@@ -26,6 +26,7 @@ export const messages = {
   "mobile.chat.routine.running": "שגרה רצה",
   "mobile.chat.routine.needsAttention": "השגרה דורשת טיפול",
   "mobile.chat.routine.completed": "שגרה שהושלמה",
+  "mobile.chat.routine.nothingNew": "אין חדש מהשגרה",
   "mobile.chat.routine.failed": "השגרה נכשלה",
   "mobile.chat.routine.interrupted": "השגרה הופסקה",
   "mobile.chat.routine.cancelled": "שגרה שבוטלה",

@@ -24,6 +24,7 @@ export const messages = {
   "mobile.chat.routine.running": "مهمة دورية قيد التشغيل",
   "mobile.chat.routine.needsAttention": "المهمة الدورية تحتاج إلى انتباه",
   "mobile.chat.routine.completed": "اكتملت المهمة الدورية",
+  "mobile.chat.routine.nothingNew": "لا جديد من المهمة الدورية",
   "mobile.chat.routine.failed": "فشلت المهمة الدورية",
   "mobile.chat.routine.interrupted": "توقفت المهمة الدورية",
   "mobile.chat.routine.cancelled": "تم إلغاء المهمة الدورية",

@@ -8,6 +8,7 @@ import {
   decodeChannelSummaries,
   isAvatarColor,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+  routineQuietRunId,
   type SidebarLayoutSnapshot,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -374,7 +375,9 @@ export function createWorkspaceCache(scope: string): WorkspaceCache | null {
         const keptWarmedChannels: string[] = [];
         const pages = [
           ...value.conversations.map((page) => {
-            const messages = page.messages.filter(({ itemType }) => itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE);
+            const messages = page.messages.filter(
+              (message) => message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE || routineQuietRunId(message) !== null,
+            );
             return {
               page: { ...page, messages },
               at: messages.at(-1)?.createdAt ?? "",
