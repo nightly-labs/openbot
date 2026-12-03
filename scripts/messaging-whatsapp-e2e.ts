@@ -498,7 +498,14 @@ function received(agents: AgentService, chat: string, id: string): boolean {
 }
 
 interface HistoryRead {
-  messages: { author: string; sentAt: string; text: string; files?: { name: string; path?: string }[] }[];
+  messages: {
+    id: string;
+    author: string;
+    sentAt: string;
+    text: string;
+    files?: { name: string; path?: string }[];
+    direction?: "incoming" | "outgoing";
+  }[];
   note: string;
 }
 
@@ -1836,7 +1843,13 @@ try {
         0,
         "The owner's message to a contact that is not allowed was saved.",
       );
-      return { chat: `${LID_FRIEND}@s.whatsapp.net`, ownerReplySaved: true };
+      const read = await readHistory(agents, { place: `${LID_FRIEND}@s.whatsapp.net` });
+      const directionOf = (messageId: string | null | undefined) =>
+        read.messages.find((entry) => entry.id === messageId)?.direction;
+      assert.equal(directionOf(direct.key.id), "incoming", "The contact's message is not marked incoming.");
+      assert.equal(directionOf(ownerReply.key.id), "outgoing", "The owner's message is not marked outgoing.");
+      assert.equal(read.note.includes("are not saved"), false, "The history note says the owner's messages are lost.");
+      return { chat: `${LID_FRIEND}@s.whatsapp.net`, ownerReplySaved: true, directions: true };
     });
 
     await step("LID contacts: posts, edits and reactions to a contact with a LID go to the LID chat", async () => {
