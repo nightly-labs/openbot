@@ -451,6 +451,7 @@ function decodeRateLimit(value: unknown): AccountRateLimitResult | null | undefi
 
 function decodeRateLimitCredits(value: unknown): AccountRateLimitResult["credits"] {
   if (value === undefined) return value;
+  if (isDynamicRecord(value) && typeof value.available === "boolean") return { available: value.available };
   if (!isDynamicRecord(value) || typeof value.hasCredits !== "boolean" || typeof value.unlimited !== "boolean")
     return null;
   return { available: value.hasCredits || value.unlimited };
