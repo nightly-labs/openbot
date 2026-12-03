@@ -48,18 +48,20 @@ const AGENT_OPTIONS: DeveloperInstructionOptions = {
   vaultItems: { available: true, cards: false, contacts: true },
 };
 
+const { vaultItems: _vaultItems, ...AGENT_OPTIONS_WITHOUT_VAULT } = AGENT_OPTIONS;
+
 const AGENT_CONTEXT_CHANGES: Array<{ name: string; agent: AgentSummary; options: DeveloperInstructionOptions }> = [
   { name: "profile title", agent: { ...AGENT, title: "Proofreader" }, options: AGENT_OPTIONS },
   { name: "MCP apps", agent: { ...AGENT, title: "Proofreader" }, options: { ...AGENT_OPTIONS, mcpApps: false } },
   {
     name: "Vault items",
     agent: { ...AGENT, title: "Proofreader" },
-    options: { ...AGENT_OPTIONS, mcpApps: false, vaultItems: undefined },
+    options: { ...AGENT_OPTIONS_WITHOUT_VAULT, mcpApps: false },
   },
   {
     name: "folders",
     agent: { ...AGENT, title: "Proofreader" },
-    options: { ...AGENT_OPTIONS, mcpApps: false, vaultItems: undefined, folders: ["/projects/notes"] },
+    options: { ...AGENT_OPTIONS_WITHOUT_VAULT, mcpApps: false, folders: ["/projects/notes"] },
   },
 ];
 
