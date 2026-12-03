@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Ignorer",
   "prompt.question.chooseAll": "Choisissez toutes les réponses qui s’appliquent.",
   "prompt.question.somethingElse": "Autre chose",
+  "prompt.question.typeAnswer": "Saisissez votre réponse",
   "prompt.question.emptyTitle": "Aucune question en attente.",
   "prompt.question.emptyBody": "L’agent continuera quand il aura besoin d’une autre décision.",
   "prompt.approval.answerFailed": "Impossible de répondre à cette demande d’approbation. Réessayez.",
