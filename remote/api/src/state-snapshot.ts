@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { type FileHandle, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 
@@ -59,9 +59,86 @@ function sign(payload: string, secret: string): Buffer {
   return createHmac("sha256", secret).update(SNAPSHOT_SIGNATURE_CONTEXT).update(payload).digest();
 }
 
-export function sealSnapshot(payload: SignalStatePayload, secret: string): string {
-  const text = JSON.stringify(payload);
-  return JSON.stringify({ payload: text, signature: sign(text, secret).toString("base64url") });
+const TURN_MILLISECONDS = 8;
+const CHUNK_CHARACTERS = 64 * 1024;
+
+const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+const escapedJsonText = (text: string) => JSON.stringify(text).slice(1, -1);
+
+function* jsonPieces(value: unknown): Generator<string> {
+  if (Array.isArray(value)) {
+    yield "[";
+    for (let index = 0; index < value.length; index += 1)
+      yield `${index === 0 ? "" : ","}${JSON.stringify(value[index]) ?? "null"}`;
+    yield "]";
+    return;
+  }
+  if (value === null || typeof value !== "object") {
+    yield JSON.stringify(value);
+    return;
+  }
+  let first = true;
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue;
+    yield `${first ? "{" : ","}${JSON.stringify(key)}:`;
+    first = false;
+    yield* jsonPieces(entry);
+  }
+  yield first ? "{}" : "}";
+}
+
+async function eachInTurns<T>(items: Iterable<T>, work: (item: T) => void): Promise<void> {
+  await nextTurn();
+  let turnStarted = performance.now();
+  for (const item of items) {
+    work(item);
+    if (performance.now() - turnStarted < TURN_MILLISECONDS) continue;
+    await nextTurn();
+    turnStarted = performance.now();
+  }
+}
+
+export async function sealSnapshotInTurns(payload: SignalStatePayload, secret: string): Promise<readonly string[]> {
+  const signature = createHmac("sha256", secret).update(SNAPSHOT_SIGNATURE_CONTEXT);
+  const sealed = ['{"payload":"'];
+  let chunk: string[] = [];
+  let chunkCharacters = 0;
+  const flush = () => {
+    const text = chunk.join("");
+    chunk = [];
+    chunkCharacters = 0;
+    signature.update(text);
+    sealed.push(escapedJsonText(text));
+  };
+  await eachInTurns(jsonPieces(payload), (piece) => {
+    chunk.push(piece);
+    chunkCharacters += piece.length;
+    if (chunkCharacters >= CHUNK_CHARACTERS) flush();
+  });
+  flush();
+  sealed.push(`","signature":${JSON.stringify(signature.digest("base64url"))}}`);
+  return sealed;
+}
+
+export function jsonStringStream(
+  prefix: string,
+  pieces: readonly string[],
+  suffix: string,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let next = -1;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (next === -1) controller.enqueue(encoder.encode(`${prefix}"`));
+      else if (next < pieces.length) controller.enqueue(encoder.encode(escapedJsonText(pieces[next] ?? "")));
+      else {
+        controller.enqueue(encoder.encode(`"${suffix}`));
+        controller.close();
+      }
+      next += 1;
+    },
+  });
 }
 
 export function openSnapshot(
@@ -84,13 +161,29 @@ export function openSnapshot(
   return { ok: true, payload: payload.value };
 }
 
-export const writeSnapshotFile = Effect.fn("SignalState.write")(function* (directory: string, sealed: string) {
+async function writeAll(file: FileHandle, bytes: Buffer): Promise<void> {
+  let rest = bytes;
+  while (rest.length > 0) {
+    const { bytesWritten } = await file.write(rest);
+    rest = rest.subarray(bytesWritten);
+  }
+}
+
+export const writeSnapshotFile = Effect.fn("SignalState.write")(function* (
+  directory: string,
+  sealed: readonly string[],
+) {
   const temporary = join(directory, `${SNAPSHOT_FILE}.${randomBytes(8).toString("hex")}.tmp`);
   yield* Effect.tryPromise({
     try: async () => {
       await mkdir(directory, { recursive: true, mode: 0o700 });
       try {
-        await writeFile(temporary, sealed, { mode: 0o600 });
+        const file = await open(temporary, "w", 0o600);
+        try {
+          for (const piece of sealed) await writeAll(file, Buffer.from(piece));
+        } finally {
+          await file.close();
+        }
         await rename(temporary, join(directory, SNAPSHOT_FILE));
       } catch (error) {
         await rm(temporary, { force: true });
