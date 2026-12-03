@@ -15,4 +15,5 @@
 - "Add exception" shows your servers first. Each server opens its own list of agents and channels,
   so it is clear on which server each one is.
 - The "Thread replies" switch under "This phone" shows only while one of your servers has an older
-  version. On newer servers, the "Thread replies" switch under "What you hear about" sets it.
+  version, or has no saved notification settings yet. After you change a setting under "What you
+  hear about", the "Thread replies" switch there sets it.

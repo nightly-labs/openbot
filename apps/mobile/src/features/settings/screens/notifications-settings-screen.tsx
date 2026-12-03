@@ -11,6 +11,7 @@ import { NotificationRulesSettings } from "@/features/push-notifications/compone
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { saveLiveActivitiesPreference, useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
+import { useNotificationRules } from "@/features/settings/model/notification-rules";
 import { notificationSoundKey } from "@/features/settings/model/notification-sounds";
 import {
   savePushNotificationPreference,
@@ -42,7 +43,9 @@ export function NotificationsSettingsScreen() {
     () => servers.filter((server) => !canSetNotificationRules(server.id)).map((server) => server.id),
     [servers, canSetNotificationRules],
   );
-  const showsThreadReplies = legacyServerIds.length > 0;
+  const savedRules = useNotificationRules((state) => state.servers);
+  const showsThreadReplies =
+    legacyServerIds.length > 0 || ruleServers.some((server) => savedRules[server.id]?.saved !== true);
 
   function save(change: Parameters<typeof savePushNotificationPreference>[0]) {
     setError(null);
