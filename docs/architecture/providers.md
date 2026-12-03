@@ -696,6 +696,22 @@ and does not connect again while the settings stay the same (#10749). When the b
 its tools within that time after the session request, OpenBot gives the directory a new token and
 resumes the session once. The earlier tokens stay valid until the last session of the directory closes.
 
+The relay does not cover the MCP servers in the user's own OpenCode config. OpenCode starts them one
+time for each directory, and keeps them until the directory has had no session activity for
+`experimental.location_idle_timeout` (60 minutes by default). OpenBot keeps one OpenCode process for
+all agents, so on a busy server each agent folder kept its own copies, and the memory guard held
+messages (#20781). For OpenCode 2.4.3 and later, `opencode-agent-defaults.ts` sets the value to
+10 minutes, the same as the idle stop of a provider CLI. A running session or a background job keeps
+a directory loaded, and the next message starts the servers again. Older releases accept the key
+(since 2.1.2), but their ACP adapter does not add the session's MCP servers again after an unload,
+so the next message could lose OpenBot's tools; on 2.2.5 the E2E also saw the first message after an
+unload without the config server's tool. 2.4.3 adds them again on `location.shutdown`. The value goes in the
+`OPENCODE_CONFIG` file, so a value in the project's `opencode.json` wins. The driver adds no value when
+a global config file sets one, also `false`, or when the user sets `OPENCODE_CONFIG`.
+`bun scripts/opencode-idle-folder-mcp-e2e.ts` (add `--user-timeout` for the user's own value) runs
+the real driver and CLI with a stdio MCP server in the global config, and writes
+`.openbot-build/opencode-idle-folder-mcp/<case>-<version>.json`.
+
 On Windows, OpenCode picks PowerShell 7 first and accepts its Microsoft Store alias in `WindowsApps`.
 Its process service (`@opencode/pty` 0.6.0) starts that alias only some of the time: Windows refuses it
 with error 5 while another process of the Store package runs (anomalyco/opencode#64803). When `pwsh` on

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { compareReleases, isVersion } from "@openbot/contracts/cli-version";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Option, Schema } from "effect";
 import { openCodeDatabasePath, readOpenCodeDatabase } from "./opencode-usage";
@@ -30,6 +31,10 @@ const OPENCODE_WEB_SEARCH_DEFAULT = { provider: "random" } as const;
 
 const WEB_SEARCH_ANSWER_KEY = "websearch:provider";
 
+const OPENCODE_IDLE_FOLDER_UNLOAD = { location_idle_timeout: "10 minutes" } as const;
+
+const IDLE_FOLDER_UNLOAD_SINCE = "2.4.3";
+
 const GLOBAL_CONFIG_FILES = ["config.json", "opencode.json", "opencode.jsonc"] as const;
 
 const DEFAULTS_FILE = "openbot-agent-defaults.json";
@@ -41,6 +46,7 @@ interface UserRules {
   readonly skills: string[];
   readonly webSearch: boolean;
   readonly allTools: boolean;
+  readonly setsIdleFolderUnload: boolean;
 }
 
 function matches(pattern: string, name: string): boolean {
@@ -108,6 +114,7 @@ type PermissionRules = typeof PermissionRules.Type;
 const UserConfig = Schema.Struct({
   ...PermissionRules.fields,
   websearch: Schema.optional(Schema.Unknown),
+  experimental: Schema.optional(Schema.Struct({ location_idle_timeout: Schema.optional(Schema.Unknown) })),
   agent: Schema.optional(Schema.Record(Schema.String, PermissionRules)),
   agents: Schema.optional(Schema.Record(Schema.String, PermissionRules)),
 });
@@ -145,11 +152,18 @@ function globalConfigFolders(env: NodeJS.ProcessEnv, home: string): string[] {
 }
 
 function readUserRules(env: NodeJS.ProcessEnv, home: string): UserRules | null {
-  const rules: { tools: string[]; skills: string[]; webSearch: boolean; allTools: boolean } = {
+  const rules: {
+    tools: string[];
+    skills: string[];
+    webSearch: boolean;
+    allTools: boolean;
+    setsIdleFolderUnload: boolean;
+  } = {
     tools: [],
     skills: [],
     webSearch: false,
     allTools: false,
+    setsIdleFolderUnload: false,
   };
   for (const folder of globalConfigFolders(env, home)) {
     for (const name of GLOBAL_CONFIG_FILES) {
@@ -169,6 +183,7 @@ function readUserRules(env: NodeJS.ProcessEnv, home: string): UserRules | null {
       }
       collectRules(config.value, rules);
       if (config.value.websearch !== undefined) rules.webSearch = true;
+      if (config.value.experimental?.location_idle_timeout !== undefined) rules.setsIdleFolderUnload = true;
       for (const agent of [...Object.values(config.value.agent ?? {}), ...Object.values(config.value.agents ?? {})])
         collectRules(agent, rules);
     }
@@ -246,6 +261,7 @@ interface DefaultsLayer {
     readonly skill?: Partial<typeof OPENCODE_SKILL_DEFAULTS>;
   };
   readonly websearch?: typeof OPENCODE_WEB_SEARCH_DEFAULT;
+  readonly experimental?: typeof OPENCODE_IDLE_FOLDER_UNLOAD;
 }
 
 function approvalDefaults(
@@ -261,7 +277,12 @@ function approvalDefaults(
   );
 }
 
-function defaultsLayer(rules: UserRules, webSearch: boolean, asksBeforeChanges: boolean): DefaultsLayer | null {
+function defaultsLayer(
+  rules: UserRules,
+  webSearch: boolean,
+  asksBeforeChanges: boolean,
+  unloadsIdleFolders: boolean,
+): DefaultsLayer | null {
   const named = (patterns: readonly string[], name: string) => patterns.some((pattern) => matches(pattern, name));
   const tools: ToolDefaults = {
     ...Object.fromEntries(Object.entries(OPENCODE_AGENT_DEFAULTS).filter(([tool]) => !named(rules.tools, tool))),
@@ -271,10 +292,11 @@ function defaultsLayer(rules: UserRules, webSearch: boolean, asksBeforeChanges: 
     Object.entries(OPENCODE_SKILL_DEFAULTS).filter(([id]) => !named(rules.skills, id)),
   );
   const hasRules = Object.keys(tools).length > 0 || Object.keys(skill).length > 0;
-  if (!hasRules && !webSearch) return null;
+  if (!hasRules && !webSearch && !unloadsIdleFolders) return null;
   return {
     ...(hasRules ? { permission: { ...tools, ...(Object.keys(skill).length > 0 ? { skill } : {}) } } : {}),
     ...(webSearch ? { websearch: OPENCODE_WEB_SEARCH_DEFAULT } : {}),
+    ...(unloadsIdleFolders ? { experimental: OPENCODE_IDLE_FOLDER_UNLOAD } : {}),
   };
 }
 
@@ -290,7 +312,11 @@ export function openCodeAgentDefaultsEnv(
   const secondMajor = Number.parseInt(cliVersion, 10) >= 2;
   const webSearch = secondMajor && rules?.webSearch === false && hasWebSearchAnswer(env, home) === false;
   const asksBeforeChanges = secondMajor && approvals === "provider-asks";
-  const layer = rules && defaultsLayer(rules, webSearch, asksBeforeChanges);
+  const unloadsIdleFolders =
+    rules?.setsIdleFolderUnload === false &&
+    isVersion(cliVersion) &&
+    compareReleases(cliVersion, IDLE_FOLDER_UNLOAD_SINCE) >= 0;
+  const layer = rules && defaultsLayer(rules, webSearch, asksBeforeChanges, unloadsIdleFolders);
   if (!layer) return {};
   const folder = join(stateDirectory, "opencode");
   const file = join(folder, asksBeforeChanges ? APPROVAL_DEFAULTS_FILE : DEFAULTS_FILE);
