@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} is niet op tijd gestart",
   "server.connection.sleeping": "{name} slaapt",
   "server.connection.waking": "{name} starten",
+  "server.connection.moving": "{name} wordt verhuisd naar {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "De cloudaanbieder beperkt nu nieuwe starts. OpenBot probeert het binnenkort opnieuw.",
@@ -14,6 +15,9 @@ export const messages = {
   "server.connection.loading": "{name} laden",
   "server.connection.connecting": "Verbinden met {name}",
   "server.connection.reconnecting": "Opnieuw verbinden met {name}",
+  "server.connection.unreachable": "{name} is niet bereikbaar",
+  "server.connection.unreachableHint":
+    "Controleer of de computer aan staat en OpenBot open is. Is dat zo, probeer dan een ander netwerk.",
   "server.connection.blocked": "{name} heeft je aandacht nodig",
   "server.connection.nextRetry": "Volgende poging over {seconds} seconden.",
   "server.connection.wakeHint": "Gebruik deze werkruimte of kies Opnieuw om de server te starten.",
@@ -181,6 +185,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Eenmalige inlogsleutel toevoegen",
   "server.hosted.detail.start.boot": "Machine aanzetten",
   "server.hosted.detail.start.restore": "Gegevens herstellen",
+  "server.hosted.detail.start.moveSave": "Je gegevens worden opgeslagen",
+  "server.hosted.detail.start.moveCopy": "Gegevens worden naar de nieuwe machine gekopieerd",
   "server.hosted.detail.start.app": "OpenBot starten",
   "server.hosted.detail.start.wait": "Wachten tot OpenBot antwoordt",
   "server.hosted.detail.connect.signIn": "Inloggen als jou",
@@ -368,6 +374,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Toon de CRM-pagina aan eigenaren en beheerders, laat agents het CRM lezen en synchroniseer Stripe. Als je het uitzet, blijven de gegevens bewaard.",
+  "server.settings.experimentalEmail": "E-mail",
+  "server.settings.experimentalEmailDescription":
+    "Toon de e-mailpagina aan alle leden en controleer de mailboxen op nieuwe mail. Als je het uitzet, blijven de accounts bewaard.",
   "server.settings.agentDefaultsTitle": "Standaarden voor agents",
   "server.settings.threadsCard": "Threads en tijdzone",
   "server.settings.creditsCard": "Credits",
@@ -445,6 +454,15 @@ export const messages = {
   "server.settings.agentTaskLimit": "Parallelle threads per agent",
   "server.settings.agentTaskLimitDescription": "Hoeveel threads elke agent zonder eigen limiet tegelijk kan draaien.",
   "server.settings.agentTaskLimitDefault": "Standaard ({count})",
+  "server.settings.agentLimit": "Agents op deze server",
+  "server.settings.agentLimitDescription": {
+    one: "Hoeveel agents deze server kan hebben. Er is nu {count} agent.",
+    other: "Hoeveel agents deze server kan hebben. Er zijn nu {count} agents.",
+  },
+  "server.settings.agentLimitDefault": "Standaard ({count})",
+  "server.settings.agentLimitOldApps":
+    "Als deze server meer dan {count} agents heeft, kunnen OpenBot-apps die niet up-to-date zijn pas verbinden na een update.",
+  "server.settings.agentLimitLoadFailed": "Kan de agentlimiet van deze server niet laden.",
   "server.settings.mediaApprovalCredits": "Vragen bij meer dan",
   "server.settings.mediaApprovalCreditsUnit": "credits",
   "server.settings.mediaApprovalCreditsLoadFailed": "Kan de creditgoedkeuringsgrens van deze server niet laden.",
@@ -794,6 +812,7 @@ export const messages = {
   "server.update.reason.browserControl": "browserbesturing door een agent",
   "server.update.reason.updateOperation": "een andere updatestap",
   "server.update.reason.initialization": "het starten van OpenBot",
+  "server.update.reason.openQuestion": "een antwoord op de vraag van een agent",
   "server.update.reason.other": "ander werk",
   "server.restartNotice.waitingTitle": "{name} herstart om een update te installeren",
   "server.restartNotice.waitingVersionTitle": "{name} herstart om OpenBot {version} te installeren",
@@ -844,4 +863,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Je bent nu eigenaar van {server}",
   "server.ownerTransfer.acceptFailed": "Kan de overdracht niet accepteren.",
   "server.ownerTransfer.declineFailed": "Kan de overdracht niet weigeren.",
+  "server.settings.privacyTitle": "Privacy",
+  "server.settings.remoteChatContent": "Externe inhoud laden in chats",
+  "server.settings.remoteChatContentDescription":
+    "Toon in chats afbeeldingen, websitepictogrammen, diagrammen en pagina's die inhoud van andere websites laden. Als dit uit staat, laadt deze inhoud pas na een klik, zodat andere websites niet weten wanneer een chat opent. Dit geldt voor iedereen op deze server.",
 } as const satisfies PartialTranslation<typeof source>;

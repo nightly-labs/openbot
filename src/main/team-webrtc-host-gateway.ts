@@ -1,4 +1,7 @@
-import { SIGNAL_NO_READY_CLOSE_CODE } from "@openbot/contracts/signal-protocol/messages";
+import {
+  SIGNAL_GO_AWAY_WITHIN_MS_LIMIT,
+  SIGNAL_NO_READY_CLOSE_CODE,
+} from "@openbot/contracts/signal-protocol/messages";
 import { ticketNamesSignalHome, ticketSignalHome } from "@openbot/contracts/signal-protocol/ticket";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -32,6 +35,7 @@ class HostSignal extends Context.Service<
   HostSignal,
   {
     connect(peerId: string, signalUrl: string, token: string): Effect.Effect<void, RemoteWorkflowError>;
+    move(peerId: string, signalUrl: string, token: string): Effect.Effect<void, RemoteWorkflowError>;
     disconnect(peerId: string): Effect.Effect<void, RemoteWorkflowError>;
   }
 >()("openbot/main/HostSignal") {
@@ -41,57 +45,69 @@ class HostSignal extends Context.Service<
     pendingConnections: Set<Fiber.Fiber<void, RemoteWorkflowError>>,
     privateNetwork: () => boolean,
   ) {
+    const awaitSignal = Effect.fn("HostSignal.awaitSignal")(function* (
+      peerId: string,
+      open: Effect.Effect<void, RemoteWorkflowError>,
+      keepsPeers: boolean,
+    ) {
+      const ready = Deferred.makeUnsafe<void, RemoteWorkflowError>();
+      const onReady = (id: string) => {
+        if (id === peerId) Deferred.doneUnsafe(ready, Effect.void);
+      };
+      const onError = (id: string, code: string, message: string, terminal = false) => {
+        if (id !== peerId || (keepsPeers && code === "permission_denied" && !terminal)) return;
+        Deferred.doneUnsafe(ready, Effect.fail(new RemoteWorkflowError({ cause: new Error(message) })));
+      };
+      return yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          bridge.on("signalReady", onReady);
+          bridge.on("error", onError);
+        }),
+        () =>
+          Effect.gen(function* () {
+            const connecting = yield* Effect.forkIn(
+              bridge.start().pipe(
+                Effect.andThen(open),
+                Effect.tapError((error) => Effect.sync(() => Deferred.doneUnsafe(ready, Effect.fail(error)))),
+              ),
+              scope,
+              { startImmediately: false },
+            );
+            pendingConnections.add(connecting);
+            connecting.addObserver(() => pendingConnections.delete(connecting));
+            yield* Deferred.await(ready).pipe(
+              Effect.timeoutOrElse({
+                duration: "30 seconds",
+                orElse: () =>
+                  Effect.fail(new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.signalTimeout")) })),
+              }),
+            );
+          }),
+        () =>
+          Effect.sync(() => {
+            bridge.off("signalReady", onReady);
+            bridge.off("error", onError);
+          }),
+      );
+    });
     return Layer.succeed(
       HostSignal,
       HostSignal.of({
         disconnect: (peerId) => bridge.disconnect(peerId),
-        connect: Effect.fn("HostSignal.connect")(function* (peerId: string, signalUrl: string, token: string) {
-          const ready = Deferred.makeUnsafe<void, RemoteWorkflowError>();
-          const onReady = (id: string) => {
-            if (id === peerId) Deferred.doneUnsafe(ready, Effect.void);
-          };
-          const onError = (id: string, _code: string, message: string) => {
-            if (id === peerId)
-              Deferred.doneUnsafe(ready, Effect.fail(new RemoteWorkflowError({ cause: new Error(message) })));
-          };
-          return yield* Effect.acquireUseRelease(
-            Effect.sync(() => {
-              bridge.on("signalReady", onReady);
-              bridge.on("error", onError);
-            }),
-            () =>
-              Effect.gen(function* () {
-                const connecting = yield* Effect.forkIn(
-                  bridge.start().pipe(
-                    Effect.andThen(
-                      Effect.suspend(() =>
-                        bridge.connect({ peerId, signalUrl, token, peer: "host", privateNetwork: privateNetwork() }),
-                      ),
-                    ),
-                    Effect.tapError((error) => Effect.sync(() => Deferred.doneUnsafe(ready, Effect.fail(error)))),
-                  ),
-                  scope,
-                  { startImmediately: false },
-                );
-                pendingConnections.add(connecting);
-                connecting.addObserver(() => pendingConnections.delete(connecting));
-                yield* Deferred.await(ready).pipe(
-                  Effect.timeoutOrElse({
-                    duration: "30 seconds",
-                    orElse: () =>
-                      Effect.fail(
-                        new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.signalTimeout")) }),
-                      ),
-                  }),
-                );
-              }),
-            () =>
-              Effect.sync(() => {
-                bridge.off("signalReady", onReady);
-                bridge.off("error", onError);
-              }),
-          );
-        }),
+        connect: (peerId, signalUrl, token) =>
+          awaitSignal(
+            peerId,
+            Effect.suspend(() =>
+              bridge.connect({ peerId, signalUrl, token, peer: "host", privateNetwork: privateNetwork() }),
+            ),
+            false,
+          ),
+        move: (peerId, signalUrl, token) =>
+          awaitSignal(
+            peerId,
+            Effect.suspend(() => bridge.moveSignal({ peerId, signalUrl, token })),
+            true,
+          ),
       }),
     );
   }
@@ -114,11 +130,14 @@ export class TeamWebRtcHostGateway {
   #signalHomeReturnTimer: ReturnType<typeof setInterval> | null = null;
   #signalHomeFollowTimer: ReturnType<typeof setTimeout> | null = null;
   #signalMoveTimer: ReturnType<typeof setTimeout> | null = null;
+  #signalGoAwayTimer: ReturnType<typeof setTimeout> | null = null;
   #signalLostTimer: ReturnType<typeof setTimeout> | null = null;
   #signalLostReported = false;
   #signalEnded = false;
   #signalHomed = false;
   #signalMoves = 0;
+  #signalHomeUnconfirmed = false;
+  #signalHomeChecks = 0;
   #signalRenewalRefused = false;
   #connecting: Fiber.Fiber<void, RemoteWorkflowError> | null = null;
   #signalRecovery: Fiber.Fiber<void> | null = null;
@@ -141,6 +160,7 @@ export class TeamWebRtcHostGateway {
     this.#bridge.on("error", this.#onError);
     this.#bridge.on("signalClosed", this.#onSignalClosed);
     this.#bridge.on("signalReady", this.#onSignalReady);
+    this.#bridge.on("signalGoAway", this.#onSignalGoAway);
   }
 
   #provide<A>(operation: Effect.Effect<A, RemoteWorkflowError, HostSignal>): Effect.Effect<A, RemoteWorkflowError> {
@@ -164,6 +184,7 @@ export class TeamWebRtcHostGateway {
     this.#signalHomed = ticketNamesSignalHome(input.ticket);
     this.#signalHome = ticketSignalHome(input.ticket);
     this.#signalMoves = 0;
+    this.#forgetSignalHomeDoubt();
     this.#signalRenewalRefused = false;
     this.#localApiPort = input.localApiPort;
     this.#startSignalHomeReturnCheck();
@@ -198,10 +219,12 @@ export class TeamWebRtcHostGateway {
       this.#signalUrl = null;
       this.#signalHome = null;
       this.#signalMoves = 0;
+      this.#forgetSignalHomeDoubt();
       this.#signalRenewalRefused = false;
       this.#stopSignalHomeReturnCheck();
       this.#cancelSignalHomeFollow();
       this.#cancelSignalMove();
+      this.#cancelSignalGoAway();
       this.#cancelSignalLostReport();
       if (this.#connecting) yield* Fiber.interrupt(this.#connecting);
       if (this.#signalRecovery) yield* Fiber.interrupt(this.#signalRecovery);
@@ -231,7 +254,7 @@ export class TeamWebRtcHostGateway {
     }
     const signalUrlBefore = this.#signalUrl;
     const fiber = this.#runtime.runFork(
-      this.#recoverSignal(hostId, undefined, true).pipe(
+      this.#recoverSignal(hostId, undefined, true, true).pipe(
         Effect.catch(({ cause }) =>
           Effect.sync(() => {
             if (this.#hostId !== hostId) return;
@@ -245,6 +268,7 @@ export class TeamWebRtcHostGateway {
             }
             if (this.#signalUrl === signalUrlBefore) {
               logger.warn("Host Signal home change failed; the host keeps its Signal.");
+              if (this.#signalHomeUnconfirmed && !refused) this.#checkSignalHomeLater();
               return;
             }
             logger.warn("Host Signal home change failed; the host asks for another home.");
@@ -261,10 +285,26 @@ export class TeamWebRtcHostGateway {
     yield* Fiber.join(fiber);
   }).bind(this);
 
-  scheduleSignalHomeFollow(): void {
+  scheduleSignalHomeFollow(delayMs = SIGNAL_HOME_FOLLOW_DELAY_MS): void {
     this.#cancelSignalHomeFollow();
     if (!this.#hostId) return;
-    this.#signalHomeFollowTimer = setTimeout(this.#followSignalHomeNow, SIGNAL_HOME_FOLLOW_DELAY_MS);
+    this.#signalHomeFollowTimer = setTimeout(this.#followSignalHomeNow, delayMs);
+  }
+
+  #doubtSignalHome(): void {
+    this.#signalHomeUnconfirmed = true;
+  }
+
+  #forgetSignalHomeDoubt(): void {
+    this.#signalHomeUnconfirmed = false;
+    this.#signalHomeChecks = 0;
+  }
+
+  #checkSignalHomeLater(): void {
+    const delay = Math.min(SIGNAL_MOVE_AFTER_MS * 2 ** this.#signalHomeChecks, SIGNAL_MOVE_LIMIT_MS);
+    this.#signalHomeChecks += 1;
+    logger.info(`Host Signal home is not confirmed; the host checks it again in ${Math.round(delay / 1000)} s.`);
+    this.scheduleSignalHomeFollow(delay);
   }
 
   #cancelSignalHomeFollow(): void {
@@ -328,6 +368,7 @@ export class TeamWebRtcHostGateway {
           this.#bridge.off("error", this.#onError);
           this.#bridge.off("signalClosed", this.#onSignalClosed);
           this.#bridge.off("signalReady", this.#onSignalReady);
+          this.#bridge.off("signalGoAway", this.#onSignalGoAway);
           yield* Fiber.awaitAll([...this.#operations]);
           yield* Scope.close(this.#connectionScope, Exit.void);
           yield* this.#runtime.disposeEffect;
@@ -407,6 +448,10 @@ export class TeamWebRtcHostGateway {
     this.#signalMoves = 0;
     this.#cancelSignalMove();
     this.#cancelSignalLostReport();
+    if (this.#signalHomeUnconfirmed) {
+      logger.info("Host Signal socket is ready after a failed move; the host checks its home.");
+      this.scheduleSignalHomeFollow();
+    }
     if (this.#signalLostReported) {
       this.#signalLostReported = false;
       logger.info("Host Signal socket is ready again.");
@@ -471,7 +516,7 @@ export class TeamWebRtcHostGateway {
     logger.warn(`Host Signal socket is not ready after ${this.#lastSignalEnd ?? "a close"}; it asks for a new home.`);
     this.#signalMoves += 1;
     const fiber = this.#runtime.runFork(
-      this.#recoverSignal(hostId, this.#signalUrl ?? undefined).pipe(
+      this.#recoverSignal(hostId, this.#signalUrl ?? undefined, false, true).pipe(
         Effect.catch(({ cause }) =>
           Effect.sync(() => {
             if (this.#hostId !== hostId) return;
@@ -484,10 +529,52 @@ export class TeamWebRtcHostGateway {
               return;
             }
             if (refused) return;
+            this.#doubtSignalHome();
             logger.warn(
               `Host Signal move failed; the host tries again in ${Math.round(this.#signalMoveDelay() / 1000)} s.`,
             );
             this.#scheduleSignalMove();
+          }),
+        ),
+      ),
+    );
+    this.#signalRecovery = fiber;
+    fiber.addObserver(() => {
+      if (this.#signalRecovery === fiber) this.#signalRecovery = null;
+    });
+  };
+
+  readonly #onSignalGoAway = (peerId: string, withinMs: number): void => {
+    if (peerId !== this.#hostId || !this.#options.renewSignal || this.#signalRenewalRefused) return;
+    this.#cancelSignalGoAway();
+    const delay = Math.floor(Math.random() * Math.min(withinMs, SIGNAL_GO_AWAY_WITHIN_MS_LIMIT));
+    logger.info(`Host Signal home drains; the host moves in ${Math.round(delay / 1_000)} s.`);
+    this.#signalGoAwayTimer = setTimeout(this.#goAway, delay);
+  };
+
+  #cancelSignalGoAway(): void {
+    if (this.#signalGoAwayTimer !== null) clearTimeout(this.#signalGoAwayTimer);
+    this.#signalGoAwayTimer = null;
+  }
+
+  readonly #goAway = (): void => {
+    this.#signalGoAwayTimer = null;
+    const hostId = this.#hostId;
+    const drainingSignalUrl = this.#signalUrl;
+    if (!hostId || !drainingSignalUrl) return;
+    if (this.#connecting || this.#signalRecovery) {
+      this.#signalGoAwayTimer = setTimeout(this.#goAway, SIGNAL_HOME_FOLLOW_DELAY_MS);
+      return;
+    }
+    const fiber = this.#runtime.runFork(
+      this.#recoverSignal(hostId, drainingSignalUrl, false, true).pipe(
+        Effect.catch(({ cause }) =>
+          Effect.sync(() => {
+            if (this.#hostId !== hostId) return;
+            if (this.#noteRenewalRefused(cause)) return;
+            logger.warn("Host Signal move after a drain notice failed; the host keeps its Signal.");
+            this.#doubtSignalHome();
+            this.#checkSignalHomeLater();
           }),
         ),
       ),
@@ -545,13 +632,32 @@ export class TeamWebRtcHostGateway {
     hostId: string,
     failedSignalUrl?: string,
     onlyToMove = false,
+    keepsOpenPeers = false,
   ): Effect.fn.Return<void, RemoteWorkflowError, HostSignal> {
     const renew = this.#options.renewSignal;
     if (!renew) return;
     const bootstrap = yield* renew(hostId, failedSignalUrl);
     if (this.#hostId !== hostId) return;
+    this.#forgetSignalHomeDoubt();
     if (failedSignalUrl !== undefined && bootstrap.signalUrl === failedSignalUrl && !this.#signalEnded) return;
     if (onlyToMove && bootstrap.signalUrl === this.#signalUrl && !this.#signalEnded) return;
+    if (keepsOpenPeers && !this.#signalEnded) {
+      const moved = yield* HostSignal.use((signal) => signal.move(hostId, bootstrap.signalUrl, bootstrap.ticket)).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      );
+      if (this.#hostId !== hostId) {
+        yield* HostSignal.use((signal) => signal.disconnect(hostId)).pipe(Effect.catch(() => Effect.void));
+        return;
+      }
+      if (moved) {
+        this.#signalUrl = bootstrap.signalUrl;
+        this.#signalHomed = ticketNamesSignalHome(bootstrap.ticket);
+        this.#signalHome = ticketSignalHome(bootstrap.ticket);
+        return;
+      }
+      logger.warn("Host Signal move did not get ready; the host connects again without its peers.");
+    }
     yield* this.#clearPeers();
     yield* HostSignal.use((signal) => signal.disconnect(hostId)).pipe(Effect.catch(() => Effect.void));
     if (this.#hostId !== hostId) return;

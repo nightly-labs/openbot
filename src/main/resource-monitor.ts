@@ -15,6 +15,7 @@ import {
   type RenderProcessGoneDetails,
   type WebContents,
 } from "electron";
+import { drainCommitDurations } from "../backend/database/sqlite-transaction";
 import { providerProcessIds } from "../backend/provider-processes";
 import type { AnalyticsResourceSource } from "./analytics";
 import { AnalyticsOperationFailure, toAnalyticsOperationFailure } from "./analytics-effects";
@@ -46,6 +47,7 @@ import {
   providerTrees,
   type ResourceDay,
   type ResourceProvider,
+  recordCommitDurations,
   recordPeak,
   recordValue,
   resourceEventProperties,
@@ -541,6 +543,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
       addCount(day, COUNTER.databaseRequests, statements.length);
       addCount(day, COUNTER.databaseSlow, statements.filter((ms) => ms > SLOW_DATABASE_STATEMENT_MS).length);
     }
+    recordCommitDurations(day, drainCommitDurations());
 
     this.#countRendererTiming(day);
 

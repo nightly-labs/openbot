@@ -1,4 +1,16 @@
+import type { AppTextKey } from "@openbot/i18n";
 import { currentText } from "@openbot/ui/text";
+
+export type VoiceStopNotice = "limit" | "microphone";
+
+const VOICE_STOP_NOTICE_TEXT = {
+  limit: "composer.voice.limitReached",
+  microphone: "composer.voice.microphoneStopped",
+} as const satisfies Record<VoiceStopNotice, AppTextKey>;
+
+export function voiceStopNoticeText(notice: VoiceStopNotice): string {
+  return currentText().t(VOICE_STOP_NOTICE_TEXT[notice]);
+}
 
 export function voiceCaptureError(error: unknown) {
   const { t } = currentText();

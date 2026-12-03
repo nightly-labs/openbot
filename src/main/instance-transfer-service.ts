@@ -186,6 +186,7 @@ const AVATAR_EXTENSIONS: Record<AvatarImageInput["mimeType"], string> = {
 
 interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHistoryAgents {
   listAgents(): AgentSummary[];
+  agentLimit(): number;
   listRoutines(agentId: string): Routine[];
   listMemories(agentId: string): AgentMemory[];
   getMemorySelection(agentId: string): Pick<AgentMemorySelectionState, "selections">;
@@ -1155,10 +1156,9 @@ export class InstanceTransferService {
     const selected = staged.manifest.agents.filter((agent) => input.keys.includes(agent.key));
     if (selected.length !== input.keys.length)
       return yield* archiveFailure(new Error(sourceText("error.import.agentNotInExport")));
-    if (this.options.agents.listAgents().length + selected.length > INPUT_LIMITS.agents)
-      return yield* archiveFailure(
-        new Error(sourceText("error.import.serverAgentLimit", { limit: INPUT_LIMITS.agents })),
-      );
+    const agentLimit = this.options.agents.agentLimit();
+    if (this.options.agents.listAgents().length + selected.length > agentLimit)
+      return yield* archiveFailure(new Error(sourceText("error.import.serverAgentLimit", { limit: agentLimit })));
     const archive = yield* readArchiveEffect(staged.path, staged.limits);
     if (archive.fingerprint !== staged.fingerprint)
       return yield* archiveFailure(new Error(sourceText("error.import.exportChanged")));

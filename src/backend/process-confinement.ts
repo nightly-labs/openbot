@@ -39,6 +39,10 @@ export function grokHomeDirectory(env: NodeJS.ProcessEnv = process.env, home = h
   return env.GROK_HOME?.trim() || join(home, ".grok");
 }
 
+export function grokSignInFile(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  return join(grokHomeDirectory(env, home), "auth.json");
+}
+
 export function grokStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
   const grokHome = grokHomeDirectory(env, home);
   return {

@@ -77,6 +77,7 @@ const pauseRoutine = (routineId: string): FakeCall => ({
   arguments: { routineId, active: false },
 });
 const replyCalls = (...items: FakeCall[]) => `<<REPLY${JSON.stringify(items)}REPLY>>`;
+const finalAnswer = (text: string) => `<<ANSWER${text}ANSWER>>`;
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -177,7 +178,8 @@ const answer = (message) => {
         write({ method: "item/started", params: { threadId: params.threadId, turnId, item: call } });
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: { ...call, status: "completed", success: true, contentItems: [] } } });
       }
-      const reply = task.includes("PLAN-ANSWER") ? ${JSON.stringify(PLAN_ANSWER)} : next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
+      const answerOverride = answered ? null : /<<ANSWER([\\s\\S]*?)ANSWER>>/.exec(task);
+      const reply = answerOverride ? answerOverride[1] : task.includes("PLAN-ANSWER") ? ${JSON.stringify(PLAN_ANSWER)} : next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
       return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
     }
     case "turn/interrupt": {
@@ -1103,12 +1105,12 @@ try {
     report.flowSteps["Quiet relay"],
   );
 
-  const selfPausing = async (name: string, routineCalls: (routineId: string) => FakeCall[]) => {
+  const selfPausing = async (name: string, routineCalls: (routineId: string) => FakeCall[], answer = "") => {
     const routine = createRoutine(checker.id, name, "Check the folders.");
     agents.updateRoutine({
       agentId: checker.id,
       routineId: routine.id,
-      instruction: `Check the folders. ${calls(...routineCalls(routine.id))}`,
+      instruction: `Check the folders. ${calls(...routineCalls(routine.id))}${answer && ` ${finalAnswer(answer)}`}`,
       active: true,
     });
     const ran = await settledRun(
@@ -1188,6 +1190,21 @@ try {
       quietResumedResult.contentItems.some((item) => item.text.includes("this routine is on again")),
     { active: pausedThenQuiet.active, run: pausedThenQuiet.ran.run.status, quietResumedResult },
   );
+  const pausedThenMarker = await selfPausing("Paused then marker", (id) => [pauseRoutine(id)], "[[no-update]]");
+  const pausedThenMarkerRoutine = agents
+    .listRoutines(checker.id)
+    .find((entry) => entry.id === pausedThenMarker.ran.run.routineId);
+  const pausedThenMarkerAnswers = store.database
+    .readTurnAssistantMessages(checker.id, pausedThenMarker.turnId ?? "")
+    .filter((message) => message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE);
+  pass(
+    "A run that pauses its own routine and then answers only [[no-update]] turns the routine on again and stays quiet (#20970)",
+    pausedThenMarker.active === true &&
+      pausedThenMarkerRoutine?.pausedByRun === undefined &&
+      pausedThenMarker.ran.run.status === "succeeded" &&
+      pausedThenMarkerAnswers.length === 0,
+    { active: pausedThenMarker.active, run: pausedThenMarker.ran.run.status, answers: pausedThenMarkerAnswers },
+  );
   const stopsWithReport = await selfPausing("Stops with a report", (id) => [
     pauseRoutine(id),
     noUpdate,
@@ -1220,6 +1237,7 @@ try {
     "Paused then failed",
     "Failed then paused",
     "Paused then quiet",
+    "Paused then marker",
     "Stops with a report",
     "Quiet then paused",
   ]) {

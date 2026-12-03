@@ -12,8 +12,11 @@ const MOBILE_LAN_PATHS = new Set([
   "/v1/me/credits/activity",
   "/v1/me/credits/transfer",
   "/v1/me/referrals",
+  "/v1/extension-sign-in/requests/",
+  "/v1/extension-sign-in/snooze",
   "/v1/mobile/features",
   "/v1/mobile/changelog",
+  "/v1/plugins/catalog",
   "/v2/remote/hosts/",
   "/v2/remote/sessions/",
   "/v2/remote/invites/preview",
@@ -121,6 +124,15 @@ export function developmentNetworkRequestAllowed(remoteAddress: string | undefin
     segments[3] &&
     segments[4] === "members" &&
     segments[5]
+  )
+    return true;
+  if (
+    segments.length === 5 &&
+    segments[0] === "v1" &&
+    segments[1] === "extension-sign-in" &&
+    segments[2] === "requests" &&
+    segments[3] &&
+    (segments[4] === "answer" || segments[4] === "deny")
   )
     return true;
   return (

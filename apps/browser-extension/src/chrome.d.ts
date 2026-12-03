@@ -69,13 +69,18 @@ declare namespace chrome {
   export namespace notifications {
     function create(
       id: string,
-      options: { type: "basic"; iconUrl: string; title: string; message: string },
+      options: { type: "basic"; iconUrl: string; title: string; message: string; requireInteraction?: boolean },
     ): Promise<string>;
     function clear(id: string): Promise<boolean>;
     const onClicked: { addListener(listener: (id: string) => void): void };
   }
+  export namespace action {
+    function setBadgeText(details: { text: string }): Promise<void>;
+  }
   export namespace windows {
     const WINDOW_ID_CURRENT: number;
+    function getLastFocused(): Promise<{ id?: number; focused: boolean }>;
+    function getCurrent(): Promise<{ id?: number }>;
   }
   export namespace offscreen {
     function createDocument(details: { url: string; reasons: string[]; justification: string }): Promise<void>;
@@ -148,6 +153,7 @@ declare namespace chrome {
   namespace _debugger {
     interface Debuggee {
       tabId: number;
+      sessionId?: string;
     }
     function attach(target: Debuggee, version: string): Promise<void>;
     function detach(target: Debuggee): Promise<void>;
@@ -156,7 +162,7 @@ declare namespace chrome {
     function sendCommand(target: Debuggee, method: string, params?: Params): Promise<unknown>;
     const onDetach: { addListener(listener: (source: { tabId?: number }, reason: string) => void): void };
     const onEvent: {
-      addListener(listener: (source: { tabId?: number }, method: string, params?: unknown) => void): void;
+      addListener(listener: (source: Partial<Debuggee>, method: string, params?: unknown) => void): void;
     };
   }
 

@@ -29,6 +29,8 @@ export const messages = {
   "usage.sessions": { one: "{sessions} session", other: "{sessions} sessions" },
   "usage.costEstimate": "Estimation API · USD",
   "usage.knownTokens": "Jetons connus hors lectures du cache",
+  "usage.missingUsage":
+    "Certains tours avec {providers} n’ont pas de données de jetons. Ces totaux ne les incluent pas.",
   "usage.provider.shareOfCost": "{share} du coût connu",
   "usage.provider.shareOfTokens": "{share} des jetons connus",
   "usage.dailyCost": "Coût quotidien",

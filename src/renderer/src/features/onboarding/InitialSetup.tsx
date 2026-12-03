@@ -182,7 +182,7 @@ export function InitialSetup(props: InitialSetupProps) {
                     setRoute(null);
                   }}
                 >
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <svg class="ui-glyph-20" viewBox="0 0 20 20" aria-hidden="true">
                     <path d="m12.5 4.5-5 5 5 5" />
                   </svg>
                 </Button>

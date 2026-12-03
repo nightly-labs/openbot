@@ -633,6 +633,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Tworzenie",
   "settings.hostedServers.state.starting": "Uruchamianie",
   "settings.hostedServers.state.restoring": "Przywracanie danych",
+  "settings.hostedServers.state.moving": "Przenoszenie na {plan}",
   "settings.hostedServers.state.running": "Działa",
   "settings.hostedServers.state.stopping": "Zatrzymywanie",
   "settings.hostedServers.state.stopped": "Zatrzymany",
@@ -935,4 +936,9 @@ export const messages = {
   "settings.transfer.copy.open": "Otwórz {server}",
   "settings.transfer.copy.loadFailed": "Nie udało się odczytać agentów",
   "settings.transfer.copy.failed": "Kopiowanie nie zostało ukończone",
+  "settings.profile.extensionSignIn.title": "Prośby o logowanie z rozszerzenia",
+  "settings.profile.extensionSignIn.snoozed": "Ukryte do {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Ukryte, dopóki nie włączysz ich ponownie.",
+  "settings.profile.extensionSignIn.turnOn": "Włącz ponownie",
+  "settings.profile.extensionSignIn.failed": "Nie udało się ponownie włączyć próśb o logowanie.",
 } as const satisfies PartialTranslation<typeof source>;

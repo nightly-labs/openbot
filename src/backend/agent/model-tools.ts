@@ -1,4 +1,5 @@
 import type {
+  AgentBackupModelChoice,
   AgentBackupModels,
   AgentModelChoice,
   AgentModelOption,
@@ -17,6 +18,7 @@ import {
   defaultProviderModel,
   sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
+import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentProvider } from "../agent-client";
 import { isEncodedModelOf } from "../encoded-model-id";
@@ -281,6 +283,7 @@ export function listModelsPayload(
                     id: account.id,
                     label: account.label,
                     state: account.state,
+                    ...(account.usesApiKey ? { usesApiKey: true } : {}),
                     ...(extra.length > 0 ? { models: extra.map(toolModel) } : {}),
                   };
                 }),
@@ -336,10 +339,14 @@ export function agentAccountSetup(agent: AgentSummary) {
     model: model.model,
     providerAccountId: model.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID,
   });
+  const backup = (model: AgentBackupModelChoice) => ({
+    ...choice(model),
+    ...(model.reasoningEffort === undefined ? {} : { reasoningEffort: model.reasoningEffort }),
+  });
   return {
     providerAccountId: agent.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID,
     backupModels: agent.backupModels
-      ? { automatic: agent.backupModels.automatic, order: agent.backupModels.order.map(choice) }
+      ? { automatic: agent.backupModels.automatic, order: agent.backupModels.order.map(backup) }
       : null,
     usageLimitReturn: agent.usageLimitReturn
       ? {
@@ -351,6 +358,16 @@ export function agentAccountSetup(agent: AgentSummary) {
   };
 }
 
+function listedAccountId(
+  provider: AgentProvider,
+  accountId: string,
+  rows: readonly ProviderAccountStatus[] | undefined,
+): string {
+  if (provider !== "claude" || accountId !== CLAUDE_API_KEY_ACCOUNT_ID || !rows) return accountId;
+  if (rows.some((account) => account.id === accountId)) return accountId;
+  return rows.find((account) => account.usesApiKey)?.id ?? accountId;
+}
+
 export function requestedBackupModels(
   request: AgentBackupModels | null,
   modelsOf: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[],
@@ -358,20 +375,22 @@ export function requestedBackupModels(
   own: AgentModelChoice,
 ): AgentBackupModels | null {
   if (request === null) return null;
-  const order: AgentModelChoice[] = [];
-  for (const { provider, model, providerAccountId } of request.order) {
-    const accountId = providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+  const order: AgentBackupModelChoice[] = [];
+  for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);
+    const accountId = listedAccountId(provider, providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID, rows);
     if (rows ? !rows.some((account) => account.id === accountId) : accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) {
       throw new AgentSettingsRefused(
         sourceText("error.provider.accountNotFound", { provider: providerLabel(provider) }),
       );
     }
-    const listed = requestedToolModel({ provider, model }, modelsOf({ provider, providerAccountId }));
-    const choice: AgentModelChoice = {
+    const account = accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId };
+    const listed = requestedToolModel({ provider, model, reasoningEffort }, modelsOf({ provider, ...account }));
+    const choice: AgentBackupModelChoice = {
       provider,
       model: listed?.id ?? model,
-      ...(accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId }),
+      ...account,
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     };
     if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
   }

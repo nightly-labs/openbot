@@ -104,6 +104,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Cancelar login",
   "mcp.panel.useAddress": "Usar este endereço",
   "mcp.panel.signInTo": "Entrar em {name}",
+  "mcp.panel.noSignInNeeded": "{name} não precisa de login. Já funciona.",
   "mcp.panel.signInWaiting": {
     one: "Conclua o login no navegador. O OpenBot para de esperar após {count} minuto.",
     other: "Conclua o login no navegador. O OpenBot para de esperar após {count} minutos.",

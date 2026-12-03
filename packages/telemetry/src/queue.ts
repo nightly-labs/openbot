@@ -2,7 +2,10 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Schema, Semaphore } from "effect";
 import { type FailureProperties, isReportProfileId, type Report, type ReportContext, safeReport } from "./events";
 
-export class TelemetryFailure extends Schema.TaggedError<TelemetryFailure>()("TelemetryFailure", {}) {}
+export class TelemetryFailure extends Schema.TaggedError<TelemetryFailure>()("TelemetryFailure", {
+  retryAfterMs: Schema.optional(Schema.Number),
+  throttled: Schema.optional(Schema.Boolean),
+}) {}
 export const telemetryIO = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: () => new TelemetryFailure() });
 export interface ReportStorage {
@@ -11,15 +14,38 @@ export interface ReportStorage {
   clear?(): Effect.Effect<void, TelemetryFailure>;
   write(value: unknown): Effect.Effect<void, TelemetryFailure>;
 }
-export type ReportTransport = (report: Report, signal: AbortSignal) => Effect.Effect<boolean, TelemetryFailure>;
+interface ReportTransportOutcome {
+  readonly accepted: boolean;
+  readonly retryAfterMs?: number | undefined;
+  readonly throttled?: boolean | undefined;
+}
+export type ReportTransport = (
+  report: Report,
+  signal: AbortSignal,
+) => Effect.Effect<ReportTransportOutcome, TelemetryFailure>;
 export const REPORT_LIMIT = 1_000;
 export const REPORT_BYTES = 1_048_576;
 export const REPORT_TTL = 7 * 24 * 60 * 60 * 1_000;
+const REPORT_FLUSH_BATCH_LIMIT = 10;
+const REPORT_FLUSH_PACE_MS = 1_000;
+const REPORT_PERSIST_DEBOUNCE_MS = 250;
+const REPORT_THROTTLED_MIN_DELAY_MS = 5_000;
+const REPORT_MAX_RETRY_DELAY_MS = 300_000;
+const REPORT_MAX_RETRY_AFTER_MS = 60 * 60 * 1_000;
+
+function unrefTimer(timer: unknown): void {
+  if (isDynamicRecord(timer) && typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
 
 export class ReportQueue {
   readonly #lock = Semaphore.makeUnsafe(1);
   #reports: Report[] = [];
   #unwritten: Report[] = [];
+  #loadedUnwrittenIds = new Set<string>();
+  #writeEpoch = 0;
+  #dirty = false;
   #clearAll = false;
   #profileId: string | null = null;
   #enabled = false;
@@ -31,6 +57,7 @@ export class ReportQueue {
   #closing = false;
   #retry = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #persistTimer: ReturnType<typeof setTimeout> | undefined;
   #request: AbortController | undefined;
 
   constructor(
@@ -55,6 +82,9 @@ export class ReportQueue {
     const generation = this.#generation;
     this.#request?.abort();
     clearTimeout(this.#timer);
+    this.#timer = undefined;
+    clearTimeout(this.#persistTimer);
+    this.#persistTimer = undefined;
     this.#retry = 0;
     if (!enabled || (!first && previousProfile !== profileId)) this.#clearAll = true;
     return this.#locked(
@@ -63,6 +93,9 @@ export class ReportQueue {
         if (!first || !enabled || profileId !== null) {
           this.#reports = [];
           this.#unwritten = [];
+          this.#loadedUnwrittenIds.clear();
+          this.#writeEpoch += 1;
+          this.#dirty = false;
           this.#loaded = false;
         }
         yield* this.#clearStored();
@@ -97,46 +130,110 @@ export class ReportQueue {
       this.#unwritten = this.#bounded(this.#unwritten);
       return Effect.void;
     }
-    return this.#locked(
+    return Effect.sync(() => {
+      if (generation !== this.#generation || !this.#enabled || this.#closed || this.#closing) return;
+      this.#unwritten.push(report);
+      this.#unwritten = this.#bounded(this.#unwritten);
+      this.#writeEpoch += 1;
+      this.#dirty = true;
+      if (this.#loaded && !this.storage.acquire) {
+        this.#reports.push(report);
+        this.#loadedUnwrittenIds.add(report.id);
+        this.#prune();
+      }
+      this.#scheduleRecordWork(generation);
+    });
+  }
+
+  #scheduleRecordWork(generation: number): void {
+    if (this.#persistTimer !== undefined) return;
+    this.#persistTimer = setTimeout(() => {
+      this.#persistTimer = undefined;
+      if (generation !== this.#generation || !this.#enabled || this.#closed || this.#closing) return;
+      if (this.#timer || this.#active) {
+        Effect.runFork(this.#persistPending(generation));
+      } else {
+        Effect.runFork(this.flush());
+      }
+    }, REPORT_PERSIST_DEBOUNCE_MS);
+    unrefTimer(this.#persistTimer);
+  }
+
+  readonly #persistPending = Effect.fn("ReportQueue.persistPending")(function* (this: ReportQueue, generation: number) {
+    yield* this.#locked(
       Effect.gen({ self: this }, function* () {
         if (generation !== this.#generation || !this.#enabled || this.#closed) return;
-        this.#unwritten.push(report);
-        this.#unwritten = this.#bounded(this.#unwritten);
-        if (this.#loaded && !this.storage.acquire) this.#reports.push(report);
         yield* this.#load();
-        if (generation !== this.#generation) return;
         this.#prune();
-        yield* this.#persist();
+        yield* this.#persistIfDirty();
       }),
-    ).pipe(
-      Effect.catch(() => Effect.void),
-      Effect.andThen(() => (this.#timer ? Effect.void : this.flush())),
-    );
+    ).pipe(Effect.catch(() => Effect.void));
+  });
+
+  #absorbUnwritten(): void {
+    if (this.#unwritten.length === 0) return;
+    const seen = new Set(this.#reports.map((entry) => entry.id));
+    let added = false;
+    for (const entry of this.#unwritten) {
+      if (!this.#loadedUnwrittenIds.has(entry.id)) {
+        this.#loadedUnwrittenIds.add(entry.id);
+        if (!seen.has(entry.id)) {
+          this.#reports.push(entry);
+          seen.add(entry.id);
+          added = true;
+        }
+      }
+    }
+    if (added) {
+      this.#writeEpoch += 1;
+      this.#prune();
+      this.#dirty = true;
+    }
   }
 
   readonly #load = Effect.fn("ReportQueue.load")(function* (this: ReportQueue) {
     yield* this.#clearStored();
-    if (this.#loaded && !this.storage.acquire) return;
+    const hadUnwritten = this.#unwritten.length > 0;
+    if (this.#loaded && !this.storage.acquire) {
+      this.#absorbUnwritten();
+      if (hadUnwritten) this.#dirty = true;
+      return;
+    }
     const stored = yield* this.storage.read();
-    this.#reports = [...this.#unwritten];
+    const pending = [...this.#unwritten];
+    let storedCount = 0;
+    let validStored: Report[] = [];
     if (
       isDynamicRecord(stored) &&
       stored.version === 1 &&
       stored.profileId === this.#profileId &&
       Array.isArray(stored.reports)
     ) {
-      this.#reports = [
-        ...stored.reports.flatMap((entry) => {
-          const report = safeReport(entry);
-          return report && report.profileId === this.#profileId && report.surface === this.context.surface
-            ? [report]
-            : [];
-        }),
-        ...this.#reports,
-      ];
+      storedCount = stored.reports.length;
+      validStored = stored.reports.flatMap((entry) => {
+        const report = safeReport(entry);
+        return report && report.profileId === this.#profileId && report.surface === this.context.surface
+          ? [report]
+          : [];
+      });
+    } else if (stored !== null && stored !== undefined) {
+      this.#dirty = true;
     }
+    const merged = [...validStored, ...pending];
+    const seen = new Set<string>();
+    const deduped = merged.filter((entry) => {
+      if (seen.has(entry.id)) return false;
+      seen.add(entry.id);
+      return true;
+    });
+    this.#reports = deduped;
+    this.#loadedUnwrittenIds = new Set(pending.map((entry) => entry.id));
     this.#loaded = true;
+    const beforePrune = this.#reports.length;
     this.#prune();
+    if (hadUnwritten || validStored.length !== storedCount || this.#reports.length !== beforePrune) {
+      this.#dirty = true;
+    }
   });
 
   #bounded(reports: Report[]): Report[] {
@@ -161,23 +258,30 @@ export class ReportQueue {
   }
 
   #prune(): void {
+    const before = this.#reports.length;
     this.#reports = this.#bounded(this.#reports);
+    if (this.#reports.length !== before) this.#dirty = true;
   }
 
-  #snapshot(): unknown {
-    return { version: 1, profileId: this.#profileId, reports: this.#reports };
-  }
   readonly #clearStored = Effect.fn("ReportQueue.clearStored")(function* (this: ReportQueue) {
     if (this.#clearAll) {
       yield* this.storage.clear?.() ?? this.storage.write({ version: 1, profileId: this.#profileId, reports: [] });
       this.#clearAll = false;
+      this.#dirty = false;
       this.#loaded = false;
     }
   });
 
-  readonly #persist = Effect.fn("ReportQueue.persist")(function* (this: ReportQueue) {
-    yield* this.storage.write(this.#snapshot());
-    this.#unwritten = [];
+  readonly #persistIfDirty = Effect.fn("ReportQueue.persistIfDirty")(function* (this: ReportQueue) {
+    this.#absorbUnwritten();
+    if (!this.#dirty && this.#unwritten.length === 0) return;
+    const reportsToWrite = [...this.#reports];
+    const absorbedIds = new Set(this.#loadedUnwrittenIds);
+    const epochBeforeWrite = this.#writeEpoch;
+    yield* this.storage.write({ version: 1, profileId: this.#profileId, reports: reportsToWrite });
+    this.#unwritten = this.#unwritten.filter((entry) => !absorbedIds.has(entry.id));
+    for (const id of absorbedIds) this.#loadedUnwrittenIds.delete(id);
+    this.#dirty = this.#unwritten.length > 0 || this.#writeEpoch !== epochBeforeWrite;
   });
 
   #locked<A, E>(work: Effect.Effect<A, E>): Effect.Effect<A, E | TelemetryFailure> {
@@ -192,45 +296,94 @@ export class ReportQueue {
     );
   }
 
+  #nextRetryDelay(failure: TelemetryFailure): number {
+    const expBase = Math.min(REPORT_MAX_RETRY_DELAY_MS, 1_000 * 2 ** Math.min(this.#retry++, 9));
+    if (failure.retryAfterMs !== undefined && Number.isFinite(failure.retryAfterMs) && failure.retryAfterMs > 0) {
+      const jitterSpan = Math.min(failure.retryAfterMs, 60_000);
+      return Math.min(REPORT_MAX_RETRY_AFTER_MS, Math.round(failure.retryAfterMs + this.random() * jitterSpan));
+    }
+    const ceiling = failure.throttled ? Math.max(REPORT_THROTTLED_MIN_DELAY_MS, expBase) : expBase;
+    return Math.max(250, Math.round(this.random() * ceiling));
+  }
+
+  #nextPaceDelay(): number {
+    return Math.round(REPORT_FLUSH_PACE_MS * (0.5 + this.random()));
+  }
+
   readonly flush = Effect.fn("ReportQueue.flush")(function* (this: ReportQueue) {
     if (this.#active || !this.#enabled || this.#closed || this.#closing) return;
     this.#active = true;
     clearTimeout(this.#timer);
     this.#timer = undefined;
+    clearTimeout(this.#persistTimer);
+    this.#persistTimer = undefined;
     const generation = this.#generation;
+    let hasMore = false;
     yield* Effect.gen({ self: this }, function* () {
-      while (this.#enabled && !this.#closed && !this.#closing && generation === this.#generation) {
-        const sent = yield* this.#locked(
+      let sentInBatch = 0;
+      while (
+        sentInBatch < REPORT_FLUSH_BATCH_LIMIT &&
+        this.#enabled &&
+        !this.#closed &&
+        !this.#closing &&
+        generation === this.#generation
+      ) {
+        const step = yield* this.#locked(
           Effect.gen({ self: this }, function* () {
             yield* this.#load();
             this.#prune();
-            yield* this.#persist();
             const report = this.#reports[0];
-            if (!report || generation !== this.#generation || !this.#enabled || this.#closed) return false;
+            if (!report || generation !== this.#generation || !this.#enabled || this.#closed) {
+              yield* this.#persistIfDirty();
+              return { sent: false, remaining: 0 };
+            }
             const controller = new AbortController();
             this.#request = controller;
-            const accepted = yield* this.transport(report, controller.signal).pipe(
+            const outcome = yield* this.transport(report, controller.signal).pipe(
               Effect.timeout(10_000),
-              Effect.catch(() => Effect.succeed(false)),
+              Effect.catch(() => Effect.succeed<ReportTransportOutcome>({ accepted: false })),
               Effect.ensuring(Effect.sync(() => controller.abort())),
             );
-            if (generation !== this.#generation || this.#closed || !this.#enabled) return false;
+            if (generation !== this.#generation || this.#closed || !this.#enabled) {
+              return { sent: false, remaining: 0 };
+            }
             this.#reports = this.#reports.filter((entry) => entry.id !== report.id);
-            if (!accepted) this.#reports.push(report);
-            yield* this.#persist();
-            if (!accepted) return yield* new TelemetryFailure();
-            return true;
+            this.#writeEpoch += 1;
+            this.#dirty = true;
+            if (!outcome.accepted) {
+              this.#reports.push(report);
+              yield* this.#persistIfDirty();
+              return yield* new TelemetryFailure({
+                ...(outcome.retryAfterMs === undefined ? {} : { retryAfterMs: outcome.retryAfterMs }),
+                ...(outcome.throttled === undefined ? {} : { throttled: outcome.throttled }),
+              });
+            }
+            this.#unwritten = this.#unwritten.filter((entry) => entry.id !== report.id);
+            this.#loadedUnwrittenIds.delete(report.id);
+            this.#absorbUnwritten();
+            const remaining = this.#reports.length;
+            if (this.storage.acquire || remaining === 0 || sentInBatch + 1 >= REPORT_FLUSH_BATCH_LIMIT) {
+              yield* this.#persistIfDirty();
+            }
+            return { sent: true, remaining: this.#reports.length + this.#unwritten.length };
           }),
         );
-        if (!sent) break;
+        if (!step.sent) break;
         this.#retry = 0;
+        sentInBatch += 1;
+        hasMore = step.remaining > 0;
+        if (!hasMore) break;
+      }
+      if (this.#dirty && this.#enabled && !this.#closed && generation === this.#generation) {
+        yield* this.#locked(this.#persistIfDirty());
       }
     }).pipe(
-      Effect.catch(() =>
+      Effect.catch((failure) =>
         Effect.sync(() => {
           if (this.#enabled && !this.#closed && !this.#closing && generation === this.#generation) {
-            const delay = Math.min(300_000, 1_000 * 2 ** Math.min(this.#retry++, 9)) * (0.75 + this.random() * 0.25);
+            const delay = this.#nextRetryDelay(failure);
             this.#timer = setTimeout(() => Effect.runFork(this.flush()), delay);
+            unrefTimer(this.#timer);
           }
         }),
       ),
@@ -238,8 +391,14 @@ export class ReportQueue {
         Effect.sync(() => {
           this.#request = undefined;
           this.#active = false;
-          if (generation !== this.#generation && this.#enabled && !this.#closed && !this.#closing)
+          if (generation !== this.#generation && this.#enabled && !this.#closed && !this.#closing) {
             Effect.runFork(this.flush());
+          } else if (hasMore && !this.#timer && this.#enabled && !this.#closed && !this.#closing) {
+            this.#timer = setTimeout(() => Effect.runFork(this.flush()), this.#nextPaceDelay());
+            unrefTimer(this.#timer);
+          } else if (this.#unwritten.length > 0 && !this.#timer && this.#enabled && !this.#closed && !this.#closing) {
+            Effect.runFork(this.flush());
+          }
         }),
       ),
     );
@@ -249,16 +408,21 @@ export class ReportQueue {
     this.#closing = true;
     if (!this.#configured) {
       this.#unwritten = [];
+      this.#loadedUnwrittenIds.clear();
+      this.#dirty = false;
       this.#closed = true;
       return Effect.void;
     }
     this.#request?.abort();
     clearTimeout(this.#timer);
+    this.#timer = undefined;
+    clearTimeout(this.#persistTimer);
+    this.#persistTimer = undefined;
     return this.#locked(
       Effect.gen({ self: this }, function* () {
         yield* this.#load();
         this.#prune();
-        yield* this.#persist();
+        yield* this.#persistIfDirty();
       }),
     ).pipe(
       Effect.catch(() => Effect.void),

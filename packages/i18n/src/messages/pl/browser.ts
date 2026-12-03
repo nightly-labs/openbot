@@ -103,7 +103,7 @@ export const messages = {
   "browser.secret.failed": "Nie udało się wykonać żądania. Sprawdź połączenie i spróbuj ponownie.",
   "browser.secret.ended": "To żądanie logowania zostało zakończone. Poproś agenta o ponowną próbę.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot nie użył Twoich zapisanych danych logowania, ponieważ agent uruchomił skrypt na tej stronie. Aby ich użyć, poproś agenta o ponowne załadowanie strony i ponowną próbę.",
+    "OpenBot nie użył Twoich zapisanych danych logowania, ponieważ agent uruchomił skrypt w tej witrynie. Aby ich użyć, zamknij inne karty tej witryny, a potem poproś agenta o ponowne załadowanie strony i ponowną próbę.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot nie użył Twoich zapisanych danych logowania, ponieważ agent wybrał niewłaściwe pole na stronie.",
   "browser.secret.vaultSkip.loginChoice":
@@ -179,15 +179,14 @@ export const messages = {
   "browser.signIn.description":
     "Niektóre witryny odrzucają logowanie z serwera. Zaloguj się na tym komputerze, a OpenBot wyśle logowanie do {site} na {server}. Wszyscy agenci i członkowie na {server} mogą go potem używać w przeglądarce.",
   "browser.signIn.windowOpen":
-    "Zaloguj się w oknie, które się otworzyło. OpenBot wyśle logowanie, gdy będzie gotowe. Jeśli okno pozostanie otwarte, wybierz Gotowe.",
+    "Zaloguj się w oknie, które się otworzyło, i wykonaj wszystkie kroki, na przykład kod weryfikacyjny. Potem wybierz Gotowe.",
   "browser.signIn.windowClosed":
     "Okno logowania jest zamknięte. Wybierz Gotowe, aby wysłać logowanie, albo otwórz okno ponownie.",
   "browser.signIn.reopen": "Otwórz okno logowania",
   "browser.signIn.sending": "Wysyłanie na {server}…",
-  "browser.signIn.sent": "Zalogowano do {site} na {server}",
+  "browser.signIn.sent": "Wysłano logowanie do {site} na {server}",
   "browser.signIn.notFound":
     "OpenBot nie znalazł logowania do {site}. Zaloguj się w oknie, a następnie wybierz Gotowe.",
-  "browser.signIn.stillSignedOut": "{server} nadal pokazuje stronę logowania do {site}. Dokończ logowanie w oknie.",
   "browser.signIn.failed": "OpenBot nie mógł wysłać logowania.",
   "browser.httpSignIn.title": "Zaloguj się do {site}",
   "browser.httpSignIn.description": "Ta strona prosi o własną nazwę użytkownika i hasło.",
@@ -288,4 +287,25 @@ export const messages = {
   "browser.location.allowAlways": "Zawsze zezwalaj",
   "browser.location.unavailable": "Nie można pobrać lokalizacji tego urządzenia.",
   "browser.location.answerFailed": "Nie można odpowiedzieć na prośbę o lokalizację.",
+  "browser.elementNotes.pick": "Komentuj elementy",
+  "browser.elementNotes.list": "Notatki do elementów strony",
+  "browser.elementNotes.open": "Notatka {number}: {text}",
+  "browser.elementNotes.remove": "Usuń notatkę {number}",
+  "browser.elementNotes.removeTitle": "Usuń notatkę",
+  "browser.elementNotes.error": "Nie udało się zmienić notatek na tej stronie.",
+  "browser.elementNotes.placeholder": "Co powinno się tu zmienić?",
+  "browser.elementNotes.add": "Dodaj notatkę",
+  "browser.elementNotes.save": "Zapisz",
+  "browser.elementNotes.close": "Zamknij",
+  "browser.elementNotes.parent": "Wybierz element nadrzędny",
+  "browser.elementNotes.openNote": "Otwórz notatkę",
+  "browser.elementNotes.message.heading": "Notatki do elementów strony w karcie przeglądarki {tabId}:",
+  "browser.elementNotes.message.element": "Element",
+  "browser.elementNotes.message.page": "Strona",
+  "browser.elementNotes.message.selector": "Selektor",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Tekst",
+  "browser.elementNotes.message.source": "Źródło",
+  "browser.elementNotes.message.hint":
+    "Aby wykonać akcję na elemencie, wywołaj openbot_browser na tej karcie z celem css: i selektorem z notatki.",
 } as const satisfies PartialTranslation<typeof source>;

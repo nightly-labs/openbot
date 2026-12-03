@@ -463,7 +463,8 @@ Main has an OOM score adjustment of 0 in the container, and each process that it
 So when the container is out of memory, the kernel is more likely to stop a provider CLI, an MCP
 server or an agent tool than OpenBot. Agent processes also run at nice 10, and at the `critical` level
 main stops leftover agent processes, such as the workers of a build whose parent was stopped. See
-[agent processes](hosted-servers.md#memory).
+[agent processes](hosted-servers.md#memory). The container does not split its cgroup: agent processes
+share the CPU, disk and memory of the container with main.
 
 ## Environment
 
@@ -512,6 +513,12 @@ architecture from the AppImage of that release, after it checks the AppImage aga
 checksums. `docker/Dockerfile` unpacks the AppImage to `/opt/OpenBot/app` and installs the packages
 of a self-hosted server from that release. The workflow starts and stops each image once, and pushes
 the images to GHCR only after the GitHub Release is published.
+
+The package step installs the current Ubuntu security updates, because the Ubuntu base image can be
+older than a fix: in November 2026 the newest `ubuntu:24.04` image still had libc6 2.39-0ubuntu8.9,
+and the glibc fixes of USN-9065-1 were only in the Ubuntu archive. Dependabot opens a pull request
+each week when a new `ubuntu:24.04` digest is available. It does not change the tag: the package
+lists are for Ubuntu 24.04.
 
 `tini` is process 1. It starts `resources/hosting/openbot-container` from the release, which checks
 that it can make a user namespace, starts D-Bus, two virtual displays and the keyring, and then

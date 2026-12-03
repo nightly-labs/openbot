@@ -7,6 +7,9 @@ request and the reply are encrypted end to end between the watch and the host. S
 account service see only metadata. The iPhone link (WatchConnectivity) stays as the fallback and for
 pairing.
 
+The Wear OS app (`apps/mobile/wear`) uses the same direct link, the same commands and the same
+snapshot. Its phone link is the Wearable Data Layer of the Android app. See [Wear OS](#wear-os).
+
 Decided by the developer on 2026-11-25:
 
 - The watch has its own watch session, a child of the phone's account session.
@@ -44,6 +47,9 @@ Decided by the developer on 2026-11-25:
   `ts` must be within `WATCH_RELAY_CLOCK_SKEW_MS`. The user must have an active membership on the
   host. Reply `{ ticket, expiresAt, signalUrl }`. The ticket is an ES256 JWT with
   `aud: "openbot-watch"` and the claims of `WatchTicketClaims`, TTL `WATCH_TICKET_TTL_SECONDS`.
+  `signalUrl` is always the Signal entry (`REMOTE_SIGNAL_URL`) and the ticket has no `signal` claim,
+  because the host's ingress socket always connects to the entry. The host's WebRTC Signal home
+  (`remote_hosts.signal_home`) can be another Signal, which has no ingress socket of that host.
 - The watch session ends with its phone session: a sign-out on the phone, or a revoke of the phone in
   the connected devices, revokes it too.
 
@@ -87,7 +93,7 @@ JSON body `WatchRelayHttpRequest { v: 1, ts, sealed, proof }`, at most `WATCH_RE
   are only for ticket, proof, size and format errors.
 - `refresh` returns a `WatchSnapshot` for this host only, in the same shape and order rules as the
   phone builds (`apps/mobile/src/features/watch/model/watch-snapshot.ts`), localized for
-  `refresh.language`. `servers` has one entry, this host, with `watchKey`.
+  `refresh.language`. `servers` has one entry, this host, with `watchKey`, `color` and `shape`.
 - Agents come in the stored sidebar order: pinned agents first, then each folder in layout order, each agent
   with `folder` (the folder path, such as `Parent / Child`). The order does not change with unread state
   or recent activity. The watch shows Pinned, Unread and Needs you sections, then one section per folder.
@@ -106,6 +112,75 @@ JSON body `WatchRelayHttpRequest { v: 1, ts, sealed, proof }`, at most `WATCH_RE
 - `avatars` returns the agent pictures that the host's snapshot names. `open` is not supported on
   the direct link (the watch uses the phone for it).
 
+## Widget push
+
+The watch widgets update late while the watch app is closed. On watchOS 26 and later, WidgetKit
+reloads a widget when it gets a widget push. A widget push has no data.
+
+- The watch sends `widgetPush { token, environment }` on the direct link to each host: at app launch,
+  when the token changes, and when the last registration on that host is more than 15 minutes old.
+  A host that restarts forgets its tokens, so this renewal limits the time with no pushes. The token
+  is lowercase hex, 8 to 256 bytes (`WATCH_WIDGET_PUSH_TOKEN_PATTERN`); `environment` is
+  `production` or `development` (a simulator build uses `development`). Only a success counts as a
+  registration. A `400` from an older host, which refuses the command as invalid, also counts, so the
+  watch asks that host again only after the renewal time. After another failure, such as an offline host or a timeout, the watch asks that host again after 60 seconds. The watch app registers in its own task, so a slow host does not stop its refresh. The iPhone link answers `failed`.
+- After a widget push, the widget fetches the new state over the direct link when its saved data is
+  more than 5 seconds old, and saves it without a reload. The 5 seconds skip a fetch just after the
+  watch app saved data and reloaded the widget itself.
+- `WatchWidgetPushService` (`src/main/watch-widget-push.ts`) keeps the tokens in memory only, for
+  each member, at most 5 APNs tokens for each member. It forgets a token 12 hours after the last registration,
+  when the account service answers `410`, when the member is removed or disabled (checked before each
+  push and at each expiry), and when the host stops.
+- Triggers: on agent events, at most once each 2 seconds, the host reads for each member with a token
+  the agents that the member can see: state, wait request IDs, newest reply ID, `updatedAt`, and the
+  unread count. It pushes when the agent list, a state, a wait, a reply or `updatedAt` changes, or an
+  unread count goes up.
+- Limits for each token: an agent that starts to wait is sent at once when the last push was 10
+  seconds or more before, else at the end of those 10 seconds. Any other change goes out at most once
+  each 60 seconds, as one trailing push. Apple budgets widget pushes.
+- The host sends `POST /v2/remote/hosts/:hostId/widget-push` with `{ machineToken, token,
+  environment }`. The Worker checks the credential and the per-host APNs rate limit (key
+  `widget:host:<hostId>`), and posts `{"aps":{"content-changed":true}}` to APNs with
+  `apns-push-type: widgets`, `apns-topic: <watch app bundle ID>.push-type.widgets` (`watchWidgetPushTopic`
+  in `apps/auth-api/src/server/live-activity-relay.ts`; the watch app is `<APNS_TOPIC>.watchkitapp`),
+  `apns-priority: 5` and a 1-hour expiration. It stores and logs nothing. Answers: `204` sent, `410`
+  token gone, `400` refused by Apple or invalid, `429` rate limited, `503` not available.
+- On the push, watchOS reloads the widget, and the widget gets the new state over the direct link.
+
+## Wear OS push
+
+The Wear OS app uses the same direct link and the same push service as the Apple Watch. It gets a
+Firebase Cloud Messaging (FCM) data message instead of an APNs widget push. The message has no agent
+data.
+
+- The watch sends `wearPush { token }` on the direct link to each host, with the same times as
+  `widgetPush`: at app launch, when the token changes, and when the last registration on that host is
+  more than 15 minutes old. The token must match `ANDROID_PUSH_TOKEN_PATTERN`
+  (`packages/contracts/src/team-protocol/push-notifications-android-v1.ts`). Only a success counts as
+  a registration. A host that does not know `wearPush` cannot decode the request, so it answers status
+  `400` with no sealed body, and Signal gives that status to the watch. The watch counts this `400` as
+  a registration and asks that host again only after the renewal time, as the Apple Watch does for
+  `widgetPush`. The phone link answers `failed`.
+- `WatchWidgetPushService` keeps FCM tokens next to the APNs tokens of the member, in memory only. The
+  limit is 5 tokens of each kind for each member, not 5 in total: the two kinds renew on their own,
+  so a new token of one kind does not remove a token of the other kind, and the APNs limit stays as
+  before. The other rules are the same as for APNs: the same triggers, the same limits for each token
+  (a wait at most each 10 seconds, other changes at most once each 60 seconds as one trailing push),
+  and the token is forgotten 12 hours after the last registration, on `410`, when the member is
+  removed or disabled, and when the host stops.
+- The host sends `POST /v2/remote/hosts/:hostId/wear-push` with `{ machineToken, token, urgent }`.
+  `urgent` is `true` when the push is for an agent that starts to wait.
+- The Worker checks the credential and the per-host rate limit in `LIVE_ACTIVITY_RATE_LIMITER` (key
+  `wear:host:<hostId>`, the same limits as the widget push), and sends this FCM message with the
+  sender of the Android notifications (`FcmRelaySender.sendWearPush` in
+  `apps/auth-api/src/server/android-notification-relay.ts`):
+  `{ message: { token, data: { openbot: "watch-refresh" }, android: { priority, ttl: "3600s",
+  collapse_key: "openbot-watch-refresh" } } }`, where `priority` is `HIGH` when `urgent` is true, else
+  `NORMAL`. It stores and logs nothing. Answers: `204` sent, `410` token gone (FCM `404`,
+  `UNREGISTERED` or `SENDER_ID_MISMATCH`), `400` refused by Firebase or invalid, `429` rate limited,
+  `503` not available.
+- On the message, the watch gets the new state over the direct link.
+
 ## Phone
 
 - The watch sends `pair { publicKey }` on the iPhone link when it has no credentials, or when its
@@ -117,6 +192,20 @@ JSON body `WatchRelayHttpRequest { v: 1, ts, sealed, proof }`, at most `WATCH_RE
   the agents and channels that the user hid on this phone (`hiddenAgents`, `hiddenChannels`, at most
   `WATCH_HIDDEN_LIMIT` each). These lists live only on the phone, so the watch removes those chats from
   the host's reply when it merges.
+- Each `WatchServer` carries the server logo: `color` (the appearance color, or the automatic color of
+  `serverPlushHex`) and `shape` (a `ServerAppearanceShape`, `squircle` by default). Both are optional.
+  The phone also sends `picture`: the name of a PNG of the server logo as the phone shows it (the
+  plush, or the uploaded logo in a rounded square), at most 192 px and 40 000 base64 characters. The
+  phone keeps these files in `watch-server-pictures` in the App Group, and the watch loads them with
+  `avatars` from the phone only; a host does not send `picture`. The watch shows the picture on the
+  home background and in the server rows, and the flat `shape` in `color` while it has no picture. It
+  uses the color for the home background, the server rows and the tones of the home text, dots and
+  unread badges (`ServerPalette`). When the picture has a
+  clear main color, the watch uses that color instead. The agent list shows the same background as the
+  home screen, moved by one page, so the logo continues across the two pages. The Settings page, left of the
+  home screen, has a switch for these colors (`openbot.watch.theme` in the watch's user defaults). When it
+  is off, the home screen and the list are black with no logo, and the Servers list does not change. When a host reply has no
+  logo, the watch keeps the one from the phone; with neither, it uses `accent`.
 - Each `WatchAgent` in the phone's snapshot can carry `faces` (`waiting`, `working`): the names of the
   agent's picture with that face. The phone draws them; the host does not send faces, so the watch keeps
   the faces that the phone sent.
@@ -138,6 +227,51 @@ JSON body `WatchRelayHttpRequest { v: 1, ts, sealed, proof }`, at most `WATCH_RE
 - While the app is open, the watch refreshes every 5 seconds when it has direct credentials, else every 15 seconds.
 - Background refresh (`WKApplicationRefreshBackgroundTask`) refreshes directly and updates the
   complication.
+
+## Wear OS
+
+Decided by the developer on 2026-11-30: the Wear OS app has the same functions as the Apple Watch
+app, and it works when the phone app is closed.
+
+- Build: the Gradle module `:wear` (`apps/mobile/wear`). `plugins/with-wear-app.js` adds it to the
+  generated `android/settings.gradle`. The package name is `run.openbot.mobile`, the same as the phone
+  app, and the release build uses the signing of the phone app, because the Data Layer connects only
+  apps with the same package and signature. The version code is `100_000_000` plus the version code
+  of the phone app ([versionCode ranges](../../apps/mobile/README.md#github-actions-google-play-release)). The EAS profile `wear-production` builds the AAB, and the Fastlane lane `wear`
+  uploads it to `wear:qa` (internal) or `wear:alpha`. `com.google.android.wearable.standalone` is
+  `false`, because the watch pairs only through the Android app.
+- Phone side: the Android part of the native module `OpenBotWatch`
+  (`apps/mobile/modules/watch/android`) has the same JavaScript API as the iOS part.
+  - Capabilities: the phone app declares `openbot_phone_app`, the watch app `openbot_wear_app`.
+  - Command: the watch calls `MessageClient.sendRequest(node, "/openbot/watch/command", command)`.
+    The reply is the UTF-8 JSON of a `WatchResult`. The phone refuses a command of more than 8000
+    bytes, answers `asleep` when JavaScript does not take the command in 6 seconds, and `timeout`
+    after 24 seconds. Credentials travel only in the reply to `pair`.
+  - Snapshot: the phone writes the DataItem `/openbot/watch/snapshot` with the Asset `payload` (the
+    snapshot JSON) and the long `ts`, as an urgent item, only while a watch has the app.
+  - The phone keeps the watch pictures in `Paths.document/watch` on Android. Sign-out deletes them.
+  - On Android, the phone sends the text of `mobile.watch.android.*` under the key names that the
+    watch reads, so the watch says "phone" and not "iPhone". A host sends the Apple text, so the
+    Wear app keeps the phone values of these keys (`TextKey.PHONE_KEYS`) when it merges.
+- Watch storage: the signing key is an Android Keystore P-256 key (StrongBox when available). The
+  credentials are encrypted with a Keystore AES-GCM key. The snapshot, the pictures and the Tile data
+  are in the app storage. `android:allowBackup` is `false`. Sign-out deletes all of it.
+- Fresh data: the FCM push of [Wear OS push](#wear-os-push) starts a direct refresh, which updates the
+  Tile and the complication. A WorkManager job refreshes every 15 minutes and renews the push
+  registration. The Tile also has a freshness interval of 15 minutes, and the complication an update
+  period of 900 seconds.
+- Tile actions: when the shown agent waits for an approval, the Tile shows Deny. It shows Allow only
+  when the wait has `whole: true` and the full title, body and path fit on the Tile
+  (`TileApprovalFit`: at most 40, 80 and 40 characters, no control or format characters, and the
+  measured lines fit the screen size and the font scale). If not, it shows Review, which opens the
+  agent page. Allow becomes active 1 second after the Tile first shows the request. Before the watch
+  sends a decision, it checks again that the request is the current wait of the agent with the same
+  text. It sends each request one time only.
+- Server choice: the Tile follows the server chosen in the app. Its server chip changes the Tile
+  server only, until the app choice changes. Each complication has its own server choice in its
+  settings screen. The default follows the app. Sign-out deletes these choices.
+- `scripts/wear-crypto-interop-e2e.ts` (`bun run test:wear-crypto-interop`) checks that the Kotlin
+  crypto and the host give the same bytes.
 
 ## Exact algorithms
 

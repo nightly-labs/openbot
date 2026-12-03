@@ -1,5 +1,151 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. El ajuste «Agentes en este servidor», la cartera cripto NEAR, los agentes que continúan por sí solos y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión.",
+      "Inicia sesión de nuevo, una sola vez, en los sitios web que usas en el navegador integrado. Desde ahora, estos inicios de sesión se mantienen tras reiniciar OpenBot o instalar una actualización."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Usa un panel de Terminal en el panel lateral de un agente local. Es una terminal completa que se inicia en la carpeta del agente. La shell sigue en marcha al cerrar el panel. Termina cuando eliminas el agente o cierras OpenBot.",
+          "Arrastra una pestaña del panel lateral para cambiar su orden, moverla a otro grupo o dividir un grupo. Una zona discontinua muestra dónde irá la pestaña. El panel lateral tiene como máximo 3 grupos.",
+          "Define cuántos agentes puede tener un servidor. Los propietarios y administradores eligen de 1 a 500 en Ajustes del servidor › Predeterminados de agentes › Agentes en este servidor. El valor predeterminado sigue siendo 100. Mientras un servidor tenga más de 100 agentes, las apps de OpenBot de una versión anterior no pueden conectarse a él hasta que se actualicen.",
+          "Dicta en el cuadro de mensaje de la app web. El servidor escribe el texto con su propio modelo de reconocimiento de voz, que detecta el idioma que hablas. El servidor debe tener la versión 0.78.0 o posterior.",
+          "Configura la cartera cripto NEAR de un servidor al que te has unido. Los propietarios y administradores lo hacen en Ajustes del servidor › Vault › Cripto, en la app de escritorio o en el cliente web. La firma con llave de acceso se abre en el navegador de tu equipo. Las tarjetas de pago del chat de ese servidor también funcionan.",
+          "Cambia el plan de un servidor alojado en Facturación. Elige «Cambiar plan» en el menú del servidor. Una mejora empieza ahora y solo pagas los días que quedan del periodo. Un plan más pequeño empieza en la renovación. Tras una mejora, el servidor pasa a una máquina del nuevo plan cuando nadie lo usa, o cuando eliges «Mover ahora»."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "«Cargar contenido remoto en los chats» vuelve a estar activado por defecto. Las páginas de los agentes se ejecutan de inmediato, y las imágenes, los iconos de sitios y los diagramas de los chats se cargan sin hacer clic, como antes de 0.81.0. Si desactivaste el ajuste, sigue desactivado. Los propietarios y administradores pueden desactivarlo en Ajustes del servidor › General › Privacidad.",
+          "Un agente silenciado no muestra ningún recuento de no leídos. Sus respuestas sin leer no suman a los contadores de las carpetas, a la pestaña Sin leer, al filtro No leídos ni al dock de agentes. Una pregunta o una aprobación sigue mostrándose. Quita el silencio al agente para volver a ver su recuento.",
+          "Un servidor al que te has unido, y que abriste antes, muestra sus agentes y chats al instante cuando cambias a él. OpenBot carga los datos nuevos en segundo plano y no muestra ninguna pantalla de carga.",
+          "Un grupo de cuentas ya no mueve agentes entre cuentas de Gemini. Google puede suspender las cuentas que una herramienta cambia de forma automática. Cada agente de Gemini se queda en la cuenta que eliges para él."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente que termina su turno sin respuesta ahora continúa por sí solo cuando el trabajo no está terminado. Antes, la solicitud se detenía con un aviso y tenías que volver a pedirla.",
+          "Un agente con pasos abiertos en su plan sigue trabajando mientras le queden pasos. Antes, se detenía tras un turno que no marcaba ningún paso como hecho, y tenías que enviar un mensaje o hacer clic en «Seguir trabajando».",
+          "Un agente cuyo hilo espera tu respuesta o tu aprobación ahora aparece en «Te necesita» en la barra lateral. Haz clic en el agente para abrir ese hilo. Antes, solo aparecían allí las preguntas del chat principal, y tenías que buscar la pregunta en la página Hilos.",
+          "Un chat ya no salta hacia atrás a un mensaje antiguo cuando llega un mensaje nuevo. Antes, esto ocurría después de abrir un mensaje antiguo desde un mensaje fijado, un resultado de búsqueda, un enlace de respuesta o una notificación, cuando el chat no podía mostrarlo. Ahora el chat va a ese lugar una vez y luego se queda donde estás.",
+          "En Windows, OpenBot ya no se cierra tras varios reinicios del controlador de la GPU. Los agentes y las rutinas siguen funcionando. Si la GPU sigue fallando, OpenBot se reinicia una vez cuando los agentes están inactivos y dibuja con la CPU hasta el siguiente inicio.",
+          "En macOS, OpenBot ya no te devuelve a su espacio cuando deslizas o cambias a otro espacio. Antes, la Dynamic Island o el dock de agentes hacían que macOS volviera a la ventana de OpenBot un momento después, también desde pantalla completa.",
+          "OpenBot ya no se congela durante segundos tras arrancar cuando tienes chats largos. La limpieza en segundo plano de los eventos antiguos de chat ahora trabaja en pasos cortos y empieza 1 minuto después de abrir la app. Un servidor debe tener esta versión para recibir la corrección."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.3",
+    "date": "2026-11-30",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. El botón «Seguir trabajando», el trabajo más largo de los agentes y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Aparece un botón «Seguir trabajando» en la línea que indica que un agente se detuvo antes del final de una solicitud. Le indica al agente que continúe desde donde se detuvo."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes siguen trabajando en solicitudes largas mientras cada turno avance. Un agente se detiene cuando 3 turnos seguidos no avanzan, o después de 30 continuaciones automáticas.",
+          "Los agentes eligen por sí mismos los detalles pequeños, como un nombre o un formato de archivo, y te dicen lo que eligieron. Solo te preguntan cuando tu respuesta cambia el resultado.",
+          "La lista de servidores, tu perfil y tus créditos se actualizan en tus otros dispositivos en aproximadamente 1 segundo."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente de Claude Code se recupera cuando Claude Code no encuentra la sesión guardada de un chat. Antes, cada mensaje fallaba con «No conversation found with session ID».",
+          "En un servidor al que te has unido, un chat de agente ya no deja de actualizarse después de algunos mensajes.",
+          "En Windows, OpenBot se congela menos cuando los programas de agentes se inician, se detienen o se comprueban, y en los primeros minutos después de una actualización.",
+          "Cuando Google bloquea los modelos Gemini de tu plan hasta una hora de restablecimiento, un agente de Antigravity espera hasta esa hora o cambia a su modelo de respaldo.",
+          "Un servidor alojado se reinicia automáticamente una vez cuando sus agentes no se iniciaron 15 minutos después de que arrancó el servidor.",
+          "La búsqueda de chats es más rápida, y las respuestas de los chats se transmiten más rápido."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.2",
+    "date": "2026-11-29",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. El límite de cuentas más alto, los cambios en el acceso a MCP y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "La extensión de Chrome tiene un interruptor «Compartir pestañas del navegador» en su configuración. Compartir pestañas sigue activado hasta que desactivas el interruptor."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Un proveedor ahora puede tener hasta 100 cuentas. Antes, el límite era 20.",
+          "Tus conexiones a los servidores siguen abiertas mientras un servidor de Signal de OpenBot se reinicia o se detiene por mantenimiento.",
+          "En un servidor al que te has unido, un servidor MCP que añade un miembro solo se ejecuta en los agentes que ese miembro puede gestionar. Los miembros ya no ven los valores secretos de los servidores MCP que no pueden gestionar."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agente de Codex ahora responde a un mensaje que envías mientras trabaja. Antes, el mensaje podía quedarse sin respuesta.",
+          "Un agente puede hacer clic, escribir y desplazarse en una pestaña compartida de Chrome que no está delante. Antes, cada acción se detenía después de 20 segundos.",
+          "Al cambiar de servidor, el espacio de trabajo del otro servidor aparece en cuanto está listo.",
+          "Los menús, las ventanas emergentes y los tooltips vuelven a ser sólidos en un equipo que dibuja con la CPU, como una máquina virtual.",
+          "En un chat largo, cada respuesta aparece debajo del mensaje al que responde."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.81.0",
+    "date": "2026-11-27",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. La opción de contenido remoto, los chats y canales más rápidos, los videos en el lienzo y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pon videos y archivos de audio en un lienzo. Suéltalos, pégalos o súbelos, como con las imágenes. Un paso de recurso reproduce el clip y puede enviarlo a un agente o a un paso de video.",
+          "Nueva opción de servidor, «Cargar contenido remoto en los chats», en Ajustes del servidor › General › Privacidad. Mientras está desactivada, que es lo predeterminado, los chats no cargan nada de otros sitios web hasta que haces clic.",
+          "Pega imágenes en el chat de la extensión de Chrome: en los chats de agentes, en los hilos y en los canales."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "En un servidor al que te has unido, la app de escritorio y el cliente web mantienen al día los agentes, canales, rutinas, flujos de trabajo y los mensajes más recientes por sí solos. El servidor envía solo lo que cambió.",
+          "En un servidor al que te has unido, las reacciones, las marcas de lectura, los interruptores de rutinas, los comandos de canal y los cambios en los mensajes en cola se muestran al instante. Los chats y los canales se abren antes.",
+          "Un servidor con muchos agentes o un historial de mensajes largo usa mucha menos CPU. Con 70.000 mensajes, enviar un mensaje y abrir una conversación son de 5 a 30 veces más rápidos.",
+          "La mayoría de los precios de créditos de OpenBot para imágenes y videos son más bajos, hasta un 80 %.",
+          "Los menús, selectores, tooltips y las tarjetas de uso y créditos ahora son de cristal esmerilado. Cuando desactivas los efectos de desenfoque, son sólidos."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un servidor MCP que añades en la dirección de otro servidor MCP ahora inicia sesión en su propia cuenta. Antes, ambos servidores usaban un mismo inicio de sesión.",
+          "Cuando el responsable del canal no puede enrutar un mensaje, el canal ahora indica por qué y qué hacer a continuación.",
+          "Las imágenes de un chat en un servidor al que te has unido tienen su tamaño correcto antes de cargar, así el chat no se mueve.",
+          "En Windows, la app ya no se detiene durante unos segundos cada 5 minutos aproximadamente mientras lee el uso del plan de Claude.",
+          "Cuando la comprobación de seguridad del modelo rechaza una imagen o un video de créditos de OpenBot, el flujo de trabajo y el agente indican ahora el motivo. No se usan créditos."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.80.0",
     "date": "2026-11-26",
     "notices": [

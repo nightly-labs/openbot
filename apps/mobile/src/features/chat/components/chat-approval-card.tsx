@@ -93,7 +93,9 @@ export function ChatApprovalCard({
     loadWhole().then(
       () => setWholeFailed(true),
       (error: unknown) => {
-        if (wholeReadFailed(error)) setWholeFailed(true);
+        if (error instanceof InactiveRequestError)
+          showWarningAlert("turn", t("mobile.chat.approval.inactiveTitle"), error.message);
+        else setWholeFailed(true);
       },
     );
   }
@@ -239,7 +241,7 @@ export function ChatApprovalCard({
         ) : (
           <View className="gap-1">
             <View className="flex-row items-center gap-2">
-              <ShieldAlert color={String(warningText)} size={16} strokeWidth={2.2} />
+              <ShieldAlert color={String(warningText)} size={16} />
               <Typography.Paragraph weight="semibold" className="min-w-0 flex-1" accessibilityRole="header">
                 {approvalTitle(approval, t)}
               </Typography.Paragraph>

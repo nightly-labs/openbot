@@ -497,7 +497,11 @@ The dialog shows the notes in the app language. Each translated language has
 you add a release to the English file, add its translation to each of these files: the same version
 and date, the same notices, groups and item order, and one item for each English item. Write the
 first sentence of each item as its headline, as in English; Chinese and Japanese end it with `。`.
+Thai has no full stop: put a line break (`\n`) between the headline and the rest of the item, and
+no line break in an item whose English text is one sentence.
 Use the tone, the terms, and the screen names of the app catalogs in [i18n.md](i18n.md#terms).
+Do not translate `zh-Hant.json`: `bun run i18n:check --fix` makes it from `zh.json`
+([Traditional Chinese](i18n.md#traditional-chinese)).
 An agent gives these translations to small-model subagents, as the
 [release-upgrade-safety skill](../.agents/skills/release-upgrade-safety/SKILL.md#subagents-and-models) says.
 `bun scripts/whats-new-translations.ts <version>` checks the files; `release:preflight` and the
@@ -673,7 +677,7 @@ It logs in to Azure, then signs a throwaway executable once immediately and once
 the delay between login and signing in a release build. It uploads and publishes nothing. Run it once
 after a change to the Azure setup or to `electron-builder.windows-signing.yml`, before the next tag.
 
-Installed OpenBot builds check for updates shortly after launch and every four minutes. A new version
+Installed OpenBot builds check for updates shortly after launch and roughly every hour (60 minutes ±25%). A new version
 goes to a part of the installs first (see [Staged rollout](#staged-rollout)). New versions
 download automatically while **Automatically download updates** is on, which is the default and is
 persisted per user in `openbot-update-preference-v1.json`; with the setting off, a download starts
@@ -778,7 +782,7 @@ such as the SHA-512 or the size of a file.
 that each other value is the same. It uploads only these four `.yml` files, downloads them again and
 compares them. It never uploads, replaces or deletes a binary. It refuses a draft, and only a run
 from `main` uploads. At 100 it removes the field, so the manifests are the same as before the stage.
-Installs read the new percentage at their next check, which is at most four minutes later.
+Installs read the new percentage at their next check, which is at most 75 minutes later.
 
 ### Pause a release
 
@@ -920,16 +924,41 @@ MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 ```
 
 It prints a table per platform and for servers, and writes `.openbot-build/release-health/report.json`.
-The metrics are finished starts, crashes, startup crashes, quit hangs, and update arrivals: the share
-of the computers that started an update install and then started a version other than the one that
-installed it, before the end of the window. An install of an older release that a computer downloaded
+The metrics are finished starts (only starts with a known start kind: the first start after a fresh install has the kind `unknown`, mostly stops at sign-in, and a new Latest release gets all new installs at once), the share of the computers with a crash, with a startup crash and
+with a quit hang, and update arrivals: the share of the computers that started an update install and
+then started a version other than the one that installed it, before the end of the window. The crash
+and hang metrics count each computer once, so one computer that crashes again and again does not stop
+a rollout. They skip an unclean exit when the next start has a different version: on Windows the
+installer stops a running OpenBot that did not start the install, and that is not a crash of the
+release. The table also shows crashes, startup crashes and quit hangs per 100 starts, for
+information only. An install of an older release that a computer downloaded
 earlier counts for the window in which it started. The thresholds are in the script header.
+
+The check removes three causes of false alarms:
+
+- New installs. Only computers that were seen in the 60 days before the window can fail the check.
+  The number and the mix of new installs change with each release (0.82.0 turned analytics on by
+  default outside Europe, so many more new installs became visible), and a new install that closes
+  OpenBot during onboarding sends an unclean exit but no start. New installs have their own crash
+  row, which shows only "?". Finished starts count computers that are not new, and weight the new
+  release by the start kinds (`cold`, `warm`, `updated`) of the previous one.
+- Rollout speed. Each computer counts for the same hours after its first start of the release: half
+  the window, from 1 to 12 hours. Only computers that started early enough for all of these hours
+  count ("computers measured"). A rollout that reaches most computers early would otherwise give
+  them more time to crash. OpenBot reports a crash at its next start, so a crash counts when that
+  report comes in these hours. The rule is the same for both releases.
+- Calendar events. The previous release is scaled by how much the same share changed for the
+  computers that ran neither of the two releases in the same hours ("other versions", measured from
+  their first start in the window). A problem that hits all versions at once, such as the Windows
+  crash dumps of 25 November, then does not count. A row marked `*` is not scaled, because fewer
+  than 200 other computers were measured.
 
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a
   patch version if the release is bad.
 - Exit code 3: not enough data yet. Run it again later. The previous release gets the same number of
-  hours, so a check soon after the release is fair, but it needs 200 starts in each group.
+  hours, so a check soon after the release is fair, but it needs 200 starts in each group, and 200
+  computers that are not new and started the release early enough for the crash and hang shares.
 
 `.github/workflows/release-health.yml` runs the check for the newest release every two hours in its
 first 72 hours. When a metric is worse, or the check fails, it posts to the private release regression

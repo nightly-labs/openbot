@@ -1372,6 +1372,59 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "openpanel",
+    name: "OpenPanel",
+    tagline: "Open-source web and product analytics",
+    description:
+      "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+    category: "data-analytics",
+    creatorName: "OpenPanel",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-overview",
+        text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+      },
+      { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+      { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+    ],
+    websiteUrl: "https://openpanel.dev",
+    privacyPolicyUrl: "https://openpanel.dev/privacy",
+    termsUrl: "https://openpanel.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-openpanel-mcp",
+        name: "OpenPanel",
+        description:
+          "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+        server: {
+          name: "openpanel",
+          transport: "http",
+          url: "https://api.openpanel.dev/mcp",
+          auth: [
+            {
+              id: "openpanel-key",
+              kind: "key",
+              label: "MCP token",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+                },
+              ],
+              docsUrl: "https://openpanel.dev/docs/mcp",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "airtable",
     name: "Airtable",
     tagline: "Bases and records",
@@ -1690,6 +1743,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "bulkpublish",
+    name: "BulkPublish",
+    tagline: "Social media scheduling",
+    description:
+      "BulkPublish lets agents list your connected social media channels, upload images and video, and draft, schedule or publish posts on 15 networks, such as Instagram, TikTok, YouTube, LinkedIn, X and Pinterest. Agents can also read post analytics, and read and answer comments, direct messages and reviews in the Inbox. Sign in to your BulkPublish account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "BulkPublish",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to BulkPublish?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    websiteUrl: "https://www.bulkpublish.com",
+    privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
+    termsUrl: "https://www.bulkpublish.com/terms/",
+    featured: false,
+    apps: [
+      {
+        id: "app-bulkpublish-mcp",
+        name: "BulkPublish",
+        description:
+          "Channels, posts, media, analytics and the Inbox, over BulkPublish's MCP server with browser sign-in.",
+        server: {
+          name: "bulkpublish",
+          transport: "http",
+          url: "https://mcp.bulkpublish.com/mcp",
+          auth: [{ id: "bulkpublish-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "composio",
     name: "Composio",
     tagline: "Gmail, Slack, GitHub and 1,000+ more apps",
@@ -1697,7 +1783,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       "Composio connects your agents to Gmail, Slack, GitHub and more than 1,000 other apps through one MCP server. Sign in with your Composio account. When an agent needs an app, it asks you to connect that app.",
     category: "automation",
     creatorName: "Composio",
-    version: "1.2.0",
+    version: "1.2.1",
     prompts: [
       { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
       { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -1730,7 +1816,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
                   label: "API key",
                   header: "x-consumer-api-key",
                   placeholder: "ck_…",
-                  hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                  hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
                 },
               ],
             },

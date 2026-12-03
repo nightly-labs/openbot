@@ -29,6 +29,7 @@ export const messages = {
   "usage.sessions": { one: "{sessions} oturum", other: "{sessions} oturum" },
   "usage.costEstimate": "API tahmini · USD",
   "usage.knownTokens": "Bilinen token'lar (önbellek okumaları hariç)",
+  "usage.missingUsage": "{providers} ile yapılan bazı turların token verisi yok. Bu toplamlar onları içermez.",
   "usage.provider.shareOfCost": "Bilinen maliyetin payı: {share}",
   "usage.provider.shareOfTokens": "Bilinen token'ların payı: {share}",
   "usage.dailyCost": "Günlük maliyet",

@@ -2,6 +2,7 @@ import type {
   ClientAgentSummary,
   GithubSkillSource,
   InstalledSkill,
+  LibrarySkill,
   MarketplaceAgentDetail,
   MarketplaceAgentSummary,
   MarketplaceSkillDetail,
@@ -68,6 +69,7 @@ export interface MarketplaceAppConnection {
   accounts: readonly MarketplaceAppAccount[];
   multipleAccounts: boolean;
   keySaved?: boolean;
+  paused?: boolean;
 }
 
 export type MarketplaceApp =
@@ -110,6 +112,10 @@ export function pluginNeedsMac(
   plugin: { apps: readonly MarketplacePluginApp[] },
 ): boolean {
   return model.macAppsUnavailable === true && plugin.apps.some((app) => (app.macAutomation?.length ?? 0) > 0);
+}
+
+export function customServerOff(app: MarketplaceApp): boolean {
+  return app.kind === "custom" && !app.server.enabled;
 }
 
 export function customServerStatus(
@@ -183,6 +189,8 @@ export interface MarketplaceModel {
   readGithubSkills?: ((link: string) => Promise<GithubSkillRead>) | undefined;
   createSkill?: ((agentId: string) => void) | undefined;
   trySkill?: ((agentId: string, skill: MarketplaceSkillDetail) => void) | undefined;
+  librarySkills?: (() => readonly LibrarySkill[] | undefined) | undefined;
+  deleteLibrarySkills?: ((skillIds: readonly string[]) => Promise<boolean>) | undefined;
 
   apps: () => readonly MarketplaceApp[];
   canConnectApps: () => boolean;

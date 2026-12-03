@@ -160,6 +160,8 @@ export const messages = {
   "chat.marker.instructionsView": "Ver",
   "chat.marker.instructionsUndo": "Deshacer",
   "chat.marker.instructionsUndone": "Deshecho",
+  "chat.marker.keepWorking": "Seguir trabajando",
+  "chat.marker.keepWorkingMessage": "Sigue trabajando en mi solicitud desde donde te detuviste.",
   "chat.usageLimit.title": "Límite de uso de {provider} alcanzado",
   "chat.usageLimit.modelTitle": "Límite de uso de {model} alcanzado",
   "chat.usageLimit.onHold": "Mensaje en espera",
@@ -371,6 +373,7 @@ export const messages = {
   "chat.video.wasInterrupted": "Se interrumpió la generación del vídeo.",
   "chat.video.didNotComplete": "La generación del vídeo no terminó.",
   "chat.video.previewUnavailable": "El vídeo generado no está disponible.",
+  "chat.video.didNotLoad": "Este vídeo no se ha cargado.",
   "chat.video.play": "Reproducir vídeo",
   "chat.video.pause": "Pausar vídeo",
   "chat.video.position": "Posición del vídeo",
@@ -393,6 +396,8 @@ export const messages = {
   "chat.actions.reply": "Responder al mensaje de {name}",
   "chat.actions.branch": "Ramificar en un hilo nuevo",
   "chat.actions.readAloud": "Leer en voz alta",
+  "chat.actions.readAloudVoiceMissing": "Para escuchar las respuestas en voz alta, configura una voz en Ajustes > Voz.",
+  "chat.actions.readAloudSetUp": "Configurar voz",
   "chat.actions.stopReading": "Dejar de leer",
   "chat.actions.more": "Más acciones",
   "chat.menu.reply": "Responder",
@@ -449,6 +454,7 @@ export const messages = {
   "chat.selection.showMore": "Mostrar más acciones",
   "chat.selection.send": "Enviar instrucción de edición",
   "chat.row.label": "Mensaje de {name}",
+  "chat.row.pinned": "Fijado",
   "chat.row.openChat": "Abrir chat de {name}",
   "chat.row.reactions": "Reacciones: {emoji}",
   "chat.row.agentReaction": "{name} reaccionó con {emoji}",
@@ -474,6 +480,7 @@ export const messages = {
   "chat.send.unconfirmed": "Sin confirmar. Revisa el chat antes de volver a enviarlo.",
   "chat.send.edit": "Editar",
   "chat.send.dismiss": "Descartar",
+  "chat.send.waitingForFailed": "Espera al mensaje que no se envió",
   "chat.history.olderFailed": "No se pudieron cargar los mensajes anteriores.",
   "chat.messageUnavailable": "Este mensaje ya no está disponible.",
   "chat.activity.workingIn": "Trabajando en {channel}",
@@ -546,4 +553,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Eliminado",
   "chat.feedbackWithdrawn.body":
     "Tu informe ya no está en GitHub. Para enviar un informe corregido, pídeselo al agente.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Imagen de {host}. No se cargó porque el contenido remoto está desactivado en este servidor.",
+  "chat.remoteContent.loadPicture": "Cargar imagen",
+  "chat.remoteContent.diagramNotDrawn":
+    "Este diagrama puede cargar una imagen de otro sitio web. No se dibujó porque el contenido remoto está desactivado en este servidor.",
+  "chat.remoteContent.loadDiagram": "Cargar diagrama",
+  "chat.remoteContent.pageStatic":
+    "Se muestra sin scripts ni contenido remoto porque el contenido remoto está desactivado en este servidor.",
+  "chat.remoteContent.runPage": "Ejecutar página",
 } as const satisfies PartialTranslation<typeof source>;
