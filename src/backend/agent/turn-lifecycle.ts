@@ -460,6 +460,7 @@ export class TurnLifecycle {
   readonly #freshSessionTurns = new Set<string>();
   readonly #turnRetries = new Map<string, number>();
   readonly #retriedAnswers = new Map<string, Set<string>>();
+  readonly #lastTurnItems = new Map<string, string>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
   readonly #runningTurns = new Map<string, RunningTurn>();
@@ -675,6 +676,7 @@ export class TurnLifecycle {
     this.#freshSessionTurns.clear();
     this.#turnRetries.clear();
     this.#retriedAnswers.clear();
+    this.#lastTurnItems.clear();
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
     this.#limitedTurns.clear();
@@ -737,6 +739,7 @@ export class TurnLifecycle {
       this.#runningTurns.delete(turnId);
       this.#turnRetries.delete(turnId);
       this.#retriedAnswers.delete(turnId);
+      this.#lastTurnItems.delete(turnId);
       this.#capacityNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
       const compactionFailure = this.#compactionFailures.get(turnId);
@@ -2285,11 +2288,12 @@ export class TurnLifecycle {
   #noteRetriedAnswers(agentId: string, threadId: string, turnId: string): void {
     if (!this.#runningTurns.has(turnId)) return;
     const snapshot = this.#conversation.ensureSnapshot(agentId, this.#conversation.publicThreadId(agentId, threadId));
-    const answers = this.#turnAnswers(snapshot, turnId).filter(isReplyAnswer);
-    if (answers.length === 0) return;
-    const retried = this.#retriedAnswers.get(turnId) ?? new Set<string>();
-    for (const answer of answers) retried.add(answer.id);
-    this.#retriedAnswers.set(turnId, retried);
+    const lastItemId = this.#lastTurnItems.get(turnId);
+    const answer = this.#turnAnswers(snapshot, turnId).find(
+      (message) => message.id === lastItemId && isReplyAnswer(message),
+    );
+    if (!answer) return;
+    this.#retriedAnswers.set(turnId, (this.#retriedAnswers.get(turnId) ?? new Set<string>()).add(answer.id));
   }
 
   #dropRetriedAnswers(agentId: string, snapshot: ConversationSnapshot, turnId: string, replacementId: string): void {
@@ -2709,6 +2713,7 @@ export class TurnLifecycle {
       const needsFreshSession = this.#freshSessionTurns.delete(turnId);
       this.#turnRetries.delete(turnId);
       this.#retriedAnswers.delete(turnId);
+      this.#lastTurnItems.delete(turnId);
       this.#capacityNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
       const imageLimitChat = this.#imageLimitChat(agentId, threadId, turnId);
@@ -3398,6 +3403,7 @@ export class TurnLifecycle {
     this.#runningTurns.delete(turnId);
     this.#turnRetries.delete(turnId);
     this.#retriedAnswers.delete(turnId);
+    this.#lastTurnItems.delete(turnId);
     this.#capacityNotices.delete(turnId);
     this.#retryNotices.delete(turnId);
     this.#reportedFailures.delete(turnId);
@@ -3956,6 +3962,8 @@ export class TurnLifecycle {
     item: ThreadItem,
     completed: boolean,
   ) {
+    if (isString(item.id)) this.#lastTurnItems.set(turnId, item.id);
+    if (item.type === "userMessage") this.#retriedAnswers.delete(turnId);
     const usage = completed ? toolUsage(item) : null;
     if (usage) this.#hooks.emitToolUsage({ ...usage, agentId, turnId });
     if (yield* this.#images.handleItem(agentId, threadId, turnId, item, completed)) return;

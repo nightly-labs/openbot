@@ -111,6 +111,14 @@ const answer = (message) => {
           command(2);
           return finish();
         }
+        if (caseId === "STEER") {
+          reportItem(1, "Answer one to the first message.");
+          item({ type: "userMessage", id: "steer-" + turnId, content: [{ type: "text", text: "Also check the docs." }] });
+          command(1);
+          retry();
+          reportItem(2, "Answer two to the steered message.");
+          return finish();
+        }
         if (caseId === "NORETRY") {
           reportItem(1, "Answer one without a retry.");
           command(1);
@@ -282,6 +290,13 @@ try {
 
   const kept = await routineCase("NOREPLACE");
   pass("An answer with no replacement stays the report", finals(kept.answers).length === 1, kept.answers);
+
+  const steered = await routineCase("STEER");
+  pass(
+    "An answer before a steered message stays after a later retry",
+    finals(steered.answers).length === 2,
+    steered.answers,
+  );
 
   const noRetry = await routineCase("NORETRY");
   pass("Two answers with no retry stay as they are", finals(noRetry.answers).length === 2, noRetry.answers);
