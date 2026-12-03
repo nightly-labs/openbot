@@ -494,7 +494,7 @@ function MoveCreditsForm({
                   transitionTimingFunction: EASE_OUT,
                 }}
               >
-                <ArrowUpDown color={String(foreground)} size={18} strokeWidth={1.9} />
+                <ArrowUpDown color={String(foreground)} size={18} />
               </Animated.View>
             </Pressable>
             <View pointerEvents="none" className="absolute inset-0">

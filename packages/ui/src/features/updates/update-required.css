@@ -38,8 +38,8 @@
 
 .update-required-error-icon {
   display: inline-block;
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
   margin-inline-end: 6px;
   color: var(--openbot-danger);
   vertical-align: -2px;

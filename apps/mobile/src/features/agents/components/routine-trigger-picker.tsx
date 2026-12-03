@@ -32,7 +32,7 @@ export const TRIGGER_TEXT = {
 
 function TriggerIcon({ choice, color }: { choice: RoutineTriggerChoice; color: string }) {
   const Icon = choice === "webhook" ? Webhook : AlarmClock;
-  return <Icon size={20} color={color} strokeWidth={1.75} />;
+  return <Icon size={20} color={color} />;
 }
 
 export function Divider() {
@@ -77,7 +77,7 @@ export function RoutineTriggerPicker({
         disclosure={false}
         leading={<TriggerIcon choice={choice} color={muted} />}
         supportingText={t(TRIGGER_TEXT[choice].description)}
-        trailing={choice === value ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={choice === value ? <Check size={18} color={accent} /> : null}
         onPress={() => {
           setOpen(false);
           if (choice === value) return;
@@ -97,7 +97,7 @@ export function RoutineTriggerPicker({
         expanded={shown}
         leading={<TriggerIcon choice={value} color={muted} />}
         supportingText={t(TRIGGER_TEXT[value].description)}
-        trailing={<Toggle size={18} color={muted} strokeWidth={1.5} />}
+        trailing={<Toggle size={18} color={muted} />}
         onPress={() => setOpen((current) => !current)}
       >
         <Typography.Paragraph>{t(TRIGGER_TEXT[value].title)}</Typography.Paragraph>

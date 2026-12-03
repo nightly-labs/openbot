@@ -58,6 +58,7 @@ export const messages = {
   "files.library.saveFailed": { other: "ดาวน์โหลด {count} ไฟล์ไม่สำเร็จ" },
   "files.library.allFiles": "ไฟล์ทั้งหมด",
   "files.library.removedAgents": "เอเจนต์ที่ลบแล้ว",
+  "files.library.otherFiles": "ไฟล์อื่น",
   "files.library.searchIn": "ค้นหาใน {name}",
   "files.library.empty": "ไม่มีไฟล์ที่นี่",
   "files.library.recent": "ล่าสุด",

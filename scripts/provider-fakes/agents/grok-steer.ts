@@ -24,7 +24,7 @@ serveFakeAcpAgent(
       peer.reply(request, {
         protocolVersion: 1,
         agentInfo: { name: "grok", version: "1.0.70" },
-        agentCapabilities: { loadSession: true },
+        agentCapabilities: { loadSession: true, promptCapabilities: { image: true } },
         authMethods: [],
       }),
     "session/new": (request, peer) => {

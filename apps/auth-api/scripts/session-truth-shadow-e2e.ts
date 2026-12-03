@@ -1000,10 +1000,19 @@ async function phaseCompare(worker: Worker, users: Users) {
   const normal = await counters(worker);
   const compared = (kind: string) => (normal[kind] ?? 0) - (before[kind] ?? 0);
   const differences = Object.entries(normal).filter(([kind]) => kind.startsWith("diff."));
+  const timed = Object.keys(normal)
+    .filter((kind) => kind.startsWith("compare.ms."))
+    .reduce((total, kind) => total + compared(kind), 0);
+  const checked = ["compare.auth", "compare.list", "compare.watch", "compare.unsynced"].reduce(
+    (total, kind) => total + compared(kind),
+    0,
+  );
   const oObject = await objectState(worker, users.o.userId);
   check(
-    "compare: the normal flow has 0 differences",
+    "compare: the normal flow has 0 differences, and each compare call is counted in one latency bucket",
     differences.length === 0 &&
+      timed === checked &&
+      compared("compare.ms.ge2000") === 0 &&
       compared("compare.auth") >= 3 &&
       compared("compare.list") >= 2 &&
       compared("compare.watch") >= 1 &&
