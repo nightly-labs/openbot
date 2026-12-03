@@ -76,7 +76,12 @@ Macs.
   last job. The waiting VM has no runner, so a slot never takes two jobs. A VM that does not get
   ready in 300 s, or that runs no job, counts as a failure with the usual backoff. The guest uses
   the port only when it exists, so an image works with and without `PREBOOT`. Each slot keeps one
-  more VM (about 0.7 GB while it waits): use it only where `SLICE_MEMORY_MAX` has that room. On
+  more VM (about 0.7 GB while it waits): use it only where `SLICE_MEMORY_MAX` has that room. To turn
+  it on, set `PREBOOT=1`, rebuild the image (`systemctl start openbot-ci-image.service`: an image
+  from before the change does not write `READY`, so each VM fails), and run `/opt/openbot-ci/net.sh`
+  (it adds the second taps) before the slots restart. Each lane has its own console log,
+  `slot<n>.lane<l>.console.log`. After each job the loop restarts itself when `preboot-slot.sh` or
+  `slot-lib.sh` changed, so a new version takes effect without stopping a job. On
   `openbot-ci-4` (nested VMs, 11 s boot) the next job started about 4 s after the last one ended,
   against about 17 s without it.
 - **Few short jobs.** Each job costs about 35 s of runner time before its first step: the VM
@@ -308,7 +313,7 @@ stops and does not restart. Do not restart
 systemctl list-units 'openbot-ci-*'
 journalctl -u openbot-ci-runner@3
 journalctl -u 'openbot-ci-runner@*' -o cat | grep 'vm stats'
-tail -f /var/lib/openbot-ci/vms/slot3.console.log
+tail -f /var/lib/openbot-ci/vms/slot3.console.log    # PREBOOT=1: slot3.lane0.console.log or slot3.lane1.console.log
 systemctl start openbot-ci-image.service
 ```
 

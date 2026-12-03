@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 source /etc/openbot-ci/config
+source /opt/openbot-ci/slot-lib.sh
 SLOT=$1
 if [ "$SLOT" -gt "$SLOTS" ]; then
   echo "Slot $SLOT is above SLOTS=$SLOTS" >&2
@@ -10,33 +11,12 @@ VMS="$STATE/vms"
 mkdir -p "$VMS"
 FAILURES_FILE="$VMS/slot$SLOT.failures"
 FAILURES=$(cat "$FAILURES_FILE" 2>/dev/null || echo 0)
-MIN_VM_SECONDS=20
-MAX_BACKOFF_SECONDS=300
 READY_SECONDS=300
-VM_MEMORY_MB=$MEMORY_MB
-LABELS=$(printf '%s\n' "$LABEL" ${EXTRA_LABELS:-} | jq -R . | jq -sc .)
-if [ "$SLOT" -le "${BIG_SLOTS:-0}" ]; then
-  VM_MEMORY_MB=$BIG_MEMORY_MB
-  LABELS='["openbot-ci-big"]'
-fi
-TOKEN=""
-RUNNER_ID=""
+CODE="/opt/openbot-ci/preboot-slot.sh /opt/openbot-ci/slot-lib.sh"
+CODE_TIME=$(stat -c %Y $CODE | sort -n | tail -1)
 T_LAST_END=""
 declare -A PID BASE T_QEMU
-
-api() {
-  curl -fsS -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") -H "Accept: application/vnd.github+json" \
-    -H "X-GitHub-Api-Version: 2022-11-28" "$@"
-}
-
-delete_runner() {
-  [ -n "$RUNNER_ID" ] || return 0
-  local code
-  TOKEN=$(/opt/openbot-ci/github-token.sh 2>/dev/null || echo "$TOKEN")
-  code=$(api -o /dev/null -w '%{http_code}' -X DELETE "https://api.github.com/orgs/$ORG/actions/runners/$RUNNER_ID" 2>/dev/null || true)
-  echo "runner delete: ran=$1 http=${code:-none}"
-  RUNNER_ID=""
-}
+slot_size
 
 stop_lane() {
   local lane=$1
@@ -57,19 +37,10 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 
-backoff() {
-  local steps=$((FAILURES > 6 ? 6 : FAILURES))
-  local delay=$((10 << (steps - 1)))
-  [ "$delay" -gt "$MAX_BACKOFF_SECONDS" ] && delay=$MAX_BACKOFF_SECONDS
-  echo "Slot $SLOT waits ${delay}s after $FAILURES failed starts: $1"
-  sleep "$delay" &
-  wait $!
-}
-
 fail() {
   FAILURES=$((FAILURES + 1))
   echo "$FAILURES" > "$FAILURES_FILE"
-  backoff "$1"
+  wait_after_failures "$1"
 }
 
 prepare() {
@@ -93,7 +64,7 @@ prepare() {
     -device virtio-balloon-pci,free-page-reporting=on \
     -drive "file=$base.env,if=virtio,format=raw,readonly=on" \
     -device virtio-serial-pci -chardev "pipe,id=jit,path=$base.jit" -device virtserialport,chardev=jit,name=org.openbot.jit \
-    -display none -monitor none -serial "file:$VMS/slot$SLOT.console.log" -serial "file:$base.result" &
+    -display none -monitor none -serial "file:$base.console.log" -serial "file:$base.result" &
   PID[$lane]=$!
   ( read -r -t "$READY_SECONDS" line < "$base.jit.out" && [ "$line" = READY ] && : > "$base.ready" ) &
 }
@@ -101,7 +72,7 @@ prepare() {
 go() {
   local lane=$1
   local base=${BASE[$lane]}
-  local deadline=$((SECONDS + READY_SECONDS))
+  local deadline=$((SECONDS + READY_SECONDS)) fd
   while [ ! -e "$base.ready" ]; do
     kill -0 "${PID[$lane]}" 2>/dev/null || return 1
     [ "$SECONDS" -lt "$deadline" ] || return 1
@@ -109,59 +80,24 @@ go() {
   done
   T_START=$(date +%s.%2N)
   NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
-  TOKEN=$(/opt/openbot-ci/github-token.sh) || return 1
-  local request response jit fd
-  request=$(jq -nc --arg name "$NAME" --argjson labels "$LABELS" --argjson group "$RUNNER_GROUP_ID" \
-    '{name: $name, runner_group_id: $group, labels: $labels, work_folder: "../work"}') || return 1
-  response=$(api -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request") || return 1
-  RUNNER_ID=$(jq -er '.runner.id' <<< "$response") || return 1
-  jit=$(jq -er '.encoded_jit_config' <<< "$response") || return 1
+  register_runner "$NAME" || return 1
   T_JIT=$(date +%s.%2N)
   kill -0 "${PID[$lane]}" 2>/dev/null || return 1
   exec {fd}<>"$base.jit.in"
-  printf '%s\n' "$jit" >&"$fd"
+  printf '%s\n' "$JIT" >&"$fd"
   exec {fd}>&-
 }
 
 finish() {
   local lane=$1
   local base=${BASE[$lane]}
-  local pid=${PID[$lane]}
-  local qemu_pid peak=0 ticks=0 started=$SECONDS
-  qemu_pid=$(pgrep -P "$pid" || true)
-  while kill -0 "$pid" 2>/dev/null; do
-    if [ -n "$qemu_pid" ]; then
-      peak=$(awk '/^VmHWM/ {print $2}' "/proc/$qemu_pid/status" 2>/dev/null || echo "$peak")
-      ticks=$(awk '{print $14 + $15}' "/proc/$qemu_pid/stat" 2>/dev/null || echo "$ticks")
-    fi
-    sleep 10 &
-    wait -n "$pid" $! || true
-    kill $! 2>/dev/null || true
-  done
-  wait "$pid" || true
-  local t_end result ran=0
+  local started=$SECONDS t_end result ran
+  watch_vm "${PID[$lane]}"
   t_end=$(date +%s.%2N)
   result=$(tr -d '\0\r' 2>/dev/null < "$base.result" || true)
-  case "$result" in
-    *OPENBOT_CI_JOB_RAN*) ran=1 ;;
-    *OPENBOT_CI_NO_JOB*) ;;
-    *) [ $((SECONDS - started)) -ge "$MIN_VM_SECONDS" ] && ran=1 ;;
-  esac
-  local guest
-  guest=$(sed -n 's/^OPENBOT_CI_STAGES //p' <<< "$result" | tail -1)
-  awk -v guest="start=${T_QEMU[$lane]} $guest" -v host="$T_START $T_JIT $t_end ${T_LAST_END:-$T_START}" -v name="$NAME" '
-    function d(a, b) { return (a in g && b in g) ? sprintf("%.1fs", g[b] - g[a]) : "-" }
-    BEGIN {
-      split(host, h, " ")
-      n = split(guest, kv, " ")
-      for (i = 1; i <= n; i++) { split(kv[i], p, "="); g[p[1] (i == 1 ? "_host" : "")] = p[2] }
-      g["vm_end"] = h[3]
-      printf "vm stages: runner=%s preboot=1 gap=%.1fs jit=%.1fs boot=%s kernel=%s net=%s listen=%s wait_job=%s job=%s shutdown=%s\n",
-        name, h[1] - h[4], h[2] - h[1], d("start_host", "start"), ("booted" in g ? g["booted"] "s" : "-"),
-        d("start", "net"), d("runner", "listen"), d("runner", "job"), d("job", "end"), d("end", "vm_end")
-    }'
-  sed -n 's/^OPENBOT_CI_RUNNER_OUT /runner output: /p' <<< "$result"
-  echo "vm stats: runner=$NAME lifetime=$((SECONDS - started))s cpu=$((ticks / $(getconf CLK_TCK)))s peak_rss=$((peak / 1024))MB"
+  ran=$(vm_ran "$result" $((SECONDS - started)))
+  log_vm "$NAME" "$result" "$T_START" "$T_JIT" "${T_QEMU[$lane]}" "$t_end" $((SECONDS - started)) \
+    "$(awk -v a="$T_START" -v b="${T_LAST_END:-$T_START}" 'BEGIN { printf "%.2f", a - b }')"
   T_LAST_END=$t_end
   delete_runner "$ran"
   stop_lane "$lane"
@@ -173,7 +109,7 @@ finish() {
   fi
 }
 
-[ "$FAILURES" -gt 0 ] && backoff "earlier failed starts"
+[ "$FAILURES" -gt 0 ] && wait_after_failures "earlier failed starts"
 lane=0
 prepare "$lane"
 while true; do
@@ -193,4 +129,8 @@ while true; do
   prepare "$other"
   finish "$lane"
   lane=$other
+  if [ "$(stat -c %Y $CODE | sort -n | tail -1)" != "$CODE_TIME" ]; then
+    echo "Slot $SLOT restarts to use the new scripts."
+    exit 143
+  fi
 done
