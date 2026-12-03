@@ -70,11 +70,19 @@ private enum BrowserKey {
       return ["key": name, "text": "", "modifiers": modifiers]
     }
     let shortcut = key.modifierFlags.contains(.command) || key.modifierFlags.contains(.control)
-    let text = shortcut ? key.charactersIgnoringModifiers : key.characters
-    guard !text.isEmpty, text.count == 1, !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+    let text = shortcut ? shortcutLetter(key) ?? key.charactersIgnoringModifiers : key.characters
+    guard !text.isEmpty, !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
     else { return nil }
     return ["key": "", "text": text, "modifiers": modifiers]
   }
+
+  static func shortcutLetter(_ key: UIKey) -> String? {
+    let offset = key.keyCode.rawValue - UIKeyboardHIDUsage.keyboardA.rawValue
+    guard (0..<letters.count).contains(offset) else { return nil }
+    return String(letters[offset])
+  }
+
+  static let letters = Array("abcdefghijklmnopqrstuvwxyz")
 
   static func others(_ presses: Set<UIPress>) -> Set<UIPress> {
     presses.filter { press in press.key.map { payload($0) == nil } ?? true }

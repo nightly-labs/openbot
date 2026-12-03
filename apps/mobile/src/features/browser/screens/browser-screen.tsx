@@ -1,7 +1,7 @@
 import type { BrowserViewContextMenu, BrowserViewInput } from "@openbot/contracts/team-protocol/browser-view-v1";
 import * as Clipboard from "expo-clipboard";
 import { GlassView } from "expo-glass-effect";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
@@ -205,6 +205,7 @@ function BrowserView({
   const stage = useRef<BrowserLiveStageHandle>(null);
   const keyboardField = useRef<TextInputInstance>(null);
   const keyTarget = useRef<BrowserKeyTargetHandle>(null);
+  const screenFocused = useIsFocused();
   const typed = useRef("");
   const [keyboardShown, setKeyboardShown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -432,10 +433,8 @@ function BrowserView({
 
   const toggleKeyboard = () => {
     void haptics.impact("soft");
-    if (keyboardShown) {
-      keyboardField.current?.blur();
-      captureHardwareKeys();
-    } else keyboardField.current?.focus();
+    if (keyboardShown) keyboardField.current?.blur();
+    else keyboardField.current?.focus();
   };
 
   const typeHardwareKey = (key: HardwareKey) => {
@@ -860,7 +859,7 @@ function BrowserView({
         </View>
       )}
 
-      <BrowserKeyTarget ref={keyTarget} enabled={canUseTab} onKey={typeHardwareKey} />
+      <BrowserKeyTarget ref={keyTarget} enabled={canUseTab && screenFocused} onKey={typeHardwareKey} />
       <TextInput
         ref={keyboardField}
         accessibilityLabel={t("mobile.browser.keyboard.field")}
@@ -877,7 +876,10 @@ function BrowserView({
         textContentType="none"
         style={{ position: "absolute", left: -100, top: 0, width: 1, height: 1, opacity: 0 }}
         onFocus={() => setKeyboardShown(true)}
-        onBlur={() => setKeyboardShown(false)}
+        onBlur={() => {
+          setKeyboardShown(false);
+          captureHardwareKeys();
+        }}
         onChangeText={(text) => {
           sendKeys(textChangeInputs(typed.current, text));
           typed.current = text;

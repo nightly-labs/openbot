@@ -57,7 +57,11 @@ class BrowserKeysView(context: Context, appContext: AppContext) : ExpoView(conte
     if ((event.flags and KeyEvent.FLAG_SOFT_KEYBOARD) != 0) return null
     val modifiers = modifierBits(event)
     NAMED_KEYS[keyCode]?.let { return mapOf("key" to it, "text" to "", "modifiers" to modifiers) }
-    val character = if (event.isCtrlPressed || event.isMetaPressed) event.getUnicodeChar(0) else event.unicodeChar
+    val shortcut = event.isCtrlPressed || event.isMetaPressed
+    if (shortcut && keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {
+      return mapOf("key" to "", "text" to ('a' + (keyCode - KeyEvent.KEYCODE_A)).toString(), "modifiers" to modifiers)
+    }
+    val character = if (shortcut) event.getUnicodeChar(0) else event.unicodeChar
     if (character == 0 || (character and KeyCharacterMap.COMBINING_ACCENT) != 0 || Character.isISOControl(character)) {
       return null
     }
