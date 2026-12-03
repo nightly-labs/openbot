@@ -245,6 +245,7 @@ export function ConversationTimeline() {
     sideThreadOpen,
     messagePins,
   } = useConversationViewScope();
+  const ChannelMessageStatus = channel?.MessageStatus;
   const { t, format } = useText();
   const controller = useConversationController();
   const remoteChatContent = useRemoteChatContent();
@@ -1690,6 +1691,11 @@ export function ConversationTimeline() {
                             }
                             actions={
                               <>
+                                <Show when={ChannelMessageStatus ? message()?.id : undefined} keyed>
+                                  {(messageId) =>
+                                    ChannelMessageStatus && <ChannelMessageStatus messageId={messageId} />
+                                  }
+                                </Show>
                                 <Show when={pending()}>
                                   <PendingSendStatus
                                     state={pendingState()}
