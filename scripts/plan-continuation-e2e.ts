@@ -1522,10 +1522,14 @@ try {
     const mark = loggedTurns().length;
     const checks = loggedChecks().length;
     const gap: Verdict = { verdict: "continue", missing: "Fix the next file." };
-    const stuck: FakeTurn = { steps: [], commands: ["fix file.ts"], answer: "I am still on file.ts." };
+    const stuck = (attempt: number): FakeTurn => ({
+      steps: [],
+      commands: [`fix file.ts --attempt ${attempt}`],
+      answer: "I am still on file.ts.",
+    });
     const id = await send(
       agent.id,
-      `Fix all files. ${verdicts(gap, gap, gap, gap, gap)} ${plan(stuck, stuck, stuck, stuck, stuck)}`,
+      `Fix all files. ${verdicts(gap, gap, gap, gap, gap)} ${plan(stuck(1), stuck(2), stuck(3), stuck(4), stuck(5))}`,
     );
     assert.equal(await settled(id), "completed");
     const turns = turnsSince(mark);
@@ -1555,11 +1559,58 @@ try {
     const doneMark = loggedTurns().length;
     const done = await send(
       finished.id,
-      `Fix all files. ${verdicts(gap, gap, gap, { verdict: "done" })} ${plan(stuck, stuck, stuck, stuck)}`,
+      `Fix all files. ${verdicts(gap, gap, gap, { verdict: "done" })} ${plan(stuck(1), stuck(2), stuck(3), stuck(4))}`,
     );
     assert.equal(await settled(done), "completed");
     assert.equal(turnsSince(doneMark).length, 4);
     assert.equal(stopLines(finished.id).length, 0, "A request that the last continuation finished gets no line.");
+    return { turns: turns.length };
+  });
+
+  await check("the finish check stops a request when a continuation only runs the same steps again", async () => {
+    const agent = await createAgent("Checker");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const gap: Verdict = { verdict: "continue", missing: "Verify the totals in totals.csv." };
+    const again: FakeTurn = {
+      steps: [],
+      commands: ["grep total totals.csv"],
+      answer: "I checked again. The totals stay 12 and 30.",
+    };
+    const id = await send(
+      agent.id,
+      `Give me the totals. ${verdicts(gap, gap, gap, gap, gap)} ${plan(
+        { steps: [], commands: ["cat totals.csv"], answer: "The totals are 12 and 30." },
+        { steps: [], commands: ["grep total totals.csv"], answer: "I verified the totals: 12 and 30." },
+        again,
+        again,
+        again,
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    const turns = turnsSince(mark);
+    assert.deepEqual(
+      turns.map((entry) => entry.note),
+      [false, true, true],
+      "A continuation that runs only steps of an earlier turn with the same results is the last one.",
+    );
+    assert.equal(loggedChecks().length - checks, 3, "One check runs after the repeated steps.");
+    assert.equal(stopLines(agent.id).length, 1, "The chat says that the agent stopped.");
+
+    const confirmed = await createAgent("Confirmed");
+    const doneMark = loggedTurns().length;
+    const done = await send(
+      confirmed.id,
+      `Give me the totals. ${verdicts(gap, gap, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["cat totals.csv"], answer: "The totals are 12 and 30." },
+        { steps: [], commands: ["grep total totals.csv"], answer: "I verified the totals: 12 and 30." },
+        again,
+        again,
+      )}`,
+    );
+    assert.equal(await settled(done), "completed");
+    assert.equal(turnsSince(doneMark).length, 3);
+    assert.equal(stopLines(confirmed.id).length, 0, "A request that the last check finds done gets no line.");
     return { turns: turns.length };
   });
 
