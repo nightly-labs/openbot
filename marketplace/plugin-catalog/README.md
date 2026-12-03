@@ -485,3 +485,15 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## AdKit
+
+The listing connects to AdKit's own MCP server at `https://mcp.adkit.so`
+(<https://adkit.so/docs>). It answers 401 with a `Bearer` challenge. The protected-resource
+metadata names `https://mcp.adkit.so`, which has dynamic client registration with S256 and the
+scope `mcp`, so the user signs in through the browser and types no key (checked 2026-12-03). The
+server lists the `refresh_token` grant, and its registration accepts the loopback redirect address.
+
+The agent works in the ad accounts that the user connected in AdKit: Google Ads, Meta Ads,
+TikTok Ads, LinkedIn Ads, Reddit Ads, Microsoft Ads and X Ads. A change that an agent makes is
+saved as a draft in AdKit. A draft changes nothing on the ad platform until it is published.
