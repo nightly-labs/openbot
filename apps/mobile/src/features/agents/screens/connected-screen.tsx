@@ -86,6 +86,7 @@ import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { PlanLimitsHeaderButton } from "@/features/servers/components/plan-limits-header-button";
 import { usePlanLimits } from "@/features/servers/model/plan-limits";
 import { saveChatOrderPreference, useChatOrderPreference } from "@/features/settings/model/chat-order";
+import { useMutedAgentIds } from "@/features/settings/model/notification-levels";
 import { ConnectionHeaderStatus } from "@/features/workspace/components/connection-header-status";
 import { useWaitingAgentIds } from "@/features/workspace/components/use-agent-activity";
 import { useHomeThreadState } from "@/features/workspace/components/use-home-thread-state";
@@ -111,6 +112,7 @@ import {
 import { SplitPaneLayers, useSplitLayout } from "@/shared/components/adaptive-split";
 import { AndroidBlurTarget } from "@/shared/components/android-header-blur";
 import { useAppLoadingOverlay, useScreenLoadingLabel } from "@/shared/components/app-loading-overlay";
+import { CornerSafeArea } from "@/shared/components/corner-safe-area";
 import { LargeTitleBar, useLargeTitleScroll } from "@/shared/components/large-title";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { useChromeGlass } from "@/shared/lib/chrome-glass";
@@ -442,6 +444,11 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       agents.some((agent) => agent.serverId === activeServer.id && unread.has(agent.id))
     );
   }, [agents, activeServer.id, unreadAgentIds, channels.channels]);
+  const mutedAgentIds = useMutedAgentIds(activeServer.id);
+  const listedUnreadAgentIds = useMemo(
+    () => (mutedAgentIds.size === 0 ? unreadAgentIds : unreadAgentIds.filter((agentId) => !mutedAgentIds.has(agentId))),
+    [unreadAgentIds, mutedAgentIds],
+  );
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
   const canMarkAllRead = hasUnread && !markingAllRead && activeServerOnline;
@@ -472,10 +479,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       chatOrder === "manual" || chatOrder === "recent"
         ? NO_CHAT_IDS
         : new Set<string>([
-            ...unreadAgentIds,
+            ...listedUnreadAgentIds,
             ...openChannels.filter((channel) => channel.unreadCount > 0).map((channel) => channel.id),
           ]),
-    [chatOrder, unreadAgentIds, openChannels],
+    [chatOrder, listedUnreadAgentIds, openChannels],
   );
   const [dragging, setDragging] = useState(false);
   const heldItems = useRef<MobileSidebarItem[] | null>(null);
@@ -597,9 +604,12 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   useHomeThreadState(activeServer.id, activeAgentIds);
   const keptRows = useRef<readonly ChatListRow[]>(NO_ROWS);
   const rows = useMemo(() => {
-    keptRows.current = chatListRows({ items, collapsedSectionIds, unreadAgentIds, unreadCounts }, keptRows.current);
+    keptRows.current = chatListRows(
+      { items, collapsedSectionIds, unreadAgentIds: listedUnreadAgentIds, unreadCounts },
+      keptRows.current,
+    );
     return keptRows.current;
-  }, [items, collapsedSectionIds, unreadAgentIds, unreadCounts]);
+  }, [items, collapsedSectionIds, listedUnreadAgentIds, unreadCounts]);
   const [rowActivation] = useState(createChatRowActivation);
   useEffect(() => {
     if (listServerId) rowActivation.reset();
@@ -794,7 +804,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   };
   const openServersButton = (
     <HeaderIconButton accessibilityLabel={t("mobile.agent.home.openServers")} glass={buttonGlass} onPress={openDrawer}>
-      <PanelLeft color={iconColor} size={22} strokeWidth={2} style={MIRROR_IN_RTL} />
+      <PanelLeft color={iconColor} size={22} style={MIRROR_IN_RTL} />
     </HeaderIconButton>
   );
   const headerLeading = (
@@ -838,11 +848,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
           className="size-12 items-center justify-center"
         >
           <HeaderGlass glass={buttonGlass}>
-            {isAndroid ? (
-              <EllipsisVertical color={iconColor} size={22} strokeWidth={2} />
-            ) : (
-              <Ellipsis color={iconColor} size={22} strokeWidth={2} />
-            )}
+            {isAndroid ? <EllipsisVertical color={iconColor} size={22} /> : <Ellipsis color={iconColor} size={22} />}
           </HeaderGlass>
         </View>
       </MenuView>
@@ -978,7 +984,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                     serverDirectoryState === "error" && servers.length === 0 ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
                         <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                          <WifiOff color={mutedColor} size={28} strokeWidth={1.6} />
+                          <WifiOff color={mutedColor} size={28} />
                         </View>
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.serversFailed")}</Typography.Heading>
@@ -1003,7 +1009,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                     ) : servers.length === 0 ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
                         <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                          <Layers3 color={mutedColor} size={28} strokeWidth={1.6} />
+                          <Layers3 color={mutedColor} size={28} />
                         </View>
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.noServers")}</Typography.Heading>
@@ -1024,7 +1030,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                       </View>
                     ) : activeAgents.length === 0 && !activeServerOnline ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                        <WifiOff color={mutedColor} size={28} strokeWidth={1.6} />
+                        <WifiOff color={mutedColor} size={28} />
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.waiting")}</Typography.Heading>
                           <Typography.Paragraph align="center" className="text-text-secondary">
@@ -1062,19 +1068,24 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
 
       {pane ? (
         headerActions && !search.open ? (
-          <View
-            className="absolute flex-row items-center justify-between gap-2"
-            pointerEvents="box-none"
-            style={{
-              top: barTop,
-              left: insets.left + (isIOS ? 16 : 4),
-              right: insets.right + (isIOS ? 16 : 4),
-              height: PANE_BAR_HEIGHT,
-            }}
+          <CornerSafeArea
+            cornerAdaptation="horizontal"
+            style={{ position: "absolute", top: barTop, left: 0, right: 0, height: PANE_BAR_HEIGHT }}
           >
-            {headerLeading}
-            {headerTrailing}
-          </View>
+            {(barInsets) => (
+              <View
+                className="flex-1 flex-row items-center justify-between gap-2"
+                pointerEvents="box-none"
+                style={{
+                  paddingLeft: barInsets.left + (isIOS ? 16 : 4),
+                  paddingRight: barInsets.right + (isIOS ? 16 : 4),
+                }}
+              >
+                {headerLeading}
+                {headerTrailing}
+              </View>
+            )}
+          </CornerSafeArea>
         ) : null
       ) : null}
 
@@ -1194,7 +1205,7 @@ function NoChatOpen() {
     <View className="flex-1 items-center justify-center gap-5 bg-background px-8">
       <Stack.Screen options={{ headerShown: false, title: "" }} />
       <View className="size-16 items-center justify-center rounded-3xl bg-control">
-        <MessagesSquare color={String(muted)} size={28} strokeWidth={1.6} />
+        <MessagesSquare color={String(muted)} size={28} />
       </View>
       <View className="items-center gap-1.5">
         <Typography.Heading type="h4">{t("mobile.agent.home.noChatOpen")}</Typography.Heading>

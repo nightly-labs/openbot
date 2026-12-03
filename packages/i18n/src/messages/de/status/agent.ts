@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Anbieterfehler. Zu {model} gewechselt.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} hat kein Guthaben mehr. Zu {model} gewechselt. Um es wieder zu nutzen, lade Guthaben auf und wähle es dann aus.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Laut Google kann dein Konto {previous} nicht nutzen. Zu {model} gewechselt. Um es erneut zu versuchen, wähle es aus.",
   "status.agent.modelReturnedAfterError": "Nach dem Anbieterfehler zurück zu {model} gewechselt.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} ist nicht mehr verfügbar. Zu {model} gewechselt.",
   "status.agent.marketplaceSuggested": "Eine Marketplace-App wurde vorgeschlagen: {app}.",
@@ -67,6 +69,8 @@ export const messages = {
     "{agents} in das gemeinsame Browser-Profil verschieben. Sie erhalten seine Anmeldungen und Cookies. Ihre offenen Tabs werden geschlossen.",
   "status.agent.browserProfileOwn":
     "{agents} jeweils ein eigenes Browser-Profil geben. Ihre offenen Tabs werden geschlossen.",
+  "status.agent.addFolders": "{agent} darf Dateien in {folders} ändern.",
+  "status.agent.newAgentFolders": "Den Agenten {agent} erstellen und ihn Dateien in {folders} ändern lassen.",
   "status.agent.feedbackSending": "Dein Feedback wird an das OpenBot-Team gesendet…",
   "status.agent.workflowDelete":
     "Den Workflow {title} mit seinen Ausführungen und Versionen löschen. Seine offenen Schritte werden beendet.",

@@ -18,6 +18,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Le serveur du modèle manque de mémoire pour cette conversation. {provider} réessaie : tentative {attempt}. Une nouvelle conversation demande moins de mémoire.",
   "status.provider.modelRetryRecovered": "Le fournisseur du modèle répond de nouveau.",
+  "status.provider.modelAttemptRetried": "Le modèle s’est arrêté avant de terminer. {provider} a réessayé.",
   "status.provider.retryRecovered": "{provider} reçoit de nouveau des réponses de son serveur.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude a répondu à la vitesse standard. Avec un abonnement Claude, le mode rapide utilise des crédits d’utilisation. Activez-les dans votre compte Claude.",

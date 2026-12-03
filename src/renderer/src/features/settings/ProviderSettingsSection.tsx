@@ -66,6 +66,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createStore, Show, untrack } from "solid-js";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
+import { useLayout } from "../../layout";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
 import {
   createProviderClaudeCompactWindow,
@@ -101,6 +102,7 @@ interface ProviderSettingsSectionProps {
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onDeleteCustomProvider?: ((id: string) => Promise<CustomProviderRestart>) | undefined;
   onUpdateCustomProvider?: ((input: UpdateCustomProviderInput) => Promise<CustomProviderRestart>) | undefined;
+  refreshCustomProviders?: (() => void) | undefined;
   localEndpoints?: boolean | undefined;
   customProviderHarnessChoice?: boolean | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
@@ -123,6 +125,7 @@ interface ProviderSettingsSectionProps {
 
 function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
   const i18n = useText();
+  const layout = useLayout();
   const customProviders = () => props.customProviders ?? [];
   const [saving, setSaving] = createStore<{
     pending: { provider: AgentProviderId; custom: boolean } | null;
@@ -236,6 +239,11 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
       }
     },
   });
+  function openAddCustomProvider(): void {
+    props.refreshCustomProviders?.();
+    if (props.detectedProviderApi) setChoosing(true);
+    else host.openForm();
+  }
   const editing = () => host.state.editing;
   const editDraft = () => {
     const provider = editing();
@@ -263,6 +271,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         }
         disabled={Boolean(saving.pending)}
         usage={props.usage}
+        usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
         customProviders={customProviders()}
         customProviderHarnesses={Boolean(harnesses())}
         onDownloadProvider={props.onDownloadProvider ? downloadProvider : undefined}
@@ -277,9 +286,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         connection={props.connection}
         onCancelProviderSignIn={props.onCancelProviderSignIn}
         onInstallProvider={props.onInstallProvider}
-        onAddCustomProvider={
-          props.onAddCustomProvider ? (props.detectedProviderApi ? () => setChoosing(true) : host.openForm) : undefined
-        }
+        onAddCustomProvider={props.onAddCustomProvider ? openAddCustomProvider : undefined}
         onEditCustomProvider={props.onUpdateCustomProvider ? host.openEdit : undefined}
         onRemoveCustomProvider={props.onDeleteCustomProvider ? (provider) => void host.remove(provider) : undefined}
         removingCustomProvider={host.state.removing}
@@ -520,6 +527,7 @@ export interface HostProviderSettings {
   onDetectionSettingsChange?: ((value: ProviderDetectionSettingsValue) => void) | undefined;
   detectionSettingsError?: string | null | undefined;
   onShown?: (() => void) | undefined;
+  refreshCustomProviders?: (() => void) | undefined;
   usage?: readonly AccountUsageProviderRow[] | undefined;
 }
 
@@ -614,6 +622,7 @@ export function HostProviderSettingsPanel(
         customProviders={props.customProviders}
         onDeleteCustomProvider={props.onDeleteCustomProvider}
         onUpdateCustomProvider={props.onUpdateCustomProvider}
+        refreshCustomProviders={props.refreshCustomProviders}
         localEndpoints={props.hostName === undefined}
         customProviderHarnessChoice={props.customProviderHarnessChoice}
         accountActions={props.accountActions}

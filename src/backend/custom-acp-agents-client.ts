@@ -310,6 +310,12 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly mcpToolsFixedAtStart = (externalThreadId: string): boolean =>
     this.#flavorOf(sessionAgent(externalThreadId))?.mcpToolsFixedAtStart === true;
 
+  readonly compactsItself = (externalThreadId: string): boolean =>
+    this.#flavorOf(sessionAgent(externalThreadId))?.compactsItself === true;
+
+  readonly quietAnswerMarker = (externalThreadId: string): boolean =>
+    this.#flavorOf(sessionAgent(externalThreadId))?.quietAnswerMarker === true;
+
   readonly imageInput = (externalThreadId: string): boolean => {
     const held = this.#sessions.get(externalThreadId);
     return held?.child.imageInput?.(held.sessionId) === true;
@@ -320,6 +326,9 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
 
   readonly toolCallRunsHiddenMcpTools = (model: string): boolean =>
     this.#flavorOf(customAgentIdOfModel(model))?.toolCallRunsHiddenMcpTools === true;
+
+  readonly openCodeExecute = (model: string): boolean =>
+    this.#flavorOf(customAgentIdOfModel(model))?.openCodeExecute === true;
 
   #flavorOf(agentId: string | null): AcpFlavor | undefined {
     const config = agentId ? this.#source().find((candidate) => candidate.id === agentId) : undefined;

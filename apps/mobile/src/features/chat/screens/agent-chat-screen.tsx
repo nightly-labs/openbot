@@ -73,7 +73,7 @@ export function AgentChatScreen() {
           leaveChat();
         }}
       >
-        <ArrowLeft color={String(foreground)} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />
+        <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />
         <Typography.Paragraph weight="semibold">{t("mobile.chat.agentUnavailable.goBack")}</Typography.Paragraph>
       </Pressable>
     </View>

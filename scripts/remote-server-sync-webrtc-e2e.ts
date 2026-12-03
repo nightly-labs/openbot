@@ -453,6 +453,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -469,6 +471,7 @@ let manager: Manager | undefined;
 let link: LoopbackLink | undefined;
 let agents: AgentService | undefined;
 let server: InstanceType<typeof TeamApiServer> | undefined;
+let hostAgentCount = 1;
 
 try {
   const setup = await step(
@@ -516,6 +519,7 @@ try {
         sidebarLayout: sidebar,
         appVersion: APP_VERSION,
         channels: service.channels,
+        agentCount: () => hostAgentCount,
       });
       const hostPort = await Effect.runPromise(server.start());
       const serverId = identity.serverId;
@@ -837,6 +841,27 @@ try {
     assert.deepEqual(rows, [offline.id], "The agent log did not send only the new message.");
     await syncedEqualsHost();
     return { messages: page.messages.length, logChanges: changes.length, rows };
+  });
+
+  await step("Above 100 agents, an updated client keeps its events after it connects again", async () => {
+    hostAgentCount = 101;
+    try {
+      loopback.cut();
+      await until(client, () => (client.sync.channels.values(serverId) === null ? true : null));
+      const offline = await createChannel("Room while offline");
+      loopback.restore();
+      await runCauseEffect(client.wake());
+      const resynced = await until(client, () =>
+        client.sync.channels.values(serverId)?.some((channel) => channel.id === offline) ? true : null,
+      );
+      const live = await createChannel("Room after reconnect");
+      const heard = await until(client, () =>
+        client.sync.channels.values(serverId)?.some((channel) => channel.id === live) ? true : null,
+      );
+      return { hostAgents: hostAgentCount, resynced, heard };
+    } finally {
+      hostAgentCount = 1;
+    }
   });
 
   report.passed = true;

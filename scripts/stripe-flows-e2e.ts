@@ -9,6 +9,7 @@ import {
   BILLING_CURRENCIES,
   BILLING_PLAN_IDS,
   type BillingCurrency,
+  type BillingPlanChangeRequest,
   type BillingPlanId,
   type BillingPortalRequest,
   type BillingStorageRequest,
@@ -61,6 +62,7 @@ const SCENARIOS = [
   "failed-renewal",
   "cancel-at-period-end",
   "plan-change",
+  "plan-change-self-serve",
   "storage-tier",
   "renew",
   "delete",
@@ -130,6 +132,7 @@ const subscriptionSchema = z.object({
   latest_invoice: z.string().nullable(),
   cancel_at_period_end: z.boolean(),
   cancel_at: z.number().nullable(),
+  schedule: z.string().nullable().optional(),
   items: z.object({ data: z.array(z.object({ id: z.string() })) }),
 });
 const invoiceListSchema = z.object({
@@ -184,6 +187,25 @@ const storagePlanSchema = planSchema.extend({
 type StoragePlan = z.infer<typeof storagePlanSchema>;
 const storageBillingSchema = z.object({ servers: z.array(storagePlanSchema) });
 const storageRowSchema = z.object({ storage_tier: z.number() });
+const planChangeBillingSchema = z.object({
+  servers: z.array(
+    planSchema.extend({
+      amount: z.number().nullable(),
+      planOptions: z.array(z.object({ plan: z.string(), amount: z.number().nullable() })).optional(),
+      scheduledPlan: z.string().optional(),
+    }),
+  ),
+});
+const planChangePreviewSchema = z.object({
+  kind: z.enum(["upgrade", "downgrade", "keep"]),
+  plan: z.string(),
+  amountDue: z.number().optional(),
+  charge: z.number().optional(),
+  credit: z.number().optional(),
+  nextAmount: z.number().nullable(),
+  periodEnd: z.number().nullable(),
+  prorationDate: z.number().optional(),
+});
 const portalConfigurationSchema = z.object({
   data: z.array(z.object({ features: z.object({ subscription_update: z.object({ enabled: z.boolean() }) }) })),
 });
@@ -202,7 +224,12 @@ const invoicePaymentsSchema = z.object({
 const refundSchema = z.object({ id: z.string(), status: z.string() });
 const disputeListSchema = z.object({ data: z.array(z.object({ id: z.string(), status: z.string() })) });
 const eventListSchema = z.object({
-  data: z.array(z.object({ id: z.string(), data: z.object({ object: z.object({ id: z.string() }) }) })),
+  data: z.array(
+    z.object({
+      id: z.string(),
+      data: z.object({ object: z.object({ id: z.string(), status: z.string().optional() }) }),
+    }),
+  ),
 });
 const factSchema = z.object({ source_key: z.string(), fact_type: z.string(), attributes_json: z.string() });
 const licenseStateSchema = z.object({
@@ -261,6 +288,7 @@ const checkoutLinesSchema = z.object({
   amount_total: z.number().nullable(),
   metadata: z.record(z.string(), z.string()).nullable(),
   automatic_tax: z.object({ enabled: z.boolean() }),
+  billing_address_collection: z.string().nullable().optional(),
   amount_subtotal: z.number().nullable(),
   total_details: z.object({ amount_tax: z.number() }).nullable(),
   line_items: z.object({
@@ -303,6 +331,7 @@ type BrowserApiBody =
   | { confirmName: string }
   | BillingPortalRequest
   | BillingStorageRequest
+  | BillingPlanChangeRequest
   | BillingDetailsRequest
   | LicenseCheckoutRequest
   | LicenseUsersRequest
@@ -536,6 +565,28 @@ class Account {
     );
   }
 
+  async changePlanState(subscriptionId: string, body?: unknown) {
+    const state = planChangeBillingSchema.parse(body ?? (await this.request("GET", "v1/me/billing")).body);
+    return state.servers.find((entry) => entry.subscriptionId === subscriptionId) ?? null;
+  }
+
+  async previewPlan(subscriptionId: string, plan: BillingPlanId) {
+    const response = await this.request("POST", "v1/me/billing/plan/preview", { subscriptionId, plan });
+    return {
+      status: response.status,
+      code: response.code,
+      preview: planChangePreviewSchema.safeParse(response.body).data,
+    };
+  }
+
+  changePlan(subscriptionId: string, plan: BillingPlanId, prorationDate?: number) {
+    return this.request("POST", "v1/me/billing/plan", {
+      subscriptionId,
+      plan,
+      ...(prorationDate === undefined ? {} : { prorationDate }),
+    });
+  }
+
   buyStorage(subscriptionId: string, tier: BillingStorageRequest["tier"]) {
     return this.request("POST", "v1/me/billing/storage", { subscriptionId, tier });
   }
@@ -715,12 +766,15 @@ class Account {
 
   async advance(days: number) {
     const clock = await stripe("GET", `/v1/test_helpers/test_clocks/${this.clock}`, clockSchema);
-    const target = clock.frozen_time + days * DAY;
+    return this.advanceTo(clock.frozen_time + days * DAY, `+${days}d`);
+  }
+
+  async advanceTo(target: number, label = `to ${target}`) {
     await stripe("POST", `/v1/test_helpers/test_clocks/${this.clock}/advance`, clockSchema, {
       frozen_time: String(target),
     });
     await waitFor(
-      `clock ${this.scenario} +${days}d`,
+      `clock ${this.scenario} ${label}`,
       async () => {
         const current = await stripe("GET", `/v1/test_helpers/test_clocks/${this.clock}`, clockSchema);
         return current.status === "ready";
@@ -973,12 +1027,16 @@ async function paymentIntent(subscriptionId: string) {
   return { invoice, intent };
 }
 
-async function applied(type: string, objectId: string, timeoutMs = 120_000) {
+async function applied(type: string, objectId: string, timeoutMs = 120_000, status?: string) {
   const event = await waitFor(
     `${type} ${objectId}`,
     async () => {
       const list = await stripe("GET", "/v1/events", eventListSchema, { type, limit: "20" });
-      return list.data.find((entry) => entry.data.object.id === objectId) ?? null;
+      return (
+        list.data.find(
+          (entry) => entry.data.object.id === objectId && (status === undefined || entry.data.object.status === status),
+        ) ?? null
+      );
     },
     timeoutMs,
   );
@@ -1117,6 +1175,13 @@ function welcomeClaims(account: Account) {
     `SELECT event_id, type, received_at FROM billing_webhook_events
      WHERE event_id = ${quote(`${WELCOME_EMAIL_CLAIM_PREFIX}${account.id}`)}`,
     welcomeClaimSchema,
+  );
+}
+
+function licenseCreditGrants(subscriptionId: string) {
+  return d1(
+    `SELECT grant_id FROM credit_grants WHERE source = ${quote(`license:${subscriptionId}`)}`,
+    z.object({ grant_id: z.string() }),
   );
 }
 
@@ -1613,6 +1678,79 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
       "after the period end the server plan is Standard and it keeps running",
       downgraded.desired_state === "running",
       downgraded,
+    );
+  },
+
+  async "plan-change-self-serve"(account) {
+    const { server } = await account.createServer("Self-serve plan change");
+    const sub = await account.pay(server.serverId);
+    await provisioned(account, server.serverId);
+    const listed = await account.changePlanState(sub);
+    record(
+      "plan-change-self-serve",
+      "a paid server lists a price for each of the three plans",
+      ["starter", "standard", "pro"].every((plan) =>
+        listed?.planOptions?.some((option) => option.plan === plan && option.amount !== null),
+      ),
+      listed,
+    );
+    const upgrade = await account.previewPlan(sub, "pro");
+    const quote = upgrade.preview;
+    const proMonth = listed?.planOptions?.find((option) => option.plan === "pro")?.amount ?? 0;
+    record(
+      "plan-change-self-serve",
+      "the upgrade preview charges only the days left: more than nothing, less than a full month of Pro",
+      quote?.kind === "upgrade" && (quote.amountDue ?? 0) > 0 && (quote.amountDue ?? 0) < proMonth,
+      upgrade,
+    );
+    if (quote?.prorationDate === undefined) throw new Error("No proration date");
+    const stale = await account.changePlan(sub, "pro", quote.prorationDate - 3_600);
+    record(
+      "plan-change-self-serve",
+      "a price quote that is older than 30 minutes is refused",
+      stale.status === 409 && stale.code === "plan_change_quote_expired",
+      stale,
+    );
+    const changed = await account.changePlan(sub, "pro", quote.prorationDate);
+    const upgraded = await rowWhere(account, server.serverId, "pro", (row) => row.plan === "pro");
+    const charged = (await invoices(sub)).find((invoice) => invoice.reason === "subscription_update");
+    record(
+      "plan-change-self-serve",
+      "the upgrade charges the previewed amount at once, and the server plan follows",
+      changed.status === 200 && charged?.amount === quote.amountDue && upgraded.plan === "pro",
+      { status: changed.status, charged, quote, row: upgraded },
+    );
+    const downgrade = await account.changePlan(sub, "standard");
+    const scheduled = await account.changePlanState(sub, downgrade.body);
+    const scheduledSubscription = await subscription(sub);
+    record(
+      "plan-change-self-serve",
+      "a downgrade waits for the renewal: the plan stays Pro and Standard is scheduled",
+      downgrade.status === 200 &&
+        scheduled?.plan === "pro" &&
+        scheduled.scheduledPlan === "standard" &&
+        typeof scheduledSubscription.schedule === "string" &&
+        account.row(server.serverId)?.plan === "pro",
+      { scheduled, schedule: scheduledSubscription.schedule },
+    );
+    const kept = await account.changePlan(sub, "pro");
+    const keptState = await account.changePlanState(sub, kept.body);
+    const released = await subscription(sub);
+    record(
+      "plan-change-self-serve",
+      "keeping Pro cancels the scheduled downgrade",
+      kept.status === 200 && keptState?.scheduledPlan === undefined && !released.schedule,
+      { keptState, schedule: released.schedule ?? null },
+    );
+    await account.changePlan(sub, "standard");
+    await account.advance(35);
+    const downgraded = await rowWhere(account, server.serverId, "standard", (row) => row.plan === "standard", 120_000);
+    const after = await account.changePlanState(sub);
+    record(
+      "plan-change-self-serve",
+      "after the renewal the server is on Standard, it keeps running, and nothing is scheduled",
+      downgraded.desired_state === "running" && after?.plan === "standard" && after.scheduledPlan === undefined,
+      { row: downgraded, after },
     );
   },
 
@@ -2820,9 +2958,24 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
   },
 
   async "license-trial-failed"(account) {
-    const sub = await account.buyLicense(1, "eur", STARTER_MONTH, Date.now() + 3 * 86_400_000);
+    const trialEnd = Math.floor(Date.now() / 1_000) + 3 * DAY;
+    const sub = await account.buyLicense(1, "eur", STARTER_MONTH, trialEnd * 1_000);
     await licenseWhere(account, "license trialing", (state) => state.license?.status === "trialing");
     await account.useCard("pm_card_chargeCustomerFail");
+    await account.advanceTo(trialEnd + 60, "trial end +1m");
+    const activeEvent = await applied("customer.subscription.updated", sub, 120_000, "active");
+    const pending = await account.license();
+    const pendingInvoices = await invoices(sub);
+    const pendingCredits = licenseCreditGrants(sub);
+    record(
+      "license-trial-failed",
+      "before Stripe charges the trial end invoice, the license stays trialing, with no welcome email and no credits",
+      pending.license?.status === "trialing" &&
+        pendingInvoices.some((invoice) => invoice.reason === "subscription_cycle" && invoice.status === "draft") &&
+        licenseEmailClaims("welcome", sub).length === 0 &&
+        pendingCredits.length === 0,
+      { event: activeEvent, license: pending.license, invoices: pendingInvoices, credits: pendingCredits },
+    );
     await account.advance(4);
     const due = await licenseWhere(account, "past_due", (state) => state.license?.status === "past_due", 120_000);
     const unpaid = (await subscription(sub)).latest_invoice ?? "";
@@ -4007,13 +4160,22 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
   },
 
   async vat(account) {
-    const detailsSchema = z.object({ country: z.string().nullable(), vatId: z.string().nullable() });
+    const detailsSchema = z.object({
+      country: z.string().nullable(),
+      vatId: z.string().nullable(),
+      companyName: z.string().nullable().optional(),
+      address: z.object({ postalCode: z.string() }).nullable().optional(),
+    });
     const details = async () =>
       detailsSchema.safeParse((await account.request("GET", "v1/me/billing/details")).body).data;
     const save = (body: BillingDetailsRequest) => account.request("PUT", "v1/me/billing/details", body);
-    const taxExempt = async () =>
-      (await stripe("GET", `/v1/customers/${account.customer}`, z.object({ tax_exempt: z.string().nullable() })))
-        .tax_exempt;
+    const customerVat = () =>
+      stripe(
+        "GET",
+        `/v1/customers/${account.customer}`,
+        z.object({ tax_exempt: z.string().nullable(), metadata: z.record(z.string(), z.string()) }),
+      );
+    const taxExempt = async () => (await customerVat()).tax_exempt;
 
     const first = await details();
     record(
@@ -4088,15 +4250,18 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
     );
 
     const company = await save({ country: "IE", vatId: "IE 6388047V" });
-    if (company.status === 200 && detailsSchema.safeParse(company.body).data?.vatId === null) {
+    const companyCustomer = await customerVat();
+    if (company.status === 200 && companyCustomer.metadata.openbot_vat_pending) {
       const unansweredPage = await page();
       record(
         "vat",
-        "VIES did not answer: the details save and the buyer pays Polish VAT",
-        addsPolishVat(unansweredPage) && (await taxExempt()) === "none",
+        "VIES did not answer: the details save with the VAT ID, and the buyer pays no VAT (reverse charge) until VIES answers",
+        detailsSchema.safeParse(company.body).data?.vatId === "IE6388047V" &&
+          addsNoVat(unansweredPage, "reverse") &&
+          companyCustomer.tax_exempt === "reverse",
         { saved: company.body, vat: vatView(unansweredPage) },
       );
-      print("SKIP [vat] reverse charge: VIES did not answer");
+      print("SKIP [vat] VIES confirmation and vat_id_invalid: VIES did not answer");
     } else {
       const companyPage = await page();
       const saved = await details();
@@ -4118,6 +4283,32 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
         { status: unknown.status, code: unknown.code, kept },
       );
     }
+
+    const business = {
+      companyName: "OpenBot E2E Ltd",
+      address: { line1: "1 Grand Canal Square", line2: null, postalCode: "D02 P820", city: "Dublin" },
+    };
+    const lockedSave = await save({ country: "IE", vatId: "IE6388047V", business });
+    const lockedPage = await page();
+    const lockedDetails = await details();
+    record(
+      "vat",
+      "a company that saves its name and address with the VAT ID gets a Checkout page that does not ask for the address again; a page with no saved address asks for it",
+      lockedSave.status === 200 &&
+        lockedDetails?.companyName === business.companyName &&
+        lockedDetails.address?.postalCode === business.address.postalCode &&
+        lockedPage?.billing_address_collection === "auto" &&
+        lockedPage.metadata?.[VAT_METADATA.addressLocked] === "true" &&
+        consumerPage?.billing_address_collection === "required" &&
+        consumerPage.metadata?.[VAT_METADATA.addressLocked] === undefined,
+      {
+        status: lockedSave.status,
+        code: lockedSave.code,
+        details: lockedDetails,
+        locked: { collection: lockedPage?.billing_address_collection, metadata: lockedPage?.metadata },
+        open: { collection: consumerPage?.billing_address_collection, metadata: consumerPage?.metadata },
+      },
+    );
 
     const polishCompany = await save({ country: "PL", vatId: "5260250995" });
     const polishPage = await page();

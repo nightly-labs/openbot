@@ -3,6 +3,7 @@ import {
   type AgentAccessSnapshot,
   type AgentProviderRef,
   decodeAgentAccessSnapshot,
+  decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostBrowsingMemory,
   decodeHostMemoryReview,
@@ -18,6 +19,7 @@ import {
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeServerAuditLog,
+  type HostAgentLimitInput,
   type HostPersonality,
   type HostTurnLimitsInput,
   type HostUpdateSettingsChange,
@@ -43,6 +45,7 @@ import {
   type ProviderEnvironmentVariableInput,
   type ProviderModelVisibilityChange,
   parseAgentAccessChange,
+  parseHostAgentLimitInput,
   parseHostTurnLimitsInput,
   parseHostVoiceModelChange,
   parseMediaApprovalCreditsUpdate,
@@ -83,6 +86,10 @@ import {
 } from "@openbot/contracts/team-protocol/claude-user-setup-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
+import {
+  HOST_AGENT_LIMIT_CAPABILITY,
+  HOST_AGENT_LIMIT_ROUTES,
+} from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import {
   HOST_APPEARANCE_CAPABILITY,
   HOST_APPEARANCE_ROUTES,
@@ -154,6 +161,7 @@ import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preferenc
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
+import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
 import type { HostTurnLimitsPreferenceStore } from "../host-turn-limits-preference-store";
@@ -202,6 +210,7 @@ interface HostAdminIpcDependencies {
   voiceModel: Pick<HostVoiceModelService, "snapshot" | "change">;
   signalHome: Pick<HostSignalHomeService, "snapshot" | "set">;
   hostTurnLimits: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
+  hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
   serverPersonality: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
   memoryReview: MemoryReviewPreferenceStore;
@@ -234,6 +243,7 @@ export function hostAdminIpcHandlers({
   voiceModel,
   signalHome,
   hostTurnLimits,
+  hostAgentLimit,
   serverPersonality,
   agentMemoryLimit,
   memoryReview,
@@ -287,6 +297,11 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, HOST_TURN_LIMITS_CAPABILITY))
       throw new Error(sourceText("error.team.hostTurnLimitsUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostTurnLimits, { method: "POST", body }));
+  }
+  function remoteAgentLimit(serverId: string, route: string, body: Record<string, never> | HostAgentLimitInput) {
+    if (!remoteServers.supportsCapability(serverId, HOST_AGENT_LIMIT_CAPABILITY))
+      throw new Error(sourceText("error.team.hostAgentLimitUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, route, decodeHostAgentLimit, { method: "POST", body }));
   }
   function remotePersonality(serverId: string, route: string, body: Record<string, never> | HostPersonality) {
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostPersonality, { method: "POST", body }));
@@ -540,6 +555,14 @@ export function hostAdminIpcHandlers({
       setTurnLimits: scopedHandler(parseHostTurnLimitsInput, {
         local: (input) => runCauseEffect(hostTurnLimits.set(input)),
         remote: (input, serverId) => remoteTurnLimits(serverId, HOST_TURN_LIMITS_ROUTES.update, input),
+      }),
+      getAgentLimit: scopedQueryHandler({
+        local: () => hostAgentLimit.get(),
+        remote: (serverId) => remoteAgentLimit(serverId, HOST_AGENT_LIMIT_ROUTES.settings, {}),
+      }),
+      setAgentLimit: scopedHandler(parseHostAgentLimitInput, {
+        local: (input) => runCauseEffect(hostAgentLimit.set(input)),
+        remote: (input, serverId) => remoteAgentLimit(serverId, HOST_AGENT_LIMIT_ROUTES.update, input),
       }),
       getPersonality: scopedQueryHandler({
         local: () => serverPersonality.get(),

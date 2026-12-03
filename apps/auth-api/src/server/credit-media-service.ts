@@ -1,3 +1,4 @@
+import { hasImageSignature } from "@openbot/contracts/avatar-images";
 import {
   CREDIT_MEDIA_FAILURE_REASONS,
   CREDIT_MEDIA_INPUT_LIMIT_BYTES,
@@ -78,6 +79,7 @@ export interface CreditMediaSubmission {
 
 export interface CreditMediaServiceOptions {
   database: D1Database;
+  billing: D1Database;
   gateway: MediaGateway | null;
   now: () => number;
   analytics?: AccountAnalytics;
@@ -249,7 +251,8 @@ function inputsProblem(model: CreditMediaModel, inputs: readonly CreditMediaInpu
       (input) =>
         input.bytes.byteLength === 0 ||
         input.bytes.byteLength > CREDIT_MEDIA_INPUT_LIMIT_BYTES ||
-        !isOneOf(CREDIT_MEDIA_INPUT_TYPES, input.mimeType),
+        !isOneOf(CREDIT_MEDIA_INPUT_TYPES, input.mimeType) ||
+        !hasImageSignature(input.mimeType, input.bytes),
     )
   );
 }
@@ -312,6 +315,7 @@ export const readCreditMediaSubmission = Effect.fn("CreditMedia.readSubmission")
 
 export class CreditMediaService {
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #gateway: MediaGateway | null;
   readonly #spending: CreditSpending;
   readonly #audit: CreditAudit;
@@ -319,15 +323,18 @@ export class CreditMediaService {
 
   constructor(options: CreditMediaServiceOptions) {
     this.#database = options.database;
+    this.#billing = options.billing;
     this.#gateway = options.gateway;
     this.#spending = new CreditSpending({
       database: options.database,
+      billing: options.billing,
       now: options.now,
       ...(options.analytics ? { analytics: options.analytics } : {}),
     });
-    this.#audit = new CreditAudit(options.database, options.now);
+    this.#audit = new CreditAudit(options.database, options.billing, options.now);
     this.#grants = new CreditGrants({
       database: options.database,
+      billing: options.billing,
       now: options.now,
       ...(options.analytics ? { analytics: options.analytics } : {}),
     });
@@ -365,7 +372,7 @@ export class CreditMediaService {
     routesDown: "unrouted" | "busy",
   ): Effect.Effect<StoredModel[], Failure> {
     const rows = billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `SELECT m.model_id, m.kind, m.name, m.maker, m.variant, m.specs,
                   p.resolution, p.unit, p.credits, p.silent_credits
@@ -440,7 +447,7 @@ export class CreditMediaService {
     const owner = payer.wallet === "server" ? yield* this.#serverOwner(payer.serverId) : null;
     if (owner) yield* this.#issueWelcome({ wallet: "personal", userId: owner });
     const row = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `SELECT ${availableTenthsSql(column, "?1")} AS available_tenths,
                   ${welcomeTenthsSql(column, "?1")} AS welcome_tenths,

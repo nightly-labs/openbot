@@ -199,6 +199,7 @@ import {
   sameCustomProviderOrigin,
   savedCustomModelId,
   type TeamPresenceSnapshot,
+  type TerminalOutput,
   type UpdateAgentInput,
   type UpdatePreference,
   type UpdateQueuedMessageInput,
@@ -252,8 +253,10 @@ import { createMockBrowser, type MockBrowserOptions } from "./mock-browser";
 import { createMockChannels, type MockChannelSeed } from "./mock-channels";
 import { createMockCredits } from "./mock-credits";
 import { type MockCrmSeed, mockCrm } from "./mock-crm";
+import { type MockEmailSeed, mockEmail, mockEmailDemo } from "./mock-email";
 import { createMockEvents } from "./mock-events";
 import { createMockGitHubConnector } from "./mock-github-connector";
+import { createMockHostAgentLimit } from "./mock-host-agent-limit";
 import { createMockHostPersonality } from "./mock-host-personality";
 import { createMockHostSignalHome } from "./mock-host-signal-home";
 import { createMockHostTimezone } from "./mock-host-timezone";
@@ -312,6 +315,7 @@ export interface MockOpenBotOptions
   routineRuns?: Record<string, RoutineRun[]>;
   workflows?: MockWorkflowSeed[];
   crm?: MockCrmSeed;
+  email?: MockEmailSeed;
   customProviders?: CustomProviderSummary[];
   conversationReads?: Record<string, ConversationReadState>;
   runtimeSnapshot?: AgentRuntimeSnapshot;
@@ -480,6 +484,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     options.setupState ?? { completed: true, preferredProvider: "codex", preferredModel: null },
   );
   const grantedComputerUsePermissions = new Set<MacPermissionId>();
+  let terminalSeq = 1;
+  const terminalOutputListeners = new Set<(output: TerminalOutput) => void>();
   let backgroundProcesses: BackgroundProcess[] = [
     {
       id: "48210:1",
@@ -1493,6 +1499,26 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         backgroundProcesses = backgroundProcesses.filter((process) => process.id !== id);
       },
     },
+    terminal: {
+      open: async ({ agentId }) => ({
+        agentId,
+        cwd: "~/OpenBot/Agents/preview",
+        data: "$ ",
+        seq: terminalSeq,
+        running: true,
+      }),
+      write: async ({ agentId, data }) => {
+        terminalSeq += 1;
+        const output = { agentId, data: data.replaceAll("\r", "\r\n$ "), seq: terminalSeq };
+        for (const listener of terminalOutputListeners) listener(output);
+      },
+      resize: async () => undefined,
+      onOutput: (listener) => {
+        terminalOutputListeners.add(listener);
+        return () => terminalOutputListeners.delete(listener);
+      },
+      onExit: () => () => undefined,
+    },
     computerUse: {
       getState: async () => computerUseState(),
       openPermissionPane: async (permission) => {
@@ -1654,7 +1680,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           if (!enabled) return rest;
           const inUse = row.accounts?.find((account) => !leftOut.includes(account.id))?.id ?? null;
           const kept = strategy ?? old?.strategy;
-          return { ...rest, accountPool: { leftOut: [...leftOut], inUse, ...(kept ? { strategy: kept } : {}) } };
+          return {
+            ...rest,
+            accountPool: { leftOut: [...leftOut], inUse, ...(kept ? { strategy: kept } : {}), accountModels: true },
+          };
         }),
       };
       return clone(agentStatus);
@@ -1715,6 +1744,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       () => emitAgentEvent({ type: "workflow-folders-changed" }),
     ),
     crm: mockCrm(options.crm ?? {}, () => emitAgentEvent({ type: "crm-changed" })),
+    email: mockEmail(options.email ?? mockEmailDemo(), () => emitAgentEvent({ type: "email-changed" })),
     routineResults: mockRoutineResults(routines, options, (agentId) =>
       emitAgentEvent({ type: "routines-changed", agentId }),
     ),
@@ -2542,6 +2572,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       uninstallAgentSkill: (input) => mockSkills.skills.uninstall(input),
       setAgentSkillEnabled: (input) => mockSkills.skills.setEnabled(input),
       readGithubSkills: (link) => mockSkills.readGithub(link),
+      listLibrarySkills: () => mockSkills.listLibrary(),
+      deleteLibrarySkills: (input) => mockSkills.deleteLibrary(input),
       addMarketplaceAgent: async (input) => {
         const { agent } = await api.marketplaceAgents.install(input);
         return { id: agent.id, name: agent.name };
@@ -3714,6 +3746,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createMockHostSignalHome(),
       ...createMockHostVoiceModel(),
       ...hostTurnLimits,
+      ...createMockHostAgentLimit(() => agents.length),
       ...createMockHostPersonality(),
       getAgentMemoryLimit: async () => hostAgentMemoryLimit(agentMemoryLimit),
       setAgentMemoryLimit: async (limit) => {

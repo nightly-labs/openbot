@@ -7,3 +7,5 @@ export function useNotificationTaps(
 ): void {}
 
 export function installNotificationHandler(): void {}
+
+export function dismissChatNotifications(_chat: NotificationTarget): void {}

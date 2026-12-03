@@ -128,6 +128,7 @@ class FakeUpdater extends EventEmitter {
   };
   checkForUpdates = () => Effect.sync(() => this.#set({ phase: "available", availableVersion: "0.99.0" }));
   downloadUpdate = () => Effect.sync(() => this.#set({ phase: "ready" }));
+  stageUpdate = () => Effect.void;
   installUpdate = () =>
     Effect.sync(() => {
       this.installs += 1;

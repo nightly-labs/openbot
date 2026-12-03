@@ -17,8 +17,7 @@ function baseMimeType(mimeType: string): string {
   return (mimeType.split(";", 1)[0] ?? "").trim().toLowerCase();
 }
 
-const STATIC_PAGE_POLICY = [
-  "sandbox",
+export const STATIC_PREVIEW_POLICY = [
   "default-src 'none'",
   "style-src 'unsafe-inline' openbot-visual:",
   "img-src data: blob: openbot-visual:",
@@ -26,6 +25,8 @@ const STATIC_PAGE_POLICY = [
   "media-src data: blob: openbot-visual:",
   "form-action 'none'",
 ].join("; ");
+
+const STATIC_PAGE_POLICY = `sandbox; ${STATIC_PREVIEW_POLICY}`;
 
 export function staticChatVisualOptions(url: URL): ChatVisualDocumentOptions | null {
   if (url.searchParams.get(CHAT_VISUAL_STATIC_PARAMETER) !== "1") return null;
@@ -37,6 +38,7 @@ export function chatVisualResponse(
   bytes: Uint8Array,
   options: ChatVisualDocumentOptions = {},
   staticOptions: ChatVisualDocumentOptions | null = null,
+  staticPolicy = STATIC_PAGE_POLICY,
 ): Response {
   if (bytes.byteLength > CHAT_VISUAL_PAGE_LIMIT) return new Response("Not found", { status: 404 });
   const staticPage = staticOptions !== null;
@@ -52,7 +54,7 @@ export function chatVisualResponse(
   return new Response(document, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": staticPage ? STATIC_PAGE_POLICY : `sandbox ${CHAT_VISUAL_FRAME_SANDBOX}`,
+      "Content-Security-Policy": staticPage ? staticPolicy : `sandbox ${CHAT_VISUAL_FRAME_SANDBOX}`,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     },

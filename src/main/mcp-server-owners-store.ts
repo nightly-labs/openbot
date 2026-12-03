@@ -34,6 +34,10 @@ export class McpServerOwnersStore {
     return this.#store.get().owners[mcpServerId] === memberId;
   }
 
+  entries(): Array<[mcpServerId: string, memberId: string]> {
+    return Object.entries(this.#store.get().owners);
+  }
+
   add(mcpServerId: string, memberId: string): Effect.Effect<void, PreferenceFileFailure> {
     return this.#change((owners) => ({ ...owners, [mcpServerId]: memberId }));
   }

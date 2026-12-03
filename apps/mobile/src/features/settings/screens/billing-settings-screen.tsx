@@ -1,30 +1,19 @@
 import type { BillingServerPlan, BillingSubscriptionStatus } from "@openbot/contracts/billing";
-import type { MobileTextKey } from "@openbot/i18n/mobile";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Monitor from "lucide-react-native/icons/monitor";
+import Cloud from "lucide-react-native/icons/cloud";
 import { useCallback } from "react";
 import { View } from "react-native";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { HOSTED_PLAN_TEXT } from "@/features/servers/model/hosted-server-plans";
+import { CurrentPlanCard } from "@/features/settings/components/current-plan-card";
+import { OfferCard } from "@/features/settings/components/offer-card";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useBillingState } from "@/features/settings/model/billing";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
 import { useText } from "@/shared/lib/text";
 
 const DATE_FORMAT = { dateStyle: "medium" } as const satisfies Intl.DateTimeFormatOptions;
-
-const STATUS_TEXT = {
-  active: null,
-  trialing: "mobile.settings.billing.status.trialing",
-  past_due: "mobile.settings.billing.status.pastDue",
-  unpaid: "mobile.settings.billing.status.unpaid",
-  canceled: null,
-  incomplete: null,
-  incomplete_expired: null,
-  paused: "mobile.settings.billing.status.paused",
-} as const satisfies Record<BillingSubscriptionStatus, MobileTextKey | null>;
 
 export function BillingSettingsScreen() {
   const { t, errorMessage } = useText();
@@ -40,7 +29,6 @@ export function BillingSettingsScreen() {
   );
 
   if (!cloudServersOn || billing.data?.available === false) return <SettingsContent />;
-
   if (billing.isError && !billing.data) {
     return (
       <SettingsContent>
@@ -64,80 +52,79 @@ export function BillingSettingsScreen() {
       </SettingsContent>
     );
   }
+
   const plans = billing.data.servers;
   return (
     <SettingsContent>
-      {plans.length === 0 ? (
-        <NoPlans />
+      {plans.length > 0 ? (
+        <View className="gap-2">
+          <View className="gap-4">
+            {plans.map((plan) => (
+              <CurrentPlan key={plan.subscriptionId} plan={plan} />
+            ))}
+          </View>
+          <Typography.Paragraph type="body-xs" className="px-4 text-grouped-secondary">
+            {t("mobile.settings.billing.manageNotInApp")}
+          </Typography.Paragraph>
+        </View>
       ) : (
-        plans.map((plan, index) => (
-          <PlanSection key={plan.subscriptionId} plan={plan} last={index === plans.length - 1} />
-        ))
+        <OfferCard>
+          <Typography.Paragraph weight="semibold">{t("mobile.settings.billing.noServer")}</Typography.Paragraph>
+          <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
+            {t("mobile.settings.billing.offers.serverHint")}
+          </Typography.Paragraph>
+        </OfferCard>
       )}
+      <PlansLink />
     </SettingsContent>
   );
 }
 
-function PlanSection({ plan, last }: { plan: BillingServerPlan; last: boolean }) {
+const RENEWAL_STATUSES: ReadonlySet<BillingSubscriptionStatus> = new Set(["active", "trialing", "canceled"]);
+
+function CurrentPlan({ plan }: { plan: BillingServerPlan }) {
   const { t, format } = useText();
-  const status = STATUS_TEXT[plan.status];
+  const date = plan.currentPeriodEnd === null ? null : format.date(plan.currentPeriodEnd, DATE_FORMAT);
+  const renewal =
+    plan.status === "past_due" || plan.status === "unpaid"
+      ? t("mobile.settings.billing.status.pastDue")
+      : date === null || !RENEWAL_STATUSES.has(plan.status)
+        ? null
+        : plan.cancelAtPeriodEnd || plan.status === "canceled"
+          ? t("mobile.settings.billing.endsDate", { date })
+          : plan.status === "trialing"
+            ? t("mobile.settings.billing.trialDate", { date })
+            : t("mobile.settings.billing.renewsDate", { date });
   return (
-    <SettingsSection
-      title={plan.serverName ?? t("mobile.server.hosted.defaultName")}
-      footer={last ? t("mobile.settings.billing.footer") : undefined}
-    >
-      <SettingsRow value={t(HOSTED_PLAN_TEXT[plan.plan].name)}>
-        <Typography.Paragraph>{t("mobile.settings.billing.plan")}</Typography.Paragraph>
-      </SettingsRow>
-      <SettingsRow
-        value={plan.interval === "year" ? t("mobile.server.hosted.yearly") : t("mobile.server.hosted.monthly")}
-      >
-        <Typography.Paragraph>{t("mobile.settings.billing.period")}</Typography.Paragraph>
-      </SettingsRow>
-      {plan.currentPeriodEnd !== null ? (
-        <SettingsRow value={format.date(plan.currentPeriodEnd, DATE_FORMAT)}>
-          <Typography.Paragraph>
-            {plan.cancelAtPeriodEnd ? t("mobile.settings.billing.endsOn") : t("mobile.settings.billing.renewsOn")}
+    <CurrentPlanCard
+      plan={plan}
+      label={t("mobile.settings.billing.currentPlan")}
+      footer={
+        renewal === null ? null : (
+          <Typography.Paragraph type="body-sm" className="text-grouped-secondary">
+            {renewal}
           </Typography.Paragraph>
-        </SettingsRow>
-      ) : null}
-      {plan.amount !== null ? (
-        <SettingsRow
-          value={t(
-            plan.interval === "year" ? "mobile.settings.billing.pricePerYear" : "mobile.settings.billing.pricePerMonth",
-            {
-              price: format.number(plan.amount / 100, { style: "currency", currency: plan.currency.toUpperCase() }),
-            },
-          )}
-        >
-          <Typography.Paragraph>{t("mobile.settings.billing.price")}</Typography.Paragraph>
-        </SettingsRow>
-      ) : null}
-      {status ? (
-        <SettingsRow value={t(status)}>
-          <Typography.Paragraph>{t("mobile.settings.billing.statusLabel")}</Typography.Paragraph>
-        </SettingsRow>
-      ) : null}
-    </SettingsSection>
+        )
+      }
+    />
   );
 }
 
-function NoPlans() {
+function PlansLink() {
   const { t } = useText();
   const [foreground] = useThemeColor(["foreground"]);
   return (
-    <>
-      <Typography.Paragraph align="center" className="px-4 pt-6 text-text-secondary">
-        {t("mobile.settings.billing.empty")}
-      </Typography.Paragraph>
-      <SettingsSection>
-        <SettingsRow
-          leading={<Monitor color={foreground} size={22} strokeWidth={1.8} />}
-          supportingText={t("mobile.server.hosted.computer.addHint")}
-        >
-          <Typography.Paragraph>{t("mobile.server.hosted.computer.add")}</Typography.Paragraph>
-        </SettingsRow>
-      </SettingsSection>
-    </>
+    <SettingsSection>
+      <SettingsRow
+        leading={
+          <View className="mr-1">
+            <Cloud color={foreground} size={22} />
+          </View>
+        }
+        onPress={() => router.push("/settings/server-plans")}
+      >
+        <Typography.Paragraph>{t("mobile.settings.offers.serverTitle")}</Typography.Paragraph>
+      </SettingsRow>
+    </SettingsSection>
   );
 }

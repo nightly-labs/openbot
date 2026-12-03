@@ -65,7 +65,6 @@ function RailTranscript(props: { rows: StoryRow[]; unloaded?: UnloadedHistory })
     getScrollElement: () => scrollElement() ?? null,
     estimateSize: () => 64,
     getItemKey: (index) => props.rows[index]?.id ?? index,
-    keyVersion: () => `${props.rows[0]?.id ?? ""}:${props.rows.at(-1)?.id ?? ""}`,
     scrollMargin,
   });
   const rail = createChatScrollRail({

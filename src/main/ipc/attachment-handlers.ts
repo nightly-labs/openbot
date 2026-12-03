@@ -449,7 +449,7 @@ async function saveInDownloads(name: string, write: (path: string) => Promise<vo
   }
 }
 
-async function chooseSavePath(
+export async function chooseSavePath(
   mainWindow: BrowserWindow | null,
   translate: AppTranslate,
   suggestedName: string,

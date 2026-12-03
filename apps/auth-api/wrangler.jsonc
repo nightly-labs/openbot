@@ -60,9 +60,11 @@
     "EMAIL_LICENSE_FROM": "",
     "REMOTE_TICKET_KEY_ID": "openbot-remote-1",
     "REMOTE_SIGNAL_URL": "wss://signal.openbot.run/v1/signal",
+    "CONTABO_POOL_AUTH_API_URL": "https://api.openbot.run",
     "REMOTE_SIGNAL_HOMES": "a=wss://signal1.openbot.run/v1/signal,b=wss://signal2.openbot.run/v1/signal,us=wss://signal-us.openbot.run/v1/signal,au=wss://signal-au.openbot.run/v1/signal,sg=wss://signal-sg.openbot.run/v1/signal",
     "REMOTE_SIGNAL_HOME_LOCATIONS": "a=60.17:24.94,b=60.17:24.94,us=37.34:-121.89,au=-33.87:151.21,sg=1.35:103.82",
     "REMOTE_SIGNAL_HOME_COUNTRIES": "CN=us",
+    "SIGNAL_INGRESS_HOME_MODE": "on",
     "REMOTE_AUTH_WEBHOOK_URL": "https://signal.openbot.run/internal/auth-events",
     "REMOTE_AUTH_WEBHOOK_URLS": "https://signal1.openbot.run/internal/auth-events,https://signal2.openbot.run/internal/auth-events,https://signal-us.openbot.run/internal/auth-events,https://signal-au.openbot.run/internal/auth-events,https://signal-sg.openbot.run/internal/auth-events",
     "SIGNAL_ENTRY_ZONE_ID": "bac5e044ba951c390229f0e93673ebd3",
@@ -75,8 +77,33 @@
     "CF_ACCESS_TEAM_DOMAIN": "openbot-run.cloudflareaccess.com",
     "CF_ACCESS_ADMIN_AUD": "087700ccf63ad1cec5cdf08e7036f8be2c246d0a76ea48046392a40a5671d18a",
     "APNS_TEAM_ID": "8A47NKRZSJ",
-    "APNS_TOPIC": "run.openbot.mobile"
+    "APNS_TOPIC": "run.openbot.mobile",
+    "HOST_STATE_MODE": "read",
+    "HOST_TRUTH_MODE": "compare",
+    "HOST_TRUTH_SAMPLE": "1",
+    "HOST_TRUTH_SWEEP": "200",
+    "ACCOUNT_LIVE_MODE": "on",
+    "ACCOUNT_LIVE_TICKETS": "on",
+    "HOST_LIVE_MODE": "on",
+    "BILLING_D1_MODE": "compare",
+    "BILLING_D1_COMPARE_SAMPLE": "4",
+    "BILLING_D1_BACKFILL_ROWS": "2000",
+    "SESSION_TRUTH_MODE": "compare",
+    "SESSION_TRUTH_COMPARE_SAMPLE": "10",
+    "SESSION_TRUTH_SWEEP_USERS": "300"
   },
+  "durable_objects": {
+    "bindings": [
+      { "name": "HOST_STATE", "class_name": "HostState" },
+      { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
+      { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" }
+    ]
+  },
+  "migrations": [
+    { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
+    { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] },
+    { "tag": "apns-provider-token-v1", "new_sqlite_classes": ["ApnsProviderToken"] }
+  ],
   "services": [
     {
       "binding": "EMAIL_RELAY",
@@ -93,12 +120,19 @@
       "allowed_sender_addresses": ["no_reply@openbot.run"]
     }
   ],
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "openbot-auth",
       "database_id": "0cf7e5c1-63ad-4089-810a-e9eb67dd863d",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "BILLING_DB",
+      "database_name": "openbot-billing",
+      "database_id": "8c184820-1d86-43e4-9a6d-72b416465d85",
+      "migrations_dir": "migrations-billing"
     }
   ],
   "r2_buckets": [
@@ -158,6 +192,31 @@
       "name": "WATCH_TICKET_RATE_LIMITER",
       "namespace_id": "2026112501",
       "simple": { "limit": 30, "period": 60 }
+    },
+    {
+      "name": "AUTH_IP_RATE_LIMITER",
+      "namespace_id": "2026112811",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "AUTH_TICKET_IP_RATE_LIMITER",
+      "namespace_id": "2026112812",
+      "simple": { "limit": 600, "period": 60 }
+    },
+    {
+      "name": "CONTACT_IP_RATE_LIMITER",
+      "namespace_id": "2026112813",
+      "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "NEAR_RELAY_RATE_LIMITER",
+      "namespace_id": "2026112821",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "NEAR_CREATE_RATE_LIMITER",
+      "namespace_id": "2026112822",
+      "simple": { "limit": 20, "period": 60 }
     }
   ],
   "env": {
@@ -193,14 +252,27 @@
         "REMOTE_AUTH_WEBHOOK_URLS": "",
         "SIGNAL_ENTRY_ZONE_ID": "",
         "CF_ACCESS_TEAM_DOMAIN": "",
-        "CF_ACCESS_ADMIN_AUD": ""
+        "CF_ACCESS_ADMIN_AUD": "",
+        "HOST_STATE_MODE": "off",
+        "HOST_TRUTH_MODE": "off",
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
+      "durable_objects": { "bindings": [] },
+      "migrations": [],
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "openbot-auth-test",
           "database_id": "38f1a836-6c70-44bb-bbf3-f0bbc5b766b3",
           "migrations_dir": "migrations"
+        },
+        {
+          "binding": "BILLING_DB",
+          "database_name": "openbot-billing-test",
+          "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
+          "migrations_dir": "migrations-billing"
         }
       ],
       "r2_buckets": [
@@ -257,6 +329,31 @@
           "name": "WATCH_TICKET_RATE_LIMITER",
           "namespace_id": "2026112502",
           "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "AUTH_IP_RATE_LIMITER",
+          "namespace_id": "2026112831",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "AUTH_TICKET_IP_RATE_LIMITER",
+          "namespace_id": "2026112832",
+          "simple": { "limit": 600, "period": 60 }
+        },
+        {
+          "name": "CONTACT_IP_RATE_LIMITER",
+          "namespace_id": "2026112833",
+          "simple": { "limit": 10, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112841",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112842",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     },
@@ -303,14 +400,39 @@
         "CF_ACCESS_ADMIN_AUD": "",
         "GITHUB_APP_CLIENT_ID": "Iv23lik5pzHz70cb0RUL",
         "APNS_TEAM_ID": "8A47NKRZSJ",
-        "APNS_TOPIC": "run.openbot.mobile"
+        "APNS_TOPIC": "run.openbot.mobile",
+        "HOST_STATE_MODE": "off",
+        "HOST_TRUTH_MODE": "off",
+        "ACCOUNT_LIVE_MODE": "on",
+        "ACCOUNT_LIVE_TICKETS": "on",
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
+      "durable_objects": {
+        "bindings": [
+          { "name": "HOST_STATE", "class_name": "HostState" },
+          { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
+          { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" }
+        ]
+      },
+      "migrations": [
+        { "tag": "host-state-v1", "new_sqlite_classes": ["HostState"] },
+        { "tag": "account-live-v1", "new_sqlite_classes": ["AccountLive"] },
+        { "tag": "apns-provider-token-v1", "new_sqlite_classes": ["ApnsProviderToken"] }
+      ],
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "openbot-auth-test",
           "database_id": "38f1a836-6c70-44bb-bbf3-f0bbc5b766b3",
           "migrations_dir": "migrations"
+        },
+        {
+          "binding": "BILLING_DB",
+          "database_name": "openbot-billing-test",
+          "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
+          "migrations_dir": "migrations-billing"
         }
       ],
       "r2_buckets": [
@@ -367,6 +489,31 @@
           "name": "WATCH_TICKET_RATE_LIMITER",
           "namespace_id": "2026112503",
           "simple": { "limit": 30, "period": 60 }
+        },
+        {
+          "name": "AUTH_IP_RATE_LIMITER",
+          "namespace_id": "2026112851",
+          "simple": { "limit": 60, "period": 60 }
+        },
+        {
+          "name": "AUTH_TICKET_IP_RATE_LIMITER",
+          "namespace_id": "2026112852",
+          "simple": { "limit": 600, "period": 60 }
+        },
+        {
+          "name": "CONTACT_IP_RATE_LIMITER",
+          "namespace_id": "2026112853",
+          "simple": { "limit": 10, "period": 60 }
+        },
+        {
+          "name": "NEAR_RELAY_RATE_LIMITER",
+          "namespace_id": "2026112861",
+          "simple": { "limit": 120, "period": 60 }
+        },
+        {
+          "name": "NEAR_CREATE_RATE_LIMITER",
+          "namespace_id": "2026112862",
+          "simple": { "limit": 20, "period": 60 }
         }
       ]
     }

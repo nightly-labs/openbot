@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Effect, Exit } from "effect";
+import { HostCredentialCache } from "../src/server/host-credential-cache";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -106,7 +107,10 @@ async function scenario() {
   const primary = await migratedDatabase();
   const replica = await migratedDatabase();
   const reads: string[] = [];
-  const plane = new RemoteControlPlane({ DB: withStaleReplica(primary, replica, reads), ...ticketKeys });
+  const plane = new RemoteControlPlane(
+    { DB: withStaleReplica(primary, replica, reads), ...ticketKeys },
+    { hostCredentials: new HostCredentialCache() },
+  );
   const readsFor = async (hostId: string, token: string) => {
     reads.length = 0;
     const accepted = await credentialAccepted(plane, hostId, token);
@@ -154,7 +158,10 @@ async function scenario() {
   const cleared = await readsFor("cleared", "");
   check("a host with no token refuses an empty token", !cleared.accepted, cleared);
 
-  const full = new RemoteControlPlane({ DB: withStaleReplica(primary, replica, reads), ...ticketKeys });
+  const full = new RemoteControlPlane(
+    { DB: withStaleReplica(primary, replica, reads), ...ticketKeys },
+    { hostCredentials: new HostCredentialCache() },
+  );
   reads.length = 0;
   const authenticated = await Effect.runPromiseExit(full.authenticateHost("rotated", "token-after"));
   check("authenticateHost still reads only the primary", Exit.isSuccess(authenticated) && reads.join() === "primary", {
@@ -177,6 +184,42 @@ async function scenario() {
     { tableReads: [...tableReads] },
   );
 
+  const signalPlane = new RemoteControlPlane(
+    {
+      DB: withStaleReplica(primary, replica, reads),
+      REMOTE_SIGNAL_URL: "wss://signal.test",
+      ...ticketKeys,
+    },
+    { hostCredentials: new HostCredentialCache() },
+  );
+  const hostTicketReads = async (
+    hostId: string,
+    token: string,
+    signalHome: boolean | null,
+  ): Promise<{ accepted: boolean; reads: string[] }> => {
+    reads.length = 0;
+    const exit = await Effect.runPromiseExit(
+      signalPlane.issueHostTicket(hostId, token, { signalHome, failedSignalUrl: null }),
+    );
+    return { accepted: Exit.isSuccess(exit), reads: [...reads] };
+  };
+
+  for (const signalHome of [false, true, null]) {
+    const issued = await hostTicketReads("synced", "token-synced", signalHome);
+    check(
+      `a host ticket with signalHome ${signalHome} checks the credential only on the primary`,
+      issued.accepted && issued.reads[0] === "primary" && !issued.reads.includes("replica"),
+      issued,
+    );
+  }
+
+  const ingressBefore = await hostTicketReads("rotated", "token-before", false);
+  check(
+    "an ingress host ticket with a token that only the stale replica still has is refused",
+    !ingressBefore.accepted && !ingressBefore.reads.includes("replica"),
+    ingressBefore,
+  );
+
   primary.prepare("UPDATE remote_hosts SET owner_user_id = 'next-owner' WHERE host_id = 'synced'").run();
   const insertRoute = primary.prepare(
     "INSERT INTO webhook_routes(route_id, host_id, account_id, connected_at, revoked_at) VALUES (?, 'synced', ?, ?, ?)",
@@ -187,10 +230,10 @@ async function scenario() {
   tableReads.length = 0;
   const webhook = await Effect.runPromiseExit(full.issueWebhookRoute("synced", "token-synced"));
   check(
-    "a webhook route ticket uses the owner on the primary after an owner transfer",
+    "a webhook route ticket uses the owner on the primary after an owner transfer and the cached credential",
     Exit.isSuccess(webhook) &&
       webhook.value.routes.join() === "route-new-owner" &&
-      tableReads.join() === "replica:remote_hosts,primary:webhook_routes",
+      tableReads.join() === "primary:webhook_routes",
     { routes: Exit.isSuccess(webhook) ? webhook.value.routes : null, tableReads: [...tableReads] },
   );
 }
