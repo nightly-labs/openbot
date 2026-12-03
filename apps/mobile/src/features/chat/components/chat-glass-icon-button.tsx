@@ -15,6 +15,7 @@ interface ChatGlassButtonProps extends PropsWithChildren {
   className?: string;
   colorScheme?: GlassColorScheme;
   disabled?: boolean;
+  expanded?: boolean;
   fallbackBackground: ViewStyle["backgroundColor"];
   height?: number;
   hidden?: boolean;
@@ -30,6 +31,7 @@ export function ChatGlassButton({
   className = "flex-1 flex-row items-center justify-center",
   colorScheme,
   disabled = false,
+  expanded,
   fallbackBackground,
   height = 48,
   hidden,
@@ -75,7 +77,7 @@ export function ChatGlassButton({
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
         accessibilityRole="button"
-        accessibilityState={{ disabled }}
+        accessibilityState={{ disabled, expanded }}
         disabled={disabled}
         className={className}
         hitSlop={4}
@@ -136,6 +138,58 @@ export function ChatGlassLabel({
         />
       )}
       <Animated.View style={{ opacity: hidden ? 0 : 1, ...FADE }}>{children}</Animated.View>
+    </GlassView>
+  );
+}
+
+export function ChatGlassPanel({
+  children,
+  colorScheme,
+  fallbackBackground,
+  height = 48,
+  hidden,
+  liquidGlassAvailable,
+}: Pick<
+  ChatGlassButtonProps,
+  "children" | "colorScheme" | "fallbackBackground" | "height" | "hidden" | "liquidGlassAvailable"
+>) {
+  return (
+    <GlassView
+      glassEffectStyle={{
+        style: liquidGlassAvailable && !hidden ? "regular" : "none",
+        animate: true,
+        animationDuration: 0.2,
+      }}
+      colorScheme={colorScheme}
+      isInteractive={false}
+      pointerEvents={hidden ? "none" : "auto"}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+      style={{
+        backgroundColor: "transparent",
+        borderCurve: "continuous",
+        borderRadius: height / 2,
+        alignSelf: "stretch",
+        height,
+        justifyContent: "center",
+        overflow: "hidden",
+      }}
+    >
+      {liquidGlassAvailable ? null : (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor: fallbackBackground,
+            opacity: hidden ? 0 : 1,
+            ...FADE,
+          }}
+        />
+      )}
+      <Animated.View pointerEvents="box-none" style={{ opacity: hidden ? 0 : 1, ...FADE }}>
+        {children}
+      </Animated.View>
     </GlassView>
   );
 }
