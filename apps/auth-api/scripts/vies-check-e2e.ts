@@ -187,7 +187,8 @@ function fakeStripe(customer: FakeCustomer) {
     if (url.pathname === `/v1/customers/${CUSTOMER}` && init.method === "POST") {
       customer.taxExempt = form.get("tax_exempt") ?? customer.taxExempt;
       customer.country = form.get("address[country]") ?? customer.country;
-      customer.name = form.get("name") ?? customer.name;
+      const customerName = form.get("name");
+      if (customerName !== null) customer.name = customerName;
       for (const field of ["line1", "line2", "postal_code", "city"]) {
         const value = form.get(`address[${field}]`);
         if (value !== null) customer.lines = { ...customer.lines, [field]: value };
