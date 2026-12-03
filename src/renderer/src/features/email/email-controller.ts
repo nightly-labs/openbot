@@ -1032,7 +1032,7 @@ export function createEmailController(
   }
 
   function show(key: string | null): void {
-    if (key === data.selectedKey && (key === null || data.thread?.key === key)) return;
+    if (key === data.selectedKey && (key === null || data.thread?.key === key || data.threadLoading)) return;
     threadRun += 1;
     setData((draft) => {
       draft.selectedKey = key;
@@ -1214,8 +1214,9 @@ export function createEmailController(
       void loadThreads("more");
     },
     select(key) {
+      const keptUnread = key !== null && key === data.selectedKey && data.keptUnread === key;
       show(key);
-      if (key !== null) markThreadRead(key);
+      if (key !== null && !keptUnread) markThreadRead(key);
     },
     preview: show,
     prefetch,
