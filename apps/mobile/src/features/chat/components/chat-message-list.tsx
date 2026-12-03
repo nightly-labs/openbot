@@ -57,6 +57,13 @@ import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar"
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
 import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
 import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
+import {
+  type ChatEventActions,
+  ChatEventActionsContext,
+  NoticeRow,
+  SiteEventRow,
+  SkillEventRow,
+} from "@/features/chat/components/chat-event-rows";
 import { ChatExchangeGroup, ChatExchangeMarker } from "@/features/chat/components/chat-exchange-marker";
 import { ChatMarkdown, chatMarkdownHasTable } from "@/features/chat/components/chat-markdown";
 import { ChatMemoryChanges } from "@/features/chat/components/chat-memory-changes";
@@ -784,6 +791,12 @@ const MessageRow = memo(function MessageRow({
       <ChatAppSuggestion key={message.id} serverId={serverId} messageId={message.id} appId={message.appId} />
     ) : message.kind === "mcp-sign-in" ? (
       <ChatMcpSignIn key={message.id} serverId={serverId} messageId={message.id} mcpServerId={message.mcpServerId} />
+    ) : message.kind === "skill" ? (
+      <SkillEventRow key={message.id} message={message} />
+    ) : message.kind === "site" ? (
+      <SiteEventRow key={message.id} message={message} />
+    ) : message.kind === "notice" ? (
+      <NoticeRow key={message.id} message={message} />
     ) : message.kind === "exchange-group" ? (
       <ChatExchangeGroup key={message.id} group={message} agents={agents} agentsById={agentsById} />
     ) : message.kind === "exchange" || message.kind === "channel-routing" ? (
@@ -1942,6 +1955,19 @@ export const ChatMessageList = memo(function ChatMessageList({
         : null,
     [target.kind, target.id, target.serverId, managesRoutines],
   );
+  const canManageInstructions = useMobileWorkspaceSelector((current) =>
+    current.canManageAgentInstructions(target.serverId),
+  );
+  const eventActions = useMemo<ChatEventActions>(() => {
+    if (target.kind !== "agent") return { openSkills: null, openInstructions: null };
+    const params = { agentId: target.id, serverId: target.serverId };
+    return {
+      openSkills: () => router.push({ pathname: "/agent-info/[agentId]/skills", params }),
+      openInstructions: canManageInstructions
+        ? () => router.push({ pathname: "/agent-info/[agentId]/instructions", params })
+        : null,
+    };
+  }, [target.kind, target.id, target.serverId, canManageInstructions]);
   const routineRowType = useCallback(
     (message: VisibleMessage) => rowType(message, routineGroupsState),
     [routineGroupsState],
@@ -2302,7 +2328,9 @@ export const ChatMessageList = memo(function ChatMessageList({
                           <ChatTimesMountedContext value={timesMounted}>
                             <ListHeaderContext value={listHeader}>
                               <ListFooterContext value={listFooter}>
-                                <RoutineOpenContext value={openRoutine}>{list}</RoutineOpenContext>
+                                <RoutineOpenContext value={openRoutine}>
+                                  <ChatEventActionsContext value={eventActions}>{list}</ChatEventActionsContext>
+                                </RoutineOpenContext>
                               </ListFooterContext>
                             </ListHeaderContext>
                           </ChatTimesMountedContext>

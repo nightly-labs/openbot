@@ -9,6 +9,7 @@ import {
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
+import { feedbackSentIssue } from "@openbot/contracts/feedback";
 import type {
   AgentExchangeSummary,
   AttachmentSummary,
@@ -21,30 +22,40 @@ import type {
   ConversationQuestionPrompt,
   ConversationReaction,
   ConversationSubagent,
+  HostedSiteConversationEvent,
   ImageGenerationInfo,
   QueueDelivery,
   RoutineConversationEventAction,
   RoutineRunStatus,
+  SkillConversationEvent,
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import {
+  AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   channelRoutineRequest,
   channelRoutingConversationEvent,
+  hostedSiteConversationEvent,
   isAgentAnswer,
+  isChannelChangeMarker,
   isContextResetMarker,
   isNoAnswerNotice,
+  isPlanContinuationMarker,
   isPlanStoppedNotice,
+  isVaultChangeMarker,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
+  modelSwitchReason,
   parseConversationPlanText,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   replacedConversationPlans,
   routineConversationEvent,
   routineRunConversationEvent,
   SETTING_LINK_ITEM_TYPE_PREFIX,
+  signInFailureProvider,
+  skillConversationEvent,
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
@@ -55,6 +66,16 @@ import { thinkingRowId } from "./turn-thinking";
 export type RoutineMarkerEvent = RoutineConversationEventAction | RoutineRunStatus;
 
 export type ChatPlanStepState = "pending" | "active" | "done";
+
+export type ChatNoticeKind =
+  | "model-switch"
+  | "channel-change"
+  | "vault-change"
+  | "plan-continuation"
+  | "sign-in-failure"
+  | "instructions-change"
+  | "feedback-sent"
+  | "feedback-withdrawn";
 
 interface RoutineQuietAnswer {
   id: string;
@@ -84,6 +105,24 @@ export type ChatMessage =
   | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
+  | {
+      id: string;
+      kind: "skill";
+      action: SkillConversationEvent["action"];
+      skillId: string;
+      revision: number;
+      skillName: string;
+      agentCount: number;
+    }
+  | {
+      id: string;
+      kind: "site";
+      action: HostedSiteConversationEvent["action"];
+      status: HostedSiteConversationEvent["status"];
+      name: string;
+      url: string | null;
+    }
+  | { id: string; kind: "notice"; notice: ChatNoticeKind; text: string; url?: string }
   | {
       id: string;
       kind: "routine";
@@ -450,6 +489,99 @@ function projectRoutineMarker(
 }
 const aliasedMessages = new WeakMap<ChatMessage, ChatMessage>();
 
+const projectedEvents = new WeakMap<ConversationMessage, ChatMessage>();
+const groupedSkillInstalls = new WeakMap<ChatMessage, ChatMessage>();
+
+type SkillRow = Extract<ChatMessage, { kind: "skill" }>;
+
+function projectSkillEvent(message: ConversationMessage): ChatMessage | null {
+  const event = skillConversationEvent(message);
+  if (!event) return null;
+  return projectedMarker(projectedEvents, message, () => ({
+    id: message.id,
+    kind: "skill",
+    action: event.action,
+    skillId: event.skillId,
+    revision: event.revision,
+    skillName: event.skillName,
+    agentCount: 1,
+  }));
+}
+
+function joinsSkillInstall(previous: ChatMessage | undefined, row: SkillRow): previous is SkillRow {
+  return (
+    previous?.kind === "skill" &&
+    previous.action === "installed" &&
+    row.action === "installed" &&
+    previous.skillId === row.skillId &&
+    previous.revision === row.revision
+  );
+}
+
+function withSkillInstall(previous: SkillRow, row: SkillRow): SkillRow {
+  const cached = groupedSkillInstalls.get(previous);
+  if (cached?.kind === "skill" && cached.id === previous.id && cached.skillName === row.skillName) return cached;
+  const grouped: SkillRow = { ...previous, skillName: row.skillName, agentCount: previous.agentCount + 1 };
+  groupedSkillInstalls.set(previous, grouped);
+  return grouped;
+}
+
+function latestHostedSiteMessages(messages: readonly ConversationMessage[]): ReadonlySet<string> {
+  const latest = new Map<string, { id: string; running: boolean }>();
+  for (const message of messages) {
+    const event = hostedSiteConversationEvent(message);
+    if (!event) continue;
+    const known = latest.get(event.operationId);
+    const running = event.status === "running";
+    if (known && !known.running && running) continue;
+    latest.set(event.operationId, { id: message.id, running });
+  }
+  return new Set([...latest.values()].map((entry) => entry.id));
+}
+
+function projectSiteEvent(
+  message: ConversationMessage,
+  latestSites: ReadonlySet<string>,
+): ChatMessage | "hidden" | null {
+  const event = hostedSiteConversationEvent(message);
+  if (!event) return null;
+  if (!latestSites.has(message.id)) return "hidden";
+  return projectedMarker(projectedEvents, message, () => ({
+    id: message.id,
+    kind: "site",
+    action: event.action,
+    status: event.status,
+    name: event.hostname ?? event.title,
+    url: event.url,
+  }));
+}
+
+function noticeKind(message: ConversationMessage): { notice: ChatNoticeKind; url?: string } | null {
+  if (modelSwitchReason(message)) return { notice: "model-switch" };
+  if (isChannelChangeMarker(message)) return { notice: "channel-change" };
+  if (isVaultChangeMarker(message)) return { notice: "vault-change" };
+  if (isPlanContinuationMarker(message)) return { notice: "plan-continuation" };
+  if (signInFailureProvider(message)) return { notice: "sign-in-failure" };
+  if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
+    return { notice: "instructions-change" };
+  const issue = feedbackSentIssue(message);
+  if (issue) return { notice: issue.withdrawn ? "feedback-withdrawn" : "feedback-sent", url: issue.url };
+  return null;
+}
+
+function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | null {
+  const kind = noticeKind(message);
+  if (!kind) return null;
+  if (!message.text.trim()) return "hidden";
+  return projectedMarker(projectedEvents, message, () => ({
+    id: message.id,
+    kind: "notice",
+    notice: kind.notice,
+    text: message.text,
+    ...(kind.url ? { url: kind.url } : {}),
+  }));
+}
+
 const PLAN_HEADING_LIMIT = 80;
 
 function projectPlan(message: ConversationMessage, replaced: boolean): ChatMessage | null {
@@ -545,6 +677,7 @@ export function projectChatMessages(
   const thinkingByTurn = new Map<string, Extract<ChatMessage, { kind: "thinking" }>>();
   const sorted = sortedConversationMessages(messages);
   const latestRuns = latestRoutineRunMessages(sorted);
+  const latestSites = latestHostedSiteMessages(sorted);
   const quietAnswers = quietAnswersByRun(sorted);
   const answered = progressUpdates ? answerTimes(sorted) : undefined;
   const shownNotes = turnShownNotes(sorted);
@@ -600,6 +733,23 @@ export function projectChatMessages(
           mcpServerId: signIn.mcpServerId,
         })),
       );
+      continue;
+    }
+    const skill = projectSkillEvent(message);
+    if (skill?.kind === "skill") {
+      const previous = result.at(-1);
+      if (joinsSkillInstall(previous, skill)) result[result.length - 1] = withSkillInstall(previous, skill);
+      else result.push(skill);
+      continue;
+    }
+    const site = projectSiteEvent(message, latestSites);
+    if (site) {
+      if (site !== "hidden") result.push(site);
+      continue;
+    }
+    const notice = projectNotice(message);
+    if (notice) {
+      if (notice !== "hidden") result.push(notice);
       continue;
     }
     if (settingLinkMessage(message)) continue;
