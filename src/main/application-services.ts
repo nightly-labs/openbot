@@ -3418,7 +3418,7 @@ export async function createApplicationServices({
   const computerIdle = createComputerIdle(
     (contents) =>
       windows.getMainWindow()?.webContents === contents ||
-      windows.getChatWindows().some((chat) => chat.webContents === contents),
+      windows.getSecondaryWindows().some((secondary) => secondary.webContents === contents),
   );
   const localServerMembers = new LocalServerMembers(() => process.stdout.write(formatLocalServerMembersRequest()));
   const mcpAccess: McpAccessControl = {
@@ -4136,7 +4136,8 @@ export async function createApplicationServices({
               showsEvents: (server) => {
                 const window = windows.getMainWindow();
                 if (!window || window.isDestroyed()) return false;
-                if (window.isFocused() || windows.getChatWindows().some((chat) => chat.isFocused())) return true;
+                if (window.isFocused() || windows.getSecondaryWindows().some((secondary) => secondary.isFocused()))
+                  return true;
                 return (
                   Notification.isSupported() &&
                   notificationPreference.get().desktopNotifications &&

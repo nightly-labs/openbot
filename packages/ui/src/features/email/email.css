@@ -928,6 +928,15 @@
   flex: 1;
 }
 
+.ui-button.email-open-window {
+  flex: none;
+  margin-inline: auto var(--openbot-space-2);
+}
+
+.email-tools + .ui-button.email-open-window {
+  margin-inline-start: 0;
+}
+
 .email-reading-scroll {
   display: flex;
   min-height: 0;

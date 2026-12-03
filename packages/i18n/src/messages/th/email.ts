@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "อีเมล",
+  "email.page.openWindow": "เปิดในหน้าต่างใหม่",
   "email.page.loadFailed": "โหลดอีเมลไม่สำเร็จ",
   "email.page.failed": "บันทึกการเปลี่ยนแปลงไม่สำเร็จ",
   "email.side.label": "กล่องจดหมาย",

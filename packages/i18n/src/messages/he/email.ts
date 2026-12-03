@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "דואר",
+  "email.page.openWindow": "פתיחה בחלון חדש",
   "email.page.loadFailed": "לא ניתן היה לטעון את הדואר.",
   "email.page.failed": "לא ניתן היה לשמור את השינוי.",
   "email.side.label": "תיבות דואר",
