@@ -69,10 +69,12 @@ OpenBot draws the agent cursor in its own per-display overlays for every display
 runtime starts `serve` with `--no-overlay`. The driver's overlay covers only the main display and
 cannot follow a display connected after startup. Keeping cursor ownership in OpenBot lets the
 highlight controller add, resize, and remove display overlays without restarting the daemon or
-changing provider sessions. The tap removes the driver's own cursor tools (`set_agent_cursor_*`
-and `get_agent_cursor_state`) from the tool list: with `--no-overlay` they change nothing on the
-screen, and on macOS they refuse. `move_cursor` stays, because OpenBot draws its cursor at the
-point of that call. A `click` or a `scroll` aimed at a window names a pixel of that window's last
+changing provider sessions. The tap removes the driver's own cursor tools (`move_cursor`,
+`set_agent_cursor_*` and `get_agent_cursor_state`) from the tool list: with `--no-overlay` they
+change nothing on the screen, and on macOS they refuse. `move_cursor` also offers several driver
+cursors (`cursor_id`), which OpenBot does not draw, and a desktop scope that moves the user's real
+pointer. An agent that the user asked to show more cursors used both and took the user's pointer
+(#19198). OpenBot draws its one cursor at each `click` and `scroll`. A `click` or a `scroll` aimed at a window names a pixel of that window's last
 `get_window_state` screenshot, not a desktop point. The tap keeps the `screenshot_width` of each
 window from that answer and saves it with the point when the click passes. The cursor goes to the
 window's top-left corner plus the point times the window width divided by that screenshot width,
@@ -88,7 +90,7 @@ the `screenshot_width` of that end read (`observation.state` in the answer) as o
 
 The rim (`chooseTarget` in `computer-use-target-window.ts`) marks only a window that the agent
 named in the past 60 s: the `window_id` of its last call, or the top window under its last desktop
-point (a desktop-scope click or `move_cursor`), which is the window that the driver clicks. When
+point (a desktop-scope click), which is the window that the driver clicks. When
 that window is too small to mark, such as a menu, or the call named only a `pid`, the rim marks the
 only window of that app, or the window that it marked before when the app has more windows. A
 desktop point over no window, or over an OpenBot window, takes the rim down, as does a call that
