@@ -86,7 +86,6 @@ export interface WhatsAppCredentials {
   storeId: string;
   storeKey: Uint8Array;
   ownNumber: boolean;
-  workingMessage: boolean;
   statusReactions: boolean;
 }
 
@@ -95,7 +94,6 @@ export function whatsAppCredentials(values: Record<string, string>): WhatsAppCre
     storeId: values.storeId ?? "",
     storeKey: Buffer.from(values.whatsappStoreKey ?? "", "base64"),
     ownNumber: values.ownNumber !== "0",
-    workingMessage: values.workingMessage !== "0",
     statusReactions: values.statusReactions !== "0",
   };
 }
