@@ -201,8 +201,22 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
         title: labels.title,
         message: `${labels.body}\n${ask.site}`,
+        requireInteraction: true,
       })
       .catch(() => undefined);
+  }
+
+  function showWaitingBadge(): void {
+    void chrome.action.setBadgeText({ text: waiting.size > 0 ? "!" : "" }).catch(() => undefined);
+  }
+
+  async function panelInView(): Promise<boolean> {
+    if (!options.panelOpen()) return false;
+    const [focused, panels] = await Promise.all([
+      chrome.windows.getLastFocused(),
+      chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] }),
+    ]);
+    return focused.focused && panels.some((panel) => panel.windowId === focused.id);
   }
 
   function ask(entry: BrowserAsk, labels: AskLabels, waitMs: number): Promise<AskChoice | "timeout"> {
@@ -216,6 +230,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         if (!waiting.delete(entry.id)) return;
         clearInterval(keepAlive);
         clearTimeout(timer);
+        showWaitingBadge();
         void chrome.notifications.clear(`${ASK_NOTIFICATION}${entry.id}`).catch(() => undefined);
         void readAsks()
           .then((asks) => writeAsks(asks.filter((item) => item.id !== entry.id)))
@@ -223,9 +238,11 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
           .finally(() => resolve(choice));
       }
       waiting.set(entry.id, finish);
+      showWaitingBadge();
       void readAsks()
         .then((asks) => writeAsks([...asks, entry]))
-        .then(() => (options.panelOpen() ? undefined : notify(entry, labels)))
+        .then(() => panelInView().catch(() => options.panelOpen()))
+        .then((inView) => (inView ? undefined : notify(entry, labels)))
         .catch(() => finish("timeout"));
     });
   }
@@ -414,6 +431,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   });
 
   void chrome.storage.local.remove(ASKS_KEY).catch(() => undefined);
+  showWaitingBadge();
   setTimeout(() => void hold().catch(() => undefined), 2_000);
 
   return {
