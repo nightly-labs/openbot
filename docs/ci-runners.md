@@ -130,6 +130,15 @@ the CPU when `system.slice`, where the other services run, also needs it. The un
 services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
 peak memory of the VM. Use these lines before you add slots.
 
+The slot also writes a `vm stages:` line with the time of each step: `jit` (the GitHub API call),
+`disk`, `boot` (VM start to the guest boot script), `kernel` (guest uptime at that point), `net`
+(network check), `wait_job` (runner start to job start), `job`, and `shutdown` (runner end to VM end).
+The guest writes its times to the second serial port with the job marker. For a VM that ran no job,
+the slot also writes the last lines of the runner output (`runner output:`). The `runner delete:`
+line gives the HTTP status of the runner removal. The guest network check accepts any HTTP answer
+from `api.github.com`: requests without a token have a limit of 60 an hour for each IP address, all
+VMs of a host share one address, and with `curl -f` each VM waited about 70 s after the limit.
+
 ## How a host works
 
 - Each slot (`openbot-ci-runner@<n>.service`) is a loop. It asks GitHub for a one-time runner
