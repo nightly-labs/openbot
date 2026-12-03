@@ -98,11 +98,13 @@ export function ChatGlassLabel({
   fallbackBackground,
   height = 48,
   hidden,
+  interactive = false,
   liquidGlassAvailable,
 }: Pick<
   ChatGlassButtonProps,
   "children" | "colorScheme" | "fallbackBackground" | "height" | "hidden" | "liquidGlassAvailable"
->) {
+> & { interactive?: boolean }) {
+  const touchable = interactive && !hidden;
   return (
     <GlassView
       glassEffectStyle={{
@@ -112,65 +114,18 @@ export function ChatGlassLabel({
       }}
       colorScheme={colorScheme}
       isInteractive={false}
-      pointerEvents="none"
+      pointerEvents={touchable ? "auto" : "none"}
+      accessibilityElementsHidden={interactive && hidden}
+      importantForAccessibility={interactive && hidden ? "no-hide-descendants" : "auto"}
       style={{
         backgroundColor: "transparent",
         borderCurve: "continuous",
         borderRadius: height / 2,
+        alignSelf: interactive ? "stretch" : undefined,
         height,
         justifyContent: "center",
         overflow: "hidden",
-        paddingHorizontal: 16,
-      }}
-    >
-      {liquidGlassAvailable ? null : (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundColor: fallbackBackground,
-            opacity: hidden ? 0 : 1,
-            ...FADE,
-          }}
-        />
-      )}
-      <Animated.View style={{ opacity: hidden ? 0 : 1, ...FADE }}>{children}</Animated.View>
-    </GlassView>
-  );
-}
-
-export function ChatGlassPanel({
-  children,
-  colorScheme,
-  fallbackBackground,
-  height = 48,
-  hidden,
-  liquidGlassAvailable,
-}: Pick<
-  ChatGlassButtonProps,
-  "children" | "colorScheme" | "fallbackBackground" | "height" | "hidden" | "liquidGlassAvailable"
->) {
-  return (
-    <GlassView
-      glassEffectStyle={{
-        style: liquidGlassAvailable && !hidden ? "regular" : "none",
-        animate: true,
-        animationDuration: 0.2,
-      }}
-      colorScheme={colorScheme}
-      isInteractive={false}
-      pointerEvents={hidden ? "none" : "auto"}
-      accessibilityElementsHidden={hidden}
-      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
-      style={{
-        backgroundColor: "transparent",
-        borderCurve: "continuous",
-        borderRadius: height / 2,
-        alignSelf: "stretch",
-        height,
-        justifyContent: "center",
-        overflow: "hidden",
+        paddingHorizontal: interactive ? 0 : 16,
       }}
     >
       {liquidGlassAvailable ? null : (

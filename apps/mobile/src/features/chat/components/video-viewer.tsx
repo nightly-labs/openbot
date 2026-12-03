@@ -64,7 +64,7 @@ import {
   rubberBandClamp,
   shouldDismiss,
 } from "../model/image-viewer-geometry";
-import { ChatGlassButton, ChatGlassIconButton, ChatGlassPanel } from "./chat-glass-icon-button";
+import { ChatGlassButton, ChatGlassIconButton, ChatGlassLabel } from "./chat-glass-icon-button";
 import { useVideoProgress, VideoSeekBar } from "./video-seek-bar";
 import { VideoVolumeSlider } from "./video-volume-slider";
 
@@ -838,7 +838,7 @@ function VideoViewerContent({
           </Typography.Paragraph>
         </ChatGlassButton>
         <View pointerEvents="box-none" className="min-w-0 flex-1">
-          <ChatGlassPanel {...glass} hidden={!chromeVisible}>
+          <ChatGlassLabel {...glass} interactive hidden={!chromeVisible}>
             <VideoSeekBar
               playback={progress}
               duration={playback.duration}
@@ -846,7 +846,7 @@ function VideoViewerContent({
               onScrubChange={setScrubbing}
               onActivity={keepChrome}
             />
-          </ChatGlassPanel>
+          </ChatGlassLabel>
         </View>
         <View style={{ width: SIDE_WIDTH, height: BAR_HEIGHT }} />
       </View>
