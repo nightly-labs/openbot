@@ -264,6 +264,12 @@ interface ImageLimitChat {
   model: string | null;
 }
 
+function shownFailoverMessage(failover: HeldProviderError): string {
+  return (
+    (failover.context.provider === "codex" ? codexWorkspaceCreditsText(failover.message) : null) ?? failover.message
+  );
+}
+
 function accountLink(params: unknown): string | undefined {
   const link = getString(params, "link");
   if (!link || !URL.canParse(link)) return undefined;
@@ -1135,8 +1141,7 @@ export class TurnLifecycle {
 
   #showFailoverError(agentId: string, threadId: string, failover: HeldProviderError, showQuiet = false): void {
     const taskId = this.#taskForThread(agentId, threadId);
-    const shown =
-      (failover.context.provider === "codex" ? codexWorkspaceCreditsText(failover.message) : null) ?? failover.message;
+    const shown = shownFailoverMessage(failover);
     if (taskId === null && (!failover.quiet || showQuiet)) {
       this.#hooks.emitError("agent_error", shown, agentId, failover.context, failover.link);
       return;
@@ -1475,7 +1480,16 @@ export class TurnLifecycle {
   ) {
     if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
     const { resetDelayMs, spent, refused, notOffered, unlicensed } = this.#failureFlags(failover);
-    this.#usageLimits.failed(agentId, model, resetDelayMs, spent, refused, notOffered, failover.message, unlicensed);
+    this.#usageLimits.failed(
+      agentId,
+      model,
+      resetDelayMs,
+      spent,
+      refused,
+      notOffered,
+      shownFailoverMessage(failover),
+      unlicensed,
+    );
   });
 
   #noteEvent(params: unknown): { threadId: string | null; agentId: string | undefined } {
