@@ -24,6 +24,7 @@ export { default as Brain } from "lucide-solid/icons/brain";
 export { default as BriefcaseBusiness } from "lucide-solid/icons/briefcase-business";
 export { default as BringToFront } from "lucide-solid/icons/bring-to-front";
 export { default as Bug } from "lucide-solid/icons/bug";
+export { default as Building } from "lucide-solid/icons/building";
 export { default as CalendarClock } from "lucide-solid/icons/calendar-clock";
 export { default as Camera } from "lucide-solid/icons/camera";
 export { default as ChartArea } from "lucide-solid/icons/chart-area";
