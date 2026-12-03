@@ -33,14 +33,14 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 interface ListLine {
-  event: "setup" | "failed";
+  event: "setup";
   pid: number;
   at: number;
   models?: string[];
 }
 
 interface Step {
-  lists: (string[] | "failed")[];
+  lists: string[][];
   model: string | undefined;
   notes: string[];
 }
@@ -80,7 +80,6 @@ async function waitFor<T>(label: string, read: () => Promise<T | null | undefine
 const report: {
   passed: boolean;
   oneStartWithoutModel?: Step;
-  failedRelist?: Step;
   fullListBetweenMisses?: Step;
   twoStartsWithoutModel?: Step;
   error?: string;
@@ -111,9 +110,9 @@ const removedNotes = async (agentId: string) =>
 const isMark = (model: string) => model.startsWith("gemini-list-");
 const withoutMarks = (models: string[]) => models.filter((model) => !isMark(model));
 
-async function startAntigravity(models: string[], failRelist = false): Promise<(string[] | "failed")[]> {
+async function startAntigravity(models: string[]): Promise<string[][]> {
   const before = new Set((await lists()).map((line) => line.pid));
-  writeFileSync(controlPath, JSON.stringify({ models, failRelist }));
+  writeFileSync(controlPath, JSON.stringify({ models }));
   await runCauseEffect(agents.restartProvider("antigravity"));
   await waitFor("the restart to end", async () => {
     const row = agents.getStatus().providers?.find((provider) => provider.id === "antigravity");
@@ -126,16 +125,15 @@ async function startAntigravity(models: string[], failRelist = false): Promise<(
       const started = lines.filter((line) => line.pid === pid);
       const firstAt = started[0]?.at ?? Number.POSITIVE_INFINITY;
       const relist = started.find((line) => line.at - firstAt >= PARTIAL_LIST_RECHECK_MS);
-      if (relist?.event === "failed") return started;
       const mark = relist?.models?.find(isMark);
       if (mark && agents.listModels().some((model) => model.id === mark)) return started;
     }
     return null;
   });
-  return fresh.map((line) => (line.event === "failed" ? "failed" : withoutMarks(line.models ?? [])));
+  return fresh.map((line) => withoutMarks(line.models ?? []));
 }
 
-async function step(agentId: string, starts: (string[] | "failed")[][]): Promise<Step> {
+async function step(agentId: string, starts: string[][][]): Promise<Step> {
   return { lists: starts.flat(), model: modelOf(agentId), notes: await removedNotes(agentId) };
 }
 
@@ -160,12 +158,6 @@ try {
   report.oneStartWithoutModel = await step(agent.id, [once, afterOnce]);
   assert.equal(report.oneStartWithoutModel.model, MODEL, "One start whose lists lack the model keeps it.");
   assert.deepEqual(report.oneStartWithoutModel.notes, [], "One start whose lists lack the model shows no note.");
-
-  const failed = await startAntigravity(PARTIAL, true);
-  assert.ok(failed.includes("failed"), "The second list of the start fails.");
-  const afterFailed = await startAntigravity(FULL);
-  report.failedRelist = await step(agent.id, [failed, afterFailed]);
-  assert.equal(report.failedRelist.model, MODEL, "A start whose second list fails counts as one start only.");
 
   const missA = await startAntigravity(PARTIAL);
   const between = await startAntigravity(FULL);

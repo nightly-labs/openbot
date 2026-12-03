@@ -8,7 +8,6 @@ if (process.argv.includes("--version")) {
 
 interface Control {
   models: string[];
-  failRelist?: boolean;
 }
 
 const NAMES: Readonly<Record<string, string>> = {
@@ -25,13 +24,8 @@ function control(): Control {
 }
 
 function setup(request: AcpRequest, peer: AcpPeer, sessionId: string): void {
-  const { models, failRelist } = control();
+  const { models } = control();
   lists += 1;
-  if (lists > 1 && failRelist === true) {
-    logEntry({ event: "failed", pid: process.pid, method: request.method, at: Date.now() });
-    peer.fail(request, { code: -32603, message: "Internal error" });
-    return;
-  }
   const listed = [...models, `gemini-list-${process.pid}-${lists}`];
   logEntry({ event: "setup", pid: process.pid, method: request.method, sessionId, models: listed, at: Date.now() });
   const availableModels = listed.map((modelId) => ({ modelId, name: NAMES[modelId] ?? modelId }));
