@@ -1,0 +1,282 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { dirname, join } from "node:path";
+import type { BrowserElementNote, BrowserElementPickerLabels, BrowserTab } from "@openbot/contracts/ipc";
+import { redactText } from "@openbot/logging";
+import { Schema } from "effect";
+import { app, BrowserWindow, type WebContents, webContents } from "electron";
+import { BrowserHost } from "../src/backend/browser-host";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+
+const argument = (name: string) => {
+  const value = process.argv.find((item) => item.startsWith(`--${name}=`))?.slice(name.length + 3);
+  if (!value) throw new Error(`Missing ${name}.`);
+  return value;
+};
+const fixtureRoot = argument("fixture-root");
+const reportPath = argument("report-path");
+const runId = argument("run-id");
+
+const LABELS: BrowserElementPickerLabels = {
+  placeholder: "What should change here?",
+  add: "Add note",
+  save: "Save",
+  remove: "Remove note",
+  close: "Close",
+  parent: "Select the parent element",
+  openNote: "Open note",
+};
+const SHOP_PAGE = `<!doctype html><meta charset="utf-8"><title>shop</title>
+<style>body{margin:0;font:16px sans-serif} main{padding:40px} button{display:block;margin:0 0 40px;width:200px;height:48px}</style>
+<main>
+  <h1 id="heading">Spring sale</h1>
+  <button id="buy" class="buy primary" onclick="window.presses++">Buy now</button>
+  <button id="later" onclick="window.presses++">Save for later</button>
+</main>
+<script>
+window.presses = 0;
+window.heard = [];
+for (const type of ["beforeinput", "input", "textInput", "keydown", "keyup", "keypress", "compositionupdate"])
+  document.addEventListener(type, (event) => { if (event.key !== "Escape" && !(type === "keyup" && event.key === "Enter")) window.heard.push(type); }, true);
+</script>`;
+
+const cases: string[] = [];
+let currentPhase = "entry";
+
+function site(request: IncomingMessage, response: ServerResponse): void {
+  const url = new URL(request.url ?? "/", "http://fixture");
+  response.writeHead(url.pathname === "/shop" ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" });
+  response.end(url.pathname === "/shop" ? SHOP_PAGE : "<!doctype html><title>missing</title>");
+}
+
+let browser: BrowserHost | undefined;
+let window: BrowserWindow | undefined;
+const server = createServer(site);
+
+void main().catch((error) => {
+  process.stderr.write(`${redactText(String(error))}\n`);
+  app.exit(1);
+});
+
+async function main(): Promise<void> {
+  app.setPath("userData", join(fixtureRoot, "profile"));
+  app.setPath("sessionData", join(fixtureRoot, "session"));
+  if (process.platform === "darwin") app.setActivationPolicy("accessory");
+  phase("entry-start");
+  try {
+    const origin = `http://127.0.0.1:${await listen()}`;
+    await app.whenReady();
+    phase("electron-ready");
+    window = new BrowserWindow({
+      show: false,
+      width: 1024,
+      height: 768,
+      focusable: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    });
+    browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"));
+    const host = browser;
+    const tabOf = (tabId: string) => host.listTabs().find((tab) => tab.id === tabId);
+    const changed = (test: () => boolean) =>
+      new Promise<void>((resolve) => {
+        if (test()) {
+          resolve();
+          return;
+        }
+        const stop = host.onChanged(() => {
+          if (!test()) return;
+          stop();
+          resolve();
+        });
+      });
+    const settled = (tabId: string, test: (tab: BrowserTab) => boolean) =>
+      changed(() => {
+        const tab = tabOf(tabId);
+        return tab !== undefined && !tab.loading && test(tab);
+      });
+    const notesOf = (tabId: string): BrowserElementNote[] => tabOf(tabId)?.elementNotes?.notes ?? [];
+
+    phase("cases");
+    const pageUrl = `${origin}/shop?sale=spring#top`;
+    const tab = await runCauseEffect(host.open(pageUrl, "fixture-thread", "fixture-agent"));
+    await settled(tab.id, (current) => current.title === "shop");
+    await runCauseEffect(host.activate(tab.id));
+    await runCauseEffect(host.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+    const contents = webContents.getAllWebContents().find((item) => item.getURL() === pageUrl);
+    assert(contents, "The tab contents are missing.");
+
+    await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "start", labels: LABELS }));
+    await settled(tab.id, (current) => current.elementNotes?.picking === true);
+    await waitForPicker(contents);
+    recordCases("start-shows-picking-on-tab");
+
+    await pickAndNote(contents, "#buy", "Make this button larger");
+    await settled(tab.id, (current) => (current.elementNotes?.notes.length ?? 0) === 1);
+    const [first] = notesOf(tab.id);
+    assert(first);
+    assert.equal(first.text, "Make this button larger");
+    assert.equal(first.url, `${origin}/shop?sale=spring`);
+    assert.match(first.html, /^<button id="buy"/u);
+    assert.equal(first.elementText, "Buy now");
+    assert.ok(first.label.length > 0);
+    recordCases("click-and-enter-saves-note-with-element-data");
+
+    assert.equal(
+      await contents.executeJavaScript(`document.querySelector(${JSON.stringify(first.selector)})?.id ?? null`),
+      "buy",
+    );
+    recordCases("selector-finds-the-element");
+
+    assert.equal(Number(await contents.executeJavaScript("window.presses")), 0, "The page got the picker click.");
+    recordCases("page-does-not-get-picker-clicks");
+
+    assert.deepEqual(await contents.executeJavaScript("window.heard"), [], "The page heard the note text.");
+    recordCases("page-does-not-hear-note-typing");
+
+    await pickAndNote(contents, "#later", "Remove this button");
+    await settled(tab.id, (current) => (current.elementNotes?.notes.length ?? 0) === 2);
+    assert.deepEqual(
+      notesOf(tab.id).map((note) => note.text),
+      ["Make this button larger", "Remove this button"],
+    );
+    recordCases("second-note-keeps-the-first");
+
+    const toolCall = (tool: string) =>
+      runCauseEffect(
+        host.handleDynamicTool({
+          namespace: "openbot_browser",
+          tool,
+          arguments: {},
+          ownerAgentId: "fixture-agent",
+          threadId: "fixture-thread",
+          turnId: "fixture-turn",
+          callId: `fixture-${tool}`,
+        }),
+      );
+    for (const tool of ["list_tabs", "status"]) {
+      const result = await toolCall(tool);
+      const output = result.contentItems.map((item) => (item.type === "inputText" ? item.text : "")).join("\n");
+      assert.ok(output.includes(tab.id), `${tool} does not list the tab.`);
+      assert.ok(!output.includes("Remove this button"), `${tool} gives the agent the unsent note.`);
+      assert.ok(!output.includes("elementNotes"), `${tool} gives the agent the note state.`);
+    }
+    recordCases("agent-tools-do-not-get-unsent-notes");
+
+    await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "remove", noteId: first.id }));
+    await settled(tab.id, (current) => current.elementNotes?.notes.length === 1);
+    assert.equal(notesOf(tab.id)[0]?.text, "Remove this button");
+    recordCases("remove-deletes-one-note");
+
+    contents.reload();
+    await settled(tab.id, (current) => current.title === "shop" && current.elementNotes?.picking === true);
+    await waitForPicker(contents);
+    await pickAndNote(contents, "#heading", "Say summer sale");
+    await settled(tab.id, (current) => current.elementNotes?.notes.length === 2);
+    recordCases("picker-comes-back-after-reload");
+
+    contents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
+    contents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
+    await settled(tab.id, (current) => current.elementNotes?.picking === false);
+    assert.equal(notesOf(tab.id).length, 2);
+    assert.equal(
+      await contents.executeJavaScript("document.documentElement.classList.contains('openbot-picking')"),
+      false,
+    );
+    recordCases("escape-stops-picking-and-keeps-notes");
+
+    await runCauseEffect(host.changeElementNotes({ tabId: tab.id, kind: "start", labels: LABELS }));
+    await settled(tab.id, (current) => current.elementNotes?.picking === true);
+    await waitForPicker(contents);
+    const { revision } = await runCauseEffect(host.snapshot(tab.id));
+    await runCauseEffect(host.act(tab.id, revision, { type: "scroll", deltaY: 40 }));
+    await settled(tab.id, (current) => current.elementNotes?.picking === false);
+    assert.equal(notesOf(tab.id).length, 2);
+    recordCases("agent-action-stops-picking");
+
+    const taken = await runCauseEffect(host.takeElementNotes(tab.id));
+    assert.deepEqual(
+      taken.map((note) => note.text),
+      ["Remove this button", "Say summer sale"],
+    );
+    await settled(tab.id, (current) => current.elementNotes === undefined);
+    recordCases("take-gives-notes-and-clears-tab");
+
+    const report = {
+      status: "passed",
+      runId,
+      sourceSha: argument("source-sha"),
+      harnessRuntime: argument("harness-runtime"),
+      bunVersion: argument("bun-version"),
+      electron: process.versions.electron,
+      cases,
+      scope:
+        "Owned hidden native process, temporary profile, and a loopback fixture page. BrowserHost and the element picker with real input events: no Team API transport, no renderer, no real site.",
+    };
+    await mkdir(dirname(reportPath), { recursive: true });
+    await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  } catch (error) {
+    await mkdir(dirname(reportPath), { recursive: true });
+    await writeFile(
+      reportPath,
+      `${JSON.stringify({ status: "failed", runId, sourceSha: argument("source-sha"), phase: currentPhase, cases, reason: redactText(String(error)) }, null, 2)}\n`,
+    );
+    process.exitCode = 1;
+  } finally {
+    phase("native-cleanup");
+    if (browser) await runCauseEffect(browser.destroy());
+    if (window && !window.isDestroyed()) window.destroy();
+    if (server.listening) {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+    app.exit(Number(process.exitCode ?? 0));
+  }
+}
+
+async function waitForPicker(contents: WebContents): Promise<void> {
+  await contents.executeJavaScript(
+    `new Promise((resolve) => { const seen = () => (document.documentElement.classList.contains("openbot-picking") ? resolve() : requestAnimationFrame(seen)); seen(); })`,
+  );
+}
+
+const decodePoint = Schema.decodeUnknownSync(Schema.Struct({ x: Schema.Number, y: Schema.Number }));
+
+async function pickAndNote(contents: WebContents, selector: string, text: string): Promise<void> {
+  const point = decodePoint(
+    await contents.executeJavaScript(
+      `(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); const box = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) }; })()`,
+    ),
+  );
+  contents.sendInputEvent({ type: "mouseMove", x: point.x, y: point.y });
+  contents.sendInputEvent({ type: "mouseDown", x: point.x, y: point.y, button: "left", clickCount: 1 });
+  contents.sendInputEvent({ type: "mouseUp", x: point.x, y: point.y, button: "left", clickCount: 1 });
+  await contents.executeJavaScript(
+    `new Promise((resolve) => { const seen = () => (document.activeElement && document.activeElement !== document.body ? resolve() : requestAnimationFrame(seen)); seen(); })`,
+  );
+  await contents.insertText(text);
+  contents.sendInputEvent({ type: "keyDown", keyCode: "Enter" });
+  contents.sendInputEvent({ type: "keyUp", keyCode: "Enter" });
+}
+
+async function listen(): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  assert(address && typeof address === "object", "Fixture server address missing.");
+  return address.port;
+}
+
+function phase(name: string): void {
+  currentPhase = name;
+  process.stdout.write(`${JSON.stringify({ runId, phase: name, status: "running" })}\n`);
+}
+
+function recordCases(...names: string[]): void {
+  for (const name of names) {
+    cases.push(name);
+    process.stdout.write(`${JSON.stringify({ runId, case: name, status: "passed" })}\n`);
+  }
+}
