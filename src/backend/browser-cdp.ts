@@ -563,15 +563,16 @@ export class BrowserCdpEngine {
           });
           hiddenPasswords.push(isDynamicRecord(kind) && kind.hiddenPassword === true);
           servedByWorker ||= !isDynamicRecord(kind) || kind.network !== true;
-          newPassword ||=
-            (yield* this.#callOnNode(
-              send,
-              node.backendNodeId,
-              NEW_PASSWORD_FIELD,
-              [],
-              node.sessionId,
-              node.contextId,
-            )) === true;
+          if (kinds.at(-1)?.password)
+            newPassword ||=
+              (yield* this.#callOnNode(
+                send,
+                node.backendNodeId,
+                NEW_PASSWORD_FIELD,
+                [],
+                node.sessionId,
+                node.contextId,
+              )) === true;
         }
         const firstInput = inputs[0];
         const companion =
