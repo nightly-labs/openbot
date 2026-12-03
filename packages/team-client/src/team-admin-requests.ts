@@ -26,7 +26,10 @@ import {
   type AgentStatus,
   type AgentTemplatePreview,
   type AgentTemplatePublication,
+  type AgentVoiceChanges,
+  type AgentVoices,
   type AnswerWhatsAppRequestInput,
+  agentVoiceChangeBody,
   assertStorageUsageScope,
   type BackgroundProcess,
   type BitwardenConnectorStatus,
@@ -325,6 +328,7 @@ import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protoc
 import { AGENT_PUBLISH_IMAGE_BYTES, AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
+import { AGENT_VOICES_ROUTES, decodeAgentVoicesSnapshot } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   BACKGROUND_PROCESSES_ROUTES,
   decodeBackgroundProcessesResponse,
@@ -2022,6 +2026,20 @@ export function setAgentColor(
 ): Effect.Effect<AgentColors, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", AGENT_COLORS_ROUTES.set, decodeAgentColors, { agentId: input.agentId, color: input.color }),
+  );
+}
+
+export function readAgentVoices(request: TeamApiRequest): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() => request("POST", AGENT_VOICES_ROUTES.read, decodeAgentVoicesSnapshot, {}));
+}
+export function setAgentVoices(
+  request: TeamApiRequest,
+  input: AgentVoiceChanges,
+): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", AGENT_VOICES_ROUTES.set, decodeAgentVoicesSnapshot, {
+      agents: input.agents.map(agentVoiceChangeBody),
+    }),
   );
 }
 
