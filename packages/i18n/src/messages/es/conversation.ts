@@ -51,6 +51,7 @@ export const messages = {
   "conversation.header.modelsUnavailable": "Los modelos están disponibles cuando se conecta una CLI de agente.",
   "conversation.header.modelNextTurn": "Tras este turno",
   "conversation.header.modelNextTurnDetail": "{running} termina este turno. {next} empieza con el siguiente.",
+  "conversation.header.modelSwitching": "Cambiando…",
   "conversation.sidePanel.label": "Panel lateral",
   "conversation.sidePanel.open": "Abrir panel lateral",
   "conversation.sidePanel.close": "Cerrar panel lateral",

@@ -51,6 +51,7 @@ export const messages = {
   "conversation.header.modelsUnavailable": "โมเดลจะพร้อมใช้หลังจาก CLI ของเอเจนต์เชื่อมต่อแล้ว",
   "conversation.header.modelNextTurn": "หลังจากรอบนี้",
   "conversation.header.modelNextTurnDetail": "{running} จะทำรอบนี้ให้เสร็จ แล้ว {next} จะเริ่มในรอบถัดไป",
+  "conversation.header.modelSwitching": "กำลังสลับ…",
   "conversation.sidePanel.label": "แผงด้านข้าง",
   "conversation.sidePanel.open": "เปิดแผงด้านข้าง",
   "conversation.sidePanel.close": "ปิดแผงด้านข้าง",
