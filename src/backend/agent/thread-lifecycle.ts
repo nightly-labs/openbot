@@ -243,7 +243,7 @@ export class ThreadLifecycle {
   readonly #givenTurnContext = new Map<string, string>();
   readonly #handoffWrites = Semaphore.makeUnsafe(1);
   readonly #archiveRetries: CodexArchiveRetries;
-  readonly #pendingRuntimeRefreshes = new Set<string>();
+  readonly #pendingRuntimeRefreshes = new Map<string, number>();
   readonly #mcpRuntimeRefreshes = new Set<string>();
   readonly #pendingStarts = new Map<string, number>();
   readonly #pendingMainStarts = new Map<string, number>();
@@ -297,13 +297,21 @@ export class ThreadLifecycle {
     return this.#pendingRuntimeRefreshes.has(agentId);
   }
 
+  runtimeRefreshPendingSince(agentId: string): number | null {
+    return this.#pendingRuntimeRefreshes.get(agentId) ?? null;
+  }
+
+  #markRuntimeRefresh(agentId: string): void {
+    if (!this.#pendingRuntimeRefreshes.has(agentId)) this.#pendingRuntimeRefreshes.set(agentId, performance.now());
+  }
+
   readonly refreshAgentRuntime = Effect.fn("ThreadLifecycle.refreshAgentRuntime")(function* (
     this: ThreadLifecycle,
     agentId: string,
   ) {
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) throw new Error(sourceText("error.agent.selectedGone"));
-    this.#pendingRuntimeRefreshes.add(agentId);
+    this.#markRuntimeRefresh(agentId);
     yield* this.applyPendingRuntimeRefresh(agent);
   }, Effect.uninterruptible).bind(this);
 
@@ -312,7 +320,7 @@ export class ThreadLifecycle {
     timing: RuntimeRefreshTiming,
   ) {
     for (const agent of this.#store.list()) {
-      this.#pendingRuntimeRefreshes.add(agent.id);
+      this.#markRuntimeRefresh(agent.id);
       if (timing === "now") this.#mcpRuntimeRefreshes.add(agent.id);
       yield* this.applyPendingRuntimeRefresh(agent);
     }
@@ -1579,7 +1587,7 @@ export class ThreadLifecycle {
   ) {
     const settingsIdentity = sessionSettingsIdentity(agent);
     const resets = this.#store.list().find((candidate) => candidate.id === agent.id)?.sessionSettingResets;
-    if (resets?.includes(settingsIdentity)) this.#pendingRuntimeRefreshes.add(agent.id);
+    if (resets?.includes(settingsIdentity)) this.#markRuntimeRefresh(agent.id);
     if (!this.#pendingRuntimeRefreshes.has(agent.id)) return;
     if (!this.#compaction.mayDrain(agent.id)) return;
     if (this.#pendingStarts.has(agent.id)) return;

@@ -104,7 +104,7 @@ export class McpGateway {
   readonly #reconnects = new Map<string, number>();
   #reconnectSequence = 0;
   readonly #signInFailures = new Map<string, string>();
-  readonly #signedInThisRun = new Set<string>();
+  readonly #signedInAt = new Map<string, number>();
   readonly #proxy: McpOAuthProxy;
   readonly #logger: Logger;
   readonly #hooks: McpGatewayHooks;
@@ -235,8 +235,8 @@ export class McpGateway {
     return this.#reconnects.get(mcpServerId) ?? 0;
   }
 
-  signedInThisRun(mcpServerId: string): boolean {
-    return this.#signedInThisRun.has(mcpServerId);
+  signedInAt(mcpServerId: string): number | null {
+    return this.#signedInAt.get(mcpServerId) ?? null;
   }
 
   #reconnect(mcpServerId: string): void {
@@ -278,7 +278,7 @@ export class McpGateway {
     });
     this.#providerFailedStarts.delete(input.mcpServerId);
     this.#reconnects.delete(input.mcpServerId);
-    this.#signedInThisRun.delete(input.mcpServerId);
+    this.#signedInAt.delete(input.mcpServerId);
     const list = yield* this.changed("now", [removed?.name]);
     const removedResource = removed?.transport === "http" ? mcpOAuthAccountKey(removed.url) : null;
     if (
@@ -480,11 +480,10 @@ export class McpGateway {
             .listEnabled()
             .filter((config) => config.transport === "http" && mcpOAuthAccountKey(config.url) === resource);
     if (result.error === null && signedIn.length > 0) {
-      for (const config of signedIn) {
-        this.#reconnect(config.id);
-        this.#signedInThisRun.add(config.id);
-      }
+      for (const config of signedIn) this.#reconnect(config.id);
       yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
+      const signedInAt = performance.now();
+      for (const config of signedIn) this.#signedInAt.set(config.id, signedInAt);
     }
     if (resource !== null) {
       if (result.error === null) this.#signInFailures.delete(resource);
