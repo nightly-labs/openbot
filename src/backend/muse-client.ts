@@ -11,7 +11,7 @@ import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
-import { Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
 import { shownFailureDetail } from "./acp-flavor";
 import { secretElicitationField } from "./agent/prompts";
 import { TurnContext } from "./agent/turn-context";
@@ -117,7 +117,7 @@ const MUSE_SCHEMA_CHECK_KEEP_MS = 30 * 60_000;
 const MUSE_SCHEMA_CHECK_RETRY_MS = 5 * 60_000;
 
 interface SchemaCheck {
-  tool: string | null;
+  readonly tool: Deferred.Deferred<string | null>;
   until: number;
 }
 
@@ -634,12 +634,19 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (server.error !== undefined) return null;
     const key = JSON.stringify([server.config, server.command, server.args, server.url]);
     const known = this.#recursiveTools.get(key);
-    if (known && known.until > Date.now()) return known.tool;
-    const exit = yield* Effect.exit(findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_MS));
-    const found = Exit.isSuccess(exit) ? exit.value : undefined;
-    const keepMs = found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS;
-    this.#recursiveTools.set(key, { tool: found ?? null, until: Date.now() + keepMs });
-    return found ?? null;
+    if (known && known.until > Date.now()) return yield* Deferred.await(known.tool);
+    const check: SchemaCheck = { tool: Deferred.makeUnsafe<string | null>(), until: Number.POSITIVE_INFINITY };
+    this.#recursiveTools.set(key, check);
+    const exit = yield* Effect.exit(
+      findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_MS).pipe(
+        Effect.onExit((done) => {
+          const found = Exit.isSuccess(done) ? done.value : undefined;
+          check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
+          return Deferred.succeed(check.tool, found ?? null);
+        }),
+      ),
+    );
+    return Exit.isSuccess(exit) ? (exit.value ?? null) : null;
   });
 
   readonly #openOwnedThread = Effect.fn("MuseAgentClient.openOwnedThread")(function* (

@@ -169,7 +169,7 @@ try {
   client.start();
   const params = { cwd: workspace, runtimeWorkspaceRoots: [workspace], developerInstructions: "Test agent." };
   let startedAt = Date.now();
-  await startThread(client, params);
+  await Promise.all([startThread(client, params), startThread(client, params)]);
   report.firstStartMs = Date.now() - startedAt;
   startedAt = Date.now();
   await startThread(client, params);
@@ -185,7 +185,7 @@ try {
     assert.ok(session.servers.includes("silent"), "An app that does not answer the check goes to Muse.");
     assert.ok(!session.servers.includes("worker"), "An app with a working directory stays away from Muse.");
   }
-  assert.equal(report.sessions.length, 2, "Both sessions start.");
+  assert.equal(report.sessions.length, 3, "All sessions start.");
   for (const drops of report.drops) {
     const unsupported = drops.filter((drop) => drop.reason === "unsupported_schema");
     assert.deepEqual(
@@ -201,7 +201,11 @@ try {
       "An app that Muse refuses for another reason keeps that reason.",
     );
   }
-  assert.deepEqual(report.appStarts, ["apify", "elevenlabs", "notion"], "The check starts each app once.");
+  assert.deepEqual(
+    report.appStarts,
+    ["apify", "elevenlabs", "notion"],
+    "Sessions that open at the same time share one check of each app.",
+  );
   assert.ok(report.secondStartMs < 5_000, "The second session reuses the checked results.");
   report.passed = true;
 } finally {
