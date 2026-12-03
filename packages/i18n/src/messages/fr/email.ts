@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "Pièces jointes",
   "email.attachment.save": "Enregistrer {name}",
   "email.thread.truncated": "Ce message est trop long pour être affiché en entier.",
+  "email.thread.content": "Contenu du message",
+  "email.thread.showPictures": "Afficher les images",
   "email.thread.loading": "Chargement de la conversation",
 
   "email.folders.title": "Dossiers",

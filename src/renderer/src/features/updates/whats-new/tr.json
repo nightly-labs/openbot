@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. E-posta taslakları, şablonları ve ekleri, her ajanın sesi, bir sunucunun yeni konuşma tanıma modelleri, yedek modellerin eforu ve aşağıdaki birçok düzeltme, bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "E-posta, yazarken taslaklarınızı kaydeder. Dosya ekleyebilir, Bilgi ekleyebilir, \"Tümünü yanıtla\" seçeneğini kullanabilir ve \"Şablonları yönet…\" ile \"İmzaları yönet…\" seçeneklerinde oluşturduğunuz şablon ve imzalarla yazabilirsiniz. HTML e-postalar kendi düzeniyle görünür; uzak resimler yalnızca \"Resimleri göster\" seçtiğinizde yüklenir.",
+          "E-posta yanıtındaki sihirli değnek düğmesi, e-posta dizisinden 3 yanıt önerisi gösterir. Yanıtta zaten metin varsa, sihirli değnek metni daha kısa, daha samimi veya daha resmi yapar.",
+          "Her ajana farklı bir ses ver. Ajan ayarlarında kadın veya erkek bir ses seçin ya da Sunucu ayarları › Ajanlar bölümünde \"Her ajana farklı bir ses ver\" seçeneğini kullanın.",
+          "Dikte için dört yeni konuşma tanıma modelini kullanın: Parakeet Ultra, Qwen3-ASR, SenseVoice Small ve Zipformer Thai. Dillerinizi Ayarlar › Ses bölümünden seçin; bu dilleri iyi bilen modeller önce gösterilir.",
+          "Tam tarayıcı görünümünde öğelere yorum ekleyin. Sayfadaki bir öğeye tıklayın, o öğe hakkında bir not yazın ve notlarınızı mesaj kutusundan ajana gönderin.",
+          "Chrome uzantısı, OpenBot uygulamasıyla oturum açabilir. E-postanızı uzantıya yazın, ardından masaüstü uygulamasında, web uygulamasında veya telefon uygulamasında aynı sayıyı seçin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ayarlar › Ses bölümünün yeni bir tasarımı var. İki kart, kullanılan konuşma tanıma modelini ve yanıt sesini gösterir. \"Değiştir\" ile arama ve filtre içeren tüm modellerin listesi açılır.",
+          "\"Sesli konuşma başlat\" düğmesi artık mikrofonun yanında kalır. Mesaj kutusunda metin varken veya ajan çalışırken de arama başlatabilirsiniz.",
+          "Bir ajanın her yedek modelinin artık kendi eforu var. Efor ayarı yapılmamış bir yedek model, ana modelin eforunu izler.",
+          "Bir sunucuda, ekip üyesi artık bir ajandan iş akışı oluşturmasını, değiştirmesini, çalıştırmasını veya silmesini isteyebilir. Ajan, üyenin İş akışları sayfasındaki haklarının aynısını kullanır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Windows'ta bir güncelleme artık dosyaları değiştirmeden önce son OpenBot sürecini kapatır. Güncelleme önceki sürümün yerine geçemezse, OpenBot önceki sürümde yeniden açılır ve \"Yükleme başarısız\" mesajını \"Yeniden başlat\" seçeneğiyle gösterir. Önceden OpenBot kapanır ve geri gelmezdi.",
+          "Windows'ta OpenBot, çalışırken bilgisayarı yeniden başlattıktan veya kapattıktan sonra artık normal hızda açılır. Önceden bir sonraki başlatmada pencere görünmeden önce tüm veritabanı kontrol edilirdi.",
+          "Ajanlar artık talimatlarında belirtilen yanıt dilini korur; bir ekip üyesinin isteğinden ve uzun bir sohbetin özetlenmesinden sonra da. Önceden ilerleme satırları, sorular ve bazı yanıtlar sık sık İngilizceye dönüyordu.",
+          "Bir Pazar yeri ajanının güncellemesi artık rutinlerini ayarladığınız gibi korur. Önceden açık olan bir rutin duraklayıp zamanlamasını kaybedebiliyordu.",
+          "Katıldığınız bir sunucuda yavaş bağlantıyla birden çok sohbet açmak artık bağlantının yaklaşık dakikada bir kopup yeniden bağlanmasına yol açmaz.",
+          "İkinci bir Gemini hesabındaki ajan gibi kendi sağlayıcı süreci olan bir ajan, birçok mesaj veya rutin aynı anda başladığında artık yalnızca bir süreç başlatır. Önceden fazla süreçler bellekte kalıyordu.",
+          "Açık bir mesaj menüsünde yazmak artık \"Bu mesaj silinsin mi?\" penceresini açmaz. Önceden \"s\" harfiyle başlayan bir kelime Sil seçeneğini seçiyordu ve yazılan metin kayboluyordu."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

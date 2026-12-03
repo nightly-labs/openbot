@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. Le bozze, i modelli e gli allegati delle email, la voce di ogni agente, i nuovi modelli di riconoscimento vocale di un server, l’impegno di ragionamento dei modelli di riserva e molte correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Email salva le bozze mentre scrivi. Puoi allegare file, aggiungere Cc, usare «Rispondi a tutti» e scrivere con modelli e firme che crei in «Gestisci modelli…» e «Gestisci firme…». Le email HTML si mostrano con il loro layout, e le immagini remote si caricano solo quando selezioni «Mostra immagini».",
+          "Il pulsante bacchetta di una risposta email mostra 3 suggerimenti di risposta dalla conversazione. Quando la risposta ha già del testo, la bacchetta la rende più breve, più cordiale o più formale.",
+          "Dai a ogni agente una voce diversa. Scegli una voce femminile o maschile nelle impostazioni dell’agente, oppure usa «Dai a ogni agente una voce diversa» in Impostazioni server › Agenti.",
+          "Usa quattro nuovi modelli di riconoscimento vocale per la dettatura: Parakeet Ultra, Qwen3-ASR, SenseVoice Small e Zipformer Thai. Scegli le tue lingue in Impostazioni › Voce, e i modelli che le riconoscono bene compaiono per primi.",
+          "Commenta elementi nella vista completa del browser. Clicca un elemento della pagina, scrivi una nota su di esso e invia le tue note all’agente dalla casella dei messaggi.",
+          "L’estensione Chrome può accedere con l’app OpenBot. Scrivi la tua email nell’estensione, poi tocca lo stesso numero nell’app desktop, nell’app web o nell’app per smartphone."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Impostazioni › Voce ha un nuovo aspetto. Due schede mostrano il modello di riconoscimento vocale e la voce delle risposte in uso. «Cambia» apre un elenco di tutti i modelli, con ricerca e filtro.",
+          "Il pulsante «Avvia conversazione vocale» ora resta accanto al microfono. Puoi avviare una chiamata mentre la casella dei messaggi contiene testo o mentre l’agente lavora.",
+          "Ogni modello di riserva di un agente ha ora un proprio impegno di ragionamento. Un modello di riserva senza impegno impostato segue quello del modello principale.",
+          "Su un server, un membro del team ora può chiedere a un agente di creare, modificare, eseguire o eliminare un flusso di lavoro. L’agente usa gli stessi permessi che il membro ha nella pagina Flussi di lavoro."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Su Windows, un aggiornamento ora chiude l’ultimo processo di OpenBot prima di sostituire i file. Se un aggiornamento non riesce ancora a sostituire la versione precedente, OpenBot si riapre su quella versione e mostra «Installazione fallita» con «Riavvia». Prima, OpenBot si chiudeva e non tornava.",
+          "Su Windows, OpenBot ora si apre a velocità normale dopo che riavvii o spegni il computer mentre è in funzione. Prima, all’avvio successivo controllava tutto il database prima di mostrare la finestra.",
+          "Gli agenti ora mantengono la lingua di risposta indicata nelle loro istruzioni, anche dopo la richiesta di un membro del team e dopo il riassunto di una chat lunga. Prima, le loro righe di avanzamento, le domande e alcune risposte spesso passavano all’inglese.",
+          "Un aggiornamento di un agente del Marketplace ora mantiene le sue routine come le hai impostate. Prima, una routine che avevi attivato poteva andare in pausa e perdere la sua pianificazione.",
+          "Con una connessione lenta a un server a cui ti sei unito, aprire molte chat insieme non fa più cadere e riconnettere la connessione circa una volta al minuto.",
+          "Un agente con un proprio processo del provider, come un agente su un secondo account Gemini, ora avvia un solo processo quando molti messaggi o routine partono nello stesso momento. Prima, i processi in più restavano in memoria.",
+          "Scrivere in un menu di messaggio aperto non apre più «Eliminare questo messaggio?». Prima, una parola che iniziava con «e» selezionava Elimina, e il testo digitato andava perso."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

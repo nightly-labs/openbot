@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. Rascunhos, modelos e anexos do E-mail, a voz de cada agente, os novos modelos de fala de um servidor, o esforço de raciocínio dos modelos de reserva e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "O E-mail salva seus rascunhos enquanto você digita. Você pode anexar arquivos, adicionar Cc, usar “Responder a todos” e escrever com modelos e assinaturas que cria em “Gerenciar modelos…” e “Gerenciar assinaturas…”. E-mails em HTML aparecem com o layout original, e as imagens externas só carregam quando você seleciona “Mostrar imagens”.",
+          "O botão da varinha em uma resposta de E-mail mostra 3 respostas sugeridas da conversa. Quando a resposta já tem texto, a varinha a deixa mais curta, mais amigável ou mais formal.",
+          "Dê a cada agente a sua própria voz. Escolha uma voz feminina ou masculina nas configurações do agente, ou use “Dar a cada agente uma voz própria” em Configurações do servidor › Agentes.",
+          "Use quatro novos modelos de reconhecimento de voz para ditado: Parakeet Ultra, Qwen3-ASR, SenseVoice Small e Zipformer Thai. Escolha seus idiomas em Configurações › Voz, e os modelos que os reconhecem bem aparecem primeiro.",
+          "Comente elementos na vista completa do navegador. Clique em um elemento da página, escreva uma nota sobre ele e envie suas notas ao agente pela caixa de mensagem.",
+          "A extensão do Chrome pode entrar com o app OpenBot. Digite seu e-mail na extensão e toque no mesmo número no app do computador, no app web ou no app do celular."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Configurações › Voz tem um novo design. Dois cartões mostram o modelo de reconhecimento de voz e a voz das respostas em uso. “Alterar” abre uma lista de todos os modelos, com pesquisa e filtro.",
+          "O botão “Iniciar conversa por voz” agora fica ao lado do microfone. Você pode iniciar uma chamada enquanto a caixa de mensagem tem texto ou enquanto o agente trabalha.",
+          "Cada modelo de reserva de um agente agora tem seu próprio esforço de raciocínio. Um modelo de reserva sem esforço definido segue o esforço do modelo principal.",
+          "Em um servidor, um membro da equipe agora pode pedir a um agente que crie, altere, execute ou exclua um fluxo de trabalho. O agente usa as mesmas permissões que o membro tem na página Fluxos de trabalho."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "No Windows, uma atualização agora fecha o último processo do OpenBot antes de substituir os arquivos. Se a atualização ainda não conseguir substituir a versão anterior, o OpenBot abre de novo na versão anterior e mostra “Falha na instalação” com “Reiniciar”. Antes, o OpenBot fechava e não voltava.",
+          "No Windows, o OpenBot agora abre em velocidade normal depois que você reinicia ou desliga o computador enquanto ele está em execução. Antes, a abertura seguinte verificava o banco de dados inteiro antes de a janela aparecer.",
+          "Os agentes agora mantêm o idioma das respostas que as instruções deles indicam, também depois de um pedido de um membro da equipe e depois que um chat longo é resumido. Antes, as linhas de progresso, as perguntas e algumas respostas muitas vezes mudavam para o inglês.",
+          "Uma atualização de um agente da Loja agora mantém as rotinas como você as definiu. Antes, uma rotina que você ativou podia ficar pausada e perder a agenda.",
+          "Em uma conexão lenta com um servidor em que você entrou, abrir muitos chats ao mesmo tempo não faz mais a conexão cair e reconectar cerca de uma vez por minuto.",
+          "Um agente com processo de provedor próprio, como um agente em uma segunda conta do Gemini, agora inicia só um processo quando muitas mensagens ou rotinas começam ao mesmo tempo. Antes, os processos extras ficavam na memória.",
+          "Digitar em um menu de mensagem aberto não abre mais “Excluir esta mensagem?”. Antes, uma palavra que começava com “e” selecionava Excluir, e o texto digitado se perdia."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

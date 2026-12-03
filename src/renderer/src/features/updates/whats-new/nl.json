@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Concepten, sjablonen en bijlagen van E-mail, de stem van elke agent, de nieuwe spraakmodellen van een server, de redeneerniveaus van reservemodellen en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "E-mail bewaart je concepten terwijl je typt. Je kunt bestanden bijvoegen, Cc toevoegen, “Allen antwoorden” gebruiken en schrijven met sjablonen en handtekeningen die je maakt in “Sjablonen beheren…” en “Handtekeningen beheren…”. HTML-mail toont zijn opmaak, en externe afbeeldingen laden pas als je “Afbeeldingen tonen” selecteert.",
+          "De toverstaf-knop in een E-mail-antwoord toont 3 antwoordsuggesties uit de conversatie. Als het antwoord al tekst heeft, maakt de toverstaf het korter, vriendelijker of formeler.",
+          "Geef elke agent een eigen stem. Kies een vrouwelijke of mannelijke stem in de instellingen van de agent, of gebruik “Geef elke agent een eigen stem” in Serverinstellingen › Agents.",
+          "Gebruik vier nieuwe spraakherkenningsmodellen voor dicteren: Parakeet Ultra, Qwen3-ASR, SenseVoice Small en Zipformer Thai. Kies je talen in Instellingen › Spraak, en de modellen die ze goed kennen staan eerst.",
+          "Becommentarieer elementen in de volledige browserweergave. Klik op een element van de pagina, schrijf er een notitie bij en stuur je notities vanuit het berichtvak naar de agent.",
+          "De Chrome-extensie kan inloggen met de OpenBot-app. Typ je e-mailadres in de extensie en tik daarna op hetzelfde nummer in de desktopapp, de webapp of de telefoonapp."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Instellingen › Spraak heeft een nieuw ontwerp. Twee kaarten tonen het spraakherkenningsmodel en de antwoordstem die in gebruik zijn. “Wijzigen” opent een lijst met alle modellen, met zoeken en een filter.",
+          "De knop “Spraakgesprek starten” staat nu naast de microfoon. Je kunt een gesprek starten terwijl het berichtvak tekst heeft of terwijl de agent werkt.",
+          "Elk reservemodel van een agent heeft nu zijn eigen redeneerniveau. Een reservemodel zonder ingesteld niveau volgt het niveau van het hoofdmodel.",
+          "Op een server kan een teamlid een agent nu vragen een workflow te maken, te wijzigen, uit te voeren of te verwijderen. De agent gebruikt dezelfde rechten die het teamlid op de pagina Workflows heeft."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Op Windows sluit een update nu het laatste OpenBot-proces voordat hij de bestanden vervangt. Als een update de vorige versie nog steeds niet kan vervangen, opent OpenBot opnieuw de vorige versie en toont het “Installatie mislukt” met “Herstarten”. Eerder sloot OpenBot en kwam het niet terug.",
+          "Op Windows opent OpenBot nu op normale snelheid na een herstart of uitschakeling van de computer terwijl het draait. Eerder controleerde de volgende start de volledige database voordat het venster verscheen.",
+          "Agents houden nu de antwoordtaal aan die hun instructies noemen, ook na een verzoek van een teamlid en nadat een lange chat is samengevat. Eerder veranderden hun voortgangsregels, vragen en sommige antwoorden vaak in het Engels.",
+          "Een update van een agent van de Marktplaats behoudt nu zijn routines zoals je ze hebt ingesteld. Eerder kon een routine die je aanzette gepauzeerd raken en zijn planning verliezen.",
+          "Bij een trage verbinding met een aangesloten server zorgt het tegelijk openen van veel chats er niet meer voor dat de verbinding ongeveer elke minuut wegvalt en opnieuw verbindt.",
+          "Een agent met een eigen providerproces, zoals een agent op een tweede Gemini-account, start nu maar één proces wanneer veel berichten of routines tegelijk beginnen. Eerder bleven extra processen in het geheugen.",
+          "Typen in een open berichtmenu opent niet langer “Dit bericht verwijderen?”. Eerder selecteerde een woord dat met “v” begon Verwijderen, en ging de getypte tekst verloren."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "添付ファイル",
   "email.attachment.save": "{name}を保存",
   "email.thread.truncated": "このメッセージは長すぎるため、すべてを表示できません。",
+  "email.thread.content": "メッセージの内容",
+  "email.thread.showPictures": "画像を表示",
   "email.thread.loading": "スレッドを読み込み中",
 
   "email.folders.title": "フォルダー",

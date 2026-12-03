@@ -812,11 +812,9 @@ export function ChatView({
   const voiceOpen = live.open;
   const dictating = dictation.active;
   const secretRequest =
-    showBrowserRequests && !voiceOpen && !dictating && !attachments.menuOpen
-      ? chatBrowserRequests.find(asksForSecret)
-      : undefined;
+    showBrowserRequests && !dictating && !attachments.menuOpen ? chatBrowserRequests.find(asksForSecret) : undefined;
   const secretQuestion =
-    !secretRequest && !voiceOpen && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
+    !secretRequest && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
       ? questionForm
       : undefined;
   const dark = useColorScheme() === "dark";

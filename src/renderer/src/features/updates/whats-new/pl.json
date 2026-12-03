@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Wersje robocze, szablony i załączniki Poczty, głos każdego agenta, nowe modele mowy serwera, poziomy wysiłku modeli zapasowych i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Poczta zapisuje wersje robocze, gdy piszesz. Możesz dołączać pliki, dodawać DW, używać opcji „Odpowiedz wszystkim” i pisać z szablonami oraz podpisami, które tworzysz w „Zarządzaj szablonami…” i „Zarządzaj podpisami…”. Wiadomości HTML pokazują swój układ, a zdalne obrazy wczytują się dopiero wtedy, gdy wybierzesz „Pokaż obrazy”.",
+          "Przycisk z różdżką w odpowiedzi Poczty pokazuje 3 propozycje odpowiedzi z wątku. Gdy odpowiedź ma już tekst, różdżka skraca ją, czyni przyjaźniejszą albo bardziej formalną.",
+          "Daj każdemu agentowi inny głos. Wybierz głos żeński lub męski w ustawieniach agenta albo użyj opcji „Daj każdemu agentowi inny głos” w Ustawienia serwera › Agenci.",
+          "Użyj czterech nowych modeli rozpoznawania mowy do dyktowania: Parakeet Ultra, Qwen3-ASR, SenseVoice Small i Zipformer Thai. Wybierz języki w Ustawienia › Głos, a modele, które dobrze je znają, pojawią się na początku.",
+          "Komentuj elementy w pełnym widoku przeglądarki. Kliknij element na stronie, napisz do niego notatkę i wyślij swoje notatki do agenta z pola wiadomości.",
+          "Rozszerzenie Chrome może zalogować się przez aplikację OpenBot. Wpisz swój e-mail w rozszerzeniu, a potem dotknij tej samej liczby w aplikacji na komputer, w aplikacji internetowej lub w aplikacji na telefon."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ustawienia › Głos ma nowy wygląd. Dwie karty pokazują używany model rozpoznawania mowy i głos odpowiedzi. „Zmień” otwiera listę wszystkich modeli z wyszukiwarką i filtrem.",
+          "Przycisk „Rozpocznij rozmowę głosową” jest teraz obok mikrofonu. Możesz rozpocząć połączenie, gdy pole wiadomości zawiera tekst albo gdy agent pracuje.",
+          "Każdy model zapasowy agenta ma teraz własny poziom wysiłku. Model zapasowy bez ustawionego poziomu korzysta z poziomu modelu głównego.",
+          "Na serwerze członek zespołu może teraz poprosić agenta o utworzenie, zmianę, uruchomienie lub usunięcie przepływu pracy. Agent używa tych samych uprawnień, które członek ma na stronie Przepływy pracy."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "W Windows aktualizacja zamyka teraz ostatni proces OpenBot, zanim zastąpi pliki. Gdy aktualizacja nadal nie może zastąpić poprzedniej wersji, OpenBot uruchamia się ponownie na poprzedniej wersji i pokazuje „Instalacja nieudana” z przyciskiem „Restart”. Wcześniej OpenBot zamykał się i nie wracał.",
+          "W Windows OpenBot uruchamia się teraz z normalną szybkością po ponownym uruchomieniu lub wyłączeniu komputera, gdy działa. Wcześniej kolejny start sprawdzał całą bazę danych, zanim pokazało się okno.",
+          "Agenci zachowują teraz język odpowiedzi, który nazwano w ich instrukcjach, także po prośbie członka zespołu i po podsumowaniu długiego czatu. Wcześniej ich wiersze postępu, pytania i część odpowiedzi często przechodziły na angielski.",
+          "Aktualizacja agenta z Marketplace zachowuje teraz jego rutyny tak, jak je ustawiłeś. Wcześniej rutyna, którą włączyłeś, mogła zostać wstrzymana i stracić harmonogram.",
+          "Przy wolnym połączeniu z dołączonym serwerem otwieranie wielu czatów naraz nie powoduje już co minutę rozłączenia i ponownego połączenia.",
+          "Agent z własnym procesem dostawcy, na przykład agent na drugim koncie Gemini, uruchamia teraz tylko jeden proces, gdy wiele wiadomości lub rutyn startuje w tym samym czasie. Wcześniej dodatkowe procesy zostawały w pamięci.",
+          "Pisanie w otwartym menu wiadomości nie otwiera już okna „Usunąć tę wiadomość?”. Wcześniej słowo zaczynające się na „u” wybierało Usuń, a wpisany tekst przepadał."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

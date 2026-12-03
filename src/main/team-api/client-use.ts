@@ -28,6 +28,7 @@ import { AGENT_THREAD_QUEUE_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REQUESTS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_USAGE_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_ROUTES } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { BACKGROUND_PROCESSES_ROUTES } from "@openbot/contracts/team-protocol/background-processes-v1";
 import { BITWARDEN_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
@@ -193,6 +194,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   AGENT_NOTIFICATION_LEVELS_ROUTES.read,
   SIDEBAR_PINS_ROUTES.read,
   AGENT_COLORS_ROUTES.read,
+  AGENT_VOICES_ROUTES.read,
   CHAT_COLORS_ROUTES.read,
   SERVER_AUDIT_ROUTES.read,
   PUSH_NOTIFICATIONS_ROUTES.register,

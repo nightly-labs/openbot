@@ -74,6 +74,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "הוספת סוכנים אינה נתמכת בחיבור הזה.",
   "error.team.agentHideUnsupported": "הסתרת סוכנים אינה נתמכת בחיבור הזה.",
   "error.team.agentColorsUnsupported": "צבעי סוכנים אינם נתמכים בחיבור הזה.",
+  "error.team.agentVoicesUnsupported": "קולות סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.chatColorsUnsupported": "צבעי צ'אטים אינם נתמכים בחיבור הזה.",
   "error.team.routineRunPlaceUnsupported": "החיבור הזה אינו יכול לשנות היכן שגרה רצה.",
   "error.team.routinePauseReasonsUnsupported": "החיבור הזה אינו יכול להציג מדוע שגרה מושהית.",

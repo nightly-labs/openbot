@@ -32,6 +32,7 @@ export function updateIpcHandlers({
       check: handler(() => runCauseEffect(updater.checkForUpdates())),
       download: handler(() => runCauseEffect(updater.downloadUpdate())),
       install: handler(async () => {
+        if (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())) return updater.getStatus();
         if (restartWouldStopWork(describeReadiness()))
           return idleRestart.request("update", { ignoreOpenQuestions: true });
         await runCauseEffect(updater.installUpdate());
@@ -45,7 +46,11 @@ export function updateIpcHandlers({
         requestedUpdate.cancel();
         return updater.getStatus();
       }),
-      restartWhenIdle: payloadHandler(parseIdleRestartTarget, (target) => idleRestart.request(target)),
+      restartWhenIdle: payloadHandler(parseIdleRestartTarget, async (target) => {
+        if (target === "update" && (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())))
+          return idleRestart.request("relaunch");
+        return idleRestart.request(target);
+      }),
       cancelIdleRestart: handler(() => idleRestart.cancel()),
       restartNow: handler(() => idleRestart.restartNow()),
     },

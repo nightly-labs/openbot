@@ -298,10 +298,7 @@ try {
   );
   const savedVoice = await page.evaluate(() => window.openbot.voice.getSettings());
   const transcribeAs = async (language: VoiceLanguage) => {
-    await page.evaluate((settings) => window.openbot.voice.setSettings(settings), {
-      modelId: savedVoice.modelId,
-      language,
-    });
+    await page.evaluate((settings) => window.openbot.voice.setSettings(settings), { ...savedVoice, language });
     const result = await page.evaluate(
       (audio) => window.openbot.voice.transcribe({ audio: new Uint8Array(audio) }),
       recording,
@@ -330,10 +327,7 @@ try {
     check("a transcript that only repeats the prompt is dropped", echoed.text === "", echoed);
   } finally {
     echoPrompt = false;
-    await page.evaluate((settings) => window.openbot.voice.setSettings(settings), {
-      modelId: savedVoice.modelId,
-      language: savedVoice.language,
-    });
+    await page.evaluate((settings) => window.openbot.voice.setSettings(settings), savedVoice);
   }
   const speech = await page.evaluate(async () => {
     const audio = await window.openbot.voice.speak({ text: "Hello from the voice server.", language: "en" });

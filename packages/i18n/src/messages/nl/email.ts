@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "Bijlagen",
   "email.attachment.save": "{name} opslaan",
   "email.thread.truncated": "Dit bericht is te lang om volledig te tonen.",
+  "email.thread.content": "Inhoud van het bericht",
+  "email.thread.showPictures": "Afbeeldingen tonen",
   "email.thread.loading": "Gesprek laden",
 
   "email.folders.title": "Mappen",

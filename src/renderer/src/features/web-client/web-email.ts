@@ -1,4 +1,12 @@
-import type { AgentEvent, AttachmentDataInput, DraftAttachment, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import {
+  type AgentEvent,
+  type AttachmentDataInput,
+  type DraftAttachment,
+  EMAIL_LIMITS,
+  type EmailInlinePicture,
+  emailInlinePictureType,
+  type TeamRealtimeEvent,
+} from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_ROUTES,
@@ -28,9 +36,19 @@ import {
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import { currentText } from "@openbot/ui/text";
 import { type EmailHost, fileData } from "../email/email-port";
 import { createWebFileSaver } from "./web-file-download";
-import { decodeWebFile } from "./web-runtime";
+import { decodeWebFile, type WebFile } from "./web-runtime";
+
+function inlinePictureOf(file: WebFile): EmailInlinePicture {
+  const type =
+    file.base64.length <= Math.ceil(EMAIL_LIMITS.inlinePictureBytes / 3) * 4
+      ? emailInlinePictureType(Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0)))
+      : null;
+  if (!type) throw new Error(currentText().t("error.email.missing"));
+  return { type, data: file.base64 };
+}
 
 export interface WebEmailHostOptions {
   request: () => TeamApiRequest;
@@ -72,6 +90,10 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
       save(await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)));
       return true;
     },
+    inlinePicture: async (input) =>
+      inlinePictureOf(
+        await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)),
+      ),
     addFiles: async (files) => options.importFiles(await Promise.all(files.map(fileData))),
     discardFiles(ids) {
       for (const id of ids) void options.discardFile(id).catch(() => undefined);

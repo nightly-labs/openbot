@@ -29,7 +29,7 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
   const wait = () => (rowProps.waiting ? channelWait() : undefined);
   const stateLabel = () => {
     const current = channelWait();
-    return current ? sidebarAgentStateLabel(current, t, format) : "";
+    return current ? sidebarAgentStateLabel(current, t, format, sourceText) : "";
   };
   const waitLabel = () => (stateLabel() ? `. ${stateLabel()}` : "");
   const draggable = () => !rowProps.channel.archived && chatsDraggable() && !props.compact && !rowProps.waiting;
@@ -44,7 +44,10 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
     return coordinatorText(message.author, message.text, sourceText);
   };
   const preview = () => {
-    const text = wait()?.detail || (lastMessageText() ?? (previewPending() ? "" : t("sidebar.channel.noMessages")));
+    const waitDetail = wait()?.detail;
+    const text =
+      (waitDetail && sourceText(waitDetail)) ||
+      (lastMessageText() ?? (previewPending() ? "" : t("sidebar.channel.noMessages")));
     return rowProps.channel.activeTasks > 0 ? t("sidebar.channel.workingPreview", { preview: text }) : text;
   };
   const labelPreview = () => (wait()?.detail && rowProps.channel.activeTasks === 0 ? "" : `. ${preview()}`);

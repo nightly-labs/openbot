@@ -80,6 +80,8 @@ export const messages = {
   "error.agent.modelNotListed": "モデル「{model}」は使用できません。使用できるモデル: {models}。",
   "error.agent.providerNotListed":
     "現在 {provider} のモデルを使用できません。list_models を呼び出して、使用できるモデルを確認してください。",
+  "error.agent.providerNotReady": "{provider} は現在実行できません: {reason} ユーザーが {settings} で解決します。",
+  "error.agent.providerOff": "{provider} はオフです。ユーザーが {settings} でオンにします。",
   "error.agent.creatorModelNotListed":
     "あなたのモデル「{model}」は現在モデル一覧にないため、新しいエージェントはこのモデルで開始できません。数秒後にもう一度試すか、list_models に表示されるモデルを provider と model に指定してください。",
   "error.agent.reasoningEffortUnsupported":

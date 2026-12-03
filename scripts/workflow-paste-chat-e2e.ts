@@ -21,9 +21,13 @@ interface PasteResult {
 interface Report {
   chatPastePicture: string;
   canvasPastePicture: string;
+  offCanvasPastePicture: string;
+  fieldPastePicture: string;
   pageErrors: string[];
   chatPasteAttached?: boolean;
   canvasPaste?: PasteResult;
+  offCanvasPaste?: PasteResult;
+  fieldPaste?: PasteResult;
   canvasPictureInChat?: boolean;
   passed?: boolean;
 }
@@ -36,6 +40,8 @@ const id = crypto.randomUUID().slice(0, 8);
 const report: Report = {
   chatPastePicture: `chat-paste-${id}.png`,
   canvasPastePicture: `canvas-paste-${id}.png`,
+  offCanvasPastePicture: `off-canvas-paste-${id}.png`,
+  fieldPastePicture: `field-paste-${id}.png`,
   pageErrors,
 };
 const rail = page.getByRole("navigation", { name: english("app.rail.label") });
@@ -47,28 +53,32 @@ async function openChat(): Promise<void> {
   await page.getByRole("textbox", { name: composerName }).first().waitFor({ timeout: UI_WAIT_MS });
 }
 
-async function pastePicture(target: Page, name: string): Promise<PasteResult> {
-  return target.evaluate(async (fileName) => {
-    const canvas = new OffscreenCanvas(256, 256);
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("No 2D context.");
-    context.fillStyle = "#3a6";
-    context.fillRect(0, 0, 256, 256);
-    const file = new File([await canvas.convertToBlob({ type: "image/png" })], fileName, { type: "image/png" });
-    const nodes = () => document.querySelectorAll("[data-node-id]").length;
-    const nodesBefore = nodes();
-    let windowSawPaste = false;
-    const probe = () => {
-      windowSawPaste = true;
-    };
-    window.addEventListener("paste", probe);
-    const data = new DataTransfer();
-    data.items.add(file);
-    const paste = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
-    (document.activeElement ?? document.body).dispatchEvent(paste);
-    window.removeEventListener("paste", probe);
-    return { nodesBefore, nodesAfter: nodes(), windowSawPaste };
-  }, name);
+async function pastePicture(target: Page, name: string, text = false): Promise<PasteResult> {
+  return target.evaluate(
+    async ({ fileName, withText }) => {
+      const canvas = new OffscreenCanvas(256, 256);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No 2D context.");
+      context.fillStyle = "#3a6";
+      context.fillRect(0, 0, 256, 256);
+      const file = new File([await canvas.convertToBlob({ type: "image/png" })], fileName, { type: "image/png" });
+      const nodes = () => document.querySelectorAll("[data-node-id]").length;
+      const nodesBefore = nodes();
+      let windowSawPaste = false;
+      const probe = () => {
+        windowSawPaste = true;
+      };
+      window.addEventListener("paste", probe);
+      const data = new DataTransfer();
+      data.items.add(file);
+      if (withText) data.setData("text/plain", fileName);
+      const paste = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      (document.activeElement ?? document.body).dispatchEvent(paste);
+      window.removeEventListener("paste", probe);
+      return { nodesBefore, nodesAfter: nodes(), windowSawPaste };
+    },
+    { fileName: name, withText: text },
+  );
 }
 
 const before = new Set((await page.evaluate(() => window.openbot.workflows.list())).map((entry) => entry.id));
@@ -104,9 +114,33 @@ try {
   report.canvasPaste = pasted;
   assert.equal(pasted.windowSawPaste, false, "The canvas paste reached the window listener that fills the chat box.");
 
+  const workflowsButton = rail.getByRole("button", { name: english("app.rail.workflows"), exact: true });
+  const railBox = await workflowsButton.boundingBox();
+  assert.ok(railBox, "The Workflows rail button has no box.");
+  await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + railBox.height / 2);
+  await workflowsButton.focus();
+  const offCanvas = await pastePicture(page, report.offCanvasPastePicture);
+  await page.waitForFunction(
+    (count) => document.querySelectorAll("[data-node-id]").length > count,
+    offCanvas.nodesBefore,
+    { timeout: UI_WAIT_MS },
+  );
+  report.offCanvasPaste = offCanvas;
+  assert.equal(offCanvas.windowSawPaste, false, "A paste with the pointer off the canvas reached the chat box.");
+
+  const stepName = page.getByRole("textbox", { name: english("workflow.node.name") }).first();
+  await stepName.focus({ timeout: UI_WAIT_MS });
+  report.fieldPaste = await pastePicture(page, report.fieldPastePicture, true);
+  assert.equal(report.fieldPaste.windowSawPaste, false, "A paste in a step field reached the chat box.");
+
   await openChat();
-  report.canvasPictureInChat = (await removeButton(report.canvasPastePicture).count()) > 0;
-  assert.equal(report.canvasPictureInChat, false, "The picture pasted on the canvas is in the chat box.");
+  const inChat = await Promise.all(
+    [report.canvasPastePicture, report.offCanvasPastePicture, report.fieldPastePicture].map(
+      async (name) => (await removeButton(name).count()) > 0,
+    ),
+  );
+  report.canvasPictureInChat = inChat.some(Boolean);
+  assert.equal(report.canvasPictureInChat, false, "A picture pasted on the workflow page is in the chat box.");
   report.passed = true;
 } finally {
   await page

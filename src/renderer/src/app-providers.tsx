@@ -14,6 +14,7 @@ import { AgentsProvider } from "./features/agents/agents-context";
 import { BrowserTabsProvider } from "./features/browser/browser-context";
 import { ServerBrowserWindowBridge } from "./features/browser/ServerBrowserWindowBridge";
 import { ChannelsProvider } from "./features/channels/channels-context";
+import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { readStoredComposerDrafts } from "./features/conversation/composer-draft-storage";
 import { ConversationProvider } from "./features/conversation/conversation-context";
 import {
@@ -100,9 +101,11 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
                                                 <Show when={!secondaryWindow}>
                                                   <AppBootstrap />
                                                 </Show>
-                                                <ServerScopeBoundary stableConversation={stableConversation}>
-                                                  {props.children}
-                                                </ServerScopeBoundary>
+                                                <ChatChartProvider>
+                                                  <ServerScopeBoundary stableConversation={stableConversation}>
+                                                    {props.children}
+                                                  </ServerScopeBoundary>
+                                                </ChatChartProvider>
                                               </AgentReadTrackingProvider>
                                             </WindowPageProvider>
                                           </CreditModelsProvider>

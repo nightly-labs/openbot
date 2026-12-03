@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die E-Mail-Entwürfe, Vorlagen und Anhänge, die Stimme jedes Agenten, die neuen Spracherkennungsmodelle eines Servers, der Denkaufwand der Ersatzmodelle und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "E-Mail speichert deine Entwürfe, während du schreibst. Du kannst Dateien anhängen, Cc hinzufügen, „Allen antworten“ nutzen und mit Vorlagen und Signaturen schreiben, die du unter „Vorlagen verwalten…“ und „Signaturen verwalten…“ erstellst. HTML-Mails werden mit ihrem Layout angezeigt, und externe Bilder laden nur, wenn du „Bilder zeigen“ auswählst.",
+          "Mit dem Zauberstab-Button in einer E-Mail-Antwort siehst du 3 Antwortvorschläge aus dem Verlauf. Wenn die Antwort schon Text hat, macht der Zauberstab sie kürzer, freundlicher oder förmlicher.",
+          "Gib jedem Agenten seine eigene Stimme. Wähle in den Einstellungen des Agenten eine weibliche oder männliche Stimme, oder nutze „Jedem Agenten eine eigene Stimme geben“ unter Servereinstellungen › Agenten.",
+          "Nutze vier neue Spracherkennungsmodelle zum Diktieren: Parakeet Ultra, Qwen3-ASR, SenseVoice Small und Zipformer Thai. Wähle deine Sprachen unter Einstellungen › Diktat, dann stehen die Modelle, die sie gut kennen, zuerst.",
+          "Kommentiere Elemente in der vollständigen Browser-Ansicht. Klicke auf ein Element der Seite, schreibe eine Notiz dazu und sende deine Notizen aus dem Nachrichtenfeld an den Agenten.",
+          "Die Chrome-Erweiterung kann sich mit der OpenBot-App anmelden. Gib deine E-Mail-Adresse in der Erweiterung ein und tippe dann auf dieselbe Zahl in der Desktop-App, der Web-App oder der Handy-App."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Einstellungen › Diktat hat ein neues Design. Zwei Karten zeigen das verwendete Spracherkennungsmodell und die Antwortstimme. „Ändern“ öffnet eine Liste aller Modelle mit Suche und Filter.",
+          "Die Schaltfläche „Sprachgespräch starten“ bleibt jetzt neben dem Mikrofon. Du kannst ein Gespräch starten, während im Nachrichtenfeld Text steht oder der Agent arbeitet.",
+          "Jedes Ersatzmodell eines Agenten hat jetzt seinen eigenen Denkaufwand. Ein Ersatzmodell ohne eingestellten Denkaufwand übernimmt den des Hauptmodells.",
+          "Auf einem Server kann ein Teammitglied einen Agenten jetzt bitten, einen Workflow zu erstellen, zu ändern, auszuführen oder zu löschen. Der Agent nutzt dieselben Rechte, die das Mitglied auf der Seite Workflows hat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Unter Windows schließt ein Update jetzt den letzten OpenBot-Prozess, bevor es die Dateien ersetzt. Wenn ein Update die frühere Version trotzdem nicht ersetzen kann, öffnet sich OpenBot wieder mit der früheren Version und zeigt „Nicht installiert“ mit „Neu starten“. Früher schloss sich OpenBot und kam nicht zurück.",
+          "Unter Windows öffnet sich OpenBot jetzt mit normaler Geschwindigkeit, nachdem du den Computer bei laufendem OpenBot neu gestartet oder heruntergefahren hast. Früher prüfte der nächste Start die ganze Datenbank, bevor das Fenster erschien.",
+          "Agenten behalten jetzt die Antwortsprache, die ihre Anweisungen nennen, auch nach der Anfrage eines Teammitglieds und nachdem ein langer Chat zusammengefasst wurde. Früher wechselten ihre Fortschrittsmeldungen, Fragen und einige Antworten oft ins Englische.",
+          "Ein Update eines Marktplatz-Agenten behält jetzt seine Routinen so, wie du sie eingestellt hast. Früher konnte eine Routine, die du eingeschaltet hattest, pausiert werden und ihren Zeitplan verlieren.",
+          "Bei einer langsamen Verbindung zu einem verbundenen Server führt das gleichzeitige Öffnen vieler Chats nicht mehr dazu, dass die Verbindung etwa einmal pro Minute abbricht und sich neu verbindet.",
+          "Ein Agent mit eigenem Anbieterprozess, etwa ein Agent auf einem zweiten Gemini-Konto, startet jetzt nur einen Prozess, wenn viele Nachrichten oder Routinen gleichzeitig starten. Früher blieben zusätzliche Prozesse im Speicher.",
+          "Wenn du in einem offenen Nachrichtenmenü tippst, öffnet sich „Diese Nachricht löschen?“ nicht mehr. Früher wählte ein Wort, das mit „l“ begann, Löschen aus, und der getippte Text ging verloren."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

@@ -1,0 +1,235 @@
+.openbot-chart-radial {
+  --chart-radial-track: color-mix(in srgb, var(--chart-foreground) 9%, transparent);
+  --chart-radial-faint-track: color-mix(in srgb, var(--chart-foreground) 6%, transparent);
+  --chart-radial-fade: 0.4;
+  --chart-radial-ring-fade: 0.35;
+  --chart-radial-series-fade: 0.2;
+  --chart-radial-fade-duration: 150ms;
+  --chart-radial-bar-duration: 500ms;
+  --chart-radial-track-intro: 450ms;
+
+  container: openbot-chart-radial / inline-size;
+}
+
+.openbot-chart-radial-body {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-4) var(--openbot-space-6);
+  min-width: 0;
+}
+
+.openbot-chart-radial-body > .openbot-chart-plot {
+  flex: 1 1 0;
+  cursor: default;
+}
+
+.openbot-chart-pie-slice,
+.openbot-chart-ring,
+.openbot-chart-radial-segment,
+.openbot-chart-radial-ring {
+  transition: opacity var(--chart-radial-fade-duration) var(--openbot-ease-out);
+}
+
+.openbot-chart-pie-slice.is-faded {
+  opacity: var(--chart-radial-fade);
+}
+
+.openbot-chart-ring.is-faded,
+.openbot-chart-radial-ring.is-faded,
+.openbot-chart-radial-segment.is-faded {
+  opacity: var(--chart-radial-ring-fade);
+}
+
+.openbot-chart-radial-segment.is-dimmed {
+  opacity: var(--chart-radial-series-fade);
+}
+
+.openbot-chart-ring-track,
+.openbot-chart-gauge-track {
+  fill: var(--chart-radial-track);
+}
+
+.openbot-chart-radial-track {
+  fill: var(--chart-radial-faint-track);
+}
+
+.openbot-chart-gauge-track {
+  animation: openbot-chart-fade-in var(--chart-radial-track-intro) var(--openbot-ease-out) both;
+}
+
+.openbot-chart-radial-grid {
+  fill: none;
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+
+.openbot-chart-radial-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--chart-label);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    opacity var(--openbot-duration-normal) var(--openbot-ease-out),
+    color var(--openbot-duration-normal) var(--openbot-ease-out);
+}
+
+.openbot-chart-radial-label.is-active {
+  color: var(--chart-foreground);
+}
+
+.openbot-chart-radial-label.is-faded {
+  opacity: var(--chart-legend-fade);
+}
+
+.openbot-chart-radial-center {
+  display: flex;
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openbot-space-0-5);
+  min-width: 0;
+  container-type: inline-size;
+  text-align: center;
+  pointer-events: none;
+}
+
+.openbot-chart-radial-center-value {
+  max-width: 100%;
+  color: var(--chart-foreground);
+  font-weight: var(--openbot-weight-bold);
+  font-size: clamp(var(--openbot-text-xs), 19cqw, var(--openbot-text-display));
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.openbot-chart-radial-center-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--chart-label);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.openbot-chart-gauge-center .openbot-chart-radial-center-value {
+  font-size: clamp(var(--openbot-text-md), 20cqw, var(--openbot-text-display));
+}
+
+.openbot-chart-gauge-center .openbot-chart-radial-center-label {
+  font-size: clamp(var(--openbot-text-xs), 7cqw, var(--openbot-text-sm));
+}
+
+.openbot-chart-radial-legend {
+  display: grid;
+  flex: 1 1 0;
+  max-width: 340px;
+  gap: var(--openbot-space-0-5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container openbot-chart-radial (max-width: 419px) {
+  .openbot-chart-radial-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .openbot-chart-radial-body > .openbot-chart-plot,
+  .openbot-chart-radial-body > .openbot-chart-radial-legend {
+    flex: none;
+    max-width: none;
+  }
+}
+
+.openbot-chart-radial-legend-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--openbot-space-1-5) var(--openbot-space-2);
+  padding: var(--openbot-space-1-5) var(--openbot-space-2);
+  border-radius: var(--openbot-radius-md);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  transition:
+    opacity var(--openbot-duration-normal) var(--openbot-ease-out),
+    background-color var(--openbot-duration-normal) var(--openbot-ease-out);
+}
+
+.openbot-chart-radial-legend-row.is-active {
+  background: var(--chart-band-hover);
+}
+
+.openbot-chart-radial-legend-row.is-faded {
+  opacity: var(--chart-legend-fade);
+}
+
+.openbot-chart-radial-legend-label {
+  overflow: hidden;
+  color: var(--chart-foreground);
+  font-weight: var(--openbot-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.openbot-chart-radial-legend-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--openbot-space-1-5);
+  color: var(--chart-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.openbot-chart-radial-legend-share {
+  min-width: 4ch;
+  color: var(--chart-label);
+  text-align: right;
+}
+
+.openbot-chart-radial-legend-track {
+  grid-column: 1 / -1;
+  height: var(--openbot-space-1-5);
+  overflow: hidden;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--chart-radial-track);
+}
+
+.openbot-chart-radial-legend-bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--chart-radial-bar-duration) var(--openbot-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openbot-chart-radial .openbot-chart-gauge-track {
+    animation: none;
+  }
+
+  .openbot-chart-radial
+    :is(
+      .openbot-chart-pie-slice,
+      .openbot-chart-ring,
+      .openbot-chart-radial-segment,
+      .openbot-chart-radial-ring,
+      .openbot-chart-radial-label,
+      .openbot-chart-radial-legend-row,
+      .openbot-chart-radial-legend-bar
+    ) {
+    transition: none;
+  }
+}

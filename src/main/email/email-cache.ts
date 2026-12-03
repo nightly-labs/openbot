@@ -53,3 +53,7 @@ export function validityKey(scope: MessageCacheScope, uidValidity: string): stri
 export function messageKey(mailbox: string, uid: number): string {
   return `${mailbox}${SEPARATOR}${uid}`;
 }
+
+export function listedKey(scope: MessageCacheScope, uid: number): string {
+  return [scope.accountId, scope.folderPath, uid].join(SEPARATOR);
+}

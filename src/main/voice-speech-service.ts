@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   cloudSpeechModel,
+  type ElevenLabsSpeechVoice,
   SPEECH_MODEL_ID,
   SPEECH_VOICES,
   type SpeechAudio,
@@ -10,7 +11,11 @@ import {
   type SpeechLanguage,
   type SpeechModelStatus,
   type SpeechSettings,
+  type SpeechVoice,
+  speechVoiceGender,
   VOICE_KEY_PROVIDER_NAMES,
+  type VoiceGender,
+  type XaiSpeechVoice,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -31,6 +36,23 @@ const logger = createOpenBotLogger("voice-speech-service");
 
 const SPEECH_TIMEOUT_MS = 120_000;
 const HOST_IDLE_MS = 60_000;
+
+const ELEVENLABS_VOICES_BY_GENDER = {
+  female: ["alice", "jessica", "sarah"],
+  male: ["chris", "eric", "george"],
+} as const satisfies Record<VoiceGender, readonly ElevenLabsSpeechVoice[]>;
+
+const XAI_VOICES_BY_GENDER = {
+  female: ["eve", "ara"],
+  male: ["leo", "rex"],
+} as const satisfies Record<VoiceGender, readonly XaiSpeechVoice[]>;
+
+function voiceForGender<Voice>(voices: Record<VoiceGender, readonly Voice[]>, voice: SpeechVoice): Voice {
+  const choices = voices[speechVoiceGender(voice)];
+  const chosen = choices[(Number(voice.slice(1)) - 1) % choices.length];
+  if (chosen === undefined) throw new Error("Empty voice list.");
+  return chosen;
+}
 
 interface VoiceSpeechEvents {
   modelStatus: [status: SpeechModelStatus];
@@ -160,8 +182,10 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         key,
         text: input.text,
         language: input.language,
-        elevenLabsVoice: settings.elevenLabsVoice,
-        xaiVoice: settings.xaiVoice,
+        elevenLabsVoice: input.voice
+          ? voiceForGender(ELEVENLABS_VOICES_BY_GENDER, input.voice)
+          : settings.elevenLabsVoice,
+        xaiVoice: input.voice ? voiceForGender(XAI_VOICES_BY_GENDER, input.voice) : settings.xaiVoice,
       }).pipe(
         Effect.tapError(() =>
           Effect.sync(() =>
@@ -175,7 +199,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const { language } = input;
     if (language === null)
       return yield* new VoiceOperationError({ cause: new Error(sourceText("error.voice.speech.failed")) });
-    const speakerId = SPEECH_VOICES.indexOf(settings.voice);
+    const speakerId = SPEECH_VOICES.indexOf(input.voice ?? settings.voice);
     const startedAt = Date.now();
     const speech = Effect.gen({ self: this }, function* () {
       const status = yield* this.getModelStatus();

@@ -235,9 +235,14 @@ export function Composer(props: {
     if (status === "saved") return t("email.compose.saved");
     return status === "failed" ? t("email.compose.saveFailed") : "";
   };
+  const signedTail = () => {
+    const tail = withSignature("", signature());
+    return tail !== "" && text().endsWith(tail) ? tail : "";
+  };
+  const unsigned = () => text().slice(0, text().length - signedTail().length);
   const voiceTarget: EmailVoiceTarget = {
-    text: () => untrack(text),
-    setText,
+    text: () => untrack(unsigned),
+    setText: (next) => setText(next + untrack(signedTail)),
     focus: () => textField?.focus(),
   };
   const ownVoice = () => (props.voice?.target === voiceTarget ? props.voice : undefined);
@@ -263,7 +268,7 @@ export function Composer(props: {
   const shownText = () => {
     if (suggestion.preview !== null) return suggestion.preview;
     const live = ownVoice()?.liveText ?? "";
-    return live.length > 0 ? appendVoiceTranscript(text(), live) : text();
+    return live.length > 0 ? appendVoiceTranscript(unsigned(), live) + signedTail() : text();
   };
   const toggleVoice = () => {
     const voice = props.voice;
@@ -567,26 +572,27 @@ export function Composer(props: {
               </span>
             )}
           </Show>
-          <span class="email-grow" />
-          <Show when={!props.compose}>{props.fromField}</Show>
-          <Show when={props.onDiscard && discardable()}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              disabled={dictating()}
-              onClick={() => {
-                props.onDiscard?.();
-                if (!props.compose) clearText();
-              }}
-            >
-              {t("email.compose.discard")}
+          <div class="email-composer-actions">
+            <Show when={!props.compose}>{props.fromField}</Show>
+            <Show when={props.onDiscard && discardable()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                disabled={dictating()}
+                onClick={() => {
+                  props.onDiscard?.();
+                  if (!props.compose) clearText();
+                }}
+              >
+                {t("email.compose.discard")}
+              </Button>
+            </Show>
+            <Button size="sm" type="submit" disabled={!ready()}>
+              <Send aria-hidden="true" />
+              {t("email.compose.send")}
             </Button>
-          </Show>
-          <Button size="sm" type="submit" disabled={!ready()}>
-            <Send aria-hidden="true" />
-            {t("email.compose.send")}
-          </Button>
+          </div>
         </div>
       </form>
       <Show when={props.templateModel}>
@@ -765,7 +771,7 @@ export function FromMenu(props: { account: EmailAccount; value: string; onChange
           class="email-composer-from"
           aria-label={t("email.compose.fromAddress", { address: props.value })}
         >
-          {props.value}
+          <span class="email-composer-from-address">{props.value}</span>
           <ChevronDown aria-hidden="true" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>

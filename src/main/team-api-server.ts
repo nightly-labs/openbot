@@ -69,6 +69,7 @@ import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_VOICES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import {
   type AttachmentSizeLookup,
@@ -509,6 +510,7 @@ import {
   routeAgentThreads,
 } from "./team-api/route-agent-threads";
 import { routeAgentUsageLimit } from "./team-api/route-agent-usage-limit";
+import { agentVoicesOf, routeAgentVoices, visibleAgentVoices } from "./team-api/route-agent-voices";
 import { routeAgentWaits } from "./team-api/route-agent-waits";
 import { routeAgents } from "./team-api/route-agents";
 import { routeBackgroundProcesses } from "./team-api/route-background-processes";
@@ -1565,6 +1567,7 @@ export class TeamApiServer {
       if ((await routeAgentInstructions(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentHidden(context, this.#options.hiddenAgents, hidden)) === "handled") return;
       if ((await routeAgentColors(context, this.#options.agents, hidden)) === "handled") return;
+      if ((await routeAgentVoices(context, this.#options.agents, hidden)) === "handled") return;
       if (
         (await routeChatColors(context, this.#options.agents, () => this.#options.store.listMembers(), hidden)) ===
         "handled"
@@ -1999,6 +2002,7 @@ export class TeamApiServer {
       this.#broadcastAgentEventToClients(event, "all", memberId);
       if (event.type === "agents-changed") {
         this.#broadcastAgentColors();
+        this.#broadcastAgentVoices();
         this.#broadcastChatColors();
         this.#workflowPresence.recheck();
       }
@@ -2278,7 +2282,15 @@ export class TeamApiServer {
                       this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
                     ),
                   }
-                : optional,
+                : optional.type === "agent-voices-changed"
+                  ? {
+                      type: optional.type,
+                      ...visibleAgentVoices(
+                        optional,
+                        this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
+                      ),
+                    }
+                  : optional,
         );
         if (connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           outgoing = withAttachmentDimensions(outgoing, optional, this.#attachmentSizes);
@@ -2418,6 +2430,21 @@ export class TeamApiServer {
     this.#broadcastAgentEventToClients({
       type: "agent-colors-changed",
       ...agentColorsOf(this.#options.agents.listAgents()),
+    });
+  }
+
+  #sendAgentVoices(client: Ws.WebSocket, connection: EventClientState): void {
+    const member = this.#connectionMember(connection);
+    const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
+    if (client.readyState !== webSockets.WebSocket.OPEN) return;
+    const voices = visibleAgentVoices(agentVoicesOf(this.#options.agents.listAgents()), hidden);
+    client.send(JSON.stringify({ type: "agent-voices-changed", ...voices }));
+  }
+
+  #broadcastAgentVoices(): void {
+    this.#broadcastAgentEventToClients({
+      type: "agent-voices-changed",
+      ...agentVoicesOf(this.#options.agents.listAgents()),
     });
   }
 
@@ -2654,6 +2681,7 @@ export class TeamApiServer {
             const elementNotesWereSent = connection.capabilities.has(BROWSER_ELEMENT_NOTES_CAPABILITY);
             const machineAlertsWereSent = connection.capabilities.has(MACHINE_RESOURCES_CAPABILITY);
             const colorsWereSent = connection.capabilities.has(AGENT_COLORS_CAPABILITY);
+            const voicesWereSent = connection.capabilities.has(AGENT_VOICES_CAPABILITY);
             const chatColorsWereSent = connection.capabilities.has(CHAT_COLORS_CAPABILITY);
             const appearanceWasSent = connection.capabilities.has(HOST_APPEARANCE_CAPABILITY);
             const remoteChatContentWasSent = connection.capabilities.has(REMOTE_CHAT_CONTENT_CAPABILITY);
@@ -2679,6 +2707,8 @@ export class TeamApiServer {
               this.#sendBrowserElementNotes(client, connection);
             if (!colorsWereSent && connection.capabilities.has(AGENT_COLORS_CAPABILITY))
               this.#sendAgentColors(client, connection);
+            if (!voicesWereSent && connection.capabilities.has(AGENT_VOICES_CAPABILITY))
+              this.#sendAgentVoices(client, connection);
             if (!chatColorsWereSent && connection.capabilities.has(CHAT_COLORS_CAPABILITY))
               this.#sendChatColors(client, connection, this.#chatColors(), true);
             if (!machineAlertsWereSent) this.#sendPendingMachineAlerts(client, connection);
@@ -3434,6 +3464,7 @@ export class TeamApiServer {
         if (capability === AGENT_HIDDEN_CAPABILITY) return this.#options.hiddenAgents !== undefined;
         if (capability === AGENT_HIDDEN_WORK_CAPABILITY) return this.#options.hiddenAgents !== undefined;
         if (capability === AGENT_COLORS_CAPABILITY) return true;
+        if (capability === AGENT_VOICES_CAPABILITY) return true;
         if (capability === CHAT_COLORS_CAPABILITY) return true;
         if (capability === AGENT_TASKS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_QUEUE_TASK_CAPABILITY) return this.#options.agentTasks !== undefined;
@@ -3920,6 +3951,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "model-switch-error") return MODEL_SWITCH_ERROR_CAPABILITY;
   if (event.type === "hidden-agents-changed") return AGENT_HIDDEN_CAPABILITY;
   if (event.type === "agent-colors-changed") return AGENT_COLORS_CAPABILITY;
+  if (event.type === "agent-voices-changed") return AGENT_VOICES_CAPABILITY;
   if (event.type === "chat-colors-changed") return CHAT_COLORS_CAPABILITY;
   if (event.type === "agent-access-changed") return AGENT_ACCESS_CAPABILITY;
   if (event.type === "browser-user-control-changed") return BROWSER_USER_CONTROL_CAPABILITY;

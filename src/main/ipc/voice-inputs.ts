@@ -189,7 +189,8 @@ export function parseSpeechInput(input: unknown): SpeechInput {
   )
     throw new Error("Speech needs text and a known language.");
   if (input.text.length > SPEECH_LIMITS.maximumTextLength) throw new Error("The speech text is too long.");
-  return { text: input.text, language: input.language };
+  if (input.voice !== undefined && !isSpeechVoice(input.voice)) throw new Error("Speech needs a known voice.");
+  return { text: input.text, language: input.language, ...(input.voice ? { voice: input.voice } : {}) };
 }
 
 export function parseVoiceServerConnection(input: unknown): VoiceServerConnection {

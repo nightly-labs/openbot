@@ -1,10 +1,10 @@
 {
-  "version": "0.82.0",
+  "version": "0.83.0",
   "highlights": [
-    "Update each joined server to this version too, and sign in again once to the websites that you use in the built-in browser.",
-    "Open a Terminal in the side panel of a local agent.",
-    "Dictate in the message box of the web app.",
-    "Set up the NEAR crypto wallet of a joined server.",
-    "Change the plan of a hosted server in Billing."
+    "Update each joined server to this version too, so that the new Email, voice and agent features work there.",
+    "Email saves drafts, sends attachments, and writes with templates, signatures and reply suggestions.",
+    "Give each agent its own voice, and dictate with four new speech recognition models.",
+    "Comment on elements of a page in the full browser view and send the notes to the agent.",
+    "Sign in to the Chrome extension with the OpenBot app."
   ]
 }

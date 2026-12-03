@@ -93,6 +93,8 @@ export const messages = {
   "email.thread.attachments": "ไฟล์แนบ",
   "email.attachment.save": "บันทึก {name}",
   "email.thread.truncated": "ข้อความนี้ยาวเกินกว่าจะแสดงทั้งหมดได้",
+  "email.thread.content": "เนื้อหาข้อความ",
+  "email.thread.showPictures": "แสดงรูปภาพ",
   "email.thread.loading": "กำลังโหลดเธรด",
 
   "email.folders.title": "โฟลเดอร์",

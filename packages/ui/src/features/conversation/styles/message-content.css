@@ -789,6 +789,11 @@
   transform: scale(0.96);
 }
 
+:where(.ui-button).message-code-wrap[aria-pressed="true"] {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
 :where(.ui-button).message-code-copy::after {
   position: absolute;
   width: 40px;
@@ -860,10 +865,13 @@
 }
 
 .message-code-pre {
-  width: max-content;
   min-width: 100%;
   margin: 0;
   font: inherit;
+}
+
+.message-code-block:not([data-wrap]) .message-code-pre {
+  width: max-content;
 }
 
 .message-code-pre > code {

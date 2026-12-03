@@ -107,7 +107,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   except on a loopback host (Proton Mail Bridge).
 - One IMAP client for each account is used again for operations. Each folder operation holds the
   mailbox lock. Reads use `BODY.PEEK`, so a read does not set `\Seen`; the page sets it when a thread
-  opens.
+  opens. An operation on one folder takes a free pooled client that already has that folder selected,
+  when there is one, so it does not send `SELECT` again.
 - SMTP uses a pool of one connection for each account. It closes after 60 s without a send, and it
   never sends a message again after a failure. A send returns when the server accepts the message.
   The Sent copy and `\Answered` on the replied message run after that, and then `email-changed` goes
@@ -154,7 +155,7 @@ other caches are in memory only.
 | Folder lists | Main (`email-sync.ts`) | account | all accounts | Each folder has a version from `STATUS`: `UIDVALIDITY`, messages, unseen, `UIDNEXT` and `HIGHESTMODSEQ`. |
 | First pages | Main (`email-sync.ts`) | account, folder, flag, tag | 400 | The page of a list without search or `before`, with the folder version when it loaded. Thread summaries are made when the page is read, so tag and alias changes need no fetch. |
 | List rows | Main | account, folder, `UIDVALIDITY`, UID | 5,000 | A cached row fetches only its flags again. |
-| Read messages | Main | account, folder, `UIDVALIDITY`, UID | 120 | A thread fetches only the flags of cached messages, and the sources of the others in batches of 8 MB. |
+| Read messages | Main | account, folder, `UIDVALIDITY`, UID | 120 | A thread fetches only the flags of cached messages. For the others, one `FETCH` gets the headers, the structure and the first 256 KB of the source. A larger source up to 5 MB is fetched again in batches of 8 MB. |
 | Thread results | Main (`email-thread-cache.ts`) | account, drafts, message refs | 400 and 48 MB | The read messages of a thread, with the `UIDVALIDITY` and the version of each folder that it read. |
 | Next pages | Main | account, folder, flag, tag, `before` | 60 | A page with `before`, valid while the folder version is the same, and for at most 60 s when the version cannot show flag changes. An own edit drops all pages of the account. |
 | Place lists | Renderer | mailbox filter and place, no search | 30 | A place shows its last list at once. It refreshes the list when it is older than 15 s or after `email-changed`. Flag, tag, move and Mark all as read edits change the cached lists too. |
@@ -285,7 +286,7 @@ Drafts stay in the IMAP Drafts folder of the account. OpenBot keeps no copy in S
 | --- | --- |
 | Sent mail | The service APPENDs the sent message to the Sent folder with `\Seen`, unless the server has `X-GM-EXT-1` (Gmail saves sent mail itself): `EmailAccount.savesSent`. |
 | Archive | The folder with the `\Archive` role. Gmail: `\All`. Else an `Archive` folder that the service makes once. |
-| Replies in a thread | A thread also reads the messages in the Sent folder whose `In-Reply-To` or `References` name the thread. |
+| Replies in a thread | A thread also reads the messages in the Sent folder whose `In-Reply-To` or `References` name the thread (the 10 newest IDs), and in Drafts for the thread view. Sent and Drafts are searched in parallel, on their own pooled clients, and a folder with no messages in the folder list is not searched. When the list gave the message IDs of all thread refs, the search starts with the read of the thread; it is done again only when the read gives other IDs. |
 
 ## Joined servers
 
@@ -342,6 +343,34 @@ shows as a plain folder.
   addresses but no files: IMAP drafts are text only. When the host lost the drafts,
   for example after a restart, the send fails with `files-gone` (HTTP 409), and the user removes the
   files and attaches them again.
+
+## HTML mail and inline pictures
+
+- The host keeps the `text/html` part of a message in the optional `EmailMessage.html`, at most
+  `EMAIL_LIMITS.html` characters, with comments, scripts and the title removed (`mailHtml`). The
+  optional `EmailMessage.inline` lists the inline picture parts (`Content-ID`, part, size) that the
+  HTML uses as `cid:` URLs, at most `EMAIL_LIMITS.inlinePictures`. It lists only the types in
+  `EMAIL_INLINE_PICTURE_TYPES` (and `image/jpg`, `image/pjpeg`) up to
+  `EMAIL_LIMITS.inlinePictureBytes`, so a client never downloads a part that it refuses. An older
+  peer ignores both fields.
+  When a thread is larger than one WebRTC frame, the host first removes `html` and `inline` from the
+  oldest messages, and then removes messages. Such a message shows its plain text.
+- The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes
+  scripts, frames, forms, embedded objects, SVG, `meta`, `base` and `link`, all `on*` attributes, and
+  each link that is not `http`, `https` or `mailto`. It then shows the HTML in an `iframe` with
+  `sandbox="allow-same-origin"` (no scripts), `srcdoc`, no referrer and its own Content Security
+  Policy: `default-src 'none'`, `img-src data:`, inline styles only, no forms and no base URL. The
+  parent frame policy also applies.
+- A click on an `http` or `https` link opens the system browser through `openUrl`. A `mailto` link
+  opens a new email with its recipients and subject. Other links do nothing.
+- Remote pictures and remote style URLs do not load, so a sender cannot see when the mail is read.
+  "Show pictures" adds `https:` to `img-src` for that message until the thread closes, and changes
+  `http` picture URLs to `https`.
+- `cid:` pictures load through `email:inlinePicture` (desktop) or `EMAIL_ROUTES.attachment` (web
+  client), with the capability `email-files-v1`. The client accepts only PNG, JPEG, GIF, WebP and BMP
+  bytes up to `EMAIL_LIMITS.inlinePictureBytes` (5 MB) and shows them as `data:` URLs. It keeps the
+  newest 60 pictures. Without the capability the message shows with no inline pictures.
+- In plain text messages, `http` and `https` URLs are links.
 
 ## Dictation
 
@@ -490,7 +519,6 @@ are not composer templates.
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
-- Attachment download and send. The page shows the names and sizes.
 - The phone app.
 - Agent access to mail.
 
@@ -518,3 +546,5 @@ are not composer templates.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.
 - `src/main/email/email-errors-redaction.test.ts` tests that the logged mail server replies have no
   saved password and no mail address.
+- `packages/ui/src/features/email/email-html.dom.test.ts` tests the HTML cleanup and the frame
+  policy.

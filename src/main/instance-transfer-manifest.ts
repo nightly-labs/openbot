@@ -63,6 +63,8 @@ const Agent = Schema.Struct({
   avatarHue: Schema.NullOr(guarded(isAvatarHue)),
   avatarColor: Schema.optionalKey(Schema.String),
   chatColor: Schema.optionalKey(Schema.String),
+  liveVoice: Schema.optionalKey(Schema.String),
+  spokenVoice: Schema.optionalKey(Schema.String),
   avatar: Schema.NullOr(text(512)),
   provider: Provider,
   model: name(256),

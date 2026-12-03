@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { basename } from "node:path";
-import type { EmailAttachmentInput } from "@openbot/contracts/ipc";
+import { type EmailAttachmentInput, type EmailInlinePicture, emailInlinePictureType } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -34,6 +34,7 @@ import {
 import { Effect } from "effect";
 import type { BrowserWindow } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { emailError } from "../email/email-errors";
 import type { EmailOperations } from "../email/email-operations";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
@@ -84,6 +85,12 @@ interface EmailRemoteServers {
     input: EmailAttachmentInput,
     serverId: string,
   ): Effect.Effect<{ bytes: Uint8Array; name: string }, RemoteWorkflowError>;
+}
+
+function inlinePicture(bytes: Uint8Array): EmailInlinePicture {
+  const type = emailInlinePictureType(bytes);
+  if (!type) throw emailError("missing");
+  return { type, data: Buffer.from(bytes).toString("base64") };
 }
 
 interface EmailIpcDependencies {
@@ -255,6 +262,13 @@ export function emailIpcHandlers({
         remote: async (input, serverId) => {
           requireEmail(serverId, EMAIL_FILES_CAPABILITY);
           return saveFile(await runCauseEffect(remoteServers.downloadEmailAttachment(input, serverId)));
+        },
+      }),
+      inlinePicture: scopedHandler(parseEmailAttachment, {
+        local: async (input) => inlinePicture((await Effect.runPromise(email.attachment(input))).bytes),
+        remote: async (input, serverId) => {
+          requireEmail(serverId, EMAIL_FILES_CAPABILITY);
+          return inlinePicture((await runCauseEffect(remoteServers.downloadEmailAttachment(input, serverId))).bytes);
         },
       }),
     },

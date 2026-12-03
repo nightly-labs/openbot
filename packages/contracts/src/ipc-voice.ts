@@ -641,6 +641,7 @@ export const SPEECH_LIMITS = {
 export interface SpeechInput {
   text: string;
   language: SpeechLanguage | null;
+  voice?: SpeechVoice;
 }
 
 export interface SpeechAudio {

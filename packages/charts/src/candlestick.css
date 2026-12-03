@@ -1,0 +1,43 @@
+.openbot-chart-candlestick {
+  --chart-candle-up: var(--chart-3);
+  --chart-candle-down: var(--chart-8);
+  --chart-candle-volume-opacity: 0.35;
+  --chart-candle-fade: var(--openbot-duration-normal);
+  --chart-candle-grow: 800ms;
+}
+
+.openbot-chart-candle {
+  transition: opacity var(--chart-candle-fade) var(--openbot-ease-in-out);
+}
+
+.openbot-chart-candle.is-dimmed {
+  opacity: var(--chart-dim-opacity);
+}
+
+.openbot-chart-candle-body {
+  stroke-width: 1;
+}
+
+.openbot-chart-candle-volume {
+  opacity: var(--chart-candle-volume-opacity);
+}
+
+.openbot-chart-candle-enter {
+  animation: openbot-chart-fade-in var(--openbot-duration-normal) var(--openbot-ease-out) var(--chart-candle-delay) both;
+}
+
+.openbot-chart-candle-enter > rect {
+  transform-box: view-box;
+  animation: openbot-chart-grow-y var(--chart-candle-grow) var(--openbot-ease-out) var(--chart-candle-delay) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openbot-chart-candlestick .openbot-chart-candle-enter,
+  .openbot-chart-candlestick .openbot-chart-candle-enter > rect {
+    animation: none;
+  }
+
+  .openbot-chart-candlestick .openbot-chart-candle {
+    transition: none;
+  }
+}

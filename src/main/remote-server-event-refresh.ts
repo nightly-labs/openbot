@@ -3,6 +3,8 @@ import {
   type AgentEvent,
   type AgentRuntimeSnapshot,
   type AgentStatus,
+  type AgentVoiceEntry,
+  type AgentVoices,
   type AvatarColor,
   type BrowserElementNotes,
   type BrowserHttpSignIn,
@@ -11,8 +13,10 @@ import {
   type ChatColors,
   type ClientAgentSummary,
   decodeProviderModelSources,
+  NO_AGENT_VOICE,
   type ProviderModelSourceEntry,
   type TeamMemberSummary,
+  withAgentVoiceChange,
   withModelSources,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -76,6 +80,7 @@ export class RemoteEventRefresh {
   readonly #agentColors = new Map<string, ReadonlyMap<string, AvatarColor>>();
   readonly #agentRosters = new Map<string, ClientAgentSummary[]>();
   readonly #agentChatColors = new Map<string, ReadonlyMap<string, AvatarColor>>();
+  readonly #agentVoices = new Map<string, ReadonlyMap<string, AgentVoiceEntry>>();
   readonly #memberChatColors = new Map<string, ReadonlyMap<string, AvatarColor>>();
   readonly #runtimeSnapshots = new Map<string, AgentRuntimeSnapshot>();
   readonly #usageLimits = new Map<string, AgentUsageLimits>();
@@ -115,6 +120,8 @@ export class RemoteEventRefresh {
       this.rememberAgentColors(serverId, event);
     } else if (event.type === "chat-colors-changed") {
       this.rememberChatColors(serverId, event);
+    } else if (event.type === "agent-voices-changed") {
+      this.rememberAgentVoices(serverId, event);
     } else if (event.type === "agents-changed") {
       this.#emitRoster(serverId, addRemotePreviewUrls(event.agents, serverId), bufferedLive);
     } else if (
@@ -257,15 +264,18 @@ export class RemoteEventRefresh {
   }).bind(this);
 
   withAgentColors(serverId: string, agents: ClientAgentSummary[]): ClientAgentSummary[] {
-    if (!this.#agentColors.has(serverId) && !this.#agentChatColors.has(serverId)) return agents;
+    if (!this.#agentColors.has(serverId) && !this.#agentChatColors.has(serverId) && !this.#agentVoices.has(serverId))
+      return agents;
     return agents.map((agent) => this.agentWithColor(serverId, agent));
   }
 
   agentWithColor(serverId: string, agent: ClientAgentSummary): ClientAgentSummary {
     const colors = this.#agentColors.get(serverId);
     const chatColors = this.#agentChatColors.get(serverId);
+    const voices = this.#agentVoices.get(serverId);
     const colored = colors ? withAgentColor(agent, colors.get(agent.id)) : agent;
-    return chatColors ? withChatColor(colored, chatColors.get(agent.id)) : colored;
+    const chatColored = chatColors ? withChatColor(colored, chatColors.get(agent.id)) : colored;
+    return voices ? withAgentVoiceChange(chatColored, voices.get(agent.id) ?? NO_AGENT_VOICE) : chatColored;
   }
 
   withMemberChatColors<Member extends TeamMemberSummary>(serverId: string, members: Member[]): Member[] {
@@ -284,6 +294,15 @@ export class RemoteEventRefresh {
     if (agentsChanged && roster)
       this.#emit(serverId, { type: "agents-changed", agents: this.withAgentColors(serverId, roster) });
     if (membersChanged) this.#onMemberChatColors(serverId);
+  }
+
+  rememberAgentVoices(serverId: string, voices: AgentVoices): void {
+    const next = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
+    const previous = this.#agentVoices.get(serverId);
+    this.#agentVoices.set(serverId, next);
+    if (sameVoices(previous, next)) return;
+    const roster = this.#agentRosters.get(serverId);
+    if (roster) this.#emit(serverId, { type: "agents-changed", agents: this.withAgentColors(serverId, roster) });
   }
 
   rememberAgentColors(serverId: string, colors: AgentColors): void {
@@ -399,6 +418,7 @@ export class RemoteEventRefresh {
     this.#agentColors.delete(serverId);
     this.#agentRosters.delete(serverId);
     this.#agentChatColors.delete(serverId);
+    this.#agentVoices.delete(serverId);
     this.#memberChatColors.delete(serverId);
     this.#browserHolds.delete(serverId);
     this.#browserPageStates.delete(serverId);
@@ -428,6 +448,7 @@ export class RemoteEventRefresh {
     this.#agentColors.clear();
     this.#agentRosters.clear();
     this.#agentChatColors.clear();
+    this.#agentVoices.clear();
     this.#memberChatColors.clear();
     this.#browserHolds.clear();
     this.#browserPageStates.clear();
@@ -571,6 +592,20 @@ function withChatColor<Item extends { chatColor?: AvatarColor }>(item: Item, col
   if (color) next.chatColor = color;
   else delete next.chatColor;
   return next;
+}
+
+function sameVoices(
+  previous: ReadonlyMap<string, AgentVoiceEntry> | undefined,
+  next: ReadonlyMap<string, AgentVoiceEntry>,
+): boolean {
+  return (
+    previous !== undefined &&
+    previous.size === next.size &&
+    [...next].every(([id, entry]) => {
+      const before = previous.get(id);
+      return before?.live === entry.live && before.spoken === entry.spoken;
+    })
+  );
 }
 
 function sameColors(

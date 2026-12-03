@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentAccessLevel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -36,6 +36,7 @@ const CALL_MARK = "WORKFLOW-CALL";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
 const REFUSAL = "Only a person's message";
+let memberLevel: AgentAccessLevel = "chat";
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -136,6 +137,7 @@ interface WorkflowToolArgs {
   brief?: string;
   ops?: (
     | { op: "add"; ref: string; kind: "trigger"; fields: { trigger: "manual" } }
+    | { op: "add"; ref: string; kind: "agent"; fields: { agentId: string } }
     | { op: "update"; node: string; fields: { schedule: { kind: string } } }
   )[];
 }
@@ -216,6 +218,8 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
   channelRemotePerson: (personId) => personId === MEMBER.id,
+  channelPersonAgentLevel: (personId) => (personId === MEMBER.id ? memberLevel : "manage"),
+  personCanAdminister: (personId) => personId !== MEMBER.id,
   approvalAutomation: {
     autoApproves: () => true,
     set: () => Effect.succeed({ defaultAutoApprove: true, autoApproveOverrides: {} }),
@@ -387,32 +391,99 @@ try {
     runsAfterRoutine.text,
   );
 
-  const fromMember = await callFromChat(
-    "edit from a team member",
-    agent.id,
-    "edit_workflow",
-    { workflowId, title: "Changed by a member" },
-    MEMBER,
-  );
-  pass(
-    "A team member's message cannot use edit_workflow",
-    !fromMember.success &&
-      fromMember.text.includes(REFUSAL) &&
-      JSON.stringify(await stored(workflowId)) === JSON.stringify(before),
-    fromMember.text,
-  );
+  const memberFlow = await callFromChat("create a workflow with an agent step", agent.id, "edit_workflow", {
+    title: "Member check",
+    ops: [{ op: "add", ref: "step", kind: "agent", fields: { agentId: agent.id } }],
+  });
+  const memberFlowId = memberFlow.success
+    ? z.object({ workflowId: z.string() }).parse(JSON.parse(memberFlow.text)).workflowId
+    : "";
+  const memberBefore = await stored(memberFlowId);
+  assert.ok(memberBefore, memberFlow.text);
+
   const readFromMember = await callFromChat(
     "read from a team member",
     agent.id,
     "read_workflow",
-    { workflowId },
+    { workflowId: memberFlowId },
+    MEMBER,
+  );
+  pass("A team member's message can read a workflow", readFromMember.success, readFromMember.text);
+  const listFromMember = await callFromChat("list from a team member", agent.id, "list_workflows", {}, MEMBER);
+  pass(
+    "A team member's message can list workflows",
+    listFromMember.success && listFromMember.text.includes("Member check"),
+    listFromMember.text,
+  );
+
+  const chatOnlyEdit = await callFromChat(
+    "edit from a member who only chats",
+    agent.id,
+    "edit_workflow",
+    { workflowId: memberFlowId, title: "Changed by a member" },
     MEMBER,
   );
   pass(
-    "A team member's message cannot read workflows",
-    !readFromMember.success && !readFromMember.text.includes(workflowId),
-    readFromMember.text,
+    "A member who does not manage the step agent cannot change the workflow",
+    !chatOnlyEdit.success &&
+      chatOnlyEdit.text.includes("does not manage") &&
+      JSON.stringify(await stored(memberFlowId)) === JSON.stringify(memberBefore),
+    chatOnlyEdit.text,
   );
+
+  memberLevel = "view";
+  const viewOnlyRun = await callFromChat(
+    "run from a member who only views",
+    agent.id,
+    "run_workflow",
+    { workflowId: memberFlowId },
+    MEMBER,
+  );
+  pass(
+    "A member who cannot chat with the step agent cannot run the workflow",
+    !viewOnlyRun.success && viewOnlyRun.text.includes("cannot run it"),
+    viewOnlyRun.text,
+  );
+
+  memberLevel = "none";
+  const noAccessList = await callFromChat("list from a member without access", agent.id, "list_workflows", {}, MEMBER);
+  const noAccessRead = await callFromChat(
+    "read from a member without access",
+    agent.id,
+    "read_workflow",
+    { workflowId: memberFlowId },
+    MEMBER,
+  );
+  pass(
+    "A member without access to the step agent does not see the workflow",
+    noAccessList.success &&
+      !noAccessList.text.includes(memberFlowId) &&
+      !noAccessRead.success &&
+      noAccessRead.text.includes(`No workflow ${memberFlowId}`),
+    `${noAccessList.text} ${noAccessRead.text}`,
+  );
+
+  memberLevel = "manage";
+  const fromMember = await callFromChat(
+    "edit from a member who manages the agent",
+    agent.id,
+    "edit_workflow",
+    { workflowId: memberFlowId, title: "Changed by a member" },
+    MEMBER,
+  );
+  pass(
+    "A member who manages each step agent can change the workflow",
+    fromMember.success && (await stored(memberFlowId))?.title === "Changed by a member",
+    fromMember.text,
+  );
+  const createdByMember = await callFromChat(
+    "create from a team member",
+    agent.id,
+    "edit_workflow",
+    { title: "Made by a member", ops: [{ op: "add", ref: "start", kind: "trigger", fields: { trigger: "manual" } }] },
+    MEMBER,
+  );
+  pass("A team member's message can create a workflow", createdByMember.success, createdByMember.text);
 
   const fromThread = await callFromNewThread("edit from the person's side thread", agent.id, "edit_workflow", {
     workflowId,

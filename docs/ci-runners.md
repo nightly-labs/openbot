@@ -10,12 +10,12 @@ self-hosted runners with the label `openbot-ci`. The files are in
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `deploy-production`. Also Changelog, and Vulnerability scan except its daily run and its `track` job |
-| `ubuntu-latest` (GitHub) | `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `detect`, `all-checks-pass`, `mobile-runtime` and `deploy-production`, and except the overflow lanes when the self-hosted queue is long (see below). Also Changelog, and Vulnerability scan except its daily run and its `track` job |
+| `ubuntu-latest` (GitHub) | `detect`, `all-checks-pass` and `mobile-runtime` (each takes less than 20 s, and a self-hosted queue before the first and after the last job adds to each run), `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 
-The `detect` job in `.github/workflows/ci.yml` runs on, and sets the output `ci_runner` to,
-`openbot-ci` only when the repository variable `CI_SELF_HOSTED` is `true` and the run is a push, a manual run, or
+The `detect` job in `.github/workflows/ci.yml` runs on `ubuntu-latest`. It sets the output
+`ci_runner` to `openbot-ci` only when the repository variable `CI_SELF_HOSTED` is `true` and the run is a push, a manual run, or
 a pull request from a branch of this repository that Dependabot did not open. In all other cases it
 is `ubuntu-latest`. The other jobs use `ci_runner`.
 
@@ -38,11 +38,15 @@ Macs.
 
 ## Speed
 
-- **Shards.** Signal E2E and Team API and reverse actions E2E run in 3 shards, Provider fakes E2E and
-  Browser smoke in 2, and API in 4. Each test step has `matrix.shard == <n> || matrix.shard == 0` in its `if:`; the steps were spread by
+- **Shards.** API runs in 5 shards, Signal E2E and Team API and reverse actions E2E in 3, and
+  Provider fakes E2E and Browser smoke in 2. Tests (desktop) runs in 1: two shards of 0.5 and 2 minutes
+  spent 30 % of their time on setup on a big slot. Each test step has `matrix.shard == <n> || matrix.shard == 0` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and the tests that use that build (`--no-build`). The host truth test runs
+  the preview build) and half of the tests that use that build (`--no-build`). Shard 5 builds the
+  Worker again (`api:build:check`, about 30 s) and runs the other half: the build needs 6 GB, so
+  shards 1 and 5 use big slots. Before, shard 1 ran all four tests and took 11.9 minutes (p50), twice
+  as long as the other shards. The host truth test runs
   in shard 4, and `load` starts that shard with its time. Shards 2 to 4 share the other
   scripts, the longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
@@ -55,6 +59,20 @@ Macs.
   the fewest steps (API: shard 1, which has the Worker build for `--no-build` tests), and upload
   steps go with the test before them. The pre-commit hook runs it when `ci.yml` is staged, so a new
   test step needs no manual shard.
+- **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
+  organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
+  wait and the GitHub-hosted jobs (every job without an `openbot-ci`, `openbot-ci-big` or `self-hosted` label, such as release builds on macOS or Windows) that run or wait in the other runs of all workflows (step "Choose the runner of the
+  overflow lanes", output `overflow_runner`). When 8 or more self-hosted jobs wait and the 8 jobs of
+  the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
+  `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (3 shards each, the largest small
+  lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
+  their shards. The step summary gives the counts. When the step fails, the lanes stay on
+  `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
+- **Few short jobs.** Each job costs about 35 s of runner time before its first step: the VM
+  turnaround (18 s) and the job setup (17 s). Jobs of less than 2 minutes are steps of a longer job
+  of the same lane: Local scripts CLI E2E is in Team API routes E2E, and Share extension page E2E and
+  Mobile update server E2E are in Surfaces. Their test steps have `if: ${{ !cancelled() }}`, so one
+  failure does not hide the others.
 - **Skip what already passed.** In a pull request from a branch of this repository that Dependabot
   did not open, `detect` computes a key for each job: the lane flags and a hash of all files except
   Markdown in the head commit of the pull request (`HEAD^2` of the merge commit; `check` uses its
@@ -80,9 +98,9 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` |
 | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 23 | 6 | `82G` | `openbot-ci-1` |
-| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 8 | 3 | `29G` | `openbot-ci-2` |
-| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 8 | 0 | `26G` | `openbot-ci-3` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 25 | 6 | `90G` | `openbot-ci-1` |
+| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 9 | 3 | `33G` | `openbot-ci-2` |
+| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 18 GB, caps 20 + 8 GB) | 10 | 0 | `32G` | `openbot-ci-3` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
 `openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Two
@@ -110,6 +128,13 @@ the busiest host (all slots full in 86 % of the samples) with low disk wait (IO 
 and a slice peak of 16.5 GB, so it got 2 more small slots. When the slice is full, the kernel stops a
 CI VM, not the node: the job fails and runs again. Host 3 has no big slots, because the Canton
 database shares its SATA disks. Watch its IO pressure before you add more.
+
+On 2026-12-03 the slots went from 23, 8 and 8 to 25, 9 and 10, with limits of 90, 33 and 32 GB.
+The Canton participant and validator used at most 10.4 and 6.5 GB (`VmHWM`), so `openbot-ci-3`
+still keeps its validator peak plus 50 % and 4 GB. `openbot-ci-2` and `openbot-ci` keep 4 to 9 GB
+less than that rule for the IOTA node; the CI VMs have `OOMScoreAdjust=500`, so under memory
+pressure the kernel stops a CI VM first. The two new slots on `openbot-ci` are a trial: its CPU was
+at 93 to 95 % (p95) before them, and its jobs took 14 % longer than on the other hosts.
 
 All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the long jobs off the
 1700X (`Check API` took 784 s there, and 542 s on the 3700X), but with the shards each part takes

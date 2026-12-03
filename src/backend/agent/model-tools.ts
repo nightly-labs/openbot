@@ -112,6 +112,26 @@ function providerFailedText(model: string, provider: string, message: string): s
     : sourceText("error.agent.modelProviderFailedCheck", { model, provider, detail });
 }
 
+function providerWithoutModelsText(provider: AgentProvider, statuses: readonly ProviderStatusRow[]): string {
+  const name = providerLabel(provider);
+  const row = statuses.find((candidate) => candidate.id === provider);
+  if (row && !providerCanRun(provider, statuses)) {
+    if (row.off) return sourceText("error.agent.providerOff", { provider: name, settings: FIX_IN });
+    const message = row.message?.trim();
+    if (message)
+      return sourceText("error.agent.providerNotReady", {
+        provider: name,
+        reason: asSentence(shortenDiagnostic(message)),
+        settings: FIX_IN,
+      });
+  }
+  return sourceText("error.agent.providerNotListed", { provider: name });
+}
+
+function asSentence(text: string): string {
+  return /[.!?]$/u.test(text) ? text : `${text}.`;
+}
+
 export function requireRunnableChange(
   target: Pick<AgentSummary, "provider" | "model">,
   runtime: Pick<UpdateAgentInput, "provider" | "model">,
@@ -382,6 +402,7 @@ export function requestedBackupModels(
   modelsOf: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[],
   accounts: ProviderAccountRows,
   own: AgentModelChoice,
+  statuses: readonly ProviderStatusRow[],
 ): AgentBackupModels | null {
   if (request === null) return null;
   const order: AgentBackupModelChoice[] = [];
@@ -394,7 +415,11 @@ export function requestedBackupModels(
       );
     }
     const account = accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId };
-    const listed = requestedToolModel({ provider, model, reasoningEffort }, modelsOf({ provider, ...account }));
+    const listed = requestedToolModel(
+      { provider, model, reasoningEffort },
+      modelsOf({ provider, ...account }),
+      statuses,
+    );
     const choice: AgentBackupModelChoice = {
       provider,
       model: listed?.id ?? model,
@@ -419,10 +444,14 @@ export function modelList(models: AgentModelOption[], provider?: AgentProvider):
   ).join("; ");
 }
 
-export function requestedToolModel(request: ModelRequest, models: AgentModelOption[]): AgentModelOption | null {
+export function requestedToolModel(
+  request: ModelRequest,
+  models: AgentModelOption[],
+  statuses: readonly ProviderStatusRow[],
+): AgentModelOption | null {
   const { provider, model } = request;
   if (provider !== undefined && !models.some((candidate) => candidate.provider === provider)) {
-    throw new AgentSettingsRefused(sourceText("error.agent.providerNotListed", { provider: providerLabel(provider) }));
+    throw new AgentSettingsRefused(providerWithoutModelsText(provider, statuses));
   }
   let chosen: AgentModelOption | null = null;
   if (model !== undefined) {
@@ -493,6 +522,7 @@ export function requestedRuntime(
   target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort">,
   request: ModelRequest,
   models: AgentModelOption[],
+  statuses: readonly ProviderStatusRow[],
 ): Pick<UpdateAgentInput, "provider" | "model" | "reasoningEffort"> {
   if (request.provider === undefined && request.model === undefined && request.reasoningEffort === undefined) {
     return {};
@@ -500,6 +530,7 @@ export function requestedRuntime(
   const requested = requestedToolModel(
     request,
     request.provider === undefined ? ownProviderFirst(models, target.provider) : models,
+    statuses,
   );
   if (requested) {
     const keptEffort = requested.supportedReasoningEfforts.includes(target.reasoningEffort)
