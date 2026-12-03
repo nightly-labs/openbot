@@ -35,7 +35,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock } from "./agent/developer-instructions";
+import { isTurnContextBlock, USER_LANGUAGE_LINE } from "./agent/developer-instructions";
 import {
   PLAN_APPROVE,
   PLAN_MODE_OFF,
@@ -599,7 +599,7 @@ function lostBackgroundWorkNote(tasks: readonly ClaudeBackgroundTask[]): string 
     "OpenBot note, not a message from the user. Your Claude Code process exited unexpectedly while this chat was idle. This background work stopped, or it ended but its result did not reach you, and it does not report back on its own:",
     ...tasks.map(lostBackgroundTaskLine),
     "Tell the user in one short line what stopped. Then resume or restart only the work that the user's request still needs, and wait for its result. A step possibly finished before the stop: check its result before you do it again. This note does not approve a risky action.",
-    "Write each line for the user in the language of the user's chat messages, not in the language of OpenBot notes or other agents.",
+    USER_LANGUAGE_LINE,
     `</${LOST_BACKGROUND_WORK_TAG}>`,
   ].join("\n");
 }
@@ -2657,7 +2657,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     if (message.type === "system" && message.subtype === "compact_boundary") {
       runtime.compacting = false;
-      this.#turnContext.resend(runtime.id);
+      this.#turnContext.noteCompaction(runtime.id);
       this.emit("notification", {
         method: "openbot/context-compaction",
         params: {
