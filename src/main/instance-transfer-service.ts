@@ -9,6 +9,7 @@ import {
   type AgentImportPreviewAgent,
   type AgentImportSkipped,
   type AgentMemory,
+  type AgentMemorySelection,
   type AgentMemorySelectionState,
   type AgentModelOption,
   type AgentSummary,
@@ -59,7 +60,6 @@ import {
   type SaveCustomProviderInput,
   type SaveRoutineFlowPositionInput,
   type ServerNotificationLevel,
-  type SetAgentMemoryInclusionInput,
   SIDEBAR_PIN_KINDS,
   SIDEBAR_PIN_LIMIT,
   type SidebarLayoutAction,
@@ -190,7 +190,7 @@ interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHisto
   listRoutines(agentId: string): Routine[];
   listMemories(agentId: string): AgentMemory[];
   getMemorySelection(agentId: string): Pick<AgentMemorySelectionState, "selections">;
-  setMemoryInclusion(input: SetAgentMemoryInclusionInput): unknown;
+  restoreMemorySelection(agentId: string, selections: readonly Omit<AgentMemorySelection, "revision">[]): void;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
   listModels(): Array<Pick<AgentModelOption, "provider" | "id">>;
   createAgentProfile(
@@ -454,8 +454,7 @@ export class InstanceTransferService {
       const selections = new Map(
         this.options.agents
           .getMemorySelection(agent.id)
-          .selections.filter((selection) => selection.userControlled)
-          .map((selection) => [selection.memoryId, selection.inclusion] as const),
+          .selections.map((selection) => [selection.memoryId, selection] as const),
       );
       const preferences = this.options.preferences
         ? yield* readPreferences(agent, this.options.preferences)
@@ -488,8 +487,10 @@ export class InstanceTransferService {
         routines: routines.filter((routine) => routine.schedule.kind !== "once"),
         ...(oneTimeRoutines.length > 0 ? { oneTimeRoutines } : {}),
         memories: this.options.agents.listMemories(agent.id).map((memory) => {
-          const inclusion = selections.get(memory.id);
-          return { text: memory.text, ...(inclusion ? { inclusion } : {}) };
+          const selection = selections.get(memory.id);
+          return selection?.userControlled
+            ? { text: memory.text, inclusion: selection.inclusion }
+            : { text: memory.text, agentInclusion: selection?.inclusion ?? "searchable" };
         }),
         ...(preferences ? { preferences } : {}),
         ...(history ? { history } : {}),
@@ -1782,26 +1783,23 @@ export class InstanceTransferService {
           const memoryLimit = this.options.agents.memoryLimit();
           if (source.memories.length > memoryLimit)
             warnings.push(sourceText("error.import.memoryLimit", { name: source.name, limit: memoryLimit }));
-          const chosen = yield* archiveSync(() =>
+          const restored = yield* archiveSync(() =>
             source.memories.slice(0, memoryLimit).flatMap((memory) => {
               const created = this.options.agents.createMemory({ agentId: agent.id, text: memory.text });
-              return memory.inclusion ? [{ memoryId: created.id, inclusion: memory.inclusion }] : [];
+              if (memory.inclusion)
+                return [{ memoryId: created.id, inclusion: memory.inclusion, userControlled: true }];
+              if (memory.agentInclusion)
+                return [{ memoryId: created.id, inclusion: memory.agentInclusion, userControlled: false }];
+              return [];
             }),
           );
-          yield* archiveSync(() => this.options.agents.initializeMemorySelection(agent.id));
-          if (chosen.length > 0) {
-            const revisions = new Map(
-              this.options.agents
-                .getMemorySelection(agent.id)
-                .selections.map((selection) => [selection.memoryId, selection.revision]),
-            );
-            yield* archiveSync(() =>
-              this.options.agents.setMemoryInclusion({
-                agentId: agent.id,
-                changes: chosen.map((change) => ({ ...change, expectedRevision: revisions.get(change.memoryId) ?? 0 })),
-              }),
-            ).pipe(Effect.ignore);
-          }
+          yield* archiveSync(() => this.options.agents.restoreMemorySelection(agent.id, restored)).pipe(
+            Effect.catch((error) => {
+              logger.warn("Imported memory choices could not be restored.", toLogValue(error.cause));
+              warnings.push(sourceText("error.import.memoryInclusionReset", { name: source.name }));
+              return archiveSync(() => this.options.agents.initializeMemorySelection(agent.id));
+            }),
+          );
 
           const avatar = staged.avatars.get(source.key);
           if (avatar) agent = yield* this.options.agents.setAvatar(agent.id, avatar).pipe(Effect.mapError(failure));

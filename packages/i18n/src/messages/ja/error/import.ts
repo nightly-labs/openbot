@@ -19,6 +19,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: 空であるか {limit} 文字を超えるため、{skipped} 件のメモリーをスキップします。",
   "error.import.memoryLimit": "{name}: 最初の {limit} 件のメモリーのみをインポートします。",
+  "error.import.memoryInclusionReset":
+    "{name}: すべてのチャットで使うメモリーを復元できなかったため、OpenBot が選び直しました。",
   "error.import.manifestMissing": "エクスポートには {manifest} が必要です。",
   "error.import.skillFolderMissing": "{name}: スキルフォルダー {skill} に SKILL.md がありません。",
   "error.import.avatarSkipped": "{name}: 512 KB 未満の PNG、JPEG、WebP ではないため、アバターをスキップします。",

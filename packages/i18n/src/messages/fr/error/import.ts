@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name} : {skipped} souvenirs sont ignorés, car ils sont vides ou dépassent {limit} caractères.",
   "error.import.memoryLimit": "{name} : seuls les {limit} premiers souvenirs sont importés.",
+  "error.import.memoryInclusionReset":
+    "{name} : OpenBot n’a pas pu rétablir les souvenirs utilisés dans chaque discussion et les a choisis de nouveau.",
   "error.import.manifestMissing": "L’exportation doit contenir {manifest}.",
   "error.import.skillFolderMissing": "{name} : le dossier de compétence {skill} n’a pas de SKILL.md.",
   "error.import.avatarSkipped":

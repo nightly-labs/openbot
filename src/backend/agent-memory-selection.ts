@@ -3,7 +3,11 @@ import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES, essentialMemoryBytes } from "@openbo
 import type { MemoryEntry } from "@openbot/contracts/ipc";
 import { databaseRows, requiredStringColumn } from "./database/database-rows";
 
-export function initializeAgentMemorySelection(db: DatabaseSync, agentId: string): void {
+export function initializeAgentMemorySelection(
+  db: DatabaseSync,
+  agentId: string,
+  restoredIds: ReadonlySet<string> = new Set(),
+): void {
   const rows = databaseRows(
     db
       .prepare(
@@ -21,11 +25,15 @@ export function initializeAgentMemorySelection(db: DatabaseSync, agentId: string
       text: requiredStringColumn(row, "text"),
       origin,
     };
-    return { memory, userControlled: row.user_controlled === 1, essential: row.inclusion === "essential" };
+    return {
+      memory,
+      kept: row.user_controlled === 1 || restoredIds.has(memory.id),
+      essential: row.inclusion === "essential",
+    };
   });
-  const selected = entries.filter((entry) => entry.userControlled && entry.essential).map((entry) => entry.memory);
-  for (const { memory, userControlled } of entries) {
-    if (userControlled) continue;
+  const selected = entries.filter((entry) => entry.kept && entry.essential).map((entry) => entry.memory);
+  for (const { memory, kept } of entries) {
+    if (kept) continue;
     const essential = essentialMemoryBytes([...selected, memory]) <= AGENT_MEMORY_CONTEXT_BUDGET_BYTES;
     if (essential) selected.push(memory);
     db.prepare(`INSERT INTO agent_memory_selections(memory_id, inclusion) VALUES (?, ?)
