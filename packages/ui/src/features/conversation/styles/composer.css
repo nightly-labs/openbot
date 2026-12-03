@@ -498,10 +498,6 @@
   height: 14px;
 }
 
-.voice-recording-finish svg {
-  stroke-width: 3;
-}
-
 @keyframes voice-morph-content-in {
   from {
     opacity: 0;
@@ -991,8 +987,8 @@
 }
 
 .mention-picker-skill-icon > svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .mention-picker-option > strong {
@@ -1203,8 +1199,8 @@
 }
 
 .composer-upload-failed-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   color: var(--openbot-danger-text);
 }
 

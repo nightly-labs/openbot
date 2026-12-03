@@ -69,7 +69,7 @@ export function ChoiceRow({
       disclosure={false}
       disabled={disabled}
       supportingText={supportingText}
-      trailing={checked ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={checked ? <Check size={18} color={accent} /> : null}
       onPress={onPress}
     >
       <Typography.Paragraph>{label}</Typography.Paragraph>
