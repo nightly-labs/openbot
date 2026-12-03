@@ -193,19 +193,28 @@ export class AttachmentFiles {
     this: AttachmentFiles,
     verifiedPath: string,
   ): Effect.fn.Return<string, AttachmentOperationError> {
-    const root = yield* attachmentCall(() => realpath(this.#transfersRoot));
-    if (!isWithin(root, verifiedPath)) return verifiedPath;
-    return yield* publishWorkingCopy(this.#workingCopyDirectory(verifiedPath), basename(verifiedPath), (target) =>
-      copyFile(verifiedPath, target),
+    const target = yield* this.#workingCopyPath(verifiedPath);
+    if (!target) return verifiedPath;
+    return yield* publishWorkingCopy(dirname(target), basename(target), (temporary) =>
+      copyFile(verifiedPath, temporary),
     );
   }).bind(this);
 
-  removeWorkingCopy(managedPath: string): Effect.Effect<void, AttachmentOperationError> {
-    return this.remove(this.#workingCopyDirectory(managedPath));
-  }
+  readonly removeWorkingCopy = Effect.fn("AttachmentFiles.removeWorkingCopy")(function* (
+    this: AttachmentFiles,
+    managedPath: string,
+  ): Effect.fn.Return<void, AttachmentOperationError> {
+    const target = yield* this.#workingCopyPath(managedPath);
+    if (target) yield* this.remove(target);
+  }).bind(this);
 
-  #workingCopyDirectory(managedPath: string): string {
-    return join(this.#workingCopiesRoot, createHash("sha256").update(managedPath).digest("hex"));
+  #workingCopyPath(managedPath: string): Effect.Effect<string | null, AttachmentOperationError> {
+    return attachmentCall(() => realpath(this.#transfersRoot)).pipe(
+      Effect.map((canonicalRoot) => {
+        const root = [canonicalRoot, this.#transfersRoot].find((candidate) => isWithin(candidate, managedPath));
+        return root ? join(this.#workingCopiesRoot, relative(root, managedPath)) : null;
+      }),
+    );
   }
 
   readonly prepareDrafts = Effect.fn("AttachmentFiles.prepareDrafts")(function* (
@@ -600,7 +609,7 @@ export const publishWorkingCopy = Effect.fn("Attachments.publishWorkingCopy")(fu
       await write(temporary);
       await publishWithoutReplace(temporary, target);
     } finally {
-      await rm(temporary, { force: true });
+      await rm(temporary, { force: true }).catch(() => undefined);
     }
   }).pipe(Effect.uninterruptible);
   return target;

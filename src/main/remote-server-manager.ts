@@ -1766,11 +1766,11 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   attachmentCopyDirectory(serverId: string, attachmentId: string): string {
-    return join(this.#serverAttachmentCopies(serverId), sha256Hex(attachmentId));
+    return join(this.#serverAttachmentCopies(serverId), shortHash(attachmentId));
   }
 
   #serverAttachmentCopies(serverId: string): string {
-    return join(this.#attachmentCopies, sha256Hex(serverId));
+    return join(this.#attachmentCopies, shortHash(serverId));
   }
 
   request<T>(
@@ -3049,8 +3049,8 @@ async function fileResponseBytes(response: Response, maxBytes: number | undefine
   return bytes;
 }
 
-function sha256Hex(value: string): string {
-  return createHash("sha256").update(value).digest("hex");
+function shortHash(value: string): string {
+  return createHash("sha256").update(value).digest("hex").slice(0, 16);
 }
 
 function removeDirectory(path: string): Effect.Effect<void> {
