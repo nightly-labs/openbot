@@ -9,6 +9,7 @@ import { countCrashDumps } from "./run-marker";
 const GPU_START_FILE = "gpu-start.json";
 const GPU_CRASH_FILE = "gpu-crash.json";
 const GPU_RECORD_VERSION = 2;
+const GPU_FAILURE_RECORD_LIFETIME_MS = 3 * 24 * 60 * 60 * 1000;
 const DEFAULT_START_CONFIRM_MS = 30_000;
 const GPU_FAILURE_REASONS: ReadonlySet<Details["reason"]> = new Set([
   "crashed",
@@ -25,6 +26,7 @@ const logger = createOpenBotLogger("linux-gpu");
 interface GpuFailureRecord {
   chromium: string;
   retried: boolean;
+  writtenAt: number | undefined;
 }
 
 interface UnfinishedStart extends GpuFailureRecord {
@@ -51,6 +53,7 @@ interface LinuxGpuModeInput {
   server: boolean;
   disableGpu: string | undefined;
   chromiumMajor: string;
+  now: number;
   crash: GpuFailureRecord | undefined;
   unfinishedStart: UnfinishedStart | undefined;
 }
@@ -59,17 +62,27 @@ function resolveLinuxGpuMode(input: LinuxGpuModeInput): LinuxGpuMode {
   if (input.platform !== "linux") return { hardwareAcceleration: true, reason: "not-linux" };
   if (input.disableGpu === "1") return { hardwareAcceleration: false, reason: "environment-off" };
   if (!input.server && input.disableGpu === "0") return { hardwareAcceleration: true, reason: "environment-on" };
-  if (input.crash?.chromium === input.chromiumMajor) {
+  const crash = input.server ? input.crash : recentGpuFailure(input.crash, input.now);
+  if (crash?.chromium === input.chromiumMajor) {
     return { hardwareAcceleration: false, reason: "gpu-process-crash" };
   }
   if (input.server) return { hardwareAcceleration: true, reason: "server" };
-  if (input.unfinishedStart?.chromium === input.chromiumMajor) {
-    if (input.unfinishedStart.crashed || input.unfinishedStart.retried) {
+  const unfinishedStart = recentGpuFailure(input.unfinishedStart, input.now);
+  if (unfinishedStart?.chromium === input.chromiumMajor) {
+    if (unfinishedStart.crashed || unfinishedStart.retried) {
       return { hardwareAcceleration: false, reason: "unfinished-start" };
     }
     return { hardwareAcceleration: true, reason: "unfinished-start-retry" };
   }
   return { hardwareAcceleration: true, reason: "default" };
+}
+
+function recentGpuFailure<Failure extends GpuFailureRecord>(
+  failure: Failure | undefined,
+  now: number,
+): Failure | undefined {
+  if (failure?.writtenAt === undefined) return failure;
+  return now - failure.writtenAt < GPU_FAILURE_RECORD_LIFETIME_MS ? failure : undefined;
 }
 
 export interface ConfigureLinuxGpuOptions {
@@ -86,6 +99,7 @@ export function readLinuxGpuMode(userDataPath: string, server: boolean): LinuxGp
     server,
     disableGpu: process.env.OPENBOT_DISABLE_GPU,
     chromiumMajor: chromiumMajorVersion(),
+    now: Date.now(),
     crash: linux ? readGpuFailure(join(userDataPath, GPU_CRASH_FILE)) : undefined,
     unfinishedStart: linux ? readUnfinishedStart(join(userDataPath, GPU_START_FILE)) : undefined,
   });
@@ -189,8 +203,17 @@ function readGpuFailure(path: string): GpuFailureRecord | undefined {
     const parsed = JSON.parse(text);
     if (!isDynamicRecord(parsed) || parsed.version !== GPU_RECORD_VERSION || !isString(parsed.chromium))
       return undefined;
-    return { chromium: parsed.chromium, retried: parsed.retried === true };
+    return { chromium: parsed.chromium, retried: parsed.retried === true, writtenAt: readWriteTime(path) };
   } catch {
+    return undefined;
+  }
+}
+
+function readWriteTime(path: string): number | undefined {
+  try {
+    return statSync(path).mtimeMs;
+  } catch (error) {
+    logger.warn(`Unable to read the time of ${path}:`, toLogValue(error));
     return undefined;
   }
 }
@@ -198,13 +221,10 @@ function readGpuFailure(path: string): GpuFailureRecord | undefined {
 function readUnfinishedStart(path: string): UnfinishedStart | undefined {
   const record = readGpuFailure(path);
   if (!record) return undefined;
-  let writtenAt = 0;
-  try {
-    writtenAt = statSync(path).mtimeMs;
-  } catch (error) {
-    logger.warn(`Unable to read the time of ${path}:`, toLogValue(error));
-  }
-  return { ...record, crashed: countCrashDumps(app.getPath("crashDumps"), writtenAt, Number.POSITIVE_INFINITY) > 0 };
+  return {
+    ...record,
+    crashed: countCrashDumps(app.getPath("crashDumps"), record.writtenAt ?? 0, Number.POSITIVE_INFINITY) > 0,
+  };
 }
 
 function writeGpuFailure(path: string, chromiumMajor: string, retried = false): void {
