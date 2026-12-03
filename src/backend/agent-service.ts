@@ -5540,7 +5540,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* resolveWorkspaceFile(agent, inputPath, { allowedRoots: [this.#store.sharedRoot] }).pipe(
+    return yield* resolveWorkspaceFile(agent, inputPath, { sharedRoot: this.#store.sharedRoot }).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "resolve workspace file", cause: failure.cause }),
       ),
@@ -5575,7 +5575,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* listWorkspaceDirectory(agent, inputPath, { allowedRoots: [this.#store.sharedRoot] }).pipe(
+    return yield* listWorkspaceDirectory(agent, inputPath, { sharedRoot: this.#store.sharedRoot }).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "list workspace directory", cause: failure.cause }),
       ),
@@ -8298,6 +8298,6 @@ function failureMessages(error: unknown): string[] {
 function localWorkspaceAccess(
   agent: AgentSummary,
   sharedRoot: string,
-): { allowOutside: boolean; allowedRoots: readonly string[] } {
-  return { allowOutside: !workspaceAccessEnforced(agent), allowedRoots: [...effectiveAgentFolders(agent), sharedRoot] };
+): { allowOutside: boolean; allowedRoots: readonly string[]; sharedRoot: string } {
+  return { allowOutside: !workspaceAccessEnforced(agent), allowedRoots: effectiveAgentFolders(agent), sharedRoot };
 }
