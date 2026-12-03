@@ -4,9 +4,9 @@ export const KAMIL_EMAIL_MESSAGES = ["welcome", "company", "feedback", "upgraded
 export const KAMIL_EMAIL_DIRECTIONS = ["banner", "card", "letter", "editorial"] as const;
 export const KAMIL_EMAIL_LOCALES = ["en", "pl"] as const;
 
-export type KamilEmailMessage = (typeof KAMIL_EMAIL_MESSAGES)[number];
-export type KamilEmailDirection = (typeof KAMIL_EMAIL_DIRECTIONS)[number];
-export type KamilEmailLocale = (typeof KAMIL_EMAIL_LOCALES)[number];
+type KamilEmailMessage = (typeof KAMIL_EMAIL_MESSAGES)[number];
+type KamilEmailDirection = (typeof KAMIL_EMAIL_DIRECTIONS)[number];
+type KamilEmailLocale = (typeof KAMIL_EMAIL_LOCALES)[number];
 
 export interface KamilEmailInput {
   message: KamilEmailMessage;
