@@ -105,7 +105,7 @@ export interface ChannelText {
 
 export type ChannelRowKind = "live" | "setup" | "paused" | "attention";
 
-export function channelRowKind(connection: MessagingConnection): ChannelRowKind {
+function channelRowKind(connection: MessagingConnection): ChannelRowKind {
   switch (connection.state) {
     case "connected":
       return "live";
