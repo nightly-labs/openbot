@@ -1,7 +1,7 @@
 ### Fixed
 
-- The Dynamic Island no longer sends one answer when you click an option of a question that takes
-  more than one answer. It shows no option buttons for such a question: click "Answer in OpenBot"
-  to choose your answers in the chat. Before, the first click sent only that one option. The phone
-  Live Activity gets the same change while the phone app is closed only when the server is also on
-  the new version.
+- In the Dynamic Island, you can now choose more than one option for a question that takes more
+  than one answer. Click the options to select them, then click "Done". Before, the first click sent
+  only that one option. The phone Live Activity shows no answer buttons for such a question: tap it
+  to choose your answers in the app. While the phone app is closed, the Live Activity gets this
+  change only when the server is also on the new version.
