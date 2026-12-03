@@ -482,6 +482,7 @@ export interface MobileWorkspaceContextValue {
   setBrowsingMemory: (enabled: boolean, serverId: string) => Promise<HostBrowsingMemory>;
   canManageRemoteChatContent: (serverId: string) => boolean;
   servesRemoteChatContent: (serverId: string) => boolean;
+  predatesRemoteChatContent: (serverId: string) => boolean;
   loadRemoteChatContent: (serverId: string) => Promise<HostRemoteChatContent>;
   setRemoteChatContent: (enabled: boolean, serverId: string) => Promise<HostRemoteChatContent>;
   canManageServerPersonality: (serverId: string) => boolean;
@@ -856,6 +857,12 @@ export interface MobileWorkspaceContextValue {
     tapped?: boolean,
     wanted?: () => boolean,
   ) => Promise<RemoteFileUpload>;
+  hasAttachmentCopies: (serverId: string) => boolean;
+  downloadAttachmentCopy: (
+    serverId: string,
+    attachmentId: string,
+    wanted?: () => boolean,
+  ) => Promise<RemoteFileUpload | null>;
   prioritizeAttachmentDownload: (serverId: string, attachmentId: string) => void;
   whenServerBack: (serverId: string, stop: Error) => Promise<void>;
   downloadMessageFile: (serverId: string, file: MessageFileTarget) => Promise<RemoteFileUpload>;
@@ -937,6 +944,7 @@ type ServerCheckKey =
   | "canManageBrowsingMemory"
   | "canManageRemoteChatContent"
   | "servesRemoteChatContent"
+  | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
   | "canManageServerRoles"

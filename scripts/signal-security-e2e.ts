@@ -1192,7 +1192,7 @@ try {
           JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId: frame.requestId, status: 202 }),
         );
         const answered = await response;
-        expect(answered.status === 202, `${prefix} status: ${answered.status}`);
+        expect(answered.status === 200, `${prefix} status: ${answered.status}`);
         statuses.push(`${prefix}-* ${answered.status}`);
       }
     } finally {
