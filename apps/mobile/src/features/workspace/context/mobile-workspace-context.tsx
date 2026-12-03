@@ -330,6 +330,7 @@ import {
   showsOnline,
 } from "@/features/workspace/model/server-status";
 import { moveSidebarChat } from "@/features/workspace/model/sidebar-layout";
+import { forgetSignalHomes, retainSignalHomes } from "@/features/workspace/model/signal-homes";
 import {
   taskThreadCheck,
   taskThreadMessages,
@@ -760,6 +761,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetDrawerSnapshots(serverIds);
       forgetAgentBackdrops(serverIds);
       forgetLocationAlwaysAllowed(serverIds);
+      forgetSignalHomes(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
       hostColors.current = withoutKeys(hostColors.current, serverIds);
@@ -797,6 +799,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         retainPushNotificationInboxServers([...available]);
         retainAgentBackdrops([...available]);
         retainLocationAlwaysAllowed([...available]);
+        retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
         keepHosts(listed);
       }
@@ -1565,7 +1568,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const compatibilityRead = readTeamHostCompatibility(
         () => client.request("GET", TEAM_API_ROUTES.compatibility, (value) => value),
         TEAM_WEB_CLIENT_PROTOCOL,
-      );
+      ).then((compatibility) => {
+        context.phase("compatibility");
+        return compatibility;
+      });
       if (context.check && kept) {
         const { support } = await compatibilityRead;
         if (!context.isCurrent()) return;
@@ -3105,6 +3111,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     return trackWorkspaceActions(workspace, () => ({
       agents: agentsRef.current,
       pinnedAgentIds: currentPinnedAgentIds(),
+      servers: serversRef.current,
+      activeServerId: activeServerIdRef.current,
     }));
   }, [
     linkLocalServers,
@@ -3219,6 +3227,15 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           const server = servers.find((candidate) => candidate.id === serverId);
           return Boolean(
             server && online(server) && hasCapability(capabilities, serverId, REMOTE_CHAT_CONTENT_CAPABILITY),
+          );
+        },
+        predatesRemoteChatContent: (serverId) => {
+          const server = servers.find((candidate) => candidate.id === serverId);
+          return Boolean(
+            server &&
+              online(server) &&
+              capabilities.has(serverId) &&
+              !hasCapability(capabilities, serverId, REMOTE_CHAT_CONTENT_CAPABILITY),
           );
         },
         canManageServerPersonality: (serverId) => administers(serverId, HOST_PERSONALITY_CAPABILITY),
