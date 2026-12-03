@@ -505,6 +505,10 @@ class SpeechModule : Module() {
           try {
             write(id, part)
           } catch (error: Throwable) {
+            written.clear()
+            val failed = track
+            track = null
+            failed?.release()
             sendEvent("onSpeechError", mapOf("id" to id, "code" to "playback-failed"))
           }
         }
