@@ -527,6 +527,7 @@ class SpeechModule : Module() {
   private fun write(id: String, part: SpeechPart) {
     dropStale()
     if (written.isNotEmpty() && !trackFits(part.sampleRate)) drain()
+    if (part.generation != generation.get()) return
     val audio = trackFor(part.sampleRate)
     val first = written.isEmpty()
     if (first) writtenEnd = head(audio)
@@ -539,7 +540,7 @@ class SpeechModule : Module() {
     // Non-blocking: a write to a track that `stop` paused would otherwise wait for ever.
     while (offset < part.samples.size && part.generation == generation.get()) {
       val count = audio.write(part.samples, offset, part.samples.size - offset, AudioTrack.WRITE_NON_BLOCKING)
-      if (count < 0) break
+      check(count >= 0) { "AudioTrack write failed: $count" }
       if (count == 0) {
         Thread.sleep(10)
         advance()
