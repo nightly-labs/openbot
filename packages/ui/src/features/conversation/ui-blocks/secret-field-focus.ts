@@ -1,13 +1,17 @@
 const CARD_CONTROLS = "input, textarea, select, button, a, label, [contenteditable]";
 
-function focusIsFree(card: HTMLElement): boolean {
+function focusIsFree(): boolean {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || active === document.body) return true;
-  if (card.contains(active)) return false;
-  if (active.closest("[role=dialog], [role=alertdialog]")) return false;
-  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return false;
-  if (active instanceof HTMLSelectElement) return false;
-  return !active.isContentEditable || (active.textContent ?? "").trim() === "";
+  if (!active.isContentEditable || active.closest("[role=dialog], [role=alertdialog]")) return false;
+  return (active.textContent ?? "").trim() === "";
+}
+
+function inView(field: HTMLElement): boolean {
+  const rect = field.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return false;
+  const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return hit !== null && (hit === field || field.contains(hit));
 }
 
 function focusField(field: HTMLInputElement | null | undefined): void {
@@ -16,7 +20,8 @@ function focusField(field: HTMLInputElement | null | undefined): void {
 
 export function bindSecretFieldFocus(card: HTMLElement, field: () => HTMLInputElement | null | undefined): () => void {
   const frame = requestAnimationFrame(() => {
-    if (focusIsFree(card)) focusField(field());
+    const target = field();
+    if (target && focusIsFree() && inView(target)) focusField(target);
   });
   const click = (event: MouseEvent) => {
     if (!(event.target instanceof Element) || event.target.closest(CARD_CONTROLS)) return;

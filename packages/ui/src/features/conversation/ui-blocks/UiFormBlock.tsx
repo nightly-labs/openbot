@@ -83,7 +83,7 @@ export function UiFormBlock(props: UiBlockProps<UiFormSpec>) {
     (card) => {
       if (!card) return;
       return bindSecretFieldFocus(card, () =>
-        document.getElementById(formId)?.querySelector<HTMLInputElement>("input[type=password]"),
+        document.getElementById(formId)?.querySelector<HTMLInputElement>("input[type=text], input[type=password]"),
       );
     },
   );
