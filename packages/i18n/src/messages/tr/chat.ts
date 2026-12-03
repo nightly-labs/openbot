@@ -391,6 +391,8 @@ export const messages = {
   "chat.actions.reply": "{name} mesajına yanıt ver",
   "chat.actions.branch": "Yeni mesaj dizisine dallandır",
   "chat.actions.readAloud": "Sesli oku",
+  "chat.actions.readAloudVoiceMissing": "Yanıtları sesli dinlemek için Ayarlar > Ses bölümünde bir ses ayarlayın.",
+  "chat.actions.readAloudSetUp": "Sesi ayarla",
   "chat.actions.stopReading": "Okumayı durdur",
   "chat.actions.more": "Daha fazla işlem",
   "chat.menu.reply": "Yanıtla",

@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Пропустить",
   "prompt.question.chooseAll": "Выберите все подходящие варианты.",
   "prompt.question.somethingElse": "Другое",
+  "prompt.question.typeAnswer": "Введите ответ",
   "prompt.question.emptyTitle": "Нет ожидающих вопросов.",
   "prompt.question.emptyBody": "Агент продолжит работу, когда ему понадобится ещё одно решение.",
   "prompt.approval.answerFailed": "Не удалось ответить на это подтверждение. Повторите попытку.",
