@@ -217,6 +217,7 @@ export const messages = {
   "chat.marker.run.running": "ルーティンを実行しています",
   "chat.marker.run.needsAttention": "ルーティンに対応が必要です",
   "chat.marker.run.completed": "ルーティンが完了しました",
+  "chat.marker.run.nothingNew": "新着なしのルーティン",
   "chat.marker.run.failed": "ルーティンが失敗しました",
   "chat.marker.run.interrupted": "ルーティンが中断されました",
   "chat.marker.run.cancelled": "ルーティンはキャンセルされました",

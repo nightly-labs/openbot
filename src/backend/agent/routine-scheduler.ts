@@ -22,7 +22,9 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   ROUTINE_MISSED_COUNT_LIMIT,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   routineConversationEventItemType,
+  routineQuietRunItemId,
   routineRunConversationEventItemType,
 } from "@openbot/contracts/ipc";
 import type { EventRoutine } from "@openbot/contracts/ipc-events";
@@ -160,6 +162,7 @@ export class RoutineScheduler implements RoutineDueSource {
   readonly #timezone: () => string;
   readonly #webhookRoutines: (() => WebhookRoutineWriter) | undefined;
   readonly #deliveryTimezones = new Map<string, string>();
+  readonly #quietRunTurns = new Set<string>();
 
   constructor(options: RoutineSchedulerOptions) {
     this.#store = options.store;
@@ -285,6 +288,10 @@ export class RoutineScheduler implements RoutineDueSource {
     if (delivery?.sender.kind !== "routine") return null;
     const run = this.#routines.run(delivery.sender.runId);
     return run && run.agentId !== delivery.recipientAgentId ? run : null;
+  }
+
+  noteQuietRunTurn(turnId: string): void {
+    this.#quietRunTurns.add(turnId);
   }
 
   quietRunForDelivery(deliveryId: string): boolean {
@@ -926,14 +933,16 @@ export class RoutineScheduler implements RoutineDueSource {
 
   reconcileDelivery(delivery: QueueDelivery): boolean {
     if (delivery.sender.kind !== "routine") return false;
+    const status = routineStatusForDelivery(delivery);
+    const endedQuiet =
+      status === "succeeded" && delivery.turnId !== null && this.#quietRunTurns.delete(delivery.turnId);
     const run = this.#routines.runForDelivery(delivery.id);
     if (!run || run.status === "cancelled") return false;
-    const status = routineStatusForDelivery(delivery);
     if (run.status === "needs-attention" && ["starting", "running"].includes(delivery.status)) return false;
     const error = status === "failed" ? failedRunReason(delivery.error, run) : delivery.error;
     if (run.status === status && run.error === error) return false;
     if (status === "queued") this.#routines.updateRunStatus(run.id, status, error);
-    else this.#transitionRunWithConversation(run, status, error);
+    else this.#transitionRunWithConversation(run, status, error, endedQuiet);
     return true;
   }
 
@@ -1332,20 +1341,33 @@ export class RoutineScheduler implements RoutineDueSource {
     run: RoutineRun,
     status: RoutineRunConversationEventStatus,
     error: string | null = null,
+    endedQuiet = false,
   ): RoutineRun {
     if (run.status === status && run.error === error) return run;
     const database = this.#store.database;
     return this.#conversation.withConversationTransaction(run.agentId, ({ threadId, snapshot: nextSnapshot }) => {
       const transition = this.#appendRunTransition(nextSnapshot, run, status, error);
+      const quietRun = endedQuiet ? quietRunMessage(run.id, transition.message.createdAt) : null;
+      if (quietRun) nextSnapshot.messages.push(quietRun);
       sortConversationMessages(nextSnapshot.messages);
+      const detail = { routineId: run.routineId, runId: run.id, status };
       nextSnapshot.revision = database.appendConversationMessage({
         agentId: run.agentId,
         threadId,
         activeTurnId: nextSnapshot.activeTurnId,
         message: transition.message,
         eventType: `routine.run-${status}`,
-        detail: { routineId: run.routineId, runId: run.id, status },
+        detail,
       });
+      if (quietRun)
+        nextSnapshot.revision = database.appendConversationMessage({
+          agentId: run.agentId,
+          threadId,
+          activeTurnId: nextSnapshot.activeTurnId,
+          message: quietRun,
+          eventType: "routine.run-quiet",
+          detail,
+        });
       return { result: transition.run, snapshot: nextSnapshot };
     });
   }
@@ -1504,3 +1526,14 @@ export class RoutineOperationFailed extends Schema.TaggedError<RoutineOperationF
 const { sync: routineStep, rewrap: toRoutineOperationFailed } = causeHelpers(RoutineOperationFailed);
 
 export { toRoutineOperationFailed };
+
+function quietRunMessage(runId: string, createdAt: string): ConversationMessage {
+  return {
+    id: routineQuietRunItemId(runId),
+    author: "assistant",
+    itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+    text: "",
+    createdAt,
+    status: "completed",
+  };
+}

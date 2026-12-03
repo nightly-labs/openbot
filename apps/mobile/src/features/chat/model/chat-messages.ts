@@ -43,6 +43,7 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   replacedConversationPlans,
   routineConversationEvent,
+  routineQuietRunId,
   routineRunConversationEvent,
   SETTING_LINK_ITEM_TYPE_PREFIX,
 } from "@openbot/contracts/ipc";
@@ -420,6 +421,15 @@ function quietAnswersByRun(messages: readonly ConversationMessage[]): ReadonlyMa
   return answers;
 }
 
+function quietRoutineRuns(messages: readonly ConversationMessage[]): ReadonlySet<string> {
+  const runs = new Set<string>();
+  for (const message of messages) {
+    const runId = routineQuietRunId(message);
+    if (runId) runs.add(runId);
+  }
+  return runs;
+}
+
 function quietAnswersKey(answers: readonly RoutineQuietAnswer[]): string {
   return answers.map(({ id, body }) => `${id}\n${body}`).join("\u0000");
 }
@@ -428,21 +438,24 @@ function projectRoutineMarker(
   message: ConversationMessage,
   latestRuns: ReadonlySet<string>,
   quietAnswers: ReadonlyMap<string, RoutineQuietAnswer[]>,
+  quietRuns: ReadonlySet<string>,
 ): ChatMessage | null {
   const marker = routineMarker(message);
   if (!marker || (marker.runId && !latestRuns.has(message.id))) return null;
   const answers = marker.runId ? quietAnswers.get(marker.runId) : undefined;
+  const quiet =
+    marker.event === "succeeded" && marker.runId !== null && (answers !== undefined || quietRuns.has(marker.runId));
   const project = (): ChatMessage => ({
     id: `routine:${message.id}`,
     kind: "routine",
     event: marker.event,
-    label: marker.label,
+    label: quiet ? "mobile.chat.routine.nothingNew" : marker.label,
     routineId: marker.routineId,
     routineName: marker.routineName,
     ...(answers ? { quietAnswers: answers } : {}),
   });
-  if (!answers) return projectedMarker(projectedRoutines, message, project);
-  const key = quietAnswersKey(answers);
+  if (!answers && !quiet) return projectedMarker(projectedRoutines, message, project);
+  const key = `${quiet}\n${quietAnswersKey(answers ?? [])}`;
   const cached = projectedQuietRoutines.get(message);
   if (cached?.key === key) return cached.item;
   const item = project();
@@ -547,6 +560,7 @@ export function projectChatMessages(
   const sorted = sortedConversationMessages(messages);
   const latestRuns = latestRoutineRunMessages(sorted);
   const quietAnswers = quietAnswersByRun(sorted);
+  const quietRuns = quietRoutineRuns(sorted);
   const answered = progressUpdates ? answerTimes(sorted) : undefined;
   const shownNotes = turnShownNotes(sorted);
   const replacedIds = replacedConversationPlans(
@@ -559,7 +573,7 @@ export function projectChatMessages(
     })),
   );
   for (const message of sorted) {
-    const routine = projectRoutineMarker(message, latestRuns, quietAnswers);
+    const routine = projectRoutineMarker(message, latestRuns, quietAnswers, quietRuns);
     if (routine) result.push(routine);
     if (message.routine) continue;
     if (isContextResetMarker(message)) {

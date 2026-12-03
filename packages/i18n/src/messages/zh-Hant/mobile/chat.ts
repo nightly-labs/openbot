@@ -24,6 +24,7 @@ export const messages = {
   "mobile.chat.routine.running": "正在執行自動化任務",
   "mobile.chat.routine.needsAttention": "自動化任務需要處理",
   "mobile.chat.routine.completed": "已完成自動化任務",
+  "mobile.chat.routine.nothingNew": "無新內容的自動化任務",
   "mobile.chat.routine.failed": "自動化任務失敗",
   "mobile.chat.routine.interrupted": "自動化任務被中斷",
   "mobile.chat.routine.cancelled": "已取消自動化任務",

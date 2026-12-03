@@ -25,6 +25,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.routine.running": "Running routine",
   "mobile.chat.routine.needsAttention": "Routine needs attention",
   "mobile.chat.routine.completed": "Completed routine",
+  "mobile.chat.routine.nothingNew": "Nothing new from routine",
   "mobile.chat.routine.failed": "Routine failed",
   "mobile.chat.routine.interrupted": "Routine interrupted",
   "mobile.chat.routine.cancelled": "Cancelled routine",

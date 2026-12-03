@@ -27,6 +27,7 @@ export const messages = {
   "mobile.chat.routine.running": "Routine en cours",
   "mobile.chat.routine.needsAttention": "La routine requiert votre attention",
   "mobile.chat.routine.completed": "Routine terminée",
+  "mobile.chat.routine.nothingNew": "Rien de nouveau de la routine",
   "mobile.chat.routine.failed": "Échec de la routine",
   "mobile.chat.routine.interrupted": "Routine interrompue",
   "mobile.chat.routine.cancelled": "Routine annulée",

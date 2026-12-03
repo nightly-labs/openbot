@@ -26,6 +26,7 @@ export const messages = {
   "mobile.chat.routine.running": "Çalışan rutin",
   "mobile.chat.routine.needsAttention": "Rutin dikkat gerektiriyor",
   "mobile.chat.routine.completed": "Tamamlanan rutin",
+  "mobile.chat.routine.nothingNew": "Yeni bir şey olmayan rutin",
   "mobile.chat.routine.failed": "Rutin başarısız oldu",
   "mobile.chat.routine.interrupted": "Rutin kesintiye uğradı",
   "mobile.chat.routine.cancelled": "İptal edilen rutin",

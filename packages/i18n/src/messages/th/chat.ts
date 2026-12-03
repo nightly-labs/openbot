@@ -214,6 +214,7 @@ export const messages = {
   "chat.marker.run.running": "กำลังเรียกใช้งานประจำ",
   "chat.marker.run.needsAttention": "งานประจำต้องดำเนินการ",
   "chat.marker.run.completed": "งานประจำเสร็จสมบูรณ์",
+  "chat.marker.run.nothingNew": "ไม่มีอะไรใหม่จากงานประจำ",
   "chat.marker.run.failed": "งานประจำล้มเหลว",
   "chat.marker.run.interrupted": "งานประจำถูกขัดจังหวะ",
   "chat.marker.run.cancelled": "ยกเลิกงานประจำแล้ว",

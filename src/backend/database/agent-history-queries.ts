@@ -5,6 +5,7 @@ import {
   CONTEXT_RESET_ITEM_TYPE,
   type ConversationTurnTrace,
   isConversationTurnTrace,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { ORDER_KEY_COLUMNS, ORDER_KEY_DESC, ORDERED_THREAD_MESSAGES } from "./conversation-queries";
 import type { DatabaseCore } from "./database-core";
@@ -86,6 +87,7 @@ export class AgentHistoryQueries {
       FROM allowed WHERE (author IN ('user', 'assistant', 'agent') OR (? AND author = 'system'
           AND item_type = '${AGENT_EXCHANGE_ITEM_TYPE}' AND json_extract(message_json, '$.exchange.direction') = 'outgoing'))
         AND COALESCE(item_type, '') NOT IN ('commentary', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
+        AND NOT (COALESCE(item_type, '') = '${ROUTINE_QUIET_ANSWER_ITEM_TYPE}' AND TRIM(COALESCE(json_extract(message_json, '$.text'), '')) = '')
         AND COALESCE(json_extract(message_json, '$.delivery.status'), 'completed') IN ('completed', 'failed', 'interrupted')
         AND (? IS NULL OR author = ?)
         AND (? IS NULL OR message_id = ?)
