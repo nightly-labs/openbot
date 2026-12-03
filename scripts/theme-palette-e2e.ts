@@ -73,10 +73,10 @@ const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
 const themes = join(resolveDevelopmentAppDataRoot(), instance.profile, "themes");
 const paletteFile = join(themes, `${PALETTE_ID}.json`);
 
-function publishPalette(appearance: "light" | "dark", colors: Record<string, string>) {
+function publishPalette(appearance: "light" | "dark", colors: Record<string, string>, byteOrderMark = "") {
   mkdirSync(themes, { recursive: true });
   const temporary = `${paletteFile}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify({ name: PALETTE_NAME, appearance, colors }, null, 2)}\n`);
+  writeFileSync(temporary, `${byteOrderMark}${JSON.stringify({ name: PALETTE_NAME, appearance, colors }, null, 2)}\n`);
   renameSync(temporary, paletteFile);
 }
 
@@ -184,7 +184,7 @@ try {
   shown = await shownColors(page);
   assert.equal(shown.attribute, "dark", "The window does not show the saved Dark under a refused palette.");
   steps.refused = shown;
-  publishPalette("dark", TOKYO_NIGHT);
+  publishPalette("dark", TOKYO_NIGHT, "\uFEFF");
   shown = await waitForCanvas(page, TOKYO_NIGHT.canvas);
   steps.restored = shown;
 

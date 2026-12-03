@@ -693,4 +693,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": 'Sesini yeniden kaydedene kadar "Yalnızca benim sesim" kapalı olur.',
   "mobile.settings.voice.profile.tooShort": "Kayıt çok kısaydı. Metnin tamamını sesli oku.",
   "mobile.settings.voice.profile.failed": "OpenBot sesini kaydedemedi. Yeniden dene.",
+  "mobile.settings.profile.extensionSignIn.title": "Uzantı oturum açma istekleri",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Şu zamana kadar gizli: {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Siz tekrar açana kadar gizli.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Tekrar aç",
+  "mobile.settings.profile.extensionSignIn.failed": "Oturum açma istekleri tekrar açılamadı.",
 } as const satisfies PartialTranslation<typeof source>;
