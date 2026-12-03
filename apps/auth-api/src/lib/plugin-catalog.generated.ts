@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "6e99d6a1084720b643b58f0107321f956d151b22245757ea61bcdc01acea5e8b",
+  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
