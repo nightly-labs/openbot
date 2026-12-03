@@ -346,6 +346,7 @@
     "./features/settings/SettingsHostedServersTab": "./src/features/settings/SettingsHostedServersTab.tsx",
     "./features/settings/SettingsHostedSitesTab": "./src/features/settings/SettingsHostedSitesTab.tsx",
     "./features/settings/SettingsMobileConnectTab": "./src/features/settings/SettingsMobileConnectTab.tsx",
+    "./features/settings/ExtensionSignInSnoozeRow": "./src/features/settings/ExtensionSignInSnoozeRow.tsx",
     "./features/settings/SettingsProfileTab": "./src/features/settings/SettingsProfileTab.tsx",
     "./features/settings/SettingsUpdatesTab": "./src/features/settings/SettingsUpdatesTab.tsx",
     "./features/settings/app-settings": "./src/features/settings/app-settings.ts",

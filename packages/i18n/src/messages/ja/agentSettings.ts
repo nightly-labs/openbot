@@ -84,6 +84,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "切り替える前に確認",
   "agentSettings.backupModels.order": "順番",
   "agentSettings.backupModels.listLabel": "バックアップモデル（順番）",
+  "agentSettings.backupModels.position": "バックアップモデル {position}",
   "agentSettings.backupModels.empty": "順番は設定されていません。{name} は使えるモデルをすべて表示します。",
   "agentSettings.backupModels.add": "バックアップモデルを追加",
   "agentSettings.backupModels.moveUp": "{model} を上へ移動",

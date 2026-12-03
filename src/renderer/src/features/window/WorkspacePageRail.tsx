@@ -131,7 +131,10 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         setPendingPluginSlug(provider);
         setSkillsMarketplaceOpen(true);
       }}
-      onAgents={() => windowPage.showAgents()}
+      onAgents={() => {
+        windowPage.showAgents();
+        if (layout.sidebarClosed()) layout.setSidebarClosed(false);
+      }}
       onWorkflows={() => windowPage.openWorkflows(null)}
       onPreloadWorkflows={() => void WorkflowsPage.preload()}
       onSchedule={windowPage.openSchedule}

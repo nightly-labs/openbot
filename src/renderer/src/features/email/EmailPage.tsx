@@ -3,9 +3,16 @@ import { usePlatform } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { useAgents } from "../agents/agents-context";
 import { useServers } from "../servers/servers-context";
+import { usePresence } from "../team/team-context";
 import { useUsage } from "../usage/usage-context";
 import { EmailScreen } from "./EmailScreen";
-import { serverHasEmail, serverManagesEmail } from "./email-access";
+import {
+  serverEmailFeatures,
+  serverHasEmail,
+  serverHasEmailDrafts,
+  serverManagesEmail,
+  serverOrdersEmail,
+} from "./email-access";
 import { desktopEmailHost, type EmailHost } from "./email-port";
 
 const pageHosts = new Map<string, EmailHost>();
@@ -19,11 +26,13 @@ function pageHost(serverId: string): EmailHost {
 }
 
 export function EmailPage(props: { serverId: string }) {
-  const { servers } = useServers();
+  const { servers, activeServerId } = useServers();
   const usage = useUsage();
   const platform = usePlatform();
   const { modelOptions } = useAgents();
+  const { teamPresence } = usePresence();
   const server = () => servers().find((entry) => entry.id === props.serverId);
+  const members = () => (activeServerId() === props.serverId ? teamPresence().members : []);
   const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
   return (
     <Show when={allowed() ? props.serverId : null} keyed>
@@ -31,10 +40,14 @@ export function EmailPage(props: { serverId: string }) {
         <EmailScreen
           host={pageHost(serverId)}
           canManage={() => serverManagesEmail(server())}
+          canReorder={() => serverOrdersEmail(server())}
+          features={() => serverEmailFeatures(server())}
+          drafts={() => serverHasEmailDrafts(server())}
           serverId={serverId}
           dictation={{}}
           models={modelOptions}
           sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
+          people={members}
         />
       )}
     </Show>

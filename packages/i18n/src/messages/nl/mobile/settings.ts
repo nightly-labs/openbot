@@ -597,4 +597,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "‘Alleen mijn stem’ staat uit tot je je stem opnieuw opneemt.",
   "mobile.settings.voice.profile.tooShort": "De opname was te kort. Lees de hele tekst hardop voor.",
   "mobile.settings.voice.profile.failed": "OpenBot kon je stem niet opslaan. Probeer het opnieuw.",
+  "mobile.settings.profile.extensionSignIn.title": "Inlogverzoeken van extensie",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Verborgen tot {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Verborgen tot je ze weer aanzet.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Weer aanzetten",
+  "mobile.settings.profile.extensionSignIn.failed": "Kan inlogverzoeken niet weer aanzetten.",
 } as const satisfies PartialTranslation<typeof source>;
