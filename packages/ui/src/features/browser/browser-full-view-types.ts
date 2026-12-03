@@ -53,6 +53,7 @@ export interface BrowserFullViewProps {
   onOpenWindow?: (() => void) | undefined;
   onSignInLocally?: ((tabId: string) => void) | undefined;
   onHttpSignIn?: ((tabId: string, answer: { username: string; password: string } | null) => Promise<void>) | undefined;
+  onPickElements?: ((tabId: string, picking: boolean) => void) | undefined;
   macWindowControls?: boolean;
   shortcuts?: BrowserShortcutPlatform | undefined;
   teach?: BrowserTeachBarProps | undefined;

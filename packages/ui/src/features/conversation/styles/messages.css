@@ -1612,6 +1612,22 @@ button.chat-action-target:active,
   color: var(--openbot-danger-text);
 }
 
+.media-generation-retry {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  justify-items: center;
+  gap: var(--openbot-space-2);
+  padding: var(--openbot-space-4);
+  text-align: center;
+}
+
+.media-generation-retry-text {
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-md);
+}
+
 .image-generation-preview {
   display: block;
   border: 0;

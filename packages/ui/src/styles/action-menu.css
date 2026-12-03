@@ -158,6 +158,7 @@
 }
 
 .ui-action-menu > hr,
+.ui-action-menu [role="group"] > hr,
 .ui-action-menu [role="separator"] {
   height: 1px;
   margin: var(--ui-menu-padding) calc(var(--ui-menu-padding) * -1);

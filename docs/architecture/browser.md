@@ -695,6 +695,39 @@ host attaches again and sets the override again. A load of another origin clears
 remote Allow without a location gets HTTP 400, so a page on a server never gets the location of the
 server. If the host cannot set the override, the request gets Block.
 
+### Notes on page elements
+
+The full browser view has a "Comment on elements" button in its address row. It starts the element
+picker on the active tab (`BrowserElementNotePicker`, `src/backend/browser-element-notes.ts`). The
+picker script (`src/backend/browser-element-picker.ts`) runs in its own isolated world, draws in a
+closed shadow root and gives the page no saved note. A capture listener on `window` stops the key,
+input, composition and clipboard events of the note box, so page listeners on the document, on an
+element, or on `window` added after the picker do not get the typed text. A `window` capture listener
+that the page added before the picker starts still gets them. A click on an element opens a note box. A saved
+note keeps the note text, the element label, the page URL (with no fragment), a CSS selector, a short
+part of the outer HTML, the element text and, when the page has one, its source location. The host
+removes secrets from the text with the tab's `scrubText`, and the limits are in
+`BROWSER_ELEMENT_NOTE_LIMITS`. A secret tab or a tab with a typed secret cannot pick. An agent
+input action on the tab (`act`, an input tool or step, `fill_card`) stops the picker first, so the
+picker does not catch the agent's clicks and keys. The notes stay.
+
+The host keeps the notes of each tab in memory only, in `tab.elementNotes`. `BrowserTab` carries
+them as `elementNotes` (`{ picking, notes }`), and `browser-element-notes-changed` sends them to the
+clients. The message box of the browser (the dock) shows each note as a numbered chip. A chip opens
+the note on the page, and its remove button removes the note. Send adds the notes to the message as
+a list (`browserElementNotesMessage`), and then takes them from the tab (`takeElementNotes`). When the
+agent waits for an answer to its question, Send answers it and keeps the notes. A message longer than
+`INPUT_LIMITS.messageText` is not sent, and the notes stay. The
+message ends with a hint that tells the agent to call `openbot_browser` on the tab with a `css:`
+target and the selector of the note, so the agent needs no extra instructions.
+
+A joined server has the same feature through the `browser-element-notes` capability:
+`POST /v1/browser/element-notes`, `POST /v1/browser/element-notes/change` and
+`POST /v1/browser/element-notes/take` (`packages/contracts/src/team-protocol/browser-element-notes-v1.ts`).
+A client hides the button when the host does not have the capability. The full view stops only the
+pickers that this client started, with the button or by opening a note, when it closes or when the
+active tab changes.
+
 ### Page dialogs
 
 A page `alert` or `confirm` that an agent action opens goes to that agent. An `alert` that the page

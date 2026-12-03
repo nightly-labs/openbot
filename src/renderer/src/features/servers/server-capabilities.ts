@@ -36,6 +36,7 @@ export function serverSupportsCapability(
       capability === "browser-user-control" ||
       capability === "browser-sign-in" ||
       capability === "browser-http-sign-in" ||
+      capability === "browser-element-notes" ||
       capability === "mcp-servers-v1" ||
       capability === "mcp-sign-in-v1" ||
       capability === "mcp-sign-in-app-v1" ||
@@ -53,7 +54,10 @@ export function serverSupportsCapability(
       capability === "vault-v1" ||
       capability === "crm-v1" ||
       capability === "email-v1" ||
+      capability === "email-suggest-v1" ||
+      capability === "email-files-v1" ||
       capability === "email-sync-v1" ||
+      capability === "email-drafts-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||

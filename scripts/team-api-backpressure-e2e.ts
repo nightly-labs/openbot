@@ -356,6 +356,8 @@ const browser: TeamApiBrowser = {
   answerViewDialog: unused("answerViewDialog"),
   importSignIn: unused("importSignIn"),
   answerHttpSignIn: unused("answerHttpSignIn"),
+  changeElementNotes: unused("changeElementNotes"),
+  takeElementNotes: unused("takeElementNotes"),
 };
 
 const mailbox: TeamApiMailbox = { resolveAttachment: () => Effect.succeed(null) };

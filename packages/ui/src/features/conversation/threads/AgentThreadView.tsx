@@ -84,6 +84,7 @@ import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
 import { ComposerVoiceControls, type VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { type TextValue, useText } from "@openbot/ui/text";
+import { userErrorKeepsDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
 import {
   children,
@@ -697,7 +698,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     if (!reason) return { body: t("conversation.threads.view.failedBody"), details: null };
     const fallback = t("agent.error.continueFailed");
     const body = errorMessage(props.failureText?.(reason) ?? reason, fallback);
-    return { body, details: body === fallback ? reason : null };
+    return { body, details: body === fallback || userErrorKeepsDetails(reason) ? reason : null };
   };
   const running = () =>
     props.task?.state === "running" && !props.approval && !props.waitsForAnswer ? props.task : undefined;

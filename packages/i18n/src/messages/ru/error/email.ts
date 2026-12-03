@@ -18,6 +18,9 @@ export const messages = {
   "error.email.keywords": "Этот почтовый сервер не может хранить метки писем.",
   "error.email.duplicate": "Это уже существует.",
   "error.email.missing": "Этого больше нет. Загрузите почту заново.",
+  "error.email.tooLarge": "Файлы слишком большие. Отправьте меньше файлов или файлы меньшего размера.",
+  "error.email.filesGone": "Прикреплённых файлов больше нет на сервере. Удалите их и прикрепите снова.",
   "error.email.secretStorage": "OpenBot не может сохранить пароль почты на этом компьютере.",
   "error.email.saveFailed": "OpenBot не может сохранить настройки почты на этом компьютере.",
+  "error.email.noReply": "Модель не написала ответ. Попробуйте ещё раз.",
 } as const satisfies PartialTranslation<typeof source>;
