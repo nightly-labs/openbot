@@ -7466,6 +7466,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ),
         );
     const waitingTurnId = snapshot.activeTurnId;
+    const answersQuestion =
+      targetThreadId !== null &&
+      waitingTurnId !== null &&
+      this.#attention.asksUserInTurn(agent.id, targetThreadId, waitingTurnId);
     const releaseQuestions = Effect.sync(() => {
       if (!targetThreadId) return;
       if (!welcome && !agentSetup && !lateAnswer) this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId);
@@ -7482,6 +7486,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       true,
       false,
       steerFirst ? releaseQuestions : Effect.void,
+      answersQuestion,
     );
     if (!task) {
       this.#emit({ type: "agents-changed", agents: this.listAgents() });
@@ -7527,6 +7532,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     explain: boolean,
     wait: boolean,
     afterSteer: Effect.Effect<void> = Effect.void,
+    answersQuestion = false,
   ): Effect.fn.Return<AgentMessageSteer> {
     const notSteered = <Reason extends AgentMessageSteer>(reason: Reason) => afterSteer.pipe(Effect.as(reason));
     const steerTurnId = this.#turnToSteer(agent.id, task?.taskId ?? null, snapshot);
@@ -7556,7 +7562,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* notSteered("routine-run");
     }
     if (!steers) return yield* notSteered("recipient-queues");
-    if (explain && this.#servesAgentRequest(agent.id, steerTurnId, task?.taskId ?? null)) {
+    if (explain && !answersQuestion && this.#servesAgentRequest(agent.id, steerTurnId, task?.taskId ?? null)) {
       yield* this.#markSteerFallback(agent.id, deliveryId, "steer-failed");
       return yield* notSteered("recipient-queues");
     }
@@ -7707,7 +7713,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #servesAgentRequest(agentId: string, turnId: string, taskId: string | null): boolean {
-    return this.#turnDeliveries(agentId, turnId, taskId).some(({ delivery }) => teammateRequest(delivery));
+    return this.#turnDeliveries(agentId, turnId, taskId).some(
+      ({ delivery }) => teammateRequest(delivery) && !this.#mailbox.steeredIntoOtherWork(delivery.id),
+    );
   }
 
   #personTurn(agentId: string, turnId: string, taskId: string | null): boolean {
