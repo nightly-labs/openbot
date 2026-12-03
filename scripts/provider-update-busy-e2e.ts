@@ -374,13 +374,16 @@ try {
   ).finally(() => {
     stuckStopUpdateEnded = true;
   });
-  await waitFor("the update to end while the old process still stops", () => stuckStopUpdateEnded);
-  report.stuckOldStop = {
-    updateEnded: Result.isSuccess(await stuckStopUpdate),
-    newVersionRuns: providers.currentClient("antigravity") !== replacedClient && row()?.state === "available",
-    holdsNewTurns: providers.isReplacingCli("antigravity"),
-  };
-  releaseReplacedStop();
+  try {
+    await waitFor("the update to end while the old process still stops", () => stuckStopUpdateEnded);
+    report.stuckOldStop = {
+      updateEnded: Result.isSuccess(await stuckStopUpdate),
+      newVersionRuns: providers.currentClient("antigravity") !== replacedClient && row()?.state === "available",
+      holdsNewTurns: providers.isReplacingCli("antigravity"),
+    };
+  } finally {
+    releaseReplacedStop();
+  }
   assert.ok(report.stuckOldStop.updateEnded, "the update ends before the old process stops");
   assert.ok(report.stuckOldStop.newVersionRuns);
   assert.equal(report.stuckOldStop.holdsNewTurns, false, "an old process that does not stop does not hold new turns");

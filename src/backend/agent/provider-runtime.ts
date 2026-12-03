@@ -3640,15 +3640,23 @@ export class ProviderRuntime implements ProviderPort {
     provider: AgentProvider,
     client: AgentClient,
   ) {
-    const stopping = yield* Effect.forkDetach(
-      client.stop().pipe(Effect.ignore, Effect.andThen(this.#hooks.onClientStopped(client)), Effect.ignore),
-      { startImmediately: true },
-    );
+    let cleanedUp = false;
+    const cleanUp = Effect.suspend(() => {
+      if (cleanedUp) return Effect.void;
+      cleanedUp = true;
+      return this.#hooks.onClientStopped(client);
+    });
+    const stopping = yield* Effect.forkDetach(client.stop().pipe(Effect.ignore, Effect.andThen(cleanUp)), {
+      startImmediately: true,
+    });
     yield* Effect.interruptible(
       Fiber.join(stopping).pipe(
         Effect.timeoutOrElse({
           duration: REPLACED_CLIENT_STOP_WARN_MS,
-          orElse: () => Effect.sync(() => logger.warn("A replaced provider process did not stop.", { provider })),
+          orElse: () =>
+            Effect.sync(() => logger.warn("A replaced provider process did not stop.", { provider })).pipe(
+              Effect.andThen(cleanUp),
+            ),
         }),
       ),
     ).pipe(Effect.forkIn(this.#scope));
