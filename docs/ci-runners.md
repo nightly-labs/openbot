@@ -101,6 +101,7 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 | `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 25 | 6 | `90G` | `openbot-ci-1` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 9 | 3 | `33G` | `openbot-ci-2` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 18 GB, caps 20 + 8 GB) | 10 | 0 | `32G` | `openbot-ci-3` |
+| `openbot-ci-4` | Contabo Cloud VDS XXL (`V16`): EPYC 7282, 12 cores and 24 threads, 94 GB, NVMe | nothing | 12 | 2 | `80G` | `openbot-ci-4` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
 `openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Two
@@ -217,8 +218,13 @@ token in `/etc/openbot-ci/github-token`, which expires on 2026-12-31. No token g
 
 ## Install
 
-Copy `scripts/ci-runners/` to the host and run these commands as root. Set `SLOTS` and
-`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`, and set `APP_ID` and
+The host needs KVM inside it: bare metal, or a VM with nested virtualization (Contabo VDS has it;
+Contabo Cloud VPS and Leaseweb VPS do not). Check `ls /dev/kvm` and `grep -c svm /proc/cpuinfo`
+first. Allow only key login over SSH (`PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`),
+because the host keeps the App key. Copy `scripts/ci-runners/` to the host and run these commands
+as root. Set `SLOTS`, `BIG_SLOTS`, `SLICE_MEMORY_MAX` and `RUNNER_PREFIX` in
+`/etc/openbot-ci/config` after `install.sh`, the Ubuntu mirror (`APT_MIRROR`,
+`APT_SECURITY_MIRROR`) when the host is not at Hetzner, and `APP_ID` and
 `APP_INSTALLATION_ID`. Copy the App private key to `/etc/openbot-ci/github-app.pem` with mode 0600
 (for example `ssh <host> 'install -m 600 /dev/stdin /etc/openbot-ci/github-app.pem' < key.pem`).
 
