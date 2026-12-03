@@ -79,6 +79,8 @@ export const messages = {
   "error.agent.waitBeforeProviderChange": "請等目前輪次和佇列結束後再更改供應商。",
   "error.agent.waitForTasksBeforeProviderChange": "該助手的任務正在執行，請等它們結束或先停止它們，再更改供應商。",
   "error.agent.waitBeforeClearContext": "請等目前輪次和佇列結束後再開始新對話。",
+  "error.agent.stopBeforeClearContext":
+    "助手正在工作，或佇列中有等待的訊息。請停止助手並移除等待的訊息，或等待它完成。然後再開始新對話。",
   "error.agent.waitBeforeCompactContext": "請等目前輪次和佇列結束後再壓縮上下文。",
   "error.agent.waitBeforeDeleteHistory": "請等目前輪次和佇列結束後再刪除歷史記錄。",
   "error.agent.compactContextUnavailable": "該助手現在無法壓縮上下文。",
