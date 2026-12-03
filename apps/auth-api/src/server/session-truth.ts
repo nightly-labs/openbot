@@ -30,7 +30,7 @@ export type SessionTruthSchedule = (work: Effect.Effect<void>) => void;
 
 type SessionTruthLocator = { readonly tokenHash: string } | { readonly sessionId: string };
 
-export interface SessionTruthReadInput {
+interface SessionTruthReadInput {
   readonly userId: string;
   readonly sessionId: string;
   readonly now: number;
