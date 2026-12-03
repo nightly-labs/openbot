@@ -3924,6 +3924,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "crm-changed") return CRM_CAPABILITY;
   if (event.type === "email-changed") return EMAIL_CAPABILITY;
   if (event.type === "email-sync-changed") return EMAIL_SYNC_CAPABILITY;
+  if (event.type === "email-templates-changed") return EMAIL_TEMPLATES_CAPABILITY;
   if (event.type === "vault-changed") return VAULT_CAPABILITY;
   if (event.type === "near-wallet-changed") return NEAR_WALLET_CAPABILITY;
   if (event.type === "browser-profiles-changed") return BROWSER_PROFILES_EVENTS_CAPABILITY;

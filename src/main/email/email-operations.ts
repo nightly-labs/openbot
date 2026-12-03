@@ -95,6 +95,7 @@ export interface EmailServiceOptions {
   directory: string;
   cipher: SecretStorageCipher;
   onChanged: () => void;
+  onTemplatesChanged: () => void;
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
   drafts: EmailDraftFiles;

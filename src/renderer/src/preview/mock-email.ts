@@ -507,7 +507,10 @@ function detect(address: string): EmailDetectResult {
   };
 }
 
-export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktopApi["email"] {
+export function mockEmail(
+  seed: MockEmailSeed,
+  emit: (type: "email-changed" | "email-templates-changed") => void,
+): OpenBotDesktopApi["email"] {
   let enabled = seed.enabled ?? false;
   let accounts: EmailAccount[] = structuredClone(seed.accounts ?? []);
   let folders: MockEmailFolder[] = structuredClone(seed.folders ?? []);
@@ -550,7 +553,11 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return message.ref;
     });
   const changed = <A>(result: A): A => {
-    emit();
+    emit("email-changed");
+    return result;
+  };
+  const templatesChanged = <A>(result: A): A => {
+    emit("email-templates-changed");
     return result;
   };
   const done = (id: string | null, refs: EmailMessageRef[] = []): EmailApplyResult => changed({ ok: true, id, refs });
@@ -977,12 +984,12 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       const template: EmailTemplate = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
       templates =
         id === null ? [...templates, template] : templates.map((entry) => (entry.id === id ? template : entry));
-      return changed({ ok: true, template: structuredClone(template) });
+      return templatesChanged({ ok: true, template: structuredClone(template) });
     },
     removeTemplate: async (input) => {
       if (!templates.some((template) => template.id === input.id)) return failure("missing");
       templates = templates.filter((template) => template.id !== input.id);
-      return changed({ ok: true });
+      return templatesChanged({ ok: true });
     },
     saveSignature: async (input) => {
       const { id, ...fields } = input;
@@ -991,13 +998,13 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       const signature: EmailSignature = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
       signatures =
         id === null ? [...signatures, signature] : signatures.map((entry) => (entry.id === id ? signature : entry));
-      return changed({ ok: true, signature: structuredClone(signature) });
+      return templatesChanged({ ok: true, signature: structuredClone(signature) });
     },
     removeSignature: async (input) => {
       if (!signatures.some((signature) => signature.id === input.id)) return failure("missing");
       signatures = signatures.filter((signature) => signature.id !== input.id);
       defaults = defaults.filter((entry) => entry.signatureId !== input.id);
-      return changed({ ok: true });
+      return templatesChanged({ ok: true });
     },
     setDefaultSignature: async (input) => {
       const { signatureId } = input;
@@ -1006,7 +1013,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
         return failure("missing");
       const others = defaults.filter((entry) => entry.accountId !== input.accountId);
       defaults = signatureId === null ? others : [...others, { ...input }];
-      return changed({ ok: true });
+      return templatesChanged({ ok: true });
     },
     addPicture: async (input) => {
       const size = await pictureSize(input.type, input.data);

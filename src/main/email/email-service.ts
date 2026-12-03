@@ -371,6 +371,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   }
 
   const changed = Effect.sync(() => options.onChanged());
+  const templatesChanged = Effect.sync(() => options.onTemplatesChanged());
 
   const detectAliases = Effect.fn("EmailService.detectAliases")(function* (accountId: string) {
     const entry = accounts.get(accountId);
@@ -555,6 +556,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* templateStore.forgetAccount(ref.accountId);
     yield* restartWatcher();
     yield* changed;
+    yield* templatesChanged;
     return { ok: true, id: null, refs: [] } satisfies EmailApplyResult;
   });
 
@@ -942,7 +944,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const saved = yield* templateStore.save(input, Date.now());
     if (!saved) return { ok: false, error: "missing" } satisfies EmailTemplateResult;
-    yield* changed;
+    yield* templatesChanged;
     return { ok: true, template: saved } satisfies EmailTemplateResult;
   });
 
@@ -950,7 +952,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const removed = yield* templateStore.remove(ref.id, Date.now());
     if (!removed) return { ok: false, error: "missing" } satisfies EmailSaveResult;
-    yield* changed;
+    yield* templatesChanged;
     return { ok: true } satisfies EmailSaveResult;
   });
 
@@ -958,7 +960,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const saved = yield* templateStore.saveSignature(input, Date.now());
     if (!saved) return { ok: false, error: "missing" } satisfies EmailSignatureResult;
-    yield* changed;
+    yield* templatesChanged;
     return { ok: true, signature: saved } satisfies EmailSignatureResult;
   });
 
@@ -966,7 +968,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const removed = yield* templateStore.removeSignature(ref.id);
     if (!removed) return { ok: false, error: "missing" } satisfies EmailSaveResult;
-    yield* changed;
+    yield* templatesChanged;
     return { ok: true } satisfies EmailSaveResult;
   });
 
@@ -975,7 +977,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     if (!accounts.get(input.accountId)) return { ok: false, error: "missing" } satisfies EmailSaveResult;
     const set = yield* templateStore.setDefaultSignature(input);
     if (!set) return { ok: false, error: "missing" } satisfies EmailSaveResult;
-    yield* changed;
+    yield* templatesChanged;
     return { ok: true } satisfies EmailSaveResult;
   });
 

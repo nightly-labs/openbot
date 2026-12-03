@@ -3082,6 +3082,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "email-changed" });
   }
 
+  notifyEmailTemplatesChanged(): void {
+    this.#emit({ type: "email-templates-changed" });
+  }
+
   notifyEmailSyncChanged(accounts: EmailSyncStatus[]): void {
     this.#emit({ type: "email-sync-changed", accounts });
   }

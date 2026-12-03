@@ -40,7 +40,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { appPort } from "../../app-port";
 
-export type EmailChangeCause = "change" | "resync";
+export type EmailChangeCause = "change" | "templates" | "resync";
 
 export interface EmailFeatures {
   suggest: boolean;
@@ -114,7 +114,9 @@ export function desktopEmailHost(serverId: string): EmailHost {
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {
       const events = window.openbot.agent.onScopedEvent((scoped) => {
-        if (scoped.serverId === serverId && scoped.event.type === "email-changed") listener("change");
+        if (scoped.serverId !== serverId) return;
+        if (scoped.event.type === "email-changed") listener("change");
+        else if (scoped.event.type === "email-templates-changed") listener("templates");
       });
       let online: boolean | undefined;
       const reconnect = window.openbot.servers.onEvent((servers) => {

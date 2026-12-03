@@ -92,6 +92,13 @@ export function emailEvent(value: unknown): EmailEvent | null {
   return { type: "email-changed" };
 }
 
+export type EmailTemplatesEvent = { type: "email-templates-changed" };
+
+export function emailTemplatesEvent(value: unknown): EmailTemplatesEvent | null {
+  if (!isDynamicRecord(value) || value.type !== "email-templates-changed") return null;
+  return { type: "email-templates-changed" };
+}
+
 const fileOnly: AdminDecoder = () => {
   throw new Error("Invalid email attachment.");
 };

@@ -86,6 +86,7 @@ export type AgentEvent =
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
+  | { type: "email-templates-changed" }
   | { type: "email-sync-changed"; accounts: EmailSyncStatus[] }
   | { type: "vault-changed" }
   | { type: "near-wallet-changed" }
@@ -247,6 +248,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isEmailSyncStatusList(value.accounts);
     case "crm-changed":
     case "email-changed":
+    case "email-templates-changed":
     case "vault-changed":
     case "near-wallet-changed":
     case "browser-profiles-changed":

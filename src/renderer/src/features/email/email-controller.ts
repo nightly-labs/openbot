@@ -736,7 +736,8 @@ export function createEmailController(
   }
 
   function changed(cause: EmailChangeCause): void {
-    loadLibrary();
+    if (cause !== "change") loadLibrary();
+    if (cause === "templates") return;
     for (const entry of places.values()) entry.at = 0;
     if (cause === "resync") {
       clearTimeout(changeTimer);

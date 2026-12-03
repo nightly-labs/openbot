@@ -5,6 +5,7 @@ import {
   EMAIL_TEMPLATE_ROUTES,
   emailEvent,
   emailSyncEvent,
+  emailTemplatesEvent,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
@@ -80,6 +81,7 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
       options.onHostEvent((event) => {
         if (event.type === "runtime-snapshot") listener("resync");
         else if (emailEvent(event)) listener("change");
+        else if (emailTemplatesEvent(event)) listener("templates");
       }),
     onSync: (listener) =>
       options.onHostEvent((event) => {

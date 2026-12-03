@@ -3021,6 +3021,9 @@ const emailService = createEmailService({
   onChanged: () => {
     for (const listener of agentEventListeners) listener({ type: "email-changed" });
   },
+  onTemplatesChanged: () => {
+    for (const listener of agentEventListeners) listener({ type: "email-templates-changed" });
+  },
   onSyncChanged: (accounts) => {
     for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts });
   },
@@ -4838,7 +4841,15 @@ try {
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${bobToken}`,
       ]);
-      const state = { declared: false, changed: 0, credits: 0, emailSync: 0, marked: false };
+      const state = {
+        declared: false,
+        changed: 0,
+        credits: 0,
+        emailSync: 0,
+        email: 0,
+        emailTemplates: 0,
+        marked: false,
+      };
       const waiters = new Set<() => void>();
       socket.addEventListener("message", (message) => {
         const value = JSON.parse(String(message.data));
@@ -4846,6 +4857,8 @@ try {
         if (isDynamicRecord(value) && value.type === "host-turn-limits-changed") state.changed++;
         if (isDynamicRecord(value) && value.type === "openbot-credits-changed") state.credits++;
         if (isDynamicRecord(value) && value.type === "email-sync-changed") state.emailSync++;
+        if (isDynamicRecord(value) && value.type === "email-changed") state.email++;
+        if (isDynamicRecord(value) && value.type === "email-templates-changed") state.emailTemplates++;
         if (isDynamicRecord(value) && value.type === "library-folders-changed") state.marked = true;
         for (const wake of waiters) wake();
       });
@@ -4925,6 +4938,35 @@ try {
       "email sync progress reaches a member socket that has email-sync-v1, and not a socket with only email-v1",
       syncListening.ready && syncOlder.ready && syncHeard && syncOlderMarked && syncOlder.state.emailSync === 0,
       JSON.stringify({ listening: syncListening.state, older: syncOlder.state }),
+    );
+    await Effect.runPromise(emailService.setSettings({ enabled: true }));
+    const templatesListening = await openTurnLimitsSocket([EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY]);
+    const templatesOlder = await openTurnLimitsSocket([EMAIL_CAPABILITY]);
+    const eventSignature = await Effect.runPromise(
+      emailService.saveSignature({ id: null, name: "E2E event", text: "Bob" }),
+    );
+    const templatesSaveHeard = await templatesListening.until(() => templatesListening.state.emailTemplates === 1);
+    if (eventSignature.ok) await Effect.runPromise(emailService.removeSignature({ id: eventSignature.signature.id }));
+    const templatesRemoveHeard = await templatesListening.until(() => templatesListening.state.emailTemplates === 2);
+    for (const listener of agentEventListeners) listener({ type: "library-folders-changed" });
+    const templatesMarked = await templatesListening.until(() => templatesListening.state.marked);
+    const templatesOlderMarked = await templatesOlder.until(() => templatesOlder.state.marked);
+    templatesListening.socket.close();
+    templatesOlder.socket.close();
+    await Effect.runPromise(emailService.setSettings({ enabled: false }));
+    check(
+      "a signature save and delete send email-templates-changed to a socket that has email-templates-v1, not email-changed, and nothing to a socket with only email-v1",
+      templatesListening.ready &&
+        templatesOlder.ready &&
+        eventSignature.ok &&
+        templatesSaveHeard &&
+        templatesRemoveHeard &&
+        templatesMarked &&
+        templatesOlderMarked &&
+        templatesListening.state.email === 0 &&
+        templatesOlder.state.emailTemplates === 0 &&
+        templatesOlder.state.email === 0,
+      JSON.stringify({ listening: templatesListening.state, older: templatesOlder.state }),
     );
     const reloaded = new HostTurnLimitsPreferenceStore(hostTurnLimitsPath, () => 8);
     await runCauseEffect(reloaded.load());
@@ -5309,6 +5351,7 @@ try {
       directory: emailDirectory,
       cipher: emailCipher,
       onChanged: () => {},
+      onTemplatesChanged: () => {},
       onSyncChanged: () => {},
       generateText: () => Effect.succeed(""),
       drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
@@ -5354,6 +5397,7 @@ try {
       directory: emailDirectory,
       cipher: emailCipher,
       onChanged: () => {},
+      onTemplatesChanged: () => {},
       onSyncChanged: () => {},
       generateText: () => Effect.succeed(""),
       drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },

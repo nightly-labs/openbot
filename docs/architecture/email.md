@@ -415,9 +415,11 @@ library (templates, signatures and defaults) larger than 1,000,000 bytes of JSON
 `templates` route stays in one WebRTC frame. The host keeps each picture that a saved template used
 (`keptPictures` in the file), also after a change or a delete of the template, because older sent
 messages show it in the thread. It deletes an upload that no template used after 24 hours, and
-refuses a new upload while 20 uploads that no template used remain. A save, a delete and a signature
-change send `email-changed`. The client loads the library again after `email-changed` and after a
-reconnect; one load runs at a time, and a load error shows once until a load succeeds.
+refuses a new upload while 20 uploads that no template used remain. A save, a delete, a signature
+change and a mailbox removal send `email-templates-changed`, only to a client that has
+`email-templates-v1`. A mail change does not load the library. The client loads the library again
+after `email-templates-changed` and after a reconnect; one load runs at a time, and a load error
+shows once until a load succeeds.
 
 A signature (`EmailSignature`) has a name and a text, and all members of the server can use it (at
 most 50). Each mailbox can have one default signature (`EmailSignatureDefault`), which a new email
