@@ -2877,7 +2877,7 @@ export class AttentionRegistry {
     if (!loginId && pending.secret.newPassword)
       return skip(
         "new-password",
-        "this form sets a new password, so the user types it. Give loginId only when the task is to set that saved password.",
+        "this form sets a new password. Give loginId only when the task is to set that saved password.",
       );
     const fits = (login: VaultLogin) => kind === "password" || login.hasOneTimePassword;
     const found = yield* Effect.result(
