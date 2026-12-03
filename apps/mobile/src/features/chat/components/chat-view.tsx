@@ -699,7 +699,6 @@ export function ChatView({
     useVoiceDictationAvailable() && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
   const call = useVoiceCallFor(outboxKey);
   const callMode = useVoiceCallModeFor(outboxKey);
-  useEffect(() => (isFocused ? showVoiceCallChat(outboxKey) : undefined), [isFocused, outboxKey]);
   const idleLevel = useSharedValue(0);
   const idlePresence = useSharedValue(0);
   const usesGptLive = callMode ? callMode === "gpt" : gptLiveAvailable;
@@ -812,13 +811,16 @@ export function ChatView({
   const voiceOpen = live.open;
   const dictating = dictation.active;
   const secretRequest =
-    showBrowserRequests && !voiceOpen && !dictating && !attachments.menuOpen
-      ? chatBrowserRequests.find(asksForSecret)
-      : undefined;
+    showBrowserRequests && !dictating && !attachments.menuOpen ? chatBrowserRequests.find(asksForSecret) : undefined;
   const secretQuestion =
-    !secretRequest && !voiceOpen && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
+    !secretRequest && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
       ? questionForm
       : undefined;
+  const secureFieldShown = Boolean(secretRequest || secretQuestion);
+  useEffect(
+    () => (isFocused && !secureFieldShown ? showVoiceCallChat(outboxKey) : undefined),
+    [isFocused, secureFieldShown, outboxKey],
+  );
   const dark = useColorScheme() === "dark";
   const backdropBase = useChatBackdropBase();
   const pickedBackground = useChatBackgroundColor();
