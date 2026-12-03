@@ -696,8 +696,8 @@ store, run `bun run mobile:release` and select 3, or `bun run mobile:release:pub
 `android`). It writes today's date for that store, for example `## [x.y.z] - 2026-10-14 (Android)`,
 and raises that store's `cloudServers` and `browser` flags and newest version in
 `apps/auth-api/src/server/mobile-features-config.ts`. Merge that change to `main`. After the Worker
-deploy, the site shows the version with that store, the other store as "In review", and Discord gets
-the post of that store. When the other store makes the build available, do the same for that store.
+deploy, the site shows the version with that store and the other store as "In review". Then run
+`gh workflow run mobile-release-announcement.yml --ref main` to post that store on Discord. When the other store makes the build available, do the same for that store.
 The heading becomes `## [x.y.z] - 2026-10-14 (Android), 2026-10-16 (iOS)`, or `## [x.y.z] - 2026-10-14`
 when both dates are the same. Use `both` when the two stores make the build available on the same day.
 For an older version, add `--version x.y.z`. A new `mobile:release:*` stops while no store has the

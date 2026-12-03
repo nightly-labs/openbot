@@ -33,6 +33,6 @@ logger.info(
   [
     `The mobile app v${version} is available on ${stores.map((store) => MOBILE_STORE_NAMES[store]).join(" and ")}.`,
     ...plan.changes.map((change) => `${change.path}: ${change.summary}.`),
-    "Commit the files and merge them to main. After the Worker deploy, Discord gets the post.",
+    "Commit the files and merge them to main. After the Worker deploy, run `gh workflow run mobile-release-announcement.yml --ref main` to post on Discord.",
   ].join(" "),
 );
