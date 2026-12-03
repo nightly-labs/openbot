@@ -18,7 +18,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore 
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
 import type { HostUpdateState } from "../../packages/contracts/src/host-manager";
 import { causeHelpers } from "../backend/effect-boundary";
-import { writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
+import { type NotInstalledUpdate, writeUpdateHandover, writeUpdateInstallRecord } from "./update-install-guard";
 import type { OpenBotSiblingInstance, SiblingScanFailed } from "./update-sibling-instances";
 import { verifyWindowsUpdateSignature } from "./windows-update-signature";
 
@@ -117,7 +117,8 @@ interface UpdateServiceOptions {
   shipItDirectory?: string | undefined;
   handoverPath?: string | undefined;
   installRecordPath?: string | undefined;
-  notInstalledVersion?: string | null | undefined;
+  notInstalledUpdate?: NotInstalledUpdate | null | undefined;
+  openDownloadPage?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   updaterCacheDirectory?: string | undefined;
   initialCheckDelayMs?: number;
   checkIntervalMs?: number;
@@ -181,7 +182,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       | "handoverPath"
       | "installRecordPath"
       | "logDirectory"
-      | "notInstalledVersion"
+      | "notInstalledUpdate"
+      | "openDownloadPage"
       | "shipItDirectory"
       | "stageInstall"
       | "updaterCacheDirectory"
@@ -216,6 +218,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #checkRequest: Deferred.Deferred<UpdateCheckOutcome | null, UpdateOperationFailure> | null = null;
   #staging: { version: string; result: Deferred.Deferred<void, UpdateOperationFailure> } | null = null;
   #downloadInFlight = false;
+  #retryCachesCleared: Deferred.Deferred<void> | null = null;
   #teardownCommitted = false;
   #requestedVersion: string | null = null;
   #rolloutMiss: string | null = null;
@@ -237,8 +240,10 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         installing: options.installTimeoutMs ?? DEFAULT_PHASE_TIMEOUTS.installing,
       },
     };
-    if (options.notInstalledVersion)
-      logger.warn(`The last update restart did not install OpenBot ${options.notInstalledVersion}.`);
+    if (options.notInstalledUpdate)
+      logger.warn(
+        `The last update restart did not install OpenBot ${options.notInstalledUpdate.version} (attempt ${options.notInstalledUpdate.attempts}).`,
+      );
     this.#status = {
       phase: options.enabled ? "idle" : "unsupported",
       currentVersion: options.currentVersion,
@@ -304,7 +309,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     if (this.#options.platform === "darwin" && this.#options.shipItDirectory) {
       this.#fork(pruneShipItLogs(this.#options.shipItDirectory));
     }
-    if (this.#options.updaterCacheDirectory) {
+    if (this.#retriesFailedInstall()) this.#clearRetryCaches();
+    else if (this.#options.updaterCacheDirectory) {
       this.#fork(pruneInstalledUpdate(this.#options.updaterCacheDirectory, this.#options.currentVersion));
     }
 
@@ -520,6 +526,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#operation = "download";
       this.#setStatus({ phase: "downloading", progress: null, message: null, errorCode: null });
       yield* Effect.gen({ self: this }, function* () {
+        if (this.#retryCachesCleared) yield* Deferred.await(this.#retryCachesCleared);
         const token = yield* this.#ensureCancellationToken();
         if (this.#downloadGeneration !== generation) return;
         if (!token) {
@@ -554,6 +561,18 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
       yield* this.#install();
+    });
+  }
+
+  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const { openDownloadPage } = this.#options;
+      if (!openDownloadPage || !this.#installKeepsFailing() || this.#status.phase !== "ready") return false;
+      logger.warn(`OpenBot ${this.#downloadedVersion} did not install again; opening the download page.`);
+      const opened = yield* Effect.result(openDownloadPage());
+      if (Result.isSuccess(opened)) return true;
+      logger.warn("The download page did not open, so OpenBot installs the update again.", toLogValue(opened.failure));
+      return false;
     });
   }
 
@@ -706,6 +725,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
               installRecordPath,
               this.#options.currentVersion,
               this.#downloadedVersion,
+              this.#installAttempt(this.#downloadedVersion),
             ).pipe(
               Effect.catch((error) =>
                 Effect.sync(() => logger.warn("The update install record was not saved.", toLogValue(error))),
@@ -727,6 +747,62 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
       }
     }).pipe(Effect.uninterruptible);
+  }
+
+  #notInstalledMessage(version: string | null): string | null {
+    const failed = this.#options.notInstalledUpdate;
+    if (!failed || version !== failed.version) return null;
+    return failed.attempts >= MAX_IN_PLACE_INSTALL_ATTEMPTS && this.#options.openDownloadPage
+      ? NOT_INSTALLED_AGAIN_MESSAGE
+      : NOT_INSTALLED_MESSAGE;
+  }
+
+  #installKeepsFailing(): boolean {
+    const failed = this.#options.notInstalledUpdate;
+    return (
+      failed !== null &&
+      failed !== undefined &&
+      failed.version === this.#downloadedVersion &&
+      failed.attempts >= MAX_IN_PLACE_INSTALL_ATTEMPTS
+    );
+  }
+
+  #installAttempt(version: string): number {
+    const failed = this.#options.notInstalledUpdate;
+    return failed?.version === version ? failed.attempts + 1 : 1;
+  }
+
+  #retriesFailedInstall(): boolean {
+    const failed = this.#options.notInstalledUpdate;
+    return (
+      failed !== null && failed !== undefined && !failed.cleaned && failed.attempts < MAX_IN_PLACE_INSTALL_ATTEMPTS
+    );
+  }
+
+  #clearRetryCaches(): void {
+    const cleared = Deferred.makeUnsafe<void>();
+    this.#retryCachesCleared = cleared;
+    const { shipItDirectory, updaterCacheDirectory, notInstalledUpdate, installRecordPath, currentVersion } =
+      this.#options;
+    this.#fork(
+      Effect.gen(function* () {
+        if (updaterCacheDirectory && notInstalledUpdate)
+          yield* discardPendingUpdate(updaterCacheDirectory, notInstalledUpdate.version);
+        if (shipItDirectory) yield* discardShipItUpdate(shipItDirectory);
+        if (installRecordPath && notInstalledUpdate)
+          yield* writeUpdateInstallRecord(
+            installRecordPath,
+            currentVersion,
+            notInstalledUpdate.version,
+            notInstalledUpdate.attempts,
+            true,
+          ).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => logger.warn("The update install record was not marked as cleaned.", toLogValue(error))),
+            ),
+          );
+      }).pipe(Effect.ensuring(Deferred.succeed(cleared, undefined))),
+    );
   }
 
   #reopenInstall(): void {
@@ -832,7 +908,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       phase: "ready",
       availableVersion: version,
       progress: 100,
-      message: version !== null && version === this.#options.notInstalledVersion ? NOT_INSTALLED_MESSAGE : null,
+      message: this.#notInstalledMessage(version),
       errorCode: null,
     });
   }
@@ -940,6 +1016,10 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 const INSTALL_FAILED_MESSAGE = sourceText("error.update.installFailed");
 const MANAGED_HOST_MESSAGE = sourceText("error.update.managedByHost");
 const NOT_INSTALLED_MESSAGE = sourceText("error.update.notInstalled");
+const NOT_INSTALLED_AGAIN_MESSAGE = sourceText("error.update.notInstalledAgain");
+const MAX_IN_PLACE_INSTALL_ATTEMPTS = 2;
+const SHIPIT_STATE_FILE = "ShipItState.plist";
+const SHIPIT_UPDATE_PREFIX = "update.";
 const NEEDS_ADMINISTRATOR_MESSAGE = sourceText("error.update.needsAdministrator");
 const SIBLING_SESSION_MESSAGE = sourceText("error.update.siblingSession");
 const CHECK_STALLED_MESSAGE = sourceText("error.update.checkStalled");
@@ -1086,14 +1166,37 @@ const decodePendingUpdateInfo = Schema.decodeUnknownEffect(
 );
 
 function pruneInstalledUpdate(directory: string, currentVersion: string): Effect.Effect<void, never> {
+  return removePendingUpdate(directory, (version) => version !== undefined && !isNewerRelease(version, currentVersion));
+}
+
+function discardPendingUpdate(directory: string, failedVersion: string): Effect.Effect<void, never> {
+  return removePendingUpdate(directory, (version) => version === failedVersion);
+}
+
+function removePendingUpdate(
+  directory: string,
+  shouldRemove: (version: string | undefined) => boolean,
+): Effect.Effect<void, never> {
   return Effect.gen(function* () {
     const pending = join(directory, "pending");
     const text = yield* updateIO(() => readFile(join(pending, "update-info.json"), "utf8"));
     const { fileName } = yield* decodePendingUpdateInfo(text);
-    const version = /-(\d+\.\d+\.\d+)-/u.exec(fileName)?.[1];
-    if (version === undefined || isNewerRelease(version, currentVersion)) return;
+    if (!shouldRemove(/-(\d+\.\d+\.\d+)-/u.exec(fileName)?.[1])) return;
     yield* updateIO(() => rm(join(pending, basename(fileName)), { force: true }));
     yield* updateIO(() => rm(join(pending, "update-info.json"), { force: true }));
+  }).pipe(Effect.catch(() => Effect.void));
+}
+
+function discardShipItUpdate(directory: string): Effect.Effect<void, never> {
+  return Effect.gen(function* () {
+    const entries = (yield* updateIO(() => readdir(directory))).filter(
+      (name) => name === SHIPIT_STATE_FILE || name.startsWith(SHIPIT_UPDATE_PREFIX),
+    );
+    yield* Effect.forEach(
+      entries,
+      (entry) => updateIO(() => rm(join(directory, entry), { recursive: true, force: true })),
+      { discard: true },
+    );
   }).pipe(Effect.catch(() => Effect.void));
 }
 

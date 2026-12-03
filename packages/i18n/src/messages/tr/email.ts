@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "Ekler",
   "email.attachment.save": "{name} dosyasını kaydet",
   "email.thread.truncated": "Bu ileti tamamı gösterilemeyecek kadar uzun.",
+  "email.thread.content": "İleti içeriği",
+  "email.thread.showPictures": "Resimleri göster",
   "email.thread.loading": "İleti dizisi yükleniyor",
 
   "email.folders.title": "Klasörler",

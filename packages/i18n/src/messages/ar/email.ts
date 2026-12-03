@@ -108,6 +108,8 @@ export const messages = {
   "email.thread.attachments": "المرفقات",
   "email.attachment.save": "حفظ {name}",
   "email.thread.truncated": "هذه الرسالة أطول من أن تُعرض كاملة.",
+  "email.thread.content": "محتوى الرسالة",
+  "email.thread.showPictures": "إظهار الصور",
   "email.thread.loading": "جارٍ تحميل السلسلة",
 
   "email.folders.title": "المجلدات",
