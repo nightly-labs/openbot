@@ -154,11 +154,7 @@ export function AddServerScreen({
       <View className="items-center gap-2 px-4">
         {joinedId ? (
           <View className="mb-2 size-16 items-center justify-center rounded-full bg-control">
-            {connected ? (
-              <CircleCheck size={34} strokeWidth={1.8} color={success} />
-            ) : (
-              <Spinner size="md" color={String(foreground)} />
-            )}
+            {connected ? <CircleCheck size={34} color={success} /> : <Spinner size="md" color={String(foreground)} />}
           </View>
         ) : null}
         <Typography.Heading type="h3" align="center">
@@ -213,7 +209,7 @@ export function AddServerScreen({
               <QuickAction
                 accessibilityLabel={t("mobile.server.join.scan")}
                 disabled={joining}
-                icon={<ScanLine size={18} strokeWidth={1.8} color={foreground} />}
+                icon={<ScanLine size={18} color={foreground} />}
                 label={t("mobile.server.join.scanShort")}
                 onPress={() => {
                   Keyboard.dismiss();
@@ -226,7 +222,7 @@ export function AddServerScreen({
           {reviewedInvite ? (
             <View className="flex-row items-center gap-3 rounded-grouped bg-grouped px-4 py-3.5">
               <View className="size-11 items-center justify-center rounded-xl bg-accent">
-                <Server color={accentForeground} size={21} strokeWidth={1.8} />
+                <Server color={accentForeground} size={21} />
               </View>
               <View className="min-w-0 flex-1 gap-0.5">
                 <Typography.Paragraph weight="semibold" numberOfLines={1}>
@@ -331,7 +327,7 @@ function PasteInviteButton({ disabled, onPaste }: { disabled: boolean; onPaste: 
   return (
     <QuickAction
       disabled={disabled || !pasteable}
-      icon={<ClipboardPaste size={18} strokeWidth={1.8} color={foreground} />}
+      icon={<ClipboardPaste size={18} color={foreground} />}
       label={t("mobile.server.join.paste")}
       onPress={() => {
         void readClipboardText().then(

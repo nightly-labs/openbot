@@ -542,7 +542,7 @@ function citationHost(value: string): string {
 
 function CitationArrowIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
+    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 24 24">
       <path d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" />
     </svg>
   );
