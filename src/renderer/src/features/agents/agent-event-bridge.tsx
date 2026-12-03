@@ -406,7 +406,7 @@ export function AgentEventBridge() {
           ),
         );
         if (event.status === "completed") {
-          markReplyCompleted(event.agentId);
+          if (!event.quiet) markReplyCompleted(event.agentId);
           if (soundLevel(event.agentId) === "all" && !platform.chatWindow)
             playCompletionSoundForAgentEvent(event, agentList());
           if (!platform.chatWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
