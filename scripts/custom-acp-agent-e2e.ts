@@ -33,6 +33,7 @@ interface Report {
   check?: { agentName: string | null; version: string | null; requests: string[]; stopped: boolean };
   checkModels?: { models: string[]; requests: string[]; stopped: boolean; signInModels: string[] };
   crashMasked?: { message: string };
+  modelsNotListed?: { message: string };
   turns?: { models: string[]; alphaThread: string; betaThread: string; alphaReply: string; betaReply: string };
   quotedModel?: { id: string; agentModel: string | null | undefined; reply: string };
   usage?: { answer: string | null; threadProcesses: number; usageProcess: number };
@@ -186,6 +187,42 @@ try {
     customAgents: () => store.configs(),
   };
   const cli = await runCauseEffect(driver.resolveCli());
+  const crashingAgent = {
+    id: "gamma",
+    name: "Gamma",
+    command: executable,
+    args: [],
+    env: [
+      { name: "FAKE_LOG", value: join(root, "gamma.jsonl") },
+      { name: "FAKE_CRASH", value: "1" },
+      { name: "FAKE_TOKEN", value: SECRET },
+    ],
+    usagePrompt: null,
+  };
+  const crashingClient = driver.createClient(cli, 20_000, { ...context, customAgents: () => [crashingAgent] });
+  clients.push(crashingClient);
+  const listFailure = new Promise<{ message: string; shown: boolean }>((resolveFailure) => {
+    crashingClient.on("diagnostic", (message, origin) => {
+      if (!origin?.stderr) resolveFailure({ message, shown: origin?.shown === true });
+    });
+  });
+  crashingClient.start();
+  const crashedModels = await runCauseEffect(crashingClient.request("model/list", {}, decodeModelListResponse));
+  const { message: notListed, shown } = await Promise.race([
+    listFailure,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("The model list failure was not reported in 20 s.")), 20_000).unref();
+    }),
+  ]);
+  assert.deepEqual(crashedModels.data, [], "An agent that stops lists no models.");
+  assert.ok(shown, "The text goes to the provider status, not only to the log.");
+  assert.ok(notListed.startsWith("Gamma did not list its models. "), notListed);
+  assert.ok(notListed.includes("(exit code 3)"), notListed);
+  assert.ok(notListed.includes("fatal: token [redacted] refused"), "The text shows the agent's own error line.");
+  assert.ok(!notListed.includes(SECRET), "The text masks the agent's env value.");
+  assert.ok(!notListed.includes("AgentProcessExitError"), "The text has no class name.");
+  report.modelsNotListed = { message: notListed };
+
   const open = () => {
     const client = driver.createClient(cli, 20_000, context, undefined);
     clients.push(client);

@@ -505,6 +505,7 @@ export const messages = {
   "error.provider.customAgentNoSecureStorage": "該電腦沒有安全儲存，無法儲存環境變數值。請移除它們後重試。",
   "error.provider.customAgentNotSaved": "該自定義助手未儲存，請重新整理清單後重試。",
   "error.provider.customAgentWorkspaceOnly": "{reason}。「僅工作區」阻止了此操作。請嘗試「完全訪問」。",
+  "error.provider.customAgentModelsNotListed": "{agent} 未列出其模型。{reason}",
   "error.provider.customAgentTooMany": "最多隻能儲存 {count} 個自定義助手。",
   "error.provider.customAgentEnvValueMissing": "請填寫 {name} 的值。",
   "error.provider.off": "{provider} 在 OpenBot 中已關閉。請先在供應商設定中開啟它。",
