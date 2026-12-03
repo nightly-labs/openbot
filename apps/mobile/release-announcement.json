@@ -1,10 +1,10 @@
 {
   "version": "1.4.16",
   "highlights": [
-    "A voice conversation continues when you open another chat, and on iPhone also when you lock the phone or go to another app.",
-    "In a voice conversation, speak to interrupt the agent, and turn on \"Only my voice\" so that it listens only to you.",
-    "Settings > Voice is one page with a model list, and new speech recognition models such as Whisper large-v3 turbo run on the phone.",
-    "New app languages: Thai and Traditional Chinese.",
-    "On Android, the new Wear OS app shows your agents, and you answer requests and reply from your watch."
+    "Voice conversations keep going when you switch apps or lock your iPhone, with controls in the Dynamic Island and on the Lock Screen.",
+    "New Talk to Agent shortcut: start a voice conversation from the Action Button or Siri (iOS 26+).",
+    "Interrupt the agent by speaking, and turn on \"Only my voice\" so people or a TV nearby don't get in.",
+    "Tapping a reply notification now shows the message right away.",
+    "OpenBot now speaks Thai and Traditional Chinese, plus new speech recognition models and crash fixes."
   ]
 }
