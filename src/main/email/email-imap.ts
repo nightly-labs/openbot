@@ -4,7 +4,7 @@ import type { EmailServer } from "@openbot/contracts/ipc";
 import { type Cause, Effect } from "effect";
 import { ImapFlow, type ImapFlowOptions, type MailboxObject } from "imapflow";
 import type { StoredEmailAccount } from "./email-account-store";
-import { emailError, type MailFailureContext, mailFailure } from "./email-errors";
+import { emailError, imapReplyLogger, type MailFailureContext, mailFailure, requestRefused } from "./email-errors";
 import type { EmailError } from "./email-operations";
 import { isLoopbackHost, isMicrosoftHost, presetById, presetForHost } from "./email-presets";
 import type { EmailThrottle } from "./email-throttle";
@@ -35,7 +35,7 @@ export function tlsOptions(server: EmailServer): ConnectionOptions {
   };
 }
 
-function imapOptions(access: MailAccess, watcher: boolean): ImapFlowOptions {
+function imapOptions(access: MailAccess, watcher: boolean, context: MailFailureContext): ImapFlowOptions {
   const { imap } = access.account;
   return {
     host: imap.host,
@@ -43,7 +43,7 @@ function imapOptions(access: MailAccess, watcher: boolean): ImapFlowOptions {
     secure: imap.security === "tls",
     ...(imap.security === "starttls" ? { doSTARTTLS: true } : {}),
     auth: { user: access.account.username, pass: access.password },
-    logger: false,
+    logger: imapReplyLogger(context),
     emitLogs: false,
     tls: tlsOptions(imap),
     connectionTimeout: CONNECT_TIMEOUT_MS,
@@ -60,7 +60,7 @@ export const connectImap = Effect.fn("EmailImap.connect")(function* (
 ) {
   const context = failureContext(access.account, throttle);
   const client = yield* Effect.try({
-    try: () => new ImapFlow(imapOptions(access, watcher)),
+    try: () => new ImapFlow(imapOptions(access, watcher, context)),
     catch: (cause) => mailFailure(cause, context),
   });
   client.on("error", () => undefined);
@@ -219,8 +219,10 @@ export class ImapPool {
     if (size >= CLIENTS_PER_ACCOUNT || clients.waiters.length <= clients.connecting) return;
     if (clients.pooled.length > 0 && Date.now() < clients.growthPausedUntil) return;
     if (this.#throttle.cooling(clients.access.account.id)) {
-      if (clients.pooled.length === 0 && clients.connecting === 0)
-        for (const waiter of clients.waiters.splice(0)) waiter(Effect.fail(emailError("server")));
+      if (clients.pooled.length === 0 && clients.connecting === 0) {
+        const cooling = requestRefused("throttle-cooldown");
+        for (const waiter of clients.waiters.splice(0)) waiter(Effect.fail(cooling));
+      }
       return;
     }
     clients.connecting += 1;
