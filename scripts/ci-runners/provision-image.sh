@@ -16,17 +16,17 @@ apt-get install -y \
   libgtk-3-0t64 libxss1 libasound2t64 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 \
   libxfixes3 libxtst6 libx11-xcb1 libxshmfence1 libnotify4 libgl1 libegl1
 
-curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+curl -fsSL --retry 6 https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
   > /etc/apt/sources.list.d/google-chrome.list
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /usr/share/keyrings/docker.gpg
+curl -fsSL --retry 6 https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /usr/share/keyrings/docker.gpg
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu noble stable" \
   > /etc/apt/sources.list.d/docker.list
 apt-get update
 apt-get install -y google-chrome-stable docker-ce-cli docker-compose-plugin
 
 useradd -m -s /bin/bash runner
-curl -fsSL -o /tmp/runner.tgz \
+curl -fsSL --retry 6 -o /tmp/runner.tgz \
   "https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/actions-runner-linux-x64-$RUNNER_VERSION.tar.gz"
 echo "$RUNNER_SHA256  /tmp/runner.tgz" | sha256sum -c -
 mkdir -p /home/runner/actions-runner
@@ -48,15 +48,15 @@ grep -rhoE 'uses: [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(/[A-Za-z0-9_./-]+)?@[0-9a-f]{4
   | sed -E 's#^uses: ([^/]+)/([^/@]+)[^@]*@([0-9a-f]{40})$#\1 \2 \3#' | sort -u > /tmp/actions.txt
 while read -r owner repo sha; do
   mkdir -p "$ARCHIVES/${owner}_${repo}"
-  curl -fsSL -o "$ARCHIVES/${owner}_${repo}/$sha.tar.gz" "https://codeload.github.com/$owner/$repo/tar.gz/$sha"
+  curl -fsSL --retry 6 -o "$ARCHIVES/${owner}_${repo}/$sha.tar.gz" "https://codeload.github.com/$owner/$repo/tar.gz/$sha"
 done < /tmp/actions.txt
 rm /tmp/actions.txt
 
 NODE_DIST="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"
-curl -fsSL -o /tmp/node-sums.txt "$NODE_DIST/SHASUMS256.txt"
+curl -fsSL --retry 6 -o /tmp/node-sums.txt "$NODE_DIST/SHASUMS256.txt"
 NODE_FILE=$(awk '$2 ~ /^node-v[0-9.]+-linux-x64\.tar\.xz$/ {print $2}' /tmp/node-sums.txt)
 NODE_VERSION=$(sed -E 's/^node-v([0-9.]+)-linux-x64\.tar\.xz$/\1/' <<< "$NODE_FILE")
-curl -fsSL -o "/tmp/$NODE_FILE" "$NODE_DIST/$NODE_FILE"
+curl -fsSL --retry 6 -o "/tmp/$NODE_FILE" "$NODE_DIST/$NODE_FILE"
 (cd /tmp && grep " $NODE_FILE\$" node-sums.txt | sha256sum -c -)
 mkdir -p "$TOOLS/node/$NODE_VERSION/x64"
 tar xJf "/tmp/$NODE_FILE" -C "$TOOLS/node/$NODE_VERSION/x64" --strip-components=1
@@ -64,8 +64,8 @@ touch "$TOOLS/node/$NODE_VERSION/x64.complete"
 rm /tmp/node-sums.txt "/tmp/$NODE_FILE"
 
 BUN_DIST="https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION"
-curl -fsSL -o /tmp/bun-linux-x64.zip "$BUN_DIST/bun-linux-x64.zip"
-curl -fsSL -o /tmp/bun-sums.txt "$BUN_DIST/SHASUMS256.txt"
+curl -fsSL --retry 6 -o /tmp/bun-linux-x64.zip "$BUN_DIST/bun-linux-x64.zip"
+curl -fsSL --retry 6 -o /tmp/bun-sums.txt "$BUN_DIST/SHASUMS256.txt"
 (cd /tmp && grep " bun-linux-x64.zip\$" bun-sums.txt | sha256sum -c -)
 unzip -q -o /tmp/bun-linux-x64.zip -d /tmp/bun
 install -D -m 755 /tmp/bun/bun-linux-x64/bun /home/runner/.bun/bin/bun
