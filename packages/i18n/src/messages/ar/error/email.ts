@@ -16,6 +16,9 @@ export const messages = {
   "error.email.keywords": "لا يمكن لخادم البريد هذا حفظ الوسوم على الرسائل.",
   "error.email.duplicate": "هذا موجود بالفعل.",
   "error.email.missing": "لم يعد هذا موجودًا. حمّل البريد مرة أخرى.",
+  "error.email.tooLarge": "الملفات كبيرة جدًا. أرسل ملفات أقل أو أصغر.",
+  "error.email.filesGone": "لم تعد الملفات المرفقة موجودة على الخادم. أزلها ثم أرفقها مرة أخرى.",
   "error.email.secretStorage": "لا يمكن لـ OpenBot حفظ كلمة مرور البريد على هذا الحاسوب.",
   "error.email.saveFailed": "لا يمكن لـ OpenBot حفظ إعدادات البريد الإلكتروني على هذا الحاسوب.",
+  "error.email.noReply": "لم يكتب النموذج ردًا. حاول مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;
