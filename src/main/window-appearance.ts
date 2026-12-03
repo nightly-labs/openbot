@@ -1,4 +1,5 @@
 import {
+  type AppAppearance,
   type AppAppearancePreference,
   DEFAULT_APP_APPEARANCE,
   DEFAULT_TRANSPARENT_WINDOW,
@@ -43,6 +44,10 @@ export function followAppearance(window: BrowserWindow, darkColor: string): void
     if (!window.isDestroyed()) window.setBackgroundColor(windowBackgroundColor(darkColor));
   };
   follow(window, update);
+}
+
+export function setInitialNativeFrameTheme(appearance: AppAppearance): void {
+  if (NATIVE_FRAME_FOLLOWS_THEME) nativeTheme.themeSource = appearance;
 }
 
 export function setInitialWindowGlass(transparentWindow: boolean): void {
