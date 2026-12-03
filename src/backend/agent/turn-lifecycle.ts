@@ -311,6 +311,7 @@ export interface TurnHooks {
   mayFailOver(agentId: string): boolean;
   backupReadyAt(agentId: string): number | null;
   backupsAtLimit(agentId: string): boolean;
+  unconnectedBackup(agentId: string): string | null;
   poolHasOtherAccount(agentId: string): boolean;
   poolMovesOffAccount(agentId: string): boolean;
   mayContinueOnBackup(agentId: string): boolean;
@@ -1377,6 +1378,15 @@ export class TurnLifecycle {
     });
   }
 
+  #backupWouldTakeOver(turnId: string | null, causeCode: CauseCode): boolean {
+    const running = turnId === null ? undefined : this.#runningTurns.get(turnId);
+    return (
+      running !== undefined &&
+      FAILOVER_CAUSES.has(causeCode) &&
+      (!running.acted || CONTINUE_CAUSES.has(causeCode) || causeCode === "usage_limit")
+    );
+  }
+
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
     return (
       running !== undefined &&
@@ -2273,7 +2283,27 @@ export class TurnLifecycle {
             model: context.model,
             message: this.#hooks.redactMcp(message),
           });
-        const shown = backupsAtLimit ? sourceText("error.agent.backupModelsAtLimit") : shownMessage;
+        const unconnectedBackup =
+          notification.method === "error" &&
+          !backupsAtLimit &&
+          taskId === null &&
+          agentId !== undefined &&
+          shownMessage.trim() !== "" &&
+          this.#backupWouldTakeOver(errorTurnId, context.causeCode)
+            ? this.#hooks.unconnectedBackup(agentId)
+            : null;
+        if (unconnectedBackup !== null)
+          logger.warn("A provider error stopped an agent, and its backup provider is not connected.", {
+            agentId,
+            provider: source.provider,
+            backupProvider: unconnectedBackup,
+            causeCode: context.causeCode,
+          });
+        const shown = backupsAtLimit
+          ? sourceText("error.agent.backupModelsAtLimit")
+          : unconnectedBackup !== null
+            ? sourceText("error.agent.backupModelNotConnected", { detail: shownMessage, provider: unconnectedBackup })
+            : shownMessage;
         if (taskId !== null) {
           this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId ? { agentId } : {}), ...context });
           this.#hooks.taskFailed(taskId, shown);

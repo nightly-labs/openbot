@@ -2119,6 +2119,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
         backupsAtLimit: (agentId) => this.#backupsAtLimit(agentId),
+        unconnectedBackup: (agentId) => this.#unconnectedBackup(agentId),
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
         poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
@@ -4680,6 +4681,31 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         const limit = usageLimitOf(choice);
         return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
       })
+    );
+  }
+
+  #unconnectedBackup(agentId: string): string | null {
+    const agent = this.#store.get(agentId);
+    if (!agent?.backupModels?.automatic || this.#mayFailOver(agentId)) return null;
+    const current = agentModelChoice(agent);
+    const backups = agent.backupModels.order.filter(
+      (choice) =>
+        !sameAgentModelChoice(choice, current) &&
+        !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
+    );
+    const [first] = backups;
+    return first && backups.every((choice) => this.#needsSignIn(choice)) ? providerLabel(first.provider) : null;
+  }
+
+  #needsSignIn(choice: AgentModelChoice): boolean {
+    const provider = this.getStatus().providers?.find((status) => status.id === choice.provider);
+    if (provider === undefined || provider.off === true) return false;
+    if (provider.state === "sign-in-required") return true;
+    const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+    return (
+      provider.state === "available" &&
+      provider.accounts !== undefined &&
+      !provider.accounts.some((account) => account.id === accountId && account.state === "connected")
     );
   }
 
