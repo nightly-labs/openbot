@@ -161,6 +161,7 @@ function warmInputs(accountId: string, list: FolderList): EmailPageInput[] {
 export interface EmailSync<P> {
   folders: (accountId: string) => Effect.Effect<FolderList, EmailError>;
   cachedFolders: (accountId: string) => FolderList | undefined;
+  recentFolders: (accountId: string, maxAgeMs: number) => FolderList | undefined;
   putFolders: (accountId: string, list: FolderList) => void;
   page: (input: EmailPageInput) => Effect.Effect<P, EmailError>;
   edited: (accountId: string, paths: readonly string[] | null) => void;
@@ -412,6 +413,10 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
         return Effect.succeed(cached.value);
       }),
     cachedFolders: (accountId) => folderLists.peek(accountId)?.value,
+    recentFolders: (accountId, maxAgeMs) => {
+      const cached = folderLists.peek(accountId);
+      return cached && Date.now() - cached.at <= maxAgeMs ? cached.value : undefined;
+    },
     putFolders: (accountId, list) => folderLists.put(accountId, list, null),
     page: (input) =>
       Effect.suspend(() => {

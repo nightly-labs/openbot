@@ -51,6 +51,7 @@ const PLACE_CACHE_SIZE = 30;
 const THREAD_CACHE_SIZE = 40;
 const SUGGESTION_CACHE_SIZE = 20;
 const THREAD_FRESH_MS = 30_000;
+const PRELOAD_COUNT = 8;
 const MEMORY_SIZE = 4;
 const PLACE_FRESH_MS = 15_000;
 const WARM_PLACES = ["inbox", "unread", "starred", "sent", "archive"] as const;
@@ -525,7 +526,10 @@ export function createEmailController(
       });
       showThreads(structuredClone(cached.threads), run);
       flush();
-      if (Date.now() - cached.at < PLACE_FRESH_MS) return;
+      if (Date.now() - cached.at < PLACE_FRESH_MS) {
+        void preloadTop(run);
+        return;
+      }
       mode = "refresh";
     }
     if (mode !== "more") sources = currentSources(overview, data.place, mode === "reset" ? [] : sources);
@@ -578,6 +582,7 @@ export function createEmailController(
       setData((draft) => {
         draft.loading = false;
       });
+      void preloadTop(run);
     } catch (error) {
       if (disposed || run !== listRun) return;
       setData((draft) => {
@@ -1177,6 +1182,18 @@ export function createEmailController(
       .finally(() => {
         prefetching = false;
       });
+  }
+
+  async function preloadTop(run: number): Promise<void> {
+    const keys = snapshot(data.threads)
+      .slice(0, PRELOAD_COUNT)
+      .map((entry) => entry.key);
+    for (const key of keys) {
+      if (disposed || run !== listRun) return;
+      const target = item(key);
+      if (!target || cachedThread(key, target)) continue;
+      await (inflight.get(key) ?? fetchThread(key, target, false)).catch(() => undefined);
+    }
   }
 
   async function openThread(key: string, fresh = false): Promise<void> {

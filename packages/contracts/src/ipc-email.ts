@@ -800,7 +800,7 @@ export function isEmailAttachmentInput(value: unknown): value is EmailAttachment
   );
 }
 
-function isMessage(value: unknown): value is EmailMessage {
+export function isEmailMessage(value: unknown): value is EmailMessage {
   return (
     isDynamicRecord(value) &&
     isEmailMessageRef(value.ref) &&
@@ -821,7 +821,7 @@ function isMessage(value: unknown): value is EmailMessage {
 }
 
 export function isEmailThread(value: unknown): value is EmailThread {
-  return isDynamicRecord(value) && isListOf(value.messages, EMAIL_LIMITS.threadMessages, isMessage);
+  return isDynamicRecord(value) && isListOf(value.messages, EMAIL_LIMITS.threadMessages, isEmailMessage);
 }
 
 export function isEmailDetectInput(value: unknown): value is EmailDetectInput {

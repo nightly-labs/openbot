@@ -50,6 +50,10 @@ export function validityKey(scope: MessageCacheScope, uidValidity: string): stri
   return [scope.accountId, scope.folderPath, uidValidity].join(SEPARATOR);
 }
 
+export function scopedKey(scope: MessageCacheScope, parts: readonly (string | number)[]): string {
+  return [scope.accountId, scope.folderPath, ...parts].join(SEPARATOR);
+}
+
 export function messageKey(mailbox: string, uid: number): string {
   return `${mailbox}${SEPARATOR}${uid}`;
 }

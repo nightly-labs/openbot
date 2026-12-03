@@ -71,7 +71,8 @@ import {
   updateTag,
 } from "./email-apply";
 import { downloadAttachment } from "./email-attachment";
-import { BoundedCache, messageKey, validityKey } from "./email-cache";
+import { EmailBodyStore } from "./email-body-store";
+import { BoundedCache, messageKey, scopedKey, validityKey } from "./email-cache";
 import { detectEmailSettings } from "./email-detect";
 import { enhanceDictation } from "./email-dictation";
 import { draftReplyHeaders, draftsFolder, knownDraftsFolder, removeDraft, writeDraft } from "./email-drafts";
@@ -83,7 +84,14 @@ import type { EmailError, EmailService, EmailServiceOptions } from "./email-oper
 import type { EmailPreferences } from "./email-preferences";
 import { EmailPreferenceStore } from "./email-preferences";
 import { domainOf, presetForDomain, presetForHost } from "./email-presets";
-import { type ReadMessage, readThread } from "./email-read";
+import {
+  type InFolder,
+  type ReadMessage,
+  type ReadReuse,
+  readThread,
+  type StoredBodies,
+  type Versioned,
+} from "./email-read";
 import {
   appendSent,
   composeMessage,
@@ -98,7 +106,7 @@ import { EmailSnapshotFile } from "./email-snapshot";
 import { suggestReplies } from "./email-suggest";
 import { createEmailSync, type EmailPageInput, type EmailSync, type EmailSyncSnapshot } from "./email-sync";
 import { EmailTemplateStore } from "./email-template-store";
-import { summarizeThreads } from "./email-threads";
+import { type ListedMessage, summarizeThreads } from "./email-threads";
 import { EmailThrottle } from "./email-throttle";
 import { EmailWatcher } from "./email-watcher";
 
@@ -106,6 +114,9 @@ const HUES = [155, 75, 300, 25, 240, 95, 200, 340] as const;
 const GMAIL_EXTENSION = "X-GM-EXT-1";
 const LISTING_CACHE_SIZE = 5_000;
 const MESSAGE_CACHE_SIZE = 120;
+const REUSE_CACHE_SIZE = 200;
+const REUSE_FOLDERS_MAX_AGE_MS = 60_000;
+const LISTED_ID_CACHE_SIZE = 2_000;
 const CONNECTION_CODES: ReadonlySet<EmailErrorCode> = new Set([
   "auth",
   "app-password",
@@ -139,6 +150,10 @@ function aliasesOf(address: string, aliases: readonly string[]): string[] {
   });
 }
 
+function hasFolders(list: FolderList, paths: readonly string[]): boolean {
+  return paths.every((path) => list.folders.some((folder) => folder.path === path && folder.selectable));
+}
+
 function sameOwner(left: EmailOwner, right: EmailOwner): boolean {
   return (
     left.catchAll === right.catchAll &&
@@ -168,6 +183,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   });
   const preferences = new EmailPreferenceStore(join(options.directory, "email-preferences.json"));
   const templateStore = new EmailTemplateStore({ directory: options.directory });
+  const bodies = new EmailBodyStore({ directory: join(options.directory, "email-bodies"), cipher: options.cipher });
   const snapshotFile = new EmailSnapshotFile({
     path: join(options.directory, "email-cache.bin"),
     cipher: options.cipher,
@@ -177,6 +193,9 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   const smtp = new SmtpPool();
   const listings = new BoundedCache<CachedListing>(LISTING_CACHE_SIZE);
   const messages = new BoundedCache<ReadMessage>(MESSAGE_CACHE_SIZE);
+  const reusedReads = new BoundedCache<Versioned<ReadMessage[]>>(REUSE_CACHE_SIZE);
+  const reusedReplies = new BoundedCache<Versioned<number[]>>(REUSE_CACHE_SIZE);
+  const listedIds = new BoundedCache<string | null>(LISTED_ID_CACHE_SIZE);
   const background = Scope.makeUnsafe();
   const states = new Map<string, EmailErrorCode | null>();
   const loading = Semaphore.makeUnsafe(1);
@@ -187,7 +206,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     {
       accountIds: () => accounts.list().flatMap((entry) => (entry.password === null ? [] : [entry.account.id])),
       listFolders: (accountId) => withSession(accountId, (session) => listFolders(session, accountId)),
-      listPage: (input) => withSession(input.accountId, (session) => firstPage(session, input)),
+      listPage: (input) => withSession(input.accountId, (session) => firstPage(session, input), input.folderPath),
       notify: () => options.onChanged(),
       save: (snapshot) => snapshotFile.write(snapshot),
       paused: (accountId) => throttle.cooling(accountId),
@@ -299,11 +318,12 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   function withSession<A>(
     accountId: string,
     operation: (session: ImapSession, access: MailAccess) => Effect.Effect<A, EmailError>,
+    mailbox: string | null = null,
   ): Effect.Effect<A, EmailError> {
     return Effect.flatMap(requireAccess(accountId), (access) =>
       track(
         accountId,
-        pool.use(access, (session) => operation(session, access)),
+        pool.use(access, (session) => operation(session, access), mailbox),
       ),
     );
   }
@@ -335,19 +355,26 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     accountId: string,
     paths: readonly string[],
   ) {
-    const has = (list: FolderList) =>
-      paths.every((path) => list.folders.some((folder) => folder.path === path && folder.selectable));
     const cached = yield* folderList(session, accountId, false);
-    if (has(cached)) return cached;
+    if (hasFolders(cached, paths)) return cached;
     const fresh = yield* folderList(session, accountId, true);
-    if (!has(fresh)) return yield* emailError("missing");
+    if (!hasFolders(fresh, paths)) return yield* emailError("missing");
     return fresh;
   });
+
+  function threadFolders(accountId: string, paths: readonly string[]): Effect.Effect<FolderList, EmailError> {
+    return Effect.suspend(() => {
+      const cached = sync.cachedFolders(accountId);
+      if (cached && hasFolders(cached, paths)) return Effect.succeed(cached);
+      return withSession(accountId, (session) => knownFolders(session, accountId, paths));
+    });
+  }
 
   function restartWatcher(): Effect.Effect<void> {
     return Effect.suspend(() => {
       if (disposed) return Effect.void;
-      if (!preferences.get().enabled) return Effect.andThen(watcher.stop(), sync.stop());
+      if (!preferences.get().enabled)
+        return Effect.andThen(watcher.stop(), sync.stop()).pipe(Effect.andThen(bodies.clear()));
       const accesses = accounts.list().flatMap((entry) => {
         const access = accessOf(entry);
         return access ? [access] : [];
@@ -356,14 +383,60 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     });
   }
 
+  const storedBodies: StoredBodies = {
+    read: (accountId, key) => bodies.read(accountId, key),
+    save: (accountId, key, body) => Effect.asVoid(Effect.forkIn(bodies.write(accountId, key, body), background)),
+  };
+
+  function dropMessages(accountId: string): Effect.Effect<void> {
+    return Effect.andThen(
+      Effect.sync(() => messages.dropAccount(accountId)),
+      bodies.dropAccount(accountId),
+    );
+  }
+
+  function dropReuse(accountId: string): void {
+    reusedReads.dropAccount(accountId);
+    reusedReplies.dropAccount(accountId);
+  }
+
+  function reuseFor(accountId: string): ReadReuse {
+    const recent = sync.recentFolders(accountId, REUSE_FOLDERS_MAX_AGE_MS);
+    return {
+      version: (folderPath) => recent?.versions[folderPath] || null,
+      empty: (folderPath) =>
+        Boolean(recent?.versions[folderPath]) &&
+        (recent?.folders.some((folder) => folder.path === folderPath && folder.total === 0) ?? false),
+      flagsVersioned: recent?.modseq ?? false,
+      reads: reusedReads,
+      replies: reusedReplies,
+    };
+  }
+
+  function rememberIds(accountId: string, listed: readonly ListedMessage[]): void {
+    for (const message of listed)
+      listedIds.set(scopedKey({ accountId, folderPath: message.folderPath }, ["id", message.uid]), message.messageId);
+  }
+
+  function listedIdsOf(accountId: string, refs: readonly EmailMessageRef[]): string[] | null {
+    const ids: string[] = [];
+    for (const ref of refs) {
+      const id = listedIds.get(scopedKey({ accountId, folderPath: ref.folderPath }, ["id", ref.uid]));
+      if (id === undefined) return null;
+      if (id !== null) ids.push(id);
+    }
+    return ids;
+  }
+
   function forget(accountId: string): Effect.Effect<void> {
     return Effect.suspend(() => {
       sync.forget(accountId);
+      listedIds.dropAccount(accountId);
       throttle.forget(accountId);
       states.delete(accountId);
       listings.dropAccount(accountId);
-      messages.dropAccount(accountId);
-      return Effect.all([pool.close(accountId), smtp.close(accountId), sync.flush()], {
+      dropReuse(accountId);
+      return Effect.all([pool.close(accountId), smtp.close(accountId), sync.flush(), dropMessages(accountId)], {
         concurrency: "unbounded",
         discard: true,
       });
@@ -393,7 +466,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           },
     );
     if (!saved || sameOwner(entry.account, saved.account)) return;
-    messages.dropAccount(accountId);
+    yield* dropMessages(accountId);
+    dropReuse(accountId);
     yield* changed;
   });
 
@@ -532,7 +606,10 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       return patch.password === undefined ? { account } : { account, password: patch.password };
     });
     if (!saved) return { ok: false, error: "missing" } satisfies EmailAccountResult;
-    if (!sameOwner(current, saved.account)) messages.dropAccount(patch.accountId);
+    if (!sameOwner(current, saved.account)) {
+      yield* dropMessages(patch.accountId);
+      dropReuse(patch.accountId);
+    }
     if (reconnect) {
       yield* forget(patch.accountId);
       states.set(patch.accountId, null);
@@ -546,6 +623,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const removed = yield* accounts.remove(ref.accountId);
     if (!removed) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+    yield* bodies.forgetAccount(ref.accountId);
     yield* forget(ref.accountId);
     yield* preferences.update((current) => ({
       ...current,
@@ -585,6 +663,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
             ),
           ),
         );
+    rememberIds(input.accountId, page.messages);
     const threads = summarizeThreads(
       input.accountId,
       input.folderPath,
@@ -597,17 +676,23 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const thread = Effect.fn("EmailService.thread")(function* (input: EmailThreadInput) {
     yield* load;
-    return yield* withSession(input.accountId, (session, access) =>
-      Effect.gen(function* () {
-        const folders = yield* knownFolders(
-          session,
-          input.accountId,
-          input.refs.map((ref) => ref.folderPath),
-        );
-        const sent = folderWithRole(folders, "sent")?.path ?? null;
-        const drafts = input.drafts ? knownDraftsFolder(folders, input.accountId) : null;
-        return yield* readThread(session, access.account, input.refs, { sent, drafts }, messages);
-      }),
+    const access = yield* requireAccess(input.accountId);
+    const folders = yield* threadFolders(
+      input.accountId,
+      input.refs.map((ref) => ref.folderPath),
+    );
+    const sent = folderWithRole(folders, "sent")?.path ?? null;
+    const drafts = input.drafts ? knownDraftsFolder(folders, input.accountId) : null;
+    const inFolder: InFolder = (folderPath, use) => withSession(input.accountId, use, folderPath);
+    return yield* readThread(
+      inFolder,
+      access.account,
+      input.refs,
+      { sent, drafts },
+      messages,
+      storedBodies,
+      reuseFor(input.accountId),
+      listedIdsOf(input.accountId, input.refs),
     );
   });
 
@@ -635,6 +720,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     refs: readonly EmailMessageRef[],
   ): Effect.Effect<void> {
     return Effect.sync(() => {
+      dropReuse(accountId);
       sync.edited(accountId, paths === null ? null : [...new Set([...paths, ...refs.map((ref) => ref.folderPath)])]);
       options.onChanged();
     });
@@ -900,6 +986,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         : null;
     const message = yield* composeMessage(access.account, input, reply, files, (id) => templateStore.readPicture(id));
     yield* track(accountId, smtp.send(access, message));
+    dropReuse(accountId);
     if (access.account.savesSent && !replyTo && !draft) return;
     const followUp = withSession(accountId, (session) =>
       Effect.gen(function* () {
@@ -1103,6 +1190,9 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           disposed = true;
           listings.clear();
           messages.clear();
+          reusedReads.clear();
+          reusedReplies.clear();
+          listedIds.clear();
           return Effect.andThen(sync.flush(), Scope.close(background, Exit.void)).pipe(
             Effect.andThen(
               Effect.all([watcher.stop(), pool.closeAll(), smtp.closeAll()], {
