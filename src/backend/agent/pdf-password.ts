@@ -65,12 +65,13 @@ const askWorker = (workerPath: string, path: string) =>
       return Effect.promise(async () => {
         await worker.terminate();
       });
-    }).pipe(Effect.timeout(CHECK_TIMEOUT_MS)),
+    }).pipe(Effect.timeout(CHECK_TIMEOUT_MS), Effect.interruptible),
   );
 
 const isLockedPdf = (workerPath: string, path: string) =>
   Effect.tryPromise(() => hasEncryptMarker(path)).pipe(
     Effect.timeout(CHECK_TIMEOUT_MS),
+    Effect.interruptible,
     Effect.flatMap((marked) => (marked ? askWorker(workerPath, path) : Effect.succeed(false))),
     Effect.catch(() => Effect.succeed(null)),
   );
