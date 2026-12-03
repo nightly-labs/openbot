@@ -119,6 +119,7 @@ function openDatabase(request: AgentDatabaseStatement): DatabaseSync {
   });
   try {
     checkSchemaVersion(database, request.mode);
+    if (request.mode === "write") useWriteAheadLog(database);
     database.exec("PRAGMA trusted_schema = OFF");
     database.exec(`PRAGMA max_page_count = ${request.limits.maxPageCount}`);
     if (typeof database.setAuthorizer !== "function") {
@@ -145,6 +146,13 @@ function checkSchemaVersion(database: DatabaseSync, mode: AgentDatabaseMode): vo
     );
   }
   if (mode === "write" && version < SCHEMA_VERSION) database.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+}
+
+function useWriteAheadLog(database: DatabaseSync): void {
+  try {
+    database.exec("PRAGMA journal_mode = WAL");
+  } catch {}
+  database.exec("PRAGMA synchronous = FULL");
 }
 
 function evictOldest(): void {

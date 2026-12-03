@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -12,6 +13,7 @@ import {
   AGENT_DATABASE_SCHEMA_VERSION,
   type AgentDatabaseHostMessage,
   type AgentDatabaseHostProcess,
+  type AgentDatabaseValue,
 } from "./agent-database-protocol";
 import { AgentDatabaseSupervisor } from "./agent-database-supervisor";
 import { AgentTables } from "./agent-tables";
@@ -81,6 +83,28 @@ function inspect(path: string): { userVersion: number; notes: string[] } {
   }
 }
 
+function journalMode(path: string): string {
+  const database = new DatabaseSync(path, { readOnly: true });
+  try {
+    return String(database.prepare("PRAGMA journal_mode").get()?.journal_mode);
+  } finally {
+    database.close();
+  }
+}
+
+function integrityCheck(path: string): Promise<AgentDatabaseValue[][] | string> {
+  const host = stdioHost();
+  return new Promise((done) => {
+    host.onMessage((message) => {
+      if ("kind" in message) host.send({ kind: "integrity-check", id: 1, databasePath: path });
+      else {
+        host.kill();
+        done(message.ok ? message.result.rows : message.failure.message);
+      }
+    });
+  });
+}
+
 async function digest(path: string): Promise<string> {
   return createHash("sha256")
     .update(await readFile(path))
@@ -122,6 +146,38 @@ describe("agent database schema version", () => {
     expect(written.ok).toBe(true);
 
     await stopHosts();
+    expect(inspect(path)).toEqual({ userVersion: AGENT_DATABASE_SCHEMA_VERSION, notes: ["first", "second", "third"] });
+  });
+
+  it("keeps the rows of a released file when it moves to WAL, also after a forced stop and in a copy", async () => {
+    const { sharedRoot, path } = await releasedFile("wal", AGENT_DATABASE_SCHEMA_VERSION);
+    const agentTables = tables(sharedRoot);
+
+    const before = await Effect.runPromise(agentTables.query("SELECT body FROM notes ORDER BY id", []));
+    expect(before.ok && before.value.rows).toEqual([["first"], ["second"]]);
+    const written = await Effect.runPromise(
+      agentTables.execute("agent-b", "INSERT INTO notes (body) VALUES (?)", ["third"]),
+    );
+    expect(written.ok).toBe(true);
+    const after = await Effect.runPromise(agentTables.query("SELECT body FROM notes ORDER BY id", []));
+    expect(after.ok && after.value.rows).toEqual([["first"], ["second"], ["third"]]);
+
+    await stopHosts();
+    expect(existsSync(`${path}-wal`)).toBe(true);
+    const copy = join(root, "wal-copy");
+    await cp(join(sharedRoot, "Data"), copy, { recursive: true });
+    expect(inspect(join(copy, "agent-data.db")).notes).toEqual(["first", "second", "third"]);
+    expect(journalMode(path)).toBe("wal");
+
+    const reopened = await Effect.runPromise(tables(sharedRoot).query("SELECT body FROM notes ORDER BY id", []));
+    expect(reopened.ok && reopened.value.rows).toEqual([["first"], ["second"], ["third"]]);
+    await stopHosts();
+
+    const checkpoint = new DatabaseSync(path);
+    checkpoint.prepare("SELECT count(*) FROM notes").get();
+    checkpoint.close();
+    expect(existsSync(`${path}-wal`)).toBe(false);
+    expect(await integrityCheck(path)).toEqual([["ok"]]);
     expect(inspect(path)).toEqual({ userVersion: AGENT_DATABASE_SCHEMA_VERSION, notes: ["first", "second", "third"] });
   });
 
