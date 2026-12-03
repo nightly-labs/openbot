@@ -10,6 +10,7 @@ import {
   serverEmailFeatures,
   serverHasEmail,
   serverHasEmailDrafts,
+  serverHasEmailTemplates,
   serverManagesEmail,
   serverOrdersEmail,
 } from "./email-access";
@@ -43,6 +44,7 @@ export function EmailPage(props: { serverId: string }) {
           canReorder={() => serverOrdersEmail(server())}
           features={() => serverEmailFeatures(server())}
           drafts={() => serverHasEmailDrafts(server())}
+          templates={() => serverHasEmailTemplates(server())}
           serverId={serverId}
           dictation={{}}
           models={modelOptions}
