@@ -225,6 +225,12 @@
       "detailSha256": "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39"
     },
     {
+      "slug": "crispstats",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "36450746056134fa354bab6ae0f57417cd82425394eb07556924de14acc4180c"
+    },
+    {
       "slug": "airtable",
       "version": "1.0.1",
       "featured": false,

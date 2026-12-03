@@ -485,3 +485,30 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## CrispStats
+
+The listing connects to CrispStats's own MCP server at `https://crispstats.com/api/mcp`
+(<https://docs.crispstats.com/ai/connect-ai-assistants>). It answers 401 with a `Bearer`
+challenge and publishes protected-resource metadata that names `https://crispstats.com`. That
+authorization server has dynamic client registration, S256 and the `code` response type, so the
+user signs in through the browser and types no key. It accepts the loopback redirect
+`http://127.0.0.1:28417/mcp-auth`. A sign-in connection can only read.
+
+The same address also takes a CrispStats API key (`cs_sk_…`, from API and MCP › API keys) as
+`Authorization: Bearer <key>`, so the listing keeps a key flow as a second way in. A key's own
+permissions decide what the agent can do: with a key that allows changes, agents can also manage
+goals, funnels, alerts and site settings. Each change shows a preview first and happens only
+after a confirmation.
+
+New accounts get a 14-day trial with no card; the plans are on <https://crispstats.com/pricing>.
+The public demo site answers with no account at `https://crispstats.com/api/mcp?demo`: add it as
+a custom MCP server to try the tools.
+
+Troubleshooting:
+
+- "That API key is not valid": the key was revoked or rolled. Create a new key in API and MCP ›
+  API keys, or sign in instead.
+- The agent does not see a site: the connection belongs to another workspace, or the key is
+  limited to some sites. Sign out of the CrispStats server and sign in with the right account,
+  or use a key that covers the site.
