@@ -65,6 +65,7 @@ function siteOf(url: string): string | null {
 
 interface Options {
   panelOpen: () => boolean;
+  panelWindows: () => number[];
   ensureOffscreen: () => Promise<void>;
   closeOffscreenIfIdle: () => Promise<void>;
 }
@@ -211,12 +212,10 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   }
 
   async function panelInView(): Promise<boolean> {
-    if (!options.panelOpen()) return false;
-    const [focused, panels] = await Promise.all([
-      chrome.windows.getLastFocused(),
-      chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] }),
-    ]);
-    return focused.focused && panels.some((panel) => panel.windowId === focused.id);
+    const windows = options.panelWindows();
+    if (!windows.length) return false;
+    const focused = await chrome.windows.getLastFocused();
+    return focused.focused && focused.id !== undefined && windows.includes(focused.id);
   }
 
   function ask(entry: BrowserAsk, labels: AskLabels, waitMs: number): Promise<AskChoice | "timeout"> {
@@ -241,7 +240,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       showWaitingBadge();
       void readAsks()
         .then((asks) => writeAsks([...asks, entry]))
-        .then(() => panelInView().catch(() => options.panelOpen()))
+        .then(() => panelInView().catch(() => false))
         .then((inView) => (inView ? undefined : notify(entry, labels)))
         .catch(() => finish("timeout"));
     });

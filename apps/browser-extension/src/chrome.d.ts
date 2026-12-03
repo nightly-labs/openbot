@@ -52,7 +52,6 @@ declare namespace chrome {
       onDisconnect: { addListener(listener: (port: Port) => void): void };
     }
     function connect(info: { name: string }): Port;
-    function getContexts(filter: { contextTypes: "SIDE_PANEL"[] }): Promise<{ windowId: number }[]>;
     const onConnect: { addListener(listener: (port: Port) => void): void };
     const onStartup: { addListener(listener: () => void): void };
     const onInstalled: {
@@ -81,6 +80,7 @@ declare namespace chrome {
   export namespace windows {
     const WINDOW_ID_CURRENT: number;
     function getLastFocused(): Promise<{ id?: number; focused: boolean }>;
+    function getCurrent(): Promise<{ id?: number }>;
   }
   export namespace offscreen {
     function createDocument(details: { url: string; reasons: string[]; justification: string }): Promise<void>;
