@@ -3544,6 +3544,22 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#flavor.ownMcpServerNames?.(cwd, this.options.argv) ?? [];
   }
 
+  #mcpPermissionCall(
+    thread: AcpThread,
+    toolCall: RequestPermissionRequest["toolCall"],
+  ): { reason: string; input: string | null } | null {
+    const names = [...thread.restore.mcpServers.map((entry) => entry.name), ...this.#ownMcpServerNames(thread.cwd)];
+    const call = mcpToolCallTarget(toolCall, names);
+    if (!call) return null;
+    const app = this.#savedMcpServerName(thread.cwd, call.server);
+    const input = printableInput(call.input);
+    const shown = input && input !== "{}" ? this.#redact(input) : null;
+    return {
+      reason: sourceText("status.agent.mcpToolApproval", { app, tool: readableToolName(call.tool, call.server) }),
+      input: shown && cutApprovalInput(shown),
+    };
+  }
+
   #withMcpReconnects(
     servers: readonly AcpMcpServer[],
     usable: readonly UsableMcpServer[],
@@ -5125,6 +5141,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const option = params.options.find((candidate) => candidate.kind === "allow_once");
       if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
     }
+    const mcpCall = kind === "permissions" && thread ? this.#mcpPermissionCall(thread, namedToolCall) : null;
     const requestedPermissions = kind === "permissions" ? { [params.toolCall.kind ?? "file-system"]: true } : null;
     const filePaths = kind === "file-change" ? permissionFilePaths(toolCall, thread?.cwd) : [];
     if (turn && filePaths.length > 0 && !turn.toolLocations.has(toolCallId))
@@ -5144,8 +5161,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           {
             threadId: params.sessionId,
             turnId,
-            command: toolKind === "execute" ? printableInput(toolCall.rawInput) : null,
-            reason: toolCall.title ?? null,
+            command: toolKind === "execute" ? printableInput(toolCall.rawInput) : (mcpCall?.input ?? null),
+            reason: mcpCall?.reason ?? toolCall.title ?? null,
             permissions: requestedPermissions,
             grantRoot: filePaths.length === 1 ? filePaths[0] : null,
             ...(filePaths.length > 0 ? { filePaths } : {}),
@@ -5517,6 +5534,42 @@ function claimApprovedEdit(
 function toolOutputText(rawOutput: unknown): string {
   if (isString(rawOutput)) return rawOutput;
   return isRecord(rawOutput) && isString(rawOutput.output) ? rawOutput.output : "";
+}
+
+const MCP_APPROVAL_INPUT_LIMIT = 1000;
+
+function cutApprovalInput(text: string): string {
+  if (text.length <= MCP_APPROVAL_INPUT_LIMIT) return text;
+  const code = text.charCodeAt(MCP_APPROVAL_INPUT_LIMIT - 1);
+  const end = code >= 0xd800 && code <= 0xdbff ? MCP_APPROVAL_INPUT_LIMIT - 1 : MCP_APPROVAL_INPUT_LIMIT;
+  return `${text.slice(0, end)}…`;
+}
+const ACP_MCP_PERMISSION_TITLE = /^Run mcp_(.+?)\??$/u;
+
+function mcpToolCallTarget(
+  toolCall: RequestPermissionRequest["toolCall"],
+  serverNames: readonly string[],
+): { server: string; tool: string; input: unknown } | null {
+  const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
+  if (input && isString(input.ServerName) && isString(input.ToolName)) {
+    const given = input.ServerName.toLowerCase();
+    const server = serverNames.find((candidate) => candidate.toLowerCase() === given) ?? input.ServerName;
+    return { server, tool: input.ToolName, input: input.Arguments };
+  }
+  const named = ACP_MCP_PERMISSION_TITLE.exec(toolCall.title?.trim() ?? "")?.[1];
+  if (!named) return null;
+  const lowered = named.toLowerCase();
+  const server = serverNames
+    .filter((candidate) => lowered.startsWith(`${candidate.toLowerCase()}_`) && named.length > candidate.length + 1)
+    .sort((a, b) => b.length - a.length)[0];
+  return server ? { server, tool: named.slice(server.length + 1), input: toolCall.rawInput } : null;
+}
+
+function readableToolName(tool: string, server: string): string {
+  const words = tool.replace(/[-_]+/gu, " ").trim();
+  const prefix = `${server.replace(/[-_]+/gu, " ").trim()} `;
+  const shown = words.toLowerCase().startsWith(prefix.toLowerCase()) ? words.slice(prefix.length) : words;
+  return shown || tool;
 }
 
 function bestPermissionOption(options: PermissionOption[], accepted: boolean): PermissionOption | null {
