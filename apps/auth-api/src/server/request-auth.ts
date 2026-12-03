@@ -70,6 +70,7 @@ import {
 import { Referrals } from "./referrals";
 import {
   deliverPendingRemoteAuthEvents,
+  inRequestAuthEventLeases,
   notifyAccountProfileChanged,
   RemoteControlPlane,
   RemoteControlPlaneError,
@@ -109,8 +110,18 @@ export function requestAccountAttribution(): AccountAttribution {
   return new AccountAttribution({ database: bindings.DB, analytics: accountAnalytics(bindings) });
 }
 
+const authServices = new WeakMap<WorkerBindings, AuthService>();
+
 export function requestAuthService(): AuthService {
   const bindings = requireWorkerBindings(env);
+  const known = authServices.get(bindings);
+  if (known) return known;
+  const service = buildAuthService(bindings);
+  authServices.set(bindings, service);
+  return service;
+}
+
+function buildAuthService(bindings: WorkerBindings): AuthService {
   const exposeDevelopmentCode = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
   const analytics = accountAnalytics(bindings);
   return new AuthService({
@@ -627,14 +638,25 @@ export function requestOwnerTransferEmailDelivery(): OwnerTransferEmailDelivery 
   return createOwnerTransferEmailDelivery(bindings, accountAnalytics(bindings));
 }
 
+const remoteControlPlanes = new WeakMap<WorkerBindings, RemoteControlPlane>();
+
+function sharedRemoteControlPlane(bindings: WorkerBindings): RemoteControlPlane {
+  if (!inRequestAuthEventLeases()) return new RemoteControlPlane(bindings, { schedule });
+  const known = remoteControlPlanes.get(bindings);
+  if (known) return known;
+  const remote = new RemoteControlPlane(bindings, { schedule });
+  remoteControlPlanes.set(bindings, remote);
+  return remote;
+}
+
 export function requestRemoteControlPlane(): RemoteControlPlane {
-  return new RemoteControlPlane(requireWorkerBindings(env), { schedule });
+  return sharedRemoteControlPlane(requireWorkerBindings(env));
 }
 
 function lazyRemoteControlPlane(bindings: WorkerBindings): () => RemoteControlPlane {
   let remote: RemoteControlPlane | null = null;
   return () => {
-    remote ??= new RemoteControlPlane(bindings, { schedule });
+    remote ??= sharedRemoteControlPlane(bindings);
     return remote;
   };
 }

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { BILLING_PLAN_IDS, storageTierGb, storageTierOf } from "@openbot/contracts/billing";
@@ -92,7 +93,7 @@ import {
   serverMemberLimitValueSql,
 } from "./billing-entitlement";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
-import { decodeBase64Url, hmacSha256, importHmacSha256Key, randomToken, sha256 } from "./crypto";
+import { decodeBase64Url, hmacSha256, randomToken, sha256, sharedHmacSha256Key } from "./crypto";
 import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPayment } from "./custom-server-offers";
 import { updateSessionActivity } from "./d1-auth-repository";
 import type { GitHubInstallationTokensError, GitHubRepositoryRoute } from "./github-installation-tokens";
@@ -1336,6 +1337,21 @@ const sharedWebhookUrls = lastBuilt(
   remoteAuthWebhookUrls,
 );
 
+interface AuthEventLeases {
+  readonly ids: string[];
+  unleased: boolean;
+}
+
+const requestAuthEventLeases = new AsyncLocalStorage<AuthEventLeases>();
+
+export function withRequestAuthEventLeases<T>(run: () => T): T {
+  return requestAuthEventLeases.run({ ids: [], unleased: false }, run);
+}
+
+export function inRequestAuthEventLeases(): boolean {
+  return requestAuthEventLeases.getStore() !== undefined;
+}
+
 const ticketSigners = new Map<string, { config: TicketSignerConfig; signer: RemoteTicketSigner }>();
 
 function sharedTicketSigner(config: TicketSignerConfig): RemoteTicketSigner {
@@ -1376,8 +1392,7 @@ export class RemoteControlPlane {
   readonly #database: D1Database;
   readonly #billing: D1Database;
   readonly #signer: RemoteTicketSigner;
-  #leasedAuthEventIds: string[] = [];
-  #unleasedAuthEvents = false;
+  readonly #ownAuthEvents: AuthEventLeases = { ids: [], unleased: false };
   readonly #hostCredentials: HostCredentialCache;
 
   constructor(
@@ -2542,7 +2557,7 @@ export class RemoteControlPlane {
           };
       const closingInvites = input.revoke === true || (membership.role === "admin" && role !== "admin");
       const revokingAccess = input.revoke === true;
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       const changed = yield* remoteCall(() =>
         dependencies.database.batch([
           dependencies.database
@@ -2640,7 +2655,7 @@ export class RemoteControlPlane {
       const now = dependencies.now();
       const transferId = crypto.randomUUID();
       const expiresAt = now + OWNER_TRANSFER_TTL_MS;
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       const [, , created] = yield* remoteCall(() =>
         dependencies.database.batch([
           ownerTransferRecipientEventsStatement(dependencies.database, input.hostId, now, email),
@@ -2717,7 +2732,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       yield* this.#requireRole(hostId, user.id, ["owner"]);
       const now = dependencies.now();
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       yield* remoteCall(() =>
         dependencies.database.batch([
           ownerTransferRecipientEventsStatement(dependencies.database, hostId, now),
@@ -2814,7 +2829,7 @@ export class RemoteControlPlane {
             `UPDATE ${table} SET ${ownerColumnName} = ? WHERE ${keyColumn} = ? AND ${ownerColumnName} = ? AND ${applied.sql}`,
           )
           .bind(user.id, hostId, fromUserId, ...applied.binds);
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       const [accepted] = yield* remoteCall(() =>
         dependencies.database.batch([
           dependencies.database
@@ -2926,7 +2941,7 @@ export class RemoteControlPlane {
         sql: "EXISTS(SELECT 1 FROM remote_owner_transfers WHERE transfer_id = ? AND host_session_id = ?)",
         binds: [transfer.transfer_id, sessionId],
       };
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       const [claimed] = yield* remoteCall(() =>
         dependencies.database.batch([
           dependencies.database
@@ -3187,7 +3202,7 @@ export class RemoteControlPlane {
     function* (this: RemoteControlPlane, userId: string): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       const [, ended] = yield* remoteCall(() =>
         dependencies.database.batch<{ host_id: string }>([
           dependencies.database
@@ -3224,7 +3239,7 @@ export class RemoteControlPlane {
     ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       const revoked = yield* remoteCall(() =>
         dependencies.database
           .prepare(
@@ -3669,7 +3684,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       yield* this.#moveServerCredits(ownerUserId, hostId, now);
-      this.#unleasedAuthEvents = true;
+      this.#authEvents().unleased = true;
       yield* remoteCall(() =>
         dependencies.database.batch([
           dependencies.database
@@ -4793,7 +4808,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const now = dependencies.now();
-    this.#unleasedAuthEvents = true;
+    this.#authEvents().unleased = true;
     yield* remoteCall(() =>
       dependencies.database
         .prepare(
@@ -5292,9 +5307,13 @@ export class RemoteControlPlane {
     return row !== null;
   });
 
+  #authEvents(): AuthEventLeases {
+    return requestAuthEventLeases.getStore() ?? this.#ownAuthEvents;
+  }
+
   #leaseAuthEvent(now: number): { eventId: string; until: number } {
     const eventId = crypto.randomUUID();
-    this.#leasedAuthEventIds.push(eventId);
+    this.#authEvents().ids.push(eventId);
     return { eventId, until: now + AUTH_EVENT_CLAIM_MS };
   }
 
@@ -5332,9 +5351,10 @@ export class RemoteControlPlane {
     truthSynced: readonly string[] = [],
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    const leasedEventIds = this.#leasedAuthEventIds.splice(0);
-    const claimDue = this.#unleasedAuthEvents;
-    this.#unleasedAuthEvents = false;
+    const authEvents = this.#authEvents();
+    const leasedEventIds = authEvents.ids.splice(0);
+    const claimDue = authEvents.unleased;
+    authEvents.unleased = false;
     const delivery = Effect.suspend(() =>
       deliverRemoteAuthEvents({
         database: dependencies.database,
@@ -5970,7 +5990,7 @@ export const verifyRemoteServiceSignature = Effect.fn("RemoteControlPlane.verify
   if (!Number.isSafeInteger(timestampSeconds) || Math.abs(now - timestampSeconds * 1_000) > 5 * 60_000) return false;
   const result = yield* Effect.result(
     Effect.gen(function* () {
-      const key = yield* remoteCall(() => importHmacSha256Key(secret, "verify"));
+      const key = yield* remoteCall(() => sharedHmacSha256Key(secret, "verify"));
       const signatureBytes = yield* remoteValidate(() => decodeBase64Url(signature));
       return yield* remoteCall(() =>
         crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(`${timestamp}.${body}`)),
