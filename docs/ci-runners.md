@@ -130,6 +130,35 @@ the CPU when `system.slice`, where the other services run, also needs it. The un
 services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
 peak memory of the VM. Use these lines before you add slots.
 
+The slot also writes a `vm stages:` line with the time of each step: `jit` (the GitHub API call),
+`disk`, `boot` (VM start to the guest boot script), `kernel` (guest uptime at that point), `net`
+(network check), `wait_job` (runner start to job start), `job`, and `shutdown` (runner end to VM end).
+The guest writes its times to the second serial port with the job marker. For a VM that ran no job,
+the slot also writes the last lines of the runner output (`runner output:`). The `runner delete:`
+line gives the HTTP status of the runner removal. The guest network check accepts any HTTP answer
+from `api.github.com`: requests without a token have a limit of 60 an hour for each IP address, all
+VMs of a host share one address, and with `curl -f` each VM waited about 70 s after the limit.
+
+Time between two jobs on one slot, p50 on 2026-12-03 (84 VMs, all three hosts):
+
+| Step | Before | After |
+| --- | --- | --- |
+| `jit` + `disk` | 1.1 s | 1.1 s |
+| `boot` (firmware, kernel, systemd) | 6 s | 5.6–7.6 s |
+| `net` | up to 69 s | 0.2–0.4 s |
+| runner start to `Listening for Jobs` | not measured | 2.9–3.6 s |
+| `wait_job` (includes the line above) | 20–69 s | 6.0–7.5 s |
+| `shutdown` and the slot noticing it | 8–9 s | 0.1–1.6 s |
+| unit restart | 2–3 s | 2.1 s |
+| VMs that ran no job | 7–20 % | 0 % |
+| Total | about 85 s | 15–20 s |
+
+The slot waits for the VM with `wait -n`, so it sees the end at once and not at its next 10 s poll.
+The guest stops with a forced poweroff after it writes its report: its disk is deleted, so a clean
+shutdown has no use. Closing the serial port waits until the report is sent. The image build
+downloads use `curl --retry`, because the CI VMs of the host share its address and
+`codeload.github.com` can answer 429.
+
 ## How a host works
 
 - Each slot (`openbot-ci-runner@<n>.service`) is a loop. It asks GitHub for a one-time runner
@@ -150,19 +179,26 @@ peak memory of the VM. Use these lines before you add slots.
   image that a running VM uses.
 - The images use `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the host.
 
-The GitHub token is in `/etc/openbot-ci/github-token` (root, mode 0600). It is a fine-grained
-token of the `nightly-labs` organization with the organization permission "Self-hosted runners:
-Read and write". It never goes into a VM.
+The hosts get GitHub tokens from the GitHub App `ob-ci-runners` (App ID `6043542`, installation
+`188671712` on `nightly-labs`). Its only permission is the organization permission "Self-hosted
+runners: Read and write". Its private key is in `/etc/openbot-ci/github-app.pem` (root, mode 0600),
+and `APP_ID` and `APP_INSTALLATION_ID` in `/etc/openbot-ci/config` select it.
+`/opt/openbot-ci/github-token.sh` makes an installation token, keeps it in
+`$STATE/github-app-token` until 15 minutes before it expires (tokens last 1 hour), and prints it.
+`slot.sh` gets a token at the start and again before it deletes the runner, because a job can run
+longer than one token. An App token does not expire with a person's token and does not use a
+person's API limit. When the App fails, the script writes a warning and uses the old fine-grained
+token in `/etc/openbot-ci/github-token`, which expires on 2026-12-31. No token goes into a VM.
 
 ## Install
 
 Copy `scripts/ci-runners/` to the host and run these commands as root. Set `SLOTS` and
-`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`. The `install -m 600` command reads
-the token: paste it, then type Ctrl-D.
+`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`, and set `APP_ID` and
+`APP_INSTALLATION_ID`. Copy the App private key to `/etc/openbot-ci/github-app.pem` with mode 0600
+(for example `ssh <host> 'install -m 600 /dev/stdin /etc/openbot-ci/github-app.pem' < key.pem`).
 
 ```sh
 ./install.sh
-install -m 600 /dev/stdin /etc/openbot-ci/github-token
 systemctl enable --now openbot-ci-net.service
 /opt/openbot-ci/build-image.sh
 systemctl start openbot-ci-runner@1
