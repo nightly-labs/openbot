@@ -5,6 +5,7 @@ export {
   classifyFailure,
   httpStatusCause,
   isCauseCode,
+  isForbiddenReply,
   operationForCode,
   safeProperties,
   safeReport,
