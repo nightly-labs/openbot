@@ -1019,7 +1019,6 @@ try {
       const lateAnswer = "Your invoice is ready.";
       const failureText = sourceText("status.messaging.failed");
       const failuresBefore = posts(failureText);
-      await runCauseEffect(messaging.setWhatsAppWorkingMessage(OWNER, false));
       phone.dropText = lateAnswer;
       phone.refused.set(OWNER_JID, "463");
       try {
@@ -1033,7 +1032,6 @@ try {
       } finally {
         phone.dropText = null;
         phone.refused.delete(OWNER_JID);
-        await runCauseEffect(messaging.setWhatsAppWorkingMessage(OWNER, true));
       }
       assert.equal(notices().length, 2, "A refusal after a closed socket did not add exactly one line.");
       assert.equal(notices().at(-1)?.text, sourceText("status.messaging.whatsappNotDelivered"));
