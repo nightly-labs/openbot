@@ -447,6 +447,18 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     }
     if (url.pathname === "/bitwarden-password") return bitwardenLoginFixture("password");
     if (url.pathname === "/bitwarden-authenticator") return bitwardenLoginFixture("authenticator");
+    if (url.pathname === "/new-password")
+      return new Response(
+        `<!doctype html><body>
+        <label>Password<input id="plain" type="password"></label>
+        <label>New password<input id="new-label" type="password"></label>
+        <input id="newPassword" type="password" aria-label="Choose">
+        <input id="new-autocomplete" type="password" aria-label="Password" autocomplete="new-password">
+        <label>New password<input id="current" type="password" autocomplete="current-password"></label>
+        <label>Re-enter password<input id="again" type="password"></label>
+        </body>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
     if (url.pathname === "/signup")
       return new Response(
         `<!doctype html><body>
@@ -965,6 +977,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         ).then(
           async (handoff) => {
             vaultFillable ||= handoff.vaultFillable;
+            if (!handoff.newPassword) throw new Error("A sign-up password and confirmation were not a new password.");
             return runCauseEffect(handoff.submit(vaultPassword, true));
           },
           (error: unknown) => (error instanceof Error ? error.message : String(error)),
@@ -979,10 +992,50 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       }
     }
     if (!vaultFillable) throw new Error("A sign-up password and confirmation were not vault-fillable.");
+    const newPasswordTab = await runCauseEffect(
+      browser.open("https://authentication.openbot.test/new-password", "secret-thread", "secret-agent"),
+    );
+    const newPasswordFields: Record<string, boolean> = {};
+    try {
+      const newPasswordContents = webContents.getAllWebContents().find((item) => item.getURL() === newPasswordTab.url);
+      if (!newPasswordContents) throw new Error("Missing new-password fixture.");
+      await waitForPresentedFrame(newPasswordContents);
+      for (const [selector, expected] of [
+        ["#plain", false],
+        ["#new-label", true],
+        ["#newPassword", true],
+        ["#new-autocomplete", true],
+        ["#current", false],
+        ["#again", true],
+      ] as const) {
+        const handoff = await runCauseEffect(
+          browser.prepareSecret({
+            namespace: "openbot_browser",
+            tool: "submit_secret",
+            threadId: "secret-thread",
+            ownerAgentId: "secret-agent",
+            turnId: "secret-turn",
+            callId: `new-password-${selector}`,
+            arguments: {
+              tabId: newPasswordTab.id,
+              method: "password",
+              targets: [{ kind: "css", selector }],
+              submission: "on_input",
+            },
+          }),
+        );
+        handoff.cancel();
+        newPasswordFields[selector] = handoff.newPassword;
+        if (handoff.newPassword !== expected)
+          throw new Error(`${selector} was classified wrongly as a new-password field.`);
+      }
+    } finally {
+      await runCauseEffect(browser.close(newPasswordTab.id));
+    }
     await mkdir(".openbot-build", { recursive: true });
     await writeFile(
       ".openbot-build/browser-secret-confirm-password.json",
-      JSON.stringify({ status: "passed", vaultFillable, signup }, null, 2),
+      JSON.stringify({ status: "passed", vaultFillable, signup, newPasswordFields }, null, 2),
     );
     const mirroredTab = await runCauseEffect(
       browser.open("https://authentication.openbot.test/mirrored", "secret-thread", "secret-agent"),

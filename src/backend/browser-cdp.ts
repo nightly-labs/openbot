@@ -121,6 +121,14 @@ const DROP_FRAME_WAIT_MS = 1_500;
 const DROP_FRAME_SCRIPT = "new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))";
 const NEW_PAGE_MS = 1_500;
 const NEW_PAGE_FRAME_SCRIPT = `performance.now() - (performance.getEntriesByType("navigation")[0]?.responseStart ?? 0) < ${NEW_PAGE_MS} && ${DROP_FRAME_SCRIPT}`;
+const NEW_PASSWORD_FIELD = `function() {
+  const autocomplete = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/);
+  if (autocomplete.includes('current-password')) return false;
+  if (autocomplete.includes('new-password')) return true;
+  const labelledBy = (this.getAttribute('aria-labelledby') ?? '').split(/\\s+/).map((id) => (id && this.getRootNode().getElementById?.(id)?.textContent) || '');
+  const named = [this.id, this.name, this.getAttribute('aria-label') ?? '', this.getAttribute('placeholder') ?? '', this.title, ...[...(this.labels ?? [])].map((label) => label.textContent ?? ''), ...labelledBy].join(' ').replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  return /\\b(?:new|confirm|create|repeat|retype|re ?enter|choose)(?: [a-z]+)? ?pass ?word\\b|\\bpass ?word ?(?:again|confirm|confirmation|repeat)\\b/.test(named);
+}`;
 
 const waitForFrame = Effect.fn("Browser.waitForFrame")(function* (
   send: SendCommand,
@@ -443,6 +451,7 @@ export class BrowserCdpEngine {
       clear: (secrets: readonly string[]) => Effect.Effect<boolean, BrowserOperationError>;
       hide: (secret: string, shown: boolean) => void;
       kinds: Array<{ password: boolean; oneTimeCode: boolean }>;
+      newPassword: boolean;
       hiddenPasswordFill: boolean;
       servedByWorker: boolean;
       origin: string;
@@ -525,6 +534,7 @@ export class BrowserCdpEngine {
         }
         const kinds: Array<{ password: boolean; oneTimeCode: boolean }> = [];
         const hiddenPasswords: boolean[] = [];
+        let newPassword = false;
         let servedByWorker = false;
         for (const node of inputs) {
           const kind = yield* this.#callOnNode(
@@ -553,6 +563,15 @@ export class BrowserCdpEngine {
           });
           hiddenPasswords.push(isDynamicRecord(kind) && kind.hiddenPassword === true);
           servedByWorker ||= !isDynamicRecord(kind) || kind.network !== true;
+          newPassword ||=
+            (yield* this.#callOnNode(
+              send,
+              node.backendNodeId,
+              NEW_PASSWORD_FIELD,
+              [],
+              node.sessionId,
+              node.contextId,
+            )) === true;
         }
         const firstInput = inputs[0];
         const companion =
@@ -569,6 +588,16 @@ export class BrowserCdpEngine {
               companion.contextId,
             )
           : undefined;
+        if (companion)
+          newPassword ||=
+            (yield* this.#callOnNode(
+              send,
+              companion.backendNodeId,
+              NEW_PASSWORD_FIELD,
+              [],
+              companion.sessionId,
+              companion.contextId,
+            )) === true;
         if (submission === "enter" && hiddenPasswords.at(-1))
           return yield* browserFailure(
             new Error(
@@ -580,6 +609,7 @@ export class BrowserCdpEngine {
           button,
           fingerprints,
           kinds,
+          newPassword,
           hiddenPasswords,
           companion:
             companion && isString(companionFingerprint)
@@ -794,6 +824,7 @@ export class BrowserCdpEngine {
       clear,
       hide,
       kinds: nodes.kinds,
+      newPassword: nodes.newPassword,
       hiddenPasswordFill: nodes.companion !== undefined,
       servedByWorker: nodes.servedByWorker,
       origin: nodes.origin,
