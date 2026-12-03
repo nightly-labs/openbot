@@ -12,4 +12,6 @@ export const messages = {
     "이 데스크톱에서는 OpenBot이 다른 앱에서 입력하거나 클릭할 수 없어요. 웹사이트 작업은 에이전트에게 OpenBot 브라우저를 사용하라고 요청하세요.",
   "status.computerUse.progressActing": "이 컴퓨터의 앱을 사용하는 중…",
   "status.computerUse.progressDeciding": "앱에서 다음 단계를 결정하는 중…",
+  "status.computerUse.restartedSendMessage":
+    "컴퓨터 제어가 다시 시작됐어요. 계속하려면 에이전트가 멈춘 뒤 메시지를 보내세요.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -13,4 +13,6 @@ export const messages = {
     "Na tym pulpicie OpenBot nie może pisać ani klikać w innych aplikacjach. Przy zadaniach na stronach internetowych poproś agenta, aby użył przeglądarki OpenBot.",
   "status.computerUse.progressActing": "Korzysta z aplikacji na tym komputerze…",
   "status.computerUse.progressDeciding": "Wybiera następny krok w aplikacji…",
+  "status.computerUse.restartedSendMessage":
+    "Sterowanie komputerem uruchomiło się ponownie. Aby kontynuować, wyślij wiadomość, gdy agent skończy.",
 } as const satisfies PartialTranslation<typeof source>;

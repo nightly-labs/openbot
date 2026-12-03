@@ -170,6 +170,7 @@ import {
   type MediaApprovalOffer,
   MODEL_SWITCH_ITEM_TYPES,
   type ModelSwitchReason,
+  NO_ANSWER_NOTICE_ITEM_TYPE,
   type QueueSteerFallback,
   type RespondToCreditsHoldInput,
   type RespondToMediaApprovalInput,
@@ -3038,6 +3039,31 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         (failure) => new AgentLifecycleFailed({ operation: "refresh computer use", cause: failure.cause }),
       ),
     );
+  }
+
+  computerUseThreads(): { agentId: string; threadId: string; turnId: string }[] {
+    return this.#turn.computerUseThreads();
+  }
+
+  noteComputerUseRestarted(threads: readonly { agentId: string; threadId: string }[]): void {
+    for (const { agentId, threadId } of threads) {
+      const message: ConversationMessage = {
+        id: `computer-use-restarted-${randomUUID()}`,
+        author: "system",
+        source: "system",
+        status: "completed",
+        createdAt: new Date().toISOString(),
+        itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+        text: sourceText("status.computerUse.restartedSendMessage"),
+      };
+      try {
+        if (this.#store.ownsThread(threadId))
+          this.#appendSystemMessage(agentId, message, "thread.computer-use-restarted");
+        else this.#appendSideThreadSystemMessage(agentId, threadId, message, "thread.computer-use-restarted");
+      } catch (error) {
+        this.#emitError("computer_use_restart_notice_failed", error, agentId);
+      }
+    }
   }
 
   earliestRunningTurnStartedAt(): number | null {

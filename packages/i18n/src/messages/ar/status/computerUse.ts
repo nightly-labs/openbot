@@ -12,4 +12,5 @@ export const messages = {
     "على سطح المكتب هذا، لا يستطيع OpenBot الكتابة أو النقر في التطبيقات الأخرى. لمهام المواقع، اطلب من الوكيل استخدام متصفح OpenBot.",
   "status.computerUse.progressActing": "جارٍ استخدام تطبيق على هذا الحاسوب…",
   "status.computerUse.progressDeciding": "جارٍ تحديد الخطوة التالية في التطبيق…",
+  "status.computerUse.restartedSendMessage": "أُعيد تشغيل التحكم في الحاسوب. للمتابعة، أرسل رسالة بعد أن يتوقف الوكيل.",
 } as const satisfies PartialTranslation<typeof source>;

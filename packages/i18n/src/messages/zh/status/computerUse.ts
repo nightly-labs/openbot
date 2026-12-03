@@ -12,4 +12,5 @@ export const messages = {
     "在此桌面上，OpenBot 无法在其他应用中输入或点击。对于网站上的任务，请让智能体使用 OpenBot 浏览器。",
   "status.computerUse.progressActing": "正在操作这台电脑上的应用…",
   "status.computerUse.progressDeciding": "正在决定应用中的下一步…",
+  "status.computerUse.restartedSendMessage": "Computer Use 已重新启动。要继续，请在智能体停止后发送一条消息。",
 } as const satisfies PartialTranslation<typeof source>;

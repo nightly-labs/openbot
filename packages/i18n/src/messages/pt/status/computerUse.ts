@@ -12,4 +12,6 @@ export const messages = {
     "Nesta área de trabalho, o OpenBot não pode digitar nem clicar em outros apps. Para tarefas em sites, peça ao agente para usar o navegador do OpenBot.",
   "status.computerUse.progressActing": "Usando um aplicativo neste computador…",
   "status.computerUse.progressDeciding": "Decidindo a próxima etapa no aplicativo…",
+  "status.computerUse.restartedSendMessage":
+    "O Uso do computador foi reiniciado. Para continuar, envie uma mensagem quando o agente parar.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -11,4 +11,6 @@ export const messages = defineMessages("status.computerUse", {
     "On this desktop, OpenBot cannot type or click in other apps. For tasks on websites, ask the agent to use the OpenBot browser.",
   "status.computerUse.progressActing": "Using an app on this computer…",
   "status.computerUse.progressDeciding": "Deciding the next step in the app…",
+  "status.computerUse.restartedSendMessage":
+    "Computer Use restarted. To continue, send a message after the agent stops.",
 });

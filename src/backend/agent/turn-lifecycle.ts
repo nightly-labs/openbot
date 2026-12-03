@@ -133,6 +133,7 @@ import {
 import { fileChangePaths, shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
   isCodexLiveSearchFallback,
+  isComputerUseItem,
   isNonActionableCodexWarning,
   isToolItem,
   openBotTool,
@@ -425,6 +426,7 @@ interface RunningTurn {
   narrationOpenTools: ReadonlySet<string>;
   openTools: Set<string>;
   failureReports: Set<string>;
+  usedComputerUse: boolean;
   lastEventAt: number;
   unprompted: boolean;
   reports: Map<string, string>;
@@ -628,6 +630,14 @@ export class TurnLifecycle {
 
   startedTask(turnId: string): void {
     if (this.#runningTurns.has(turnId)) this.#taskStartTurns.add(turnId);
+  }
+
+  computerUseThreads(): { agentId: string; threadId: string; turnId: string }[] {
+    return [...this.#runningTurns].flatMap(([turnId, turn]) =>
+      turn.usedComputerUse
+        ? [{ agentId: turn.agentId, threadId: this.#conversation.publicThreadId(turn.agentId, turn.threadId), turnId }]
+        : [],
+    );
   }
 
   earliestRunningTurnStartedAt(): number | null {
@@ -1667,6 +1677,7 @@ export class TurnLifecycle {
           narrationOpenTools: new Set(),
           openTools: new Set(),
           failureReports: new Set(),
+          usedComputerUse: false,
           lastEventAt: Date.now(),
           unprompted,
           reports: new Map(),
@@ -3913,6 +3924,7 @@ export class TurnLifecycle {
     if (yield* this.#images.handleItem(agentId, threadId, turnId, item, completed)) return;
     const toolProgress = toolProgressText(item, completed);
     const running = this.#runningTurns.get(turnId);
+    if (running && isComputerUseItem(item)) running.usedComputerUse = true;
     const openTools = running?.openTools;
     let lastToolClosed = false;
     if (openTools && isToolItem(item) && isString(item.id)) {
