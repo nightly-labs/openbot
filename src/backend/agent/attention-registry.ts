@@ -1950,7 +1950,14 @@ export class AttentionRegistry {
         "request_near_payment does not work for a request from a Slack, Discord or Telegram chat. Ask the user to start the payment in the OpenBot chat.",
       );
     const requestId = String(request.id);
-    const match = JSON.stringify([call.args.domain, call.args.recipient, call.args.asset, call.args.amount]);
+    const attemptKey = JSON.stringify([agentId, params.turnId, requestId]);
+    const match = JSON.stringify([
+      agentId,
+      call.args.domain,
+      call.args.recipient,
+      call.args.asset.toUpperCase(),
+      call.args.amount.includes(".") ? call.args.amount.replace(/0+$/u, "").replace(/\.$/u, "") : call.args.amount,
+    ]);
     const earlier = this.#unseenNearPayment(match);
     if (earlier) {
       const values = { amount: call.args.amount, symbol: call.args.asset, recipient: call.args.recipient };
@@ -1984,7 +1991,7 @@ export class AttentionRegistry {
       interrupted: false,
       lost: () => attempt.interrupted || request.signal?.aborted === true || !client.running,
     };
-    this.#nearAttempts.set(requestId, attempt);
+    this.#nearAttempts.set(attemptKey, attempt);
     if (plan.success.kind === "ask") {
       const decision = yield* this.awaitToolApproval(
         client,
@@ -2009,16 +2016,16 @@ export class AttentionRegistry {
         },
         { ownerOnly: true },
       ).pipe(
-        Effect.onInterrupt(() =>
+        Effect.onError(() =>
           Effect.sync(() => {
             wallet.drop(requestId);
-            this.#nearAttempts.delete(requestId);
+            this.#nearAttempts.delete(attemptKey);
           }),
         ),
       );
       if (decision !== "accept") {
         wallet.drop(requestId);
-        this.#nearAttempts.delete(requestId);
+        this.#nearAttempts.delete(attemptKey);
         record("rejected", null, null);
         return browserTakeoverError("The owner declined this NEAR payment. Do not ask again; tell the user.");
       }
@@ -2028,18 +2035,19 @@ export class AttentionRegistry {
       Effect.onInterrupt(() =>
         Effect.sync(() => {
           attempt.interrupted = true;
-          record("uncertain", null, sourceText("error.connector.nearUncertain"));
+          if (!attempt.settled) record("uncertain", null, sourceText("error.connector.nearUncertain"));
         }),
       ),
     );
     if (Result.isFailure(paid)) {
-      this.#nearAttempts.delete(requestId);
+      this.#nearAttempts.delete(attemptKey);
       record("failed", null, paid.failure.message);
       return browserTakeoverError(`NEAR payment failed: ${paid.failure.message}`);
     }
     const result = paid.success;
     record(NEAR_PAYMENT_RESULT_STATE[result.status], result.transactionHash, result.detail);
-    this.#finishNearAttempt(requestId, result);
+    this.#settleNearAttempt(attemptKey, result);
+    if (result.status === "paid" && !attempt.lost()) this.#nearAttempts.delete(attemptKey);
     const next =
       result.status === "paid"
         ? result.transactionHash
@@ -3070,18 +3078,18 @@ export class AttentionRegistry {
 
   #unseenNearPayment(match: string): NearPaymentAttempt["state"] | null {
     const now = Date.now();
-    for (const [requestId, attempt] of this.#nearAttempts) {
-      if (attempt.at + NEAR_REPEAT_WINDOW_MS < now) this.#nearAttempts.delete(requestId);
+    for (const [key, attempt] of this.#nearAttempts) {
+      if (attempt.at + NEAR_REPEAT_WINDOW_MS < now) this.#nearAttempts.delete(key);
       else if (attempt.match === match && (attempt.settled || attempt.lost())) return attempt.state;
     }
     return null;
   }
 
-  #finishNearAttempt(requestId: string, result: NearPaymentResult): void {
-    const attempt = this.#nearAttempts.get(requestId);
+  #settleNearAttempt(key: string, result: NearPaymentResult): void {
+    const attempt = this.#nearAttempts.get(key);
     if (!attempt) return;
-    if (result.status === "failed" || result.status === "declined" || (result.status === "paid" && !attempt.lost())) {
-      this.#nearAttempts.delete(requestId);
+    if (result.status === "failed" || result.status === "declined") {
+      this.#nearAttempts.delete(key);
       return;
     }
     attempt.settled = true;
@@ -3090,7 +3098,7 @@ export class AttentionRegistry {
   }
 
   #settleNearPayment({ agentId, threadId, turnId, requestId, result }: NearPaymentSettlement): void {
-    this.#finishNearAttempt(requestId, result);
+    this.#settleNearAttempt(JSON.stringify([agentId, turnId, requestId]), result);
     let payment: ConversationNearPayment | undefined;
     try {
       payment = this.#conversation
