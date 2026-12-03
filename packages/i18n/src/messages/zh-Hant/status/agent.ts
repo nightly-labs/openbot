@@ -63,6 +63,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "將 {agents} 移到共享瀏覽器設定檔。它們會使用其中的登入資訊和 Cookie。它們開啟的分頁會關閉。",
   "status.agent.browserProfileOwn": "為 {agents} 各自提供專用的瀏覽器設定檔。它們開啟的分頁會關閉。",
+  "status.agent.addFolders": "允許 {agent} 更改 {folders} 中的檔案。",
+  "status.agent.newAgentFolders": "建立代理 {agent}，並允許它更改 {folders} 中的檔案。",
   "status.agent.feedbackSending": "正在將你的回饋傳送給 OpenBot 團隊…",
   "status.agent.workflowDelete": "刪除工作流 {title} 及其執行記錄和版本。其未完成的步驟會停止。",
   "status.agent.deleteAgents": "刪除 {agents} 及其聊天和檔案。此操作無法撤銷。",

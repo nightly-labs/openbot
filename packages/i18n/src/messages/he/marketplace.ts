@@ -648,6 +648,34 @@ export const messages = {
   "marketplace.skills.dialog.full": "הגעת למגבלת המיומנויות",
   "marketplace.skills.dialog.unread": "המיומנויות לא נקראו",
   "marketplace.skills.local.gone": "לאף סוכן אין עכשיו את המיומנות הזו.",
+  "marketplace.skills.library.deleteTitle": "מחיקה מהספרייה",
+  "marketplace.skills.library.deleteDescription":
+    "מוחק את המיומנות הזו מספריית המיומנויות. סוכנים שיש להם אותה יאבדו אותה גם כן.",
+  "marketplace.skills.library.confirmTitle": "למחוק את ״{name}״?",
+  "marketplace.skills.library.confirmDescription": "פעולה זו מוחקת את המיומנות מספריית המיומנויות. אי אפשר לבטל אותה.",
+  "marketplace.skills.library.confirm": "מחיקת מיומנות",
+  "marketplace.skills.library.removedFrom": {
+    one: "תוסר מסוכן {count}",
+    two: "תוסר מ־{count} סוכנים",
+    other: "תוסר מ־{count} סוכנים",
+  },
+  "marketplace.skills.library.unused": "לא אצל אף סוכן",
+  "marketplace.skills.library.selectAll": "בחירת הכול",
+  "marketplace.skills.library.deleteCount": { one: "מחיקת {count}", two: "מחיקת {count}", other: "מחיקת {count}" },
+  "marketplace.skills.library.select": "בחירת {name}",
+  "marketplace.skills.library.toDelete": "מיומנויות למחיקה",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "למחוק מיומנות {count}?",
+    two: "למחוק {count} מיומנויות?",
+    other: "למחוק {count} מיומנויות?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "לאף סוכן אין את המיומנויות האלה. פעולה זו מוחקת אותן מספריית המיומנויות. אי אפשר לבטל אותה.",
+  "marketplace.skills.library.confirmMany": {
+    one: "מחיקת מיומנות {count}",
+    two: "מחיקת {count} מיומנויות",
+    other: "מחיקת {count} מיומנויות",
+  },
 
   "marketplace.notice.agentAdded": "{name} נוסף.",
   "marketplace.notice.agentUpdated": "{name} עודכן.",
