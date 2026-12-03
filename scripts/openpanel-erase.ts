@@ -39,13 +39,16 @@ const POLL_MS = 10_000;
 const VERIFY_RETRY_MS = 15_000;
 const VERIFY_ATTEMPTS = 40;
 const MUTATION_LOOKUP_MS = 120_000;
+const MUTATION_FAIL_GRACE_MS = 600_000;
+const MAX_QUERY_BYTES = 16 * 1024 * 1024;
+const MARKER_PREFIX = "openpanel-erase-";
 const REDIS_KEY_PREFIXES = [`profile-cache:${PROJECT_ID}:`, `session:profile:${PROJECT_ID}:`];
 
 const EMAIL_LINE = /^[^\s@'"\\]+@[^\s@'"\\]+\.[^\s@'"\\]+$/u;
 const EMAIL_TEXT = /[^\s@"'<>,;]+@[^\s@"'<>,;]+\.[a-z]{2,}/giu;
 const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu;
 const REDIS_SAFE_ID = /^[A-Za-z0-9._:-]+$/u;
-const STRING_TYPE = /^(LowCardinality\()?String\)?$/u;
+const STRING_TYPE = /^(LowCardinality\()?(Nullable\()?String\)?\)?$/u;
 
 const ClickHouseNumber = Schema.Union([Schema.Number, Schema.NumberFromString]);
 const IdRow = Schema.Struct({ id: Schema.String });
@@ -60,12 +63,10 @@ const MutationRow = Schema.Struct({
   latest_fail_reason: Schema.String,
 });
 
-const decodeD1 = Schema.decodeUnknownSync(
-  Schema.Struct({
-    success: Schema.Boolean,
-    result: Schema.Array(Schema.Struct({ results: Schema.Array(Schema.Struct({ id: Schema.String })) })),
-  }),
-);
+const D1Response = Schema.Struct({
+  success: Schema.Boolean,
+  result: Schema.Array(Schema.Struct({ results: Schema.Array(Schema.Struct({ id: Schema.String })) })),
+});
 
 type Action = "delete-profiles" | "anonymize" | "delete";
 
@@ -129,7 +130,7 @@ function runRemote(command: string, input: string, subjects?: Subjects): Promise
   });
 }
 
-const CLICKHOUSE_COMMAND = `docker exec -i ${API_CONTAINER} sh -c 'curl -sS --fail-with-body "\${CLICKHOUSE_URL%/openpanel}/?database=${DATABASE}&use_query_cache=0" --data-binary @-'`;
+const CLICKHOUSE_COMMAND = `docker exec -i ${API_CONTAINER} sh -c 'curl -sS --fail-with-body "\${CLICKHOUSE_URL%/openpanel}/?database=${DATABASE}&use_query_cache=0&max_query_size=${MAX_QUERY_BYTES}" --data-binary @-'`;
 
 async function clickHouseRows<Row>(
   row: Schema.Decoder<Row>,
@@ -169,6 +170,14 @@ async function d1DatabaseId(): Promise<string> {
   return match[1];
 }
 
+function decodeD1Body(value: unknown): typeof D1Response.Type {
+  try {
+    return Schema.decodeUnknownSync(D1Response)(value);
+  } catch {
+    throw new Error("D1 did not return the expected JSON.");
+  }
+}
+
 async function d1AccountIds(emails: readonly string[]): Promise<string[]> {
   const token = process.env.CLOUDFLARE_API_TOKEN;
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -187,13 +196,13 @@ async function d1AccountIds(emails: readonly string[]): Promise<string[]> {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          sql: `SELECT id FROM users WHERE lower(email) IN (${chunk.map(() => "?").join(", ")})`,
+          sql: `SELECT id FROM users WHERE email IN (${chunk.map(() => "?").join(", ")})`,
           params: chunk,
         }),
       },
     );
     if (!response.ok) throw new Error(`D1 returned HTTP ${response.status}.`);
-    const body = decodeD1(await response.json());
+    const body = decodeD1Body(await response.json().catch(() => null));
     if (!body.success) throw new Error("D1 did not run the query.");
     for (const statement of body.result) ids.push(...statement.results.map((row) => row.id));
   }
@@ -248,9 +257,10 @@ async function planTables(
       plans.push({ table, label, action: "delete-profiles", where: `${project}(${byId}lower(email) IN ${emails})` });
       continue;
     }
+    if (types.has("email")) skipped.push(`${label} (email ${types.get("email")})`);
     if (!types.has("profile_id")) continue;
     if (!isString("profile_id")) {
-      skipped.push(label);
+      skipped.push(`${label} (profile_id ${types.get("profile_id")})`);
       continue;
     }
     if (subjects.ids.length === 0) continue;
@@ -322,6 +332,18 @@ function mutationSql(plan: TablePlan, marker: string): string {
     : `ALTER TABLE ${table} DELETE WHERE ${where}`;
 }
 
+function mutations(
+  marker: string,
+  subjects: Subjects,
+  pendingOnly = false,
+): Promise<readonly (typeof MutationRow.Type)[]> {
+  return clickHouseRows(
+    MutationRow,
+    `SELECT table, is_done, parts_to_do, latest_fail_reason FROM system.mutations WHERE database = ${literal(DATABASE)} AND position(command, ${literal(marker)}) > 0${pendingOnly ? " AND is_done = 0" : ""}`,
+    subjects,
+  );
+}
+
 async function waitForMutations(
   marker: string,
   expected: number,
@@ -331,16 +353,19 @@ async function waitForMutations(
   const started = Date.now();
   const deadline = started + timeoutMs;
   let lastReport = 0;
+  const failingSince = new Map<string, number>();
   for (;;) {
-    const rows = await clickHouseRows(
-      MutationRow,
-      `SELECT table, is_done, parts_to_do, latest_fail_reason FROM system.mutations WHERE database = ${literal(DATABASE)} AND position(command, ${literal(marker)}) > 0`,
-      subjects,
+    const rows = await mutations(marker, subjects);
+    for (const row of rows) {
+      if (row.is_done === 1 || row.latest_fail_reason === "") failingSince.delete(row.table);
+      else if (!failingSince.has(row.table)) failingSince.set(row.table, Date.now());
+    }
+    const failed = rows.find(
+      (row) => Date.now() - (failingSince.get(row.table) ?? Number.POSITIVE_INFINITY) > MUTATION_FAIL_GRACE_MS,
     );
-    const failed = rows.find((row) => row.latest_fail_reason !== "");
     if (failed) {
       throw new Error(
-        `A mutation of ${failed.table} failed: ${redact(failed.latest_fail_reason, subjects).slice(0, 400)}`,
+        `A mutation of ${failed.table} has failed for ${MUTATION_FAIL_GRACE_MS / 60_000} minutes: ${redact(failed.latest_fail_reason, subjects).slice(0, 400)}`,
       );
     }
     const done = rows.filter((row) => row.is_done === 1).length;
@@ -357,7 +382,7 @@ async function waitForMutations(
     }
     if (Date.now() > deadline) {
       throw new Error(
-        `The mutations did not finish in time. They continue on the server; run this command again later to check.`,
+        "The mutations did not finish in time. They continue on the server. Run this command again without --apply later to check.",
       );
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
@@ -413,10 +438,19 @@ async function main(): Promise<void> {
   printPlan(plans, before);
   process.stdout.write(`\nRedis profile cache keys: ${cached}\n`);
   if (skipped.length > 0) {
-    process.stdout.write(`Not changed (profile_id is a hashed aggregate, not an ID): ${skipped.join(", ")}\n`);
+    process.stdout.write(`Not changed (no text ID or email to match): ${skipped.join(", ")}\n`);
+  }
+  const pending = await mutations(MARKER_PREFIX, subjects, true);
+  if (pending.length > 0) {
+    process.stdout.write(
+      `\n${pending.length} mutations of an earlier erase still run. The counts go down when they finish.\n`,
+    );
   }
 
   const targets = plans.filter((plan) => (before.get(plan.table) ?? 0) > 0);
+  if (values.apply && pending.length > 0) {
+    throw new Error("Wait for the earlier mutations to finish, then run this command again.");
+  }
   if (!values.apply) {
     process.stdout.write(
       targets.length + cached > 0
@@ -430,18 +464,24 @@ async function main(): Promise<void> {
     return;
   }
 
-  const marker = `openpanel-erase-${randomUUID()}`;
-  for (const plan of targets) await clickHouseCommand(mutationSql(plan, marker), subjects);
-  process.stdout.write(`\nStarted ${targets.length} mutations. Waiting for them to finish.\n`);
-  await waitForMutations(marker, targets.length, timeoutMinutes * 60_000, subjects);
-  const deleted = await redis("DEL", keys, subjects);
+  const marker = `${MARKER_PREFIX}${randomUUID()}`;
+  let deleted = 0;
+  try {
+    for (const plan of targets) await clickHouseCommand(mutationSql(plan, marker), subjects);
+    process.stdout.write(`\nStarted ${targets.length} mutations. Waiting for them to finish.\n`);
+    await waitForMutations(marker, targets.length, timeoutMinutes * 60_000, subjects);
+  } finally {
+    deleted = await redis("DEL", keys, subjects);
+  }
   const after = await verify(plans, subjects);
   process.stdout.write("\n");
   printPlan(plans, before, after);
   process.stdout.write(`\nRedis profile cache keys deleted: ${deleted}\n`);
   const left = [...after.values()].reduce((sum, n) => sum + n, 0);
   if (left > 0) {
-    process.stdout.write(`\n${left} rows still match. Run the command again in a few minutes to check.\n`);
+    process.stdout.write(
+      `\n${left} rows still match. Run the command again without --apply in a few minutes to check.\n`,
+    );
     process.exitCode = 1;
     return;
   }

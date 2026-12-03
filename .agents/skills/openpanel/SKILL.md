@@ -109,8 +109,10 @@ rm -rf "$D"
 - The output has counts only. Keep the email file in a temporary directory and delete it after.
 - `--delete-events` deletes the events and sessions instead. `--no-d1` uses the emails only.
 - ClickHouse mutations are asynchronous. The script waits up to 180 minutes (`--timeout-minutes`).
-  When it stops before the end, the mutations continue: run the same command again to check.
-- Exit code 1 after `--apply` means rows still match. Run it again after a few minutes.
+  When it stops before the end, the mutations continue: run it again without `--apply` to check.
+  `--apply` refuses to start while mutations of an earlier erase still run.
+- Exit code 1 after `--apply` means rows still match. Run it again without `--apply` after a few
+  minutes.
 - It cleans up past data only. It does not stop new events from the person's apps.
 
 ## Release regression report
