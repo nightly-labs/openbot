@@ -68,6 +68,17 @@ Macs.
   lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
   their shards. The step summary gives the counts. When the step fails, the lanes stay on
   `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
+- **Pre-boot (`PREBOOT=1`).** A host with this config value runs `preboot-slot.sh` for each slot (`slot.sh`
+  starts it). It keeps two VMs, in two lanes (ports `ocitap<n>` and `ocitap<n + 128>`, addresses
+  `.<10 + n>` and `.<138 + n>`). While one VM runs a job, the other boots, starts its network, writes
+  `READY` to the virtio-serial port `org.openbot.jit` and waits. When the job ends, the slot asks GitHub
+  for a JIT configuration and writes it to that port, so the next runner starts about 1 s after the
+  last job. The waiting VM has no runner, so a slot never takes two jobs. A VM that does not get
+  ready in 300 s, or that runs no job, counts as a failure with the usual backoff. The guest uses
+  the port only when it exists, so an image works with and without `PREBOOT`. Each slot keeps one
+  more VM (about 0.7 GB while it waits): use it only where `SLICE_MEMORY_MAX` has that room. On
+  `openbot-ci-4` (nested VMs, 11 s boot) the next job started about 4 s after the last one ended,
+  against about 17 s without it.
 - **Few short jobs.** Each job costs about 35 s of runner time before its first step: the VM
   turnaround (18 s) and the job setup (17 s). Jobs of less than 2 minutes are steps of a longer job
   of the same lane: Local scripts CLI E2E is in Team API routes E2E, and Share extension page E2E and
