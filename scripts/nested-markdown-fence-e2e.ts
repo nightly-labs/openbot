@@ -26,6 +26,18 @@ const THEN_CODE_BODY = [
   FENCE,
 ].join("\n");
 
+const THEN_COMMAND_README = ["# Setup", `${FENCE}bash`, "npm i", FENCE, "Then run it."].join("\n");
+const THEN_COMMAND_BODY = [
+  `${FENCE}markdown`,
+  THEN_COMMAND_README,
+  FENCE,
+  "",
+  "Run:",
+  `${FENCE}bash`,
+  "npm start",
+  FENCE,
+].join("\n");
+
 interface StoryResult {
   codeBlocks: number;
   copied: string[];
@@ -42,6 +54,7 @@ interface Report {
   desktopThenCode?: StoryResult;
   mobileNested?: MobileResult;
   mobileThenCode?: MobileResult;
+  mobileThenCommand?: MobileResult;
   error?: string;
   passed: boolean;
 }
@@ -65,12 +78,13 @@ declare global {
 let copyWaiter: ((text: string) => void) | undefined;
 
 async function copyFrom(button: Locator): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const copied = new Promise<string>((resolveCopy, rejectCopy) => {
     copyWaiter = resolveCopy;
-    setTimeout(() => rejectCopy(new Error("Copy code did not write to the clipboard.")), 30_000);
+    timer = setTimeout(() => rejectCopy(new Error("Copy code did not write to the clipboard.")), 30_000);
   });
   await button.click();
-  return copied;
+  return copied.finally(() => clearTimeout(timer));
 }
 
 async function readStory(page: Page, id: string): Promise<StoryResult> {
@@ -110,6 +124,13 @@ try {
     report.mobileThenCode.codeTexts,
     [`${FENCE}bash`, "run();"],
     "Mobile: two separate blocks must stay separate.",
+  );
+
+  report.mobileThenCommand = readMobile(THEN_COMMAND_BODY);
+  assert.deepEqual(
+    report.mobileThenCommand.codeTexts,
+    [THEN_COMMAND_README, "npm start"],
+    "Mobile: a README block followed by a command block must stay two whole blocks.",
   );
 
   const context = await browser.newContext({ viewport: { width: 900, height: 700 } });
