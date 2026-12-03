@@ -2652,11 +2652,11 @@ export class OpenBotToolRouter {
       const installed = this.#marketplaceAppServer(args.app);
       if (installed && this.#mcpServers) {
         if (!inAgentTask)
-          return yield* marketplaceAppStatus(this.#mcpServers, installed, (config) =>
+          return yield* marketplaceAppStatus(this.#mcpServers, installed, senderAgentId, (config) =>
             toolStep(() => this.#postMcpSignInCard(senderAgentId, executionThreadId, params.turnId, config)),
           );
         let needsSignIn = false;
-        const status = yield* marketplaceAppStatus(this.#mcpServers, installed, () =>
+        const status = yield* marketplaceAppStatus(this.#mcpServers, installed, senderAgentId, () =>
           Effect.sync(() => {
             needsSignIn = true;
           }),
