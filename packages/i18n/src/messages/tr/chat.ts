@@ -266,6 +266,7 @@ export const messages = {
   "chat.code.blockLabel": "{language} kod bloğu",
   "chat.code.copied": "Kod kopyalandı",
   "chat.code.copy": "Kodu kopyala",
+  "chat.code.wrapLines": "Uzun satırları kaydır",
   "chat.visual.loadFailed": "{title} yüklenemiyor",
   "chat.visual.fullScreen": "Tam ekran",
   "chat.visual.openInSidePanel": "Yan panelde aç",
