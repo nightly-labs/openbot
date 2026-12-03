@@ -337,7 +337,11 @@ export class TeamWebRtcHostGateway {
     const moves =
       preferred === null
         ? (this.#options.measuredSignalHome?.(this.#signalHome) ?? Effect.succeed(null)).pipe(
-            Effect.map((measured) => measured !== null && measured !== this.#signalHome && !this.hasActiveTransfers()),
+            Effect.flatMap((measured) =>
+              measured === null || measured === this.#signalHome || this.hasActiveTransfers()
+                ? Effect.succeed(false)
+                : (this.#options.signalHomeAnswers?.(measured) ?? Effect.succeed(true)),
+            ),
           )
         : (this.#options.signalHomeAnswers?.(preferred) ?? Effect.succeed(true));
     const fiber = this.#runtime.runFork(

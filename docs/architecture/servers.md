@@ -1343,8 +1343,8 @@ Each host ticket that asks for a home sends it as `preferredSignalHome`, and the
 at its 15-minute check. The measured home is the fastest one, over UDP when any home answers UDP,
 else over TCP. The host keeps its current home unless the other one is at least 30 ms and one third
 faster, and changes a saved measured home only when two measurements in a row agree. The file keeps
-it as `measured`. When the measured home is not the current home and no file transfer runs, the host
-asks for a new ticket. Safe mode sends both saved values. The account service gives
+it as `measured`. When the measured home is not the current home, no file transfer runs, and the
+measured home answers `/health/ready` from the host's network, the host asks for a new ticket. Safe mode sends both saved values. The account service gives
 the chosen home when it answers, and the automatic home when it fails or does not answer. A change
 asks for a new ticket one second after the answer, so the answer reaches a remote admin first; when
 the URL changes, the host moves to the new Signal and its members connect again. While the host is on another home than the chosen one, it checks every 15 minutes that the
