@@ -160,7 +160,7 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
     prepared = { command: join(binDirectory, name), args: [...(target.args ?? [])], env: { ...target.env } };
   }
   const executable = yield* runtimeIO(() => realpath(prepared.command));
-  const within = relative(payload, executable);
+  const within = relative(yield* runtimeIO(() => realpath(payload)), executable);
   if (within.startsWith("..") || isAbsolute(within) || !(yield* runtimeIO(() => stat(executable))).isFile())
     return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
   yield* runtimeSync(() => {
