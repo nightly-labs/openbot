@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -9,10 +9,12 @@ import { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
+  AGENT_DATABASE_LIMITS,
   AGENT_DATABASE_METADATA_TABLE,
   AGENT_DATABASE_SCHEMA_VERSION,
   type AgentDatabaseHostMessage,
   type AgentDatabaseHostProcess,
+  type AgentDatabaseRequest,
   type AgentDatabaseValue,
 } from "./agent-database-protocol";
 import { AgentDatabaseSupervisor } from "./agent-database-supervisor";
@@ -92,11 +94,12 @@ function journalMode(path: string): string {
   }
 }
 
-function integrityCheck(path: string): Promise<AgentDatabaseValue[][] | string> {
+function askHost(request: AgentDatabaseRequest): Promise<AgentDatabaseValue[][] | string> {
   const host = stdioHost();
   return new Promise((done) => {
+    host.onExit((code) => done(`exited with code ${code}`));
     host.onMessage((message) => {
-      if ("kind" in message) host.send({ kind: "integrity-check", id: 1, databasePath: path });
+      if ("kind" in message) host.send(request);
       else {
         host.kill();
         done(message.ok ? message.result.rows : message.failure.message);
@@ -177,7 +180,29 @@ describe("agent database schema version", () => {
     checkpoint.prepare("SELECT count(*) FROM notes").get();
     checkpoint.close();
     expect(existsSync(`${path}-wal`)).toBe(false);
-    expect(await integrityCheck(path)).toEqual([["ok"]]);
+    expect(existsSync(`${path}-shm`)).toBe(false);
+
+    const folder = join(sharedRoot, "Data");
+    await chmod(folder, 0o500);
+    try {
+      const read = await askHost({
+        kind: "statement",
+        id: 1,
+        databasePath: path,
+        mode: "read",
+        provision: false,
+        protectedTables: [],
+        sql: "SELECT body FROM notes ORDER BY id",
+        parameters: [],
+        limits: AGENT_DATABASE_LIMITS,
+      });
+      expect(read).toEqual([["first"], ["second"], ["third"]]);
+      expect((await stat(folder)).mode & 0o700).toBe(0o700);
+    } finally {
+      await chmod(folder, 0o700);
+    }
+
+    expect(await askHost({ kind: "integrity-check", id: 1, databasePath: path })).toEqual([["ok"]]);
     expect(inspect(path)).toEqual({ userVersion: AGENT_DATABASE_SCHEMA_VERSION, notes: ["first", "second", "third"] });
   });
 
