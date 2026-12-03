@@ -816,8 +816,18 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 
   #modelsNotListed(config: CustomAgentConfig, error: ProviderClientOperationError): ModelEntry[] {
-    this.emit("diagnostic", this.#redact(`Custom agent ${config.id} did not list its models: ${String(error.cause)}`));
+    const reason = this.#modelsFailureReason(error.cause);
+    this.emit(
+      "diagnostic",
+      this.#redact(sourceText("error.provider.customAgentModelsNotListed", { agent: config.name, reason })),
+      { duringStop: false, shown: true },
+    );
     return this.#lastModels.get(config.id) ?? [];
+  }
+
+  #modelsFailureReason(cause: unknown): string {
+    if (cause instanceof AgentProcessExitError) return cause.withDetail((text) => this.#redact(text)).message;
+    return cause instanceof Error ? cause.message : String(cause);
   }
 }
 

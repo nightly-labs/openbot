@@ -26,6 +26,7 @@ export function fixedContextCompaction(provider: AgentProvider): AgentClient["co
 export interface DiagnosticOrigin {
   readonly duringStop: boolean;
   readonly stderr?: boolean;
+  readonly shown?: boolean;
 }
 
 export interface AgentClient {
