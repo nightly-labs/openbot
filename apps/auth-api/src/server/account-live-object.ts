@@ -250,8 +250,13 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return this.#sessionTruth().touch(sessionId, usedAt);
   }
 
-  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult {
-    return this.#sessionTruth().check(input);
+  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult & { readonly cold: boolean } {
+    const cold = this.#truth === null;
+    return { ...this.#sessionTruth().check(input), cold };
+  }
+
+  sessionTruthPing(): boolean {
+    return true;
   }
 
   #sessionTruth(): SessionTruthStore {

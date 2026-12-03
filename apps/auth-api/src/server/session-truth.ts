@@ -1,4 +1,4 @@
-import { type Duration, Effect, Schema } from "effect";
+import { type Duration, Effect, Result, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { primaryD1 } from "./observed-d1";
 import {
@@ -193,6 +193,13 @@ function failureCounts(kind: string, reasons: readonly SessionTruthFailure[]): M
     counts.set(`${kind}.${reason}`, (counts.get(`${kind}.${reason}`) ?? 0) + 1);
   }
   return counts;
+}
+
+const LATENCY_BUCKETS = [100, 250, 500, 1_000, 2_000] as const;
+
+function latencyBucket(ms: number): string {
+  const limit = LATENCY_BUCKETS.find((bucket) => ms < bucket);
+  return limit === undefined ? "ge2000" : `lt${limit}`;
 }
 
 function truthObject(namespace: DurableObjectNamespace<AccountLive>, userId: string) {
@@ -391,14 +398,27 @@ const compareWith = Effect.fn("SessionTruth.compare")(function* (
   check: SessionTruthCheck,
   now: number,
 ) {
-  const settling = yield* settlingIds(bindings.DB, userId, now);
+  const database = bindings.DB;
+  const queued = Date.now();
+  if (queued - now > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.wait.slow");
+  const settling = yield* settlingIds(database, userId, now);
   const started = Date.now();
+  if (started - queued > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.settle.slow");
+  const stub = truthObject(namespace, userId);
   const result = yield* objectCall(
-    async (): Promise<SessionTruthCheckResult> =>
-      await truthObject(namespace, userId).sessionTruthCheck({ check, now, settling }),
+    async () => await stub.sessionTruthCheck({ check, now, settling }),
     SESSION_TRUTH_CRON_CALL_LIMIT,
   );
-  if (Date.now() - started > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(bindings.DB, now, "compare.slow");
+  const took = Date.now() - started;
+  yield* countLater(database, now, `compare.ms.${latencyBucket(took)}`);
+  if (took > SESSION_TRUTH_SLOW_CALL_MS) {
+    yield* countLater(database, now, "compare.slow");
+    yield* countLater(database, now, result.cold ? "compare.slow.cold" : "compare.slow.warm");
+    const pinged = Date.now();
+    const ping = yield* Effect.result(objectCall(async () => await stub.sessionTruthPing()));
+    const pingBucket = Result.isSuccess(ping) ? latencyBucket(Date.now() - pinged) : "failed";
+    yield* countLater(database, now, `compare.slow.ping.${pingBucket}`);
+  }
   yield* recordCheck(bindings, userId, check.kind, result, now);
 });
 
