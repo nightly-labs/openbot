@@ -93,9 +93,9 @@ const measureSignalLatency = Effect.fn("HostSignalHome.measureLatency")(function
 
 const probeFailure = (cause: unknown) => Effect.fail(new HostSignalHomeError({ cause }));
 
-const stunRoundTrip = (address: string, family: number) =>
+const stunRoundTrip = (address: string) =>
   Effect.acquireUseRelease(
-    Effect.sync(() => createSocket(family === 6 ? "udp6" : "udp4")),
+    Effect.sync(() => createSocket("udp4")),
     (socket) =>
       Effect.callback<number, HostSignalHomeError>((resume) => {
         const transaction = randomBytes(12);
@@ -158,7 +158,7 @@ const measureRelayLatency = Effect.fn("HostSignalHome.measureRelayLatency")(func
     try: () => lookup(new URL(signalUrl).hostname, { family: 4 }),
     catch: (cause) => new HostSignalHomeError({ cause }),
   });
-  const udp = yield* medianRoundTrip(() => stunRoundTrip(resolved.address, resolved.family));
+  const udp = yield* medianRoundTrip(() => stunRoundTrip(resolved.address));
   if (udp !== null) return { transport: "udp", latencyMs: udp } satisfies RelayLatency;
   const tcp = yield* medianRoundTrip(() => tcpRoundTrip(resolved.address));
   return tcp === null ? null : ({ transport: "tcp", latencyMs: tcp } satisfies RelayLatency);
