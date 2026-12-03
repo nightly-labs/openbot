@@ -3322,6 +3322,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         },
       });
     }
+    if (status === "failed" || processEnds) this.#turnContext.resend(runtime.id);
     this.#emitSubagents(runtime, endSubagentTurn(runtime.subagents, turn.id, new Date().toISOString()));
     this.emit("notification", {
       method: "turn/completed",
