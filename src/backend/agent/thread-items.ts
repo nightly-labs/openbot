@@ -565,7 +565,7 @@ function resultParts(value: unknown, depth = 0): string[] {
 }
 
 function reportedError(part: string): string {
-  if (!part.startsWith("{")) return part;
+  if (part.length <= CONVERSATION_TRACE_TEXT_LIMIT || !part.startsWith("{")) return part;
   try {
     return getString(JSON.parse(part), "error")?.trim() || part;
   } catch {
