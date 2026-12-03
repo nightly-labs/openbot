@@ -27,6 +27,7 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     if (remoteMessage.data["liveUpdate"] != null) {
       LiveUpdates.applyPush(this, remoteMessage.data)
+      HostPushRefresh.received(this)
       return
     }
     val sealed = remoteMessage.data["sealed"]
@@ -52,6 +53,7 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
     val request = NotificationRequest(identifier, shown, ChannelAwareTrigger(channelId(sound)))
     val sent = remoteMessage.sentTime
     NotificationsService.receive(this, Notification(request, if (sent > 0) Date(sent) else Date()))
+    if (opened != null) HostPushRefresh.received(this)
   }
 
   private fun content(opened: OpenedNotification?, unreadable: String?, sound: String?): NotificationContent {
