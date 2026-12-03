@@ -100,6 +100,7 @@ import {
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
+  isGeminiKeyCreditsDepleted,
   isGeminiLicenseRefusal,
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
@@ -1451,7 +1452,9 @@ export class TurnLifecycle {
     const { causeCode, provider } = failover.context;
     return {
       resetDelayMs,
-      spent: failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message),
+      spent:
+        (failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message)) ||
+        isGeminiKeyCreditsDepleted(provider, failover.message),
       refused: causeCode === "authentication",
       notOffered: causeCode === "model_not_found" && provider === "claude",
       unlicensed: isGeminiLicenseRefusal(provider, failover.message),
@@ -2708,7 +2711,10 @@ export class TurnLifecycle {
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
       const stoppedAfterWork = failedOnProvider && this.#carriesWork(agentId, turnId, running);
       const spentAfterWork = stoppedAfterWork && failover.context.causeCode === "usage_limit";
-      const failedAfterWork = stoppedAfterWork && CONTINUE_CAUSES.has(failover.context.causeCode);
+      const failedAfterWork =
+        stoppedAfterWork &&
+        (CONTINUE_CAUSES.has(failover.context.causeCode) ||
+          isGeminiKeyCreditsDepleted(failover.context.provider, failover.message));
       const mayContinue = spentAfterWork || failedAfterWork;
       const failingSession =
         running !== undefined &&
