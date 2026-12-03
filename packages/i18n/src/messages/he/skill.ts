@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "פרטי {name}",
   "skill.assignedDescription": "מיומנויות שהוקצו ל-{name}",
   "skill.addFromMarketplace": "הוספה מהחנות",
+  "skill.showLocal": "הצגת מיומנויות מקומיות",
   "skill.limitReached": "הסוכן הזה הגיע למגבלה של {limit} מיומנויות. יש להסיר מיומנות לפני הוספת אחרת.",
   "skill.managedOnHost": "המיומנויות של הסוכן הזה מנוהלות במארח.",
   "skill.loading": "טוען מיומנויות…",
