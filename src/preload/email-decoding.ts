@@ -2,6 +2,7 @@ import {
   isEmailAccountResult,
   isEmailApplyResult,
   isEmailDetectResult,
+  isEmailDraftResult,
   isEmailEnhanceResult,
   isEmailListPage,
   isEmailOverview,
@@ -11,11 +12,13 @@ import {
   isEmailSendResult,
   isEmailSettings,
   isEmailSignatureResult,
+  isEmailSuggestResult,
   isEmailTemplateLibrary,
   isEmailTemplateResult,
   isEmailThread,
 } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
+import { isBoolean } from "@openbot/contracts/runtime-values";
 
 export const decodeEmailSettings = guardedDecoder(isEmailSettings, "email feature settings response");
 export const decodeEmailOverview = guardedDecoder(isEmailOverview, "email overview response");
@@ -32,3 +35,6 @@ export const decodeEmailSignatureResult = guardedDecoder(isEmailSignatureResult,
 export const decodeEmailSaveResult = guardedDecoder(isEmailSaveResult, "email save response");
 export const decodeEmailPictureResult = guardedDecoder(isEmailPictureResult, "email picture response");
 export const decodeEmailPictureData = guardedDecoder(isEmailPictureData, "email picture data response");
+export const decodeEmailSuggestResult = guardedDecoder(isEmailSuggestResult, "email reply suggestions response");
+export const decodeEmailAttachmentSaved = guardedDecoder(isBoolean, "email attachment save response");
+export const decodeEmailDraftResult = guardedDecoder(isEmailDraftResult, "email draft response");

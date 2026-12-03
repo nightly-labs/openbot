@@ -94,6 +94,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.credits.activity.bought": "Bought credits",
   "mobile.settings.credits.activity.free": "Free credits",
   "mobile.settings.credits.activity.expired": "Free credits ended",
+  "mobile.settings.credits.activity.license": "License credits",
+  "mobile.settings.credits.activity.licenseExpired": "License credits ended",
   "mobile.settings.credits.activity.refund": "Purchase refunded",
   "mobile.settings.credits.activity.movedTo": "Moved to {name}",
   "mobile.settings.credits.activity.movedFrom": "Moved from {name}",
@@ -789,4 +791,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.voice.profile.deleteBody": "Only my voice turns off until you record your voice again.",
   "mobile.settings.voice.profile.tooShort": "The recording was too short. Read the whole text aloud.",
   "mobile.settings.voice.profile.failed": "OpenBot could not save your voice. Try again.",
+  "mobile.settings.profile.extensionSignIn.title": "Extension sign-in requests",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Hidden until {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Hidden until you turn them back on.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Turn back on",
+  "mobile.settings.profile.extensionSignIn.failed": "Could not turn sign-in requests back on.",
 });

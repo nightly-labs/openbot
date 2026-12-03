@@ -25,6 +25,7 @@ import {
   ChannelAboveComposer,
   ChannelEmptyState,
   ChannelHeaderTitle,
+  ChannelMessageWaits,
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
@@ -294,6 +295,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
       />
     ),
     AboveComposer: () => <ChannelAboveComposer channelId={channelId} />,
+    MessageStatus: (props) => (
+      <ChannelMessageWaits channelId={channelId} messageId={props.messageId} readOnly={readOnly} />
+    ),
     EmptyState: () => <ChannelEmptyState channelId={channelId} />,
   };
 

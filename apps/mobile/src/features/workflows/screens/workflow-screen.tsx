@@ -160,7 +160,7 @@ export function WorkflowScreen() {
                     onPress={() => void runNow()}
                   >
                     <AndroidBarIcon>
-                      <Play color={foreground} size={20} strokeWidth={2} />
+                      <Play color={foreground} size={20} />
                     </AndroidBarIcon>
                   </Pressable>
                   <MenuView
@@ -170,7 +170,7 @@ export function WorkflowScreen() {
                   >
                     <View accessible accessibilityRole="button" accessibilityLabel={t("mobile.workflow.detail.more")}>
                       <AndroidBarIcon>
-                        <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+                        <EllipsisVertical color={foreground} size={22} />
                       </AndroidBarIcon>
                     </View>
                   </MenuView>

@@ -1,3 +1,8 @@
+import {
+  decodeExtensionSignInAnswer,
+  decodeExtensionSignInDenial,
+  decodeExtensionSignInRequests,
+} from "@openbot/contracts/extension-sign-in";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentIpcRequest,
@@ -265,6 +270,7 @@ import {
   decodeBrowserBounds,
   decodeBrowserControlState,
   decodeBrowserDisplayState,
+  decodeBrowserElementNotes,
   decodeBrowserLiveViewEvent,
   decodeBrowserLocalSignInResult,
   decodeBrowserPictureInPictureEvent,
@@ -333,7 +339,9 @@ import {
 import {
   decodeEmailAccountResult,
   decodeEmailApplyResult,
+  decodeEmailAttachmentSaved,
   decodeEmailDetectResult,
+  decodeEmailDraftResult,
   decodeEmailEnhanceResult,
   decodeEmailListPage,
   decodeEmailOverview,
@@ -343,6 +351,7 @@ import {
   decodeEmailSendResult,
   decodeEmailSettings,
   decodeEmailSignatureResult,
+  decodeEmailSuggestResult,
   decodeEmailTemplateLibrary,
   decodeEmailTemplateResult,
   decodeEmailThread,
@@ -381,6 +390,7 @@ import {
   decodeGithubSkillSourceFromMain,
   decodeInstalledSkill,
   decodeInstalledSkillsFromMain,
+  decodeLibrarySkillsFromMain,
   decodeMarketplaceAgentDetail,
   decodeMarketplaceAgentPage,
   decodeNullablePluginCatalog,
@@ -1014,6 +1024,8 @@ const openbotApi: OpenBotDesktopApi = {
     thread: decodeEmailThread,
     apply: decodeEmailApplyResult,
     send: decodeEmailSendResult,
+    saveDraft: decodeEmailDraftResult,
+    deleteDraft: decodeEmailSendResult,
     enhance: decodeEmailEnhanceResult,
     templates: decodeEmailTemplateLibrary,
     saveTemplate: decodeEmailTemplateResult,
@@ -1023,6 +1035,8 @@ const openbotApi: OpenBotDesktopApi = {
     setDefaultSignature: decodeEmailSaveResult,
     addPicture: decodeEmailPictureResult,
     picture: decodeEmailPictureData,
+    suggest: decodeEmailSuggestResult,
+    saveAttachment: decodeEmailAttachmentSaved,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,
@@ -1096,8 +1110,13 @@ const openbotApi: OpenBotDesktopApi = {
     listOwnerTransfers: decodeOwnerTransferList,
     acceptOwnerTransfer: decodeAcceptedOwnerTransfer,
     declineOwnerTransfer: decodeVoid,
+    listExtensionSignInRequests: decodeExtensionSignInRequests,
+    answerExtensionSignInRequest: decodeExtensionSignInAnswer,
+    denyExtensionSignInRequest: decodeExtensionSignInDenial,
+    unsnoozeExtensionSignIn: decodeVoid,
     event: decodeCentralAuthState,
     ownerTransfersChanged: decodeVoid,
+    extensionSignInRequestsChanged: decodeVoid,
   }),
   skills: bridgeGroup(IPC_ENDPOINTS.skills, {
     localList: decodeSkillDetails,
@@ -1603,6 +1622,8 @@ const openbotApi: OpenBotDesktopApi = {
       uninstallAgentSkill: decodeVoid,
       setAgentSkillEnabled: decodeInstalledSkill,
       readGithubSkills: decodeGithubSkillSourceFromMain,
+      listLibrarySkills: decodeLibrarySkillsFromMain,
+      deleteLibrarySkills: decodeVoid,
       addMarketplaceAgent: decodeAddedAgent,
       addTemplateAgent: decodeAddedAgent,
     }),
@@ -1701,6 +1722,8 @@ const openbotApi: OpenBotDesktopApi = {
       openLocalSignIn: decodeVoid,
       finishLocalSignIn: decodeBrowserLocalSignInResult,
       answerHttpSignIn: decodeVoid,
+      changeElementNotes: decodeVoid,
+      takeElementNotes: decodeBrowserElementNotes,
     }),
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),

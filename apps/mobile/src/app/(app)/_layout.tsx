@@ -10,6 +10,7 @@ import { useCSSVariable } from "uniwind";
 import { ChatListPaneProvider } from "@/features/agents/components/chat-list-pane-context";
 import { ConnectedScreen } from "@/features/agents/screens/connected-screen";
 import { whenUnlocked } from "@/features/app-lock/model/app-lock";
+import { ExtensionSignInOpener } from "@/features/auth/components/extension-sign-in-opener";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { AudioWaveformHost } from "@/features/chat/components/audio-waveform-host";
 import { MermaidRendererHost } from "@/features/chat/components/mermaid-renderer-host";
@@ -371,6 +372,7 @@ function AuthenticatedStack() {
     <>
       <ShownScreenTracker onChange={setShown} />
       <ShortcutVoiceCallStarter openChat={openFromOutside} />
+      <ExtensionSignInOpener />
       <Stack
         screenOptions={(props) => ({
           ...androidBackOptions(props, { glass: true }),
@@ -500,6 +502,7 @@ function AuthenticatedStack() {
         <Stack.Screen name="pinned-messages" options={formSheet([0.6, 0.85])} />
         <Stack.Screen name="queued-messages" options={formSheet([0.85])} />
         <Stack.Screen name="vault-request" options={formSheet([0.85])} />
+        <Stack.Screen name="extension-sign-in" options={formSheet([0.85])} />
         <Stack.Screen name="turn-thinking" options={formSheet([0.85])} />
         <Stack.Screen name="subagent" options={formSheet([0.85])} />
         <Stack.Screen name="memory-changes" options={formSheet([0.85])} />

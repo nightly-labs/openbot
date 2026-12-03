@@ -37,8 +37,11 @@ export interface ReplyHeaders {
 
 export interface ComposedMessage {
   raw: Buffer;
+  messageId: string;
   envelope: { from: string; to: string[] };
 }
+
+export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text" | "template">;
 
 function smtpOptions(access: MailAccess): SMTPTransportOptions {
   const { smtp } = access.account;
@@ -81,6 +84,8 @@ const PICTURE_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/gif
 
 export type ReadTemplatePicture = (id: string) => Effect.Effect<StoredPicture | null, EmailError>;
 
+export const noTemplatePictures: ReadTemplatePicture = () => Effect.succeed(null);
+
 interface InlinePicture {
   design: EmailDesignPicture;
   attachment: Mail.Attachment;
@@ -108,7 +113,7 @@ const inlinePicture = Effect.fn("EmailSend.inlinePicture")(function* (
 
 const templateBody = Effect.fn("EmailSend.templateBody")(function* (
   style: EmailTemplateStyle,
-  input: EmailSendInput,
+  input: ComposeInput,
   readPicture: ReadTemplatePicture,
 ) {
   const logo = yield* inlinePicture(style.logo, readPicture);
@@ -126,23 +131,33 @@ const templateBody = Effect.fn("EmailSend.templateBody")(function* (
   return { html: rendered.html, attachments };
 });
 
+export interface MailFile {
+  filename: string;
+  contentType: string;
+  content: Buffer;
+}
+
 export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   account: StoredEmailAccount,
-  input: EmailSendInput,
+  input: ComposeInput,
   reply: ReplyHeaders | null,
+  files: readonly MailFile[],
   readPicture: ReadTemplatePicture,
 ) {
   const body = input.template ? yield* templateBody(input.template, input, readPicture) : null;
+  const attachments = [...(body?.attachments ?? []), ...files];
+  const messageId = `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
   const composer = new MailComposer({
     from: { name: account.name, address: input.from },
     to: input.to,
     cc: input.cc,
     subject: input.subject,
     text: input.text,
-    ...(body ? { html: body.html, attachments: body.attachments } : {}),
+    ...(body ? { html: body.html } : {}),
     date: new Date(),
-    messageId: `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`,
+    messageId,
     ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
     xMailer: false,
     disableFileAccess: true,
     disableUrlAccess: true,
@@ -150,6 +165,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   const raw = yield* Effect.tryPromise({ try: () => composer.compile().build(), catch: () => emailError("server") });
   return {
     raw,
+    messageId,
     envelope: { from: input.from, to: [...input.to, ...input.cc] },
   } satisfies ComposedMessage;
 });
