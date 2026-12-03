@@ -440,6 +440,10 @@ export const messages = {
     "Anthropic API 키에 API 크레딧이 없어요. Claude 플랜은 API 키로 보낸 요청에 사용되지 않아요. Anthropic Console에서 크레딧을 추가하거나, 설정에서 Claude에 로그인한 다음 에이전트의 모델 메뉴에서 Claude 계정을 선택하세요.",
   "error.provider.claudeAccountNoCredit":
     "Claude 계정의 크레딧 잔액이 너무 적어요. 빠른 모드 같은 일부 요청은 Claude 플랜에 사용량이 남아 있어도 사용 크레딧을 써요. Claude 계정에서 사용 크레딧을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
+  "error.provider.codexWorkspaceNoCredit":
+    "ChatGPT 워크스페이스의 크레딧이 모두 소진되었습니다. 이는 OpenBot 크레딧이 아니라 ChatGPT 크레딧입니다. ChatGPT 계정에서 워크스페이스에 크레딧을 추가하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "ChatGPT 워크스페이스의 크레딧이 모두 소진되었습니다. 이는 OpenBot 크레딧이 아니라 ChatGPT 크레딧입니다. ChatGPT 워크스페이스 소유자에게 크레딧 추가를 요청하거나, 에이전트의 모델 메뉴에서 다른 모델을 선택하세요.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code가 Claude 플랜 대신 유효하지 않은 Anthropic API 키를 사용하고 있습니다. Claude Code 설정 또는 환경 변수에서 키를 제거한 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeCustomEndpointBilling":

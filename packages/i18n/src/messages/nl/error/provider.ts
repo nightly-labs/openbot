@@ -444,6 +444,10 @@ export const messages = {
     "De Anthropic-API-sleutel heeft geen API-tegoed. Een Claude-abonnement betaalt geen verzoeken met een API-sleutel. Voeg tegoed toe in de Anthropic Console, of log bij Instellingen in bij Claude en kies het Claude-account in het modelmenu van de agent.",
   "error.provider.claudeAccountNoCredit":
     "Het tegoed van je Claude-account is te laag. Sommige verzoeken, zoals de snelle modus, gebruiken gebruikstegoed, ook als je Claude-abonnement nog gebruik over heeft. Voeg gebruikstegoed toe in je Claude-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Je ChatGPT-werkruimte heeft geen tegoed meer. Dit is ChatGPT-tegoed, geen OpenBot-tegoed. Voeg tegoed toe aan de werkruimte in je ChatGPT-account, of kies een ander model in het modelmenu van de agent.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Je ChatGPT-werkruimte heeft geen tegoed meer. Dit is ChatGPT-tegoed, geen OpenBot-tegoed. Vraag de eigenaar van de ChatGPT-werkruimte om tegoed toe te voegen, of kies een ander model in het modelmenu van de agent.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeCustomEndpointBilling":

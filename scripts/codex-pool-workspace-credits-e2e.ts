@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -30,7 +31,14 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const MARK = "CREDITS-OUT";
 const CREDITS_TEXT = "Your workspace is out of credits. Add credits to continue.";
-const CATALOG = [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }];
+const SHOWN_CREDITS_TEXT = sourceText("error.provider.codexWorkspaceNoCredit");
+const BACKED_MODEL = "gpt-6-sol";
+const BACKUP_MODEL = "gpt-6-astra";
+const CATALOG = [
+  { model: "gpt-6-luna", displayName: "GPT-6 Luna" },
+  { model: BACKED_MODEL, displayName: "GPT-6 Sol" },
+  { model: BACKUP_MODEL, displayName: "GPT-6 Astra" },
+];
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync, readFileSync } = require("node:fs");
@@ -75,7 +83,7 @@ const answer = (message) => {
       const turnId = "turn-" + account + "-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       const marked = text.includes(${JSON.stringify(MARK)});
-      const empty = marked && emptyAccount() === account;
+      const empty = marked && emptyAccount() === account && params.model !== ${JSON.stringify(BACKUP_MODEL)};
       appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ account, turnId, marked, empty }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
@@ -128,6 +136,7 @@ interface CaseResult {
   status: string;
   deliveryError: string | null;
   shownErrors: string[];
+  switchErrors: string[];
   markedTurns: TurnLog[];
 }
 
@@ -211,7 +220,7 @@ const idle = (agentId: string) =>
     .listQueue(agentId)
     .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
 
-async function create(name: string) {
+async function create(name: string, model?: string) {
   const agent = await runCauseEffect(
     agents.createAgent({
       name,
@@ -219,6 +228,7 @@ async function create(name: string) {
       avatarSeed: name.toLowerCase(),
       avatarHue: null,
       initialMessage: "Hello.",
+      ...(model ? { provider: "codex" as const, model } : {}),
     }),
   );
   await waitFor(`${name}'s first turn to end`, () => idle(agent.id));
@@ -247,6 +257,9 @@ async function runEmptyWorkspaceTurn(name: string, agentId: string): Promise<Cas
     shownErrors: events
       .slice(since)
       .flatMap((event) => (event.type === "error" && event.agentId === agentId ? [event.message] : [])),
+    switchErrors: events
+      .slice(since)
+      .flatMap((event) => (event.type === "model-switch-error" && event.agentId === agentId ? [event.reason] : [])),
     markedTurns: turnLogs()
       .slice(before)
       .filter((turn) => turn.marked),
@@ -256,7 +269,11 @@ async function runEmptyWorkspaceTurn(name: string, agentId: string): Promise<Cas
 }
 
 const showsCreditsText = (result: CaseResult) =>
-  result.shownErrors.some((text) => text.includes(CREDITS_TEXT)) || (result.deliveryError ?? "").includes(CREDITS_TEXT);
+  result.shownErrors.some((text) => text.includes(SHOWN_CREDITS_TEXT)) ||
+  (result.deliveryError ?? "").includes(SHOWN_CREDITS_TEXT);
+const namesChatGptOnly = (result: CaseResult) =>
+  result.deliveryError === SHOWN_CREDITS_TEXT &&
+  ![...result.shownErrors, result.deliveryError].some((text) => text.includes(CREDITS_TEXT));
 
 try {
   await runCauseEffect(agents.initialize());
@@ -272,6 +289,22 @@ try {
     aloneResult,
   );
 
+  const backed = await create("Backed", BACKED_MODEL);
+  await runCauseEffect(
+    agents.updateAgent({
+      agentId: backed,
+      backupModels: { automatic: true, order: [{ provider: "codex", model: BACKUP_MODEL }] },
+    }),
+  );
+  const backedResult = await runEmptyWorkspaceTurn("Backup model", backed);
+  pass(
+    "The switch to the backup model names the ChatGPT workspace in place of the raw provider text",
+    backedResult.status === "completed" &&
+      backedResult.switchErrors.length > 0 &&
+      backedResult.switchErrors.every((text) => text === SHOWN_CREDITS_TEXT),
+    backedResult,
+  );
+
   await runCauseEffect(accounts.setPool("codex", { leftOut: [] }));
 
   const pinned = await create("Pinned");
@@ -284,6 +317,11 @@ try {
       showsCreditsText(pinnedResult) &&
       pinnedResult.markedTurns.length === 1,
     pinnedResult,
+  );
+  pass(
+    "The chat and the failed request name the ChatGPT workspace in place of the raw provider text",
+    namesChatGptOnly(aloneResult) && namesChatGptOnly(pinnedResult),
+    { aloneResult, pinnedResult },
   );
 
   const pooled = await create("Pooled");
