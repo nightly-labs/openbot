@@ -1,4 +1,5 @@
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { isDeepStrictEqual } from "node:util";
+import { type CallToolResult, CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentAccess,
@@ -170,7 +171,7 @@ export function findAgentMcpTool(
   return found && { config: found.config, tool: found.tool };
 }
 
-export function mcpToolCallResponse(answer: McpToolCallResult): DynamicToolResult {
+export function mcpToolCallResponse(answer: McpToolCallResult, copyStructuredContent = true): DynamicToolResult {
   const decoded = CallToolResultSchema.safeParse(answer);
   if (!decoded.success) return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(answer) }] };
   const result = decoded.data;
@@ -181,9 +182,26 @@ export function mcpToolCallResponse(answer: McpToolCallResult): DynamicToolResul
         ? { type: "inputImage", imageUrl: `data:${item.mimeType};base64,${item.data}` }
         : { type: "inputText", text: JSON.stringify(item) },
   );
-  if (contentItems.length === 0)
-    contentItems.push({ type: "inputText", text: JSON.stringify(result.structuredContent ?? {}) });
+  const structured = result.structuredContent;
+  if (contentItems.length === 0) contentItems.push({ type: "inputText", text: JSON.stringify(structured ?? {}) });
+  else if (copyStructuredContent && structured && isMissingFromText(structured, result.content))
+    contentItems.push({ type: "inputText", text: JSON.stringify(structured) });
   return { success: result.isError !== true, contentItems };
+}
+
+function isMissingFromText(
+  structured: NonNullable<CallToolResult["structuredContent"]>,
+  content: CallToolResult["content"],
+): boolean {
+  if (Object.keys(structured).length === 0) return false;
+  return !content.some((item) => {
+    if (item.type !== "text") return false;
+    try {
+      return isDeepStrictEqual(JSON.parse(item.text), structured);
+    } catch {
+      return false;
+    }
+  });
 }
 
 export function mcpServersFromGateway(
