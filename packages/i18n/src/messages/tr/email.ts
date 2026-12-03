@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "Klasör adı",
   "email.folders.children": "{name} içindeki klasörler",
   "email.folders.taken": "{name} adlı bir klasör zaten burada",
+  "email.folders.badName": "Klasör adında {characters} olamaz",
 
   "email.tags.title": "Etiketler",
   "email.tags.new": "Yeni etiket",

@@ -120,6 +120,7 @@ export const messages = {
   "email.folders.name": "اسم المجلد",
   "email.folders.children": "المجلدات في {name}",
   "email.folders.taken": "يوجد هنا مجلد باسم {name} بالفعل",
+  "email.folders.badName": "لا يمكن أن يحتوي اسم المجلد على {characters}",
 
   "email.tags.title": "الوسوم",
   "email.tags.new": "وسم جديد",

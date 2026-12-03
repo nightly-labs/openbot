@@ -116,6 +116,7 @@ export const messages = {
   "email.folders.name": "Имя папки",
   "email.folders.children": "Папки в {name}",
   "email.folders.taken": "Папка с именем {name} здесь уже есть",
+  "email.folders.badName": "Имя папки не может содержать {characters}",
 
   "email.tags.title": "Метки",
   "email.tags.new": "Новая метка",

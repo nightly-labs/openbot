@@ -105,6 +105,7 @@ export const messages = defineMessages("email", {
   "email.folders.name": "Folder name",
   "email.folders.children": "Folders in {name}",
   "email.folders.taken": "A folder named {name} is already here",
+  "email.folders.badName": "A folder name cannot contain {characters}",
 
   "email.tags.title": "Tags",
   "email.tags.new": "New tag",

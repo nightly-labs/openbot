@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "Mapnaam",
   "email.folders.children": "Mappen in {name}",
   "email.folders.taken": "Hier staat al een map met de naam {name}",
+  "email.folders.badName": "Een mapnaam mag geen {characters} bevatten",
 
   "email.tags.title": "Tags",
   "email.tags.new": "Nieuwe tag",

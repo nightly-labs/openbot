@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "폴더 이름",
   "email.folders.children": "{name} 안의 폴더",
   "email.folders.taken": "{name} 폴더가 이미 있어요",
+  "email.folders.badName": "폴더 이름에 {characters} 문자는 쓸 수 없어요",
 
   "email.tags.title": "태그",
   "email.tags.new": "새 태그",

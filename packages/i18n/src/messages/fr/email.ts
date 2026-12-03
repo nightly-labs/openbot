@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "Nom du dossier",
   "email.folders.children": "Dossiers dans {name}",
   "email.folders.taken": "Un dossier nommé {name} existe déjà ici",
+  "email.folders.badName": "Un nom de dossier ne peut pas contenir {characters}",
 
   "email.tags.title": "Étiquettes",
   "email.tags.new": "Nouvelle étiquette",

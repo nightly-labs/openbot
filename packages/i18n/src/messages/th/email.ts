@@ -105,6 +105,7 @@ export const messages = {
   "email.folders.name": "ชื่อโฟลเดอร์",
   "email.folders.children": "โฟลเดอร์ใน {name}",
   "email.folders.taken": "มีโฟลเดอร์ชื่อ {name} อยู่ที่นี่แล้ว",
+  "email.folders.badName": "ชื่อโฟลเดอร์ต้องไม่มี {characters}",
 
   "email.tags.title": "แท็ก",
   "email.tags.new": "แท็กใหม่",

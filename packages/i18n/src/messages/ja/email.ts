@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "フォルダー名",
   "email.folders.children": "{name} 内のフォルダー",
   "email.folders.taken": "{name} という名前のフォルダーはすでにあります",
+  "email.folders.badName": "フォルダー名に {characters} は使えません",
 
   "email.tags.title": "タグ",
   "email.tags.new": "新しいタグ",

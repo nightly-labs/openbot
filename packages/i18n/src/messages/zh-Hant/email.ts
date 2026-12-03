@@ -107,6 +107,7 @@ export const messages = {
   "email.folders.name": "資料夾名稱",
   "email.folders.children": "{name} 中的資料夾",
   "email.folders.taken": "這裡已有名為 {name} 的資料夾",
+  "email.folders.badName": "資料夾名稱不能包含 {characters}",
 
   "email.tags.title": "標籤",
   "email.tags.new": "新建標籤",

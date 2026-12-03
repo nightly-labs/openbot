@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "שם התיקייה",
   "email.folders.children": "תיקיות בתוך {name}",
   "email.folders.taken": "כבר יש כאן תיקייה בשם {name}",
+  "email.folders.badName": "שם תיקייה לא יכול להכיל {characters}",
 
   "email.tags.title": "תגיות",
   "email.tags.new": "תגית חדשה",

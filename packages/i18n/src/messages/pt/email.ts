@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "Nome da pasta",
   "email.folders.children": "Pastas em {name}",
   "email.folders.taken": "Já existe uma pasta chamada {name} aqui",
+  "email.folders.badName": "O nome de uma pasta não pode conter {characters}",
 
   "email.tags.title": "Tags",
   "email.tags.new": "Nova tag",

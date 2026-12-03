@@ -106,6 +106,7 @@ export const messages = {
   "email.folders.name": "文件夹名称",
   "email.folders.children": "{name} 中的文件夹",
   "email.folders.taken": "这里已有名为 {name} 的文件夹",
+  "email.folders.badName": "文件夹名称不能包含 {characters}",
 
   "email.tags.title": "标签",
   "email.tags.new": "新建标签",
