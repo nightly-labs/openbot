@@ -438,6 +438,7 @@ export class DrainScheduler {
     if (this.#compactionHolds(lane)) return "compaction";
     if (!this.#routines.mayDrain(agentId)) return "routine";
     if (!this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId)) return "usage-limit";
+    if (this.#usageLimits.passesOver(agentId) && this.#hooks.mayFailOver(agentId)) return "usage-limit";
     if (this.#hooks.pendingRuntimeWaits(agentId)) return "pending-runtime";
     return null;
   }
