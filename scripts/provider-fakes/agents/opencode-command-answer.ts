@@ -23,6 +23,8 @@ serveFakeAcpAgent({
     const { sessionId } = request.params;
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
     if (!prompt.startsWith("/")) peer.say(sessionId, "Plain answer.");
+    else if (prompt.includes("reasoning"))
+      peer.update(sessionId, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Plan." } });
     peer.reply(request, { stopReason: "end_turn" });
   },
 });
