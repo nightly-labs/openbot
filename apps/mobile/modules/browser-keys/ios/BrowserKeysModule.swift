@@ -71,7 +71,7 @@ private enum BrowserKey {
     }
     let shortcut = key.modifierFlags.contains(.command) || key.modifierFlags.contains(.control)
     let text = shortcut ? shortcutLetter(key) ?? key.charactersIgnoringModifiers : key.characters
-    guard !text.isEmpty, !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+    guard !text.isEmpty, !text.hasPrefix("UIKeyInput"), !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
     else { return nil }
     return ["key": "", "text": text, "modifiers": modifiers]
   }
