@@ -1342,9 +1342,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),
       approvalChatThread: (agentId, threadId) =>
         this.messaging.store.linkForThread(threadId) ? (this.#store.get(agentId)?.threadId ?? threadId) : threadId,
-      emit: (event) => this.#emit(event),
+      emit: (event) => {
+        this.#emit(event);
+        this.#drain.retrySlotWaiters();
+      },
       emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
-      emitRuntimeSnapshot: () => this.#emitRuntimeSnapshot(),
+      emitRuntimeSnapshot: () => {
+        this.#emitRuntimeSnapshot();
+        this.#drain.retrySlotWaiters();
+      },
       ...(options.passwordVault === undefined ? {} : { passwordVault: options.passwordVault }),
       ...(options.vaultItems === undefined ? {} : { vaultItems: options.vaultItems }),
       linkWallet: options.linkWallet ?? null,
@@ -1973,6 +1979,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : null,
         orphanedDeliveryRecovery: (agentId) =>
           this.#mayRecoverOrphanedDeliveries(agentId) ? this.#recoverOrphanedDeliveries(agentId) : null,
+        waitsForPersonInTurn: (agentId, turnId) => this.#attention.waitsForPersonInTurn(agentId, turnId),
         turnRestarting: (turnId) => this.#turn.forgetEnded(turnId),
         stopNote: (threadId) => this.#turn.stopNote(threadId),
         clearStopNote: (threadId, sent) => this.#turn.clearStopNote(threadId, sent),
