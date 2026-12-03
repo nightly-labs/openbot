@@ -344,7 +344,7 @@ import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operati
 import { TurnContext } from "./agent/turn-context";
 import { type AgentBrowserHost, FAILOVER_CAUSES, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
 import { sideSessionUsageObserver, workflowUsageObserver } from "./agent/usage-collection";
-import { toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
+import { sharesFailure, toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
 import type { VideoReaderHost } from "./agent/video-reader";
 import { WarmGenerations } from "./agent/warm-generations";
 import { removeWebhookSecretKey, type WebhookRoutineWriter } from "./agent/webhook-routine-tool";
@@ -1658,6 +1658,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   const resetDelayMs = providerResetDelayMs(failed.message);
                   const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
                   const refused = failed.causeCode === "authentication";
+                  const unlicensed = isGeminiLicenseRefusal(lead.provider, failed.message);
+                  const shared = sharesFailure({
+                    causeCode: failed.causeCode,
+                    provider: lead.provider,
+                    message: failed.message,
+                    resetDelayMs,
+                    spent,
+                    unlicensed,
+                  });
                   return (
                     spent && !refused ? this.#usageLimits.spentWindowReset(lead.id, lead.model) : Effect.succeed(null)
                   ).pipe(
@@ -1665,16 +1674,23 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                       windowReset !== null
                         ? this.#usageLimits.reached(lead.id, windowReset, lead.model)
                         : Effect.sync(() =>
-                            this.#usageLimits.failed(
-                              lead.id,
-                              lead.model,
-                              resetDelayMs,
-                              spent,
-                              refused,
-                              false,
-                              failed.message,
-                              isGeminiLicenseRefusal(lead.provider, failed.message),
-                            ),
+                            shared
+                              ? this.#usageLimits.failed(
+                                  lead.id,
+                                  lead.model,
+                                  resetDelayMs,
+                                  spent,
+                                  refused,
+                                  false,
+                                  failed.message,
+                                  unlicensed,
+                                )
+                              : this.#usageLimits.failedTurn(
+                                  lead.id,
+                                  lead.model,
+                                  failed.message,
+                                  failed.causeCode === "empty_answer",
+                                ),
                           ),
                     ),
                   );
@@ -4564,7 +4580,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const move = (choice: AgentModelChoice, reasoningEffort = agent.reasoningEffort) =>
       this.#moveInput(agentId, choice, reasoningEffort);
     const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn);
-    if (returnTo && this.#usageLimitReady(returnTo) && this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
+    if (returnTo && this.#readyFor(agentId, returnTo) && this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
       return {
         input: {
           ...move(returnTo, returnTo.reasoningEffort),
@@ -4642,7 +4658,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #poolMoveWaits(agentId: string): Effect.Effect<boolean> {
     const agent = this.#store.get(agentId);
-    if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#usageLimitReady(agentModelChoice(agent)))
+    if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#readyFor(agentId, agentModelChoice(agent)))
       return Effect.succeed(false);
     return this.#threads.mainRunsBackgroundWork(agent);
   }
@@ -4665,6 +4681,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
         )
         .map(usageLimitOf),
+      agentId,
     );
   }
 
@@ -4677,7 +4694,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       backups.length > 0 &&
       backups.every((choice) => {
         const limit = usageLimitOf(choice);
-        return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
+        return (
+          this.#usageLimits.isLimited(limit) ||
+          this.#usageLimits.isFailed(limit) ||
+          this.#usageLimits.failedFor(agentId, limit)
+        );
       })
     );
   }
@@ -4703,7 +4724,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const choice = agentModelChoice(agent);
     return (
       agent.pinnedAccountId === (choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
-      this.#usageLimitReady(choice)
+      this.#readyFor(agent.id, choice)
     );
   }
 
@@ -4719,7 +4740,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     openOnly = false,
     movingAgentId: string | null = null,
   ): string | null {
-    const members = this.#readyPoolMembers(provider, model);
+    const members = this.#readyPoolMembers(provider, model, movingAgentId);
     const nowSeconds = Date.now() / 1000;
     if (this.#providers.poolStrategy(provider) === "fillFirst")
       return pickPoolAccount(members, current, nowSeconds, openOnly);
@@ -4749,16 +4770,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ?.accountId;
   }
 
-  #readyPoolMembers(provider: AgentProvider, model: string | null) {
-    return this.#providers.poolMembers(provider, model ?? "").filter(
-      (member) =>
-        model === null ||
-        this.#usageLimitReady({
-          provider,
-          model,
-          ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
-        }),
-    );
+  #readyPoolMembers(provider: AgentProvider, model: string | null, agentId: string | null = null) {
+    return this.#providers.poolMembers(provider, model ?? "").filter((member) => {
+      if (model === null) return true;
+      const choice = {
+        provider,
+        model,
+        ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
+      };
+      return agentId === null ? this.#usageLimitReady(choice) : this.#readyFor(agentId, choice);
+    });
   }
 
   #poolHasOtherAccount(agentId: string): boolean {
@@ -4835,7 +4856,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return agent.backupModels?.order.find(
       (choice) =>
         !sameAgentModelChoice(choice, current) &&
-        this.#usageLimitReady(choice) &&
+        this.#readyFor(agent.id, choice) &&
         !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
     );
   }
@@ -4843,7 +4864,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #mayContinueStoppedWork(agentId: string): boolean {
     const returnTo = this.#store.get(agentId)?.usageLimitReturn;
     return (
-      Boolean(returnTo && this.#usageLimitReady(this.#returnTarget(returnTo))) ||
+      Boolean(returnTo && this.#readyFor(agentId, this.#returnTarget(returnTo))) ||
       this.#usageLimitBackup(agentId, true) !== undefined ||
       this.#poolBackup(agentId)
     );
@@ -4869,6 +4890,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return [null, ...this.#mailbox.queuedTaskIds(agentId), ...this.#mailbox.sideLanes(agentId, true)].some(
       (taskId) => this.#mailbox.nextQueued(agentId, taskId)?.resumeAfterUsageLimit !== undefined,
     );
+  }
+
+  #readyFor(agentId: string, choice: AgentModelChoice): boolean {
+    return this.#usageLimitReady(choice) && !this.#usageLimits.failedFor(agentId, usageLimitOf(choice));
   }
 
   #usageLimitReady(choice: AgentModelChoice): boolean {
@@ -5056,8 +5081,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const failure =
       reason === "provider-error" && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
+    const noAnswer =
+      reason === "provider-error" &&
+      held === null &&
+      left !== undefined &&
+      !this.#usageLimits.isFailed(usageLimitOf(left)) &&
+      this.#usageLimits.endedWithoutAnswer(usageLimitOf(left), agent.id);
     const note = (email: boolean) => {
       const model = name(joined, email);
+      if (noAnswer && left)
+        return sourceText("status.agent.modelSwitchedForNoAnswer", { previous: name(left, email), model });
       if (held === "spent" && left)
         return sourceText("status.agent.modelSwitchedForSpentBalance", { previous: name(left, email), model });
       if (held === "unlicensed" && left)
