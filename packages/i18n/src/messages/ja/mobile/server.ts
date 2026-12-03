@@ -112,6 +112,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "支払い待ち",
   "mobile.server.hosted.state.setup": "セットアップ中",
   "mobile.server.hosted.state.restoring": "データを復元中",
+  "mobile.server.hosted.state.moving": "移行中",
   "mobile.server.hosted.state.starting": "起動中",
   "mobile.server.hosted.state.running": "稼働中",
   "mobile.server.hosted.state.stopped": "停止中",

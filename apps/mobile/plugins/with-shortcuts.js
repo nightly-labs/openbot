@@ -3,7 +3,7 @@ const path = require("node:path");
 const { IOSConfig, withDangerousMod, withXcodeProject } = require("expo/config-plugins");
 const { buildPage } = require("./with-share-target");
 
-// Adds the shortcuts of the app (List Agents, Send Message and Open Agent) to the iOS app target. The Swift
+// Adds the shortcuts of the app (List Agents, Send Message, Open Agent and Talk to Agent) to the iOS app target. The Swift
 // files in `shortcuts/` hold the App Intents, their snippets and the `AppShortcutsProvider`. They
 // are in the app target, not in the pod of `modules/shortcuts`: Xcode reads the shortcuts of an app
 // from the app target when it builds.
@@ -18,7 +18,13 @@ const { buildPage } = require("./with-share-target");
 // the session of the share extension. `expo-widgets` and `with-share-target.js` add both entitlements, so this plugin adds none.
 
 const SOURCE_DIRECTORY = path.join(__dirname, "shortcuts");
-const SOURCES = ["ShortcutData.swift", "ShortcutIntents.swift", "ShortcutSend.swift", "ShortcutSnippets.swift"];
+const SOURCES = [
+  "ShortcutData.swift",
+  "ShortcutIntents.swift",
+  "ShortcutSend.swift",
+  "ShortcutSnippets.swift",
+  "ShortcutVoiceActivity.swift",
+];
 const SENDER = path.join(__dirname, "share-extension", "ShareSender.swift");
 const PAGE = "share-sender.html";
 
