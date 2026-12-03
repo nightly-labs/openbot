@@ -54,6 +54,8 @@ export function serverSupportsCapability(
       capability === "vault-v1" ||
       capability === "crm-v1" ||
       capability === "email-v1" ||
+      capability === "email-suggest-v1" ||
+      capability === "email-files-v1" ||
       capability === "email-sync-v1" ||
       capability === "email-drafts-v1" ||
       capability === "mac-apps-limit-v1" ||

@@ -327,8 +327,10 @@ import {
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SUGGEST_CAPABILITY,
   EMAIL_SYNC_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import {
@@ -3033,6 +3035,7 @@ const emailService = createEmailService({
       ? Effect.fail({ message: "The model is not available." })
       : Effect.succeed("```\nHi Ada, the report is ready.\n```");
   },
+  drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
 });
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
@@ -4980,6 +4983,15 @@ try {
       ),
       [summary(compatibility), summary(older)],
     );
+    check(
+      "the host advertises email-suggest-v1 and email-files-v1 to a protocol 10 peer only",
+      [EMAIL_SUGGEST_CAPABILITY, EMAIL_FILES_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
+      [summary(compatibility), summary(older)],
+    );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {
       token: bobToken,
       json: {},
@@ -5099,6 +5111,7 @@ try {
       onChanged: () => {},
       onSyncChanged: () => {},
       generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
     });
     const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
     check(
@@ -5143,6 +5156,7 @@ try {
       onChanged: () => {},
       onSyncChanged: () => {},
       generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
     });
     const reorderedOverview = await Effect.runPromise(reorderedService.overview()).finally(() =>
       reorderedService.dispose(),
@@ -5191,6 +5205,111 @@ try {
         errorIs(failedEnhance, 502, "The model is not available.") &&
         invalidEnhance.every((reply) => reply.status === 400),
       [summary(memberEnhance), summary(failedEnhance), invalidEnhance.map(summary)],
+    );
+    const suggestRequest = {
+      accountId: "account-none",
+      refs: [{ folderPath: "INBOX", uid: 7 }],
+      from: "someone@gmail.com",
+      instruction: "",
+      draft: "",
+      rewrite: null,
+      provider: null,
+      model: null,
+    };
+    const memberSuggest = await call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: suggestRequest, ...email });
+    const invalidSuggest = await Promise.all([
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { ...suggestRequest, refs: [] }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { ...suggestRequest, from: "nobody" }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, instruction: "x".repeat(2_001) },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { accountId: "account-none" }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, rewrite: "improve" },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, draft: "See you soon", rewrite: "custom" },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, draft: "See you soon", rewrite: "longer" },
+        ...email,
+      }),
+    ]);
+    const memberRewrite = await call("POST", EMAIL_ROUTES.suggest, {
+      token: bobToken,
+      json: { ...suggestRequest, draft: "See you soon", rewrite: "shorter" },
+      ...email,
+    });
+    check(
+      "a member asks for reply suggestions; the host reads the thread first and refuses a request that is not valid",
+      memberSuggest.status === 404 &&
+        memberRewrite.status === 404 &&
+        !dictationPrompts.some((prompt) => prompt.includes("You write email replies")) &&
+        invalidSuggest.every((reply) => reply.status === 400),
+      [summary(memberSuggest), summary(memberRewrite), invalidSuggest.map(summary)],
+    );
+    const attachmentRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 }, part: "2" };
+    const memberAttachment = await call("POST", EMAIL_ROUTES.attachment, {
+      token: bobToken,
+      json: attachmentRequest,
+      ...email,
+    });
+    const invalidAttachment = await Promise.all(
+      [
+        { ...attachmentRequest, part: "" },
+        { ...attachmentRequest, part: "2/../1" },
+        { ...attachmentRequest, ref: { folderPath: "INBOX", uid: -1 } },
+        { ...attachmentRequest, extra: true },
+      ].map((json) => call("POST", EMAIL_ROUTES.attachment, { token: bobToken, json, ...email })),
+    );
+    const sendUnknownFile = await call("POST", EMAIL_ROUTES.send, {
+      token: bobToken,
+      json: {
+        accountId: "account-none",
+        from: "someone@gmail.com",
+        to: ["ada@example.com"],
+        cc: ["bob@example.com"],
+        subject: "Files",
+        text: "See the files.",
+        replyTo: null,
+        attachments: ["draft-none"],
+      },
+      ...email,
+    });
+    const sendDuplicateFiles = await call("POST", EMAIL_ROUTES.send, {
+      token: bobToken,
+      json: {
+        accountId: "account-none",
+        from: "someone@gmail.com",
+        to: ["ada@example.com"],
+        cc: [],
+        subject: "Files",
+        text: "See the files.",
+        replyTo: null,
+        attachments: ["draft-a", "draft-a"],
+      },
+      ...email,
+    });
+    check(
+      "a member asks for a mail attachment and sends with Cc and files; the host refuses a request that is not valid",
+      memberAttachment.status === 404 &&
+        invalidAttachment.every((reply) => reply.status === 400) &&
+        sendUnknownFile.status === 200 &&
+        field(sendUnknownFile.body, "ok") === false &&
+        sendDuplicateFiles.status === 400,
+      [
+        summary(memberAttachment),
+        invalidAttachment.map(summary),
+        summary(sendUnknownFile),
+        summary(sendDuplicateFiles),
+      ],
     );
     const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
     const draftInput = {
