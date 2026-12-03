@@ -384,6 +384,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "נתיב סביבת העבודה אינו תיקייה.",
   "error.backend.workspacePathMissing": "אין שום דבר ב-{path} בסביבת העבודה {root} של הסוכן.",
   "error.backend.workspacePathMissingForMember": "אין שום דבר ב-{path} בסביבת העבודה של הסוכן.",
+  "error.backend.workspaceFileUnavailable":
+    "אפשר לפתוח רק קבצים ותיקיות שקיימים בסביבת העבודה של הסוכן הזה או בתיקייה המשותפת. בקש מהסוכן לשמור שם עותק.",
   "error.backend.useChannelTaskControls": "יש להשתמש בפקדי משימות הערוץ עבור ההקצאה הזו.",
   "error.backend.editFinished": "העריכה הזו כבר הסתיימה.",
   "error.backend.editCancelled": "העריכה הזו בוטלה, ולכן ההודעה שומרת על הטקסט המקורי שלה.",

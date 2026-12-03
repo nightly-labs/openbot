@@ -5540,7 +5540,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* resolveWorkspaceFile(agent, inputPath).pipe(
+    return yield* resolveWorkspaceFile(agent, inputPath, { allowedRoots: [this.#store.sharedRoot] }).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "resolve workspace file", cause: failure.cause }),
       ),
@@ -5555,7 +5555,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
     return yield* resolveWorkspaceFile(agent, inputPath, {
-      ...localWorkspaceAccess(agent),
+      ...localWorkspaceAccess(agent, this.#store.sharedRoot),
       ...(options.exactPath
         ? { exactPath: true }
         : {
@@ -5575,7 +5575,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* listWorkspaceDirectory(agent, inputPath).pipe(
+    return yield* listWorkspaceDirectory(agent, inputPath, { allowedRoots: [this.#store.sharedRoot] }).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "list workspace directory", cause: failure.cause }),
       ),
@@ -5588,7 +5588,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* listWorkspaceDirectory(agent, inputPath, localWorkspaceAccess(agent)).pipe(
+    return yield* listWorkspaceDirectory(agent, inputPath, localWorkspaceAccess(agent, this.#store.sharedRoot)).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "list local workspace directory", cause: failure.cause }),
       ),
@@ -8295,6 +8295,9 @@ function failureMessages(error: unknown): string[] {
   return messages;
 }
 
-function localWorkspaceAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
-  return { allowOutside: !workspaceAccessEnforced(agent), allowedRoots: effectiveAgentFolders(agent) };
+function localWorkspaceAccess(
+  agent: AgentSummary,
+  sharedRoot: string,
+): { allowOutside: boolean; allowedRoots: readonly string[] } {
+  return { allowOutside: !workspaceAccessEnforced(agent), allowedRoots: [...effectiveAgentFolders(agent), sharedRoot] };
 }

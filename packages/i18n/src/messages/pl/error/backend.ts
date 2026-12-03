@@ -417,6 +417,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "Ścieżka obszaru roboczego nie jest folderem.",
   "error.backend.workspacePathMissing": "Pod ścieżką {path} w obszarze roboczym agenta {root} nic nie ma.",
   "error.backend.workspacePathMissingForMember": "Pod ścieżką {path} w obszarze roboczym agenta nic nie ma.",
+  "error.backend.workspaceFileUnavailable":
+    "Możesz otwierać tylko pliki i foldery, które istnieją w obszarze roboczym tego agenta lub w folderze udostępnionym. Poproś agenta, aby zapisał tam kopię.",
   "error.backend.useChannelTaskControls": "Użyj kontrolek zadań kanału dla tego przydziału.",
   "error.backend.editFinished": "Ta edycja została już zakończona.",
   "error.backend.editCancelled": "Ta edycja została anulowana, więc wiadomość zachowuje oryginalny tekst.",

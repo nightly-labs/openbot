@@ -445,6 +445,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "Der Arbeitsbereichspfad ist kein Ordner.",
   "error.backend.workspacePathMissing": "Unter {path} im Agentenarbeitsbereich {root} existiert nichts.",
   "error.backend.workspacePathMissingForMember": "Unter {path} im Agentenarbeitsbereich existiert nichts.",
+  "error.backend.workspaceFileUnavailable":
+    "Du kannst nur Dateien und Ordner öffnen, die im Arbeitsbereich dieses Agenten oder im geteilten Ordner liegen. Bitte den Agenten, dort eine Kopie zu speichern.",
   "error.backend.useChannelTaskControls": "Verwende für diesen Auftrag die Aufgabensteuerung des Kanals.",
   "error.backend.editFinished": "Diese Bearbeitung ist bereits abgeschlossen.",
   "error.backend.editCancelled":
