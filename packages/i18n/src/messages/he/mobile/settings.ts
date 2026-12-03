@@ -688,4 +688,14 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "מוסתרות עד שיופעלו מחדש.",
   "mobile.settings.profile.extensionSignIn.turnOn": "הפעלה מחדש",
   "mobile.settings.profile.extensionSignIn.failed": "לא ניתן היה להפעיל מחדש את בקשות ההתחברות.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "רק הקול שלי ברכב",
+  "mobile.settings.voice.carPlay.footer":
+    "שיחות קוליות ב-{car} דורשות את זה. OpenBot מקשיב רק לקול שלך ממיקרופון הרכב, כך שהקול של הסוכן מהרמקולים ואנשים אחרים ברכב לא נכנסים להודעה שלך.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "שיחות קוליות ב-{car} כבויות עד שמקליטים את הקול שלך במיקרופון הרכב. מיקרופון הרכב שומע את הקול שלך אחרת מהטלפון, ולכן OpenBot שומר הקלטה נפרדת לרכב.",
+  "mobile.settings.voice.carPlay.connect":
+    "יש לחבר את הטלפון הזה ל-{car} כדי להקליט במיקרופון הרכב. מומלץ לעשות זאת כשהרכב חונה.",
+  "mobile.settings.voice.carPlay.deleteBody": "שיחות קוליות ב-{car} כבויות עד שמקליטים את הקול שלך ברכב שוב.",
 } as const satisfies PartialTranslation<typeof source>;

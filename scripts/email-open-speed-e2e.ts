@@ -12,6 +12,8 @@ import type { SecretStorageCipher } from "../src/main/secret-storage-cipher";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/email-open-speed");
 const OPEN_COUNT = Number(process.env.EMAIL_SPEED_THREADS ?? 10);
+const SKIPPED_THREADS = Number(process.env.EMAIL_SPEED_SKIP ?? 20);
+const IMAP_QUIET_MS = 3_000;
 const SYNC_WAIT_MS = 120_000;
 const SYNC_QUIET_MS = 5_000;
 const READ_ONLY_COMMANDS = new Set([
@@ -141,6 +143,20 @@ async function waitForSync(): Promise<boolean> {
   return false;
 }
 
+async function waitForQuietImap(): Promise<boolean> {
+  const deadline = Date.now() + SYNC_WAIT_MS;
+  let seen = calls.length;
+  let since = Date.now();
+  while (Date.now() < deadline) {
+    if (calls.length !== seen) {
+      seen = calls.length;
+      since = Date.now();
+    } else if (Date.now() - since > IMAP_QUIET_MS) return true;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  }
+  return false;
+}
+
 function makeService(directory: string): EmailService {
   return createEmailService({
     directory,
@@ -212,21 +228,12 @@ async function inboxThreads(service: EmailService, accountId: string): Promise<E
   const overview = await Effect.runPromise(service.overview());
   const inbox = overview.folders.find((folder) => folder.accountId === accountId && folder.role === "inbox");
   const page = await Effect.runPromise(service.list({ accountId, folderPath: inbox?.path ?? "INBOX" }));
-  return page.threads.slice(0, OPEN_COUNT);
+  return page.threads.slice(SKIPPED_THREADS, SKIPPED_THREADS + OPEN_COUNT);
 }
 
-async function savedBodies(directory: string): Promise<number> {
-  const root = join(directory, "email-bodies");
-  const accounts = await readdir(root).catch((): string[] => []);
-  const counts = await Promise.all(
-    accounts.map((account) =>
-      readdir(join(root, account)).then(
-        (files) => files.length,
-        () => 0,
-      ),
-    ),
-  );
-  return counts.reduce((sum, count) => sum + count, 0);
+async function threadFileSaved(directory: string): Promise<boolean> {
+  const files = await readdir(directory).catch((): string[] => []);
+  return files.includes("email-threads.bin");
 }
 
 function sameContent(left: Phase | undefined, right: Phase | undefined): boolean {
@@ -245,7 +252,7 @@ async function main(): Promise<void> {
   let error: string | null = null;
   let threadCount = 0;
   const synced: boolean[] = [];
-  let bodiesSaved = 0;
+  let threadsSaved = false;
   try {
     const first = makeService(directory);
     first.start();
@@ -253,14 +260,16 @@ async function main(): Promise<void> {
     synced.push(await waitForSync());
     const threads = await inboxThreads(first, accountId);
     threadCount = threads.length;
+    synced.push(await waitForQuietImap());
     phases.push(await openAll("cold", first, accountId, threads));
     phases.push(await openAll("warm", first, accountId, threads));
     await first.dispose();
-    bodiesSaved = await savedBodies(directory);
+    threadsSaved = await threadFileSaved(directory);
     const second = makeService(directory);
     second.start();
     synced.push(await waitForSync());
     const again = await inboxThreads(second, accountId);
+    synced.push(await waitForQuietImap());
     const byKey = new Map(again.map((thread) => [thread.id, thread]));
     const same = threads.flatMap((thread) => {
       const found = byKey.get(thread.id);
@@ -281,7 +290,7 @@ async function main(): Promise<void> {
     readOnly: refused.length === 0 && unpeeked === 0,
     refused,
     unpeeked,
-    bodiesSaved,
+    threadsSaved,
     sameAfterRestart: sameContent(phases[0], phases[2]),
     error,
     phases: phases.map(({ samples, ...summary }) => ({ ...summary, samples })),
@@ -294,7 +303,7 @@ async function main(): Promise<void> {
       `${phase.name.padEnd(14)} total ${phase.totalMs} ms, median ${phase.medianMs} ms, max ${phase.maxMs} ms, IMAP commands ${phase.commandTotal} ${JSON.stringify(phase.commands)}\n`,
     );
   process.stdout.write(
-    `read only: ${report.readOnly}, bodies saved: ${bodiesSaved}, same after restart: ${report.sameAfterRestart}${error ? `, error: ${error}` : ""}\n`,
+    `read only: ${report.readOnly}, thread file saved: ${threadsSaved}, same after restart: ${report.sameAfterRestart}${error ? `, error: ${error}` : ""}\n`,
   );
   process.stdout.write(`${reportPath}\n`);
   if (error || !report.readOnly) process.exitCode = 1;

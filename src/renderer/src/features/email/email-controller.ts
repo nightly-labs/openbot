@@ -51,7 +51,6 @@ const PLACE_CACHE_SIZE = 30;
 const THREAD_CACHE_SIZE = 40;
 const SUGGESTION_CACHE_SIZE = 20;
 const THREAD_FRESH_MS = 30_000;
-const PRELOAD_COUNT = 8;
 const MEMORY_SIZE = 4;
 const PLACE_FRESH_MS = 15_000;
 const WARM_PLACES = ["inbox", "unread", "starred", "sent", "archive"] as const;
@@ -328,7 +327,7 @@ export function createEmailController(
   const threads = memory?.threads ?? new Map<string, CachedThread>();
   const inflight = new Map<string, Promise<EmailMessage[]>>();
   const suggestions = new Map<string, EmailSuggestedReply[]>();
-  let prefetchRun: Promise<void> | null = null;
+  let prefetching = false;
   let warming = false;
   const warmRuns = new Map<string, Promise<void>>();
   let cacheEpoch = 0;
@@ -526,10 +525,7 @@ export function createEmailController(
       });
       showThreads(structuredClone(cached.threads), run);
       flush();
-      if (Date.now() - cached.at < PLACE_FRESH_MS) {
-        void preloadTop(run);
-        return;
-      }
+      if (Date.now() - cached.at < PLACE_FRESH_MS) return;
       mode = "refresh";
     }
     if (mode !== "more") sources = currentSources(overview, data.place, mode === "reset" ? [] : sources);
@@ -582,7 +578,6 @@ export function createEmailController(
       setData((draft) => {
         draft.loading = false;
       });
-      void preloadTop(run);
     } catch (error) {
       if (disposed || run !== listRun) return;
       setData((draft) => {
@@ -1171,40 +1166,17 @@ export function createEmailController(
   }
 
   function prefetch(key: string): void {
-    if (prefetchRun || inflight.has(key)) return;
+    if (prefetching || inflight.has(key)) return;
     const target = item(key);
     if (!target) return;
     const cached = cachedThread(key, target);
     if (cached && Date.now() - cached.at < THREAD_FRESH_MS) return;
-    void prefetchOne(key, target);
-  }
-
-  function prefetchOne(key: string, target: EmailListItem): Promise<void> {
-    const run: Promise<void> = fetchThread(key, target, false)
-      .then(
-        () => undefined,
-        () => undefined,
-      )
+    prefetching = true;
+    void fetchThread(key, target, false)
+      .catch(() => undefined)
       .finally(() => {
-        if (prefetchRun === run) prefetchRun = null;
+        prefetching = false;
       });
-    prefetchRun = run;
-    return run;
-  }
-
-  async function preloadTop(run: number): Promise<void> {
-    const keys = snapshot(data.threads)
-      .slice(0, PRELOAD_COUNT)
-      .map((entry) => entry.key);
-    for (const key of keys) {
-      while (prefetchRun) await prefetchRun;
-      if (disposed || run !== listRun) return;
-      const target = item(key);
-      if (!target || cachedThread(key, target)) continue;
-      const running = inflight.get(key);
-      if (running) await running.catch(() => undefined);
-      else await prefetchOne(key, target);
-    }
   }
 
   async function openThread(key: string, fresh = false): Promise<void> {

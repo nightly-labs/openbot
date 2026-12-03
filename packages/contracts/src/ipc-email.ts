@@ -25,6 +25,7 @@ export const EMAIL_LIMITS = {
   page: 100,
   threadMessages: 100,
   recipients: 100,
+  sendRecipients: 50,
   attachments: 100,
   sendFiles: 10,
   sendBytes: 25 * 1024 * 1024,
@@ -44,6 +45,15 @@ export const EMAIL_LIMITS = {
   port: 65_535,
   uid: 4_294_967_295,
 } as const;
+
+export const EMAIL_FOLDER_NAME_WILDCARDS = ["%", "*"] as const;
+const FOLDER_NAME_CONTROL = /[\r\n\0]/u;
+
+export function emailFolderNameAllowed(name: string, delimiter: string): boolean {
+  if (FOLDER_NAME_CONTROL.test(name)) return false;
+  if (EMAIL_FOLDER_NAME_WILDCARDS.some((wildcard) => name.includes(wildcard))) return false;
+  return delimiter === "" || !name.includes(delimiter);
+}
 
 export const EMAIL_SECURITY = ["tls", "starttls"] as const;
 export type EmailSecurity = (typeof EMAIL_SECURITY)[number];
@@ -800,7 +810,7 @@ export function isEmailAttachmentInput(value: unknown): value is EmailAttachment
   );
 }
 
-export function isEmailMessage(value: unknown): value is EmailMessage {
+function isMessage(value: unknown): value is EmailMessage {
   return (
     isDynamicRecord(value) &&
     isEmailMessageRef(value.ref) &&
@@ -821,7 +831,7 @@ export function isEmailMessage(value: unknown): value is EmailMessage {
 }
 
 export function isEmailThread(value: unknown): value is EmailThread {
-  return isDynamicRecord(value) && isListOf(value.messages, EMAIL_LIMITS.threadMessages, isEmailMessage);
+  return isDynamicRecord(value) && isListOf(value.messages, EMAIL_LIMITS.threadMessages, isMessage);
 }
 
 export function isEmailDetectInput(value: unknown): value is EmailDetectInput {

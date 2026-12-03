@@ -268,6 +268,8 @@ export const messages = {
   "billing.details.vatId": "מספר מע״מ באיחוד האירופי (לא חובה)",
   "billing.details.vatIdInvalid": "זה לא מספר מע״מ של המדינה שנבחרה.",
   "billing.details.companyName": "שם החברה",
+  "billing.details.vatIdAdd": "הוספת מספר מע״מ",
+  "billing.details.companyTitle": "פרטי החברה",
   "billing.details.addressLine1": "כתובת",
   "billing.details.addressLine2": "שורת כתובת 2 (אופציונלי)",
   "billing.details.postalCode": "מיקוד",
