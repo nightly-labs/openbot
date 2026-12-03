@@ -910,6 +910,14 @@ function remoteSessionActive(session: RemoteSessionRow | null, now: number): ses
   return session !== null && !session.ended_at && session.expires_at > now && session.status === "active";
 }
 
+function remoteSessionClosed(session: RemoteSessionRow, now: number): boolean {
+  return Boolean(session.ended_at) || session.expires_at <= now;
+}
+
+function remoteSessionSettled(session: RemoteSessionRow | null, now: number): boolean {
+  return session !== null && (remoteSessionActive(session, now) || remoteSessionClosed(session, now));
+}
+
 interface RemoteInviteRow {
   invite_id: string;
   host_id: string;
@@ -3396,16 +3404,16 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       const sql = signedInSessionSql(input);
-      const read = (database: D1Database) =>
+      const read = (database: Pick<D1Database, "prepare">) =>
         remoteCall(() =>
           database
             .prepare(sql)
             .bind(input.sessionId, input.boundToAuthSession ? 1 : 0, now, ...signedInAccountValues(input), now)
             .first<SignedInSessionRow>(),
         );
-      const replicaRow = yield* read(replicaD1(dependencies.database));
+      const replicaRow = yield* read(clientReplicaD1(dependencies.database) ?? replicaD1(dependencies.database));
       const row =
-        replicaRow && remoteSessionActive(signedInSession(replicaRow).session, now)
+        replicaRow && remoteSessionSettled(signedInSession(replicaRow).session, now)
           ? replicaRow
           : yield* read(primaryD1(dependencies.database));
       if (!row) return null;
