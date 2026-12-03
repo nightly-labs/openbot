@@ -70,6 +70,38 @@ export function fitVoiceServerRoutes(routes: VoiceServerRoutes, models: VoiceSer
   return { dictation, speech, transcriptionModel, speechModel, voice };
 }
 
+const PUNCTUATED_TRANSCRIPTION_SAMPLES: Readonly<Record<string, string>> = {
+  ar: "مرحبًا، كيف حالك؟ شكرًا، أنا بخير.",
+  de: "Hallo, wie geht es dir? Danke, mir geht es gut.",
+  en: "Hello, how are you? Thank you, I am fine.",
+  es: "Hola, ¿cómo estás? Gracias, estoy bien.",
+  fr: "Bonjour, comment ça va ? Merci, je vais bien.",
+  he: "שלום, מה שלומך? תודה, אני בסדר.",
+  it: "Ciao, come stai? Grazie, sto bene.",
+  ja: "こんにちは、お元気ですか？ありがとうございます、元気です。",
+  ko: "안녕하세요, 잘 지내세요? 감사합니다, 잘 지내요.",
+  nl: "Hallo, hoe gaat het? Dank je, het gaat goed.",
+  pl: "Cześć, jak się masz? Dziękuję, wszystko dobrze.",
+  pt: "Olá, como você está? Obrigado, estou bem.",
+  ru: "Привет, как дела? Спасибо, всё хорошо.",
+  tr: "Merhaba, nasılsın? Teşekkürler, iyiyim.",
+};
+
+const PROMPTLESS_TRANSCRIPTION_MODEL = /diarize/i;
+
+export function voiceTranscriptionPrompt(model: string, language: string | null): string | null {
+  if (!language || PROMPTLESS_TRANSCRIPTION_MODEL.test(model)) return null;
+  return PUNCTUATED_TRANSCRIPTION_SAMPLES[language] ?? null;
+}
+
+function comparableTranscript(text: string): string {
+  return text.trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+export function transcriptWithoutPromptEcho(text: string, prompt: string | null): string {
+  return prompt && comparableTranscript(text) === comparableTranscript(prompt) ? "" : text;
+}
+
 export function shortVoiceServerModel(model: string | null): string {
   if (!model) return "";
   return model.split("/").pop() || model;

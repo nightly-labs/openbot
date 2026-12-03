@@ -108,6 +108,7 @@ const fake = Bun.serve({
       entry.body = {
         model: form.get("model"),
         language: form.get("language"),
+        prompt: form.get("prompt"),
         responseFormat: form.get("response_format"),
         fileName: file instanceof File ? file.name : null,
         fileType: file instanceof File ? file.type : null,
@@ -286,6 +287,16 @@ try {
       JSON.stringify(transcription.body).includes(TRANSCRIPTION_MODEL) &&
       JSON.stringify(transcription.body).includes('"riff":"RIFF"'),
     transcription,
+  );
+  const transcriptionForm = transcription?.body;
+  check(
+    "transcribe sends a punctuated prompt only with a language hint",
+    typeof transcriptionForm === "object" &&
+      transcriptionForm !== null &&
+      "prompt" in transcriptionForm &&
+      "language" in transcriptionForm &&
+      (transcriptionForm.prompt === null || (transcriptionForm.language !== null && transcriptionForm.prompt !== "")),
+    transcriptionForm,
   );
   const speech = await page.evaluate(async () => {
     const audio = await window.openbot.voice.speak({ text: "Hello from the voice server.", language: "en" });
