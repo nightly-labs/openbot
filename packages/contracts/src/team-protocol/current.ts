@@ -259,6 +259,7 @@ import { USAGE_CREDITS_CAPABILITY } from "./usage-credits-v1";
 import { TEAM_USAGE_GROUPS_CAPABILITY } from "./usage-groups-v1";
 import { TEAM_USAGE_READ_FAILED_CAPABILITY } from "./usage-read-failed-v1";
 import { TEAM_USAGE_TERTIARY_CAPABILITY } from "./usage-tertiary-v1";
+import { USER_ANSWER_TURN_CAPABILITY } from "./user-answer-turn-v1";
 import {
   highestCommonTeamProtocol,
   TEAM_CAPABILITIES_HEADER,
@@ -950,6 +951,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [BROWSER_ELEMENT_NOTES_CAPABILITY, V10],
   [EMAIL_SUGGEST_CAPABILITY, V10],
   [EMAIL_FILES_CAPABILITY, V10],
+  [USER_ANSWER_TURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

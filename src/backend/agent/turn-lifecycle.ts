@@ -899,6 +899,15 @@ export class TurnLifecycle {
     return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
   }
 
+  #answersUser(agentId: string, outcome: string, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      outcome === "completed" &&
+      deliveries[0]?.delivery.sender.kind === "agent" &&
+      !this.#mailbox.awaitsTeammate(agentId, null, null) &&
+      this.#userRequestOfReplies(agentId, deliveries) !== null
+    );
+  }
+
   #mayContinue(
     agentId: string,
     taskId: string | null,
@@ -3284,6 +3293,13 @@ export class TurnLifecycle {
           this.#mailboxSync.retryDeliveryReconciliation(agentId);
         }
       }
+      const answersUser =
+        !quiet &&
+        !continuation &&
+        !taskTurn &&
+        !channelTurn &&
+        !routineSession &&
+        this.#answersUser(agentId, outcome, deliveries);
       this.#hooks.emit({
         type: "turn-completed",
         agentId,
@@ -3293,6 +3309,7 @@ export class TurnLifecycle {
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
         ...(quiet ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
+        ...(answersUser ? { answersUser: true as const } : {}),
       });
       if (proposed?.kind === "check") this.#hooks.emitRuntimeSnapshot();
       if (!channelTurn && !routineSession) {
