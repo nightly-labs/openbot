@@ -51,7 +51,7 @@ export const messages = {
   "remoteDesktop.setup.showInFinder": "إظهار Sunshine في Finder",
   "remoteDesktop.setup.liveTest": "اختبار الاتصال المباشر",
   "remoteDesktop.setup.liveTestLocal":
-    "اختبر الصورة على جهاز Mac هذا. لاختبار الفأرة ولوحة المفاتيح، استخدم كمبيوترًا آخر.",
+    "اختبر الصورة على جهاز Mac هذا. لاختبار الفأرة ولوحة المفاتيح، افتح إعدادات سطح المكتب البعيد لجهاز Mac هذا على كمبيوتر آخر، ثم انقر على اختبار سطح المكتب البعيد.",
   "remoteDesktop.setup.liveTestRemote":
     "يفتح الاختبار لوحة مؤقتة على الخادم. يجب إنهاء جلسات التحكم عن بُعد الأخرى أولًا. يبقى الإدخال داخل اللوحة.",
   "remoteDesktop.setup.testSummary":
@@ -67,8 +67,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "فشل اتصال فيديو الاختبار.",
   "remoteDesktop.setup.inputInstructions":
     "انقر الهدف في لوحة الاختبار، ثم اكتب {code}. الفأرة: {mouse}. لوحة المفاتيح: {keyboard}.",
-  "remoteDesktop.setup.localVideoOnly":
-    "يختبر هذا الاختبار الصورة فقط. لاختبار الفأرة ولوحة المفاتيح، افتح إعدادات سطح المكتب البعيد لجهاز Mac هذا على كمبيوتر آخر، ثم انقر على اختبار سطح المكتب البعيد.",
+  "remoteDesktop.setup.localVideoOnly": "اختبار الصورة فقط. اختبر الفأرة ولوحة المفاتيح من كمبيوتر آخر.",
   "remoteDesktop.setup.pictureConfirmed": "تم تأكيد الصورة",
   "remoteDesktop.setup.seeDesktop": "أرى سطح المكتب",
   "remoteDesktop.setup.seeTestPanel": "أرى لوحة الاختبار",

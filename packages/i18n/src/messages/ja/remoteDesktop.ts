@@ -54,7 +54,7 @@ export const messages = {
   "remoteDesktop.setup.showInFinder": "Finder で Sunshine を表示",
   "remoteDesktop.setup.liveTest": "ライブ接続テスト",
   "remoteDesktop.setup.liveTestLocal":
-    "この Mac で映像をテストします。マウスとキーボードは別のコンピュータからテストしてください。",
+    "この Mac で映像をテストします。マウスとキーボードをテストするには、別のコンピュータでこの Mac の「デスクトップ」設定を開き、「リモートデスクトップをテスト」をクリックしてください。",
   "remoteDesktop.setup.liveTestRemote":
     "テストではサーバーに一時的なパネルが開きます。先にほかのリモートセッションを終了する必要があります。入力はパネル内に限られます。",
   "remoteDesktop.setup.testSummary": "ビデオ: {video} · 映像: {picture} · マウス: {mouse} · キーボード: {keyboard}",
@@ -69,8 +69,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "テスト用のビデオ接続に失敗しました。",
   "remoteDesktop.setup.inputInstructions":
     "テストパネルのターゲットをクリックしてから {code} と入力してください。マウス: {mouse}。キーボード: {keyboard}。",
-  "remoteDesktop.setup.localVideoOnly":
-    "このテストは映像だけを確認します。マウスとキーボードをテストするには、別のコンピュータでこの Mac の「デスクトップ」設定を開き、「リモートデスクトップをテスト」をクリックしてください。",
+  "remoteDesktop.setup.localVideoOnly": "映像のみのテストです。マウスとキーボードは別の PC でテストしてください。",
   "remoteDesktop.setup.pictureConfirmed": "映像を確認しました",
   "remoteDesktop.setup.seeDesktop": "デスクトップが見えます",
   "remoteDesktop.setup.seeTestPanel": "テストパネルが見えます",

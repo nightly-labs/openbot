@@ -53,7 +53,7 @@ export const messages = {
   "remoteDesktop.setup.showInFinder": "Pokaż Sunshine w Finderze",
   "remoteDesktop.setup.liveTest": "Test połączenia na żywo",
   "remoteDesktop.setup.liveTestLocal":
-    "Przetestuj obraz na tym Macu. Aby przetestować mysz i klawiaturę, użyj innego komputera.",
+    "Przetestuj obraz na tym Macu. Aby przetestować mysz i klawiaturę, otwórz na innym komputerze ustawienia Zdalny pulpit tego Maca i kliknij Testuj zdalny pulpit.",
   "remoteDesktop.setup.liveTestRemote":
     "Test otwiera tymczasowy panel na serwerze. Inne sesje zdalne muszą się najpierw zakończyć. Dane wejściowe pozostają w panelu.",
   "remoteDesktop.setup.testSummary": "Wideo: {video} · Obraz: {picture} · Mysz: {mouse} · Klawiatura: {keyboard}",
@@ -68,8 +68,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "Testowe połączenie wideo nie powiodło się.",
   "remoteDesktop.setup.inputInstructions":
     "Kliknij cel w panelu testowym, a potem wpisz {code}. Mysz: {mouse}. Klawiatura: {keyboard}.",
-  "remoteDesktop.setup.localVideoOnly":
-    "Ten test sprawdza tylko obraz. Aby przetestować mysz i klawiaturę, otwórz na innym komputerze ustawienia Zdalny pulpit tego Maca i kliknij Testuj zdalny pulpit.",
+  "remoteDesktop.setup.localVideoOnly": "Tylko test obrazu. Mysz i klawiaturę przetestuj z innego komputera.",
   "remoteDesktop.setup.pictureConfirmed": "Obraz potwierdzony",
   "remoteDesktop.setup.seeDesktop": "Widzę swój pulpit",
   "remoteDesktop.setup.seeTestPanel": "Widzę panel testowy",
