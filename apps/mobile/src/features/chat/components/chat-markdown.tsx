@@ -1128,7 +1128,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 const NO_AGENTS: readonly MobileAgent[] = [];
 
 export function chatMarkdownHasTable(body: string, finished: boolean): boolean {
-  if (!body.includes("|") && !body.includes("chart")) return false;
+  if (!body.includes("|") && !body.includes("```") && !body.includes("~~~")) return false;
   return (finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body)).some(
     (token) => token.type === "table" || closedChatChart(token) !== null,
   );

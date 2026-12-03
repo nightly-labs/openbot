@@ -152,16 +152,17 @@ export function PieChart(props: PieChartProps) {
   const centerLabel = () => activeSlice()?.label ?? props.centerLabel ?? t("chart.radial.total");
   const centerSize = () => frame().inner * 2 - CENTER_INSET;
 
-  const legendItems = createMemo((): LegendListItem[] =>
-    slices().map((slice) => ({
+  const legendItems = createMemo((): LegendListItem[] => {
+    const shareIsValue = slices().every((slice) => format(slice.amount) === formatShare(slice.share));
+    return slices().map((slice) => ({
       key: slice.key,
       label: slice.label,
       color: slice.color,
       value: format(slice.amount),
-      share: formatShare(slice.share),
+      ...(shareIsValue ? {} : { share: formatShare(slice.share) }),
       progress: slice.share,
-    })),
-  );
+    }));
+  });
 
   return (
     <figure class="openbot-chart openbot-chart-radial" aria-busy={ariaFlag(props.loading === true)}>
