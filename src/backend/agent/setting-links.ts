@@ -313,9 +313,10 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   },
   "agent.local-scripts": {
     title: "Local scripts",
-    place: `${AGENT} > Permissions`,
-    about: "Let this agent run AppleScript and other local automation scripts.",
-    words: "applescript automation scripts osascript",
+    place: `${AGENT} > Permissions. On a joined server, only the owner or an admin sees this row, and an older server shows it only after an update. A member asks the owner or an admin.`,
+    about:
+      "Let scripts on the computer that runs the agent send messages to this agent, run its routines, answer its questions, and accept or decline its approvals. It works on Mac, Windows and Linux. read_agent does not show its value.",
+    words: "applescript automation scripts osascript cron host",
   },
   "agent.folders": {
     title: "Folders",
