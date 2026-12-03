@@ -383,6 +383,7 @@ import {
 } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
 import { USAGE_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import { usageEventWithoutReadFailed } from "@openbot/contracts/team-protocol/usage-read-failed-v1";
+import { USER_ANSWER_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/user-answer-turn-v1";
 import {
   TEAM_APP_VERSION_HEADER,
   TEAM_PROTOCOL_V1,
@@ -2225,6 +2226,19 @@ export class TeamApiServer {
         continue;
       }
       if (event.type === "thread-turn-completed") optional = routineThreadTurnForPeer(event);
+      if (
+        event.type === "turn-completed" &&
+        event.answersUser &&
+        !event.quiet &&
+        connection.capabilities.has(USER_ANSWER_TURN_CAPABILITY)
+      )
+        optional = {
+          type: "user-answer-turn-completed",
+          agentId: event.agentId,
+          threadId: event.threadId,
+          turnId: event.turnId,
+          status: event.status,
+        };
       if (optional) {
         const agentId = optionalEventAgentId(optional);
         if (
