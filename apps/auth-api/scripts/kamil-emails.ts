@@ -7,6 +7,7 @@ import {
   KAMIL_EMAIL_LOCALES,
   KAMIL_EMAIL_MESSAGES,
   type KamilEmailInput,
+  type KamilEmailOptions,
   kamilEmailFileName,
   renderKamilEmail,
 } from "../src/server/kamil-emails";
@@ -32,7 +33,7 @@ const inputs: KamilEmailInput[] = KAMIL_EMAIL_DIRECTIONS.flatMap((direction) =>
 
 await rm(outDir, { recursive: true, force: true });
 for (const input of inputs) {
-  const email = renderKamilEmail(input, { assetBaseUrl: values.assets });
+  const email = renderKamilEmail(input, assetOptions(values.assets));
   const file = join(outDir, kamilEmailFileName(input));
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, email.html);
@@ -41,12 +42,16 @@ for (const input of inputs) {
 await writeFile(join(outDir, "index.html"), gallery(inputs, values.assets));
 console.log(`Wrote ${inputs.length} emails to ${outDir}`);
 
+function assetOptions(assets: string | undefined): KamilEmailOptions {
+  return assets === undefined ? {} : { assetBaseUrl: assets };
+}
+
 function gallery(all: KamilEmailInput[], assets: string | undefined): string {
   const sections = KAMIL_EMAIL_DIRECTIONS.map((direction) => {
     const cards = all
       .filter((input) => input.direction === direction)
       .map((input) => {
-        const email = renderKamilEmail(input, { assetBaseUrl: assets });
+        const email = renderKamilEmail(input, assetOptions(assets));
         const path = kamilEmailFileName(input);
         return `<figure><figcaption><strong>${escapeHtml(email.subject)}</strong><span>${input.message} · ${input.locale.toUpperCase()} · ${escapeHtml(email.from)}</span><a href="${path}">${path}</a></figcaption><iframe src="${path}" title="${escapeHtml(email.subject)}" loading="lazy"></iframe></figure>`;
       })
