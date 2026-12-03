@@ -18,15 +18,22 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/channel-routing-time
 const PERSON = { id: "member-e2e", name: "Owner" };
 const WAIT_MS = 5_000;
 
-interface Report {
+const ROUTING_FAILURES = ["error.agent.profileTimedOut", "error.agent.profileToolUse"] as const;
+type RoutingFailure = (typeof ROUTING_FAILURES)[number];
+
+interface CaseReport {
   routingCalls: number;
   task?: { ownerAgentId: string | null; state: string; error: string | null };
   leadAssigned?: boolean;
   coordinatorMessages?: string[];
+}
+
+interface Report {
+  cases: Partial<Record<RoutingFailure, CaseReport>>;
   passed: boolean;
   failure?: string;
 }
-const report: Report = { routingCalls: 0, passed: false };
+const report: Report = { cases: {}, passed: false };
 
 const agent = (id: string, name: string): AgentSummary => ({
   id,
@@ -49,10 +56,6 @@ const lead = agent("agent-lead", "Lead");
 const writer = agent("agent-writer", "Writer");
 const agents = [lead, writer];
 
-const directory = await mkdtemp(join(tmpdir(), "openbot-channel-routing-timeout-"));
-const database = new OpenBotDatabase(directory);
-let channels: ChannelService | null = null;
-
 async function until<T>(read: () => T | undefined, what: string): Promise<T> {
   const deadline = Date.now() + WAIT_MS;
   for (;;) {
@@ -63,92 +66,102 @@ async function until<T>(read: () => T | undefined, what: string): Promise<T> {
   }
 }
 
-try {
-  await Effect.runPromise(database.initialize());
-  const service = new ChannelService(
-    database,
-    new MailboxStore(directory, join(directory, "shared"), database),
-    new ChannelImages(join(directory, "channel-images")),
-    {
-      agents: () => agents,
-      generate: () =>
-        Effect.suspend(() => {
-          report.routingCalls += 1;
-          return Effect.fail(
-            new ChannelOperationError({ cause: new Error(sourceText("error.agent.profileTimedOut")) }),
-          );
-        }),
-      schedule: () => {},
-      interrupt: () => Effect.void,
-      busy: () => false,
-      changed: () => {},
-      error: (error) => {
-        throw error;
-      },
-    },
-  );
-  channels = service;
-  const channelId = randomUUID();
-  await runCauseEffect(
-    service.command(
+async function runCase(failure: RoutingFailure): Promise<void> {
+  const result: CaseReport = { routingCalls: 0 };
+  report.cases[failure] = result;
+  const directory = await mkdtemp(join(tmpdir(), "openbot-channel-routing-fallback-"));
+  const database = new OpenBotDatabase(directory);
+  let channels: ChannelService | null = null;
+  try {
+    await Effect.runPromise(database.initialize());
+    const service = new ChannelService(
+      database,
+      new MailboxStore(directory, join(directory, "shared"), database),
+      new ChannelImages(join(directory, "channel-images")),
       {
-        type: "save",
-        operationId: randomUUID(),
-        channelId,
-        draft: {
-          name: "Team",
-          title: "Introduce the team",
-          instructions: "",
-          members: agents.map((item) => ({ agentId: item.id })),
-          leadAgentId: lead.id,
+        agents: () => agents,
+        generate: () =>
+          Effect.suspend(() => {
+            result.routingCalls += 1;
+            return Effect.fail(new ChannelOperationError({ cause: new Error(sourceText(failure)) }));
+          }),
+        schedule: () => {},
+        interrupt: () => Effect.void,
+        busy: () => false,
+        changed: () => {},
+        error: (error) => {
+          throw error;
         },
       },
-      PERSON,
-    ),
-  );
-  await runCauseEffect(
-    service.command(
-      {
-        type: "send",
-        operationId: randomUUID(),
-        channelId,
-        text: "Why are the replies so slow?",
-        recipientAgentId: null,
-        replyToMessageId: null,
-        attachmentDraftIds: [],
-      },
-      PERSON,
-    ),
-  );
-  const task = await until(
-    () =>
-      service.store
-        .tasks(channelId)
-        .find((item) => item.parentTaskId === null && (item.ownerAgentId !== null || item.state === "paused")),
-    "the routed or stopped request",
-  );
-  report.task = { ownerAgentId: task.ownerAgentId, state: task.state, error: task.error };
-  report.leadAssigned = service.store
-    .assignments(channelId)
-    .some((assignment) => assignment.taskId === task.id && assignment.agentId === lead.id);
-  report.coordinatorMessages = service.store
-    .messages(channelId)
-    .filter((entry) => entry.author.kind === "coordinator")
-    .map((entry) => entry.message.text);
-  assert.equal(report.routingCalls, 1, "The routing turn did not run once.");
-  assert.notEqual(task.state, "paused", "A routing timeout stopped the request.");
-  assert.equal(task.ownerAgentId, lead.id, "The lead did not take the request after a routing timeout.");
-  assert.equal(task.error, null);
-  assert.ok(report.leadAssigned, "The lead got no assignment.");
-  assert.deepEqual(report.coordinatorMessages, []);
+    );
+    channels = service;
+    const channelId = randomUUID();
+    await runCauseEffect(
+      service.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Team",
+            title: "Introduce the team",
+            instructions: "",
+            members: agents.map((item) => ({ agentId: item.id })),
+            leadAgentId: lead.id,
+          },
+        },
+        PERSON,
+      ),
+    );
+    await runCauseEffect(
+      service.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: "Why are the replies so slow?",
+          recipientAgentId: null,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        PERSON,
+      ),
+    );
+    const task = await until(
+      () =>
+        service.store
+          .tasks(channelId)
+          .find((item) => item.parentTaskId === null && (item.ownerAgentId !== null || item.state === "paused")),
+      "the routed or stopped request",
+    );
+    result.task = { ownerAgentId: task.ownerAgentId, state: task.state, error: task.error };
+    result.leadAssigned = service.store
+      .assignments(channelId)
+      .some((assignment) => assignment.taskId === task.id && assignment.agentId === lead.id);
+    result.coordinatorMessages = service.store
+      .messages(channelId)
+      .filter((entry) => entry.author.kind === "coordinator")
+      .map((entry) => entry.message.text);
+    assert.equal(result.routingCalls, 1, "The routing turn did not run once.");
+    assert.notEqual(task.state, "paused", `${failure} stopped the request.`);
+    assert.equal(task.ownerAgentId, lead.id, `The lead did not take the request after ${failure}.`);
+    assert.equal(task.error, null);
+    assert.ok(result.leadAssigned, "The lead got no assignment.");
+    assert.deepEqual(result.coordinatorMessages, []);
+  } finally {
+    if (channels) await Effect.runPromise(channels.stop());
+    database.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+try {
+  for (const failure of ROUTING_FAILURES) await runCase(failure);
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? error.message : String(error);
   process.exitCode = 1;
 } finally {
-  if (channels) await Effect.runPromise(channels.stop());
-  database.close();
-  await rm(directory, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
