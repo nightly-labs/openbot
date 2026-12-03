@@ -223,6 +223,53 @@ try {
     return { owner: task.ownerAgentId, state: task.state };
   });
 
+  await runCase("a continued task that ends during routing routes again", async () => {
+    const channelId = await openChannel();
+    await send(channelId, "Write the outline", writer.id);
+    const existing = await until(() => request(channelId, "Write the outline"), "the writer's task");
+    routingTurn = async (call) => {
+      if (call !== 1) return { agentId: WRITER_KEY };
+      const stop = { operationId: randomUUID(), channelId, taskId: existing.id, recipientAgentId: null };
+      await command({ ...stop, type: "stop" });
+      await command({ ...stop, operationId: randomUUID(), type: "cancel" });
+      return { taskId: existing.id };
+    };
+    await send(channelId, "Shorten the outline", null);
+    const task = await until(() => {
+      const found = request(channelId, "Shorten the outline");
+      return found?.ownerAgentId ? found : undefined;
+    }, "the routed request");
+    assert.equal(routingCalls, 2, "An ended continued task did not route again.");
+    assert.equal(task.ownerAgentId, writer.id);
+    return { owner: task.ownerAgentId, state: task.state };
+  });
+
+  await runCase("progress of the continued task during routing keeps the continuation", async () => {
+    const channelId = await openChannel();
+    await send(channelId, "Collect the figures", writer.id);
+    const existing = await until(() => request(channelId, "Collect the figures"), "the writer's task");
+    routingTurn = async (call) => {
+      if (call === 1)
+        await command({
+          type: "resume",
+          operationId: randomUUID(),
+          channelId,
+          taskId: existing.id,
+          recipientAgentId: null,
+        });
+      return { taskId: existing.id };
+    };
+    await send(channelId, "Include last year too", null);
+    const continued = await until(() => {
+      const found = service.store.task(channelId, existing.id);
+      const text = found && service.store.message(channelId, found.requestMessageId)?.message.text;
+      return found && text === "Include last year too" ? found : undefined;
+    }, "the continued task");
+    assert.equal(routingCalls, 1, "Progress of the continued task discarded the continuation.");
+    assert.equal(continued.ownerAgentId, writer.id);
+    return { owner: continued.ownerAgentId, state: continued.state };
+  });
+
   report.passed = report.cases.every((entry) => entry.passed);
   if (!report.passed) process.exitCode = 1;
 } catch (error) {

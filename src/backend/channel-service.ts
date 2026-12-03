@@ -1448,7 +1448,7 @@ export class ChannelService {
           const shownTasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))).filter(
             (item) => item.id !== task.id && !terminal(item),
           );
-          const shownTaskStates = new Map(shownTasks.map((item) => [item.id, routingTaskState(item)]));
+          const shownTaskStates = new Map(shownTasks.map((item) => [item.id, routingContinuationState(item)]));
           const tasks = shownTasks.map((item) => ({
             id: item.id,
             ownerAgentId: item.ownerAgentId && keyOf(item.ownerAgentId),
@@ -1544,7 +1544,10 @@ export class ChannelService {
               : channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))).find(
                   (item) => item.id === continuedTaskId && item.id !== task?.id && !terminal(item),
                 );
-          if (existing && shownTaskStates.get(existing.id) !== routingTaskState(existing)) {
+          const continuedChanged = existing
+            ? shownTaskStates.get(existing.id) !== routingContinuationState(existing)
+            : continuedTaskId !== null && shownTaskStates.has(continuedTaskId);
+          if (continuedChanged) {
             this.#wakeAgain.add(channelId);
             continue;
           }
@@ -4004,6 +4007,13 @@ function routingRequest(text: string): string {
 
 function routingTaskState(task: ChannelTask): string {
   return JSON.stringify({ revision: task.revision, ownerAgentId: task.ownerAgentId, state: task.state });
+}
+
+function routingContinuationState(task: ChannelTask): string {
+  return JSON.stringify({
+    ownerAgentId: task.ownerAgentId,
+    stopped: task.state === "paused" || task.state === "failed",
+  });
 }
 
 function routingTimedOut(error: unknown): boolean {
