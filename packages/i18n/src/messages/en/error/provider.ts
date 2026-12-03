@@ -368,6 +368,8 @@ export const messages = defineMessages("error.provider", {
     "Gemini stopped because of an error. Send your message again. If it stops again, choose another model or provider.",
   "error.provider.antigravityConnectionLost":
     "Gemini lost the connection to its agent and stopped. Send a message to continue.",
+  "error.provider.antigravitySafetyBlocked":
+    "{provider} blocked this message because of its safety rules. If {provider} also blocks your next messages, start a new chat.",
   "error.provider.grokServiceFailure":
     "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.",
   "error.provider.grokConnectionFailed":

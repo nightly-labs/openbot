@@ -385,6 +385,8 @@ export const messages = {
     "Gemini si è fermato a causa di un errore. Invia di nuovo il messaggio. Se si ferma ancora, scegli un altro modello o un altro provider.",
   "error.provider.antigravityConnectionLost":
     "Gemini ha perso la connessione con il suo agente e si è fermato. Invia un messaggio per continuare.",
+  "error.provider.antigravitySafetyBlocked":
+    "{provider} ha bloccato questo messaggio per le sue regole di sicurezza. Se {provider} blocca anche i tuoi prossimi messaggi, avvia una nuova chat.",
   "error.provider.grokServiceFailure":
     "Il servizio Grok è occupato o ha un errore. Riprova tra qualche minuto o scegli un altro modello.",
   "error.provider.grokConnectionFailed":
