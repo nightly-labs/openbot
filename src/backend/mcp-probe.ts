@@ -487,7 +487,7 @@ interface ListedTools {
 
 export const findRecursiveMcpTool = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
   const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
-  return Result.isSuccess(listed) ? listed.success.recursive : null;
+  return Result.isSuccess(listed) ? listed.success.recursive : undefined;
 });
 
 const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {

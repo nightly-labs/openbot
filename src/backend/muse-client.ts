@@ -113,6 +113,13 @@ interface MuseThread {
 }
 
 const MUSE_SCHEMA_CHECK_MS = 10_000;
+const MUSE_SCHEMA_CHECK_KEEP_MS = 30 * 60_000;
+const MUSE_SCHEMA_CHECK_RETRY_MS = 5 * 60_000;
+
+interface SchemaCheck {
+  tool: string | null;
+  until: number;
+}
 
 const MUSE_MODEL_UNAVAILABLE = /\bmodel\b.{0,80}\bdoes not exist or you lack access\b/iu;
 const MUSE_CREDENTIAL_FAILURE =
@@ -132,7 +139,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   readonly #children = new Map<string, MuseAgentClient>();
   readonly #opening = new Set<MuseAgentClient>();
   readonly #secrets = new Set<string>();
-  readonly #recursiveTools: Map<string, string | null>;
+  readonly #recursiveTools: Map<string, SchemaCheck>;
   readonly #diagnostics = createDiagnosticStream({
     redact: (value) => this.#redact(value),
     emit: (message) => this.emit("diagnostic", message, { duringStop: this.#stopping }),
@@ -146,7 +153,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #stopping = false;
   #reportedUnknownAuth = false;
 
-  constructor(cli: AgentCliInfo, options: MuseProviderOptions, recursiveTools = new Map<string, string | null>()) {
+  constructor(cli: AgentCliInfo, options: MuseProviderOptions, recursiveTools = new Map<string, SchemaCheck>()) {
     super();
     this.#cli = cli;
     this.#options = options;
@@ -532,7 +539,10 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         mcpAgentParam(params),
       ).pipe(toProviderClientOperationError);
       for (const secret of mcpSecretValues(resolved.map((server) => server.config))) this.#secrets.add(secret);
-      const unsupported = yield* this.#unsupportedSchemaDrops(resolved);
+      const refused = new Set(acpMcpServers(resolved).dropped.map((drop) => drop.name));
+      const unsupported = yield* this.#unsupportedSchemaDrops(
+        resolved.filter((server) => !refused.has(server.config.name)),
+      );
       const handoff = acpMcpServers(resolved.filter((server) => !unsupported.has(server.config.id)));
       for (const server of [...handoff.servers, ...bridge.servers]) {
         for (const entry of "headers" in server ? server.headers : server.env) {
@@ -624,11 +634,12 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (server.error !== undefined) return null;
     const key = JSON.stringify([server.config, server.command, server.args, server.url]);
     const known = this.#recursiveTools.get(key);
-    if (known !== undefined) return known;
+    if (known && known.until > Date.now()) return known.tool;
     const exit = yield* Effect.exit(findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_MS));
-    const tool = Exit.isSuccess(exit) ? exit.value : null;
-    this.#recursiveTools.set(key, tool);
-    return tool;
+    const found = Exit.isSuccess(exit) ? exit.value : undefined;
+    const keepMs = found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS;
+    this.#recursiveTools.set(key, { tool: found ?? null, until: Date.now() + keepMs });
+    return found ?? null;
   });
 
   readonly #openOwnedThread = Effect.fn("MuseAgentClient.openOwnedThread")(function* (

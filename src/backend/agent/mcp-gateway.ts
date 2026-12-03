@@ -645,7 +645,7 @@ export class McpGateway {
         this.reportSignInFailure(provider, drop.name, drop.detail);
         continue;
       }
-      this.#hooks.emitError("mcp_server_not_started", dropText(provider, drop));
+      this.#hooks.emitError("mcp_server_not_started", this.redact(dropText(provider, drop)));
     }
   }
 

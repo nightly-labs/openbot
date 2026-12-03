@@ -120,7 +120,7 @@ try {
   await mkdir(home);
   await writeFile(executable, museFixture);
   await chmod(executable, 0o700);
-  const app = async (id: string, tools: unknown[] | null): Promise<McpServerConfig> => {
+  const app = async (id: string, tools: unknown[] | null, workingDirectory = ""): Promise<McpServerConfig> => {
     const file = join(root, `${id}.cjs`);
     await writeFile(file, tools ? appSource(tools) : "setInterval(() => {}, 1000);\n");
     return {
@@ -135,7 +135,7 @@ try {
         { key: "APP_NAME", value: id },
       ],
       envPassthrough: [],
-      workingDirectory: "",
+      workingDirectory,
       url: "",
       headers: [],
     };
@@ -145,6 +145,7 @@ try {
     await app("apify", PATH_LOOP_TOOLS),
     await app("notion", PLAIN_REF_TOOLS),
     await app("silent", null),
+    await app("worker", RECURSIVE_TOOLS, workspace),
   ];
   const client = new MuseAgentClient(
     { executable, version: "fixture" },
@@ -182,6 +183,7 @@ try {
     assert.ok(!session.servers.includes("apify"), "A path loop keeps the app away from Muse.");
     assert.ok(session.servers.includes("notion"), "An app with refs and no loop goes to Muse.");
     assert.ok(session.servers.includes("silent"), "An app that does not answer the check goes to Muse.");
+    assert.ok(!session.servers.includes("worker"), "An app with a working directory stays away from Muse.");
   }
   assert.equal(report.sessions.length, 2, "Both sessions start.");
   for (const drops of report.drops) {
@@ -193,6 +195,10 @@ try {
         ["elevenlabs", "agents_create_procedure"],
       ],
       "Each session reports the left-out apps with the tool that has the loop.",
+    );
+    assert.ok(
+      drops.some((drop) => drop.name === "worker" && drop.reason === "working_directory_unsupported"),
+      "An app that Muse refuses for another reason keeps that reason.",
     );
   }
   assert.deepEqual(report.appStarts, ["apify", "elevenlabs", "notion"], "The check starts each app once.");
