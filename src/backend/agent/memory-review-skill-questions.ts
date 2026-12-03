@@ -30,7 +30,7 @@ export class MemoryReviewSkillQuestions {
   }
 
   #load(): Effect.Effect<void> {
-    return this.#loaded ? Effect.void : this.#writes.withPermit(this.#read());
+    return this.#loaded ? Effect.void : this.#writes.withPermit(Effect.uninterruptible(this.#read()));
   }
 
   readonly #read = Effect.fn("MemoryReviewSkillQuestions.read")(function* (this: MemoryReviewSkillQuestions) {
