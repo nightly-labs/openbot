@@ -1,6 +1,7 @@
 import type { SpeechModelFile } from "@openbot/contracts/speech-models";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
+import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { createModelDownload } from "./model-download";
 import { speechNative } from "./speech-native";
 
@@ -18,6 +19,7 @@ const SPEAKER_THREADS = 2;
 const VOICE_MATCH_THRESHOLD = 0.35;
 const PROFILE_KEY = "openbot.mobile.voice-profile.v2";
 const OLD_PROFILE_KEY = "openbot.mobile.voice-profile.v1";
+const CAR_PROFILE_KEY = "openbot.mobile.voice-profile.car.v1";
 
 export const speakerModelSupported =
   typeof speechNative?.loadSpeakerModel === "function" &&
@@ -94,6 +96,29 @@ export async function saveVoiceProfile(embedding: number[]): Promise<void> {
 export async function deleteVoiceProfile(): Promise<void> {
   await SecureStore.deleteItemAsync(PROFILE_KEY);
   useVoiceProfile.setState({ embedding: null });
+  await applyVoiceProfile(null);
+}
+
+export const useCarVoiceProfile = create<VoiceProfileState>(() => ({ ready: false, embedding: null }));
+
+export async function loadCarVoiceProfile(): Promise<void> {
+  if (useCarVoiceProfile.getState().ready) return;
+  speakerModel.check();
+  try {
+    useCarVoiceProfile.setState({ embedding: decodeProfile(await LockedKeychain.getItemAsync(CAR_PROFILE_KEY)) });
+  } finally {
+    useCarVoiceProfile.setState({ ready: true });
+  }
+}
+
+export async function saveCarVoiceProfile(embedding: number[]): Promise<void> {
+  await LockedKeychain.setItemAsync(CAR_PROFILE_KEY, JSON.stringify(embedding));
+  useCarVoiceProfile.setState({ embedding });
+}
+
+export async function deleteCarVoiceProfile(): Promise<void> {
+  await LockedKeychain.deleteItemAsync(CAR_PROFILE_KEY);
+  useCarVoiceProfile.setState({ embedding: null });
   await applyVoiceProfile(null);
 }
 
