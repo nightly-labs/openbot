@@ -14,6 +14,7 @@ const RECENT_MESSAGES = 400;
 const ERROR_CHARACTERS = 2_000;
 const ANSWER_CHARACTERS = 90_000;
 const RETURNED_STATES: ReadonlySet<ChannelTaskState> = new Set(["completed", "failed", "cancelled", "paused"]);
+const OPEN_STATES: readonly ChannelTaskState[] = ["queued", "running", "waiting"];
 
 export interface ChannelRequestReturnHooks {
   agentExists(agentId: string): boolean;
@@ -51,6 +52,20 @@ export class ChannelRequestReturns {
           this.#noted.add(task.id);
         }
     this.#restored = true;
+  }
+
+  awaitsResult(agentId: string, taskId: string | null): boolean {
+    return this.#channels.store.ids().some((channelId) =>
+      this.#channels.store.tasksInStates(channelId, OPEN_STATES).some((task) => {
+        if (task.parentTaskId !== null) return false;
+        const request = this.#handoffRequest(channelId, task);
+        return (
+          request !== null &&
+          channelHandoffSenderAgentId(request) === agentId &&
+          channelHandoffSenderTaskId(request) === taskId
+        );
+      }),
+    );
   }
 
   readonly reconcile = Effect.fn("ChannelRequestReturns.reconcile")(function* (
