@@ -288,6 +288,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "위로 당겨 정보 보기",
   "mobile.settings.conversations.pullInfoFooter":
     "채팅, 채널 또는 스레드에서 최신 메시지 너머로 위로 당긴 뒤 놓으면 정보가 열립니다.",
+  "mobile.settings.conversations.showTimestamps": "메시지 타임스탬프 표시",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "각 메시지 아래에 시간을 항상 표시합니다. 꺼져 있어도 왼쪽으로 스와이프하거나 메시지를 길게 눌러 시간을 확인할 수 있습니다.",
   "mobile.settings.conversations.fullQualityPhotos": "사진을 원본 화질로 보내기",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "끄면 앱이 각 사진의 작은 사본(긴 쪽 최대 2048픽셀)을 보냅니다. 느린 연결에서도 더 빨리 도착합니다. 원본 사진을 보내려면 켜세요.",

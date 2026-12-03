@@ -284,6 +284,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "משיכה למעלה למידע",
   "mobile.settings.conversations.pullInfoFooter":
     "משכו למעלה מעבר להודעה האחרונה בצ׳אט, בערוץ או בשרשור ושחררו כדי לפתוח את המידע שלו.",
+  "mobile.settings.conversations.showTimestamps": "הצגת חותמות זמן להודעות",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "הצגת השעה תמיד מתחת לכל הודעה. כשהאפשרות כבויה, עדיין אפשר להחליק שמאלה או ללחוץ לחיצה ארוכה על הודעה כדי לבדוק את השעה.",
   "mobile.settings.conversations.fullQualityPhotos": "שליחת תמונות באיכות מלאה",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "כשהאפשרות כבויה, האפליקציה שולחת עותק קטן יותר של כל תמונה, עד 2048 פיקסלים בצלע הארוכה. הוא מגיע מהר יותר בחיבור איטי. הפעילו אותה כדי לשלוח את התמונה המקורית.",

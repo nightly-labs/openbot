@@ -291,6 +291,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Omhoog trekken voor info",
   "mobile.settings.conversations.pullInfoFooter":
     "Trek in een chat, kanaal of thread omhoog voorbij het laatste bericht en laat los om de info te openen.",
+  "mobile.settings.conversations.showTimestamps": "Tijdstempels bij berichten tonen",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Toon de tijd altijd onder elk bericht. Als dit uit staat, kun je nog steeds naar links vegen of een bericht ingedrukt houden om de tijd te bekijken.",
   "mobile.settings.conversations.fullQualityPhotos": "Foto’s in volle kwaliteit versturen",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Als dit uit staat, verstuurt de app een kleinere kopie van elke foto, tot 2048 pixels aan de lange zijde. Die komt sneller aan op een trage verbinding. Zet dit aan om de originele foto te versturen.",

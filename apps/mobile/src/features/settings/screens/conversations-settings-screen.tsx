@@ -12,6 +12,10 @@ import { ComposerPicture, SwipePicture } from "@/features/settings/components/se
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { saveFullScreenCameraPreference, useFullScreenCameraPreference } from "@/features/settings/model/camera-mode";
 import {
+  saveMessageTimestampsPreference,
+  useMessageTimestampsPreference,
+} from "@/features/settings/model/chat-details";
+import {
   type ChatSwipeAction,
   saveChatPullPreference,
   saveChatSwipePreference,
@@ -27,7 +31,14 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 
-type ConversationSetting = "compactComposer" | "swipe" | "pull" | "largeFiles" | "photoQuality" | "camera";
+type ConversationSetting =
+  | "compactComposer"
+  | "swipe"
+  | "pull"
+  | "timestamps"
+  | "largeFiles"
+  | "photoQuality"
+  | "camera";
 
 function withoutSetting(
   settings: ReadonlySet<ConversationSetting>,
@@ -60,6 +71,7 @@ export function ConversationsSettingsScreen() {
   const reduced = useReducedMotion();
   const chatSwipe = useChatSwipePreference();
   const chatPull = useChatPullPreference();
+  const messageTimestamps = useMessageTimestampsPreference();
   const largeFiles = useLargeFilePreference();
   const photoQuality = usePhotoQualityPreference();
   const camera = useFullScreenCameraPreference();
@@ -139,6 +151,17 @@ export function ConversationsSettingsScreen() {
             label={t("mobile.settings.conversations.pullInfo")}
             dark={dark}
             onValueChange={(enabled) => save("pull", saveChatPullPreference(enabled))}
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection footer={footer("timestamps", t("mobile.settings.conversations.showTimestampsFooter"))}>
+        <SettingsRow>
+          <SettingsSwitch
+            value={messageTimestamps.enabled}
+            disabled={!messageTimestamps.ready || messageTimestamps.saving}
+            label={t("mobile.settings.conversations.showTimestamps")}
+            dark={dark}
+            onValueChange={(enabled) => save("timestamps", saveMessageTimestampsPreference(enabled))}
           />
         </SettingsRow>
       </SettingsSection>

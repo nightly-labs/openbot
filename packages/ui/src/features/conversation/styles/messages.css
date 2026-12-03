@@ -11,7 +11,6 @@
   min-height: 24px;
   align-items: center;
   gap: var(--openbot-space-1);
-  padding-inline: var(--openbot-space-1);
 }
 
 .message-entry-with-author,
@@ -165,21 +164,24 @@
 }
 
 .message-time {
-  padding-inline: var(--openbot-space-1);
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-sm);
-  line-height: var(--openbot-leading-sm);
+  font-weight: var(--openbot-weight-regular);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
   white-space: nowrap;
   opacity: 0;
-  transition: opacity var(--openbot-duration-hover) ease;
+  pointer-events: none;
 }
 
-.message-author-name > .message-time {
-  padding-inline: 0;
+@media (prefers-reduced-motion: no-preference) {
+  .message-time {
+    transition: opacity var(--openbot-duration-fast) ease;
+  }
 }
 
-.message-entry-user .message-action-row > .message-time {
-  order: -1;
+.message-entry-user .message-action-row {
+  flex-direction: row-reverse;
 }
 
 .message-entry:hover .message-actions,
@@ -189,15 +191,46 @@
   pointer-events: auto;
 }
 
-.message-entry:hover .message-time,
-.message-entry:focus-within .message-time,
-.message-entry:has(.message-actions-open) .message-time {
+.message-status-with-time > .message-time {
+  display: block;
+  text-align: end;
+}
+
+.message-time[data-time-header],
+:root[data-openbot-show-timestamps] .message-time:not([data-time-repeat]),
+:is(.message-entry, .message-status-with-time):is(:focus-within, [data-expanded], :has(.message-actions-open))
+  .message-time {
   opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  :is(.message-entry, .message-status-with-time):hover .message-time {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .message-entry-actions-beside .message-shell {
   flex-wrap: wrap;
+  align-items: last baseline;
+  column-gap: var(--openbot-space-1-5);
   row-gap: var(--openbot-space-1);
+}
+
+.message-entry-actions-beside .message-shell > .message-action-row {
+  max-inline-size: 100%;
+  flex: 0 0 auto;
+  align-items: baseline;
+}
+
+.message-entry-user.message-entry-actions-beside .message-shell {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+.message-entry-actions-beside .message-shell > .message-action-row:has(> .message-time:only-child) {
+  min-height: 16px;
 }
 
 @supports (position-anchor: --message-bubble) and (anchor-scope: --message-bubble) {
@@ -265,8 +298,12 @@
 
 @media (hover: none), (pointer: coarse) {
   .message-actions,
-  .message-time,
   .message-steps {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  :root:not([data-openbot-show-timestamps]) .message-action-row:has(.message-actions, .message-steps) > .message-time {
     opacity: 1;
     pointer-events: auto;
   }
@@ -2007,10 +2044,6 @@ button.chat-action-target:active,
 
 .message-entry-user.message-entry-actions-beside .message-stack:not(:has(.message-media-before)) > .ui-bubble {
   max-width: 100%;
-}
-
-.message-entry-user.message-entry-actions-beside .message-stack:not(:has(.message-media-before)) + .message-action-row {
-  order: -1;
 }
 
 .virtual-chat-row[data-grouped="sender"]

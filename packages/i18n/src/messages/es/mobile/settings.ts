@@ -297,6 +297,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Deslizar arriba para ver info",
   "mobile.settings.conversations.pullInfoFooter":
     "Desliza hacia arriba más allá del último mensaje en un chat, canal o hilo y suelta para abrir su información.",
+  "mobile.settings.conversations.showTimestamps": "Mostrar marcas de tiempo de los mensajes",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Muestra siempre la hora debajo de cada mensaje. Si está desactivado, puedes deslizar hacia la izquierda o mantener pulsado un mensaje para ver la hora.",
   "mobile.settings.conversations.fullQualityPhotos": "Enviar fotos en calidad completa",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Si está desactivado, la app envía una copia más pequeña de cada foto, de hasta 2048 píxeles en el lado largo. Llega antes con una conexión lenta. Actívalo para enviar la foto original.",

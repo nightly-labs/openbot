@@ -142,6 +142,9 @@ export const messages = {
   "settings.compactMessageActions.title": "Actions de message compactes",
   "settings.compactMessageActions.description":
     "Affiche Réagir, Répondre et Plus à côté d’un message, et l’heure entre les messages. Désactivé, toutes les actions et l’heure s’affichent sous chaque message.",
+  "settings.showMessageTimestamps.title": "Afficher l’horodatage des messages",
+  "settings.showMessageTimestamps.description":
+    "Affiche toujours l’heure à côté de chaque message sur cet appareil et ce navigateur, sans survoler.",
   "settings.busyMessage.title": "Orienter les agents pendant leur travail",
   "settings.busyMessage.description":
     "Les nouveaux messages rejoignent le travail en cours de l’agent, pas la file. Avec les agents qui ne le permettent pas, ils attendent dans la file.",

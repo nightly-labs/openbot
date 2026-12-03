@@ -5,6 +5,7 @@ import { expandAttachmentReferences } from "@openbot/contracts/attachment-refere
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AttachmentSummary, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
+import { messageTimeOptions, sameDisplayedMessageMinute } from "@openbot/i18n/format";
 import { useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import CircleX from "lucide-react-native/icons/circle-x";
@@ -95,7 +96,11 @@ import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
-import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
+import {
+  useChatRowShown,
+  useMessageTimestampsPreference,
+  useThinkingDisplayPreference,
+} from "@/features/settings/model/chat-details";
 import {
   MEMBER_BUBBLE_SHARE,
   mixColor,
@@ -322,6 +327,7 @@ interface MessageRowShared {
   solidBubbleSurface: string | undefined;
   firstMessageStyle: ComponentProps<typeof Animated.View>["style"];
   screenReaderEnabled: boolean;
+  showTimestamps: boolean;
   replySession: { progress: Map<string, number>; revealed: Set<string> };
   markRevealed: (id: string) => void;
   replyHaptics: ReturnType<typeof useReplyHaptics>;
@@ -514,6 +520,7 @@ const MessageRow = memo(function MessageRow({
   questionForm,
   upload,
   outbox,
+  repeatedTime,
   selecting = false,
   arriving,
   animate,
@@ -541,6 +548,7 @@ const MessageRow = memo(function MessageRow({
   questionForm?: QuestionPromptController;
   upload?: ChatUpload;
   outbox?: OutboxRowStatus;
+  repeatedTime: boolean;
   selecting?: boolean;
   shared: MessageRowShared;
 }) {
@@ -999,6 +1007,9 @@ const MessageRow = memo(function MessageRow({
       )}
       {message.author === "user" && message.status === "failed" ? <TurnFailure reason={message.failureReason} /> : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
+      {shared.showTimestamps && !outbox && !repeatedTime && message.createdAt ? (
+        <InlineMessageTime createdAt={message.createdAt} align={message.author === "user" ? "end" : "start"} />
+      ) : null}
       {messageActions.open && shared.screenReaderEnabled ? (
         <ChatMessageActionsButton align={message.author === "user" ? "end" : "start"} onOpen={messageActions.open} />
       ) : null}
@@ -1079,7 +1090,28 @@ function FocusHighlight({ rowId, color, shown }: { rowId: string; color: string;
 
 const RowContext = createContext<RowContextValue | null>(null);
 
-const MESSAGE_TIME = { hour: "numeric", minute: "2-digit" } as const;
+function InlineMessageTime({ createdAt, align }: { createdAt: string; align: "start" | "end" }) {
+  const { format } = useText();
+  const label = useMemo(() => {
+    const at = messageTime(createdAt);
+    if (Number.isNaN(at)) return null;
+    return {
+      short: format.date(at, messageTimeOptions),
+      full: format.date(at, { dateStyle: "full", timeStyle: "medium" }),
+    };
+  }, [createdAt, format]);
+  if (!label) return null;
+  return (
+    <Typography.Paragraph
+      type="body-xs"
+      numberOfLines={1}
+      accessibilityLabel={label.full}
+      className={align === "end" ? "self-end text-muted" : "self-start text-muted"}
+    >
+      {label.short}
+    </Typography.Paragraph>
+  );
+}
 
 function MessageTime({ createdAt, reveal }: { createdAt: string; reveal: SharedValue<number> }) {
   const mounted = useContext(ChatTimesMountedContext);
@@ -1090,7 +1122,7 @@ function MessageTimeLabel({ createdAt, reveal }: { createdAt: string; reveal: Sh
   const { format } = useText();
   const label = useMemo(() => {
     const at = messageTime(createdAt);
-    return Number.isNaN(at) ? null : format.date(new Date(at), MESSAGE_TIME);
+    return Number.isNaN(at) ? null : format.date(new Date(at), messageTimeOptions);
   }, [createdAt, format]);
   const style = useAnimatedStyle(() => {
     const distance = reveal.get();
@@ -1144,6 +1176,7 @@ interface ChatRowBodyProps {
   questionForm: QuestionPromptController | undefined;
   upload: ChatUpload | undefined;
   outbox: OutboxRowStatus | undefined;
+  repeatedTime: boolean;
   selecting: boolean;
   arriving: boolean;
   animate: boolean;
@@ -1172,6 +1205,7 @@ const ChatRowBody = memo(function ChatRowBody({
   questionForm,
   upload,
   outbox,
+  repeatedTime,
   selecting,
   arriving,
   animate,
@@ -1196,6 +1230,7 @@ const ChatRowBody = memo(function ChatRowBody({
         questionForm={questionForm}
         upload={upload}
         outbox={outbox}
+        repeatedTime={repeatedTime}
         selecting={selecting}
         arriving={arriving}
         animate={animate}
@@ -1223,7 +1258,7 @@ const ChatRowBody = memo(function ChatRowBody({
       ) : null}
       {unreadLine ? <UnreadLineRow rowId={message.id} color={unreadLine.color} animated={unreadLine.animated} /> : null}
       {turn ? <ChatTurnStepsRow summary={turn} muted={shared.themeMuted} onPress={openTurn} /> : null}
-      {message.kind === "message" && timeReveal ? (
+      {message.kind === "message" && timeReveal && !shared.showTimestamps ? (
         <MessageWithTime createdAt={message.createdAt} reveal={timeReveal.offset}>
           {messageRow}
         </MessageWithTime>
@@ -1239,9 +1274,22 @@ const ChatRowBody = memo(function ChatRowBody({
 
 function ChatRow({ item, index }: { item: VisibleMessage; index: number }) {
   const row = useContext(RowContext);
+  const { format } = useText();
   if (!row) return null;
   const latest = row.rows[index];
   const message = latest?.id === item.id ? latest : item;
+  const next = row.rows[index + 1];
+  const repeatedTime =
+    row.shared.showTimestamps &&
+    latest?.id === item.id &&
+    message.kind === "message" &&
+    next?.kind === "message" &&
+    next.author === message.author &&
+    next.speaker?.id === message.speaker?.id &&
+    next.sender?.id === message.sender?.id &&
+    !row.dayLabels.has(next.id) &&
+    !row.outboxStatuses?.has(next.id) &&
+    sameDisplayedMessageMinute(format, message.createdAt, next.createdAt);
   const response = row.responseIds.has(message.id);
   const arriving = row.arrivals.has(message.id);
   const revealed = row.revealedIds.has(message.id);
@@ -1265,6 +1313,7 @@ function ChatRow({ item, index }: { item: VisibleMessage; index: number }) {
       questionForm={message.id === row.promptController?.messageId ? row.promptController : undefined}
       upload={row.upload?.messageId === message.id ? row.upload : undefined}
       outbox={row.outboxStatuses?.get(message.id)}
+      repeatedTime={repeatedTime}
       selecting={message.id === row.selectingMessageId}
       arriving={arriving}
       animate={row.animationActive && (arriving || revealed)}
@@ -1522,6 +1571,7 @@ export const ChatMessageList = memo(function ChatMessageList({
 }: ChatMessageListProps) {
   const { t, format, sourceText } = useText();
   const isFocused = useIsFocused();
+  const showTimestamps = useMessageTimestampsPreference((state) => state.enabled);
   const timeOffset = useSharedValue(0);
   const [timesMounted, setTimesMounted] = useState(false);
   const timeReveal = useMemo<ChatTimeReveal>(
@@ -1834,6 +1884,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       bubbleTone: coloredMessages ? bubbleTone(userForeground) : undefined,
       firstMessageStyle: motion.firstMessageStyle,
       screenReaderEnabled,
+      showTimestamps,
       replySession,
       markRevealed,
       replyHaptics,
@@ -1871,6 +1922,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       solidBubbleSurface,
       motion.firstMessageStyle,
       screenReaderEnabled,
+      showTimestamps,
       replySession,
       markRevealed,
       replyHaptics,
@@ -2285,7 +2337,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                   <ArrivalEntrancesContext value={entrances}>
                     <RowContext value={rowContext}>
                       <ChatSwipeGestureContext value={swipeGesture ?? null}>
-                        <ChatTimeRevealContext value={timeReveal}>
+                        <ChatTimeRevealContext value={showTimestamps ? null : timeReveal}>
                           <ChatTimesMountedContext value={timesMounted}>
                             <ListHeaderContext value={listHeader}>
                               <ListFooterContext value={listFooter}>{list}</ListFooterContext>

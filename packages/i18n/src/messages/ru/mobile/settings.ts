@@ -301,6 +301,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Потянуть вверх: сведения",
   "mobile.settings.conversations.pullInfoFooter":
     "Потяните вверх за последнее сообщение в чате, канале или ветке и отпустите, чтобы открыть сведения.",
+  "mobile.settings.conversations.showTimestamps": "Показывать время сообщений",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Всегда показывать время под каждым сообщением. Если отключено, вы по-прежнему можете смахнуть влево или удерживать сообщение, чтобы увидеть время.",
   "mobile.settings.conversations.fullQualityPhotos": "Отправлять фото в полном качестве",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Когда это выключено, приложение отправляет уменьшенную копию каждого фото, до 2048 пикселей по длинной стороне. Она быстрее доходит при медленном соединении. Включите, чтобы отправлять исходное фото.",

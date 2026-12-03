@@ -9,6 +9,7 @@ import {
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
+import { sameDisplayedMessageMinute } from "@openbot/i18n/format";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Button } from "@openbot/ui";
 import type { AgentMessage, ChatActionMarkerModel, MessageKind } from "@openbot/ui/data";
@@ -41,6 +42,7 @@ import {
   MessageMenuItems,
   type MessageMenuItemsProps,
 } from "@openbot/ui/features/conversation/MessageRendering";
+import { MessageTimestamp } from "@openbot/ui/features/conversation/MessageTimestamp";
 import { countableTimelineMessage } from "@openbot/ui/features/conversation/new-message-tally";
 import { ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { PendingSendStatus } from "@openbot/ui/features/conversation/PendingSendStatus";
@@ -748,6 +750,18 @@ export function ConversationTimeline() {
       startsDay,
     });
   };
+  const channelRunHeaders = createMemo(() => {
+    const headers = new Map<string, AgentMessage>();
+    if (!channel) return headers;
+    let previous: AgentMessage | undefined;
+    let header: AgentMessage | undefined;
+    for (const current of timelineMessages()) {
+      if (!rowContinuesRun(current, previous, rowDayMarker(current, previous) !== null)) header = current;
+      if (header && header !== current) headers.set(current.id, header);
+      previous = current;
+    }
+    return headers;
+  });
   const nextRowGroupedEntry = (current: AgentMessage, next: AgentMessage): "agent" | "user" | undefined => {
     if (next.actionMarker || next.questionPrompt || next.id === compactionBefore()) return undefined;
     if (
@@ -1067,6 +1081,18 @@ export function ConversationTimeline() {
                   return previous !== undefined && markerRowEndsWithMarker(previous);
                 });
                 if (markerOnly) {
+                  const repeatedMarkerTime = () => {
+                    const current = message() ?? initialMessage;
+                    const currentIndex = index();
+                    const next = currentIndex === undefined ? undefined : timelineMessages()[currentIndex + 1];
+                    return (
+                      next !== undefined &&
+                      markerOnlyMessage(next) &&
+                      next.actionMarker?.kind === current.actionMarker?.kind &&
+                      senderRunRow(next).author === senderRunRow(current).author &&
+                      sameDisplayedMessageMinute(format, current.createdAt, next.createdAt)
+                    );
+                  };
                   return (
                     <div
                       data-index={virtualRow.index}
@@ -1102,7 +1128,8 @@ export function ConversationTimeline() {
                         <article
                           data-chat-search-message={message()?.id}
                           data-chat-search-group={groupedMessageIds(message())}
-                          class={{ "chat-action-entry-animated": animateEntrance }}
+                          class={{ "chat-action-entry-animated": animateEntrance, "message-status-with-time": true }}
+                          tabindex={(message() ?? initialMessage).createdAt ? 0 : undefined}
                         >
                           <Show when={message()?.actionMarker ?? initialActionMarker}>
                             {(marker) => (
@@ -1270,6 +1297,11 @@ export function ConversationTimeline() {
                               />
                             </div>
                           </Show>
+                          <MessageTimestamp
+                            createdAt={(message() ?? initialMessage).createdAt}
+                            timeOnly
+                            repeated={repeatedMarkerTime()}
+                          />
                         </article>
                       </ChatRowBoundary>
                     </div>
@@ -1579,7 +1611,20 @@ export function ConversationTimeline() {
                 const rowCopied = () => !compactActions() && copiedMessageId() === message()?.id;
                 const rowReadAloud = () => (compactActions() ? undefined : messageReadAloud());
                 const rowBranch = () => (compactActions() ? undefined : branchAction(message() ?? initialMessage));
-                const rowActionTime = () => Boolean(channel) || !compactActions();
+                const repeatedTime = () => {
+                  const current = message() ?? initialMessage;
+                  const currentIndex = index();
+                  const next = currentIndex === undefined ? undefined : timelineMessages()[currentIndex + 1];
+                  const header = channelRunHeaders().get(current.id);
+                  return (
+                    (header !== undefined &&
+                      (header.author !== "you" || otherSender(header) !== undefined) &&
+                      sameDisplayedMessageMinute(format, current.createdAt, header.createdAt)) ||
+                    (next !== undefined &&
+                      nextGroupedEntry() !== undefined &&
+                      sameDisplayedMessageMinute(format, current.createdAt, next.createdAt))
+                  );
+                };
                 return (
                   <div
                     data-index={virtualRow.index}
@@ -1632,9 +1677,10 @@ export function ConversationTimeline() {
                                 ? !continuesRun()
                                 : undefined
                             }
-                            showTime={!continuesRun()}
+                            showTime={Boolean(channel) && !continuesRun()}
+                            timeOnly
+                            repeatedTime={repeatedTime()}
                             actionRow={!turnStep()}
-                            actionTime={rowActionTime()}
                             steps={stepsInRow() ? stepsDisclosure() : undefined}
                             actionsBeside={actionsBeside()}
                             animate={animateEntrance}

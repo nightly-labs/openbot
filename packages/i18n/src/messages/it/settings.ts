@@ -140,6 +140,9 @@ export const messages = {
   "settings.compactMessageActions.title": "Azioni dei messaggi compatte",
   "settings.compactMessageActions.description":
     "Mostra Reagisci, Rispondi e Altro accanto a un messaggio e l’ora tra i messaggi. Se disattivato, tutte le azioni e l’ora compaiono sotto ogni messaggio.",
+  "settings.showMessageTimestamps.title": "Mostra data e ora dei messaggi",
+  "settings.showMessageTimestamps.description":
+    "Mostra sempre l'orario accanto a ogni messaggio della chat su questo dispositivo e browser, senza passare il cursore.",
   "settings.busyMessage.title": "Indirizza gli agenti mentre lavorano",
   "settings.busyMessage.description":
     "I nuovi messaggi si uniscono al lavoro in corso dell'agente, non alla coda. Con gli agenti che non lo supportano, restano in coda.",

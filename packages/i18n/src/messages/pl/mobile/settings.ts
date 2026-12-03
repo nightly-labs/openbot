@@ -301,6 +301,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Pociągnięcie w górę: informacje",
   "mobile.settings.conversations.pullInfoFooter":
     "Pociągnij w górę za ostatnią wiadomość w czacie, kanale lub wątku i puść, aby otworzyć informacje.",
+  "mobile.settings.conversations.showTimestamps": "Pokazuj znaczniki czasu wiadomości",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Zawsze pokazuj godzinę pod każdą wiadomością. Gdy ta opcja jest wyłączona, nadal możesz przesunąć w lewo lub przytrzymać wiadomość, aby sprawdzić godzinę.",
   "mobile.settings.conversations.fullQualityPhotos": "Wysyłaj zdjęcia w pełnej jakości",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Gdy to jest wyłączone, aplikacja wysyła mniejszą kopię każdego zdjęcia, do 2048 pikseli na dłuższym boku. Dociera szybciej przy wolnym połączeniu. Włącz, aby wysyłać oryginalne zdjęcie.",

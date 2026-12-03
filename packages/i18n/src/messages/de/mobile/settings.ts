@@ -298,6 +298,9 @@ export const messages = {
   "mobile.settings.conversations.pullInfo": "Nach oben ziehen für Info",
   "mobile.settings.conversations.pullInfoFooter":
     "Ziehe in einem Chat, Kanal oder Thread über die letzte Nachricht hinaus nach oben und lass los, um die Info zu öffnen.",
+  "mobile.settings.conversations.showTimestamps": "Zeitstempel für Nachrichten anzeigen",
+  "mobile.settings.conversations.showTimestampsFooter":
+    "Zeigt die Uhrzeit immer unter jeder Nachricht an. Ist diese Option aus, kannst du weiterhin nach links wischen oder eine Nachricht gedrückt halten.",
   "mobile.settings.conversations.fullQualityPhotos": "Fotos in voller Qualität senden",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "Wenn dies aus ist, sendet die App eine kleinere Kopie jedes Fotos, bis zu 2048 Pixel an der langen Seite. Sie kommt bei einer langsamen Verbindung schneller an. Schalte dies ein, um das Originalfoto zu senden.",
