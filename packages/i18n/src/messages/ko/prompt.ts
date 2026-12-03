@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "입력 필요. {question}",
   "prompt.mediaApproval.imageTitle": "이미지 생성",
   "prompt.mediaApproval.videoTitle": "동영상 생성",
+  "prompt.mediaApproval.allowed": "허용됨",
+  "prompt.mediaApproval.denied": "거부됨",
   "prompt.mediaApproval.imageModel": "이미지 모델",
   "prompt.mediaApproval.videoModel": "동영상 모델",
   "prompt.mediaApproval.duration": "길이",

@@ -50,6 +50,7 @@ The architecture notes are in one file for each topic:
   - [Hosted servers](architecture/servers.md#hosted-servers)
 - [Channels, messaging, and mobile](architecture/channels-and-messaging.md)
   - [iPhone Live Activity updates](architecture/channels-and-messaging.md#iphone-live-activity-updates)
+  - [Android Live Updates](architecture/channels-and-messaging.md#android-live-updates)
   - [iPhone notifications](architecture/channels-and-messaging.md#iphone-notifications)
   - [Android notifications](architecture/channels-and-messaging.md#android-notifications)
   - [Shared channel chats](architecture/channels-and-messaging.md#shared-channel-chats)

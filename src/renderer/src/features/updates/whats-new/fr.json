@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. Le réglage « Agents sur ce serveur », le portefeuille crypto NEAR, les agents qui poursuivent seuls leur travail et de nombreuses corrections ci-dessous ne fonctionnent sur un serveur que si celui-ci a cette version.",
+      "Reconnectez-vous une fois aux sites web que vous utilisez dans le navigateur intégré. Désormais, ces connexions restent après un redémarrage d’OpenBot ou l’installation d’une mise à jour."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Utilisez un volet Terminal dans le panneau latéral d’un agent local. C’est un terminal complet qui démarre dans le dossier de l’agent. Le shell continue de tourner quand vous fermez le volet. Il se termine quand vous supprimez l’agent ou quittez OpenBot.",
+          "Faites glisser un onglet du panneau latéral pour changer son ordre, le déplacer dans un autre groupe ou scinder un groupe. Une zone en pointillés indique où ira l’onglet. Le panneau latéral compte au maximum 3 groupes.",
+          "Définissez le nombre d’agents qu’un serveur peut avoir. Les propriétaires et administrateurs choisissent de 1 à 500 dans Réglages du serveur › Valeurs par défaut des agents › Agents sur ce serveur. La valeur par défaut reste 100. Tant qu’un serveur compte plus de 100 agents, les apps OpenBot d’une version plus ancienne ne peuvent pas s’y connecter avant de se mettre à jour.",
+          "Dictez dans la zone de message de l’app web. Le serveur transcrit le texte avec son propre modèle de reconnaissance vocale, qui détecte la langue que vous parlez. Le serveur doit être en version 0.78.0 ou ultérieure.",
+          "Configurez le portefeuille crypto NEAR d’un serveur que vous avez rejoint. Les propriétaires et administrateurs le font dans Réglages du serveur › Vault › Crypto, dans l’app de bureau ou dans le client web. La signature avec la clé d’accès s’ouvre dans le navigateur de votre ordinateur. Les cartes de paiement du chat pour ce serveur fonctionnent aussi.",
+          "Changez l’offre d’un serveur hébergé dans Facturation. Choisissez « Changer d’offre » dans le menu du serveur. Une montée en gamme commence tout de suite, et vous ne payez que les jours restants de la période. Une offre plus petite prend effet au renouvellement. Après une montée en gamme, le serveur passe sur une machine de la nouvelle offre quand personne ne l’utilise, ou quand vous choisissez « Déplacer maintenant »."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "« Charger le contenu distant dans les discussions » est de nouveau activé par défaut. Les pages des agents s’affichent tout de suite, et les images, icônes de sites et diagrammes des discussions se chargent sans clic, comme avant la 0.81.0. Si vous avez désactivé ce réglage, il reste désactivé. Les propriétaires et administrateurs peuvent le désactiver dans Réglages du serveur › Général › Confidentialité.",
+          "Un agent en sourdine n’affiche aucun nombre de non-lus. Ses réponses non lues ne s’ajoutent pas aux compteurs des dossiers, à l’onglet Non lus, au filtre Non lues ni au dock des agents. Une question ou une approbation reste affichée. Réactivez l’agent pour revoir son compteur.",
+          "Un serveur que vous avez rejoint et ouvert auparavant affiche tout de suite ses agents et discussions quand vous passez dessus. OpenBot charge les nouvelles données en arrière-plan et n’affiche aucun écran de chargement.",
+          "Un pool de comptes ne déplace plus les agents entre comptes Gemini. Google peut suspendre les comptes qu’un outil change automatiquement. Chaque agent Gemini reste sur le compte que vous choisissez pour lui."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un agent qui termine son tour sans réponse poursuit maintenant de lui-même quand le travail n’est pas terminé. Avant, la demande s’arrêtait avec un message, et vous deviez la relancer.",
+          "Un agent dont le plan contient des étapes ouvertes continue tant qu’il y travaille. Avant, il s’arrêtait après un tour qui ne marquait aucune étape comme terminée, et vous deviez envoyer un message ou cliquer sur « Continuer le travail ».",
+          "Un agent dont le fil attend votre réponse ou votre approbation apparaît maintenant dans « Besoin de vous » dans la barre latérale. Cliquez sur l’agent pour ouvrir ce fil. Avant, seules les questions de la discussion principale apparaissaient là, et vous deviez retrouver la question sur la page Fils.",
+          "Une discussion ne revient plus à un ancien message quand un nouveau message arrive. Avant, cela se produisait après l’ouverture d’un ancien message depuis un message épinglé, un résultat de recherche, un lien de réponse ou une notification, quand la discussion ne pouvait pas l’afficher. Désormais, la discussion va à cet endroit une seule fois, puis reste là où vous êtes.",
+          "Sous Windows, OpenBot ne se ferme plus après quelques réinitialisations du pilote GPU. Les agents et les routines continuent. Si le GPU continue d’échouer, OpenBot redémarre une fois quand les agents sont inactifs et dessine avec le processeur jusqu’au prochain démarrage.",
+          "Sous macOS, OpenBot ne vous ramène plus à son espace quand vous glissez ou passez à un autre espace. Avant, la Dynamic Island ou le dock des agents faisait revenir macOS à la fenêtre OpenBot un instant plus tard, même en plein écran.",
+          "OpenBot ne se fige plus pendant des secondes au démarrage quand vous avez de longues discussions. Le nettoyage en arrière-plan des anciens événements de discussion se fait maintenant par petites étapes et démarre 1 minute après l’ouverture de l’app. Un serveur doit avoir cette version pour recevoir la correction."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

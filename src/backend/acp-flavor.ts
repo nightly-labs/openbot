@@ -105,6 +105,7 @@ export interface AcpFlavor {
   configConflict?(error: unknown): boolean;
   staleSession?(error: unknown): boolean;
   keepModelsOnRefreshFailure?: true;
+  partialModelsAtStart?: true;
   noModelsAfterRetry?(): string;
   processWideModel?: true;
   setsConfigOnlyOnChange?: true;
@@ -144,10 +145,12 @@ export interface AcpFlavor {
   interruptToolsOnStop?: true;
   streamAnswerBeforePromptReturns?: true;
   thoughtsInsideAnswer?: true;
+  leadingTaggedThoughts?: true;
   resumesAnswerAfterThought?: { report: RegExp };
   promptOpenForBackgroundTasks?: true;
   silentTurnLimitMs?: number;
   unsentBackgroundTurns?: true;
+  backgroundJobTurns?: true;
   unsentTaskTurns?: AcpTaskTurns;
   wakesAfterPromptEnds?: true;
   holdsTurnWhileAsking?: true;
@@ -162,6 +165,7 @@ export interface AcpFlavor {
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
   attemptRetry?: (update: SessionUpdate) => boolean;
+  finishedCompaction?: (update: SessionUpdate) => string | null;
   turnStallMs?: number;
   openToolStallMs?: number;
   subagentTools?: readonly string[];
@@ -178,6 +182,8 @@ export interface AcpFlavor {
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
   catalogAsMcpTools?: true;
+  toolCallRunsHiddenMcpTools?: true;
+  quietAnswerMarker?: true;
   openCodeExecute?: true;
   contextCompaction?: "handoff";
   compactsItself?: true;
@@ -198,6 +204,7 @@ export interface AcpFlavor {
   promptRun?(response: PromptResponse): string | undefined;
   userQuestions?: AcpUserRequest;
   planApproval?: AcpUserRequest;
+  mcpElicitationMethod?: string;
 }
 
 interface AcpUserRequest {
@@ -208,6 +215,8 @@ interface AcpUserRequest {
     answers: Readonly<Record<string, readonly string[]>>,
   ): DynamicRecord;
 }
+
+export const PARTIAL_LIST_RECHECK_MS = 5_000;
 
 export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 
@@ -298,6 +307,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
         : { outcome: "cancelled" };
     },
   },
+  mcpElicitationMethod: "x.ai/mcp/elicit",
   planApproval: {
     method: "x.ai/exit_plan_mode",
     questions: (params) => [planApprovalQuestion(params.planContent)],
@@ -490,6 +500,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
   catalogAsMcpTools: true,
+  quietAnswerMarker: true,
 };
 
 const CURSOR_STREAM_FAILURE = /\bRetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] /u;
@@ -553,6 +564,8 @@ export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
     error.code === -32016 ? isRecord(error.data) && error.data["cognition.ai/errorKind"] === "session_not_found" : null,
   steerByPromptCapability: "cognition.ai/midTurnPrompts",
+  mcpToolCallLimitMs: 120_000,
+  compactsItself: true,
   emptyAnswerError: /\bThe model ended its turn without a response\b/u,
   promptRun: (response) => {
     const run = isRecord(response._meta) ? response._meta["cognition.ai/userMessageId"] : undefined;
@@ -633,8 +646,14 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
+const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, toolCallRunsHiddenMcpTools: true };
+
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
+  agy: CUSTOM_ANTIGRAVITY_FLAVOR,
+  antigravity: CUSTOM_ANTIGRAVITY_FLAVOR,
+  "antigravity-acp": CUSTOM_ANTIGRAVITY_FLAVOR,
+  "agy-acp-server": CUSTOM_ANTIGRAVITY_FLAVOR,
   hermes: {
     ...CUSTOM_ACP_FLAVOR,
     sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
@@ -665,6 +684,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
     catalogAsMcpTools: true,
+    quietAnswerMarker: true,
   },
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
@@ -674,6 +694,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
+  devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
 };

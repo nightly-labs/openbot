@@ -3,6 +3,7 @@ import {
   isInstallerProvider,
   isManagedRuntimeProvider,
   type ManagedProviderId,
+  poolsProviderAccounts,
 } from "@openbot/contracts/agent-providers";
 import {
   type AgentModelId,
@@ -822,7 +823,9 @@ function AccountsSection(props: SectionProps) {
   const adding = () => accounts().some((account) => account.state === "connecting" && account.email == null);
   const pool = () => (props.accountActions?.setPool ? props.option.accountPool : undefined);
   const planAccounts = () => accounts().filter((account) => !isApiKeyAccount(account.id, props.option.id));
-  const poolOffered = () => Boolean(props.accountActions?.setPool) && (planAccounts().length > 1 || Boolean(pool()));
+  const poolOffered = () =>
+    Boolean(props.accountActions?.setPool) &&
+    (Boolean(pool()) || (poolsProviderAccounts(props.option.id) && planAccounts().length > 1));
   const poolLabelId = `provider-settings-${props.option.id}-pool-label`;
   const maxAccounts = () => props.accountActions?.maxAccounts ?? MAX_PROVIDER_ACCOUNTS;
   const setPool = (enabled: boolean, leftOut: readonly string[], strategy?: ProviderAccountPoolStrategy) =>

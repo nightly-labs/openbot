@@ -46,4 +46,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "명령 검토 필요",
   "mobile.liveActivity.island.approvalFileChange": "파일 변경 검토 필요",
   "mobile.liveActivity.island.approvalPermissions": "권한 검토 필요",
+  "mobile.liveActivity.androidChannel": "실시간 업데이트",
+  "mobile.liveActivity.voiceCall.mute": "음소거",
+  "mobile.liveActivity.voiceCall.unmute": "음소거 해제",
+  "mobile.liveActivity.voiceCall.end": "종료",
 } as const satisfies PartialTranslation<typeof source>;

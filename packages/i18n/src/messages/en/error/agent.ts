@@ -116,6 +116,8 @@ export const messages = defineMessages("error.agent", {
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection. Also make sure that {variable} under Variables in the {provider} settings is the API address of your model service, which often ends in /v1. Then send a message.",
   "error.agent.compactionLoopStopped":
     "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Turn off the MCP servers or computer use that this agent does not need, then send a message. If you or the agent changed when {provider} compacts, undo that change.",
+  "error.agent.compactionRepeatStopped":
+    "{provider} had to shorten this chat again and again in one turn, because a file or a tool result does not fit in the model's context window. OpenBot stopped this turn. Ask the agent to read a smaller part of the file, or choose a model with a larger context window.",
   "error.agent.selectedGone": "The selected agent no longer exists.",
   "error.agent.profileEndpointsChanged": "The custom endpoints changed while this was generating. Try again.",
   "error.agent.profileInvalid": "The provider returned an invalid profile. Try revising your prompt.",
@@ -134,6 +136,8 @@ export const messages = defineMessages("error.agent", {
     "Work of another agent still uses this agent's folder. Delete this agent again when that work ends, or after you restart OpenBot.",
   "error.agent.deleteFolderLocked":
     "Another program still uses this agent's folder, for example a program that the agent started. Close that program or restart the computer that this agent runs on, then delete the agent again.",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot does not have permission to remove some files in this agent's folder. Ask the administrator of the computer that this agent runs on to remove them, then delete the agent again.",
   "error.agent.deleteWhenFolderFree":
     "Work of another agent still uses this agent's folder. OpenBot deletes this agent when that work ends.",
   "error.agent.duplicationBusy": "This agent is already being duplicated.",

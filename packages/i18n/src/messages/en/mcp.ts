@@ -103,6 +103,7 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.cancelSignIn": "Cancel sign-in",
   "mcp.panel.useAddress": "Use this address",
   "mcp.panel.signInTo": "Sign in to {name}",
+  "mcp.panel.noSignInNeeded": "{name} does not need a sign-in. It works as it is.",
   "mcp.panel.signInWaiting": {
     one: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minute.",
     other: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minutes.",

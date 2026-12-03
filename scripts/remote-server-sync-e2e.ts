@@ -288,6 +288,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -663,7 +665,7 @@ try {
       const received = recordSync(manager);
       const forwarders = createRendererForwarders({
         getMainWindow: () => mainWindow,
-        getChatWindows: () => [],
+        getSecondaryWindows: () => [],
         chatWindowTarget: () => null,
         getAgentService: () => null,
         getHostService: () => null,

@@ -205,7 +205,9 @@ one warning.
 
 Agent processes run at nice 10 with an OOM value of 500, also a job that an agent detaches. At the
 `critical` level, OpenBot stops leftover agent processes first. Node programs of agents see the CPU
-limit of the unit in `os.cpus()`. See [agent processes](hosted-servers.md#memory).
+limit of the unit in `os.cpus()`. With cgroup v2, agent processes also run in their own child cgroup
+of the unit, with a lower CPU and disk share and a memory limit below the one of the unit, so jobs
+of agents that fill the server do not stop OpenBot. See [agent processes](hosted-servers.md#memory).
 
 `openbot.service` asks `systemd-oomd` to stop and restart OpenBot when the machine runs out of
 memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
@@ -273,7 +275,7 @@ An image costs `⌈width / 28⌉ × ⌈height / 28⌉` visual tokens on Claude. 
 
 ### Screenshots and clicks
 
-The computer use driver (cua-driver, `cua-driver-rs-v0.52.9`) has two screenshots on Linux:
+The computer use driver (cua-driver, `cua-driver-rs-v0.69.1`) has two screenshots on Linux:
 
 - **One window** (`get_window_state`). The driver makes the image 1.15 megapixels or less, with a long
   edge of 1568 px or less, and changes the x and y of each click back to screen pixels. A 1260x780

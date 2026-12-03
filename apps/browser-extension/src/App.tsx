@@ -47,6 +47,7 @@ import {
   OPEN_X_CHAT_MESSAGE,
   OUTBOX_FLUSH_MESSAGE,
   PANEL_PORT,
+  PANEL_WINDOW_MESSAGE,
   X_PANEL_MESSAGE,
   type XSendResult,
   type XStatusAnswer,
@@ -174,19 +175,17 @@ export function App() {
         keyed
         fallback={
           <Show when={login().status !== "loading" || sessionCheck.slow()}>
-            <div class="ext-login">
-              <SignInScreen
-                login={login()}
-                onRetry={checkSession}
-                onRequestEmailCode={requestCode}
-                onVerifyEmailCode={verify}
-                onReset={async () => {
-                  emailStart = null;
-                  setLogin({ status: "signed_out" });
-                }}
-                onSignedIn={(next) => signedIn(next, "web")}
-              />
-            </div>
+            <SignInScreen
+              login={login()}
+              onRetry={checkSession}
+              onRequestEmailCode={requestCode}
+              onVerifyEmailCode={verify}
+              onReset={async () => {
+                emailStart = null;
+                setLogin({ status: "signed_out" });
+              }}
+              onSignedIn={signedIn}
+            />
           </Show>
         }
       >
@@ -212,6 +211,12 @@ interface ServerState {
   status: "listing" | "connecting" | "ready" | "failed" | "empty";
   message: string | null;
   offline: boolean;
+}
+
+async function reportPanelWindow(port: chrome.runtime.Port): Promise<void> {
+  if (await chrome.tabs.getCurrent()) return;
+  const { id } = await chrome.windows.getCurrent();
+  if (id !== undefined) port.postMessage(`${PANEL_WINDOW_MESSAGE}${id}`);
 }
 
 function ServerView(props: { session: ExtensionSession; onSignOut: () => void; onSessionEnded: () => void }) {
@@ -419,6 +424,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     const holdPort = () => {
       if (closed) return;
       port = chrome.runtime.connect({ name: PANEL_PORT });
+      void reportPanelWindow(port).catch(() => undefined);
       port.onMessage.addListener((message: unknown) => {
         if (message === OPEN_X_CHAT_MESSAGE && view.status === "ready") void openChatFromX();
       });

@@ -4,6 +4,7 @@ import { open } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import { isValidAvatarImage } from "@openbot/contracts/avatar-images";
+import type { BillingPlanId } from "@openbot/contracts/billing";
 import { type InviteLinkOptions, type InviteLinkPayload, parseInviteUrl } from "@openbot/contracts/invite-links";
 import type {
   AgentEvent,
@@ -29,6 +30,7 @@ import type {
   DirectTypingRealtimeEvent,
   DraftAttachment,
   DuplicateAgentResult,
+  EmailAttachmentInput,
   ExportInstanceInput,
   HostedServerIssue,
   HostedServerStartStep,
@@ -62,6 +64,7 @@ import {
   decodeChannel,
   decodeRemoteAgentImportPreview,
   decodeRemoteInstanceTransferPreview,
+  EMAIL_LIMITS,
   EMPTY_AGENT_NOTIFICATION_LEVELS,
   LOCAL_SERVER_ID,
   REMOTE_DESKTOP_SETUP_CAPABILITY,
@@ -96,6 +99,7 @@ import {
   COMPUTER_ACTIVITY_ROUTES,
 } from "@openbot/contracts/team-protocol/computer-activity-v1";
 import { TEAM_MEMBER_LEAVE_CAPABILITY, type TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_CAPABILITY, FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import type { HostAppearanceEvent, ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartEvent } from "@openbot/contracts/team-protocol/host-update-v1";
@@ -1559,11 +1563,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#events.setHostStarting(serverId, true);
     this.#webrtcTransport?.setWaitForHost(serverId, true);
     const sleepChanged = this.#connections.setHostedSleep(serverId, "waking");
-    const step = (server && hostedStartStep(server)) ?? this.#connections.statusFor(serverId).hostedStart?.step;
-    if (this.#applyHostedStartStep(serverId, step ?? "machine") || sleepChanged) this.#emitChanged();
+    const known = this.#connections.statusFor(serverId).hostedStart;
+    const step = (server && hostedStartStep(server)) ?? known?.step;
+    const movingTo = server ? server.movingTo : known?.movingTo;
+    if (this.#applyHostedStartStep(serverId, step ?? "machine", movingTo) || sleepChanged) this.#emitChanged();
   }
 
-  #applyHostedStartStep(serverId: string, step: HostedServerStartStep): boolean {
+  #applyHostedStartStep(serverId: string, step: HostedServerStartStep, movingTo?: BillingPlanId): boolean {
     const startedAt = this.#hostedStartAt.get(serverId);
     if (startedAt === undefined) return false;
     if (step !== "openbot") this.#hostedRunningSince.delete(serverId);
@@ -1573,7 +1579,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#expireHostedStart(serverId);
       return false;
     }
-    return this.#connections.setHostedStart(serverId, { step, startedAt });
+    return this.#connections.setHostedStart(serverId, { step, startedAt, ...(movingTo ? { movingTo } : {}) });
   }
 
   #scheduleHostedStartRead(serverId: string): void {
@@ -1634,7 +1640,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     }
     if (step === "provider_limit" || status?.state === "stopped")
       yield* Effect.forkIn(hosted.wake(serverId).pipe(Effect.ignore), this.#scope);
-    if (step && this.#applyHostedStartStep(serverId, step)) this.#emitChanged();
+    if (step && this.#applyHostedStartStep(serverId, step, status?.movingTo)) this.#emitChanged();
     if (this.#hostedStartAt.has(serverId)) this.#scheduleHostedStartRead(serverId);
   });
 
@@ -2724,6 +2730,28 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       return {
         bytes: yield* remoteCall(() => fileResponseBytes(response, maxBytes)),
         name: contentDispositionFileName(response.headers.get("content-disposition"), basename(sharedPath)),
+      };
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly downloadEmailAttachment = Effect.fn("RemoteManager.downloadEmailAttachment")(
+    function* (
+      this: RemoteServerManager,
+      input: EmailAttachmentInput,
+      serverId: string,
+    ): Effect.fn.Return<{ bytes: Uint8Array; name: string }, RemoteWorkflowError, RemoteRequest> {
+      const server = yield* remoteDecode(() => this.#store.require(serverId));
+      const url = new URL(EMAIL_ROUTES.attachment, server.apiUrl);
+      const response = yield* this.#client.fetch(server, url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      yield* this.#rejectHostError(response, url);
+      return {
+        bytes: yield* remoteCall(() => fileResponseBytes(response, EMAIL_LIMITS.fileBytes)),
+        name: contentDispositionFileName(response.headers.get("content-disposition"), input.part),
       };
     },
     (operation) => this.#owned(operation),

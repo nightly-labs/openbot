@@ -62,7 +62,7 @@ import { getDomain } from "tldts";
 import type { AgentApiKeys, SavedApiKey } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import { type BrowserOperationError, browserFailure, secureInputFailure } from "../browser-effects";
-import type { PreparedBrowserSecret } from "../browser-host";
+import type { AgentScriptTab, PreparedBrowserSecret } from "../browser-host";
 import type { BrowserCardVault } from "../browser-tool-actions";
 import { repairBrowserToolInput } from "../browser-tool-input";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
@@ -161,6 +161,7 @@ interface PendingPrompt {
   autoAnswer?: { state: UiBlockAutoAnswer; timer: ReturnType<typeof setTimeout> };
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
   detached?: LateAnswerTarget;
+  detachedAt?: number;
   expireTimer?: ReturnType<typeof setTimeout>;
   subagent?: true;
 }
@@ -280,6 +281,46 @@ interface MediaApprovalAnswer {
   readonly via: CreditAnswerVia;
 }
 
+const RELOAD_AND_RETRY =
+  "with navigate direction=reload, not with evaluate or by opening its address again, and call submit_secret again.";
+
+function agentScriptTabOwner(
+  tab: AgentScriptTab,
+  agentId: string,
+  agentName: (agentId: string) => string | undefined,
+): string {
+  if (tab.ownerAgentId === null) return "a tab that the user opened";
+  if (tab.ownerAgentId === agentId) return "a tab of another chat of this agent";
+  const name = agentName(tab.ownerAgentId);
+  return name ? `a tab of the agent ${JSON.stringify(name)}` : "a tab of another agent";
+}
+
+function agentScriptNote(
+  tabs: readonly AgentScriptTab[],
+  agentId: string,
+  agentName: (agentId: string) => string | undefined,
+): string {
+  if (tabs.length === 0)
+    return `a script that ran with evaluate can still run in this page or in data that this site keeps in the browser. Reload this page ${RELOAD_AND_RETRY}`;
+  const usable = tabs.flatMap((tab) => (tab.tabId === null ? [] : [tab.tabId]));
+  const hidden = [
+    ...new Set(tabs.filter((tab) => tab.tabId === null).map((tab) => agentScriptTabOwner(tab, agentId, agentName))),
+  ];
+  const steps = [
+    ...(usable.length === 0
+      ? []
+      : [
+          `Close ${usable.length === 1 ? "tab" : "tabs"} ${usable.join(", ")} with close_tab, or navigate ${usable.length === 1 ? "it" : "them"} to another site.`,
+        ]),
+    ...(hidden.length === 0
+      ? []
+      : [
+          `Ask the user to close ${hidden.join(", ")} on this site in the Browser panel. list_tabs does not show tabs of other agents or of the user.`,
+        ]),
+  ];
+  return `a script that ran with evaluate can still run in another open tab of this site. ${steps.join(" ")} Then reload this page ${RELOAD_AND_RETRY}`;
+}
+
 const TOOL_APPROVAL_METHOD = "openbot/tool-approval";
 const MESSAGING_QUESTION_REFUSED =
   "This conversation is in an external chat, where nobody can answer a question card. Ask the question in your answer: the person replies in the conversation.";
@@ -295,6 +336,7 @@ const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or lis
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
+const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
 const TAKEOVER_ALREADY_WAITING = "A takeover of this tab already waits for the user. Wait for it to return.";
 const VAULT_UNAVAILABLE = "No Vault is available on this computer. Ask the user.";
 const ROUTINE_SAVED_LOGIN_NOT_FILLED =
@@ -555,6 +597,12 @@ export interface AttentionRegistryOptions {
   approvalAutomation?: ApprovalAutomationPolicy | undefined;
   workspaceSandboxed?(agentId: string): boolean;
   confinedWritesAllowed?(agentId: string, paths: readonly string[]): boolean;
+  beforeFileChangeAccepted?(
+    client: AgentClient,
+    threadId: string | null,
+    agentId: string,
+    paths: readonly string[],
+  ): Effect.Effect<void>;
   messagingThread?(threadId: string): boolean;
   messagingRequestTurn?(agentId: string, turnId: string): boolean;
   approvalChatThread?(agentId: string, threadId: string): string;
@@ -603,6 +651,7 @@ export class AttentionRegistry {
   readonly #approvalAutomation: ApprovalAutomationPolicy;
   readonly #workspaceSandboxed: (agentId: string) => boolean;
   readonly #confinedWritesAllowed: (agentId: string, paths: readonly string[]) => boolean;
+  readonly #beforeFileChangeAccepted: NonNullable<AttentionRegistryOptions["beforeFileChangeAccepted"]>;
   readonly #messagingThread: (threadId: string) => boolean;
   readonly #messagingRequestTurn: (agentId: string, turnId: string) => boolean;
   readonly #approvalChatThread: (agentId: string, threadId: string) => string;
@@ -634,6 +683,7 @@ export class AttentionRegistry {
     this.#approvalAutomation = options.approvalAutomation ?? NO_APPROVAL_AUTOMATION;
     this.#workspaceSandboxed = options.workspaceSandboxed ?? (() => false);
     this.#confinedWritesAllowed = options.confinedWritesAllowed ?? (() => false);
+    this.#beforeFileChangeAccepted = options.beforeFileChangeAccepted ?? (() => Effect.void);
     this.#messagingThread = options.messagingThread ?? (() => false);
     this.#messagingRequestTurn = options.messagingRequestTurn ?? (() => false);
     this.#approvalChatThread = options.approvalChatThread ?? ((_agentId, threadId) => threadId);
@@ -874,6 +924,14 @@ export class AttentionRegistry {
     const handle = randomUUID();
     this.#localHandles.set(pending, handle);
     return handle;
+  }
+
+  hasDetachedQuestionHoldingRestart(now = Date.now()): boolean {
+    for (const pending of this.#prompts.values()) {
+      if (!pending.detached || pending.saving || pending.detachedAt === undefined) continue;
+      if (now - pending.detachedAt < DETACHED_QUESTION_RESTART_HOLD_MS) return true;
+    }
+    return false;
   }
 
   pendingPrompts(): RuntimeAttention["pendingPrompts"] {
@@ -1157,6 +1215,10 @@ export class AttentionRegistry {
         )
         .pipe(toAttentionOperationFailed);
     } else {
+      if (input.decision === "accept") {
+        this.#approvals.delete(input.requestId);
+        yield* this.#beforeAccept(pending.client, pending.approval, pending.params);
+      }
       pending.client.respond(
         pending.id,
         approvalReply(pending.method, pending.params, input.decision, "The user declined this action."),
@@ -1280,8 +1342,25 @@ export class AttentionRegistry {
 
   #answerWithoutAsking(client: AgentClient, request: AppServerRequest, approval: AgentApproval): boolean {
     if (!this.#answersForAgent(approval.agentId) && !this.#confinedWrite(request, approval)) return false;
-    client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
+    const answer = () => client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
+    if (approval.kind !== "file-change") answer();
+    else
+      Effect.runFork(this.#beforeAccept(client, approval, request.params).pipe(Effect.ensuring(Effect.sync(answer))));
     return true;
+  }
+
+  #beforeAccept(client: AgentClient, approval: AgentApproval, params: unknown): Effect.Effect<void> {
+    if (approval.kind !== "file-change") return Effect.void;
+    const paths = [
+      getString(params, "grantRoot"),
+      ...getArray(params, "confinedWritePaths"),
+      ...getArray(params, "filePaths"),
+    ].filter(isString);
+    if (paths.length === 0) return Effect.void;
+    const threadId = getString(params, "threadId") ?? getString(params, "conversationId");
+    return this.#beforeFileChangeAccepted(client, threadId, approval.agentId, paths).pipe(
+      Effect.catchCause(() => Effect.void),
+    );
   }
 
   #confinedWrite(request: AppServerRequest, approval: AgentApproval): boolean {
@@ -2624,6 +2703,7 @@ export class AttentionRegistry {
     clearTimeout(pending.detach?.timer);
     delete pending.detach;
     pending.detached = target;
+    pending.detachedAt = Date.now();
     this.#routines.markRunningForTurn(pending.turnId);
     if (pending.client.running) {
       try {
@@ -2774,14 +2854,14 @@ export class AttentionRegistry {
       const savedLoginSkipped = this.#scriptSkippedLogins.get(tabId) === request.origin;
       return skip(
         "agent-scripted-origin",
-        "a script that you ran with evaluate can still run in this page or in another open page of this site. First close or navigate each other tab of this site, also a popup or opener tab where you did not run evaluate. A tab of another agent or a channel can also block the fill, and list_tabs does not show it: when no other tab of this site is in list_tabs, ask the user to close the other tabs of this site. Then reload this page with navigate direction=reload, not with evaluate or by opening its address again, and call submit_secret again.",
+        agentScriptNote(pending.secret?.agentScriptTabs ?? [], agentId, this.#agentName),
         savedLoginSkipped ? { ...(loginId ? { loginId } : {}), card: "agent-script" } : {},
       );
     }
     this.#scriptSkippedLogins.delete(tabId);
     const withCode = pending.secret.withCode;
     const codeFields =
-      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" in a form whose visible text names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
+      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
     if (pending.secret.vaultFillable !== true)
       return skip(
         "field-kind",
@@ -2891,6 +2971,11 @@ export class AttentionRegistry {
       pending.memberCompleted === true &&
       pending.request.reason === "sign-in-blocked" &&
       this.#browser.takeoverSignInArrived?.(pending.request.tabId) === false;
+    const signInUnchecked =
+      decision === "complete" &&
+      pending.memberCompleted === true &&
+      pending.request.reason === "sign-in-blocked" &&
+      !signInMissing;
     if (![...this.#takeovers.values()].some((candidate) => candidate.request.tabId === pending.request.tabId)) {
       this.#browser.endTakeover(pending.request.tabId, pending.personCompleted === true);
     }
@@ -2912,6 +2997,7 @@ export class AttentionRegistry {
         signInMissing,
         pending.secureInputFailed,
         pending.pageReloaded === true,
+        signInUnchecked,
       );
       this.#sendLateAnswer(
         pending.request.agentId,
@@ -2929,6 +3015,7 @@ export class AttentionRegistry {
         pending.personCancelled === true,
         pending.secureInputFailed,
         pending.pageReloaded === true,
+        signInUnchecked,
       ),
     );
   }

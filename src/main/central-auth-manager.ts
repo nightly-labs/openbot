@@ -5,6 +5,18 @@ import { dirname } from "node:path";
 import { ACCOUNT_LIVE_PATH } from "@openbot/contracts/account-live";
 import { companySignInErrorKey } from "@openbot/contracts/company-sign-in";
 import { CREDIT_MEDIA_HOST_HEADER, CREDIT_MEDIA_HOST_TOKEN_HEADER } from "@openbot/contracts/credit-media";
+import {
+  decodeExtensionSignInAnswer,
+  decodeExtensionSignInDenial,
+  decodeExtensionSignInRequests,
+  EXTENSION_SIGN_IN_REQUESTS_PATH,
+  EXTENSION_SIGN_IN_SNOOZE_PATH,
+  type ExtensionSignInAnswer,
+  type ExtensionSignInDenial,
+  type ExtensionSignInRequests,
+  type ExtensionSignInSnooze,
+  extensionSignInRequestPath,
+} from "@openbot/contracts/extension-sign-in";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
 import { parseHostedServerClaim } from "@openbot/contracts/hosted-servers";
 import type {
@@ -27,7 +39,7 @@ import {
   type TestCompanySignInResult,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
-import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import type { AndroidLiveUpdateRelayPush, LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import {
   createMobileConnectUrl,
   isMobileConnectHostBinding,
@@ -106,6 +118,7 @@ import type { WatchWearPush, WatchWidgetPush } from "./watch-widget-push";
 interface CentralAuthEvents {
   changed: [state: CentralAuthState];
   ownerTransfersListed: [];
+  extensionSignInRequestsChanged: [];
 }
 
 type AuthFetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -561,11 +574,11 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly listMobileConnectedDevices = Effect.fn("CentralAuth.listMobileConnectedDevices")(
     function* (
       this: CentralAuthManager,
-      host: MobileConnectHostBinding | null,
+      hostId: string | null,
     ): Effect.fn.Return<MobileConnectedDevice[], CentralAuthOperationError, CentralAuthTransport> {
-      if (!host) return [];
+      if (!hostId) return [];
       const result = yield* this.#authorizedRequestEffect(
-        `/v1/mobile-auth/devices?host=${encodeURIComponent(host.hostId)}`,
+        `/v1/mobile-auth/devices?host=${encodeURIComponent(hostId)}`,
         { method: "GET" },
         decodeMobileConnectedDevices,
       );
@@ -1103,6 +1116,33 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  readonly sendAndroidLiveUpdate = Effect.fn("CentralAuth.sendAndroidLiveUpdate")(
+    function* (
+      this: CentralAuthManager,
+      hostId: string,
+      push: AndroidLiveUpdateRelayPush,
+    ): Effect.fn.Return<"sent" | "gone", CentralAuthOperationError, CentralAuthTransport> {
+      const machineToken = yield* this.#hostMachineToken(hostId);
+      return yield* this.#requestEffect(
+        `/v2/remote/hosts/${encodeURIComponent(hostId)}/android-live-update`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineToken, ...push }),
+        },
+        () => undefined,
+      ).pipe(
+        Effect.as("sent" as const),
+        Effect.catch(({ cause: error }) =>
+          error instanceof AuthApiError && error.status === 410
+            ? Effect.succeed("gone" as const)
+            : Effect.fail(new CentralAuthOperationError({ cause: error })),
+        ),
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   readonly sendWatchWidgetPush = Effect.fn("CentralAuth.sendWatchWidgetPush")(
     function* (
       this: CentralAuthManager,
@@ -1627,6 +1667,61 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         decodeVoid,
       );
       this.#listedTransfers.settle(transferId);
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  extensionSignInRequestsChanged(): void {
+    this.emit("extensionSignInRequestsChanged");
+  }
+
+  readonly extensionSignInRequests = Effect.fn("CentralAuth.extensionSignInRequests")(
+    function* (
+      this: CentralAuthManager,
+    ): Effect.fn.Return<ExtensionSignInRequests, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect(
+        EXTENSION_SIGN_IN_REQUESTS_PATH,
+        { method: "GET" },
+        decodeExtensionSignInRequests,
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly answerExtensionSignIn = Effect.fn("CentralAuth.answerExtensionSignIn")(
+    function* (
+      this: CentralAuthManager,
+      id: string,
+      number: number,
+    ): Effect.fn.Return<ExtensionSignInAnswer, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect(
+        extensionSignInRequestPath(id, "answer"),
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number }) },
+        decodeExtensionSignInAnswer,
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly denyExtensionSignIn = Effect.fn("CentralAuth.denyExtensionSignIn")(
+    function* (
+      this: CentralAuthManager,
+      id: string,
+      snooze: ExtensionSignInSnooze | null,
+    ): Effect.fn.Return<ExtensionSignInDenial, CentralAuthOperationError, CentralAuthTransport> {
+      return yield* this.#authorizedRequestEffect(
+        extensionSignInRequestPath(id, "deny"),
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ snooze }) },
+        decodeExtensionSignInDenial,
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly unsnoozeExtensionSignIn = Effect.fn("CentralAuth.unsnoozeExtensionSignIn")(
+    function* (this: CentralAuthManager): Effect.fn.Return<void, CentralAuthOperationError, CentralAuthTransport> {
+      yield* this.#authorizedRequestEffect(EXTENSION_SIGN_IN_SNOOZE_PATH, { method: "DELETE" }, () => undefined);
+      this.emit("extensionSignInRequestsChanged");
     },
     (operation) => this.#owned(operation),
   ).bind(this);

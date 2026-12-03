@@ -131,9 +131,8 @@
 }
 
 .billing-license-icon svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .billing-license-row .ui-item-actions {
@@ -211,6 +210,36 @@
   gap: var(--openbot-space-3);
 }
 
+.billing-details-wide {
+  grid-column: 1 / -1;
+}
+
 .billing-details-country[data-empty] {
+  color: var(--openbot-text-muted);
+}
+
+.billing-company-trigger {
+  justify-content: space-between;
+  gap: var(--openbot-space-2);
+  min-width: 0;
+  font-weight: inherit;
+}
+
+.billing-company-summary {
+  display: flex;
+  gap: var(--openbot-space-2);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.billing-company-summary[data-empty] {
+  color: var(--openbot-text-muted);
+}
+
+.billing-company-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--openbot-text-muted);
 }

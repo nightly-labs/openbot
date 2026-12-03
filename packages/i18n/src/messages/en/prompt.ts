@@ -67,6 +67,8 @@ export const messages = defineMessages("prompt", {
   "prompt.inputRequiredAnnouncement": "Input required. {question}",
   "prompt.mediaApproval.imageTitle": "Generate an image",
   "prompt.mediaApproval.videoTitle": "Generate a video",
+  "prompt.mediaApproval.allowed": "Allowed",
+  "prompt.mediaApproval.denied": "Denied",
   "prompt.mediaApproval.imageModel": "Image model",
   "prompt.mediaApproval.videoModel": "Video model",
   "prompt.mediaApproval.duration": "Duration",

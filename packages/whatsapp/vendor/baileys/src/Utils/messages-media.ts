@@ -7,7 +7,7 @@ import type { Agent } from 'https'
 import type { IAudioMetadata } from 'music-metadata'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { Readable, Transform } from 'stream'
+import { pipeline, Readable, Transform } from 'stream' // OPENBOT PATCH: pipeline, see downloadEncryptedContent.
 import { URL } from 'url'
 import { proto } from '../../WAProto/index.js'
 import { DEFAULT_ORIGIN, MEDIA_HKDF_KEY_MAPPING, MEDIA_PATH_MAP, type MediaType } from '../Defaults'
@@ -649,7 +649,14 @@ export const downloadEncryptedContent = async (
 			}
 		}
 	})
-	return fetched.pipe(output, { end: true })
+	// OPENBOT PATCH: pipe() does not forward a download error, so a cut connection threw an uncaught
+	// 'TypeError: terminated' and the returned stream never ended. Upstream issue #2750, PR #2716.
+	pipeline(fetched, output, error => {
+		if (error && !output.destroyed) {
+			output.destroy(error)
+		}
+	})
+	return output
 }
 
 export function extensionForMediaMessage(message: WAMessageContent) {

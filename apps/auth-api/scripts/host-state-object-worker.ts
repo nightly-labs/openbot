@@ -78,12 +78,12 @@ interface ProbeEnv {
   REMOTE_TICKET_KEY_ID: string;
 }
 
-interface D1Call {
+export interface D1Call {
   session: string;
   sql: string;
 }
 
-interface D1Count {
+export interface D1Count {
   rowsRead: number;
 }
 
@@ -186,7 +186,12 @@ function laggingStatements(source: D1DatabaseSession, session: string, calls: D1
   };
 }
 
-function countedDatabase(database: D1Database, calls: D1Call[], count: D1Count, laggingReplica: boolean): D1Database {
+export function countedDatabase(
+  database: D1Database,
+  calls: D1Call[],
+  count: D1Count,
+  laggingReplica: boolean,
+): D1Database {
   return {
     prepare: countedStatements(database, "primary", calls, count),
     batch: countedBatch(database, count),
