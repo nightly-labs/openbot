@@ -3843,7 +3843,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.text
       ) {
         if (answersSteer(turn)) this.#holdReply(turn);
-        else {
+        else if (!(turn.steeredReplyId === turn.textMessageId && this.#settleHeldAnswer(turn))) {
           text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
           turn.textMessageStart = turn.text.length + text.length - chunk.length;
         }
@@ -4000,7 +4000,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #closeReplyBeforeSteer(thread: AcpThread, turn: AcpTurn): void {
     this.#completeThought(thread, turn);
-    if (turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null) this.#holdReply(turn);
+    if (!this.#settleHeldAnswer(turn) && turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null)
+      this.#holdReply(turn);
+  }
+
+  #settleHeldAnswer(turn: AcpTurn): boolean {
+    const answerToolCall = this.#flavor.answerToolCall;
+    if (!answerToolCall || turn.textToolCallAt !== 0 || turn.sdkFailureAt !== null || !turn.text.trim()) return false;
+    if (answerToolCall.whole(turn.text)) this.#endMessage(turn);
+    else this.#holdReply(turn);
+    return true;
   }
 
   #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {

@@ -50,7 +50,7 @@ const TEXT_TOOL_CALL_ENDING = new RegExp(
 );
 
 const JSON_TOOL_CALL_OPENINGS = ["", "```", "```json"].flatMap((fence) =>
-  ['{"function"', '{"name"', '{"arguments"'].map((key) => `${fence}${key}`),
+  ['{"function":', '{"name":', '{"arguments":'].map((key) => `${fence}${key}`),
 );
 const JSON_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/u;
 
