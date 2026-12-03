@@ -24,11 +24,13 @@ interface AcpRetryNotice {
   readonly unreachable: boolean;
 }
 
-export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
+export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError" | "rateLimit";
 
-interface AcpRetryUpdate {
+export interface AcpRetryUpdate {
   readonly attempt: number;
   readonly cause: AcpRetryCause;
+  readonly failure?: string;
+  readonly nextRetryAt?: number;
 }
 
 export interface AcpReplyEvent {

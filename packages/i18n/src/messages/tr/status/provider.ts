@@ -14,6 +14,10 @@ export const messages = {
     "{provider} model sağlayıcısına bağlanamıyor. Yeniden deniyor: deneme {attempt}.",
   "status.provider.modelRetryServerError":
     "Model sağlayıcısı meşgul veya bir hata verdi. {provider} yeniden deniyor: deneme {attempt}.",
+  "status.provider.modelRetryRateLimited":
+    "Model sağlayıcısı şu anda istekleri sınırlıyor. {provider} yeniden deniyor: deneme {attempt}.",
+  "status.provider.modelRetryRateLimitedWait":
+    "Model sağlayıcısı şu anda istekleri sınırlıyor. {provider} yaklaşık {minutes} dk sonra yeniden deneyecek: deneme {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Model sunucusunun belleği bu sohbet için yetmedi. {provider} yeniden deniyor: deneme {attempt}. Yeni bir sohbet daha az bellek gerektirir.",
   "status.provider.modelRetryRecovered": "Model sağlayıcısı yeniden yanıt veriyor.",

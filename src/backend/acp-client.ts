@@ -48,6 +48,7 @@ import {
   type AcpMcpServerFailure,
   type AcpReplyEvent,
   type AcpRetryCause,
+  type AcpRetryUpdate,
   PARTIAL_LIST_RECHECK_MS,
 } from "./acp-flavor";
 import {
@@ -86,6 +87,7 @@ import {
 import { toolProgressText } from "./agent/thread-items";
 import { visibleDynamicTools, withCatalogTools, withChannelTools } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
+import { RATE_LIMIT_RETRY_METHOD } from "./agent/usage-limit-gate";
 import {
   AgentProcessExitError,
   type AgentProvider,
@@ -209,7 +211,10 @@ const MODEL_RETRY_STATUS = {
   unreachable: "status.provider.modelRetryUnreachable",
   outOfMemory: "status.provider.modelRetryOutOfMemory",
   serverError: "status.provider.modelRetryServerError",
+  rateLimit: "status.provider.modelRetryRateLimited",
 } as const satisfies Record<AcpRetryCause, keyof SourceMessages>;
+
+const RATE_LIMIT_WAIT_SHOWN_MS = 60_000;
 
 const ACP_STOP_GRACE_MS = 10_000;
 
@@ -3658,11 +3663,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
       turn.retrying = "model";
-      this.#emitTurnProgress(
-        thread,
-        turn,
-        sourceText(MODEL_RETRY_STATUS[retry.cause], { provider: this.#label, attempt: retry.attempt }),
-      );
+      this.#emitTurnProgress(thread, turn, this.#modelRetryStatus(retry));
+      if (retry.failure !== undefined)
+        this.emit("notification", {
+          method: RATE_LIMIT_RETRY_METHOD,
+          params: { threadId: thread.id, turnId: turn.id, message: this.#redact(retry.failure) },
+        });
     }
     if (turn.retrying && !SESSION_STATE_UPDATES.has(update.sessionUpdate)) {
       const recovered =
@@ -3749,6 +3755,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const held = turn.beforeWakeEcho ?? [];
     turn.beforeWakeEcho = null;
     for (const update of held) this.#applyTurnUpdate(thread, turn, update);
+  }
+
+  #modelRetryStatus(retry: AcpRetryUpdate): string {
+    const waitMs = retry.nextRetryAt === undefined ? 0 : retry.nextRetryAt - Date.now();
+    if (retry.cause === "rateLimit" && waitMs >= RATE_LIMIT_WAIT_SHOWN_MS)
+      return sourceText("status.provider.modelRetryRateLimitedWait", {
+        provider: this.#label,
+        attempt: retry.attempt,
+        minutes: Math.round(waitMs / 60_000),
+      });
+    return sourceText(MODEL_RETRY_STATUS[retry.cause], { provider: this.#label, attempt: retry.attempt });
   }
 
   #emitTurnProgress(thread: AcpThread, turn: AcpTurn, detail: string): void {

@@ -8,6 +8,8 @@ import { agentProviderAccount as accountOf, providerForAgent } from "./thread-it
 
 export const USAGE_LIMIT_METHOD = "openbot/usageLimit";
 
+export const RATE_LIMIT_RETRY_METHOD = "openbot/rateLimitRetry";
+
 const USAGE_LIMIT_RECHECK_MS = 15 * 60_000;
 
 const RESET_GRACE_MS = 30_000;
