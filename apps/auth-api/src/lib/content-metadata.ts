@@ -9,6 +9,7 @@ import {
   collectionFeedUrl,
   collectionIndexUrl,
 } from "./content-collection";
+import { pluginShareImagePath } from "./plugin-share-images";
 import { PLUGIN_PAGE_SOCIAL_IMAGE, pluginUrl, type SitePlugin } from "./plugins";
 import {
   OPENBOT_LOGO_URL,
@@ -208,11 +209,19 @@ function collectionStructuredData(collection: ContentCollection, siteUrl: string
   };
 }
 
+function pluginSocialImageMeta(plugin: SitePlugin, siteUrl: string) {
+  const path = pluginShareImagePath(plugin.slug);
+  const image = path
+    ? { path, alt: `${plugin.name} logo on an OpenBot felt patch`, width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT }
+    : PLUGIN_PAGE_SOCIAL_IMAGE;
+  return pageSocialImageMeta(image, siteUrl);
+}
+
 export function pluginHead(plugin: SitePlugin, siteUrl: string) {
   const url = pluginUrl(plugin.slug, siteUrl);
   const title = `${plugin.name} MCP Server and Connector for AI Agents — OpenBot`;
   const description = searchDescription(plugin.description);
-  const image = pageSocialImageMeta(PLUGIN_PAGE_SOCIAL_IMAGE, siteUrl);
+  const image = pluginSocialImageMeta(plugin, siteUrl);
 
   return {
     meta: [
