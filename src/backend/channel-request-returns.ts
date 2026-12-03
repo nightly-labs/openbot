@@ -60,12 +60,15 @@ export class ChannelRequestReturns {
         if (task.parentTaskId !== null) return false;
         const request = this.#handoffRequest(channelId, task);
         return (
-          request !== null &&
-          channelHandoffSenderAgentId(request) === agentId &&
-          channelHandoffSenderTaskId(request) === taskId
+          request !== null && channelHandoffSenderAgentId(request) === agentId && this.#returnTaskId(request) === taskId
         );
       }),
     );
+  }
+
+  #returnTaskId(request: ChannelMessage): string | null {
+    const requesterTaskId = channelHandoffSenderTaskId(request);
+    return requesterTaskId && this.#hooks.taskOpen(requesterTaskId) ? requesterTaskId : null;
   }
 
   readonly reconcile = Effect.fn("ChannelRequestReturns.reconcile")(function* (
@@ -127,8 +130,7 @@ export class ChannelRequestReturns {
     if (!senderAgentId || !this.#hooks.agentExists(senderAgentId) || !this.#hooks.agentExists(requesterId)) return;
     const answer = task.state === "completed" ? this.#answer(channelId, task, request, recent) : null;
     const sourcePaths = answer ? yield* this.#attachmentPaths(answer) : [];
-    const requesterTaskId = channelHandoffSenderTaskId(request);
-    const taskId = requesterTaskId && this.#hooks.taskOpen(requesterTaskId) ? requesterTaskId : undefined;
+    const taskId = this.#returnTaskId(request);
     const receipt = yield* this.#mailbox.enqueue({
       sender: { kind: "agent", agentId: senderAgentId },
       recipientAgentIds: [requesterId],
