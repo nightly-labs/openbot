@@ -12,7 +12,8 @@ const root = await mkdtemp(join(tmpdir(), "openbot-acp-repeat-stop-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeAgy = join(root, "antigravity", "1.5.15", "bin", "antigravity");
-const STOP_TEXT = "repeated the same step many times, so OpenBot stopped this turn";
+const REPEAT_STOP = "repeated the same step many times, so OpenBot stopped this turn";
+const FAILURE_STOP = "repeated a failed step many times, so OpenBot stopped this turn";
 
 process.env.HOME = home;
 process.env.GEMINI_HOME = join(home, ".gemini");
@@ -31,13 +32,14 @@ if (process.argv[2] === "--version") { process.stdout.write("1.5.15" + NL); proc
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
 const models = { availableModels: [{ modelId: "gemini-flash", name: "gemini-flash" }], currentModelId: "gemini-flash" };
 const THOUGHT = "I need to find the correct tool name for listing local skills by searching for tools.";
+const NOTE = "Let me read the next page of the notes to continue the review.";
 const cancelled = new Set();
 let sessions = 0;
 let calls = 0;
 const pause = () => new Promise((done) => setTimeout(done, 15));
 function lastLine(prompt) {
   const text = (prompt ?? []).map((part) => part.text ?? "").join(NL);
-  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "PROGRESS", "POLL", "PLAIN"].map((mark) => [mark, text.lastIndexOf(mark)]);
+  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "PLAIN"].map((mark) => [mark, text.lastIndexOf(mark)]);
   return marks.sort((a, b) => b[1] - a[1])[0][1] >= 0 ? marks[0][0] : "PLAIN";
 }
 function step(mode, index) {
@@ -46,6 +48,11 @@ function step(mode, index) {
   if (mode === "LOOP-CYCLE")
     return index % 2
       ? { title: "read", rawInput: { path: "notes.md" }, rawOutput: { output: "Same notes." } }
+      : { title: "search_tools", rawInput: { query: "list skill" }, rawOutput: { output: "No match." } };
+  if (mode === "LOOP-FAIL") return { title: "websearch", rawInput: {}, failed: "query: Missing key" };
+  if (mode === "LOOP-STATUS")
+    return index % 2
+      ? { title: "src/status.ts", rawInput: { path: "src/status.ts" }, rawOutput: { output: "export const status = 1;" } }
       : { title: "search_tools", rawInput: { query: "list skill" }, rawOutput: { output: "No match." } };
   if (mode === "POLL") return { title: "bash", rawInput: { command: "sleep 5 && ls dist" }, rawOutput: { output: "ls: dist: No such file" } };
   return { title: "read", rawInput: { path: "page-" + index + ".md" }, rawOutput: { output: "Page " + index } };
@@ -58,11 +65,14 @@ async function prompt(message) {
   for (let index = 0; index < steps; index += 1) {
     if (cancelled.has(sessionId)) break;
     if (mode === "LOOP-TEXT") update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: THOUGHT } });
+    if (mode === "SAME-NOTE") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: NOTE } });
     const call = step(mode, index);
     const toolCallId = "call-" + ++calls;
     update({ sessionUpdate: "tool_call", toolCallId, title: call.title, kind: "other", status: "pending", rawInput: call.rawInput });
     await pause();
-    update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed", rawOutput: call.rawOutput });
+    if (call.failed)
+      update({ sessionUpdate: "tool_call_update", toolCallId, status: "failed", content: [{ type: "content", content: { type: "text", text: call.failed } }] });
+    else update({ sessionUpdate: "tool_call_update", toolCallId, status: "completed", rawOutput: call.rawOutput });
     await pause();
   }
   if (cancelled.delete(sessionId)) return write({ id: message.id, result: { stopReason: "cancelled" } });
@@ -127,11 +137,14 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 const cases = [
-  { mode: "LOOP-TOOL", stopped: true },
-  { mode: "LOOP-CYCLE", stopped: true },
-  { mode: "LOOP-TEXT", stopped: true },
-  { mode: "PROGRESS", stopped: false },
-  { mode: "POLL", stopped: false },
+  { mode: "LOOP-TOOL", stop: REPEAT_STOP },
+  { mode: "LOOP-CYCLE", stop: REPEAT_STOP },
+  { mode: "LOOP-TEXT", stop: REPEAT_STOP },
+  { mode: "LOOP-FAIL", stop: FAILURE_STOP },
+  { mode: "LOOP-STATUS", stop: REPEAT_STOP },
+  { mode: "SAME-NOTE", stop: null },
+  { mode: "PROGRESS", stop: null },
+  { mode: "POLL", stop: null },
 ] as const;
 
 const report: {
@@ -182,7 +195,8 @@ try {
     );
     await waitFor("the first turn to end", () => idle(agent.id));
     const deliveryId = await send(agent.id, `Run ${item.mode}.`);
-    const stopped = mailbox.getDelivery(deliveryId)?.delivery.error?.includes(STOP_TEXT) === true;
+    const error = mailbox.getDelivery(deliveryId)?.delivery.error ?? null;
+    const stopped = item.stop !== null && error?.includes(item.stop) === true;
     const finished = deliveryStatus(deliveryId) === "completed";
     const next = await send(agent.id, "PLAIN: say done.");
     report.cases.push({
@@ -191,8 +205,8 @@ try {
       finished,
       nextMessageCompleted: deliveryStatus(next) === "completed",
     });
-    assert.equal(stopped, item.stopped, `${item.mode}: the stop message shows only for a loop.`);
-    assert.equal(finished, !item.stopped, `${item.mode}: a turn with progress finishes.`);
+    assert.equal(stopped, item.stop !== null, `${item.mode}: the stop message shows only for a loop.`);
+    assert.equal(finished, item.stop === null, `${item.mode}: a turn with progress finishes.`);
     assert.equal(deliveryStatus(next), "completed", `${item.mode}: the next message completes.`);
   }
   report.passed = true;
