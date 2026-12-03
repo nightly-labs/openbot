@@ -1275,12 +1275,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           duration: SMALL_FILE_ATTEMPT_MS,
           orElse: () => Effect.fail(new ProviderRuntimeFailure({ cause: smallFileTimeout() })),
         }),
-        Effect.retry({
-          times: REQUEST_RETRIES,
-          schedule: Schedule.exponential("1 second"),
-          while: ({ cause }) => !this.#stopping && isTransientRequestError(cause),
-        }),
-        Effect.mapError((failure) => (isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure)),
+        retryTransientRequest(() => this.#stopping),
       );
       if (expectedSha256 !== null && createHash("sha256").update(value).digest("hex") !== expectedSha256) {
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.metadataIntegrity")) });
@@ -1339,16 +1334,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         failWhenStalled,
       );
       return yield* Effect.raceFirst(
-        attempt.pipe(
-          Effect.retry({
-            times: REQUEST_RETRIES,
-            schedule: Schedule.exponential("1 second"),
-            while: ({ cause }) => !this.#stopping && !signal.aborted && isTransientRequestError(cause),
-          }),
-          Effect.mapError((failure) =>
-            isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure,
-          ),
-        ),
+        attempt.pipe(retryTransientRequest(() => this.#stopping || signal.aborted)),
         failOnAbort(signal),
       );
     });
@@ -2070,6 +2056,20 @@ function readyStatus(version: string): ProviderRuntimeStatus {
 
 function abortError(): Error {
   return new DOMException("The operation was aborted.", "AbortError");
+}
+
+function retryTransientRequest(
+  stopped: () => boolean,
+): <A>(request: Effect.Effect<A, ProviderRuntimeFailure>) => Effect.Effect<A, ProviderRuntimeFailure> {
+  return (request) =>
+    request.pipe(
+      Effect.retry({
+        times: REQUEST_RETRIES,
+        schedule: Schedule.exponential("1 second"),
+        while: ({ cause }) => !stopped() && isTransientRequestError(cause),
+      }),
+      Effect.mapError((failure) => (isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure)),
+    );
 }
 
 function failOnAbort(signal: AbortSignal): Effect.Effect<never, ProviderRuntimeFailure> {
