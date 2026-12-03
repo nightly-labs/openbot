@@ -28,9 +28,10 @@ export function validateWebhookTrigger(eventType: string | null, filters: readon
 
 export function webhookMismatch(
   trigger: { eventType: string | null; filters: readonly EventFilter[] },
-  event: { type: string; data: EventJsonValue },
+  event: { type: string; alternateType?: string | undefined; data: EventJsonValue },
 ): Exclude<WebhookReceiptReason, "inactive"> | null {
-  if (trigger.eventType !== null && trigger.eventType !== event.type) return "event-type";
+  const { eventType } = trigger;
+  if (eventType !== null && eventType !== event.type && eventType !== event.alternateType) return "event-type";
   return trigger.filters.every((filter) => readPointer(event.data, filter.pointer) === filter.value) ? null : "filter";
 }
 

@@ -111,6 +111,10 @@ export function imapSession(client: ImapFlow, context: MailFailureContext): Imap
 }
 
 const CLIENTS_PER_ACCOUNT = 3;
+
+function selectedPath(client: ImapFlow): string | null {
+  return client.mailbox ? client.mailbox.path : null;
+}
 const SPARE_CLIENT_IDLE_MS = 90_000;
 const GROWTH_PAUSE_MS = 120_000;
 
@@ -138,12 +142,16 @@ export class ImapPool {
     this.#throttle = throttle;
   }
 
-  use<A>(access: MailAccess, operation: (session: ImapSession) => Effect.Effect<A, EmailError>) {
+  use<A>(
+    access: MailAccess,
+    operation: (session: ImapSession) => Effect.Effect<A, EmailError>,
+    mailbox: string | null = null,
+  ) {
     const context = failureContext(access.account, this.#throttle);
     return Effect.suspend(() => {
       const clients = this.#clients(access);
       return Effect.acquireUseRelease(
-        this.#take(clients),
+        this.#take(clients, mailbox),
         (pooled) => {
           const client = pooled.client;
           const expire = Effect.sleep(OPERATION_TIMEOUT_MS).pipe(
@@ -199,9 +207,9 @@ export class ImapPool {
     return created;
   }
 
-  #take(clients: AccountClients): Effect.Effect<PooledClient, EmailError> {
+  #take(clients: AccountClients, mailbox: string | null): Effect.Effect<PooledClient, EmailError> {
     return Effect.suspend(() => {
-      const free = this.#free(clients);
+      const free = this.#free(clients, mailbox);
       if (free) return Effect.succeed(this.#claim(free));
       return Effect.callback<PooledClient, EmailError>((resume) => {
         clients.waiters.push(resume);
@@ -258,12 +266,16 @@ export class ImapPool {
     for (const waiter of clients.waiters.splice(0)) waiter(Effect.failCause(cause));
   }
 
-  #free(clients: AccountClients): PooledClient | undefined {
+  #free(clients: AccountClients, mailbox: string | null): PooledClient | undefined {
+    let first: PooledClient | undefined;
     for (const pooled of [...clients.pooled]) {
       if (!pooled.client.usable) this.#drop(clients, pooled);
-      else if (!pooled.active) return pooled;
+      else if (!pooled.active) {
+        if (mailbox === null || selectedPath(pooled.client) === mailbox) return pooled;
+        first ??= pooled;
+      }
     }
-    return undefined;
+    return first;
   }
 
   #claim(pooled: PooledClient): PooledClient {
