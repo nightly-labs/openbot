@@ -52,12 +52,22 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useCloseScreen } from "@/shared/lib/use-close-screen";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 import { BrowserHttpSignInCard } from "../components/browser-http-sign-in-card";
+import { BrowserKeyTarget, type BrowserKeyTargetHandle } from "../components/browser-key-target";
 import { BrowserLiveStage, type BrowserLiveStageHandle } from "../components/browser-live-stage";
 import { useBrowserFeature } from "../components/use-browser-feature";
 import { useBrowserLiveView } from "../components/use-browser-live-view";
 import { useBrowserLocationRequest } from "../components/use-browser-location-request";
 import { useUnseenBrowserTabs } from "../components/use-unseen-browser-tabs";
-import { namedKeyInputs, pasteInput, selectAllInputs, textChangeInputs, typedTextInputs } from "../model/browser-keys";
+import {
+  type HardwareKey,
+  hardwareClipboardAction,
+  hardwareKeyInputs,
+  namedKeyInputs,
+  pasteInput,
+  selectAllInputs,
+  textChangeInputs,
+  typedTextInputs,
+} from "../model/browser-keys";
 import { useProvideBrowserSheetControls } from "../model/browser-sheet-bridge";
 import { urlHost } from "../model/browser-tabs";
 import type { LiveViewMode } from "../model/live-view-gestures";
@@ -194,6 +204,7 @@ function BrowserView({
   const [mode, setMode] = useState<LiveViewMode>(rememberedMode);
   const stage = useRef<BrowserLiveStageHandle>(null);
   const keyboardField = useRef<TextInputInstance>(null);
+  const keyTarget = useRef<BrowserKeyTargetHandle>(null);
   const typed = useRef("");
   const [keyboardShown, setKeyboardShown] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -236,6 +247,15 @@ function BrowserView({
   const ready = live.status.kind === "live";
   const sendKeys = (inputs: readonly BrowserViewInput[]) => {
     for (const input of inputs) live.send(input);
+  };
+
+  const captureHardwareKeys = () => {
+    void keyTarget.current?.capture().catch(() => undefined);
+  };
+
+  const sendFromPage = (input: BrowserViewInput) => {
+    if (input.type === "pointer" && input.action === "down" && !keyboardShown) captureHardwareKeys();
+    live.send(input);
   };
 
   const paste = async () => {
@@ -412,8 +432,18 @@ function BrowserView({
 
   const toggleKeyboard = () => {
     void haptics.impact("soft");
-    if (keyboardShown) keyboardField.current?.blur();
-    else keyboardField.current?.focus();
+    if (keyboardShown) {
+      keyboardField.current?.blur();
+      captureHardwareKeys();
+    } else keyboardField.current?.focus();
+  };
+
+  const typeHardwareKey = (key: HardwareKey) => {
+    if (!ready) return;
+    const clipboard = hardwareClipboardAction(key);
+    if (clipboard === "paste") void paste();
+    else if (clipboard === "copy" && support.clipboard) void copy();
+    else sendKeys(hardwareKeyInputs(key));
   };
 
   const options: MenuAction[] = [
@@ -571,7 +601,7 @@ function BrowserView({
             cursor={live.cursor}
             mode={mode}
             drawnSequence={live.drawnSequence}
-            send={ready ? live.send : ignoreInput}
+            send={ready ? sendFromPage : ignoreInput}
             accessibilityLabel={t("mobile.browser.liveView", { title: tab?.title || agent.name })}
           />
           {pageMenu ? (
@@ -830,6 +860,7 @@ function BrowserView({
         </View>
       )}
 
+      <BrowserKeyTarget ref={keyTarget} enabled={canUseTab} onKey={typeHardwareKey} />
       <TextInput
         ref={keyboardField}
         accessibilityLabel={t("mobile.browser.keyboard.field")}
