@@ -324,6 +324,7 @@ interface AcpTurn {
   answered: boolean;
   answer: Deferred.Deferred<void>;
   retrying?: "agent" | "model";
+  nextRetryAt?: number;
   waitingOnUser: number;
   userAnswered: Deferred.Deferred<void> | null;
   openbotToolCalls: number;
@@ -3663,6 +3664,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
       turn.retrying = "model";
+      if (retry.nextRetryAt !== undefined) turn.nextRetryAt = retry.nextRetryAt;
       this.#emitTurnProgress(thread, turn, this.#modelRetryStatus(retry));
       if (retry.failure !== undefined)
         this.emit("notification", {
@@ -3676,6 +3678,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ? sourceText("status.provider.modelRetryRecovered")
           : sourceText("status.provider.retryRecovered", { provider: this.#providerName(thread) });
       delete turn.retrying;
+      delete turn.nextRetryAt;
       this.#emitTurnProgress(thread, turn, recovered);
     }
     this.#applyTurnUpdate(thread, turn, update);
@@ -4315,7 +4318,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         continue;
       }
       const silentFor = Date.now() - turn.lastActivityAt;
-      const silenceLimit = this.#silenceLimit(turn, limit);
+      const silenceLimit = Math.max(
+        this.#silenceLimit(turn, limit),
+        (turn.nextRetryAt ?? 0) - turn.lastActivityAt + limit,
+      );
       if (silentFor < silenceLimit) {
         yield* Effect.sleep(Math.min(silenceLimit - silentFor, limit));
         continue;

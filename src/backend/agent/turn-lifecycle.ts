@@ -2045,7 +2045,8 @@ export class TurnLifecycle {
         const turnId = getString(params, "turnId");
         const message = getString(params, "message");
         if (!threadId || !agentId || !turnId || !message || !this.#runningTurns.has(turnId)) return;
-        if (this.#conversation.loadedClientFor(threadId) !== source) return;
+        if (this.#conversation.loadedClientFor(threadId) !== source || this.#capacityNotices.has(turnId)) return;
+        this.#capacityNotices.add(turnId);
         this.#movesToBackupOnRetry(agentId, threadId, turnId, source.provider, message, "rate_limit");
         return;
       }
