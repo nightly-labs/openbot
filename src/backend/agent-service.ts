@@ -334,6 +334,7 @@ import type { SkillLearner } from "./agent/skill-learning";
 import type { LocalSkillTools } from "./agent/skill-tools";
 import {
   agentProviderAccount,
+  isCodexTurnNotRunning,
   isRequestTimeout,
   providerForAgent,
   providerLabel,
@@ -7884,11 +7885,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const session = this.#runningSession(agent, targetThreadId);
     if (!session) return false;
     this.#images.interrupt(agentId, session, turnId);
-    const response = yield* client
-      .request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse)
-      .pipe(
-        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
-      );
+    const response = yield* client.request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse).pipe(
+      Effect.catchIf(
+        (failure) => !mayStop && isCodexTurnNotRunning(failure.cause) && this.#turnRunsOnlyInSnapshot(agentId, turnId),
+        () => Effect.succeed({ turnActive: false }),
+      ),
+      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
+    );
     if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
       if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
         logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {

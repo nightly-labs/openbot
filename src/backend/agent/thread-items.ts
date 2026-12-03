@@ -86,6 +86,13 @@ export function isCodexRolloutPending(error: unknown): boolean {
   );
 }
 
+export function isCodexTurnNotRunning(error: unknown): boolean {
+  return (
+    error instanceof AppServerError &&
+    (/^thread not found:/i.test(error.message) || error.message === "no active turn to interrupt")
+  );
+}
+
 function isCodexMissingThreadError(error: unknown): boolean {
   return (
     error instanceof AppServerError &&
