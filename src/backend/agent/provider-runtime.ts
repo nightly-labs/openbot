@@ -2573,15 +2573,12 @@ export class ProviderRuntime implements ProviderPort {
               else this.#bundledExecutables[provider] = previousExecutable;
             }
             const cause = error.cause;
-            const blockedWhileCurrentRuns =
-              !firstInstall &&
-              this.#clients.has(provider) &&
-              cause instanceof Error &&
-              cause.message === sourceText("error.provider.windowsBlocked");
+            const blockedWhileCurrentStays =
+              !firstInstall && cause instanceof Error && cause.message === sourceText("error.provider.windowsBlocked");
             const failure = new Error(
               sourceText("error.provider.cliUpdateFailed", {
                 provider: providerLabel(provider),
-                reason: blockedWhileCurrentRuns
+                reason: blockedWhileCurrentStays
                   ? sourceText("error.provider.windowsBlockedUpdate", { provider: providerLabel(provider) })
                   : cause instanceof Error && matchingSourceKeys(cause.message).length > 0
                     ? redactText(cause.message)
