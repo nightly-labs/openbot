@@ -63,7 +63,7 @@ const AWAY_KEYS = {
   600: "mobile.settings.notificationRules.away.minutes10",
 } as const satisfies Record<(typeof NOTIFICATION_AWAY_SECONDS)[number], MobileTextKey>;
 
-export function exceptionEditorHref(serverId: string, scope: NotificationScope, id: string) {
+function exceptionEditorHref(serverId: string, scope: NotificationScope, id: string) {
   return { pathname: "/settings/notification-exception" as const, params: { serverId, scope, id } };
 }
 

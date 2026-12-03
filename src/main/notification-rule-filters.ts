@@ -9,7 +9,7 @@ import { notificationAllowed } from "@openbot/team-client/notification-rules";
 
 export const LONGEST_AWAY_MS = Math.max(...NOTIFICATION_AWAY_SECONDS) * 1_000;
 
-export function notificationRulesAllowAnything(
+function notificationRulesAllowAnything(
   rules: NotificationRules,
   agentId: string | null,
   device: NotificationDevice,

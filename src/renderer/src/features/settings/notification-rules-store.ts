@@ -20,7 +20,7 @@ import { createEffect, createMemo, createStore, onSettled } from "solid-js";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { settingsPort } from "./settings-port";
 
-export interface NotificationRulesRead {
+interface NotificationRulesRead {
   rules: NotificationRules | null;
   agents: readonly ClientAgentSummary[];
   channels: readonly ChannelSummary[];
@@ -52,7 +52,7 @@ export function serverKeepsNotificationRules(server: ServerSummary): boolean {
   return serverSupportsCapability(server, NOTIFICATION_RULES_CAPABILITY);
 }
 
-export function plainNotificationException(exception: NotificationException): NotificationException {
+function plainNotificationException(exception: NotificationException): NotificationException {
   return {
     scope: exception.scope,
     id: exception.id,
@@ -63,7 +63,7 @@ export function plainNotificationException(exception: NotificationException): No
   };
 }
 
-export function plainNotificationDefaults(defaults: NotificationDefaults): NotificationDefaults {
+function plainNotificationDefaults(defaults: NotificationDefaults): NotificationDefaults {
   return {
     kinds: [...defaults.kinds],
     phoneOnlyWhenAway: defaults.phoneOnlyWhenAway,
@@ -322,8 +322,6 @@ export function createNotificationRulesModel(options: {
     retry: (serverId: string) => void load(serverId),
   };
 }
-
-export type NotificationRulesModel = ReturnType<typeof createNotificationRulesModel>;
 
 function serverOffline(server: ServerSummary): boolean {
   return server.kind === "remote" && server.state !== "online";
