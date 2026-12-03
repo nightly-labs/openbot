@@ -212,6 +212,7 @@ import {
   isMcpServerTool,
   type MarketplaceAppServer,
   marketplaceAppStatus,
+  mcpToolCallFallback,
   mcpToolCallResponse,
   searchSignIns,
 } from "./mcp-tools";
@@ -397,6 +398,8 @@ export interface AgentServerClaims {
 
 const FEEDBACK_SIGNED_OUT_NEXT =
   "The user is not signed in to OpenBot, so OpenBot did not send it. Give the user this link to the same text on GitHub, to check and submit, or ask them to sign in and try again.";
+const SETTING_CARD_ANSWER_NEXT =
+  "The OpenBot phone app shows no setting card, so in one or two sentences, tell the user what the setting does, where it is (from setting.place, in a few words), and what to choose there. Do not describe the card.";
 const FEEDBACK_PHONE_FORM_NEXT =
   " This is the form for the phone app. Tell the user to open the link on the phone, to complete the app version and the device when they are empty (Settings > About in the phone app), and to attach the support log (Settings > Support > Save log file).";
 
@@ -785,8 +788,9 @@ export class OpenBotToolRouter {
             if (params.tool === "tool_call") {
               const resolved = resolveDeferredTool(params, client.provider);
               if (!resolved) {
-                const mcpResult =
-                  client.provider === "antigravity" ? yield* this.#userMcpTool(client, request, params) : null;
+                const mcpResult = this.#runsHiddenMcpTools(client, params.threadId)
+                  ? yield* this.#userMcpTool(client, request, params)
+                  : null;
                 if (request.signal?.aborted || !client.running) return;
                 client.respond(
                   request.id,
@@ -1142,12 +1146,17 @@ export class OpenBotToolRouter {
     if (client.deferredMcpTools?.(threadId)) return DEFERRED_MCP_NOTE;
     if (client.provider === "opencode")
       return openCodeMcpServers(this.#mcpServers?.list() ?? []).length > 0 ? OPENCODE_DEFERRED_MCP_NOTE : null;
-    if (client.provider === "antigravity") {
+    if (this.#runsHiddenMcpTools(client, threadId)) {
       const agentId = this.#conversation.agentForThread(threadId);
       return agentId && (this.#mcpServers?.forAgent(agentId).length ?? 0) > 0 ? ANTIGRAVITY_DEFERRED_MCP_NOTE : null;
     }
     if (client.provider !== "codex") return null;
     return codexDeferredMcpServers(this.#mcpServers?.list() ?? []).length > 0 ? CODEX_DEFERRED_MCP_NOTE : null;
+  }
+
+  #runsHiddenMcpTools(client: AgentClient, threadId: string): boolean {
+    const agentId = this.#conversation.agentForThread(threadId);
+    return mcpToolCallFallback(client, agentId ? this.#store.get(agentId)?.model : undefined);
   }
 
   readonly #userMcpTool = Effect.fn("OpenBotToolRouter.userMcpTool")(function* (
@@ -2344,7 +2353,7 @@ export class OpenBotToolRouter {
           .findDeliveriesByTurn(senderAgentId, params.turnId)
           .some(({ delivery }) => delivery.sender.kind === "routine")
       )
-        this.#endRoutineRunTurn(params, "quiet");
+        this.#endRoutineRunTurn(params.turnId, "quiet", params);
       return openBotToolResult(
         outcome === "quiet"
           ? {
@@ -2372,7 +2381,7 @@ export class OpenBotToolRouter {
         );
       if (!this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner"))
         return openBotToolFailure("Use this tool only in a routine run.");
-      const results = this.#endRoutineRunTurn(params, "failed");
+      const results = this.#endRoutineRunTurn(params.turnId, "failed", params);
       return openBotToolResult({
         status: "failed",
         note: results.includes("failed")
@@ -2736,10 +2745,10 @@ export class OpenBotToolRouter {
           setting === "credits.explainer"
             ? "The card is in the chat. Its Open button shows a short explainer of OpenBot credits, on the desktop app and the web client. In one or two sentences, answer the user's question about credits. Do not describe the card."
             : SETTING_LINK_SCOPES[setting] !== "agent"
-              ? "The card is in the chat. On the OpenBot desktop app, its Open button shows the row in OpenBot Settings of the computer that shows the chat; the web client shows only where it is. In one or two sentences, tell the user what the setting does and what to choose there. Do not describe the card."
+              ? `The card is in the chat. On the OpenBot desktop app, its Open button shows the row in OpenBot Settings of the computer that shows the chat; the web client shows only where it is. ${SETTING_CARD_ANSWER_NEXT}`
               : this.#channels.store.channelForThread(executionThreadId)
-                ? "The card is in the channel. In a channel it has no Open button: the user opens the row in your agent settings from their own chat with you. In one or two sentences, tell the user what the setting does and what to choose there. Do not describe the card."
-                : "The card is in the chat. Its Open button shows the row in your agent settings in the side panel. In one or two sentences, tell the user what the setting does and what to choose there. Do not describe the card.",
+                ? `The card is in the channel. In a channel it has no Open button: the user opens the row in your agent settings from their own chat with you. ${SETTING_CARD_ANSWER_NEXT}`
+                : `The card is in the chat. Its Open button shows the row in your agent settings in the side panel. ${SETTING_CARD_ANSWER_NEXT}`,
       });
     }
 
@@ -3348,9 +3357,17 @@ export class OpenBotToolRouter {
     return active ? { agentId: senderAgentId, routineId, scheduledFor: ownRun.scheduledFor } : null;
   }
 
-  #endRoutineRunTurn(params: DynamicToolCallParams, ended: "failed" | "quiet"): ("resumed" | "kept" | "failed")[] {
-    const runTurn = this.#routineRunTurns.get(params.turnId);
-    this.#noteRoutineRunTurn(params.turnId, { ended: runTurn?.ended === "failed" ? "failed" : ended, paused: [] });
+  endQuietRoutineRun(turnId: string): void {
+    if (this.#routineRunTurns.has(turnId)) this.#endRoutineRunTurn(turnId, "quiet", null);
+  }
+
+  #endRoutineRunTurn(
+    turnId: string,
+    ended: "failed" | "quiet",
+    params: DynamicToolCallParams | null,
+  ): ("resumed" | "kept" | "failed")[] {
+    const runTurn = this.#routineRunTurns.get(turnId);
+    this.#noteRoutineRunTurn(turnId, { ended: runTurn?.ended === "failed" ? "failed" : ended, paused: [] });
     return (runTurn?.paused ?? []).map((pause) => this.#routines.resumeAfterRunPause(pause, params));
   }
 
