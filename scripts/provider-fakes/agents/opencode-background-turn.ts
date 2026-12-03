@@ -227,6 +227,26 @@ serveFakeAcpAgent({
         logEntry({ event: "child-ended", session: session.id, sent: session.followsChildren });
         session.pending = 1;
       }, CHILD_MS);
+    } else if (prompt.includes("image")) {
+      send(peer, session, [
+        text(`${turn}_a`, "Making the image."),
+        {
+          sessionUpdate: "tool_call",
+          toolCallId: `${turn}_image`,
+          title: "generate_image",
+          kind: "other",
+          status: "pending",
+          rawInput: { prompt: "A red kite" },
+        },
+        {
+          sessionUpdate: "tool_call_update",
+          toolCallId: `${turn}_image`,
+          status: "completed",
+          rawOutput: { metadata: { path: "kite.png", model: "openai/gpt-image-1", jobID: `image_${turn}` } },
+        },
+        text(`${turn}_b`, "The image is on its way."),
+      ]);
+      session.pending = 1;
     } else if (prompt.includes("background")) {
       const metadata = prompt.includes("shell")
         ? { status: "running", truncated: false, shellID: `shl_${turn}` }

@@ -322,6 +322,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   thoughtsInsideAnswer: true,
   leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
+  backgroundJobTurns: true,
   contextCompaction: "handoff",
   reopenKeepsPrompts: true,
   keepsFailedPrompts: true,
