@@ -28,6 +28,7 @@ interface ScenarioOptions {
   update?: boolean;
   modifiedSkills?: boolean;
   keptRoutine?: boolean;
+  renamedRoutine?: boolean;
   receiptAttempts?: number;
 }
 
@@ -154,6 +155,7 @@ async function scenario(
   const workspace = await mkdtemp(join(tmpdir(), "openbot-agent-receipt-"));
   const agents = new Map<string, AgentSummary>();
   const routines = new Map<string, RoutineInput>();
+  const editedRoutineIds = new Set<string>();
   const skillInstalls: string[] = [];
   const skillUninstalls: string[] = [];
   const receipts: string[] = [];
@@ -198,6 +200,8 @@ async function scenario(
           instruction,
           active,
           trigger: { schedule },
+          createdAt: "2026-10-01T00:00:00.000Z",
+          updatedAt: editedRoutineIds.has(id) ? "2026-10-02T00:00:00.000Z" : "2026-10-01T00:00:00.000Z",
         })),
     resolveAvatar: () => null,
     createAgentProfile: (profile) =>
@@ -284,12 +288,17 @@ async function scenario(
       agents.set(old.id, old);
       routines.set(oldRoutineId, {
         agentId: old.id,
-        name: options.keptRoutine ? (detail.routines[0]?.name ?? "") : "Old routine",
+        name: options.keptRoutine
+          ? (detail.routines[0]?.name ?? "")
+          : options.renamedRoutine
+            ? "My check"
+            : "Old routine",
         instruction: "Run the old routine.",
         active: true,
         timezone: options.keptRoutine ? "Europe/Warsaw" : timezone,
         schedule: { kind: "interval", amount: 1, unit: "hours", anchorAt: "2026-10-01T00:00:00.000Z" },
       });
+      if (options.renamedRoutine) editedRoutineIds.add(oldRoutineId);
       input.agentId = old.id;
     }
     phase = "install";
@@ -401,6 +410,16 @@ await scenario(
       unit: "hours",
       anchorAt: "2026-10-01T00:00:00.000Z",
     });
+  },
+);
+await scenario(
+  "update keeps a renamed routine",
+  { update: true, renamedRoutine: true, receiptAttempts: 0 },
+  async (state, input) => {
+    assert.ok(Exit.isSuccess(state.result));
+    assertSaved(state, input.agentId ?? "");
+    assert.equal(state.routines.size, 2);
+    assert.ok([...state.routines.values()].some((routine) => routine.name === "My check" && routine.active));
   },
 );
 await scenario("receipt defect", { receiptDefect: true }, async (state) => {

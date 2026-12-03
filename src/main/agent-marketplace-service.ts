@@ -50,6 +50,8 @@ interface AgentMarketplaceAgents {
     instruction: string;
     active: boolean;
     trigger: { schedule: RoutineSchedule };
+    createdAt: string;
+    updatedAt: string;
   }>;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
   createAgentProfile(input: {
@@ -320,7 +322,7 @@ export class AgentMarketplaceService {
             );
             const nextRoutineNames = new Set(detail.routines.map((routine) => routine.name));
             for (const { id: routineId } of unmatchedOwnedRoutines.filter(
-              (owned) => !nextRoutineNames.has(owned.name),
+              (owned) => !nextRoutineNames.has(owned.name) && owned.updatedAt === owned.createdAt,
             )) {
               yield* this.agents
                 .deleteRoutine({ agentId: agent.id, routineId }, { recordConversationEvent: false })
