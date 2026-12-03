@@ -957,9 +957,9 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
         providerRefusalStatus: (sessionId) =>
           Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
-        storedTurnUsage: (sessionId, startedAtMs) =>
+        storedTurnUsage: (sessionId, sinceMs) =>
           Effect.runSync(
-            readOpenCodeTurnUsage(sessionId, startedAtMs, { ...process.env, ...context.agentEnvironment?.() }),
+            readOpenCodeTurnUsage(sessionId, sinceMs, { ...process.env, ...context.agentEnvironment?.() }),
           ),
         savedKeyShadowed: () => {
           const ownKey = Effect.runSync(

@@ -254,14 +254,9 @@ const StepTokens = Schema.Struct({
 });
 const decodeStepTokens = Schema.decodeUnknownOption(Schema.fromJsonString(StepTokens));
 
-export interface OpenCodeStoredTurnUsage {
-  readonly usage: DynamicRecord;
-  readonly sessionCost: number | null;
-}
-
 export const readOpenCodeTurnUsage = Effect.fn("OpenCode.readTurnUsage")(function* (
   sessionId: string,
-  startedAtMs: number,
+  sinceMs: number,
   env: NodeJS.ProcessEnv,
 ) {
   const databasePath = openCodeDatabasePath(env);
@@ -270,10 +265,8 @@ export const readOpenCodeTurnUsage = Effect.fn("OpenCode.readTurnUsage")(functio
     try: () =>
       readOpenCodeDatabase(databasePath, (database) => ({
         steps: database
-          .prepare(
-            "SELECT data FROM session_message WHERE session_id = ? AND time_created >= ? AND type IN ('assistant', 'compaction')",
-          )
-          .all(sessionId, startedAtMs),
+          .prepare("SELECT data FROM session_message WHERE session_id = ? AND time_created >= ? AND type = 'assistant'")
+          .all(sessionId, sinceMs),
         session: database.prepare("SELECT cost FROM session_v2 WHERE id = ?").get(sessionId),
       })),
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
@@ -293,7 +286,7 @@ export const readOpenCodeTurnUsage = Effect.fn("OpenCode.readTurnUsage")(functio
       cachedWriteTokens: total((tokens) => tokens.cache.write),
     },
     sessionCost: typeof sessionCost === "number" && Number.isFinite(sessionCost) ? sessionCost : null,
-  } satisfies OpenCodeStoredTurnUsage;
+  };
 });
 
 interface AuthFileApiKey {

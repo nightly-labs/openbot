@@ -279,7 +279,7 @@ try {
       const id = turnsOf(threadId)[1];
       return id && records(id).length > 0 && id;
     }),
-    { uncachedInput: 32_000, cachedInput: 6_000, cacheCreation: 1_000, output: 950 },
+    { uncachedInput: 23_000, cachedInput: 6_000, cacheCreation: 1_000, output: 350 },
     0.03,
   );
 
@@ -308,7 +308,7 @@ try {
   };
   assert.equal(analytics.totals.turns, 4, "Analytics count every turn.");
   assert.equal(analytics.totals.missingUsageTurns, 1, "Only the turn with no model step has no usage.");
-  assert.equal(analytics.totals.processedTokens, 12_800 + 39_950 + 10_200, "Analytics count each token once.");
+  assert.equal(analytics.totals.processedTokens, 12_800 + 30_350 + 10_200, "Analytics count each token once.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
