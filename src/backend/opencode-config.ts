@@ -2,6 +2,7 @@ import {
   type CustomProviderHarness,
   type CustomProviderHeader,
   type CustomProviderModel,
+  composedCustomModelId,
   customModelKey,
 } from "@openbot/contracts/ipc";
 
@@ -302,7 +303,8 @@ export function openCodeModelIdOf(modelId: string, source: CustomProviderSource)
   if (separator <= 0) return modelId;
   const providerId = modelId.slice(0, separator);
   const provider = source().find((candidate) => candidate.id === providerId);
-  return provider && takesOwnProviderKey(provider) ? `${OWN_PROVIDER_KEY_PREFIX}${modelId}` : modelId;
+  const listed = provider?.models.some((model) => composedCustomModelId(provider.id, model.id) === modelId);
+  return provider && listed && takesOwnProviderKey(provider) ? `${OWN_PROVIDER_KEY_PREFIX}${modelId}` : modelId;
 }
 
 export function isMistralApi(baseUrl: string): boolean {

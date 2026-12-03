@@ -175,6 +175,11 @@ try {
     "a built-in model",
   );
   assert.equal(openBotModelIdOf("openbot.my-vertex/gemini"), "openbot.my-vertex/gemini", "an unlisted key");
+  assert.equal(
+    openCodeModelIdOf("google-vertex/gemini-builtin", () => [providerWithId("google-vertex", null)]),
+    "google-vertex/gemini-builtin",
+    "a built-in model under the ID of a custom provider",
+  );
 
   for (const check of CHECKS) {
     const name = `${check.id}-${check.apiKey ? "key" : "header"}`;

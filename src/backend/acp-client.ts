@@ -1326,7 +1326,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerSync(() =>
           decoder({
             ...(this.#steerExtension || this.#steersByPrompt ? { steersTurns: true } : {}),
-            data: this.#models.map((model) => ({
+            data: this.#listedModels().map((model) => ({
               model: this.#listedModelId(model.id),
               displayName: model.name,
               description: model.description,
@@ -2802,6 +2802,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       },
     });
     return turn;
+  }
+
+  #listedModels(): AcpModel[] {
+    const fromAgent = this.options.agentModelIds?.fromAgent;
+    if (!fromAgent) return this.#models;
+    const mapped = new Set(
+      this.#models.flatMap((model) => {
+        const id = fromAgent(model.id);
+        return id === model.id ? [] : [id];
+      }),
+    );
+    return this.#models.filter((model) => !mapped.has(model.id));
   }
 
   #listedModelId(agentId: string): string {
