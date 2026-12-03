@@ -202,6 +202,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการรอที่เปิดอยู่",
   "error.team.pendingApprovalUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำขออนุมัติทั้งหมด",
   "error.team.pendingPromptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำถามที่เปิดอยู่",
+  "error.team.attentionQueueUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านรายการสิ่งที่ต้องการคุณ",
   "error.team.phoneFeedbackUnsupported": "การเชื่อมต่อนี้ไม่รองรับการส่งรายงานจากแอปโทรศัพท์",
   "error.team.messagePinsUnsupported": "การเชื่อมต่อนี้ไม่รองรับข้อความที่ปักหมุด",
   "error.team.queuedMessageThreadUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเรียกใช้ข้อความในคิวเป็นเธรดใหม่",

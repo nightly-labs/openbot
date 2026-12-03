@@ -199,6 +199,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "此連線不支援未關閉的等待。",
   "error.team.pendingApprovalUnsupported": "此連線不支援讀取完整的批准請求。",
   "error.team.pendingPromptsUnsupported": "此連線不支援讀取待回答的問題。",
+  "error.team.attentionQueueUnsupported": "此連線不支援讀取需要你處理的事項清單。",
   "error.team.phoneFeedbackUnsupported": "此連線不支援從手機應用傳送報告。",
   "error.team.messagePinsUnsupported": "此連線不支援置頂訊息。",
   "error.team.queuedMessageThreadUnsupported": "此連線不支援將排隊的訊息作為新執行緒執行。",

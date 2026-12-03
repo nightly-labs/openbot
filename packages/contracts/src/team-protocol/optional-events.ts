@@ -5,6 +5,7 @@ import { type AgentNotificationLevelsEvent, agentNotificationLevelsEvent } from 
 import { type AgentSessionSettingsEvent, agentSessionSettingsEvent } from "./agent-session-settings-v1";
 import { withAgentTaskEventUiBlocks } from "./agent-task-ui-blocks-v1";
 import { type AgentTasksEvent, agentTasksEvent } from "./agent-tasks-v1";
+import { type AgentThreadReadsEvent, agentThreadReadsEvent } from "./agent-thread-reads-events-v1";
 import { type BrowserElementNotesEvent, browserElementNotesEvent } from "./browser-element-notes-v1";
 import { type BrowserHttpSignInEvent, browserHttpSignInEvent } from "./browser-http-sign-in-v1";
 import { type BrowserPageStateEvent, browserPageStateEvent } from "./browser-page-state-v1";
@@ -57,6 +58,7 @@ export type OptionalTeamEvent =
   | AgentHiddenEvent
   | AgentNotificationLevelsEvent
   | AgentSessionSettingsEvent
+  | AgentThreadReadsEvent
   | ChatColorsEvent
   | ClientBrowserCommandEvent
   | BrowserElementNotesEvent
@@ -131,6 +133,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     skillsEvent(value) ??
     quietTurnEvent(value) ??
     userAnswerTurnEvent(value) ??
+    agentThreadReadsEvent(value) ??
     routineThreadTurnEvent(value) ??
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??

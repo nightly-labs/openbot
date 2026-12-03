@@ -21,7 +21,7 @@ import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
@@ -70,7 +70,8 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
     ? t("mobile.chat.channelWork.waiting", { channel: waitingChannel.name })
     : lastMessage;
   const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
   const waitReason = agentListWaitReason(activity);
   const openHref = agentRowHref(agent, waitingChannel?.id, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingChannel);
@@ -90,8 +91,8 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   );
   const waitBadge = waitReason ? (
     <AgentWaitBadge reason={waitReason} />
-  ) : unreadCount > 0 || unreadThreads ? (
-    <AgentUnreadBadge count={unreadCount} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
+  ) : unreadTotal > 0 ? (
+    <AgentUnreadBadge count={unreadTotal} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : null;
   const avatar = (
     <View style={{ width: CHAT_ROW_AVATAR_SIZE, height: CHAT_ROW_AVATAR_SIZE }}>
@@ -106,7 +107,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const row = (
     <ChatLinkPressable
       chatId={waitingChannel?.id ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
+      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal)}
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
       onAccessibilityAction={(event) => {

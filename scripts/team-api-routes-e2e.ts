@@ -204,6 +204,11 @@ import {
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
+  ATTENTION_QUEUE_CAPABILITY,
+  ATTENTION_QUEUE_ROUTES,
+  decodeAttentionQueueResponse,
+} from "@openbot/contracts/team-protocol/attention-queue-v1";
+import {
   BACKGROUND_PROCESS_COMMAND_LIMIT,
   BACKGROUND_PROCESSES_CAPABILITY,
   BACKGROUND_PROCESSES_ROUTES,
@@ -2016,6 +2021,23 @@ const fakeAgents: TeamApiAgents = {
     return Effect.void;
   },
   agentIdForRequest: (requestId) => (requestId === 7 ? "agent-ada" : undefined),
+  attentionQueue: (agentIds) => {
+    const shown = [...agentIds].sort();
+    record("attentionQueue", shown);
+    return shown.map((agentId) => ({
+      id: `thread:task-${agentId}`,
+      kind: "failed",
+      agentId,
+      taskId: `task-${agentId}`,
+      messageId: `message-${agentId}`,
+      title: "Landing page",
+      summary: "The page is ready for review.",
+      pictures: [
+        { id: `picture-${agentId}`, name: "page.png", size: 2048, mimeType: "image/png", width: 640, height: 480 },
+      ],
+      updatedAt: "2026-12-03T10:00:00.000Z",
+    }));
+  },
   pendingPrompts: () => {
     record("pendingPrompts");
     if (largePendingPrompts)
@@ -16852,6 +16874,49 @@ try {
     check(
       "a member with no access to an agent reads none of its questions",
       blocked.status === 200 && list(field(blocked.body, "prompts")).length === 0,
+      summary(blocked),
+    );
+  }
+
+  {
+    const v10 = { capabilities: [ATTENTION_QUEUE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises attention-queue-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(ATTENTION_QUEUE_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ATTENTION_QUEUE_CAPABILITY),
+      summary(compatibility),
+    );
+    const unsupported = await call("POST", ATTENTION_QUEUE_ROUTES.list, { token: bobToken, json: {} });
+    check(
+      "a list of the things that need the member without the capability is refused",
+      errorIs(unsupported, 400, sourceText("error.team.attentionQueueUnsupported")) &&
+        callsOf("attentionQueue").length === 0,
+      summary(unsupported),
+    );
+    const listed = await call("POST", ATTENTION_QUEUE_ROUTES.list, { token: bobToken, ...v10, json: {} });
+    const asked = callsOf("attentionQueue").at(-1)?.[0];
+    const shown = Array.isArray(asked) ? asked : [];
+    const queue = listed.status === 200 ? decodeAttentionQueueResponse(listed.body) : { items: [] };
+    check(
+      "a member reads one decoded item for each agent it can see, with the picture references",
+      listed.status === 200 &&
+        shown.includes("agent-ada") &&
+        queue.items.length === shown.length &&
+        queue.items.every((item) => shown.includes(item.agentId) && item.pictures.length === 1),
+      { status: listed.status, shown, items: queue.items.length },
+    );
+    accessLevels = { revision: 97, everyone: { "agent-ada": "none" }, roles: [] };
+    const blocked = await call("POST", ATTENTION_QUEUE_ROUTES.list, { token: bobToken, ...v10, json: {} });
+    accessLevels = { revision: 98, everyone: {}, roles: [] };
+    const blockedAsked = callsOf("attentionQueue").at(-1)?.[0];
+    check(
+      "a member with no access to an agent gets no item of that agent",
+      blocked.status === 200 &&
+        Array.isArray(blockedAsked) &&
+        !blockedAsked.includes("agent-ada") &&
+        !list(field(blocked.body, "items")).some((item) => field(item, "agentId") === "agent-ada"),
       summary(blocked),
     );
   }
