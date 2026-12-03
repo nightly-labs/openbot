@@ -230,7 +230,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
           {options.label ? line(agent.label, "caption", stateTint(agent)) : null}
           {options.text
             ? agent.state === "working" && !options.label
-              ? line(agent.text ? `${agent.label} · ${agent.text}` : agent.label, "footnote", blue)
+              ? line(agent.text ? `${agent.label} · ${agent.text}` : agent.label, "footnote", blue, 1, true)
               : line(agent.text, "footnote", secondary, options.text, true)
             : null}
         </VStack>
@@ -514,7 +514,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
               )}
             </HStack>
             {agent.state === "working"
-              ? line(agent.text ? `${agent.label} · ${agent.text}` : agent.label, "footnote", blue)
+              ? line(agent.text ? `${agent.label} · ${agent.text}` : agent.label, "footnote", blue, 1, true)
               : line(agent.text, "footnote", secondary, 2, true)}
           </VStack>
         </HStack>

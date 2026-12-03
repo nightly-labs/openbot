@@ -9,7 +9,7 @@ import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/feature
 import { phoneSidebarPins } from "@/features/workspace/model/agent-pins";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
-import { currentText, useText } from "@/shared/lib/text";
+import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { resetWidgetLinks } from "./model/widget-links";
 import { removeWidgetPictures, syncWidgetPictures, widgetPicture } from "./model/widget-pictures";
 import { buildWidgetProps, type ServerRoutines, type WidgetPropsSet } from "./model/widget-props";
@@ -50,11 +50,26 @@ function sendWidgets(kit: WidgetKit, set: WidgetPropsSet, now: number): boolean 
   }
 }
 
+type AgentOption = { name: string; value: string };
+
+function firstAgentOption(t: MobileText["t"]): AgentOption {
+  return { name: t("mobile.widget.agents.first"), value: "first" };
+}
+
+function configureAgents(kit: WidgetKit, options: AgentOption[]): void {
+  try {
+    kit.configure({ agents: options });
+  } catch (error) {
+    supportLog.add("warn", "app", `Widget options not saved: ${supportLogValue(error)}`);
+  }
+}
+
 export function resetWidgets(): void {
   resetWidgetLinks();
   const kit = widgetKit();
   if (!kit) return;
   removeWidgetPictures(kit.dir);
+  configureAgents(kit, [firstAgentOption(currentText().t)]);
   const now = Date.now();
   sendWidgets(
     kit,
@@ -91,6 +106,12 @@ function WidgetKitSync({
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
   const locked = useAppLock((state) => appLockEnabled(state.config));
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
+  const serversRef = useRef(servers);
+  serversRef.current = servers;
+  const onlineKey = servers
+    .filter(showsOnline)
+    .map((server) => server.id)
+    .join(",");
   const sentKey = useRef<string | null>(null);
   const configuredKey = useRef<string | null>(null);
 
@@ -135,10 +156,11 @@ function WidgetKitSync({
       text,
       accent,
     });
+    const serverIds = new Set(servers.map((server) => server.id));
     return buildWidgetProps({
       status: "ready",
       snapshot,
-      routines,
+      routines: routines.filter((item) => serverIds.has(item.serverId)),
       picture: ({ serverId, agentId }) => {
         const agent = byKey.get(`${serverId}/${agentId}`);
         return agent ? widgetPicture(kit.dir, agent) : null;
@@ -175,6 +197,7 @@ function WidgetKitSync({
   useEffect(() => {
     if (locked || !serversReady) return;
     let stopped = false;
+    const online = new Set(onlineKey.split(","));
     const load = async () => {
       const now = Date.now();
       const range = {
@@ -182,20 +205,22 @@ function WidgetKitSync({
         to: new Date(now + ROUTINE_AHEAD_MS).toISOString(),
       };
       const loaded = await Promise.all(
-        servers.filter(showsOnline).map(async (server): Promise<ServerRoutines | null> => {
-          try {
-            const calendar = await actions.loadRoutineCalendar(range, server.id);
-            const channels = actions.channelStore.get(server.id).channels;
-            return {
-              serverId: server.id,
-              serverName: server.name,
-              calendar,
-              channelName: (channelId) => channels.find((channel) => channel.id === channelId)?.name ?? null,
-            };
-          } catch {
-            return null;
-          }
-        }),
+        serversRef.current
+          .filter((server) => online.has(server.id))
+          .map(async (server): Promise<ServerRoutines | null> => {
+            try {
+              const calendar = await actions.loadRoutineCalendar(range, server.id);
+              const channels = actions.channelStore.get(server.id).channels;
+              return {
+                serverId: server.id,
+                serverName: server.name,
+                calendar,
+                channelName: (channelId) => channels.find((channel) => channel.id === channelId)?.name ?? null,
+              };
+            } catch {
+              return null;
+            }
+          }),
       );
       if (!stopped) setRoutines(loaded.filter((item): item is ServerRoutines => item !== null));
     };
@@ -205,7 +230,7 @@ function WidgetKitSync({
       stopped = true;
       clearInterval(timer);
     };
-  }, [locked, serversReady, servers, actions]);
+  }, [locked, serversReady, onlineKey, actions]);
 
   useEffect(() => {
     if (!serversReady && !locked) return;
@@ -231,23 +256,19 @@ function WidgetKitSync({
     const set = build();
     const now = setTimeout(() => send(), SEND_DELAY_MS);
     const pictures = setTimeout(() => send(), PICTURE_DELAY_MS);
-    if (!locked) {
-      const options = [
-        { name: text.t("mobile.widget.agents.first"), value: "first" },
-        ...set.favoriteAgents.agents.map((agent) => ({
-          name: agent.server ? `${agent.name} · ${agent.server}` : agent.name,
-          value: agent.key,
-        })),
-      ];
-      const key = JSON.stringify(options);
-      if (key !== configuredKey.current) {
-        configuredKey.current = key;
-        try {
-          kit.configure({ agents: options });
-        } catch (error) {
-          supportLog.add("warn", "app", `Widget options not saved: ${supportLogValue(error)}`);
-        }
-      }
+    const options = [
+      firstAgentOption(text.t),
+      ...(locked
+        ? []
+        : set.favoriteAgents.agents.map((agent) => ({
+            name: agent.server ? `${agent.name} · ${agent.server}` : agent.name,
+            value: agent.key,
+          }))),
+    ];
+    const key = JSON.stringify(options);
+    if (key !== configuredKey.current) {
+      configuredKey.current = key;
+      configureAgents(kit, options);
     }
     return () => {
       clearTimeout(now);
