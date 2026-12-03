@@ -127,6 +127,7 @@ export function emptyInstanceTransferService(
   const skills: InstanceTransferOptions["skills"] = {
     library: () => library,
     installLocal: (_input) => Effect.fail(new SkillMarketplaceFailure({ cause: unexpected("installLocal") })),
+    restoreInstalled: (_input) => Effect.fail(new SkillMarketplaceFailure({ cause: unexpected("restoreInstalled") })),
   };
   const settings: InstanceTransferOptions["settings"] = {
     mcpServers: () => {
