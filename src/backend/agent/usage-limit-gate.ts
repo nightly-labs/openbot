@@ -268,6 +268,7 @@ export class UsageLimitGate {
       provider: limit.provider,
       model: limit.model,
       ...(limit.accountId ? { providerAccountId: limit.accountId } : {}),
+      resetsAt: limit.resetsAt,
     }));
   }
 

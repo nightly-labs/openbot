@@ -1693,7 +1693,7 @@ const fakeAgents: TeamApiAgents = {
       { agentId: "agent-pi", resetsAt: null },
     ],
     usageLimitedModels: [
-      { provider: "claude", model: "claude-sonnet-4-5" },
+      { provider: "claude", model: "claude-sonnet-4-5", resetsAt: 1_900_000_000 },
       { provider: "pi", model: "anthropic/claude-sonnet-4-5" },
     ],
     failedModels: [{ provider: "codex", model: "gpt-5", providerAccountId: "a0123456789abcdef" }],
@@ -17560,7 +17560,7 @@ try {
       listed.status === 200 &&
         isDeepStrictEqual(field(listed.body, "usageLimits"), [{ agentId: "agent-ada", resetsAt: 1_900_000_000 }]) &&
         isDeepStrictEqual(field(listed.body, "usageLimitedModels"), [
-          { provider: "claude", model: "claude-sonnet-4-5" },
+          { provider: "claude", model: "claude-sonnet-4-5", resetsAt: 1_900_000_000 },
         ]) &&
         isDeepStrictEqual(field(listed.body, "failedModels"), [
           { provider: "codex", model: "gpt-5", providerAccountId: "a0123456789abcdef" },

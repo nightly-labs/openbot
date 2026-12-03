@@ -43,6 +43,10 @@ const choice = fields(
   { provider: pattern(OPEN_PROVIDER_ID), model: pattern(MODEL) },
   { providerAccountId: pattern(ACCOUNT_ID) },
 );
+const limitedChoice = fields(
+  { provider: pattern(OPEN_PROVIDER_ID), model: pattern(MODEL) },
+  { providerAccountId: pattern(ACCOUNT_ID), resetsAt: nullable(count) },
+);
 const hold = fields({ agentId: identifier, resetsAt: nullable(count) });
 
 export const AGENT_USAGE_LIMIT_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
@@ -52,7 +56,7 @@ export const AGENT_USAGE_LIMIT_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
       exact([], empty),
       fields({
         usageLimits: list(hold, AGENT_USAGE_LIMIT_LIST_LIMIT),
-        usageLimitedModels: list(choice, AGENT_USAGE_LIMIT_LIST_LIMIT),
+        usageLimitedModels: list(limitedChoice, AGENT_USAGE_LIMIT_LIST_LIMIT),
         failedModels: list(choice, AGENT_USAGE_LIMIT_LIST_LIMIT),
       }),
     ),
@@ -79,7 +83,7 @@ export const AGENT_USAGE_LIMIT_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
 
 export interface AgentUsageLimits {
   usageLimits: Array<{ agentId: string; resetsAt: number | null }>;
-  usageLimitedModels: AgentModelChoice[];
+  usageLimitedModels: Array<AgentModelChoice & { resetsAt?: number | null }>;
   failedModels: AgentModelChoice[];
 }
 
@@ -94,7 +98,14 @@ export function isAgentUsageLimits(value: unknown): value is AgentUsageLimits {
         (entry.resetsAt === null || (typeof entry.resetsAt === "number" && Number.isFinite(entry.resetsAt))),
     ) &&
     Array.isArray(value.usageLimitedModels) &&
-    value.usageLimitedModels.every(isAgentModelChoice) &&
+    value.usageLimitedModels.every(
+      (entry) =>
+        isAgentModelChoice(entry) &&
+        isDynamicRecord(entry) &&
+        (entry.resetsAt === undefined ||
+          entry.resetsAt === null ||
+          (typeof entry.resetsAt === "number" && Number.isFinite(entry.resetsAt))),
+    ) &&
     Array.isArray(value.failedModels) &&
     value.failedModels.every(isAgentModelChoice)
   );
