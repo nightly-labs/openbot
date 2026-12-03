@@ -113,6 +113,7 @@ export interface UsageLimitContinuation {
   turnId: string;
   workSteps: string;
   previousTurnIds: string[];
+  recapSent?: true;
 }
 
 interface PlanContinuationMarker {
@@ -3555,6 +3556,34 @@ export class MailboxStore {
         error: null,
         ...(resumeAfterUsageLimit ? { resumeAfterUsageLimit } : {}),
       });
+    } catch (cause) {
+      return yield* new StoredStateFailure({ cause });
+    }
+  }, Effect.uninterruptible).bind(this);
+
+  markContinuationRecapsSent = Effect.fn("MailboxStore.markContinuationRecapsSent")(function* (
+    this: MailboxStore,
+    agentId: string,
+    sentWorkSteps: ReadonlyMap<string, string>,
+    lane: string | null,
+  ): Effect.fn.Return<void, StoredStateFailure> {
+    try {
+      const messages = this.#messagesById();
+      let marked = false;
+      for (const delivery of this.#queuedFor(agentId)) {
+        const continuation = delivery.resumeAfterUsageLimit;
+        if (
+          !continuation ||
+          continuation.recapSent ||
+          sentWorkSteps.get(continuation.turnId) !== continuation.workSteps ||
+          this.#laneOf(delivery, messages) !== lane
+        )
+          continue;
+        delivery.resumeAfterUsageLimit = { ...continuation, recapSent: true };
+        this.#changes.deliveryIds.add(delivery.id);
+        marked = true;
+      }
+      if (marked) this.#persist("delivery.updated");
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
