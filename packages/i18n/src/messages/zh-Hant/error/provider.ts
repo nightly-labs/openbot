@@ -170,6 +170,7 @@ export const messages = {
   "error.provider.acpSessionOpenTimedOut": "{provider} 未能及時開啟此對話，因此此訊息沒有開始。請重新發送此訊息。",
   "error.provider.serviceUnreachable": "{provider} 無法連線到其服務。請檢查網路連線。OpenBot 將重試。",
   "error.provider.serviceUnreachableRefresh": "{provider} 無法連線到其服務。請檢查網路連線，然後重新整理供應商。",
+  "error.provider.serviceUnreachableTryAgain": "{provider} 無法連線到其服務。請檢查網路連線，然後重試。",
   "error.provider.acpStartTimedOut": "{provider} 未在 {seconds} 秒內完成啟動，電腦可能正忙。",
   "error.provider.acpModelsTimedOut": "{provider} 未在 {seconds} 秒內列出模型，電腦可能正忙。",
   "error.provider.startStopped": "{provider} 連續多次啟動失敗，OpenBot 已停止嘗試。請重新整理供應商以重試。",
@@ -206,6 +207,8 @@ export const messages = {
     "OpenCode 尚未登入該模型的供應商。請選擇帶「免費」標籤的模型，或連線該供應商：在 OpenCode 設定中貼上 OpenCode Go 金鑰，或在終端中執行 `opencode auth login`。然後重試。",
   "error.provider.opencodeProviderRefused":
     "模型供應商「{provider}」拒絕了請求。OpenCode 已有該供應商的金鑰，因此原因可能是你的網路：部分供應商會遮蔽 VPN、代理或部分國家和地區。請關閉 VPN 或換用其他網路，然後重試。如果錯誤仍然出現，金鑰可能不正確：在終端中執行 `opencode auth login` 並重新輸入金鑰。",
+  "error.provider.opencodeProviderKeyRefused":
+    "模型供應商「{provider}」拒絕了 OpenCode 為其儲存的 API 金鑰。請在終端中執行 `opencode auth login`，並輸入該供應商的正確金鑰。然後重試。",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode 拒絕了這個免費模型。部分免費模型並非在所有國家/地區都可用。請選擇其他帶「免費」標籤的模型，或在 OpenCode 設定中貼上 OpenCode Go 金鑰並選擇 OpenCode Go 模型。",
   "error.provider.customEndpointKeyRefused":
@@ -226,6 +229,8 @@ export const messages = {
     "OpenCode Go 拒絕了該請求。新的 API 金鑰無法解決此問題。你的 OpenCode Go 方案可能未啟用，或者 OpenCode Go 可能遮蔽了你的網路：某些服務會遮蔽 VPN、代理或某些國家/地區。請在 OpenCode Console 中確認方案已啟用，或關閉 VPN，然後重試。你也可以選擇其他模型。",
   "error.provider.opencodeServiceFailure":
     "由於本機服務故障，OpenCode 無法完成本輪對話。請重試；若錯誤持續，請在設定中重新連線 OpenCode。",
+  "error.provider.opencodeEventTooLarge":
+    "由於某個智慧體開啟了對 OpenCode 來說過大的檔案，OpenCode 已停止。這使所有 OpenCode 智慧體的工作同時停止。請重新發送訊息，並告訴智慧體不要開啟大於約 7 MB 的檔案。",
   "error.provider.opencodeStillStarting": "OpenCode 未能及時完成載入。OpenBot 會再試一次。",
   "error.provider.opencodeRateLimited":
     "由於觸發速率限制，模型供應商拒絕了該請求。請等待幾分鐘或改用其他模型後重試。\n{detail}",

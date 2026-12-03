@@ -121,7 +121,6 @@
   width: 20px;
   height: 20px;
   color: var(--openbot-danger-text);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .settings-panel-load-failed-title {
@@ -135,7 +134,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .settings-field {
@@ -241,7 +239,6 @@
   height: var(--openbot-icon-lg);
   flex: none;
   color: var(--openbot-text-muted);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .agent-instructions-bar-file {
@@ -380,7 +377,6 @@
 .settings-link-icon > svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .settings-link-value {
@@ -400,7 +396,6 @@
 .settings-link-value svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 @media (hover: hover) and (pointer: fine) {

@@ -30,10 +30,13 @@ import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** One part of a reply that waits to play. A null id is the signal that ends the playback thread. */
 private class SpeechPart(val id: String?, val samples: FloatArray, val sampleRate: Int, val generation: Int)
+
+private class WrittenPart(val id: String, val end: Long, val duration: Long, val generation: Int)
 
 private class SpeechModelException : CodedException("ERR_SPEECH_MODEL", "The speech model could not load.", null)
 
@@ -313,7 +316,7 @@ class SpeechModule : Module() {
     Function("setCallAudio") { active: Boolean -> callAudio(active) }
 
     Function("setConversation") { active: Boolean, voiceProcessing: Boolean ->
-      val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable()
+      val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable() && !CarMicrophone.active
       if (call != conversationCall) {
         conversationCall = call
         callAudio(call)
@@ -321,7 +324,7 @@ class SpeechModule : Module() {
       captureExecutor.execute { capture.converse(active, call) }
     }
 
-    Function("conversationDuplex") { conversationCall || replyInHeadphones() }
+    Function("conversationDuplex") { conversationCall || replyInHeadphones() || CarMicrophone.active }
 
     Function("pausePlayback") { pausePlayback() }
 
@@ -493,57 +496,97 @@ class SpeechModule : Module() {
     }
   }
 
-  /** Plays the parts in order, one at a time, on one audio track for each sample rate. */
   private fun playLoop() {
     while (true) {
-      val part = parts.take()
-      val id = part.id ?: break
-      if (part.generation != generation.get()) continue
-      sendEvent("onSpeechStart", mapOf("id" to id))
-      val completed = try {
-        play(part)
-      } catch (error: Throwable) {
-        sendEvent("onSpeechError", mapOf("id" to id, "code" to "playback-failed"))
-        continue
+      val part = if (written.isEmpty()) parts.take() else parts.poll(20, TimeUnit.MILLISECONDS)
+      if (part != null) {
+        val id = part.id ?: break
+        if (part.generation == generation.get()) {
+          try {
+            write(id, part)
+          } catch (error: Throwable) {
+            written.clear()
+            val failed = track
+            track = null
+            failed?.release()
+            sendEvent("onSpeechError", mapOf("id" to id, "code" to "playback-failed"))
+          }
+        }
       }
-      if (completed) sendEvent("onSpeechDone", mapOf("id" to id))
+      advance()
     }
     track?.release()
     track = null
   }
 
   private var trackRate = 0
+  private val written = ArrayDeque<WrittenPart>()
+  private var writtenEnd = 0L
+  private var partDeadline = 0L
+  private var lastAdvance = 0L
 
-  /** Writes the part and waits until it has played. False when a stop came first. */
-  private fun play(part: SpeechPart): Boolean {
+  // The head counts from the last flush: `stop` flushes the track, also while no part plays.
+  private fun head(audio: AudioTrack): Long = audio.playbackHeadPosition.toLong() and 0xffffffffL
+
+  private fun write(id: String, part: SpeechPart) {
+    dropStale()
+    if (written.isNotEmpty() && !trackFits(part.sampleRate)) drain()
+    if (part.generation != generation.get()) return
     val audio = trackFor(part.sampleRate)
-    val stale = { part.generation != generation.get() }
-    // The head counts from the last flush: `stop` flushes the track, also while no part plays.
-    val head = { audio.playbackHeadPosition.toLong() and 0xffffffffL }
-    val end = head() + part.samples.size
+    val first = written.isEmpty()
+    if (first) writtenEnd = head(audio)
+    writtenEnd += part.samples.size
+    val next = WrittenPart(id, writtenEnd, part.samples.size * 1_000_000_000L / part.sampleRate, part.generation)
+    written.addLast(next)
+    if (first) startPart(next)
     if (audio.playState != AudioTrack.PLAYSTATE_PLAYING && !paused) audio.play()
     var offset = 0
     // Non-blocking: a write to a track that `stop` paused would otherwise wait for ever.
-    while (offset < part.samples.size && !stale()) {
+    while (offset < part.samples.size && part.generation == generation.get()) {
       val count = audio.write(part.samples, offset, part.samples.size - offset, AudioTrack.WRITE_NON_BLOCKING)
-      if (count < 0) break
-      if (count == 0) Thread.sleep(10)
+      check(count >= 0) { "AudioTrack write failed: $count" }
+      if (count == 0) {
+        Thread.sleep(10)
+        advance()
+      }
       offset += count
     }
-    // The track plays what was written after `write` returns: wait for its head to reach the end,
-    var deadline = System.nanoTime() + (part.samples.size * 1_000_000_000L / part.sampleRate * 4 / 3) + 2_000_000_000L
-    while (!stale() && offset == part.samples.size && head() < end) {
-      if (paused) {
-        val before = System.nanoTime()
-        Thread.sleep(20)
-        deadline += System.nanoTime() - before
-        continue
-      }
-      if (System.nanoTime() > deadline) break
-      Thread.sleep(20)
-    }
-    return !stale() && offset == part.samples.size
   }
+
+  private fun startPart(part: WrittenPart) {
+    lastAdvance = System.nanoTime()
+    partDeadline = lastAdvance + part.duration * 4 / 3 + 2_000_000_000L
+    sendEvent("onSpeechStart", mapOf("id" to part.id))
+  }
+
+  private fun advance() {
+    dropStale()
+    val now = System.nanoTime()
+    if (paused) partDeadline += now - lastAdvance
+    lastAdvance = now
+    val audio = track ?: return
+    while (true) {
+      val first = written.firstOrNull() ?: return
+      if (head(audio) < first.end && System.nanoTime() <= partDeadline) return
+      written.removeFirst()
+      sendEvent("onSpeechDone", mapOf("id" to first.id))
+      written.firstOrNull()?.let { startPart(it) }
+    }
+  }
+
+  private fun dropStale() {
+    if (written.firstOrNull()?.let { it.generation != generation.get() } == true) written.clear()
+  }
+
+  private fun drain() {
+    while (written.isNotEmpty()) {
+      Thread.sleep(20)
+      advance()
+    }
+  }
+
+  private fun trackFits(sampleRate: Int): Boolean =
+    track != null && trackRate == sampleRate && trackCall == conversationCall
 
   private fun trackFor(sampleRate: Int): AudioTrack {
     val current = track

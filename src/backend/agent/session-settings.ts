@@ -13,6 +13,7 @@ import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { DrainScheduler } from "./drain-scheduler";
 import type { ProviderRuntime } from "./provider-runtime";
+import { isMissingProviderSessionError } from "./thread-items";
 import type { ThreadLifecycle } from "./thread-lifecycle";
 
 export function sessionSettingsIdentity(agent: AgentSummary): string {
@@ -47,7 +48,20 @@ export interface SessionSettingsOptions {
 }
 
 export class SessionSettings {
+  readonly #unreadWhileBusy = new Set<string>();
+
   constructor(private readonly options: SessionSettingsOptions) {}
+
+  turnCompleted(agentId: string): void {
+    if (this.#unreadWhileBusy.has(agentId)) this.#refreshWhenIdle(agentId);
+  }
+
+  #refreshWhenIdle(agentId: string): void {
+    const agent = this.options.store.list().find((candidate) => candidate.id === agentId);
+    if (agent && (this.options.busy(agentId) || this.options.threads.providerContextBusy(agent))) return;
+    this.#unreadWhileBusy.delete(agentId);
+    if (agent) this.options.changed(agentId);
+  }
 
   #agent(agentId: string): AgentSummary {
     const agent = this.options.store.list().find((candidate) => candidate.id === agentId);
@@ -174,9 +188,20 @@ export class SessionSettings {
     }
     let snapshot: AgentSessionSettingsSnapshot = { options: [] };
     if (threadId && client?.readSessionSettings) {
-      snapshot = yield* client
-        .readSessionSettings(threadId)
-        .pipe(Effect.mapError((failure) => new SessionSettingsFailed({ cause: failure.cause })));
+      const provider = client.provider;
+      snapshot = yield* client.readSessionSettings(threadId).pipe(
+        Effect.catchIf(
+          (failure) => busy && isMissingProviderSessionError(failure.cause, provider),
+          () =>
+            Effect.sync(() => {
+              this.#unreadWhileBusy.add(agentId);
+              this.#refreshWhenIdle(agentId);
+              return { options: [] };
+            }),
+        ),
+        Effect.mapError((failure) => new SessionSettingsFailed({ cause: failure.cause })),
+      );
+      if (!busy) this.#unreadWhileBusy.delete(agentId);
       if (!busy && applySettingId !== undefined && client.setSessionSetting) {
         for (const [id, value] of Object.entries(overrides)) {
           if (id !== applySettingId) continue;
