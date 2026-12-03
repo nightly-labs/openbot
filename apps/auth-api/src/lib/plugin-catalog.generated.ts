@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "6e99d6a1084720b643b58f0107321f956d151b22245757ea61bcdc01acea5e8b",
+  catalogSha256: "61eb3fd35bd9837b497dc0d92e2cb95386174275ed2f5e27114c44e2b293900e",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1411,6 +1411,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.1.0",
       featured: false,
       detailSha256: "a91a28e7f52f0283d427f6891850a694a3a24881b2a25e430f778756ac30c0ab",
+    },
+    {
+      slug: "timesheet",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "cf8a4adb6a773224d024a20d7d5b85ab398054e12035137069511880be525bea",
     },
     {
       slug: "tinyfish",
@@ -10021,6 +10027,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.tessie.com",
     privacyPolicyUrl: "https://www.tessie.com/privacy",
     termsUrl: "https://www.tessie.com/terms",
+    skills: [],
+  },
+  timesheet: {
+    slug: "timesheet",
+    name: "Timesheet",
+    tagline: "Time tracking, hours and timesheets",
+    description:
+      "Timesheet lets agents start and stop the timer, log time entries, report hours by project, export timesheets, and manage projects, todos, time off and teams. Each user signs in to their own Timesheet account through the browser; a Pro plan or above is needed. Agents get read and write access: they can change and delete time entries, projects and other items.",
+    category: "productivity",
+    creatorName: "Timesheet",
+    iconUrl: "https://timesheet.io/android-chrome-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-timer", text: "Start the timer for the website project." },
+      { id: "prompt-hours", text: "How many billable hours did I track this month, by project?" },
+      { id: "prompt-export", text: "Export last month's hours as a PDF." },
+    ],
+    apps: [
+      {
+        id: "app-timesheet-mcp",
+        name: "Timesheet",
+        description:
+          "Timer, time entries, hours, exports, projects and time off, over Timesheet's MCP server with browser sign-in.",
+        iconUrl: "https://timesheet.io/android-chrome-512x512.png",
+        server: {
+          name: "timesheet",
+          transport: "http",
+          url: "https://mcp.timesheet.io",
+          auth: [{ id: "timesheet-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://timesheet.io",
+    privacyPolicyUrl: "https://timesheet.io/en/privacy",
+    termsUrl: "https://timesheet.io/en/terms",
     skills: [],
   },
   tinyfish: {
