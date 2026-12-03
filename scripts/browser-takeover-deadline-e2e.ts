@@ -86,6 +86,7 @@ function preparedSecret(): PreparedBrowserSecret {
     agentScriptedOrigin: false,
     agentScriptTabs: [],
     vaultFillable: false,
+    newPassword: false,
     withCode: false,
     submit: (secret) =>
       fillFailure
@@ -1000,6 +1001,111 @@ try {
       return { typed, same, unnamed, noSavedUsername };
     },
   );
+
+  await step("a new-password form gets the card unless the agent names the saved login (#21516)", async () => {
+    const vaultFills: string[] = [];
+    const vaultEvents: AgentEvent[] = [];
+    const vaultRegistry = new AttentionRegistry({
+      conversation: {
+        agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
+        publicThreadId: (_agentId, threadId) => threadId,
+        ensureSnapshot: () => snapshot,
+        emitConversation: () => {
+          snapshot.revision += 1;
+        },
+      },
+      browser: {
+        listTabs: () => tabs,
+        toolCanUseTab: (params, tabId) =>
+          tabs.some(
+            (candidate) =>
+              candidate.id === tabId &&
+              candidate.ownerAgentId === params.ownerAgentId &&
+              candidate.ownerThreadId === params.threadId,
+          ),
+        prepareSecret: () =>
+          Effect.sync(() => ({
+            ...preparedSecret(),
+            vaultFillable: true,
+            newPassword: true,
+            submit: (secret: string) =>
+              Effect.sync(() => {
+                vaultFills.push(secret);
+                return "submitted" as const;
+              }),
+          })),
+        beginTakeover: () => Effect.succeed(false),
+        endTakeover: () => {},
+      },
+      hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+      routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+      emit: (event) => vaultEvents.push(event),
+      emitError: () => {},
+      emitRuntimeSnapshot: () => {},
+      lateAnswerTarget: () => ({}),
+      passwordVault: {
+        connected: () => true,
+        loginsFor: () =>
+          Effect.succeed([{ id: "openbot:a", title: "Account A", username: null, hasOneTimePassword: false }]),
+        secretFor: (loginId) => Effect.succeed(loginId === "openbot:a" ? VAULT_SECRET : null),
+      },
+    });
+    const cards = () => vaultEvents.filter((event) => event.type === "browser-takeover-requested").length;
+    const setPassword = (loginId?: string) => {
+      const id = nextRequest++;
+      return runCauseEffect(
+        vaultRegistry.surfaceBrowserTakeover(client, {
+          id,
+          method: "item/tool/call",
+          params: {
+            threadId: THREAD,
+            turnId: `turn-new-password-${id}`,
+            callId: `call-${id}`,
+            namespace: "openbot_browser",
+            tool: "submit_secret",
+            arguments: {
+              tabId: TAB,
+              method: "password",
+              targets: [
+                { kind: "css", selector: "#password" },
+                { kind: "css", selector: "#confirm" },
+              ],
+              submission: "click",
+              submitTarget: { kind: "css", selector: "#submit" },
+              ...(loginId === undefined ? {} : { loginId }),
+            },
+          },
+        }),
+      );
+    };
+    const shown = cards();
+    const unnamedCall = setPassword();
+    let answered = false;
+    void unnamedCall.finally(() => {
+      answered = true;
+    });
+    while (cards() === shown && !answered) await new Promise((done) => setImmediate(done));
+    assert.deepEqual(vaultFills, [], "the saved password went into a new-password form");
+    const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+    assert(card?.secret, "no password card for a new password");
+    assert.equal(card.vaultSkip, undefined, "the card names a vault reason for a new password");
+    await runCauseEffect(
+      vaultRegistry.respondToBrowserSecret({
+        requestId: card.requestId,
+        agentId: AGENT,
+        decision: "submit",
+        secret: SECRET,
+      }),
+    );
+    const unnamed = answerOf(await unnamedCall);
+    assert.equal(unnamed.status, "completed");
+    assert.deepEqual(vaultFills, [SECRET], "the card did not fill the typed new password");
+    const named = answerOf(await setPassword("openbot:a"));
+    assert.equal(named.status, "completed");
+    assert.deepEqual(vaultFills, [SECRET, VAULT_SECRET], "the named saved login did not fill the form");
+    assert.equal(cards(), shown + 1, "a card opened for the named saved login");
+    return { unnamed, named };
+  });
 
   await step(
     "a saved login that an agent script blocks goes back to the agent at once, with no card (#14181)",
