@@ -54,7 +54,7 @@ export const messages = {
   "remoteDesktop.setup.showInFinder": "Mostrar Sunshine en Finder",
   "remoteDesktop.setup.liveTest": "Prueba de conexión en directo",
   "remoteDesktop.setup.liveTestLocal":
-    "Prueba la imagen en este Mac. Para probar el ratón y el teclado, usa otro ordenador.",
+    "Prueba la imagen en este Mac. Para probar el ratón y el teclado, abre los ajustes de Escritorio remoto de este Mac en otro ordenador y haz clic en Probar escritorio remoto.",
   "remoteDesktop.setup.liveTestRemote":
     "La prueba abre un panel temporal en el servidor. Primero deben terminar las otras sesiones remotas. La entrada permanece dentro del panel.",
   "remoteDesktop.setup.testSummary": "Vídeo: {video} · Imagen: {picture} · Ratón: {mouse} · Teclado: {keyboard}",
@@ -69,8 +69,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "La conexión de vídeo de prueba falló.",
   "remoteDesktop.setup.inputInstructions":
     "Haz clic en el objetivo del panel de prueba y escribe {code}. Ratón: {mouse}. Teclado: {keyboard}.",
-  "remoteDesktop.setup.localVideoOnly":
-    "Esta prueba solo comprueba la imagen. Para probar el ratón y el teclado, abre los ajustes de Escritorio remoto de este Mac en otro ordenador y haz clic en Probar escritorio remoto.",
+  "remoteDesktop.setup.localVideoOnly": "Solo prueba la imagen. Prueba ratón y teclado desde otro ordenador.",
   "remoteDesktop.setup.pictureConfirmed": "Imagen confirmada",
   "remoteDesktop.setup.seeDesktop": "Puedo ver mi escritorio",
   "remoteDesktop.setup.seeTestPanel": "Puedo ver el panel de prueba",

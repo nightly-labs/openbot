@@ -54,7 +54,7 @@ export const messages = {
   "remoteDesktop.setup.showInFinder": "Mostrar Sunshine no Finder",
   "remoteDesktop.setup.liveTest": "Teste de conexão ao vivo",
   "remoteDesktop.setup.liveTestLocal":
-    "Teste a imagem neste Mac. Para testar o mouse e o teclado, use outro computador.",
+    "Teste a imagem neste Mac. Para testar o mouse e o teclado, abra as configurações de Área de trabalho remota deste Mac em outro computador e clique em Testar área de trabalho remota.",
   "remoteDesktop.setup.liveTestRemote":
     "O teste abre um painel temporário no servidor. Encerre as outras sessões remotas primeiro. Os comandos ficam limitados ao painel.",
   "remoteDesktop.setup.testSummary": "Vídeo: {video} · Imagem: {picture} · Mouse: {mouse} · Teclado: {keyboard}",
@@ -69,8 +69,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "A conexão de vídeo do teste falhou.",
   "remoteDesktop.setup.inputInstructions":
     "Clique no alvo do painel de teste e digite {code}. Mouse: {mouse}. Teclado: {keyboard}.",
-  "remoteDesktop.setup.localVideoOnly":
-    "Este teste verifica só a imagem. Para testar o mouse e o teclado, abra as configurações de Área de trabalho remota deste Mac em outro computador e clique em Testar área de trabalho remota.",
+  "remoteDesktop.setup.localVideoOnly": "Só testa a imagem. Teste o mouse e o teclado em outro computador.",
   "remoteDesktop.setup.pictureConfirmed": "Imagem confirmada",
   "remoteDesktop.setup.seeDesktop": "Consigo ver minha área de trabalho",
   "remoteDesktop.setup.seeTestPanel": "Consigo ver o painel de teste",
