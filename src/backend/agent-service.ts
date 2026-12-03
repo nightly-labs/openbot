@@ -5107,6 +5107,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return sourceText(MODEL_SWITCH_TEXT[reason], { model });
     };
     const text = note(true);
+    const switchRow = (turnId?: string): ConversationMessage => ({
+      id: `model-switch-${randomUUID()}`,
+      ...(turnId ? { turnId } : {}),
+      author: "system",
+      source: "system",
+      text,
+      createdAt: new Date().toISOString(),
+      status: "completed",
+      itemType: MODEL_SWITCH_ITEM_TYPES[reason],
+    });
     try {
       this.channels.noteModelSwitch(agent.id, note(false), MODEL_SWITCH_ITEM_TYPES[reason]);
     } catch (error) {
@@ -5115,23 +5125,23 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const next = this.#mailbox.nextQueued(agent.id);
     const turnId = next && !next.resumeAfterUsageLimit && !next.planContinuation ? next.delivery.id : undefined;
     try {
-      this.#appendSystemMessage(
-        agent.id,
-        {
-          id: `model-switch-${randomUUID()}`,
-          ...(turnId ? { turnId } : {}),
-          author: "system",
-          source: "system",
-          text,
-          createdAt: new Date().toISOString(),
-          status: "completed",
-          itemType: MODEL_SWITCH_ITEM_TYPES[reason],
-        },
-        "thread.model-switched",
-      );
+      this.#appendSystemMessage(agent.id, switchRow(turnId), "thread.model-switched");
     } catch (error) {
       this.#emitError("model_switch_marker_failed", error, agent.id);
     }
+    const stoppedTasks =
+      reason === "usage-limit" || reason === "provider-error"
+        ? this.#turn.takeStoppedTaskThreads(
+            agent.id,
+            (deliveryId) => this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued",
+          )
+        : [];
+    for (const threadId of stoppedTasks)
+      try {
+        this.#appendSideThreadSystemMessage(agent.id, threadId, switchRow(), "thread.model-switched");
+      } catch (error) {
+        this.#emitError("model_switch_marker_failed", error, agent.id);
+      }
     if (failureReason)
       this.#emit({
         type: "model-switch-error",
