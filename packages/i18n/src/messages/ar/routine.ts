@@ -353,6 +353,10 @@ export const messages = {
   "routine.webhook.urlPending": "جارٍ إنشاء نقطة النهاية…",
   "routine.webhook.urlPendingOffline": "تظهر عندما يتصل المضيف بالمرحّل.",
   "routine.webhook.relayOffline": "المضيف غير متصل. تفشل الطلبات إلى نقطة النهاية هذه حتى يتصل.",
+  "routine.webhook.hostRemoved":
+    "أُزيل OpenBot هذا من حسابك، لذا توقفت نقطة النهاية هذه عن العمل. أعد توصيله للحصول على نقطة نهاية جديدة، ثم أعطها للمرسِل.",
+  "routine.webhook.connectAgain": "إعادة التوصيل",
+  "routine.webhook.connectAgainFailed": "تعذّرت إعادة توصيل OpenBot هذا. حاول مرة أخرى.",
   "routine.webhook.events": "الأحداث",
   "routine.webhook.filterEvents": "تصفية الأحداث",
   "routine.webhook.eventsAll": "كل الأحداث",

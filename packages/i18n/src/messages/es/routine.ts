@@ -288,6 +288,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Se muestra cuando el host se conecta al servidor de retransmisión.",
   "routine.webhook.relayOffline":
     "El host está desconectado. Las solicitudes a este endpoint fallan hasta que se conecte.",
+  "routine.webhook.hostRemoved":
+    "Este OpenBot se quitó de tu cuenta, así que este endpoint dejó de funcionar. Vuelve a conectarlo para obtener un endpoint nuevo y dáselo al remitente.",
+  "routine.webhook.connectAgain": "Volver a conectar",
+  "routine.webhook.connectAgainFailed": "No se pudo volver a conectar este OpenBot. Inténtalo de nuevo.",
   "routine.webhook.events": "Eventos",
   "routine.webhook.filterEvents": "Filtrar eventos",
   "routine.webhook.eventsAll": "Todos los eventos",
