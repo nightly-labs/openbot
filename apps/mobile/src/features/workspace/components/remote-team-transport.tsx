@@ -254,10 +254,20 @@ export const RemoteTeamTransport = memo(
     if (!mailboxRef.current) mailboxRef.current = createRemoteCommandMailbox((command) => deliverCommands([command]));
     const mailbox = mailboxRef.current;
     const hostIdRef = useRef<string | null>(null);
-    useEffect(() => () => mailbox.dispose(), [mailbox]);
+    const mounted = useRef(true);
+    useEffect(() => {
+      mounted.current = true;
+      return () => {
+        mounted.current = false;
+        mailbox.dispose();
+      };
+    }, [mailbox]);
     const backgroundReads = useRef<ReturnType<typeof createRequestLimiter> | null>(null);
     backgroundReads.current ??= createRequestLimiter(BACKGROUND_READS_IN_FLIGHT);
     const backgroundLane = backgroundReads.current;
+    const uploads = useRef<ReturnType<typeof createRequestLimiter> | null>(null);
+    uploads.current ??= createRequestLimiter(1);
+    const uploadLane = uploads.current;
 
     const viewListeners = useRef(new Map<string, (event: BrowserViewBridgeEvent) => void>());
     const sendViewCommand = useCallback((command: BrowserViewBridgeCommand) => {
@@ -318,14 +328,26 @@ export const RemoteTeamTransport = memo(
         const fileRef = command.type === "request" ? command.upload?.file?.ref : undefined;
         const saved = command.type === "request" ? command.largeDownload : undefined;
         const savedFile = saved?.file;
-        if (!onUploadProgress && !onDownloadProgress && !fileRef && !savedFile) return mailbox.send(command);
+        const send = () =>
+          command.type === "request" && command.upload
+            ? uploadLane(() =>
+                mounted.current
+                  ? mailbox.send(command)
+                  : Promise.resolve<RemoteTeamCommandResult>({
+                      commandId: id,
+                      ok: false,
+                      error: sourceText("error.remote.serverConnectionReplaced"),
+                    }),
+              )
+            : mailbox.send(command);
+        if (!onUploadProgress && !onDownloadProgress && !fileRef && !savedFile) return send();
         if (onUploadProgress) uploadListeners.current.set(id, onUploadProgress);
         if (onDownloadProgress) downloadListeners.current.set(id, onDownloadProgress);
         if (fileRef) uploadFiles.current.set(fileRef, (uploadFiles.current.get(fileRef) ?? 0) + 1);
         if (savedFile) downloadFiles.current.add(savedFile);
         const sent =
           saved && savedFile
-            ? mailbox.send(command).then(
+            ? send().then(
                 async (result) => {
                   downloadFiles.current.delete(savedFile);
                   if (savedTo(result, savedFile)) await keepDownloadedFile(savedFile, saved.maxBytes);
@@ -338,7 +360,7 @@ export const RemoteTeamTransport = memo(
                   throw error;
                 },
               )
-            : mailbox.send(command);
+            : send();
         return sent.finally(() => {
           uploadListeners.current.delete(id);
           downloadListeners.current.delete(id);
@@ -349,7 +371,7 @@ export const RemoteTeamTransport = memo(
           else uploadFiles.current.delete(fileRef);
         });
       },
-      [mailbox],
+      [mailbox, uploadLane],
     );
 
     useImperativeHandle(

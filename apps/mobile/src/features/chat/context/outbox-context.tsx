@@ -66,6 +66,10 @@ function createAccountOutbox(scope: string | null): AccountOutbox {
       );
       reportMobileNotification({ code }, "turn", "banner");
     },
+    discardDrafts: (message, draftIds) => {
+      const current = workspace.current?.();
+      if (current) discardOutboxDrafts(current, message, draftIds);
+    },
     randomId: Crypto.randomUUID,
   });
   return { store, workspace };
@@ -128,7 +132,12 @@ async function deliverOutboxMessage(
   delivery: OutboxDelivery,
 ): Promise<OutboxDeliveryResult> {
   const { target } = message;
-  const control = { cancelled: delivery.cancelled, progress: delivery.progress, fileProgress: delivery.fileProgress };
+  const control = {
+    cancelled: delivery.cancelled,
+    progress: delivery.progress,
+    fileProgress: delivery.fileProgress,
+    kept: delivery.kept,
+  };
   if (target.kind === "agent") {
     const repeatSafe = workspace.canRetryMessage(target.serverId);
     const messageId = await uploadChatAttachments(delivery.files, {
@@ -182,4 +191,18 @@ async function deliverOutboxMessage(
     },
   });
   return { messageId: null };
+}
+
+function discardOutboxDrafts(
+  workspace: MobileWorkspaceContextValue,
+  message: OutboxMessage,
+  draftIds: readonly string[],
+): void {
+  const { target } = message;
+  for (const id of draftIds)
+    void (
+      target.kind === "agent"
+        ? workspace.discardAttachment(target.agentId, id, target.serverId)
+        : workspace.channelStore.discard(target.serverId, id)
+    ).catch(() => undefined);
 }

@@ -16,21 +16,36 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     cancelled?: () => boolean;
     progress?: (completed: number) => void;
     fileProgress?: (fraction: number) => void;
+    kept?: {
+      ids: readonly (string | undefined)[];
+      keep: (index: number, id: string) => void;
+      forget: () => void;
+    };
   },
 ): Promise<R> {
   const ids: string[] = [];
+  let sending = false;
   try {
     actions.progress?.(0);
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
       if (actions.cancelled?.()) throw new ChatUploadCancelledError();
-      actions.fileProgress?.(0);
-      ids.push((await actions.upload(file, (fraction) => actions.fileProgress?.(fraction))).id);
+      const keptId = actions.kept?.ids[index];
+      if (!keptId) {
+        actions.fileProgress?.(0);
+        const { id } = await actions.upload(file, (fraction) => actions.fileProgress?.(fraction));
+        actions.kept?.keep(index, id);
+        ids.push(id);
+      } else ids.push(keptId);
       actions.progress?.(ids.length);
     }
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
+    sending = true;
     return await actions.send(ids);
   } catch (error) {
-    await Promise.allSettled(ids.map(actions.discard));
+    if (!actions.kept || sending || actions.cancelled?.()) {
+      await Promise.allSettled(ids.map(actions.discard));
+      actions.kept?.forget();
+    }
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
     throw error;
   }

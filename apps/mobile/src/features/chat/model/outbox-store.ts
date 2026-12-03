@@ -28,6 +28,11 @@ export interface OutboxDelivery {
   progress: (completed: number) => void;
   fileProgress: (fraction: number) => void;
   beforeStore: (repeatSafe: boolean) => Promise<void>;
+  kept: {
+    ids: readonly (string | undefined)[];
+    keep: (index: number, id: string) => void;
+    forget: () => void;
+  };
 }
 
 export type OutboxDeliveryResult = { messageId: string | null };
@@ -66,6 +71,7 @@ interface OutboxStoreOptions {
   deliver: OutboxDeliverer;
   describeError: (error: unknown) => string;
   reportFailure?: (error: unknown, message: OutboxMessage) => void;
+  discardDrafts?: (message: OutboxMessage, draftIds: readonly string[]) => void;
   now?: () => number;
   randomId: () => string;
 }
@@ -335,6 +341,8 @@ export class OutboxStore {
     if (!message || !removable(message)) return null;
     this.clearNotSentRetry(clientMessageId);
     this.messages = this.messages.filter((item) => item !== message);
+    const draftIds = Object.values(message.draftIds ?? {});
+    if (draftIds.length) this.options.discardDrafts?.(message, draftIds);
     if (this.editing.has(clientMessageId))
       this.editing = new Set([...this.editing].filter((id) => id !== clientMessageId));
     this.publish();
@@ -458,6 +466,21 @@ export class OutboxStore {
           }
           this.storing = new Set([...this.storing, clientMessageId]);
           this.publish();
+        },
+        kept: {
+          ids: sending.files.map((file) => sending.draftIds?.[file.id]),
+          keep: (index, draftId) => {
+            const current = this.find(clientMessageId);
+            const file = current?.files[index];
+            if (!current || !file) return;
+            this.update(clientMessageId, { draftIds: { ...current.draftIds, [file.id]: draftId } });
+            void this.persist();
+          },
+          forget: () => {
+            if (!this.find(clientMessageId)?.draftIds) return;
+            this.update(clientMessageId, { draftIds: undefined });
+            void this.persist();
+          },
         },
       });
     } catch (error) {

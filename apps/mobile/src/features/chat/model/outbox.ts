@@ -24,6 +24,7 @@ export interface OutboxMessage {
   text: string;
   replyToMessageId: string | null;
   files: OutboxFile[];
+  draftIds?: Readonly<Record<string, string>>;
   createdAt: string;
   firstAttemptAt: string | null;
   repeatSafe: boolean;
@@ -177,6 +178,15 @@ function decodeFile(value: unknown): OutboxFile | null {
   };
 }
 
+function decodeDraftIds(value: unknown, files: readonly OutboxFile[]): Record<string, string> | undefined {
+  if (!isDynamicRecord(value)) return undefined;
+  const entries = files.flatMap((file) => {
+    const draftId = value[file.id];
+    return isString(draftId) && draftId ? [[file.id, draftId] as const] : [];
+  });
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 function decodeOutboxMessage(value: unknown): OutboxMessage | null {
   if (
     !isDynamicRecord(value) ||
@@ -197,14 +207,17 @@ function decodeOutboxMessage(value: unknown): OutboxMessage | null {
   )
     return null;
   const target = decodeTarget(value.target);
-  const files = value.files.map(decodeFile);
-  if (!target || files.some((file) => file === null)) return null;
+  const decodedFiles = value.files.map(decodeFile);
+  if (!target || decodedFiles.some((file) => file === null)) return null;
+  const files = decodedFiles.filter((file) => file !== null);
+  const draftIds = decodeDraftIds(value.draftIds, files);
   return {
     clientMessageId: value.clientMessageId,
     target,
     text: value.text,
     replyToMessageId: value.replyToMessageId,
-    files: files.filter((file) => file !== null),
+    files,
+    ...(draftIds ? { draftIds } : {}),
     createdAt: value.createdAt,
     firstAttemptAt: value.firstAttemptAt,
     repeatSafe: value.repeatSafe,
