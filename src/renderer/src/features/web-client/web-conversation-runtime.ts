@@ -471,6 +471,8 @@ export function createWebConversationRuntime(
         throw new Error(currentText().t("error.backend.browserPermissionsUnsupported"));
       },
       answerHttpSignIn: (input) => remote.answerBrowserHttpSignIn(input),
+      changeElementNotes: (change) => remote.changeBrowserElementNotes(change),
+      takeElementNotes: (tabId) => remote.takeBrowserElementNotes(tabId),
       takeControl: (tabId) => remote.takeBrowserControl(tabId),
       releaseControl: (tabId) => remote.releaseBrowserControl(tabId),
       startTeach: (tabId) => remote.startBrowserTeach(tabId),
