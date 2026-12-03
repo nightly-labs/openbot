@@ -364,6 +364,8 @@ export const messages = {
   "chat.message.attachment": "附件",
   "chat.message.showFull": "顯示完整訊息",
   "chat.message.showLess": "收起",
+  "chat.message.stoppedBeforeText": "助手在寫出回覆之前就停止了。傳送訊息即可繼續。",
+  "chat.message.failedBeforeText": "回覆在助手寫出文字之前就失敗了。傳送訊息即可重試。",
   "chat.actions.userLabel": "使用者訊息操作",
   "chat.actions.label": "{name} 的訊息操作",
   "chat.actions.addReaction": "添加回應",
