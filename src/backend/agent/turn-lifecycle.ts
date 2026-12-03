@@ -2690,7 +2690,10 @@ export class TurnLifecycle {
           ? refusedSessionFailure(
               running.client.provider,
               reportedError,
-              running.client.contextWindow?.(threadId) ?? null,
+              {
+                contextWindow: running.client.contextWindow?.(threadId) ?? null,
+                localServer: running.client.servesLocalModel?.(threadId) ?? false,
+              },
               imageLimitRepeated,
             )
           : null;

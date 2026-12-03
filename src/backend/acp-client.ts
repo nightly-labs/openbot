@@ -515,6 +515,7 @@ export interface AcpProviderOptions {
   modelName?: (id: string, name: string) => string;
   encodesModelIds?: "whole" | "afterProvider";
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
+  localModel?: (modelId: string | null) => boolean;
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
   providerRefusalStatus?: (sessionId: string) => number | null;
@@ -3736,6 +3737,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   contextWindow(externalThreadId: string): number | null {
     const thread = this.#threads.get(externalThreadId);
     return (thread && this.options.customEndpoint?.(thread.currentModelId)?.contextWindow) ?? null;
+  }
+
+  servesLocalModel(externalThreadId: string): boolean {
+    const thread = this.#threads.get(externalThreadId);
+    return thread !== undefined && this.options.localModel?.(thread.currentModelId) === true;
   }
 
   #providerName(thread: AcpThread): string {
