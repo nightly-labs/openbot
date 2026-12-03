@@ -177,7 +177,7 @@ export function ChatQuestionPrompt({
   const described = question.options?.filter((option) => option.description) ?? [];
   const pageTitle = formTitleOf(uiBlock, question.question);
   const givenResolution = answeredPromptResolution(prompt.questions, answers);
-  const givenQuestions = prompt.questions.filter((item) => item.id !== question.id && Object.hasOwn(answers, item.id));
+  const givenQuestions = prompt.questions.slice(0, index).filter((item) => Object.hasOwn(answers, item.id));
 
   return (
     <View className="w-full gap-2.5" accessibilityLabel={t("mobile.chat.question.form")}>

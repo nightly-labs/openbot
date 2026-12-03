@@ -307,6 +307,7 @@
 
 .question-prompt-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--openbot-space-2);
   padding-block: var(--openbot-space-3) var(--openbot-space-1);
@@ -440,10 +441,6 @@
 @media (max-width: 520px) {
   .question-prompt-bubble.ui-bubble {
     width: 100%;
-  }
-
-  .question-prompt-footer {
-    flex-wrap: wrap;
   }
 
   .question-prompt-pill.ui-button {
