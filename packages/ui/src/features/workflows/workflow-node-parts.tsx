@@ -73,7 +73,7 @@ export type CanvasColor = "ink" | NoteTone;
 export type ShapeKind = "rectangle" | "circle" | "diamond" | "triangle" | "inverted" | "oval" | "star";
 type BlockKind = "trigger" | "condition" | "output" | "approval" | "note" | "shape";
 
-const readClock = () => ({ wall: Date.now(), mono: performance.now() });
+const readClock = () => ({ wall: Date.now() });
 
 function createSharedClock(intervalMs: number) {
   const [now, setNow] = createSignal(readClock());
@@ -99,6 +99,11 @@ function createSharedClock(intervalMs: number) {
 
 const runTimeClock = createSharedClock(100);
 const workflowClock = createSharedClock(250);
+
+const savedTime = (at: string | undefined) => {
+  const time = at === undefined ? Number.NaN : Date.parse(at);
+  return Number.isFinite(time) ? time : undefined;
+};
 
 export function PortIcon(props: { type: WfnPortType }) {
   return (
@@ -559,15 +564,15 @@ function RunTime(props: { id: string }) {
   });
   let start = 0;
   createEffect(
-    () => board.status(props.id),
-    (status, before) => {
+    () => ({ status: board.status(props.id), at: savedTime(board.startedAt(props.id)) }),
+    ({ status, at }, before) => {
       if (status === "running") {
-        start = performance.now();
+        start = at ?? (before?.status === "running" ? start : Date.now());
         setClock(() => ({ startMs: start, finishedMs: 0, done: false }));
         return runTimeClock.subscribe();
       }
-      if (status === "done" && before === "running") {
-        setClock(() => ({ startMs: start, finishedMs: performance.now() - start, done: true }));
+      if (status === "done" && before?.status === "running") {
+        setClock(() => ({ startMs: start, finishedMs: Math.max(0, Date.now() - start), done: true }));
         const timer = setTimeout(
           () =>
             setClock((draft) => {
@@ -586,7 +591,7 @@ function RunTime(props: { id: string }) {
   const elapsedMs = () => {
     if (clock.done) return clock.finishedMs;
     const startMs = clock.startMs;
-    return startMs === undefined ? 0 : Math.max(0, runTimeClock.now().mono - startMs);
+    return startMs === undefined ? 0 : Math.max(0, runTimeClock.now().wall - startMs);
   };
   return (
     <Show
@@ -948,20 +953,26 @@ function PendingTake(props: { number: number; since: string; current: boolean; o
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-export function useElapsed(running: () => boolean) {
+export function useElapsed(running: () => boolean, since: () => string | undefined) {
   const [span, setSpan] = createSignal<{ start: number; end: number | undefined }>();
-  createEffect(running, (on) => {
-    if (!on) {
-      setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().mono) });
-      return;
-    }
-    setSpan({ start: performance.now(), end: undefined });
-    return workflowClock.subscribe();
-  });
+  createEffect(
+    () => ({ on: running(), at: savedTime(since()) }),
+    ({ on, at }) => {
+      if (!on) {
+        setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().wall) });
+        return;
+      }
+      setSpan((current) => ({
+        start: at ?? (current?.end === undefined ? (current?.start ?? Date.now()) : Date.now()),
+        end: undefined,
+      }));
+      return workflowClock.subscribe();
+    },
+  );
   return () => {
     const current = span();
     if (!current) return 0;
-    const end = current.end ?? workflowClock.now().mono;
+    const end = current.end ?? workflowClock.now().wall;
     return Math.max(0, Math.floor((end - current.start) / 1000));
   };
 }
