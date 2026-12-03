@@ -186,6 +186,7 @@ export const messages = {
   "composer.newChat.action": "새 채팅",
   "composer.context.compact": "지금 압축",
   "composer.context.compactFailed": "컨텍스트를 압축할 수 없었어요. 다시 시도해 주세요.",
+  "composer.context.compactWaitTurn": "에이전트가 작업 중이에요. 작업이 끝나면 컨텍스트를 압축할 수 있어요.",
   "composer.picker.option.tab": "{name} 브라우저 탭",
   "composer.picker.option.thread": "{name} 스레드",
   "composer.picker.section.agents": "에이전트",

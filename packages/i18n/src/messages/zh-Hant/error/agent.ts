@@ -82,6 +82,7 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "請等目前輪次和佇列結束後再壓縮上下文。",
   "error.agent.waitBeforeDeleteHistory": "請等目前輪次和佇列結束後再刪除歷史記錄。",
   "error.agent.compactContextUnavailable": "該助手現在無法壓縮上下文。",
+  "error.agent.compactContextNoSession": "助手目前在此聊天中沒有可壓縮的上下文。",
   "error.agent.unknown": "未知助手：{id}",
   "error.agent.onlyUserWidensSettings":
     "只有使用者可以給助手完全存取權限或開啟 Computer Use，請讓使用者在助手設定中修改。",

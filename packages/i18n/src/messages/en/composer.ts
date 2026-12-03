@@ -189,6 +189,7 @@ export const messages = defineMessages("composer", {
   "composer.newChat.action": "New chat",
   "composer.context.compact": "Compact now",
   "composer.context.compactFailed": "Could not compact the context. Try again.",
+  "composer.context.compactWaitTurn": "The agent is working. You can compact the context when it finishes.",
   "composer.picker.option.tab": "{name} Browser tab",
   "composer.picker.option.thread": "{name} Thread",
   "composer.picker.section.agents": "Agents",

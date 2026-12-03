@@ -196,6 +196,7 @@ export const messages = {
   "composer.newChat.action": "Новый чат",
   "composer.context.compact": "Сжать сейчас",
   "composer.context.compactFailed": "Не удалось сжать контекст. Повторите попытку.",
+  "composer.context.compactWaitTurn": "Агент работает. Сжать контекст можно, когда он закончит.",
   "composer.picker.option.tab": "Вкладка браузера {name}",
   "composer.picker.option.thread": "Ветка {name}",
   "composer.picker.section.agents": "Агенты",
