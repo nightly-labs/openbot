@@ -7,6 +7,7 @@ REPO=${OPENBOT_FORK_DIR:-/home/mike/Work/KovaForge/openbot}
 BRANCH=feat/linux-unified-daemon
 APPS="$HOME/Applications"
 INSTALLED="$APPS/OpenBot-kovaforge.AppImage"
+STAMP="$HOME/.local/state/openbot-fork-update/deployed"
 cd "$REPO"
 
 [ -z "$(git status --porcelain)" ] || { echo "Commit or stash the changes in $REPO first." >&2; exit 1; }
@@ -14,6 +15,10 @@ git switch -q "$BRANCH"
 tag=${1:-$(git ls-remote --tags --refs upstream 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)}
 echo "Merging $tag"
 git fetch -q upstream tag "$tag"
+if git merge-base --is-ancestor "$tag" HEAD && [ "$(cat "$STAMP" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
+  echo "Already on $tag. Nothing to do."
+  exit 0
+fi
 if ! mise x bun@1.4.2 -- git merge --no-edit "$tag" -m "chore: merge upstream $tag"; then
   git merge --abort
   echo "$tag conflicts with the fork. Merge it by hand in $REPO." >&2
@@ -47,4 +52,6 @@ systemctl --user restart openbot.service
 sleep 10
 systemctl --user is-active --quiet openbot.service || { echo "openbot.service did not start." >&2; exit 1; }
 mise x bun@1.4.2 -- git push origin "$BRANCH"
+mkdir -p "$(dirname "$STAMP")"
+git rev-parse HEAD > "$STAMP"
 echo "Deployed $version to $INSTALLED"

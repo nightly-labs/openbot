@@ -1,0 +1,9 @@
+[Unit]
+Description=Merge the newest upstream OpenBot release into the fork, build and deploy
+OnFailure=openbot-fork-update-failed.service
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/share/omarchy/bin:/usr/local/bin:/usr/bin
+ExecStart=%h/Work/KovaForge/openbot/scripts/hosting/openbot-fork-update
+TimeoutStartSec=45min
