@@ -337,7 +337,7 @@ function importCompletedTurn(
   });
 }
 
-type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet";
+type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet" | "replied";
 
 function routineTurnAnswers(
   input: ProviderHistoryImportInput,
@@ -397,11 +397,13 @@ function routineTurnAnswers(
     }
     if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
     if (failureReported) return "answered";
-    if (noUpdateCalled) return imageGenerated ? "image" : "quiet";
+    if (noUpdateCalled) return imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet";
     if (requestsOnly)
       return imageGenerated || reported || (filler && !replied) || storedTurnReport(input, turnId)
         ? "answered"
-        : "quiet";
+        : filler
+          ? "replied"
+          : "quiet";
     return markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
   });
 }
@@ -422,7 +424,8 @@ function keptRoutineMessage(routine: Exclude<RoutineTurnAnswers, "none">, provid
   const narration = quietNarration(provider);
   return (message: ConversationMessage): ConversationMessage[] => {
     if (message.author !== "assistant") return [message];
-    if (routine === "quiet") {
+    if (routine === "replied" && isTextAnswer(message) && isFillerAnswer(message.text)) return [];
+    if (routine === "quiet" || routine === "replied") {
       return keptQuietAnswer(message) || narration(message)
         ? [{ ...message, itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE }]
         : [];
