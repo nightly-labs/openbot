@@ -8,6 +8,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import { SHARED_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/shared-directory-v1";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Button } from "@openbot/ui";
@@ -248,6 +249,7 @@ export function ConversationTimeline() {
   const { t, format } = useText();
   const controller = useConversationController();
   const remoteChatContent = useRemoteChatContent();
+  const sharedFolders = () => serverSupportsCapability(props.server, SHARED_DIRECTORY_CAPABILITY);
   const remoteContentShown = () => remoteChatContent.enabled(props.server?.id ?? LOCAL_SERVER_ID);
   const waitingProviderName = () => {
     const waiting = providerSilentMinutes() !== null || providerOffline();
@@ -535,6 +537,7 @@ export function ConversationTimeline() {
               onPreview={(attachment) => void previewAttachment(attachment)}
               onAttachmentAction={attachmentAction}
               onOpenSharedFile={(path) => openSharedFile(path)}
+              sharedFolders={sharedFolders()}
               onOpenWorkspaceFile={(path) => openWorkspaceFile(path, undefined, current().exchange?.senderAgentId)}
               onOpenQuote={openQuote}
               onOpenTag={openTaggedReference}
@@ -1657,6 +1660,7 @@ export function ConversationTimeline() {
                             onPreview={(attachment) => void previewAttachment(attachment)}
                             onAttachmentAction={attachmentAction}
                             onOpenSharedFile={(path, asWritten) => openSharedFile(path, "tab", writtenFile(asWritten))}
+                            sharedFolders={sharedFolders()}
                             onOpenWorkspaceFile={
                               workspaceAgentId()
                                 ? (path, asWritten) =>

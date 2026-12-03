@@ -142,7 +142,6 @@ import type {
   VoiceLiveStart,
   WithdrawFeedbackInput,
   WithdrawFeedbackResult,
-  WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
 import {
   AGENT_TASK_LIMIT_DEFAULT,
@@ -5536,13 +5535,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  listSharedDirectory(inputPath: string): Effect.Effect<WorkspaceDirectory, AgentLifecycleFailed> {
-    return listSharedDirectory(this.#store.sharedRoot, inputPath).pipe(
+  readonly listSharedDirectory = Effect.fn("AgentService.listSharedDirectory")(function* (
+    this: AgentService,
+    inputPath: string,
+  ) {
+    return yield* listSharedDirectory(this.#store.sharedRoot, inputPath).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "listSharedDirectory", cause: failure.cause }),
       ),
     );
-  }
+  }).bind(this);
 
   readonly resolveWorkspaceFile = Effect.fn("AgentService.resolveWorkspaceFile")(function* (
     this: AgentService,

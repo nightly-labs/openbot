@@ -311,6 +311,7 @@ export function MessageBody(props: {
   onPreview: (attachment: AttachmentSummary) => void;
   onAttachmentAction: (attachment: AttachmentSummary, action: "open" | "reveal" | "download") => void;
   onOpenSharedFile?: ((path: string, asWritten?: string) => void) | undefined;
+  sharedFolders?: boolean | undefined;
   onOpenWorkspaceFile?: ((path: string, asWritten?: string) => void) | undefined;
   onOpenQuote?: ((messageId: string, text: string) => void) | undefined;
   onOpenTag?: ((kind: "tab" | "thread", id: string) => void) | undefined;
@@ -677,6 +678,7 @@ export function MessageBody(props: {
       onOpenAttachment={openAttachment}
       onOpenImage={openMarkdownImage}
       onOpenSharedFile={props.onOpenSharedFile}
+      sharedFolders={props.sharedFolders}
       onOpenWorkspaceFile={props.onOpenWorkspaceFile}
       onOpenQuote={props.onOpenQuote}
       onOpenTag={props.onOpenTag}
@@ -852,6 +854,7 @@ export function MessageBody(props: {
                             onOpenAttachment={openAttachment}
                             onOpenImage={openMarkdownImage}
                             onOpenSharedFile={props.onOpenSharedFile}
+                            sharedFolders={props.sharedFolders}
                             onOpenWorkspaceFile={props.onOpenWorkspaceFile}
                             onOpenQuote={props.onOpenQuote}
                             onOpenTag={props.onOpenTag}

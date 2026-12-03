@@ -91,7 +91,8 @@ function decodeSource(value: unknown): SidePanelFile["source"] | null {
   if (value.kind === "attachment")
     return isAttachmentSummary(value.attachment) ? { kind: "attachment", attachment: value.attachment } : null;
   if (!isString(value.path)) return null;
-  if (value.kind === "shared") return { kind: "shared", path: value.path };
+  if (value.kind === "shared")
+    return { kind: "shared", path: value.path, folder: isString(value.folder) ? value.folder : undefined };
   if (value.kind === "shared-folder") return { kind: "shared-folder", path: value.path };
   if (!isString(value.agentId)) return null;
   if (value.kind === "workspace-folder") return { kind: "workspace-folder", agentId: value.agentId, path: value.path };

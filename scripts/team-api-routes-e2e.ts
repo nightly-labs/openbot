@@ -16237,6 +16237,11 @@ try {
         json: { path: root },
         ...v10,
       });
+      const missing = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: "Shared/no-such-folder/" },
+        ...v10,
+      });
       const notFolder = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
         token: bobToken,
         json: { path: "Shared/shared.txt" },
@@ -16245,9 +16250,9 @@ try {
       const entries = (response: typeof folder) =>
         list(field(response.body, "entries")).map((entry) => `${field(entry, "kind")}:${field(entry, "path")}`);
       check(
-        "shared folders: a member lists a shared folder and its parent, and gets no folder outside the shared root",
+        "shared folders: a member lists a shared folder and its parent, gets 404 for a missing folder, and gets no folder outside the shared root",
         errorIs(unsupported, 400, sourceText("error.team.workspaceDirectoryUnsupported")) &&
-          callsOf("listSharedDirectory").length === listCalls + 4 &&
+          callsOf("listSharedDirectory").length === listCalls + 5 &&
           folder.status === 200 &&
           field(folder.body, "name") === "plans" &&
           field(folder.body, "path") === "Shared/plans" &&
@@ -16258,8 +16263,9 @@ try {
           entries(top).includes("directory:Shared/plans") &&
           entries(top).includes("file:Shared/shared.txt") &&
           errorIs(outside, 404, sourceText("error.backend.sharedFileOutside")) &&
+          errorIs(missing, 404, sourceText("error.backend.sharedPathMissing")) &&
           errorIs(notFolder, 400, sourceText("error.backend.workspacePathNotDirectory")),
-        [summary(unsupported), summary(folder), summary(top), summary(outside), summary(notFolder)],
+        [summary(unsupported), summary(folder), summary(top), summary(outside), summary(missing), summary(notFolder)],
       );
     }
     const workspaceMissing = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?path=notes.md`, { token: bobToken });

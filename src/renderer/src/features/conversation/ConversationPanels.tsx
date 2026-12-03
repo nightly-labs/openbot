@@ -1106,7 +1106,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 onOpenSharedFile={(path) => openSharedFile(path, "here")}
                 onOpenWorkspaceFile={
                   file().source.kind === "shared-folder"
-                    ? (path) => openSharedFile(path, "here")
+                    ? (path) => openSharedFile(path, "here", undefined, file().directory?.path)
                     : previewWorkspaceAgentId()
                       ? openWorkspaceFolderEntry
                       : undefined
