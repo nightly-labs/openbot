@@ -580,8 +580,9 @@ message was deleted”. A request that is given to a teammate or stopped, or tha
 answer, posts no line and leaves only its reaction. A failure still posts its line (“OpenBot could
 not finish this request”). A reply of `stop` still stops the request. The host does not serve the
 capability and has no route for it, so each client hides the switch. A newer client keeps the switch
-for an older host in the support window that still serves the capability. The saved value stays
-with the number's connection values and has no effect.
+for an older host in the support window that still serves the capability. This computer cannot set
+the value any more. A value that an older version saved stays with the number's connection values
+until the number is linked again, and has no effect.
 
 The optional capability `whatsapp-status-reactions-v1`
 ([`whatsapp-status-reactions-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-status-reactions-v1.ts),

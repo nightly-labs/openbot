@@ -442,15 +442,6 @@ export class MessagingService {
     yield* whatsapp.setStatusReactions(workspaceId, statusReactions).pipe(toMessagingOperationFailed);
   }).bind(this);
 
-  readonly setWhatsAppWorkingMessage = Effect.fn("MessagingService.setWhatsAppWorkingMessage")(function* (
-    this: MessagingService,
-    workspaceId: string,
-    workingMessage: boolean,
-  ) {
-    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
-    yield* whatsapp.setWorkingMessage(workspaceId, workingMessage).pipe(toMessagingOperationFailed);
-  }).bind(this);
-
   readonly disconnectWhatsAppNumber = Effect.fn("MessagingService.disconnectWhatsAppNumber")(function* (
     this: MessagingService,
     workspaceId: string,
