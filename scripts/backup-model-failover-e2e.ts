@@ -222,6 +222,17 @@ const turn = (message) => {
     result({ is_error: true, result: "You've hit your limit. Try again later." });
     return;
   }
+  if (input.includes("usage-balance-after-work") && model === ${JSON.stringify(PRIMARY)}) {
+    const limit = "The free OpenCode models reached their usage limit. All free models share this limit.";
+    assistant("Partial answer.");
+    result({ is_error: true, result: limit });
+    return;
+  }
+  if (input.includes("usage-balance-error") && model === ${JSON.stringify(PRIMARY)}) {
+    const limit = "The free OpenCode models reached their usage limit. All free models share this limit.";
+    result({ is_error: true, result: limit });
+    return;
+  }
   if (input.includes("refused-key") && model === ${JSON.stringify(PRIMARY)}) {
     const refused = "Invalid API key · Please run /login";
     write({ type: "assistant", error: "authentication_failed", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
@@ -359,6 +370,17 @@ const answer = (request) => {
           fs.appendFileSync(${JSON.stringify(workLog)}, JSON.stringify({ caseId, step: "checkpoint" }) + "\\n");
           item({ type: "commandExecution", id: randomUUID(), command: "save-checkpoint " + caseId, cwd: params.cwd, status: "completed", exitCode: 0, aggregatedOutput: "checkpoint-result=" + caseId });
           if (!current.includes("usage-tool-only")) item({ type: "agentMessage", id: randomUUID(), phase: "commentary", text: "Checkpoint saved for " + caseId + ". Only the final step remains." });
+        }
+        if (current.includes("usage-stream-balance")) {
+          const streamId = randomUUID();
+          turn.items.push({ type: "agentMessage", id: streamId, phase: "final_answer", text: "Still writing." });
+          write({ method: "item/started", params: { threadId: thread.id, turnId: turn.id, item: { type: "agentMessage", id: streamId, phase: "final_answer", text: "" } } });
+          write({ method: "item/agentMessage/delta", params: { threadId: thread.id, turnId: turn.id, itemId: streamId, delta: "Still writing." } });
+          const streamError = { message: "The free OpenCode models reached their usage limit. All free models share this limit." };
+          turn.error = streamError;
+          write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error: streamError, willRetry: false } });
+          finish("failed");
+          return;
         }
         if (current.includes("usage-wait")) return;
         if (current.includes("capacity-")) {
@@ -1690,6 +1712,297 @@ try {
       },
     );
   }
+
+  await check("a channel task with a usage limit before work runs on its backup model", async () => {
+    await restart();
+    failing([]);
+    const agent = await withBackup("ChannelLimit");
+    const channelId = randomUUID();
+    const actor = { id: "local", name: "Alex" };
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Channel limit",
+            title: "",
+            instructions: "Finish the assigned work.",
+            members: [{ agentId: agent.id }],
+            leadAgentId: agent.id,
+          },
+        },
+        actor,
+      ),
+    );
+    const since = events.length;
+    const before = turns().length;
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: "usage-balance-error work",
+          recipientAgentId: agent.id,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        actor,
+      ),
+    );
+    const task = await waitFor("the channel task to end", () =>
+      service.channels.store
+        .tasks(channelId)
+        .find((item) => ["completed", "failed", "paused", "cancelled"].includes(item.state)),
+    );
+    assert.equal(
+      task.state,
+      "completed",
+      JSON.stringify({
+        task,
+        assignments: service.channels.store.assignments(channelId),
+        deliveries: service.channels.store
+          .assignments(channelId)
+          .map((assignment) => (assignment.deliveryId ? mailbox.getDelivery(assignment.deliveryId) : null)),
+      }),
+    );
+    assert.equal(service.channels.store.tasks(channelId).length, 1, "The channel keeps one task.");
+    const backups = turns().slice(before);
+    assert.deepEqual(
+      backups.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The channel task runs on its own model, then on the backup.",
+    );
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The agent moves to its backup model.");
+    assert.equal(moved.usageLimitReturn?.model, PRIMARY, "The agent keeps the model to return to.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows for the moved channel turn.");
+    return { taskId: task.id, state: task.state, models: backups.map((turn) => turn.model) };
+  });
+
+  await check("a channel task refused before work runs on its backup model", async () => {
+    await restart();
+    failing([]);
+    const agent = await withBackup("ChannelBeforeWork");
+    failing([PRIMARY]);
+    const channelId = randomUUID();
+    const actor = { id: "local", name: "Alex" };
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Before work",
+            title: "",
+            instructions: "Finish the assigned work.",
+            members: [{ agentId: agent.id }],
+            leadAgentId: agent.id,
+          },
+        },
+        actor,
+      ),
+    );
+    const since = events.length;
+    const before = turns().length;
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: "work",
+          recipientAgentId: agent.id,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        actor,
+      ),
+    );
+    const task = await waitFor("the channel task to end", () =>
+      service.channels.store
+        .tasks(channelId)
+        .find((item) => ["completed", "failed", "paused", "cancelled"].includes(item.state)),
+    );
+    assert.equal(
+      task.state,
+      "completed",
+      JSON.stringify({
+        task,
+        assignments: service.channels.store.assignments(channelId),
+        deliveries: service.channels.store
+          .assignments(channelId)
+          .map((assignment) => (assignment.deliveryId ? mailbox.getDelivery(assignment.deliveryId) : null)),
+      }),
+    );
+    assert.equal(service.channels.store.tasks(channelId).length, 1, "The channel keeps one task.");
+    const backups = turns().slice(before);
+    assert.deepEqual(
+      backups.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The channel task runs on its own model, then on the backup.",
+    );
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The agent moves to its backup model.");
+    assert.equal(moved.usageLimitReturn?.model, PRIMARY, "The agent keeps the model to return to.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows for the moved channel turn.");
+    const deliveryId = service.channels.store.assignments(channelId).at(-1)?.deliveryId;
+    assert.ok(deliveryId);
+    assert.equal(
+      mailbox.getDelivery(deliveryId)?.resumeAfterUsageLimit,
+      undefined,
+      "A channel task with no work is retried normally.",
+    );
+    failing([]);
+    return { taskId: task.id, state: task.state, models: backups.map((turn) => turn.model) };
+  });
+
+  await check("a channel task continues after partial work on its backup model", async () => {
+    await restart();
+    failing([]);
+    const agent = await withBackup("ChannelContinue");
+    const channelId = randomUUID();
+    const actor = { id: "local", name: "Alex" };
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Channel continue",
+            title: "",
+            instructions: "Finish the assigned work.",
+            members: [{ agentId: agent.id }],
+            leadAgentId: agent.id,
+          },
+        },
+        actor,
+      ),
+    );
+    const since = events.length;
+    const before = turns().length;
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: "usage-balance-after-work work",
+          recipientAgentId: agent.id,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        actor,
+      ),
+    );
+    const task = await waitFor("the channel task to end", () =>
+      service.channels.store
+        .tasks(channelId)
+        .find((item) => ["completed", "failed", "paused", "cancelled"].includes(item.state)),
+    );
+    assert.equal(
+      task.state,
+      "completed",
+      JSON.stringify({
+        task,
+        assignments: service.channels.store.assignments(channelId),
+        deliveries: service.channels.store
+          .assignments(channelId)
+          .map((assignment) => (assignment.deliveryId ? mailbox.getDelivery(assignment.deliveryId) : null)),
+      }),
+    );
+    assert.equal(service.channels.store.tasks(channelId).length, 1, "The channel keeps one task.");
+    const backups = turns().slice(before);
+    assert.deepEqual(
+      backups.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The channel task runs on its own model, then on the backup.",
+    );
+    assert.ok(backups[1]?.input.includes("Continue the unfinished task"), "The backup continues the work.");
+    assert.ok(backups[1]?.input.includes("Partial answer."), "The backup receives the worked text.");
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The agent moves to its backup model.");
+    assert.equal(moved.usageLimitReturn?.model, PRIMARY, "The agent keeps the model to return to.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows for the moved channel turn.");
+    const partial = service.channels.store
+      .messages(channelId)
+      .find((message) => message.message.text === "Partial answer.");
+    assert.equal(partial?.message.status, "completed", "The worked text stays in the channel.");
+    return { taskId: task.id, state: task.state, models: backups.map((turn) => turn.model) };
+  });
+
+  await check("a channel task marks its streaming answer interrupted on failover", async () => {
+    await restart();
+    const agent = await createCodex("ChannelStream", automaticBackups);
+    const channelId = randomUUID();
+    const actor = { id: "local", name: "Alex" };
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Channel stream",
+            title: "",
+            instructions: "Finish the assigned work.",
+            members: [{ agentId: agent.id }],
+            leadAgentId: agent.id,
+          },
+        },
+        actor,
+      ),
+    );
+    const before = turns().length;
+    const beforeCodex = readLog<CodexTurn>(codexLog).length;
+    await runCauseEffect(
+      service.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: "usage-stream-balance case:channel-stream",
+          recipientAgentId: agent.id,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        actor,
+      ),
+    );
+    const task = await waitFor("the channel task to end", () =>
+      service.channels.store
+        .tasks(channelId)
+        .find((item) => ["completed", "failed", "paused", "cancelled"].includes(item.state)),
+    );
+    assert.equal(
+      task.state,
+      "completed",
+      JSON.stringify({
+        task,
+        assignments: service.channels.store.assignments(channelId),
+        deliveries: service.channels.store
+          .assignments(channelId)
+          .map((assignment) => (assignment.deliveryId ? mailbox.getDelivery(assignment.deliveryId) : null)),
+      }),
+    );
+    assert.equal(readLog<CodexTurn>(codexLog).length, beforeCodex + 1, "The limited provider runs once.");
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "The backup answers the channel task.",
+    );
+    const streamed = service.channels.store
+      .messages(channelId)
+      .find((message) => message.message.text === "Still writing.");
+    assert.equal(streamed?.message.status, "interrupted", "The stopped streaming answer is interrupted.");
+    return { taskId: task.id, state: task.state, status: streamed?.message.status };
+  });
 
   await check("a turn refused before work still runs on its backup", async () => {
     await restart();
