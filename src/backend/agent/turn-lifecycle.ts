@@ -2292,13 +2292,30 @@ export class TurnLifecycle {
     this.#retriedAnswers.set(turnId, retried);
   }
 
-  #demoteRetriedAnswers(snapshot: ConversationSnapshot, turnId: string, replacementId: string): void {
+  #dropRetriedAnswers(agentId: string, snapshot: ConversationSnapshot, turnId: string, replacementId: string): void {
     const retried = this.#retriedAnswers.get(turnId);
     if (!retried || (retried.size === 1 && retried.has(replacementId))) return;
-    for (const answer of this.#turnAnswers(snapshot, turnId))
-      if (answer.id !== replacementId && retried.has(answer.id) && isReplyAnswer(answer))
-        answer.itemType = "commentary";
     this.#retriedAnswers.delete(turnId);
+    const threadId = snapshot.threadId;
+    const replaced = this.#turnAnswers(snapshot, turnId)
+      .filter((answer) => answer.id !== replacementId && retried.has(answer.id) && isReplyAnswer(answer))
+      .map((answer) => answer.id);
+    if (!threadId || replaced.length === 0) return;
+    const held = this.#heldQuietAnswers.get(turnId);
+    for (const id of replaced) held?.delete(id);
+    const revision = this.#store.database.persistConversationChanges({
+      agentId,
+      threadId,
+      activeTurnId: snapshot.activeTurnId,
+      changedMessages: [],
+      deletedMessageIds: replaced,
+      eventType: "conversation.retried-answer-replaced",
+      detail: { turnId, messageIds: replaced },
+    });
+    for (let index = snapshot.messages.length - 1; index >= 0; index -= 1)
+      if (replaced.includes(snapshot.messages[index]?.id ?? "")) snapshot.messages.splice(index, 1);
+    for (const id of replaced) this.#conversation.forgetDeletedMessage(agentId, threadId, id, revision);
+    snapshot.revision = Math.max(snapshot.revision, revision);
   }
 
   #providerRetried(
@@ -3989,7 +4006,7 @@ export class TurnLifecycle {
     if (isString(item.phase)) message.itemType = item.phase;
     message.status = completed ? "completed" : "streaming";
     this.#itemTurns.set(item.id, turnId);
-    if (completed && isReplyAnswer(message)) this.#demoteRetriedAnswers(snapshot, turnId, item.id);
+    if (completed && isReplyAnswer(message)) this.#dropRetriedAnswers(agentId, snapshot, turnId, item.id);
     if (this.#holdsQuietAnswer(agentId, threadId, threadId, turnId, snapshot, message, fresh)) return;
     this.#conversation.emitConversation(snapshot);
   });

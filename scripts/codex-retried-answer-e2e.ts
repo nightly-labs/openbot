@@ -84,7 +84,7 @@ const answer = (message) => {
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: value } });
       };
       const command = (n) => item({ type: "commandExecution", id: "cmd-" + turnId + "-" + n, command: "check " + n, cwd: params.cwd, status: "completed", exitCode: 0, aggregatedOutput: "ok " + n });
-      const reportItem = (n, text) => item({ type: "agentMessage", id: "msg_" + turnId + "_" + n, phase: "final_answer", text });
+      const reportItem = (n, text) => item({ type: "agentMessage", id: "msg_" + (Number(turnId.split("-")[1]) * 16 + n).toString(16).padStart(32, "0"), phase: "final_answer", text });
       const retry = () => write({ method: "error", params: { threadId: params.threadId, turnId, willRetry: true, error: { message: "Reconnecting... 1/5", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } }, additionalDetails: null } } });
       const finish = () => {
         turn.status = "completed";
@@ -269,7 +269,7 @@ async function routineCase(caseId: string) {
 }
 
 const finals = (answers: Shown[]) => answers.filter((answer) => answer.itemType === "final_answer").map((a) => a.text);
-const notes = (answers: Shown[]) => answers.filter((answer) => answer.itemType === "commentary").map((a) => a.text);
+const replacedShown = (answers: Shown[]) => answers.filter((answer) => !answer.text.startsWith("Report C")).length;
 
 try {
   await runCauseEffect(service.agents.initialize());
@@ -277,7 +277,7 @@ try {
   const twice = await routineCase("TWICE");
   pass("A routine run with two retries shows one report", finals(twice.answers).length === 1, twice.answers);
   pass("The report is the last answer", finals(twice.answers)[0]?.startsWith("Report C") === true, twice.answers);
-  pass("The replaced answers stay as progress notes", notes(twice.answers).length === 2, twice.answers);
+  pass("The replaced answers are not in the chat", replacedShown(twice.answers) === 0, twice.answers);
   pass("The routine has one successful run", twice.runs.length === 1 && twice.runs[0] === "succeeded", twice.runs);
 
   const kept = await routineCase("NOREPLACE");
@@ -295,7 +295,7 @@ try {
   await settled(chatDelivery, "chat message");
   const chat = answersOf((await runCauseEffect(service.agents.readConversation(chatAgent))).messages);
   report.cases.CHAT = { answers: chat };
-  pass("A chat turn with a retry shows one reply", finals(chat).length === 1 && notes(chat).length === 1, chat);
+  pass("A chat turn with a retry shows one reply", finals(chat).length === 1 && replacedShown(chat) === 0, chat);
 
   await runCauseEffect(service.agents.stop());
   service.database.close();
@@ -306,8 +306,8 @@ try {
   );
   report.afterRestart = restarted;
   pass(
-    "The replaced chat answer stays a progress note after a restart",
-    finals(restarted).length === 1 && notes(restarted).length === 1,
+    "The replaced chat answer does not come back after a restart",
+    finals(restarted).length === 1 && replacedShown(restarted) === 0,
     restarted,
   );
   report.passed = true;
