@@ -92,6 +92,38 @@ const secretQuestion: AgentPromptQuestion[] = [
   },
 ];
 
+const mixedDirectionQuestions: AgentPromptQuestion[] = [
+  {
+    id: "matrix",
+    header: "מטריצה",
+    question: "האם להגדיר Quantum 225 ו-SD9 במטריצה?",
+    detail: "ה-SD9 מחובר ל-Quantum 225 דרך MADI, עם 64 ערוצים.",
+    isSecret: false,
+    options: [
+      { label: "כן, להגדיר את Quantum 225", description: "להעתיק את 32 הערוצים הראשונים ל-SD9." },
+      { label: "רק SD9", description: "להשאיר את Quantum 225 בלי שינוי." },
+    ],
+  },
+  {
+    id: "outputs",
+    header: "Outputs",
+    question: "Which outputs should go to the SD9?",
+    detail: "The SD9 has 16 outputs.\nלשלוח גם את יציאות ה-AUX ל-SD9?",
+    isSecret: false,
+    options: [
+      { label: "Outputs 1-8", description: "The stage monitor mixes." },
+      { label: "יציאות 9-16", description: "המיקסים של האוזניות." },
+    ],
+  },
+  {
+    id: "aux",
+    header: "AUX",
+    question: "`SD9` צריך את יציאות ה-AUX?",
+    isSecret: false,
+    options: null,
+  },
+];
+
 const meta = {
   title: "Conversation/QuestionPromptBubble",
   component: QuestionPromptBubble,
@@ -279,6 +311,24 @@ export const PersistedLongAnswerNarrow: Story = {
       </div>
     ),
   ],
+};
+
+export const MixedDirection: Story = {
+  args: { questions: mixedDirectionQuestions, onSubmit: fn(async () => true) },
+};
+
+export const PersistedMixedDirection: Story = {
+  args: {
+    questions: mixedDirectionQuestions,
+    resolution: {
+      status: "answered",
+      responses: {
+        matrix: { status: "answered", answers: ["כן, להגדיר את Quantum 225"] },
+        outputs: { status: "answered", answers: ["יציאות 1-8 ל-SD9, ו-17 לחדר הבקרה."] },
+        aux: { status: "skipped" },
+      },
+    },
+  },
 };
 
 export const PreviewOnly: Story = {

@@ -357,11 +357,15 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
         onKeyDown={(event) => handleShortcut(event, question(), pageProps.page)}
       >
         <header class="question-prompt-header">
-          <Questionnaire.Title class="question-prompt-title">
+          <Questionnaire.Title class="question-prompt-title" dir="auto">
             <QuestionText question={question().question} onOpenLink={props.onOpenLink} />
           </Questionnaire.Title>
           <Show when={detail(question())}>
-            {(text) => <Questionnaire.Description class="question-prompt-detail">{text()}</Questionnaire.Description>}
+            {(text) => (
+              <Questionnaire.Description class="question-prompt-detail" dir="auto">
+                {text()}
+              </Questionnaire.Description>
+            )}
           </Show>
         </header>
         <Questionnaire.Choices
@@ -384,9 +388,13 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                   {optionLetter(optionIndex())}
                 </Kbd>
                 <span class="question-prompt-option-text">
-                  <span class="question-prompt-option-label">{option.label}</span>
+                  <span class="question-prompt-option-label" dir="auto">
+                    {option.label}
+                  </span>
                   <Show when={option.description}>
-                    <span class="question-prompt-option-description">{option.description}</span>
+                    <span class="question-prompt-option-description" dir="auto">
+                      {option.description}
+                    </span>
                   </Show>
                 </span>
               </Questionnaire.Choice>
@@ -401,6 +409,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
             </Kbd>
             <Questionnaire.Input
               class="question-prompt-custom-input"
+              dir={!question().isSecret && state.drafts[question().id] ? "auto" : undefined}
               type={question().isSecret ? "password" : "text"}
               value={state.drafts[question().id] ?? ""}
               placeholder={
@@ -447,7 +456,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                 <Kbd class="question-prompt-letter" aria-hidden="true">
                   {optionLetter(optionIndex())}
                 </Kbd>
-                {option.label}
+                <span dir="auto">{option.label}</span>
               </li>
             )}
           </For>
@@ -481,7 +490,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
           <For each={props.questions}>
             {(question) => (
               <section class="question-prompt-section" aria-label={markdownPlainText(question.question)}>
-                <h2 class="question-prompt-title">
+                <h2 class="question-prompt-title" dir="auto">
                   <QuestionText question={question.question} onOpenLink={props.onOpenLink} />
                 </h2>
                 <Show when={resolution()?.status === "answered"} fallback={<ClosedOptions question={question} />}>
@@ -504,7 +513,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                               <Kbd class="question-prompt-letter" data-answered="" aria-hidden="true">
                                 {row.letter}
                               </Kbd>
-                              {row.text}
+                              <span dir="auto">{row.text}</span>
                             </li>
                           )}
                         </For>

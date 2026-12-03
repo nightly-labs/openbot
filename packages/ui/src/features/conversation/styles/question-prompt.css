@@ -138,12 +138,14 @@
   line-height: var(--openbot-leading-lg);
   letter-spacing: var(--openbot-tracking-tight);
   overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
 .question-prompt-detail {
   font-size: var(--openbot-text-md);
   line-height: var(--openbot-leading-md);
   white-space: pre-line;
+  unicode-bidi: plaintext;
 }
 
 .question-prompt-options {
@@ -360,6 +362,16 @@
   font-size: var(--openbot-text-md);
   line-height: var(--openbot-leading-md);
   overflow-wrap: anywhere;
+}
+
+.question-prompt-bubble:dir(ltr)
+  :is(.question-prompt-option-text > span, .question-prompt-answer > span, .question-prompt-custom-input.ui-input) {
+  text-align: left;
+}
+
+.question-prompt-bubble:dir(rtl)
+  :is(.question-prompt-option-text > span, .question-prompt-answer > span, .question-prompt-custom-input.ui-input) {
+  text-align: right;
 }
 
 .question-prompt-answer-skipped,
