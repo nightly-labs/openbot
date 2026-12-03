@@ -1260,6 +1260,14 @@ export class TurnLifecycle {
     }
     if (deliveries.every(({ delivery }) => this.#mailbox.isAgentSetupDelivery(delivery.id))) return false;
     const channelTask = this.#channelTask(snapshot.threadId, deliveries);
+    if (channelTask && this.#answerWithNarration(messages, turnId, running.narration)) {
+      logger.info("A channel turn's last narration became its answer.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
+      return false;
+    }
     const message = sourceText(
       channelTask
         ? "error.provider.channelNoAnswer"
