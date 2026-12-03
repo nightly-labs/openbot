@@ -19,7 +19,7 @@ interface CachedTruth {
 
 const truthCache = new WeakMap<D1Database, CachedTruth>();
 
-export function isBillingD1Moved(error: unknown): boolean {
+function isBillingD1Moved(error: unknown): boolean {
   let current = error;
   for (let depth = 0; depth < CAUSE_DEPTH; depth += 1) {
     if (typeof current === "string") return current.includes(MOVED);

@@ -41,9 +41,9 @@ export class BillingD1CopyError extends Schema.TaggedError<BillingD1CopyError>()
 export type BillingD1CopyBindings = Pick<WorkerBindings, "DB"> &
   Partial<Pick<WorkerBindings, "BILLING_DB" | "BILLING_D1_MODE" | "BILLING_D1_BACKFILL_ROWS">>;
 
-export type BillingD1Step = "copy" | "cutover" | "hold" | "rollback" | "overflow" | "busy";
+type BillingD1Step = "copy" | "cutover" | "hold" | "rollback" | "overflow" | "busy";
 
-export interface BillingD1CopyResult {
+interface BillingD1CopyResult {
   readonly mode: BillingD1Mode;
   readonly step: BillingD1Step;
   readonly truth: "main" | "billing";
