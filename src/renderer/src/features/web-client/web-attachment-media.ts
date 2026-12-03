@@ -1,5 +1,10 @@
 import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import {
+  ATTACHMENT_PREVIEW_SOURCE_BYTES,
+  ATTACHMENT_PREVIEW_SOURCE_PIXELS,
+  ATTACHMENT_PREVIEW_SOURCE_TYPES,
+} from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { base64ToBytes, bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES } from "@openbot/team-client/remote-peer";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
@@ -8,7 +13,7 @@ import { createDownloadLimit } from "./web-download-limit";
 import type { WebFile, WebWorkspaceRuntime } from "./web-runtime";
 
 const WEB_THUMBNAIL_BYTES = 2 * 1024 * 1024;
-const WEB_COPY_SOURCE_BYTES = 40 * 1024 * 1024;
+const WEB_COPY_BYTES = 4 * 1024 * 1024;
 const WEB_GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
 const WEB_MEDIA_BYTES = MOBILE_ATTACHMENT_BYTES;
 const CACHE_BYTES = 64 * 1024 * 1024;
@@ -185,10 +190,10 @@ export function createWebAttachmentMedia(
       return whenCopiesKnown().then(() => (disposed ? false : load(attachment, size, copied)));
     if (!supported) return whole();
     if (entries.has(key) || playableMediaKind(type) || type === SVG_TYPE) return whole();
-    if (attachment.size > WEB_COPY_SOURCE_BYTES) return Promise.resolve(false);
+    if (attachment.size > limit && !hasCopy(attachment, type)) return Promise.resolve(false);
     const copy = copyKey(host, attachment.id);
     const started = generation;
-    return loadOnce(copy, () => download(attachment, type, limit, copy, true)).then(
+    return loadOnce(copy, () => download(attachment, type, WEB_COPY_BYTES, copy, true)).then(
       (shown) => shown || (generation === started && !disposed && whole()),
     );
   };
@@ -204,9 +209,10 @@ export function createWebAttachmentMedia(
     copyUrl: (id) => shownUrl(copyKey(hostId(), id)),
     withCopies: {
       ...limits,
-      get thumbnailLimit() {
-        return remote.downloadPreview && copies && copies() !== false ? WEB_COPY_SOURCE_BYTES : WEB_THUMBNAIL_BYTES;
-      },
+      thumbnailLimitFor: (attachment) =>
+        remote.downloadPreview && copies && copies() !== false && hasCopy(attachment, mediaType(attachment))
+          ? ATTACHMENT_PREVIEW_SOURCE_BYTES
+          : WEB_THUMBNAIL_BYTES,
       url: (id) => fullUrl(id) ?? shownUrl(copyKey(hostId(), id)),
       load: (attachment, size) => load(attachment, size, true),
     },
@@ -232,6 +238,15 @@ export function createWebAttachmentMedia(
       clear();
     },
   };
+}
+
+function hasCopy(attachment: AttachmentSummary, type: string | null): boolean {
+  return (
+    type !== null &&
+    ATTACHMENT_PREVIEW_SOURCE_TYPES.has(type) &&
+    attachment.size <= ATTACHMENT_PREVIEW_SOURCE_BYTES &&
+    (attachment.width ?? 0) * (attachment.height ?? 0) <= ATTACHMENT_PREVIEW_SOURCE_PIXELS
+  );
 }
 
 function mediaType(attachment: AttachmentSummary): string | null {
