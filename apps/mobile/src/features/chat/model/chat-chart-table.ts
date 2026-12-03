@@ -18,7 +18,7 @@ function isCode(token: Token): token is Tokens.Code {
 
 export function closedChatChart(token: Token): ChatChartSpec | null {
   if (!isCode(token) || !isChatChartLanguage(token.lang) || !CLOSED_FENCE.test(token.raw.trimEnd())) return null;
-  return parseChatChart(token.text);
+  return parseChatChart(token.text, token.lang);
 }
 
 function cellText(cell: ChatChartCell, formatNumber: FormatNumber): string {

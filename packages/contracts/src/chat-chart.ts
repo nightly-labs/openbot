@@ -61,9 +61,12 @@ const MIN_ROWS: Readonly<Partial<Record<ChatChartType, number>>> = { radar: 3 };
 
 const DATE_COLUMNS: Readonly<Partial<Record<ChatChartType, readonly number[]>>> = { heatmap: [0], gantt: [1, 2] };
 
+const HEADERLESS_TYPES: ReadonlySet<ChatChartType> = new Set(["scatter", "heatmap", "sankey", "candlestick", "gantt"]);
+
 const DAY_MS = 86_400_000;
 
 const OPTION_LINE = /^(type|title|unit|stacked|horizontal)\s*:\s*(.*)$/iu;
+const UNKNOWN_OPTION_LINE = /^[a-z][\w -]*:[^,]*$/iu;
 const TRUE_VALUE = /^(true|yes|1)$/iu;
 const DATE_TEXT = /^\d{4}-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?$/u;
 const DATE_TIME_SPACE = /^(\d{4}-\d{2}-\d{2}) (?=\d)/u;
@@ -77,8 +80,17 @@ function isChatChartType(value: string): value is ChatChartType {
   return CHAT_CHART_TYPES.some((type) => type === value);
 }
 
+function fenceWord(language: string | undefined): string {
+  return language?.trim().split(/\s+/u)[0]?.toLowerCase() ?? "";
+}
+
+export function chatChartFenceType(language: string | undefined): ChatChartType | undefined {
+  const word = fenceWord(language);
+  return isChatChartType(word) ? word : undefined;
+}
+
 export function isChatChartLanguage(language: string | undefined): boolean {
-  return language?.trim().split(/\s+/u)[0]?.toLowerCase() === CHAT_CHART_LANGUAGE;
+  return fenceWord(language) === CHAT_CHART_LANGUAGE || chatChartFenceType(language) !== undefined;
 }
 
 function isChatChartDate(value: string): boolean {
@@ -171,19 +183,56 @@ function parseCell(text: string, kind: ColumnKind): ChatChartCell | undefined {
   }
 }
 
-type Options = { type?: ChatChartType; title: string; unit: string; stacked: boolean; horizontal: boolean };
+function withoutGaugeLabel(table: readonly (readonly string[])[], options: Options): readonly (readonly string[])[] {
+  const row = table[1];
+  if (table.length !== 2 || !row || row.length < 2 || parseNumber(row[0] ?? "") !== undefined) return table;
+  const label = row[0] ?? "";
+  if (options.title === "") options.title = label;
+  const [header = [], ...body] = table.map((cells) => cells.slice(1));
+  return [[label, ...header.slice(1)], ...body];
+}
 
-export function parseChatChart(source: string): ChatChartSpec | null {
+function isDataRow(cells: readonly string[], kinds: readonly ColumnKind[]): boolean {
+  return kinds.every((kind, index) => parseCell(cells[index] ?? "", kind) !== undefined);
+}
+
+function splitHeader(
+  table: readonly (readonly string[])[],
+  type: ChatChartType,
+): { header: readonly string[]; body: readonly (readonly string[])[] } | null {
+  const first = table[0];
+  if (!first) return null;
+  const kinds = columnKinds(COLUMN_RULES[type], first.length);
+  if (kinds && HEADERLESS_TYPES.has(type) && isDataRow(first, kinds)) {
+    return { header: first.map(() => ""), body: table };
+  }
+  if (first.some((name) => name === "")) return null;
+  return { header: first, body: table.slice(1) };
+}
+
+type Options = { type: ChatChartType | undefined; title: string; unit: string; stacked: boolean; horizontal: boolean };
+
+export function parseChatChart(source: string, language?: string): ChatChartSpec | null {
   if (source.length > CHAT_CHART_MAX_SOURCE) return null;
   const lines = source
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  const options: Options = { title: "", unit: "", stacked: false, horizontal: false };
+  const options: Options = {
+    type: chatChartFenceType(language),
+    title: "",
+    unit: "",
+    stacked: false,
+    horizontal: false,
+  };
   let start = 0;
   for (; start < lines.length; start += 1) {
-    const match = OPTION_LINE.exec(lines[start] ?? "");
-    if (!match) break;
+    const line = lines[start] ?? "";
+    const match = OPTION_LINE.exec(line);
+    if (!match) {
+      if (UNKNOWN_OPTION_LINE.test(line)) continue;
+      break;
+    }
     const key = match[1]?.toLowerCase();
     const value = match[2]?.trim() ?? "";
     if (key === "type") {
@@ -197,18 +246,25 @@ export function parseChatChart(source: string): ChatChartSpec | null {
   }
   const type = options.type;
   if (!type) return null;
-  const header = splitCsvLine(lines[start] ?? "");
-  if (!header || header.some((name) => name === "")) return null;
+  if (lines.length - start - 1 > CHAT_CHART_MAX_ROWS) return null;
+  const parsedLines: (readonly string[])[] = [];
+  for (const line of lines.slice(start)) {
+    const cells = splitCsvLine(line);
+    if (!cells) return null;
+    parsedLines.push(cells);
+  }
+  const table = type === "gauge" ? withoutGaugeLabel(parsedLines, options) : parsedLines;
+  const split = splitHeader(table, type);
+  if (!split) return null;
+  const { header, body } = split;
   const kinds = columnKinds(COLUMN_RULES[type], header.length);
   if (!kinds) return null;
-  const body = lines.slice(start + 1);
   if (body.length === 0 || body.length > CHAT_CHART_MAX_ROWS) return null;
   if (body.length < (MIN_ROWS[type] ?? 1)) return null;
   if (type === "gauge" && body.length !== 1) return null;
   const rows: ChatChartRow[] = [];
-  for (const line of body) {
-    const cells = splitCsvLine(line);
-    if (!cells || cells.length !== header.length) return null;
+  for (const cells of body) {
+    if (cells.length !== header.length) return null;
     const row: ChatChartCell[] = [];
     for (const [index, kind] of kinds.entries()) {
       const cell = parseCell(cells[index] ?? "", kind);

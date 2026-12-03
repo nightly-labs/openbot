@@ -1,4 +1,4 @@
-import { parseChatChart } from "@openbot/contracts/chat-chart";
+import { chatChartFenceType, parseChatChart } from "@openbot/contracts/chat-chart";
 import { chatHtmlPreviewDocument, mermaidMayLoadRemoteContent } from "@openbot/contracts/chat-preview";
 import { Button, Dialog, Maximize2, SlidingTabs } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
@@ -30,9 +30,10 @@ export function CodePreview(props: {
   const { t } = useText();
   const chartView = useChatChartView();
   const chart = createMemo(() =>
-    props.kind === "chart" && !props.streaming ? parseChatChart(props.block.code) : null,
+    props.kind === "chart" && !props.streaming ? parseChatChart(props.block.code, props.block.language) : null,
   );
-  const chartFailed = () => props.kind === "chart" && !props.streaming && chart() === null;
+  const chartUndrawn = () => props.kind === "chart" && !props.streaming && chart() === null;
+  const chartFailed = () => chartUndrawn() && chatChartFenceType(props.block.language) === undefined;
   const [remoteAllowed, setRemoteAllowed] = createSignal(false);
   const remoteBlocked = () =>
     props.kind === "mermaid" &&
@@ -82,7 +83,7 @@ export function CodePreview(props: {
     const failure = diagramFailure();
     return failure?.status === "invalid" ? failure.message : "";
   };
-  const previewable = () => !props.streaming && !diagramFailure() && !chartFailed();
+  const previewable = () => !props.streaming && !diagramFailure() && !chartUndrawn();
   const title = () => {
     if (props.kind === "html") return t("chat.preview.htmlTitle");
     if (props.kind === "chart") return chart()?.title || t("chat.preview.chartTitle");
