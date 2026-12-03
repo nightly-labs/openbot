@@ -15,6 +15,9 @@ export const messages = {
   "error.email.keywords": "שרת הדואר הזה לא יכול לשמור תגיות על הודעות.",
   "error.email.duplicate": "זה כבר קיים.",
   "error.email.missing": "זה כבר לא קיים. יש לטעון את הדואר שוב.",
+  "error.email.tooLarge": "הקבצים גדולים מדי. יש לשלוח פחות קבצים או קבצים קטנים יותר.",
+  "error.email.filesGone": "הקבצים המצורפים כבר לא נמצאים בשרת. הסר אותם וצרף אותם שוב.",
   "error.email.secretStorage": "OpenBot לא יכול לשמור את סיסמת הדואר במחשב הזה.",
   "error.email.saveFailed": "OpenBot לא יכול לשמור את הגדרות האימייל במחשב הזה.",
+  "error.email.noReply": "המודל לא כתב תשובה. נסה שוב.",
 } as const satisfies PartialTranslation<typeof source>;
