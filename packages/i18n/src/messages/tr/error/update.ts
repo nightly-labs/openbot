@@ -10,6 +10,8 @@ export const messages = {
   "error.update.notInstalled": "Son yeniden başlatma güncellemeyi yüklemedi. Tekrar denemek için yeniden başlatın.",
   "error.update.notInstalledAgain":
     "Güncelleme yine yüklenmedi. İndirme sayfasını açmak için yeniden başlatın ve OpenBot'u oradan yükleyin.",
+  "error.update.needsAdministrator":
+    "macOS, OpenBot'u değiştirmek için yönetici parolası istediğinden OpenBot güncellemeyi kendisi yükleyemedi. Bu bilgisayarda Yeniden başlat'a tıklayın, ardından parolayı girin.",
   "error.update.downloadFailed": "Güncelleme indirilemedi. Tekrar deneyin.",
   "error.update.signatureNotConfirmed":
     "OpenBot güncellemeyi doğrulayamadı. Tekrar deneyin. Bu hata sürerse OpenBot'u openbot.run/download adresinden indirin.",

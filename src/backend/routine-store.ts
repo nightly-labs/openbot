@@ -153,6 +153,7 @@ export interface RoutineRecordInput {
 export interface ReceivedWebhookEvent {
   deliveryId: string;
   eventType: string;
+  alternateEventType?: string | undefined;
   data: EventJsonValue;
   occurredAt: string;
   receivedAt: string;
@@ -512,7 +513,11 @@ export class RoutineStore {
     };
     if (hasWebhookReceipt(db, receipt)) return { kind: "duplicate" };
     const reason = routine.active
-      ? webhookMismatch(routine.trigger, { type: event.eventType, data: event.data })
+      ? webhookMismatch(routine.trigger, {
+          type: event.eventType,
+          alternateType: event.alternateEventType,
+          data: event.data,
+        })
       : "inactive";
     if (reason) {
       insertWebhookReceipt(db, { ...receipt, status: "ignored", reason, runId: null });
