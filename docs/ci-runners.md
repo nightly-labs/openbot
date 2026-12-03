@@ -179,19 +179,26 @@ downloads use `curl --retry`, because the CI VMs of the host share its address a
   image that a running VM uses.
 - The images use `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the host.
 
-The GitHub token is in `/etc/openbot-ci/github-token` (root, mode 0600). It is a fine-grained
-token of the `nightly-labs` organization with the organization permission "Self-hosted runners:
-Read and write". It never goes into a VM.
+The hosts get GitHub tokens from the GitHub App `ob-ci-runners` (App ID `6043542`, installation
+`188671712` on `nightly-labs`). Its only permission is the organization permission "Self-hosted
+runners: Read and write". Its private key is in `/etc/openbot-ci/github-app.pem` (root, mode 0600),
+and `APP_ID` and `APP_INSTALLATION_ID` in `/etc/openbot-ci/config` select it.
+`/opt/openbot-ci/github-token.sh` makes an installation token, keeps it in
+`$STATE/github-app-token` until 15 minutes before it expires (tokens last 1 hour), and prints it.
+`slot.sh` gets a token at the start and again before it deletes the runner, because a job can run
+longer than one token. An App token does not expire with a person's token and does not use a
+person's API limit. When the App fails, the script writes a warning and uses the old fine-grained
+token in `/etc/openbot-ci/github-token`, which expires on 2026-12-31. No token goes into a VM.
 
 ## Install
 
 Copy `scripts/ci-runners/` to the host and run these commands as root. Set `SLOTS` and
-`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`. The `install -m 600` command reads
-the token: paste it, then type Ctrl-D.
+`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`, and set `APP_ID` and
+`APP_INSTALLATION_ID`. Copy the App private key to `/etc/openbot-ci/github-app.pem` with mode 0600
+(for example `ssh <host> 'install -m 600 /dev/stdin /etc/openbot-ci/github-app.pem' < key.pem`).
 
 ```sh
 ./install.sh
-install -m 600 /dev/stdin /etc/openbot-ci/github-token
 systemctl enable --now openbot-ci-net.service
 /opt/openbot-ci/build-image.sh
 systemctl start openbot-ci-runner@1

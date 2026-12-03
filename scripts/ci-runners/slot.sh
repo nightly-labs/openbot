@@ -11,7 +11,7 @@ OVERLAY="$VMS/slot$SLOT.qcow2"
 ENVFILE="$VMS/slot$SLOT.env"
 RESULT_FILE="$VMS/slot$SLOT.result"
 NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
-TOKEN=$(cat /etc/openbot-ci/github-token)
+TOKEN=$(/opt/openbot-ci/github-token.sh)
 mkdir -p "$VMS"
 FAILURES_FILE="$VMS/slot$SLOT.failures"
 MIN_VM_SECONDS=20
@@ -47,6 +47,7 @@ cleanup() {
   rm -f "$OVERLAY" "$ENVFILE" "$RESULT_FILE"
   if [ -n "$RUNNER_ID" ]; then
     local code
+    TOKEN=$(/opt/openbot-ci/github-token.sh 2>/dev/null || echo "$TOKEN")
     code=$(api -o /dev/null -w '%{http_code}' -X DELETE "https://api.github.com/orgs/$ORG/actions/runners/$RUNNER_ID" 2>/dev/null || true)
     echo "runner delete: ran=$VM_RAN http=${code:-none}"
   fi
