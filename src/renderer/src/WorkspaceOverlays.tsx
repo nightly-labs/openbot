@@ -160,7 +160,7 @@ function ExtensionSignIns(props: AccountProps) {
     window.removeEventListener("focus", focus);
   });
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <ExtensionSignInPrompt
         calls={{
           list: () => appPort().auth.listExtensionSignInRequests(),
@@ -194,7 +194,7 @@ function OwnerTransfers() {
     window.removeEventListener("focus", focus);
   });
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <OwnerTransferPrompt
         calls={{
           list: () => appPort().auth.listOwnerTransfers(),
@@ -274,7 +274,7 @@ function PlanReminder() {
   const platform = usePlatform();
   const { allServers, callbacks } = useServerActions();
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <ServerPlanReminder
         servers={allServers()}
         planDeletesAt={callbacks.planDeletesAt}
@@ -1111,7 +1111,7 @@ function AppSettings(props: AccountProps) {
         preferencesLoadFailed={preferencesLoadFailed()}
         onRetryPreferencesLoad={reloadPreferences}
         appInfo={platform.appInfo()}
-        chatWindow={platform.chatWindow !== null}
+        chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
         servers={servers()}
         agentDock={agentDockSettings()}
