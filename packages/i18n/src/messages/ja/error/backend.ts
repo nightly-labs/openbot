@@ -113,6 +113,12 @@ export const messages = {
     "このチャンネルのどのメンバーも、要求に応じて圧縮できません。対応しているメンバーは、コンテキストがほぼいっぱいになると自動で圧縮します。",
   "error.backend.channelCompactProviderUnavailable":
     "チャンネルメンバーのプロバイダーが現在動作していません。プロバイダーを更新してから、もう一度チャンネルを圧縮してください。",
+  "error.backend.channelCompactSessionUnavailable":
+    "メンバーは圧縮のためにチャンネルの会話を開けませんでした。チャンネルでメッセージを送ってから、もう一度圧縮してください。",
+  "error.backend.channelCompactStartFailed":
+    "チャンネルメンバーのプロバイダーが圧縮を開始しませんでした。後でもう一度チャンネルを圧縮するか、新しい会話を始めてください。",
+  "error.backend.channelMemberCompactNotStarted":
+    "このエージェントはチャンネルの会話を圧縮できませんでした。チャンネルの他のメンバーは圧縮しました。後でもう一度チャンネルを圧縮してください。",
   "error.backend.channelArchived":
     "メッセージを送信したりタスクを変更したりする前に、このチャンネルを復元してください。",
   "error.backend.channelArchiveRunning": "このチャンネルで実行中の作業を停止してから削除してください。",

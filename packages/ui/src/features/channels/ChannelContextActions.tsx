@@ -18,6 +18,7 @@ export function ChannelContextActions(props: {
   channelName: string;
   startNewConversation: () => Promise<void>;
   compact?: (() => Promise<void>) | undefined;
+  compactStartConfirmed?: boolean | undefined;
   deleteHistory?: (() => Promise<void>) | undefined;
 }) {
   const { t, errorMessage } = useText();
@@ -25,6 +26,7 @@ export function ChannelContextActions(props: {
   const [confirmFailure, setConfirmFailure] = createSignal<UserErrorDetails | null>(null);
   const [compacting, setCompacting] = createSignal(false);
   const [compactFailure, setCompactFailure] = createSignal<UserErrorDetails | null>(null);
+  const [compactStarted, setCompactStarted] = createSignal(false);
   const [deleteOpen, setDeleteOpen] = createSignal(false);
   const [deleteFailure, setDeleteFailure] = createSignal<UserErrorDetails | null>(null);
   let newConversationButton: HTMLButtonElement | undefined;
@@ -58,9 +60,11 @@ export function ChannelContextActions(props: {
 
   async function compact(run: () => Promise<void>): Promise<void> {
     setCompactFailure(null);
+    setCompactStarted(false);
     setCompacting(true);
     try {
       await run();
+      setCompactStarted(props.compactStartConfirmed === true);
     } catch (error) {
       setCompactFailure({
         message: errorMessage(error, t("channel.settings.compact.failed")),
@@ -136,6 +140,11 @@ export function ChannelContextActions(props: {
           </Item>
         </Show>
       </ItemGroup>
+      <Show when={compactStarted()}>
+        <Text as="p" variant="caption" role="status">
+          {t("channel.settings.compact.started")}
+        </Text>
+      </Show>
       <Show when={compactFailure()}>
         {(failure) => (
           <Text as="p" variant="caption" tone="danger" role="alert">

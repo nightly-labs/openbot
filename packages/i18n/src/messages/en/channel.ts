@@ -47,6 +47,8 @@ export const messages = defineMessages("channel", {
   "channel.settings.compact.description":
     "The members keep a short summary of their channel session and use fewer tokens.",
   "channel.settings.compact.failed": "Could not compact the channel context.",
+  "channel.settings.compact.started":
+    "Compaction started. The members make their channel context shorter in the background.",
   "channel.settings.deleteHistory.title": "Delete history",
   "channel.settings.deleteHistory.description":
     "The messages go, and the members forget them. The channel setup stays.",

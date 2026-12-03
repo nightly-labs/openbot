@@ -56,6 +56,7 @@ export interface ChannelsEnvironment {
   browserSupported: () => boolean;
   pictureSupported: () => boolean;
   contextActionsSupported: () => boolean;
+  compactStartConfirmed: () => boolean;
   foldersMode: () => ChannelFoldersMode | null;
   beforeOpen: () => void;
   canMarkRead: () => boolean;
@@ -696,6 +697,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
       if (!compactChannelContext) throw new Error(currentText().t("channel.error.action"));
       await compactChannelContext(channelId);
     },
+    compactStartConfirmed: () => env.compactStartConfirmed(),
     compactAvailable: async (channelId: string) => {
       const channelCompactAvailability = env.port().agent.channelCompactAvailability;
       return channelCompactAvailability ? (await channelCompactAvailability(channelId)).available : true;

@@ -44,6 +44,7 @@ export const messages = {
   "channel.settings.compact.title": "壓縮上下文",
   "channel.settings.compact.description": "成員保留頻道會話的簡短摘要,使用更少的令牌。",
   "channel.settings.compact.failed": "無法壓縮頻道上下文。",
+  "channel.settings.compact.started": "已開始壓縮。成員會在背景縮短頻道上下文。",
   "channel.settings.deleteHistory.title": "刪除歷史記錄",
   "channel.settings.deleteHistory.description": "訊息會被刪除，成員也會忘記它們。頻道設定保持不變。",
   "channel.settings.deleteHistory.button": "刪除",

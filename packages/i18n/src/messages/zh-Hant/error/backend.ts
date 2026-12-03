@@ -98,6 +98,11 @@ export const messages = {
   "error.backend.channelCompactNotSupported": "此頻道沒有成員可以按需壓縮。支援的成員會在上下文快滿時自動壓縮。",
   "error.backend.channelCompactProviderUnavailable":
     "頻道成員的提供方目前無法使用。請重新整理供應商，然後再次壓縮頻道。",
+  "error.backend.channelCompactSessionUnavailable":
+    "成員無法開啟頻道對話來壓縮它。請在頻道中傳送一條訊息，然後再次壓縮。",
+  "error.backend.channelCompactStartFailed": "頻道成員的提供方沒有開始壓縮。請稍後再次壓縮頻道，或開始新的對話。",
+  "error.backend.channelMemberCompactNotStarted":
+    "此智慧體無法壓縮其頻道對話。頻道的其他成員已壓縮各自的對話。請稍後再次壓縮頻道。",
   "error.backend.channelArchived": "請先恢復該頻道，再發送訊息或更改任務。",
   "error.backend.channelArchiveRunning": "請先停止該頻道中正在執行的工作，再刪除它。",
   "error.backend.channelReferenceUnavailable": "引用的頻道訊息不可用。",

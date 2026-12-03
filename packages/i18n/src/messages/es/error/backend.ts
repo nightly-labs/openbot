@@ -116,6 +116,12 @@ export const messages = {
     "Ningún miembro de este canal puede compactar a petición. Los miembros que lo admiten compactan su contexto automáticamente cuando está casi lleno.",
   "error.backend.channelCompactProviderUnavailable":
     "El proveedor de los miembros del canal no funciona ahora. Actualiza los proveedores y vuelve a compactar el canal.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Los miembros no pudieron abrir su conversación del canal para compactarla. Envía un mensaje en el canal y vuelve a compactarlo.",
+  "error.backend.channelCompactStartFailed":
+    "El proveedor de los miembros del canal no inició la compactación. Vuelve a compactar el canal más tarde o empieza una conversación nueva.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Este agente no pudo compactar su conversación del canal. Los otros miembros del canal compactaron las suyas. Vuelve a compactar el canal más tarde.",
   "error.backend.channelArchived": "Restaura este canal antes de enviar mensajes o cambiar tareas.",
   "error.backend.channelArchiveRunning": "Detén el trabajo en curso en este canal y luego elimínalo.",
   "error.backend.channelReferenceUnavailable": "El mensaje del canal al que se hace referencia no está disponible.",

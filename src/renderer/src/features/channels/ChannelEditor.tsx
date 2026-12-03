@@ -424,12 +424,17 @@ export function ChannelEditor(props: ChannelEditorProps) {
       </SettingsLinkGroup>
       <Show when={channels.contextActionsSupported() && !channel()?.archived && channel()}>
         {(current) => (
-          <ChannelContextActions
-            channelName={current().name}
-            startNewConversation={() => channels.clearContext(current().id)}
-            compact={compactBlocked() === current().id ? undefined : () => channels.compactContext(current().id)}
-            deleteHistory={deleteHistoryAction(current().id)}
-          />
+          <Show when={current().id} keyed>
+            {(channelId) => (
+              <ChannelContextActions
+                channelName={current().name}
+                startNewConversation={() => channels.clearContext(channelId)}
+                compact={compactBlocked() === channelId ? undefined : () => channels.compactContext(channelId)}
+                compactStartConfirmed={channels.compactStartConfirmed()}
+                deleteHistory={deleteHistoryAction(channelId)}
+              />
+            )}
+          </Show>
         )}
       </Show>
       <section class="channel-members" aria-label={t("channel.members.title")}>

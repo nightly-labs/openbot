@@ -52,6 +52,8 @@ export const messages = {
   "channel.settings.compact.description":
     "Die Mitglieder behalten eine kurze Zusammenfassung ihrer Kanalsitzung und verbrauchen weniger Tokens.",
   "channel.settings.compact.failed": "Der Kanalkontext konnte nicht komprimiert werden.",
+  "channel.settings.compact.started":
+    "Die Komprimierung hat begonnen. Die Mitglieder verkürzen ihren Kanalkontext im Hintergrund.",
   "channel.settings.deleteHistory.title": "Verlauf löschen",
   "channel.settings.deleteHistory.description":
     "Die Nachrichten werden gelöscht, und die Mitglieder vergessen sie. Die Kanaleinrichtung bleibt.",

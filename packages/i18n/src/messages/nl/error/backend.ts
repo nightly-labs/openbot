@@ -115,6 +115,12 @@ export const messages = {
     "Geen lid van dit kanaal kan op verzoek comprimeren. Leden die het ondersteunen, comprimeren hun context automatisch als die bijna vol is.",
   "error.backend.channelCompactProviderUnavailable":
     "De aanbieder van de kanaalleden werkt nu niet. Vernieuw de aanbieders en comprimeer het kanaal daarna opnieuw.",
+  "error.backend.channelCompactSessionUnavailable":
+    "De leden konden hun kanaalgesprek niet openen om het te comprimeren. Stuur een bericht in het kanaal en comprimeer het daarna opnieuw.",
+  "error.backend.channelCompactStartFailed":
+    "De aanbieder van de kanaalleden is niet met comprimeren begonnen. Comprimeer het kanaal later opnieuw of begin een nieuw gesprek.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Deze agent kon zijn kanaalgesprek niet comprimeren. De andere leden van het kanaal hebben het hunne gecomprimeerd. Comprimeer het kanaal later opnieuw.",
   "error.backend.channelArchived": "Herstel dit kanaal voordat je berichten stuurt of taken wijzigt.",
   "error.backend.channelArchiveRunning": "Stop het lopende werk in dit kanaal en verwijder het daarna.",
   "error.backend.channelReferenceUnavailable": "Het genoemde kanaalbericht is niet beschikbaar.",

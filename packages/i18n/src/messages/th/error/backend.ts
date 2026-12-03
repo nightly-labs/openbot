@@ -96,6 +96,10 @@ export const messages = {
   "error.backend.channelCompactNoSession": "สมาชิกของช่องนี้ยังไม่มีบทสนทนาให้บีบอัด บีบอัดหลังจากสมาชิกตอบในช่องแล้ว",
   "error.backend.channelCompactNotSupported": "ไม่มีสมาชิกในช่องนี้ที่บีบอัดตามคำขอได้ สมาชิกที่รองรับจะบีบอัดบริบทอัตโนมัติเมื่อใกล้เต็ม",
   "error.backend.channelCompactProviderUnavailable": "ผู้ให้บริการของสมาชิกช่องไม่ทำงานในขณะนี้ รีเฟรชผู้ให้บริการ แล้วบีบอัดช่องอีกครั้ง",
+  "error.backend.channelCompactSessionUnavailable": "สมาชิกเปิดการสนทนาในช่องเพื่อบีบอัดไม่ได้ ส่งข้อความในช่อง แล้วบีบอัดอีกครั้ง",
+  "error.backend.channelCompactStartFailed": "ผู้ให้บริการของสมาชิกในช่องไม่ได้เริ่มการบีบอัด บีบอัดช่องอีกครั้งภายหลัง หรือเริ่มการสนทนาใหม่",
+  "error.backend.channelMemberCompactNotStarted":
+    "เอเจนต์นี้บีบอัดการสนทนาในช่องของตนไม่ได้ สมาชิกคนอื่นในช่องบีบอัดของตนแล้ว บีบอัดช่องอีกครั้งภายหลัง",
   "error.backend.channelArchived": "กู้คืนช่องนี้ก่อนส่งข้อความหรือเปลี่ยนงาน",
   "error.backend.channelArchiveRunning": "หยุดงานที่กำลังทำในช่องนี้ แล้วลบ",
   "error.backend.channelReferenceUnavailable": "ข้อความในช่องที่อ้างถึงไม่พร้อมใช้งาน",

@@ -43,6 +43,7 @@ export const messages = {
   "channel.settings.compact.title": "压缩上下文",
   "channel.settings.compact.description": "成员保留频道会话的简短摘要,使用更少的令牌。",
   "channel.settings.compact.failed": "无法压缩频道上下文。",
+  "channel.settings.compact.started": "已开始压缩。成员会在后台缩短频道上下文。",
   "channel.settings.deleteHistory.title": "删除历史记录",
   "channel.settings.deleteHistory.description": "消息会被删除，成员也会忘记它们。频道设置保持不变。",
   "channel.settings.deleteHistory.button": "删除",
