@@ -172,6 +172,21 @@ export class AgentThreadStore {
     ).map((row) => requiredStringColumn(row, "task_id"));
   }
 
+  threadIdsWithUserMessages(threadIds: readonly string[]): Set<string> {
+    if (threadIds.length === 0) return new Set();
+    return new Set(
+      databaseRows(
+        this.#database.connection
+          .prepare(
+            `SELECT DISTINCT thread_id FROM projection_thread_messages
+             WHERE thread_id IN (${threadIds.map(() => "?").join(", ")})
+               AND author = 'user' AND item_type IS NOT 'routine'`,
+          )
+          .all(...threadIds),
+      ).map((row) => requiredStringColumn(row, "thread_id")),
+    );
+  }
+
   taskIdsForAgent(agentId: string): string[] {
     return databaseRows(
       this.#database.connection
