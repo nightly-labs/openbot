@@ -513,6 +513,7 @@ export interface AcpProviderOptions {
   additionalModels?: () => Effect.Effect<AcpModel[]>;
   modelName?: (id: string, name: string) => string;
   encodesModelIds?: "whole" | "afterProvider";
+  agentModelIds?: { readonly fromAgent: (id: string) => string; readonly toAgent: (id: string) => string };
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
@@ -1325,7 +1326,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerSync(() =>
           decoder({
             ...(this.#steerExtension || this.#steersByPrompt ? { steersTurns: true } : {}),
-            data: this.#models.map((model) => ({
+            data: this.#listedModels().map((model) => ({
               model: this.#listedModelId(model.id),
               displayName: model.name,
               description: model.description,
@@ -2803,13 +2804,31 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return turn;
   }
 
-  #listedModelId(id: string): string {
+  #listedModels(): AcpModel[] {
+    const fromAgent = this.options.agentModelIds?.fromAgent;
+    if (!fromAgent) return this.#models;
+    const mapped = new Set(
+      this.#models.flatMap((model) => {
+        const id = fromAgent(model.id);
+        return id === model.id ? [] : [id];
+      }),
+    );
+    return this.#models.filter((model) => !mapped.has(model.id));
+  }
+
+  #listedModelId(agentId: string): string {
+    const id = this.options.agentModelIds?.fromAgent(agentId) ?? agentId;
     if (this.options.encodesModelIds === "whole") return encodedModelId("", id);
     if (this.options.encodesModelIds === "afterProvider") return encodedAfterProvider(id);
     return id;
   }
 
   #requestedModel(params: unknown): string | null {
+    const model = this.#decodedModel(params);
+    return model === null ? null : (this.options.agentModelIds?.toAgent(model) ?? model);
+  }
+
+  #decodedModel(params: unknown): string | null {
     const model = getString(params, "model");
     if (model === null) return null;
     if (this.options.encodesModelIds === "whole") return providerModelValue(model);

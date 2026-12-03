@@ -2,6 +2,7 @@ import {
   type CustomProviderHarness,
   type CustomProviderHeader,
   type CustomProviderModel,
+  composedCustomModelId,
   customModelKey,
 } from "@openbot/contracts/ipc";
 
@@ -232,7 +233,7 @@ export function hasCustomProviderMediaKey(
 ): boolean {
   return providers.some(
     (provider) =>
-      paysForMedia(provider.id) &&
+      paysForMedia(openCodeProviderKey(provider)) &&
       provider.models.length > 0 &&
       (Boolean(provider.apiKey) || provider.headers.length > 0),
   );
@@ -243,7 +244,67 @@ function customProviderEntries(
 ): Readonly<Record<string, OpenCodeProviderEntry>> | null {
   const usable = providers.filter((provider) => provider.models.length > 0);
   if (usable.length === 0) return null;
-  return Object.fromEntries(usable.map((provider) => [provider.id, providerEntry(provider)]));
+  return Object.fromEntries(usable.map((provider) => [openCodeProviderKey(provider), providerEntry(provider)]));
+}
+
+const OPENCODE_UNUSABLE_PROVIDER_IDS: ReadonlySet<string> = new Set([
+  "azure-cognitive-services",
+  "google-vertex",
+  "google-vertex-anthropic",
+]);
+
+const OPENCODE_KEY_VARIABLE_PROVIDER_IDS: ReadonlySet<string> = new Set([
+  "alibaba",
+  "alibaba-cn",
+  "alibaba-coding-plan",
+  "alibaba-coding-plan-cn",
+  "alibaba-token-plan",
+  "alibaba-token-plan-cn",
+  "cohere",
+  "digitalocean",
+  "kimi-for-coding",
+  "meta",
+  "minimax",
+  "minimax-cn",
+  "minimax-coding-plan",
+  "minimax-cn-coding-plan",
+  "moonshotai",
+  "moonshotai-cn",
+  "zai",
+  "zai-coding-plan",
+  "zhipuai",
+  "zhipuai-coding-plan",
+]);
+
+const OWN_PROVIDER_KEY_PREFIX = "openbot.";
+
+function takesOwnProviderKey(provider: Pick<CustomProviderConfig, "id" | "apiKey">): boolean {
+  return (
+    OPENCODE_UNUSABLE_PROVIDER_IDS.has(provider.id) ||
+    (!provider.apiKey && OPENCODE_KEY_VARIABLE_PROVIDER_IDS.has(provider.id))
+  );
+}
+
+function openCodeProviderKey(provider: Pick<CustomProviderConfig, "id" | "apiKey">): string {
+  return takesOwnProviderKey(provider) ? `${OWN_PROVIDER_KEY_PREFIX}${provider.id}` : provider.id;
+}
+
+export function openBotModelIdOf(agentModelId: string): string {
+  if (!agentModelId.startsWith(OWN_PROVIDER_KEY_PREFIX)) return agentModelId;
+  const modelId = agentModelId.slice(OWN_PROVIDER_KEY_PREFIX.length);
+  const providerId = modelId.slice(0, Math.max(modelId.indexOf("/"), 0));
+  return OPENCODE_UNUSABLE_PROVIDER_IDS.has(providerId) || OPENCODE_KEY_VARIABLE_PROVIDER_IDS.has(providerId)
+    ? modelId
+    : agentModelId;
+}
+
+export function openCodeModelIdOf(modelId: string, source: CustomProviderSource): string {
+  const separator = modelId.indexOf("/");
+  if (separator <= 0) return modelId;
+  const providerId = modelId.slice(0, separator);
+  const provider = source().find((candidate) => candidate.id === providerId);
+  const listed = provider?.models.some((model) => composedCustomModelId(provider.id, model.id) === modelId);
+  return provider && listed && takesOwnProviderKey(provider) ? `${OWN_PROVIDER_KEY_PREFIX}${modelId}` : modelId;
 }
 
 export function isMistralApi(baseUrl: string): boolean {
@@ -291,7 +352,10 @@ function nativeProviderEntries(
   );
   if (usable.length === 0) return null;
   return Object.fromEntries(
-    usable.map((provider) => [provider.id, nativeProviderEntry(providerEntry(provider), isGroqApi(provider.baseUrl))]),
+    usable.map((provider) => [
+      openCodeProviderKey(provider),
+      nativeProviderEntry(providerEntry(provider), isGroqApi(provider.baseUrl)),
+    ]),
   );
 }
 
@@ -336,7 +400,8 @@ export function openCodeModelName(id: string, name: string, source: CustomProvid
   const providerId = id.slice(0, separator);
   if (!name.startsWith(`${providerId}/`)) return name;
   const providerName =
-    source().find((provider) => provider.id === providerId)?.name ?? OPENCODE_PROVIDER_NAMES[providerId];
+    source().find((provider) => openCodeProviderKey(provider) === providerId)?.name ??
+    OPENCODE_PROVIDER_NAMES[providerId];
   return providerName ? `${providerName}${name.slice(providerId.length)}` : name;
 }
 
