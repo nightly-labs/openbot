@@ -9,10 +9,11 @@ import type {
 } from "@/features/workspace/components/remote-team-transport";
 import { currentText } from "@/shared/lib/text";
 import { remoteViewerProxyNative, type ViewerProxyRequest } from "./remote-viewer-proxy-native";
-import { VIEWER_STATS_FILE } from "./viewer-page-script";
+import { VIEWER_NETWORK_FILE, VIEWER_STATS_FILE } from "./viewer-page-script";
 
 type ViewerState = "connecting" | "connected" | "error";
 export type ViewerRoute = "p2p" | "relay";
+export type ViewerNetworkState = "checking" | "connected" | "failed";
 
 export interface ViewerReport {
   state: ViewerState;
@@ -83,6 +84,17 @@ function decodeViewerState(body: string): ViewerReport | null {
   }
 }
 
+function decodeNetworkState(body: string): ViewerNetworkState | null {
+  try {
+    const value = JSON.parse(body);
+    if (!isDynamicRecord(value)) return null;
+    const state = value.state;
+    return state === "checking" || state === "connected" || state === "failed" ? state : null;
+  } catch {
+    return null;
+  }
+}
+
 function createLimiter(limit: number) {
   let running = 0;
   const waiting: Array<() => void> = [];
@@ -103,6 +115,7 @@ export async function startViewerProxy(
   sessionId: string,
   onViewerReport: (report: ViewerReport) => void,
   onStats: (stats: unknown) => void,
+  onNetwork: (state: ViewerNetworkState) => void,
 ): Promise<ViewerProxy | null> {
   const native = remoteViewerProxyNative;
   if (!native) return null;
@@ -115,6 +128,7 @@ export async function startViewerProxy(
   );
   const streamPath = `${sessionPath}/stream`;
   const statsPath = `${sessionPath}/moonlight/${VIEWER_STATS_FILE}`;
+  const networkPath = `${sessionPath}/moonlight/${VIEWER_NETWORK_FILE}`;
   const limit = createLimiter(REQUESTS_IN_FLIGHT);
   const sockets = new Map<string, ViewerSocket>();
   let stopped = false;
@@ -148,6 +162,14 @@ export async function startViewerProxy(
           onStats(JSON.parse(utf8Text(base64ToBytes(request.bodyBase64))));
         } catch {}
       }
+      return respond(request.requestId, 204, {});
+    }
+    if (route.pathname === networkPath) {
+      const state =
+        request.method === "POST" && request.bodyBase64
+          ? decodeNetworkState(utf8Text(base64ToBytes(request.bodyBase64)))
+          : null;
+      if (state) onNetwork(state);
       return respond(request.requestId, 204, {});
     }
     const method = request.method === "HEAD" ? "GET" : request.method;

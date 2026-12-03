@@ -13,6 +13,8 @@ export const messages = {
   "mobile.server.remoteDesktop.appUpdate": "יש לעדכן את האפליקציה כדי לשלוט במחשב.",
   "mobile.server.remoteDesktop.streamNotReady": "המחשב לא שלח את המסך שלו. אפשר לנסות שוב.",
   "mobile.server.remoteDesktop.failed": "לא ניתן לשלוט במחשב.",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "הרשת חסמה את החיבור למסך של המחשב. אפשר לחבר את הטלפון לאותה רשת Wi-Fi של המחשב, או לנסות שוב ברשת אחרת.",
   "mobile.server.remoteDesktop.paused": "השליטה מרחוק הופסקה כשיצאת מהאפליקציה.",
   "mobile.server.remoteDesktop.reconnect": "חיבור מחדש",
   "mobile.server.remoteDesktop.keyboard": "מקלדת",

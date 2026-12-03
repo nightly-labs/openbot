@@ -71,7 +71,7 @@ import {
   viewerQualityFps,
   viewerTouchModeValue,
 } from "../model/viewer-page-script";
-import { startViewerProxy, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
+import { startViewerProxy, type ViewerNetworkState, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
 
 const STREAM_READY_TIMEOUT_MS = 60_000;
 const DISPLAY_SWITCH_MS = 30_000;
@@ -102,6 +102,10 @@ type ViewerStatus =
   | { kind: "failed"; message: string };
 
 type Modifier = "ControlLeft" | "AltLeft" | "MetaLeft" | "ShiftLeft";
+
+function networkBlocked(state: ViewerNetworkState | null): boolean {
+  return state === "checking" || state === "failed";
+}
 
 const COMMAND_KEY_LABEL = {
   darwin: "mobile.server.remoteDesktop.keyCommand",
@@ -147,6 +151,7 @@ export function RemoteDesktopScreen() {
 
   const unlocking = useRef(false);
   const unlocked = useRef(false);
+  const network = useRef<ViewerNetworkState | null>(null);
   const scriptFor = useCallback(
     (display: RemoteDesktopHost["displays"][number] | undefined) =>
       viewerPageScript(chosenQuality, chosenTouchMode, display, String(background), {
@@ -175,6 +180,7 @@ export function RemoteDesktopScreen() {
       const current = () => running.current.generation === generation;
       setPhase({ type: "starting" });
       setViewer({ kind: "connecting" });
+      network.current = null;
       keyboardField.current?.blur();
       if (!remoteViewerProxyNative)
         return setPhase({ type: "failed", message: t("mobile.server.remoteDesktop.appUpdate") });
@@ -215,12 +221,24 @@ export function RemoteDesktopScreen() {
             if (report.state === "connected") return setViewer({ kind: "connected", route: report.route });
             if (report.state === "connecting")
               return setViewer((previous) => (previous.kind === "switching" ? previous : { kind: "connecting" }));
-            const message = report.message ?? t("mobile.server.remoteDesktop.failed");
+            const message = networkBlocked(network.current)
+              ? t("mobile.server.remoteDesktop.networkBlocked")
+              : (report.message ?? t("mobile.server.remoteDesktop.failed"));
             setViewer((previous) =>
               previous.kind === "switching" ? { ...previous, lastError: message } : { kind: "failed", message },
             );
           },
           receiveRemoteDesktopStats,
+          (state) => {
+            if (!current()) return;
+            network.current = state;
+            if (state !== "failed") return;
+            setViewer((previous) =>
+              previous.kind === "connecting"
+                ? { kind: "failed", message: t("mobile.server.remoteDesktop.networkBlocked") }
+                : previous,
+            );
+          },
         );
         if (!current()) {
           await proxy?.stop();
@@ -282,7 +300,14 @@ export function RemoteDesktopScreen() {
                   t("mobile.server.remoteDesktop.displaySwitchFailed", { name: previous.display }),
               }
             : previous.kind === "connecting"
-              ? { kind: "failed", message: t("mobile.server.remoteDesktop.streamNotReady") }
+              ? {
+                  kind: "failed",
+                  message: t(
+                    networkBlocked(network.current)
+                      ? "mobile.server.remoteDesktop.networkBlocked"
+                      : "mobile.server.remoteDesktop.streamNotReady",
+                  ),
+                }
               : previous,
         ),
       switching ? DISPLAY_SWITCH_MS : STREAM_READY_TIMEOUT_MS,
