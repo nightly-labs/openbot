@@ -373,6 +373,8 @@ export const messages = {
   "chat.actions.reply": "回复 {name} 的消息",
   "chat.actions.branch": "在新话题中分支",
   "chat.actions.readAloud": "朗读",
+  "chat.actions.readAloudVoiceMissing": "要朗读回复，请在 设置 > 语音 中设置语音。",
+  "chat.actions.readAloudSetUp": "设置语音",
   "chat.actions.stopReading": "停止朗读",
   "chat.actions.more": "更多操作",
   "chat.menu.reply": "回复",
