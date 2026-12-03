@@ -5,6 +5,7 @@ umask 077
 
 STATE=/etc/openbot-pool
 INSTALL=/opt/OpenBot/hosted
+STAGED_READY=/opt/OpenBot/staged.ready
 WORK=${RUNTIME_DIRECTORY:-/run/openbot-pool}
 INTERVAL=10
 MOVE=$(dirname "$(readlink -f "$0")")/move-from-boat.sh
@@ -41,8 +42,18 @@ restore_version=""
 if [ -f "$MOVE" ] && command -v age >/dev/null; then restore_version=',"restoreVersion":1'; fi
 printf '{"hostId":"%s","token":"%s"%s}' "$host" "$token" "$restore_version" >"$request"
 
+install_staged_release() {
+  local staged
+  staged=$(sed -n '1p' "$STAGED_READY" 2>/dev/null || true)
+  [ -n "$staged" ] && [ "$staged" != "$tried_release" ] && [ -f "$MOVE" ] || return 0
+  tried_release=$staged
+  bash "$MOVE" update || echo "OpenBot $staged is staged and not installed. The machine waits with its OpenBot." >&2
+}
+
+tried_release=""
 echo "Machine $host waits for a server."
 while :; do
+  install_staged_release
   : >"$answer"
   status=$(curl --silent --max-time 30 --proto '=https' --header 'content-type: application/json' \
     --data-binary "@$request" --output "$answer" --write-out '%{http_code}' \
@@ -84,9 +95,30 @@ report_restore() {
   fail "The account service did not get the restore of server $server. Its data is on this machine."
 }
 
+report_restore_failure() {
+  local report=$WORK/report status
+  printf '{"hostId":"%s","token":"%s","restoreVersion":1,"failed":"%s"}' "$host" "$token" "$server" >"$report"
+  for _ in $(seq "$REPORT_TRIES"); do
+    : >"$answer"
+    status=$(curl --silent --max-time 30 --proto '=https' --header 'content-type: application/json' \
+      --data-binary "@$report" --output "$answer" --write-out '%{http_code}' \
+      "$url/v2/hosting/pool/assignment" || true)
+    if [ "$status" = 401 ] || { [ "$status" = 200 ] && grep -q '"state":"released"' "$answer"; }; then
+      fail "The restore of server $server failed. The account service gives it to another machine. This machine leaves the pool: examine it, then prepare it again."
+    fi
+    if [ "$status" = 200 ]; then break; fi
+    sleep "$INTERVAL"
+  done
+  fail "The restore of server $server failed. The account service did not get the report and gives the server to another machine after 3 hours."
+}
+
 if [ -n "$key" ]; then
   echo "Restore server $server from its archive."
-  printf '%s\n%s\n' "$key" "$archive_url" | OPENBOT_POOL_RESTORE=1 bash "$MOVE" restore "$sum"
+  if ! printf '%s\n%s\n' "$key" "$archive_url" | OPENBOT_POOL_RESTORE=1 bash "$MOVE" restore "$sum"; then
+    unset key archive_url
+    rm -f "$STATE/token"
+    report_restore_failure
+  fi
   unset key archive_url
 fi
 OPENBOT_HOSTED_HOST_ID=$server OPENBOT_HOSTED_CLAIM=$claim HOME=$home \

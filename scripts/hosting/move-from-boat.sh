@@ -11,6 +11,7 @@ MANIFEST=$KEYRING_HOME/move-manifest
 IMPORT_STATE=/var/lib/openbot-move-import
 OFFER=/etc/openbot-pool
 OFFER_INSTALL=/usr/local/lib/openbot-pool
+UPDATER=/opt/OpenBot/hosted/openbot-hosted-update
 DATABASE=$USER_HOME/.config/OpenBot/openbot.db
 CHECKED=(
   "$DATABASE"
@@ -944,15 +945,29 @@ discard() {
   echo "Removed the restored data on $(hostname). The apt packages of the import stay. The machine is prepared again: run the import."
 }
 
-install_newest_release() {
-  local updater=/opt/OpenBot/hosted/openbot-hosted-update before
-  [ -x "$updater" ] || fail "This machine has no OpenBot updater. Nothing was restored."
+install_staged_release() {
+  local before
+  [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater."
   before=$(installed_version)
-  "$updater" stage || echo "The newest OpenBot release was not staged. The restore uses OpenBot $before." >&2
-  "$updater" apply || fail "The staged OpenBot release was not installed. Nothing was restored."
+  "$UPDATER" apply || fail "The staged OpenBot release was not installed."
   systemctl disable --quiet openbot.service
-  openbot_is_off || fail "OpenBot is enabled or runs on this machine after its update. Nothing was restored."
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine after its update."
   if [ "$(installed_version)" != "$before" ]; then echo "Installed OpenBot $(installed_version) over $before."; fi
+}
+
+install_newest_release() {
+  [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater. Nothing was restored."
+  "$UPDATER" stage || echo "The newest OpenBot release was not staged. The restore uses OpenBot $(installed_version)." >&2
+  install_staged_release
+}
+
+update() {
+  [ "$#" -eq 0 ] || fail "usage: $0 update"
+  is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a free pool machine."
+  [ ! -e "$USER_HOME/.config/OpenBot" ] && [ ! -e "$KEYRING_HOME/keyrings" ] && [ ! -e "$KEYRING_BACKUP" ] &&
+    [ ! -e "$IMPORT_STATE" ] || fail "This machine has the data of a server. Do not update it here."
+  install_staged_release
 }
 
 restore() {
@@ -989,6 +1004,7 @@ shift || true
 case $command in
   prepare) prepare "$@" ;;
   upgrade) upgrade "$@" ;;
+  update) update "$@" ;;
   offer) offer "$@" ;;
   withdraw) withdraw "$@" ;;
   packages) packages "$@" ;;
@@ -998,5 +1014,5 @@ case $command in
   restore) restore "$@" ;;
   start) start "$@" ;;
   discard) discard "$@" ;;
-  *) fail "usage: $0 prepare|upgrade|offer|withdraw|packages|install-packages|export|import|restore|start|discard (the top of this file has the arguments)" ;;
+  *) fail "usage: $0 prepare|upgrade|update|offer|withdraw|packages|install-packages|export|import|restore|start|discard (the top of this file has the arguments)" ;;
 esac

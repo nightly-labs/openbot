@@ -24,6 +24,7 @@ import {
 import {
   HostedServerService,
   OPERATOR_HOST_DATA_KEPT_MS,
+  POOL_RESTORE_MAX_FAILURES,
   POOL_RESTORE_VERSION,
 } from "../src/server/hosted-server-service";
 import { sqliteD1 } from "./sqlite-d1";
@@ -239,6 +240,12 @@ function world(options: { archiveKeys?: boolean } = {}) {
     Effect.runPromise(service.poolAssignment(hostId, tokens.get(hostId), restoreVersion, restored));
   const pollFailure = (hostId: string, restoreVersion?: number, restored?: string) =>
     failure(service.poolAssignment(hostId, tokens.get(hostId), restoreVersion, restored));
+  const reportFailed = (hostId: string, serverId: string) =>
+    Effect.runPromise(service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, serverId));
+  const reportFailedFailure = (hostId: string, serverId: string) =>
+    failure(service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, serverId));
+  const restoreFailures = (serverId: string) =>
+    database.prepare("SELECT restore_failures FROM hosted_servers WHERE server_id = ?").get(serverId)?.restore_failures;
 
   const archived = (planEndedAt: number) => {
     const serverId = randomUUID();
@@ -329,6 +336,9 @@ function world(options: { archiveKeys?: boolean } = {}) {
     machineToken,
     poll,
     pollFailure,
+    reportFailed,
+    reportFailedFailure,
+    restoreFailures,
     archived,
     subscription,
     row,
@@ -540,6 +550,123 @@ async function restoreWaitsAndOldMachinesStepAside() {
   );
 }
 
+async function failedRestoreGoesToTheNextMachineAtOnce() {
+  const w = world();
+  const { serverId } = w.archived(w.t0 - DAY);
+  const first = await w.machine(4001);
+  const second = await w.machine(4002);
+  await w.subscription(serverId, "active");
+  const assigned = await w.poll(first, POOL_RESTORE_VERSION);
+  const lostAlerts = () => w.alerts.filter((alert) => alert.startsWith("🛠️ **Pool restore lost**"));
+  const waitAlerts = () => w.alerts.filter((alert) => alert.startsWith("🛠️ **Restore waits**"));
+  check(
+    "the failure test starts with the restore on the first ready machine",
+    assigned.state === "assigned" && w.row(serverId)?.operator_host === first,
+    w.row(serverId),
+  );
+
+  const wrongMachine = await w.reportFailedFailure(second, serverId);
+  const badId = await w.reportFailedFailure(first, "not-a-server");
+  check(
+    "a failure report from another machine, or with a bad server ID, is refused and changes nothing",
+    wrongMachine?.status === 401 &&
+      badId?.status === 401 &&
+      w.row(serverId)?.operator_host === first &&
+      w.restoreFailures(serverId) === 0 &&
+      lostAlerts().length === 0,
+    { wrongMachine, badId },
+  );
+
+  const report = await w.reportFailed(first, serverId);
+  const released = w.row(serverId);
+  check(
+    "a failure report releases the server at once, counts the failure, and keeps the archive",
+    report.state === "released" &&
+      JSON.stringify(report) === '{"state":"released"}' &&
+      released?.operator_host === null &&
+      released.observed_state === "awaiting_payment" &&
+      released.claim_token_hash === null &&
+      released.start_requested_at === null &&
+      w.restoreFailures(serverId) === 1 &&
+      w.archiveRow(serverId)?.restored_at === null,
+    { report, row: released },
+  );
+  check(
+    "the machine that failed loses its offer, and the operator gets one alert with the count",
+    w.machineToken(first) === null &&
+      lostAlerts().length === 1 &&
+      lostAlerts()[0] ===
+        `🛠️ **Pool restore lost** · standard server · ${serverId.slice(0, 8)} · machine ${first} · the restore failed (1 of ${POOL_RESTORE_MAX_FAILURES}) · it can have customer data · install it again`,
+    { alerts: w.alerts },
+  );
+  const repeated = await w.reportFailedFailure(first, serverId);
+  check(
+    "a repeated failure report gets 401, which the machine reads as released, and is not counted again",
+    repeated?.status === 401 && w.restoreFailures(serverId) === 1 && lostAlerts().length === 1,
+    repeated,
+  );
+  const releasedStatus = await w.status(serverId);
+  check(
+    "a released restore still shows `starting` with `restoring`",
+    releasedStatus.state === "starting" && releasedStatus.restoring === true,
+    releasedStatus,
+  );
+
+  w.clock.now += 3 * MINUTE;
+  await w.poll(second, POOL_RESTORE_VERSION);
+  await w.tick(w.clock.now);
+  check(
+    "the next tick gives the restore to the next ready machine, with no 3-hour wait and no boat sandbox",
+    w.row(serverId)?.operator_host === second &&
+      w.row(serverId)?.observed_state === "starting" &&
+      w.sandboxes.length === 0,
+    w.row(serverId),
+  );
+
+  await w.poll(second, POOL_RESTORE_VERSION);
+  const secondReport = await w.reportFailed(second, serverId);
+  w.clock.now += 3 * MINUTE;
+  const third = await w.machine(4003);
+  await w.tick(w.clock.now);
+  const stopped = w.row(serverId);
+  check(
+    `after ${POOL_RESTORE_MAX_FAILURES} failures the restore takes no more machines and the operator gets one Restore waits alert`,
+    secondReport.state === "released" &&
+      w.restoreFailures(serverId) === POOL_RESTORE_MAX_FAILURES &&
+      w.machineToken(second) === null &&
+      stopped?.operator_host === null &&
+      stopped.observed_state === "awaiting_payment" &&
+      w.machineToken(third) !== null &&
+      waitAlerts().length === 1 &&
+      waitAlerts()[0] ===
+        `🛠️ **Restore waits** · standard server · eur · ${serverId.slice(0, 8)} · its restore failed ${POOL_RESTORE_MAX_FAILURES} times · examine the archive, then set restore_failures = 0`,
+    { row: stopped, alerts: w.alerts },
+  );
+  w.clock.now += 5 * MINUTE;
+  await w.poll(third, POOL_RESTORE_VERSION);
+  await w.tick(w.clock.now);
+  check(
+    "the next tick sends no second Restore waits alert and takes no machine",
+    waitAlerts().length === 1 && w.row(serverId)?.operator_host === null,
+    { alerts: w.alerts },
+  );
+
+  w.database.prepare("UPDATE hosted_servers SET restore_failures = 0 WHERE server_id = ?").run(serverId);
+  w.clock.now += 5 * MINUTE;
+  await w.poll(third, POOL_RESTORE_VERSION);
+  await w.tick(w.clock.now);
+  await w.poll(third, POOL_RESTORE_VERSION);
+  const restored = await w.poll(third, POOL_RESTORE_VERSION, serverId);
+  check(
+    "after the operator resets the count, the restore takes the next machine, and its report runs the server",
+    restored.state === "restored" &&
+      w.row(serverId)?.operator_host === third &&
+      w.row(serverId)?.observed_state === "running" &&
+      w.restoreFailures(serverId) === 0,
+    w.row(serverId),
+  );
+}
+
 async function restoreWaitEndsWithThePlan() {
   const w = world();
   const planEndedAt = w.t0 - DAY;
@@ -733,6 +860,7 @@ try {
   await workerOpensTheNodeArchive();
   await renewRestoresFromThePool();
   await restoreWaitsAndOldMachinesStepAside();
+  await failedRestoreGoesToTheNextMachineAtOnce();
   await restoreWaitEndsWithThePlan();
   await planMoveRestoresOnTheNewPlan();
   noStripeCalls();

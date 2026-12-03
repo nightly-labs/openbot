@@ -2101,6 +2101,30 @@ stage` and `apply`, and disables OpenBot again. A ready VPS does not update itse
 an archive of a newer OpenBot. On 2026-12-03 a move thus failed on a VPS with 0.81.3 for an archive of
 0.82.0, after the download of 11 GB, and the server stayed offline until an operator released it.
 
+A waiting machine also installs a release that `openbot-hosted-update` staged (`move-from-boat.sh update`,
+at most 6 hours after the release), so the restore and a new server usually start on the newest release.
+
+When the restore fails, `openbot-pool-wait` deletes the offer token of the machine and sends
+`{"failed": <server ID>}` with the token. The Worker then releases the server at once, as after 3 hours
+with no report: it sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`, clears the
+token of the machine, adds 1 to `restore_failures` (migration 0100) and posts a `🛠️ Pool restore lost`
+alert. The next cron gives the restore to the next ready machine. The machine leaves the pool, because it
+can have a part of the data. A Worker from before this change answers the report as a poll; the machine
+then stops as before, and the Worker releases the server after 3 hours.
+
+After `POOL_RESTORE_MAX_FAILURES` (2) failed restores, the Worker gives the server no more machines, so a
+damaged archive does not take all of the pool, and posts one `🛠️ Restore waits` alert. Examine the
+archive and the machines, then set the count back:
+
+```bash
+bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
+  bunx wrangler d1 execute openbot-auth --remote --command \
+  "UPDATE hosted_servers SET restore_failures = 0 WHERE server_id = '<server ID>'"
+```
+
+A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks the Worker side, and
+`bun scripts/hosting/pool-wait-restore-failure-e2e.ts` (Docker) checks the machine side.
+
 When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS, and
 deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
@@ -2327,7 +2351,7 @@ bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
 | `add <machine>...` | Adds bought machines. A machine is a Leaseweb VPS ID, or `contabo:<instance ID>`. It reads the location and the product from Leaseweb or Contabo, and sets the reference `pool` when the machine has none. It refuses a machine with another reference, and a Contabo machine of a region or product that the pool does not use. |
 | `remove <machine>...` | Takes a free machine out of the pool, for example before its contract ends. It refuses a machine that a server has. |
 | `sync` | Stops OpenBot where a plan ended, starts it where the owner renewed, and reinstalls each machine of a deleted server. It reinstalls only a machine of the pool. It also sets the reference of each machine on which a new server started, and `pool` on each free machine with the old `pool-free` or an owner reference. It changes no other reference. |
-| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself, so run `prepare` again after each release. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
+| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself. A machine that got its hosting scripts from 2026-12-03 or later installs each release that its updater stages while it waits; run `prepare` again for older machines and for new hosting scripts. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
 | `move <server ID> <machine \| auto> [--keys=<file>]` | Moves one server from boat to a free machine. See [Move a server from boat](#move-a-server-from-boat). It prepares the machine when necessary. The machine takes no new server from then on. `auto` selects the machine when the move starts, and takes the next one when a new customer gets it first. |
 
 `sync` connects as root over SSH with the key of the operator. Not confirmed: SSH from a server of the
@@ -2374,6 +2398,8 @@ Each message is one line: an emoji and a bold word for the event, then the parts
 | A server starts on boat: no ready machine, the pool query failed, or its pool machine did not start it | `⛵ **Boat start** · <plan> server · <currency> · <server ID prefix> · <reason>` | `move` it when a machine is ready. `leaseweb-pool.ts boat` lists it. |
 | A pool start is lost (no sign-in in 4 minutes) | `🛠️ **Pool start lost** · <plan> server · <server ID prefix> · machine <host ID> · prepare it again` | `prepare --reinstall` the machine. |
 | `sync` puts the data of an ended plan in B2 and frees its machine | ``📦 **Archived** · <plan> server · `<email>` · <server ID prefix> · <size> in B2 · VPS <VPS ID> free · <cancelled or payment failed> · <time>`` | `prepare` the machine. |
+| A restore fails: the machine reports it, the machine has no `restoreVersion`, or no report comes in 3 hours | `🛠️ **Pool restore lost** · <plan> server · <server ID prefix> · machine <host ID> · <reason>` | Examine the machine; it can have customer data. `prepare --reinstall` it. |
+| An archived server waits for a restore machine: no ready machine, or `restore_failures` reached 2 | `🛠️ **Restore waits** · <plan> server · <currency> · <server ID prefix> · <reason>` | Add or `prepare` a machine, or examine the archive and set `restore_failures = 0`. |
 | A machine reports a finished restore | `♻️ **Restored** · <plan> server · <server ID prefix> · machine <host ID> · <time>` | None. |
 | A server plan starts (a new subscription) | ``🆕 **New** server · `<email>` · <plan> · <amount>`` | None. |
 | A license starts (a new subscription) | ``🆕 **New** license · `<email>` · <tier> · <n> users · <amount>`` | None. |
