@@ -1743,6 +1743,45 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "blitzreels",
+    name: "BlitzReels",
+    tagline: "Video clipping and editing",
+    description:
+      "BlitzReels lets agents turn long videos into captioned vertical clips, edit projects on a timeline, correct captions, generate AI images, videos and voiceovers, build carousels, and export MP4s. Sign in to your BlitzReels account through the browser. Clipping, exports and AI generation use credits from your BlitzReels plan, and the tools that spend credits say so before they run.",
+    category: "design",
+    creatorName: "BlitzReels",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-clip", text: "Clip my latest podcast episode into five captioned vertical shorts." },
+      {
+        id: "prompt-projects",
+        text: "Which BlitzReels projects did I edit this week, and which exports are finished?",
+      },
+      {
+        id: "prompt-captions",
+        text: "Fix the spelling of our product name in the captions of my last clip, then export it.",
+      },
+    ],
+    websiteUrl: "https://www.blitzreels.com",
+    privacyPolicyUrl: "https://www.blitzreels.com/privacy",
+    termsUrl: "https://www.blitzreels.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-blitzreels-mcp",
+        name: "BlitzReels",
+        description:
+          "Clips, projects, timeline edits, captions, AI media, carousels and exports, over BlitzReels' MCP server with browser sign-in.",
+        server: {
+          name: "blitzreels",
+          transport: "http",
+          url: "https://www.blitzreels.com/api/mcp",
+          auth: [{ id: "blitzreels-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "composio",
     name: "Composio",
     tagline: "Gmail, Slack, GitHub and 1,000+ more apps",
