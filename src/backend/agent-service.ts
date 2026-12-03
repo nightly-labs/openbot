@@ -153,6 +153,7 @@ import {
   agentNewChatAllowed,
   agentTaskLimit,
   type BusyMessageMode,
+  browserElementNotes,
   browserHttpSignInPrompts,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
@@ -280,6 +281,7 @@ import { MessagePins } from "./agent/message-pins";
 import {
   creationModel,
   developmentDefaultsApply,
+  lightModel,
   type ModelChoice,
   modelUnavailableError,
   type ProviderPreference,
@@ -587,6 +589,7 @@ interface WorkflowModelInput {
   provider: AgentProvider | null;
   model: string | null;
   effort: AgentReasoningEffort | null;
+  light?: boolean;
 }
 
 export class AgentService extends EventEmitter<AgentServiceEvents> {
@@ -1390,6 +1393,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     let browserPageStates = "";
     let browserPermissions = "[]";
     let browserHttpSignIns = "";
+    let browserElementNoteTabs = "[]";
     this.#browser.onChanged((tabs, activeTabId) => {
       this.#attention.cancelTakeoversForMissingTabs(tabs);
       Effect.runFork(this.#browserUploads.retainTabs(tabs).pipe(Effect.forkIn(this.#scope)));
@@ -1415,6 +1419,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (httpSignInKey !== browserHttpSignIns) {
         browserHttpSignIns = httpSignInKey;
         this.#emit({ type: "browser-http-sign-in-changed", tabs: httpSignIns });
+      }
+      const elementNoteTabs = browserElementNotes(tabs);
+      const elementNotesKey = JSON.stringify(elementNoteTabs);
+      if (elementNotesKey !== browserElementNoteTabs) {
+        browserElementNoteTabs = elementNotesKey;
+        this.#emit({ type: "browser-element-notes-changed", tabs: elementNoteTabs });
       }
       const held = tabs.filter((tab) => tab.userControl).map((tab) => tab.id);
       if (held.join("\n") === userControlTabIds) return;
@@ -3269,6 +3279,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (input.model === null
         ? undefined
         : models.find((candidate) => candidate.provider === provider && candidate.id === input.model)) ??
+      (input.light === true && input.model === null ? lightModel(provider, models) : null) ??
       startingModel(provider, models, this.#preference());
     if (!model) return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.provider.noModel")) });
     return { provider, model };
