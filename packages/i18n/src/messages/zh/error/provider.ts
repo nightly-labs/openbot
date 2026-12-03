@@ -390,6 +390,10 @@ export const messages = {
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 账户额度余额不足。部分请求（例如快速模式）即使在 Claude 套餐仍有用量时也会使用用量额度。请在你的 Claude 账户中添加用量额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.codexWorkspaceNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请在你的 ChatGPT 账户中为工作区添加额度，或在智能体的模型菜单中选择其他模型。",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "你的 ChatGPT 工作区的额度已用完。这是 ChatGPT 额度，不是 OpenBot 额度。请让 ChatGPT 工作区的所有者添加额度，或在智能体的模型菜单中选择其他模型。",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code 正在使用一个无效的 Anthropic API 密钥，而不是你的 Claude 套餐。请从 Claude Code 设置或环境变量中移除该密钥，然后重启 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
