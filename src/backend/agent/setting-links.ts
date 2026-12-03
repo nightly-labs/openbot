@@ -438,8 +438,11 @@ export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary
   return rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true).map(settingLinkSummary);
 }
 
-const SERVER_LIST = "On a computer: in the server list on the left, right-click the server";
-const SERVER_SETTINGS = "Server settings (right-click the server in the server list on the left, then Server settings)";
+const SERVER_BUTTON =
+  "the server button at the bottom of the narrow bar on the left, below Settings (Open server menu for <server name>)";
+const SERVER_LIST = `On a computer: ${SERVER_BUTTON}, then point to the server in Servers (in the Server rail layout: right-click the server in the server list on the left)`;
+const SERVER_SETTINGS =
+  "Server settings (the server button at the bottom of the narrow bar on the left > point to the server > Server settings; in the Server rail layout: right-click the server, then Server settings)";
 const PHONE_SERVERS = "On the phone app: in Servers, touch and hold the server";
 
 export type ServerPlace = Omit<SettingLinkEntry, "words">;
@@ -483,8 +486,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
   },
   {
     title: "Publish this server",
-    place:
-      "On the computer that runs the server: in the server list on the left, right-click the server of this computer, then Server settings > Members > Access > Publish this server.",
+    place: `On the computer that runs the server: ${SERVER_SETTINGS} > Members > Access > Publish this server.`,
     about:
       "Only on the computer that runs the server, by its owner. On: the user's phone, the browser extension, the web app at openbot.run/app and the user's other computers can open this server, and invited people can join it. That computer must stay on, awake and with OpenBot open. Another computer cannot turn it on; when a server of the user's own other computer shows as offline or does not connect, the user turns it on there. Off: only this computer uses the server.",
     words:
@@ -553,6 +555,12 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin; a member asks the owner. How often agents of the server look back over their chats in the background to save lasting facts and to find skills. Off stops this background review and its skill suggestions; agents still save a memory when the user asks.",
     words: "memory memories review background remember facts turns interval",
     foundWithoutServerWord: ["review", "background"],
+  },
+  {
+    title: "Switch server",
+    place: `On a computer: ${SERVER_BUTTON}. It shows the picture of the open server. Click it, then click a server in Servers. Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) open the servers in that order. In that menu, Server layout > Server rail shows all servers as a list on the left instead.`,
+    about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
+    words: "switch change select pick list menu rail layout other",
   },
 ];
 

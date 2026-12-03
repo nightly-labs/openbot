@@ -204,7 +204,7 @@ export function createEmailView(
     (current) => {
       if (current.loading || current.composing) return;
       if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.select(current.keys[0] ?? null);
+      model.preview(current.keys[0] ?? null);
     },
   );
 
@@ -229,7 +229,7 @@ export function createEmailView(
     return list[index + 1]?.key ?? list[index - 1]?.key ?? null;
   };
   const leaving = (key: string) => {
-    if (data.selectedKey === key) model.select(neighborOf(key));
+    if (data.selectedKey === key) model.preview(neighborOf(key));
   };
   const move = (key: string, folderPath: string) => {
     leaving(key);

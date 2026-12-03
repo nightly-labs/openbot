@@ -420,6 +420,7 @@ export const messages = {
   "chat.selection.showMore": "แสดงการทำงานเพิ่มเติม",
   "chat.selection.send": "ส่งคำสั่งแก้ไข",
   "chat.row.label": "ข้อความจาก {name}",
+  "chat.row.pinned": "ปักหมุดแล้ว",
   "chat.row.openChat": "เปิดแชทของ {name}",
   "chat.row.reactions": "รีแอคชัน: {emoji}",
   "chat.row.agentReaction": "{name} แสดงรีแอคชันด้วย {emoji}",
