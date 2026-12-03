@@ -477,6 +477,7 @@ export class TurnLifecycle {
   readonly #compactionDeadlines = new Map<string, NodeJS.Timeout>();
   readonly #failoverRetries = new Map<string, Set<string>>();
   readonly #refusedRetries = new Set<string>();
+  readonly #stoppedTaskDeliveries = new Map<string, { agentId: string; threadId: string }>();
   readonly #safetyBlockedTurns = new Map<string, AgentProviderId>();
   readonly #sessionFailures = new Map<string, number>();
   readonly #imageLimitedChats = new Map<string, string | null>();
@@ -563,6 +564,18 @@ export class TurnLifecycle {
     for (const [childId, parent] of this.#codexChildren)
       if (parent.agentId === agentId) this.#codexChildren.delete(childId);
     for (const [threadId, stop] of this.#stopNotes) if (stop.agentId === agentId) this.#stopNotes.delete(threadId);
+    for (const [deliveryId, stop] of this.#stoppedTaskDeliveries)
+      if (stop.agentId === agentId) this.#stoppedTaskDeliveries.delete(deliveryId);
+  }
+
+  takeStoppedTaskThreads(agentId: string, waits: (deliveryId: string) => boolean): string[] {
+    const threads = new Set<string>();
+    for (const [deliveryId, stop] of this.#stoppedTaskDeliveries) {
+      if (stop.agentId !== agentId) continue;
+      this.#stoppedTaskDeliveries.delete(deliveryId);
+      if (waits(deliveryId)) threads.add(stop.threadId);
+    }
+    return [...threads];
   }
 
   markAgentStop(turnId: string): void {
@@ -597,7 +610,10 @@ export class TurnLifecycle {
   }
 
   deliveriesStarting(deliveryIds: readonly string[], start: DeliveryStart): void {
-    for (const id of deliveryIds) keepBounded(this.#deliveryStarts, id, start);
+    for (const id of deliveryIds) {
+      keepBounded(this.#deliveryStarts, id, start);
+      this.#stoppedTaskDeliveries.delete(id);
+    }
   }
 
   takeTurnTiming(turnId: string): TurnTiming | null {
@@ -3592,6 +3608,11 @@ export class TurnLifecycle {
     failureReports?: ReadonlySet<string>,
     finished?: ReadonlyMap<string, UsageLimitContinuation>,
   ) {
+    const taskThread = this.#conversation.publicThreadId(agentId, threadId);
+    const stoppedTask =
+      this.#taskForThread(agentId, threadId) !== null && this.#conversation.channelForThread(taskThread) === null
+        ? taskThread
+        : null;
     if (!resumeAfterUsageLimit)
       for (let index = snapshot.messages.length - 1; index >= 0; index -= 1) {
         const message = snapshot.messages[index];
@@ -3627,6 +3648,7 @@ export class TurnLifecycle {
         .requeueRefused(delivery.id, continuation, finishedWork !== undefined)
         .pipe(toTurnOperationFailed);
       this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
+      if (stoppedTask) keepBounded(this.#stoppedTaskDeliveries, delivery.id, { agentId, threadId: stoppedTask });
     }
     this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: "interrupted" });
     try {
