@@ -2132,6 +2132,15 @@ export const ChatMessageList = memo(function ChatMessageList({
     onScrollBeginDrag,
     onScrollEndDrag,
   } = motion;
+  const followArrival = motion.followArrival;
+  const lastRowId = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const previousId = lastRowId.current;
+    lastRowId.current = rows.at(-1)?.id ?? null;
+    if (!previousId || !watchesArrivals || !historyVisible || followsEnd) return;
+    const previousIndex = rows.findLastIndex((row) => row.id === previousId);
+    if (previousIndex >= 0 && previousIndex < rows.length - 1) followArrival(previousIndex + 1);
+  }, [rows, watchesArrivals, historyVisible, followsEnd, followArrival]);
   const list = useMemo(
     () => (
       <KeyboardAwareLegendList

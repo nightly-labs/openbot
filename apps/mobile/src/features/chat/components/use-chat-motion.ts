@@ -31,6 +31,7 @@ const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
 const LANDING_FALLBACK_MS = 1000;
 const SEND_SETTLE_FALLBACK_MS = 1000;
+const ARRIVAL_MEASURE_FRAMES = 30;
 
 type AnchorReadyInfo = Parameters<NonNullable<AnchoredEndSpaceConfig["onReady"]>>[0];
 
@@ -130,6 +131,7 @@ export function useChatMotion(
   const lastRequiredInputId = useRef(requiredInputId);
   const requiredInputFrame = useRef<number | null>(null);
   const sendScrollFrame = useRef<number | null>(null);
+  const arrivalFrame = useRef<number | null>(null);
   const measurements = useRef({ viewport: 0, content: 0, composer: 0 });
   const [placedWithRows, setPlacedWithRows] = useState<boolean | null>(null);
   const listPlaced = !hasRows || placedWithRows === true;
@@ -223,6 +225,7 @@ export function useChatMotion(
     () => () => {
       if (requiredInputFrame.current !== null) cancelAnimationFrame(requiredInputFrame.current);
       if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
+      if (arrivalFrame.current !== null) cancelAnimationFrame(arrivalFrame.current);
     },
     [],
   );
@@ -431,6 +434,41 @@ export function useChatMotion(
     setPinnedToLatest(true);
     scrollToLatest();
   }, [scrollToLatest]);
+  const followArrival = useCallback(
+    (firstNewIndex: number) => {
+      if (arrivalFrame.current !== null) return;
+      if (!shown.current || pending.current || !followLatest.current || !atLatestNow.current) return;
+      const startDrags = drags.current;
+      let frames = 0;
+      arrivalFrame.current = requestAnimationFrame(function place() {
+        arrivalFrame.current = null;
+        const list = listRef.current;
+        const state = list?.getState();
+        if (!list || !state || pending.current || drags.current !== startDrags) return;
+        const arrivedSizes = state.data
+          .slice(firstNewIndex)
+          .map((_row, offset): number | undefined => state.sizeAtIndex(firstNewIndex + offset));
+        if (arrivedSizes.length === 0) return;
+        if (arrivedSizes.some((size) => size === undefined)) {
+          frames += 1;
+          if (frames < ARRIVAL_MEASURE_FRAMES) arrivalFrame.current = requestAnimationFrame(place);
+          return;
+        }
+        const arrived = arrivedSizes.reduce<number>((total, size) => total + (size ?? 0), 0);
+        const m = measurements.current;
+        const room = m.viewport - header - m.composer - Math.max(0, keyboardHeight.get() - keyboardOffset);
+        const top = header + state.positionAtIndex(firstNewIndex) - state.scroll;
+        const animated = !reducedMotion;
+        if (arrived <= room) {
+          if (top + arrived > header + room + LANDED_DISTANCE) void list.scrollToEnd({ animated });
+          return;
+        }
+        if (top > header + room / 2)
+          void list.scrollToIndex({ index: firstNewIndex, viewOffset: header + FOCUS_GAP, animated });
+      });
+    },
+    [header, keyboardHeight, keyboardOffset, reducedMotion],
+  );
 
   return useMemo(
     () => ({
@@ -468,6 +506,7 @@ export function useChatMotion(
       cancelSend,
       scrollToLatest,
       pinToLatest,
+      followArrival,
       openAt,
       returnToLatest,
       latestGeneration,
@@ -505,6 +544,7 @@ export function useChatMotion(
       cancelSend,
       scrollToLatest,
       pinToLatest,
+      followArrival,
       openAt,
       returnToLatest,
       latestGeneration,
