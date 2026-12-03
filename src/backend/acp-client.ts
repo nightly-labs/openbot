@@ -1021,7 +1021,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thread.activeTurn.showedPlanOrCompaction = true;
     }
     thread.instructionsSent = null;
-    this.#turnContext.resend(thread.id);
+    this.#turnContext.noteCompaction(thread.id);
     this.emit("notification", {
       method: "openbot/context-compaction",
       params: { threadId: thread.id, status: "completed", ...(compactionId ? { compactionId } : {}) },

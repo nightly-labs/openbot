@@ -28,6 +28,7 @@ export class TurnContext {
   readonly #memoryOff = new Set<string>();
   readonly #stopNotes = new Map<string, string>();
   readonly #compacted = new Set<string>();
+  readonly #reminded = new Set<string>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -88,7 +89,8 @@ export class TurnContext {
     if (memory) memory.delivered = command ? null : memory.current;
     if (!command) {
       this.#memoryOff.delete(threadId);
-      this.#compacted.delete(threadId);
+      if (this.#compacted.delete(threadId)) this.#reminded.add(threadId);
+      else this.#reminded.delete(threadId);
     }
     if (teammates) teammates.delivered = command ? undefined : teammates.current;
     if (file) file.delivered = command ? undefined : file.current;
@@ -105,6 +107,7 @@ export class TurnContext {
     if (file) file.delivered = undefined;
     const logins = this.#savedLogins.get(threadId);
     if (logins) logins.delivered = undefined;
+    if (this.#reminded.delete(threadId)) this.#compacted.add(threadId);
   }
 
   noteCompaction(threadId: string): void {
@@ -121,6 +124,7 @@ export class TurnContext {
     this.#memoryOff.delete(threadId);
     this.#stopNotes.delete(threadId);
     this.#compacted.delete(threadId);
+    this.#reminded.delete(threadId);
   }
 }
 
