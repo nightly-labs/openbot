@@ -68,7 +68,7 @@ import {
 } from "./agent/developer-instructions";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import type { ImageFitter } from "./agent/image-reader";
-import { acpPlanSteps, PLAN_UPDATED_METHOD } from "./agent/plan-updates";
+import { acpPlanSteps, acpToolPlanSteps, PLAN_UPDATED_METHOD, type PlanUpdateStep } from "./agent/plan-updates";
 import { elicitationFieldQuestions, elicitationValue } from "./agent/prompts";
 import {
   isMcpSessionClosingDiagnostic,
@@ -3986,6 +3986,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           item: shown,
         },
       });
+      const toolPlan =
+        update.status === "completed" && name === this.#flavor.planTool ? acpToolPlanSteps(update.rawOutput) : null;
+      if (toolPlan) this.#showPlan(thread, turn, toolPlan);
       if (reported === "completed" || reported === "failed") {
         if (!turn.stopped) {
           const call = toolCallKey(thread.id, update.toolCallId);
@@ -4007,13 +4010,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#watchBackground(thread);
       return;
     }
-    if (update.sessionUpdate === "plan") {
-      turn.showedPlanOrCompaction = true;
-      this.emit("notification", {
-        method: PLAN_UPDATED_METHOD,
-        params: { threadId: thread.id, turnId: turn.id, explanation: null, plan: acpPlanSteps(update.entries) },
-      });
-    }
+    if (update.sessionUpdate === "plan") this.#showPlan(thread, turn, acpPlanSteps(update.entries));
+  }
+
+  #showPlan(thread: AcpThread, turn: AcpTurn, plan: PlanUpdateStep[]): void {
+    turn.showedPlanOrCompaction = true;
+    this.emit("notification", {
+      method: PLAN_UPDATED_METHOD,
+      params: { threadId: thread.id, turnId: turn.id, explanation: null, plan },
+    });
   }
 
   #holdReply(turn: AcpTurn): void {
