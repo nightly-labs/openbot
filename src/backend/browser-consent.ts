@@ -40,7 +40,7 @@ const REJECT_LABEL = new RegExp(
 
 const COOKIE_WORD = String.raw`(?:cookie|ciasteczk)\S*`;
 
-const NOTICE_WORD = String.raw`(?:us(?:e|es|ed|ing|a|o|amos)|utili[sz]\S*|stor\S*|accept\S*|consent\S*|allow\S*|preferen\S*|setting\S*|choice\S*|necessary|essential|optional|analytic\S*|marketing|advertis\S*|partner\S*|verwende\S*|nutze\S*|einstellung\S*|akzeptier\S*|zustimm\S*|notwendig\S*|param\S*|n[ée]cessaire\S*|configura\S*|necesari\S*|necessari\S*|necessári\S*|impostazion\S*|accett\S*|używ\S*|akceptuj\S*|ustawie\S*|niezbędn\S*|gebruik\S*|instelling\S*|noodzakelijk\S*|aceit\S*)`;
+const NOTICE_WORD = String.raw`(?:us(?:e|es|ed|ing|a|o|amos)|utili[sz]\S*|stor\S*|accept\S*|consent\S*|allow\S*|preferen\S*|setting\S*|choice\S*|necessary|essential|optional|analytic\S*|marketing|advertis\S*|partner\S*|device\S*|rel(?:y|ies|ying)|setze\S*|emplea\S*|verwende\S*|nutze\S*|einstellung\S*|akzeptier\S*|zustimm\S*|notwendig\S*|param\S*|n[ée]cessaire\S*|configura\S*|necesari\S*|necessari\S*|necessári\S*|impostazion\S*|accett\S*|używ\S*|akceptuj\S*|ustawie\S*|niezbędn\S*|gebruik\S*|instelling\S*|noodzakelijk\S*|aceit\S*)`;
 
 const COOKIE_NOTICE = new RegExp(
   String.raw`(?:^| )(?:${NOTICE_WORD}(?: \S+){0,6} ${COOKIE_WORD}|${COOKIE_WORD}(?: \S+){0,6} ${NOTICE_WORD})(?= |$)`,
@@ -49,6 +49,8 @@ const COOKIE_NOTICE = new RegExp(
 
 const CONSENT_NAME = /cookie|consent|gdpr|cmp/iu;
 
+const NOTICE_NAME = /cookie|consent|gdpr/iu;
+
 const CONSENT_SCRIPT = String.raw`(() => {
   if (globalThis.__openbotConsent) return;
   globalThis.__openbotConsent = true;
@@ -56,6 +58,7 @@ const CONSENT_SCRIPT = String.raw`(() => {
   const rejectLabel = new RegExp(${JSON.stringify(REJECT_LABEL.source)}, "u");
   const cookieNotice = new RegExp(${JSON.stringify(COOKIE_NOTICE.source)}, "u");
   const consentName = new RegExp(${JSON.stringify(CONSENT_NAME.source)}, "iu");
+  const noticeName = new RegExp(${JSON.stringify(NOTICE_NAME.source)}, "iu");
   const candidates = "button, [role=button], input[type=button], input[type=submit], a";
   let done = false;
   let timer = 0;
@@ -111,15 +114,16 @@ const CONSENT_SCRIPT = String.raw`(() => {
     );
   };
   const showsNotice = (node) => {
-    const content = deepText(node, 0);
-    return content.length < 5000 && cookieNotice.test(words(content));
+    const content = words(deepText(node, 0));
+    if (content.length >= 5000) return false;
+    if (noticeName.test(node.id) || noticeName.test(node.getAttribute("class") || "")) return content.includes("cookie");
+    return cookieNotice.test(content);
   };
   const inBanner = (element) => {
     let node = element;
     for (let depth = 0; node && node !== document.body && node !== document.documentElement && depth < 15; depth++) {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        if (node.getBoundingClientRect().height > innerHeight) return false;
-        if (isBox(node) && showsNotice(node)) return true;
+        if (node.getBoundingClientRect().height <= innerHeight + 1 && isBox(node) && showsNotice(node)) return true;
       }
       node = node.parentElement || node.getRootNode().host;
     }
