@@ -135,6 +135,7 @@ const CLEARED_RECORD: Readonly<Record<string, string>> = {
   [CUSTOMER_METADATA.viesRequest]: "",
   [CUSTOMER_METADATA.checkedAt]: "",
   [CUSTOMER_METADATA.pending]: "",
+  [CUSTOMER_METADATA.businessSaved]: "",
 };
 
 function subscriptionChangeText(customerId: string, change: { id: string; from: string }, to: VatTreatment): string {
@@ -313,7 +314,8 @@ export const setCustomerBillingDetails = Effect.fn("BillingTax.setCustomerBillin
   const business = vatId ? (request.business ?? null) : null;
   const sameCountry = tax.country === request.country;
   const businessMark: Readonly<Record<string, string>> =
-    business || !sameCountry ? { [CUSTOMER_METADATA.businessSaved]: business ? "true" : "" } : {};
+    business || !sameCountry || !vatId ? { [CUSTOMER_METADATA.businessSaved]: business ? "true" : "" } : {};
+  const savedMetadata: Readonly<Record<string, string>> = { ...tax.metadata, ...metadata, ...businessMark };
   yield* stripeCall(() =>
     stripe.setCustomerTax(customerId, {
       ...(sameCountry && !business ? {} : { country: request.country }),
@@ -336,13 +338,12 @@ export const setCustomerBillingDetails = Effect.fn("BillingTax.setCustomerBillin
         `VAT check: customer ${customerId} changed its billing details from ${tax.country ?? "no country"} to ${request.country}, so subscription ${subscription.id} changed from ${subscription.from} to ${treatment} VAT from its next invoice. Check the country.`,
     ),
   ];
-  const keptBusiness = sameCountry && tax.metadata[CUSTOMER_METADATA.businessSaved] === "true";
   const details: BillingDetails = {
     country: request.country,
     vatId,
     ...(business
       ? businessFields(business.companyName, business.address)
-      : keptBusiness
+      : savedMetadata[CUSTOMER_METADATA.businessSaved] === "true"
         ? businessFields(tax.name, tax.address)
         : {}),
   };

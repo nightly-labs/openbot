@@ -127,7 +127,8 @@ export class ViesClient {
       attempts += 1;
       const left = deadline - (yield* Clock.currentTimeMillis);
       const delayMs = this.timing.retryDelayMs * attempts;
-      if (attempts < VIES_MAX_ATTEMPTS && left > delayMs + this.timing.minAttemptMs) yield* Effect.sleep(delayMs);
+      if (attempts >= VIES_MAX_ATTEMPTS || left <= delayMs + this.timing.minAttemptMs) break;
+      yield* Effect.sleep(delayMs);
     }
     return yield* new ViesUnavailableError({});
   }).bind(this);

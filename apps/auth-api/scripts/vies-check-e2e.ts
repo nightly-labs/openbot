@@ -372,6 +372,11 @@ try {
   assert(short.elapsedMs < 700, `took ${short.elapsedMs} ms`);
   cases.push(short);
 
+  const nearDeadline = await runCase("VIES down near the deadline: no try without a wait", ["serverError"], null, 250);
+  assert.equal(nearDeadline.outcome, "ViesUnavailableError");
+  assert.equal(nearDeadline.requests.length, 2);
+  cases.push(nearDeadline);
+
   const confirmed = await runDetailsCase("VIES confirms the VAT ID: reverse charge", ["valid"], newCustomer());
   assert.equal(confirmed.status, "saved");
   assert.equal(confirmed.savedVatId, VAT_ID);
@@ -543,6 +548,20 @@ try {
   assert.equal(otherCountry.addressLocked, false);
   checkoutCases.push(otherCountry);
 
+  const removedVatId = await runDetailsCase(
+    "business details: removing the VAT ID clears the company mark",
+    ["valid"],
+    structuredClone(business.customer),
+    { country: "DE" },
+  );
+  assert.equal(removedVatId.status, "saved");
+  assert.equal(removedVatId.savedVatId, null);
+  assert.equal(removedVatId.savedCompany, null);
+  assert.equal(removedVatId.savedAddress, null);
+  assert.equal(removedVatId.customer.metadata.openbot_business_saved, "");
+  assert.deepEqual(removedVatId.customer.taxIds, []);
+  detailsCases.push(removedVatId);
+
   const paidSession = (metadata: Record<string, string>) => ({
     id: "cs_vies_e2e",
     metadata: { openbot_vat_country: "DE", openbot_vat_treatment: "reverse", ...metadata },
@@ -601,9 +620,10 @@ try {
   const pendingInvalid = await runCheckoutCase(
     "checkout: VIES says a pending VAT ID is invalid: Polish VAT on the customer and its subscriptions",
     ["invalidInput"],
-    pendingCustomer(),
+    { ...pendingCustomer(), metadata: { ...pendingCustomer().metadata, openbot_business_saved: "true" } },
   );
   assert.equal(pendingInvalid.treatment, "standard");
+  assert.equal(pendingInvalid.customer.metadata.openbot_business_saved, "");
   assert.equal(pendingInvalid.customer.taxExempt, "none");
   assert.equal(pendingInvalid.customer.metadata.openbot_vat_id, "");
   assert.equal(pendingInvalid.customer.metadata.openbot_vat_pending, "");
