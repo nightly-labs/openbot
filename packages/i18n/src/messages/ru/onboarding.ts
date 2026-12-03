@@ -44,6 +44,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Тариф Cursor или API-ключ",
   "onboarding.provider.clineAccount": "Бесплатные модели с аккаунтом Cline",
   "onboarding.provider.kimiAccount": "Модели Kimi с аккаунтом Kimi Code",
+  "onboarding.provider.mcodeAccount": "Модели MiniMax с аккаунтом MiniMax Code",
   "onboarding.provider.devinAccount": "Много моделей с аккаунтом Devin",
   "onboarding.provider.copilotAccount": "Много моделей с планом Copilot",
   "onboarding.provider.mistralAccount": "Модели Mistral с аккаунтом Mistral",

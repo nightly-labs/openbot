@@ -92,6 +92,7 @@ const PROVIDER_DESCRIPTION_KEYS: Readonly<Record<string, AppTextKey>> = {
   "Cursor plan or API key": "onboarding.provider.cursorPlan",
   "Free models with a Cline account": "onboarding.provider.clineAccount",
   "Kimi models with a Kimi Code account": "onboarding.provider.kimiAccount",
+  "MiniMax models with a MiniMax Code account": "onboarding.provider.mcodeAccount",
   "Many models with a Devin account": "onboarding.provider.devinAccount",
   "Many models with a Copilot plan": "onboarding.provider.copilotAccount",
   "Mistral models with a Mistral account": "onboarding.provider.mistralAccount",

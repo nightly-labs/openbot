@@ -71,6 +71,10 @@ export interface HermesCliInfo extends ResolvedCli {
   source?: "system" | "managed";
 }
 
+export interface McodeCliInfo extends ResolvedCli {
+  source?: "system" | "managed";
+}
+
 export type AgentCliInfo =
   | CodexCliInfo
   | ClaudeCliInfo
@@ -80,7 +84,8 @@ export type AgentCliInfo =
   | CursorCliInfo
   | ClineCliInfo
   | KimiCliInfo
-  | HermesCliInfo;
+  | HermesCliInfo
+  | McodeCliInfo;
 
 export class CodexCliError extends Error {
   constructor(
@@ -556,6 +561,48 @@ export const resolveKimiCli: CliResolver<KimiCliInfo> = Effect.fn("Cli.resolveKi
   Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
 );
 
+export const MINIMUM_MCODE_VERSION = [0, 7, 10] as const;
+
+export const resolveMcodeCli: CliResolver<McodeCliInfo> = Effect.fn("Cli.resolveMcodeCli")(
+  function* (input: CliResolveInput = {}): Effect.fn.Return<McodeCliInfo, ProviderClientOperationError> {
+    const candidates = yield* cliCandidates(
+      "mcode",
+      input.systemCandidates,
+      input.bundledExecutable ?? null,
+      input.launchProcess,
+    );
+    const failures: CodexCliError[] = [];
+    for (const candidate of candidates) {
+      if (!(yield* isExecutable(candidate.executable))) continue;
+      const attempt = yield* Effect.result(
+        Effect.gen(function* () {
+          const { stdout, launch } = yield* readCliVersion(candidate, "mcode", input.launchProcess);
+          const version = parseMcodeVersion(stdout);
+          if (!isMinimumVersion(version, MINIMUM_MCODE_VERSION)) {
+            throw new CodexCliError(sourceText("error.provider.mcodeOutdated", { version }), "outdated");
+          }
+          return { executable: candidate.executable, version, source: candidate.source, ...launch };
+        }).pipe(Effect.catchDefect((cause) => Effect.fail(providerFailure(cause)))),
+      );
+      if (Result.isSuccess(attempt)) return attempt.success;
+      const error = attempt.failure.cause;
+
+      if (isCliTimeout(error)) throw error;
+      failures.push(
+        error instanceof CodexCliError
+          ? error
+          : new CodexCliError(sourceText("error.provider.mcodeNotStarted"), "invalid"),
+      );
+    }
+    throw (
+      failures.find((failure) => failure.code === "outdated") ??
+      failures[0] ??
+      new CodexCliError(sourceText("error.provider.mcodeMissing"), "missing")
+    );
+  },
+  Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
+);
+
 export const kimiLoginArgs = Effect.fn("Cli.kimiLoginArgs")(function* (
   cli: { executable: string; launchPath?: string },
   env: Readonly<Record<string, string>>,
@@ -670,6 +717,12 @@ export function parseClineVersion(output: string): string {
 export function parseKimiVersion(output: string): string {
   const match = output.trim().match(/^(?:kimi,?\s+version\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+.][\w.-]+)?$/i);
   if (!match) throw new CodexCliError(sourceText("error.provider.kimiVersionUnreadable"), "invalid");
+  return `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}`;
+}
+
+export function parseMcodeVersion(output: string): string {
+  const match = output.trim().match(/^(?:mcode\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+.][\w.-]+)?$/i);
+  if (!match) throw new CodexCliError(sourceText("error.provider.mcodeVersionUnreadable"), "invalid");
   return `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}`;
 }
 

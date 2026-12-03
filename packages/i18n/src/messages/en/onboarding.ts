@@ -41,6 +41,7 @@ export const messages = defineMessages("onboarding", {
   "onboarding.provider.cursorPlan": "Cursor plan or API key",
   "onboarding.provider.clineAccount": "Free models with a Cline account",
   "onboarding.provider.kimiAccount": "Kimi models with a Kimi Code account",
+  "onboarding.provider.mcodeAccount": "MiniMax models with a MiniMax Code account",
   "onboarding.provider.devinAccount": "Many models with a Devin account",
   "onboarding.provider.copilotAccount": "Many models with a Copilot plan",
   "onboarding.provider.mistralAccount": "Mistral models with a Mistral account",

@@ -41,6 +41,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Cursor 方案或 API 金鑰",
   "onboarding.provider.clineAccount": "使用 Cline 帳號的免費模型",
   "onboarding.provider.kimiAccount": "使用 Kimi Code 帳號的 Kimi 模型",
+  "onboarding.provider.mcodeAccount": "使用 MiniMax Code 帳號的 MiniMax 模型",
   "onboarding.provider.devinAccount": "使用 Devin 帳號的多種模型",
   "onboarding.provider.copilotAccount": "使用 Copilot 方案的多種模型",
   "onboarding.provider.mistralAccount": "使用 Mistral 帳戶的 Mistral 模型",

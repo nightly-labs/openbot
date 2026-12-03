@@ -199,7 +199,7 @@ function parseCliCodePrompt(flow: CliCodePrompt["flow"], output: string): CliCod
     return /paste (?:the authorization )?code/i.test(text) ? { flow, verificationUrl: parsed.href } : null;
   }
   if (flow === "link") return { flow, verificationUrl: parsed.href };
-  const userCode = codeAfterConfirmLine(text) ?? codeOnEnterLine(text);
+  const userCode = codeAfterConfirmLine(text) ?? codeOnEnterLine(text) ?? codeLabelLine(text);
   if (!userCode) return null;
   const base = new URL(parsed.href);
   base.search = "";
@@ -217,6 +217,11 @@ function codeAfterConfirmLine(text: string): string | null {
   if (confirm < 0) return null;
   const code = lines.slice(confirm + 1, -1).find(Boolean);
   return code && /^[A-Z0-9]{3,12}(?:-[A-Z0-9]{3,12})*$/.test(code) ? code : null;
+}
+
+function codeLabelLine(text: string): string | null {
+  const code = text.match(/^Code:[ \t]*([A-Z0-9]{3,12}(?:-[A-Z0-9]{3,12})*)[ \t]*$/m)?.[1];
+  return code ?? null;
 }
 
 const DeviceCodeEvent = Schema.Struct({

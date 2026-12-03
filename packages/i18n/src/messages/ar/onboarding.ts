@@ -41,6 +41,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "خطة Cursor أو مفتاح API",
   "onboarding.provider.clineAccount": "نماذج مجانية مع حساب Cline",
   "onboarding.provider.kimiAccount": "نماذج Kimi مع حساب Kimi Code",
+  "onboarding.provider.mcodeAccount": "نماذج MiniMax مع حساب MiniMax Code",
   "onboarding.provider.devinAccount": "نماذج كثيرة مع حساب Devin",
   "onboarding.provider.copilotAccount": "نماذج كثيرة مع خطة Copilot",
   "onboarding.provider.mistralAccount": "نماذج Mistral مع حساب Mistral",

@@ -6,7 +6,7 @@
 OpenBot is a local-first desktop workspace for persistent AI teammates. It supports the local
 [Codex App Server](https://learn.chatgpt.com/docs/app-server) and
 [Claude Code](https://code.claude.com/docs/en/overview), plus [Grok CLI](https://docs.x.ai/build/overview),
-OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli), [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
+OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli), [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli), MiniMax Code (`mcode`),
 [Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli), [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP. It gives every agent its own workspace and
 conversation, and provides local queues, file transfers, an embedded browser, and agent-to-agent
 messaging in one desktop app.
@@ -22,7 +22,7 @@ OpenBot is ready for production use. A new release ships almost every day.
 ## What works
 
 - Prompt-driven agent creation and editing on desktop and mobile, with editable instructions, avatar, and section review before saving.
-- Persistent agents backed by independent Codex, Claude, Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, GitHub Copilot, Mistral, or Hermes sessions and local workspaces.
+- Persistent agents backed by independent Codex, Claude, Grok, OpenCode, Gemini, Cursor, Cline, Kimi, MiniMax Code, Devin, GitHub Copilot, Mistral, or Hermes sessions and local workspaces.
 - Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
 - Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
@@ -245,6 +245,13 @@ OpenBot uses it until a download exists. Set `OPENBOT_KIMI_PATH` to select an ex
 When a Full access Kimi agent changes its model, the CLI saves that model as its default in
 `~/.kimi/config.toml`, so a Kimi session that you start in a terminal also uses it. Kimi agents run
 on this computer. Team members see them when their app supports Kimi.
+
+MiniMax Code uses a MiniMax Code account. OpenBot starts the `mcode` command that you installed
+(`@minimax-ai/code` 0.7.10 or newer) with `mcode acp`. It does not download MiniMax Code. Set
+`OPENBOT_MCODE_PATH` to select an executable yourself. Sign in runs `mcode login --region cn` or
+`--region global`. On another computer, Sign in runs the same command with `--no-browser` and shows
+the device code. Sign out runs `mcode logout`. MiniMax Code agents run on this computer. Team members
+see them when their app supports MiniMax Code.
 
 Devin uses a Devin account. OpenBot downloads and pins the Devin CLI (`devin`) when you select
 Download on the Devin row in More providers, and starts it with `devin acp`. Sign in opens Devin's
@@ -665,6 +672,7 @@ list of documents, text, data, and source files.
   process keeps its settings in `~/.cursor/openbot-confined`, so it never changes yours.
 - `~/.cline` (or `$CLINE_DIR`) — login and session history managed exclusively by the Cline CLI.
 - `~/.kimi` (or `$KIMI_SHARE_DIR`) — login and session history managed exclusively by the Kimi Code CLI.
+- `~/.minimax` (or `$MINIMAX_DATA_DIR`) — login and session history managed exclusively by MiniMax Code.
 - `~/.local/share/devin`, `~/.config/devin` and `~/.devin` (or the XDG folders) — login, settings and
   session history managed exclusively by the Devin CLI.
 - `~/.copilot` (or `$COPILOT_HOME`) — settings and session history managed exclusively by the GitHub

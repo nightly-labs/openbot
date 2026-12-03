@@ -45,6 +45,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Cursor planı veya API anahtarı",
   "onboarding.provider.clineAccount": "Cline hesabıyla ücretsiz modeller",
   "onboarding.provider.kimiAccount": "Kimi Code hesabıyla Kimi modelleri",
+  "onboarding.provider.mcodeAccount": "MiniMax Code hesabıyla MiniMax modelleri",
   "onboarding.provider.devinAccount": "Devin hesabıyla birçok model",
   "onboarding.provider.copilotAccount": "Copilot planıyla birçok model",
   "onboarding.provider.mistralAccount": "Mistral hesabıyla Mistral modelleri",

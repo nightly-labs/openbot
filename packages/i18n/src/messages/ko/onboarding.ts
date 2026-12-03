@@ -41,6 +41,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Cursor 요금제 또는 API 키",
   "onboarding.provider.clineAccount": "Cline 계정으로 쓰는 무료 모델",
   "onboarding.provider.kimiAccount": "Kimi Code 계정으로 쓰는 Kimi 모델",
+  "onboarding.provider.mcodeAccount": "MiniMax Code 계정으로 쓰는 MiniMax 모델",
   "onboarding.provider.devinAccount": "Devin 계정으로 쓰는 다양한 모델",
   "onboarding.provider.copilotAccount": "Copilot 요금제로 쓰는 다양한 모델",
   "onboarding.provider.mistralAccount": "Mistral 계정으로 쓰는 Mistral 모델",

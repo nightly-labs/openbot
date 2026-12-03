@@ -43,6 +43,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "Piano Cursor o chiave API",
   "onboarding.provider.clineAccount": "Modelli gratuiti con un account Cline",
   "onboarding.provider.kimiAccount": "Modelli Kimi con un account Kimi Code",
+  "onboarding.provider.mcodeAccount": "Modelli MiniMax con un account MiniMax Code",
   "onboarding.provider.devinAccount": "Molti modelli con un account Devin",
   "onboarding.provider.copilotAccount": "Molti modelli con un piano Copilot",
   "onboarding.provider.mistralAccount": "Modelli Mistral con un account Mistral",

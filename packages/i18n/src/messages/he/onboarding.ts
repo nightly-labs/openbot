@@ -41,6 +41,7 @@ export const messages = {
   "onboarding.provider.cursorPlan": "תוכנית Cursor או מפתח API",
   "onboarding.provider.clineAccount": "מודלים חינמיים עם חשבון Cline",
   "onboarding.provider.kimiAccount": "מודלים של Kimi עם חשבון Kimi Code",
+  "onboarding.provider.mcodeAccount": "מודלים של MiniMax עם חשבון MiniMax Code",
   "onboarding.provider.devinAccount": "מודלים רבים עם חשבון Devin",
   "onboarding.provider.copilotAccount": "מודלים רבים עם תוכנית Copilot",
   "onboarding.provider.mistralAccount": "מודלים של Mistral עם חשבון Mistral",
