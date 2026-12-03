@@ -110,7 +110,8 @@ WHERE next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?`;
 const OUTBOX_DONE_SQL = "DELETE FROM session_truth_outbox WHERE user_id = ? AND created_at <= ?";
 const OUTBOX_RETRY_SQL = `UPDATE session_truth_outbox SET attempts = ?, next_attempt_at = ?
 WHERE user_id = ? AND created_at <= ?`;
-const COUNTER_SQL = `INSERT INTO session_truth_counters(day, kind, count) VALUES (?, ?, ?)
+const COUNTER_SQL = `INSERT INTO session_truth_counters(day, kind, count)
+SELECT ?, key, value FROM json_each(?) WHERE true
 ON CONFLICT(day, kind) DO UPDATE SET count = session_truth_counters.count + excluded.count`;
 const AUTH_BY_TOKEN_SQL = "SELECT id, user_id FROM auth_sessions WHERE token_hash = ?";
 const AUTH_BY_ID_SQL = "SELECT id, user_id FROM auth_sessions WHERE id = ?";
@@ -328,7 +329,10 @@ function addCounts(database: D1Database, now: number, counts: ReadonlyMap<string
   if (counts.size === 0) return Effect.void;
   const day = counterDay(now);
   return truthCall(() =>
-    database.batch([...counts].map(([kind, count]) => database.prepare(COUNTER_SQL).bind(day, kind, count))),
+    database
+      .prepare(COUNTER_SQL)
+      .bind(day, JSON.stringify(Object.fromEntries(counts)))
+      .run(),
   ).pipe(Effect.asVoid, Effect.ignore);
 }
 
