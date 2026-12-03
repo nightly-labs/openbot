@@ -269,6 +269,8 @@ function compactedImageData(item: unknown, compact: CompactScreenshot): string |
   return compact(Buffer.from(data, "base64"))?.toString("base64") ?? null;
 }
 
+export type ToolCallListener = () => Effect.Effect<void> | null;
+
 export interface ActionTapAddresses {
   upstream: string;
   tap: string;
@@ -435,7 +437,7 @@ export class CuaDriverActionTap {
   #now: () => number;
   #logger: Logger;
   #onAccessibilityRefused: (() => void) | null = null;
-  #onToolCall: (() => void) | null = null;
+  #onToolCall: ToolCallListener | null = null;
   readonly #compact: CompactScreenshot | null;
   readonly #foregroundInput: boolean;
   #deliveryModeTools: ReadonlySet<string> = new Set();
@@ -456,7 +458,7 @@ export class CuaDriverActionTap {
     this.#onAccessibilityRefused = listener;
   }
 
-  onToolCall(listener: () => void): void {
+  onToolCall(listener: ToolCallListener): void {
     this.#onToolCall = listener;
   }
 
@@ -554,6 +556,29 @@ export class CuaDriverActionTap {
     daemon.pipe(answers).pipe(client);
     let pending = "";
     let skipping = false;
+    let held: Array<() => void> | null = null;
+    const forward = (write: () => void) => {
+      if (held) held.push(write);
+      else write();
+    };
+    const hold = (wait: Effect.Effect<void>) => {
+      held = [];
+      const release = () => {
+        const writes = held ?? [];
+        held = null;
+        if (daemon.destroyed) return;
+        for (const write of writes) write();
+      };
+      void Effect.runPromise(wait).then(release, release);
+    };
+    const send = (line: string, request: ObservedRequest) => {
+      daemon.write(`${this.#forwarded(line)}\n`);
+      const { tool, list, action, pointer } = request;
+      answers.expect(list ? "list" : tool === null ? null : { tool, at: this.#now() });
+      if (action) this.#action = action;
+      if (pointer) this.#pointer = pointer === "unplaced" ? null : pointer;
+    };
+    const read = (line: string) => readRequest(line, this.#now(), (windowId) => this.#screenshotWidth(windowId));
     const decoder = new StringDecoder("utf8");
     client.on("data", (chunk: Buffer) => {
       pending += decoder.write(chunk);
@@ -561,22 +586,24 @@ export class CuaDriverActionTap {
       while (newline >= 0) {
         const line = pending.slice(0, newline);
         pending = pending.slice(newline + 1);
-        daemon.write(`${skipping ? line : this.#forwarded(line)}\n`);
         if (skipping) {
-          answers.expect(null);
+          forward(() => {
+            daemon.write(`${line}\n`);
+            answers.expect(null);
+          });
         } else {
-          const at = this.#now();
-          const { tool, list, action, pointer } = readRequest(line, at, (windowId) => this.#screenshotWidth(windowId));
-          answers.expect(list ? "list" : tool === null ? null : { tool, at });
-          if (tool !== null) this.#onToolCall?.();
-          if (action) this.#action = action;
-          if (pointer) this.#pointer = pointer === "unplaced" ? null : pointer;
+          const request = read(line);
+          const wait = request.tool === null ? null : (this.#onToolCall?.() ?? null);
+          if (wait && !held) hold(wait);
+          if (held) held.push(() => send(line, read(line)));
+          else send(line, request);
         }
         skipping = false;
         newline = pending.indexOf("\n");
       }
       if (pending.length > MAX_REQUEST_LINE_BYTES) {
-        daemon.write(pending);
+        const partial = pending;
+        forward(() => daemon.write(partial));
         pending = "";
         skipping = true;
       }
