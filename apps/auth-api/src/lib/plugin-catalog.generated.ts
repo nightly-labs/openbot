@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "6e99d6a1084720b643b58f0107321f956d151b22245757ea61bcdc01acea5e8b",
+  catalogSha256: "b2c4e6c5243daaec64a8bd1d7265d0bd9bcf3239512e0e5dbecffb2a492f000d",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -283,6 +283,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765",
+    },
+    {
+      slug: "blitzreels",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "8614bb5ca5b54aad01ab6034e5b0290af38bce2cf6e39458b6e040a597c5ade8",
     },
     {
       slug: "composio",
@@ -3364,6 +3370,47 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://trypost.it",
     privacyPolicyUrl: "https://trypost.it/en/privacy",
     termsUrl: "https://trypost.it/en/terms",
+    skills: [],
+  },
+  blitzreels: {
+    slug: "blitzreels",
+    name: "BlitzReels",
+    tagline: "Video clipping and editing",
+    description:
+      "BlitzReels lets agents turn long videos into captioned vertical clips, edit projects on a timeline, correct captions, generate AI images, videos and voiceovers, build carousels, and export MP4s. Sign in to your BlitzReels account through the browser. Clipping, exports and AI generation use credits from your BlitzReels plan, and the tools that spend credits say so before they run.",
+    category: "design",
+    creatorName: "BlitzReels",
+    iconUrl: "https://www.blitzreels.com/logos/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-clip", text: "Clip my latest podcast episode into five captioned vertical shorts." },
+      {
+        id: "prompt-projects",
+        text: "Which BlitzReels projects did I edit this week, and which exports are finished?",
+      },
+      {
+        id: "prompt-captions",
+        text: "Fix the spelling of our product name in the captions of my last clip, then export it.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-blitzreels-mcp",
+        name: "BlitzReels",
+        description:
+          "Clips, projects, timeline edits, captions, AI media, carousels and exports, over BlitzReels' MCP server with browser sign-in.",
+        iconUrl: "https://www.blitzreels.com/logos/icon.png",
+        server: {
+          name: "blitzreels",
+          transport: "http",
+          url: "https://www.blitzreels.com/api/mcp",
+          auth: [{ id: "blitzreels-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.blitzreels.com",
+    privacyPolicyUrl: "https://www.blitzreels.com/privacy",
+    termsUrl: "https://www.blitzreels.com/terms",
     skills: [],
   },
   composio: {
