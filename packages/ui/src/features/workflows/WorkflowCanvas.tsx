@@ -487,6 +487,12 @@ const DRAG_FIELD = "textarea, input.wfn-input, input.wfn-step-name, .wfn-name-fi
 
 const ITEM_FIELD = ".wfn-note-input, .wfn-shape-input, .wfn-text-input, .wfn-step-name";
 
+const READ_ONLY = '[readonly], [aria-readonly="true"]';
+
+const HELD_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
+
+type TypingField = { field: HTMLElement; place: () => void };
+
 function caretAt(field: HTMLElement, x: number, y: number): () => void {
   const position = document.caretPositionFromPoint?.(x, y);
   if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
@@ -2879,7 +2885,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           start: WfnPoint;
           origin: WfnPoint;
           moved: boolean;
-          focus?: { field: HTMLElement; place: () => void };
+          focus?: TypingField & { now: boolean };
           group: readonly { id: string; origin: WfnPoint }[];
           box: Box;
           others: readonly Box[];
@@ -2908,6 +2914,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       | { kind: "place"; start: WfnPoint; moved: boolean }
       | undefined;
     let space = false;
+    let typeInto: (TypingField & { id: string }) | undefined;
     const onResize = new ResizeObserver(() => {
       setViewSize(view());
       if (!cameraMoved) fitView(false);
@@ -3159,9 +3166,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       }
       if (current.kind === "node" && !current.moved) {
         if (current.focus && event.type !== "pointercancel") {
-          const { field, place } = current.focus;
-          field.focus({ preventScroll: true });
-          place();
+          const { field, place, now } = current.focus;
+          if (now) {
+            field.focus({ preventScroll: true });
+            place();
+          } else if (!field.matches(READ_ONLY)) typeInto = { id: current.id, field, place };
         }
         if (current.group.length > 1 && !current.whole) canvas.select([current.id]);
       }
@@ -3175,6 +3184,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (open instanceof HTMLElement && area.contains(open) && isEditable(open)) open.blur();
     };
     const onDown = (event: PointerEvent) => {
+      typeInto = undefined;
       if (event.target instanceof Element && event.target.closest(":popover-open")) return;
       if ((event.button !== 0 && event.button !== 1) || !(event.target instanceof Element)) return;
       stopGlide();
@@ -3333,7 +3343,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           group: moving,
           box,
           others: shownBoxes(live().flatMap((node) => (members.includes(node.id) ? [] : [node.id]))),
-          ...(field && edits ? { focus: { field, place: caretAt(field, event.clientX, event.clientY) } } : {}),
+          ...(field ? { focus: { field, place: caretAt(field, event.clientX, event.clientY), now: edits } } : {}),
         };
       } else if (!target.closest("[data-node-id]")) {
         event.preventDefault();
@@ -3496,6 +3506,24 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const inMenu = Boolean(active?.closest("[data-wfn-portal]"));
       const node = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-node-id]") : null;
       const arrow = ARROWS[event.key];
+      const into = typeInto;
+      if (!HELD_KEYS.has(event.key)) typeInto = undefined;
+      if (
+        into?.field.isConnected &&
+        event.key.length === 1 &&
+        event.key !== " " &&
+        !mod &&
+        !event.altKey &&
+        !editing &&
+        !inMenu &&
+        !editsBlocked() &&
+        ids.length === 1 &&
+        ids[0] === into.id
+      ) {
+        into.field.focus({ preventScroll: true });
+        into.place();
+        return;
+      }
       const action = (() => {
         if (editsBlocked()) {
           if (inMenu) return undefined;
