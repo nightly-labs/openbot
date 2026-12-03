@@ -393,7 +393,7 @@ function EdgeTab({
                 />
               ) : null}
               {muted ? (
-                <MicOff color={warning} size={15} strokeWidth={2} />
+                <MicOff color={warning} size={15} />
               ) : (
                 <LevelBars level={live.level} breathing={busy} reduced={reduced} color={ink} />
               )}
@@ -476,9 +476,9 @@ function EdgeTab({
                   })}
                 >
                   {side === 1 ? (
-                    <ChevronRight color={String(mutedInk)} size={20} strokeWidth={2} />
+                    <ChevronRight color={String(mutedInk)} size={20} />
                   ) : (
-                    <ChevronLeft color={String(mutedInk)} size={20} strokeWidth={2} />
+                    <ChevronLeft color={String(mutedInk)} size={20} />
                   )}
                 </Pressable>
               </View>
@@ -490,14 +490,10 @@ function EdgeTab({
                   selected={muted}
                   onPress={live.toggleMute}
                 >
-                  {muted ? (
-                    <MicOff color={String(background)} size={18} strokeWidth={1.9} />
-                  ) : (
-                    <Mic color={ink} size={18} strokeWidth={1.9} />
-                  )}
+                  {muted ? <MicOff color={String(background)} size={18} /> : <Mic color={ink} size={18} />}
                 </ActionButton>
                 <ActionButton label={t("mobile.chat.liveVoice.open")} ink={ink} fill={null} onPress={openVoiceCallChat}>
-                  <MessageCircle color={ink} size={18} strokeWidth={1.9} />
+                  <MessageCircle color={ink} size={18} />
                   <Typography.Paragraph type="body-sm" style={{ color: ink, fontWeight: "600" }}>
                     {t("common.open")}
                   </Typography.Paragraph>
@@ -508,7 +504,7 @@ function EdgeTab({
                   fill={accent?.fill ?? null}
                   onPress={live.end}
                 >
-                  <X color={accent?.glyph ?? ink} size={18} strokeWidth={2} />
+                  <X color={accent?.glyph ?? ink} size={18} />
                 </ActionButton>
               </View>
             </View>

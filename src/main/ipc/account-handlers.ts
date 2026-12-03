@@ -35,6 +35,8 @@ export function accountIpcHandlers({
     if (!local) throw new Error(sourceText("error.auth.companySignInNoServer"));
     return local;
   };
+  const mobileConnectHostId = (serverId: string): string | null =>
+    serverId === LOCAL_SERVER_ID ? (host.getMobileConnectHost()?.hostId ?? null) : serverId;
   return {
     auth: {
       getState: handler(() => centralAuth.getState()),
@@ -59,8 +61,8 @@ export function accountIpcHandlers({
       revokeMobileConnectLink: handler(() =>
         runCauseEffect(centralAuth.revokeMobileConnectLink(host.getMobileConnectHost())),
       ),
-      listMobileConnectedDevices: handler(() =>
-        runCauseEffect(centralAuth.listMobileConnectedDevices(host.getMobileConnectHost())),
+      listMobileConnectedDevices: payloadHandler(stringPayload("serverId"), (serverId) =>
+        runCauseEffect(centralAuth.listMobileConnectedDevices(mobileConnectHostId(serverId))),
       ),
       listAccountSessions: handler(() => runCauseEffect(centralAuth.listAccountSessions())),
       revokeAccountSession: payloadHandler(stringPayload("sessionId", INPUT_LIMITS.identifier), (sessionId) =>
