@@ -244,7 +244,7 @@ interface HistoryMessage {
   author: string;
   sentAt: string;
   text: string;
-  files?: { name: string; path?: string }[];
+  files?: { name: string; path?: string; note?: string }[];
 }
 
 export function boundedHistory(messages: readonly ContextEntry[]): HistoryMessage[] {
@@ -255,7 +255,10 @@ export function boundedHistory(messages: readonly ContextEntry[]): HistoryMessag
       message.text.length > HISTORY_MESSAGE_CHARACTERS
         ? `${message.text.slice(0, HISTORY_MESSAGE_CHARACTERS)}…`
         : message.text;
-    const files = (message.files ?? []).map((file) => ({ name: file.name, ...(file.path ? { path: file.path } : {}) }));
+    const files = (message.files ?? []).map((file) => ({
+      name: file.name,
+      ...(file.path ? { path: file.path } : file.note ? { note: file.note } : {}),
+    }));
     characters += message.id.length + text.length + message.authorName.length + JSON.stringify(files).length;
     if (characters > HISTORY_CHARACTERS) break;
     kept.unshift({

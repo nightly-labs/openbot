@@ -498,8 +498,20 @@ function received(agents: AgentService, chat: string, id: string): boolean {
 }
 
 interface HistoryRead {
-  messages: { author: string; sentAt: string; text: string; files?: { name: string; path?: string }[] }[];
+  messages: {
+    author: string;
+    sentAt: string;
+    text: string;
+    files?: { name: string; path?: string; note?: string }[];
+  }[];
   note: string;
+}
+
+const DOWNLOAD_FAILED_NOTE = "not saved: the download failed; the sender can send it again";
+
+function savedFileNote(agents: AgentService, chat: string, messageId: string): string | undefined {
+  return agents.messaging.history.recent(connectionId(agents), chat, null, 200).find((entry) => entry.id === messageId)
+    ?.files?.[0]?.note;
 }
 
 async function readHistory(
@@ -1494,6 +1506,10 @@ try {
           agents.messaging.history.recent(id, GROUP, null, 200).find((entry) => entry.id === messageId)?.text;
         phone.current().receive([fileMessage("IN-KEEP-1", "first.txt"), fileMessage("IN-KEEP-2", "second.txt")]);
         await until(() => savedText("IN-KEEP-2"), "the two saved file messages");
+        await until(
+          () => savedFileNote(agents, GROUP, "IN-KEEP-1") && savedFileNote(agents, GROUP, "IN-KEEP-2"),
+          "the notes of the two failed downloads",
+        );
         const folder = runtime.filesPath(id);
         mkdirSync(folder, { recursive: true });
         const first = join(folder, "copy-first.txt");
@@ -1546,7 +1562,7 @@ try {
     );
 
     await step(
-      "saved history: a group message without a mention is saved with its file, and query and before find it",
+      "saved history: a group message without a mention is saved with its file, a file that was not saved has the reason, and query and before find it",
       async () => {
         const id = connectionId(agents);
         const fileMessage: WAMessage = {
@@ -1557,11 +1573,21 @@ try {
           messageTimestamp: Math.floor(Date.now() / 1_000),
           pushName: "Ewa",
         };
-        phone.current().receive([fileMessage]);
-        await until(
-          () => agents.messaging.history.recent(id, GROUP, null, 50).some((entry) => entry.id === "IN-FILE"),
-          "the saved file message",
-        );
+        const largeMessage: WAMessage = {
+          key: { remoteJid: GROUP, fromMe: false, id: "IN-LARGE", participant: `${FRIEND}@s.whatsapp.net` },
+          message: {
+            documentMessage: { fileName: "IMG_0001.MOV", mimetype: "video/quicktime", fileLength: 600 * 1024 ** 2 },
+          },
+          messageTimestamp: Math.floor(Date.now() / 1_000),
+          pushName: "Ewa",
+        };
+        phone.current().receive([fileMessage, largeMessage]);
+        await until(() => savedFileNote(agents, GROUP, "IN-FILE"), "the note of the failed download");
+        assert.equal(received(agents, GROUP, "IN-LARGE"), false, "A group message without a mention started work.");
+        const large = await readHistory(agents, { place: GROUP, query: "IMG_0001" });
+        assert.deepEqual(large.messages[0]?.files, [
+          { name: "IMG_0001.MOV", note: "not saved: larger than the 100 MB limit" },
+        ]);
         assert.equal(received(agents, GROUP, "IN-FILE"), false, "A group message without a mention started work.");
         const all = await readHistory(agents, { place: GROUP });
         const texts = all.messages.map((entry) => entry.text);
@@ -1574,7 +1600,7 @@ try {
         );
         const byAuthor = await readHistory(agents, { place: GROUP, query: "ewa plan" });
         assert.equal(byAuthor.messages.length, 1, "The query did not match the author and the text.");
-        assert.deepEqual(byAuthor.messages[0]?.files, [{ name: "plan.pdf" }]);
+        assert.deepEqual(byAuthor.messages[0]?.files, [{ name: "plan.pdf", note: DOWNLOAD_FAILED_NOTE }]);
         const early = await readHistory(agents, { place: GROUP, before: "2000-01-01T00:00:00Z" });
         assert.equal(early.messages.length, 0, "before did not limit the read.");
         const late = await readHistory(agents, { place: GROUP, before: "2999-01-01T00:00:00+02:00" });
