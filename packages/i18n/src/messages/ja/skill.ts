@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} の詳細",
   "skill.assignedDescription": "{name} に割り当てられたスキル",
   "skill.addFromMarketplace": "マーケットプレイスから追加",
+  "skill.showLocal": "ローカルスキルを表示",
   "skill.limitReached":
     "このエージェントはスキルの上限（{limit} 個）に達しました。別のスキルを追加する前に、スキルを 1 つ削除してください。",
   "skill.managedOnHost": "このエージェントのスキルはホストで管理されています。",

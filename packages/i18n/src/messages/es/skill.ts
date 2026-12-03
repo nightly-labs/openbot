@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "Detalles de {name}",
   "skill.assignedDescription": "Habilidades asignadas a {name}",
   "skill.addFromMarketplace": "Añadir desde el marketplace",
+  "skill.showLocal": "Ver habilidades locales",
   "skill.limitReached":
     "Este agente ha alcanzado el límite de {limit} habilidades. Elimina una habilidad antes de añadir otra.",
   "skill.managedOnHost": "Las habilidades de este agente se gestionan en el host.",

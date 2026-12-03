@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} 详情",
   "skill.assignedDescription": "{name} 已分配的技能",
   "skill.addFromMarketplace": "从市场添加",
+  "skill.showLocal": "显示本地技能",
   "skill.limitReached": "该助手已达 {limit} 个技能的上限，请先移除一个再添加。",
   "skill.managedOnHost": "该助手的技能在主机上管理。",
   "skill.loading": "正在加载技能…",

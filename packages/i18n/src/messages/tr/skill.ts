@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} ayrıntıları",
   "skill.assignedDescription": "{name} için atanan beceriler",
   "skill.addFromMarketplace": "Pazaryerinden ekle",
+  "skill.showLocal": "Yerel becerileri göster",
   "skill.limitReached": "Bu ajan {limit} beceri sınırına ulaştı. Yenisini eklemeden önce bir beceriyi kaldırın.",
   "skill.managedOnHost": "Bu ajanın becerileri ana makinede yönetilir.",
   "skill.loading": "Beceriler yükleniyor…",
