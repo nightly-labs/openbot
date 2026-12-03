@@ -88,9 +88,9 @@ export type ReportContext = Pick<Report, "surface" | "app_version" | "platform" 
 
 export const ANALYTICS_GENERATIONS = {
   desktop_host: 23,
-  desktop: 14,
-  web: 2,
-  mobile: 5,
+  desktop: 15,
+  web: 3,
+  mobile: 6,
 } as const satisfies Record<Report["surface"], number>;
 
 const FAILURE_CODES = new Set([
