@@ -826,11 +826,13 @@ There are three parts:
   text gives the reason and the next step. A click on it is not stopped, so X posts a normal reply. A
   short state (`not-asked`, `panel-connecting`) has no hint and changes nothing.
   Chrome does not put a new content script into the tabs that are open when the extension installs or
-  updates, and the old copy there can no longer reach the extension. So `onInstalled` sends a ping to
-  each open X tab and loads the script and its CSS (`chrome.scripting`) into each tab where no current
-  copy answers. A copy stops itself (observer, listeners, its buttons) when `chrome.runtime.id` is
-  gone. The attribute names changed from `data-openbot-x` to `data-openbot-x-reply`, so a copy from an
-  earlier release that still runs in a tab cannot un-arm the new copy's button or stop its click.
+  updates, and the old copy there can no longer reach the extension. So `onInstalled` loads the script
+  and its CSS (`chrome.scripting`) into each open X tab. A new copy first sends a cancelable page event
+  (`openbot-x-reply-copy`); a live copy cancels it, and then the new copy does not start, so a tab never
+  runs two live copies. A copy stops itself (observer, listeners, the buttons that it marked with its
+  own `data-openbot-x-reply-owner` id) when `chrome.runtime.id` is gone. The attribute names changed
+  from `data-openbot-x` to `data-openbot-x-reply`, so a copy from an earlier release that still runs
+  in a tab cannot un-arm the new copy's button or stop its click.
   Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
   2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app
   shows no `<time datetime>`, so the time comes from the status ID in the post link (an X ID holds its

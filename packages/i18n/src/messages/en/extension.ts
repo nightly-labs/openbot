@@ -84,7 +84,7 @@ export const messages = defineMessages("extension", {
   "extension.x.blocked.noAgent":
     "Your X agent will not get this reply. The server that the extension uses has no X agent. Click the OpenBot icon and select the server with the X agent, or add the X agent from the Marketplace.",
   "extension.x.blocked.offline":
-    "Your X agent will not get this reply, because the extension cannot connect to your server. Click the OpenBot icon to see the server.",
+    "Your X agent will not get this reply, because the extension cannot use your server now. Click the OpenBot icon to see why.",
   "extension.x.message.empty": "Read this post from X.",
   "extension.x.message.answering": "The post that I answer on X:",
   "extension.x.message.before": "Earlier in the conversation:",

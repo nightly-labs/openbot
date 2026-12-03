@@ -119,7 +119,6 @@ declare namespace chrome {
     }): Promise<Tab[]>;
     function update(tabId: number, properties: { url?: string; active?: boolean }): Promise<Tab | undefined>;
     function remove(tabId: number): Promise<void>;
-    function sendMessage(tabId: number, message: { kind: string }): Promise<unknown>;
     function goBack(tabId: number): Promise<void>;
     function goForward(tabId: number): Promise<void>;
     function reload(tabId: number): Promise<void>;

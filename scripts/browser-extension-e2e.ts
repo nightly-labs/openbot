@@ -783,7 +783,7 @@ try {
     );
     const blocked = xPage.locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="blocked"]');
     await blocked.waitFor({ timeout: 60_000 });
-    notReadyWithoutAgent = ready !== true && Boolean(await blocked.getAttribute("title"));
+    notReadyWithoutAgent = ready !== true && ((await blocked.getAttribute("title")) ?? "").includes("has no X agent");
     await shot(xPage, "6-x-without-agent");
     assert.ok(notReadyWithoutAgent, "The reply button did not say that the server has no X agent.");
     const seeded = spawnSync("bun", ["run", "marketplace:seed:local"], {

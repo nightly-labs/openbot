@@ -6,10 +6,12 @@ import {
   type XPost,
   type XReplyPayload,
 } from "@openbot/contracts/browser-extension-x";
-import { decodeXRules, decodeXStatus, isXPing, X_MESSAGE, type XRequest, type XStatus } from "./x-messages";
+import { decodeXRules, decodeXStatus, X_MESSAGE, type XRequest, type XStatus } from "./x-messages";
 
 const STATE = "data-openbot-x-reply";
 const PASS = "data-openbot-x-reply-pass";
+const OWNER = "data-openbot-x-reply-owner";
+const PRESENCE_EVENT = "openbot-x-reply-copy";
 const READY_MS = 30_000;
 const NOT_READY_MS = 5_000;
 const BUTTON_DEPTH = 40;
@@ -25,6 +27,8 @@ const composers = new WeakMap<HTMLElement, Element>();
 const owned = new Set<HTMLElement>();
 const listening = new AbortController();
 const observer = new MutationObserver(schedule);
+const copyId = Math.random().toString(36).slice(2);
+const mine = (button: HTMLElement) => owned.has(button) && button.getAttribute(OWNER) === copyId;
 
 function selectors(part: XPagePart): string[] {
   return [...new Set([...(remote?.selectors[part] ?? []), ...X_PAGE_RULES_DEFAULT.selectors[part]])];
@@ -132,12 +136,14 @@ function stop() {
   listening.abort();
   observer.disconnect();
   window.clearTimeout(retry);
-  for (const button of owned) reset(button);
+  for (const button of owned) if (mine(button)) reset(button);
+  owned.clear();
   note("The extension was updated or turned off; this copy of the script stops.");
 }
 
 function show(button: HTMLElement, state: "armed" | "blocked", title: string) {
   owned.add(button);
+  if (button.getAttribute(OWNER) !== copyId) button.setAttribute(OWNER, copyId);
   if (button.getAttribute(STATE) !== state) button.setAttribute(STATE, state);
   if (button.title !== title) button.title = title;
 }
@@ -187,6 +193,7 @@ function leave(button: HTMLElement) {
 function reset(button: HTMLElement) {
   owned.delete(button);
   button.removeAttribute(STATE);
+  button.removeAttribute(OWNER);
   button.removeAttribute("title");
 }
 
@@ -269,57 +276,55 @@ function post(button: HTMLElement) {
 function armedButtonFrom(target: EventTarget | null): HTMLElement | null {
   const button = target instanceof Element ? target.closest(`[${STATE}]`) : null;
   return button instanceof HTMLElement &&
-    owned.has(button) &&
+    mine(button) &&
     button.getAttribute(STATE) !== "blocked" &&
     !button.hasAttribute(PASS)
     ? button
     : null;
 }
 
-document.addEventListener(
-  "click",
-  (event) => {
-    if (extensionGone()) return stop();
-    const button = armedButtonFrom(event.target);
-    if (!button) return;
+function onClick(event: MouseEvent) {
+  if (extensionGone()) return stop();
+  const button = armedButtonFrom(event.target);
+  if (!button) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (button.getAttribute(STATE) === "armed") sendFrom(button);
+}
+
+function onKeyDown(event: KeyboardEvent) {
+  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || !(event.target instanceof Element)) return;
+  if (extensionGone()) return stop();
+  for (const button of owned) {
+    if (button.getAttribute(STATE) === "blocked" || !composers.get(button)?.contains(event.target)) continue;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (button.getAttribute(STATE) === "armed") sendFrom(button);
-  },
-  { capture: true, signal: listening.signal },
-);
-document.addEventListener(
-  "keydown",
-  (event) => {
-    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || !(event.target instanceof Element)) return;
-    if (extensionGone()) return stop();
-    for (const button of owned) {
-      if (button.getAttribute(STATE) === "blocked" || !composers.get(button)?.contains(event.target)) continue;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (button.getAttribute(STATE) === "armed") sendFrom(button);
-      return;
-    }
-  },
-  { capture: true, signal: listening.signal },
-);
-
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!isXPing(message) || extensionGone()) return undefined;
-  sendResponse({ running: true });
-  return undefined;
-});
-
-function start() {
-  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-  document.addEventListener("input", schedule, { capture: true, signal: listening.signal });
-  schedule();
+    return;
+  }
 }
 
-note("The script runs on this page.");
-start();
-void ask({ kind: X_MESSAGE, action: "rules" }, decodeXRules).then((value) => {
-  remote = value;
-  note(value ? "It uses the served selectors." : "It uses the built-in selectors.");
+function answerPresence(event: Event) {
+  if (!extensionGone()) event.preventDefault();
+}
+
+const anotherCopyRuns = () => !document.dispatchEvent(new Event(PRESENCE_EVENT, { cancelable: true }));
+
+function start() {
+  note("The script runs on this page.");
+  const options = { capture: true, signal: listening.signal };
+  document.addEventListener(PRESENCE_EVENT, answerPresence, options);
+  document.addEventListener("click", onClick, options);
+  document.addEventListener("keydown", onKeyDown, options);
+  document.addEventListener("input", schedule, options);
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   schedule();
-});
+  void ask({ kind: X_MESSAGE, action: "rules" }, decodeXRules).then((value) => {
+    remote = value;
+    note(value ? "It uses the served selectors." : "It uses the built-in selectors.");
+    schedule();
+  });
+}
+
+if (anotherCopyRuns()) note("Another copy of the script runs on this page, so this copy does not start.");
+else start();
