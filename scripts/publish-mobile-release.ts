@@ -22,7 +22,7 @@ const plan = publishPlan(version, stores, args.includes("--skip-older"));
 if (plan.announcementProblems.length > 0) {
   throw new Error(
     [
-      `After the merge, Discord gets a post for ${version}. Write the highlights in ${MOBILE_ANNOUNCEMENT_FILE} (apps/mobile/README.md#discord-announcement), then run this command again:`,
+      `After the merge, you post ${version} on Discord. Write the highlights in ${MOBILE_ANNOUNCEMENT_FILE} (apps/mobile/README.md#discord-announcement), then run this command again:`,
       ...plan.announcementProblems.map((problem) => `- ${problem}`),
     ].join("\n"),
   );

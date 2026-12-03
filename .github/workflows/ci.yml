@@ -2066,7 +2066,6 @@ jobs:
       queue: max
     permissions:
       contents: read
-      actions: write
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -2358,18 +2357,3 @@ jobs:
           require_header "$verification_dir/site-router.headers" '^cache-control:.*no-store' "$site_url"
           require_header "$verification_dir/site-router.headers" '^x-content-type-options:.*nosniff' "$site_url"
           require_header "$verification_dir/site-router.headers" '^x-robots-tag:.*noindex' "$site_url"
-
-      - name: Find the mobile release posts that are due
-        id: mobile-posts
-        if: steps.order.outputs.deploy == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun scripts/discord-mobile-release-announcement.ts plan
-
-      - name: Start the mobile release announcement
-        if: steps.mobile-posts.outputs.due == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run mobile-release-announcement.yml --ref main
