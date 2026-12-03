@@ -576,7 +576,7 @@ const {
   forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
   getMainWindow: () => windowHolder.current,
-  getChatWindows: () => windows.getChatWindows(),
+  getSecondaryWindows: () => windows.getSecondaryWindows(),
   chatWindowTarget: (window) => windows.chatWindowTarget(window),
   getAgentService: () => services?.service ?? null,
   getHostService: () => services?.host ?? null,
@@ -873,7 +873,8 @@ function registerIpcHandlers({
   email,
   routineResults,
 }: ApplicationServices): void {
-  const getDialogParent = () => windows.getChatWindows().find((window) => window.isFocused()) ?? windowHolder.current;
+  const getDialogParent = () =>
+    windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
   registerIpcGroups({
     ...appIpcHandlers({
@@ -910,6 +911,7 @@ function registerIpcHandlers({
         return window !== null && !window.isDestroyed() && window.webContents === sender;
       },
       openChatWindow: windows.openChatWindow,
+      openEmailWindow: windows.openEmailWindow,
       chatWindowTargets: windows.chatWindowTargets,
       trace,
       resources: resourceMonitor,
@@ -1378,7 +1380,7 @@ function forwardCentralAuth(state: CentralAuthState): void {
   ).catch((error) => {
     logger.error("Unable to synchronize the signed-in account:", toLogValue(error));
   });
-  for (const chatWindow of windows.getChatWindows()) sendToRenderer(chatWindow, IPC_ENDPOINTS.auth.event, state);
+  for (const secondary of windows.getSecondaryWindows()) sendToRenderer(secondary, IPC_ENDPOINTS.auth.event, state);
   const window = windowHolder.current;
   if (!window || window.isDestroyed()) return;
   sendToRenderer(window, IPC_ENDPOINTS.auth.event, state);
@@ -2028,7 +2030,7 @@ if (!hasSingleInstanceLock) {
           );
       });
       const isAppWindow = (window: BrowserWindow | null) =>
-        window !== null && (window === windowHolder.current || windows.getChatWindows().includes(window));
+        window !== null && (window === windowHolder.current || windows.getSecondaryWindows().includes(window));
       app.on("browser-window-focus", (_event, window) => {
         if (isAppWindow(window)) {
           startDirectoryWatch();

@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "E-Mail",
+  "email.page.openWindow": "In neuem Fenster öffnen",
   "email.page.loadFailed": "Die E-Mails konnten nicht geladen werden.",
   "email.page.failed": "Die Änderung konnte nicht gespeichert werden.",
   "email.side.label": "Postfächer",
