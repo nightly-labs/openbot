@@ -789,8 +789,20 @@ upload that artifact in Play Console to avoid rebuilding.
 A successful workflow means Google Play accepted the bundle on the selected track. Fastlane does not
 upload store metadata, screenshots or release notes. Write the release notes in Play Console.
 
-With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile, versionCode
-`1000000000` plus the phone versionCode) and uploads it to the Wear OS track of the same testing track:
+Each Android form factor with its own bundle has its own versionCode range of 100000000 codes, so
+the codes of two bundles of `run.openbot.mobile` never collide:
+
+| Form factor | versionCode |
+| --- | --- |
+| Phone, tablet, foldable and Android XR (one bundle) | the EAS build number, below `100000000` |
+| Wear OS | `100000000` plus the phone versionCode |
+
+A new form factor bundle takes the next range: `200000000`, `300000000` and so on. Google Play
+accepts versionCodes up to `2100000000`. The Wear OS build stops when the phone versionCode reaches
+`100000000`.
+
+With `wear` selected, the workflow also builds the Wear OS app (`wear-production` profile) and
+uploads it to the Wear OS track of the same testing track:
 `wear:qa` for `internal` and `wear:alpha` for `alpha`. The Wear OS form factor and that track must
 exist in Play Console first; else Google Play answers `Track not found`. A failed Wear OS upload does
 not stop the build record or the APK of the phone bundle. Upload the `android-wear-*` artifact in Play
