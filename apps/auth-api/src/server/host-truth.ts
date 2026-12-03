@@ -306,8 +306,16 @@ const countKinds = Effect.fn("HostTruth.count")(function* (
   if (!counted) console.error("Host truth counter could not be written.");
 });
 
-function confirmedKind(kind: string, fresh: boolean): string {
-  return kind === "session.ending" || (fresh && kind.startsWith("host.")) ? `lag.${kind}` : `compare.${kind}`;
+function isFresh(changedAt: number | null | undefined, now: number): boolean {
+  return changedAt !== null && changedAt !== undefined && now - changedAt < HOST_TRUTH_FRESH_MS;
+}
+
+function confirmedKind(kind: string, freshHost: boolean, freshSession: boolean): string {
+  const lag =
+    kind === "session.ending" ||
+    (freshHost && kind.startsWith("host.")) ||
+    (freshSession && kind.startsWith("session."));
+  return lag ? `lag.${kind}` : `compare.${kind}`;
 }
 
 const compareHost = Effect.fn("HostTruth.compare")(function* (
@@ -336,9 +344,11 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   }
   if (!comparison.filled) return;
   const confirmed = applied.changes.length > 0;
-  const changedAt = synced?.changedAt ?? null;
-  const fresh = changedAt !== null && now - changedAt < HOST_TRUTH_FRESH_MS;
-  const kinds = comparison.differences.map((kind) => (confirmed ? confirmedKind(kind, fresh) : `stale.${kind}`));
+  const freshHost = isFresh(synced?.changedAt, now);
+  const freshSession = isFresh(expected.session?.started_at, now);
+  const kinds = comparison.differences.map((kind) =>
+    confirmed ? confirmedKind(kind, freshHost, freshSession) : `stale.${kind}`,
+  );
   yield* countKinds(target.database, now, {
     ...tally(kinds),
     ...(kinds.some((kind) => kind.startsWith("compare.")) ? { [`place.${place}`]: 1 } : {}),

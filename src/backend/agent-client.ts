@@ -36,7 +36,7 @@ export interface AgentClient {
   promptCacheTtlMs?(externalThreadId: string): number | null;
   contextWindow?(externalThreadId: string): number | null;
   servesLocalModel?(externalThreadId: string): boolean;
-  readonly compactsItself?: boolean;
+  readonly compactsItself?: (externalThreadId: string) => boolean;
   readonly provisionalAnswers?: boolean;
   readonly turnContext?: boolean;
   readonly userInputNote?: boolean;
@@ -46,6 +46,7 @@ export interface AgentClient {
   readonly deferredMcpTools?: (externalThreadId: string) => boolean;
   readonly mcpToolsFixedAtStart?: (externalThreadId: string) => boolean;
   readonly catalogAsMcpTools?: (model: string) => boolean;
+  readonly toolCallRunsHiddenMcpTools?: (model: string) => boolean;
   readonly quietAnswerMarker?: (externalThreadId: string) => boolean;
   readonly openCodeExecute?: (model: string) => boolean;
   readonly sessionMcpServerName?: (config: McpServerConfig, cwd: string) => string;

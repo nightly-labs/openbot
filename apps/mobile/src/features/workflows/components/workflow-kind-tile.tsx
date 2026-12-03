@@ -91,7 +91,7 @@ export function WorkflowKindTile({
       className="items-center justify-center"
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), backgroundColor: String(background) }}
     >
-      <Icon color={String(color)} size={Math.round(size * 0.56)} strokeWidth={1.9} />
+      <Icon color={String(color)} size={Math.round(size * 0.56)} />
     </View>
   );
 }
