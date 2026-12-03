@@ -346,7 +346,7 @@ export function AgentEventBridge() {
         setActiveTurns((current) =>
           current[event.agentId] === event.turnId ? current : { ...current, [event.agentId]: event.turnId },
         );
-        if (soundLevel(event.agentId) === "all" && !platform.chatWindow) prepareCompletionSound();
+        if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow) prepareCompletionSound();
         return;
       case "turn-completed": {
         completedTurnByAgent.set(event.agentId, event.turnId);
@@ -407,14 +407,14 @@ export function AgentEventBridge() {
         );
         if (event.status === "completed") {
           markReplyCompleted(event.agentId);
-          if (soundLevel(event.agentId) === "all" && !platform.chatWindow)
+          if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow)
             playCompletionSoundForAgentEvent(event, agentList());
-          if (!platform.chatWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
+          if (!platform.secondaryWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
         }
         return;
       }
       case "thread-turn-completed":
-        if (event.routine && soundLevel(event.turn.agentId) === "all" && !platform.chatWindow)
+        if (event.routine && soundLevel(event.turn.agentId) === "all" && !platform.secondaryWindow)
           playCompletionSoundForAgentEvent(event.turn, agentList());
         return;
       case "prompt":
@@ -458,7 +458,7 @@ export function AgentEventBridge() {
         return;
       case "subagent-failed": {
         const agent = agentList().find((candidate) => candidate.id === event.agentId);
-        if (!agent?.notifications || soundLevel(event.agentId) !== "all" || platform.chatWindow) return;
+        if (!agent?.notifications || soundLevel(event.agentId) !== "all" || platform.secondaryWindow) return;
         if (!platform.appFocused() || isAgentChatOpen(event.agentId)) return;
         const { t } = currentText();
         toast.error(agent.name, {
@@ -470,7 +470,7 @@ export function AgentEventBridge() {
       }
       case "model-switch-error": {
         const agent = agentList().find((candidate) => candidate.id === event.agentId);
-        if (!agent || platform.chatWindow) return;
+        if (!agent || platform.secondaryWindow) return;
         showModelSwitchErrorToast({
           key: `${activeServerId()}:${event.agentId}`,
           agentName: agent.name,
@@ -682,7 +682,7 @@ export function AgentEventBridge() {
   }
 
   onSettled(() => {
-    if (soundLevel(null) === "all" && !platform.chatWindow) prepareCompletionSound();
+    if (soundLevel(null) === "all" && !platform.secondaryWindow) prepareCompletionSound();
     const unsubscribe = agentsPort().agent.onEvent((event) => {
       rendererPerfCount(`agent.event ${event.type}`);
       if (event.type === "channels-changed") {
@@ -692,7 +692,7 @@ export function AgentEventBridge() {
       flush(() => handleAgentEvent(event));
       if (event.type === "runtime-snapshot") snapshotReceived = true;
       readDictatedReplies(event, activeServerId(), isMainThread);
-      if (platform.chatWindow) return;
+      if (platform.secondaryWindow) return;
       playAgentEventSound(event);
     });
     const stopSync = agentsPort().agent.onSyncChanged((change) => {

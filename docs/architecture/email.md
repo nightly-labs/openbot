@@ -28,7 +28,7 @@ The page is experimental. An owner or admin turns it on in Server Settings > Exp
 not show Email, an open Email page closes, and the host stops the inbox watcher and closes its IMAP
 and SMTP connections. The accounts, the tags and the rules stay. The service refuses every other
 operation with `missing` while the switch is off, so that no request fills the sync caches or
-writes `email-cache.bin` again. A change sends `email-changed`, so each client reads the switch
+writes `email-cache.bin` or `email-threads.bin` again. A change sends `email-changed`, so each client reads the switch
 again.
 
 ## Data
@@ -146,8 +146,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
 
 ## Caches
 
-Only the folder lists and the first pages are written to disk (see Sync). All other caches are in
-memory only.
+Only the folder lists, the first pages (see Sync) and the thread results are written to disk. All
+other caches are in memory only.
 
 | Cache | Where | Key | Size | Notes |
 | --- | --- | --- | --- | --- |
@@ -155,6 +155,8 @@ memory only.
 | First pages | Main (`email-sync.ts`) | account, folder, flag, tag | 400 | The page of a list without search or `before`, with the folder version when it loaded. Thread summaries are made when the page is read, so tag and alias changes need no fetch. |
 | List rows | Main | account, folder, `UIDVALIDITY`, UID | 5,000 | A cached row fetches only its flags again. |
 | Read messages | Main | account, folder, `UIDVALIDITY`, UID | 120 | A thread fetches only the flags of cached messages, and the sources of the others in batches of 8 MB. |
+| Thread results | Main (`email-thread-cache.ts`) | account, drafts, message refs | 400 and 48 MB | The read messages of a thread, with the `UIDVALIDITY` and the version of each folder that it read. |
+| Next pages | Main | account, folder, flag, tag, `before` | 60 | A page with `before`, valid while the folder version is the same, and for at most 60 s when the version cannot show flag changes. An own edit drops all pages of the account. |
 | Place lists | Renderer | mailbox filter and place, no search | 30 | A place shows its last list at once. It refreshes the list when it is older than 15 s or after `email-changed`. Flag, tag, move and Mark all as read edits change the cached lists too. |
 | Threads | Renderer | thread key and its message refs | 40 | A cached thread shows at once. It loads again when it is older than 30 s or when `email-changed` comes. |
 
@@ -163,6 +165,27 @@ remove or add the mailbox, or after a resync, the page clears its caches. Remove
 caches of that mailbox. The renderer loads a thread when
 the pointer stays on its row for 150 ms, and the next thread of the list after a thread opens. It
 loads one thread at a time, with `BODY.PEEK`, so it does not set `\Seen`.
+
+A thread read returns the cached thread result at once while the `UIDVALIDITY` of each of its
+folders is the same. When a folder version changed, when the version cannot show flag changes and the
+result is older than 60 s, or after a restart, a read in the background checks it and sends
+`email-changed` when it changed. Two reads of one thread share one run. A read that started before an
+own edit or a resync does not store its result; a flag change while it runs is applied to the result
+before it is stored. An own flag or tag change patches the cached results. A move, an archive or a
+move to Trash removes the results that hold the moved messages and marks the other results of those
+folders for a check. A sent, deleted or replaced draft is removed in the same way. Mark all as
+read, send and other draft changes remove the results of the folders that they changed. A folder create, rename or delete removes all results of the account.
+
+`email-threads.bin` in the user data folder keeps the thread results, newest first, up to 24 MB,
+encrypted with the secret storage key. It is written 5 s after a result is added, read again or
+removed, and when the app stops. An own flag change alone does not write it: at start, its results
+are stale and are checked at the first read. Remove of a mailbox drops its
+results. Without secret storage, or when Email is off, there is no file.
+
+After a list of Inbox loads, the main process reads the newest 20 threads of that page, one at a time,
+into the thread results, and stops during a throttle cooldown. After a list page without search loads,
+it also loads the next page in the background, so "load more" shows it at once. A "load more" that comes while
+that load runs waits for it.
 
 After the first list shows, the page loads Inbox, Unread, Starred, Sent and Archive in the
 background, one at a time, into the place cache. A click on a place that is loading waits for that
@@ -295,6 +318,12 @@ shows as a plain folder.
   Cc row with the To and Cc addresses of the newest incoming message of the thread
   (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
   the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
+- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To and Cc
+  together; a reply counts its recipient too. With more, it marks the fields, shows
+  `email.compose.tooManyRecipients` and turns off Send. Private Email and other hosted mail servers
+  refuse a message with more recipients. "Reply all" fills all addresses, so the user removes some.
+  The host send route keeps the `EMAIL_LIMITS.recipients` decoder limit and has no own check: a new
+  error code would break clients in the support window, and the mail server refusal shows as before.
 - An open message shows its To and Cc lines.
 - `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
   `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with
@@ -382,6 +411,82 @@ instruction or a rewrite always asks the host again.
 The composer sends with the app's send key setting: Enter, or ⌘/Ctrl+Enter. Shift+Enter makes a new
 line.
 
+## Templates
+
+The composer has one "Template" menu for a new email and a reply. Its button shows the chosen
+template and signature. The menu has two submenus and two actions:
+
+- "Template" lists "No template", the templates of the server ("My templates"), and four neutral
+  base designs ("Designs": banner, card, letter, editorial). A base design has the default color and
+  no pictures.
+- "Signature" lists "No signature" and the signatures of the server ("My signatures"). It shows only
+  when the composer has a mailbox.
+- "Manage templates…" opens the template editor, and "Manage signatures…" opens the signature
+  manager.
+
+A submenu scrolls when its list is longer than the space on the screen.
+
+A template (`EmailTemplate`) has a name, a design, an accent color, an optional logo and header
+picture, a default subject and a default text. When the message box is empty, or still holds only
+the signature, a pick puts the template text in the box. In a new email it also fills an empty
+subject. Typed text stays.
+
+The editor is a form with a live preview. A base design shows "Duplicate", which makes an editable
+copy. "Use" saves a new or changed template first. The renderer makes the uploaded pictures at most
+600 px (logo, keeps transparency) or 1200 px (header picture) on a side and at most 700 KB before
+the upload (`email-picture-upload.ts`).
+
+The host stores the templates and signatures for the whole server in
+`<userData>/email-templates.json`, and the pictures in `<userData>/email-template-pictures/`
+(`email-template-store.ts`). Each member can add, change and delete templates and signatures. The
+host refuses a template whose logo or picture it does not have. It refuses a save that makes the
+library (templates, signatures and defaults) larger than 1,000,000 bytes of JSON, so that the
+`templates` route stays in one WebRTC frame. The host keeps each picture that a saved template used
+(`keptPictures` in the file), also after a change or a delete of the template, because older sent
+messages show it in the thread. It deletes an upload that no template used after 24 hours, and
+refuses a new upload while 20 uploads that no template used remain. A save, a delete, a signature
+change and a mailbox removal send `email-templates-changed`, only to a client that has
+`email-templates-v1`. A mail change does not load the library. The client loads the library again
+after `email-templates-changed` and after a reconnect; one load runs at a time, and a load error
+shows once until a load succeeds.
+
+A signature (`EmailSignature`) has a name and a text, and all members of the server can use it (at
+most 50). Each mailbox can have one default signature (`EmailSignatureDefault`), which a new email
+and a reply start with. The routes `save-signature`, `remove-signature` and `set-default-signature`
+change them; a delete also removes the defaults that use the signature, and a deleted mailbox loses
+its default. The composer adds the chosen signature after `-- ` under the text. A pick in the menu
+replaces the signature at the end of the text; when the user changed it, the pick replaces all text
+after the last `-- ` line. A plain email sends it as text. A template design shows the lines after
+the last `-- ` line as its sign-off. The unreleased file format of the first signature build (one
+signature per mailbox) is not read; the store drops it.
+
+In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
+`<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
+marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and
+the thread shows the message in its design with the same preview as the composer. An incoming
+message keeps the plain text view: its picture IDs are those of the sender's host. The preview is not clickable; the
+recipient's mail app opens the links. An `email-v1` client ignores the optional field.
+
+While a template is chosen, a preview of the HTML shows under the composer. The renderer makes it
+with the same `renderEmailDesign` call (`@openbot/brand/email-designs`) as the host, in a sandboxed
+`srcdoc` frame without scripts, and updates it 250 ms after the text stops changing. The preview
+reads the pictures from the host as data URLs.
+
+`EmailSendInput.template` is the style only (design, color, logo, picture); there is no HTML in the
+request. The host renders the HTML from the composer text and adds it next to the plain text part
+(`composeMessage`). The first block of one short line that ends with "," or "!" becomes the
+greeting, and the other blocks become paragraphs. Each sent email carries its logo and picture as
+inline parts (`cid:<id>@openbot`), so they show in every mail app, also with remote pictures
+blocked.
+
+A host advertises `email-templates-v1` when it has email. The template routes
+(`EMAIL_TEMPLATE_ROUTES`) need it, and an `email-v1` host refuses the unknown `template` field, so
+the desktop with a joined server and the web client show the menu only with the capability, and the
+IPC handler refuses a template for a host without it.
+
+`apps/auth-api/scripts/kamil-emails.ts` keeps the OpenBot marketing emails as static HTML files. They
+are not composer templates.
+
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
@@ -411,3 +516,5 @@ line.
 - `scripts/team-api-routes-e2e.ts` tests the host routes, also the suggest and draft routes, the
   overview `sync` field, and that `email-sync-changed` goes only to a client with `email-sync-v1`.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.
+- `src/main/email/email-errors-redaction.test.ts` tests that the logged mail server replies have no
+  saved password and no mail address.
