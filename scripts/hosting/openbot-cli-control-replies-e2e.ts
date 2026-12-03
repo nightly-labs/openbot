@@ -160,7 +160,9 @@ async function runRootCasesInNamespace(): Promise<RootResult[]> {
       absent: [],
     });
     const fakeSs = join(bin, "ss");
-    writeFileSync(fakeSs, `#!/bin/bash\nPROC_NET_UNIX=/proc/net/unix exec ${Bun.which("ss")} "$@"\n`, { mode: 0o755 });
+    const realSs = Bun.which("ss");
+    assert.ok(realSs, "The root cases need ss from iproute2.");
+    writeFileSync(fakeSs, `#!/bin/bash\nPROC_NET_UNIX=/proc/net/unix exec ${realSs} "$@"\n`, { mode: 0o755 });
     await check({
       name: "root: without unix_diag, ss shows no socket owner, so the command stops and names the service user command",
       exitCode: 3,

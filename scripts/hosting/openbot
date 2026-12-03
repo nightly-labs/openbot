@@ -89,7 +89,7 @@ owner_check_unavailable() {
   local user line
   user=$(service_user)
   line=$(
-    LC_ALL=C.UTF-8
+    { LC_ALL=C.UTF-8; } 2>/dev/null
     for argument in "${ARGUMENTS[@]}"; do
       if [[ $argument =~ ^[A-Za-z0-9@%+=:,./_-]+$ ]]; then printf ' %s' "$argument"; else printf ' %s' "${argument@Q}"; fi
     done
