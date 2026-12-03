@@ -3521,7 +3521,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const shown = input && input !== "{}" ? this.#redact(input) : null;
     return {
       reason: sourceText("status.agent.mcpToolApproval", { app, tool: readableToolName(call.tool, call.server) }),
-      input: shown && shown.length > MCP_APPROVAL_INPUT_LIMIT ? `${shown.slice(0, MCP_APPROVAL_INPUT_LIMIT)}…` : shown,
+      input: shown && cutApprovalInput(shown),
     };
   }
 
@@ -5460,6 +5460,13 @@ function toolOutputText(rawOutput: unknown): string {
 }
 
 const MCP_APPROVAL_INPUT_LIMIT = 1000;
+
+function cutApprovalInput(text: string): string {
+  if (text.length <= MCP_APPROVAL_INPUT_LIMIT) return text;
+  const code = text.charCodeAt(MCP_APPROVAL_INPUT_LIMIT - 1);
+  const end = code >= 0xd800 && code <= 0xdbff ? MCP_APPROVAL_INPUT_LIMIT - 1 : MCP_APPROVAL_INPUT_LIMIT;
+  return `${text.slice(0, end)}…`;
+}
 const ACP_MCP_PERMISSION_TITLE = /^Run mcp_(.+?)\??$/u;
 
 function mcpToolCallTarget(

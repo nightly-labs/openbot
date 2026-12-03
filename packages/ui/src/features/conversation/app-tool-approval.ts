@@ -30,9 +30,12 @@ export function appToolInputFields(input: string | null): AppToolInputField[] | 
 
 function objectFields(value: unknown): AppToolInputField[] | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const fields = Object.entries(value).map(([name, field]) => ({
-    name: name.replaceAll(/[_-]+/gu, " ").trim() || name,
+  const entries = Object.entries(value);
+  if (entries.length === 0) return null;
+  const readable = entries.map(([name]) => name.replaceAll(/[_-]+/gu, " ").trim() || name);
+  const names = new Set(readable).size === readable.length ? readable : entries.map(([name]) => name);
+  return entries.map(([, field], index) => ({
+    name: names[index] ?? "",
     value: typeof field === "string" ? field : JSON.stringify(field),
   }));
-  return fields.length > 0 ? fields : null;
 }
