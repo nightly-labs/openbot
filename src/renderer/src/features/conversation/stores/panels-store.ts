@@ -554,7 +554,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     attachmentFiles.open(attachment, action);
   }
 
-  function openSharedFile(path: string, place: FileTabPlace = "tab", fallback?: () => void) {
+  function openSharedFile(path: string, place: FileTabPlace = "tab", fallback?: () => void, folder?: string) {
     const ownerAgentId = conversationOwnerId(deps.props);
     if (!ownerAgentId) return;
     const threadId = openingThreadId;
@@ -579,7 +579,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
           releaseFilePreviewPage(preview.pageUrl);
           return;
         }
-        showSidebarFile({ ownerAgentId, threadId, source: { kind: "shared", path }, preview }, place);
+        showSidebarFile({ ownerAgentId, threadId, source: { kind: "shared", path, folder }, preview }, place);
       },
       (error) => {
         if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
@@ -594,7 +594,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
             deps.setComposerError(filePreviewError(error, path), target);
             fileTabReadFailed(place);
           };
-          const folder = sharedParentPath(path);
+          const folder = place === "open" ? null : sharedParentPath(path);
           if (!folder) {
             failed();
             return;
@@ -629,12 +629,16 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
       .agent.listSharedDirectory({ path })
       .then(
         (directory) => {
-          if (generation !== deps.currentFilePreviewGeneration() || conversationOwnerId(deps.props) !== ownerAgentId)
+          if (
+            !scopeActive() ||
+            generation !== deps.currentFilePreviewGeneration() ||
+            conversationOwnerId(deps.props) !== ownerAgentId
+          )
             return;
           showSharedFolder(ownerAgentId, path, directory, place);
         },
         (error) => {
-          if (generation !== deps.currentFilePreviewGeneration()) return;
+          if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
           deps.setComposerError(filePreviewError(error, path), target);
           fileTabReadFailed(place);
         },
@@ -821,7 +825,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     if (tab.unavailable) setFileTabUnavailable(ownerAgentId, key, false);
     const source = tab.source;
     if (source.kind === "attachment") void previewAttachment(source.attachment, "open");
-    else if (source.kind === "shared") openSharedFile(source.path, "open");
+    else if (source.kind === "shared") openSharedFile(source.path, "open", undefined, source.folder);
     else if (source.kind === "workspace") openWorkspaceFile(source.path, source.folder, source.agentId, "open");
     else if (source.kind === "shared-folder") openSharedFolder(source.path, "open");
     else openWorkspaceFolder(source.path, source.agentId, "open");
@@ -928,13 +932,15 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
   function sidebarFileBack(): string | null {
     const file = deps.sidebarFilePreview();
     if (file?.directory) return file.directory.parentPath;
-    return file?.source.kind === "workspace" ? (file.source.folder ?? null) : null;
+    const source = file?.source;
+    return source?.kind === "workspace" || source?.kind === "shared" ? (source.folder ?? null) : null;
   }
 
   function openSidebarFileBack() {
     const path = sidebarFileBack();
     if (path === null) return;
-    if (deps.sidebarFilePreview()?.source.kind === "shared-folder") openSharedFolder(path, "here");
+    const kind = deps.sidebarFilePreview()?.source.kind;
+    if (kind === "shared-folder" || kind === "shared") openSharedFolder(path, "here");
     else openWorkspaceFolder(path, previewWorkspaceAgentId(), "here");
   }
 
@@ -1080,6 +1086,7 @@ function sharedParentPath(path: string): string | null {
 }
 
 const MISSING_PATH_KEYS = new Set([
+  "error.backend.sharedPathMissing",
   "error.backend.workspacePathMissing",
   "error.backend.workspacePathMissingForMember",
 ]);

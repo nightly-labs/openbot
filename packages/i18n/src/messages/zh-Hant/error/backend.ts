@@ -357,6 +357,7 @@ export const messages = {
   "error.backend.directMessageSelf": "不能給自己傳送私信。",
   "error.backend.readBoundaryUnavailable": "讀取邊界已不可用。",
   "error.backend.sharedFileOutside": "共享檔案必須位於共享目錄內。",
+  "error.backend.sharedPathMissing": "共享資料夾中的此路徑下沒有任何內容。",
   "error.backend.sharedPathIsFolder": "共享路徑是資料夾，不是檔案。",
   "error.backend.sharedPathNotFile": "共享路徑不是檔案。",
   "error.backend.workspaceFileOutside": "工作區檔案必須位於助手工作區內。",

@@ -327,14 +327,26 @@ export const listSharedDirectory = Effect.fn("Workspace.listSharedDirectory")(fu
   inputPath: string,
 ): Effect.fn.Return<WorkspaceDirectory, AttachmentOperationError> {
   const sharedRoot = yield* attachmentCall(() => realpath(sharedRootPath));
-  const resolvedPath = yield* attachmentCall(() => realpath(resolve(sharedPathFromInput(sharedRootPath, inputPath))));
-  const inside = (path: string) => path === sharedRoot || isWithin(sharedRoot, path);
-  if (!inside(resolvedPath)) return yield* refuse("outside", sourceText("error.backend.sharedFileOutside"));
+  const inside = (path: string) =>
+    [sharedRoot, resolve(sharedRootPath)].some((root) => path === root || isWithin(root, path));
+  const outside = () => refuse("outside", sourceText("error.backend.sharedFileOutside"));
+  const candidatePath = resolve(sharedPathFromInput(sharedRootPath, inputPath));
+  if (!inside(candidatePath)) return yield* outside();
+  const resolvedPath = yield* attachmentCall(() => realpath(candidatePath)).pipe(
+    Effect.catch((error) =>
+      isMissing(error) ? refuse("missing", sourceText("error.backend.sharedPathMissing")) : Effect.fail(error),
+    ),
+  );
+  if (resolvedPath !== sharedRoot && !isWithin(sharedRoot, resolvedPath)) return yield* outside();
   const metadata = yield* attachmentCall(() => stat(resolvedPath));
   if (!metadata.isDirectory())
     return yield* refuse("not-directory", sourceText("error.backend.workspacePathNotDirectory"));
   const pathFor = (path: string) => `Shared/${relative(sharedRoot, path).split(sep).join("/")}`;
-  const { entries, truncated } = yield* readDirectoryEntries(resolvedPath, inside, pathFor);
+  const { entries, truncated } = yield* readDirectoryEntries(
+    resolvedPath,
+    (target) => target === sharedRoot || isWithin(sharedRoot, target),
+    pathFor,
+  );
   return {
     name: basename(resolvedPath),
     path: pathFor(resolvedPath),

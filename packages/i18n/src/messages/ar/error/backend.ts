@@ -384,6 +384,7 @@ export const messages = {
   "error.backend.directMessageSelf": "لا يمكنك إرسال رسالة مباشرة إلى نفسك.",
   "error.backend.readBoundaryUnavailable": "حد القراءة لم يعد متاحًا.",
   "error.backend.sharedFileOutside": "يجب أن يكون الملف المشترك داخل الدليل المشترك.",
+  "error.backend.sharedPathMissing": "لا يوجد شيء في هذا المسار في المجلد المشترك.",
   "error.backend.sharedPathIsFolder": "المسار المشترك مجلد، وليس ملفًا.",
   "error.backend.sharedPathNotFile": "المسار المشترك ليس ملفًا.",
   "error.backend.workspaceFileOutside": "يجب أن يكون ملف مساحة العمل داخل مساحة عمل الوكيل.",

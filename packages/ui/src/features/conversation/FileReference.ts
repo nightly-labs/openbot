@@ -36,8 +36,13 @@ const URL_PREFIX_PATTERN = /^(?:(?:https?:)?\/\/|[A-Za-z]:\/\/)/iu;
 const NEXT_PATH_PATTERN = /^(?:[/\\~]|[A-Za-z]:[/\\]|https?:)/iu;
 const SENTENCE_BREAK_PATTERN = /[.,;:!?]$/u;
 const FILE_NAME_LIMIT = 255;
+const FILE_NAME_EXTRA_WORDS = 4;
 
-export function messageFileReferences(body: string, attachments: AttachmentSummary[] = []): MessageFileReference[] {
+export function messageFileReferences(
+  body: string,
+  attachments: AttachmentSummary[] = [],
+  options: { sharedFolders?: boolean } = {},
+): MessageFileReference[] {
   const references: MessageFileReference[] = [];
   const occupied: TextRange[] = [];
   const attachmentsById = new Map(attachments.map((attachment) => [attachment.id, attachment]));
@@ -55,7 +60,7 @@ export function messageFileReferences(body: string, attachments: AttachmentSumma
     });
   }
 
-  for (const candidate of sharedPathCandidates(body)) {
+  for (const candidate of sharedPathCandidates(body, options.sharedFolders !== false)) {
     if (isOccupied(occupied, candidate)) continue;
     const candidatePath = body.slice(candidate.start, candidate.end);
     if (!isSharedFilePath(candidatePath)) continue;
@@ -115,13 +120,14 @@ function isSharedFilePath(value: string): boolean {
   return segments.some((segment, index) => segment === "OpenBot" && segments[index + 1] === "Shared");
 }
 
-function sharedPathCandidates(body: string): TextRange[] {
+function sharedPathCandidates(body: string, sharedFolders: boolean): TextRange[] {
   const ranges: TextRange[] = [];
   const seen = new Set<string>();
   const add = (start: number, rawValue: string, quoted: boolean) => {
     const value = trimPathPunctuation(rawValue);
     if (!value || URL_PREFIX_PATTERN.test(value) || !isSharedFilePath(value)) return;
     const end = quoted || endsInFileName(value) ? start + value.length : wholeFileNameEnd(body, start, rawValue);
+    if (!quoted && !sharedFolders && !endsInFileName(body.slice(start, end))) return;
     const key = `${start}:${end}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -155,7 +161,8 @@ function wholeFileNameEnd(body: string, start: number, rawValue: string): number
   const cutAt = body[cutEnd] ?? "";
   if (!/[ \t([]/u.test(cutAt) || (/[ \t]/u.test(cutAt) && /[/\\.,;:!?]$/u.test(rawValue))) return folderEnd;
   const rest = /^[^\r\n"'`<>]*/u.exec(body.slice(cutEnd, cutEnd + FILE_NAME_LIMIT))?.[0] ?? "";
-  for (const word of rest.matchAll(/[^ \t]+/gu)) {
+  for (const [index, word] of [...rest.matchAll(/[^ \t]+/gu)].entries()) {
+    if (index >= FILE_NAME_EXTRA_WORDS) break;
     const wordStart = word.index ?? 0;
     if (wordStart > 0 && NEXT_PATH_PATTERN.test(word[0])) break;
     const value = trimPathPunctuation(body.slice(start, cutEnd + wordStart + word[0].length));

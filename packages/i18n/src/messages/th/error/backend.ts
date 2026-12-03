@@ -375,6 +375,7 @@ export const messages = {
   "error.backend.directMessageSelf": "คุณส่งข้อความส่วนตัวถึงตัวเองไม่ได้",
   "error.backend.readBoundaryUnavailable": "ขอบเขตการอ่านไม่พร้อมใช้งานแล้ว",
   "error.backend.sharedFileOutside": "ไฟล์ที่แชร์ต้องอยู่ในไดเรกทอรีที่แชร์",
+  "error.backend.sharedPathMissing": "ไม่มีสิ่งใดอยู่ที่พาธนี้ในโฟลเดอร์ที่แชร์",
   "error.backend.sharedPathIsFolder": "พาธที่แชร์เป็นโฟลเดอร์ ไม่ใช่ไฟล์",
   "error.backend.sharedPathNotFile": "พาธที่แชร์ไม่ใช่ไฟล์",
   "error.backend.workspaceFileOutside": "ไฟล์เวิร์กสเปซต้องอยู่ในเวิร์กสเปซของเอเจนต์",

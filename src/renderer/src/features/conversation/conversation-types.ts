@@ -273,7 +273,7 @@ export interface ComposerDraft {
 }
 
 type SidebarFilePreviewSource =
-  | { kind: "shared"; path: string }
+  | { kind: "shared"; path: string; folder?: string | undefined }
   | { kind: "workspace"; agentId: string; path: string; folder?: string | undefined }
   | { kind: "attachment"; attachment: AttachmentSummary };
 
