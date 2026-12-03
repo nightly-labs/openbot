@@ -370,6 +370,53 @@ async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
   }
 }
 
+async function runNewPasswordFieldScenario(browser: BrowserHost): Promise<void> {
+  const newPasswordTab = await runCauseEffect(
+    browser.open("https://authentication.openbot.test/new-password", "secret-thread", "secret-agent"),
+  );
+  const newPasswordFields: Record<string, boolean> = {};
+  try {
+    const newPasswordContents = webContents.getAllWebContents().find((item) => item.getURL() === newPasswordTab.url);
+    if (!newPasswordContents) throw new Error("Missing new-password fixture.");
+    await waitForPresentedFrame(newPasswordContents);
+    for (const [selector, expected] of [
+      ["#plain", false],
+      ["#new-label", true],
+      ["#newPassword", true],
+      ["#new-autocomplete", true],
+      ["#current", false],
+      ["#again", true],
+    ] as const) {
+      const handoff = await runCauseEffect(
+        browser.prepareSecret({
+          namespace: "openbot_browser",
+          tool: "submit_secret",
+          threadId: "secret-thread",
+          ownerAgentId: "secret-agent",
+          turnId: "secret-turn",
+          callId: `new-password-${selector}`,
+          arguments: {
+            tabId: newPasswordTab.id,
+            method: "password",
+            targets: [{ kind: "css", selector }],
+            submission: "on_input",
+          },
+        }),
+      );
+      handoff.cancel();
+      newPasswordFields[selector] = handoff.newPassword;
+      if (handoff.newPassword !== expected)
+        throw new Error(`${selector} was classified wrongly as a new-password field.`);
+    }
+  } finally {
+    await runCauseEffect(browser.close(newPasswordTab.id));
+  }
+  await writeFile(
+    ".openbot-build/browser-secret-new-password.json",
+    JSON.stringify({ status: "passed", newPasswordFields }, null, 2),
+  );
+}
+
 export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin: string): Promise<void> {
   const seed = await runCauseEffect(browser.open(localOrigin, "secret-thread", "secret-agent"));
   const seedContents = webContents.getAllWebContents().find((contents) => contents.getURL() === seed.url);
@@ -992,50 +1039,10 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       }
     }
     if (!vaultFillable) throw new Error("A sign-up password and confirmation were not vault-fillable.");
-    const newPasswordTab = await runCauseEffect(
-      browser.open("https://authentication.openbot.test/new-password", "secret-thread", "secret-agent"),
-    );
-    const newPasswordFields: Record<string, boolean> = {};
-    try {
-      const newPasswordContents = webContents.getAllWebContents().find((item) => item.getURL() === newPasswordTab.url);
-      if (!newPasswordContents) throw new Error("Missing new-password fixture.");
-      await waitForPresentedFrame(newPasswordContents);
-      for (const [selector, expected] of [
-        ["#plain", false],
-        ["#new-label", true],
-        ["#newPassword", true],
-        ["#new-autocomplete", true],
-        ["#current", false],
-        ["#again", true],
-      ] as const) {
-        const handoff = await runCauseEffect(
-          browser.prepareSecret({
-            namespace: "openbot_browser",
-            tool: "submit_secret",
-            threadId: "secret-thread",
-            ownerAgentId: "secret-agent",
-            turnId: "secret-turn",
-            callId: `new-password-${selector}`,
-            arguments: {
-              tabId: newPasswordTab.id,
-              method: "password",
-              targets: [{ kind: "css", selector }],
-              submission: "on_input",
-            },
-          }),
-        );
-        handoff.cancel();
-        newPasswordFields[selector] = handoff.newPassword;
-        if (handoff.newPassword !== expected)
-          throw new Error(`${selector} was classified wrongly as a new-password field.`);
-      }
-    } finally {
-      await runCauseEffect(browser.close(newPasswordTab.id));
-    }
     await mkdir(".openbot-build", { recursive: true });
     await writeFile(
       ".openbot-build/browser-secret-confirm-password.json",
-      JSON.stringify({ status: "passed", vaultFillable, signup, newPasswordFields }, null, 2),
+      JSON.stringify({ status: "passed", vaultFillable, signup }, null, 2),
     );
     const mirroredTab = await runCauseEffect(
       browser.open("https://authentication.openbot.test/mirrored", "secret-thread", "secret-agent"),
@@ -1425,6 +1432,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     await runLiveViewScenario(browser);
     await runFrameScenario(browser);
     await runStuckSubmitScenario(browser);
+    await runNewPasswordFieldScenario(browser);
     process.stdout.write("BrowserHost: secure password, OTP and authenticator handoff passed.\n");
   } finally {
     protocol.unhandle("https");
