@@ -137,6 +137,8 @@ interface Report {
   idleAgent?: DriverRun;
   noticesAfterSecondRestart?: number;
   noticesAfterNextTurn?: number;
+  failedPermissionRead?: { status: string; driverRunning: boolean; noticesAfterReady: number };
+  turnEndedBeforeReady?: { noticesAfterReady: number; driverStatus: string };
   error?: string;
 }
 
@@ -206,6 +208,7 @@ const agents = new AgentService({
 });
 
 const daemon: { child: ChildProcess | null } = { child: null };
+const permissions = { fail: false };
 const quit = { started: false };
 const driver = new CuaDriverRuntime({
   executable: fakeDriver,
@@ -217,10 +220,13 @@ const driver = new CuaDriverRuntime({
     daemon.child = spawn(command, args, options);
     return daemon.child;
   },
-  readPermissions: async () => [
-    { id: "screen-recording", granted: true },
-    { id: "accessibility", granted: true },
-  ],
+  readPermissions: async () => {
+    if (permissions.fail) throw new Error("The permission read timed out.");
+    return [
+      { id: "screen-recording", granted: true },
+      { id: "accessibility", granted: true },
+    ];
+  },
   quitting: () => quit.started,
 });
 driver.onMcpServerChanged(() => {
@@ -316,6 +322,42 @@ try {
     driverStatus: third.driverStatus,
   };
 
+  const permission = await createAgent("Permission read", "USE_APP HOLD_PERM");
+  await waitFor("the permission-read turn to use Computer Use", () => tracked(permission.id));
+  permissions.fail = true;
+  await runCauseEffect(driver.state());
+  const failedStatus = driver.lastState.status;
+  const driverRunning = driver.running();
+  permissions.fail = false;
+  await runCauseEffect(driver.state());
+  await waitFor("the driver to be ready after the permission read", () => driver.mcpServerForProviders());
+  await new Promise((done) => setTimeout(done, 250));
+  report.failedPermissionRead = {
+    status: failedStatus,
+    driverRunning,
+    noticesAfterReady: (await notices(permission.id)).length,
+  };
+  writeFileSync(join(releaseDir, "HOLD_PERM"), "");
+  await waitFor("the permission-read turn to end", () => idle(permission.id));
+
+  const early = await createAgent("Ends early", "USE_APP HOLD_EARLY");
+  await waitFor("the early turn to use Computer Use", () => tracked(early.id));
+  let earlyStopped = false;
+  const unsubscribe = driver.onStateChanged((state) => {
+    if (state.status === "error") earlyStopped = true;
+  });
+  daemon.child?.kill("SIGTERM");
+  await waitFor("the runtime to see the driver stop", () => earlyStopped);
+  unsubscribe();
+  writeFileSync(join(releaseDir, "HOLD_EARLY"), "");
+  await waitFor("the early turn to end", () => idle(early.id) && !tracked(early.id));
+  await waitFor("the driver to be ready after the early turn", () => driver.mcpServerForProviders(), 90_000);
+  await new Promise((done) => setTimeout(done, 250));
+  report.turnEndedBeforeReady = {
+    noticesAfterReady: (await notices(early.id)).length,
+    driverStatus: driver.lastState.status,
+  };
+
   report.passed =
     report.usedComputerUse.noticesWhileStopped === 0 &&
     report.usedComputerUse.noticesAfterReady === 1 &&
@@ -326,12 +368,17 @@ try {
     !report.noComputerUse.tracked &&
     report.noComputerUse.noticesAfterReady === 0 &&
     report.idleAgent.noticesAfterReady === 1 &&
-    report.idleAgent.driverStatus === "ready";
+    report.idleAgent.driverStatus === "ready" &&
+    report.failedPermissionRead.status === "error" &&
+    report.failedPermissionRead.driverRunning &&
+    report.failedPermissionRead.noticesAfterReady === 0 &&
+    report.turnEndedBeforeReady.noticesAfterReady === 0 &&
+    report.turnEndedBeforeReady.driverStatus === "ready";
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {
   quit.started = true;
-  for (const marker of ["HOLD_FIRST", "HOLD_PLAIN"])
+  for (const marker of ["HOLD_FIRST", "HOLD_PLAIN", "HOLD_PERM", "HOLD_EARLY"])
     if (!existsSync(join(releaseDir, marker))) writeFileSync(join(releaseDir, marker), "");
   await runCauseEffect(driver.stop()).catch(() => {});
   await runCauseEffect(agents.stop()).catch(() => {});
