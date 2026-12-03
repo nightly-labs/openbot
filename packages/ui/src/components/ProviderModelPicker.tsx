@@ -284,17 +284,46 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     return props.agentStatus.providers?.some((row) => harnesses.has(row.id) && row.endpointsPending === true) ?? false;
   };
   const listsEndpointModels = (): boolean =>
-    railModelOptions(CUSTOM_RAIL).some((option) => isCustomEndpointModel(option.provider, option.id, customIds()));
-  const endpointsBehindAgents = (): boolean =>
-    Boolean(props.customProviders?.length) &&
-    agentCount() > 0 &&
-    endpointStatus().state !== "available" &&
-    railStatus(CUSTOM_RAIL).state === "available";
+    railModelOptions(CUSTOM_RAIL).some(
+      (option) => option.listing !== "kept" && isCustomEndpointModel(option.provider, option.id, customIds()),
+    );
+  const endpointsBehindAgents = (): boolean => {
+    const endpoints = endpointStatus();
+    return (
+      Boolean(props.customProviders?.length) &&
+      agentCount() > 0 &&
+      endpoints.state !== "available" &&
+      endpoints.state !== "checking" &&
+      !providerTurnedOff(props.agentStatus, endpoints.id) &&
+      railStatus(CUSTOM_RAIL).state === "available"
+    );
+  };
   const endpointsUnlisted = (): boolean =>
     Boolean(props.customProviders?.length) &&
     endpointsRead() &&
     endpointStatus().state === "available" &&
     !listsEndpointModels();
+  const unlistedEndpointsNotice = (): JSX.Element => (
+    <>
+      <span>{t("provider.picker.customUnlisted", { name: railName(endpointStatus().id, t) })}</span>
+      <Show when={props.onManageProviders}>
+        {(manageProviders) => (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              trigger?.focus({ preventScroll: true });
+              setOpen(false);
+              if (trigger) manageProviders()(trigger);
+            }}
+          >
+            {t("provider.picker.editEndpoints")}
+          </Button>
+        )}
+      </Show>
+    </>
+  );
   const railStatus = (rail: RailId): AgentProviderStatus => {
     if (rail !== CUSTOM_RAIL) return providerAvailability(props.agentStatus, props.modelOptions, rail, t);
     const endpoints = endpointStatus();
@@ -1147,23 +1176,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                       when={provider === CUSTOM_RAIL && endpointsUnlisted() && (groups().length > 0 || searching())}
                     >
                       <div class="provider-model-empty" role="status">
-                        <span>{t("provider.picker.customUnlisted", { name: railName(endpointStatus().id, t) })}</span>
-                        <Show when={props.onManageProviders}>
-                          {(manageProviders) => (
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="outline"
-                              onClick={() => {
-                                trigger?.focus({ preventScroll: true });
-                                setOpen(false);
-                                if (trigger) manageProviders()(trigger);
-                              }}
-                            >
-                              {t("provider.picker.editEndpoints")}
-                            </Button>
-                          )}
-                        </Show>
+                        {unlistedEndpointsNotice()}
                       </div>
                     </Show>
                     <Input
@@ -1224,25 +1237,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                                     </span>
                                   }
                                 >
-                                  <span>
-                                    {t("provider.picker.customUnlisted", { name: railName(endpointStatus().id, t) })}
-                                  </span>
-                                  <Show when={props.onManageProviders}>
-                                    {(manageProviders) => (
-                                      <Button
-                                        type="button"
-                                        size="xs"
-                                        variant="outline"
-                                        onClick={() => {
-                                          trigger?.focus({ preventScroll: true });
-                                          setOpen(false);
-                                          if (trigger) manageProviders()(trigger);
-                                        }}
-                                      >
-                                        {t("provider.picker.editEndpoints")}
-                                      </Button>
-                                    )}
-                                  </Show>
+                                  {unlistedEndpointsNotice()}
                                 </Show>
                               </Show>
                             </div>
