@@ -197,6 +197,7 @@ export interface AcpFlavor {
   approvedEditSweep?: RegExp;
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
+  toolNameInTitle?: true;
   sessionMeta?: NewSessionRequest["_meta"];
   workspaceAsAdditionalDirectory?: true;
   loadInsteadOfResume?: { missing(response: LoadSessionResponse): boolean };
@@ -559,6 +560,8 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   unsentTaskTurns: KIMI_TASK_TURNS,
   messagePerId: true,
 };
+
+export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
 
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
