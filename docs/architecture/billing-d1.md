@@ -2,7 +2,8 @@
 
 Status: `compare` in production (`BILLING_D1_MODE`, sample 4, backfill 2000 rows). `off` in
 `env.test` and `env.preview`. The main D1 (`openbot-auth`, binding `DB`) is the source of truth for
-the billing tables in every mode in this document.
+the billing tables in every mode except `write`. In `write`, `BILLING_DB` is the truth after the
+cutover.
 
 The account service moves the credit tables from the main D1 to a second database,
 `openbot-billing` (binding `BILLING_DB`, migrations in `apps/auth-api/migrations-billing/`). The
@@ -25,6 +26,11 @@ and the other `billing_*` tables stay on the main D1.
 | `shadow` | main | main | main triggers fill `billing_d1_changes`; the `*/1` cron copies them |
 | `compare` | main | main; 1 in `BILLING_D1_COMPARE_SAMPLE` reads is queued for a compare | as `shadow` |
 | `read` | main | display reads from `BILLING_DB` when it is synced, else main | as `compare` |
+| `write` | `BILLING_DB` after the cutover | `BILLING_DB` after the cutover, no fallback | before the cutover as `shadow`; after it, `BILLING_DB` triggers fill the reverse outbox and the main D1 gets no copy |
+
+Each mode uses one database for a billing statement. No transaction, batch or join uses both
+databases: the routed handle refuses a batch that mixes billing and main statements while the truth
+is `BILLING_DB` (`billing_d1_mixed_batch`).
 
 ## Parts
 
@@ -34,8 +40,11 @@ and the other `billing_*` tables stay on the main D1.
 | Display reads with readiness and fallback | `apps/auth-api/src/server/billing-d1-reads.ts` |
 | Copy engine (lease, backfill, drain, compare, `synced_at`) | `apps/auth-api/src/server/billing-d1-copy.ts` |
 | Aggregate check SQL (row count, content length, sums) | `apps/auth-api/src/server/billing-d1-verify.ts` |
+| Truth routing, `billing_d1_moved` retry | `apps/auth-api/src/server/billing-d1-route.ts` |
 | Main capture triggers and outbox | `apps/auth-api/migrations/0093_billing_d1_capture.sql` |
+| Main fence, audit triggers with the copy guard | `apps/auth-api/migrations/0101_billing_d1_fence.sql` |
 | `synced_at` | `apps/auth-api/migrations-billing/0002_billing_d1_synced.sql` |
+| Truth, fence, reverse outbox, audit triggers | `apps/auth-api/migrations-billing/0003_billing_d1_truth.sql` |
 | Check script | `apps/auth-api/scripts/billing-d1-check.ts` (`bun run api:billing-d1:check`) |
 | E2E | `apps/auth-api/scripts/billing-d1-dual-write-e2e.ts` (`bun run test:billing-d1-dual-write`) |
 
@@ -70,10 +79,11 @@ most 3 minutes before the reads go back to the main D1). The write response itse
 
 `bun run api:billing-d1:check` runs only read-only `SELECT` statements (the script refuses any other
 statement). For each table it compares, on both databases, the row count, the total length of the
-row JSON and the sums of the money columns. It also shows the main outbox, the capture gate, the
-epoch, `synced_at`, the backfill state and the queued compares. It writes
-`.openbot-build/billing-d1-check/report.json` and exits 1 on a difference. `settled` is true only
-when the main outbox is empty.
+row JSON and the sums of the money columns. It also shows the truth, the fences, the main outbox, the
+reverse outbox, the capture gate, the epoch, `synced_at`, the backfill state and the queued
+compares. It writes `.openbot-build/billing-d1-check/report.json` and exits 1 on a difference.
+`settled` is true only when the outbox of the current truth is empty: the main outbox while the
+truth is the main D1, the reverse outbox while the truth is `BILLING_DB`.
 
 ```sh
 bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- bun run api:billing-d1:check
@@ -96,23 +106,109 @@ the copy did not apply yet. Run it again after the next copy run.
 Rollback: set `"BILLING_D1_MODE": "compare"` and deploy, or roll back the Worker version. No data
 moves: the main D1 is the truth in both modes, so the rollback loses nothing.
 
-## Write mode (next stage)
+## Write mode
 
-The write stage is a separate change. Its plan:
+### Truth and fences
 
-- Main migration: a fence (`billing_d1_capture.closed`, `bypass`) and `BEFORE` triggers that abort a
-  billing write on the main D1 with `billing_d1_moved` while the fence is closed.
-- Billing migration: `billing_d1_state.truth` (`main` or `billing`), the same fence on `BILLING_DB`,
-  and a reverse outbox for a copy back to the main D1.
-- The Worker reads the truth once per request. A write that gets `billing_d1_moved` runs again once
-  on the new truth.
-- Cutover under the copy lease: close the main fence, drain the outbox to empty, clear the queued
-  compares, run the aggregate check, then set `truth = billing` and open the `BILLING_DB` fence in
-  one batch. The main D1 stops the capture and keeps its fence closed.
-- Rollback from write goes to read only: the reverse outbox copies the `BILLING_DB` writes back to
-  the main D1, the `BILLING_DB` fence closes for the last drain, the aggregate check runs, and then
-  `truth = main` and the main fence opens with the same epoch (no new backfill).
-- With `truth = billing`, the cron never starts a new epoch and never wipes `BILLING_DB`.
+`billing_d1_state.truth` on `BILLING_DB` (`main` or `billing`) says which database has the billing
+tables. Only the copy cron changes it, under the copy lease.
+
+- Each database has a fence: `closed` and `bypass` (`billing_d1_capture` on the main D1,
+  `billing_d1_state` on `BILLING_DB`). `BEFORE` triggers on the 13 tables abort a write with
+  `billing_d1_moved` while `closed = 1` and `bypass = 0`. A copy batch sets `bypass = 1` first and
+  `bypass = 0` last, so only the copy writes through a closed fence.
+- The `credit_audit` triggers (0067) skip the rows that a copy writes (`bypass = 1`), so a copy makes
+  no second audit row. 0003 adds the same triggers on `BILLING_DB`; they run only while the truth is
+  `BILLING_DB`.
+- A trigger on `BILLING_DB` refuses an epoch change while the truth is `BILLING_DB`. The cron never
+  starts a new epoch and never wipes `BILLING_DB` in that state, also in an older Worker.
+- While the truth is `BILLING_DB`, triggers on `BILLING_DB` write the key of each changed row to
+  `billing_d1_reverse_changes`. The triggers use `DELETE` and then `INSERT`, not `INSERT OR REPLACE`:
+  the conflict policy of an outer upsert replaces the policy in a trigger, and a second Stripe
+  delivery then fails with a constraint error.
+
+### Requests
+
+In `read`, `compare` and `write`, the billing handle routes each billing statement to the truth. The
+handle reads the truth once per request and keeps it for at most 2 seconds per isolate. A statement
+that gets `billing_d1_moved` reads the truth again and runs again, up to 8 tries with backoff (100 ms
+to 2 s, with jitter). It does not retry other errors. A batch runs on one database, so a retry runs
+the full batch again. In `read` and `compare`, a failed truth read uses the main D1. In `write`, it
+fails the request: there is no fallback.
+
+### Cutover
+
+The cron does the cutover in `write` mode when the capture is on, the backfill of the epoch is done
+and the outbox is empty:
+
+1. Close the main fence. A billing write on the main D1 now gets `billing_d1_moved` and waits.
+2. Drain the main outbox to empty (at most 5 rounds), and clear the queued compares.
+3. Run the aggregate check on both databases. On a difference, open the main fence again, write the
+   failure to `billing_d1_capture.last_failure`, and stay on the main D1. The next cron run tries
+   again.
+4. In one `BILLING_DB` batch: clear the reverse outbox, and set `truth = billing`, `closed = 0`,
+   `reverse = 1`.
+5. Stop the main capture. The main fence stays closed.
+
+Each later cron run in `write` mode keeps the main fence closed and the capture off, and does no copy.
+
+### Rollback from write
+
+Rollback goes to `read` or `compare` only. `shadow` and `off` do not run the copy back.
+
+The copy back does not lose data. The reverse outbox has the key of each row that changed on
+`BILLING_DB` after the cutover, so the cron copies the full current rows back to the main D1:
+
+1. Copy the reverse outbox to the main D1 with the main fence bypass, while `BILLING_DB` stays open.
+2. When the outbox is empty, close the `BILLING_DB` fence. A billing write now waits.
+3. Drain the reverse outbox to empty (at most 5 rounds), then run the aggregate check. On a
+   difference or a remaining outbox, open the `BILLING_DB` fence again and stay on `BILLING_DB`.
+4. Turn the main capture on with the same epoch and clear the main outbox. There is no new backfill:
+   the two databases are the same.
+5. In one `BILLING_DB` batch: clear the reverse outbox, and set `truth = main`, `reverse = 0`. Then
+   open the main fence.
+
+### Runbook: read to write
+
+1. Run the check. Continue only with `same: true` and `settled: true`.
+2. Set `"BILLING_D1_MODE": "write"` in the top-level `vars` of `apps/auth-api/wrangler.jsonc` and
+   deploy the Worker in the normal release.
+3. Watch `SELECT truth, closed, synced_at FROM billing_d1_state` on `BILLING_DB`. The next cron run
+   sets `truth = billing`. If it stays `main`, read `last_failure` in `billing_d1_capture` on the
+   main D1.
+4. Run the check again. It shows `truth: billing` and `settled: true` when the reverse outbox is
+   empty.
+
+Rollback: set `"BILLING_D1_MODE": "read"` and deploy. The next cron runs copy the writes back. Watch
+`truth` become `main`, then run the check.
+
+### Worker rollback
+
+- Do not roll back the Worker to a version without this change while the truth is `BILLING_DB`. That
+  version writes to the main D1, and the fence refuses each billing write. First go back to `read` and
+  wait for `truth = main`.
+- After a rollback from write, and before a Worker rollback to a version without this change, run on
+  `BILLING_DB`: `UPDATE billing_d1_state SET closed = 0 WHERE id = 1 AND truth = 'main'`.
+- The migrations are additive. A Worker without this change runs on them, because both fences are
+  open while the truth is the main D1.
+
+### Other writers after the cutover
+
+Seeds, admin scripts and manual SQL on the billing tables go to `BILLING_DB` while the truth is
+`BILLING_DB`. The main fence refuses them on the main D1. For a manual user delete, delete the rows of
+the user in the 13 tables on `BILLING_DB` (the reverse outbox records the deletes) and the other rows on
+the main D1.
+
+### Cost and risk
+
+- The reverse outbox adds about 1 row written per billing row written on `BILLING_DB`. It keeps one
+  row per changed billing row (a later change of the same row replaces it), so its size is at most the
+  number of billing rows that changed since the cutover. The cron empties it only in a rollback.
+- The aggregate check reads all rows of the 13 tables on both databases. It can reach the D1 time
+  limit when the tables grow. Then the cutover or the rollback fails safely and opens the fence again.
+- While a fence is closed, a billing write waits up to about 7 seconds in its retries. A cutover or a
+  rollback that takes longer fails those writes with `billing_d1_moved`. They change nothing, and the
+  client can try again.
 
 ## Main D1 load removed (estimate)
 
@@ -124,7 +220,10 @@ E2E counts per request. They are not measured after a deploy.
 | --- | --- | --- |
 | `compare` (now) | 0 | 0 |
 | `read` | about 815 balance reads, plus the activity reads | 0: writes and the capture stay on the main D1 |
-| `write` | all billing statements and the capture rows | all billing writes, plus about 1.4 to 3.5 million capture and copy rows |
+| `write` | all billing statements and the capture rows (one truth read per request goes to `BILLING_DB`) | all billing writes, plus about 1.4 to 3.5 million capture and copy rows |
 
 In the E2E, one `GET /v1/me/credits` reads about 104 rows on the main D1 in `compare` and about 4
-rows in `read`.
+rows in `read`. One transfer sends 12 statements and writes 28 rows on the main D1 in `off`, and 12
+statements with 34 rows in `shadow`. In `write`, it sends 5 statements and writes 0 rows on the main
+D1 (only the non-billing reads stay), and 7 statements with 32 rows on `BILLING_DB`. A `write` cron
+run sends 0 billing and 0 copy statements to the main D1.

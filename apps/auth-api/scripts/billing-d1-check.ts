@@ -14,11 +14,12 @@ const APP = resolve(import.meta.dirname, "..");
 const ROOT = resolve(APP, "../..");
 const OUT = join(ROOT, ".openbot-build", "billing-d1-check");
 
-const MAIN_STATE_SQL = `SELECT enabled, epoch, copy_failures, last_failure, last_failure_at,
+const MAIN_STATE_SQL = `SELECT enabled, epoch, closed, bypass, copy_failures, last_failure, last_failure_at,
        (SELECT count(*) FROM billing_d1_changes) AS changes
   FROM billing_d1_capture WHERE id = 1`;
 
-const BILLING_STATE_SQL = `SELECT epoch, drained_changes, last_drain_at, synced_at, lease_until,
+const BILLING_STATE_SQL = `SELECT epoch, truth, closed, bypass, reverse, drained_changes, last_drain_at, synced_at, lease_until,
+       (SELECT count(*) FROM billing_d1_reverse_changes) AS reverse_changes,
        (SELECT count(*) FROM billing_d1_backfill WHERE phase = 'done' AND epoch = s.epoch) AS backfill_done,
        (SELECT count(*) FROM billing_d1_compare_pending) AS compare_pending
   FROM billing_d1_state s WHERE id = 1`;
@@ -102,10 +103,12 @@ export async function checkBillingD1(target: Target) {
   const mainState = stateRow(await execute(target, "DB", [MAIN_STATE_SQL]));
   const billingState = stateRow(await execute(target, "BILLING_DB", [BILLING_STATE_SQL]));
   const differences = billingD1AggregateDifferences(main, billing);
-  const settled = mainState.changes === 0;
+  const truth = billingState.truth === "billing" ? "billing" : "main";
+  const settled = truth === "billing" ? billingState.reverse_changes === 0 : mainState.changes === 0;
   return {
     checkedAt: new Date().toISOString(),
     target: { env: target.env, local: target.local },
+    truth,
     settled,
     same: differences.length === 0,
     differences,
@@ -136,7 +139,11 @@ async function main() {
   await mkdir(resolve(out, ".."), { recursive: true });
   await writeFile(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(
-    JSON.stringify({ same: report.same, settled: report.settled, differences: report.differences.length }, null, 2),
+    JSON.stringify(
+      { truth: report.truth, same: report.same, settled: report.settled, differences: report.differences.length },
+      null,
+      2,
+    ),
   );
   console.log(`Report: ${out}`);
   if (!report.same) process.exitCode = 1;

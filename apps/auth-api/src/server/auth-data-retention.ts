@@ -30,6 +30,7 @@ interface AuthRetentionOperation {
   table: string;
   where: string;
   parameters: number[];
+  billing?: true;
 }
 
 function expiredBefore(name: keyof AuthRetentionResult, table: string, column: string, cutoff: number) {
@@ -51,7 +52,10 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
     expiredBefore("challenges", "email_login_challenges", "expires_at", now),
     expiredBefore("sessions", "auth_sessions", "expires_at", now),
     marked("sessions", "auth_sessions", "revoked_at"),
-    expiredBefore("creditCodeLimits", "credit_code_limits", "window_start", now - CREDIT_CODE_LIMIT_WINDOW_MS),
+    {
+      ...expiredBefore("creditCodeLimits", "credit_code_limits", "window_start", now - CREDIT_CODE_LIMIT_WINDOW_MS),
+      billing: true,
+    },
     expiredBefore("teamTickets", "team_auth_tickets", "expires_at", now),
     marked("teamTickets", "team_auth_tickets", "consumed_at"),
     expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
@@ -95,6 +99,10 @@ class AuthRetentionDatabase extends Context.Service<AuthRetentionDatabase, D1Dat
   "@openbot/auth-api/AuthRetentionDatabase",
 ) {}
 
+class AuthRetentionBillingDatabase extends Context.Service<AuthRetentionBillingDatabase, D1Database>()(
+  "@openbot/auth-api/AuthRetentionBillingDatabase",
+) {}
+
 class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthRetentionError", {
   message: Schema.String,
 }) {}
@@ -103,7 +111,7 @@ const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
   operation: AuthRetentionOperation,
   sessionUsers: Set<string> | null,
 ) {
-  const database = yield* AuthRetentionDatabase;
+  const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
   const returnsUsers = sessionUsers !== null && SESSION_USER_TABLES.has(operation.table);
   const statement = database.prepare(
     returnsUsers ? `${authRetentionDelete(operation)} RETURNING user_id` : authRetentionDelete(operation),
@@ -151,8 +159,16 @@ export function pruneExpiredAuthData(
   database: D1Database,
   now: number,
   sessionUsersPruned: SessionUsersPruned | null = null,
+  billing: D1Database = database,
 ) {
-  return prune(now, sessionUsersPruned).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
+  return prune(now, sessionUsersPruned).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(AuthRetentionDatabase)(database),
+        Layer.succeed(AuthRetentionBillingDatabase)(billing),
+      ),
+    ),
+  );
 }
 
 const pruneRateLimits = Effect.fn("AuthRetention.pruneRateLimits")(function* (now: number) {
