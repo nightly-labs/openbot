@@ -102,8 +102,10 @@ import {
   hasCustomProviderMediaKey,
   OPENCODE_GO_PROVIDER,
   OPENCODE_PROFILE_CONFIG,
+  openBotModelIdOf,
   openCodeAgentConfig,
   openCodeConfigEnv,
+  openCodeModelIdOf,
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
@@ -635,6 +637,18 @@ function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource
   return customProvidersOn(context.customProviders, "opencode");
 }
 
+function openCodeModelIds(context: ProviderClientContext) {
+  return {
+    agentModelIds: {
+      fromAgent: openBotModelIdOf,
+      toAgent: (modelId: string) => openCodeModelIdOf(modelId, openCodeEndpoints(context)),
+    },
+    ...(context.servesModel
+      ? { servesModel: (modelId: string) => context.servesModel?.(openBotModelIdOf(modelId)) === true }
+      : {}),
+  };
+}
+
 function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly string[] {
   const endpoints = openCodeEndpoints(context);
   return () => customProviderSecretValues(endpoints());
@@ -936,7 +950,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         },
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
         modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
-        customEndpoint: (modelId) => {
+        customEndpoint: (agentModelId) => {
+          const modelId = agentModelId === null ? null : openBotModelIdOf(agentModelId);
           const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
           const contextWindow = endpoint?.models.find(
             (model) => composedCustomModelId(endpoint.id, model.id) === modelId,
@@ -962,7 +977,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           );
           return ownKey !== null && ownKey !== context.apiKey("opencode");
         },
-        servesModel: context.servesModel,
+        ...openCodeModelIds(context),
         mcpServers: context.mcpServers,
         fitImage: context.fitImage,
         reportMcpDrops: context.reportMcpDrops,
@@ -994,7 +1009,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         }),
         signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
         modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
-        servesModel: context.servesModel,
+        ...openCodeModelIds(context),
       }),
     authState: (account) => ({ kind: "opencode", email: account?.email ?? null }),
     validateAccount: () => undefined,
