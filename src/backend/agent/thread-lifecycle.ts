@@ -717,7 +717,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
-        workspace.runtimeWorkspaceRoots.slice(2),
+        [...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)],
       ),
       serviceName: "openbot",
       dynamicTools: visibleDynamicTools(client.provider),
@@ -1404,7 +1404,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
-        workspace.runtimeWorkspaceRoots.slice(2),
+        [...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)],
       ),
       ...(client.provider === "codex" ? {} : { dynamicTools: visibleDynamicTools(client.provider) }),
       ...(yield* this.codexConfigEffect(

@@ -38,6 +38,13 @@ if (process.platform !== "linux") {
   await writeReport({ ok: true, skipped: "The Codex bubblewrap sandbox runs only on Linux." });
   process.exit(0);
 }
+if (process.getuid?.() === 0) {
+  await writeReport({
+    ok: true,
+    skipped: "A folder mode does not stop root, so the test needs a user that is not root.",
+  });
+  process.exit(0);
+}
 
 const runRoot = await mkdtemp(join(outputRoot, "run-"));
 const workspace = join(runRoot, "workspace");
