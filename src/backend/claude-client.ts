@@ -1384,7 +1384,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this: ClaudeAgentClient,
     timeoutMs: number | undefined,
   ): Effect.fn.Return<unknown[], ProviderClientOperationError, Scope.Scope> {
-    const stderr = new ClaudeStderrTail();
+    const stderr = new ClaudeStderrTail(this.#sdkLaunch.throughWrapper);
     const options = yield* this.#probeOptionsEffect(stderr);
     const input = new AsyncMessageQueue();
     const claudeQuery = yield* providerSync(() =>
@@ -1456,7 +1456,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     model: string | null,
     timeoutMs: number,
   ): Effect.fn.Return<AccountRateLimitsReadResult, ProviderClientOperationError, Scope.Scope> {
-    const stderr = new ClaudeStderrTail();
+    const stderr = new ClaudeStderrTail(this.#sdkLaunch.throughWrapper);
     const options = yield* this.#probeOptionsEffect(stderr);
     const input = new AsyncMessageQueue();
     const claudeQuery = yield* providerSync(() =>
@@ -1943,7 +1943,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ...(claudeTakesPromptSnapshotFlag(this.#cli.version) ? { "system-prompt-snapshot": "off" } : {}),
       ...(mcpConfigFile ? { "mcp-config": mcpConfigFile } : {}),
     };
-    const stderr = new ClaudeStderrTail();
+    const stderr = new ClaudeStderrTail(this.#sdkLaunch.throughWrapper);
     const claudeQuery = yield* providerSync(() =>
       this.#createQuery({
         prompt: input,
@@ -3900,6 +3900,11 @@ const CLAUDE_SETTINGS_FILE_UNREADABLE = /\bSettings file not found: [^\n]*claude
 class ClaudeStderrTail {
   #text = "";
   readonly #decoder = new StringDecoder("utf8");
+  readonly #throughWrapper: boolean;
+
+  constructor(throughWrapper: boolean) {
+    this.#throughWrapper = throughWrapper;
+  }
 
   push(chunk: Buffer): void {
     this.#text += this.#decoder.write(chunk);
@@ -3908,7 +3913,7 @@ class ClaudeStderrTail {
 
   addTo(error: unknown): unknown {
     if (!(error instanceof Error) || !CLAUDE_PROCESS_EXIT.test(error.message)) return error;
-    if (CLAUDE_SETTINGS_FILE_UNREADABLE.test(this.#text))
+    if (this.#throughWrapper && CLAUDE_SETTINGS_FILE_UNREADABLE.test(this.#text))
       return new Error(sourceText("error.provider.claudeCannotReadOpenBotFiles"), { cause: error });
     const text = redactText(this.#text).slice(-CLAUDE_STDERR_TAIL_CHARS).trim();
     return text ? new Error(`${error.message}. stderr: ${text}`, { cause: error }) : error;
