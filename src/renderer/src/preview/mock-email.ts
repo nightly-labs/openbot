@@ -14,8 +14,10 @@ import {
   type EmailMessageRef,
   type EmailOrder,
   type EmailPerson,
+  type EmailRewrite,
   type EmailRule,
   type EmailServer,
+  type EmailSuggestedReply,
   type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
@@ -129,11 +131,12 @@ interface DemoThread {
   unread?: boolean;
   starred?: boolean;
   attachments?: EmailAttachment[];
+  cc?: EmailPerson[];
   messages: [EmailPerson, number, string][];
 }
 
 function pdf(name: string, size: number): EmailAttachment {
-  return { name, size, type: "application/pdf" };
+  return { name, size, type: "application/pdf", part: "2" };
 }
 
 const DEMO_THREADS: DemoThread[] = [
@@ -147,6 +150,7 @@ const DEMO_THREADS: DemoThread[] = [
     unread: true,
     starred: true,
     attachments: [pdf("homepage-v2-notes.pdf", 482_113)],
+    cc: [{ name: "Tom Reyes", address: "tom@lumen.design" }, ME],
     messages: [
       [
         MAYA,
@@ -416,7 +420,7 @@ function demoMessages(now: number): MockEmailMessage[] {
       ref: { folderPath, uid: nextUid(thread.accountId, folderPath) },
       from,
       to: [outgoing ? counterpart : account],
-      cc: [],
+      cc: last && !outgoing ? [...(thread.cc ?? [])] : [],
       subject: thread.subject,
       at: new Date(now - hoursAgo * 3_600_000).toISOString(),
       text,
@@ -933,7 +937,38 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return changed({ ok: true });
     },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
+    saveAttachment: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS / 3));
+      return matching(input.accountId, [input.ref]).some((message) =>
+        message.attachments.some((attachment) => attachment.part === input.part),
+      );
+    },
+    suggest: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));
+      if (input.rewrite !== null) return { replies: [rewrittenDraft(input.rewrite, input.draft.trim())] };
+      return { replies: suggestedReplies(input.instruction.trim()) };
+    },
   };
+}
+
+const MODEL_REPLY_MS = 1_500;
+
+function suggestedReplies(instruction: string): EmailSuggestedReply[] {
+  if (instruction.length > 0)
+    return [{ label: instruction.slice(0, 40), text: `Hi,\n\n${instruction}\n\nBest regards` }];
+  return [
+    { label: "Accept", text: "Hi,\n\nThat works for me. Thank you!\n\nBest regards" },
+    { label: "Decline politely", text: "Hi,\n\nThank you for asking, but I cannot do it this time.\n\nBest regards" },
+    { label: "Ask for details", text: "Hi,\n\nCan you send me a few more details first?\n\nBest regards" },
+  ];
+}
+
+function rewrittenDraft(rewrite: EmailRewrite, draft: string): EmailSuggestedReply {
+  const body = cleanedDictation(draft);
+  if (rewrite === "shorter") return { label: "", text: body.split(/(?<=[.!?])\s+/u)[0] ?? body };
+  if (rewrite === "friendlier") return { label: "", text: `Hi!\n\n${body}\n\nThanks so much!` };
+  if (rewrite === "formal") return { label: "", text: `Dear colleague,\n\n${body}\n\nKind regards` };
+  return { label: "", text: `Hi,\n\n${body}\n\nBest regards` };
 }
 
 const FILLER_WORDS = /\b(?:um+|uh+|erm|you know|like)\b,?\s*/giu;
