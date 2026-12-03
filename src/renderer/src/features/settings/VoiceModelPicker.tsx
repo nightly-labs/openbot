@@ -66,7 +66,7 @@ const SPEED_TEXT = {
 const SPEED_STEPS: readonly ModelSpeed[] = [1, 2, 3, 4];
 const MANY_LANGUAGES = 3;
 
-export function isUsable(state: ModelState): boolean {
+function isUsable(state: ModelState): boolean {
   return (state.phase === null || state.phase === "ready") && !state.needsKey;
 }
 
@@ -74,7 +74,7 @@ function gradeShown(grade: GradeValue): LanguageGrade | "—" {
   return grade ?? "—";
 }
 
-export function ModelGrades(props: { model: CatalogModel; languages: readonly WhisperLanguage[] }) {
+function ModelGrades(props: { model: CatalogModel; languages: readonly WhisperLanguage[] }) {
   const { t } = useText();
   const spoken = (grade: GradeValue) => grade ?? t("settings.voice.model.notSupported");
   const label = () =>
@@ -106,7 +106,7 @@ export function ModelGrades(props: { model: CatalogModel; languages: readonly Wh
   );
 }
 
-export function ModelSpeedBars(props: { speed: ModelSpeed }) {
+function ModelSpeedBars(props: { speed: ModelSpeed }) {
   const { t } = useText();
   return (
     <span
