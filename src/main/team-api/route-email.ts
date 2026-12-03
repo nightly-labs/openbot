@@ -118,10 +118,28 @@ function oldestIndex(messages: readonly EmailMessage[]): number {
   );
 }
 
+function withoutRich({ html: _html, inline: _inline, ...message }: EmailMessage): EmailMessage {
+  return message;
+}
+
+function oldestFirst(messages: readonly EmailMessage[]): number[] {
+  return messages
+    .map((_, index) => index)
+    .sort((a, b) => Date.parse(messages[a]?.at ?? "") - Date.parse(messages[b]?.at ?? ""));
+}
+
 function fittedThread(thread: EmailThread): EmailThread {
   let bytes = bytesOf(thread);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return thread;
   const messages = [...thread.messages];
+  for (const index of oldestFirst(messages)) {
+    const message = messages[index];
+    if (bytes <= WEBRTC_FRAME_BODY_BUDGET) break;
+    if (!message?.html) continue;
+    const plain = withoutRich(message);
+    bytes -= bytesOf(message) - bytesOf(plain);
+    messages[index] = plain;
+  }
   while (messages.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
     const [dropped] = messages.splice(oldestIndex(messages), 1);
     bytes -= bytesOf(dropped) + 1;
