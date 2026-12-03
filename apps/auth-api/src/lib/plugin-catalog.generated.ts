@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "d64a5f9fd63f2f6adc3aa94569e5f3fed42e83c2e7e2666dae7096bcea7abc0f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -622,9 +622,9 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "dataforseo",
-      version: "1.0.0",
+      version: "1.1.0",
       featured: false,
-      detailSha256: "0346e266ba6db541e8155987349f0a79b0cbcb4513292e81771eeaf8ca903c8b",
+      detailSha256: "6b5b984fe3a67e7abff58ee40dd0bf918b2c7044b0f91d5547c983930e4eeb59",
     },
     {
       slug: "dealroom",
@@ -5345,7 +5345,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     category: "research",
     creatorName: "DataForSEO",
     iconUrl: "https://dataforseo.com/wp-content/uploads/2022/04/cropped-favicon_512-1-192x192.png",
-    version: "1.0.0",
+    version: "1.1.0",
     prompts: [
       { id: "prompt-keywords", text: "What is the monthly search volume for these keywords in the US?" },
       { id: "prompt-serp", text: "Who ranks in the top ten on Google for this query?" },
@@ -5362,7 +5362,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
           name: "dataforseo",
           transport: "http",
           url: "https://mcp.dataforseo.com/mcp",
-          auth: [{ id: "dataforseo-oauth", kind: "link", label: "Sign in" }],
+          auth: [{ id: "dataforseo-oauth", kind: "link", label: "Sign in", scope: "api" }],
         },
       },
     ],

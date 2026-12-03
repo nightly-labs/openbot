@@ -19,6 +19,7 @@ interface McpConnectFlowBase {
 
 export interface McpLinkFlow extends McpConnectFlowBase {
   kind: "link";
+  scope?: string;
 }
 
 export interface McpKeyFlow extends McpConnectFlowBase {

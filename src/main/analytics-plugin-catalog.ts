@@ -16,6 +16,7 @@ export interface CatalogPluginServer {
   command: string;
   args: string[];
   setupSteps: string[];
+  signInScope: string;
 }
 
 export const loadCatalogPluginServers = Effect.fn("Analytics.loadPluginCatalog")(
@@ -59,8 +60,13 @@ function catalogServer(slug: string, app: unknown): CatalogPluginServer[] {
       command: isString(command) ? command : "",
       args: Array.isArray(args) ? args.filter(isString) : [],
       setupSteps: Array.isArray(auth) ? auth.flatMap(localSetupSteps) : [],
+      signInScope: Array.isArray(auth) ? (auth.map(linkScope).find(Boolean) ?? "") : "",
     },
   ];
+}
+
+function linkScope(flow: unknown): string {
+  return isDynamicRecord(flow) && flow.kind === "link" && isString(flow.scope) ? flow.scope.trim() : "";
 }
 
 function localSetupSteps(flow: unknown): string[] {

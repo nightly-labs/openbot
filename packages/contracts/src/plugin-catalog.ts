@@ -234,7 +234,7 @@ function decodeFlow(value: unknown): McpConnectFlow | null {
   if (!isDynamicRecord(value) || !isString(value.id) || !isString(value.label) || !value.id || !value.label)
     return null;
   const base = { id: value.id, label: value.label };
-  if (value.kind === "link") return { ...base, kind: "link" };
+  if (value.kind === "link") return { ...base, kind: "link", ...linkScope(value.scope) };
   const docs = decodeDocs(value);
   if (!docs) return null;
   if (value.kind === "local") {
@@ -252,6 +252,10 @@ function decodeFlow(value: unknown): McpConnectFlow | null {
   const fields = value.fields.map(decodeField);
   if (!fields.every((field) => field !== null)) return null;
   return { ...base, kind: "key", fields, ...docs.fields };
+}
+
+function linkScope(value: unknown): { scope?: string } {
+  return isString(value) && value.trim() ? { scope: value.trim() } : {};
 }
 
 function decodeDocs(value: DynamicRecord): { fields: { docsUrl?: string | null; docsLabel?: string } } | null {

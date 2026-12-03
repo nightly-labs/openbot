@@ -70,6 +70,7 @@ export interface PluginLinkFlow {
   id: string;
   kind: "link";
   label: string;
+  scope?: string;
 }
 
 export interface PluginKeyFlow {
@@ -378,13 +379,20 @@ function parseAuth(slug: string, value: unknown, transport: unknown): PluginAuth
   return value.map((flow) => parseFlow(slug, flow, transport));
 }
 
+function parseLinkScope(slug: string, value: unknown): { scope?: string } {
+  if (value === undefined) return {};
+  if (!isString(value) || !/^[\x21\x23-\x5B\x5D-\x7E]+( [\x21\x23-\x5B\x5D-\x7E]+)*$/u.test(value))
+    throw new Error(`Plugin ${slug} has an invalid sign-in scope.`);
+  return { scope: value };
+}
+
 function parseFlow(slug: string, value: unknown, transport: unknown): PluginAuthFlow {
   if (!isDynamicRecord(value) || !isString(value.id) || !isString(value.label) || !value.id || !value.label) {
     throw new Error(`Plugin ${slug} has an invalid auth flow.`);
   }
   if (value.kind === "link") {
     if (transport !== "http") throw new Error(`Plugin ${slug} sign-in needs an http server.`);
-    return { id: value.id, kind: "link", label: value.label };
+    return { id: value.id, kind: "link", label: value.label, ...parseLinkScope(slug, value.scope) };
   }
   if (value.kind === "local") return parseLocalFlow(slug, value, { id: value.id, label: value.label }, transport);
   if (value.kind !== "key" || !Array.isArray(value.fields) || value.fields.length === 0 || value.fields.length > 2) {
@@ -702,7 +710,7 @@ export interface MobilePluginAuthField {
 }
 
 export type MobilePluginAuthFlow =
-  | { id: string; kind: "link"; label: string }
+  | { id: string; kind: "link"; label: string; scope?: string }
   | {
       id: string;
       kind: "key";
