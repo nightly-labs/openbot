@@ -14,6 +14,8 @@ const logger = createOpenBotLogger("whatsapp");
 export const WHATSAPP_HISTORY_KEEP_MS = 90 * 24 * 60 * 60_000;
 const WHATSAPP_FILES_MAX_BYTES = 2 * 1024 ** 3;
 const DOWNLOAD_DEADLINE_MS = 10 * 60_000;
+const TOO_LARGE_NOTE = `not saved: larger than the ${ATTACHMENT_LIMITS.fileBytes / 1024 ** 2} MB limit`;
+const FAILED_NOTE = "not saved: the download failed; the sender can send it again";
 
 export interface WhatsAppHistory {
   connectionId: string;
@@ -45,12 +47,14 @@ export class WhatsAppArchive {
   }
 
   save(chatJid: string, threadKey: string, authorId: string, entry: ContextEntry, media: WAMessage | null): void {
+    const stored = entry.files
+      ? { ...entry, files: entry.files.map((file) => (fits(file) ? file : { ...file, note: TOO_LARGE_NOTE })) }
+      : entry;
     const saved = this.#write(() =>
-      this.#store.save(this.connectionId, chatJid, threadKey, authorId, entry, this.#keptSince(entry.sentAt)),
+      this.#store.save(this.connectionId, chatJid, threadKey, authorId, stored, this.#keptSince(entry.sentAt)),
     );
     if (!saved || !media) return;
-    for (const file of entry.files ?? [])
-      if (file.size <= ATTACHMENT_LIMITS.fileBytes) this.#enqueue(chatJid, entry.id, file, media);
+    for (const file of entry.files ?? []) if (fits(file)) this.#enqueue(chatJid, entry.id, file, media);
   }
 
   #keptSince(sentAt: string): string {
@@ -111,9 +115,19 @@ export class WhatsAppArchive {
       size = statSync(path).size;
     } catch (cause) {
       this.#delete(part);
-      const reason =
-        cause instanceof Error ? (cause.message === "file_too_large" ? cause.message : cause.name) : "unknown";
+      const tooLarge = cause instanceof Error && cause.message === "file_too_large";
+      const reason = cause instanceof Error ? (tooLarge ? cause.message : cause.name) : "unknown";
       logger.warn("A WhatsApp file could not be saved.", { cause: reason });
+      if (!this.#closed.signal.aborted)
+        this.#write(() =>
+          this.#store.saveFileNote(
+            this.connectionId,
+            chatJid,
+            messageId,
+            file.id,
+            tooLarge ? TOO_LARGE_NOTE : FAILED_NOTE,
+          ),
+        );
       return;
     }
     if (!this.#write(() => this.#store.saveFilePath(this.connectionId, chatJid, messageId, file.id, path, size))) {
@@ -147,6 +161,10 @@ export class WhatsAppArchive {
       });
     }
   }
+}
+
+function fits(file: InboundFile): boolean {
+  return file.size <= ATTACHMENT_LIMITS.fileBytes;
 }
 
 function savedName(file: InboundFile): string {
