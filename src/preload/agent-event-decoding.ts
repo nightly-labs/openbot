@@ -23,7 +23,14 @@ export function decodeScopedAgentEvent(value: unknown): ScopedAgentEvent {
 
 export function decodeAgentSyncChangedEvent(value: unknown): AgentSyncChangedEvent {
   const change = decodeRecord(value, "sync change");
-  return { serverId: requiredString(change, "serverId"), name: requiredString(change, "name") };
+  const { channelResetVersion } = change;
+  return {
+    serverId: requiredString(change, "serverId"),
+    name: requiredString(change, "name"),
+    ...(isNumber(channelResetVersion) && Number.isSafeInteger(channelResetVersion) && channelResetVersion > 0
+      ? { channelResetVersion }
+      : {}),
+  };
 }
 
 function agentEvent(value: unknown): AgentEvent {

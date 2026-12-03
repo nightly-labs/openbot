@@ -208,7 +208,7 @@ a malformed message (close 1003).
 | `crm-customers.v1` | collection | customer ID | `CrmCustomer`, an item of `customers` in `POST /v1/crm/customers` (all pages) | `crm-v1` and an owner or admin | `crm-changed` |
 | `queue.v1:<agentId>` | collection | `snapshot` | `QueueSnapshot`, the body of `GET /v1/agents/<id>/queue` | none | `queue-changed` |
 | `agent-messages.v1:<agentId>` | log | message ID | `ConversationMessage`, an item of `messages` in `GET /v1/agents/<id>/conversation-page` | none | `conversation`, `conversation-invalidated`, `turn-completed` |
-| `channel-messages.v1:<channelId>` | log | message ID | `ChannelMessage`, an item of `messages` in `POST /v1/channels/read` | `channel-chats-v1` | `channels-changed` |
+| `channel-messages.v1:<channelId>` | log | message ID | `ChannelMessage`, an item of `messages` in `POST /v1/channels/read` | `channel-chats-v1` | `channels-changed`, agent roster changes |
 | `conversation-meta.v1:<agentId>` | collection | `snapshot` | `ConversationPageMeta`: the fields of the latest `GET /v1/agents/<id>/conversation-page` that are not messages | none | `conversation`, `conversation-invalidated`, `turn-started`, `turn-completed`, `queue-changed` |
 | `channel-meta.v1:<channelId>` | collection | `snapshot` | `ChannelPageMeta`: the body of `POST /v1/channels/read` without `messages` | `channel-chats-v1` | `channels-changed` (marks all channel metas) |
 
@@ -266,9 +266,12 @@ delete of a thread or a channel deletes its change rows. The migration does not 
 the first window of each client is a `latest` read.
 
 The cursor is `<sequence>.<tag>`. The tag is 12 hex characters of the SHA-256 of the shared
-visibility key (`teamSyncSharedKey`), the scope and the owner. Thus a cursor of another viewer, another thread or
-another channel gets `reset`. `since` also answers `reset` for a cursor that does not parse, a
-sequence after the last change, or more than 1,000 changes after the cursor.
+visibility key (`teamSyncSharedKey`), the scope and the owner. A cursor from a different visibility
+group, thread or channel gets `reset`. Channel tags also include the legacy sequence offset when
+one applies. For views with restricted agent visibility, the tag includes a fingerprint of the
+agent IDs. A roster change resets those views even if the channel messages did not change.
+`since` also answers `reset` for a cursor that does not parse, a sequence after the last change,
+or more than 1,000 changes after the cursor.
 
 - `latest` reads the last change, then the HTTP page (the same function as the route), so a write
   during the read comes again through `since`. The agent window is at most 100 messages (the HTTP

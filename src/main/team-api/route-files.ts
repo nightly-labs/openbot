@@ -9,6 +9,7 @@ import { readAttachmentRange } from "@openbot/contracts/team-protocol/attachment
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Semaphore } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { AttachmentChannelOrigin } from "../../backend/mailbox-store";
 import { remoteCall } from "../remote-service-effects";
 import type { TeamApiAgents, TeamApiAttachmentPreviews, TeamApiMailbox } from "./dependencies";
 import { HttpError } from "./http-error";
@@ -30,14 +31,17 @@ export interface FileRouteDependencies {
     | "resolveLocalWorkspaceFile"
   >;
   mailbox: TeamApiMailbox;
+  canReadChannelAttachment: (attachmentId: string, origin: AttachmentChannelOrigin) => boolean;
   attachmentPreviews?: TeamApiAttachmentPreviews | undefined;
 }
 
 export async function routeFiles(
   context: TeamApiRequestContext,
-  { agents, mailbox, attachmentPreviews }: FileRouteDependencies,
+  { agents, mailbox, canReadChannelAttachment, attachmentPreviews }: FileRouteDependencies,
 ): Promise<RouteOutcome> {
   const { method, url, request, response, member, json, empty } = context;
+  const resolveAttachment = (id: string) =>
+    mailbox.resolveAttachment(id, (origin) => canReadChannelAttachment(id, origin));
 
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.attachments) {
     const name = url.searchParams.get("name")?.trim();
@@ -69,7 +73,7 @@ export async function routeFiles(
     if (method === "GET") {
       const range = readAttachmentRange(url.searchParams);
       if (range === "invalid") throw new HttpError(400, "The attachment range is invalid.");
-      const attachment = await runCauseEffect(mailbox.resolveAttachment(attachmentId));
+      const attachment = await runCauseEffect(resolveAttachment(attachmentId));
       if (!attachment) throw new HttpError(404, sourceText("error.team.attachmentNotFound"));
       return sendFile(
         response,
@@ -87,7 +91,7 @@ export async function routeFiles(
   const previewMatch = url.pathname.match(/^\/v1\/attachments\/([^/]+)\/preview$/);
   if (previewMatch && method === "GET" && attachmentPreviews) {
     const attachmentId = pathIdentifier(previewMatch[1], "attachmentId");
-    const attachment = await runCauseEffect(mailbox.resolveAttachment(attachmentId));
+    const attachment = await runCauseEffect(resolveAttachment(attachmentId));
     if (!attachment) throw new HttpError(404, sourceText("error.team.attachmentNotFound"));
     if (!attachment.mimeType.startsWith("image/")) throw new HttpError(415, "The attachment is not an image.");
     const preview = await runCauseEffect(

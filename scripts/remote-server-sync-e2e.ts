@@ -523,6 +523,7 @@ interface DesktopRead<Value> {
   readonly name: string;
   readonly method: string;
   readonly path: string;
+  comparable?(value: Value): Value;
   synced(manager: Manager, serverId: string): Value | null;
   http(manager: Manager, serverId: string): Effect.Effect<Value, RemoteWorkflowError>;
 }
@@ -582,9 +583,10 @@ async function firstPageRead<Value>(manager: Manager, serverId: string, port: st
   const firstReadHttpCalls = httpCallCount(port, read.method, read.path) - before;
   assert.ok(firstReadHttpCalls >= 1, `The first ${read.name} read did not use HTTP.`);
   const synced = await until(manager, () => read.synced(manager, serverId));
+  const http = await readOverHttp(read, manager, serverId);
   assert.deepStrictEqual(
-    synced,
-    await readOverHttp(read, manager, serverId),
+    read.comparable?.(synced) ?? synced,
+    read.comparable?.(http) ?? http,
     `The synced ${read.name} differs from HTTP.`,
   );
   return { name: read.name, firstReadHttpCalls, sameAsHttp: true };
@@ -592,9 +594,10 @@ async function firstPageRead<Value>(manager: Manager, serverId: string, port: st
 
 async function syncedEqualsHttp<Value>(manager: Manager, serverId: string, read: DesktopRead<Value>) {
   const expected = await readOverHttp(read, manager, serverId);
+  const comparable = read.comparable?.(expected) ?? expected;
   return until(manager, () => {
     const value = read.synced(manager, serverId);
-    return value !== null && isDeepStrictEqual(value, expected) ? value : null;
+    return value !== null && isDeepStrictEqual(read.comparable?.(value) ?? value, comparable) ? value : null;
   });
 }
 
@@ -1220,6 +1223,7 @@ try {
     name: syncName(CHANNEL_MESSAGES_SYNC_LOG.name, first),
     method: "POST",
     path: CHANNEL_ROUTES.read,
+    comparable: ({ syncResetVersion: _syncResetVersion, ...page }) => page,
     synced: (target, id) => target.sync.latestChannelPage(id, first),
     http: (target, id) =>
       target.request(id, CHANNEL_ROUTES.read, decodeChannelPage, { method: "POST", body: { channelId: first } }),
@@ -1298,6 +1302,8 @@ try {
     async () => {
       captureChannelMessage(first, "sync-channel-1", "First channel message.");
       const opened = await firstPageRead(manager, serverId, proxyKey, channelRead);
+      const resetVersion = channelRead.synced(manager, serverId)?.syncResetVersion;
+      assert.ok(resetVersion !== undefined && resetVersion > 0, "The synced page has no reset version.");
       const changes = [
         await pageChangeArrives(manager, serverId, proxyKey, channelRead, channelMeta, "new message", async () =>
           captureChannelMessage(first, "sync-channel-2", "Second channel message."),
@@ -1313,6 +1319,7 @@ try {
       ];
       const final = channelRead.synced(manager, serverId);
       assert.ok(final, "The channel page is not synced.");
+      assert.equal(final.syncResetVersion, resetVersion, "Ordinary channel changes must not reset the page.");
       return {
         firstReadHttpCalls: opened.firstReadHttpCalls,
         sameAsHttp: opened.sameAsHttp,

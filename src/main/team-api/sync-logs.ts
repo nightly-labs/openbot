@@ -23,6 +23,7 @@ import {
   type ConversationPageMeta,
 } from "@openbot/contracts/team-protocol/sync-logs";
 import { SYNC_LIMITS, type SyncLogReference, type SyncLogRow } from "@openbot/contracts/team-protocol/sync-v1";
+import { CHANNEL_REPLY_ID_PREFIX } from "../../backend/channel-replies";
 import type { ChannelService } from "../../backend/channel-service";
 import { conversationMarkerSqlFilter } from "../../backend/database/conversation-queries";
 import {
@@ -38,7 +39,16 @@ import { runCauseEffect } from "../../backend/effect-boundary";
 import type { OpenBotDatabase } from "../../backend/openbot-database";
 import type { TeamApiAgents } from "./dependencies";
 import { markerExclusionsForCapabilities, messageTextCut } from "./request-helpers";
-import { channelReadPage, channelVisible, peerChannel, shownChannelMessage } from "./route-channels";
+import {
+  channelAgentVisibility,
+  channelMessageVisibility,
+  channelReadPage,
+  channelVisible,
+  peerChannel,
+  shownChannelMessage,
+  teamChannelPageAtOffset,
+  teamChannelPageOffset,
+} from "./route-channels";
 import { type TeamSyncViewer, teamSyncSharedKey, wireRowKey } from "./sync-collections";
 import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLogPage, SyncLogWindow } from "./sync-hub";
 
@@ -46,6 +56,7 @@ type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTa
 
 export interface TeamSyncLogSources {
   agents(): Pick<TeamApiAgents, "listAgents" | "listQueue" | "readConversationPageFor">;
+  knownChannelAgentIds(): ReadonlySet<string>;
   channels(): TeamSyncChannels | undefined;
   database(): Pick<OpenBotDatabase, "connection"> | undefined;
   response(viewer: TeamSyncViewer, method: string, path: string, value: TeamSyncLogBody): unknown;
@@ -191,6 +202,9 @@ function channelMeta(
     capabilities: viewer.capabilities,
     hiddenAgentIds: viewer.hiddenAgentIds,
     channelHiddenAgentIds: channelHiddenAgentIds(viewer),
+    messageVisible: syncChannelMessageVisibility(sources, viewer, channels),
+    canSeeAgent: channelAgentVisibility(sources.knownChannelAgentIds, viewer.hiddenAgentIds, viewer.member.role),
+    restricted: !canAdministerServer(viewer.member.role) || viewer.hiddenAgentIds.size > 0,
   });
   const body = sources.response(viewer, "POST", CHANNEL_ROUTES.read, { ...page, messages: [] });
   if (!isDynamicRecord(body)) throw new Error("Team sync channel page is not a record.");
@@ -360,21 +374,56 @@ function queuedRows(
   );
 }
 
+function syncChannelMessageVisibility(
+  sources: TeamSyncLogSources,
+  viewer: TeamSyncViewer,
+  channels: Pick<ChannelService, "store">,
+) {
+  return channelMessageVisibility(
+    channels.store,
+    sources.knownChannelAgentIds,
+    viewer.hiddenAgentIds,
+    viewer.member.role,
+  );
+}
+
 function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncViewer> {
+  const rosterFingerprints = new WeakMap<ReadonlySet<string>, string>();
+  const offsetFor = (viewer: TeamSyncViewer, channelId: string, channels: Pick<ChannelService, "store">): number =>
+    teamChannelPageOffset(channels.store, channelId, viewer.capabilities);
+  const tagFor = (viewer: TeamSyncViewer, channelId: string, offset: number): string => {
+    if (canAdministerServer(viewer.member.role) && viewer.hiddenAgentIds.size === 0)
+      return cursorTag(viewer, "channel", channelId, offset ? String(offset) : undefined);
+    const roster = sources.knownChannelAgentIds();
+    let fingerprint = rosterFingerprints.get(roster);
+    if (fingerprint === undefined) {
+      fingerprint = createHash("sha256")
+        .update("directed-message-scope-v1\n")
+        .update(JSON.stringify([...roster].sort()))
+        .digest("hex");
+      rosterFingerprints.set(roster, fingerprint);
+    }
+    return cursorTag(viewer, "channel", channelId, `${fingerprint}:${offset}`);
+  };
   const pageRows = (
     viewer: TeamSyncViewer,
     channels: Pick<ChannelService, "store">,
     channelId: string,
     before: number | undefined,
     limit: number,
+    offset: number,
   ): SyncLogPage => {
-    const page = channels.store.pageWithoutExtent(channelId, before, Math.min(limit, CHANNEL_PAGE_LIMIT));
-    const messages = page.messages.filter((item) =>
-      shownChannelMessage(item, viewer.hiddenAgentIds, settingLinks(viewer)),
+    const page = channels.store.pageWithoutExtent(
+      channelId,
+      before === undefined ? undefined : channels.store.legacyPageSequence(channelId, before, offset),
+      Math.min(limit, CHANNEL_PAGE_LIMIT),
     );
+    const visible = syncChannelMessageVisibility(sources, viewer, channels);
+    const messages = page.messages.filter((item) => shownChannelMessage(item, visible, settingLinks(viewer)));
+    const wirePage = teamChannelPageAtOffset({ ...page, channel: peerChannel(page.channel), messages }, offset);
     return {
-      rows: channelRows(sources, viewer, { ...page, channel: peerChannel(page.channel), messages }),
-      olderCursor: page.olderCursor === null ? null : String(page.olderCursor),
+      rows: channelRows(sources, viewer, wirePage),
+      olderCursor: wirePage.olderCursor === null ? null : String(wirePage.olderCursor),
     };
   };
   return {
@@ -386,16 +435,17 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       const channels = readableChannels(sources, viewer, channelId);
       if (!database || !channels) return null;
       const through = lastChange(database.connection);
+      const offset = offsetFor(viewer, channelId, channels);
       return {
-        ...pageRows(viewer, channels, channelId, undefined, limit),
-        cursor: changeCursor(through, cursorTag(viewer, "channel", channelId)),
+        ...pageRows(viewer, channels, channelId, undefined, limit, offset),
+        cursor: changeCursor(through, tagFor(viewer, channelId, offset)),
       };
     },
     older(viewer, channelId, before, limit): SyncLogPage | null {
       const channels = readableChannels(sources, viewer, channelId);
-      const sequence = /^\d{1,15}$/u.test(before) ? Number(before) : null;
-      if (!channels || sequence === null) return null;
-      return pageRows(viewer, channels, channelId, sequence, limit);
+      const sequence = /^\d{1,16}$/u.test(before) ? Number(before) : NaN;
+      if (!channels || !Number.isSafeInteger(sequence)) return null;
+      return pageRows(viewer, channels, channelId, sequence, limit, offsetFor(viewer, channelId, channels));
     },
     meta(viewer, channelId): DynamicRecord | undefined {
       const channels = sendsInlineMeta(viewer) ? readableChannels(sources, viewer, channelId) : null;
@@ -405,7 +455,8 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
       const database = sources.database();
       const channels = readableChannels(sources, viewer, channelId);
       if (!database || !channels) return null;
-      const tag = cursorTag(viewer, "channel", channelId);
+      const offset = offsetFor(viewer, channelId, channels);
+      const tag = tagFor(viewer, channelId, offset);
       const range = changeRange(database.connection, "channel", channelId, cursor, tag);
       if (range === "reset") return "reset";
       const changed = databaseRows(
@@ -416,20 +467,43 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
            ORDER BY sequence`,
         ).all(channelId, range.after, range.through),
       ).map((row) => requiredStringColumn(row, "message_id"));
-      const stored = new Map(
-        channels.store.messagesById(channelId, changed).map((item) => [item.message.id, item] as const),
-      );
+      const stored = new Map(channels.store.messagesById(channelId, changed).map((item) => [item.id, item] as const));
+      if (!canAdministerServer(viewer.member.role) || viewer.hiddenAgentIds.size > 0) {
+        const deleted = new Set(changed.filter((id) => !stored.has(id)));
+        if (
+          [...deleted].some((id) => id.startsWith(CHANNEL_REPLY_ID_PREFIX)) ||
+          (deleted.size > 0 &&
+            channels.store
+              .messagesMentioning(channelId, 0, [...deleted])
+              .some(
+                ({ id, message }) =>
+                  id.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
+                  typeof message.replyToMessageId === "string" &&
+                  deleted.has(message.replyToMessageId),
+              ))
+        )
+          return "reset";
+      }
+      const visible = syncChannelMessageVisibility(sources, viewer, channels);
+      const withSettingLinks = settingLinks(viewer);
       const messages = changed.flatMap((messageId) => {
-        const item = stored.get(messageId);
-        return item && shownChannelMessage(item, viewer.hiddenAgentIds, settingLinks(viewer)) ? [item] : [];
+        const entry = stored.get(messageId);
+        return entry && shownChannelMessage(entry, visible, withSettingLinks) ? [entry] : [];
       });
-      const rows = channelRows(sources, viewer, {
-        channel: peerChannel(channels.store.get(channelId)),
-        tasks: [],
-        messages,
-        olderCursor: null,
-        throughSequence: 0,
-      });
+      const rows = channelRows(
+        sources,
+        viewer,
+        teamChannelPageAtOffset(
+          {
+            channel: peerChannel(channels.store.get(channelId)),
+            tasks: [],
+            messages,
+            olderCursor: null,
+            throughSequence: 0,
+          },
+          offset,
+        ),
+      );
       return { rows, deletes: removedKeys(changed, rows), cursor: changeCursor(range.through, tag) };
     },
   };
@@ -613,9 +687,15 @@ function prefixed(table: string, columns: string): string {
     .join(", ");
 }
 
-function cursorTag(viewer: TeamSyncViewer, scope: ChangeScope, ownerId: string | null): string {
+function cursorTag(
+  viewer: TeamSyncViewer,
+  scope: ChangeScope,
+  ownerId: string | null,
+  rosterFingerprint?: string,
+): string {
+  const roster = rosterFingerprint === undefined ? "" : `\n${rosterFingerprint}`;
   return createHash("sha256")
-    .update(`${teamSyncSharedKey(viewer)}\n${scope}\n${ownerId ?? ""}`)
+    .update(`${teamSyncSharedKey(viewer)}\n${scope}\n${ownerId ?? ""}${roster}`)
     .digest("hex")
     .slice(0, 12);
 }

@@ -82,6 +82,12 @@ export function emptyInstanceTransferService(
         messages: (_channelId) => {
           throw unexpected("channels.messages");
         },
+        tasks: (_channelId) => {
+          throw unexpected("channels.tasks");
+        },
+        assignments: (_channelId) => {
+          throw unexpected("channels.assignments");
+        },
         update: (_channel, _changes) => {
           throw unexpected("channels.update");
         },
@@ -168,6 +174,7 @@ export function emptyInstanceTransferService(
     promptCacheTtl: preference("promptCacheTtl", "5m" as const),
     ownerNotificationLevel: preference<"all" | "needs-me" | "nothing" | null>("ownerNotificationLevel", "needs-me"),
     browsingMemory: preference("browsingMemory", { enabled: true }),
+    crossChannelRead: preference("crossChannelRead", { enabled: false }),
     claudeUserSetup: preference("claudeUserSetup", false),
     cacheExpiryCompaction: preference("cacheExpiryCompaction", true),
     mediaApprovalCredits: preference("mediaApprovalCredits", DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING),

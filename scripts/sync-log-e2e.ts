@@ -10,6 +10,7 @@ import {
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
   type ChannelMessage,
+  type ChannelPage,
   type ConversationMessage,
   decodeChannelPage,
 } from "@openbot/contracts/ipc";
@@ -55,6 +56,7 @@ import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
+import { CHANNEL_REPLY_ID_PREFIX } from "../src/backend/channel-replies";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -441,6 +443,13 @@ function sameAsHttp<Entity>(spec: SyncLogSpec<Entity>, rows: readonly SyncLogRow
   );
 }
 
+function mergeReleasedChannelPage(loaded: readonly ChannelMessage[], page: ChannelPage): ChannelMessage[] {
+  if (page.olderCursor === null) return page.messages;
+  const first = page.messages[0]?.sequence ?? 0;
+  const older = loaded.filter(({ sequence }) => sequence < first);
+  return older.length && (older.at(-1)?.sequence ?? 0) + 1 >= first ? [...older, ...page.messages] : page.messages;
+}
+
 async function call(
   method: string,
   path: string,
@@ -595,6 +604,7 @@ try {
   const spareAgent = await createAgent("Spare");
   const bulkAgent = await createAgent("Bulk");
   const queueAgent = await createAgent("Queue");
+  const channelAuthor = await createAgent("Author");
   const service = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
   agents = service;
   const createInvite: TeamApiOptions["createInvite"] = (input) =>
@@ -651,17 +661,23 @@ try {
       revision: database.readConversationRevision(agentId, threadId),
     });
   };
-  const captureChannelMessages = (channelId: string, entries: readonly { id: string; body: string }[]) => {
+  const captureChannelMessages = (
+    channelId: string,
+    entries: readonly { id: string; body: string; author?: ChannelMessage["author"]; replyToMessageId?: string }[],
+  ) => {
     const store = service.channels.store;
     for (const entry of entries) {
       const item: ChannelMessage = {
         id: entry.id,
         channelId,
         sequence: 0,
-        author: { kind: "member", id: "sync-log-writer", name: "Writer" },
+        author: entry.author ?? { kind: "member", id: "sync-log-writer", name: "Writer" },
         taskId: null,
         superseded: false,
-        message: message(entry.id, "user", 1, entry.body),
+        message: {
+          ...message(entry.id, entry.author?.kind === "agent" ? "assistant" : "user", 1, entry.body),
+          ...(entry.replyToMessageId ? { replyToMessageId: entry.replyToMessageId } : {}),
+        },
       };
       store.captureMessage(store.get(channelId), item);
     }
@@ -938,6 +954,186 @@ try {
     const http = await channelPage(memberToken, "channel-visible");
     sameAsHttp(CHANNEL_MESSAGES_SYNC_LOG, channelView.ordered().slice(-http.messages.length), http.messages);
     return { added: changedKeys(added), removed: changedKeys(removed) };
+  });
+
+  await step("a removed directed reply target invalidates already synced dependent messages", async () => {
+    const channelId = "channel-directed-target";
+    const log = syncName(CHANNEL_MESSAGES_SYNC_LOG.name, channelId);
+    await saveChannel(ownerToken, channelId, [visibleAgent.id, spareAgent.id]);
+    const first = { kind: "agent" as const, id: visibleAgent.id, name: visibleAgent.name };
+    const second = { kind: "agent" as const, id: spareAgent.id, name: spareAgent.name };
+    const target = "directed-target";
+    const request = `${CHANNEL_REPLY_ID_PREFIX}sync-request`;
+    const answer = "directed-answer";
+    captureChannelMessages(channelId, [
+      { id: target, body: "A message with a reply.", author: first },
+      { id: request, body: "A directed question.", author: second, replyToMessageId: target },
+      { id: answer, body: "A directed answer.", author: first, replyToMessageId: request },
+    ]);
+    const view = new LogView();
+    const initial = await subscribeLog(live, log, 100);
+    view.apply(initial);
+    assert.deepEqual(
+      initial.rows.map(({ key }) => key),
+      [target, request, answer],
+    );
+    await ok("POST", MESSAGE_DELETE_ROUTES.channel, ownerToken, { channelId, messageId: target });
+    const received = await follow(live, log, view, (updates) => updates.some(({ reset }) => reset));
+    assert.deepEqual(view.ordered(), []);
+    sameAsHttp(CHANNEL_MESSAGES_SYNC_LOG, view.ordered(), (await channelPage(memberToken, channelId)).messages);
+    live.send({ type: "sync-unsubscribe", collection: log });
+    return { reset: changedKeys(received).reset };
+  });
+
+  await step("the v0.86.0 page merge drops a cached older directed reply after its target is deleted", async () => {
+    const channelId = "channel-released-directed-target";
+    const log = syncName(CHANNEL_MESSAGES_SYNC_LOG.name, channelId);
+    const metaCollection = syncName(CHANNEL_PAGE_META_SYNC_COLLECTION.name, channelId);
+    await saveChannel(ownerToken, channelId, [visibleAgent.id, spareAgent.id]);
+    const first = { kind: "agent" as const, id: visibleAgent.id, name: visibleAgent.name };
+    const second = { kind: "agent" as const, id: spareAgent.id, name: spareAgent.name };
+    const target = "released-directed-target";
+    const request = `${CHANNEL_REPLY_ID_PREFIX}released-request`;
+    const answer = "released-directed-answer";
+    const stable = Array.from({ length: 125 }, (_, index) => ({
+      id: `released-stable-${index}`,
+      body: `Message ${index}.`,
+    }));
+    captureChannelMessages(channelId, [
+      { id: target, body: "An older message with a directed reply.", author: first },
+      { id: request, body: "The older directed question.", author: second, replyToMessageId: target },
+      { id: answer, body: "The older directed answer.", author: first, replyToMessageId: request },
+      ...stable,
+    ]);
+    const meta = async () => {
+      const update = await live.next(
+        (message): message is Extract<SyncServerMessage, { type: "sync-changes" }> =>
+          message.type === "sync-changes" && message.collection === metaCollection && message.upserts.length > 0,
+      );
+      return CHANNEL_PAGE_META_SYNC_COLLECTION.decode(
+        update.upserts.find(({ key }) => key === SYNC_SNAPSHOT_KEY)?.value,
+      );
+    };
+    live.send({ type: "sync-subscribe", collection: metaCollection, have: [], more: false });
+    const initialMeta = await meta();
+    const initial = await subscribeLog(live, log, 100);
+    const oldPage = channelPageFromSync(
+      initial.rows.map(({ value }) => CHANNEL_MESSAGES_SYNC_LOG.decode(value)),
+      initialMeta,
+      initial,
+    );
+    assert.ok(oldPage?.olderCursor);
+    const oldPrefix = await channelPage(memberToken, channelId, oldPage.olderCursor);
+    const loaded = [...oldPrefix.messages.map(CHANNEL_MESSAGES_SYNC_LOG.decode), ...oldPage.messages];
+    assert.ok(loaded.some(({ id }) => id === answer));
+    assert.ok(!oldPage.messages.some(({ id }) => id === answer));
+
+    await ok("POST", MESSAGE_DELETE_ROUTES.channel, ownerToken, { channelId, messageId: target });
+    const reset = await logWindow(live, log);
+    assert.ok(reset.reset);
+    const currentMeta = await meta();
+    const latest = channelPageFromSync(
+      reset.rows.map(({ value }) => CHANNEL_MESSAGES_SYNC_LOG.decode(value)),
+      currentMeta,
+      reset,
+    );
+    assert.ok(latest?.olderCursor);
+    assert.deepEqual(
+      mergeReleasedChannelPage(loaded, latest).map(({ id }) => id),
+      stable.slice(-100).map(({ id }) => id),
+    );
+    const fallback = await channelPage(memberToken, channelId);
+    assert.deepEqual(fallback.messages, latest.messages);
+    assert.deepEqual((await channelPage(ownerToken, channelId)).messages, latest.messages);
+    const older = await channelPage(memberToken, channelId, latest.olderCursor);
+    assert.deepEqual(
+      older.messages.map((value) => CHANNEL_MESSAGES_SYNC_LOG.decode(value).id),
+      stable.slice(0, -100).map(({ id }) => id),
+    );
+    sameAsHttp(
+      CHANNEL_MESSAGES_SYNC_LOG,
+      (await olderPage(live, log, String(latest.olderCursor), 100)).rows,
+      older.messages,
+    );
+    const stale = await channelPage(memberToken, channelId, oldPage.olderCursor);
+    assert.deepEqual(stale.messages, []);
+
+    const mark = latest.messages[0];
+    assert.ok(mark);
+    await ok("POST", CHANNEL_ROUTES.command, memberToken, {
+      type: "read",
+      operationId: randomUUID(),
+      channelId,
+      throughSequence: mark.sequence,
+    });
+    const saved = database.connection
+      .prepare("SELECT through_sequence FROM projection_channel_reads WHERE channel_id = ?")
+      .get(channelId);
+    assert.equal(saved?.through_sequence, service.channels.store.message(channelId, mark.id)?.sequence);
+    service.channels.store.rebuild(channelId);
+    const reopened = await channelPage(memberToken, channelId, latest.olderCursor);
+    assert.deepEqual(reopened, older);
+    live.send({ type: "sync-unsubscribe", collection: metaCollection });
+    live.send({ type: "sync-unsubscribe", collection: log });
+    return { reset: reset.reset, cached: loaded.length, older: older.messages.length };
+  });
+
+  await step("roster: agent deletion resets member channel logs live and on reconnect", async () => {
+    const channelId = "channel-roster";
+    const log = syncName(CHANNEL_MESSAGES_SYNC_LOG.name, channelId);
+    await saveChannel(ownerToken, channelId, [visibleAgent.id]);
+    const author: ChannelMessage["author"] = { kind: "agent", id: channelAuthor.id, name: channelAuthor.name };
+    captureChannelMessages(channelId, [
+      { id: "deleted-author-older", body: "Older agent message.", author },
+      { id: "remaining-member", body: "Member message." },
+      { id: "deleted-author-latest", body: "Newer agent message.", author },
+    ]);
+    const revision = service.channels.store.get(channelId).revision;
+    const watching = await openSync(memberToken);
+    const owner = await openSync(ownerToken);
+    const channel = await subscribeLog(watching, log, 2);
+    const thread = await subscribeLog(watching, agentLog, 100);
+    const ownerChannel = await subscribeLog(owner, log, 100);
+    assert.ok(channel.olderCursor, "The member channel did not have an older page.");
+    const older = await olderPage(watching, log, channel.olderCursor, 2);
+    const view = new LogView();
+    view.apply(channel);
+    for (const row of older.rows) view.rows.set(row.key, row);
+    assert.deepEqual(
+      view.ordered().map((row) => row.key),
+      ["deleted-author-older", "remaining-member", "deleted-author-latest"],
+    );
+    assert.deepEqual(
+      ownerChannel.rows.map((row) => row.key),
+      view.ordered().map((row) => row.key),
+    );
+    const deleted = await call("DELETE", TEAM_API_ROUTES.agent.one(channelAuthor.id), { token: ownerToken });
+    assert.equal(deleted.status, 204, `Agent delete returned ${deleted.status}: ${JSON.stringify(deleted.body)}`);
+    assert.equal(service.channels.store.get(channelId).revision, revision, "The channel itself changed.");
+    await watching.barrier();
+    const liveUpdates = watching.take(changesOf(log));
+    assert.equal(changedKeys(liveUpdates).reset, true, "Agent deletion did not reset the live channel log.");
+    for (const update of liveUpdates) view.apply(update);
+    assert.deepEqual([...view.rows.keys()], ["remaining-member"]);
+    sameAsHttp(CHANNEL_MESSAGES_SYNC_LOG, view.ordered(), (await channelPage(memberToken, channelId)).messages);
+    assert.equal(changedKeys(watching.take(changesOf(agentLog))).reset, false, "The agent log reset.");
+
+    const reconnected = await openSync(memberToken);
+    const resumed = await subscribeLog(reconnected, log, 100, channel.cursor);
+    view.apply(channel);
+    for (const row of older.rows) view.rows.set(row.key, row);
+    view.apply(resumed);
+    assert.equal(resumed.reset, true, "Agent deletion did not reset the reconnecting channel log.");
+    assert.deepEqual([...view.rows.keys()], ["remaining-member"]);
+    assert.equal((await subscribeLog(reconnected, agentLog, 100, thread.cursor)).reset, false);
+
+    await owner.barrier();
+    assert.equal(changedKeys(owner.take(changesOf(log))).reset, false, "The owner channel log reset.");
+    const ownerResumed = await subscribeLog(owner, log, 100, ownerChannel.cursor);
+    assert.equal(ownerResumed.reset, false, "The owner channel cursor became invalid.");
+    assert.deepEqual(ownerResumed.deletes, []);
+    sameAsHttp(CHANNEL_MESSAGES_SYNC_LOG, ownerChannel.rows, (await channelPage(ownerToken, channelId)).messages);
+    return { liveReset: true, reconnectReset: true, ownerReset: false, agentReset: false };
   });
 
   await step("access: a hidden agent, its channel and an unknown agent are sync-unavailable", async () => {

@@ -1893,4 +1893,9 @@ export const messages = {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "读取其他频道",
+  "mobile.server.settings.crossChannelReadDescription":
+    "允许智能体读取其他频道的消息、说明、附件和共享记忆。外部聊天仍被阻止，已隔离频道的记忆保持私密。",
+  "mobile.server.settings.crossChannelReadLoadFailed": "无法加载频道读取设置。",
+  "mobile.server.settings.crossChannelReadUnsupported": "更新此服务器上的 OpenBot 后即可在此更改频道读取设置。",
 } as const satisfies PartialTranslation<typeof source>;

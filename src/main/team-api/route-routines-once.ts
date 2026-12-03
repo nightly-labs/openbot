@@ -69,11 +69,12 @@ export async function routeRoutinesOnce(
     if (path === ROUTINES_ONCE_ROUTES.create) {
       const input = parseCreateChannelRoutine({ ...fieldsOf(body), channelId });
       requireOnce(input.schedule);
-      return json(201, { routine: agents.createChannelRoutine(input) });
+      return json(201, { routine: agents.createChannelRoutine(input, member.id) });
     }
     return json(200, {
       routine: agents.updateChannelRoutine(
         parseUpdateChannelRoutine({ ...fieldsOf(body), channelId, routineId: owner.routineId }),
+        member.id,
       ),
     });
   } catch (error) {

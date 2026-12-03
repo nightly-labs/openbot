@@ -51,7 +51,7 @@ import { visibleSnapshot } from "./route-agent-hidden";
 import { queueResponse } from "./route-agent-queue";
 import { isReleasedRoutine } from "./route-agent-routines";
 import { visibleConversationReads } from "./route-agents";
-import { visiblePeerChannels, visiblePeerChannelsByIds } from "./route-channels";
+import { channelMessageVisibility, visiblePeerChannels, visiblePeerChannelsByIds } from "./route-channels";
 import { crmCustomerPage, crmCustomersByIds } from "./route-crm";
 import { peerSidebarPins } from "./route-sidebar-pins";
 import type { SyncEntries, SyncHostCollection, SyncHubViewer } from "./sync-hub";
@@ -67,6 +67,7 @@ export interface TeamSyncViewer {
 export interface TeamSyncSources {
   agents(): Pick<TeamApiAgents, "listAgents" | "listConversationReads" | "listRoutines" | "listQueue">;
   agentsReady(): Promise<void> | null;
+  knownChannelAgentIds(): ReadonlySet<string>;
   channels(): Pick<ChannelService, "store"> | undefined;
   hiddenAgents(): Pick<TeamApiHiddenAgents, "listHiddenAgents"> | undefined;
   sidebarPins(): Pick<TeamApiSidebarPins, "snapshot"> | undefined;
@@ -173,10 +174,16 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
   const channelRows = (viewer: TeamSyncViewer, channelIds: readonly string[] | null) => {
     const channels = sources.channels();
     if (!channels || !viewer.capabilities.has(CHANNEL_CHATS_CAPABILITY)) return null;
+    const messageVisible = channelMessageVisibility(
+      channels.store,
+      sources.knownChannelAgentIds,
+      viewer.hiddenAgentIds,
+      viewer.member.role,
+    );
     const visible =
       channelIds === null
-        ? visiblePeerChannels(channels, viewer.member, viewer.hiddenAgentIds)
-        : visiblePeerChannelsByIds(channels, viewer.member, viewer.hiddenAgentIds, channelIds);
+        ? visiblePeerChannels(channels, viewer.member, viewer.hiddenAgentIds, messageVisible)
+        : visiblePeerChannelsByIds(channels, viewer.member, viewer.hiddenAgentIds, channelIds, messageVisible);
     return listRows(encodedList(encode(viewer, "GET", CHANNEL_ROUTES.list, visible), null));
   };
   const workflowRows = (viewer: TeamSyncViewer, summaries: readonly WorkflowSummary[]) =>

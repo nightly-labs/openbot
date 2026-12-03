@@ -96,6 +96,7 @@ import {
   decodeHostAgentTemplatePublication,
   decodeHostBitwardenConnectorStatus,
   decodeHostBrowsingMemory,
+  decodeHostCrossChannelRead,
   decodeHostGitHubConnectorRepositories,
   decodeHostGitHubConnectorStatus,
   decodeHostMemoryReview,
@@ -158,6 +159,7 @@ import {
   type HostAgentLimitInput,
   type HostAgentMemoryLimit,
   type HostBrowsingMemory,
+  type HostCrossChannelRead,
   type HostDiscordAccessInput,
   type HostedSiteList,
   type HostGitHubConnectorStatus,
@@ -377,6 +379,7 @@ import {
 } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
 import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
+import { CROSS_CHANNEL_READ_ROUTES } from "@openbot/contracts/team-protocol/cross-channel-read-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
@@ -1158,6 +1161,19 @@ export function setHostBrowsingMemory(
   enabled: boolean,
 ): Effect.Effect<HostBrowsingMemory, TeamAdminRequestError> {
   return adminCall(() => request("POST", BROWSING_MEMORY_ROUTES.update, decodeHostBrowsingMemory, { enabled }));
+}
+
+export function getHostCrossChannelRead(
+  request: TeamApiRequest,
+): Effect.Effect<HostCrossChannelRead, TeamAdminRequestError> {
+  return adminCall(() => request("POST", CROSS_CHANNEL_READ_ROUTES.settings, decodeHostCrossChannelRead, {}));
+}
+
+export function setHostCrossChannelRead(
+  request: TeamApiRequest,
+  enabled: boolean,
+): Effect.Effect<HostCrossChannelRead, TeamAdminRequestError> {
+  return adminCall(() => request("POST", CROSS_CHANNEL_READ_ROUTES.update, decodeHostCrossChannelRead, { enabled }));
 }
 
 export function getHostRemoteChatContent(

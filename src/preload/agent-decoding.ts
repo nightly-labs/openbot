@@ -7,14 +7,17 @@ import {
   type AgentRuntimeSnapshot,
   type AgentSessionSettings,
   type AgentStatus,
+  type ChannelPage,
   type ClientAgentModelOption,
   type ClientAgentSummary,
   type DuplicateAgentResult,
+  decodeChannelPage,
   decodeOptionalAgentAnalytics,
   decodeOptionalHostAnalytics,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
   type HiddenAgentsSnapshot,
+  type HostCrossChannelRead,
   type HostDefaultProvider,
   type HostProviderAccounts,
   isAccountUsage,
@@ -57,6 +60,15 @@ import { isDynamicRecord, isHttpsUrl, isNumber, isOneOf, isString } from "@openb
 
 export const decodeRoutine = guardedDecoder(isRoutine, "routine response");
 export const decodeAgentHostSettingsFromMain = guardedDecoder(isAgentHostSettings, "agent host settings response");
+
+export function decodeChannelPageFromMain(value: unknown): ChannelPage {
+  const page = decodeChannelPage(value);
+  const version = isDynamicRecord(value) ? value.syncResetVersion : undefined;
+  if (version === undefined) return page;
+  if (!isNumber(version) || !Number.isSafeInteger(version) || version <= 0)
+    throw new Error("Invalid channel conversation response.");
+  return { ...page, syncResetVersion: version };
+}
 export const decodeRoutines = guardedListDecoder(isRoutine, "routine list response");
 export const decodeRoutineRun = guardedDecoder(isRoutineRun, "routine run response");
 export const decodeRoutineRuns = guardedListDecoder(isRoutineRun, "routine history response");
@@ -232,6 +244,12 @@ export function decodeMemorySelection(value: unknown): AgentMemorySelectionState
 
 export function decodeOptionalMemorySelection(value: unknown): AgentMemorySelectionState | null {
   return value === null ? null : decodeMemorySelection(value);
+}
+
+export function decodeHostCrossChannelReadFromMain(value: unknown): HostCrossChannelRead {
+  if (!isDynamicRecord(value) || typeof value.enabled !== "boolean")
+    throw new Error("Invalid cross-channel read response.");
+  return { enabled: value.enabled };
 }
 export function decodeAgentSessionSettingsFromMain(value: unknown): AgentSessionSettings {
   if (!isAgentSessionSettings(value)) throw new Error("Invalid session settings response.");

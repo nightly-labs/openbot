@@ -1,5 +1,6 @@
 import type { ChannelMessage, ChannelTask } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import type { ChannelAssignment } from "./channel-store";
 
 export const CHANNEL_REPLY_ID_PREFIX = "channel-reply-";
 export const CHANNEL_REPLY_LIMIT = 2;
@@ -11,6 +12,32 @@ export function isReplyTask(task: ChannelTask): boolean {
     task.requestMessageId.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
     task.sourceMessageIds[0] === task.requestMessageId
   );
+}
+
+export function channelReplyTurnRequestId(entry: ChannelMessage, task: ChannelTask | null): string | undefined {
+  return task && task.id === entry.taskId && task.channelId === entry.channelId && isReplyTask(task)
+    ? task.requestMessageId
+    : undefined;
+}
+
+export function channelReplyTurnRequests(assignments: readonly ChannelAssignment[]) {
+  const key = (turnId: string, taskId: string, agentId: string) => JSON.stringify([turnId, taskId, agentId]);
+  const requests = new Map<string, string | null>();
+  const earlierDirected = new Map<string, string>();
+  for (const { turnId, taskId, agentId, requestMessageId } of assignments) {
+    if (!turnId || !requestMessageId) continue;
+    const directed = requestMessageId.startsWith(CHANNEL_REPLY_ID_PREFIX) ? requestMessageId : null;
+    requests.set(key(turnId, taskId, agentId), directed);
+    if (directed) earlierDirected.set(key("", taskId, agentId), directed);
+  }
+  return (entry: ChannelMessage): string | undefined => {
+    if (!entry.taskId || entry.author.kind !== "agent") return undefined;
+    const request = entry.message.turnId
+      ? requests.get(key(entry.message.turnId, entry.taskId, entry.author.id))
+      : undefined;
+    if (request !== undefined) return request ?? undefined;
+    return earlierDirected.get(key("", entry.taskId, entry.author.id));
+  };
 }
 
 function requestReplyCount(tasks: readonly ChannelTask[], root: ChannelTask): number {

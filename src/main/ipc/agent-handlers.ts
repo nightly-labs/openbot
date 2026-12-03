@@ -16,7 +16,6 @@ import {
   decodeAgentProfileDraft,
   decodeAgentSteeringModels,
   decodeChannel,
-  decodeChannelPage,
   decodeChannelSummaries,
   decodeCreditsAskMuted,
   decodeSaveAgentProfileResult,
@@ -280,7 +279,7 @@ import {
   decodeUsageCreditsList,
 } from "../remote-agent-decoding";
 import { decodeConversationReadState } from "../remote-conversation-decoding";
-import { acceptEmpty, decodeVoid, type ResponseDecoder } from "../remote-host-decoding";
+import { acceptEmpty, decodeChannelPageFromHost, decodeVoid, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
 import { OWNER_PIN_KEY, type SidebarPinStore } from "../sidebar-pin-store";
 import type { SkillMarketplaceService } from "../skill-marketplace-service";
@@ -815,11 +814,18 @@ export function agentIpcHandlers({
                 input.beforeSequence === undefined
                   ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
                   : null,
-              () =>
-                remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, {
-                  method: "POST",
-                  body: input,
-                }),
+              () => {
+                const syncResetVersion =
+                  input.beforeSequence === undefined
+                    ? remoteServers.sync.channelResetVersion(serverId, input.channelId)
+                    : undefined;
+                return remoteServers
+                  .request(serverId, CHANNEL_ROUTES.read, decodeChannelPageFromHost, {
+                    method: "POST",
+                    body: input,
+                  })
+                  .pipe(Effect.map((page) => (syncResetVersion === undefined ? page : { ...page, syncResetVersion })));
+              },
             ),
           ),
       }),

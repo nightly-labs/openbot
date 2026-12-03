@@ -301,6 +301,7 @@ function syncSources(mailbox: MailboxStore, agentIds: readonly string[]): TeamSy
       listRoutines: () => unused("listRoutines"),
     }),
     agentsReady: () => null,
+    knownChannelAgentIds: () => unused("knownChannelAgentIds"),
     channels: () => undefined,
     hiddenAgents: () => undefined,
     sidebarPins: () => undefined,

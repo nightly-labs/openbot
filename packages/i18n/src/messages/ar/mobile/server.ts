@@ -2601,4 +2601,9 @@ export const messages = {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "قراءة القنوات الأخرى",
+  "mobile.server.settings.crossChannelReadDescription":
+    "اسمح للوكلاء بقراءة الرسائل والتعليمات والمرفقات والذكريات المشتركة للقنوات الأخرى. تبقى الدردشات الخارجية محجوبة، وتحتفظ القنوات المعزولة بذكرياتها خاصة.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "تعذّر تحميل إعداد قراءة القنوات.",
+  "mobile.server.settings.crossChannelReadUnsupported": "حدّث OpenBot على هذا الخادم لتغيير قراءة القنوات من هنا.",
 } as const satisfies PartialTranslation<typeof source>;

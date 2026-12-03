@@ -29,7 +29,7 @@ export interface ConversationPageMeta {
   readState?: ConversationReadState;
 }
 
-export type ChannelPageMeta = Omit<ChannelPage, "messages">;
+export type ChannelPageMeta = Omit<ChannelPage, "messages" | "syncResetVersion">;
 
 function isCount(value: unknown): value is number {
   return isNumber(value) && Number.isInteger(value) && value >= 0;

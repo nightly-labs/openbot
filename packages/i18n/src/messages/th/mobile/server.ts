@@ -2159,4 +2159,9 @@ export const messages = {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "อ่านแชนเนลอื่น",
+  "mobile.server.settings.crossChannelReadDescription":
+    "อนุญาตให้เอเจนต์อ่านข้อความ คำสั่ง ไฟล์แนบ และความจำที่แชร์ของแชนเนลอื่นได้ แชตภายนอกยังคงถูกบล็อก และแชนเนลที่แยกไว้จะเก็บความจำไว้เป็นส่วนตัว",
+  "mobile.server.settings.crossChannelReadLoadFailed": "ไม่สามารถโหลดการตั้งค่าการอ่านแชนเนลได้",
+  "mobile.server.settings.crossChannelReadUnsupported": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อเปลี่ยนการอ่านแชนเนลที่นี่",
 } as const satisfies PartialTranslation<typeof source>;

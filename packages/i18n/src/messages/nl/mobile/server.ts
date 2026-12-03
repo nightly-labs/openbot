@@ -1994,4 +1994,10 @@ export const messages = {
   "mobile.server.googleApps.app.gmail": "Gmail",
   "mobile.server.googleApps.app.calendar": "Google Calendar",
   "mobile.server.googleApps.app.drive": "Google Drive",
+  "mobile.server.settings.crossChannelRead": "Andere kanalen lezen",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Staat agents toe berichten, instructies, bijlagen en gedeelde herinneringen van andere kanalen te lezen. Externe chats blijven geblokkeerd en geïsoleerde kanalen houden hun herinneringen privé.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Kan de instelling voor het lezen van kanalen niet laden.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Werk OpenBot op deze server bij om het lezen van kanalen hier te wijzigen.",
 } as const satisfies PartialTranslation<typeof source>;

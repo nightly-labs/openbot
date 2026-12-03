@@ -78,14 +78,16 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     );
   }
 
-  create(input: CreateChannelRoutineInput): ChannelRoutine {
-    const routine = this.#routines.create({ ...input, channelId: this.#requireChannel(input.channelId) });
+  create(input: CreateChannelRoutineInput, requesterIds?: readonly string[]): ChannelRoutine {
+    this.#requireChannel(input.channelId);
+    const routine = this.#routines.create(input, new Date(), requesterIds);
     this.#changed(routine.channelId);
     return routine;
   }
 
-  update(input: UpdateChannelRoutineInput): ChannelRoutine {
-    const routine = this.#routines.update({ ...input, channelId: this.#requireChannel(input.channelId) });
+  update(input: UpdateChannelRoutineInput, requesterIds?: readonly string[]): ChannelRoutine {
+    this.#requireChannel(input.channelId);
+    const routine = this.#routines.update(input, new Date(), requesterIds);
     this.#changed(routine.channelId);
     return routine;
   }
@@ -145,6 +147,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     this: ChannelRoutineScheduler,
     input: TestChannelRoutineInput,
     access: RoutineTriggerAccess = {},
+    requesterId?: string,
   ) {
     const routine = yield* channelRoutineStep(() => {
       const channelId = this.#requireChannel(input.channelId);
@@ -158,9 +161,13 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     const run =
       routine.limitPolicy === "skip" && this.#hooks.usageLimited(routine.channelId)
         ? yield* channelRoutineStep(() =>
-            this.#routines.updateRunStatus(this.#routines.createRun(routine, null, "test", now).id, "cancelled", null),
+            this.#routines.updateRunStatus(
+              this.#routines.createRun(routine, null, "test", now, requesterId).id,
+              "cancelled",
+              null,
+            ),
           )
-        : yield* this.#fireEffect(routine, null, now);
+        : yield* this.#fireEffect(routine, null, now, requesterId);
     this.#changed(routine.channelId);
     return run;
   }, Effect.uninterruptible);
@@ -313,9 +320,16 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     routine: Pick<ChannelRoutine, "id" | "channelId" | "name" | "instruction">,
     triggerId: string | null,
     scheduledFor: string,
+    testRequesterId?: string,
   ) {
     const run = yield* channelRoutineStep(() => {
-      const created = this.#routines.createRun(routine, triggerId, triggerId ? "scheduled" : "test", scheduledFor);
+      const created = this.#routines.createRun(
+        routine,
+        triggerId,
+        triggerId ? "scheduled" : "test",
+        scheduledFor,
+        testRequesterId,
+      );
       return created.requestMessageId ? created : this.#routines.attachRequest(created.id, randomUUID());
     });
     return yield* this.#issueEffect(run);
@@ -329,6 +343,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     const requestMessageId = run.requestMessageId;
     if (!requestMessageId)
       return yield* new ChannelRoutineFailed({ cause: new Error("The routine run has no request message.") });
+    const requesterIds = yield* channelRoutineStep(() => this.#routines.requesterIdsForRun(run.id));
     const issued = yield* Effect.result(
       this.#channels
         .command(
@@ -341,7 +356,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
             requestMessageId,
             origin: { kind: "routine", routineId: run.routineId, routineName: run.routineName, runId: run.id },
           },
-          this.#actor(run),
+          { ...this.#actor(run), routineRequesterIds: requesterIds },
           (queued) => (this.#routines.getRecord(run.channelId, run.routineId) ? queued : null),
         )
         .pipe(toChannelRoutineFailed),

@@ -12,7 +12,6 @@ import {
   type CrmCustomer,
   type CrmCustomerPage,
   type CrmCustomerPageInput,
-  decodeChannelPage,
   decodeChannelSummaries,
   type HiddenAgentsSnapshot,
   type QueueSnapshot,
@@ -89,6 +88,7 @@ import {
   decodeSidebarPinsFromHost,
 } from "./remote-agent-decoding";
 import { decodeConversationPageFromHost, decodeConversationReadStates } from "./remote-conversation-decoding";
+import { decodeChannelPageFromHost } from "./remote-host-decoding";
 import { decodeRemoteBody } from "./remote-server-http";
 import { addRemotePreviewUrls } from "./remote-server-urls";
 
@@ -106,7 +106,7 @@ const SYNC_HOST_CAPABILITIES = teamCapabilitiesForProtocol(SYNC_HOST_PROTOCOL);
 export interface RemoteServerSyncOptions {
   supports(serverId: string, capability: TeamCurrentCapability): boolean;
   send(serverId: string, message: SyncClientMessage): Promise<void>;
-  onChanged(serverId: string, name: string): void;
+  onChanged(serverId: string, name: string, channelResetVersion?: number): void;
   focused(serverId: string): boolean;
 }
 
@@ -130,7 +130,7 @@ interface RemoteSyncRegistration {
   open(
     serverId: string,
     client: SyncClient,
-    changed: (name: string) => void,
+    changed: (name: string, channelResetVersion?: number) => void,
     supports: (capability: TeamCurrentCapability) => boolean,
   ): void;
   activate?(serverId: string): void;
@@ -421,6 +421,7 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
   readonly meta: SyncCollectionSpec<Meta>;
   readonly rows: number;
   readonly maxRows?: number;
+  readonly notifyOnReset?: true;
   build(param: string, log: SyncLog<Row>, meta: Meta): Page | null;
 }
 
@@ -435,7 +436,7 @@ interface PageScope<Row, Page> {
 
 interface PagedServer<Row, Page> {
   readonly client: SyncClient;
-  readonly changed: (name: string) => void;
+  readonly changed: (name: string, channelResetVersion?: number) => void;
   readonly inlineMeta: boolean;
   readonly scopes: Map<string, PageScope<Row, Page>>;
 }
@@ -460,7 +461,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   open(
     serverId: string,
     client: SyncClient,
-    changed: (name: string) => void,
+    changed: (name: string, channelResetVersion?: number) => void,
     supports: (capability: TeamCurrentCapability) => boolean,
   ): void {
     this.#servers.set(serverId, {
@@ -493,6 +494,10 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     return (this.#servers.get(serverId)?.scopes.get(param)?.current() ?? null) !== null;
   }
 
+  resetVersion(serverId: string, param: string): number | undefined {
+    return this.#servers.get(serverId)?.scopes.get(param)?.log.resetVersion() || undefined;
+  }
+
   onPage(listener: (serverId: string, param: string, page: Page) => void): void {
     this.#listeners.add(listener);
   }
@@ -505,6 +510,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
 
   #subscribe(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
     const meta = server.inlineMeta ? null : server.client.collection(this.#options.meta, param);
+    let lastResetVersion = 0;
     const openLog = (): SyncLog<Row, Meta> => {
       const opened = server.client.log<Row, Meta>(
         this.#options.log,
@@ -518,33 +524,37 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       });
       return opened;
     };
-    const keepLatest = (name: string | undefined): boolean => {
+    const keepLatest = (): boolean => {
       const snapshot = scope.synced() ? (meta === null ? log.meta() : meta.get(SYNC_SNAPSHOT_KEY)) : undefined;
       const page = snapshot === undefined ? null : this.#build(serverId, param, log, snapshot);
       if (page === null) return false;
       scope.page = page;
       for (const listener of this.#listeners) listener(serverId, param, page);
-      if (name !== undefined) server.changed(name);
       return true;
     };
     const rebuild = () => {
       const [name] = scope.changes;
       scope.changes.clear();
       if (server.scopes.get(param) !== scope || this.#servers.get(serverId) !== server) return;
-      if (this.#tooLong(log)) {
-        keepLatest(name);
+      const resetVersion = log.resetVersion();
+      const reset = this.#options.notifyOnReset && resetVersion > 0 && resetVersion !== lastResetVersion;
+      lastResetVersion = resetVersion;
+      const unavailable = log.status() === "unavailable" || meta?.status() === "unavailable";
+      if (reset || unavailable) {
+        scope.page = null;
+        scope.rewindowing = false;
+      }
+      if (!unavailable && keepLatest()) {
+        scope.rewindowing = false;
+        if (!reset && name !== undefined) server.changed(name);
+      }
+      if (reset) server.changed(log.name, resetVersion);
+      if (!unavailable && log.status() === "synced" && this.#tooLong(log)) {
         server.client.release(log.name);
         scope.rewindowing = scope.page !== null;
         log = openLog();
         scope.log = log;
-        return;
       }
-      if (log.status() === "unavailable" || meta?.status() === "unavailable") {
-        scope.page = null;
-        scope.rewindowing = false;
-        return;
-      }
-      if (keepLatest(name)) scope.rewindowing = false;
     };
     const schedule = (name: string) => {
       if (scope.changes.size === 0) queueMicrotask(rebuild);
@@ -798,13 +808,16 @@ export class RemoteServerSync {
       }),
       rows: REMOTE_SYNC_CHANNEL_ROWS,
       maxRows: REMOTE_SYNC_CHANNEL_PAGE_ROWS,
+      notifyOnReset: true,
       build: (_channelId, log, { wire, meta }) => {
         const page = channelPageFromSync(logEntities(log), meta, { olderCursor: log.olderCursor() });
         if (!page) return null;
-        return decodeAsHttp(
+        const decoded = decodeAsHttp(
           { method: "POST", path: CHANNEL_ROUTES.read, body: { ...wire, messages: page.messages } },
-          decodeChannelPage,
+          decodeChannelPageFromHost,
         );
+        const syncResetVersion = log.resetVersion();
+        return syncResetVersion ? { ...decoded, syncResetVersion } : decoded;
       },
     }),
   );
@@ -858,6 +871,10 @@ export class RemoteServerSync {
 
   latestChannelPage(serverId: string, channelId: string): ChannelPage | null {
     return this.channelPages.latest(serverId, channelId);
+  }
+
+  channelResetVersion(serverId: string, channelId: string): number | undefined {
+    return this.channelPages.resetVersion(serverId, channelId);
   }
 
   latestConversationPage(
@@ -956,7 +973,7 @@ export class RemoteServerSync {
       registration.open(
         serverId,
         client,
-        (name) => this.#options.onChanged(serverId, name),
+        (name, version) => this.#options.onChanged(serverId, name, version),
         (capability) => this.#options.supports(serverId, capability),
       );
     const entry: ServerSync = { client, names, writes: new WriteBarrierTracker(), online: false };
