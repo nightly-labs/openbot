@@ -19,7 +19,7 @@ const FAILED_NEXT =
   "Tell the user which agents were not deleted, and why. Do not delete their folders or files another way.";
 
 const SCHEDULED_NEXT =
-  "The agents with scheduled: true are not deleted yet: work that still runs, this reply included, uses their folders. OpenBot deletes them when that work ends. Tell the user this. Do not call delete_agent again for them, and do not delete their folders or files another way. If OpenBot closes before that, the user must delete them again.";
+  "The agents with scheduled: true are not deleted yet: work that still runs, for example this reply, uses their folders. OpenBot deletes them when that work ends. Tell the user this. Do not call delete_agent again for them, and do not delete their folders or files another way. If OpenBot closes or restarts before that, the user must delete them again.";
 
 export const deleteAgentToolSchema = z.strictObject({
   agentIds: z
