@@ -81,6 +81,8 @@ serveFakeAcpAgent({
     const sessionId = request.params.sessionId ?? "";
     const text = promptText(request);
     logEntry({ event: "prompt", sessionId, text });
+    if (process.env.FAKE_PROMPT_ERROR)
+      return peer.fail(request, { code: -32603, message: process.env.FAKE_PROMPT_ERROR });
     const session = sessions.get(sessionId);
     if (text.endsWith("linger") && session) {
       session.commandAt = Date.now();
