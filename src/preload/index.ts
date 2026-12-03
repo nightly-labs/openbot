@@ -339,6 +339,7 @@ import {
 import {
   decodeEmailAccountResult,
   decodeEmailApplyResult,
+  decodeEmailAttachmentSaved,
   decodeEmailDetectResult,
   decodeEmailDraftResult,
   decodeEmailEnhanceResult,
@@ -346,6 +347,7 @@ import {
   decodeEmailOverview,
   decodeEmailSendResult,
   decodeEmailSettings,
+  decodeEmailSuggestResult,
   decodeEmailThread,
 } from "./email-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
@@ -1019,6 +1021,8 @@ const openbotApi: OpenBotDesktopApi = {
     saveDraft: decodeEmailDraftResult,
     deleteDraft: decodeEmailSendResult,
     enhance: decodeEmailEnhanceResult,
+    suggest: decodeEmailSuggestResult,
+    saveAttachment: decodeEmailAttachmentSaved,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,
