@@ -19,7 +19,7 @@ export type LanguageGrade = "A" | "A−" | "B+" | "B" | "B−" | "C";
 export type GradeValue = LanguageGrade | null;
 export type ModelSpeed = 1 | 2 | 3 | 4;
 export type ModelBadge = "recommended" | "fastest" | "accurate";
-type ModelPlace = "local" | VoiceKeyProvider;
+export type ModelPlace = "local" | VoiceKeyProvider;
 export type ModelKind = "listen" | "speak";
 
 export interface CatalogModel<Id extends string = string> {
