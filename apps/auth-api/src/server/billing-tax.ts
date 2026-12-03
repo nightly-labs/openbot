@@ -67,7 +67,7 @@ export function billingDetailsOf(tax: StripeCustomerTax | null): BillingDetails 
   return {
     country: isBillingCountry(tax.country) ? tax.country : null,
     vatId: confirmedVatId(tax),
-    ...businessFields(tax.name, tax.address),
+    ...(tax.metadata[CUSTOMER_METADATA.businessSaved] === "true" ? businessFields(tax.name, tax.address) : {}),
   };
 }
 
@@ -336,10 +336,15 @@ export const setCustomerBillingDetails = Effect.fn("BillingTax.setCustomerBillin
         `VAT check: customer ${customerId} changed its billing details from ${tax.country ?? "no country"} to ${request.country}, so subscription ${subscription.id} changed from ${subscription.from} to ${treatment} VAT from its next invoice. Check the country.`,
     ),
   ];
+  const keptBusiness = sameCountry && tax.metadata[CUSTOMER_METADATA.businessSaved] === "true";
   const details: BillingDetails = {
     country: request.country,
     vatId,
-    ...businessFields(business?.companyName ?? tax.name, business?.address ?? (sameCountry ? tax.address : null)),
+    ...(business
+      ? businessFields(business.companyName, business.address)
+      : keptBusiness
+        ? businessFields(tax.name, tax.address)
+        : {}),
   };
   return { details, vatChanges };
 });

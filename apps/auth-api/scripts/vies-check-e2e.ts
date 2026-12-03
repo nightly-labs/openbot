@@ -439,6 +439,24 @@ try {
   assert.match(kept.alerts[0] ?? "", /^VAT check: VIES did not answer .*keeps reverse charge/);
   detailsCases.push(kept);
 
+  const oldCheckoutAddress = await runDetailsCase(
+    "a name and address that an old Checkout saved are not shown as company details",
+    ["valid"],
+    {
+      country: "DE",
+      name: "Max Muster",
+      lines: { line1: "Hauptstraße 1", postal_code: "10115", city: "Berlin" },
+      taxExempt: "reverse",
+      metadata: { openbot_vat_id: VAT_ID, openbot_vies_request: "WAPI-OLD", openbot_vat_checked_at: "2026-11-01" },
+      taxIds: [{ id: "txi_old", type: "eu_vat", value: VAT_ID }],
+    },
+  );
+  assert.equal(oldCheckoutAddress.status, "saved");
+  assert.equal(oldCheckoutAddress.savedVatId, VAT_ID);
+  assert.equal(oldCheckoutAddress.savedCompany, null);
+  assert.equal(oldCheckoutAddress.savedAddress, null);
+  detailsCases.push(oldCheckoutAddress);
+
   const stripeVerified = await runDetailsCase(
     "VIES does not answer for an ID that Stripe verified: reverse charge stays",
     ["serverError"],
