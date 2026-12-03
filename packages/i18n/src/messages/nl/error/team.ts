@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "Deze verbinding ondersteunt het toevoegen van agents niet.",
   "error.team.agentHideUnsupported": "Deze verbinding ondersteunt het verbergen van agents niet.",
   "error.team.agentColorsUnsupported": "Deze verbinding ondersteunt geen agentkleuren.",
+  "error.team.agentVoicesUnsupported": "Deze verbinding ondersteunt geen agentstemmen.",
   "error.team.chatColorsUnsupported": "Deze verbinding ondersteunt geen chatkleuren.",
   "error.team.routineRunPlaceUnsupported": "Deze verbinding kan niet wijzigen waar een routine wordt uitgevoerd.",
   "error.team.routinePauseReasonsUnsupported": "Deze verbinding kan niet tonen waarom een routine is gepauzeerd.",

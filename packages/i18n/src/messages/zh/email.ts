@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "附件",
   "email.attachment.save": "保存 {name}",
   "email.thread.truncated": "此邮件太长，无法完整显示。",
+  "email.thread.content": "邮件内容",
+  "email.thread.showPictures": "显示图片",
   "email.thread.loading": "正在加载会话",
 
   "email.folders.title": "文件夹",
@@ -107,6 +109,7 @@ export const messages = {
   "email.folders.name": "文件夹名称",
   "email.folders.children": "{name} 中的文件夹",
   "email.folders.taken": "这里已有名为 {name} 的文件夹",
+  "email.folders.badName": "文件夹名称不能包含 {characters}",
 
   "email.tags.title": "标签",
   "email.tags.new": "新建标签",
@@ -188,6 +191,7 @@ export const messages = {
   "email.compose.saved": "草稿已保存",
   "email.compose.saveFailed": "草稿未保存",
   "email.compose.failed": "无法发送邮件。",
+  "email.compose.tooManyRecipients": "收件人和抄送中最多使用 {limit} 个地址。",
   "email.template.menu": "模板",
   "email.template.trigger": "模板：{template}。签名：{signature}",
   "email.template.none": "不使用模板",
