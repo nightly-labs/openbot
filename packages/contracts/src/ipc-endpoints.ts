@@ -172,6 +172,7 @@ import type {
   InstallAgentTemplateResult,
   PublishAgentTemplateInput,
 } from "./ipc-agent-templates";
+import type { AgentVoiceChanges } from "./ipc-agent-voices";
 import type { AgentWaitsSnapshot, CancelAgentWaitInput } from "./ipc-agent-waits";
 import type {
   AgentDefaults,
@@ -396,6 +397,7 @@ import type {
   EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
+  EmailInlinePicture,
   EmailListInput,
   EmailListPage,
   EmailOverview,
@@ -1704,6 +1706,7 @@ export const IPC_ENDPOINTS = {
     duplicateAgent: scopedRequest<string, DuplicateAgentResult>()("agent:duplicate"),
     updateAgent: scopedRequest<UpdateAgentInput, ClientAgentSummary>()("agent:update"),
     setAvatar: scopedRequest<SetAgentAvatarInput, ClientAgentSummary>()("agent:set-avatar"),
+    setAgentVoices: scopedRequest<AgentVoiceChanges, void>()("agent:set-voices"),
     deleteAgent: scopedRequest<string, void>()("agent:delete"),
     readConversation: scopedRequest<string, ConversationWithReadState>()("agent:read-conversation"),
     readConversationPage: scopedRequest<ReadConversationPageInput, ConversationPage>()("agent:read-conversation-page"),
@@ -1894,6 +1897,7 @@ export const IPC_ENDPOINTS = {
     apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
     send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
     saveAttachment: scopedRequest<EmailAttachmentInput, boolean>()("email:save-attachment"),
+    inlinePicture: scopedRequest<EmailAttachmentInput, EmailInlinePicture>()("email:inline-picture"),
     saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
     deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
     enhance: scopedRequest<EmailEnhanceInput, EmailEnhanceResult>()("email:enhance"),

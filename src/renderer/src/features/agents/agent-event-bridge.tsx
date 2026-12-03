@@ -49,7 +49,7 @@ import { serverCanManageMcp } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
-import { readDictatedReplies } from "../speech/speech-replies";
+import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
 import {
@@ -683,6 +683,9 @@ export function AgentEventBridge() {
 
   onSettled(() => {
     if (soundLevel(null) === "all" && !platform.secondaryWindow) prepareCompletionSound();
+    setAgentSpeechVoices((serverId, agentId) =>
+      serverId === activeServerId() ? agentList().find((agent) => agent.id === agentId)?.spokenVoice : undefined,
+    );
     const unsubscribe = agentsPort().agent.onEvent((event) => {
       rendererPerfCount(`agent.event ${event.type}`);
       if (event.type === "channels-changed") {
@@ -709,6 +712,7 @@ export function AgentEventBridge() {
       promptListScope += 1;
       unsubscribe();
       stopSync();
+      setAgentSpeechVoices(undefined);
       completedTurnByAgent.clear();
     };
   });

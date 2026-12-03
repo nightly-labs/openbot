@@ -25,6 +25,7 @@ import {
 import { type TextValue, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { createAnswerHold, type HoldAnswer } from "./answer-hold";
+import { type AppToolInputField, appToolCall, appToolInputFields } from "./app-tool-approval";
 import { CreditsHoldCard } from "./CreditsHoldCard";
 import { ResultWave } from "./ResultWave";
 import { type AnswerStep, answerTransition } from "./result-waves";
@@ -47,6 +48,17 @@ export function ApprovalCard(props: {
   let alwaysAllowButton: HTMLButtonElement | undefined;
   const report = createMemo(() => feedbackApproval(props.approval));
   const cut = () => approvalIsCut(props.approval);
+  const appTool = createMemo(() => appToolCall(props.approval));
+  const appToolFields = createMemo(() => (appTool() ? appToolInputFields(props.approval.command) : null));
+  const cardTitle = () => {
+    const call = appTool();
+    return call ? t("prompt.approval.title.appTool", { ...call }) : t(approvalTitle(props.approval));
+  };
+  const cardSubtitle = () => {
+    if (!appTool()) return props.approval.reason ? sourceText(props.approval.reason) : undefined;
+    const agent = props.agentName;
+    return agent ? t("prompt.approval.appTool.agentAsks", { agent }) : t("prompt.approval.appTool.asks");
+  };
   const mediaSource = () => {
     const media = props.media;
     const approval = props.approval;
@@ -167,8 +179,8 @@ export function ApprovalCard(props: {
             <UiBlockCard
               class="approval-card"
               status="pending"
-              title={t(approvalTitle(props.approval))}
-              subtitle={props.approval.reason ? sourceText(props.approval.reason) : undefined}
+              title={cardTitle()}
+              subtitle={cardSubtitle()}
               busy={submitting()}
               waiting
               actions={
@@ -210,15 +222,22 @@ export function ApprovalCard(props: {
                 </>
               }
             >
-              <Show when={props.approval.command}>
-                {(command) => (
-                  <div class="approval-command-block">
-                    <Show when={props.approval.cwd}>
-                      <div class="approval-cwd">{props.approval.cwd}</div>
-                    </Show>
-                    <code>{command()}</code>
-                  </div>
-                )}
+              <Show
+                when={appToolFields()}
+                fallback={
+                  <Show when={props.approval.command}>
+                    {(command) => (
+                      <div class="approval-command-block">
+                        <Show when={props.approval.cwd}>
+                          <div class="approval-cwd">{props.approval.cwd}</div>
+                        </Show>
+                        <code>{command()}</code>
+                      </div>
+                    )}
+                  </Show>
+                }
+              >
+                {(fields) => <AppToolInput fields={fields()} />}
               </Show>
               <Show when={props.approval.kind === "file-change"}>
                 <div class="approval-detail-row">
@@ -571,6 +590,22 @@ function approvalTitle(approval: AgentApproval | undefined) {
   if (approval?.kind === "command") return "prompt.approval.title.command";
   if (approval?.kind === "file-change") return "prompt.approval.title.fileChange";
   return "prompt.approval.title.permissions";
+}
+
+function AppToolInput(props: { fields: readonly AppToolInputField[] }) {
+  const { t } = useText();
+  return (
+    <dl class="approval-input-fields" aria-label={t("prompt.approval.appTool.input")}>
+      <For each={props.fields}>
+        {(field) => (
+          <div class="approval-input-field">
+            <dt>{field.name}</dt>
+            <dd>{field.value}</dd>
+          </div>
+        )}
+      </For>
+    </dl>
+  );
 }
 
 function PermissionDetails(props: { permissions: AgentApproval["permissions"] }) {

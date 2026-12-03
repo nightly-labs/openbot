@@ -74,6 +74,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "이 연결에서는 에이전트 추가를 지원하지 않아요.",
   "error.team.agentHideUnsupported": "이 연결에서는 에이전트 숨기기를 지원하지 않아요.",
   "error.team.agentColorsUnsupported": "이 연결에서는 에이전트 색상을 지원하지 않아요.",
+  "error.team.agentVoicesUnsupported": "이 연결에서는 에이전트 음성을 지원하지 않아요.",
   "error.team.chatColorsUnsupported": "이 연결에서는 채팅 색상을 지원하지 않아요.",
   "error.team.routineRunPlaceUnsupported": "이 연결에서는 루틴이 실행되는 위치를 바꿀 수 없어요.",
   "error.team.routinePauseReasonsUnsupported": "이 연결에서는 루틴이 일시 정지된 이유를 표시할 수 없어요.",

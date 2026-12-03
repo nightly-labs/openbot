@@ -16,8 +16,12 @@ import { openScribeSocket } from "../src/main/voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
   WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "../src/main/voice-model-service";
 import { VoicePreferenceStore } from "../src/main/voice-preference-store";
 import type {
@@ -37,7 +41,12 @@ const MODEL_DIRECTORIES: Record<LocalVoiceModelId, string> = {
   "bark-3.0-plus": join(RESOURCES_ROOT, BARK_PLUS_MODEL_DIRECTORY),
   "whisper-turbo": join(RESOURCES_ROOT, WHISPER_TURBO_MODEL_DIRECTORY),
   "cohere-transcribe-03-2026": join(RESOURCES_ROOT, COHERE_TRANSCRIBE_MODEL_DIRECTORY),
+  "parakeet-ultra": join(RESOURCES_ROOT, PARAKEET_ULTRA_MODEL_DIRECTORY),
+  "qwen3-asr-0.6b": join(RESOURCES_ROOT, QWEN3_ASR_MODEL_DIRECTORY),
+  "sense-voice-small": join(RESOURCES_ROOT, SENSE_VOICE_MODEL_DIRECTORY),
+  "zipformer-thai": join(RESOURCES_ROOT, ZIPFORMER_THAI_MODEL_DIRECTORY),
 };
+const NO_SPEECH_MODELS: readonly LocalVoiceModelId[] = ["whisper-turbo", "qwen3-asr-0.6b"];
 const MAXIMUM_WORD_ERROR_RATE = 0.15;
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
 const FAILURES: readonly VoiceTranscriptionFailure[] = ["runtime-unavailable", "model-load-failed", "inference-failed"];
@@ -263,7 +272,7 @@ async function main(): Promise<void> {
         const wavBytes =
           audio.get(sample.name) ?? (await spokenWav(sample.spoken ?? sample.text, sample.voice, temporary));
         audio.set(sample.name, wavBytes);
-        await Effect.runPromise(voice.setSettings({ modelId, language: sample.language }));
+        await Effect.runPromise(voice.setSettings({ modelId, language: sample.language, preferredLanguages: null }));
         const startedAt = Date.now();
         const { text } = await Effect.runPromise(voice.transcribe(wavBytes));
         const transcriptionMs = Date.now() - startedAt;
@@ -291,9 +300,9 @@ async function main(): Promise<void> {
           `${modelId} ${sample.name} ${audioSeconds.toFixed(1)} s: "${text}" (WER ${(wer * 100).toFixed(1)} %, ${transcriptionMs} ms)`,
         );
       }
-      if (!modelId.startsWith("whisper")) continue;
+      if (!NO_SPEECH_MODELS.includes(modelId)) continue;
       for (const language of NO_SPEECH_LANGUAGES) {
-        await Effect.runPromise(voice.setSettings({ modelId, language }));
+        await Effect.runPromise(voice.setSettings({ modelId, language, preferredLanguages: null }));
         for (const [name, sample] of Object.entries(NO_SPEECH_SAMPLES)) {
           const { text } = await Effect.runPromise(voice.transcribe(noSpeechWav(sample)));
           const ok = text === "";

@@ -108,6 +108,8 @@ export const messages = {
   "email.thread.attachments": "المرفقات",
   "email.attachment.save": "حفظ {name}",
   "email.thread.truncated": "هذه الرسالة أطول من أن تُعرض كاملة.",
+  "email.thread.content": "محتوى الرسالة",
+  "email.thread.showPictures": "إظهار الصور",
   "email.thread.loading": "جارٍ تحميل السلسلة",
 
   "email.folders.title": "المجلدات",
@@ -121,6 +123,7 @@ export const messages = {
   "email.folders.name": "اسم المجلد",
   "email.folders.children": "المجلدات في {name}",
   "email.folders.taken": "يوجد هنا مجلد باسم {name} بالفعل",
+  "email.folders.badName": "لا يمكن أن يحتوي اسم المجلد على {characters}",
 
   "email.tags.title": "الوسوم",
   "email.tags.new": "وسم جديد",
@@ -207,6 +210,7 @@ export const messages = {
   "email.compose.saved": "تم حفظ المسودة",
   "email.compose.saveFailed": "لم تُحفظ المسودة",
   "email.compose.failed": "تعذّر إرسال الرسالة.",
+  "email.compose.tooManyRecipients": "استخدم {limit} عنوانًا أو أقل في «إلى» و«نسخة».",
   "email.template.menu": "قالب",
   "email.template.trigger": "القالب: {template}. التوقيع: {signature}",
   "email.template.none": "بلا قالب",

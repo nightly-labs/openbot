@@ -51,6 +51,18 @@ function toFolder(accountId: string, entry: ListResponse): EmailFolder | null {
   };
 }
 
+const VERSION_PARTS = 5;
+
+export function versionTracksChanges(version: string | null | undefined): boolean {
+  const parts = version?.split(":");
+  return parts?.length === VERSION_PARTS && parts[VERSION_PARTS - 1] !== "";
+}
+
+export function versionValidity(version: string | null | undefined): string | null {
+  const validity = version?.split(":")[0];
+  return validity ? validity : null;
+}
+
 function folderVersion(entry: ListResponse): string {
   const status = entry.status;
   if (!status) return "";

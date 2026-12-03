@@ -148,16 +148,19 @@ const report: {
   error?: string;
 } = { cases: {}, passed: false, failures: [] };
 
-const prompts = (): string[] =>
+const promptEntries = (): { text: string; sessionFile: string }[] =>
   existsSync(logPath)
     ? readFileSync(logPath, "utf8")
         .split("\n")
         .filter(Boolean)
         .flatMap((line) => {
           const entry = JSON.parse(line);
-          return entry.event === "prompt" && typeof entry.text === "string" ? [entry.text] : [];
+          return entry.event === "prompt" && typeof entry.text === "string"
+            ? [{ text: entry.text, sessionFile: String(entry.sessionFile) }]
+            : [];
         })
     : [];
+const prompts = (): string[] => promptEntries().map((entry) => entry.text);
 
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
@@ -244,6 +247,20 @@ try {
   expect("reasoning and no answer", await runCase("REASONING-ONLY"), "failed", [NO_ANSWER]);
   expect("a step and no answer", await runCase("STEP-THEN-EMPTY"), "completed", [NO_ANSWER_AFTER_STEPS]);
   expect("a command that Pi handles", await runCase("/reload"), "completed", []);
+  const unreadBody = await runCase("UNREAD-BODY");
+  const unreadBodySessions = promptEntries()
+    .filter((entry) => entry.text.includes("UNREAD-BODY"))
+    .map((entry) => entry.sessionFile);
+  if (unreadBody.status !== "completed")
+    report.failures.push(`an unread request body: the message ended as ${unreadBody.status}, not completed.`);
+  if (unreadBody.runs !== 2)
+    report.failures.push(`an unread request body: the message ran ${unreadBody.runs} times, not twice.`);
+  if (new Set(unreadBodySessions).size !== 2)
+    report.failures.push(`an unread request body: the retry used sessions ${JSON.stringify(unreadBodySessions)}.`);
+  if (unreadBody.errors.length > 0)
+    report.failures.push(`an unread request body: errors ${JSON.stringify(unreadBody.errors)}.`);
+  if (unreadBody.lastAnswer !== "Done.")
+    report.failures.push(`an unread request body: the last answer is ${JSON.stringify(unreadBody.lastAnswer)}.`);
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -15,6 +15,7 @@ import type {
   EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
+  EmailInlinePicture,
   EmailListInput,
   EmailListPage,
   EmailOverview,
@@ -72,6 +73,7 @@ export interface EmailHost {
   picture(input: EmailTemplateRef): Promise<EmailPictureData>;
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
   saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
+  inlinePicture(input: EmailAttachmentInput): Promise<EmailInlinePicture>;
   addFiles(files: readonly File[]): Promise<DraftAttachment[]>;
   discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
@@ -106,6 +108,7 @@ export function desktopEmailHost(serverId: string): EmailHost {
     picture: (input) => api().picture(input, serverId),
     suggest: (input) => api().suggest(input, serverId),
     saveAttachment: (input) => api().saveAttachment(input, serverId),
+    inlinePicture: (input) => api().inlinePicture(input, serverId),
     addFiles: async (files) =>
       window.openbot.agent.importAttachmentData(await Promise.all(files.map(fileData)), serverId),
     discardFiles(ids) {

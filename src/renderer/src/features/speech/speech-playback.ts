@@ -1,4 +1,4 @@
-import type { SpeechAudio, SpeechLanguage } from "@openbot/contracts/ipc";
+import type { SpeechAudio, SpeechLanguage, SpeechVoice } from "@openbot/contracts/ipc";
 import { createStore } from "solid-js";
 import { speechPort } from "./speech-port";
 import { partBudget, SpeechParts } from "./speech-text";
@@ -11,6 +11,7 @@ export interface SpeechSource {
   serverId: string;
   agentId: string;
   messageId: string | null;
+  speakerId?: string;
 }
 
 export interface SpeechReading {
@@ -62,6 +63,7 @@ interface SpokenPart {
 export interface UpcomingReading {
   text: string;
   language: SpeechLanguage | null;
+  voice?: SpeechVoice;
   first?: Promise<SpeechAudio>;
 }
 
@@ -217,7 +219,11 @@ function prepareUpcoming(): void {
   if (!next || next.first) return;
   const first = new SpeechParts(next.text, next.language ?? undefined).next();
   if (first === undefined) return;
-  next.first = speechPort().voice.speak({ text: first, language: next.language });
+  next.first = speechPort().voice.speak({
+    text: first,
+    language: next.language,
+    ...(next.voice ? { voice: next.voice } : {}),
+  });
   next.first.catch(() => undefined);
 }
 
@@ -248,6 +254,7 @@ export async function readAloud(
   language: SpeechLanguage | null,
   source: SpeechSource | null = null,
   prepared?: UpcomingReading,
+  speaker?: SpeechVoice,
 ): Promise<ReadAloudResult> {
   const calledAt = performance.now();
   const result: ReadAloudResult = { completed: false, firstAudioMs: null, seconds: 0 };
@@ -273,10 +280,15 @@ export async function readAloud(
     };
   });
   const voice = speechPort().voice;
-  const preparedFirst = prepared?.text === text && prepared.language === language ? prepared.first : undefined;
+  const preparedFirst =
+    prepared?.text === text && prepared.language === language && prepared.voice === speaker
+      ? prepared.first
+      : undefined;
   const ask = (part: string): Promise<SpokenPart> => {
     const askedAt = performance.now();
-    return voice.speak({ text: part, language }).then((audio) => ({ audio, synthesisMs: performance.now() - askedAt }));
+    return voice
+      .speak({ text: part, language, ...(speaker ? { voice: speaker } : {}) })
+      .then((audio) => ({ audio, synthesisMs: performance.now() - askedAt }));
   };
   const queue: Promise<SpokenPart & { text: string; seconds: number }>[] = [];
   let ahead = 0;

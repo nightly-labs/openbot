@@ -7,10 +7,10 @@ import type {
   EmailRule,
   EmailTag,
 } from "@openbot/contracts/ipc";
-import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
+import { EMAIL_LIMITS, emailFolderNameAllowed } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { MailboxObject } from "imapflow";
-import { emailError } from "./email-errors";
+import { emailError, requestRefused } from "./email-errors";
 import { type FolderList, folderWithRole, parentOf } from "./email-folders";
 import type { ImapSession } from "./email-imap";
 import type { EmailError } from "./email-operations";
@@ -19,7 +19,6 @@ import type { EmailPreferences } from "./email-preferences";
 const IDENTIFIER_LIMIT = 128;
 const ARCHIVE_NAME = "Archive";
 const GMAIL_EXTENSION = "X-GM-EXT-1";
-const FOLDER_NAME_FORBIDDEN = /[%*\r\n\0]/u;
 
 export interface MessageChangeResult {
   id: string | null;
@@ -58,6 +57,12 @@ function isGmailSession(session: ImapSession): boolean {
   return session.client.capabilities.has(GMAIL_EXTENSION);
 }
 
+function changeFlags(session: ImapSession, run: (client: ImapSession["client"]) => Promise<boolean>) {
+  return session
+    .call(run)
+    .pipe(Effect.flatMap((changed) => (changed ? Effect.void : Effect.fail(requestRefused("flags-not-changed")))));
+}
+
 export const setFlags = Effect.fn("EmailApply.flags")(function* (
   session: ImapSession,
   refs: readonly EmailMessageRef[],
@@ -68,8 +73,9 @@ export const setFlags = Effect.fn("EmailApply.flags")(function* (
   for (const [folderPath, uids] of refsByFolder(refs)) {
     yield* session.withMailbox(folderPath, () =>
       Effect.gen(function* () {
-        if (add.length > 0) yield* session.call((client) => client.messageFlagsAdd(uids, add, { uid: true }));
-        if (remove.length > 0) yield* session.call((client) => client.messageFlagsRemove(uids, remove, { uid: true }));
+        if (add.length > 0) yield* changeFlags(session, (client) => client.messageFlagsAdd(uids, add, { uid: true }));
+        if (remove.length > 0)
+          yield* changeFlags(session, (client) => client.messageFlagsRemove(uids, remove, { uid: true }));
       }),
     );
   }
@@ -78,7 +84,7 @@ export const setFlags = Effect.fn("EmailApply.flags")(function* (
 
 export const markFolderRead = Effect.fn("EmailApply.folderRead")(function* (session: ImapSession, path: string) {
   yield* session.withMailbox(path, (mailbox) =>
-    mailbox.exists > 0 ? session.call((client) => client.messageFlagsAdd("1:*", ["\\Seen"])) : Effect.succeed(true),
+    mailbox.exists > 0 ? changeFlags(session, (client) => client.messageFlagsAdd("1:*", ["\\Seen"])) : Effect.void,
   );
   return { id: null, refs: [] } satisfies MessageChangeResult;
 });
@@ -103,9 +109,10 @@ export const setKeywords = Effect.fn("EmailApply.tags")(function* (
     yield* session.withMailbox(folderPath, (mailbox) =>
       Effect.gen(function* () {
         if (add.length > 0 && !keepsKeywords(mailbox, add)) return yield* emailError("keywords");
-        if (add.length > 0) yield* session.call((client) => client.messageFlagsAdd(uids, [...add], { uid: true }));
+        if (add.length > 0)
+          yield* changeFlags(session, (client) => client.messageFlagsAdd(uids, [...add], { uid: true }));
         if (remove.length > 0)
-          yield* session.call((client) => client.messageFlagsRemove(uids, [...remove], { uid: true }));
+          yield* changeFlags(session, (client) => client.messageFlagsRemove(uids, [...remove], { uid: true }));
       }),
     );
   }
@@ -121,7 +128,7 @@ const moveFrom = Effect.fn("EmailApply.moveFrom")(function* (
   const moved = yield* session.withMailbox(folderPath, () =>
     session.call((client) => client.messageMove([...uids], destination, { uid: true })),
   );
-  if (!moved) return yield* emailError("server");
+  if (!moved) return yield* requestRefused("move-failed");
   const map = moved.uidMap;
   if (!map) return [];
   return uids.flatMap((uid) => {
@@ -175,8 +182,7 @@ export const createFolder = Effect.fn("EmailApply.folderCreate")(function* (
   name: string,
 ) {
   const trimmed = name.trim();
-  if (FOLDER_NAME_FORBIDDEN.test(trimmed) || (list.delimiter && trimmed.includes(list.delimiter)))
-    return yield* emailError("server");
+  if (!emailFolderNameAllowed(trimmed, list.delimiter)) return yield* requestRefused("folder-name");
   if (parentPath !== null && !folderAt(list, parentPath)) return yield* emailError("missing");
   const path = parentPath === null ? trimmed : `${parentPath}${list.delimiter}${trimmed}`;
   if (folderAt(list, path)) return yield* emailError("duplicate");
@@ -198,10 +204,9 @@ export const renameFolder = Effect.fn("EmailApply.folderRename")(function* (
 ) {
   const folder = folderAt(list, path);
   if (!folder) return yield* emailError("missing");
-  if (isProtectedFolder(folder)) return yield* emailError("server");
+  if (isProtectedFolder(folder)) return yield* requestRefused("system-folder");
   const trimmed = name.trim();
-  if (FOLDER_NAME_FORBIDDEN.test(trimmed) || (list.delimiter && trimmed.includes(list.delimiter)))
-    return yield* emailError("server");
+  if (!emailFolderNameAllowed(trimmed, list.delimiter)) return yield* requestRefused("folder-name");
   const parent = parentOf(path, list.delimiter);
   const newPath = parent === null ? trimmed : `${parent}${list.delimiter}${trimmed}`;
   if (newPath === path) return { id: pathId(path), refs: [], from: path, to: path } satisfies FolderRenameResult;
@@ -217,10 +222,23 @@ export const deleteFolder = Effect.fn("EmailApply.folderDelete")(function* (
 ) {
   const folder = folderAt(list, path);
   if (!folder) return yield* emailError("missing");
-  if (isProtectedFolder(folder)) return yield* emailError("server");
-  yield* session.call((client) => client.mailboxDelete(path));
+  if (isProtectedFolder(folder)) return yield* requestRefused("system-folder");
+  yield* session
+    .call((client) => client.mailboxDelete(path))
+    .pipe(
+      Effect.catch((error) =>
+        folderListed(session, path).pipe(
+          Effect.orElseSucceed(() => true),
+          Effect.flatMap((listed) => (listed ? Effect.fail(error) : Effect.void)),
+        ),
+      ),
+    );
   return { id: null, refs: [] } satisfies MessageChangeResult;
 });
+
+function folderListed(session: ImapSession, path: string): Effect.Effect<boolean, EmailError> {
+  return session.call(async (client) => (await client.list()).some((folder) => folder.path === path));
+}
 
 function isInside(path: string, folder: string, delimiter: string): boolean {
   return path === folder || (delimiter.length > 0 && path.startsWith(`${folder}${delimiter}`));
@@ -306,7 +324,7 @@ export type PreferenceChange =
 export function createTag(current: EmailPreferences, name: string, hue: number): PreferenceChange {
   const trimmed = name.trim();
   if (hasTagName(current.tags, trimmed, null)) return { ok: false, error: emailError("duplicate") };
-  if (current.tags.length >= EMAIL_LIMITS.tags) return { ok: false, error: emailError("server") };
+  if (current.tags.length >= EMAIL_LIMITS.tags) return { ok: false, error: requestRefused("tag-limit") };
   const tag: EmailTag = { id: uniqueTagId(trimmed, current.tags), name: trimmed, hue };
   return { ok: true, preferences: { ...current, tags: [...current.tags, tag] }, id: tag.id };
 }
@@ -381,7 +399,7 @@ export function setRule(
   const others = current.rules.filter((rule) => rule.accountId !== accountId || rule.address.toLowerCase() !== lower);
   if (folderPath === null) return { ok: true, preferences: { ...current, rules: others }, id: null };
   if (!list || !folderAt(list, folderPath)?.selectable) return { ok: false, error: emailError("missing") };
-  if (others.length >= EMAIL_LIMITS.rules) return { ok: false, error: emailError("server") };
+  if (others.length >= EMAIL_LIMITS.rules) return { ok: false, error: requestRefused("rule-limit") };
   const rule: EmailRule = { accountId, address: lower, folderPath };
   return { ok: true, preferences: { ...current, rules: [...others, rule] }, id: null };
 }
@@ -396,6 +414,7 @@ export function setFolderIcon(
   const others = current.icons.filter((entry) => entry.accountId !== accountId || entry.path !== path);
   if (icon === null) return { ok: true, preferences: { ...current, icons: others }, id: null };
   if (!folderAt(list, path)) return { ok: false, error: emailError("missing") };
-  if (others.length >= EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts) return { ok: false, error: emailError("server") };
+  if (others.length >= EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts)
+    return { ok: false, error: requestRefused("icon-limit") };
   return { ok: true, preferences: { ...current, icons: [...others, { accountId, path, icon }] }, id: null };
 }

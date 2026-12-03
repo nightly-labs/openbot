@@ -104,6 +104,8 @@ export const messages = {
   "email.thread.attachments": "Вложения",
   "email.attachment.save": "Сохранить {name}",
   "email.thread.truncated": "Это письмо слишком длинное, чтобы показать его полностью.",
+  "email.thread.content": "Содержимое письма",
+  "email.thread.showPictures": "Показать изображения",
   "email.thread.loading": "Загрузка цепочки",
 
   "email.folders.title": "Папки",
@@ -117,6 +119,7 @@ export const messages = {
   "email.folders.name": "Имя папки",
   "email.folders.children": "Папки в {name}",
   "email.folders.taken": "Папка с именем {name} здесь уже есть",
+  "email.folders.badName": "Имя папки не может содержать {characters}",
 
   "email.tags.title": "Метки",
   "email.tags.new": "Новая метка",
@@ -201,6 +204,7 @@ export const messages = {
   "email.compose.saved": "Черновик сохранён",
   "email.compose.saveFailed": "Черновик не сохранён",
   "email.compose.failed": "Не удалось отправить письмо.",
+  "email.compose.tooManyRecipients": "Укажите не более {limit} адресов в полях «Кому» и «Копия».",
   "email.template.menu": "Шаблон",
   "email.template.trigger": "Шаблон: {template}. Подпись: {signature}",
   "email.template.none": "Без шаблона",

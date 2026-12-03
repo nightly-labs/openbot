@@ -119,7 +119,7 @@ async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise
     failed = null;
     return target;
   } catch (error) {
-    await connection.dispose();
+    await connection.abandon();
     failed = failTarget(session.token, saved, error);
     throw error;
   }

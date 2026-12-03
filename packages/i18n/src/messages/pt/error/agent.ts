@@ -57,6 +57,10 @@ export const messages = {
   "error.agent.modelUnavailable": "O modelo selecionado para o agente está indisponível.",
   "error.agent.modelProviderNotConnected":
     'O modelo selecionado para o agente, "{model}", está indisponível: {provider} não está conectado.',
+  "error.agent.modelProviderFailed":
+    'O modelo selecionado para o agente, "{model}", está indisponível. {provider} tem um erro: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'O modelo selecionado para o agente, "{model}", está indisponível. Verifique {provider} em Configurações do servidor > Provedores e tente novamente. Último erro: {detail}',
   "error.agent.modelProviderSignInRequired":
     'O modelo selecionado para o agente, "{model}", está indisponível: {provider} precisa de login. Entre no {provider} e tente de novo.',
   "error.agent.modelProviderNotInstalled":
@@ -75,6 +79,8 @@ export const messages = {
   "error.agent.modelNotListed": 'O modelo "{model}" não está disponível. Modelos disponíveis: {models}.',
   "error.agent.providerNotListed":
     "Nenhum modelo de {provider} está disponível agora. Chame list_models para ver os modelos disponíveis.",
+  "error.agent.providerNotReady": "{provider} não pode funcionar agora: {reason} O usuário corrige isso em {settings}.",
+  "error.agent.providerOff": "{provider} está desativado. O usuário o ativa em {settings}.",
   "error.agent.creatorModelNotListed":
     'Seu modelo "{model}" não está na lista de modelos agora, então o novo agente não pode começar nele. Tente de novo em alguns segundos ou defina provider e model com um modelo que list_models mostra.',
   "error.agent.reasoningEffortUnsupported":

@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { EXPECTED_SCHEMA_FINGERPRINT } from "@muse-code/sdk";
+import { COMPACTION_LANGUAGE_REMINDER } from "../src/backend/agent/developer-instructions";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MuseAgentClient } from "../src/backend/muse-client";
@@ -70,6 +71,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
 interface Step {
   text: string;
   instructions: string | null;
+  context: string[];
   status: string | null;
 }
 
@@ -115,16 +117,16 @@ try {
 
   let client = open();
   const thread = await startThread(client, params(INSTRUCTIONS));
-  const turn = async (text: string, instructions: string | null) => {
+  const turn = async (text: string, instructions: string | null, context: string[] = []) => {
     const result = await runTurn(client, thread, { text, timeoutMs: 15_000 });
-    report.steps.push({ text, instructions, status: result.status });
+    report.steps.push({ text, instructions, context, status: result.status });
   };
   await turn("one", INSTRUCTIONS);
   await turn("two", null);
   await runCauseEffect(client.request("thread/resume", { threadId: thread, ...params(CHANGED) }, (v) => v));
   await turn("three", CHANGED);
   await turn("compact-now", null);
-  await turn("four", CHANGED);
+  await turn("four", CHANGED, [COMPACTION_LANGUAGE_REMINDER]);
   await turn("fail-now", null);
   await turn("five", CHANGED);
   await turn("six", null);
@@ -139,7 +141,7 @@ try {
   assert.equal(report.steps.find((step) => step.text === "fail-now")?.status, "failed", "The failing turn fails.");
   assert.deepEqual(
     report.prompts.map((prompt) => prompt.texts),
-    report.steps.map((step) => (step.instructions ? [step.instructions, step.text] : [step.text])),
+    report.steps.map((step) => [...(step.instructions ? [step.instructions] : []), ...step.context, step.text]),
     "The instructions come only when the session lacks them.",
   );
 

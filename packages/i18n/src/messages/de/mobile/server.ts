@@ -1398,6 +1398,8 @@ export const messages = {
     "Verbindet sich einmal mit diesen Einstellungen und zeigt die Anzahl der Werkzeuge. Nichts wird gespeichert.",
   "mobile.server.mcp.testFailed": "Der MCP-Server hat nicht geantwortet.",
   "mobile.server.mcp.connected": { one: "Verbunden · {count} Werkzeug", other: "Verbunden · {count} Werkzeuge" },
+  "mobile.server.mcp.noTools":
+    "Verbunden, aber der Server bietet keine Werkzeuge an. Prüfe in den Einstellungen des Dienstes, welche Werkzeuge aktiviert sind, und teste dann erneut.",
   "mobile.server.mcp.signInOnComputer":
     "Dieser MCP-Server verlangt eine Anmeldung. Melde dich in OpenBot auf einem Computer an und teste dann erneut.",
   "mobile.server.mcp.signIn": "Anmelden",

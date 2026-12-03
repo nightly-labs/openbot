@@ -227,6 +227,7 @@ export class LiveVoice {
     owner: LiveVoiceOwner | null = null,
   ) {
     const agent = yield* liveStep(() => this.#hooks.agent(input.agentId));
+    const liveVoice = agent.liveVoice ?? voice;
     const name = this.#hooks
       .redact(agent.name.replace(/["\s]+/g, " ").trim())
       .slice(0, VOICE_NAME_LIMIT)
@@ -332,7 +333,7 @@ export class LiveVoice {
             includeStartupContext: false,
             initialItems: [{ role: "developer", text: voiceRules(name) }],
             delegationAckFiller: false,
-            ...(voice ? { voice } : {}),
+            ...(liveVoice ? { voice: liveVoice } : {}),
           },
           decodeRecordResponse,
         )

@@ -54,6 +54,10 @@ export const messages = {
   "error.agent.modelUnavailable": "선택한 에이전트 모델을 사용할 수 없어요.",
   "error.agent.modelProviderNotConnected":
     '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요: {provider}에 연결되어 있지 않아요.',
+  "error.agent.modelProviderFailed":
+    '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요. {provider}에 오류가 있어요: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요. 서버 설정 > 제공자에서 {provider}을(를) 확인한 다음 다시 시도하세요. 마지막 오류: {detail}',
   "error.agent.modelProviderSignInRequired":
     '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요: {provider}에 로그인해야 해요. {provider}에 로그인한 후 다시 시도하세요.',
   "error.agent.modelProviderNotInstalled":
@@ -72,6 +76,9 @@ export const messages = {
   "error.agent.modelNotListed": '모델 "{model}"을(를) 사용할 수 없어요. 사용 가능한 모델: {models}.',
   "error.agent.providerNotListed":
     "지금 사용할 수 있는 {provider} 모델이 없어요. list_models를 호출해 사용 가능한 모델을 확인하세요.",
+  "error.agent.providerNotReady":
+    "{provider}을(를) 지금 실행할 수 없습니다: {reason} 사용자가 {settings}에서 해결합니다.",
+  "error.agent.providerOff": "{provider}이(가) 꺼져 있습니다. 사용자가 {settings}에서 켭니다.",
   "error.agent.creatorModelNotListed":
     '내 모델 "{model}"이(가) 지금 모델 목록에 없어서 새 에이전트를 이 모델로 시작할 수 없어요. 몇 초 후에 다시 시도하거나, list_models에 표시되는 모델을 provider와 model에 지정하세요.',
   "error.agent.reasoningEffortUnsupported":

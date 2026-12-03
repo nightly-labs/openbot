@@ -63,6 +63,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot n’a pas pu charger la page dans la fenêtre de connexion. Vérifiez la connexion internet, puis rouvrez la fenêtre de connexion.",
   "error.backend.browserSignInReadFailed": "OpenBot n’a pas pu lire la connexion dans la fenêtre.",
+  "error.backend.browserSignInSitePrompt":
+    "Ce site demande son propre nom d’utilisateur et son mot de passe. OpenBot ne peut pas envoyer ce type de connexion depuis cet ordinateur.",
   "error.backend.browserStopUnsupported": "Cet hôte distant ne peut pas arrêter le chargement d’une page.",
   "error.backend.browserLocationFailed": "Impossible de définir la position pour la page.",
   "error.backend.browserPermissionsUnsupported": "Cet hôte distant ne peut pas répondre aux demandes de position.",

@@ -284,6 +284,7 @@ export function appIpcHandlers({
         return state;
       }),
       openExternal: payloadHandler(parseExternalDestination, (parsed) => {
+        if (parsed === "chrome-extension") return runCauseEffect(externalLinks.openInChrome(CHROME_EXTENSION_URL));
         const target = EXTERNAL_DESTINATIONS[parsed];
         return openLink(typeof target === "string" ? target : target(language.translate));
       }),

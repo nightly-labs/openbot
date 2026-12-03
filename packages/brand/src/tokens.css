@@ -325,6 +325,7 @@
   --openbot-icon-lg: 20px;
   --openbot-chat-entry-gap: var(--openbot-space-3);
   --openbot-chat-marker-gap: var(--openbot-space-1);
+  --openbot-chat-sender-gap: var(--openbot-space-0-5);
   --openbot-chat-marker-height: var(--openbot-control-xs);
   --openbot-chat-marker-avatar: var(--openbot-icon-md);
   --openbot-chat-marker-width: 680px;

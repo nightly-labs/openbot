@@ -123,7 +123,12 @@ export function mcpTestMessage(test: McpTestState, t: AppTranslate, hostName?: s
       : t("mcp.panel.signInWaiting", { count });
   }
   if (test.status === "failed") return test.error;
+  if (listsNoTools(test)) return t("mcp.test.noTools");
   return t("mcp.test.connected", { count: test.toolCount });
+}
+
+export function listsNoTools(test: McpTestState | undefined): boolean {
+  return test?.status === "passed" && test.toolCount === 0;
 }
 
 export function emptyMcpConfig(): McpServerConfig {
@@ -172,7 +177,7 @@ export function mcpStatusLabel(config: McpServerConfig, t: AppTranslate, test?: 
   if (test?.status === "testing") return t("mcp.status.testing");
   if (test?.status === "signing-in") return t("mcp.status.signingIn");
   if (test?.status === "failed") return t(FAILURE_LABELS[test.kind]);
-  if (test) return mcpTestMessage(test, t);
+  if (test?.status === "passed") return t("mcp.test.connected", { count: test.toolCount });
   return config.enabled ? t("mcp.status.enabled") : t("mcp.status.disabled");
 }
 

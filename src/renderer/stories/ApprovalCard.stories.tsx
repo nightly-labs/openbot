@@ -62,6 +62,33 @@ export const Permissions: Story = {
     },
   },
 };
+const appToolApproval = (input: string): AgentApproval => ({
+  ...approval,
+  kind: "permissions",
+  command: input,
+  cwd: null,
+  reason: sourceText("status.agent.mcpToolApproval", { app: "Notion", tool: "list recent pages" }),
+  permissions: { fileSystem: { read: [], write: [] }, network: false },
+});
+export const AppTool: Story = {
+  args: {
+    agentName: "Chief",
+    onAlwaysAllow: fn(async () => false),
+    approval: appToolApproval(
+      JSON.stringify({
+        query: "Q4 launch plan",
+        filter: { property: "object", value: "page" },
+        page_size: 20,
+      }),
+    ),
+  },
+};
+export const AppToolLongInput: Story = {
+  args: {
+    agentName: "Chief",
+    approval: appToolApproval(`{"query":"${"Q4 launch plan and the open budget questions ".repeat(24).trim()}…`),
+  },
+};
 export const Minimal: Story = {
   args: { approval: { ...approval, command: null, cwd: null, reason: null } },
 };

@@ -59,6 +59,10 @@ export const messages = {
   "error.agent.modelUnavailable": "Het gekozen model van de agent is niet beschikbaar.",
   "error.agent.modelProviderNotConnected":
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} is niet verbonden.",
+  "error.agent.modelProviderFailed":
+    "Het gekozen model “{model}” van de agent is niet beschikbaar. {provider} heeft een fout: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Het gekozen model “{model}” van de agent is niet beschikbaar. Controleer {provider} in Serverinstellingen > Aanbieders en probeer het daarna opnieuw. Laatste fout: {detail}",
   "error.agent.modelProviderSignInRequired":
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} vraagt om aanmelding. Meld je aan bij {provider} en probeer het opnieuw.",
   "error.agent.modelProviderNotInstalled":
@@ -77,6 +81,8 @@ export const messages = {
   "error.agent.modelNotListed": "Model “{model}” is niet beschikbaar. Beschikbare modellen: {models}.",
   "error.agent.providerNotListed":
     "Er is nu geen model van {provider} beschikbaar. Roep list_models aan om de beschikbare modellen te zien.",
+  "error.agent.providerNotReady": "{provider} kan nu niet werken: {reason} De gebruiker lost dit op in {settings}.",
+  "error.agent.providerOff": "{provider} staat uit. De gebruiker zet het aan in {settings}.",
   "error.agent.creatorModelNotListed":
     "Je model ‘{model}’ staat nu niet in de modellijst, dus de nieuwe agent kan er niet mee starten. Probeer het over een paar seconden opnieuw, of zet provider en model op een model dat list_models toont.",
   "error.agent.reasoningEffortUnsupported":

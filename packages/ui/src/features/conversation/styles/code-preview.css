@@ -5,7 +5,7 @@
   gap: var(--openbot-space-0-5);
 }
 
-.message-preview-expand svg {
+:is(.message-preview-expand, .message-code-wrap) svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
 }

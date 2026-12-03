@@ -159,7 +159,10 @@ has open waits.
 ### `POST /v1/agents/:agentId/messages`
 
 Send `{ "text": "Ask me which build to run", "clientMessageId": "bridge-message-123" }` with
-`Content-Type: application/json`. The message uses the normal conversation queue. The response is
+`Content-Type: application/json`. The message uses the normal conversation queue. When the agent
+works, the message waits for the current turn to end and starts a turn of its own. It does not join
+the running turn, also when the agent adds chat messages to a running turn. Messages that wait together
+can start one turn, and then each of their deliveries gives the answer of that turn. The response is
 `202 { "messageId": string, "deliveries": [{ "id": string, "recipientAgentId": string,
 "status": string, "position": number | null }] }`.
 

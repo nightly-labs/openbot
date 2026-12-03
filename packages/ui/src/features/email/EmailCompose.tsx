@@ -56,6 +56,7 @@ import {
   type EmailDraftStatus,
   type EmailModel,
   isAddressList,
+  recipientCount,
   resignedText,
   signatureText,
   validAddresses,
@@ -234,9 +235,14 @@ export function Composer(props: {
     if (status === "saved") return t("email.compose.saved");
     return status === "failed" ? t("email.compose.saveFailed") : "";
   };
+  const signedTail = () => {
+    const tail = withSignature("", signature());
+    return tail !== "" && text().endsWith(tail) ? tail : "";
+  };
+  const unsigned = () => text().slice(0, text().length - signedTail().length);
   const voiceTarget: EmailVoiceTarget = {
-    text: () => untrack(text),
-    setText,
+    text: () => untrack(unsigned),
+    setText: (next) => setText(next + untrack(signedTail)),
     focus: () => textField?.focus(),
   };
   const ownVoice = () => (props.voice?.target === voiceTarget ? props.voice : undefined);
@@ -262,7 +268,7 @@ export function Composer(props: {
   const shownText = () => {
     if (suggestion.preview !== null) return suggestion.preview;
     const live = ownVoice()?.liveText ?? "";
-    return live.length > 0 ? appendVoiceTranscript(text(), live) : text();
+    return live.length > 0 ? appendVoiceTranscript(unsigned(), live) + signedTail() : text();
   };
   const toggleVoice = () => {
     const voice = props.voice;
@@ -313,7 +319,12 @@ export function Composer(props: {
   const toValid = () => !props.compose || isAddressList(to());
   const ccValid = () => !ccShown() || cc().trim().length === 0 || isAddressList(cc());
   const hasContent = () => body().trim().length > 0 || files.attached().length > 0;
-  const ready = () => hasContent() && toValid() && ccValid() && !files.busy() && !dictating() && !held();
+  const replyTarget = () => (props.compose ? 0 : 1);
+  const recipients = () =>
+    recipientCount([props.compose ? addressList(to()) : [], ccShown() ? addressList(cc()) : []]) + replyTarget();
+  const tooManyRecipients = () => recipients() > EMAIL_LIMITS.sendRecipients;
+  const ready = () =>
+    hasContent() && toValid() && ccValid() && !tooManyRecipients() && !files.busy() && !dictating() && !held();
   const replyAllVariant = () => (ccShown() ? "secondary" : "ghost");
   const showCc = () => {
     setCcShown(true);
@@ -337,7 +348,7 @@ export function Composer(props: {
         aria-label={t("email.compose.cc")}
         value={cc()}
         placeholder={t("email.compose.toPlaceholder")}
-        invalid={!ccValid()}
+        invalid={!ccValid() || tooManyRecipients()}
         onValueChange={setCc}
       />
     </label>
@@ -393,7 +404,7 @@ export function Composer(props: {
                   aria-label={t("email.compose.to")}
                   value={to()}
                   placeholder={t("email.compose.toPlaceholder")}
-                  invalid={to().trim().length > 0 && !toValid()}
+                  invalid={(to().trim().length > 0 && !toValid()) || tooManyRecipients()}
                   onValueChange={changeTo}
                 />
               </label>
@@ -418,6 +429,11 @@ export function Composer(props: {
         </Show>
         <Show when={!props.compose && ccShown()}>
           <div class="email-composer-fields">{ccRow()}</div>
+        </Show>
+        <Show when={tooManyRecipients()}>
+          <p class="email-composer-error" role="alert">
+            {t("email.compose.tooManyRecipients", { limit: EMAIL_LIMITS.sendRecipients })}
+          </p>
         </Show>
         <Textarea
           ref={textField}
@@ -556,26 +572,27 @@ export function Composer(props: {
               </span>
             )}
           </Show>
-          <span class="email-grow" />
-          <Show when={!props.compose}>{props.fromField}</Show>
-          <Show when={props.onDiscard && discardable()}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              disabled={dictating()}
-              onClick={() => {
-                props.onDiscard?.();
-                if (!props.compose) clearText();
-              }}
-            >
-              {t("email.compose.discard")}
+          <div class="email-composer-actions">
+            <Show when={!props.compose}>{props.fromField}</Show>
+            <Show when={props.onDiscard && discardable()}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                disabled={dictating()}
+                onClick={() => {
+                  props.onDiscard?.();
+                  if (!props.compose) clearText();
+                }}
+              >
+                {t("email.compose.discard")}
+              </Button>
+            </Show>
+            <Button size="sm" type="submit" disabled={!ready()}>
+              <Send aria-hidden="true" />
+              {t("email.compose.send")}
             </Button>
-          </Show>
-          <Button size="sm" type="submit" disabled={!ready()}>
-            <Send aria-hidden="true" />
-            {t("email.compose.send")}
-          </Button>
+          </div>
         </div>
       </form>
       <Show when={props.templateModel}>
@@ -754,7 +771,7 @@ export function FromMenu(props: { account: EmailAccount; value: string; onChange
           class="email-composer-from"
           aria-label={t("email.compose.fromAddress", { address: props.value })}
         >
-          {props.value}
+          <span class="email-composer-from-address">{props.value}</span>
           <ChevronDown aria-hidden="true" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>

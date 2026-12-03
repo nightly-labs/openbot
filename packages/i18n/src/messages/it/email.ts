@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "Allegati",
   "email.attachment.save": "Salva {name}",
   "email.thread.truncated": "Questo messaggio è troppo lungo per mostrarlo per intero.",
+  "email.thread.content": "Contenuto del messaggio",
+  "email.thread.showPictures": "Mostra immagini",
   "email.thread.loading": "Caricamento della conversazione",
 
   "email.folders.title": "Cartelle",
@@ -107,6 +109,7 @@ export const messages = {
   "email.folders.name": "Nome della cartella",
   "email.folders.children": "Cartelle in {name}",
   "email.folders.taken": "Qui c'è già una cartella di nome {name}",
+  "email.folders.badName": "Il nome di una cartella non può contenere {characters}",
 
   "email.tags.title": "Tag",
   "email.tags.new": "Nuovo tag",
@@ -189,6 +192,7 @@ export const messages = {
   "email.compose.saved": "Bozza salvata",
   "email.compose.saveFailed": "Bozza non salvata",
   "email.compose.failed": "Impossibile inviare l'email.",
+  "email.compose.tooManyRecipients": "Usa al massimo {limit} indirizzi in A e Cc.",
   "email.template.menu": "Modello",
   "email.template.trigger": "Modello: {template}. Firma: {signature}",
   "email.template.none": "Nessun modello",

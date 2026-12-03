@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "다른 기기에서 로그인했다면 마지막에 그 브라우저에 표시된 주소를 복사해 여기에 붙여 넣으세요.",
   "mcp.test.connected": { other: "연결됨 · 도구 {count}개" },
+  "mcp.test.noTools":
+    "연결됐지만 서버에 도구가 없어요. 서비스 자체 설정에서 켜진 도구를 확인한 다음 다시 테스트하세요.",
   "mcp.status.testing": "테스트 중…",
   "mcp.status.failed": "실패",
   "mcp.status.enabled": "사용 중",
@@ -103,6 +105,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "로그인 취소",
   "mcp.panel.useAddress": "이 주소 사용",
   "mcp.panel.signInTo": "{name}에 로그인",
+  "mcp.panel.noSignInNeeded": "{name}은(는) 로그인이 필요 없어요. 지금 그대로 작동해요.",
   "mcp.panel.signInWaiting": {
     other: "브라우저에서 로그인을 완료하세요. OpenBot은 {count}분 후 대기를 중지해요.",
   },
