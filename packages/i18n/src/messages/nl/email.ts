@@ -107,6 +107,7 @@ export const messages = {
   "email.folders.name": "Mapnaam",
   "email.folders.children": "Mappen in {name}",
   "email.folders.taken": "Hier staat al een map met de naam {name}",
+  "email.folders.badName": "Een mapnaam mag geen {characters} bevatten",
 
   "email.tags.title": "Tags",
   "email.tags.new": "Nieuwe tag",
@@ -189,6 +190,7 @@ export const messages = {
   "email.compose.saved": "Concept opgeslagen",
   "email.compose.saveFailed": "Concept niet opgeslagen",
   "email.compose.failed": "Kan de e-mail niet versturen.",
+  "email.compose.tooManyRecipients": "Gebruik maximaal {limit} adressen in Aan en Cc.",
   "email.template.menu": "Sjabloon",
   "email.template.trigger": "Sjabloon: {template}. Handtekening: {signature}",
   "email.template.none": "Geen sjabloon",

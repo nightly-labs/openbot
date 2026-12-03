@@ -1162,10 +1162,14 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   same folder. The mail itself stays on the mail server. So that the page opens at once, OpenBot keeps
   the folder list and the first page of up to 160 mail lists (subject, sender, recipients, date, flags
   and a short preview, no bodies or attachments) in `email-cache.bin` in the same folder, encrypted
-  with the key of the operating system's secret storage. Without secret storage it keeps no such file.
+  with the key of the operating system's secret storage. So that a conversation opens at once, it also
+  keeps the text of the conversations that you opened and of the 20 newest conversations of the inbox
+  (sender, recipients, subject, date, flags, message text and the names and sizes of attachments, not
+  the attachment files) in `email-threads.bin`, encrypted the same way: at most 400 conversations
+  and 24 MB, the oldest removed first. Without secret storage it keeps neither file.
   Remove mailbox deletes the account and its rules from these files and its mail from
-  `email-cache.bin`; turning Email off deletes `email-cache.bin`. The password is redacted from logs,
-  exports and diagnostics.
+  `email-cache.bin` and `email-threads.bin`; turning Email off deletes both files. The password is
+  redacted from logs, exports and diagnostics.
 - The xAI API key for spoken replies is kept in
   `~/Library/Application Support/OpenBot/xai-api-key.json`, encrypted by the operating system's
   secret storage. The app window never receives the key back. Remove key in **Settings → Voice**
@@ -2090,8 +2094,10 @@ the mailbox; on a joined server every member of the server reads and sends the m
 as a shared team inbox.
 
 - **Stored on the host.** The account settings and the encrypted password, as "Data stored on the
-  OpenBot computer" says, and the names and colors of tags and the sender rules. No message is stored
-  by OpenBot.
+  OpenBot computer" says, and the names and colors of tags and the sender rules. To open the page and
+  conversations at once, OpenBot keeps an encrypted copy of the first page of the mail lists and of
+  recently opened and the newest inbox conversations, without attachment files. Remove mailbox and
+  turning Email off delete it. The mail server stays the source of the mail.
 - **Stored on the mail server.** Tags are IMAP keywords on the messages, sent mail is saved in the Sent
   folder when the server does not do it itself, and moves, archive, trash, read and star changes are
   changes of the messages on the server.
