@@ -441,6 +441,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "โพสต์ใดบ้างที่ตั้งเวลาไว้สำหรับสัปดาห์นี้",
   "marketplace.plugin.trypost.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แต่ยังไม่ต้องตั้งเวลา",
   "marketplace.plugin.trypost.prompt.analytics": "โพสต์ไหนของฉันเมื่อเดือนที่แล้วมีการมีส่วนร่วมมากที่สุด",
+  "marketplace.plugin.kitful.tagline": "บทความ SEO และ Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful ช่วยให้เอเจนต์เขียนบทความ SEO ตามสไตล์ของเว็บไซต์คุณ บันทึกเป็นฉบับร่าง และเผยแพร่ไปยัง WordPress, Shopify, Ghost, Framer, บล็อกแบบ headless หรือ webhook เอเจนต์ยังตอบคำถามเกี่ยวกับข้อมูล Google Search Console ของคุณ และค้นหาหน้าที่ควรปรับปรุงได้ ลงชื่อเข้าใช้บัญชี Kitful ของคุณทางเบราว์เซอร์ บทความหนึ่งใช้ 20 เครดิต Kitful จะเริ่มเขียนบทความเมื่อเอเจนต์ส่งค่าใช้จ่ายซ้ำเท่านั้น และจะเผยแพร่เมื่อเอเจนต์ส่งรหัสบทความซ้ำเท่านั้น เอเจนต์จึงถามคุณก่อนได้",
+  "marketplace.plugin.kitful.app":
+    "บทความ การเผยแพร่ และข้อมูล Search Console ผ่านเซิร์ฟเวอร์ MCP ของ Kitful พร้อมการลงชื่อเข้าใช้ทางเบราว์เซอร์",
+  "marketplace.plugin.kitful.prompt.opportunities": "หน้าไหนของฉันใกล้จะขึ้นหน้าแรกของ Google",
+  "marketplace.plugin.kitful.prompt.article": "เขียนบทความเกี่ยวกับความถี่ในการทำความสะอาดรางน้ำฝน และเก็บไว้เป็นฉบับร่าง",
+  "marketplace.plugin.kitful.prompt.published": "บทความที่ฉันเผยแพร่เมื่อเดือนที่แล้วเป็นอย่างไรบ้างในการค้นหา",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub และแอปอื่นอีกกว่า 1,000 แอป",
   "marketplace.plugin.composio.description":
     "Composio เชื่อมต่อเอเจนต์ของคุณกับ Gmail, Slack, GitHub และแอปอื่นอีกกว่า 1,000 แอปผ่านเซิร์ฟเวอร์ MCP เดียว ลงชื่อเข้าใช้ด้วยบัญชี Composio ของคุณ เมื่อเอเจนต์ต้องใช้แอปใด เอเจนต์จะขอให้คุณเชื่อมต่อแอปนั้น",

@@ -476,6 +476,17 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Schrijf een concept voor een LinkedIn-post over onze nieuwe release, maar plan hem niet in.",
   "marketplace.plugin.trypost.prompt.analytics": "Welke van mijn posts van vorige maand hadden de meeste interactie?",
+  "marketplace.plugin.kitful.tagline": "SEO-artikelen en Search Console",
+  "marketplace.plugin.kitful.description":
+    "Met Kitful kunnen agents SEO-artikelen schrijven in de stijl van je site, ze als concept opslaan en ze publiceren op WordPress, Shopify, Ghost, Framer, een headless blog of via een webhook. Agents kunnen ook vragen over je gegevens in Google Search Console beantwoorden en de pagina's vinden waar werk loont. Log in de browser in op je Kitful-account. Een artikel kost 20 credits. Kitful start een artikel pas als de agent de kosten herhaalt, en publiceert pas als de agent het artikel-id herhaalt, zodat de agent het je eerst kan vragen.",
+  "marketplace.plugin.kitful.app":
+    "Artikelen, publiceren en Search Console-gegevens, via de MCP-server van Kitful met inloggen in de browser.",
+  "marketplace.plugin.kitful.prompt.opportunities":
+    "Welke van mijn pagina's staan bijna op de eerste pagina van Google?",
+  "marketplace.plugin.kitful.prompt.article":
+    "Schrijf een artikel over hoe vaak je dakgoten moet schoonmaken, en bewaar het als concept.",
+  "marketplace.plugin.kitful.prompt.published":
+    "Hoe doen de artikelen die ik vorige maand heb gepubliceerd het in de zoekresultaten?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub en meer dan 1000 andere apps",
   "marketplace.plugin.composio.description":
     "Composio koppelt je agents via één MCP-server met Gmail, Slack, GitHub en meer dan 1000 andere apps. Log in met je Composio-account. Als een agent een app nodig heeft, vraagt hij je die app te koppelen.",

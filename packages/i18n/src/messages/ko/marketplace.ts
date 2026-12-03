@@ -443,6 +443,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "이번 주에 예약된 게시물은 무엇인가요?",
   "marketplace.plugin.trypost.prompt.draft": "새 릴리스에 대한 LinkedIn 게시물 초안을 작성하되, 예약하지는 마세요.",
   "marketplace.plugin.trypost.prompt.analytics": "지난달 내 게시물 중 참여가 가장 많았던 것은 무엇인가요?",
+  "marketplace.plugin.kitful.tagline": "SEO 글과 Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful을 사용하면 에이전트가 사이트의 어조로 SEO 글을 쓰고, 초안으로 저장하고, WordPress, Shopify, Ghost, Framer, 헤드리스 블로그 또는 웹후크에 게시할 수 있습니다. 에이전트는 Google Search Console 데이터에 관한 질문에 답하고 작업할 가치가 있는 페이지를 찾을 수도 있습니다. 브라우저에서 Kitful 계정에 로그인하세요. 글 한 편은 20크레딧입니다. Kitful은 에이전트가 비용을 다시 보낼 때만 글을 시작하고, 글 ID를 다시 보낼 때만 게시하므로 에이전트가 먼저 사용자에게 물어볼 수 있습니다.",
+  "marketplace.plugin.kitful.app": "브라우저 로그인을 사용하는 Kitful MCP 서버를 통한 글, 게시, Search Console 데이터.",
+  "marketplace.plugin.kitful.prompt.opportunities": "내 페이지 중 Google 첫 페이지에 가까운 것은 무엇인가요?",
+  "marketplace.plugin.kitful.prompt.article":
+    "빗물받이를 얼마나 자주 청소해야 하는지에 대한 글을 쓰고 초안으로 두세요.",
+  "marketplace.plugin.kitful.prompt.published": "지난달 게시한 글은 검색에서 어떤가요?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub 외 1,000개 이상의 앱",
   "marketplace.plugin.composio.description":
     "Composio는 MCP 서버 하나로 에이전트를 Gmail, Slack, GitHub 등 1,000개 이상의 앱에 연결해요. Composio 계정으로 로그인하세요. 에이전트에게 앱이 필요하면 그 앱을 연결해 달라고 요청해요.",

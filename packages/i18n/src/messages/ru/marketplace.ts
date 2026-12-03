@@ -501,6 +501,16 @@ export const messages = {
     "Подготовь черновик поста в LinkedIn о нашем новом релизе, но не планируй его.",
   "marketplace.plugin.trypost.prompt.analytics":
     "Какие из моих постов за прошлый месяц получили больше всего вовлечённости?",
+  "marketplace.plugin.kitful.tagline": "SEO-статьи и Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful позволяет агентам писать SEO-статьи в стиле вашего сайта, сохранять их как черновики и публиковать в WordPress, Shopify, Ghost, Framer, headless-блоге или через вебхук. Агенты также могут отвечать на вопросы о данных Google Search Console и находить страницы, над которыми стоит поработать. Войдите в аккаунт Kitful в браузере. Статья стоит 20 кредитов. Kitful начинает статью, только когда агент повторяет её стоимость, и публикует, только когда агент повторяет id статьи, поэтому агент может сначала спросить вас.",
+  "marketplace.plugin.kitful.app":
+    "Статьи, публикация и данные Search Console через MCP-сервер Kitful со входом в браузере.",
+  "marketplace.plugin.kitful.prompt.opportunities": "Какие из моих страниц близки к первой странице Google?",
+  "marketplace.plugin.kitful.prompt.article":
+    "Напиши статью о том, как часто чистить водостоки, и оставь её черновиком.",
+  "marketplace.plugin.kitful.prompt.published":
+    "Как мои статьи, опубликованные в прошлом месяце, показывают себя в поиске?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub и ещё более 1000 приложений",
   "marketplace.plugin.composio.description":
     "Composio подключает ваших агентов к Gmail, Slack, GitHub и ещё более чем 1000 приложений через один сервер MCP. Войдите с аккаунтом Composio. Когда агенту нужно приложение, он попросит вас подключить его.",

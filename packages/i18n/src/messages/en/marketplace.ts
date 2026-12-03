@@ -477,6 +477,15 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.trypost.prompt.week": "Which posts are scheduled for this week?",
   "marketplace.plugin.trypost.prompt.draft": "Draft a LinkedIn post about our new release, but do not schedule it.",
   "marketplace.plugin.trypost.prompt.analytics": "Which of my posts from last month had the most engagement?",
+  "marketplace.plugin.kitful.tagline": "SEO articles and Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful lets agents write SEO articles in your site's voice, save them as drafts, and publish them to WordPress, Shopify, Ghost, Framer, a headless blog or a webhook. Agents can also answer questions about your Google Search Console data and find the pages worth working on. Sign in to your Kitful account through the browser. An article costs 20 credits. Kitful starts an article only when the agent repeats its cost, and publishes only when the agent repeats the article id, so the agent can ask you first.",
+  "marketplace.plugin.kitful.app":
+    "Articles, publishing and Search Console data, over Kitful's MCP server with browser sign-in.",
+  "marketplace.plugin.kitful.prompt.opportunities": "Which of my pages are close to the first page of Google?",
+  "marketplace.plugin.kitful.prompt.article":
+    "Write an article about how often to clean gutters, and keep it as a draft.",
+  "marketplace.plugin.kitful.prompt.published": "How are the articles I published last month doing in search?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub and 1,000+ more apps",
   "marketplace.plugin.composio.description":
     "Composio connects your agents to Gmail, Slack, GitHub and more than 1,000 other apps through one MCP server. Sign in with your Composio account. When an agent needs an app, it asks you to connect that app.",

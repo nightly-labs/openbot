@@ -475,6 +475,14 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "ما المنشورات المجدولة لهذا الأسبوع؟",
   "marketplace.plugin.trypost.prompt.draft": "اكتب مسودة منشور على LinkedIn عن إصدارنا الجديد، لكن لا تجدوله.",
   "marketplace.plugin.trypost.prompt.analytics": "أي من منشوراتي في الشهر الماضي حصل على أكبر تفاعل؟",
+  "marketplace.plugin.kitful.tagline": "مقالات SEO وSearch Console",
+  "marketplace.plugin.kitful.description":
+    "يتيح Kitful للوكلاء كتابة مقالات SEO بأسلوب موقعك، وحفظها كمسودات، ونشرها على WordPress وShopify وGhost وFramer أو مدونة headless أو عبر webhook. ويمكن للوكلاء أيضًا الإجابة عن أسئلة حول بيانات Google Search Console الخاصة بك وإيجاد الصفحات التي تستحق العمل عليها. سجّل الدخول إلى حسابك في Kitful عبر المتصفح. تكلف المقالة 20 رصيدًا. لا يبدأ Kitful مقالة إلا عندما يكرر الوكيل تكلفتها، ولا ينشر إلا عندما يكرر الوكيل معرّف المقالة، لذا يمكن للوكيل أن يسألك أولًا.",
+  "marketplace.plugin.kitful.app":
+    "المقالات والنشر وبيانات Search Console، عبر خادم MCP الخاص بـ Kitful مع تسجيل الدخول من المتصفح.",
+  "marketplace.plugin.kitful.prompt.opportunities": "أي صفحاتي قريبة من الصفحة الأولى في Google؟",
+  "marketplace.plugin.kitful.prompt.article": "اكتب مقالة عن عدد مرات تنظيف مزاريب المطر، واحتفظ بها كمسودة.",
+  "marketplace.plugin.kitful.prompt.published": "كيف أداء المقالات التي نشرتها الشهر الماضي في البحث؟",
   "marketplace.plugin.composio.tagline": "Gmail وSlack وGitHub وأكثر من 1000 تطبيق آخر",
   "marketplace.plugin.composio.description":
     "يربط Composio وكلاءك بـ Gmail وSlack وGitHub وأكثر من 1000 تطبيق آخر عبر خادم MCP واحد. سجّل الدخول بحساب Composio. عندما يحتاج وكيل إلى تطبيق، يطلب منك ربط ذلك التطبيق.",

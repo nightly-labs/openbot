@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "dd54f14cd4ceebcb529f3931cf3ab093441c535c5504f7ebb391f0cff2fa13b4",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -289,6 +289,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54",
+    },
+    {
+      slug: "kitful",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2385540c889ac2fdaf5da4960bedbb7ed0a978f7f9f77b2e8002d2793a04e6c8",
     },
     {
       slug: "composio",
@@ -3405,6 +3411,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.bulkpublish.com",
     privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
     termsUrl: "https://www.bulkpublish.com/terms/",
+    skills: [],
+  },
+  kitful: {
+    slug: "kitful",
+    name: "Kitful",
+    tagline: "SEO articles and Search Console",
+    description:
+      "Kitful lets agents write SEO articles in your site's voice, save them as drafts, and publish them to WordPress, Shopify, Ghost, Framer, a headless blog or a webhook. Agents can also answer questions about your Google Search Console data and find the pages worth working on. Sign in to your Kitful account through the browser. An article costs 20 credits. Kitful starts an article only when the agent repeats its cost, and publishes only when the agent repeats the article id, so the agent can ask you first.",
+    category: "research",
+    creatorName: "Kitful",
+    iconUrl: "https://kitful.ai/logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-opportunities", text: "Which of my pages are close to the first page of Google?" },
+      { id: "prompt-article", text: "Write an article about how often to clean gutters, and keep it as a draft." },
+      { id: "prompt-published", text: "How are the articles I published last month doing in search?" },
+    ],
+    apps: [
+      {
+        id: "app-kitful-mcp",
+        name: "Kitful",
+        description: "Articles, publishing and Search Console data, over Kitful's MCP server with browser sign-in.",
+        iconUrl: "https://kitful.ai/logo.png",
+        server: {
+          name: "kitful",
+          transport: "http",
+          url: "https://kitful.ai/mcp",
+          auth: [{ id: "kitful-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://kitful.ai",
+    privacyPolicyUrl: "https://kitful.ai/privacy",
+    termsUrl: "https://kitful.ai/terms",
     skills: [],
   },
   composio: {

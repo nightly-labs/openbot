@@ -421,6 +421,13 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "本週排程了哪些貼文？",
   "marketplace.plugin.trypost.prompt.draft": "起草一篇關於我們新版本的 LinkedIn 貼文，但不要排程。",
   "marketplace.plugin.trypost.prompt.analytics": "上個月我的哪些貼文互動最多？",
+  "marketplace.plugin.kitful.tagline": "SEO 文章和 Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful 讓智慧體按你網站的風格撰寫 SEO 文章、儲存為草稿，然後發布到 WordPress、Shopify、Ghost、Framer、無頭部落格或 Webhook。智慧體還可以回答關於你的 Google Search Console 資料的問題，並找出值得最佳化的頁面。在瀏覽器中登入你的 Kitful 帳戶。一篇文章花費 20 點數。只有當智慧體重複費用時，Kitful 才會開始寫文章；只有當智慧體重複文章 ID 時，Kitful 才會發布，因此智慧體可以先詢問你。",
+  "marketplace.plugin.kitful.app": "透過 Kitful 的 MCP 伺服器和瀏覽器登入，管理文章、發布和 Search Console 資料。",
+  "marketplace.plugin.kitful.prompt.opportunities": "我的哪些頁面接近 Google 第一頁？",
+  "marketplace.plugin.kitful.prompt.article": "寫一篇關於多久清理一次排水槽的文章，並保留為草稿。",
+  "marketplace.plugin.kitful.prompt.published": "我上個月發布的文章在搜尋中表現如何？",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub 等 1000 多款應用",
   "marketplace.plugin.composio.description":
     "Composio 透過一個 MCP 伺服器把你的助手連線到 Gmail、Slack、GitHub 等 1000 多款應用。使用 Composio 帳號登入。助手需要某個應用時，會請你連線該應用。",
