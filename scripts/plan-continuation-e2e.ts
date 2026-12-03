@@ -1107,6 +1107,162 @@ try {
     return { request: request.slice(0, 60), replies: replies.slice(0, 40) };
   });
 
+  const askForReport = (testerId: string, request: string, leadTurns: FakeTurn[]) =>
+    `${request} ${plan({
+      steps: [],
+      answer: "I asked the tester and wait for the report.",
+      calls: [
+        {
+          tool: "send_message",
+          arguments: {
+            recipientAgentIds: [testerId],
+            text: plan({ steps: [], answer: `Staging report: all checks pass. ${plan(...leadTurns)}` }),
+          },
+        },
+      ],
+    })}`;
+  const silentStep: FakeTurn = { steps: [], commands: ["cat staging-report.md"], noAnswer: true };
+  const noticesOf = (agentId: string) =>
+    chatMessages(agentId).filter((message) => message.itemType === NO_ANSWER_NOTICE_ITEM_TYPE);
+
+  await check("a teammate's answer turn with a step and no text continues after the finish check", async () => {
+    const lead = await createAgent("Releaser");
+    const tester = await createAgent("Tester");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const since = current.events.length;
+    const id = await send(
+      lead.id,
+      askForReport(
+        tester.id,
+        `Release to staging and tell me the QA result. ${verdicts({ verdict: "continue", missing: "Give the user the staging report of the tester." })}`,
+        [silentStep, { steps: [], answer: "QA finished: staging passes all checks." }],
+      ),
+    );
+    assert.equal(await settled(id), "completed");
+    await waitFor(
+      "the continued answer",
+      () => chatMessages(lead.id).some((message) => message.text === "QA finished: staging passes all checks."),
+      30_000,
+    );
+    const check = loggedChecks()
+      .slice(checks)
+      .find((entry) => entry.text.includes("<teammate-replies>"));
+    assert.ok(check, "The answer turn with a step and no text gets a finish check.");
+    assert.ok(
+      check.text.includes("The agent ended its last turn with no answer to the user"),
+      "The check knows that the user saw no answer.",
+    );
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Release to staging"))?.threadId;
+    const notes = turnsSince(mark).filter((turn) => turn.threadId === leadThread && turn.note);
+    assert.equal(notes.length, 1, "The lead continues once after the check.");
+    assert.ok(
+      notes[0]?.text.includes("Your last turn gave the user no answer"),
+      "The note tells the lead that the user saw no answer.",
+    );
+    assert.ok(
+      !notes[0]?.text.includes("The user already sees your last answer"),
+      "The note does not say that the user saw an answer.",
+    );
+    assert.equal(noticesOf(lead.id).length, 0, "No no-answer notice shows after the continued answer.");
+    assert.equal(errorsFor(lead.id, since).length, 0, "No error shows.");
+    return { notes: notes.length };
+  });
+
+  await check(
+    "a teammate's answer turn with a step and no text shows the notice when the check finds it done",
+    async () => {
+      const lead = await createAgent("Shipper");
+      const tester = await createAgent("Checker");
+      const mark = loggedTurns().length;
+      const id = await send(
+        lead.id,
+        askForReport(tester.id, `Ship to staging and tell me the QA result. ${verdicts({ verdict: "done" })}`, [
+          silentStep,
+        ]),
+      );
+      assert.equal(await settled(id), "completed");
+      await waitFor("the no-answer notice", () => noticesOf(lead.id).length === 1, 30_000);
+      const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Ship to staging"))?.threadId;
+      assert.equal(
+        turnsSince(mark).filter((turn) => turn.threadId === leadThread && turn.note).length,
+        0,
+        "The lead does not continue when the check finds the request done.",
+      );
+      return { notices: noticesOf(lead.id).length };
+    },
+  );
+
+  await check(
+    "a teammate's answer turn with a step and no text shows the notice at the continuation limit",
+    async () => {
+      const lead = await createAgent("Deployer");
+      const tester = await createAgent("Verifier");
+      const mark = loggedTurns().length;
+      const gap: Verdict = { verdict: "continue", missing: "Report." };
+      const silentTurns = Array.from(
+        { length: 31 },
+        (_, index): FakeTurn => ({ steps: [], commands: [`cat staging-report-${index}.md`], noAnswer: true }),
+      );
+      const id = await send(
+        lead.id,
+        askForReport(
+          tester.id,
+          `Deploy to staging and tell me the QA result. ${verdicts(...silentTurns.map(() => gap))}`,
+          silentTurns,
+        ),
+      );
+      assert.equal(await settled(id), "completed");
+      await waitFor("the no-answer notice", () => noticesOf(lead.id).length === 1, 60_000);
+      const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Deploy to staging"))?.threadId;
+      assert.equal(
+        turnsSince(mark).filter((turn) => turn.threadId === leadThread && turn.note).length,
+        30,
+        "The lead continues up to the limit, then the notice shows.",
+      );
+      return { notices: noticesOf(lead.id).length };
+    },
+  );
+
+  await check("a teammate update that wants no answer stays quiet after a step with no text", async () => {
+    const lead = await createAgent("Builder");
+    const notifier = await createAgent("Notifier");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const id = await send(
+      notifier.id,
+      `Tell Builder the build note. ${plan({
+        steps: [],
+        answer: "Sent.",
+        calls: [
+          {
+            tool: "send_message",
+            arguments: {
+              recipientAgentIds: [lead.id],
+              text: `Build note: the cache is warm. ${plan(silentStep)}`,
+              expectsReply: false,
+            },
+          },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    await waitFor(
+      "the builder's quiet turn to end",
+      () =>
+        turnsSince(mark).some((turn) => turn.text.includes("Build note: the cache is warm.") && !turn.note) &&
+        current.service.listQueue(lead.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    assert.equal(noticesOf(lead.id).length, 0, "No no-answer notice shows for a quiet update.");
+    assert.ok(
+      !loggedChecks()
+        .slice(checks)
+        .some((entry) => entry.text.includes("Build note")),
+      "A quiet update gets no finish check.",
+    );
+    return { notices: 0 };
+  });
+
   await check("a request with no plan and no tool step continues at most 2 times for a next step", async () => {
     const agent = await createAgent("Repeater");
     const mark = loggedTurns().length;
