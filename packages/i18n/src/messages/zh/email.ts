@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "邮件",
+  "email.page.openWindow": "在新窗口中打开",
   "email.page.loadFailed": "无法加载邮件。",
   "email.page.failed": "无法保存更改。",
   "email.side.label": "邮箱",

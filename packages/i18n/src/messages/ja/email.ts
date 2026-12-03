@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "メール",
+  "email.page.openWindow": "新しいウインドウで開く",
   "email.page.loadFailed": "メールを読み込めませんでした。",
   "email.page.failed": "変更を保存できませんでした。",
   "email.side.label": "メールボックス",

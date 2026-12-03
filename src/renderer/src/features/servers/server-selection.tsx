@@ -41,7 +41,7 @@ const ServerSelection = createSimpleContext({
     const { agentList, agentSetupOpen, creatingAgent } = useAgents();
     const { stopComposerTyping } = useConversationController();
     const { setDirectTyping } = useDirectMessages();
-    const { chatWindow } = usePlatform();
+    const { secondaryWindow } = usePlatform();
     const windowPage = useWindowPage();
 
     async function selectServer(
@@ -50,7 +50,7 @@ const ServerSelection = createSimpleContext({
       recoverAuthoritativeServer = true,
     ): Promise<boolean> {
       if (agentSetupOpen() && creatingAgent()) return false;
-      if (chatWindow) return false;
+      if (secondaryWindow) return false;
       const selectionIsCurrent = beginServerSelection();
       const analytics = desktopAnalytics.scope();
       const previousServerId = servers().find((server) => server.active)?.id;
@@ -161,7 +161,7 @@ const ServerSelection = createSimpleContext({
       }),
     );
 
-    if (!chatWindow)
+    if (!secondaryWindow)
       watchAgentWorkflows({
         activeServer: () => servers().find((server) => server.active),
         workflowsOnScreen: () => windowPage.page() === "workflows",

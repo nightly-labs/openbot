@@ -2,6 +2,7 @@ import { defineMessages } from "../../message";
 
 export const messages = defineMessages("email", {
   "email.page.title": "Email",
+  "email.page.openWindow": "Open in new window",
   "email.page.loadFailed": "The mail could not be loaded.",
   "email.page.failed": "The change could not be saved.",
   "email.side.label": "Mailboxes",
