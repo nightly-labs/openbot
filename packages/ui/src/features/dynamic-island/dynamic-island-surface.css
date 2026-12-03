@@ -782,6 +782,11 @@ div.dynamic-island-surface-context-line span {
   line-height: 1;
 }
 
+.dynamic-island-surface-question-options button[data-checked] .dynamic-island-surface-question-option-index {
+  background: var(--openbot-question-option);
+  color: var(--openbot-text-on-status);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .dynamic-island-surface-question-options button:hover:not(:disabled):not([data-disabled]) {
     background: var(--openbot-question-option-hover);
