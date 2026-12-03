@@ -132,6 +132,8 @@ in the object is from an earlier UTC day, the read also updates `last_used_at` i
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
 (`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
 
+The result of the 10x load test of read mode is in [Session truth load test](session-truth-load-test.md).
+
 ## Compare
 
 A sampled D1 read compares its result with the object in `waitUntil`:
