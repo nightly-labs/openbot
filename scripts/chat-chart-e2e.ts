@@ -5,6 +5,7 @@ import { CHAT_CHART_TYPES, type ChatChartType, parseChatChart } from "@openbot/c
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Schema } from "effect";
+import type { Tokens } from "marked";
 import type { Locator, Page } from "playwright-core";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords } from "./dev-automation/instance-registry";
@@ -208,6 +209,27 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
   );
 }
 
+async function checkMobileTables(check: (name: string, passed: boolean, detail: unknown) => void): Promise<void> {
+  const { parseChatMarkdownDocument } = await import("../apps/mobile/src/features/chat/model/chat-markdown-parser");
+  const { withChatChartTables } = await import("../apps/mobile/src/features/chat/model/chat-chart-table");
+  const formatNumber = (value: number) => new Intl.NumberFormat("en").format(value);
+  const closed = withChatChartTables(parseChatMarkdownDocument(fenced(SAMPLES.pie)), formatNumber);
+  const open = withChatChartTables(parseChatMarkdownDocument(["```chart", ...SAMPLES.pie].join("\n")), formatNumber);
+  const table = closed.find((token): token is Tokens.Table => token.type === "table");
+  const detail = {
+    closed: closed.map((token) => token.type),
+    open: open.map((token) => token.type),
+    firstRow: table?.rows[0]?.map((cell) => cell.text) ?? null,
+  };
+  check(
+    "mobile shows a closed chart block as its title and a table, and an open one as code",
+    detail.closed.join() === "paragraph,table" &&
+      detail.open.join() === "code" &&
+      detail.firstRow?.join() === "Scout,42,000",
+    detail,
+  );
+}
+
 async function run(): Promise<void> {
   const checks: Check[] = [];
   const screenshots: string[] = [];
@@ -223,6 +245,7 @@ async function run(): Promise<void> {
     if (!passed) process.exitCode = 1;
   };
   checkSamples(check);
+  await checkMobileTables(check);
   if (process.argv.includes("--parse-only")) {
     finish();
     return;
