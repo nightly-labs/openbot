@@ -42,7 +42,14 @@ import {
   modelsFromSessionSetup,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
-import type { AcpCustomEndpoint, AcpFlavor, AcpMcpServerFailure, AcpReplyEvent, AcpRetryCause } from "./acp-flavor";
+import {
+  type AcpCustomEndpoint,
+  type AcpFlavor,
+  type AcpMcpServerFailure,
+  type AcpReplyEvent,
+  type AcpRetryCause,
+  unpromptedReplyTools,
+} from "./acp-flavor";
 import {
   foldAcpSubagentTool,
   foldOpenCodeChildUpdate,
@@ -2791,6 +2798,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       wake,
       beforeWakeEcho: wake ? [] : null,
     };
+    if (!unprompted && !wake && this.#unpromptedReplyTools() !== null) thread.shownIds.clear();
     thread.activeTurn = turn;
     this.#threads.holdForTurn(thread);
     this.#showCommandWait(thread, false);
@@ -3611,7 +3619,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#compacted(thread, compactionId);
       return;
     }
-    const turn = thread.activeTurn ?? this.#catchOwnReply(thread, update);
+    const turn = thread.activeTurn ?? this.#catchOwnReply(thread, update) ?? this.#catchUnpromptedReply(thread, update);
     if (!turn || turn.completing) return;
     const step = turn.awaitingCommands ? ownReplyStep(update) : null;
     if (step === "open" || (step === "reported" && turn.ownReply === "none")) turn.ownReply = step;
@@ -3777,6 +3785,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (taskTurns && !id) thread.shownTail = withShownText(thread.shownTail, update);
       else if (id && taskTurns && !thread.shownIds.has(id)) thread.shownTail = EMPTY_SHOWN_TAIL;
       if (id) thread.shownIds.add(id);
+    } else if (!turn.unprompted && this.#unpromptedReplyTools() !== null) {
+      const id = shownEntryId(update);
+      if (id) thread.shownIds.add(id);
     }
     if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
       if (this.#flavor.noiseChunk?.test(update.content.text)) return;
@@ -3889,7 +3900,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         if (turn.stallCancel) turn.stallCancel = "answered";
       }
       if (text.trim() && !held) turn.attemptText = true;
-      if (this.#flavor.streamAnswerBeforePromptReturns && text && !held) {
+      if ((this.#flavor.streamAnswerBeforePromptReturns || this.#streamsUnpromptedReply(turn)) && text && !held) {
         if (!turn.text || released)
           this.emit("notification", {
             method: "item/started",
@@ -4795,6 +4806,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#flavor.wakesAfterPromptEnds === true && this.#steersByPrompt && status === "completed" && !turn.stopped
         ? this.#selfWakesStarted(turn) + (commandWake ? 1 : 0)
         : 0;
+    const repliesLater = status === "completed" && !turn.stopped && this.#startedUnpromptedReplyWork(turn);
     this.#emitSubagents(endSubagentTurn(this.#subagents, turn.id, new Date().toISOString()));
     if (!this.#subagents.turns.has(turn.id)) this.#subagentThreads.delete(turn.id);
     this.#dropStreamedCopy(turn);
@@ -4879,7 +4891,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#showCommandWait(thread, wake.commands !== "");
       Effect.runFork(this.#watchSelfWake(thread, wake).pipe(Effect.forkIn(this.#scope)));
     } else this.#selfWakes.delete(thread);
-    if (workRuns || selfWakes > 0) this.#holdForWork(thread);
+    if (workRuns || selfWakes > 0 || repliesLater) this.#holdForWork(thread);
     yield* this.#threads.markIdle(thread);
   }, Effect.uninterruptible);
 
@@ -4980,6 +4992,50 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (this.#selfWakes.get(thread) !== wake) return;
     this.#selfWakes.delete(thread);
     this.#showCommandWait(thread, false);
+  });
+
+  #unpromptedReplyTools(): RegExp | null {
+    return unpromptedReplyTools(this.#flavor, this.#initialization?.agentInfo?.name);
+  }
+
+  #streamsUnpromptedReply(turn: AcpTurn): boolean {
+    return turn.unprompted && this.#unpromptedReplyTools() !== null;
+  }
+
+  #startedUnpromptedReplyWork(turn: AcpTurn): boolean {
+    const tools = this.#unpromptedReplyTools();
+    return (
+      tools !== null &&
+      turn.messages.some(
+        (item) =>
+          item.type === "toolCall" && item.status === "completed" && isString(item.name) && tools.test(item.name),
+      )
+    );
+  }
+
+  #catchUnpromptedReply(thread: AcpThread, update: SessionUpdate): AcpTurn | null {
+    if (this.#unpromptedReplyTools() === null || thread.workHold === null || thread.needsResume) return null;
+    if (this.#openingTurns.has(thread.id) || this.#threads.get(thread.id) !== thread) return null;
+    if (Date.now() < thread.backgroundSkipUntil) return null;
+    const id = shownEntryId(update);
+    if (id === null || thread.shownIds.has(id)) return null;
+    const turn = this.#beginTurn(thread, randomUUID(), { unprompted: true, answerOptional: true });
+    Effect.runFork(this.#closeQuietReply(thread, turn).pipe(Effect.forkIn(this.#scope)));
+    return turn;
+  }
+
+  readonly #closeQuietReply = Effect.fn("AcpAgentClient.closeQuietReply")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    turn: AcpTurn,
+  ) {
+    const stallLimit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
+    while (thread.activeTurn === turn && !turn.completing && this.#threads.get(thread.id) === thread) {
+      yield* Effect.sleep(ACP_BACKGROUND_POLL_MS);
+      if (thread.activeTurn !== turn || turn.completing || turn.waitingOnUser > 0) continue;
+      const limit = turn.toolItems.size > 0 ? stallLimit : ACP_BACKGROUND_TURN_QUIET_MS;
+      if (Date.now() - turn.lastActivityAt >= limit) yield* this.#completeTurn(thread, turn, "completed", null);
+    }
   });
 
   #catchOwnReply(thread: AcpThread, update: SessionUpdate): AcpTurn | null {
