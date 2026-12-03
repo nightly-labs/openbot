@@ -249,6 +249,7 @@ export const messages = {
   "chat.code.blockLabel": "บล็อกโค้ด {language}",
   "chat.code.copied": "คัดลอกโค้ดแล้ว",
   "chat.code.copy": "คัดลอกโค้ด",
+  "chat.code.wrapLines": "ตัดบรรทัดยาว",
   "chat.visual.loadFailed": "โหลด {title} ไม่ได้",
   "chat.visual.fullScreen": "เต็มหน้าจอ",
   "chat.visual.openInSidePanel": "เปิดในแผงด้านข้าง",

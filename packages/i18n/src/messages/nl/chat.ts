@@ -265,6 +265,7 @@ export const messages = {
   "chat.code.blockLabel": "Codeblok {language}",
   "chat.code.copied": "Code gekopieerd",
   "chat.code.copy": "Code kopiëren",
+  "chat.code.wrapLines": "Lange regels afbreken",
   "chat.visual.loadFailed": "Kan {title} niet laden",
   "chat.visual.fullScreen": "Volledig scherm",
   "chat.visual.openInSidePanel": "Openen in zijpaneel",
