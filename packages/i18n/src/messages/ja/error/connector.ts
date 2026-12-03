@@ -48,6 +48,10 @@ export const messages = {
     "OpenBot は支払いが送信されたかどうかを確認できません。もう一度支払わないでください。オーナーはウォレットの履歴を確認できます。",
   "error.connector.nearPaymentFailed": "支払いに失敗しました: {detail}",
   "error.connector.nearPaymentUnknown": "この支払いはもう応答を待っていません。",
+  "error.connector.nearRepeatPaid":
+    "{recipient} への {amount} {symbol} は支払い済みです。もう一度支払わないでください。",
+  "error.connector.nearRepeatOpen":
+    "{recipient} への {amount} {symbol} の支払いはまだ完了していません。もう一度支払わないでください。所有者はウォレットの履歴を確認できます。",
   "error.connector.nearRuleFull": "1 つの支払いルールに設定できる受取人は最大 {limit} 件です。",
   "error.connector.nearRulesFull": "ウォレットに設定できる支払いルールは最大 {limit} 件です。",
   "error.connector.onePasswordCliMissing":

@@ -55,6 +55,9 @@ export const messages = {
     "لا يعرف OpenBot إن كان الدفع قد أُرسل. لا تدفع مرة أخرى. يمكن للمالك التحقق من سجل المحفظة.",
   "error.connector.nearPaymentFailed": "فشل الدفع: {detail}",
   "error.connector.nearPaymentUnknown": "لم يعد هذا الدفع ينتظر ردًا.",
+  "error.connector.nearRepeatPaid": "تم دفع {amount} {symbol} إلى {recipient} بالفعل. لا تدفعه مرة أخرى.",
+  "error.connector.nearRepeatOpen":
+    "دفعة {amount} {symbol} إلى {recipient} لم تنتهِ بعد. لا تدفعها مرة أخرى. يمكن للمالك التحقق من سجل المحفظة.",
   "error.connector.nearRuleFull": "يمكن أن تحتوي قاعدة الدفع على {limit} مستلمين كحد أقصى.",
   "error.connector.nearRulesFull": "يمكن أن تحتوي المحفظة على {limit} قواعد دفع كحد أقصى.",
   "error.connector.onePasswordCliMissing":
