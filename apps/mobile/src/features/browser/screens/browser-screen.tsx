@@ -56,6 +56,7 @@ import { BrowserLiveStage, type BrowserLiveStageHandle } from "../components/bro
 import { useBrowserFeature } from "../components/use-browser-feature";
 import { useBrowserLiveView } from "../components/use-browser-live-view";
 import { useBrowserLocationRequest } from "../components/use-browser-location-request";
+import { useBrowserPopupFailure } from "../components/use-browser-popup-failure";
 import { useUnseenBrowserTabs } from "../components/use-unseen-browser-tabs";
 import { namedKeyInputs, pasteInput, selectAllInputs, textChangeInputs, typedTextInputs } from "../model/browser-keys";
 import { useProvideBrowserSheetControls } from "../model/browser-sheet-bridge";
@@ -259,6 +260,7 @@ function BrowserView({
     void haptics.notification("error");
     setNotice(text);
   };
+  useBrowserPopupFailure(tab, fail);
 
   const copyText = async (text: string) => {
     try {
