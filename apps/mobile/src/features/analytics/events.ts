@@ -69,6 +69,7 @@ export const MOBILE_EVENTS = {
     connection_state: ["unknown", "connecting", "online", "offline", "error"],
     result: ["succeeded", "cancelled"],
     duration_ms: duration,
+    saved_ms: duration,
   },
   team_action: {
     ...outcome,

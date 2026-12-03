@@ -28,6 +28,7 @@ export function createServerOpenTiming() {
 
   return {
     begin(server: ServerSummary | undefined) {
+      if (server && pending?.serverId === server.id) return;
       if (pending) send(pending, "cancelled");
       pending = server
         ? {
@@ -40,6 +41,12 @@ export function createServerOpenTiming() {
     },
     drop(serverId: string) {
       if (pending?.serverId === serverId) pending = null;
+    },
+    cancel(serverId: string) {
+      const open = pending;
+      if (!open || open.serverId !== serverId) return;
+      pending = null;
+      send(open, "cancelled");
     },
     shown(serverId: string, content: OpenedContent) {
       const open = pending;

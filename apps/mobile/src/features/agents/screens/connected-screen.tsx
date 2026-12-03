@@ -542,8 +542,8 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     if (listServerId) scroll.scrolled.set(0);
   }, [listServerId, scroll.scrolled]);
   useEffect(() => {
-    if (listReady && hasSelectedServer) serverOpenShown(listServerId);
-  }, [listReady, hasSelectedServer, listServerId]);
+    if (listReady && hasSelectedServer) serverOpenShown(listServerId, activeServerOnline ? "live" : "saved");
+  }, [listReady, hasSelectedServer, listServerId, activeServerOnline]);
   const showAgentsScene =
     hasSelectedServer &&
     activeServerOnline &&
