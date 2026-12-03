@@ -1,9 +1,13 @@
+import { Effect } from "effect";
+import { type MacScreen, macScreenStaysLocked } from "./mac-screen-wake";
+
 const IDLE_RELEASE_MS = 600_000;
 
 export interface ComputerUseDisplayAwakeOptions {
   turnRunning: () => boolean;
   start: () => number;
   stop: (id: number) => void;
+  screen: MacScreen;
 }
 
 export class ComputerUseDisplayAwake {
@@ -15,11 +19,14 @@ export class ComputerUseDisplayAwake {
     this.#options = options;
   }
 
-  noteToolCall(): void {
-    if (this.#blocker === null) this.#blocker = this.#options.start();
+  noteToolCall(): Effect.Effect<void> | null {
+    const firstCall = this.#blocker === null;
+    if (firstCall) this.#blocker = this.#options.start();
     if (this.#idleRelease) clearTimeout(this.#idleRelease);
     this.#idleRelease = setTimeout(() => this.release(), IDLE_RELEASE_MS);
     this.#idleRelease.unref?.();
+    if (!firstCall || !this.#options.screen.locked()) return null;
+    return Effect.asVoid(macScreenStaysLocked(this.#options.screen));
   }
 
   turnEnded(): void {
