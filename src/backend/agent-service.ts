@@ -322,6 +322,7 @@ import {
   quietRoutineRun,
   quietTeammateDelivery,
   quietTeammateTurnDelivery,
+  teammateRequest,
 } from "./agent/routine-quiet-runs";
 import { type RoutineMutationOptions, RoutineScheduler, toRoutineOperationFailed } from "./agent/routine-scheduler";
 import { localTimezone } from "./agent/routine-tools";
@@ -7555,6 +7556,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* notSteered("routine-run");
     }
     if (!steers) return yield* notSteered("recipient-queues");
+    if (explain && this.#servesAgentRequest(agent.id, steerTurnId, task?.taskId ?? null)) {
+      yield* this.#markSteerFallback(agent.id, deliveryId, "steer-failed");
+      return yield* notSteered("recipient-queues");
+    }
     const steer = this.#steerSentMessage(
       agent,
       snapshot.threadId ?? agent.threadId,
@@ -7699,6 +7704,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? undefined
         : this.#conversation.workingTaskSnapshots(agentId).find((candidate) => candidate.threadId === threadId);
     return threadId !== null && snapshot ? { taskId, threadId, snapshot } : null;
+  }
+
+  #servesAgentRequest(agentId: string, turnId: string, taskId: string | null): boolean {
+    return this.#turnDeliveries(agentId, turnId, taskId).some(({ delivery }) => teammateRequest(delivery));
   }
 
   #personTurn(agentId: string, turnId: string, taskId: string | null): boolean {

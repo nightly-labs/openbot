@@ -636,6 +636,14 @@ export function ConversationComposer() {
                           delivery.sender.kind === "routine" &&
                           (delivery.status === "starting" || delivery.status === "running"),
                       )}
+                      agentRequestRuns={props.queue?.deliveries.some(
+                        (delivery) =>
+                          delivery.sender.kind === "agent" &&
+                          delivery.sender.agentId !== delivery.recipientAgentId &&
+                          delivery.expectsReply !== false &&
+                          delivery.replyToMessageId === null &&
+                          (delivery.status === "starting" || delivery.status === "running"),
+                      )}
                       onRunAsTask={props.threads?.onRunQueuedMessage}
                       onCancel={props.onCancelQueuedMessage}
                       onEdit={editQueuedMessage}
