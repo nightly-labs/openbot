@@ -185,7 +185,8 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   ): Promise<SendMessageResult> {
     if (!env.connectionReady()) return { error: t("error.kind.network") };
     if (readOnly()) return { error: t("error.backend.channelArchived") };
-    const sequenceBefore = page()?.throughSequence ?? 0;
+    const baseline = page()?.throughSequence ?? null;
+    const sequenceBefore = baseline ?? 0;
     const mention = leadingAddress(body).mentions[0];
     try {
       const after = await channels.send({
@@ -200,7 +201,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
       const messageId =
         sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender) ??
         (await channels.laterSentMessage(channelId, (page) =>
-          laterSentChannelMessageId(page, sequenceBefore, body, env.isOwnSender),
+          laterSentChannelMessageId(page, baseline, body, env.isOwnSender),
         ));
       return messageId ? { messageId } : { unconfirmed: true };
     } catch (error) {

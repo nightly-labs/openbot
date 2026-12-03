@@ -449,6 +449,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
       : port.agent.readChannel({ channelId: input.channelId });
   }
   function laterSentMessage(channelId: string, find: (page: ChannelPage) => string | null): Promise<string | null> {
+    const account = env.scopeKey();
+    const port = env.port();
     return new Promise((resolve) => {
       let done = false;
       let checking = false;
@@ -462,15 +464,18 @@ export function createChannelsController(env: ChannelsEnvironment) {
       };
       const check = () => {
         if (done) return;
+        if (disposed || account !== env.scopeKey()) {
+          finish(null);
+          return;
+        }
         if (checking) {
           checkAgain = true;
           return;
         }
         checking = true;
         checkAgain = false;
-        void env
-          .port()
-          .agent.readChannel({ channelId })
+        void port.agent
+          .readChannel({ channelId })
           .then(find, () => null)
           .then((messageId) => {
             checking = false;

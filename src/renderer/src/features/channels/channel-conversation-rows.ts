@@ -290,12 +290,12 @@ export function sentChannelMessageId(
 
 export function laterSentChannelMessageId(
   page: ChannelPage,
-  sequenceBefore: number,
+  sequenceBefore: number | null,
   text: string,
   isOwnSender: (memberId: string) => boolean,
 ): string | null {
-  const own = ownMessagesAfter(page, sequenceBefore, isOwnSender);
+  const own = ownMessagesAfter(page, sequenceBefore ?? 0, isOwnSender);
   const sameText = own.filter((entry) => entry.message.text === text);
-  const candidates = sameText.length ? sameText : own;
+  const candidates = sameText.length || sequenceBefore === null ? sameText : own;
   return candidates.length === 1 ? (candidates[0]?.id ?? null) : null;
 }

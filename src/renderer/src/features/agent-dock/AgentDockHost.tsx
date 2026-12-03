@@ -823,7 +823,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       failed(answerKey("usage-limit", agentId, usageLimitAsk(agentId)?.resetsAt ?? ""));
     },
     async sendToChannel(channelId: string, text: string): Promise<AgentDockSendResult> {
-      const sequenceBefore = channelPage(channelId)?.throughSequence ?? 0;
+      const baseline = channelPage(channelId)?.throughSequence ?? null;
+      const sequenceBefore = baseline ?? 0;
       const operationId =
         failedSend && failedSend.channelId === channelId && failedSend.text === text
           ? failedSend.operationId
@@ -844,7 +845,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         const messageId =
           sentChannelMessageId(after, sequenceBefore, text, isOwnSender) ??
           (await channels.laterSentMessage(channelId, (page) =>
-            laterSentChannelMessageId(page, sequenceBefore, text, isOwnSender),
+            laterSentChannelMessageId(page, baseline, text, isOwnSender),
           ));
         if (!messageId) return { error: t("channel.error.action") };
         failedSend = null;

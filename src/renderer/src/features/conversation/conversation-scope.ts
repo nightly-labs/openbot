@@ -795,7 +795,7 @@ export function createConversationViewScope(props: ConversationProps) {
       const after = own.filter((message) => !before.has(message.id) && !taken.has(message.id));
       const match =
         after.find((message) => message.body.trim() === send.text.trim()) ??
-        (waiting.length === 1 && (!send.unconfirmed || after.length === 1) ? after[0] : undefined);
+        (waiting.length === 1 && !send.unconfirmed ? after[0] : undefined);
       if (!match) continue;
       found.set(send.clientMessageId, match.id);
       taken.add(match.id);
