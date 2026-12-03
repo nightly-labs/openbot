@@ -113,6 +113,7 @@ export interface RoutineHooks {
 const logger = createOpenBotLogger("routine-scheduler");
 
 const DELIVERY_TIMEZONE_LIMIT = 10_000;
+const QUIET_RUN_TURN_LIMIT = 1_000;
 const SKIPPED_WITHOUT_KNOWN_CAUSE =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 const QUEUED_RUN_REASONS: Record<string, string> = {
@@ -292,6 +293,9 @@ export class RoutineScheduler implements RoutineDueSource {
 
   noteQuietRunTurn(turnId: string): void {
     this.#quietRunTurns.add(turnId);
+    if (this.#quietRunTurns.size <= QUIET_RUN_TURN_LIMIT) return;
+    const [oldest] = this.#quietRunTurns;
+    if (oldest !== undefined) this.#quietRunTurns.delete(oldest);
   }
 
   quietRunForDelivery(deliveryId: string): boolean {
@@ -934,8 +938,7 @@ export class RoutineScheduler implements RoutineDueSource {
   reconcileDelivery(delivery: QueueDelivery): boolean {
     if (delivery.sender.kind !== "routine") return false;
     const status = routineStatusForDelivery(delivery);
-    const endedQuiet =
-      status === "succeeded" && delivery.turnId !== null && this.#quietRunTurns.delete(delivery.turnId);
+    const endedQuiet = status === "succeeded" && delivery.turnId !== null && this.#quietRunTurns.has(delivery.turnId);
     const run = this.#routines.runForDelivery(delivery.id);
     if (!run || run.status === "cancelled") return false;
     if (run.status === "needs-attention" && ["starting", "running"].includes(delivery.status)) return false;
