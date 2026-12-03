@@ -84,13 +84,13 @@ function fenceWord(language: string | undefined): string {
   return language?.trim().split(/\s+/u)[0]?.toLowerCase() ?? "";
 }
 
-function fenceChartType(language: string | undefined): ChatChartType | undefined {
+export function chatChartFenceType(language: string | undefined): ChatChartType | undefined {
   const word = fenceWord(language);
   return isChatChartType(word) ? word : undefined;
 }
 
 export function isChatChartLanguage(language: string | undefined): boolean {
-  return fenceWord(language) === CHAT_CHART_LANGUAGE || fenceChartType(language) !== undefined;
+  return fenceWord(language) === CHAT_CHART_LANGUAGE || chatChartFenceType(language) !== undefined;
 }
 
 function isChatChartDate(value: string): boolean {
@@ -218,7 +218,13 @@ export function parseChatChart(source: string, language?: string): ChatChartSpec
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line !== "");
-  const options: Options = { type: fenceChartType(language), title: "", unit: "", stacked: false, horizontal: false };
+  const options: Options = {
+    type: chatChartFenceType(language),
+    title: "",
+    unit: "",
+    stacked: false,
+    horizontal: false,
+  };
   let start = 0;
   for (; start < lines.length; start += 1) {
     const line = lines[start] ?? "";
@@ -253,7 +259,7 @@ export function parseChatChart(source: string, language?: string): ChatChartSpec
   const { header, body } = split;
   const kinds = columnKinds(COLUMN_RULES[type], header.length);
   if (!kinds) return null;
-  if (body.length === 0) return null;
+  if (body.length === 0 || body.length > CHAT_CHART_MAX_ROWS) return null;
   if (body.length < (MIN_ROWS[type] ?? 1)) return null;
   if (type === "gauge" && body.length !== 1) return null;
   const rows: ChatChartRow[] = [];

@@ -130,6 +130,7 @@ const SAMPLES: Readonly<Record<ChatChartType, readonly string[]>> = {
 };
 
 const INVALID_SAMPLE = ["type: pie", "title: Broken pie", "agent,Tokens", "Scout,lots"];
+const TYPED_FENCE_CODE = "let bar = foo.bar();";
 
 const titleOf = (type: ChatChartType) => parseChatChart(SAMPLES[type].join("\n"))?.title ?? type;
 
@@ -138,9 +139,14 @@ function fenced(lines: readonly string[]): string {
 }
 
 function messageBody(): string {
-  return [HEADING, "", ...CHAT_CHART_TYPES.flatMap((type) => [fenced(SAMPLES[type]), ""]), fenced(INVALID_SAMPLE)].join(
-    "\n",
-  );
+  return [
+    HEADING,
+    "",
+    ...CHAT_CHART_TYPES.flatMap((type) => [fenced(SAMPLES[type]), ""]),
+    fenced(INVALID_SAMPLE),
+    "",
+    ["```bar", TYPED_FENCE_CODE, "```"].join("\n"),
+  ].join("\n");
 }
 
 function benchReplies(): readonly string[] {
@@ -356,7 +362,17 @@ async function run(): Promise<void> {
       .waitFor()
       .then(() => true)
       .catch(() => false);
-    check("a chart block that does not parse shows the failure line and its code", failureShown, null);
+    const failureCount = await failure.count();
+    const typedFenceCode = await article
+      .getByText(TYPED_FENCE_CODE)
+      .waitFor()
+      .then(() => true)
+      .catch(() => false);
+    check(
+      "a chart block that does not parse shows the failure line, and a bar fence with code shows only the code",
+      failureShown && failureCount === 1 && typedFenceCode,
+      { failureShown, failureCount, typedFenceCode },
+    );
 
     const firstChart = article.getByRole("img", { name: new RegExp(`^${titleOf("line")}`) }).first();
     await firstChart.scrollIntoViewIfNeeded();
