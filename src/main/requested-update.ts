@@ -39,6 +39,7 @@ interface RequestedUpdateUpdater {
   checkForUpdates(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   downloadUpdate(): Effect.Effect<UpdateStatus, UpdateOperationFailure>;
   installUpdate(): Effect.Effect<void, UpdateOperationFailure>;
+  assertUnattendedInstall(): Effect.Effect<void, UpdateOperationFailure>;
   stageUpdate(): Effect.Effect<void, UpdateOperationFailure>;
   setScheduledRestart(restart: ScheduledUpdateRestart | null): void;
   getAutoDownload(): boolean;
@@ -317,6 +318,12 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
   readonly #attemptEffect = Effect.fn("RequestedUpdate.attempt")(function* (this: RequestedUpdate) {
     const schedule = this.#schedule;
     if (!schedule || this.#updater.getStatus().phase !== "ready" || this.#readyIgnoring(schedule) === null) return;
+    const unattended = yield* Effect.result(this.#updater.assertUnattendedInstall());
+    if (this.#schedule !== schedule || this.#installing) return;
+    if (Result.isFailure(unattended)) {
+      this.#installFailed(schedule, unattended.failure.cause);
+      return;
+    }
     const staged = yield* Effect.result(this.#updater.stageUpdate());
     if (this.#schedule !== schedule || this.#installing) return;
     if (Result.isFailure(staged)) {
