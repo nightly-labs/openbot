@@ -966,15 +966,14 @@ try {
     failedThenQuiet: quietRunItem(failedThenQuietRun.run),
   };
   pass(
-    "A quiet run with no kept text saves one empty hidden item for its run in the main chat, and other runs save none",
-    [quietRunItems.quietMarker, quietRunItems.quietSteps, quietRunItems.quietEmpty].every(
+    "A quiet run saves one empty hidden item for its run in the main chat, also when its thread keeps text, and a failed run saves none",
+    [quietRunItems.quietMarker, quietRunItems.quietSteps, quietRunItems.quietEmpty, quietRunItems.quietOk].every(
       (item) =>
         item?.author === "assistant" &&
         item.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE &&
         item.text === "" &&
         item.turnId === undefined,
     ) &&
-      quietRunItems.quietOk === undefined &&
       quietRunItems.quietFailed === undefined &&
       quietRunItems.failedThenQuiet === undefined,
     quietRunItems,
