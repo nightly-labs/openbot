@@ -549,19 +549,28 @@ const RESULT_TEXT_KEYS = [
   "result",
 ] as const;
 
-function resultText(value: unknown, depth = 0): string | null {
-  if (depth > 4) return null;
-  if (isString(value)) return value.trim() || null;
-  if (Array.isArray(value)) {
-    const parts = value.map((entry) => resultText(entry, depth + 1)).filter(isString);
-    return parts.length > 0 ? parts.join("\n") : null;
+function resultParts(value: unknown, depth = 0): string[] {
+  if (depth > 4) return [];
+  if (isString(value)) {
+    const text = value.trim();
+    return text ? [text] : [];
   }
-  if (!isRecord(value)) return null;
+  if (Array.isArray(value)) return value.flatMap((entry) => resultParts(entry, depth + 1));
+  if (!isRecord(value)) return [];
   for (const key of RESULT_TEXT_KEYS) {
-    const text = resultText(value[key], depth + 1);
-    if (text) return text;
+    const parts = resultParts(value[key], depth + 1);
+    if (parts.length > 0) return parts;
   }
-  return null;
+  return [];
+}
+
+function reportedError(part: string): string {
+  if (!part.startsWith("{")) return part;
+  try {
+    return getString(JSON.parse(part), "error")?.trim() || part;
+  } catch {
+    return part;
+  }
 }
 
 const FAILURE_WINDOW = CONVERSATION_TRACE_TEXT_LIMIT * 16;
@@ -572,11 +581,13 @@ function isShellCommand(item: ThreadItem): boolean {
 }
 
 export function toolFailureText(item: ThreadItem, redact: (text: string) => string): string | null {
-  return getString(item, "status") === "failed" ? boundedResultText(item, redact) : null;
+  if (getString(item, "status") !== "failed") return null;
+  const parts = resultParts(item);
+  return boundedResultText(item, isShellCommand(item) ? parts : parts.map(reportedError), redact);
 }
 
 export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
-  return toolFailed(item) ? null : boundedResultText(item, redact);
+  return toolFailed(item) ? null : boundedResultText(item, resultParts(item), redact);
 }
 
 export function toolCallName(item: ThreadItem): string | null {
@@ -587,8 +598,12 @@ export function toolCallName(item: ThreadItem): string | null {
   return getString(item, "tool") ?? getString(item, "name");
 }
 
-function boundedResultText(item: ThreadItem, redact: (text: string) => string): string | null {
-  const raw = resultText(item);
+function boundedResultText(
+  item: ThreadItem,
+  parts: readonly string[],
+  redact: (text: string) => string,
+): string | null {
+  const raw = parts.join("\n");
   if (!raw) return null;
   const tail = isShellCommand(item);
   const window = raw.length <= FAILURE_WINDOW ? raw : tail ? raw.slice(-FAILURE_WINDOW) : raw.slice(0, FAILURE_WINDOW);
