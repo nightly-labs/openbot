@@ -172,7 +172,10 @@ const readTextOnly = Effect.fn("EmailRead.textOnly")(function* (
   const partFetch = part ? yield* fetchPart(session, fetched.uid, part, EMAIL_LIMITS.text * 4) : null;
   const text = part && partFetch ? (partText(partFetch, part) ?? "") : "";
   const body = clip(collapseBlankLines(text), EMAIL_LIMITS.text);
-  const html = yield* readHtmlPart(session, fetched);
+  const html =
+    part?.html && part.size <= ENCODED_HTML_LIMIT && partFetch
+      ? mailHtml(partSource(partFetch, part) ?? undefined)
+      : yield* readHtmlPart(session, fetched);
   const message: EmailMessage = {
     ...base,
     text: body.text,
