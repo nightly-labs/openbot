@@ -933,4 +933,9 @@ export const messages = {
   "settings.transfer.copy.open": "Открыть {server}",
   "settings.transfer.copy.loadFailed": "Не удалось прочитать агентов",
   "settings.transfer.copy.failed": "Копирование не завершено",
+  "settings.profile.extensionSignIn.title": "Запросы на вход от расширения",
+  "settings.profile.extensionSignIn.snoozed": "Скрыты до {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Скрыты, пока вы не включите их снова.",
+  "settings.profile.extensionSignIn.turnOn": "Включить снова",
+  "settings.profile.extensionSignIn.failed": "Не удалось снова включить запросы на вход.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -18,7 +18,14 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createStore, For, onCleanup, Show, untrack } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection } from "./McpSignInAppSection";
-import { asksForSignInApp, type McpServerTools, mcpTestTone, type SettledTest, useMcpRuns } from "./mcp-server-tools";
+import {
+  asksForSignInApp,
+  type McpServerTools,
+  mcpTestTone,
+  type SettledTest,
+  takesKeyOnly,
+  useMcpRuns,
+} from "./mcp-server-tools";
 import {
   emptyMcpConfig,
   isMcpHeaderName,
@@ -589,7 +596,7 @@ export function McpServerForm(props: McpServerFormProps) {
         description={t("mcp.panel.testDescription")}
         actions={
           <>
-            <Show when={runs.canSignIn(state.draft) && !needsSignInApp()}>
+            <Show when={runs.canSignIn(state.draft) && !needsSignInApp() && !takesKeyOnly(test())}>
               <Button
                 type="button"
                 size="sm"

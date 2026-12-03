@@ -40,6 +40,7 @@ import { clearPushNotificationInbox } from "@/features/push-notifications/push-n
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
+import { deleteSignalHomes } from "@/features/workspace/model/signal-homes";
 import { deleteWorkspaceCaches } from "@/features/workspace/model/workspace-cache";
 import { queryClient } from "@/shared/lib/query-client";
 import { untilForeground } from "@/shared/lib/until-foreground";
@@ -78,6 +79,7 @@ function deletePhoneCopy() {
   deleteAgentBackdrops();
   deleteAgentAvatars();
   deleteLocationAlwaysAllowed();
+  deleteSignalHomes();
 }
 
 export function MobileSessionProvider({ children }: PropsWithChildren) {
@@ -131,6 +133,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       queryClient.removeQueries({ queryKey: queryKeys.credits() });
       queryClient.removeQueries({ queryKey: queryKeys.creditActivity() });
       queryClient.removeQueries({ queryKey: queryKeys.referrals() });
+      queryClient.removeQueries({ queryKey: queryKeys.extensionSignIn() });
       deleteComposerDrafts();
       deleteSideQuestions();
     }
@@ -220,6 +223,9 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
           if (!active) return;
           for (const listener of hostPresenceListeners.current) listener.accept(presence);
         },
+        signInRequests: () => {
+          if (active) void queryClient.invalidateQueries({ queryKey: queryKeys.extensionSignIn() });
+        },
       },
     );
     if (!foregroundRef.current) live.suspend();
@@ -241,6 +247,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     if (foreground) accountLive.current?.resume();
     else accountLive.current?.suspend();
     if (foreground) void retryMobileSessionRevocations();
+    if (foreground) void queryClient.invalidateQueries({ queryKey: queryKeys.extensionSignIn() });
   }, [foreground]);
 
   const signOut = useCallback(async () => {

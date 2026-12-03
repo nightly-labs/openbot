@@ -2,6 +2,7 @@ import type { McpSignInPageSource, McpSignInRelaySource } from "@openbot/ui/feat
 import { useText } from "@openbot/ui/text";
 import type { McpPanelSignInApp } from "./McpSignInAppSection";
 import {
+  isMcpKeyOnly,
   isMcpSignInCancelled,
   isMcpSignInOnHost,
   type McpServerConfig,
@@ -65,6 +66,7 @@ export function useMcpRuns(tools: () => McpServerTools) {
         error: failureText(result.error),
         kind: mcpFailureKind(result.error),
         ...(address ? { address } : {}),
+        ...(isMcpKeyOnly(result.error) ? { keyOnly: true as const } : {}),
       };
     }
     return { status: "passed", toolCount: result.toolCount };
@@ -116,4 +118,8 @@ export function asksForSignIn(test: McpTestState): boolean {
 
 export function asksForSignInApp(test: McpTestState | null | undefined): boolean {
   return test?.status === "failed" && test.kind === "sign-in-app";
+}
+
+export function takesKeyOnly(test: McpTestState | null | undefined): boolean {
+  return test?.status === "failed" && test.keyOnly === true;
 }

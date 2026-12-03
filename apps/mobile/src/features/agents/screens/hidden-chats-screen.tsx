@@ -131,7 +131,7 @@ export function HiddenChatsScreen() {
                 className="min-h-10 flex-row items-center gap-1.5 rounded-full bg-control-active px-3"
                 onPress={item.show}
               >
-                <Eye color={String(foreground)} size={16} strokeWidth={1.9} />
+                <Eye color={String(foreground)} size={16} />
                 <Typography.Paragraph type="body-xs" weight="semibold">
                   {t("mobile.agent.hidden.show")}
                 </Typography.Paragraph>

@@ -265,6 +265,7 @@ const claudeFlagSettings = Effect.fn("claudeFlagSettings")(function* (
   const settings: Settings = {
     ...(ownAttribution ? {} : { attribution: { commit: "", pr: "" } }),
     disableRemoteControl: true,
+    switchModelsOnFlag: false,
     skillOverrides: Object.fromEntries(overrides.filter(([skill]) => !ownSkills.has(skill) && !ownOverride(skill))),
     ...(firstPartyApi && isClaudeAutoToolSearch(environmentValue("ENABLE_TOOL_SEARCH"))
       ? { env: { ENABLE_TOOL_SEARCH: "true" } }
@@ -2545,7 +2546,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const id = getString(message.message, "id");
       const model = getString(message.message, "model");
       if (runtime.resumedUsage && id && model && isRecord(message.message))
-        runtime.requestUsage.set(id, { model, usage: message.message.usage });
+        runtime.requestUsage.set(id, {
+          model,
+          usage: withLargerOutputTokens(message.message.usage, runtime.requestUsage.get(id)?.usage),
+        });
       const cacheTtl = message.parent_tool_use_id ? null : claudeCacheWriteTtlMs(message.message);
       if (cacheTtl !== null) this.#cacheTtls.set(runtime.id, cacheTtl);
     }
@@ -2696,6 +2700,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (isRecord(event) && event.type === "message_start") {
         this.#closeBlockedReply(runtime);
         runtime.streamMessage = { id: getString(event.message, "id"), thinkingBlocks: new Map<number, string>() };
+      } else if (isRecord(event) && event.type === "message_delta") {
+        const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
+        if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
       } else if (
         isRecord(event) &&
         event.type === "content_block_start" &&
@@ -3292,7 +3299,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               host: runtime.customApiHost,
               detail: String(error),
             })
-          : claudeTurnError(error, apiKey, !apiKey && runtime.firstPartyApi && this.#onClaudeAccount());
+          : claudeTurnError(
+              error,
+              apiKey,
+              !apiKey && runtime.firstPartyApi && this.#onClaudeAccount(),
+              Boolean(this.#environment(this.#onApiKey).ANTHROPIC_API_KEY),
+            );
       const crashed = message === String(error) && claudeProcessExited(error) && classifyFailure(message) === "unknown";
       this.emit("notification", {
         method: "error",
@@ -3764,6 +3776,7 @@ const CLAUDE_API_CREDIT_EMPTY = /\bcredit balance (?:is )?too low\b/iu;
 const CLAUDE_PAYMENT_REQUIRED = /\bAPI Error: 402\b/u;
 
 const CLAUDE_NOT_LOGGED_IN = /\bnot logged in\b\s*·\s*please run \/login\b/iu;
+const CLAUDE_EXTERNAL_KEY_REFUSED = /\binvalid api key\b\s*·\s*fix external api key\b/iu;
 
 const CLAUDE_CLOUDFLARE_BLOCK =
   /\b403\b[\s\S]*(?:attention required!? \| cloudflare|sorry, you have been blocked|cf-browser-verification|__cf_chl|cdn-cgi\/challenge-platform)/iu;
@@ -3789,8 +3802,10 @@ function claudeFastModeWarning(reason: string): string | null {
   }
 }
 
-function claudeTurnError(error: unknown, apiKey: boolean, claudeAccount: boolean): string {
+function claudeTurnError(error: unknown, apiKey: boolean, claudeAccount: boolean, openBotKey: boolean): string {
   const text = String(error);
+  if (!openBotKey && CLAUDE_EXTERNAL_KEY_REFUSED.test(text))
+    return sourceText("error.provider.claudeExternalApiKeyRefused");
   if (apiKey && CLAUDE_API_CREDIT_EMPTY.test(text)) return sourceText("error.provider.claudeApiKeyNoCredit");
   if (claudeAccount && CLAUDE_API_CREDIT_EMPTY.test(text)) return sourceText("error.provider.claudeAccountNoCredit");
   if (CLAUDE_CLOUDFLARE_BLOCK.test(text)) return sourceText("error.provider.claudeServiceBlocked");
@@ -3956,8 +3971,7 @@ const CLAUDE_WEEK_MINS = 10_080;
 
 function claudeWeeklyKeys(model: string | null): string[] {
   const name = model?.toLowerCase() ?? "";
-  const familyKey = name.includes("opus") ? "seven_day_opus" : name.includes("sonnet") ? "seven_day_sonnet" : null;
-  return familyKey ? [familyKey, "seven_day"] : ["seven_day"];
+  return name.includes("sonnet") ? ["seven_day_sonnet", "seven_day"] : ["seven_day"];
 }
 
 type ClaudeUsageWindow = AccountRateLimitWindowResult & { usedPercent: number; resetsAt: number | null };
@@ -4324,6 +4338,14 @@ function droppedClaudeMcpServers(rows: unknown, recovery: ClaudeMcpRecovery, now
 
 function isUuid(value: string): value is UUID {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord | null {
+  if (!isDynamicRecord(usage)) return null;
+  if (!isDynamicRecord(other) || !isNumber(other.output_tokens)) return usage;
+  return isNumber(usage.output_tokens) && usage.output_tokens >= other.output_tokens
+    ? usage
+    : { ...usage, output_tokens: other.output_tokens };
 }
 
 function claudeTurnModelUsage(

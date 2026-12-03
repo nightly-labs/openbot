@@ -62,7 +62,9 @@ and is read as a Test run. The agent calls the
 `routine_no_update` tool, which the run prompt names, or the user asks in the routine task
 for an answer of only `[[no-update]]`. An answer of only `[SILENT]`, the Hermes Agent cron token
 that the Hermes import copies, is also the marker. Models often write a short sentence instead of an exact
-token, so the tool is the main path. There is no setting. The tool and the marker do not
+token, so the tool is the main path. After the tool, an Antigravity or Hermes agent, also a custom agent
+with the `hermes` command, is asked to answer only `[[no-update]]` outside a channel routine run: both
+refuse an empty answer and make the model try again (#14939, #18813). There is no setting. The tool and the marker do not
 depend on the language of the answer (`src/backend/agent/routine-quiet-runs.ts`). The tool call is
 held in memory until the turn completes; the history import finds it again by the tool name, as
 it finds the marker by its text. When a turn that ran only quiet routine runs completes and every
@@ -147,6 +149,18 @@ the same origin, because the agent sends the brief to itself, but it arrives as
 `thread-turn-completed`. The clients decide this from the released
 `origin` field, so it needs no capability and also applies with an older host. The host decides it
 for the phone push.
+
+One such turn notifies: the turn that answers a person. When a teammate's answer starts the turn,
+and the answer leads back through the agent's own requests to a person's message in its chat
+(`MailboxStore.userRequestOfReply`), the host sets `answersUser` on `turn-completed`. It sets it only
+in the agent's main chat, only on a turn that is not quiet and does not continue, and only when the
+agent waits for no other teammate (`MailboxStore.awaitsTeammate`). A coordinator
+that delegates and ends its turn writes the final answer in such a turn. A lead that works for a
+manager does not: its request chain starts at the manager's request, not at a person. The host sends
+the mark to a joined client as `user-answer-turn-completed` when the client has
+`user-answer-turn-v1`; the client reads it as `turn-completed` with `origin: "agent"` and
+`answersUser`. An older client gets the plain event and stays quiet, as before. The notification
+level still applies: "Needs me" shows no completed turn.
 
 `quiet` reaches remote clients too, through the optional `quiet-turn-v1` capability
 (`packages/contracts/src/team-protocol/quiet-turn-v1.ts`). The host sends a client with the
@@ -1280,8 +1294,8 @@ error names the same short list. A provider
 that can hold more than one account also lists its accounts, with the provider's own sign-in
 (`default`) first: the id, the name the user gave it (or null), and the state. It never lists the
 account email, credentials or account folders. `update_profile` takes the
-agent's `providerAccountId` and its `backupModels` (`automatic` and an `order` of provider, model
-and account), the same choices that the settings page offers. OpenBot checks each backup model and
+agent's `providerAccountId` and its `backupModels` (`automatic` and an `order` of provider, model,
+account and an optional reasoning effort), the same choices that the settings page offers. OpenBot checks each backup model and
 account against the lists before it writes, and the agent service checks the primary account; an
 account change, like a provider change, waits until the agent is idle. These changes apply at once,
 as the other profile fields do. `read_agent` and the `update_profile` result return the account,

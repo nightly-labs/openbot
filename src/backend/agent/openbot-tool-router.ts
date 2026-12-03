@@ -242,7 +242,7 @@ import {
   updateProfileToolSchema,
   widensAgentSettings,
 } from "./profile-tools";
-import { apiKeyFormSpec, browserUserControlResult, locationFormSpec } from "./prompts";
+import { apiKeyFormSpec, BROWSER_TAKEOVER_BLOCKS_TOOLS, browserUserControlResult, locationFormSpec } from "./prompts";
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
@@ -391,11 +391,14 @@ export interface McpServerOwnerHooks {
 
 export interface AgentServerClaims {
   signedIn(): boolean;
+  signInFromTerminal: boolean;
   create(): Effect.Effect<ServerClaim, ToolOperationFailed>;
 }
 
 const FEEDBACK_SIGNED_OUT_NEXT =
   "The user is not signed in to OpenBot, so OpenBot did not send it. Give the user this link to the same text on GitHub, to check and submit, or ask them to sign in and try again.";
+const SETTING_CARD_ANSWER_NEXT =
+  "The OpenBot phone app shows no setting card, so in one or two sentences, tell the user what the setting does, where it is (from setting.place, in a few words), and what to choose there. Do not describe the card.";
 const FEEDBACK_PHONE_FORM_NEXT =
   " This is the form for the phone app. Tell the user to open the link on the phone, to complete the app version and the device when they are empty (Settings > About in the phone app), and to attach the support log (Settings > Support > Save log file).";
 
@@ -964,7 +967,7 @@ export class OpenBotToolRouter {
             if (this.#attention.browserTakeoverBlocks(agentId, params.threadId, callTabId)) {
               client.respond(toolRequest.id, {
                 success: false,
-                contentItems: [{ type: "inputText", text: "Browser tools are unavailable during user takeover." }],
+                contentItems: [{ type: "inputText", text: BROWSER_TAKEOVER_BLOCKS_TOOLS }],
               });
               return;
             }
@@ -1397,6 +1400,12 @@ export class OpenBotToolRouter {
       refuse("This chat cannot show the plan card. Do not call it here; start the work.");
       return;
     }
+    if (this.#requestedOnlyByTeammates(agent.id, params.turnId)) {
+      refuse(
+        "A teammate sent this work, so no plan card shows. Do not call it for a teammate's request; start the work.",
+      );
+      return;
+    }
     const parsed = acknowledgeRequestToolSchema.safeParse(params.arguments);
     if (!parsed.success) {
       refuse(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
@@ -1772,13 +1781,15 @@ export class OpenBotToolRouter {
       return openBotToolFailure(
         "This OpenBot cannot make install commands. Tell the user to open Add a server, Other options, in OpenBot on their computer.",
       );
+    if (!claims.signedIn())
+      return openBotToolFailure(
+        claims.signInFromTerminal
+          ? "This server is signed out of its OpenBot account, so OpenBot made no install command. Nobody can open this server in the app until it is signed in again. Tell the user this in plain words, with no error text. Then give them one way to sign it in again: the setup page of the server when it has one, or `sudo openbot login` on the server over SSH (`docker exec -it openbot openbot login` in Docker). Do not run an install command or `openbot logout` on this server."
+          : "OpenBot is signed out, so it made no install command. Tell the user this in plain words, with no error text: sign in to OpenBot again on the sign-in screen, then ask again.",
+      );
     if (!this.#requestedByPerson(senderAgentId, params.turnId, params.threadId))
       return openBotToolFailure(
         "Only a person's message, in your OpenBot chat or a thread they opened, can ask for an install command.",
-      );
-    if (!claims.signedIn())
-      return openBotToolFailure(
-        "The user is not signed in to OpenBot, so OpenBot cannot make a command. Ask them to sign in, then try again.",
       );
     const threadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
     const decision = yield* this.#attention.awaitToolApproval(
@@ -1832,7 +1843,7 @@ export class OpenBotToolRouter {
     return openBotToolResult({
       command: installServerCommand(claim.claim, name),
       expiresAt: new Date(claim.expiresAt).toISOString(),
-      next: 'Run the command on the server over SSH, as one command, and wait for it to end. Send it to the shell of the server on standard input (for example `ssh <user@host> bash -s` with the command as input), not as an argument of ssh: other users of the server can see arguments. Do not show the command to the user or save it: it works once and signs a computer in to the user\'s account. When it ends with "OpenBot is connected to your account.", tell the user in one short sentence that the server is installed; the card in the chat shows when it connects. When it fails, show the user the last lines of the output without the command. A new command needs this tool again.',
+      next: 'Run the command on the server over SSH, as one command, and wait for it to end. Send it to the shell of the server on standard input (for example `ssh <user@host> bash -s` with the command as input), not as an argument of ssh: other users of the server can see arguments. Do not show the command to the user or save it: it works once and signs a computer in to the user\'s account. When it ends with "OpenBot is connected to your account.", tell the user in one short sentence that the server is installed; the card in the chat shows when it connects. When it fails, show the user the last lines of the output without the command. When it says that the server is signed in to an account, do not run `openbot logout`: ask the user. The computer that you run on is already connected, and `openbot logout` there stops this OpenBot. A new command needs this tool again.',
     });
   });
 
@@ -2340,7 +2351,10 @@ export class OpenBotToolRouter {
         outcome === "quiet"
           ? {
               status: "quiet",
-              note: client.provider === "antigravity" && channelRun === null ? QUIET_MARKER_NOTE : QUIET_NOTE,
+              note:
+                client.quietAnswerMarker?.(params.threadId) === true && channelRun === null
+                  ? QUIET_MARKER_NOTE
+                  : QUIET_NOTE,
             }
           : { status: "shown", note: "Someone waits for this answer. Report the result as usual." },
       );
@@ -2724,10 +2738,10 @@ export class OpenBotToolRouter {
           setting === "credits.explainer"
             ? "The card is in the chat. Its Open button shows a short explainer of OpenBot credits, on the desktop app and the web client. In one or two sentences, answer the user's question about credits. Do not describe the card."
             : SETTING_LINK_SCOPES[setting] !== "agent"
-              ? "The card is in the chat. On the OpenBot desktop app, its Open button shows the row in OpenBot Settings of the computer that shows the chat; the web client shows only where it is. In one or two sentences, tell the user what the setting does and what to choose there. Do not describe the card."
+              ? `The card is in the chat. On the OpenBot desktop app, its Open button shows the row in OpenBot Settings of the computer that shows the chat; the web client shows only where it is. ${SETTING_CARD_ANSWER_NEXT}`
               : this.#channels.store.channelForThread(executionThreadId)
-                ? "The card is in the channel. In a channel it has no Open button: the user opens the row in your agent settings from their own chat with you. In one or two sentences, tell the user what the setting does and what to choose there. Do not describe the card."
-                : "The card is in the chat. Its Open button shows the row in your agent settings in the side panel. In one or two sentences, tell the user what the setting does and what to choose there. Do not describe the card.",
+                ? `The card is in the channel. In a channel it has no Open button: the user opens the row in your agent settings from their own chat with you. ${SETTING_CARD_ANSWER_NEXT}`
+                : `The card is in the chat. Its Open button shows the row in your agent settings in the side panel. ${SETTING_CARD_ANSWER_NEXT}`,
       });
     }
 
@@ -3365,6 +3379,14 @@ export class OpenBotToolRouter {
       deliveries > 0 &&
       !this.#channels.store.channelForThread(executionThreadId) &&
       this.#mailbox.openTeammateRequestIds(agentId, turnId).length === deliveries
+    );
+  }
+
+  #requestedOnlyByTeammates(agentId: string, turnId: string): boolean {
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId !== agentId)
     );
   }
 

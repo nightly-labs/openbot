@@ -15,6 +15,9 @@ export const messages = {
   "error.email.keywords": "此邮件服务器无法在邮件上保存标签。",
   "error.email.duplicate": "此项已存在。",
   "error.email.missing": "此项已不存在。请重新加载邮件。",
+  "error.email.tooLarge": "文件太大。请发送更少或更小的文件。",
+  "error.email.filesGone": "附加的文件已不在服务器上。请移除后重新附加。",
   "error.email.secretStorage": "OpenBot 无法在此电脑上保存邮件密码。",
   "error.email.saveFailed": "OpenBot 无法在此电脑上保存邮件设置。",
+  "error.email.noReply": "模型没有写出回复。请重试。",
 } as const satisfies PartialTranslation<typeof source>;

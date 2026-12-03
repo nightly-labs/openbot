@@ -289,6 +289,7 @@ const accountLive = createAccountLiveConnection({
     manager.acceptHostPresence(presence);
   },
   presenceLost: () => manager.hostPresenceLost(),
+  signInRequests: () => undefined,
 });
 
 function summary() {
