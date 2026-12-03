@@ -431,6 +431,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     const agentId = openAgentId();
     return agentId ? runningTurn(agentId) : undefined;
   });
+  const shownNotes = new Map<string, ReadonlyMap<string, AgentMessage>>();
   const agentRows = (agentId: string): AgentMessage[] => {
     if (draftShown(agentId)) return [];
     const thread = openThread(agentId);
@@ -444,7 +445,10 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           ? streamHeld
           : (message: AgentMessage) =>
               heldWhileWritten(message) && message.turnId !== undefined && message.turnId === running;
-      return naturalDockRows(messages, provider, held, asking);
+      const rows = naturalDockRows(messages, provider, held, asking);
+      const { kept, notes } = keepNoteIdentity(rows, messages, shownNotes.get(agentId));
+      shownNotes.set(agentId, notes);
+      return kept;
     }
     return withStepAnswers(messages, new Set(running && running !== asking ? [running] : []), () => provider);
   };
@@ -1295,6 +1299,35 @@ function withRoomForReplies(rows: AgentMessage[], messages: readonly AgentMessag
     }
   }
   return rows.filter((row) => !olderNote(row) || kept.has(row));
+}
+
+function keepNoteIdentity(
+  rows: AgentMessage[],
+  messages: readonly AgentMessage[],
+  previous: ReadonlyMap<string, AgentMessage> = new Map(),
+): { kept: AgentMessage[]; notes: ReadonlyMap<string, AgentMessage> } {
+  const source = new Set(messages);
+  const notes = new Map<string, AgentMessage>();
+  const kept = rows.map((row) => {
+    if (source.has(row)) return row;
+    const known = previous.get(row.id);
+    const note = known && sameNote(known, row) ? known : row;
+    notes.set(row.id, note);
+    return note;
+  });
+  return { kept, notes };
+}
+
+function sameNote(left: AgentMessage, right: AgentMessage): boolean {
+  return (
+    left.body === right.body &&
+    left.streaming === right.streaming &&
+    left.time === right.time &&
+    left.createdAt === right.createdAt &&
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.animate === right.animate
+  );
 }
 
 const stepNotes = new WeakMap<AgentMessage, { count: number; note: AgentMessage | undefined }>();
