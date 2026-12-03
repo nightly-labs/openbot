@@ -115,11 +115,9 @@
     ${andIf} $1 != ""
     ${andIf} ${FileExists} "$1\*.*"
       Push $1
-      Call openBotStopWhenTempDriveIsFull
+      !insertmacro openBotStopWhenTempDriveIsFull
     ${endIf}
   !macroend
-
-  !include LogicLib.nsh
 
   LangString openBotUpdateSpace 1033 "There is not enough free space on drive $R8 to update ${PRODUCT_NAME}. Free at least $R9 MB on this drive, then try again."
   LangString openBotUpdateSpace 1031 "Auf Laufwerk $R8 ist nicht genug freier Speicherplatz, um ${PRODUCT_NAME} zu aktualisieren. Gib mindestens $R9 MB auf diesem Laufwerk frei und versuche es dann erneut."
@@ -148,7 +146,7 @@
   LangString openBotUpdateSpace 1054 "พื้นที่ว่างในไดรฟ์ $R8 ไม่เพียงพอสำหรับอัปเดต ${PRODUCT_NAME} โปรดเพิ่มพื้นที่ว่างในไดรฟ์นี้อย่างน้อย $R9 MB แล้วลองอีกครั้ง"
   LangString openBotUpdateSpace 1066 "Không đủ dung lượng trống trên ổ đĩa $R8 để cập nhật ${PRODUCT_NAME}. Hãy giải phóng ít nhất $R9 MB trên ổ đĩa này, sau đó thử lại."
 
-  Function openBotStopWhenTempDriveIsFull
+  !macro openBotStopWhenTempDriveIsFull
     Exch $0
     Push $1
     Push $2
@@ -221,7 +219,7 @@
     Pop $2
     Pop $1
     Pop $0
-  FunctionEnd
+  !macroend
 
   ; The installer runs this check before it removes the earlier version. It is the default check.
   ; When the registry names a folder with user data, the update closes the app there, so the check
