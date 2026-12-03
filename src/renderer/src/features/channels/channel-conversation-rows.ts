@@ -5,6 +5,7 @@ import {
   type ChannelMessage,
   type ChannelPage,
   type ChannelTask,
+  type ChannelTaskWait,
   type ChannelThread,
   type ConversationQuestionPrompt,
   channelRoutineRequest,
@@ -187,6 +188,11 @@ export function stoppedChannelTasks(page: ChannelPage): (ChannelTask & { runAgen
       ),
     ],
   }));
+}
+
+export function channelWaitMessageId(page: ChannelPage, wait: ChannelTaskWait): string | null {
+  const messageId = page.tasks.find((task) => task.id === wait.taskId)?.requestMessageId;
+  return messageId && page.messages.some((entry) => entry.id === messageId) ? messageId : null;
 }
 
 export function activeChannelRuns(page: ChannelPage): string[] {
