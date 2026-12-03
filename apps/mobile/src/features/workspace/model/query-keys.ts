@@ -42,9 +42,9 @@ export const queryKeys = {
   hostedServerCatalog: (...scope: [QueryScope] | []) => ["hosted-server-catalog", ...(scope[0] ?? [])],
   billing: (...scope: [QueryScope] | []) => ["billing", ...(scope[0] ?? [])],
   credits: (...scope: [QueryScope] | []) => ["credits", ...(scope[0] ?? [])],
-  storefront: () => ["storefront"],
   creditActivity: (...scope: [QueryScope] | []) => ["credit-activity", ...(scope[0] ?? [])],
   referrals: (...scope: [QueryScope] | []) => ["referrals", ...(scope[0] ?? [])],
+  extensionSignIn: (...scope: [QueryScope] | []) => ["extension-sign-in", ...(scope[0] ?? [])],
   ownerHostedServerIds: (scope: QueryScope) => ["owner-hosted-server-ids", ...scope],
   agentTemplate: (apiUrl: string | null, templateId: string | null) => ["agent-template", apiUrl, templateId],
   marketplace: (apiUrl: string | null, ...parts: (string | null)[]) => ["marketplace", apiUrl, ...parts],
@@ -302,6 +302,7 @@ export const queryKeys = {
   ],
   chatQueue: (...target: [] | [serverId: string] | [serverId: string, agentId: string]) => ["chat-queue", ...target],
   chatAttachment: (serverId: string, attachmentId: string) => ["chat-attachment", serverId, attachmentId],
+  chatAttachmentCopy: (serverId: string, attachmentId: string) => ["chat-attachment-copy", serverId, attachmentId],
   chatMediaFile: (serverId: string, attachmentId: string) => ["chat-media-file", serverId, attachmentId],
   chatMediaFiles: (serverId: string) => ["chat-media-file", serverId],
 };

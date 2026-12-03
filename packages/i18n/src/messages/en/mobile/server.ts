@@ -218,6 +218,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.hosted.state.payment": "Waiting for payment",
   "mobile.server.hosted.state.setup": "Setting up",
   "mobile.server.hosted.state.restoring": "Restoring data",
+  "mobile.server.hosted.state.moving": "Moving",
   "mobile.server.hosted.state.starting": "Starting",
   "mobile.server.hosted.state.running": "Running",
   "mobile.server.hosted.state.stopped": "Stopped",
@@ -1759,6 +1760,8 @@ export const messages = defineMessages("mobile.server", {
     "This MCP server asks you to sign in. Sign in from OpenBot on a computer, then test again.",
   "mobile.server.mcp.signIn": "Sign in",
   "mobile.server.mcp.signInHere": "This MCP server asks you to sign in. Tap Sign in, then test again.",
+  "mobile.server.mcp.signInNotOffered":
+    "This server does not let OpenBot sign in. A server that accepts a key in its address or headers does not need a sign-in: tap Test connection to see if it finds the tools. If it finds no tools, use another way to connect, such as a local MCP server.",
   "mobile.server.mcp.signedInDescription": "{server} is signed in to this MCP server.",
   "mobile.server.mcp.signOut": "Sign out",
   "mobile.server.mcp.saveFailed": "Could not save the change. Try again.",

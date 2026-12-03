@@ -198,8 +198,10 @@ Some senders, such as AgentMail, always send `"type": "event"` and put the event
 be equal to `type` or to `event_type`. For example, `message.received` and `event` both match an
 AgentMail `message.received` event. The run and the history keep the value of `type`.
 
-The responses and the retry rules are the same as for the OpenBot format. A host that has an older
-OpenBot version cannot check this format, and the relay answers `401`.
+The responses and the retry rules are the same as for the OpenBot format, with one difference: when
+the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept
+only `200` or `201` as success. Thus a `200` can be a new event or a duplicate. A host that has an
+older OpenBot version cannot check this format, and the relay answers `401`.
 
 ## History
 

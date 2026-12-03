@@ -608,6 +608,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Oluşturuluyor",
   "settings.hostedServers.state.starting": "Başlatılıyor",
   "settings.hostedServers.state.restoring": "Geri yükleniyor",
+  "settings.hostedServers.state.moving": "{plan} planına taşınıyor",
   "settings.hostedServers.state.running": "Çalışıyor",
   "settings.hostedServers.state.stopping": "Durduruluyor",
   "settings.hostedServers.state.stopped": "Durduruldu",
@@ -890,4 +891,9 @@ export const messages = {
   "settings.transfer.copy.open": "{server} sunucusunu aç",
   "settings.transfer.copy.loadFailed": "Ajanlar okunamadı",
   "settings.transfer.copy.failed": "Kopyalama tamamlanmadı",
+  "settings.profile.extensionSignIn.title": "Uzantı oturum açma istekleri",
+  "settings.profile.extensionSignIn.snoozed": "Şu zamana kadar gizli: {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Siz tekrar açana kadar gizli.",
+  "settings.profile.extensionSignIn.turnOn": "Tekrar aç",
+  "settings.profile.extensionSignIn.failed": "Oturum açma istekleri tekrar açılamadı.",
 } as const satisfies PartialTranslation<typeof source>;

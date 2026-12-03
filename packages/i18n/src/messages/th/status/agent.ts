@@ -73,6 +73,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "ย้าย {agents} ไปยังโปรไฟล์เบราว์เซอร์ที่แชร์ เอเจนต์จะได้รับการลงชื่อเข้าใช้และคุกกี้ของโปรไฟล์นั้น แท็บที่เปิดอยู่จะปิด",
   "status.agent.browserProfileOwn": "ให้ {agents} แต่ละตัวมีโปรไฟล์เบราว์เซอร์ของตัวเอง แท็บที่เปิดอยู่จะปิด",
+  "status.agent.addFolders": "อนุญาตให้ {agent} เปลี่ยนไฟล์ใน {folders}",
+  "status.agent.newAgentFolders": "สร้างเอเจนต์ {agent} และอนุญาตให้เปลี่ยนไฟล์ใน {folders}",
   "status.agent.feedbackSending": "กำลังส่งความคิดเห็นของคุณถึงทีม OpenBot…",
   "status.agent.workflowDelete": "ลบเวิร์กโฟลว์ {title} พร้อมการรันและเวอร์ชันทั้งหมด ขั้นตอนที่เปิดอยู่จะหยุด",
   "status.agent.deleteAgents": "ลบ {agents} พร้อมแชทและไฟล์ทั้งหมด ย้อนกลับไม่ได้",
@@ -184,6 +186,7 @@ export const messages = {
   "status.agent.nextStepContinues": "เอเจนต์หยุดก่อนขั้นตอนถัดไป และกำลังทำต่อ ({current} จาก {limit})",
   "status.agent.planContinues": "แผนยังมีขั้นตอนที่ค้างอยู่ เอเจนต์กำลังทำต่อ ({current} จาก {limit})",
   "status.agent.planStopped": "เอเจนต์หยุดโดยที่แผนยังมีขั้นตอนค้างอยู่ ส่งข้อความเพื่อทำต่อ",
+  "status.agent.turnStopped": "เอเจนต์หยุดแล้ว",
   "status.agent.continuationLimitReached": "เอเจนต์หยุดก่อนที่คำขอจะเสร็จ และทำต่อเองไม่ได้อีกแล้ว ส่งข้อความเพื่อทำต่อ",
   "status.agent.compactionContinues": "การเชื่อมต่อหยุดระหว่างที่เอเจนต์บีบอัดบริบท เอเจนต์กำลังทำต่อ",
   "status.agent.providerExitContinues": "เอเจนต์หยุดก่อนตอบเสร็จ เอเจนต์กำลังทำต่อ",

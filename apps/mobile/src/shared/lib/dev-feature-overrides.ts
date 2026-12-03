@@ -35,12 +35,6 @@ export function devMockCredits(): boolean {
   return __DEV__ && DEV_MOCK_CREDITS;
 }
 
-const DEV_STOREFRONT_COUNTRY: string | null = null;
-
-export function devStorefrontCountry(): string | null {
-  return __DEV__ ? DEV_STOREFRONT_COUNTRY : null;
-}
-
 const DEV_MOCK_SERVER_PLAN: BillingPlanId | null = null;
 
 export function devMockServerPlan(): BillingPlanId | null {

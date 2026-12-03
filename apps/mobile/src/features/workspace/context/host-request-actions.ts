@@ -114,6 +114,7 @@ import {
   AGENT_USAGE_LIMIT_ROUTES,
   isAgentUsageLimits,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   BACKGROUND_PROCESSES_CAPABILITY,
   BACKGROUND_PROCESSES_ROUTES,
@@ -427,6 +428,7 @@ import { Effect } from "effect";
 import * as Crypto from "expo-crypto";
 import { createProviderAdmin } from "@/features/servers/model/provider-admin";
 import { saveAgentAvatar, savedAgentAvatar } from "@/features/workspace/model/agent-avatar-cache";
+import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { decodeConversationSearchPage } from "@/features/workspace/model/conversation";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
 import { attachmentDownloadKey, type DownloadQueue } from "@/features/workspace/model/request-lanes";
@@ -696,6 +698,8 @@ type HostRequestActions = Pick<
   | "setMessageReaction"
   | "deleteMessage"
   | "downloadAttachment"
+  | "hasAttachmentCopies"
+  | "downloadAttachmentCopy"
   | "prioritizeAttachmentDownload"
   | "downloadMessageFile"
 >;
@@ -1590,10 +1594,11 @@ export function createHostRequestActions({
       requireCapability(capabilities, serverId, AGENT_BACKUP_MODELS_CAPABILITY, "mobile.agent.host.unsupported");
       const backupModels = input.backupModels && {
         automatic: input.backupModels.automatic,
-        order: input.backupModels.order.map(({ provider, model, providerAccountId }) => ({
+        order: input.backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => ({
           provider,
           model,
           ...(providerAccountId === undefined ? {} : { providerAccountId }),
+          ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
         })),
       };
       return request(
@@ -1911,6 +1916,23 @@ export function createHostRequestActions({
       const queue = largeDownload ? largeAttachmentDownloads : attachmentDownloads;
       return queue.run(attachmentDownloadKey(serverId, attachmentId), download, tapped);
     },
+    hasAttachmentCopies: (serverId) => has(serverId, ATTACHMENT_PREVIEW_CAPABILITY),
+    downloadAttachmentCopy: (serverId, attachmentId, wanted) =>
+      attachmentDownloads.run(`${attachmentDownloadKey(serverId, attachmentId)}\ncopy`, async () => {
+        if (wanted?.() === false) throw new Error(sourceText("error.remote.downloadStopped"));
+        try {
+          return await request(
+            "GET",
+            TEAM_API_ROUTES.attachmentPreview(attachmentId),
+            (value) => decodeHostFile(value),
+            undefined,
+            serverId,
+          );
+        } catch (error) {
+          if (error instanceof Error && isConnectionStop(error)) throw error;
+          return null;
+        }
+      }),
     prioritizeAttachmentDownload: (serverId, attachmentId) => {
       const key = attachmentDownloadKey(serverId, attachmentId);
       attachmentDownloads.prioritize(key);
