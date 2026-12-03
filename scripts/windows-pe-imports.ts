@@ -26,17 +26,18 @@ export function readWindowsImportedDlls(path: string): string[] {
     const entry = optionalHeader + optionalHeaderSize + index * 40;
     return {
       address: image.readUInt32LE(entry + 12),
-      size: Math.max(image.readUInt32LE(entry + 8), image.readUInt32LE(entry + 16)),
+      rawSize: image.readUInt32LE(entry + 16),
       offset: image.readUInt32LE(entry + 20),
     };
   });
 
   const fileOffset = (address: number): number => {
     const section = sections.find(
-      (candidate) => address >= candidate.address && address < candidate.address + candidate.size,
+      (candidate) => address >= candidate.address && address < candidate.address + candidate.rawSize,
     );
-    if (!section) throw new Error(`${path} has an import entry outside its sections.`);
-    return address - section.address + section.offset;
+    const offset = section ? address - section.address + section.offset : -1;
+    if (offset < 0 || offset >= image.length) throw new Error(`${path} has an import entry outside its sections.`);
+    return offset;
   };
 
   const dllNames = (directory: number, descriptor: { size: number; nameField: number }): string[] => {
@@ -48,7 +49,9 @@ export function readWindowsImportedDlls(path: string): string[] {
       const nameAddress = image.readUInt32LE(entry + descriptor.nameField);
       if (nameAddress === 0) return names;
       const start = fileOffset(nameAddress);
-      names.push(image.toString("latin1", start, image.indexOf(0, start)));
+      const end = image.indexOf(0, start);
+      if (end === -1) throw new Error(`${path} has an import name with no end.`);
+      names.push(image.toString("latin1", start, end));
     }
   };
 
