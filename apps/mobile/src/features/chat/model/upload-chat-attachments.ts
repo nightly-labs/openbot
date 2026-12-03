@@ -1,6 +1,15 @@
+import { sourceText } from "@openbot/i18n/source";
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
-import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import type { ChatMessage } from "./chat-messages";
+
+const UNEXPLAINED_HOST_REFUSALS = new Set([
+  sourceText("error.team.requestFailed"),
+  sourceText("error.remote.serverRequestFailed"),
+]);
+
+function mayBeGoneDraft(error: unknown): boolean {
+  return error instanceof Error && UNEXPLAINED_HOST_REFUSALS.has(error.message);
+}
 
 export class ChatUploadCancelledError extends Error {
   constructor() {
@@ -43,7 +52,7 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     }
     await Promise.allSettled(ids.map(actions.discard));
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
-    if (sending && reused.length && !(error instanceof Error && isConnectionStop(error)))
+    if (sending && reused.length && mayBeGoneDraft(error))
       return uploadChatAttachments(files, { ...actions, uploaded: [] });
     throw error;
   }
