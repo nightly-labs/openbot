@@ -3,7 +3,6 @@ import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   type AgentApproval,
   type ConversationMessageSender,
-  canPreviewAttachment,
   LOCAL_SERVER_ID,
   type MessageReaction,
 } from "@openbot/contracts/ipc";
@@ -210,6 +209,7 @@ export function ConversationTimeline() {
     presentedQueueDeliveries,
     providerUpdateRequired,
     previewAttachment,
+    openAttachedCopy,
     props,
     mcpServers,
     sendCardMessage,
@@ -1036,24 +1036,16 @@ export function ConversationTimeline() {
                     .filter((attachment) => attachment.name === path);
                 };
                 const linkedAttachment = (path: string) => {
-                  const turnId = message()?.turnId;
-                  const name = linkedFileName(path);
-                  if (!turnId || !name) return undefined;
                   const matches = new Map(
-                    timelineMessages()
-                      .filter((candidate) => candidate.turnId === turnId)
-                      .flatMap((candidate) => candidate.attachments ?? [])
-                      .filter((attachment) => attachment.name === name)
-                      .map((attachment) => [attachment.id, attachment] as const),
+                    turnAttachmentsNamed(linkedFileName(path)).map(
+                      (attachment) => [attachment.id, attachment] as const,
+                    ),
                   );
                   return matches.size === 1 ? matches.values().next().value : undefined;
                 };
                 const attachedCopy = (path: string) => {
                   const attachment = linkedAttachment(path);
-                  if (!attachment) return undefined;
-                  return canPreviewAttachment(attachment)
-                    ? () => void previewAttachment(attachment)
-                    : () => attachmentAction(attachment, "open");
+                  return attachment ? () => openAttachedCopy(attachment, "tab") : undefined;
                 };
                 const imageScope = () => ({
                   serverId: props.server?.id ?? "local",

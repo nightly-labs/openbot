@@ -975,6 +975,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     hideBrowserPanel,
     openFileFromThread,
     previewAttachment,
+    openAttachedCopy,
     attachmentAction,
     attachmentDownloads,
     imageCopies,
