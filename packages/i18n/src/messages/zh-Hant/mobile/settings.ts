@@ -667,4 +667,13 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "隱藏，直到你重新開啟。",
   "mobile.settings.profile.extensionSignIn.turnOn": "重新開啟",
   "mobile.settings.profile.extensionSignIn.failed": "無法重新開啟登入請求。",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "車內僅我的聲音",
+  "mobile.settings.voice.carPlay.footer":
+    "{car} 中的語音對話需要此設定。OpenBot 只聽取車載麥克風中你的聲音，因此揚聲器中智慧體的聲音和車內其他人的聲音不會進入你的訊息。",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "在你用車載麥克風錄製聲音之前，{car} 中的語音對話保持關閉。車載麥克風聽到的聲音與手機不同，所以 OpenBot 會為車輛單獨儲存一份錄音。",
+  "mobile.settings.voice.carPlay.connect": "將這部手機連線到 {car}，即可用車載麥克風錄製。請在停車時進行。",
+  "mobile.settings.voice.carPlay.deleteBody": "在你重新在車內錄製聲音之前，{car} 中的語音對話保持關閉。",
 } as const satisfies PartialTranslation<typeof source>;
