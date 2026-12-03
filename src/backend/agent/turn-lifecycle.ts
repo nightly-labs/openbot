@@ -110,6 +110,7 @@ import {
 import type { ProviderRuntime } from "./provider-runtime";
 import {
   answeredRequestId,
+  dropNoUpdateAnswers,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   mayBecomeNoUpdateAnswer,
@@ -3011,7 +3012,11 @@ export class TurnLifecycle {
               noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
               running?.client.provider ?? this.#store.get(agentId)?.provider,
             )
-          : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
+          : quietChannelRun
+            ? settleQuietChannelTurn(snapshot, turnId)
+            : !channelTurn &&
+              deliveries.every(({ delivery }) => delivery.sender.kind !== "routine") &&
+              dropNoUpdateAnswers(snapshot, turnId));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
       if (settles && running?.unprompted && deliveries.length === 0 && running.continues.length > 0)
         keepNewest(this.#followUpTurns, turnId);
