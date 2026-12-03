@@ -46,6 +46,12 @@ function viewFailure(error: unknown): BrowserViewError {
   });
 }
 
+export function browserViewFailureText(hostText: string): string {
+  return hostText && hostText !== sourceText("error.remote.streamSocketFailed")
+    ? hostText
+    : sourceText("error.backend.browserViewFailed");
+}
+
 export interface RemoteBrowserView {
   input(value: BrowserViewInput): Effect.Effect<void, BrowserViewError>;
   close(): Effect.Effect<void, BrowserViewError>;
@@ -211,7 +217,7 @@ export function createRemoteBrowserView(
             current.released = true;
             disconnect(
               control.type === "error"
-                ? control.message || sourceText("error.backend.browserViewFailed")
+                ? browserViewFailureText(control.message)
                 : control.reason ||
                     (control.code !== undefined && control.code !== 1000
                       ? sourceText("error.backend.browserViewFailed")
