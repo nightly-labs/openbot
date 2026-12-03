@@ -2821,8 +2821,12 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return this.#webrtcTransport?.hasActiveTransfers() ?? false;
   }
 
+  forgetSavedPictures(): Effect.Effect<void> {
+    return this.#pictures.clear();
+  }
+
   forgetSavedServerFiles(): Effect.Effect<void> {
-    return Effect.andThen(this.#pictures.clear(), removeDirectory(this.#attachmentCopies));
+    return Effect.andThen(this.forgetSavedPictures(), removeDirectory(this.#attachmentCopies));
   }
 
   readonly disconnectRemoteSessions = Effect.fn("RemoteManager.disconnectRemoteSessions")(
