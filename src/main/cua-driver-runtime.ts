@@ -139,6 +139,7 @@ export interface CuaDriverRuntimeOptions {
   supported: boolean;
   hostBundleId: string;
   platform: NodeJS.Platform;
+  drawsCursor?: boolean;
   spawnProcess?: SpawnDriverProcess;
   onDiagnostic?: (message: string) => void;
   readPermissions?: (config: McpServerConfig, platform: NodeJS.Platform) => Promise<readonly ComputerUsePermission[]>;
@@ -374,8 +375,9 @@ export class CuaDriverRuntime {
     yield* this.#removeSocket();
     this.#command = yield* this.#linkCommandAlias(executable);
     const tapListening = yield* this.#startTap(socketPath);
+    const serveArguments = ["serve", "--socket", socketPath, ...(this.#options.drawsCursor ? [] : ["--no-overlay"])];
     const child = yield* cuaSync(() =>
-      this.#spawn(executable, ["serve", "--socket", socketPath, "--no-overlay"], {
+      this.#spawn(executable, serveArguments, {
         cwd: dirname(executable),
         env: {
           ...process.env,

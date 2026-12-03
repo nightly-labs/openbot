@@ -630,7 +630,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const compacted =
       method === "thread/compacted" ||
       (method === "item/completed" && isRecord(params.item) && params.item.type === "contextCompaction");
-    if (failed || compacted) this.#turnContext.resend(params.threadId);
+    if (compacted) this.#turnContext.noteCompaction(params.threadId);
+    else if (failed) this.#turnContext.resend(params.threadId);
   }
 
   #warnSandboxFailure(method: string, params: unknown): void {

@@ -98,6 +98,7 @@ export type ChatMessage =
       kind: "question";
       turnId: string | undefined;
       prompt: ConversationQuestionPrompt;
+      createdAt?: string;
       uiBlock?: ConversationUiBlock | undefined;
     }
   | {
@@ -626,6 +627,7 @@ export function projectChatMessages(
           turnId: message.turnId,
           prompt,
           uiBlock: message.uiBlock,
+          createdAt: message.createdAt,
         })),
       );
       continue;
@@ -869,19 +871,38 @@ export function withQuestionContext(rows: ChatMessage[], activeTurnId: string | 
   if (at < 0) return rows;
   const thinking = rows.findLast((row) => row.kind === "thinking" && row.turnId === activeTurnId);
   if (thinking?.kind !== "thinking") return rows;
-  const step = thinking.steps.findLast((item) => item.text.trim() && isNarrationItemId(item.id, "codex"));
-  if (!step || step.progress) return rows;
-  const context: ChatBubbleMessage = {
-    id: step.id,
-    kind: "message",
-    author: "agent",
-    body: step.text,
-    streaming: false,
-    status: "completed",
-    ...(step.createdAt ? { createdAt: step.createdAt } : {}),
-    progress: true,
-  };
-  return [...rows.slice(0, at), context, ...rows.slice(at)];
+  const turnText = thinking.steps.filter((item) => item.text.trim() && isNarrationItemId(item.id, "codex"));
+  const since = questionContextStart(rows.slice(0, at), activeTurnId);
+  const recent = turnText.filter((item) => !since || !item.createdAt || item.createdAt > since);
+  const shown = new Set<string>();
+  for (const item of turnText) if (item.progress) showsNarration(item.text, shown);
+  const context = (recent.length > 0 ? recent : turnText.slice(-1)).flatMap((step): ChatBubbleMessage[] =>
+    step.progress || !showsNarration(step.text, shown)
+      ? []
+      : [
+          {
+            id: step.id,
+            kind: "message",
+            author: "agent",
+            body: step.text,
+            streaming: false,
+            status: "completed",
+            ...(step.createdAt ? { createdAt: step.createdAt } : {}),
+            progress: true,
+          },
+        ],
+  );
+  if (context.length === 0) return rows;
+  return [...rows.slice(0, at), ...context, ...rows.slice(at)];
+}
+
+function questionContextStart(rows: readonly ChatMessage[], turnId: string): string | undefined {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (row?.kind === "message" && row.author === "user") return row.createdAt;
+    if (row?.kind === "question" && row.turnId === turnId && row.prompt.resolution) return row.createdAt;
+  }
+  return undefined;
 }
 
 const exchangeGroups = new WeakMap<ExchangeMarker, ExchangeGroup>();
