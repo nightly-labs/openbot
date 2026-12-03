@@ -99,7 +99,10 @@ export function createSearchStore(deps: SearchStoreDeps) {
                 deps.setChatSearchTotal(result.total);
                 deps.setActiveChatSearchIndex(index);
                 const messageId = result.messageIds[index];
-                if (messageId && messageId !== previousMessageId) openSearchResult(messageId);
+                if (messageId && messageId !== previousMessageId) {
+                  revealedMessageId = undefined;
+                  openSearchResult(messageId);
+                }
               })
               .catch(() => {
                 if (request !== chatSearchRequest) return;
