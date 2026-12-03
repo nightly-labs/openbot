@@ -32,7 +32,13 @@ import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerC
 import { type DynamicRecord, isBoolean, isString } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { type CauseCode, classifyFailure, httpStatusCause, structuredCause } from "@openbot/telemetry";
+import {
+  type CauseCode,
+  classifyFailure,
+  httpStatusCause,
+  isForbiddenReply,
+  structuredCause,
+} from "@openbot/telemetry";
 import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Exit, Fiber, Option, Result, Scope, Semaphore } from "effect";
 import {
@@ -283,6 +289,7 @@ interface AcpTurn {
   needsFreshSession: boolean;
   accountLink: string | null;
   accountVerification: boolean;
+  providerForbidden: boolean;
   sessionLost: boolean;
   sdkFailureAt: number | null;
   retryNotices: string;
@@ -2758,6 +2765,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       needsFreshSession: false,
       accountLink: null,
       accountVerification: false,
+      providerForbidden: false,
       sessionLost: false,
       sdkFailureAt: null,
       retryNotices: "",
@@ -3023,6 +3031,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                   rawCause)
                 : rawCause;
             const loadFailure = this.#mcpLoadFailureMessage(thread, detail);
+            turn.providerForbidden = loadFailure === null && isForbiddenReply(detail);
             turn.providerError =
               loadFailure ?? this.options.savedKeyLimitMessage?.(detail) ?? sdkHarness.turnFailure(detail);
             if (!logged && !loadFailure && !turn.providerError.includes(detail))
@@ -4851,6 +4860,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         ) ??
         detail;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer);
+      const forbidden =
+        turn.failureCause !== null
+          ? turn.providerForbidden
+          : (error instanceof RequestError && dataHttpStatus(error.data) === 403) || isForbiddenReply(detail);
       this.emit("notification", {
         method: "error",
         params: {
@@ -4861,6 +4874,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
           ...(turn.needsFreshSession ? { freshSession: true } : {}),
+          ...(causeCode === "permission" && forbidden ? { httpStatus: 403 } : {}),
         },
       });
     }

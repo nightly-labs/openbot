@@ -343,7 +343,7 @@ import {
 import { type RuntimeRefreshTiming, ThreadLifecycle } from "./agent/thread-lifecycle";
 import { ToolOperationFailed, toToolOperationFailed } from "./agent/tool-operation";
 import { TurnContext } from "./agent/turn-context";
-import { type AgentBrowserHost, FAILOVER_CAUSES, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
+import { type AgentBrowserHost, failsOver, isStreamingDelta, TurnLifecycle } from "./agent/turn-lifecycle";
 import { sideSessionUsageObserver, workflowUsageObserver } from "./agent/usage-collection";
 import { toUsageReadFailed, UsageLimitGate, type UsageLimitKey } from "./agent/usage-limit-gate";
 import type { VideoReaderHost } from "./agent/video-reader";
@@ -1634,14 +1634,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               : model;
           const client = this.#providers.createProfileClient(selected.provider, selected.providerAccountId);
           if (!background) this.#usageLimits.tryStarted(selected.id);
-          let providerError: { causeCode: CauseCode; message: string } | null = null;
+          let providerError: { causeCode: CauseCode; message: string; failsOver: boolean } | null = null;
           const observe = (notification: AppServerNotification) => {
             const params = notification.params;
             if (notification.method !== "error" || !isRecord(params) || params.willRetry === true) return;
             const error = getRecord(params, "error");
             const message = getString(params, "message") ?? getString(error, "message") ?? "";
             const causeCode = isCauseCode(params.causeCode) ? params.causeCode : classifyFailure(error ?? message);
-            providerError = { causeCode, message };
+            providerError = { causeCode, message, failsOver: failsOver(causeCode, params, message) };
           };
           return yield* this.#profileClients
             .run(client, (cancelled) => generateTextWithoutTools(client, turnModel, prompt, cancelled, observe))
@@ -1654,12 +1654,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                       ? null
                       : undefined;
                 if (resetsAt !== undefined) return this.#usageLimits.reached(selected.id, resetsAt, selected.model);
-                const failed: { causeCode: CauseCode; message: string } | null = providerError;
+                const failed: { causeCode: CauseCode; message: string; failsOver: boolean } | null = providerError;
                 if (
                   !background &&
                   selected === lead &&
-                  failed &&
-                  FAILOVER_CAUSES.has(failed.causeCode) &&
+                  failed?.failsOver &&
                   (this.#usageLimitBackup(lead.id) !== undefined || this.#poolBackup(lead.id))
                 ) {
                   logger.info("A provider error stopped a routing turn, so the lead moves to its backup model.", {
@@ -1695,7 +1694,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 return Effect.void;
               }),
               Effect.mapError((failure) => {
-                const failed: { causeCode: CauseCode; message: string } | null = providerError;
+                const failed: { causeCode: CauseCode; message: string; failsOver: boolean } | null = providerError;
                 const ended =
                   failure instanceof ProfileGenerationFailed && failure.cause instanceof Error ? failure.cause : null;
                 const exited = ended?.message === sourceText("error.agent.profileDisconnected");
