@@ -305,6 +305,7 @@ export interface TurnHooks {
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
+  routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
@@ -3013,6 +3014,8 @@ export class TurnLifecycle {
             )
           : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
+      if (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))
+        this.#hooks.routineRunEndedQuiet?.(turnId);
       if (settles && running?.unprompted && deliveries.length === 0 && running.continues.length > 0)
         keepNewest(this.#followUpTurns, turnId);
       if (!quiet) this.#quietChannelTurns.delete(turnId);
