@@ -1,0 +1,42 @@
+{
+  "slug": "2pr",
+  "name": "2pr.io",
+  "tagline": "LinkedIn posts in your own voice",
+  "description": "2pr.io lets agents write LinkedIn posts in your own voice, refine them, and schedule or publish them. Agents can also read new comments on your posts and draft replies, find viral posts in your niche, and read your post analytics. It also writes and publishes for X and Threads. Sign in to your 2pr.io account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+  "category": "automation",
+  "creatorName": "2pr.io",
+  "iconUrl": "https://2pr.io/icon.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-draft",
+      "text": "Draft a LinkedIn post about what we shipped this week, but do not schedule it."
+    },
+    {
+      "id": "prompt-comments",
+      "text": "Which new comments on my LinkedIn posts need a reply? Draft replies for each."
+    },
+    {
+      "id": "prompt-analytics",
+      "text": "Which of my LinkedIn posts did best this month, and when should I post next?"
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-2pr-mcp",
+      "name": "2pr.io",
+      "description": "Drafts, scheduled and published posts, comment replies and analytics for LinkedIn, X and Threads, over 2pr.io's MCP server with browser sign-in.",
+      "iconUrl": "https://2pr.io/icon.png",
+      "server": {
+        "name": "2pr",
+        "transport": "http",
+        "url": "https://2pr.io/api/mcp",
+        "auth": [{ "id": "2pr-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://2pr.io",
+  "privacyPolicyUrl": "https://2pr.io/privacy",
+  "termsUrl": "https://2pr.io/terms"
+}

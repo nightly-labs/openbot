@@ -243,6 +243,25 @@ Troubleshooting:
   instance (`NEXT_PUBLIC_BACKEND_URL`) followed by `/mcp`, and the same
   `Authorization` header, in the MCP servers settings.
 
+## 2pr.io
+
+The listing connects to 2pr.io's own MCP server at `https://2pr.io/api/mcp`
+(<https://2pr.io/docs/mcp>, official MCP registry name `io.2pr/2pr`). It answers 401
+with a `Bearer` challenge that names its protected-resource metadata. The authorization
+server at `https://2pr.io` has dynamic client registration with S256, so the user signs in
+through the browser and types no key.
+
+The MCP server needs a 2pr.io PRO or Team plan. `post_publish` posts to LinkedIn
+immediately; `post_schedule` posts at a set time; `post_delete` only cancels a scheduled
+post.
+
+Troubleshooting:
+
+- The server replies 403 "MCP requires an active PRO or Team subscription.": the 2pr.io
+  account has no PRO or Team plan. Upgrade in 2pr.io, then test the server again.
+- Publishing fails because LinkedIn is not connected: connect LinkedIn in 2pr.io at
+  <https://2pr.io/app>.
+
 ## TryPost
 
 The listing connects to TryPost's own MCP server at `https://app.trypost.it/mcp/trypost`
