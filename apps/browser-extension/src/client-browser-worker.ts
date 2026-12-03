@@ -65,6 +65,7 @@ function siteOf(url: string): string | null {
 
 interface Options {
   panelOpen: () => boolean;
+  panelWindows: () => number[];
   ensureOffscreen: () => Promise<void>;
   closeOffscreenIfIdle: () => Promise<void>;
 }
@@ -195,14 +196,28 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   }
 
   async function notify(ask: BrowserAsk, labels: AskLabels): Promise<void> {
+    const notificationId = `${ASK_NOTIFICATION}${ask.id}`;
     await chrome.notifications
-      .create(`${ASK_NOTIFICATION}${ask.id}`, {
+      .create(notificationId, {
         type: "basic",
         iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
         title: labels.title,
         message: `${labels.body}\n${ask.site}`,
+        requireInteraction: true,
       })
       .catch(() => undefined);
+    if (!waiting.has(ask.id)) await chrome.notifications.clear(notificationId).catch(() => undefined);
+  }
+
+  function showWaitingBadge(): void {
+    void chrome.action.setBadgeText({ text: waiting.size > 0 ? "!" : "" }).catch(() => undefined);
+  }
+
+  async function panelInView(): Promise<boolean> {
+    const windows = options.panelWindows();
+    if (!windows.length) return false;
+    const focused = await chrome.windows.getLastFocused();
+    return focused.focused && focused.id !== undefined && windows.includes(focused.id);
   }
 
   function ask(entry: BrowserAsk, labels: AskLabels, waitMs: number): Promise<AskChoice | "timeout"> {
@@ -216,6 +231,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         if (!waiting.delete(entry.id)) return;
         clearInterval(keepAlive);
         clearTimeout(timer);
+        showWaitingBadge();
         void chrome.notifications.clear(`${ASK_NOTIFICATION}${entry.id}`).catch(() => undefined);
         void readAsks()
           .then((asks) => writeAsks(asks.filter((item) => item.id !== entry.id)))
@@ -223,9 +239,11 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
           .finally(() => resolve(choice));
       }
       waiting.set(entry.id, finish);
+      showWaitingBadge();
       void readAsks()
         .then((asks) => writeAsks([...asks, entry]))
-        .then(() => (options.panelOpen() ? undefined : notify(entry, labels)))
+        .then(() => panelInView().catch(() => false))
+        .then((inView) => (inView ? undefined : notify(entry, labels)))
         .catch(() => finish("timeout"));
     });
   }
@@ -414,6 +432,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   });
 
   void chrome.storage.local.remove(ASKS_KEY).catch(() => undefined);
+  showWaitingBadge();
   setTimeout(() => void hold().catch(() => undefined), 2_000);
 
   return {

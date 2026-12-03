@@ -898,7 +898,7 @@ export function ConversationComposer() {
                 !agentReady()
                   ? props.agentsConnecting
                     ? t("common.connecting")
-                    : props.runtime
+                    : props.runtime || props.server?.kind === "remote"
                       ? props.server?.state === "online"
                         ? t("composer.placeholder.hostSetup")
                         : props.server?.hostedSleep === "sleeping"

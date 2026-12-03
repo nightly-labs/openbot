@@ -172,6 +172,7 @@ export const messages = {
   "conversation.voice.end": "סיום השיחה הקולית",
   "conversation.voice.error": "לא ניתן להתחיל את השיחה הקולית.",
   "conversation.voice.notSent": "ההודעה לא נשלחה. יש לדבר שוב.",
+  "conversation.voice.replyFailed": "הסוכן לא הצליח לענות. הצ׳אט מציג את הסיבה.",
   "conversation.voice.offline": "השרת לא מחובר. השיחה תמשיך כשהוא יתחבר שוב.",
   "conversation.speech.label": "{name} מקריא את התשובה",
   "conversation.speech.stop": "הפסקת ההקראה",

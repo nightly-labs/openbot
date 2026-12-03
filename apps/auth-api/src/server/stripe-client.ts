@@ -6,6 +6,7 @@ import {
   type BillingStorageTier,
   parseStorageTierPrice,
 } from "@openbot/contracts/billing";
+import { type BillingAddress, type BillingBusiness, parseBillingAddress } from "@openbot/contracts/billing-details";
 import { LICENSE_LOOKUP_KEYS, LICENSE_METADATA, LICENSE_METADATA_KIND } from "@openbot/contracts/license";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { Effect, Option, Result, Schema } from "effect";
@@ -67,10 +68,22 @@ const taxIdSchema = Schema.Struct({
   verification: Schema.optional(Schema.NullOr(Schema.Struct({ status: Schema.String }))),
 });
 type StripeTaxId = typeof taxIdSchema.Type;
+const addressFieldSchema = Schema.optional(Schema.NullOr(Schema.String));
 const customerTaxSchema = Schema.Struct({
   id: Schema.String,
   deleted: Schema.optional(Schema.Boolean),
-  address: Schema.optional(Schema.NullOr(Schema.Struct({ country: Schema.optional(Schema.NullOr(Schema.String)) }))),
+  name: Schema.optional(Schema.NullOr(Schema.String)),
+  address: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        country: addressFieldSchema,
+        line1: addressFieldSchema,
+        line2: addressFieldSchema,
+        postal_code: addressFieldSchema,
+        city: addressFieldSchema,
+      }),
+    ),
+  ),
   tax_exempt: Schema.optional(Schema.NullOr(Schema.String)),
   metadata: Metadata,
   tax_ids: Schema.optional(Schema.NullOr(Schema.Struct({ data: Schema.Array(taxIdSchema) }))),
@@ -83,13 +96,28 @@ const promotionCodeListSchema = Schema.Struct({ data: Schema.Array(Schema.Struct
 export const VAT_METADATA = {
   country: "openbot_vat_country",
   treatment: "openbot_vat_treatment",
+  addressLocked: "openbot_address_locked",
 } as const;
+
+function checkoutAddressFields(tax: CheckoutTax | null): Record<string, string> {
+  if (tax?.addressLocked)
+    return { billing_address_collection: "auto", [`metadata[${VAT_METADATA.addressLocked}]`]: "true" };
+  return {
+    billing_address_collection: "required",
+    "customer_update[name]": "auto",
+    "customer_update[address]": "auto",
+    "name_collection[individual][enabled]": "true",
+    "name_collection[individual][optional]": "true",
+  };
+}
 
 export const EARLY_START_METADATA = "openbot_early_start_at";
 
 export interface StripeCustomerTax {
   deleted: boolean;
   country: string | null;
+  name: string | null;
+  address: BillingAddress | null;
   taxExempt: "none" | "exempt" | "reverse";
   metadata: Readonly<Record<string, string>>;
   taxIds: readonly StripeTaxId[];
@@ -588,9 +616,17 @@ export class StripeClient {
     const path = `/v1/customers/${encodeURIComponent(customerId)}?${query}`;
     const customer = yield* this.#requestEffect("GET", path, null, customerTaxSchema);
     const exempt = customer.tax_exempt;
+    const address = customer.address;
     return {
       deleted: customer.deleted === true,
-      country: customer.address?.country || null,
+      country: address?.country || null,
+      name: customer.name?.trim() || null,
+      address: parseBillingAddress({
+        line1: address?.line1,
+        line2: address?.line2,
+        postalCode: address?.postal_code,
+        city: address?.city,
+      }),
       taxExempt: exempt === "exempt" || exempt === "reverse" ? exempt : "none",
       metadata: customer.metadata,
       taxIds: customer.tax_ids?.data ?? [],
@@ -602,6 +638,7 @@ export class StripeClient {
     customerId: string,
     input: {
       country?: string;
+      business?: BillingBusiness;
       taxExempt: "none" | "reverse";
       metadata: Readonly<Record<string, string>>;
     },
@@ -610,6 +647,14 @@ export class StripeClient {
     if (input.country) {
       body.set("address[country]", input.country);
       for (const field of ["line1", "line2", "city", "state", "postal_code"]) body.set(`address[${field}]`, "");
+    }
+    if (input.business) {
+      const { companyName, address } = input.business;
+      body.set("name", companyName);
+      body.set("address[line1]", address.line1);
+      body.set("address[line2]", address.line2 ?? "");
+      body.set("address[postal_code]", address.postalCode);
+      body.set("address[city]", address.city);
     }
     for (const [key, value] of Object.entries(input.metadata)) body.set(`metadata[${key}]`, value);
     yield* this.#requestEffect("POST", `/v1/customers/${encodeURIComponent(customerId)}`, body, customerSchema);
@@ -674,13 +719,9 @@ export class StripeClient {
       origin_context: "web",
       submit_type: "auto",
       payment_method_collection: "always",
-      billing_address_collection: "required",
+      ...checkoutAddressFields(input.tax),
       "phone_number_collection[enabled]": "false",
-      "customer_update[name]": "auto",
-      "customer_update[address]": "auto",
       "consent_collection[terms_of_service]": "required",
-      "name_collection[individual][enabled]": "true",
-      "name_collection[individual][optional]": "true",
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
       expires_at: String(input.nowSeconds + CHECKOUT_LIFETIME_SECONDS),
@@ -747,13 +788,9 @@ export class StripeClient {
       ui_mode: "hosted",
       origin_context: "web",
       submit_type: "pay",
-      billing_address_collection: "required",
+      ...checkoutAddressFields(input.tax),
       "phone_number_collection[enabled]": "false",
-      "customer_update[name]": "auto",
-      "customer_update[address]": "auto",
       "consent_collection[terms_of_service]": "required",
-      "name_collection[individual][enabled]": "true",
-      "name_collection[individual][optional]": "true",
       success_url: input.successUrl,
       cancel_url: input.cancelUrl,
       expires_at: String(input.nowSeconds + CHECKOUT_LIFETIME_SECONDS),

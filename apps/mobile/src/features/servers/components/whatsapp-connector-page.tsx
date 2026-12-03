@@ -384,7 +384,7 @@ export function WhatsAppConnectorPage({
                         ? rowLabel(t("mobile.server.connectors.whatsapp.removeSender"), name)
                         : name
                     }
-                    leading={<Icon size={ICON_SIZE} color={muted} strokeWidth={1.75} />}
+                    leading={<Icon size={ICON_SIZE} color={muted} />}
                     supportingText={
                       sender.readOnly ? t("mobile.server.connectors.whatsapp.senderReadOnlyRow", { kind }) : kind
                     }
@@ -437,7 +437,7 @@ export function WhatsAppConnectorPage({
                     key={request.code}
                     disclosure={false}
                     disabled={action.busy}
-                    leading={<UserRound size={ICON_SIZE} color={muted} strokeWidth={1.75} />}
+                    leading={<UserRound size={ICON_SIZE} color={muted} />}
                     supportingText={t("mobile.server.connectors.whatsapp.requestDetail", {
                       code: request.code,
                       number: maskedWhatsAppNumber(request.senderId),

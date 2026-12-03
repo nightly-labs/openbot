@@ -75,6 +75,44 @@ export const readCodexRoutesToOpenai = Effect.fn("Agent.readCodexRoutesToOpenai"
   return codexRoutesToOpenai(getRecord(response, "config"));
 });
 
+const AZURE_ROUTE_MARKERS = [
+  "openai.azure.",
+  "cognitiveservices.azure.",
+  "aoai.azure.",
+  "azure-api.",
+  "azurefd.",
+  "windows.net/openai",
+] as const;
+
+function codexRoutesToAzure(config: unknown): boolean {
+  const providerId = getString(config, "model_provider")?.trim() ?? "";
+  const name = getString(getRecord(getRecord(config, "model_providers"), providerId), "name")?.trim() ?? "";
+  if (name.toLowerCase() === "azure") return true;
+  const baseUrl = codexRouteBaseUrl(config)?.toLowerCase();
+  return baseUrl !== undefined && baseUrl !== null && AZURE_ROUTE_MARKERS.some((marker) => baseUrl.includes(marker));
+}
+
+const WEB_SEARCH_FEATURES = ["web_search_request", "web_search_cached"] as const;
+
+function codexWebSearchChosen(config: unknown): boolean {
+  const features = getRecord(config, "features");
+  return (
+    getString(config, "web_search") !== null || WEB_SEARCH_FEATURES.some((feature) => features?.[feature] === true)
+  );
+}
+
+function codexKeepsHostedWebSearch(config: unknown): boolean {
+  return codexWebSearchChosen(config) || codexRoutesToOpenai(config) || codexRoutesToAzure(config);
+}
+
+export const readCodexKeepsHostedWebSearch = Effect.fn("Agent.readCodexKeepsHostedWebSearch")(function* (
+  client: AgentClient,
+  timeoutMs: number,
+) {
+  const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse, timeoutMs);
+  return codexKeepsHostedWebSearch(getRecord(response, "config"));
+});
+
 export const readCodexModelSource = Effect.fn("Agent.readCodexModelSource")(function* (
   client: AgentClient,
   timeoutMs: number,

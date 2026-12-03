@@ -305,6 +305,7 @@ export interface TurnHooks {
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
+  routineRunEndedQuiet?(turnId: string): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
@@ -897,6 +898,15 @@ export class TurnLifecycle {
     );
     const first = origins[0] ?? null;
     return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
+  }
+
+  #answersUser(agentId: string, outcome: string, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      outcome === "completed" &&
+      deliveries[0]?.delivery.sender.kind === "agent" &&
+      !this.#mailbox.awaitsTeammate(agentId, null, null) &&
+      this.#userRequestOfReplies(agentId, deliveries) !== null
+    );
   }
 
   #mayContinue(
@@ -1920,7 +1930,7 @@ export class TurnLifecycle {
             threadId,
             last.totalTokens,
             usage.modelContextWindow,
-            source.contextCompaction === "native" || source.compactsItself === true,
+            source.contextCompaction === "native" || source.compactsItself?.(threadId) === true,
             compactsOnRequest(source.contextCompaction) ? 0.8 : null,
             usage.estimated === true,
             isAgentContextCategories(usage.categories) ? usage.categories : undefined,
@@ -3004,6 +3014,8 @@ export class TurnLifecycle {
             )
           : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
+      if (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))
+        this.#hooks.routineRunEndedQuiet?.(turnId);
       if (settles && running?.unprompted && deliveries.length === 0 && running.continues.length > 0)
         keepNewest(this.#followUpTurns, turnId);
       if (!quiet) this.#quietChannelTurns.delete(turnId);
@@ -3257,6 +3269,23 @@ export class TurnLifecycle {
           itemType: PLAN_CONTINUATION_ITEM_TYPE,
           text: sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
         });
+      } else if (
+        outcome === "interrupted" &&
+        !requeued &&
+        ownLane &&
+        !routineSession &&
+        !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
+        (deliveries.length > 0 || snapshot.messages.some((message) => message.turnId === turnId))
+      ) {
+        snapshot.messages.push({
+          id: `${turnId}:stopped`,
+          author: "system",
+          source: "system",
+          status: "completed",
+          createdAt: new Date().toISOString(),
+          itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+          text: sourceText("status.agent.turnStopped"),
+        });
       }
       const provider = running?.client.provider;
       if (
@@ -3284,6 +3313,13 @@ export class TurnLifecycle {
           this.#mailboxSync.retryDeliveryReconciliation(agentId);
         }
       }
+      const answersUser =
+        !quiet &&
+        !continuation &&
+        !taskTurn &&
+        !channelTurn &&
+        !routineSession &&
+        this.#answersUser(agentId, outcome, deliveries);
       this.#hooks.emit({
         type: "turn-completed",
         agentId,
@@ -3293,6 +3329,7 @@ export class TurnLifecycle {
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
         ...(quiet ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
+        ...(answersUser ? { answersUser: true as const } : {}),
       });
       if (proposed?.kind === "check") this.#hooks.emitRuntimeSnapshot();
       if (!channelTurn && !routineSession) {

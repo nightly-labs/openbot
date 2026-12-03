@@ -66,7 +66,7 @@ export function VoiceLanguagesScreen() {
         multiple
         disclosure={false}
         disabled={checked && languages.length === 1}
-        trailing={checked ? <Check size={18} color={ink} strokeWidth={2.2} /> : null}
+        trailing={checked ? <Check size={18} color={ink} /> : null}
         onPress={() => toggle(code)}
       >
         <Typography.Paragraph>{name}</Typography.Paragraph>
