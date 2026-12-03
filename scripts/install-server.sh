@@ -94,9 +94,17 @@ case $(uname -m) in
   *) fail "OpenBot has no release for this machine." ;;
 esac
 
+openbot_as=()
+
 refuse_signed_in() {
-  local status
-  status=$("$OPENBOT" status 2>/dev/null) || return 0
+  local status code=0
+  status=$("${openbot_as[@]}" "$OPENBOT" status 2>/dev/null) || code=$?
+  if [ "$code" -eq 3 ] && [ "${#openbot_as[@]}" -eq 0 ]; then
+    openbot_as=(runuser -u "$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || echo openbot)" --)
+    code=0
+    status=$("${openbot_as[@]}" "$OPENBOT" status 2>/dev/null) || code=$?
+  fi
+  [ "$code" -eq 0 ] || return 0
   if grep -q '^Account: [^ ]*@' <<<"$status"; then
     fail "This server is signed in to an account. To add it to another account, run \"sudo openbot logout\" and then this command again."
   fi
@@ -137,8 +145,8 @@ bash "$setup" "$service_user" "$work/squashfs-root" "$auth_api_url" ${display_si
 if [ -n "$claim" ]; then
   refuse_signed_in
   echo
-  printf '%s\n' "$claim" | "$OPENBOT" login --claim ${server_name:+--name "$server_name"}
-  status=$("$OPENBOT" status)
+  printf '%s\n' "$claim" | "${openbot_as[@]}" "$OPENBOT" login --claim ${server_name:+--name "$server_name"}
+  status=$("${openbot_as[@]}" "$OPENBOT" status)
   grep -q '^Server: \(.* (\)\{0,1\}online)\{0,1\}$' <<<"$status" ||
     fail "The server is not online. Run \"openbot status\" and \"openbot logs\" to see why."
   echo
