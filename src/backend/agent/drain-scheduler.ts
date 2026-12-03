@@ -332,6 +332,7 @@ export class DrainScheduler {
     if (lane.taskId === null || lane.taskId === MESSAGING_LANE || laneChannelId(lane.taskId) !== null)
       return this.#heldTurnSnapshot(lane)?.activeTurnId ?? null;
     const threadId = this.#tasks.threadId(lane.taskId);
+    if (threadId === null) return null;
     return (
       this.#conversation
         .workingTaskSnapshots(lane.agentId)

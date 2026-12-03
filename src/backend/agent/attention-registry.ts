@@ -861,6 +861,7 @@ export class AttentionRegistry {
           pending.agentId === agentId &&
           pending.turnId === turnId &&
           pending.detached === undefined &&
+          pending.autoAnswer === undefined &&
           pending.subagent !== true,
       ) ||
       [...this.#approvals.values()].some(
