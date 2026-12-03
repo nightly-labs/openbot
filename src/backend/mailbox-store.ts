@@ -78,6 +78,13 @@ export interface MessagingOrigin {
   replyTo?: { authorName: string; text: string; sentAt: string };
 }
 
+export interface TeammateRequestSender {
+  agentId: string;
+  requesterIds: readonly string[];
+  messagingReturn?: MessagingOrigin;
+  senderTaskId?: string;
+}
+
 interface StoredMessage {
   channelId?: string | undefined;
   messaging?: MessagingOrigin;
