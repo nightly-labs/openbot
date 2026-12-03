@@ -12,6 +12,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build/computer-use-display-wake-e2e");
 const UNLOCK_AFTER_MS = 300;
 const WAKE_LIMIT_MS = 2_000;
+const SECOND_AGENT_DELAY_MS = 50;
 
 interface FakeDaemon {
   server: Server;
@@ -90,6 +91,7 @@ interface CaseResult {
   forwarded: string[];
   answered: string[];
   laterCallForwardMs: number | null;
+  secondAgentWaitedForWake: boolean | null;
 }
 
 async function runCase(
@@ -97,6 +99,7 @@ async function runCase(
   name: string,
   lock: "none" | "until-wake" | "password",
   laterCall: boolean,
+  secondAgent = false,
 ): Promise<CaseResult> {
   let locked = lock !== "none";
   let wakes = 0;
@@ -122,6 +125,7 @@ async function runCase(
   const tapPath = join(work, `${name}-tap.sock`);
   await Effect.runPromise(tap.listen({ upstream: join(work, `${name}-driver.sock`), tap: tapPath }));
   const client = new LineClient(tapPath);
+  const otherClient = secondAgent ? new LineClient(tapPath) : null;
   try {
     const requests = [
       { method: "call", name: "get_window_state", args: { pid: 42, window_id: 7 } },
@@ -130,7 +134,16 @@ async function runCase(
     ];
     const sentAt = Date.now();
     client.send(requests);
+    const otherCall = { method: "call", name: "get_window_state", args: { pid: 43, window_id: 8 } };
+    if (otherClient) setTimeout(() => otherClient.send([otherCall]), SECOND_AGENT_DELAY_MS);
     await client.waitForAnswers(requests.length);
+    let secondAgentWaitedForWake: boolean | null = null;
+    if (otherClient) {
+      await otherClient.waitForAnswers(1);
+      const firstAt = daemon.received[0]?.at ?? 0;
+      const otherAt = daemon.received.find((entry) => JSON.parse(entry.line).args?.pid === 43)?.at ?? 0;
+      secondAgentWaitedForWake = otherAt >= firstAt;
+    }
     let laterCallForwardMs: number | null = null;
     if (laterCall) {
       const laterAt = Date.now();
@@ -147,9 +160,11 @@ async function runCase(
       forwarded: daemon.received.map((entry) => JSON.parse(entry.line).name ?? JSON.parse(entry.line).method),
       answered: client.answers.map((entry) => JSON.parse(entry.line).result.echo ?? "list"),
       laterCallForwardMs,
+      secondAgentWaitedForWake,
     };
   } finally {
     client.close();
+    otherClient?.close();
     displayAwake.release();
     await Effect.runPromise(tap.close());
     daemon.server.close();
@@ -168,7 +183,7 @@ async function main(): Promise<void> {
     assert.ok(unlocked.firstForwardMs < 100, `An unlocked call is not held: ${unlocked.firstForwardMs} ms`);
     assert.deepEqual(unlocked.forwarded, order);
 
-    const wakes = await runCase(work, "wakes", "until-wake", true);
+    const wakes = await runCase(work, "wakes", "until-wake", true, true);
     report.cases.push(wakes);
     assert.equal(wakes.wakes, 1, "The first locked call wakes the display once.");
     assert.equal(wakes.holds, 1, "One display hold for all calls.");
@@ -179,6 +194,7 @@ async function main(): Promise<void> {
     assert.deepEqual(wakes.forwarded.slice(0, 3), order, "Held lines keep their order.");
     assert.deepEqual(wakes.answered.slice(0, 3), ["get_window_state", "list", "click"], "Answers match their calls.");
     assert.ok((wakes.laterCallForwardMs ?? 0) < 100, "A later call during the hold is not held.");
+    assert.equal(wakes.secondAgentWaitedForWake, true, "A second agent's call during the wake also waits for it.");
 
     const password = await runCase(work, "password", "password", true);
     report.cases.push(password);
