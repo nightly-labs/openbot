@@ -266,7 +266,7 @@ interface TransferWebhookRoutine {
   runIn?: string;
 }
 
-export interface InstanceTransferSkills extends AgentImportSkills {
+interface InstanceTransferSkills extends AgentImportSkills {
   restoreInstalled(input: {
     agentId: string;
     slug: string;
