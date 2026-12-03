@@ -26,6 +26,7 @@ import {
   type AgentStatus,
   type AgentTemplatePreview,
   type AgentTemplatePublication,
+  type AgentVoices,
   type AnswerWhatsAppRequestInput,
   assertStorageUsageScope,
   type BackgroundProcess,
@@ -176,6 +177,7 @@ import {
   isAgentNotificationLevelsSnapshot,
   isAgentSessionSettings,
   isAgentStatus,
+  isAgentVoices,
   isChatColors,
   isDiscordAccess,
   isDiscordRoleList,
@@ -325,6 +327,7 @@ import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protoc
 import { AGENT_PUBLISH_IMAGE_BYTES, AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
+import { AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   BACKGROUND_PROCESSES_ROUTES,
   decodeBackgroundProcessesResponse,
@@ -2022,6 +2025,24 @@ export function setAgentColor(
 ): Effect.Effect<AgentColors, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", AGENT_COLORS_ROUTES.set, decodeAgentColors, { agentId: input.agentId, color: input.color }),
+  );
+}
+
+function decodeAgentVoices(value: unknown): AgentVoices {
+  if (!isAgentVoices(value)) throw new Error("Invalid agent voices response.");
+  return value;
+}
+export function readAgentVoices(request: TeamApiRequest): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() => request("POST", AGENT_VOICES_ROUTES.read, decodeAgentVoices, {}));
+}
+export function setAgentVoices(
+  request: TeamApiRequest,
+  input: AgentVoices,
+): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", AGENT_VOICES_ROUTES.set, decodeAgentVoices, {
+      agents: input.agents.map((entry) => ({ agentId: entry.agentId, live: entry.live, spoken: entry.spoken })),
+    }),
   );
 }
 

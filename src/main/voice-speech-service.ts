@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   cloudSpeechModel,
+  elevenLabsVoiceFor,
   SPEECH_MODEL_ID,
   SPEECH_VOICES,
   type SpeechAudio,
@@ -11,6 +12,7 @@ import {
   type SpeechModelStatus,
   type SpeechSettings,
   VOICE_KEY_PROVIDER_NAMES,
+  xaiVoiceFor,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -160,8 +162,8 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         key,
         text: input.text,
         language: input.language,
-        elevenLabsVoice: settings.elevenLabsVoice,
-        xaiVoice: settings.xaiVoice,
+        elevenLabsVoice: input.voice ? elevenLabsVoiceFor(input.voice) : settings.elevenLabsVoice,
+        xaiVoice: input.voice ? xaiVoiceFor(input.voice) : settings.xaiVoice,
       }).pipe(
         Effect.tapError(() =>
           Effect.sync(() =>
@@ -175,7 +177,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const { language } = input;
     if (language === null)
       return yield* new VoiceOperationError({ cause: new Error(sourceText("error.voice.speech.failed")) });
-    const speakerId = SPEECH_VOICES.indexOf(settings.voice);
+    const speakerId = SPEECH_VOICES.indexOf(input.voice ?? settings.voice);
     const startedAt = Date.now();
     const speech = Effect.gen({ self: this }, function* () {
       const status = yield* this.getModelStatus();

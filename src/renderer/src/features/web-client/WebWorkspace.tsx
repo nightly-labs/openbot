@@ -8,6 +8,7 @@ import {
   type AgentModelChoice,
   type AgentProviderId,
   type AgentStatus,
+  type AgentVoices,
   type AgentWaitsSnapshot,
   type AppInfo,
   type AvatarColor,
@@ -2091,6 +2092,27 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     getAuditLog: async (serverId) =>
       runTeamEffect(getHostAuditLog(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
   };
+  async function listWebVoicedAgents() {
+    const [agents, voices] = await Promise.all([
+      workspace.runtime.listAgents(),
+      workspace.runtime.listAgentVoices?.() ?? { agents: [] },
+    ]);
+    const byAgent = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
+    return agents.map((agent) => {
+      const { liveVoice: _liveVoice, spokenVoice: _spokenVoice, ...rest } = agent;
+      const voice = byAgent.get(agent.id);
+      return {
+        ...rest,
+        ...(voice?.live ? { liveVoice: voice.live } : {}),
+        ...(voice?.spoken ? { spokenVoice: voice.spoken } : {}),
+      };
+    });
+  }
+  async function setWebAgentVoices(input: AgentVoices) {
+    const write = workspace.runtime.setAgentVoices;
+    if (!write) throw new Error(t("error.team.agentVoicesUnsupported"));
+    return write(input);
+  }
   const hostAgentDefaultsCalls: HostAgentDefaultsCalls = {
     getAgentDefaultsOverview: (serverId) =>
       hostRequest(serverId)("POST", AGENT_DEFAULTS_ROUTES.settings, decodeAgentDefaultsOverview, {}),
@@ -4005,10 +4027,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.runtime.listAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
-                          listAgents: () => workspace.runtime.listAgents(),
+                          listAgents: listWebVoicedAgents,
+                          setAgentVoices: setWebAgentVoices,
                           onAgentsChanged: (listener) =>
                             workspace.onHostEvent((event) => {
-                              if (event.type === "agents-changed") listener(workspace.state.host?.hostId ?? "");
+                              if (event.type === "agents-changed" || event.type === "agent-voices-changed")
+                                listener(workspace.state.host?.hostId ?? "");
                             }),
                         }}
                         browserProfiles={browserProfileSettings()}

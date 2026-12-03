@@ -10,6 +10,8 @@ import type {
   AgentEvent,
   AgentImportPreview,
   AgentRuntimeSnapshot,
+  AgentVoiceEntry,
+  AgentVoices,
   AttachmentDownloadProgress,
   AttachmentImportProgress,
   AvatarImageInput,
@@ -84,6 +86,7 @@ import {
   AGENT_NOTIFICATION_LEVELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { AGENT_USAGE_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_CAPABILITY, AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-egress-v1";
@@ -148,6 +151,7 @@ import {
   decodeDraftAttachment,
   decodeDuplicateAgentResultFromHost,
   decodeRemoteAgentColors,
+  decodeRemoteAgentVoices,
   decodeRemoteChatColors,
 } from "./remote-agent-decoding";
 import {
@@ -865,6 +869,36 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       body: { agentId: input.agentId, color: input.color },
     });
     this.#refresh.rememberAgentColors(serverId, colors);
+  }).bind(this);
+
+  agentVoice(serverId: string, agentId: string): AgentVoiceEntry | undefined {
+    return this.#refresh.agentVoice(serverId, agentId);
+  }
+
+  readonly readAgentVoices = Effect.fn("RemoteManager.readAgentVoices")(function* (
+    this: RemoteServerManager,
+    serverId: string,
+  ) {
+    if (!this.supportsCapability(serverId, AGENT_VOICES_CAPABILITY)) return;
+    const voices = yield* this.request(serverId, AGENT_VOICES_ROUTES.read, decodeRemoteAgentVoices, {
+      method: "POST",
+      body: {},
+    });
+    this.#refresh.rememberAgentVoices(serverId, voices);
+  }).bind(this);
+
+  readonly setAgentVoices = Effect.fn("RemoteManager.setAgentVoices")(function* (
+    this: RemoteServerManager,
+    serverId: string,
+    input: AgentVoices,
+  ) {
+    if (!this.supportsCapability(serverId, AGENT_VOICES_CAPABILITY))
+      return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.team.agentVoicesUnsupported")) });
+    const voices = yield* this.request(serverId, AGENT_VOICES_ROUTES.set, decodeRemoteAgentVoices, {
+      method: "POST",
+      body: { agents: input.agents },
+    });
+    this.#refresh.rememberAgentVoices(serverId, voices);
   }).bind(this);
 
   readonly readChatColors = Effect.fn("RemoteManager.readChatColors")(function* (

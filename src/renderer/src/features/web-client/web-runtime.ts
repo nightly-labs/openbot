@@ -12,6 +12,8 @@ import type {
   AgentNotificationLevelsSnapshot,
   AgentRuntimePrompt,
   AgentStatus,
+  AgentVoiceEntry,
+  AgentVoices,
   AgentWaitsSnapshot,
   AttachmentSummary,
   AvatarImageInput,
@@ -35,6 +37,7 @@ import type {
   ChatColors,
   ClientAgentModelOption,
   ClientAgentSummary,
+  CodexLiveVoice,
   ConversationFileSearchPage,
   ConversationPage,
   ConversationReadState,
@@ -69,6 +72,7 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
+  SpeechVoice,
   SteerQueuedMessageInput,
   TeamInviteSummary,
   TeamMemberSummary,
@@ -141,6 +145,7 @@ import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   AGENT_WAITS_CAPABILITY,
   AGENT_WAITS_ROUTES,
@@ -297,6 +302,7 @@ import {
   listAgentNotificationLevels,
   listHiddenAgents,
   readAgentColors,
+  readAgentVoices,
   readChatColors,
   readSidebarPins,
   seedSidebarPins,
@@ -305,6 +311,7 @@ import {
   setAgentHidden,
   setAgentNotificationLevel,
   setAgentProviderAccount,
+  setAgentVoices,
   setOwnServerNotificationLevel,
   setSidebarPins,
 } from "@openbot/team-client/team-admin-requests";
@@ -481,6 +488,8 @@ export interface WebWorkspaceRuntime {
   listHiddenAgents?: () => Promise<HiddenAgentsSnapshot>;
   setAgentHidden?: (input: SetAgentHiddenInput) => Promise<HiddenAgentsSnapshot>;
   listAgentColors?: () => Promise<AgentColors>;
+  listAgentVoices?: () => Promise<AgentVoices>;
+  setAgentVoices?: (input: AgentVoices) => Promise<AgentVoices>;
   listChatColors?: () => Promise<ChatColors>;
   sidebarPins?: {
     read: () => Promise<SidebarPinsSnapshot>;
@@ -997,6 +1006,30 @@ export function createWebWorkspaceRuntime(
       () => ({ ...agent, providerAccountId: accountId }),
       () => agent,
     );
+  }
+  async function writeAgentVoices(input: AgentVoices): Promise<AgentVoices> {
+    if (!capabilities.includes(AGENT_VOICES_CAPABILITY))
+      throw new Error(currentText().t("error.team.agentVoicesUnsupported"));
+    return runTeamEffect(setAgentVoices(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+  }
+  async function writeAgentVoice(
+    agentId: string,
+    live: CodexLiveVoice | null | undefined,
+    spoken: SpeechVoice | null | undefined,
+  ): Promise<void> {
+    if (!capabilities.includes(AGENT_VOICES_CAPABILITY))
+      throw new Error(currentText().t("error.team.agentVoicesUnsupported"));
+    const current = await runTeamEffect(readAgentVoices(teamApi).pipe(Effect.mapError((error) => error.cause)));
+    const saved: AgentVoiceEntry | undefined = current.agents.find((entry) => entry.agentId === agentId);
+    await writeAgentVoices({
+      agents: [
+        {
+          agentId,
+          live: live === undefined ? (saved?.live ?? null) : live,
+          spoken: spoken === undefined ? (saved?.spoken ?? null) : spoken,
+        },
+      ],
+    });
   }
   async function listChatColors(): Promise<ChatColors> {
     if (!capabilities.includes(CHAT_COLORS_CAPABILITY)) return { agents: [], members: [] };
@@ -1881,6 +1914,11 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(AGENT_COLORS_CAPABILITY)) return { agents: [] };
       return runTeamEffect(readAgentColors(teamApi).pipe(Effect.mapError((error) => error.cause)));
     },
+    async listAgentVoices() {
+      if (!capabilities.includes(AGENT_VOICES_CAPABILITY)) return { agents: [] };
+      return runTeamEffect(readAgentVoices(teamApi).pipe(Effect.mapError((error) => error.cause)));
+    },
+    setAgentVoices: writeAgentVoices,
     listChatColors,
     sidebarPins: {
       read: async () =>
@@ -2060,6 +2098,8 @@ export function createWebWorkspaceRuntime(
         leaveUsageLimit: _leaveUsageLimit,
         avatarColor,
         chatColor,
+        liveVoice,
+        spokenVoice,
         ...fields
       } = input;
       if (providerAccountId !== undefined && !capabilities.includes(PROVIDER_ACCOUNTS_CAPABILITY))
@@ -2086,7 +2126,10 @@ export function createWebWorkspaceRuntime(
             Effect.mapError((error) => error.cause),
           ),
         );
-      const colourRouted = (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
+      const voiceRouted = liveVoice !== undefined || spokenVoice !== undefined;
+      if (voiceRouted) await writeAgentVoice(input.agentId, liveVoice, spokenVoice);
+      const colourRouted =
+        voiceRouted || (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
       if (!colourRouted || Object.entries(profile).some(([key, value]) => key !== "agentId" && value !== undefined))
         await request("PATCH", TEAM_API_ROUTES.agent.one(input.agentId), { ...profile });
       if (providerAccountId === undefined) return;
