@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
-trap 'sync; systemctl poweroff --no-block' EXIT
+report_job() {
+  if compgen -G "/home/runner/actions-runner/_diag/Worker_*.log" > /dev/null; then
+    echo OPENBOT_CI_JOB_RAN
+  else
+    echo OPENBOT_CI_NO_JOB
+  fi
+}
+trap 'report_job > /dev/ttyS1 2>&1 || true; sync; systemctl poweroff --no-block' EXIT
 
 CFG=$(tr -d '\0' < /dev/vdb)
 IP=$(sed -n 's/^IP=//p' <<< "$CFG")
