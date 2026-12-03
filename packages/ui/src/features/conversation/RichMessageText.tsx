@@ -580,6 +580,7 @@ function taggedMessageParts(body: string, agents: ComposerAgent[]) {
   let cursor = 0;
   for (const match of body.matchAll(matcher.expression)) {
     const index = match.index ?? 0;
+    if (index > 0 && /[\p{L}\p{N}_@]/u.test(body.charAt(index - 1))) continue;
     if (index > cursor) parts.push({ text: body.slice(cursor, index), agent: undefined });
     const name = match[1] ?? "";
     const agent = matcher.agentsByName.get(name.toLocaleLowerCase());
