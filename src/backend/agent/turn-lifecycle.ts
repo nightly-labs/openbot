@@ -1510,7 +1510,7 @@ export class TurnLifecycle {
     failover: HeldProviderError,
     windowReset: number | null,
   ) {
-    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model);
+    if (windowReset !== null) return yield* this.#usageLimits.reached(agentId, windowReset, model, true);
     const { resetDelayMs, spent, refused, notOffered, unlicensed, usageLimit } = this.#failureFlags(failover);
     this.#usageLimits.failed(
       agentId,
