@@ -127,7 +127,7 @@ function sharedPathCandidates(body: string, sharedFolders: boolean): TextRange[]
     const value = trimPathPunctuation(rawValue);
     if (!value || URL_PREFIX_PATTERN.test(value) || !isSharedFilePath(value)) return;
     const end = quoted || endsInFileName(value) ? start + value.length : wholeFileNameEnd(body, start, rawValue);
-    if (!quoted && !sharedFolders && !endsInFileName(body.slice(start, end))) return;
+    if (!quoted && !sharedFolders && /[/\\]$/u.test(body.slice(start, end))) return;
     const key = `${start}:${end}`;
     if (seen.has(key)) return;
     seen.add(key);
