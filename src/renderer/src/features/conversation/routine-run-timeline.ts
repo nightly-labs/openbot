@@ -1,4 +1,4 @@
-import { ROUTINE_QUIET_ANSWER_ITEM_TYPE, routineQuietRunId, routineQuietStepsItemId } from "@openbot/contracts/ipc";
+import { ROUTINE_QUIET_ANSWER_ITEM_TYPE, routineQuietStepsItemId } from "@openbot/contracts/ipc";
 import type {
   AgentMessage,
   ChatActionMarkerModel,
@@ -156,15 +156,6 @@ export function routineRunTurnMessages(
 
 function fromTeammate(message: AgentMessage): boolean {
   return message.senderAgentId !== undefined && message.exchange?.direction !== "outgoing";
-}
-
-export function quietRoutineRuns(messages: readonly AgentMessage[]): ReadonlySet<string> {
-  const runs = new Set<string>();
-  for (const message of messages) {
-    const runId = routineQuietRunId(message);
-    if (runId) runs.add(runId);
-  }
-  return runs;
 }
 
 export function placeRoutineRunTurns(

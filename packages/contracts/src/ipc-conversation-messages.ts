@@ -384,6 +384,15 @@ export function routineQuietRunId(message: { id: string; itemType?: string }): s
   return message.id.slice(0, -ROUTINE_QUIET_RUN_ITEM_SUFFIX.length) || null;
 }
 
+export function routineQuietRuns(messages: readonly { id: string; itemType?: string }[]): ReadonlySet<string> {
+  const runs = new Set<string>();
+  for (const message of messages) {
+    const runId = routineQuietRunId(message);
+    if (runId) runs.add(runId);
+  }
+  return runs;
+}
+
 export const AGENT_WELCOME_ITEM_TYPE = "agent_welcome";
 
 export const CHANNEL_RESUME_ITEM_TYPE = "channel_resume";
