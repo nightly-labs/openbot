@@ -530,7 +530,7 @@ export function createMainWindowController({
     const window = createSecondaryWindow({
       width: 1180,
       height: 780,
-      minWidth: 720,
+      minWidth: 900,
       minHeight: 480,
       onClosed: () => {
         if (emailWindows.get(key) === window) emailWindows.delete(key);

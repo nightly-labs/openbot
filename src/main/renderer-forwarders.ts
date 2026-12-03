@@ -137,7 +137,8 @@ export function createRendererForwarders({
   function windowShowsConversation(window: BrowserWindow, serverId: string, agentId: string | null): boolean {
     if (agentId === null) return true;
     const chat = chatWindowTarget(window);
-    return chat === null || (chat.serverId === serverId && chat.agentId === agentId);
+    if (chat === null) return window === getMainWindow();
+    return chat.serverId === serverId && chat.agentId === agentId;
   }
 
   function forwardAgentEvent(serverId: string, event: AgentEvent, bufferedLive = false): void {

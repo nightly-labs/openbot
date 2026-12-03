@@ -50,6 +50,7 @@ const context = createSimpleContext({
     let trigger: HTMLElement | null = null;
 
     function open(view: HostPaneView, serverId: string, source: HTMLElement | null, agentId?: string) {
+      if (emailWindow) return;
       trigger = source;
       setState((draft) => {
         draft.serverId = serverId;
@@ -101,6 +102,7 @@ const context = createSimpleContext({
     });
 
     function clear() {
+      if (emailWindow) return;
       setWorkflowRequest(undefined);
       setCrmConnectorsRequest(undefined);
       setState((draft) => {

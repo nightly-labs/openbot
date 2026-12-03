@@ -36,7 +36,7 @@ export function EmailPage(props: { serverId: string }) {
   const server = () => servers().find((entry) => entry.id === props.serverId);
   const members = () => (activeServerId() === props.serverId ? teamPresence().members : []);
   const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
-  const opensWindow = platform.appInfo() !== null && !platform.secondaryWindow;
+  const opensWindow = () => platform.appInfo() !== null && !platform.secondaryWindow;
   return (
     <Show when={allowed() ? props.serverId : null} keyed>
       {(serverId) => (
@@ -52,7 +52,7 @@ export function EmailPage(props: { serverId: string }) {
           models={modelOptions}
           sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
           people={members}
-          onOpenWindow={opensWindow ? () => void appPort().openEmailWindow({ serverId }) : undefined}
+          onOpenWindow={opensWindow() ? () => void appPort().openEmailWindow({ serverId }) : undefined}
         />
       )}
     </Show>

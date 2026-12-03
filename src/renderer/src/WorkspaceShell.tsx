@@ -120,11 +120,18 @@ export function WorkspaceShell(props: {
     );
   }
   if (emailWindow) {
-    document.title = t("email.page.title");
     createEffect(
-      () => windowPage.page() === "email" && usage.state.serverId === emailWindow.serverId,
-      (open) => {
-        if (!open) window.close();
+      () => t("email.page.title"),
+      (title) => {
+        document.title = title;
+      },
+    );
+    createEffect(
+      () =>
+        usage.emailEnabled() === false ||
+        (serversLoaded() && !serverHasEmail(servers().find((server) => server.id === emailWindow.serverId))),
+      (closed) => {
+        if (closed) window.close();
       },
     );
   }
