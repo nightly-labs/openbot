@@ -24,6 +24,8 @@ import {
   type AppServerNotification,
   type AppServerRequest,
   decodeRecordResponse,
+  getRecord,
+  getString,
   isRecord,
   type RequestId,
   type ResponseDecoder,
@@ -129,6 +131,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly turnContext = true;
   readonly imageInput = (): boolean => true;
   readonly modelAddressVariable?: string;
+  readonly cliVersion?: string;
   readonly #turnContext: TurnContext;
   readonly #executable: string;
   readonly #requestTimeoutMs: number;
@@ -170,9 +173,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     configOverrides: readonly string[] = [],
     modelAddressVariable?: string,
     launchProcess?: ProcessLaunch,
+    cliVersion?: string,
   ) {
     super();
     this.#launchProcess = launchProcess;
+    if (cliVersion) this.cliVersion = cliVersion;
     this.#turnContext = turnContext;
     this.#executable = executable;
     this.#requestTimeoutMs = requestTimeoutMs;
@@ -344,6 +349,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (!this.running) return;
     yield* this.request("thread/name/set", { threadId, name }, decodeRecordResponse);
+  });
+
+  readonly threadProjectId = Effect.fn("CodexAppServer.threadProjectId")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (!this.running) return null;
+    const read = yield* this.request("thread/read", { threadId, includeTurns: false }, decodeRecordResponse);
+    return getString(getRecord(read, "thread"), "projectId") || null;
   });
 
   readonly readHistory = Effect.fn("CodexAppServer.readHistory")(function* (

@@ -391,6 +391,7 @@ export interface McpServerOwnerHooks {
 
 export interface AgentServerClaims {
   signedIn(): boolean;
+  signInFromTerminal: boolean;
   create(): Effect.Effect<ServerClaim, ToolOperationFailed>;
 }
 
@@ -1772,13 +1773,15 @@ export class OpenBotToolRouter {
       return openBotToolFailure(
         "This OpenBot cannot make install commands. Tell the user to open Add a server, Other options, in OpenBot on their computer.",
       );
+    if (!claims.signedIn())
+      return openBotToolFailure(
+        claims.signInFromTerminal
+          ? "This server is signed out of its OpenBot account, so OpenBot made no install command. Nobody can open this server in the app until it is signed in again. Tell the user this in plain words, with no error text. Then give them one way to sign it in again: the setup page of the server when it has one, or `sudo openbot login` on the server over SSH (`docker exec -it openbot openbot login` in Docker). Do not run an install command or `openbot logout` on this server."
+          : "OpenBot is signed out, so it made no install command. Tell the user this in plain words, with no error text: sign in to OpenBot again on the sign-in screen, then ask again.",
+      );
     if (!this.#requestedByPerson(senderAgentId, params.turnId, params.threadId))
       return openBotToolFailure(
         "Only a person's message, in your OpenBot chat or a thread they opened, can ask for an install command.",
-      );
-    if (!claims.signedIn())
-      return openBotToolFailure(
-        "The user is not signed in to OpenBot, so OpenBot cannot make a command. Ask them to sign in, then try again.",
       );
     const threadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
     const decision = yield* this.#attention.awaitToolApproval(
@@ -1832,7 +1835,7 @@ export class OpenBotToolRouter {
     return openBotToolResult({
       command: installServerCommand(claim.claim, name),
       expiresAt: new Date(claim.expiresAt).toISOString(),
-      next: 'Run the command on the server over SSH, as one command, and wait for it to end. Send it to the shell of the server on standard input (for example `ssh <user@host> bash -s` with the command as input), not as an argument of ssh: other users of the server can see arguments. Do not show the command to the user or save it: it works once and signs a computer in to the user\'s account. When it ends with "OpenBot is connected to your account.", tell the user in one short sentence that the server is installed; the card in the chat shows when it connects. When it fails, show the user the last lines of the output without the command. A new command needs this tool again.',
+      next: 'Run the command on the server over SSH, as one command, and wait for it to end. Send it to the shell of the server on standard input (for example `ssh <user@host> bash -s` with the command as input), not as an argument of ssh: other users of the server can see arguments. Do not show the command to the user or save it: it works once and signs a computer in to the user\'s account. When it ends with "OpenBot is connected to your account.", tell the user in one short sentence that the server is installed; the card in the chat shows when it connects. When it fails, show the user the last lines of the output without the command. When it says that the server is signed in to an account, do not run `openbot logout`: ask the user. The computer that you run on is already connected, and `openbot logout` there stops this OpenBot. A new command needs this tool again.',
     });
   });
 
@@ -2340,7 +2343,10 @@ export class OpenBotToolRouter {
         outcome === "quiet"
           ? {
               status: "quiet",
-              note: client.provider === "antigravity" && channelRun === null ? QUIET_MARKER_NOTE : QUIET_NOTE,
+              note:
+                client.quietAnswerMarker?.(params.threadId) === true && channelRun === null
+                  ? QUIET_MARKER_NOTE
+                  : QUIET_NOTE,
             }
           : { status: "shown", note: "Someone waits for this answer. Report the result as usual." },
       );
