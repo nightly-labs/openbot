@@ -44,6 +44,7 @@ import {
   type ChatMessage,
   type PendingChatMessage,
   presentChatMessages,
+  progressBubbleIds,
 } from "@/features/chat/model/chat-messages";
 import { answerlessTurnSummaries, chatTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { useChatBackgroundColor } from "@/features/settings/model/chat-background";
@@ -472,13 +473,14 @@ export function ChatView({
   }, [conversationMessages, target.kind]);
   const turnLines = useTurnStepLinesOf(target.serverId, turnIds);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
+  const bubbleIds = useMemo(() => progressBubbleIds(projectedMessages), [projectedMessages]);
   const agentTurnSummaries = useMemo(() => {
     lastTurnSummaries.current =
       conversationMessages && target.kind === "agent"
-        ? chatTurnSummaries(conversationMessages, conversationTurnId, turnLines, lastTurnSummaries.current)
+        ? chatTurnSummaries(conversationMessages, conversationTurnId, turnLines, bubbleIds, lastTurnSummaries.current)
         : undefined;
     return lastTurnSummaries.current;
-  }, [conversationMessages, conversationTurnId, turnLines, target.kind]);
+  }, [conversationMessages, conversationTurnId, turnLines, bubbleIds, target.kind]);
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
   const agentAnswerlessSummaries = useMemo(() => answerlessTurnSummaries(agentTurnSummaries), [agentTurnSummaries]);
   const turnSummaries = showThinking
