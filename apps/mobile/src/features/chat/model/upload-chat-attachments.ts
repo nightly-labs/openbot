@@ -1,5 +1,5 @@
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
-import { stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
+import { isConnectionStop, stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
 import type { ChatMessage } from "./chat-messages";
 
 export class ChatUploadCancelledError extends Error {
@@ -45,7 +45,8 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     return await actions.send(ids);
   } catch (error) {
     const { kept } = actions;
-    const sendFailed = sending && !stoppedBeforeSend(error);
+    const connectionStopped = error instanceof Error && isConnectionStop(error);
+    const sendFailed = sending && !stoppedBeforeSend(error) && !(kept?.resend && connectionStopped);
     if (!kept || sendFailed || actions.cancelled?.()) {
       await Promise.allSettled(ids.map(actions.discard));
       kept?.forget();
