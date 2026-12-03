@@ -86,6 +86,7 @@ export interface EmailModel {
   setQuery(query: string): void;
   loadMore(): void;
   select(key: string | null): void;
+  preview(key: string | null): void;
   prefetch(key: string): void;
   setFlags(key: string, change: EmailFlagsChange): void;
   setTag(key: string, tagId: string, on: boolean): void;
