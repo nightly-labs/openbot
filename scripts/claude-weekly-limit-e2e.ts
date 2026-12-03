@@ -78,7 +78,7 @@ const cases: Case[] = [
     expected: { usedPercent: 35, resetsAt: weekReset },
   },
   {
-    name: "a Sonnet model reads only the all-models window",
+    name: "a Sonnet model ignores the Opus window",
     model: "claude-sonnet-5-5",
     rateLimits: {
       five_hour: { utilization: 20, resets_at: fiveHourReset },
@@ -87,6 +87,16 @@ const cases: Case[] = [
       seven_day_sonnet: { utilization: 10, resets_at: opusReset },
     },
     expected: { usedPercent: 45, resetsAt: weekReset },
+  },
+  {
+    name: "a full Sonnet-only window that Claude Code shows still blocks a Sonnet model",
+    model: "claude-sonnet-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 40, resets_at: weekReset },
+      seven_day_sonnet: { utilization: 100, resets_at: opusReset },
+    },
+    expected: { usedPercent: 100, resetsAt: opusReset },
   },
 ];
 
@@ -141,5 +151,5 @@ writeFileSync(join(OUT, "report.json"), `${JSON.stringify({ results }, null, 2)}
 for (const result of results) process.stdout.write(`${result.passed ? "PASS" : "FAIL"} ${result.name}\n`);
 assert.ok(
   results.every((result) => result.passed),
-  "A Claude weekly usage reading did not report the all-models weekly window.",
+  "A Claude weekly usage reading did not report the window that blocks.",
 );

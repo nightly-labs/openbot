@@ -148,6 +148,7 @@ import {
   type AccountReadResult,
   type AppServerNotification,
   type AppServerRequest,
+  bindingWindow,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
   CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
   getArray,
@@ -1232,7 +1233,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerSync(() => decoder(response));
       }
       case "account/rateLimits/read": {
-        const response = yield* this.#readUsageEffect(timeoutMs ?? this.#requestTimeoutMs);
+        const response = yield* this.#readUsageEffect(getString(params, "model"), timeoutMs ?? this.#requestTimeoutMs);
         return yield* providerSync(() => decoder(response));
       }
       case "model/list": {
@@ -1446,6 +1447,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
   readonly #readUsageEffect = Effect.fn("ClaudeAgentClient.readUsage")(function* (
     this: ClaudeAgentClient,
+    model: string | null,
     timeoutMs: number,
   ): Effect.fn.Return<AccountRateLimitsReadResult, ProviderClientOperationError, Scope.Scope> {
     const options = yield* this.#probeOptionsEffect();
@@ -1467,7 +1469,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       );
       if (isDynamicRecord(usage) && usage.rate_limits_available === true && !isDynamicRecord(usage.rate_limits))
         return yield* providerFailure(new Error("Claude could not read the plan usage."));
-      const rateLimits = yield* providerSync(() => claudeRateLimits(usage));
+      const rateLimits = yield* providerSync(() => claudeRateLimits(usage, model));
       const signedInEmail = yield* providerCall(() => claudeQuery.initializationResult?.()).pipe(
         Effect.map(claudeSignedInEmail),
         Effect.orElseSucceed(() => undefined),
@@ -3942,13 +3944,15 @@ function claudeSignedInEmail(initialization: unknown): string | undefined {
   return isString(email) && email.length > 0 ? email : undefined;
 }
 
-function claudeRateLimits(value: unknown): AccountRateLimitsReadResult {
+function claudeRateLimits(value: unknown, model: string | null): AccountRateLimitsReadResult {
   if (!isDynamicRecord(value) || value.rate_limits_available !== true || !isDynamicRecord(value.rate_limits)) {
     return { rateLimits: null, rateLimitsByLimitId: null };
   }
   const rateLimits = value.rate_limits;
   const primary = claudeUsageWindow(rateLimits.five_hour, 300);
-  const secondary = claudeUsageWindow(rateLimits.seven_day, CLAUDE_WEEK_MINS);
+  const secondary = claudeBlockingWindow(
+    claudeWeeklyKeys(model).map((key) => claudeUsageWindow(rateLimits[key], CLAUDE_WEEK_MINS)),
+  );
   if (!primary && !secondary) return { rateLimits: null, rateLimitsByLimitId: null };
   return {
     rateLimits: { limitId: "claude", primary, secondary },
@@ -3958,7 +3962,21 @@ function claudeRateLimits(value: unknown): AccountRateLimitsReadResult {
 
 const CLAUDE_WEEK_MINS = 10_080;
 
+function claudeWeeklyKeys(model: string | null): string[] {
+  const name = model?.toLowerCase() ?? "";
+  return name.includes("sonnet") ? ["seven_day_sonnet", "seven_day"] : ["seven_day"];
+}
+
 type ClaudeUsageWindow = AccountRateLimitWindowResult & { usedPercent: number; resetsAt: number | null };
+
+function claudeBlockingWindow(candidates: readonly (ClaudeUsageWindow | null | undefined)[]): ClaudeUsageWindow | null {
+  const now = Date.now() / 1_000;
+  const present = candidates.filter((window): window is ClaudeUsageWindow => Boolean(window));
+  const running = present.filter((window) => window.resetsAt !== null && window.resetsAt > now);
+  let chosen: ClaudeUsageWindow | null = null;
+  for (const window of running.length > 0 ? running : present) chosen = chosen ? bindingWindow(chosen, window) : window;
+  return chosen;
+}
 
 function claudePushedWindows(
   info: DynamicRecord,
