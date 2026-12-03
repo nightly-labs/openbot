@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type ClientSideConnection, type InitializeResponse, RequestError } from "@agentclientprotocol/sdk";
@@ -92,6 +93,7 @@ import type {
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
 import { MuseAgentClient } from "./muse-client";
+import { isPublicAddress } from "./network-address";
 import { openCodeAgentDefaultsEnv, openCodeUserConfigHasMediaSetup } from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
@@ -637,28 +639,12 @@ function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource
 
 const OPENCODE_LOCAL_SERVER_MODEL = /^(?:lmstudio|ollama)\//u;
 const LOCAL_HOST_SUFFIX = /\.(?:local|lan|internal|home\.arpa)$/u;
-const LOCAL_IPV6_HOST = /^(?:::1?|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)$/u;
 
 function isLocalModelServer(baseUrl: string): boolean {
-  const host =
-    URL.parse(baseUrl)
-      ?.hostname.toLowerCase()
-      .replace(/^\[|\]$/gu, "") ?? "";
+  const host = URL.parse(baseUrl)?.hostname.toLowerCase() ?? "";
   if (!host) return false;
-  if (host.includes(":")) return LOCAL_IPV6_HOST.test(host);
-  if (host === "localhost" || !host.includes(".") || LOCAL_HOST_SUFFIX.test(host)) return true;
-  const octets = host.split(".");
-  if (octets.length !== 4 || octets.some((octet) => !/^\d{1,3}$/u.test(octet))) return false;
-  const [first = 0, second = 0] = octets.map(Number);
-  return (
-    first === 0 ||
-    first === 127 ||
-    first === 10 ||
-    (first === 169 && second === 254) ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && second === 168) ||
-    (first === 100 && second >= 64 && second <= 127)
-  );
+  if (isIP(host.replace(/^\[|\]$/gu, ""))) return !isPublicAddress(host);
+  return host === "localhost" || !host.includes(".") || LOCAL_HOST_SUFFIX.test(host);
 }
 
 function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly string[] {
