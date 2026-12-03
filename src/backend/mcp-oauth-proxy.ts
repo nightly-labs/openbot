@@ -4,19 +4,22 @@ import { createServer, type Server as HttpServer, type IncomingMessage, type Ser
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
-import { Effect, Semaphore } from "effect";
+import { Effect, Result, Semaphore } from "effect";
 import { runCauseEffect } from "./effect-boundary";
 import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
 
 const logger = createOpenBotLogger("mcp-oauth-proxy");
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
-const POST_HEADER_TIMEOUT_MS = 5 * 60_000;
+const CALL_IDLE_MS = 5 * 60_000;
 const OTHER_HEADER_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 3;
 const SIGN_IN_NEEDED_CODE = -32001;
+const INTERNAL_ERROR_CODE = -32603;
 const MAX_INITIALIZE_BYTES = 64 * 1024;
 const MAX_AGENT_NAME_LENGTH = 80;
+
+class UpstreamTimeout extends Error {}
 
 const FORWARDED_REQUEST_HEADERS = [
   "accept",
@@ -53,6 +56,7 @@ export interface McpOAuthProxyOptions {
   scopeRefused: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
   signInEnded: (url: string) => boolean;
   client?: McpOAuthProxyClient;
+  callIdleMs?: number;
 }
 
 interface McpOAuthProxyClient {
@@ -236,7 +240,15 @@ export class McpOAuthProxy {
     if (!target) return refuseRequests(response, method, read, sourceText("error.backend.mcpOAuthSignInNeeded"));
     const client = this.#options.client;
     const body = read && client ? yield* mcpSync(() => withClientInfo(read, request, client, agentKey)) : read;
-    const { answer: upstream, token } = yield* this.#forward(target, request, method, body, controller);
+    const calls = method === "POST" ? jsonRpcRequests(body) : null;
+    const forwarded = yield* Effect.result(this.#forward(target, request, method, body, controller));
+    if (Result.isFailure(forwarded)) {
+      if (!calls || !(controller.signal.reason instanceof UpstreamTimeout) || response.destroyed)
+        return yield* Effect.fail(forwarded.failure);
+      logger.warn("The MCP server did not start its answer to a call in time.");
+      return answerRequests(response, calls, INTERNAL_ERROR_CODE, this.#noAnswerText());
+    }
+    const { answer: upstream, token } = forwarded.success;
     if (upstream instanceof Response && upstream.status === 403) {
       const scope = insufficientScopeChallenge(upstream.headers.get("www-authenticate") ?? "");
       if (scope !== undefined) {
@@ -280,8 +292,20 @@ export class McpOAuthProxy {
       return;
     }
     const stream = upstream.body;
-    yield* mcpCall(() => pipeBody(stream, response, controller.signal));
+    const idleMs = calls && calls.requests.length > 0 ? this.#callIdleMs() : null;
+    const piped = yield* mcpCall(() => pipeBody(stream, response, controller.signal, idleMs));
+    if (!piped.stalled || !calls) return;
+    logger.warn("The MCP server stopped sending its answer to a call.");
+    answerStalledCall(response, piped.written, calls, this.#noAnswerText());
   });
+
+  #callIdleMs(): number {
+    return this.#options.callIdleMs ?? CALL_IDLE_MS;
+  }
+
+  #noAnswerText(): string {
+    return sourceText("error.backend.mcpServerNoAnswer", { seconds: Math.round(this.#callIdleMs() / 1000) });
+  }
 
   readonly #forward = Effect.fn("McpOAuthProxy.forward")(function* (
     this: McpOAuthProxy,
@@ -291,12 +315,12 @@ export class McpOAuthProxy {
     body: Buffer | null,
     controller: AbortController,
   ): Effect.fn.Return<{ answer: Response | UpstreamRefusal; token: string }, McpOperationError> {
-    const first = yield* send(target, target.token, request, method, body, controller);
+    const first = yield* send(target, target.token, request, method, body, controller, this.#callIdleMs());
     if (first.status !== 401) return { answer: first, token: target.token };
     yield* discard(first);
     const renewed = yield* this.#options.refresh(target.url, target.token);
     if (!renewed) return { answer: { challengeError: challengeError(first), renewed: false }, token: target.token };
-    const second = yield* send(target, renewed, request, method, body, controller);
+    const second = yield* send(target, renewed, request, method, body, controller, this.#callIdleMs());
     if (second.status !== 401) return { answer: second, token: renewed };
     yield* discard(second);
     return { answer: { challengeError: challengeError(second), renewed: true }, token: renewed };
@@ -411,6 +435,7 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
   method: string,
   body: Buffer | null,
   controller: AbortController,
+  callIdleMs: number,
 ): Effect.fn.Return<Response, McpOperationError> {
   const headers = yield* mcpSync(() => upstreamHeaders(target, token, request));
   const origin = new URL(target.url).origin;
@@ -421,7 +446,7 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
       url,
       { method, headers, ...(body ? { body: new Uint8Array(body) } : {}), redirect: "manual" },
       controller,
-      method === "POST" ? POST_HEADER_TIMEOUT_MS : OTHER_HEADER_TIMEOUT_MS,
+      method === "POST" ? callIdleMs : OTHER_HEADER_TIMEOUT_MS,
     );
     if (answer.status < 300 || answer.status >= 400) return answer;
     yield* discard(answer);
@@ -459,7 +484,10 @@ function upstreamFetch(
   timeoutMs: number,
 ): Effect.Effect<Response, McpOperationError> {
   return mcpCall(async () => {
-    const timer = setTimeout(() => controller.abort(new Error("The MCP server did not answer in time.")), timeoutMs);
+    const timer = setTimeout(
+      () => controller.abort(new UpstreamTimeout("The MCP server did not answer in time.")),
+      timeoutMs,
+    );
     try {
       return await fetch(url, { ...init, signal: controller.signal });
     } catch (error) {
@@ -490,18 +518,70 @@ function discard(answer: Response): Effect.Effect<void> {
   return mcpCall(() => answer.body?.cancel()).pipe(Effect.catch(() => Effect.void));
 }
 
-async function pipeBody(body: ReadableStream<Uint8Array>, response: ServerResponse, signal: AbortSignal) {
+async function pipeBody(
+  body: ReadableStream<Uint8Array>,
+  response: ServerResponse,
+  signal: AbortSignal,
+  idleMs: number | null,
+): Promise<{ stalled: boolean; written: number }> {
   const reader = body.getReader();
+  const eventStream = isEventStream(response);
+  const decoder = new TextDecoder();
+  let stalled = false;
+  let written = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watch = () => {
+    if (idleMs === null) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      stalled = true;
+      reader.cancel().catch(() => undefined);
+    }, idleMs);
+  };
+  watch();
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done || stalled) break;
+      if (!eventStream || carriesEventData(decoder.decode(value, { stream: true }))) watch();
+      written += value.byteLength;
       if (!response.write(value)) await once(response, "drain", { signal });
     }
-    response.end();
   } finally {
+    clearTimeout(timer);
     reader.releaseLock();
   }
+  if (!stalled) response.end();
+  return { stalled, written };
+}
+
+function isEventStream(response: ServerResponse): boolean {
+  return String(response.getHeader("content-type") ?? "")
+    .toLowerCase()
+    .includes("text/event-stream");
+}
+
+function carriesEventData(text: string): boolean {
+  return text.split(/\r?\n/u).some((line) => line.length > 0 && !line.startsWith(":"));
+}
+
+function answerStalledCall(
+  response: ServerResponse,
+  written: number,
+  calls: { batch: boolean; requests: JsonRpcId[] },
+  message: string,
+): void {
+  const errors = jsonRpcErrors(calls.requests, INTERNAL_ERROR_CODE, message);
+  if (isEventStream(response)) {
+    for (const error of errors) response.write(`\nevent: message\ndata: ${JSON.stringify(error)}\n\n`);
+    response.end();
+    return;
+  }
+  if (written > 0) {
+    response.destroy();
+    return;
+  }
+  response.end(JSON.stringify(calls.batch ? errors : errors[0]));
 }
 
 interface UpstreamRefusal {
@@ -526,8 +606,20 @@ function refuseRequests(response: ServerResponse, method: string, body: Buffer |
     response.end();
     return;
   }
-  const { batch, requests } = jsonRpcRequests(body);
-  const errors = requests.map((id) => ({ jsonrpc: "2.0", id, error: { code: SIGN_IN_NEEDED_CODE, message } }));
+  answerRequests(response, jsonRpcRequests(body), SIGN_IN_NEEDED_CODE, message);
+}
+
+function jsonRpcErrors(requests: readonly JsonRpcId[], code: number, message: string) {
+  return requests.map((id) => ({ jsonrpc: "2.0", id, error: { code, message } }));
+}
+
+function answerRequests(
+  response: ServerResponse,
+  { batch, requests }: { batch: boolean; requests: JsonRpcId[] },
+  code: number,
+  message: string,
+): void {
+  const errors = jsonRpcErrors(requests, code, message);
   if (errors.length === 0) {
     response.writeHead(202);
     response.end();
@@ -588,7 +680,7 @@ function answerFailure(response: ServerResponse, error: McpOperationError): Effe
       JSON.stringify({
         jsonrpc: "2.0",
         id: null,
-        error: { code: -32603, message: sourceText("error.backend.mcpServerUnreachable") },
+        error: { code: INTERNAL_ERROR_CODE, message: sourceText("error.backend.mcpServerUnreachable") },
       }),
     );
   });
