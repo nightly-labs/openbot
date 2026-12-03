@@ -3519,10 +3519,7 @@ export class OpenBotToolRouter {
   }
 
   #workflowMemberAccess(agentId: string, turnId: string): WorkflowMemberAccess | null {
-    const memberIds = this.#mailbox.findDeliveriesByTurn(agentId, turnId).flatMap(({ delivery }) => {
-      const member = this.#mailbox.senderMember(delivery.messageId);
-      return member && this.#remoteMember(delivery.messageId) ? [member.id] : [];
-    });
+    const memberIds = this.#memberRequesters(agentId, turnId);
     if (memberIds.length === 0) return null;
     return {
       admin: memberIds.every((personId) => this.#personCanAdminister(personId)),
