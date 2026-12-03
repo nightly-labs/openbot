@@ -242,7 +242,7 @@ import {
   updateProfileToolSchema,
   widensAgentSettings,
 } from "./profile-tools";
-import { apiKeyFormSpec, browserUserControlResult, locationFormSpec } from "./prompts";
+import { apiKeyFormSpec, browserUserControlResult, locationFormSpec, ownerCardWaitingResult } from "./prompts";
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
@@ -1100,6 +1100,9 @@ export class OpenBotToolRouter {
                 correctable(failure.cause) ? correctableFailure(failure.cause) : Effect.fail(failure),
               ),
               Effect.catchDefect((defect) => (correctable(defect) ? correctableFailure(defect) : Effect.die(defect))),
+              Effect.map((result) =>
+                this.#attention.takeOwnerCardHandOver(toolRequest.id) ? ownerCardWaitingResult(tool) : result,
+              ),
               Effect.tap((result) =>
                 Effect.sync(() => {
                   if (!result.success) this.#rememberToolFailure(toolRequest.params.threadId, tool, result);
@@ -1533,7 +1536,12 @@ export class OpenBotToolRouter {
     };
     const answer = phoneReport
       ? yield* this.#attention.awaitPhoneFeedbackApproval(client, request, approval)
-      : { decision: yield* this.#attention.awaitToolApproval(client, request, approval, { ownerOnly: true }) };
+      : {
+          decision: yield* this.#attention.awaitToolApproval(client, request, approval, {
+            ownerOnly: true,
+            callAgain: true,
+          }),
+        };
     if (answer.decision === "cancel")
       return openBotToolResult({
         status: "cancelled",
@@ -1633,7 +1641,7 @@ export class OpenBotToolRouter {
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain: true },
     );
     if (decision === "cancel")
       return openBotToolResult({
@@ -1754,7 +1762,7 @@ export class OpenBotToolRouter {
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain: true },
     );
   }
 
@@ -1799,7 +1807,7 @@ export class OpenBotToolRouter {
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain: true },
     );
     if (decision === "cancel")
       return openBotToolResult({
