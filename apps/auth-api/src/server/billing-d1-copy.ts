@@ -152,6 +152,7 @@ class BillingD1Copy {
   readonly #now: number;
   readonly #backfillRows: number;
   readonly #owner = crypto.randomUUID();
+  #caughtUp = false;
 
   constructor(main: D1Database, billing: D1Database, now: number, backfillRows: number) {
     this.#main = main;
@@ -243,6 +244,7 @@ class BillingD1Copy {
     backfill: ReadonlyMap<string, BackfillRow>,
   ) {
     let drained = 0;
+    this.#caughtUp = false;
     for (let round = 0; round < DRAIN_ROUNDS; round += 1) {
       const changes = yield* d1Call("drain", () =>
         this.#main
@@ -252,7 +254,10 @@ class BillingD1Copy {
       );
       const rows = changes.results;
       const last = rows.at(-1);
-      if (!last) break;
+      if (!last) {
+        this.#caughtUp = true;
+        break;
+      }
       const keys = new Map<BillingD1Table, Set<string>>();
       for (const change of rows) {
         const entry = billingD1Table(change.table_name);
@@ -292,7 +297,10 @@ class BillingD1Copy {
         this.#main.prepare("DELETE FROM billing_d1_changes WHERE change_id <= ?1").bind(last.change_id).run(),
       );
       drained += rows.length;
-      if (rows.length < DRAIN_BATCH) break;
+      if (rows.length < DRAIN_BATCH) {
+        this.#caughtUp = true;
+        break;
+      }
     }
     return drained;
   }).bind(this);
@@ -479,7 +487,7 @@ class BillingD1Copy {
     const backfillDone =
       backfill.size === BILLING_D1_TABLES.length && [...backfill.values()].every((row) => row.phase === "done");
     let compared = 0;
-    if (mode === "compare" && backfillDone) {
+    if (mode !== "shadow" && backfillDone) {
       for (let round = 0; round < COMPARE_ROUNDS; round += 1) {
         if (round > 0) drained += yield* this.#drain(backfill);
         const step = yield* this.#compareStep();
@@ -488,6 +496,11 @@ class BillingD1Copy {
       }
     } else if (!backfillDone) {
       yield* d1Call("compare", () => this.#billing.prepare("DELETE FROM billing_d1_compare_pending").run());
+    }
+    if (backfillDone && this.#caughtUp) {
+      yield* d1Call("drain", () =>
+        this.#billing.prepare("UPDATE billing_d1_state SET synced_at = ?1 WHERE id = 1").bind(this.#now).run(),
+      );
     }
     return { drained, backfilled, compared };
   }).bind(this);
