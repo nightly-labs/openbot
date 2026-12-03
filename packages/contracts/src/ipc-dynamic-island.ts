@@ -81,6 +81,7 @@ export interface DynamicIslandQuestionItem {
   detail?: string;
   isSecret: boolean;
   options: Array<{ label: string; description: string }> | null;
+  multiSelect?: boolean;
 }
 
 export interface DynamicIslandPromptItem {
@@ -388,6 +389,7 @@ function isQuestionItem(value: unknown): value is DynamicIslandQuestionItem {
     isShortString(value.question, INPUT_LIMITS.promptQuestion) &&
     (value.detail === undefined || isShortString(value.detail, INPUT_LIMITS.promptQuestion)) &&
     isBoolean(value.isSecret) &&
+    (value.multiSelect === undefined || isBoolean(value.multiSelect)) &&
     (value.options === null ||
       (Array.isArray(value.options) &&
         value.options.length <= INPUT_LIMITS.promptOptions &&

@@ -1329,6 +1329,7 @@ function QuestionContent(props: {
       questions().every(
         (question) =>
           !question.isSecret &&
+          !question.multiSelect &&
           Boolean(question.options && question.options.length > 0 && question.options.length <= 3),
       ),
   );
