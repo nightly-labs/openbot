@@ -73,6 +73,7 @@ export const messages = {
   "connector.dangerZone": "אזור מסוכן",
   "connector.statusUnknown": "לא ידוע",
   "connector.readFailed": "OpenBot לא הצליח לקרוא את מצב החיבור הזה.",
+  "connector.messagingConnecting": "מתחבר אל {name}",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":

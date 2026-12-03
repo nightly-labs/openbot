@@ -99,7 +99,10 @@ export function attentionCount(
 }
 
 function pausedOrConnected(connections: readonly MessagingConnection[]): ConnectorStatus {
-  return connections.every((connection) => connectionKind(connection) === "paused") ? "paused" : "connected";
+  if (connections.every((connection) => connectionKind(connection) === "paused")) return "paused";
+  return connections.some((connection) => connection.state === "connecting" || connection.state === "reconnecting")
+    ? "connecting"
+    : "connected";
 }
 
 export function messagingStatus(

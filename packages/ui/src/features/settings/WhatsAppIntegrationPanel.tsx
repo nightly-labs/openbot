@@ -59,6 +59,7 @@ import {
   type ChannelText,
   channelRowKind,
   pausedChannelState,
+  startingChannelState,
 } from "./ChannelParts";
 import {
   type IntegrationPageSlots,
@@ -197,7 +198,8 @@ export function whatsappIntegrationState(
   if (attention > 0) return { status: "attention", label: "connector.whatsapp.statusAttention", attention };
   if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
   return (
-    pausedChannelState(connections) ?? { status: "connected", label: "connector.whatsapp.statusConnected", attention }
+    pausedChannelState(connections) ??
+    startingChannelState(connections) ?? { status: "connected", label: "connector.whatsapp.statusConnected", attention }
   );
 }
 

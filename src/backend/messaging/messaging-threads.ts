@@ -254,6 +254,11 @@ function historyResult(history: MessagingHistory, scope: "channel" | "conversati
 const FINISHED_TURN_LIMIT = 256;
 export const MESSAGING_NOT_RUNNING = "This connection does not run now.";
 
+export function messagingStartingText(platform: MessagingPlatform): string {
+  const name = PLATFORM_NAMES[platform];
+  return `This connection does not run yet: OpenBot is still connecting to ${name}, or cannot reach ${name} now, and tries again by itself. Tell the user that ${name} does not work yet, and try again later.`;
+}
+
 function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingStopReason): string {
   const name = PLATFORM_NAMES[platform];
   const apps = `Marketplace > Apps > ${name}`;

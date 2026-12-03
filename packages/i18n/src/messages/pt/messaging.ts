@@ -18,4 +18,8 @@ export const messages = {
     "O OpenBot não consegue receber eventos do Discord neste computador. Entre na sua conta, dê um nome a este computador nas configurações do servidor e mantenha o OpenBot aberto.",
   "messaging.discordHelp.not_linked":
     "Este servidor do Discord não está vinculado a este servidor do OpenBot. Selecione Reconectar para vinculá-lo.",
+  "messaging.help.connecting":
+    "O OpenBot está se conectando ao Slack. Até terminar, o OpenBot não responde mensagens no Slack.",
+  "messaging.discordHelp.connecting":
+    "O OpenBot está se conectando ao Discord. Até terminar, o OpenBot não responde mensagens no Discord.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -87,6 +87,7 @@ export const messages = {
   "marketplace.app.connectNamed": "Connetti {name}",
   "marketplace.app.reconnectNamed": "Riconnetti {name}",
   "marketplace.app.connected": "Connessa",
+  "marketplace.app.connecting": "Connessione",
   "marketplace.app.attention": "Richiede attenzione",
   "marketplace.app.partialTitle": "{name} non è completo",
   "marketplace.app.partialDescription": "Alcune delle sue app o skill non sono installate. Riconnetti le installa.",

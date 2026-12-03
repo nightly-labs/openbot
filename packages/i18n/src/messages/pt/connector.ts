@@ -69,6 +69,7 @@ export const messages = {
   "connector.dangerZone": "Zona de perigo",
   "connector.statusUnknown": "Desconhecido",
   "connector.readFailed": "O OpenBot não conseguiu ler o estado desta conexão.",
+  "connector.messagingConnecting": "Conectando ao {name}",
   "connector.slack.title": "Slack",
   "connector.slack.description":
     "As pessoas mencionam @OpenBot no Slack ou enviam uma mensagem direta para ele. O Orquestrador do Slack consulta o agente certo e responde.",

@@ -105,6 +105,7 @@ export const messages = {
   "marketplace.app.connectNamed": "Połącz: {name}",
   "marketplace.app.reconnectNamed": "Połącz ponownie: {name}",
   "marketplace.app.connected": "Połączono",
+  "marketplace.app.connecting": "Łączenie",
   "marketplace.app.attention": "Wymaga uwagi",
   "marketplace.app.partialTitle": "{name} nie jest kompletny",
   "marketplace.app.partialDescription":

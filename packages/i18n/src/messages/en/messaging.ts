@@ -16,4 +16,8 @@ export const messages = defineMessages("messaging", {
     "OpenBot cannot receive Discord events on this computer. Sign in, give this computer a name in Server settings, and keep OpenBot open.",
   "messaging.discordHelp.not_linked":
     "This Discord server is not linked to this OpenBot server. Select Reconnect to link it.",
+  "messaging.help.connecting":
+    "OpenBot is connecting to Slack. Until it is done, OpenBot does not answer messages in Slack.",
+  "messaging.discordHelp.connecting":
+    "OpenBot is connecting to Discord. Until it is done, OpenBot does not answer messages in Discord.",
 });

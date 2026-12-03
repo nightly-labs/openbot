@@ -99,6 +99,7 @@ export const messages = {
   "marketplace.app.connectNamed": "{name} uygulamasına bağlan",
   "marketplace.app.reconnectNamed": "{name} uygulamasına yeniden bağlan",
   "marketplace.app.connected": "Bağlandı",
+  "marketplace.app.connecting": "Bağlanıyor",
   "marketplace.app.attention": "Dikkat gerekiyor",
   "marketplace.app.partialTitle": "{name} tamamlanmadı",
   "marketplace.app.partialDescription": "Bazı uygulamaları veya becerileri yüklü değil. Yeniden bağlan bunları yükler.",
