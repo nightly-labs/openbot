@@ -134,7 +134,7 @@ export const messages = {
   "vault.request.saved": "Salvo no Vault",
   "vault.twoStep.title": "Código de duas etapas",
   "vault.twoStep.on": "Ativado",
-  "vault.twoStep.off": "Desativado. Os agentes pedem o código a você.",
+  "vault.twoStep.off": "Desativado. Agentes pedem o código.",
   "vault.twoStep.setUp": "Configurar",
   "vault.twoStep.copy": "Copiar código",
   "vault.twoStep.copyFor": "Copiar o código de duas etapas de {site}: {code}",
