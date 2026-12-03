@@ -105,6 +105,7 @@ export interface AcpFlavor {
   configConflict?(error: unknown): boolean;
   staleSession?(error: unknown): boolean;
   keepModelsOnRefreshFailure?: true;
+  partialModelsAtStart?: true;
   noModelsAfterRetry?(): string;
   processWideModel?: true;
   setsConfigOnlyOnChange?: true;
@@ -214,6 +215,8 @@ interface AcpUserRequest {
     answers: Readonly<Record<string, readonly string[]>>,
   ): DynamicRecord;
 }
+
+export const PARTIAL_LIST_RECHECK_MS = 5_000;
 
 export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 
