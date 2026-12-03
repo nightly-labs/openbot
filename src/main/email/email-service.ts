@@ -1203,7 +1203,11 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       sentPath === null
         ? null
         : [sentPath, ...(replyTo ? [replyTo.folderPath] : []), ...(draft ? [draft.folderPath] : [])];
-    yield* Effect.forkIn(followUp.pipe(Effect.ignore, Effect.andThen(touched(accountId, paths, []))), background);
+    const removedDrafts = draft ? [draft] : [];
+    yield* Effect.forkIn(
+      followUp.pipe(Effect.ignore, Effect.andThen(touched(accountId, paths, [], null, removedDrafts))),
+      background,
+    );
   });
 
   const send = Effect.fn("EmailService.send")(function* (input: EmailSendInput) {
@@ -1316,7 +1320,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       ),
     );
     if (Result.isFailure(saved)) return failed(saved.failure) satisfies EmailDraftResult;
-    yield* touched(input.accountId, [saved.success.folderPath], []);
+    yield* touched(input.accountId, [saved.success.folderPath], [], null, input.replaces ? [input.replaces] : []);
     return { ok: true, ref: saved.success } satisfies EmailDraftResult;
   });
 
@@ -1332,7 +1336,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       ),
     );
     if (Result.isFailure(removed)) return failed(removed.failure) satisfies EmailSendResult;
-    yield* touched(input.accountId, [input.ref.folderPath], []);
+    yield* touched(input.accountId, [input.ref.folderPath], [], null, [input.ref]);
     return { ok: true } satisfies EmailSendResult;
   });
 

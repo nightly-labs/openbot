@@ -173,8 +173,8 @@ result is older than 60 s, or after a restart, a read in the background checks i
 own edit or a resync does not store its result; a flag change while it runs is applied to the result
 before it is stored. An own flag or tag change patches the cached results. A move, an archive or a
 move to Trash removes the results that hold the moved messages and marks the other results of those
-folders for a check. Mark all as read, send and draft changes remove the results of the folders
-that they changed. A folder create, rename or delete removes all results of the account.
+folders for a check. A sent, deleted or replaced draft is removed in the same way. Mark all as
+read, send and other draft changes remove the results of the folders that they changed. A folder create, rename or delete removes all results of the account.
 
 `email-threads.bin` in the user data folder keeps the thread results, newest first, up to 24 MB,
 encrypted with the secret storage key. It is written 5 s after a change and when the app stops.
