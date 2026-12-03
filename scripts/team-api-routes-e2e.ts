@@ -5856,17 +5856,19 @@ try {
       cloudChoice.status === 400 && callsOf("setVoiceSettings").length === 0,
       summary(cloudChoice),
     );
+    fakeVoiceModels.settings = { ...fakeVoiceModels.settings, preferredLanguages: ["pl", "en"] };
     const selected = await call("POST", route.change, {
       token: adaToken,
       json: { action: "select", modelId: "whisper-turbo" },
       ...v10,
     });
     check(
-      "an admin selects the server speech model, and the host saves it with the old language",
+      "an admin selects the server speech model, and the host saves it with the old language and preferred languages",
       selected.status === 200 &&
         field(selected.body, "modelId") === "whisper-turbo" &&
         fakeVoiceModels.getSettings().modelId === "whisper-turbo" &&
-        fakeVoiceModels.getSettings().language === DEFAULT_VOICE_SETTINGS.language,
+        fakeVoiceModels.getSettings().language === DEFAULT_VOICE_SETTINGS.language &&
+        fakeVoiceModels.getSettings().preferredLanguages?.join(",") === "pl,en",
       summary(selected),
     );
     const download = await call("POST", route.change, {
