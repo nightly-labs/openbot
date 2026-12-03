@@ -206,7 +206,12 @@ try {
   });
   crashingClient.start();
   const crashedModels = await runCauseEffect(crashingClient.request("model/list", {}, decodeModelListResponse));
-  const { message: notListed, shown } = await listFailure;
+  const { message: notListed, shown } = await Promise.race([
+    listFailure,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("The model list failure was not reported in 20 s.")), 20_000).unref();
+    }),
+  ]);
   assert.deepEqual(crashedModels.data, [], "An agent that stops lists no models.");
   assert.ok(shown, "The text goes to the provider status, not only to the log.");
   assert.ok(notListed.startsWith("Gamma did not list its models. "), notListed);
