@@ -7,7 +7,7 @@ import type { PendingApproval } from "./pending-approvals";
 import type { MobileThreadWait } from "./thread-waits";
 import type { TurnStepLines } from "./turn-step-lines";
 
-export interface AgentErrorLink {
+interface AgentErrorLink {
   message: string;
   link: string;
 }
