@@ -222,6 +222,7 @@ import {
   type ListedCustomEndpoint,
   listModelsPayload,
   modelList,
+  ownBackupNote,
   type ProviderAccountRows,
   type ProviderStatusRow,
   requestedBackupModels,
@@ -3799,8 +3800,10 @@ export class OpenBotToolRouter {
         model: target.model,
         providerAccountId: target.providerAccountId,
       };
-      const own = target.usageLimitReturn && sameAgentModelChoice(after, current) ? target.usageLimitReturn : after;
-      const backups =
+      const returnTo =
+        target.usageLimitReturn && sameAgentModelChoice(after, current) ? target.usageLimitReturn : undefined;
+      const own = returnTo ?? after;
+      const requested =
         backupModels === undefined
           ? undefined
           : requestedBackupModels(
@@ -3809,6 +3812,7 @@ export class OpenBotToolRouter {
               this.#hooks.providerAccounts,
               own,
             );
+      const backups = requested?.backups;
       const image =
         avatarPath === undefined
           ? undefined
@@ -3856,6 +3860,7 @@ export class OpenBotToolRouter {
               access: workspaceAccessEnforced(updated) ? "workspace" : "full",
               computerUse: agentComputerUseEnabled(updated),
               notifications: updated.notifications,
+              ...(requested?.ownRequested ? { note: ownBackupNote(own, returnTo !== undefined) } : {}),
             }),
           },
         ],
