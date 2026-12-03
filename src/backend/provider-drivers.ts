@@ -635,20 +635,26 @@ function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource
   return customProvidersOn(context.customProviders, "opencode");
 }
 
-const PRIVATE_IPV6_HOST = /^f[cd][0-9a-f]{2}:/u;
+const OPENCODE_LOCAL_SERVER_MODEL = /^(?:lmstudio|ollama)\//u;
+const LOCAL_HOST_SUFFIX = /\.(?:local|lan|internal|home\.arpa)$/u;
+const LOCAL_IPV6_HOST = /^(?:::1?|f[cd][0-9a-f]{2}:.*|fe[89ab][0-9a-f]:.*)$/u;
 
 function isLocalModelServer(baseUrl: string): boolean {
   const host =
     URL.parse(baseUrl)
       ?.hostname.toLowerCase()
       .replace(/^\[|\]$/gu, "") ?? "";
-  if (host === "localhost" || host === "::1" || host.endsWith(".local") || PRIVATE_IPV6_HOST.test(host)) return true;
-  const octets = host.split(".").map(Number);
-  if (octets.length !== 4 || octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) return false;
-  const [first = 0, second = 0] = octets;
+  if (!host) return false;
+  if (host.includes(":")) return LOCAL_IPV6_HOST.test(host);
+  if (host === "localhost" || !host.includes(".") || LOCAL_HOST_SUFFIX.test(host)) return true;
+  const octets = host.split(".");
+  if (octets.length !== 4 || octets.some((octet) => !/^\d{1,3}$/u.test(octet))) return false;
+  const [first = 0, second = 0] = octets.map(Number);
   return (
+    first === 0 ||
     first === 127 ||
     first === 10 ||
+    (first === 169 && second === 254) ||
     (first === 172 && second >= 16 && second <= 31) ||
     (first === 192 && second === 168) ||
     (first === 100 && second >= 64 && second <= 127)
@@ -967,9 +973,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
                 hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
                 stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
                 ...(contextWindow === undefined ? {} : { contextWindow }),
-                localServer: isLocalModelServer(endpoint.baseUrl),
               }
             : null;
+        },
+        localModel: (modelId) => {
+          const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
+          return endpoint ? isLocalModelServer(endpoint.baseUrl) : OPENCODE_LOCAL_SERVER_MODEL.test(modelId ?? "");
         },
         savedKey: (modelId) =>
           Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
