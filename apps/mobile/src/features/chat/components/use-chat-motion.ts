@@ -435,7 +435,7 @@ export function useChatMotion(
     scrollToLatest();
   }, [scrollToLatest]);
   const followArrival = useCallback(
-    (firstNewIndex: number) => {
+    (firstNewId: string, afterOwnMessage: boolean) => {
       if (arrivalFrame.current !== null) return;
       if (!shown.current || pending.current || !followLatest.current || !atLatestNow.current) return;
       const startDrags = drags.current;
@@ -444,27 +444,26 @@ export function useChatMotion(
         arrivalFrame.current = null;
         const list = listRef.current;
         const state = list?.getState();
-        if (!list || !state || pending.current || drags.current !== startDrags) return;
+        if (!list || !state || pending.current || !followLatest.current || drags.current !== startDrags) return;
+        const index = state.indexByKey(firstNewId);
+        if (index === undefined) return;
         const arrivedSizes = state.data
-          .slice(firstNewIndex)
-          .map((_row, offset): number | undefined => state.sizeAtIndex(firstNewIndex + offset));
-        if (arrivedSizes.length === 0) return;
-        if (arrivedSizes.some((size) => size === undefined)) {
-          frames += 1;
-          if (frames < ARRIVAL_MEASURE_FRAMES) arrivalFrame.current = requestAnimationFrame(place);
+          .slice(index)
+          .map((_row, offset): number | undefined => state.sizeAtIndex(index + offset));
+        const measured = arrivedSizes.every((size) => size !== undefined);
+        frames += 1;
+        if (!measured && frames < ARRIVAL_MEASURE_FRAMES) {
+          arrivalFrame.current = requestAnimationFrame(place);
           return;
         }
-        const arrived = arrivedSizes.reduce<number>((total, size) => total + (size ?? 0), 0);
+        const arrived = measured
+          ? arrivedSizes.reduce<number>((total, size) => total + (size ?? 0), 0)
+          : Number.POSITIVE_INFINITY;
         const m = measurements.current;
         const room = m.viewport - header - m.composer - Math.max(0, keyboardHeight.get() - keyboardOffset);
-        const top = header + state.positionAtIndex(firstNewIndex) - state.scroll;
         const animated = !reducedMotion;
-        if (arrived <= room) {
-          if (top + arrived > header + room + LANDED_DISTANCE) void list.scrollToEnd({ animated });
-          return;
-        }
-        if (top > header + room / 2)
-          void list.scrollToIndex({ index: firstNewIndex, viewOffset: header + FOCUS_GAP, animated });
+        if (arrived <= room) void list.scrollToEnd({ animated });
+        else if (!afterOwnMessage) void list.scrollToIndex({ index, viewOffset: header + FOCUS_GAP, animated });
       });
     },
     [header, keyboardHeight, keyboardOffset, reducedMotion],

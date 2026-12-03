@@ -2139,8 +2139,9 @@ export const ChatMessageList = memo(function ChatMessageList({
     lastRowId.current = rows.at(-1)?.id ?? null;
     if (!previousId || !watchesArrivals || !historyVisible || followsEnd) return;
     const previousIndex = rows.findLastIndex((row) => row.id === previousId);
-    if (previousIndex >= 0 && previousIndex < rows.length - 1) followArrival(previousIndex + 1);
-  }, [rows, watchesArrivals, historyVisible, followsEnd, followArrival]);
+    const firstNew = previousIndex >= 0 ? rows[previousIndex + 1] : undefined;
+    if (firstNew) followArrival(firstNew.id, previousIndex === tailIndex);
+  }, [rows, tailIndex, watchesArrivals, historyVisible, followsEnd, followArrival]);
   const list = useMemo(
     () => (
       <KeyboardAwareLegendList
