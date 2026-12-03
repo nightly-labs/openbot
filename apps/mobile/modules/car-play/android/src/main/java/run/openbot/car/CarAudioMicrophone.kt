@@ -32,7 +32,11 @@ internal class CarAudioMicrophone(private val context: CarContext) : ExternalMic
 
   override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
     if (!open) return -1
-    return record.read(buffer, offset, minOf(length, CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE))
+    return try {
+      record.read(buffer, offset, minOf(length, CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE))
+    } catch (error: IllegalStateException) {
+      -1
+    }
   }
 
   override fun stop() {

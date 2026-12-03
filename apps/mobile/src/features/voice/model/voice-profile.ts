@@ -1,6 +1,7 @@
 import type { SpeechModelFile } from "@openbot/contracts/speech-models";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
+import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { createModelDownload } from "./model-download";
 import { speechNative } from "./speech-native";
 
@@ -104,19 +105,19 @@ export async function loadCarVoiceProfile(): Promise<void> {
   if (useCarVoiceProfile.getState().ready) return;
   speakerModel.check();
   try {
-    useCarVoiceProfile.setState({ embedding: decodeProfile(await SecureStore.getItemAsync(CAR_PROFILE_KEY)) });
+    useCarVoiceProfile.setState({ embedding: decodeProfile(await LockedKeychain.getItemAsync(CAR_PROFILE_KEY)) });
   } finally {
     useCarVoiceProfile.setState({ ready: true });
   }
 }
 
 export async function saveCarVoiceProfile(embedding: number[]): Promise<void> {
-  await SecureStore.setItemAsync(CAR_PROFILE_KEY, JSON.stringify(embedding));
+  await LockedKeychain.setItemAsync(CAR_PROFILE_KEY, JSON.stringify(embedding));
   useCarVoiceProfile.setState({ embedding });
 }
 
 export async function deleteCarVoiceProfile(): Promise<void> {
-  await SecureStore.deleteItemAsync(CAR_PROFILE_KEY);
+  await LockedKeychain.deleteItemAsync(CAR_PROFILE_KEY);
   useCarVoiceProfile.setState({ embedding: null });
   await applyVoiceProfile(null);
 }
