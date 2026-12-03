@@ -347,13 +347,10 @@ async function prepareOpenBotSource(
   if (runtime.sourceMode === "upstream-with-patch") {
     await applyOpenBotPatch(source, runtime.patch);
     await applyRuntimeOverrides(source, runtime.overrides);
-    await prepareVendoredSources(source, runtime.vendoredSources ?? []);
-    return;
-  }
-
-  if (runtime.overrides.length > 0) {
+  } else if (runtime.overrides.length > 0) {
     throw new Error(`The OpenBot fork must include its overrides: ${runtime.repository}.`);
   }
+  await prepareVendoredSources(source, runtime.vendoredSources ?? []);
 }
 
 type VendoredSource = NonNullable<

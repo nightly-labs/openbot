@@ -71,7 +71,7 @@ import {
   viewerQualityFps,
   viewerTouchModeValue,
 } from "../model/viewer-page-script";
-import { startViewerProxy, type ViewerNetworkState, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
+import { startViewerProxy, type ViewerNetworkReport, type ViewerProxy, type ViewerRoute } from "../model/viewer-proxy";
 
 const STREAM_READY_TIMEOUT_MS = 60_000;
 const DISPLAY_SWITCH_MS = 30_000;
@@ -103,8 +103,12 @@ type ViewerStatus =
 
 type Modifier = "ControlLeft" | "AltLeft" | "MetaLeft" | "ShiftLeft";
 
-function networkBlocked(state: ViewerNetworkState | null): boolean {
-  return state === "checking" || state === "failed";
+function networkFailed(report: ViewerNetworkReport | null): boolean {
+  return report?.state === "failed";
+}
+
+function isNewerNetworkReport(report: ViewerNetworkReport, last: ViewerNetworkReport | null): boolean {
+  return !last || (report.peer >= last.peer && report.seq > last.seq);
 }
 
 const COMMAND_KEY_LABEL = {
@@ -151,7 +155,7 @@ export function RemoteDesktopScreen() {
 
   const unlocking = useRef(false);
   const unlocked = useRef(false);
-  const network = useRef<ViewerNetworkState | null>(null);
+  const network = useRef<ViewerNetworkReport | null>(null);
   const scriptFor = useCallback(
     (display: RemoteDesktopHost["displays"][number] | undefined) =>
       viewerPageScript(chosenQuality, chosenTouchMode, display, String(background), {
@@ -221,7 +225,7 @@ export function RemoteDesktopScreen() {
             if (report.state === "connected") return setViewer({ kind: "connected", route: report.route });
             if (report.state === "connecting")
               return setViewer((previous) => (previous.kind === "switching" ? previous : { kind: "connecting" }));
-            const message = networkBlocked(network.current)
+            const message = networkFailed(network.current)
               ? t("mobile.server.remoteDesktop.networkBlocked")
               : (report.message ?? t("mobile.server.remoteDesktop.failed"));
             setViewer((previous) =>
@@ -229,14 +233,17 @@ export function RemoteDesktopScreen() {
             );
           },
           receiveRemoteDesktopStats,
-          (state) => {
-            if (!current()) return;
-            network.current = state;
-            if (state !== "failed") return;
+          (report) => {
+            if (!current() || !isNewerNetworkReport(report, network.current)) return;
+            network.current = report;
+            if (report.state !== "failed") return;
+            const message = t("mobile.server.remoteDesktop.networkBlocked");
             setViewer((previous) =>
               previous.kind === "connecting"
-                ? { kind: "failed", message: t("mobile.server.remoteDesktop.networkBlocked") }
-                : previous,
+                ? { kind: "failed", message }
+                : previous.kind === "switching"
+                  ? { ...previous, lastError: message }
+                  : previous,
             );
           },
         );
@@ -303,7 +310,7 @@ export function RemoteDesktopScreen() {
               ? {
                   kind: "failed",
                   message: t(
-                    networkBlocked(network.current)
+                    networkFailed(network.current)
                       ? "mobile.server.remoteDesktop.networkBlocked"
                       : "mobile.server.remoteDesktop.streamNotReady",
                   ),
@@ -459,6 +466,7 @@ export function RemoteDesktopScreen() {
       void haptics.selection();
       const generation = running.current.generation;
       const previous = viewing.session.selectedDisplayId;
+      if (network.current) network.current = { ...network.current, state: "checking" };
       setViewer({ kind: "switching", display: display.label, lastError: null });
       setPhase({
         ...viewing,

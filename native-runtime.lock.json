@@ -369,7 +369,7 @@
           "license": "MIT OR Apache-2.0",
           "patch": {
             "path": "vendor/remote-desktop/patches/webrtc-rs-0.17.1-openbot.patch",
-            "sha256": "a939f9472676d5415e3f3e35bcacf6fc75e70cfa658cf52c20cbf1fb21e31cbd"
+            "sha256": "59e2fe32e1a996f2f0a19e14e8b684a92db99d85fbf2a23010225d54ded18a4f"
           }
         }
       ]
