@@ -143,7 +143,8 @@ All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the 
 used the other hosts' slots. `EXTRA_LABELS` in the config can still add labels.
 
 The runner units are in `openbot-ci.slice` with `CPUWeight=50` and `MemoryMax=$SLICE_MEMORY_MAX`
-(`net.sh` sets it). After a VM ends, systemd starts the slot again in 2 s. When a slot cannot
+(`net.sh` sets it). After a VM ends, systemd starts the slot again in 1 s, and it never stops
+restarting a slot (`StartLimitIntervalSec=0`). When a slot cannot
 register or start a VM, or the VM ran no job, `slot.sh` counts a failure in
 `$STATE/vms/slot<N>.failures` and waits 10 s before the next start, then longer, up to 5 minutes,
 so a GitHub outage or a broken image does not use up the token's API limit. A VM that ran a job
@@ -175,7 +176,7 @@ Time between two jobs on one slot, p50 on 2026-12-03 (84 VMs, all three hosts):
 | runner start to `Listening for Jobs` | not measured | 2.9–3.6 s |
 | `wait_job` (includes the line above) | 20–69 s | 6.0–7.5 s |
 | `shutdown` and the slot noticing it | 8–9 s | 0.1–1.6 s |
-| unit restart | 2–3 s | 2.1 s |
+| unit restart | 2–3 s | 2.1 s, then 1.1 s with `RestartSec=1` |
 | VMs that ran no job | 7–20 % | 0 % |
 | Total | about 85 s | 15–20 s |
 
