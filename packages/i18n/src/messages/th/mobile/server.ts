@@ -12,6 +12,8 @@ export const messages = {
   "mobile.server.remoteDesktop.appUpdate": "อัปเดตแอปเพื่อควบคุมคอมพิวเตอร์",
   "mobile.server.remoteDesktop.streamNotReady": "คอมพิวเตอร์ไม่ได้ส่งหน้าจอมา ลองอีกครั้ง",
   "mobile.server.remoteDesktop.failed": "ไม่สามารถควบคุมคอมพิวเตอร์ได้",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "เครือข่ายบล็อกการเชื่อมต่อกับหน้าจอของคอมพิวเตอร์ เชื่อมต่อโทรศัพท์กับ Wi-Fi เดียวกับคอมพิวเตอร์ หรือลองอีกครั้งบนเครือข่ายอื่น",
   "mobile.server.remoteDesktop.paused": "การควบคุมระยะไกลหยุดแล้วเมื่อคุณออกจากแอป",
   "mobile.server.remoteDesktop.reconnect": "เชื่อมต่อใหม่",
   "mobile.server.remoteDesktop.keyboard": "แป้นพิมพ์",

@@ -97,7 +97,26 @@ try {
 if (window.__openbotRemote) return;
 const KEYS = ${JSON.stringify(usKeyboard())};
 const STATS_PATH = ${JSON.stringify(VIEWER_STATS_FILE)};
+const NETWORK_PATH = ${JSON.stringify(VIEWER_NETWORK_FILE)};
 let statsTimer = null;
+const reportNetwork = (state) => {
+  try {
+    fetch(NETWORK_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) }).catch(() => undefined);
+  } catch {}
+};
+if (window.RTCPeerConnection) {
+  const NativePeer = window.RTCPeerConnection;
+  window.RTCPeerConnection = class extends NativePeer {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener("iceconnectionstatechange", () => {
+        const state = this.iceConnectionState;
+        if (state === "checking" || state === "failed") reportNetwork(state);
+        else if (state === "connected" || state === "completed") reportNetwork("connected");
+      });
+    }
+  };
+}
 const FLAGS = { ShiftLeft: "shiftKey", ControlLeft: "ctrlKey", AltLeft: "altKey", MetaLeft: "metaKey" };
 const held = new Set();
 const flags = (extra) => { const value = {}; for (const code of held) value[FLAGS[code]] = true; if (extra) value.shiftKey = true; return value; };
@@ -264,6 +283,7 @@ true;`;
 }
 
 export const VIEWER_STATS_FILE = "openbot-phone-stats";
+export const VIEWER_NETWORK_FILE = "openbot-phone-network";
 
 export function viewerCall(
   method: "key" | "modifier" | "type" | "touchMode" | "fit" | "stats",
