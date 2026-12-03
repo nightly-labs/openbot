@@ -42,6 +42,7 @@ interface Report {
   retry?: { status: string | null; reply: string; elapsedMs: number };
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number };
+  rateLimitWait?: { status: string | null; reply: string; elapsedMs: number };
   endpointStall?: { status: string | null; error: string | null };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
@@ -283,6 +284,22 @@ try {
   assert.ok(
     rateLimited.elapsedMs >= RATE_RETRY_MS + RETRY_STALL_MS * 1.2,
     "The turn went on after the first retry's limit.",
+  );
+
+  const waitThread = await startThread(retrying, { cwd: workspace });
+  const rateWait = await timed(() =>
+    runTurn(retrying, waitThread, { text: "retry-rate-limit-wait", timeoutMs: RETRY_STALL_MS * 10 }),
+  );
+  report.rateLimitWait = { status: rateWait.value.status, reply: rateWait.value.reply, elapsedMs: rateWait.elapsedMs };
+  assert.equal(
+    rateWait.value.status,
+    "completed",
+    "A rate limit wait longer than the stall limit keeps the turn open.",
+  );
+  assert.equal(rateWait.value.reply, "ok", "The answer after the rate limit wait is the turn's answer.");
+  assert.ok(
+    rateWait.elapsedMs >= RETRY_STALL_MS * 1.2 * 2,
+    "The turn waited past the stall limit for the announced next try.",
   );
 
   const endpoint = await open("opencode", OPENCODE_ACP_FLAVOR, join(root, "endpoint.jsonl"), {}, (modelId) =>
