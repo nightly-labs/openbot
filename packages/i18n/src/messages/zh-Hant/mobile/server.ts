@@ -1224,6 +1224,8 @@ export const messages = {
   "mobile.server.mcp.testDescription": "用這些設定連線一次並顯示工具數量，不會儲存任何內容。",
   "mobile.server.mcp.testFailed": "該 MCP 伺服器沒有響應。",
   "mobile.server.mcp.connected": { other: "已連線 · {count} 個工具" },
+  "mobile.server.mcp.noTools":
+    "已連線，但伺服器沒有提供任何工具。請在該服務自己的設定中檢查啟用了哪些工具，然後重新測試。",
   "mobile.server.mcp.signInOnComputer": "該 MCP 伺服器要求登入。請在電腦上的 OpenBot 中登入，然後重新測試。",
   "mobile.server.mcp.signIn": "登入",
   "mobile.server.mcp.signInHere": "此 MCP 伺服器要求你登入。點按登入，然後再次測試。",

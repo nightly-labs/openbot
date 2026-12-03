@@ -21,6 +21,7 @@ import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection } from "./McpSignInAppSection";
 import { asksForSignIn, type McpServerTools, type SettledTest, takesKeyOnly, useMcpRuns } from "./mcp-server-tools";
 import {
+  listsNoTools,
   type McpServerConfig,
   type McpTestState,
   mcpConfigChanged,
@@ -187,7 +188,13 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                     <Badge variant="outline">{t("mcp.status.signedIn")}</Badge>
                   </Show>
                 </div>
-                <Show when={test()?.status === "failed" || test()?.status === "signing-in" ? test() : undefined}>
+                <Show
+                  when={
+                    test()?.status === "failed" || test()?.status === "signing-in" || listsNoTools(test())
+                      ? test()
+                      : undefined
+                  }
+                >
                   {(answer) => (
                     <ItemDescription class="server-mcp-row-text" role="status">
                       {runs.testMessage(answer())}

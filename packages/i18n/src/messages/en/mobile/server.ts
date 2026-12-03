@@ -1756,6 +1756,8 @@ export const messages = defineMessages("mobile.server", {
     "Connects one time with these settings and shows the number of tools. Nothing is saved.",
   "mobile.server.mcp.testFailed": "The MCP server did not answer.",
   "mobile.server.mcp.connected": { one: "Connected · {count} tool", other: "Connected · {count} tools" },
+  "mobile.server.mcp.noTools":
+    "Connected, but the server lists no tools. Check which tools are turned on in the service's own settings, then test again.",
   "mobile.server.mcp.signInOnComputer":
     "This MCP server asks you to sign in. Sign in from OpenBot on a computer, then test again.",
   "mobile.server.mcp.signIn": "Sign in",

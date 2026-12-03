@@ -36,6 +36,8 @@ export const messages = {
     one: "Conectado · {count} herramienta",
     other: "Conectado · {count} herramientas",
   },
+  "mcp.test.noTools":
+    "Conectado, pero el servidor no ofrece herramientas. Revisa qué herramientas están activadas en la configuración del servicio y vuelve a probar.",
   "mcp.status.testing": "Probando…",
   "mcp.status.failed": "Error",
   "mcp.status.enabled": "Activado",

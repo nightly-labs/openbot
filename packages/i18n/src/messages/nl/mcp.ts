@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "Meld je je aan op een ander apparaat? Kopieer aan het eind het adres uit die browser en plak het hier.",
   "mcp.test.connected": { one: "Verbonden · {count} tool", other: "Verbonden · {count} tools" },
+  "mcp.test.noTools":
+    "Verbonden, maar de server biedt geen tools. Controleer in de instellingen van de dienst welke tools aanstaan en test daarna opnieuw.",
   "mcp.status.testing": "Testen…",
   "mcp.status.failed": "Mislukt",
   "mcp.status.enabled": "Aan",

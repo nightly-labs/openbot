@@ -1836,6 +1836,8 @@ export const messages = {
     many: "متصل · {count} أداة",
     other: "متصل · {count} أداة",
   },
+  "mobile.server.mcp.noTools":
+    "متصل، لكن الخادم لا يعرض أي أدوات. تحقّق من الأدوات المفعّلة في إعدادات الخدمة نفسها، ثم اختبر مجددًا.",
   "mobile.server.mcp.signInOnComputer":
     "يطلب منك خادم MCP هذا تسجيل الدخول. سجّل الدخول من OpenBot على حاسوب، ثم اختبر مجددًا.",
   "mobile.server.mcp.signIn": "تسجيل الدخول",

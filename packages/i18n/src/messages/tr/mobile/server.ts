@@ -1353,6 +1353,8 @@ export const messages = {
     "Bu ayarlarla bir kez bağlanır ve araç sayısını gösterir. Hiçbir şey kaydedilmez.",
   "mobile.server.mcp.testFailed": "MCP sunucusu yanıt vermedi.",
   "mobile.server.mcp.connected": { one: "Bağlandı · {count} araç", other: "Bağlandı · {count} araç" },
+  "mobile.server.mcp.noTools":
+    "Bağlandı ama sunucu hiç araç sunmuyor. Hizmetin kendi ayarlarında hangi araçların açık olduğunu kontrol edin, sonra yeniden test edin.",
   "mobile.server.mcp.signInOnComputer":
     "Bu MCP sunucusu oturum açmanızı istiyor. Bir bilgisayardaki OpenBot'tan oturum açın, sonra yeniden test edin.",
   "mobile.server.mcp.signIn": "Oturum aç",

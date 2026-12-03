@@ -1769,6 +1769,8 @@ export const messages = {
   "mobile.server.mcp.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומציג את מספר הכלים. דבר לא נשמר.",
   "mobile.server.mcp.testFailed": "שרת ה-MCP לא ענה.",
   "mobile.server.mcp.connected": { one: "מחובר · כלי אחד", two: "מחובר · שני כלים", other: "מחובר · {count} כלים" },
+  "mobile.server.mcp.noTools":
+    "מחובר, אבל השרת לא מציג כלים. יש לבדוק אילו כלים מופעלים בהגדרות של השירות עצמו ואז לבדוק שוב.",
   "mobile.server.mcp.signInOnComputer": "שרת ה-MCP הזה דורש התחברות. יש להתחבר מ-OpenBot במחשב ואז לבדוק שוב.",
   "mobile.server.mcp.signIn": "התחברות",
   "mobile.server.mcp.signInHere": "שרת MCP זה מבקש ממך להתחבר. הקש על התחברות ואז בדוק שוב.",
