@@ -27,6 +27,7 @@ export const messages = {
     many: "+{count} ещё",
     other: "+{count} ещё",
   },
+  "mobile.liveActivity.planStep": "Шаг {current} из {total}",
   "mobile.liveActivity.question.fallback": "{name} ждёт ответа.",
   "mobile.liveActivity.approval.fallback": "Проверьте запрошенное действие перед запуском.",
   "mobile.liveActivity.takeover.fallback": "Выполните шаг в браузере, чтобы агент мог продолжить.",
@@ -60,4 +61,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "Команду нужно проверить",
   "mobile.liveActivity.island.approvalFileChange": "Изменения файлов нужно проверить",
   "mobile.liveActivity.island.approvalPermissions": "Разрешения нужно проверить",
+  "mobile.liveActivity.androidChannel": "Обновления в реальном времени",
+  "mobile.liveActivity.voiceCall.mute": "Без звука",
+  "mobile.liveActivity.voiceCall.unmute": "Включить звук",
+  "mobile.liveActivity.voiceCall.end": "Завершить",
 } as const satisfies PartialTranslation<typeof source>;

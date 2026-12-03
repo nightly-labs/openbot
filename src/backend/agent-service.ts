@@ -73,6 +73,7 @@ import type {
   DeleteSharedTableInput,
   DraftAttachment,
   DuplicateAgentResult,
+  EmailSyncStatus,
   GenerateAgentProfileInput,
   HiddenAgentsSnapshot,
   HostAnalyticsInput,
@@ -144,6 +145,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   AGENT_TASK_LIMIT_DEFAULT,
+  type AgentBackupModelChoice,
   type AgentDefaults,
   type AgentModelChoice,
   agentAutomationAllowed,
@@ -151,6 +153,7 @@ import {
   agentNewChatAllowed,
   agentTaskLimit,
   type BusyMessageMode,
+  browserElementNotes,
   browserHttpSignInPrompts,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
@@ -197,12 +200,18 @@ import { browserPermissionRequests } from "@openbot/contracts/team-protocol/brow
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { ContextCompactRefusedError } from "@openbot/contracts/team-protocol/context-compact-v1";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
+import {
+  MODEL_SWITCH_ERROR_MODEL_LIMIT,
+  MODEL_SWITCH_ERROR_REASON_LIMIT,
+} from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { Cause, Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
+import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
+import type { AgentFolderGrants } from "./agent/agent-folders-tool";
 import { AgentMemories } from "./agent/agent-memories";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
@@ -240,7 +249,12 @@ import { DrainScheduler } from "./agent/drain-scheduler";
 import { DuplicationGate, toAgentDuplicationFailed } from "./agent/duplication-gate";
 import type { FailureContext, FailureSignal } from "./agent/failure-signal";
 import { FeedbackWithdrawal } from "./agent/feedback-withdrawal";
-import { type FinishCheckInput, FinishCheckResult, finishCheckPrompt } from "./agent/finish-check";
+import {
+  FINISH_CHECK_ABORT_POLL,
+  type FinishCheckInput,
+  FinishCheckResult,
+  finishCheckPrompt,
+} from "./agent/finish-check";
 import { type AgentHostedSites, HostedSiteCoordinator } from "./agent/hosted-site-coordinator";
 import { ImageGenRuntime } from "./agent/image-gen-runtime";
 import {
@@ -268,6 +282,7 @@ import { MessagePins } from "./agent/message-pins";
 import {
   creationModel,
   developmentDefaultsApply,
+  lightModel,
   type ModelChoice,
   modelUnavailableError,
   type ProviderPreference,
@@ -294,7 +309,12 @@ import {
 import { ProfileSave, standingProfileChanged, toProfileSaveFailed } from "./agent/profile-save";
 import { pickPoolAccount, pickSpreadPoolAccount } from "./agent/provider-account-pool";
 import type { ProviderAccountStore } from "./agent/provider-account-store";
-import { isBalanceDiagnostic, isPlanLimitDiagnostic, providerResetDelayMs } from "./agent/provider-diagnostics";
+import {
+  isBalanceDiagnostic,
+  isGeminiLicenseRefusal,
+  isPlanLimitDiagnostic,
+  providerResetDelayMs,
+} from "./agent/provider-diagnostics";
 import { type AgentClientFactory, ProviderRuntime, toProviderOperationFailed } from "./agent/provider-runtime";
 import { ProviderSignInWaits } from "./agent/provider-sign-in-waits";
 import { QueueControls } from "./agent/queue-controls";
@@ -336,7 +356,7 @@ import {
 } from "./agent/workflow-generation-error";
 import { confinedWritesAllowed, effectiveAgentFolders } from "./agent/workspace-sandbox";
 import type { AgentApiKeys } from "./agent-api-keys";
-import { type AgentProvider, fixedContextCompaction } from "./agent-client";
+import { type AgentClient, type AgentProvider, fixedContextCompaction } from "./agent-client";
 import type { AgentTables } from "./agent-data/agent-tables";
 import {
   AgentHistoryTransfer,
@@ -365,7 +385,7 @@ import { reportOriginalFailure } from "./effect-boundary";
 import type { HostMemory } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
-import { type MailboxStore, MESSAGING_LANE } from "./mailbox-store";
+import { type MailboxStore, MESSAGING_LANE, type TeammateRequestSender } from "./mailbox-store";
 import { toMcpOperationError } from "./mcp-effects";
 import type { McpSignInAddressOutcome, McpSignInOpener } from "./mcp-oauth-provider";
 import { McpServerStore } from "./mcp-server-store";
@@ -462,6 +482,7 @@ export interface AgentServiceOptions {
   prepareAgentWorkspace?: (agent: AgentSummary) => Effect.Effect<void, AgentLifecycleFailed>;
   hostedSites?: AgentHostedSites | null;
   visualPreview?: ChatVisualPreviewHost | null;
+  remoteChatContent?: (() => boolean) | undefined;
   setCommitCoAuthor?: SetCommitCoAuthor | undefined;
   clearPictureBackground?: ((bytes: Uint8Array) => Uint8Array | null) | undefined;
   screenCapture?: ScreenCaptureHost | null;
@@ -478,6 +499,7 @@ export interface AgentServiceOptions {
   feedback?: AgentFeedback | null;
   serverClaims?: AgentServerClaims | null;
   browserProfiles?: (() => AgentBrowserProfiles | null) | undefined;
+  agentFolders?: (() => AgentFolderGrants | null) | undefined;
   clientBrowser?: ClientBrowser | null;
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
@@ -545,6 +567,17 @@ function userSendKey(sender: ConversationMessageSender | undefined, agentId: str
     .digest("hex")}`;
 }
 
+function enqueuedSender(sender: ConversationMessageSender | TeammateRequestSender | undefined) {
+  if (sender === undefined) return { sender: { kind: "user" as const } };
+  if (!("agentId" in sender)) return { sender: { kind: "user" as const }, senderMember: sender };
+  return {
+    sender: { kind: "agent" as const, agentId: sender.agentId },
+    requesterIds: sender.requesterIds,
+    ...(sender.messagingReturn ? { messagingReturn: sender.messagingReturn } : {}),
+    ...(sender.senderTaskId ? { senderTaskId: sender.senderTaskId } : {}),
+  };
+}
+
 function agentCreateKey(sender: ConversationMessageSender | undefined, operationId: string): string {
   return `agent-create:${createHash("sha256")
     .update(JSON.stringify([sender?.id ?? null, operationId]))
@@ -552,7 +585,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
-const PARTIAL_LIST_RECHECK_MS = 5_000;
+const STOP_TURN_END_WAIT_MS = 2_000;
 const CODEX_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 const CODEX_IDLE_SESSION_LIMIT = 1;
 
@@ -567,6 +600,7 @@ interface WorkflowModelInput {
   provider: AgentProvider | null;
   model: string | null;
   effort: AgentReasoningEffort | null;
+  light?: boolean;
 }
 
 export class AgentService extends EventEmitter<AgentServiceEvents> {
@@ -580,6 +614,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     profileClients: this.#profileClients,
   });
   #scope = Scope.makeUnsafe();
+  readonly #notificationQueues = new WeakMap<
+    AgentClient,
+    Map<string, { tail: Deferred.Deferred<void>; pending: number }>
+  >();
   readonly #pendingUserSends = new Map<string, Deferred.Deferred<QueuedMessageReceipt, AgentLifecycleFailed>>();
   readonly #pendingTaskStarts = new Map<string, Deferred.Deferred<AgentTask, AgentLifecycleFailed>>();
   readonly #pendingAgentCreates = new Map<string, Deferred.Deferred<AgentSummary, AgentLifecycleFailed>>();
@@ -653,7 +691,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #settlingStaleTaskTurns = new Set<string>();
   readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
-  readonly #planContinuation = new PlanContinuation({ limit: 8 });
+  readonly #planContinuation = new PlanContinuation({ limit: 30 });
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
   #initialized = false;
@@ -971,8 +1009,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               if (agentId) this.#emit({ type: "agent-session-settings-changed", agentId });
               return;
             }
-            if (isStreamingDelta(notification.method)) {
-              if (this.#scope.state._tag === "Closed") return;
+            if (this.#scope.state._tag === "Closed") return;
+            const notificationThreadId = getString(notification.params, "threadId") ?? "__global__";
+            let perThread = this.#notificationQueues.get(client);
+            const existingQueue = perThread?.get(notificationThreadId);
+            if (isStreamingDelta(notification.method) && (!existingQueue || existingQueue.pending === 0)) {
               try {
                 this.#turn.handleStreamingDelta(notification);
               } catch (error) {
@@ -980,10 +1021,35 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               }
               return;
             }
+            if (!perThread) {
+              perThread = new Map();
+              this.#notificationQueues.set(client, perThread);
+            }
+            const notificationDone = Deferred.makeUnsafe<void>();
+            let queue = existingQueue;
+            if (!queue) {
+              queue = { tail: Deferred.makeUnsafe<void>(), pending: 0 };
+              Deferred.doneUnsafe(queue.tail, Effect.void);
+              perThread.set(notificationThreadId, queue);
+            }
+            const previousDone = queue.tail;
+            queue.tail = notificationDone;
+            queue.pending += 1;
+            const releaseQueue = Effect.sync(() => {
+              queue.pending -= 1;
+              if (queue.pending === 0 && perThread.get(notificationThreadId) === queue) {
+                perThread.delete(notificationThreadId);
+              }
+            });
+            const work = isStreamingDelta(notification.method)
+              ? Effect.sync(() => this.#turn.handleStreamingDelta(notification))
+              : this.#turn.handleNotification(notification, client);
             Effect.runFork(
-              this.#turn
-                .handleNotification(notification, client)
-                .pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+              Deferred.await(previousDone).pipe(
+                Effect.andThen(work),
+                Effect.ensuring(Effect.andThen(releaseQueue, Deferred.succeed(notificationDone, undefined))),
+                Effect.forkIn(this.#scope, { startImmediately: true }),
+              ),
             );
           });
           client.on("request", (request) =>
@@ -1027,6 +1093,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               Effect.sync(() => {
                 this.#drain.scheduleDrains(this.#store.list().map((agent) => agent.id));
                 for (const agentId of this.#mailbox.agentsWithEditHolds()) this.#queue.wakeAfterEditHold(agentId);
+                if (!this.#stopping) this.#emitRuntimeSnapshot();
               }),
             ),
             toProviderOperationFailed,
@@ -1188,9 +1255,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         servesModel: (modelId) => this.#endpoints.serves(modelId, "opencode"),
         codexTurnContext: new TurnContext(),
+        waitsForPerson: (threadId, turnId) => this.#attention.hasAttentionForTurn(threadId, turnId),
         mcpServers: (agentId) => this.#mcp.record(this.#mcpServersFor(credentials.mcpServers(), agentId)),
         reportMcpDrops: (provider, drops) => this.#mcp.reportDrops(provider, drops),
         mcpEndpoint: (config, agentId) => this.#mcp.endpoint(config, agentId).pipe(toMcpOperationError),
+        mcpReconnect: (mcpServerId) => this.#mcp.reconnects(mcpServerId),
       },
       mcpHandoff: this.#mcp.handoffLog(),
       redactMcp: (text) => this.#mcp.redact(text),
@@ -1230,9 +1299,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
         removedModelBackup: (agent) => {
           const backup = this.#readyBackup(agent);
-          return backup ? this.#moveInput(agent.id, backup, agent.reasoningEffort) : null;
+          return backup ? this.#moveInput(agent.id, backup, backupEffort(agent, backup)) : null;
         },
-        noteModelRemoved: (agent, removed) => this.#appendModelSwitchMarker(agent, "model-removed", removed, false),
+        noteModelRemoved: (agent, removed) =>
+          this.#appendModelSwitchMarker(agent, "model-removed", removed, null, false),
         providerAvailable: (provider) => this.#providerAvailable(provider),
         preference: () => this.#preference(),
       },
@@ -1249,6 +1319,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       rotateSession: (agentId, client, threadId) => this.#threads.rotateProviderSession(agentId, client, threadId),
       loadSession: (agentId, client, threadId) => this.#threads.loadSessionForCompaction(agentId, client, threadId),
       rotatesSession: (agentId, threadId) => this.#threads.rotatesSession(agentId, threadId),
+      runningCompactionMode: (agent) =>
+        this.#providers.agentClientRunning(agent) ? this.#compactionMode(agent) : undefined,
       isStopping: () => this.#stopping,
       compacted: (threadId) => {
         this.channels.contextCompacted(threadId);
@@ -1270,6 +1342,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       confinedWritesAllowed: (agentId, paths) => {
         const agent = store.get(agentId);
         return agent !== undefined && confinedWritesAllowed(agent, store.sharedRoot, paths);
+      },
+      beforeFileChangeAccepted: (client, threadId, agentId, paths) => {
+        const workspace = store.get(agentId)?.workspacePath;
+        if (!workspace) return Effect.void;
+        const queue = threadId ? this.#notificationQueues.get(client)?.get(threadId) : undefined;
+        const handled = queue ? Deferred.await(queue.tail) : Effect.void;
+        return this.#instructionChanges.beforeAgentWrite(agentId, workspace, paths, handled);
       },
       messagingThread: (threadId) => this.messaging.store.linkForThread(threadId) !== null,
       messagingRequestTurn: (agentId, turnId) => this.#mailbox.answersMessagingRequest(agentId, turnId),
@@ -1326,6 +1405,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     let browserPageStates = "";
     let browserPermissions = "[]";
     let browserHttpSignIns = "";
+    let browserElementNoteTabs = "[]";
     this.#browser.onChanged((tabs, activeTabId) => {
       this.#attention.cancelTakeoversForMissingTabs(tabs);
       Effect.runFork(this.#browserUploads.retainTabs(tabs).pipe(Effect.forkIn(this.#scope)));
@@ -1351,6 +1431,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (httpSignInKey !== browserHttpSignIns) {
         browserHttpSignIns = httpSignInKey;
         this.#emit({ type: "browser-http-sign-in-changed", tabs: httpSignIns });
+      }
+      const elementNoteTabs = browserElementNotes(tabs);
+      const elementNotesKey = JSON.stringify(elementNoteTabs);
+      if (elementNotesKey !== browserElementNoteTabs) {
+        browserElementNoteTabs = elementNotesKey;
+        this.#emit({ type: "browser-element-notes-changed", tabs: elementNoteTabs });
       }
       const held = tabs.filter((tab) => tab.userControl).map((tab) => tab.id);
       if (held.join("\n") === userControlTabIds) return;
@@ -1492,7 +1578,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#turn.continuesAfterProviderExit(agentId, turnId, deliveryIds),
         quietRoutineDelivery: (deliveryId) => {
           const run = this.#routines.runForDelivery(deliveryId);
-          return run === null || quietRoutineRun(run);
+          return run === null ? !this.#routines.workflowStepFeedsWork(deliveryId) : quietRoutineRun(run);
         },
         quietRunDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
         retriesAfterRestart: (deliveryId) => this.#routines.retriesAfterRestart(deliveryId),
@@ -1583,12 +1669,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   });
                   const resetDelayMs = providerResetDelayMs(failed.message);
                   const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
-                  this.#usageLimits.failed(
-                    lead.id,
-                    lead.model,
-                    resetDelayMs,
-                    spent,
-                    failed.causeCode === "authentication",
+                  const refused = failed.causeCode === "authentication";
+                  return (
+                    spent && !refused ? this.#usageLimits.spentWindowReset(lead.id, lead.model) : Effect.succeed(null)
+                  ).pipe(
+                    Effect.flatMap((windowReset) =>
+                      windowReset !== null
+                        ? this.#usageLimits.reached(lead.id, windowReset, lead.model)
+                        : Effect.sync(() =>
+                            this.#usageLimits.failed(
+                              lead.id,
+                              lead.model,
+                              resetDelayMs,
+                              spent,
+                              refused,
+                              false,
+                              failed.message,
+                              isGeminiLicenseRefusal(lead.provider, failed.message),
+                              failed.causeCode === "usage_limit",
+                            ),
+                          ),
+                    ),
                   );
                 }
                 return Effect.void;
@@ -1767,6 +1868,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#mailbox.laneQueuedIds(agentId, MESSAGING_LANE).length > 0 ||
             this.#drain.messagingTurnActive(agentId)
           : Boolean(this.#conversation.workingSnapshot(agentId)?.activeTurnId || this.#mailbox.nextQueued(agentId)),
+      laneBusy: (agentId, lane) => this.#drain.busyWithOtherWork(agentId, lane),
       interrupt: (agentId, turnId, threadId) => this.interrupt(agentId, turnId, threadId).pipe(toMessagingThreadFailed),
       forgetThread: (threadId) => this.#forgetExecutionThread(threadId).pipe(toMessagingThreadFailed),
       ownChat: (threadId) => this.#store.ownsThread(threadId),
@@ -1815,18 +1917,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           Effect.sync(() => {
             for (const agentId of agentIds) this.#drain.scheduleDrain(agentId);
           }).pipe(
-            Effect.andThen(
-              this.#settleHeldQueues(
-                agentIds.filter(
-                  (agentId) =>
-                    !this.#usageLimitBackup(agentId, this.#queuedContinuation(agentId)) && !this.#poolBackup(agentId),
-                ),
-              ),
-            ),
+            Effect.andThen(this.#settleHeldQueues(agentIds.filter((agentId) => this.#waitsAtLimit(agentId)))),
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_hold_failed", failure.cause))),
             Effect.forkIn(this.#scope, { startImmediately: true }),
             Effect.asVoid,
           ),
+        waits: (agentId) => this.#waitsAtLimit(agentId),
         released: (limit) =>
           this.channels.wake().pipe(
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_release_failed", failure.cause))),
@@ -1876,7 +1972,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
-        mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         turnEnded: (turnId) => this.#turn.hasEnded(turnId),
         staleTurnSettlement: (agentId, threadId, turnId, channelLaneId) =>
@@ -1886,6 +1981,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         orphanedDeliveryRecovery: (agentId) =>
           this.#mayRecoverOrphanedDeliveries(agentId) ? this.#recoverOrphanedDeliveries(agentId) : null,
         turnRestarting: (turnId) => this.#turn.forgetEnded(turnId),
+        stopNote: (threadId) => this.#turn.stopNote(threadId),
+        clearStopNote: (threadId, sent) => this.#turn.clearStopNote(threadId, sent),
         deliveriesStarting: (deliveryIds, start) => this.#turn.deliveriesStarting(deliveryIds, start),
         startRequestedNewChat: (agentId, queuedRuns) => this.#startRequestedNewChat(agentId, queuedRuns),
         dropRequestedNewChat: (agentId) => {
@@ -1964,6 +2061,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           }),
         ),
       reply: (agentId, deliveryId) => this.#liveVoiceReply(agentId, deliveryId),
+      turn: (deliveryId) => this.#mailbox.getDelivery(deliveryId)?.delivery.turnId ?? null,
       busy: (agentId) => this.#drain.ownChatHold(agentId) !== null,
       answer: (agentId, threadId, turnId) =>
         this.#store.get(agentId)?.threadId === threadId ? this.#turnAnswer(agentId, turnId) : null,
@@ -2022,8 +2120,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
         steerAgentMessage: (recipientAgentId, deliveryId) =>
           this.#steerAgentMessage(recipientAgentId, deliveryId, false).pipe(Effect.asVoid),
-        dropRefusedSession: (agentId, externalThreadId) =>
-          this.#threads.dropRefusedProviderSession(agentId, externalThreadId),
+        dropRefusedSession: (agentId, externalThreadId, failedTurnImages) =>
+          this.#threads.dropRefusedProviderSession(agentId, externalThreadId, failedTurnImages),
         listAgents: () => this.listAgents(),
         redactMcp: (text) => this.#mcp.redact(text),
         ...(options.finishCheck === true
@@ -2035,10 +2133,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
         backupsAtLimit: (agentId) => this.#backupsAtLimit(agentId),
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
+        poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         keepChannelDelivery: (deliveryId) => this.channels.keepForRetry(deliveryId),
         quietRoutineDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
+        routineRunEndedQuiet: (turnId) => {
+          this.#tools.endQuietRoutineRun(turnId);
+        },
         closeRoutineSession: (externalThreadId, archive) => this.#threads.closeRoutineThread(externalThreadId, archive),
         conversationTurnEnded: (agentId, sideThreadId, counts, memoryCommitted) =>
           this.#memoryReview.turnEnded(agentId, sideThreadId, counts, memoryCommitted),
@@ -2184,6 +2286,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.chosenTimezone === undefined ? {} : { chosenTimezone: options.chosenTimezone }),
       ...(approvalAutomation === undefined ? {} : { approvalAutomation }),
       ...(options.visualPreview === undefined ? {} : { visualPreview: options.visualPreview }),
+      ...(options.remoteChatContent === undefined ? {} : { remoteChatContent: options.remoteChatContent }),
       ...(options.setCommitCoAuthor === undefined ? {} : { setCommitCoAuthor: options.setCommitCoAuthor }),
       ...(options.screenCapture === undefined ? {} : { screenCapture: options.screenCapture }),
       ...(options.videoReader === undefined ? {} : { videoReader: options.videoReader }),
@@ -2226,6 +2329,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       feedbackWithdrawal: this.#feedbackWithdrawal,
       serverClaims: options.serverClaims ?? null,
       ...(options.browserProfiles === undefined ? {} : { browserProfiles: options.browserProfiles }),
+      ...(options.agentFolders === undefined ? {} : { agentFolders: options.agentFolders }),
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
       ...(options.crm === undefined ? {} : { crm: options.crm }),
@@ -2242,6 +2346,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         listModels: () => this.listModels(),
         hiddenModels: (provider) => this.#hiddenModels?.(provider),
         agentModels: (choice) => this.#agentModels(choice),
+        poolModel: (provider, model) => {
+          const accountId = this.#poolAccountForModel(provider, model, undefined);
+          return accountId === undefined
+            ? undefined
+            : this.#providers.accountModels(provider, accountId).find((option) => option.id === model);
+        },
         providerAccounts: (provider) => this.getStatus().providers?.find((row) => row.id === provider)?.accounts,
         providerStatuses: () => this.getStatus().providers ?? [],
         customEndpoints: () =>
@@ -2255,7 +2365,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             };
           }),
         preferredProvider: () => this.preferredProvider(),
-        createAgent: (input, configure) =>
+        createAgent: (input, configure, request) =>
           this.createAgent(
             input,
             configure
@@ -2271,6 +2381,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             undefined,
             false,
             true,
+            request,
           ).pipe(toToolOperationFailed),
         updateAgent: (input, initiatingAgentId) =>
           this.updateAgent(input, initiatingAgentId).pipe(toToolOperationFailed),
@@ -2283,8 +2394,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         redactMcp: (text) => this.#mcp.redact(text),
         redactMcpForAgent: (text) => this.#mcp.redactForAgent(text),
         runsTurn: (agentId) => this.#runsTurn(agentId),
-        interrupt: (agentId, turnId, mayStop) =>
-          this.#interruptTurn(agentId, turnId, undefined, mayStop).pipe(toToolOperationFailed),
+        interrupt: (agentId, turnId, mayStop) => {
+          this.#turn.markAgentStop(turnId);
+          return this.#interruptTurn(agentId, turnId, undefined, mayStop).pipe(
+            Effect.tap((stopped) => (stopped ? Effect.void : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)))),
+            Effect.tapError(() => Effect.sync(() => this.#turn.forgetOpenBotStop(turnId))),
+            toToolOperationFailed,
+          );
+        },
         turnActivity: (agentId, turnId) => ({
           startedAt: turnId ? this.#turn.turnStartedAt(turnId) : null,
           lastEventAt: this.#turn.lastEventAt(agentId),
@@ -2496,7 +2613,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   workBeforeRestart(): string[] {
-    return this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    const work = this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
   #queueWaitsForLimitReset(agentId: string): boolean {
@@ -2538,6 +2656,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return reasons;
   }
 
+  hasRunningTurn(): boolean {
+    for (const [, snapshot] of this.#conversation.activeSnapshots()) {
+      if (snapshot.activeTurnId && !this.#conversation.isExecutionThread(snapshot.threadId)) return true;
+    }
+    return this.#mailbox.unresolvedDeliveries().some(({ delivery }) => !this.#boot.isOrphanedDelivery(delivery.id));
+  }
+
   hasProviderOperation(): boolean {
     return this.#providers.hasPendingOperation();
   }
@@ -2564,6 +2689,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   memoryLimit(): number {
     return this.#memories.limit();
+  }
+
+  agentLimit(): number {
+    return this.#store.agentLimit();
   }
 
   turnLimitsChanged(): void {
@@ -2960,12 +3089,28 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "crm-changed" });
   }
 
+  notifyEmailChanged(): void {
+    this.#emit({ type: "email-changed" });
+  }
+
+  notifyEmailTemplatesChanged(): void {
+    this.#emit({ type: "email-templates-changed" });
+  }
+
+  notifyEmailSyncChanged(accounts: EmailSyncStatus[]): void {
+    this.#emit({ type: "email-sync-changed", accounts });
+  }
+
   notifyWorkflowsChanged(workflowId: string, agentId?: string): void {
     this.#emit({ type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) });
   }
 
   notifyVaultChanged(): void {
     this.#emit({ type: "vault-changed" });
+  }
+
+  notifyNearWalletChanged(): void {
+    this.#emit({ type: "near-wallet-changed" });
   }
 
   notifyBrowserProfilesChanged(): void {
@@ -3093,7 +3238,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (!agent || this.#stopping) return null;
       yield* this.#providers.ensureProvider(agent.provider);
       const model = backgroundModel(agent, this.#agentModels(agent));
-      if (!model || this.#stopping || !this.#profileClients.hasSpare()) return null;
+      if (!model) return null;
+      yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
+        Effect.repeat({ until: (ready) => ready, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
+      );
+      if (this.#stopping) return null;
       const client = yield* Effect.try(() =>
         this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
       );
@@ -3145,6 +3294,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (input.model === null
         ? undefined
         : models.find((candidate) => candidate.provider === provider && candidate.id === input.model)) ??
+      (input.light === true && input.model === null ? lightModel(provider, models) : null) ??
       startingModel(provider, models, this.#preference());
     if (!model) return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.provider.noModel")) });
     return { provider, model };
@@ -3578,9 +3728,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     sender?: ConversationMessageSender,
     welcome = false,
     agentSetup = false,
+    request?: TeammateRequestSender,
   ): Effect.fn.Return<AgentSummary, AgentLifecycleFailed> {
     const create = (key?: string) =>
-      this.#createAgent(input, configure, profileOperationId, sender, welcome, agentSetup, key);
+      this.#createAgent(input, configure, profileOperationId, request ?? sender, welcome, agentSetup, key);
     if (!input.operationId) return yield* create();
     const key = agentCreateKey(sender, input.operationId);
     this.#mailbox.forgetIdempotencyKeys("agent-create:", new Date(Date.now() - USER_SEND_RETRY_WINDOW_MS));
@@ -3603,7 +3754,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: CreateAgentInput,
     configure: ((agent: AgentSummary) => Effect.Effect<AgentSummary, AgentLifecycleFailed>) | undefined,
     profileOperationId: string | undefined,
-    sender: ConversationMessageSender | undefined,
+    sender: ConversationMessageSender | TeammateRequestSender | undefined,
     welcome: boolean,
     agentSetup: boolean,
     idempotencyKey: string | undefined,
@@ -3666,12 +3817,25 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#endpoints
       .runExclusive(() =>
         Effect.gen({ self: this }, function* () {
+          const available = this.#endpoints.available();
+          const poolAccount =
+            input.provider && input.model && !input.providerAccountId
+              ? available.some((model) => model.provider === input.provider && model.id === input.model)
+                ? undefined
+                : this.#poolAccountForModel(input.provider, input.model, undefined, agent.id)
+              : undefined;
           const requested = yield* lifecycleStep("select requested model", () =>
-            creationModel(input, this.#endpoints.available(), this.#providers.status().providers),
+            creationModel(
+              input,
+              input.provider && poolAccount !== undefined
+                ? [...available, ...this.#providers.accountModels(input.provider, poolAccount)]
+                : available,
+              this.#providers.status().providers,
+            ),
           );
           if (requested) {
             yield* lifecycleStep("check provider switch", () => this.#providers.requireProviderOn(requested.provider));
-            const account = agentProviderAccount(input);
+            const account = agentProviderAccount({ providerAccountId: input.providerAccountId ?? poolAccount });
             if (account)
               yield* lifecycleStep("check provider account", () => {
                 if (!this.#providers.hasProviderAccount(requested.provider, account))
@@ -4087,27 +4251,37 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
     if (input.provider !== undefined || input.model !== undefined || input.providerAccountId !== undefined)
       yield* this.#settleStaleTaskTurns(input.agentId);
-    const { previous, requestedModel, requestedProvider, previousAccount, requestedAccount } = yield* lifecycleStep(
-      "validate agent update",
-      () => {
+    const { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount } =
+      yield* lifecycleStep("validate agent update", () => {
         this.#conversation.requireKnownAgent(input.agentId);
         const previous = this.#store.get(input.agentId);
         const modelProvider = input.provider ?? (previous ? providerForAgent(previous) : undefined);
-        const requestedModel = input.model
+        const accountModel = (accountId: string | undefined) =>
+          modelProvider
+            ? this.#providers.accountModels(modelProvider, accountId).find((model) => model.id === input.model)
+            : undefined;
+        const listedModel = input.model
           ? (this.#endpoints
               .available()
               .find((model) => model.id === input.model && (!modelProvider || model.provider === modelProvider)) ??
-            (modelProvider
-              ? this.#providers
-                  .accountModels(
-                    modelProvider,
-                    input.providerAccountId !== undefined
-                      ? (input.providerAccountId ?? undefined)
-                      : previous?.providerAccountId,
-                  )
-                  .find((model) => model.id === input.model)
-              : undefined))
+            accountModel(
+              input.providerAccountId !== undefined
+                ? (input.providerAccountId ?? undefined)
+                : previous?.providerAccountId,
+            ))
           : undefined;
+        const poolAccount =
+          input.model && !listedModel && !input.providerAccountId && modelProvider
+            ? this.#poolAccountForModel(
+                modelProvider,
+                input.model,
+                input.providerAccountId === undefined && previous && providerForAgent(previous) === modelProvider
+                  ? previous.providerAccountId
+                  : undefined,
+                input.agentId,
+              )
+            : undefined;
+        const requestedModel = listedModel ?? (poolAccount === undefined ? undefined : accountModel(poolAccount));
         if (input.model && !requestedModel) {
           throw modelUnavailableError(
             input.model,
@@ -4140,8 +4314,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }
         const previousAccount = previous ? agentProviderAccount(previous) : null;
         const requestedAccount =
-          input.providerAccountId !== undefined
-            ? agentProviderAccount({ providerAccountId: input.providerAccountId ?? undefined })
+          input.providerAccountId !== undefined || poolAccount !== undefined
+            ? agentProviderAccount({ providerAccountId: input.providerAccountId ?? poolAccount })
             : previous && requestedProvider !== providerForAgent(previous)
               ? null
               : previousAccount;
@@ -4156,9 +4330,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             }),
           );
         if (previous && requestedAccount !== previousAccount && !queueWhileBusy) requireIdle(previous);
-        return { previous, requestedModel, requestedProvider, previousAccount, requestedAccount };
-      },
-    );
+        return { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount };
+      });
     const accountChanged = previous !== undefined && requestedAccount !== previousAccount;
     const nextModelId = requestedModel?.id ?? previous?.model;
     const customAgentChanged = Boolean(
@@ -4181,18 +4354,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const queueable = queueWhileBusy && previous !== undefined && !input.leaveUsageLimit;
     const runtimeOnly = Object.keys(input).every((key) => RUNTIME_UPDATE_KEYS.has(key));
     const providerBound = Object.keys(input).some((key) => PROVIDER_BOUND_UPDATE_KEYS.has(key));
-    const pinnedAccountId = this.#accountPin(
-      input,
-      move,
-      initiatingAgentId,
-      previous && requestedProvider
-        ? {
-            provider: requestedProvider,
-            model: requestedModel?.id ?? previous.model,
-            ...(requestedAccount ? { providerAccountId: requestedAccount } : {}),
-          }
-        : undefined,
-    );
+    const pinnedAccountId =
+      poolAccount !== undefined && move === null
+        ? null
+        : this.#accountPin(
+            input,
+            move,
+            initiatingAgentId,
+            previous && requestedProvider
+              ? {
+                  provider: requestedProvider,
+                  model: requestedModel?.id ?? previous.model,
+                  ...(requestedAccount ? { providerAccountId: requestedAccount } : {}),
+                }
+              : undefined,
+          );
     const pin = pinnedAccountId === undefined ? {} : { pinnedAccountId };
     const queue = (pendingRuntime: AgentPendingRuntime) =>
       this.#store.updateAgent({ agentId: input.agentId, pendingRuntime, ...pin }, initiatingAgentId).pipe(
@@ -4274,15 +4450,22 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const leaving = Boolean(moved && input.leaveUsageLimit && (wasHeld || failingOver));
     const spentBalance =
       failingOver && previousChoice !== undefined && this.#usageLimits.isSpent(usageLimitOf(previousChoice));
+    const unlicensed =
+      failingOver && previousChoice !== undefined && this.#usageLimits.isUnlicensed(usageLimitOf(previousChoice));
+    const providerErrorSwitch =
+      failingOver &&
+      (spentBalance ||
+        unlicensed ||
+        !(previousChoice !== undefined && this.#usageLimits.isUsageLimitFailure(usageLimitOf(previousChoice))));
     const returnTo =
       leaving && previous && previousChoice
         ? (previous.usageLimitReturn ??
-          (spentBalance
+          (spentBalance || unlicensed
             ? null
             : {
                 ...previousChoice,
                 reasoningEffort: previous.reasoningEffort,
-                ...(failingOver ? { cause: "provider-error" as const } : {}),
+                ...(providerErrorSwitch ? { cause: "provider-error" as const } : {}),
                 ...(previous.fastMode ? { fastMode: true } : {}),
                 ...(previous.fastMode && previous.ultrafast ? { ultrafast: true } : {}),
               }))
@@ -4294,7 +4477,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? null
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
-          : this.#returnWithChosenEffort(previous, input.reasoningEffort);
+          : this.#returnWithChosenSettings(previous, input);
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
@@ -4314,14 +4497,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#appendModelSwitchMarker(
         agent,
         leaving
-          ? failingOver
+          ? providerErrorSwitch
             ? "provider-error"
             : "usage-limit"
           : previous?.usageLimitReturn?.cause === "provider-error"
             ? "provider-error-ended"
             : "usage-limit-ended",
         previousChoice,
-        leaving && spentBalance,
+        !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
+        leaving && failingOver,
       );
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
     const activeSession = this.#store.activeProviderSession(agent.id);
@@ -4417,15 +4601,36 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (!limited && !failed) return null;
     if (!this.#hasWaitingWork(agentId)) return null;
     const next = this.#usageLimitBackup(agentId, this.#queuedContinuation(agentId));
-    return next ? { input: { ...move(next), leaveUsageLimit: true }, move: failed ? "provider-error" : null } : null;
+    return next
+      ? {
+          input: { ...move(next, backupEffort(agent, next)), leaveUsageLimit: true },
+          move: failed ? "provider-error" : null,
+        }
+      : null;
+  }
+
+  #returnWithChosenSettings(
+    agent: AgentSummary | undefined,
+    { reasoningEffort: effort, fastMode, ultrafast }: Pick<AgentUpdate, "reasoningEffort" | "fastMode" | "ultrafast">,
+  ): AgentUsageLimitReturn | undefined {
+    const returnTo = agent?.usageLimitReturn;
+    if (!returnTo) return undefined;
+    const withEffort = this.#returnWithChosenEffort(returnTo, agent.reasoningEffort, effort);
+    if (fastMode === undefined) return withEffort;
+    const { fastMode: _savedFastMode, ultrafast: _savedUltrafast, ...choice } = withEffort ?? returnTo;
+    return {
+      ...choice,
+      ...(fastMode ? { fastMode: true } : {}),
+      ...(fastMode && ultrafast ? { ultrafast: true } : {}),
+    };
   }
 
   #returnWithChosenEffort(
-    agent: AgentSummary | undefined,
+    returnTo: AgentUsageLimitReturn,
+    currentEffort: AgentReasoningEffort,
     effort: AgentReasoningEffort | undefined,
   ): AgentUsageLimitReturn | undefined {
-    const returnTo = agent?.usageLimitReturn;
-    if (!returnTo || effort === undefined || effort === agent.reasoningEffort) return undefined;
+    if (effort === undefined || effort === currentEffort) return undefined;
     const model = this.#agentModels(returnTo).find(
       (option) => option.provider === returnTo.provider && option.id === returnTo.model,
     );
@@ -4519,6 +4724,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return !this.#mayFailOver(agentId);
   }
 
+  #waitsAtLimit(agentId: string): boolean {
+    return !this.#usageLimitBackup(agentId, this.#queuedContinuation(agentId)) && !this.#poolBackup(agentId);
+  }
+
   #poolBackup(agentId: string): boolean {
     const agent = this.#store.get(agentId);
     if (!agent || !this.#movesInPool(agent)) return false;
@@ -4566,6 +4775,22 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return pickSpreadPoolAccount(members, current, nowSeconds, (accountId) => agentsOn.get(accountId) ?? 0, openOnly);
   }
 
+  #poolAccountForModel(
+    provider: AgentProvider,
+    model: string,
+    current: string | undefined,
+    movingAgentId: string | null = null,
+  ): string | undefined {
+    const choice = { provider, model, ...(current ? { providerAccountId: current } : {}) };
+    if (!this.#pooled(choice)) return undefined;
+    const ready = this.#poolPick(provider, model, current ?? DEFAULT_PROVIDER_ACCOUNT_ID, false, movingAgentId);
+    if (ready !== null) return ready;
+    return this.#providers
+      .poolMembers(provider, model)
+      .find((member) => this.#providers.accountModels(provider, member.accountId).some((option) => option.id === model))
+      ?.accountId;
+  }
+
   #readyPoolMembers(provider: AgentProvider, model: string | null) {
     return this.#providers.poolMembers(provider, model ?? "").filter(
       (member) =>
@@ -4585,6 +4810,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (!this.#pooled(choice)) return false;
     const current = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
     return this.#readyPoolMembers(choice.provider, choice.model).some((member) => member.accountId !== current);
+  }
+
+  #poolMovesOffAccount(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    return agent !== undefined && this.#movesInPool(agent) && this.#poolHasOtherAccount(agentId);
   }
 
   #refreshPoolInUse(provider: AgentProvider): void {
@@ -4636,13 +4866,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
   }
 
-  #usageLimitBackup(agentId: string, startedWork = false): AgentModelChoice | undefined {
+  #usageLimitBackup(agentId: string, startedWork = false): AgentBackupModelChoice | undefined {
     const agent = this.#store.get(agentId);
     if (!agent?.backupModels || (!agent.backupModels.automatic && !startedWork)) return undefined;
     return this.#readyBackup(agent);
   }
 
-  #readyBackup(agent: AgentSummary): AgentModelChoice | undefined {
+  #readyBackup(agent: AgentSummary): AgentBackupModelChoice | undefined {
     const current = agentModelChoice(agent);
     return agent.backupModels?.order.find(
       (choice) =>
@@ -4663,12 +4893,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #retryHeldMoves(): void {
     for (const agent of this.#store.list())
-      if (
-        !this.#usageLimits.mayDrain(agent.id) &&
-        this.#hasWaitingWork(agent.id) &&
-        (this.#usageLimitBackup(agent.id, this.#queuedContinuation(agent.id)) !== undefined ||
-          this.#poolBackup(agent.id))
-      )
+      if (!this.#usageLimits.mayDrain(agent.id) && this.#hasWaitingWork(agent.id) && !this.#waitsAtLimit(agent.id))
         this.#drain.scheduleDrain(agent.id);
     this.#refreshHeldAgents();
   }
@@ -4847,14 +5072,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agent: AgentSummary,
     reason: ModelSwitchReason,
     left: AgentModelChoice | undefined,
-    spent: boolean,
+    held: "spent" | "unlicensed" | null,
+    failedOver: boolean,
   ): void {
     const joined = agentModelChoice(agent);
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
+    const providerChanged = left !== undefined && left.provider !== joined.provider;
     const name = (choice: AgentModelChoice, email: boolean) => {
       const model =
         this.#agentModels(choice).find((option) => option.provider === choice.provider && option.id === choice.model)
           ?.name ?? choice.model;
+      if (providerChanged) return `${providerLabel(choice.provider)} · ${model}`;
       if (!accountOnly) return model;
       const id = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
       const account = this.getStatus()
@@ -4863,10 +5091,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const accountName = account?.label || (email ? account?.email : null);
       return accountName ? `${accountName} · ${model}` : model;
     };
+    const failure = failedOver && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
+    const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const note = (email: boolean) => {
       const model = name(joined, email);
-      if (spent && left)
+      if (held === "spent" && left)
         return sourceText("status.agent.modelSwitchedForSpentBalance", { previous: name(left, email), model });
+      if (held === "unlicensed" && left)
+        return sourceText("status.agent.modelSwitchedForNoLicense", { previous: name(left, email), model });
       if (reason === "model-removed")
         return sourceText("status.agent.modelSwitchedForRemovedModel", {
           previous: name(left ?? joined, email),
@@ -4900,6 +5132,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     } catch (error) {
       this.#emitError("model_switch_marker_failed", error, agent.id);
     }
+    if (failureReason)
+      this.#emit({
+        type: "model-switch-error",
+        agentId: agent.id,
+        model: name(joined, false).slice(0, MODEL_SWITCH_ERROR_MODEL_LIMIT),
+        reason: failureReason.slice(0, MODEL_SWITCH_ERROR_REASON_LIMIT),
+      });
   }
 
   readonly setAvatar = Effect.fn("AgentService.setAvatar")(function* (
@@ -5066,6 +5305,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         throw new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext"));
       if (!session || !this.#compaction.reserve(agent.id, session.externalSessionId, true))
         throw new ContextCompactRefusedError(sourceText("error.agent.compactContextUnavailable"));
+      this.#conversation.bindThread(session.externalSessionId, agent.id, task.threadId);
       return session.externalSessionId;
     });
     yield* this.#compaction.request(input.agentId, externalThreadId);
@@ -5278,8 +5518,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #mayCompactOnRequest(agent: AgentSummary): boolean {
-    const mode = this.#providers.lastCompactionMode(agent) ?? fixedContextCompaction(agent.provider);
+    const mode = this.#compactionMode(agent);
     return mode === undefined || compactsOnRequest(mode);
+  }
+
+  #compactionMode(agent: AgentSummary): AgentClient["contextCompaction"] {
+    return this.#providers.lastCompactionMode(agent) ?? fixedContextCompaction(agent.provider);
   }
 
   #startRequestedNewChat(agentId: string, queuedRuns: readonly string[] = []): Effect.Effect<void> {
@@ -6346,12 +6590,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     cursor?: string,
     limit?: number,
     includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
   ): ConversationSearchPage {
-    return this.#reader.search(query, agentId, cursor, limit, includeSideThreads);
+    return this.#reader.search(query, agentId, cursor, limit, includeSideThreads, excludedAgentIds);
   }
 
-  searchConversationFiles(query: string, cursor?: string, limit?: number): ConversationFileSearchPage {
-    return this.#reader.searchFiles(query, cursor, limit);
+  searchConversationFiles(
+    query: string,
+    cursor?: string,
+    limit?: number,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): ConversationFileSearchPage {
+    return this.#reader.searchFiles(query, cursor, limit, excludedAgentIds);
   }
 
   readSentMessageStats(): SentMessageStats {
@@ -7038,6 +7288,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       for (const deliveryId of this.#mailbox.queuedDeliveryIds(agentId)) {
         if (
           !this.channels.store.assignmentForDelivery(deliveryId) ||
+          this.#mailbox.getDelivery(deliveryId)?.resumeAfterUsageLimit ||
           !(yield* this.#requeueChannelDelivery(deliveryId))
         )
           continue;
@@ -7148,7 +7399,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #sendUserMessage = Effect.fn("AgentService.sendUserMessage")(function* (
     this: AgentService,
     input: SendMessageInput,
-    sender: ConversationMessageSender | undefined,
+    sender: ConversationMessageSender | TeammateRequestSender | undefined,
     timezone: string | undefined,
     idempotencyKey?: string,
     welcome = false,
@@ -7193,8 +7444,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : null;
     const receipt = yield* this.#mailbox
       .enqueue({
-        sender: { kind: "user" },
-        ...(sender ? { senderMember: sender } : {}),
+        ...enqueuedSender(sender),
         ...(task ? { taskId: task.taskId } : {}),
         recipientAgentIds: [agent.id],
         text: input.text,
@@ -7675,23 +7925,49 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
       );
-    if (!mayStop && response.turnActive === false && this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
-      logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
-        agentId,
-        turnId,
-      });
-      yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+    if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
+      if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
+        logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
+          agentId,
+          turnId,
+        });
+        yield* this.#turn.settleOrphanedTurn(agentId, targetThreadId ?? null, turnId, "interrupted");
+      } else if (this.#turnOpenOnlyInOpenBot(agentId, turnId)) {
+        logger.warn("Stop found a started turn that its provider no longer runs. It ends as interrupted.", {
+          agentId,
+          turnId,
+        });
+        yield* this.#turn
+          .handleNotification(
+            { method: "turn/completed", params: { threadId: session, turn: { id: turnId, status: "interrupted" } } },
+            client,
+          )
+          .pipe(
+            Effect.mapError(
+              (failure) => new AgentLifecycleFailed({ operation: "end stopped turn", cause: failure.cause }),
+            ),
+          );
+      }
     }
     return true;
   }, Effect.uninterruptible);
 
-  #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
+  #queuedNotificationsHandled(client: AgentClient, threadId: string): Effect.Effect<boolean> {
+    const queue = this.#notificationQueues.get(client)?.get(threadId);
+    if (!queue) return Effect.succeed(true);
+    return Deferred.await(queue.tail).pipe(Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.map(Option.isSome));
+  }
+
+  #turnOpenOnlyInOpenBot(agentId: string, turnId: string): boolean {
     return (
-      this.#turn.turnStartedAt(turnId) === null &&
       !this.#turn.isCompleting(turnId) &&
       !this.#turn.hasEnded(turnId) &&
       this.#conversation.snapshotWithTurn(agentId, turnId) !== undefined
     );
+  }
+
+  #turnRunsOnlyInSnapshot(agentId: string, turnId: string): boolean {
+    return this.#turn.turnStartedAt(turnId) === null && this.#turnOpenOnlyInOpenBot(agentId, turnId);
   }
 
   readonly #endDroppedTurns = Effect.fn("AgentService.endDroppedTurns")(function* (
@@ -7914,6 +8190,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (event.type === "usage-changed") for (const provider of AGENT_PROVIDERS) this.#refreshPoolInUse(provider);
     this.#liveVoice?.observe(event);
     if (event.type === "turn-started") this.#steerAfterTurnStart(event.agentId, event.threadId);
+    if (event.type === "turn-completed") this.#sessionSettings?.turnCompleted(event.agentId);
     if (this.channels?.event(event) || this.messaging?.event(event, this.#scope) || this.#tasks?.event(event)) return;
     this.emit("event", event, memberId);
     if (event.type === "status") this.#providerStatusChanged(event.status);
@@ -8006,6 +8283,10 @@ function logUnlistedEndpoints(
     provider: harness,
     endpointIds: unlisted,
   });
+}
+
+function backupEffort(agent: AgentSummary, choice: AgentBackupModelChoice): AgentReasoningEffort {
+  return choice.reasoningEffort ?? agent.usageLimitReturn?.reasoningEffort ?? agent.reasoningEffort;
 }
 
 function workspaceOnlyUnavailable(provider: AgentProvider): boolean {

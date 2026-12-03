@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Überspringen",
   "prompt.question.chooseAll": "Wähle alles Zutreffende.",
   "prompt.question.somethingElse": "Etwas anderes",
+  "prompt.question.typeAnswer": "Gib deine Antwort ein",
   "prompt.question.emptyTitle": "Keine offenen Fragen.",
   "prompt.question.emptyBody": "Der Agent fährt fort, wenn er eine weitere Entscheidung benötigt.",
   "prompt.approval.answerFailed": "Diese Genehmigungsanfrage konnte nicht beantwortet werden. Versuche es erneut.",
@@ -45,7 +46,7 @@ export const messages = {
   "prompt.browser.title.pending": "Schließe den Schritt auf {host} ab",
   "prompt.browser.cancelled": "Abgebrochen",
   "prompt.browser.reload":
-    "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Prüfe die Seite und gib ein, was fehlt. Schließe die Anmeldung ab und lade die Browserseite neu, bevor du „Fertig“ wählst. Die Seitenprüfung bleibt gesperrt, bis die Seite neu geladen wurde.",
+    "OpenBot konnte das Passwort oder den Code nicht vollständig eingeben. Die Felder können wieder leer sein. Gib alle Werte erneut ein und schließe jede Prüfung auf der Seite ab. Schließe die Anmeldung ab und lade die Browserseite neu, bevor du „Fertig“ wählst. Die Seitenprüfung bleibt gesperrt, bis die Seite neu geladen wurde.",
   "prompt.browser.continuing": "{name} fährt fort.",
   "prompt.browser.cancelledBody": "Der Browserschritt wurde abgebrochen.",
   "prompt.browser.pendingBody":
@@ -68,6 +69,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Eingabe erforderlich. {question}",
   "prompt.mediaApproval.imageTitle": "Bild erstellen",
   "prompt.mediaApproval.videoTitle": "Video erstellen",
+  "prompt.mediaApproval.allowed": "Erlaubt",
+  "prompt.mediaApproval.denied": "Abgelehnt",
   "prompt.mediaApproval.imageModel": "Bildmodell",
   "prompt.mediaApproval.videoModel": "Videomodell",
   "prompt.mediaApproval.duration": "Dauer",

@@ -36,6 +36,7 @@ export const messages = {
   },
   "usage.costEstimate": "تقدير API · USD",
   "usage.knownTokens": "الرموز المعروفة دون قراءات ذاكرة التخزين المؤقت",
+  "usage.missingUsage": "بعض الأدوار مع {providers} ليس لها بيانات رموز. لا تشملها هذه الإجماليات.",
   "usage.provider.shareOfCost": "{share} من التكلفة المعروفة",
   "usage.provider.shareOfTokens": "{share} من الرموز المعروفة",
   "usage.dailyCost": "التكلفة اليومية",

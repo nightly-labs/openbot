@@ -1,0 +1,28 @@
+import { defineMessages } from "../../../message";
+
+export const messages = defineMessages("mobile.widget", {
+  "mobile.widget.needsYou.title": "Needs you",
+  "mobile.widget.needsYou.inline": "Needs you: {number}",
+  "mobile.widget.needsYou.clear": "All clear",
+  "mobile.widget.needsYou.clearDetail": "No agent needs you now.",
+  "mobile.widget.state.approval": "Approval",
+  "mobile.widget.state.question": "Question",
+  "mobile.widget.state.takeover": "Browser",
+  "mobile.widget.state.working": "Working",
+  "mobile.widget.state.idle": "Idle",
+  "mobile.widget.updated": "Updated {time}",
+  "mobile.widget.agents.title": "Agents",
+  "mobile.widget.agents.empty": "No agents yet. Add an agent in OpenBot.",
+  "mobile.widget.agents.first": "First pinned agent",
+  "mobile.widget.agents.waiting": "Needs you: {names}",
+  "mobile.widget.chats.title": "Recent chats",
+  "mobile.widget.chats.noReply": "No reply yet.",
+  "mobile.widget.routines.title": "Routines",
+  "mobile.widget.routines.next": "Next routine",
+  "mobile.widget.routines.empty": "No routines are planned.",
+  "mobile.widget.routines.failed": "Last run failed: {name}",
+  "mobile.widget.locked.title": "OpenBot is locked",
+  "mobile.widget.locked.detail": "Open OpenBot and unlock it to see your agents.",
+  "mobile.widget.signedOut.title": "Sign in to OpenBot",
+  "mobile.widget.signedOut.detail": "Sign in to see your agents here.",
+});

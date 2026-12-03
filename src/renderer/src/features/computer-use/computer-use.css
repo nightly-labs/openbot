@@ -20,7 +20,6 @@
 .computer-use-permission-icon svg {
   width: 16px;
   height: 16px;
-  stroke-width: var(--openbot-icon-stroke);
   color: var(--openbot-accent-text);
 }
 
@@ -135,7 +134,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .computer-use-window-highlight {
@@ -229,7 +227,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   color: var(--openbot-accent-text);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .computer-use-help h1 {
@@ -274,7 +271,6 @@
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
   color: var(--openbot-success);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .computer-use-help-status.is-error {

@@ -70,7 +70,18 @@ export interface SideSplitState {
   selected: SidePanelPane | null;
 }
 
-export type SidePanelTarget = { group: number } | { newGroupAt: number };
+export type SidePanelTarget = { group: number; before?: SidePanelPane | null } | { newGroupAt: number };
+
+function placeBefore(
+  panes: readonly SidePanelPane[],
+  pane: SidePanelPane,
+  before: SidePanelPane | null | undefined,
+): SidePanelPane[] {
+  const rest = panes.filter((item) => item !== pane);
+  const index = before ? rest.indexOf(before) : -1;
+  rest.splice(index < 0 ? rest.length : index, 0, pane);
+  return rest;
+}
 
 export const MAX_SIDE_SPLITS = 2;
 
@@ -288,11 +299,23 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const groups = panels.splits[agentId] ?? NO_SPLITS;
     const from = splitIndex(agentId, pane);
     if ("group" in target) {
-      if (target.group === from || target.group >= groups.length) return;
+      if (target.group >= groups.length) return;
       if (target.group < 0) {
-        removeSplitPane(pane, agentId);
-        deps.invalidateFilePreviewGeneration();
-        showInMainGroup(pane, agentId);
+        const inMain = from < 0 && (panels.side[agentId]?.panes ?? []).includes(pane);
+        if (from >= 0) {
+          removeSplitPane(pane, agentId);
+          deps.invalidateFilePreviewGeneration();
+        }
+        if (!inMain) showInMainGroup(pane, agentId);
+        updateSidePanel(agentId, (state) => ({ ...state, panes: placeBefore(state.panes, pane, target.before) }));
+        return;
+      }
+      if (target.group === from) {
+        updateSplits(agentId, (current) =>
+          current.map((group, index) =>
+            index === from ? { ...group, panes: placeBefore(group.panes, pane, target.before) } : group,
+          ),
+        );
         return;
       }
     } else if (groups.length >= MAX_SIDE_SPLITS) return;
@@ -302,7 +325,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
       if ("newGroupAt" in target) next.splice(target.newGroupAt, 0, { panes: [pane], selected: pane });
       else {
         const group = next[target.group];
-        if (group) next[target.group] = { panes: [...group.panes, pane], selected: pane };
+        if (group) next[target.group] = { panes: placeBefore(group.panes, pane, target.before), selected: pane };
       }
       return next;
     });
@@ -749,6 +772,15 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     else openInWorkspace();
   }
 
+  function openPreviewPageFile(link: string) {
+    const source = deps.sidebarFilePreview()?.source;
+    if (source?.kind !== "shared" && source?.kind !== "workspace") return;
+    const path = pageLinkPath(source.path, link);
+    if (path === null) return;
+    if (source.kind === "shared") openSharedFile(path);
+    else openWorkspaceFile(path, undefined, source.agentId);
+  }
+
   const turnStep = createMemo(() => {
     if (!filePreviewOpen()) return undefined;
     const turnId = deps.props.activeTurnId;
@@ -934,6 +966,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     openWorkspaceFile,
     openWorkspaceFolder,
     openWorkspaceFolderEntry,
+    openPreviewPageFile,
     previewQuoteId,
     previewFileKey,
     previewWorkspaceAgentId,
@@ -969,6 +1002,20 @@ const MISSING_PATH_KEYS = new Set([
   "error.backend.workspacePathMissing",
   "error.backend.workspacePathMissingForMember",
 ]);
+
+function pageLinkPath(documentPath: string, link: string): string | null {
+  const relative = decodedPath(link.split(/[?#]/u, 1)[0] ?? "");
+  if (!relative || /[\0\r\n]/u.test(relative)) return null;
+  const parts = documentPath.split(/[/\\]/u).slice(0, -1);
+  const isRoot = () => parts.length === 1 && /^(?:|~|[A-Za-z]:)$/u.test(parts[0] ?? "");
+  for (const part of relative.split(/[/\\]/u)) {
+    if (part === "" || part === ".") continue;
+    if (part !== "..") parts.push(part);
+    else if (parts.length > 0 && !isRoot() && parts.at(-1) !== "..") parts.pop();
+    else return null;
+  }
+  return parts.join(documentPath.includes("/") || !documentPath.includes("\\") ? "/" : "\\");
+}
 
 function sharedSiblingPath(documentPath: string, link: string): string | null {
   if (/^(?:[/\\~]|[A-Za-z]:)/u.test(link) || SHARED_FOLDER_PATH.test(link)) return null;

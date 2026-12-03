@@ -93,6 +93,7 @@ const logger = createOpenBotLogger("remote-sync");
 
 const REMOTE_SYNC_SCOPES_PER_SERVER = 8;
 export const REMOTE_SYNC_CONVERSATION_ROWS = 50;
+const REMOTE_SYNC_CONVERSATION_PAGE_ROWS = 100;
 const REMOTE_SYNC_CHANNEL_ROWS = 100;
 
 const SYNC_HOST_PROTOCOL = TEAM_PROTOCOL_V10;
@@ -336,18 +337,20 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
   readonly log: SyncLogSpec<Row>;
   readonly meta: SyncCollectionSpec<Meta>;
   readonly rows: number;
+  readonly maxRows?: number;
   build(param: string, log: SyncLog<Row>, meta: Meta): Page | null;
 }
 
-interface PageScope<Page> {
+interface PageScope<Row, Page> {
   page: Page | null;
+  log: SyncLog<Row>;
   synced(): boolean;
 }
 
-interface PagedServer<Page> {
+interface PagedServer<Row, Page> {
   readonly client: SyncClient;
   readonly changed: (name: string) => void;
-  readonly scopes: Map<string, PageScope<Page>>;
+  readonly scopes: Map<string, PageScope<Row, Page>>;
 }
 
 function logEntities<Row>(log: SyncLog<Row>): Row[] {
@@ -358,7 +361,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
   readonly #options: RemoteSyncedPagesOptions<Row, Meta, Page>;
-  readonly #servers = new Map<string, PagedServer<Page>>();
+  readonly #servers = new Map<string, PagedServer<Row, Page>>();
   readonly #listeners = new Set<(serverId: string, param: string, page: Page) => void>();
 
   constructor(capability: TeamCurrentCapability, options: RemoteSyncedPagesOptions<Row, Meta, Page>) {
@@ -404,28 +407,38 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     for (const param of [...server.scopes.keys()]) if (!params.has(param)) this.#release(server, param);
   }
 
-  #subscribe(serverId: string, server: PagedServer<Page>, param: string): PageScope<Page> {
-    const log = server.client.log(this.#options.log, param, { limit: this.#options.rows });
+  #subscribe(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
     const meta = server.client.collection(this.#options.meta, param);
-    const scope: PageScope<Page> = {
-      page: null,
-      synced: () => log.status() === "synced" && meta.status() === "synced",
+    const openLog = () => {
+      const log = server.client.log(this.#options.log, param, { limit: this.#options.rows });
+      log.subscribe(rebuild(log.name));
+      return log;
     };
     const rebuild = (name: string) => () => {
-      const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
-      if (snapshot === undefined) {
+      if (this.#tooLong(scope.log)) {
+        server.client.release(scope.log.name);
         scope.page = null;
+        scope.log = openLog();
         return;
       }
-      const page = this.#build(serverId, param, log, snapshot);
-      if (page === null) return;
+      const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
+      const page = snapshot === undefined ? null : this.#build(serverId, param, scope.log, snapshot);
       scope.page = page;
+      if (page === null) return;
       for (const listener of this.#listeners) listener(serverId, param, page);
       server.changed(name);
     };
-    log.subscribe(rebuild(log.name));
+    const scope: PageScope<Row, Page> = {
+      page: null,
+      log: openLog(),
+      synced: () => scope.log.status() === "synced" && meta.status() === "synced",
+    };
     meta.subscribe(rebuild(meta.name));
     return scope;
+  }
+
+  #tooLong(log: SyncLog<Row>): boolean {
+    return this.#options.maxRows !== undefined && log.rows().length > this.#options.maxRows;
   }
 
   #build(serverId: string, param: string, log: SyncLog<Row>, meta: Meta): Page | null {
@@ -437,7 +450,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     }
   }
 
-  #release(server: PagedServer<Page>, param: string): void {
+  #release(server: PagedServer<Row, Page>, param: string): void {
     server.scopes.delete(param);
     server.client.release(syncName(this.name, param));
     server.client.release(syncName(this.#options.meta.name, param));
@@ -459,6 +472,7 @@ export class RemoteServerSync {
   readonly #options: RemoteServerSyncOptions;
   readonly #servers = new Map<string, ServerSync>();
   readonly #registrations: RemoteSyncRegistration[] = [];
+  readonly #channelRevisions = new Map<string, Map<string, number>>();
 
   readonly channels = this.#list(
     new RemoteSyncedList<ChannelSummary>(CHANNELS_SYNC_COLLECTION.name, CHANNEL_CHATS_CAPABILITY, () =>
@@ -613,6 +627,7 @@ export class RemoteServerSync {
       log: AGENT_MESSAGES_SYNC_LOG,
       meta: CONVERSATION_PAGE_META_SYNC_COLLECTION,
       rows: REMOTE_SYNC_CONVERSATION_ROWS,
+      maxRows: REMOTE_SYNC_CONVERSATION_PAGE_ROWS,
       build: (agentId, log, meta) => {
         const page = conversationPageFromSync(logEntities(log), meta, log.references(), {
           olderCursor: log.olderCursor(),
@@ -653,8 +668,45 @@ export class RemoteServerSync {
       this.agentPages.retain(serverId, agentIds);
     });
     this.channels.onSynced((serverId, channels) => {
-      this.channelPages.retain(serverId, new Set(channels.map((channel) => channel.id)));
+      const ids = new Set(channels.map((channel) => channel.id));
+      this.channelPages.retain(serverId, ids);
+      const revisions = this.#channelRevisions.get(serverId);
+      if (revisions) {
+        for (const channelId of [...revisions.keys()]) if (!ids.has(channelId)) revisions.delete(channelId);
+        if (revisions.size === 0) this.#channelRevisions.delete(serverId);
+      }
     });
+    this.channelPages.onPage((serverId, channelId, page) => {
+      const revisions = this.#channelRevisions.get(serverId);
+      const required = revisions?.get(channelId);
+      if (required !== undefined && page.channel.revision >= required) {
+        revisions?.delete(channelId);
+        if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
+      }
+    });
+  }
+
+  noteChannelRevision(serverId: string, channelId: string, revision: number): void {
+    if (!this.#servers.has(serverId)) return;
+    let revisions = this.#channelRevisions.get(serverId);
+    if (!revisions) {
+      revisions = new Map();
+      this.#channelRevisions.set(serverId, revisions);
+    }
+    const previous = revisions.get(channelId);
+    if (previous === undefined || revision > previous) revisions.set(channelId, revision);
+  }
+
+  latestChannelPage(serverId: string, channelId: string): ChannelPage | null {
+    const page = this.channelPages.latest(serverId, channelId);
+    if (!page) return null;
+    const revisions = this.#channelRevisions.get(serverId);
+    const required = revisions?.get(channelId);
+    if (required === undefined) return page;
+    if (page.channel.revision < required) return null;
+    revisions?.delete(channelId);
+    if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
+    return page;
   }
 
   latestConversationPage(
@@ -714,6 +766,7 @@ export class RemoteServerSync {
   }
 
   forget(serverId: string): void {
+    this.#channelRevisions.delete(serverId);
     const entry = this.#servers.get(serverId);
     if (!entry) return;
     this.#servers.delete(serverId);

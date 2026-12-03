@@ -1,0 +1,31 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/preview";
+
+export const messages = {
+  "preview.panel.label": "ตัวอย่างไฟล์",
+  "preview.panel.resize": "ปรับขนาดตัวอย่างไฟล์",
+  "preview.panel.copy": "คัดลอกข้อความในไฟล์",
+  "preview.panel.openExternally": "เปิดไฟล์ในแอปอื่น",
+  "preview.panel.download": "ดาวน์โหลดไฟล์",
+  "preview.panel.reveal": "แสดงไฟล์ใน Finder",
+  "preview.panel.close": "ปิดตัวอย่างไฟล์",
+  "preview.panel.back": "กลับ",
+  "preview.panel.rawMarkdown": "แสดงซอร์ส Markdown",
+  "preview.panel.rawHtml": "แสดงซอร์ส HTML",
+  "preview.panel.wrapLines": "ตัดบรรทัดยาว",
+  "preview.folder.empty": "โฟลเดอร์นี้ว่างเปล่า",
+  "preview.folder.truncated": "แสดงเฉพาะ {limit} รายการแรก",
+  "preview.truncated": "ตัดตัวอย่างหลังจาก {limit} ตัวอักษร",
+  "preview.unavailable": "ไม่มีตัวอย่าง",
+  "preview.unsupported.title": "ไม่มีตัวอย่าง",
+  "preview.unsupported.description": "เปิดไฟล์ประเภทนี้ได้ในแอปพลิเคชันเริ่มต้น",
+  "preview.unsupported.openExternally": "เปิดในแอปอื่น",
+  "preview.tooLarge.title": "ไฟล์ใหญ่เกินกว่าจะแสดงตัวอย่าง",
+  "preview.tooLarge.description": "ตัวอย่างแสดงได้สูงสุด 100 MB คุณเปิดไฟล์นี้ได้ในแอปพลิเคชันเริ่มต้น",
+  "preview.spreadsheet.readFailed": "อ่านสเปรดชีตนี้ไม่ได้",
+  "preview.spreadsheet.tooLarge": "สเปรดชีตนี้ใหญ่เกินกว่าจะแสดงตัวอย่าง เปิดหรือดาวน์โหลดไฟล์เพื่อดูทั้งหมด",
+  "preview.spreadsheet.truncated": "ตัวอย่างแสดงเฉพาะ {rows} แถวและ {columns} คอลัมน์แรก",
+  "preview.document.readFailed": "อ่านเอกสารนี้ไม่ได้",
+  "preview.document.empty": "เอกสารนี้ไม่มีข้อความให้แสดง",
+  "preview.document.truncated": "ตัวอย่างแสดงเฉพาะส่วนแรกของเอกสาร",
+} as const satisfies PartialTranslation<typeof source>;

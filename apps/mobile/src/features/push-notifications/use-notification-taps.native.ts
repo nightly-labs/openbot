@@ -8,10 +8,19 @@ type UseNotificationTaps = (
   openWorkflow: (target: WorkflowTarget) => void,
 ) => void;
 
-function load(): { installNotificationHandler: () => void; useNotificationTaps: UseNotificationTaps } {
-  if (expoGoOnAndroid()) return { installNotificationHandler: () => undefined, useNotificationTaps: () => undefined };
+function load(): {
+  dismissChatNotifications: (chat: NotificationTarget) => void;
+  installNotificationHandler: () => void;
+  useNotificationTaps: UseNotificationTaps;
+} {
+  if (expoGoOnAndroid())
+    return {
+      dismissChatNotifications: () => undefined,
+      installNotificationHandler: () => undefined,
+      useNotificationTaps: () => undefined,
+    };
   const taps: typeof import("./notification-taps.native") = require("./notification-taps.native");
   return taps;
 }
 
-export const { installNotificationHandler, useNotificationTaps } = load();
+export const { dismissChatNotifications, installNotificationHandler, useNotificationTaps } = load();

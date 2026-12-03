@@ -6,8 +6,8 @@ import {
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 
-const INITIAL_DELAY_MS = 15_000;
-const INTERVAL_MS = 6 * 60 * 60 * 1000;
+const REQUIRED_UPDATE_INITIAL_DELAY_MS = 15_000;
+const REQUIRED_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 class RequiredUpdateCheckError extends Schema.TaggedError<RequiredUpdateCheckError>()("RequiredUpdateCheckError", {
@@ -42,7 +42,7 @@ export class RequiredUpdate {
   }
 
   start(): void {
-    this.#schedule(INITIAL_DELAY_MS);
+    this.#schedule(REQUIRED_UPDATE_INITIAL_DELAY_MS);
   }
 
   readonly check = Effect.fn("RequiredUpdate.check")(function* (this: RequiredUpdate) {
@@ -94,13 +94,14 @@ export class RequiredUpdate {
 
   #schedule(delayMs: number): void {
     if (this.#disposed) return;
+    const jitteredMs = delayMs <= 0 ? 0 : Math.round(delayMs * (0.7 + Math.random() * 0.6));
     this.#timer = setTimeout(() => {
       this.#timer = null;
-      const next = Effect.sync(() => this.#schedule(INTERVAL_MS));
+      const next = Effect.sync(() => this.#schedule(REQUIRED_UPDATE_INTERVAL_MS));
       Effect.runFork(
         Effect.forkIn(this.check().pipe(Effect.ensuring(next)), this.#workScope, { startImmediately: true }),
       );
-    }, delayMs);
+    }, jitteredMs);
     this.#timer.unref?.();
   }
 }

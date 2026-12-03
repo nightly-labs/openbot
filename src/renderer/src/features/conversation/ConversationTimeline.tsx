@@ -63,10 +63,11 @@ import {
   serverRoleCanAdminister,
   serverSupportsCapability,
 } from "../servers/server-capabilities";
-import { speechModelReady } from "../speech/speech-model";
+import { speechModelMissing, speechModelReady } from "../speech/speech-model";
 import { recordingGone, speechReading, spokenReply } from "../speech/speech-playback";
 import {
   recordingWaveform,
+  reportSpeechVoiceMissing,
   seekRecording,
   seekSpokenReply,
   toggleReadAloud,
@@ -96,7 +97,7 @@ import { MarketplaceSuggestionChatCard, marketplaceSuggestionKnown } from "./Mar
 import { McpSignInChatCard } from "./McpSignInChatCard";
 import { useMessageBackdropAction, watchAgentBackdrops } from "./message-backdrop";
 import { createMessageImageFiles, decodedPath } from "./message-image-files";
-import { useNearPaymentApproval } from "./near-payment-approval";
+import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { RoutineChatCard } from "./RoutineChatCard";
 import { createChatWebhookRoutines, RoutineWebhookChatCard } from "./RoutineWebhookChatCard";
 import { createRoutineRunFailures, type RoutineRunFailureSource } from "./routine-run-failures";
@@ -199,6 +200,7 @@ export function ConversationTimeline() {
     openQuote,
     openTaggedReference,
     pendingSendFor,
+    pendingSendsHeldByFailed,
     presentedQueueDeliveries,
     providerUpdateRequired,
     previewAttachment,
@@ -226,6 +228,7 @@ export function ConversationTimeline() {
     setOpenReactionMessageId,
     setRequiredInteractionElement,
     registerPromptComposerAnswer,
+    keepUnsavedKey,
     showScrollToLatest,
     unreadDividerVisible,
     updateScrollFade,
@@ -243,6 +246,7 @@ export function ConversationTimeline() {
     sideThreadOpen,
     messagePins,
   } = useConversationViewScope();
+  const ChannelMessageStatus = channel?.MessageStatus;
   const { t, format } = useText();
   const controller = useConversationController();
   const remoteChatContent = useRemoteChatContent();
@@ -254,7 +258,14 @@ export function ConversationTimeline() {
   const readAloudAction = (message: AgentMessage) => {
     const agentId = props.agent?.id;
     if (props.runtime || !agentId || message.author !== "agent" || message.streaming || !message.body.trim()) return;
-    if (!speechModelReady() || !speechTextFromMarkdown(message.body)) return;
+    const ready = speechModelReady();
+    if (!ready && !speechModelMissing()) return;
+    if (!speechTextFromMarkdown(message.body)) return;
+    if (!ready)
+      return {
+        reading: false,
+        onToggle: () => reportSpeechVoiceMissing(props.appSettingOpener?.("voice.read-replies")),
+      };
     return {
       reading: speechReading()?.messageId === message.id,
       onToggle: () =>
@@ -333,7 +344,7 @@ export function ConversationTimeline() {
       };
     }
     const agentId = props.agent?.id;
-    if (!agentId || !spokenReplyIds().has(message.id) || !readAloudAction(message)) return;
+    if (!agentId || !spokenReplyIds().has(message.id) || !speechModelReady() || !readAloudAction(message)) return;
     const summary = spokenReply(message.id);
     return {
       kind: "reply" as const,
@@ -372,8 +383,8 @@ export function ConversationTimeline() {
     () => props.isOwnSender,
   );
   const messageImageFiles = props.runtime ? undefined : createMessageImageFiles(runtime.agent);
-  const { payment: nearPayment, wallet: nearWallet } = useNearPaymentApproval(
-    () => props.server?.kind === "local" && !props.runtime,
+  const { payment: nearPayment, wallet: nearWallet } = useNearPaymentApproval(() =>
+    nearWalletApi(props.server, props.runtime),
   );
   const withdrawFeedback = createMemo(() => {
     const agentId = props.agent?.id;
@@ -412,6 +423,25 @@ export function ConversationTimeline() {
     if (props.messages.length !== held.rows || props.activeTurnId !== held.turnId) return undefined;
     return held.approval;
   });
+  const [answeredApproval, setAnsweredApproval] = createSignal<AgentApproval | null>(null);
+  const holdAnswered = (approval: AgentApproval) => (held: boolean) => {
+    if (held) setAnsweredApproval(approval);
+    else if (untrack(answeredApproval) === approval) setAnsweredApproval(null);
+  };
+  createEffect(
+    () => `${props.server?.id ?? ""}/${props.agent?.id ?? ""}`,
+    () => {
+      setAnsweredApproval(null);
+    },
+  );
+  const heldNearPayment = (approval: AgentApproval) => {
+    let last: ReturnType<typeof nearPayment>;
+    return () => {
+      const found = nearPayment(approval);
+      if (found) last = found;
+      return found ?? (answeredApproval() === approval ? last : undefined);
+    };
+  };
   const approvalCard = (approval: AgentApproval) => (
     <ApprovalCard
       approval={approval}
@@ -421,6 +451,7 @@ export function ConversationTimeline() {
       onReject={() => props.onRespondToApproval("decline")}
       onAlwaysAllow={props.onAlwaysAllowApproval}
       media={props.mediaApproval}
+      onHold={holdAnswered(approval)}
     />
   );
   async function approve(approval: AgentApproval) {
@@ -658,6 +689,17 @@ export function ConversationTimeline() {
       marker.provider === props.agent?.provider &&
       props.messages.at(-1)?.id === message?.id
       ? (provider: AgentProviderId) => void signIn(provider)
+      : undefined;
+  };
+  const keepWorkingAction = (message: AgentMessage | undefined) => {
+    const marker = message?.actionMarker;
+    return !channel &&
+      !props.activeTurnId &&
+      marker?.kind === "plan-continuation" &&
+      marker.stopped &&
+      props.messages.at(-1)?.id === message?.id &&
+      timelineMessages().at(-1)?.id === message?.id
+      ? () => void sendCardMessage(t("chat.marker.keepWorkingMessage"))
       : undefined;
   };
   const serverInstallCard = (marker: ChatActionMarkerModel) => {
@@ -1117,6 +1159,7 @@ export function ConversationTimeline() {
                                                             instructions={changeMarkerActions.instructions}
                                                             onOpenInstructions={changeMarkerActions.onOpenInstructions}
                                                             onSignInProvider={signInAction(message())}
+                                                            onKeepWorking={keepWorkingAction(message())}
                                                           />
                                                         }
                                                       >
@@ -1193,6 +1236,11 @@ export function ConversationTimeline() {
                                     {(suggestion) => (
                                       <SkillSuggestionChatCard
                                         messageId={message()?.id ?? initialMessage.id}
+                                        pressKey={{
+                                          serverId: props.server?.id ?? "local",
+                                          agentId: props.agent?.id ?? "",
+                                          messageId: message()?.id ?? initialMessage.id,
+                                        }}
                                         suggestion={suggestion()}
                                         outcome={skillSuggestionOutcome(
                                           timelineMessages(),
@@ -1524,7 +1572,7 @@ export function ConversationTimeline() {
                   </Show>
                 );
                 const messageReadAloud = () =>
-                  spokenReplyIds().has((message() ?? initialMessage).id)
+                  spokenReplyIds().has((message() ?? initialMessage).id) && speechModelReady()
                     ? undefined
                     : readAloudAction(message() ?? initialMessage);
                 const menuItems = (): MessageMenuItemsProps => ({
@@ -1601,6 +1649,7 @@ export function ConversationTimeline() {
                             showTime={!continuesRun()}
                             actionRow={!turnStep()}
                             actionTime={rowActionTime()}
+                            pinned={pinAction(message() ?? initialMessage)?.pinned}
                             steps={stepsInRow() ? stepsDisclosure() : undefined}
                             actionsBeside={actionsBeside()}
                             animate={animateEntrance}
@@ -1655,10 +1704,16 @@ export function ConversationTimeline() {
                             }
                             actions={
                               <>
+                                <Show when={ChannelMessageStatus ? message()?.id : undefined} keyed>
+                                  {(messageId) =>
+                                    ChannelMessageStatus && <ChannelMessageStatus messageId={messageId} />
+                                  }
+                                </Show>
                                 <Show when={pending()}>
                                   <PendingSendStatus
                                     state={pendingState()}
                                     updateRequired={Boolean(providerUpdateRequired())}
+                                    heldByFailed={pendingSendsHeldByFailed()}
                                     error={pendingSend()?.error ?? null}
                                     errorReference={pendingSend()?.errorReference ?? null}
                                     retrySafe={pendingRetrySafe()}
@@ -1785,25 +1840,30 @@ export function ConversationTimeline() {
                 <ConversationQuestionPrompt
                   elementRef={setRequiredInteractionElement}
                   registerComposerAnswer={registerPromptComposerAnswer}
+                  onUnsavedKeyChange={keepUnsavedKey}
                 />
               </div>
             </Show>
-            <Show keyed when={props.approval ?? heldFeedback()}>
-              {(approval) => (
-                <Loading>
-                  <Show when={nearPayment(approval)} fallback={approvalCard(approval)}>
-                    {(payment) => (
-                      <NearPaymentCard
-                        payment={payment()}
-                        status={nearWallet.state.status}
-                        actions={nearWallet.actions}
-                        onApprove={() => approve(approval)}
-                        onReject={() => props.onRespondToApproval("decline")}
-                      />
-                    )}
-                  </Show>
-                </Loading>
-              )}
+            <Show keyed when={props.approval ?? heldFeedback() ?? answeredApproval()}>
+              {(approval) => {
+                const payment = heldNearPayment(approval);
+                return (
+                  <Loading>
+                    <Show when={payment()} fallback={approvalCard(approval)}>
+                      {(pending) => (
+                        <NearPaymentCard
+                          payment={pending()}
+                          status={nearWallet.state.status}
+                          actions={nearWallet.actions}
+                          onApprove={() => approve(approval)}
+                          onReject={() => props.onRespondToApproval("decline")}
+                          onHold={holdAnswered(approval)}
+                        />
+                      )}
+                    </Show>
+                  </Loading>
+                );
+              }}
             </Show>
             <Show when={props.usageLimitAsk}>
               {(ask) => (

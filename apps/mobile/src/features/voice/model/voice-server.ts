@@ -81,16 +81,29 @@ export async function loadVoiceServer(): Promise<void> {
   useVoiceServer.setState({ server: decodeServer(server), hasApiKey: Boolean(key) });
 }
 
+let savedKey: Promise<string | null> | null = null;
+
+function readSavedKey(): Promise<string | null> {
+  const read = savedKey ?? SecureStore.getItemAsync(API_KEY_KEY);
+  savedKey = read;
+  read.catch(() => {
+    if (savedKey === read) savedKey = null;
+  });
+  return read;
+}
+
 async function keyFor(address: string, apiKey: string | null): Promise<string | null> {
   if (apiKey) return apiKey;
   const saved = useVoiceServer.getState().server;
-  return saved && sameCustomProviderOrigin(saved.address, address) ? SecureStore.getItemAsync(API_KEY_KEY) : null;
+  return saved && sameCustomProviderOrigin(saved.address, address) ? readSavedKey() : null;
 }
 
 export async function saveVoiceServer(server: VoiceServer, apiKey: string | null): Promise<void> {
   const key = await keyFor(server.address, apiKey);
+  savedKey = null;
   if (key) await SecureStore.setItemAsync(API_KEY_KEY, key);
   else await SecureStore.deleteItemAsync(API_KEY_KEY);
+  savedKey = Promise.resolve(key);
   await SecureStore.setItemAsync(SERVER_KEY, JSON.stringify(server));
   useVoiceServer.setState({ server, hasApiKey: Boolean(key) });
   await stopUnusedRoutes(server);
@@ -108,7 +121,9 @@ async function stopUnusedRoutes(server: VoiceServer | null): Promise<void> {
 }
 
 export async function removeVoiceServer(): Promise<void> {
+  savedKey = null;
   await SecureStore.deleteItemAsync(API_KEY_KEY);
+  savedKey = Promise.resolve(null);
   await SecureStore.deleteItemAsync(SERVER_KEY);
   useVoiceServer.setState({ server: null, hasApiKey: false });
   await stopUnusedRoutes(null);
@@ -257,7 +272,7 @@ export async function probeVoiceServer(address: string, apiKey: string | null): 
 async function savedTarget(): Promise<{ server: VoiceServer; target: Target }> {
   const server = useVoiceServer.getState().server;
   if (!server) throw new VoiceServerError("address", sourceText("error.voice.server.routeOff"));
-  return { server, target: { address: server.address, apiKey: await SecureStore.getItemAsync(API_KEY_KEY) } };
+  return { server, target: { address: server.address, apiKey: await readSavedKey() } };
 }
 
 export async function transcribeWithVoiceServer(

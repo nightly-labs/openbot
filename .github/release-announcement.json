@@ -1,10 +1,10 @@
 {
-  "version": "0.81.1",
+  "version": "0.82.0",
   "highlights": [
-    "See agent photos, channel pictures and image previews of a joined server again in the desktop app.",
-    "Connect to your servers again within seconds after a Signal update, not after about 5 minutes.",
-    "Use Gemini agents with many apps connected: a turn that loaded OpenBot's tools slowly no longer shows as failed.",
-    "Send /compact to a Claude agent with no false \"no answer\" error.",
-    "Read web terminals in the agent browser, such as the Proxmox console, at normal text size again."
+    "Update each joined server to this version too, and sign in again once to the websites that you use in the built-in browser.",
+    "Open a Terminal in the side panel of a local agent.",
+    "Dictate in the message box of the web app.",
+    "Set up the NEAR crypto wallet of a joined server.",
+    "Change the plan of a hosted server in Billing."
   ]
 }

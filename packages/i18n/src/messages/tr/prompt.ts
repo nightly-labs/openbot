@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Atla",
   "prompt.question.chooseAll": "Uygun olanların hepsini seçin.",
   "prompt.question.somethingElse": "Başka bir şey",
+  "prompt.question.typeAnswer": "Yanıtınızı yazın",
   "prompt.question.emptyTitle": "Bekleyen soru yok.",
   "prompt.question.emptyBody": "Ajan başka bir karara ihtiyaç duyduğunda devam edecektir.",
   "prompt.approval.answerFailed": "Bu onay yanıtlanamadı. Tekrar deneyin.",
@@ -45,7 +46,7 @@ export const messages = {
   "prompt.browser.title.pending": "{host} üzerinde adımı tamamlayın",
   "prompt.browser.cancelled": "İptal edildi",
   "prompt.browser.reload":
-    "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Sayfayı kontrol edin ve eksik olanı girin. Oturum açma işlemini tamamlayın, ardından “Tamamladım” seçeneğini seçmeden önce tarayıcı sayfasını yenileyin. Sayfa incelemesi, sayfa yeniden yüklenene kadar engellenir.",
+    "OpenBot parolayı veya kodu girmeyi tamamlayamadı. Alanlar yeniden boş olabilir. Tüm değerleri yeniden girin ve sayfadaki doğrulamaları tamamlayın. Oturum açma işlemini tamamlayın, ardından “Tamamladım” seçeneğini seçmeden önce tarayıcı sayfasını yenileyin. Sayfa incelemesi, sayfa yeniden yüklenene kadar engellenir.",
   "prompt.browser.continuing": "{name} devam ediyor.",
   "prompt.browser.cancelledBody": "Tarayıcı adımı iptal edildi.",
   "prompt.browser.pendingBody":
@@ -68,6 +69,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Girdi gerekiyor. {question}",
   "prompt.mediaApproval.imageTitle": "Görsel oluştur",
   "prompt.mediaApproval.videoTitle": "Video oluştur",
+  "prompt.mediaApproval.allowed": "İzin verildi",
+  "prompt.mediaApproval.denied": "Reddedildi",
   "prompt.mediaApproval.imageModel": "Görsel modeli",
   "prompt.mediaApproval.videoModel": "Video modeli",
   "prompt.mediaApproval.duration": "Süre",

@@ -43,7 +43,8 @@ the `Agent` call. In a harness that has no model choice, use a lower reasoning e
 | Small | `haiku` | gate H, the Step 2c start and wait, the `whats-new/<locale>.json` translations, mechanical `git grep` and file inventories |
 
 - **Translations:** give each small-tier subagent a few locales, the English entry, and the
-  [i18n.md terms](../../../docs/i18n.md#terms). Then run `bun scripts/whats-new-translations.ts <version>`
+  [i18n.md terms](../../../docs/i18n.md#terms). Skip `zh-Hant`: after `zh` is done, run
+  `bun scripts/i18n-hant.ts`, which makes `zh-Hant.json` from `zh.json`. Then run `bun scripts/whats-new-translations.ts <version>`
   once. It checks only the version, the date and the counts of notices and items, not the wording.
   Then give all locales to one medium-tier subagent. It compares the terms, the tone, the screen
   names and the headline endings with the i18n terms, and corrects them. Accept a translation only
@@ -143,8 +144,8 @@ a gate can be selected without opening anything:
   handler or an `invoke` breaks a live channel without touching the list at all.
 - **E. Account Worker** → [gate-e-account-worker.md](references/gate-e-account-worker.md)
   any change under `apps/auth-api/migrations/`, any non-UI file under `apps/auth-api/src/`, and the
-  four files that decide deploy order: `.github/workflows/ci.yml`, `scripts/deploy-auth-api.ts`,
-  `apps/auth-api/package.json`, `apps/auth-api/wrangler.jsonc`.
+  five files that decide deploy order: `.github/workflows/ci.yml`, `scripts/deploy-auth-api.ts`,
+  `scripts/auth-api-objects-worker.ts`, `apps/auth-api/package.json`, `apps/auth-api/wrangler.jsonc`.
 - **F. The updater itself** → [gate-f-updater.md](references/gate-f-updater.md)
   `electron-builder.yml`, `src/main/update-service.ts`, `package.json` (including its dependencies),
   and the two files that enforce the gate at release time: `scripts/verify-update-artifacts.ts` and

@@ -1,6 +1,11 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import {
+  isNarrationItemId,
+  isProgressBubbleItemId,
+  narrationKey,
+  showsNarration,
+} from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
@@ -31,6 +36,7 @@ import {
   isAgentAnswer,
   isContextResetMarker,
   isNoAnswerNotice,
+  isPlanStoppedNotice,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
   parseConversationPlanText,
@@ -75,6 +81,7 @@ export type ChatMessage =
     }
   | { id: string; kind: "context-reset" }
   | { id: string; kind: "no-answer"; text: string }
+  | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
   | {
@@ -237,6 +244,7 @@ const projectedRoutines = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedQuietRoutines = new WeakMap<ConversationMessage, { key: string; item: ChatMessage }>();
 const projectedResets = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedNoAnswers = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedPlanStops = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedUpdates = new WeakMap<ConversationMessage, ChatMessage>();
 
 export interface ProgressUpdates {
@@ -249,12 +257,20 @@ function shownProgressUpdate(
   shown: Set<string>,
 ): boolean {
   return (
-    message.status !== "streaming" && isNarrationItemId(message.id, provider) && showsNarration(message.text, shown)
+    message.status !== "streaming" &&
+    isProgressBubbleItemId(message.id, provider) &&
+    showsNarration(message.text, shown)
   );
 }
 
-function turnShownNotes(): (turnKey: string) => Set<string> {
+function turnShownNotes(messages: Iterable<ConversationMessage>): (turnKey: string) => Set<string> {
   const byTurn = new Map<string, Set<string>>();
+  for (const message of messages) {
+    if (!message.turnId || !isAgentAnswer(message)) continue;
+    const answers = byTurn.get(message.turnId) ?? new Set<string>();
+    answers.add(narrationKey(message.text));
+    byTurn.set(message.turnId, answers);
+  }
   return (turnKey) => {
     let shown = byTurn.get(turnKey);
     if (!shown) {
@@ -314,6 +330,18 @@ const ROUTINE_RUN_LABELS = {
   cancelled: "mobile.chat.routine.cancelled",
 } as const satisfies Record<RoutineRunStatus, MobileTextKey>;
 
+const SETTLED_HANDOFF_EVENTS: Partial<Record<QueueDelivery["status"], RoutineRunStatus>> = {
+  completed: "succeeded",
+  failed: "failed",
+  interrupted: "interrupted",
+  cancelled: "cancelled",
+};
+
+function handoffRunEvent(message: ConversationMessage): RoutineRunStatus {
+  const status = message.delivery?.status;
+  return (status && SETTLED_HANDOFF_EVENTS[status]) ?? "queued";
+}
+
 const ROUTINE_ACTION_LABELS = {
   created: "mobile.chat.routine.created",
   updated: "mobile.chat.routine.updated",
@@ -340,14 +368,16 @@ function routineMarker(message: ConversationMessage) {
       label: ROUTINE_RUN_LABELS[run.status],
       routineName: run.routineName,
     };
-  if (message.routine)
+  if (message.routine) {
+    const event = handoffRunEvent(message);
     return {
       runId: message.routine.runId,
       routineId: message.routine.routineId,
-      event: "queued" as const,
-      label: ROUTINE_RUN_LABELS.queued,
+      event,
+      label: ROUTINE_RUN_LABELS[event],
       routineName: message.routine.name,
     };
+  }
   return null;
 }
 
@@ -517,7 +547,7 @@ export function projectChatMessages(
   const latestRuns = latestRoutineRunMessages(sorted);
   const quietAnswers = quietAnswersByRun(sorted);
   const answered = progressUpdates ? answerTimes(sorted) : undefined;
-  const shownNotes = turnShownNotes();
+  const shownNotes = turnShownNotes(sorted);
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -540,6 +570,16 @@ export function projectChatMessages(
     if (isNoAnswerNotice(message)) {
       result.push(
         projectedMarker(projectedNoAnswers, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
+      );
+      continue;
+    }
+    if (isPlanStoppedNotice(message)) {
+      result.push(
+        projectedMarker(projectedPlanStops, message, () => ({
+          id: message.id,
+          kind: "plan-stopped",
+          text: message.text,
+        })),
       );
       continue;
     }
@@ -765,6 +805,7 @@ function standaloneBubble(message: ConversationMessage): boolean {
 function sameBubbleContext(before: ConversationMessage, after: ConversationMessage): boolean {
   return (
     sameSortFields(before, after) &&
+    before.status === after.status &&
     before.senderAgentId === after.senderAgentId &&
     isAgentAnswer(before) === isAgentAnswer(after) &&
     standaloneBubble(before) &&
@@ -1150,7 +1191,7 @@ export function projectChannelMessages(
 ): ChatMessage[] {
   const latestRuns = latestRoutineRunMessages(messages.map((entry) => entry.message));
   const answered = progressUpdates ? answerTimes(messages.map((entry) => entry.message)) : undefined;
-  const shownNotes = turnShownNotes();
+  const shownNotes = turnShownNotes(messages.map((entry) => entry.message));
   const replacedIds = replacedConversationPlans(
     messages.map((entry) => ({
       id: entry.id,

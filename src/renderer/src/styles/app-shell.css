@@ -123,7 +123,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .global-search-control .global-search-input {
@@ -327,7 +326,6 @@
 .global-search-icon > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .global-search-result-title,
@@ -466,7 +464,6 @@
 .global-search-result .global-search-result-enter > svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: calc(var(--openbot-icon-stroke) * 4 / 3);
 }
 
 .global-search-hint .ui-kbd + .ui-kbd {
@@ -723,7 +720,6 @@
   height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .server-rail-folder-grid {
@@ -1348,7 +1344,6 @@ textarea {
 .ui-action-menu .server-menu-add-circle > svg {
   width: var(--ui-menu-inset);
   height: var(--ui-menu-inset);
-  stroke-width: 2.5;
 }
 
 .ui-action-menu .server-menu-add:is(:hover, [data-highlighted]) .server-menu-add-circle {
@@ -1474,15 +1469,13 @@ textarea {
 }
 
 .sidebar-marketplace-button > svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .sidebar-history-button > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .sidebar-history-button > svg:dir(rtl) {
@@ -1503,9 +1496,8 @@ textarea {
 }
 
 .sidebar-update-button > svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .sidebar-search-wrap {
@@ -1984,12 +1976,12 @@ textarea {
   background: var(--openbot-bg-sidebar);
 }
 
-.sidebar:not(.sidebar-compact) .sidebar-folder[data-depth="1"] > header {
+.sidebar:not(.sidebar-compact) .sidebar-folder[data-sticky-level="1"] > header {
   top: calc(-4px + 32px);
   z-index: 3;
 }
 
-.sidebar:not(.sidebar-compact) .sidebar-folder[data-depth="2"] > header {
+.sidebar:not(.sidebar-compact) .sidebar-folder[data-sticky-level="2"] > header {
   top: calc(-4px + 64px);
   z-index: 4;
 }
@@ -2568,11 +2560,10 @@ textarea {
 }
 
 .agent-row-agent-status-responded svg {
-  width: 10px;
-  height: 10px;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
   fill: none;
   stroke: currentColor;
-  stroke-width: var(--openbot-icon-stroke);
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -2588,8 +2579,8 @@ textarea {
 
 .agent-row-agent-status-routine svg,
 .agent-row-agent-status-limited svg {
-  width: 10px;
-  height: 10px;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
 }
 
 .agent-row-wait-chip {
@@ -2609,8 +2600,8 @@ textarea {
 }
 
 .agent-row-wait-chip svg {
-  width: 11px;
-  height: 11px;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
 }
 
 .agent-row-agent-status-entering {
@@ -2976,7 +2967,6 @@ textarea {
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
   color: var(--openbot-text-primary);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .account-usage-popover-title {
@@ -3007,8 +2997,42 @@ textarea {
   row-gap: var(--openbot-space-1);
 }
 
+.account-usage-provider-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openbot-space-1);
+  grid-column: 2 / -1;
+}
+
 .account-usage-provider > .account-usage-provider-name {
   grid-column: 2 / -1;
+}
+
+.account-usage-pace-toggle.ui-button {
+  width: var(--openbot-space-4);
+  height: var(--openbot-space-4);
+  flex: 0 0 auto;
+  color: var(--openbot-text-muted);
+  opacity: 0;
+  transition: opacity var(--openbot-duration-fast) ease;
+}
+
+.account-usage-pace-toggle.ui-button > svg {
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
+}
+
+.account-usage-provider:hover .account-usage-pace-toggle.ui-button,
+.account-usage-pace-toggle.ui-button:focus-visible {
+  opacity: 1;
+}
+
+.ui-tooltip.account-usage-pace-tip {
+  position: fixed;
+  white-space: nowrap;
+  translate: -50% calc(-100% - var(--openbot-space-2));
 }
 
 .account-usage-provider-logo {
@@ -3169,7 +3193,6 @@ textarea {
 .account-usage-refresh > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
   transition: transform var(--openbot-duration-normal) var(--openbot-ease-out);
 }
 

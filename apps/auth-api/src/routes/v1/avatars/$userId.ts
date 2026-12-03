@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { avatarObjectKey } from "../../../server/avatar-storage";
 import { runApiResponse } from "../../../server/effect-runtime";
 import { requestAvatarBucket } from "../../../server/request-auth";
+import { UPLOADED_CONTENT_SECURITY_POLICY } from "../../../server/uploaded-content-headers";
 
 export const Route = createFileRoute("/v1/avatars/$userId")({
   server: {
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/v1/avatars/$userId")({
                 "Cache-Control": "public, max-age=31536000, immutable",
                 ETag: object.httpEtag,
                 "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": UPLOADED_CONTENT_SECURITY_POLICY,
               },
             });
           }),

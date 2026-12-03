@@ -1,0 +1,348 @@
+import { SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
+
+export const SESSION_TRUTH_SETTLE_MS = 60_000;
+const SESSION_TRUTH_IDLE_SLACK_MS = 2 * 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+
+export interface SessionTruthAuthRow {
+  readonly id: string;
+  readonly tokenHash: string;
+  readonly createdAt: number;
+  readonly expiresAt: number;
+  readonly usedAt: number;
+  readonly revokedAt: number | null;
+  readonly deviceId: string | null;
+  readonly deviceName: string | null;
+  readonly platform: string | null;
+  readonly linkHostId: string | null;
+}
+
+export interface SessionTruthWatchRow {
+  readonly id: string;
+  readonly tokenHash: string;
+  readonly parentHash: string;
+  readonly publicKey: string;
+  readonly createdAt: number;
+  readonly expiresAt: number;
+  readonly revokedAt: number | null;
+}
+
+export interface SessionTruthSnapshot {
+  readonly readAt: number;
+  readonly userExists: boolean;
+  readonly authComplete: boolean;
+  readonly watchComplete: boolean;
+  readonly auth: readonly SessionTruthAuthRow[];
+  readonly watch: readonly SessionTruthWatchRow[];
+}
+
+export type SessionTruthTouch = "updated" | "same" | "missing" | "unsynced";
+
+export type SessionTruthCheck =
+  | { readonly kind: "auth"; readonly id: string; readonly valid: boolean; readonly mobile: boolean }
+  | { readonly kind: "watch"; readonly id: string; readonly valid: boolean }
+  | {
+      readonly kind: "list";
+      readonly scope: "all" | "mobile";
+      readonly sessions: readonly { readonly id: string; readonly mobile: boolean }[];
+    };
+
+export interface SessionTruthCheckInput {
+  readonly check: SessionTruthCheck;
+  readonly now: number;
+  readonly settling: readonly string[];
+}
+
+export type SessionTruthCheckResult =
+  | { readonly state: "unsynced" }
+  | { readonly state: "checked"; readonly differences: readonly string[] };
+
+type TruthRow = {
+  kind: "auth" | "watch";
+  id: string;
+  token_hash: string;
+  parent_hash: string | null;
+  public_key: string | null;
+  created_at: number;
+  expires_at: number;
+  used_at: number | null;
+  revoked_at: number | null;
+  device_id: string | null;
+  device_name: string | null;
+  platform: string | null;
+  link_host_id: string | null;
+};
+
+type TruthState = "valid" | "invalid" | "uncertain";
+
+const SESSIONS_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_sessions'";
+const DIFFERENCES_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_differences'";
+const SESSIONS_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_sessions (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  token_hash TEXT NOT NULL,
+  parent_hash TEXT,
+  public_key TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER,
+  revoked_at INTEGER,
+  device_id TEXT,
+  device_name TEXT,
+  platform TEXT,
+  link_host_id TEXT,
+  PRIMARY KEY (kind, id)
+) WITHOUT ROWID`;
+const DIFFERENCES_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_differences (
+  kind TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  last_at INTEGER NOT NULL
+) WITHOUT ROWID`;
+const ALL_ROWS = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions`;
+const UPSERT_ROW = `INSERT INTO truth_sessions(
+  kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(kind, id) DO UPDATE SET
+  token_hash = excluded.token_hash, parent_hash = excluded.parent_hash, public_key = excluded.public_key,
+  created_at = excluded.created_at, expires_at = excluded.expires_at, used_at = excluded.used_at,
+  revoked_at = excluded.revoked_at, device_id = excluded.device_id, device_name = excluded.device_name,
+  platform = excluded.platform, link_host_id = excluded.link_host_id`;
+const DELETE_ROW = "DELETE FROM truth_sessions WHERE kind = ? AND id = ?";
+const DELETE_ALL = "DELETE FROM truth_sessions";
+const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND id = ?";
+const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
+const COUNT_DIFFERENCE = `INSERT INTO truth_differences(kind, count, last_at) VALUES (?, 1, ?)
+ON CONFLICT(kind) DO UPDATE SET count = truth_differences.count + 1, last_at = excluded.last_at`;
+
+function rowKey(kind: string, id: string): string {
+  return `${kind}:${id}`;
+}
+
+function utcDay(time: number): number {
+  return Math.floor(time / DAY_MS);
+}
+
+function laterDay(existing: number | null, incoming: number): boolean {
+  return existing === null || utcDay(incoming) > utcDay(existing);
+}
+
+function authRow(row: SessionTruthAuthRow): TruthRow {
+  return {
+    kind: "auth",
+    id: row.id,
+    token_hash: row.tokenHash,
+    parent_hash: null,
+    public_key: null,
+    created_at: row.createdAt,
+    expires_at: row.expiresAt,
+    used_at: row.usedAt,
+    revoked_at: row.revokedAt,
+    device_id: row.deviceId,
+    device_name: row.deviceName,
+    platform: row.platform,
+    link_host_id: row.linkHostId,
+  };
+}
+
+function watchRow(row: SessionTruthWatchRow): TruthRow {
+  return {
+    kind: "watch",
+    id: row.id,
+    token_hash: row.tokenHash,
+    parent_hash: row.parentHash,
+    public_key: row.publicKey,
+    created_at: row.createdAt,
+    expires_at: row.expiresAt,
+    used_at: null,
+    revoked_at: row.revokedAt,
+    device_id: null,
+    device_name: null,
+    platform: null,
+    link_host_id: null,
+  };
+}
+
+function merged(existing: TruthRow | undefined, incoming: TruthRow): TruthRow {
+  if (!existing) return incoming;
+  return {
+    ...incoming,
+    revoked_at: existing.revoked_at ?? incoming.revoked_at,
+    used_at:
+      incoming.used_at !== null && laterDay(existing.used_at, incoming.used_at) ? incoming.used_at : existing.used_at,
+  };
+}
+
+const ROW_FIELDS = [
+  "token_hash",
+  "parent_hash",
+  "public_key",
+  "created_at",
+  "expires_at",
+  "used_at",
+  "revoked_at",
+  "device_id",
+  "device_name",
+  "platform",
+  "link_host_id",
+] as const;
+
+function sameRow(left: TruthRow, right: TruthRow): boolean {
+  return ROW_FIELDS.every((field) => left[field] === right[field]);
+}
+
+function rowValues(row: TruthRow): SqlStorageValue[] {
+  return [
+    row.kind,
+    row.id,
+    row.token_hash,
+    row.parent_hash,
+    row.public_key,
+    row.created_at,
+    row.expires_at,
+    row.used_at,
+    row.revoked_at,
+    row.device_id,
+    row.device_name,
+    row.platform,
+    row.link_host_id,
+  ];
+}
+
+function authState(row: TruthRow | undefined, now: number): TruthState {
+  if (!row || row.revoked_at !== null || row.expires_at <= now) return "invalid";
+  const usedAt = row.used_at ?? row.created_at;
+  if (usedAt > now - SESSION_IDLE_TIMEOUT_MS) return "valid";
+  if (usedAt <= now - SESSION_IDLE_TIMEOUT_MS - SESSION_TRUTH_IDLE_SLACK_MS) return "invalid";
+  return "uncertain";
+}
+
+function watchState(row: TruthRow | undefined, parent: TruthRow | undefined, now: number): "valid" | "invalid" {
+  if (!row || row.revoked_at !== null || row.expires_at <= now) return "invalid";
+  if (!parent || parent.revoked_at !== null || parent.expires_at <= now) return "invalid";
+  return "valid";
+}
+
+function settled(row: TruthRow | undefined, now: number): boolean {
+  if (!row) return true;
+  return Math.max(row.created_at, row.revoked_at ?? 0) <= now - SESSION_TRUTH_SETTLE_MS;
+}
+
+export class SessionTruthStore {
+  readonly #storage: DurableObjectStorage;
+  #sessions: boolean | null = null;
+  #differences: boolean | null = null;
+
+  constructor(storage: DurableObjectStorage) {
+    this.#storage = storage;
+  }
+
+  #sessionsExist(): boolean {
+    this.#sessions ??= this.#storage.sql.exec(SESSIONS_EXIST).toArray().length > 0;
+    return this.#sessions;
+  }
+
+  #differencesExist(): boolean {
+    this.#differences ??= this.#storage.sql.exec(DIFFERENCES_EXIST).toArray().length > 0;
+    return this.#differences;
+  }
+
+  #rows(): Map<string, TruthRow> {
+    const rows = new Map<string, TruthRow>();
+    for (const row of this.#storage.sql.exec<TruthRow>(ALL_ROWS).toArray()) rows.set(rowKey(row.kind, row.id), row);
+    return rows;
+  }
+
+  sync(snapshot: SessionTruthSnapshot): void {
+    this.#storage.transactionSync(() => {
+      if (!this.#sessionsExist()) {
+        this.#storage.sql.exec(SESSIONS_SCHEMA);
+        this.#sessions = true;
+      }
+      if (!snapshot.userExists) {
+        this.#storage.sql.exec(DELETE_ALL);
+        return;
+      }
+      const existing = this.#rows();
+      const incoming = [...snapshot.auth.map(authRow), ...snapshot.watch.map(watchRow)];
+      const seen = new Set<string>();
+      for (const row of incoming) {
+        const key = rowKey(row.kind, row.id);
+        seen.add(key);
+        const before = existing.get(key);
+        const next = merged(before, row);
+        if (before && sameRow(before, next)) continue;
+        this.#storage.sql.exec(UPSERT_ROW, ...rowValues(next));
+      }
+      const settledBefore = snapshot.readAt - SESSION_TRUTH_SETTLE_MS;
+      for (const [key, row] of existing) {
+        if (seen.has(key) || row.created_at >= settledBefore) continue;
+        if (row.kind === "auth" ? !snapshot.authComplete : !snapshot.watchComplete) continue;
+        this.#storage.sql.exec(DELETE_ROW, row.kind, row.id);
+      }
+    });
+  }
+
+  touch(id: string, usedAt: number): SessionTruthTouch {
+    if (!this.#sessionsExist()) return "unsynced";
+    const [row] = this.#storage.sql.exec<{ used_at: number | null }>(AUTH_USED_AT, id).toArray();
+    if (!row) return "missing";
+    if (!laterDay(row.used_at, usedAt)) return "same";
+    this.#storage.sql.exec(UPDATE_USED_AT, usedAt, id);
+    return "updated";
+  }
+
+  check(input: SessionTruthCheckInput): SessionTruthCheckResult {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const differences = this.#differencesOf(input);
+    if (differences.length > 0) this.#count(differences, input.now);
+    return { state: "checked", differences };
+  }
+
+  #differencesOf({ check, now, settling }: SessionTruthCheckInput): string[] {
+    const rows = this.#rows();
+    const skipped = new Set(settling);
+    const quiet = (id: string, kind: "auth" | "watch") => !skipped.has(id) && settled(rows.get(rowKey(kind, id)), now);
+    if (check.kind === "auth") {
+      if (!quiet(check.id, "auth")) return [];
+      const row = rows.get(rowKey("auth", check.id));
+      const state = authState(row, now);
+      if (check.valid && state === "invalid") return ["auth.missing"];
+      if (!check.valid && state === "valid") return ["auth.extra"];
+      if (check.valid && state === "valid" && (row?.device_id != null) !== check.mobile) return ["auth.mobile"];
+      return [];
+    }
+    if (check.kind === "watch") {
+      if (!quiet(check.id, "watch")) return [];
+      const row = rows.get(rowKey("watch", check.id));
+      const parent = [...rows.values()].find((item) => item.kind === "auth" && item.token_hash === row?.parent_hash);
+      const state = watchState(row, parent, now);
+      if (check.valid && state === "invalid") return ["watch.missing"];
+      if (!check.valid && state === "valid") return ["watch.extra"];
+      return [];
+    }
+    const listed = new Set(check.sessions.map((session) => session.id));
+    const differences = new Set<string>();
+    for (const session of check.sessions) {
+      if (!quiet(session.id, "auth")) continue;
+      if (authState(rows.get(rowKey("auth", session.id)), now) === "invalid") differences.add("list.missing");
+    }
+    for (const row of rows.values()) {
+      if (row.kind !== "auth" || listed.has(row.id) || !quiet(row.id, "auth")) continue;
+      if (check.scope === "mobile" && row.device_id === null) continue;
+      if (authState(row, now) === "valid") differences.add("list.extra");
+    }
+    return [...differences];
+  }
+
+  #count(differences: readonly string[], now: number): void {
+    this.#storage.transactionSync(() => {
+      if (!this.#differencesExist()) {
+        this.#storage.sql.exec(DIFFERENCES_SCHEMA);
+        this.#differences = true;
+      }
+      for (const kind of differences) this.#storage.sql.exec(COUNT_DIFFERENCE, kind, now);
+    });
+  }
+}

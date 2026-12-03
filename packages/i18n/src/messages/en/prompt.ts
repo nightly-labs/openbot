@@ -14,6 +14,7 @@ export const messages = defineMessages("prompt", {
   "prompt.question.skip": "Skip",
   "prompt.question.chooseAll": "Choose all that apply.",
   "prompt.question.somethingElse": "Something else",
+  "prompt.question.typeAnswer": "Type your answer",
   "prompt.question.emptyTitle": "No questions are waiting.",
   "prompt.question.emptyBody": "The agent will continue when it needs another decision.",
   "prompt.approval.answerFailed": "Could not answer this approval. Try again.",
@@ -44,7 +45,7 @@ export const messages = defineMessages("prompt", {
   "prompt.browser.title.pending": "Complete the step on {host}",
   "prompt.browser.cancelled": "Cancelled",
   "prompt.browser.reload":
-    "OpenBot could not finish entering the password or code. Check the page and enter what is missing. Finish sign-in, then reload the browser page before choosing “I’m done”. Page inspection stays blocked until the page reloads.",
+    "OpenBot could not finish entering the password or code. The fields can be empty again. Type all values again and complete any check on the page. Finish sign-in, then reload the browser page before choosing “I’m done”. Page inspection stays blocked until the page reloads.",
   "prompt.browser.continuing": "{name} is continuing.",
   "prompt.browser.cancelledBody": "The browser step was cancelled.",
   "prompt.browser.pendingBody":
@@ -67,6 +68,8 @@ export const messages = defineMessages("prompt", {
   "prompt.inputRequiredAnnouncement": "Input required. {question}",
   "prompt.mediaApproval.imageTitle": "Generate an image",
   "prompt.mediaApproval.videoTitle": "Generate a video",
+  "prompt.mediaApproval.allowed": "Allowed",
+  "prompt.mediaApproval.denied": "Denied",
   "prompt.mediaApproval.imageModel": "Image model",
   "prompt.mediaApproval.videoModel": "Video model",
   "prompt.mediaApproval.duration": "Duration",

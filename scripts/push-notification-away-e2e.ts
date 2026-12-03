@@ -5,7 +5,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { AgentEvent, AgentProviderState, AgentRuntimeSnapshot, AgentSummary } from "@openbot/contracts/ipc";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import {
+  PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS,
+  PUSH_NOTIFICATION_VOICE_CALL_ROUTES,
+} from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { createOpenBotLogger } from "@openbot/logging";
 import { encodeLiveActivityBytes, LIVE_ACTIVITY_SECRET_BYTES } from "@openbot/team-client/live-activity-seal";
 import { pushNotificationKeys } from "@openbot/team-client/push-notification-seal";
@@ -44,6 +49,7 @@ const sent: NotificationRelayRequest[] = [];
 const activityPushes: LiveActivityRelayPush[] = [];
 const waiters = new Set<() => void>();
 let failNextSend = false;
+let clockOffset = 0;
 
 function agentSummary(id: string): AgentSummary {
   return {
@@ -129,6 +135,7 @@ const liveActivity = new LiveActivityPushService({
 const signInWaits = new ProviderSignInWaits((agentId) => agentId === AGENT_A || agentId === AGENT_B);
 
 const phones = new PushNotificationService({
+  now: () => Date.now() + clockOffset,
   agents,
   signInWaits,
   store: { list: () => [], replace: () => Effect.void },
@@ -354,6 +361,25 @@ try {
     },
   );
 
+  await step("a teammate-started turn that answers the person's request goes out", async () => {
+    const from = sent.length;
+    state.unread.set(AGENT_A, 1);
+    state.unread.set(AGENT_B, 1);
+    events.emit("event", reply(AGENT_A, "turn-teammate-quiet", "agent"));
+    events.emit("event", {
+      type: "turn-completed",
+      agentId: AGENT_B,
+      threadId: AGENT_B,
+      turnId: "turn-teammate-answer",
+      status: "completed",
+      origin: "agent",
+      answersUser: true,
+    });
+    const said = await sendsUntil(ANDROID, from, `reply ${AGENT_B}`);
+    assert.deepEqual(said, [`reply ${AGENT_B}`]);
+    return { said };
+  });
+
   await step("a Live Activity replaces the notification only of an event that it shows", async () => {
     phones.register(
       IPHONE,
@@ -437,6 +463,52 @@ try {
       return { first, iphoneFirst, second, content };
     },
   );
+
+  await step("a voice call keeps the replies of its agents quiet until it ends or stops renewing", async () => {
+    const codec = optionalRouteCodec(PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set);
+    assert.ok(codec, "The route has no codec.");
+    assert.deepEqual(codec.request({ agentIds: [AGENT_A], threadIds: [AGENT_A] }), {
+      agentIds: [AGENT_A],
+      threadIds: [AGENT_A],
+    });
+    assert.deepEqual(codec.request({ agentIds: [], threadIds: [] }), { agentIds: [], threadIds: [] });
+    assert.throws(() => codec.request({ agentIds: [""], threadIds: [] }));
+    assert.throws(() => codec.request({ agentIds: [AGENT_A] }));
+    assert.throws(() => codec.request({}));
+    registerAndroid(true, [PUSH_NOTIFICATION_THREADS_CAPABILITY]);
+    state.failedTurns = [];
+    state.unread.set(AGENT_A, 1);
+    state.unread.set(AGENT_B, 1);
+    const from = sent.length;
+    phones.setVoiceCall(ANDROID, [AGENT_A], [AGENT_A]);
+    events.emit("event", reply(AGENT_A, "turn-call-1"));
+    events.emit("event", prompt(21));
+    events.emit("event", reply(AGENT_B, "turn-call-2"));
+    const during = await sendsUntil(ANDROID, from, `reply ${AGENT_B}`);
+    assert.deepEqual(during, [`input ${AGENT_A}`, `reply ${AGENT_B}`]);
+    const otherThread = sent.length;
+    state.unread.set(AGENT_A, 1);
+    events.emit("event", {
+      type: "thread-turn-completed",
+      taskId: "task-call",
+      routine: false,
+      turn: sideReply(AGENT_A, "turn-call-side", "agent"),
+    });
+    const side = await sendsUntil(ANDROID, otherThread, `reply ${AGENT_A}`);
+    assert.deepEqual(side, [`reply ${AGENT_A}`], "A reply in another thread of the agent stayed quiet.");
+    const ended = sent.length;
+    phones.setVoiceCall(ANDROID, [], []);
+    events.emit("event", reply(AGENT_A, "turn-call-3"));
+    const after = await sendsUntil(ANDROID, ended, `reply ${AGENT_A}`);
+    assert.deepEqual(after, [`reply ${AGENT_A}`]);
+    const stale = sent.length;
+    phones.setVoiceCall(ANDROID, [AGENT_A], [AGENT_A]);
+    clockOffset += PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS;
+    events.emit("event", reply(AGENT_A, "turn-call-4"));
+    const expired = await sendsUntil(ANDROID, stale, `reply ${AGENT_A}`);
+    assert.deepEqual(expired, [`reply ${AGENT_A}`]);
+    return { during, after, expired };
+  });
   passed = true;
 } catch {
   passed = false;

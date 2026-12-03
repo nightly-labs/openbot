@@ -248,6 +248,7 @@ async function run(): Promise<void> {
   };
   const contentRequests = (phase: Phase) => log.requests.filter((entry) => entry.path.endsWith(`tag=${phase}`));
   const linkIcons = (phase: Phase) => log.matching(LINK_PORTS[phase], "/favicon.ico");
+  const first = await page.evaluate(() => window.openbot.hostAdmin.getRemoteChatContent("local"));
 
   try {
     const initial = await setRemote(false);
@@ -256,7 +257,7 @@ async function run(): Promise<void> {
     const openPanel = page.getByRole("button", { name: "Close side panel", exact: true });
     if (await openPanel.isVisible().catch(() => false)) await closeFile();
     const chats = page.getByRole("navigation", { name: "Chat list" });
-    await chats.getByRole("button", { name: new RegExp(`^${seedData.agentName},`) }).click();
+    await chats.getByRole("button", { name: new RegExp(`^${seedData.agentName}[,.]`) }).click();
     for (const phase of PHASES) await article(phase).waitFor();
 
     await article("off").scrollIntoViewIfNeeded();
@@ -353,8 +354,8 @@ async function run(): Promise<void> {
   } catch (error) {
     check("the run finished", false, error instanceof Error ? error.message : String(error));
   } finally {
-    const restored = await setRemote(false).catch(() => null);
-    check("the local setting is off again", restored?.enabled === false, restored);
+    const restored = await setRemote(first.enabled).catch(() => null);
+    check("the local setting has its first value again", restored?.enabled === first.enabled, { first, restored });
     const passed = checks.every((entry) => entry.passed);
     mkdirSync(OUT, { recursive: true });
     writeFileSync(

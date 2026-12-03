@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "スキップ",
   "prompt.question.chooseAll": "当てはまるものをすべて選んでください。",
   "prompt.question.somethingElse": "その他",
+  "prompt.question.typeAnswer": "回答を入力",
   "prompt.question.emptyTitle": "待機中の質問はありません。",
   "prompt.question.emptyBody": "別の判断が必要になると、エージェントが続行します。",
   "prompt.approval.answerFailed": "この承認に応答できませんでした。もう一度お試しください。",
@@ -45,7 +46,7 @@ export const messages = {
   "prompt.browser.title.pending": "{host} で手順を完了してください",
   "prompt.browser.cancelled": "キャンセル済み",
   "prompt.browser.reload":
-    "OpenBot はパスワードまたはコードの入力を完了できませんでした。ページを確認し、足りない部分を入力してください。サインインを完了し、ブラウザーのページを再読み込みしてから「完了しました」を選んでください。ページが再読み込みされるまで、ページの検査はブロックされます。",
+    "OpenBot はパスワードまたはコードの入力を完了できませんでした。入力欄が空に戻っている場合があります。すべての値をもう一度入力し、ページの確認があれば完了してください。サインインを完了し、ブラウザーのページを再読み込みしてから「完了しました」を選んでください。ページが再読み込みされるまで、ページの検査はブロックされます。",
   "prompt.browser.continuing": "{name} が続行しています。",
   "prompt.browser.cancelledBody": "ブラウザーの手順はキャンセルされました。",
   "prompt.browser.pendingBody":
@@ -68,6 +69,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "入力が必要です。{question}",
   "prompt.mediaApproval.imageTitle": "画像を生成",
   "prompt.mediaApproval.videoTitle": "動画を生成",
+  "prompt.mediaApproval.allowed": "許可済み",
+  "prompt.mediaApproval.denied": "拒否済み",
   "prompt.mediaApproval.imageModel": "画像モデル",
   "prompt.mediaApproval.videoModel": "動画モデル",
   "prompt.mediaApproval.duration": "長さ",

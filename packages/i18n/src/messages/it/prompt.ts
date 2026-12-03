@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Salta",
   "prompt.question.chooseAll": "Scegli tutte le opzioni valide.",
   "prompt.question.somethingElse": "Altro",
+  "prompt.question.typeAnswer": "Scrivi la tua risposta",
   "prompt.question.emptyTitle": "Nessuna domanda in attesa.",
   "prompt.question.emptyBody": "L'agente continuerà quando avrà bisogno di un'altra decisione.",
   "prompt.approval.answerFailed": "Impossibile rispondere a questa approvazione. Riprova.",
@@ -45,7 +46,7 @@ export const messages = {
   "prompt.browser.title.pending": "Completa il passaggio su {host}",
   "prompt.browser.cancelled": "Annullato",
   "prompt.browser.reload":
-    "OpenBot non è riuscito a finire di inserire la password o il codice. Controlla la pagina e inserisci ciò che manca. Completa l'accesso, poi ricarica la pagina del browser prima di scegliere «Ho finito». L'ispezione della pagina resta bloccata finché non viene ricaricata.",
+    "OpenBot non è riuscito a finire di inserire la password o il codice. I campi possono essere di nuovo vuoti. Inserisci di nuovo tutti i valori e completa qualsiasi verifica richiesta dalla pagina. Completa l'accesso, poi ricarica la pagina del browser prima di scegliere «Ho finito». L'ispezione della pagina resta bloccata finché non viene ricaricata.",
   "prompt.browser.continuing": "{name} sta continuando.",
   "prompt.browser.cancelledBody": "Il passaggio nel browser è stato annullato.",
   "prompt.browser.pendingBody":
@@ -68,6 +69,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Serve il tuo input. {question}",
   "prompt.mediaApproval.imageTitle": "Genera un'immagine",
   "prompt.mediaApproval.videoTitle": "Genera un video",
+  "prompt.mediaApproval.allowed": "Consentito",
+  "prompt.mediaApproval.denied": "Negato",
   "prompt.mediaApproval.imageModel": "Modello immagini",
   "prompt.mediaApproval.videoModel": "Modello video",
   "prompt.mediaApproval.duration": "Durata",

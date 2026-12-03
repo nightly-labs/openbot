@@ -83,6 +83,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "החיבור הזה אינו יכול להציג את התור של שרשור צדדי.",
   "error.team.threadRequestsUnsupported": "החיבור הזה אינו יכול להציג את הבקשות של שרשור צדדי לסוכנים אחרים.",
   "error.team.hostTurnLimitsUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלות השרשורים של השרת.",
+  "error.team.hostAgentLimitUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלת הסוכנים של השרת.",
   "error.team.usageLimitUnsupported": "החיבור הזה אינו יכול להציג או לשנות את מגבלות השימוש של סוכנים.",
   "error.team.hermesImportUnsupported": "החיבור הזה אינו יכול לייבא פרופילי Hermes מהשרת.",
   "error.team.providerDetectionUnsupported": "החיבור הזה אינו יכול למצוא את שרתי המודלים והסוכנים של השרת.",

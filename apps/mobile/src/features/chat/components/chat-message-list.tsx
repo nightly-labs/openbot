@@ -5,7 +5,7 @@ import { expandAttachmentReferences } from "@openbot/contracts/attachment-refere
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AttachmentSummary, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
-import { useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import CircleX from "lucide-react-native/icons/circle-x";
 import CornerUpRight from "lucide-react-native/icons/corner-up-right";
@@ -66,6 +66,7 @@ import {
   RoutineGroupsContext,
   type RoutineGroupsState,
   RoutineMarkerRow,
+  RoutineOpenContext,
   RoutineRunGroupRow,
   routineGroupKind,
 } from "@/features/chat/components/chat-routine-marker";
@@ -106,7 +107,7 @@ import {
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
 import { stopReadAloud } from "@/features/voice/model/message-reading";
 import { useConnectionAppearance } from "@/features/workspace/components/use-connection-appearance";
-import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
+import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
@@ -248,6 +249,7 @@ interface ChatMessageListProps {
   onOpenTurn?: (turnId: string) => void;
   onOpenSubagents?: (messageId: string) => void;
   onOpenMemoryChanges?: (messageId: string) => void;
+  onKeepWorking?: () => void;
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
   activityAccessory?: ReactNode;
@@ -337,6 +339,7 @@ interface MessageRowShared {
   fileAgentId: string | undefined;
   openSubagents: ((messageId: string) => void) | undefined;
   openMemoryChanges: ((messageId: string) => void) | undefined;
+  keepWorking: (() => void) | undefined;
   openFile: (
     file: MessageFileTarget,
     written: MessageFileTarget | null,
@@ -771,6 +774,12 @@ const MessageRow = memo(function MessageRow({
       <ContextResetMarkerRow key={message.id} muted={muted} />
     ) : message.kind === "no-answer" ? (
       <NoAnswerNotice key={message.id} text={message.text} />
+    ) : message.kind === "plan-stopped" ? (
+      <PlanStoppedNotice
+        key={message.id}
+        text={message.text}
+        onKeepWorking={canAnswer ? shared.keepWorking : undefined}
+      />
     ) : message.kind === "app-suggestion" ? (
       <ChatAppSuggestion key={message.id} serverId={serverId} messageId={message.id} appId={message.appId} />
     ) : message.kind === "mcp-sign-in" ? (
@@ -1002,6 +1011,7 @@ interface RowContextValue {
   shared: MessageRowShared;
   rows: readonly VisibleMessage[];
   canSend: boolean;
+  keepWorkingRowId: string | null;
   pinnedIds: ReadonlySet<string>;
   branchPoints: ReadonlySet<string>;
   animationActive: boolean;
@@ -1265,7 +1275,7 @@ function ChatRow({ item, index }: { item: VisibleMessage; index: number }) {
       revealed={revealed}
       pinned={row.pinnedIds.has(message.id)}
       branchable={row.branchPoints.has(message.id)}
-      canAnswer={message.kind === "question" && row.canSend}
+      canAnswer={(message.kind === "question" && row.canSend) || message.id === row.keepWorkingRowId}
       shared={row.shared}
     />
   );
@@ -1367,10 +1377,34 @@ function TurnFailure({ reason }: { reason: string | undefined }) {
       accessibilityLabel={`${t("mobile.chat.failure.title")}. ${text}`}
       className="flex-row items-start gap-1.5 self-end px-1"
     >
-      <CircleX size={14} color={String(danger)} strokeWidth={2} style={{ marginTop: 2 }} />
+      <CircleX size={14} color={String(danger)} style={{ marginTop: 2 }} />
       <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-danger-text">
         {text}
       </Typography.Paragraph>
+    </View>
+  );
+}
+
+function PlanStoppedNotice({ text, onKeepWorking }: { text: string; onKeepWorking: (() => void) | undefined }) {
+  const { t, sourceText } = useText();
+  return (
+    <View className="gap-2 self-start px-1">
+      <Typography.Paragraph type="body-xs" numberOfLines={6} className="text-text-secondary">
+        {sourceText(text)}
+      </Typography.Paragraph>
+      {onKeepWorking ? (
+        <Button
+          size="sm"
+          variant="tertiary"
+          className="self-start rounded-full"
+          onPress={() => {
+            void haptics.selection();
+            onKeepWorking();
+          }}
+        >
+          <Button.Label className="font-sans font-semibold">{t("mobile.chat.keepWorking")}</Button.Label>
+        </Button>
+      ) : null}
     </View>
   );
 }
@@ -1381,7 +1415,7 @@ function NoAnswerNotice({ text }: { text: string }) {
   const notice = sourceText(text);
   return (
     <View accessible accessibilityLabel={notice} className="flex-row items-start gap-1.5 self-start px-1">
-      <TriangleAlert size={14} color={String(warning)} strokeWidth={2} style={{ marginTop: 2 }} />
+      <TriangleAlert size={14} color={String(warning)} style={{ marginTop: 2 }} />
       <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-warning-text">
         {notice}
       </Typography.Paragraph>
@@ -1437,6 +1471,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onOpenTurn,
   onOpenSubagents,
   onOpenMemoryChanges,
+  onKeepWorking,
   questionForm,
   onSelectQuestion,
   activityAccessory,
@@ -1816,6 +1851,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       fileAgentId: target.kind === "agent" ? target.id : undefined,
       openSubagents: onOpenSubagents,
       openMemoryChanges: onOpenMemoryChanges,
+      keepWorking: onKeepWorking,
       openFile: messageFiles.open,
       actions,
     }),
@@ -1852,6 +1888,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       target.id,
       onOpenSubagents,
       onOpenMemoryChanges,
+      onKeepWorking,
       messageFiles.open,
       actions,
     ],
@@ -1893,6 +1930,18 @@ export const ChatMessageList = memo(function ChatMessageList({
     collapse: useRoutineCollapsePreference.getState().enabled,
     groups: new Map(),
   }));
+  const managesRoutines = useMobileWorkspaceSelector((current) => current.canManageEvents(target.serverId));
+  const openRoutine = useMemo(
+    () =>
+      target.kind === "agent" && managesRoutines
+        ? (routineId: string) =>
+            router.push({
+              pathname: "/agent-info/[agentId]/routine",
+              params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
+            })
+        : null,
+    [target.kind, target.id, target.serverId, managesRoutines],
+  );
   const routineRowType = useCallback(
     (message: VisibleMessage) => rowType(message, routineGroupsState),
     [routineGroupsState],
@@ -1903,11 +1952,17 @@ export const ChatMessageList = memo(function ChatMessageList({
     [unreadLineColor, unreadLineAnimated],
   );
   const highlight = useMemo(() => ({ color: highlightColor, shown: highlightShown }), [highlightColor, highlightShown]);
+  const lastMessage = messages.at(-1);
+  const keepWorkingRowId =
+    onKeepWorking && canSend && !activeTurnId && !sending && !awaitingTurn && lastMessage?.kind === "plan-stopped"
+      ? lastMessage.id
+      : null;
   const rowContext = useMemo<RowContextValue>(
     () => ({
       shared,
       rows,
       canSend,
+      keepWorkingRowId,
       pinnedIds: shownPinnedIds,
       branchPoints: shownBranchPoints,
       animationActive,
@@ -1938,6 +1993,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       shared,
       rows,
       canSend,
+      keepWorkingRowId,
       shownPinnedIds,
       shownBranchPoints,
       animationActive,
@@ -2245,7 +2301,9 @@ export const ChatMessageList = memo(function ChatMessageList({
                         <ChatTimeRevealContext value={timeReveal}>
                           <ChatTimesMountedContext value={timesMounted}>
                             <ListHeaderContext value={listHeader}>
-                              <ListFooterContext value={listFooter}>{list}</ListFooterContext>
+                              <ListFooterContext value={listFooter}>
+                                <RoutineOpenContext value={openRoutine}>{list}</RoutineOpenContext>
+                              </ListFooterContext>
                             </ListHeaderContext>
                           </ChatTimesMountedContext>
                         </ChatTimeRevealContext>

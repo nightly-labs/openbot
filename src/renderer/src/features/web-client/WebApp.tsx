@@ -30,6 +30,7 @@ import {
   setWebAccountPending,
   setWebReportsEnabled,
   webAccountPending,
+  webAnalyticsDefault,
   webKeepsOff,
   webReportsAgreed,
   webReportsEnabled,
@@ -50,6 +51,7 @@ import { phoneAppScreenWanted, WebPhoneAppScreen } from "./WebPhoneAppScreen";
 import { WebSlowLoadNotice } from "./WebSlowLoadNotice";
 import type { WebWorkspace } from "./WebWorkspace";
 import { createWebAccountCalls } from "./web-account";
+import { startWebAccountLive } from "./web-account-live";
 import { deleteSavedAgentPictures } from "./web-agent-pictures";
 import { createWebAppearancePreference } from "./web-appearance-preference";
 import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
@@ -218,6 +220,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
         .catch(() => undefined);
     },
   );
+  const analyticsOnHere = webAnalyticsDefault();
   const [analyticsAgreed, setAnalyticsAgreed] = createSignal(webReportsAgreed());
   const [analyticsChoice, setAnalyticsChoice] = createSignal(webReportsEnabled());
   let analyticsTouched = false;
@@ -654,7 +657,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       });
                     }}
                     consent={
-                      <Show when={!analyticsAgreed()}>
+                      <Show when={!analyticsAgreed() && !analyticsOnHere}>
                         <AnalyticsConsentRow
                           class="web-consent-row"
                           checked={analyticsChoice()}
@@ -692,6 +695,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       accountSessionEnded={() => sessionEnded}
                       onLogout={logout}
                       createRuntime={props.createRuntime}
+                      accountLive={startWebAccountLive}
                       agentTemplateId={agentTemplateId()}
                       onAgentTemplateClose={() => setAgentTemplateId(null)}
                       inviteUrl={inviteUrl()}
