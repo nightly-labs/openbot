@@ -16,6 +16,7 @@ export type ViewerRoute = "p2p" | "relay";
 export type ViewerNetworkState = "checking" | "connected" | "failed";
 
 export interface ViewerNetworkReport {
+  page: number;
   peer: number;
   seq: number;
   state: ViewerNetworkState;
@@ -94,10 +95,10 @@ function decodeNetworkReport(body: string): ViewerNetworkReport | null {
   try {
     const value = JSON.parse(body);
     if (!isDynamicRecord(value)) return null;
-    const { peer, seq, state } = value;
-    if (!Number.isSafeInteger(peer) || !Number.isSafeInteger(seq)) return null;
+    const { page, peer, seq, state } = value;
+    if (!Number.isSafeInteger(page) || !Number.isSafeInteger(peer) || !Number.isSafeInteger(seq)) return null;
     if (state !== "checking" && state !== "connected" && state !== "failed") return null;
-    return { peer: Number(peer), seq: Number(seq), state };
+    return { page: Number(page), peer: Number(peer), seq: Number(seq), state };
   } catch {
     return null;
   }

@@ -100,12 +100,13 @@ const STATS_PATH = ${JSON.stringify(VIEWER_STATS_FILE)};
 const NETWORK_PATH = ${JSON.stringify(VIEWER_NETWORK_FILE)};
 const STUCK_CHECKING_MS = ${VIEWER_STUCK_CHECKING_MS};
 let statsTimer = null;
+const networkPage = Date.now();
 let networkSeq = 0;
 let peerCount = 0;
 const reportNetwork = (peer, state) => {
   networkSeq += 1;
   try {
-    fetch(NETWORK_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ peer, seq: networkSeq, state }) }).catch(() => undefined);
+    fetch(NETWORK_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: networkPage, peer, seq: networkSeq, state }) }).catch(() => undefined);
   } catch {}
 };
 if (window.RTCPeerConnection) {

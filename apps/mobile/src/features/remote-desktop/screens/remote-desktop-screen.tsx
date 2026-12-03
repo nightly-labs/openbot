@@ -108,7 +108,9 @@ function networkFailed(report: ViewerNetworkReport | null): boolean {
 }
 
 function isNewerNetworkReport(report: ViewerNetworkReport, last: ViewerNetworkReport | null): boolean {
-  return !last || (report.peer >= last.peer && report.seq > last.seq);
+  if (!last) return true;
+  if (report.page !== last.page) return report.page > last.page;
+  return report.peer >= last.peer && report.seq > last.seq;
 }
 
 const COMMAND_KEY_LABEL = {
