@@ -274,6 +274,7 @@ export const messages = {
   "chat.code.blockLabel": "Bloque de código {language}",
   "chat.code.copied": "Código copiado",
   "chat.code.copy": "Copiar código",
+  "chat.code.wrapLines": "Ajustar líneas largas",
   "chat.visual.loadFailed": "No se puede cargar {title}",
   "chat.visual.fullScreen": "Pantalla completa",
   "chat.visual.openInSidePanel": "Abrir en el panel lateral",

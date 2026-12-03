@@ -256,6 +256,7 @@ import {
   readDevelopmentHostEmail,
   startDevelopmentRemoteRole,
 } from "./development-remote-bootstrap";
+import { DOWNLOAD_URL } from "./download-url";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
 import type { EmailService } from "./email/email-operations";
@@ -4534,7 +4535,7 @@ export async function createApplicationServices({
   const installRecordPath = recordsInstallAttempts(process.platform)
     ? join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE)
     : null;
-  const notInstalledVersion = installRecordPath
+  const notInstalledUpdate = installRecordPath
     ? Effect.runSync(readNotInstalledUpdate(installRecordPath, app.getVersion()))
     : null;
   const updater = new UpdateService(updateAdapter, {
@@ -4576,7 +4577,14 @@ export async function createApplicationServices({
           restartFromInstalledCopy: (bundlePath: string) => restartFromInstalledCopy(app, bundlePath, currentVersion),
         }
       : {}),
-    ...(installRecordPath ? { installRecordPath, notInstalledVersion } : {}),
+    ...(installRecordPath
+      ? {
+          installRecordPath,
+          notInstalledUpdate,
+          openDownloadPage: () =>
+            externalLinks.open(DOWNLOAD_URL).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
+        }
+      : {}),
     appImagePath,
     updaterCacheDirectory,
   });
@@ -4646,7 +4654,7 @@ export async function createApplicationServices({
     savePreference: (change) => writeUpdatePreference(updatePreferenceFile, change),
     log: (message) => logger.info(message),
     announce: (state, version) => host.announceRestart(state, version),
-    notInstalledVersion,
+    notInstalledVersion: notInstalledUpdate?.version ?? null,
     clientInUse: hostedServer ? clientInUseSinceStart : undefined,
     maximumIdleWait: hostedServer
       ? { afterMs: HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, providerOperationPending: () => service.hasProviderOperation() }
