@@ -640,6 +640,10 @@ export class RoutineScheduler implements RoutineDueSource {
     return agentId;
   }
 
+  #otherOwnerName(agentId: string, senderAgentId: string): string | undefined {
+    return agentId === senderAgentId ? undefined : this.#conversation.requireKnownAgent(agentId).name;
+  }
+
   readonly #handleTool = Effect.fn("RoutineScheduler.handleTool")(function* (
     this: RoutineScheduler,
     params: DynamicToolCallParams,
@@ -758,7 +762,14 @@ export class RoutineScheduler implements RoutineDueSource {
       });
       const turnId = agentId === senderAgentId ? params.turnId : undefined;
       const recorded = this.#recordWebhookEvent(agentId, "created", routine, turnId);
-      return openBotToolResult(webhookRoutineToolResult(routine, recorded && turnId !== undefined));
+      return openBotToolResult(
+        webhookRoutineToolResult(
+          routine,
+          recorded && turnId !== undefined,
+          false,
+          this.#otherOwnerName(agentId, senderAgentId),
+        ),
+      );
     }
 
     if (params.tool === UPDATE_WEBHOOK_ROUTINE_TOOL) {
@@ -806,7 +817,14 @@ export class RoutineScheduler implements RoutineDueSource {
       });
       const turnId = agentId === senderAgentId ? params.turnId : undefined;
       const recorded = this.#recordWebhookEvent(agentId, "updated", routine, turnId);
-      return openBotToolResult(webhookRoutineToolResult(routine, recorded && turnId !== undefined, true));
+      return openBotToolResult(
+        webhookRoutineToolResult(
+          routine,
+          recorded && turnId !== undefined,
+          true,
+          this.#otherOwnerName(agentId, senderAgentId),
+        ),
+      );
     }
 
     if (params.tool === "update_routine") {
