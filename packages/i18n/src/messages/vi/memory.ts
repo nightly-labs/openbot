@@ -15,8 +15,10 @@ export const messages = {
   "memory.group.relevant": "Dùng khi liên quan",
   "memory.everyChat": "Dùng trong mọi cuộc trò chuyện",
   "memory.inclusion.automatic": "Để agent quyết định",
-  "memory.limitAgent": "Agent này đã đạt giới hạn {limit} ghi nhớ. Hãy sửa, gộp hoặc xóa một ghi nhớ trước khi thêm ghi nhớ khác.",
-  "memory.limitChannel": "Kênh này đã đạt giới hạn {limit} ghi nhớ. Hãy sửa, gộp hoặc xóa một ghi nhớ trước khi thêm ghi nhớ khác.",
+  "memory.limitAgent":
+    "Agent này đã đạt giới hạn {limit} ghi nhớ. Hãy sửa, gộp hoặc xóa một ghi nhớ trước khi thêm ghi nhớ khác.",
+  "memory.limitChannel":
+    "Kênh này đã đạt giới hạn {limit} ghi nhớ. Hãy sửa, gộp hoặc xóa một ghi nhớ trước khi thêm ghi nhớ khác.",
   "memory.loading": "Đang tải bộ nhớ…",
   "memory.search": "Tìm trong bộ nhớ",
   "memory.noMatches": "Không có ghi nhớ nào khớp với tìm kiếm này.",
@@ -38,7 +40,8 @@ export const messages = {
   "memory.unknownDate": "Không rõ ngày",
   "memory.clearAll": "Xóa toàn bộ bộ nhớ",
   "memory.clearTitle": "Xóa toàn bộ bộ nhớ?",
-  "memory.clearDescription": "OpenBot sẽ xóa vĩnh viễn toàn bộ {total} ghi nhớ đã lưu của {name}. Tin nhắn gốc vẫn được giữ trong lịch sử cuộc trò chuyện.",
+  "memory.clearDescription":
+    "OpenBot sẽ xóa vĩnh viễn toàn bộ {total} ghi nhớ đã lưu của {name}. Tin nhắn gốc vẫn được giữ trong lịch sử cuộc trò chuyện.",
   "memory.loadFailed": "Không thể tải bộ nhớ.",
   "memory.saveFailed": "Không thể lưu ghi nhớ.",
   "memory.updateFailed": "Không thể cập nhật ghi nhớ.",

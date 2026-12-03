@@ -11,4 +11,6 @@ export const messages = {
   "error.app.remoteIdentityUnavailable": "Không có danh tính của host từ xa.",
   "error.app.iceServersMissing": "Remote Signal chưa cung cấp máy chủ ICE.",
   "error.app.finishLocalTest": "Hãy hoàn tất bài kiểm tra cục bộ trước khi chuyển màn hình.",
+  "error.app.windowBlockedBySecuritySoftware":
+    "Phần mềm bảo mật trên máy tính này có thể đã chặn cửa sổ OpenBot. Trong phần mềm bảo mật, ví dụ Kaspersky, hãy thêm OpenBot.exe làm ứng dụng tin cậy. Sau đó, hãy khởi động lại OpenBot.",
 } as const satisfies PartialTranslation<typeof source>;

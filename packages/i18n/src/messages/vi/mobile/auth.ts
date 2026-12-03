@@ -19,9 +19,11 @@ export const messages = {
   "mobile.auth.scanner.connectFallback": "OpenBot không thể kết nối điện thoại này.",
   "mobile.auth.scanner.cameraFailed": "Không thể khởi động camera. Hãy thử lại.",
   "mobile.auth.camera.title": "Cần quyền truy cập camera",
-  "mobile.auth.camera.pairingReason": "OpenBot chỉ dùng camera để quét mã QR dùng một lần hiển thị trong ứng dụng máy tính.",
+  "mobile.auth.camera.pairingReason":
+    "OpenBot chỉ dùng camera để quét mã QR dùng một lần hiển thị trong ứng dụng máy tính.",
   "mobile.auth.camera.invitationReason": "OpenBot chỉ dùng camera để quét mã QR lời mời.",
-  "mobile.auth.camera.blocked": "Quyền truy cập camera đang bị chặn. Hãy bật quyền này cho OpenBot trong cài đặt thiết bị, rồi quay lại đây để quét mã.",
+  "mobile.auth.camera.blocked":
+    "Quyền truy cập camera đang bị chặn. Hãy bật quyền này cho OpenBot trong cài đặt thiết bị, rồi quay lại đây để quét mã.",
   "mobile.auth.camera.allow": "Cho phép truy cập camera",
   "mobile.auth.camera.openSettings": "Mở cài đặt",
   "mobile.auth.signIn.title": "Agent của bạn, ở mọi nơi.",
@@ -29,6 +31,9 @@ export const messages = {
   "mobile.auth.signIn.helpTitle": "Mã QR ở đâu?",
   "mobile.auth.signIn.helpStep1": "1. Mở OpenBot trên máy tính của bạn.",
   "mobile.auth.signIn.helpStep2": "2. Vào Cài đặt → Mobile Connect.",
+  "mobile.auth.signIn.helpStep3": "3. Chọn Thêm điện thoại → Rồi, đăng nhập, sau đó quét mã tại đây.",
+  "mobile.auth.signIn.helpEmail":
+    "Nếu bạn dùng OpenBot trong trình duyệt hoặc trên máy chủ, hãy nhấn Tiếp tục với email. Dùng email của tài khoản OpenBot.",
   "mobile.auth.signIn.emailButton": "Tiếp tục với email",
   "mobile.auth.done.title": "Đã kết nối",
   "mobile.auth.done.body": "Bạn đã đăng nhập.",
@@ -36,6 +41,7 @@ export const messages = {
   "mobile.auth.email.description": "Nhập địa chỉ email của bạn. Chúng tôi sẽ gửi cho bạn một mã dùng một lần.",
   "mobile.auth.email.label": "Email",
   "mobile.auth.email.placeholder": "you@example.com",
+  "mobile.auth.email.inviteCode": "Liên kết hoặc mã mời (không bắt buộc)",
   "mobile.auth.email.send": "Gửi mã",
   "mobile.auth.email.sending": "Đang gửi mã…",
   "mobile.auth.email.tryAgainIn": "Thử lại sau {time}",
@@ -58,8 +64,10 @@ export const messages = {
   "mobile.auth.email.companyWaiting": "Đang chờ bạn đăng nhập bằng tài khoản công ty…",
   "mobile.auth.email.developmentCode": "Mã phát triển: {code}",
   "mobile.auth.email.error.invalidEmail": "Nhập địa chỉ email hợp lệ.",
+  "mobile.auth.email.error.inviteCode": "Hãy nhập liên kết mời hoặc mã mời gồm 8 ký tự.",
   "mobile.auth.email.error.wait": "Hãy chờ một lát trước khi yêu cầu mã khác.",
-  "mobile.auth.email.error.deliveryUnconfirmed": "OpenBot không thể xác nhận mã đã được gửi. Hãy kiểm tra trạng thái gửi trước khi gửi mã khác.",
+  "mobile.auth.email.error.deliveryUnconfirmed":
+    "OpenBot không thể xác nhận mã đã được gửi. Hãy kiểm tra trạng thái gửi trước khi gửi mã khác.",
   "mobile.auth.email.error.sendFailed": "OpenBot không thể gửi mã. Hãy thử lại.",
   "mobile.auth.email.error.codeIncorrect": "Mã không đúng. Hãy thử lại.",
   "mobile.auth.email.error.codeExpired": "Mã này đã hết hạn. Hãy gửi mã mới.",
@@ -70,10 +78,13 @@ export const messages = {
   "mobile.auth.error.invalidCode": "Đây không phải mã OpenBot Mobile Connect hợp lệ.",
   "mobile.auth.error.codeOutdated": "Hãy tạo mã Mobile Connect mới trong ứng dụng máy tính đã cập nhật.",
   "mobile.auth.error.alreadySignedIn": "Bạn đã đăng nhập. Hãy đăng xuất trước khi kết nối tài khoản khác.",
-  "mobile.auth.error.desktopUnreachable": "OpenBot không thể kết nối với máy tính của bạn. Hãy để cả hai thiết bị trên cùng mạng Wi-Fi và cho phép quyền Mạng cục bộ.",
-  "mobile.auth.error.accountServiceUnreachable": "OpenBot không thể kết nối với dịch vụ tài khoản. Hãy kiểm tra kết nối rồi thử lại.",
+  "mobile.auth.error.desktopUnreachable":
+    "OpenBot không thể kết nối với máy tính của bạn. Hãy để cả hai thiết bị trên cùng mạng Wi-Fi và cho phép quyền Mạng cục bộ.",
+  "mobile.auth.error.accountServiceUnreachable":
+    "OpenBot không thể kết nối với dịch vụ tài khoản. Hãy kiểm tra kết nối rồi thử lại.",
   "mobile.auth.error.codeExpired": "Mã Mobile Connect này không hợp lệ hoặc đã hết hạn.",
-  "mobile.auth.error.revokePreviousFailed": "Không thể thu hồi phiên di động trước đó. Hãy kiểm tra kết nối rồi quét lại.",
+  "mobile.auth.error.revokePreviousFailed":
+    "Không thể thu hồi phiên di động trước đó. Hãy kiểm tra kết nối rồi quét lại.",
   "mobile.auth.error.verifyFailed": "OpenBot không thể xác minh phiên di động này.",
   "mobile.auth.error.sessionsLoadFailed": "Không thể tải các phiên của tài khoản. Hãy thử lại.",
   "mobile.auth.error.useSignOut": "Dùng Đăng xuất để ngắt kết nối thiết bị này.",
@@ -86,4 +97,33 @@ export const messages = {
   "mobile.auth.error.photoConflict": "Ảnh của bạn đã được thay đổi trên thiết bị khác. Hãy thử lại.",
   "mobile.auth.error.profileSaveFailed": "Không thể lưu hồ sơ của bạn. Hãy kiểm tra kết nối rồi thử lại.",
   "mobile.auth.error.signOutUnconfirmed": "Không thể xác nhận đăng xuất. Hãy kiểm tra kết nối rồi thử lại.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Đăng nhập tiện ích",
+  "mobile.auth.extensionSignIn.pendingTitle": "Đăng nhập vào tiện ích Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome trên {platform} yêu cầu đăng nhập bằng {email}. Hãy nhấn vào số mà tiện ích hiển thị.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome yêu cầu đăng nhập bằng {email}. Hãy nhấn vào số mà tiện ích hiển thị.",
+  "mobile.auth.extensionSignIn.number": "Số {value}",
+  "mobile.auth.extensionSignIn.deny": "Từ chối",
+  "mobile.auth.extensionSignIn.snooze": "Tạm ẩn",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Ẩn yêu cầu đăng nhập mới",
+  "mobile.auth.extensionSignIn.snooze1h": "Trong 1 giờ",
+  "mobile.auth.extensionSignIn.snooze8h": "Trong 8 giờ",
+  "mobile.auth.extensionSignIn.snooze24h": "Trong 24 giờ",
+  "mobile.auth.extensionSignIn.snoozeOff": "Cho đến khi tôi bật lại",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Đã tạm ẩn yêu cầu đăng nhập",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot đã từ chối yêu cầu này. Yêu cầu đăng nhập tiện ích mới sẽ bị ẩn đến {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot đã từ chối yêu cầu này. Yêu cầu đăng nhập tiện ích mới sẽ bị ẩn cho đến khi bạn bật lại trong Cài đặt > Hồ sơ.",
+  "mobile.auth.extensionSignIn.undo": "Hoàn tác",
+  "mobile.auth.extensionSignIn.approvedTitle": "Tiện ích đã đăng nhập",
+  "mobile.auth.extensionSignIn.approvedBody": "Tiện ích hiện dùng {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Đã chặn đăng nhập",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Số không khớp, nên không ai đăng nhập. Nếu bạn không yêu cầu việc này, bạn có thể bỏ qua.",
+  "mobile.auth.extensionSignIn.failedTitle": "Không thể phản hồi",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot không thể kết nối tới dịch vụ tài khoản. Tiện ích vẫn đang chờ.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Yêu cầu đã hết hạn",
+  "mobile.auth.extensionSignIn.expiredBody": "Tiện ích đã ngừng chờ. Hãy bắt đầu lại trong tiện ích.",
 } as const satisfies PartialTranslation<typeof source>;

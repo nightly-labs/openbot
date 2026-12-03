@@ -3,7 +3,8 @@ import type { messages as source } from "../en/customProvider";
 
 export const messages = {
   "customProvider.registry.title": "Danh mục ACP",
-  "customProvider.registry.description": "Cài đặt agent trên máy chủ này. Gỡ runtime vẫn giữ lại cài đặt, thông tin xác thực và các cuộc trò chuyện của agent.",
+  "customProvider.registry.description":
+    "Cài đặt agent trên máy chủ này. Gỡ runtime vẫn giữ lại cài đặt, thông tin xác thực và các cuộc trò chuyện của agent.",
   "customProvider.registry.search": "Tìm trong danh mục",
   "customProvider.registry.empty": "Không có agent nào khớp với tìm kiếm này.",
   "customProvider.registry.agentId": "ID agent tùy chỉnh",
@@ -17,7 +18,8 @@ export const messages = {
   "customProvider.registry.removeFailed": "Không gỡ được runtime. Hãy thử lại.",
   "customProvider.registry.cancelFailed": "Không hủy được việc cài đặt. Hãy thử lại.",
   "customProvider.error.providerIdRequired": "Hãy nhập ID nhà cung cấp.",
-  "customProvider.error.providerIdPattern": "Dùng chữ thường, chữ số, dấu gạch ngang hoặc dấu gạch dưới, bắt đầu bằng một chữ cái hoặc chữ số.",
+  "customProvider.error.providerIdPattern":
+    "Dùng chữ thường, chữ số, dấu gạch ngang hoặc dấu gạch dưới, bắt đầu bằng một chữ cái hoặc chữ số.",
   "customProvider.error.providerIdLength": "ID nhà cung cấp phải ngắn hơn {max} ký tự.",
   "customProvider.error.providerIdBuiltIn": "OpenBot đã có nhà cung cấp tên {id}. Hãy chọn ID khác.",
   "customProvider.error.providerIdSaved": "Đã lưu một endpoint tên {id}. Hãy gỡ nó trước, hoặc chọn ID khác.",
@@ -28,7 +30,8 @@ export const messages = {
   "customProvider.error.modelsLimit": "Chỉ thêm tối đa {max} mô hình.",
   "customProvider.error.modelIdRequired": "Hãy nhập ID mô hình.",
   "customProvider.error.modelIdDuplicate": "Nhà cung cấp này đã có {id}.",
-  "customProvider.error.modelIdInvalid": "Không dùng được ID mô hình này. Hãy bỏ dấu cách, dấu ngoặc kép và các dấu câu khác.",
+  "customProvider.error.modelIdInvalid":
+    "Không dùng được ID mô hình này. Hãy bỏ dấu cách, dấu ngoặc kép và các dấu câu khác.",
   "customProvider.error.contextWindowInvalid": "Hãy nhập số token nguyên từ {min} đến {max}.",
   "customProvider.error.maxOutputInvalid": "Hãy nhập số token nguyên từ {min} đến {max}.",
   "customProvider.error.maxOutputNeedsWindow": "Đầu ra tối đa cần có cửa sổ ngữ cảnh.",
@@ -101,13 +104,22 @@ export const messages = {
   "customProvider.discovery.find": "Tìm mô hình",
   "customProvider.discovery.refresh": "Tìm lại",
   "customProvider.discovery.loading": "Đang hỏi {url} về danh sách mô hình.",
-  "customProvider.discovery.found": { one: "Endpoint có {count} mô hình. Hãy chọn các mô hình cần thêm.", other: "Endpoint có {count} mô hình. Hãy chọn các mô hình cần thêm." },
+  "customProvider.discovery.found": {
+    one: "Endpoint có {count} mô hình. Hãy chọn các mô hình cần thêm.",
+    other: "Endpoint có {count} mô hình. Hãy chọn các mô hình cần thêm.",
+  },
   "customProvider.discovery.empty": "Endpoint không có mô hình nào. Hãy tự thêm ID mô hình.",
   "customProvider.discovery.choose": "Chọn mô hình",
   "customProvider.discovery.search": "Tìm mô hình",
   "customProvider.discovery.selectAll": "Chọn tất cả",
   "customProvider.discovery.deselectAll": "Bỏ chọn tất cả",
   "customProvider.discovery.noMatch": "Không có mô hình nào khớp với tìm kiếm của bạn.",
+  "customProvider.discovery.unlisted": {
+    one: "{count} mô hình không có trong danh sách này: {names}.",
+    other: "{count} mô hình không có trong danh sách này: {names}.",
+  },
+  "customProvider.discovery.unlistedMore": { one: "{count} mô hình khác", other: "{count} mô hình khác" },
+  "customProvider.discovery.removeUnlisted": { one: "Xóa {count} mô hình", other: "Xóa {count} mô hình" },
   "customProvider.preset.title": "Thêm nhà cung cấp hoặc agent",
   "customProvider.preset.description": "Chọn máy chủ mô hình cục bộ, một endpoint hoặc một agent ACP.",
   "customProvider.preset.heading": "Thêm tùy chỉnh",
@@ -133,7 +145,10 @@ export const messages = {
   "customProvider.detected.addLabel": "Thêm {name}",
   "customProvider.detected.added": "Đã thêm",
   "customProvider.detected.nameVersion": "{name} {version}",
-  "customProvider.detected.modelsDetail": { one: "{count} mô hình · {location}", other: "{count} mô hình · {location}" },
+  "customProvider.detected.modelsDetail": {
+    one: "{count} mô hình · {location}",
+    other: "{count} mô hình · {location}",
+  },
   "customProvider.detected.agentDetail": "Agent ACP · {location}",
   "customProvider.detected.edit": "Sửa",
   "customProvider.detected.editLabel": "Sửa {name}",
@@ -143,8 +158,10 @@ export const messages = {
   "customProvider.detection.saveFailed": "Không lưu được cài đặt phát hiện.",
   "customProvider.detection.description": "Nơi OpenBot tìm máy chủ mô hình cục bộ và agent ACP.",
   "customProvider.detection.enabled": "Tìm mô hình và agent cục bộ",
-  "customProvider.detection.enabledDescription": "OpenBot kiểm tra địa chỉ mặc định của Ollama và LM Studio, và tìm các agent ACP đã biết trong PATH của bạn.",
-  "customProvider.detection.enabledDescriptionServer": "Máy chủ kiểm tra địa chỉ mặc định của Ollama và LM Studio, và tìm các agent ACP đã biết trong PATH của nó.",
+  "customProvider.detection.enabledDescription":
+    "OpenBot kiểm tra địa chỉ mặc định của Ollama và LM Studio, và tìm các agent ACP đã biết trong PATH của bạn.",
+  "customProvider.detection.enabledDescriptionServer":
+    "Máy chủ kiểm tra địa chỉ mặc định của Ollama và LM Studio, và tìm các agent ACP đã biết trong PATH của nó.",
   "customProvider.detection.addresses": "Địa chỉ máy chủ mô hình khác",
   "customProvider.detection.address.label": "Địa chỉ {number}",
   "customProvider.detection.address.remove": "Gỡ địa chỉ {number}",
@@ -168,7 +185,8 @@ export const messages = {
   "customProvider.acp.args": "Đối số",
   "customProvider.acp.argsHint": "Phân tách các đối số bằng dấu cách. Đặt đối số có dấu cách trong dấu ngoặc kép.",
   "customProvider.acp.usagePrompt": "Lệnh xem mức sử dụng",
-  "customProvider.acp.usagePromptHint": "OpenBot gửi lệnh này tối đa 5 phút một lần và hiển thị câu trả lời gần nhất. Hãy dùng lệnh mà agent tự trả lời, ví dụ /usage.",
+  "customProvider.acp.usagePromptHint":
+    "OpenBot gửi lệnh này tối đa 5 phút một lần và hiển thị câu trả lời gần nhất. Hãy dùng lệnh mà agent tự trả lời, ví dụ /usage.",
   "customProvider.acp.env": "Biến môi trường",
   "customProvider.acp.env.name": "Tên biến {number}",
   "customProvider.acp.env.value": "Giá trị biến {number}",
@@ -184,9 +202,11 @@ export const messages = {
   "customProvider.acp.checkModels": { one: "{count} mô hình: {models}", other: "{count} mô hình: {models}" },
   "customProvider.acp.checkFailed": "Agent không phản hồi",
   "customProvider.acp.trustTitle": "Lệnh này chạy trên máy tính của bạn",
-  "customProvider.acp.trustDescription": "OpenBot khởi động lệnh bằng tài khoản người dùng của bạn. Agent có thể đọc, sửa tệp và chạy lệnh. Chỉ thêm agent mà bạn tin tưởng.",
+  "customProvider.acp.trustDescription":
+    "OpenBot khởi động lệnh bằng tài khoản người dùng của bạn. Agent có thể đọc, sửa tệp và chạy lệnh. Chỉ thêm agent mà bạn tin tưởng.",
   "customProvider.acp.hostTrustTitle": "Lệnh này chạy trên máy chủ",
-  "customProvider.acp.hostTrustDescription": "OpenBot khởi động lệnh bằng tài khoản người dùng của máy chủ. Agent có thể đọc, sửa tệp trên máy chủ và chạy lệnh ở đó. Chỉ thêm agent mà bạn tin tưởng.",
+  "customProvider.acp.hostTrustDescription":
+    "OpenBot khởi động lệnh bằng tài khoản người dùng của máy chủ. Agent có thể đọc, sửa tệp trên máy chủ và chạy lệnh ở đó. Chỉ thêm agent mà bạn tin tưởng.",
   "customProvider.acp.submit": "Thêm agent",
   "customProvider.acp.editTitle": "Sửa agent ACP tùy chỉnh",
   "customProvider.acp.submitEdit": "Lưu agent",
@@ -199,7 +219,8 @@ export const messages = {
   "customProvider.acp.error.envValueRequired": "Hãy nhập giá trị cho biến này.",
   "customProvider.acp.error.envValueLength": "Giá trị phải ngắn hơn {max} ký tự.",
   "customProvider.acp.error.usagePromptInvalid": "Dùng một dòng có tối đa {max} ký tự.",
-  "customProvider.acp.error.agentIdPattern": "Dùng chữ thường, chữ số hoặc dấu gạch ngang, bắt đầu bằng một chữ cái hoặc chữ số. Tối đa 40 ký tự.",
+  "customProvider.acp.error.agentIdPattern":
+    "Dùng chữ thường, chữ số hoặc dấu gạch ngang, bắt đầu bằng một chữ cái hoặc chữ số. Tối đa 40 ký tự.",
   "customProvider.agents.title": "Agent tùy chỉnh",
   "customProvider.agents.description": "Các agent ACP mà OpenBot khởi động trên máy tính này.",
   "customProvider.agents.hostDescription": "Các agent ACP mà OpenBot khởi động trên máy tính của máy chủ.",
@@ -212,13 +233,16 @@ export const messages = {
   "customProvider.agents.envCount": { one: "1 biến", other: "{count} biến" },
   "customProvider.agents.editLabel": "Sửa {name}",
   "customProvider.agents.deleteLabel": "Xóa {name}",
-  "customProvider.agents.confirmDescription": "Các biến đã lưu của agent này sẽ bị loại bỏ, và mỗi agent đang dùng nó sẽ chuyển sang mô hình mặc định.",
+  "customProvider.agents.confirmDescription":
+    "Các biến đã lưu của agent này sẽ bị loại bỏ, và mỗi agent đang dùng nó sẽ chuyển sang mô hình mặc định.",
   "customProvider.agents.saveFailed": "OpenBot không lưu được agent này.",
   "customProvider.agents.saved.restarted": "Đã lưu. OpenBot đã khởi động lại các agent tùy chỉnh.",
-  "customProvider.agents.saved.skippedBusy": "Đã lưu. Các agent tùy chỉnh sẽ khởi động lại sau khi tác vụ hiện tại dừng.",
+  "customProvider.agents.saved.skippedBusy":
+    "Đã lưu. Các agent tùy chỉnh sẽ khởi động lại sau khi tác vụ hiện tại dừng.",
   "customProvider.agents.saved.notRunning": "Đã lưu. Các agent tùy chỉnh sẽ đọc thay đổi vào lần khởi động tới.",
   "customProvider.agents.removed.restarted": "Đã gỡ. OpenBot đã khởi động lại các agent tùy chỉnh.",
-  "customProvider.agents.removed.skippedBusy": "Đã gỡ. Các agent tùy chỉnh sẽ khởi động lại sau khi tác vụ hiện tại dừng.",
+  "customProvider.agents.removed.skippedBusy":
+    "Đã gỡ. Các agent tùy chỉnh sẽ khởi động lại sau khi tác vụ hiện tại dừng.",
   "customProvider.agents.removed.notRunning": "Đã gỡ. Các agent tùy chỉnh sẽ đọc thay đổi vào lần khởi động tới.",
   "customProvider.list.title": "Nhà cung cấp tùy chỉnh",
   "customProvider.list.description": "Các endpoint bạn đã lưu. Hãy gỡ những endpoint bạn không còn dùng.",
@@ -230,5 +254,6 @@ export const messages = {
   "customProvider.list.editLabel": "Sửa {name}",
   "customProvider.list.deleteLabel": "Xóa {name}",
   "customProvider.list.confirmTitle": "Gỡ {name}?",
-  "customProvider.list.confirmDescription": "Khóa API của nó sẽ bị loại bỏ, các mô hình của nó sẽ biến mất khỏi bộ chọn, và agent nào đang dùng một trong số đó sẽ quay về mô hình mặc định.",
+  "customProvider.list.confirmDescription":
+    "Khóa API của nó sẽ bị loại bỏ, các mô hình của nó sẽ biến mất khỏi bộ chọn, và agent nào đang dùng một trong số đó sẽ quay về mô hình mặc định.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -3,7 +3,8 @@ import type { messages as source } from "../en/onboarding";
 
 export const messages = {
   "onboarding.readFailed.title": "OpenBot không thể đọc thiết lập của bạn.",
-  "onboarding.readFailed.description": "Dữ liệu cục bộ của bạn không thay đổi. Hãy thử lại. Nếu vẫn gặp sự cố, hãy thiết lập lại OpenBot.",
+  "onboarding.readFailed.description":
+    "Dữ liệu cục bộ của bạn không thay đổi. Hãy thử lại. Nếu vẫn gặp sự cố, hãy thiết lập lại OpenBot.",
   "onboarding.readFailed.setUpAgain": "Thiết lập lại",
   "onboarding.setup.saveFailed": "OpenBot không thể lưu thiết lập cục bộ của bạn.",
   "onboarding.setup.verifyFailed": "OpenBot không thể xác minh lời mời này.",
@@ -28,7 +29,8 @@ export const messages = {
   "onboarding.setup.invitation": "Lời mời host",
   "onboarding.setup.invitationPlaceholder": "Dán liên kết mời https://openbot.run/join",
   "onboarding.setup.otherInvitation": "Dùng lời mời khác",
-  "onboarding.setup.joinNote": "Bạn sẽ tham gia với tư cách {email}. Lời mời qua email chỉ dùng được cho địa chỉ đã nhận lời mời.",
+  "onboarding.setup.joinNote":
+    "Bạn sẽ tham gia với tư cách {email}. Lời mời qua email chỉ dùng được cho địa chỉ đã nhận lời mời.",
   "onboarding.setup.connect": "Kết nối tới host",
   "onboarding.setup.reviewInvitation": "Xem lại lời mời",
   "onboarding.setup.continueWith": "Tiếp tục với {provider}",
@@ -82,9 +84,18 @@ export const messages = {
   "onboarding.choice.subscription": "Dùng gói AI của tôi",
   "onboarding.choice.subscriptionDetail": "ChatGPT, Claude hoặc Grok",
   "onboarding.choice.startFreeInstead": "Chuyển sang mô hình miễn phí",
+  "onboarding.existing.title": "Chào mừng bạn trở lại.",
+  "onboarding.existing.description": "Tài khoản của bạn đã có OpenBot. Hãy mở một máy chủ để tiếp tục tại đây.",
+  "onboarding.existing.open": "Mở {name}",
+  "onboarding.existing.openDetail": "Mở agent và cuộc trò chuyện của máy chủ tại đây.",
+  "onboarding.existing.offlineDetail": "Hiện đang ngoại tuyến. Máy chủ sẽ mở khi trực tuyến.",
+  "onboarding.existing.startNew": "Bắt đầu mới trên máy tính này",
+  "onboarding.existing.startNewDetail": "Tạo nhóm mới tại đây. Các máy chủ của bạn vẫn giữ agent và cuộc trò chuyện.",
+  "onboarding.existing.openFailed": "OpenBot không thể mở {name}.",
   "onboarding.consent.notice": "Khi tiếp tục, bạn chấp nhận {terms} và xác nhận đã đọc {privacy}.",
   "onboarding.consent.analyticsTitle": "Giúp OpenBot tốt hơn",
-  "onboarding.consent.analyticsDetail": "Chia sẻ dữ liệu sử dụng kèm tài khoản của bạn. Không bao giờ gồm cuộc trò chuyện hay tệp.",
+  "onboarding.consent.analyticsDetail":
+    "Chia sẻ dữ liệu sử dụng kèm tài khoản của bạn. Không bao giờ gồm cuộc trò chuyện hay tệp.",
   "onboarding.consent.thanksTitle": "Cảm ơn bạn! Cả nhóm nợ bạn một lần.",
   "onboarding.consent.thanksToast": "Cảm ơn bạn đã giúp OpenBot tốt hơn 💜",
   "onboarding.consent.thanksToastDetail": "Bạn có thể thay đổi điều này bất cứ lúc nào trong Cài đặt.",
@@ -99,8 +110,10 @@ export const messages = {
   "onboarding.action.open": "Mở OpenBot",
   "onboarding.action.next": "Tiếp",
   "onboarding.server.title": "Chào mừng bạn đến với {server}",
-  "onboarding.server.description": "OpenBot không kèm gói AI trả phí. Hãy kết nối nhà cung cấp của riêng bạn với máy chủ này trước khi tạo agent.",
+  "onboarding.server.description":
+    "OpenBot không kèm gói AI trả phí. Hãy kết nối nhà cung cấp của riêng bạn với máy chủ này trước khi tạo agent.",
   "onboarding.server.label": "Chọn nhà cung cấp AI của máy chủ này",
-  "onboarding.server.hint": "Thông tin đăng nhập được giữ trên máy chủ. Bạn có thể đổi nhà cung cấp của từng agent sau.",
+  "onboarding.server.hint":
+    "Thông tin đăng nhập được giữ trên máy chủ. Bạn có thể đổi nhà cung cấp của từng agent sau.",
   "onboarding.server.continue": "Tiếp tục",
 } as const satisfies PartialTranslation<typeof source>;

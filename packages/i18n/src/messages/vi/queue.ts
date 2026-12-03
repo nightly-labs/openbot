@@ -7,6 +7,8 @@ export const messages = {
   "queue.attachment": "Tệp đính kèm",
   "queue.hold.named": "Đang chờ - {name} đang làm việc trong {channel}",
   "queue.hold.unnamed": "Đang chờ - agent này đang làm việc trong {channel}",
+  "queue.hold.providerRestart": "Đang chờ - {provider} sẽ khởi động lại khi các tác vụ đang chạy kết thúc",
+  "queue.hold.signIn": "Đang chờ - {provider} cần đăng nhập",
   "queue.item.label": "Tin nhắn trong hàng đợi {position}: {preview}",
   "queue.item.labelEditing": "Tin nhắn trong hàng đợi {position}, đang sửa: {preview}",
   "queue.item.editing": "Đang sửa",

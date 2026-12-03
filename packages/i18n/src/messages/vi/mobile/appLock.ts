@@ -8,8 +8,10 @@ export const messages = {
   "mobile.appLock.method.touchId": "Touch ID",
   "mobile.appLock.method.phone": "Mở khóa điện thoại",
   "mobile.appLock.methods.title": "Mở khóa bằng",
-  "mobile.appLock.methods.footer": "Bật mã PIN, {method}, hoặc cả hai. Khi đó OpenBot sẽ khóa khi bạn rời ứng dụng và yêu cầu một trong hai khi bạn quay lại.",
-  "mobile.appLock.methods.footerPinOnly": "Bật mã PIN. Khi đó OpenBot sẽ khóa khi bạn rời ứng dụng và yêu cầu mã PIN khi bạn quay lại.",
+  "mobile.appLock.methods.footer":
+    "Bật mã PIN, {method}, hoặc cả hai. Khi đó OpenBot sẽ khóa khi bạn rời ứng dụng và yêu cầu một trong hai khi bạn quay lại.",
+  "mobile.appLock.methods.footerPinOnly":
+    "Bật mã PIN. Khi đó OpenBot sẽ khóa khi bạn rời ứng dụng và yêu cầu mã PIN khi bạn quay lại.",
   "mobile.appLock.changePin": "Đổi mã PIN",
   "mobile.appLock.lockAfter.title": "Khóa OpenBot",
   "mobile.appLock.lockAfter.immediately": "Ngay lập tức",
@@ -32,17 +34,28 @@ export const messages = {
   "mobile.appLock.lock.useDevice": "Dùng {method}",
   "mobile.appLock.lock.unlock": "Mở khóa",
   "mobile.appLock.lock.wrongPin": "Mã PIN không đúng.",
-  "mobile.appLock.lock.attemptsLeft": { one: "Mã PIN không đúng. Còn {count} lần thử trước khi bị đăng xuất.", other: "Mã PIN không đúng. Còn {count} lần thử trước khi bị đăng xuất." },
-  "mobile.appLock.lock.waitSeconds": { one: "Quá nhiều lần thử. Hãy thử lại sau {count} giây.", other: "Quá nhiều lần thử. Hãy thử lại sau {count} giây." },
-  "mobile.appLock.lock.waitMinutes": { one: "Quá nhiều lần thử. Hãy thử lại sau {count} phút.", other: "Quá nhiều lần thử. Hãy thử lại sau {count} phút." },
+  "mobile.appLock.lock.attemptsLeft": {
+    one: "Mã PIN không đúng. Còn {count} lần thử trước khi bị đăng xuất.",
+    other: "Mã PIN không đúng. Còn {count} lần thử trước khi bị đăng xuất.",
+  },
+  "mobile.appLock.lock.waitSeconds": {
+    one: "Quá nhiều lần thử. Hãy thử lại sau {count} giây.",
+    other: "Quá nhiều lần thử. Hãy thử lại sau {count} giây.",
+  },
+  "mobile.appLock.lock.waitMinutes": {
+    one: "Quá nhiều lần thử. Hãy thử lại sau {count} phút.",
+    other: "Quá nhiều lần thử. Hãy thử lại sau {count} phút.",
+  },
   "mobile.appLock.lock.checkFailed": "Không thể kiểm tra mã PIN. Hãy thử lại.",
-  "mobile.appLock.lock.pinMissing": "Điện thoại này chưa có mã PIN cho OpenBot. Hãy đăng xuất để đặt lại khóa ứng dụng.",
+  "mobile.appLock.lock.pinMissing":
+    "Điện thoại này chưa có mã PIN cho OpenBot. Hãy đăng xuất để đặt lại khóa ứng dụng.",
   "mobile.appLock.lock.loadFailed": "Không thể đọc cài đặt khóa ứng dụng.",
   "mobile.appLock.lock.retry": "Thử lại",
   "mobile.appLock.lock.forgotPin": "Quên mã PIN?",
   "mobile.appLock.lock.signOut": "Đăng xuất",
   "mobile.appLock.lock.signOutTitle": "Đăng xuất khỏi OpenBot?",
-  "mobile.appLock.lock.signOutBody": "Thao tác này sẽ gỡ khóa ứng dụng và đăng xuất bạn trên điện thoại này. Hãy kết nối lại bằng cách quét mã mới từ OpenBot trên máy tính.",
+  "mobile.appLock.lock.signOutBody":
+    "Thao tác này sẽ gỡ khóa ứng dụng và đăng xuất bạn trên điện thoại này. Hãy kết nối lại bằng cách quét mã mới từ OpenBot trên máy tính.",
   "mobile.appLock.lock.signedOut": "Nhập sai mã PIN quá nhiều lần. OpenBot đã đăng xuất bạn trên điện thoại này.",
   "mobile.appLock.lock.delete": "Xóa chữ số",
   "mobile.appLock.lock.progress": { one: "Đã nhập {count}/4 chữ số", other: "Đã nhập {count}/4 chữ số" },

@@ -30,7 +30,8 @@ export const messages = {
   "provider.status.unavailable": "Không khả dụng",
   "provider.status.checking": "Đang kiểm tra",
   "provider.status.off": "Tắt",
-  "provider.gemini.hostSignIn": "Để kết nối Gemini, hãy mở OpenBot trên host và chọn Kết nối trong Cài đặt máy chủ > Nhà cung cấp. Đăng nhập Google cần có trình duyệt trên host đó. Không hỗ trợ đăng nhập từ xa.",
+  "provider.gemini.hostSignIn":
+    "Để kết nối Gemini, hãy mở OpenBot trên host và chọn Kết nối trong Cài đặt máy chủ > Nhà cung cấp. Đăng nhập Google cần có trình duyệt trên host đó. Không hỗ trợ đăng nhập từ xa.",
   "provider.key.free": "Miễn phí",
   "provider.action.connect": "Kết nối",
   "provider.action.reconnect": "Kết nối lại",
@@ -60,10 +61,14 @@ export const messages = {
   "provider.aria.install": "Cài đặt {name}",
   "provider.aria.signIn": "Đăng nhập vào {name}",
   "provider.aria.codeFallback": "Đăng nhập vào {name} bằng mã",
+  "provider.aria.addressFallback": "Dán địa chỉ đăng nhập cho {name}",
   "provider.aria.moreActions": "Thao tác khác cho {name}",
   "provider.aria.use": "Dùng {name} trong OpenBot",
   "provider.use.inUseOne": "{agent} đang dùng {name}. Hãy đổi mô hình của agent này, rồi tắt {name}.",
-  "provider.use.inUse": { one: "{count} agent đang dùng {name}. Hãy đổi mô hình của agent này, rồi tắt {name}.", other: "{count} agent đang dùng {name}. Hãy đổi mô hình của các agent này, rồi tắt {name}." },
+  "provider.use.inUse": {
+    one: "{count} agent đang dùng {name}. Hãy đổi mô hình của agent này, rồi tắt {name}.",
+    other: "{count} agent đang dùng {name}. Hãy đổi mô hình của các agent này, rồi tắt {name}.",
+  },
   "provider.codeLogin.title": "Đăng nhập vào {name} bằng mã",
   "provider.codeLogin.description": "Hoàn tất trên điện thoại hoặc trình duyệt khác. OpenBot sẽ chờ ở đây.",
   "provider.codeLogin.starting": "Đang lấy mã từ {name}…",
@@ -83,13 +88,20 @@ export const messages = {
   "provider.codeLogin.pasteExpiresIn": "Đang chờ bạn. Phiên đăng nhập này dừng sau {time}.",
   "provider.codeLogin.linkTitle": "Đăng nhập vào {name} trên thiết bị khác",
   "provider.codeLogin.pageTitle": "Đăng nhập vào {name}",
+  "provider.codeLogin.addressDescription":
+    "Hãy hoàn tất đăng nhập trong trình duyệt. Cửa sổ này sẽ đóng khi đăng nhập xong.",
   "provider.codeLogin.pageDescription": "Trang này đang mở trong trình duyệt trên {host}. Hãy đăng nhập tại đây.",
   "provider.codeLogin.relayStarting": "Đang bắt đầu đăng nhập {name} trên {host}…",
   "provider.codeLogin.pageOpening": "Đang mở trang đăng nhập {name} trên {host}…",
   "provider.codeLogin.linkStep": "Đăng nhập vào {name}. OpenBot sẽ tự tiếp tục.",
-  "provider.codeLogin.chatgptDeviceSetting": "Trong ChatGPT trên máy tính, hãy mở cài đặt bảo mật và bật đăng nhập bằng mã thiết bị cho Codex. Với tài khoản công việc, quản trị viên không gian làm việc của bạn sẽ bật tùy chọn này.",
+  "provider.codeLogin.thisComputerDescription":
+    "Mở liên kết này trong trình duyệt trên máy tính này. OpenBot sẽ chờ ở đây.",
+  "provider.codeLogin.copyLink": "Sao chép liên kết",
+  "provider.codeLogin.chatgptDeviceSetting":
+    "Trong ChatGPT trên máy tính, hãy mở cài đặt bảo mật và bật đăng nhập bằng mã thiết bị cho Codex. Với tài khoản công việc, quản trị viên không gian làm việc của bạn sẽ bật tùy chọn này.",
   "provider.useApp.title": "Kết nối {name} trong ứng dụng OpenBot",
-  "provider.useApp.description": "Đăng nhập {name} sẽ trở về máy tính đã bắt đầu nó, và tab trình duyệt không thể nhận được. Hãy kết nối {name} trong ứng dụng OpenBot. Ứng dụng sẽ tự hoàn tất đăng nhập.",
+  "provider.useApp.description":
+    "Đăng nhập {name} sẽ trở về máy tính đã bắt đầu nó, và tab trình duyệt không thể nhận được. Hãy kết nối {name} trong ứng dụng OpenBot. Ứng dụng sẽ tự hoàn tất đăng nhập.",
   "provider.useApp.download": "Tải ứng dụng",
   "provider.picker.noEndpoints": "Chưa có endpoint",
   "provider.picker.customCounts": "{endpoints} · {agents}",
@@ -105,14 +117,23 @@ export const messages = {
   "provider.picker.download": "Tải xuống {name}",
   "provider.picker.search": "Tìm mô hình",
   "provider.picker.noMatches": "Không có mô hình nào khớp với tìm kiếm.",
-  "provider.picker.workspaceOnlyUnavailable": "Các mô hình này không hoạt động với chế độ Chỉ không gian làm việc trên Windows và Linux. Để dùng chúng, hãy đổi Quyền trong cài đặt agent.",
+  "provider.picker.openrouterNoMatches":
+    "Không có mô hình nào khớp với tìm kiếm của bạn. Cài đặt quyền riêng tư, nhà cung cấp và guardrail của bạn trên openrouter.ai có thể ẩn mô hình khỏi danh sách này.",
+  "provider.picker.workspaceOnlyUnavailable":
+    "Các mô hình này không hoạt động với chế độ Chỉ không gian làm việc trên Windows và Linux. Để dùng chúng, hãy đổi Quyền trong cài đặt agent.",
   "provider.picker.olderModels": "Mô hình cũ hơn",
   "provider.picker.olderModelsList": "Mô hình {name} cũ hơn",
-  "provider.picker.endpointModelsInCustom": "{name} chạy các endpoint tùy chỉnh của bạn. Mô hình của chúng nằm trong tab Tùy chỉnh.",
+  "provider.picker.noModels":
+    "Không có mô hình {name} nào hiển thị ở đây. Nếu các mô hình đang tắt, quản trị viên có thể bật trong Cài đặt máy chủ > Nhà cung cấp > {name} > Mô hình.",
+  "provider.picker.endpointModelsInCustom":
+    "{name} chạy các endpoint tùy chỉnh của bạn. Mô hình của chúng nằm trong tab Tùy chỉnh.",
   "provider.picker.showCustomModels": "Hiện mô hình",
-  "provider.picker.museNoModels": "Muse không gửi mô hình nào cho tài khoản này. Có thể Muse không khả dụng ở quốc gia nơi agent này chạy. Hãy chọn mô hình từ nhà cung cấp khác.",
-  "provider.picker.customEmpty": "Thêm endpoint tương thích OpenAI — một máy chủ mô hình trên máy tính này, hoặc bất kỳ dịch vụ nào có base URL và khóa.",
-  "provider.picker.customPending": "Chưa tải được mô hình của các endpoint. Nhà cung cấp sẽ đọc chúng sau khi tác vụ hiện tại dừng.",
+  "provider.picker.museNoModels":
+    "Muse không gửi mô hình nào cho tài khoản này. Có thể Muse không khả dụng ở quốc gia nơi agent này chạy. Hãy chọn mô hình từ nhà cung cấp khác.",
+  "provider.picker.customEmpty":
+    "Thêm endpoint tương thích OpenAI — một máy chủ mô hình trên máy tính này, hoặc bất kỳ dịch vụ nào có base URL và khóa.",
+  "provider.picker.customPending":
+    "Chưa tải được mô hình của các endpoint. Nhà cung cấp sẽ đọc chúng sau khi tác vụ hiện tại dừng.",
   "provider.picker.customUnlisted": "{name} không liệt kê mô hình của các endpoint của bạn.",
   "provider.picker.editEndpoints": "Sửa endpoint",
   "provider.picker.defaultModelLabel": "{name}, mặc định",
@@ -124,6 +145,7 @@ export const messages = {
   "provider.picker.effort": "Mức suy luận",
   "provider.picker.effortLabel": "Mức suy luận của agent",
   "provider.picker.effortFixed": "{effort}, do {provider} đặt",
+  "provider.picker.effortLimited": "Cài đặt Claude hoặc tổ chức của bạn giới hạn mức suy luận ở {effort}.",
   "provider.picker.fast": "Nhanh",
   "provider.picker.fastText": "Phản hồi nhanh hơn, dùng nhiều hơn",
   "provider.picker.speed": "Tốc độ",
@@ -152,31 +174,44 @@ export const messages = {
   "provider.museKey.description": "Lưu khóa API Meta trên host, hoặc dùng Muse CLI để đăng nhập.",
   "provider.museKey.label": "Khóa API Meta",
   "provider.geminiKey.title": "Khóa API Gemini",
-  "provider.geminiKey.description": "Lưu khóa API Gemini trên máy tính này. Khóa đã lưu sẽ được dùng thay cho tài khoản Google của bạn. Để đăng nhập bằng Google, hãy gỡ khóa và chọn Kết nối ở hàng Gemini.",
-  "provider.geminiKey.descriptionHost": "Lưu khóa API Gemini trên host. Khóa đã lưu sẽ được dùng thay cho tài khoản Google của bạn. Để đăng nhập bằng Google, hãy gỡ khóa và chọn Kết nối ở hàng Gemini.",
+  "provider.geminiKey.description":
+    "Lưu khóa API Gemini trên máy tính này. Khóa đã lưu sẽ được dùng thay cho tài khoản Google của bạn. Để đăng nhập bằng Google, hãy gỡ khóa và chọn Kết nối ở hàng Gemini.",
+  "provider.geminiKey.descriptionHost":
+    "Lưu khóa API Gemini trên host. Khóa đã lưu sẽ được dùng thay cho tài khoản Google của bạn. Để đăng nhập bằng Google, hãy gỡ khóa và chọn Kết nối ở hàng Gemini.",
   "provider.geminiKey.label": "Khóa API Gemini",
   "provider.claudeKey.title": "Khóa API Anthropic",
-  "provider.claudeKey.description": "Lưu khóa API Anthropic trên host. Anthropic tính phí mỗi yêu cầu vào tín dụng API của khóa, không vào gói Claude của bạn. Để dùng khóa cho một agent, hãy chọn tài khoản khóa API trong menu mô hình của agent. Khi chưa đăng nhập Claude, mọi agent đều dùng khóa này.",
+  "provider.claudeKey.description":
+    "Lưu khóa API Anthropic trên host. Anthropic tính phí mỗi yêu cầu vào tín dụng API của khóa, không vào gói Claude của bạn. Để dùng khóa cho một agent, hãy chọn tài khoản khóa API trong menu mô hình của agent. Khi chưa đăng nhập Claude, mọi agent đều dùng khóa này.",
   "provider.claudeKey.label": "Khóa API Anthropic",
   "provider.codexKey.title": "Đăng nhập bằng khóa API OpenAI",
-  "provider.codexKey.description": "Codex lưu khóa trên máy tính này. OpenAI tính phí mỗi yêu cầu vào khóa, không vào gói ChatGPT của bạn. Để dùng lại gói, hãy ngắt kết nối tài khoản và kết nối ChatGPT.",
-  "provider.codexKey.descriptionHost": "Codex lưu khóa trên host. OpenAI tính phí mỗi yêu cầu vào khóa, không vào gói ChatGPT của bạn. Để dùng lại gói, hãy ngắt kết nối tài khoản và kết nối ChatGPT.",
+  "provider.codexKey.description":
+    "Codex lưu khóa trên máy tính này. OpenAI tính phí mỗi yêu cầu vào khóa, không vào gói ChatGPT của bạn. Để dùng lại gói, hãy ngắt kết nối tài khoản và kết nối ChatGPT.",
+  "provider.codexKey.descriptionHost":
+    "Codex lưu khóa trên host. OpenAI tính phí mỗi yêu cầu vào khóa, không vào gói ChatGPT của bạn. Để dùng lại gói, hãy ngắt kết nối tài khoản và kết nối ChatGPT.",
   "provider.codexKey.label": "Khóa API OpenAI",
   "provider.cursorKey.title": "Khóa API Cursor",
-  "provider.cursorKey.description": "Mỗi tài khoản Cursor sau tài khoản đầu tiên dùng một khóa API. Hãy tạo khóa trong bảng điều khiển Cursor, mục Integrations, rồi dán vào đây. Khóa được lưu trên máy tính này.",
-  "provider.cursorKey.descriptionHost": "Mỗi tài khoản Cursor sau tài khoản đầu tiên dùng một khóa API. Hãy tạo khóa trong bảng điều khiển Cursor, mục Integrations, rồi dán vào đây. Khóa được lưu trên host.",
+  "provider.cursorKey.description":
+    "Mỗi tài khoản Cursor sau tài khoản đầu tiên dùng một khóa API. Hãy tạo khóa trong bảng điều khiển Cursor, mục Integrations, rồi dán vào đây. Khóa được lưu trên máy tính này.",
+  "provider.cursorKey.descriptionHost":
+    "Mỗi tài khoản Cursor sau tài khoản đầu tiên dùng một khóa API. Hãy tạo khóa trong bảng điều khiển Cursor, mục Integrations, rồi dán vào đây. Khóa được lưu trên host.",
   "provider.cursorKey.label": "Khóa API Cursor",
   "provider.inceptionKey.title": "Khóa API Inception",
-  "provider.inceptionKey.description": "Lưu khóa API Inception trên máy tính này để dùng các mô hình Mercury. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
-  "provider.inceptionKey.descriptionHost": "Lưu khóa API Inception trên host để dùng các mô hình Mercury. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
+  "provider.inceptionKey.description":
+    "Lưu khóa API Inception trên máy tính này để dùng các mô hình Mercury. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
+  "provider.inceptionKey.descriptionHost":
+    "Lưu khóa API Inception trên host để dùng các mô hình Mercury. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
   "provider.inceptionKey.label": "Khóa API Inception",
   "provider.deepseekKey.title": "Khóa API DeepSeek",
-  "provider.deepseekKey.description": "Lưu khóa API DeepSeek trên máy tính này để dùng các mô hình DeepSeek. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
-  "provider.deepseekKey.descriptionHost": "Lưu khóa API DeepSeek trên host để dùng các mô hình DeepSeek. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
+  "provider.deepseekKey.description":
+    "Lưu khóa API DeepSeek trên máy tính này để dùng các mô hình DeepSeek. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
+  "provider.deepseekKey.descriptionHost":
+    "Lưu khóa API DeepSeek trên host để dùng các mô hình DeepSeek. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
   "provider.deepseekKey.label": "Khóa API DeepSeek",
   "provider.openrouterKey.title": "Khóa API OpenRouter",
-  "provider.openrouterKey.description": "Lưu khóa API OpenRouter trên máy tính này để dùng các mô hình mà OpenRouter cung cấp. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
-  "provider.openrouterKey.descriptionHost": "Lưu khóa API OpenRouter trên host để dùng các mô hình mà OpenRouter cung cấp. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
+  "provider.openrouterKey.description":
+    "Lưu khóa API OpenRouter trên máy tính này để dùng các mô hình mà OpenRouter cung cấp. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
+  "provider.openrouterKey.descriptionHost":
+    "Lưu khóa API OpenRouter trên host để dùng các mô hình mà OpenRouter cung cấp. OpenBot chạy chúng trong Pi CLI mà OpenBot tải xuống.",
   "provider.openrouterKey.label": "Khóa API OpenRouter",
   "provider.openCodeKey.title": "Đăng nhập vào OpenCode Go",
   "provider.openCodeKey.description": "Mô hình miễn phí không cần tài khoản. Khóa sẽ mở khóa các mô hình Go trả phí.",
@@ -198,6 +233,7 @@ export const messages = {
   "provider.account.apiKey": "Khóa API",
   "provider.account.listLabel": "Tài khoản {name}",
   "provider.account.usedBy": "Được dùng bởi {agents}",
+  "provider.account.sameEmail": "Cùng email với {name}",
   "provider.account.failed": "Đăng nhập thất bại",
   "provider.account.moreActions": "Thao tác khác cho {name}",
   "provider.account.renameLabel": "Tên của {name}",
@@ -209,7 +245,11 @@ export const messages = {
   "provider.account.actionFailed": "Không thể thay đổi tài khoản {name}.",
   "provider.account.resetUsage": "Đặt lại mức sử dụng",
   "provider.account.resetUsageTitle": "Đặt lại mức sử dụng của {name}?",
-  "provider.account.resetUsageDescription": { one: "Thao tác này dùng lượt đặt lại mức sử dụng cuối cùng của bạn. Các giới hạn sử dụng đã dùng hết của tài khoản này sẽ bắt đầu lại ngay. Bạn không thể hoàn tác.", other: "Thao tác này dùng 1 trong {count} lượt đặt lại mức sử dụng của bạn. Các giới hạn sử dụng đã dùng hết của tài khoản này sẽ bắt đầu lại ngay. Bạn không thể hoàn tác." },
+  "provider.account.resetUsageDescription": {
+    one: "Thao tác này dùng lượt đặt lại mức sử dụng cuối cùng của bạn. Các giới hạn sử dụng đã dùng hết của tài khoản này sẽ bắt đầu lại ngay. Bạn không thể hoàn tác.",
+    other:
+      "Thao tác này dùng 1 trong {count} lượt đặt lại mức sử dụng của bạn. Các giới hạn sử dụng đã dùng hết của tài khoản này sẽ bắt đầu lại ngay. Bạn không thể hoàn tác.",
+  },
   "provider.account.resetUsagePending": "Đang đặt lại…",
   "provider.account.resetUsageDone": "Các giới hạn sử dụng của {name} bắt đầu lại từ bây giờ.",
   "provider.account.resetUsageNothing": "{name} không có giới hạn sử dụng nào đã dùng hết. Chưa dùng lượt đặt lại nào.",
@@ -217,7 +257,13 @@ export const messages = {
   "provider.account.resetUsageAlreadyRedeemed": "Lượt đặt lại này của {name} đã được dùng.",
   "provider.account.resetUsageFailed": "Không thể đặt lại mức sử dụng của {name}.",
   "provider.account.pool": "Dùng chung tài khoản",
-  "provider.account.poolDescription": "Agent dùng một tài khoản cho đến khi gần đạt giới hạn sử dụng, rồi chuyển sang tài khoản có giới hạn được đặt lại sớm nhất.",
+  "provider.account.poolDescription":
+    "Agent dùng một tài khoản cho đến khi gần đạt giới hạn sử dụng, rồi chuyển sang tài khoản có giới hạn được đặt lại sớm nhất.",
+  "provider.account.poolStrategy": "Cách dùng tài khoản",
+  "provider.account.poolFillFirst": "Dùng hết lần lượt",
+  "provider.account.poolSpread": "Chia đều",
+  "provider.account.poolSpreadDescription":
+    "Các agent được chia cho những tài khoản còn nhiều mức sử dụng nhất. Một agent chỉ đổi tài khoản khi tài khoản khác còn dư nhiều hơn hẳn.",
   "provider.account.inUse": "Đang dùng",
   "provider.account.notInPool": "Ngoài nhóm dùng chung",
   "provider.account.leaveOutOfPool": "Bỏ khỏi nhóm dùng chung",
@@ -233,7 +279,10 @@ export const messages = {
   "provider.settings.noMatch": "Không có nhà cung cấp nào khớp với “{query}”.",
   "provider.settings.noConnectedMatch": "Không có nhà cung cấp đã kết nối nào khớp với “{query}”.",
   "provider.settings.defaultHint": "Agent mới sẽ bắt đầu với nhà cung cấp này.",
-  "provider.settings.accountsWaiting": { one: "{accounts} · {count} cần đăng nhập", other: "{accounts} · {count} cần đăng nhập" },
+  "provider.settings.accountsWaiting": {
+    one: "{accounts} · {count} cần đăng nhập",
+    other: "{accounts} · {count} cần đăng nhập",
+  },
   "provider.settings.badge.signIn": "Đăng nhập",
   "provider.settings.badge.error": "Lỗi",
   "provider.settings.status.needsSignIn": "Cần đăng nhập",
@@ -251,7 +300,8 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot sẽ xóa thông tin đăng nhập của tài khoản này khỏi máy tính này.",
   "provider.settings.disconnectTitle": "Ngắt kết nối {name}?",
   "provider.settings.disconnectOthers": "Các tài khoản {provider} khác sẽ chờ cho đến khi bạn kết nối lại {provider}.",
-  "provider.settings.disconnectLocal": "OpenBot sẽ đăng xuất {provider} trên máy tính này. {provider} CLI trong terminal của bạn cũng sẽ đăng xuất.",
+  "provider.settings.disconnectLocal":
+    "OpenBot sẽ đăng xuất {provider} trên máy tính này. {provider} CLI trong terminal của bạn cũng sẽ đăng xuất.",
   "provider.settings.disconnectHost": "OpenBot sẽ đăng xuất {provider} trên máy chủ.",
   "provider.settings.usageLow": "Còn {percent} · {window}",
   "provider.settings.usageOf": "Mức sử dụng của {name}",
@@ -261,11 +311,17 @@ export const messages = {
   "provider.settings.noKey": "Chưa có khóa",
   "provider.settings.keyOptional": "Không bắt buộc. Khóa sẽ thêm các mô hình trả phí.",
   "provider.settings.keyAlternative": "Hoặc dán khóa API {name}.",
-  "provider.settings.geminiKeyInUse": "Gemini dùng khóa này, không dùng gói Google AI của bạn. Mức sử dụng của gói không được hiển thị.",
-  "provider.settings.geminiKeyReplacesAccount": "Khóa API Gemini đã lưu được dùng thay cho đăng nhập Google. Để dùng gói Google và các mô hình của gói, hãy gỡ khóa.",
-  "provider.settings.claudeKeyInUse": "Anthropic tính phí vào tín dụng API của khóa, không vào gói Claude của bạn. Hãy chọn tài khoản khóa API trong menu mô hình của agent. Khi chưa đăng nhập Claude, mọi agent đều dùng khóa này.",
-  "provider.settings.codexKeyInUse": "ChatGPT dùng khóa này, không dùng gói ChatGPT của bạn. OpenAI tính phí mỗi yêu cầu vào khóa. Mức sử dụng của gói không được hiển thị.",
+  "provider.settings.geminiKeyInUse":
+    "Gemini dùng khóa này, không dùng gói Google AI của bạn. Mức sử dụng của gói không được hiển thị.",
+  "provider.settings.geminiKeyReplacesAccount":
+    "Khóa API Gemini đã lưu được dùng thay cho đăng nhập Google. Để dùng gói Google và các mô hình của gói, hãy gỡ khóa.",
+  "provider.settings.claudeKeyInUse":
+    "Anthropic tính phí vào tín dụng API của khóa, không vào gói Claude của bạn. Hãy chọn tài khoản khóa API trong menu mô hình của agent. Khi chưa đăng nhập Claude, mọi agent đều dùng khóa này.",
+  "provider.settings.codexKeyInUse":
+    "ChatGPT dùng khóa này, không dùng gói ChatGPT của bạn. OpenAI tính phí mỗi yêu cầu vào khóa. Mức sử dụng của gói không được hiển thị.",
   "provider.settings.codexKeyAlternative": "Hoặc đăng nhập bằng khóa API OpenAI. OpenAI tính phí mỗi yêu cầu vào khóa.",
+  "provider.settings.museKeyInUse":
+    "Muse đang dùng khóa này, không dùng thông tin đăng nhập của bạn. Để dùng thông tin đăng nhập, hãy gỡ khóa.",
   "provider.settings.addKey": "Thêm khóa",
   "provider.settings.changeKey": "Đổi khóa",
   "provider.settings.runtime": "Môi trường chạy",
@@ -275,6 +331,8 @@ export const messages = {
   "provider.settings.versionDownloaded": "{version} · do OpenBot tải xuống",
   "provider.settings.otherVersionInstalledByUser": "Không dùng: {version} · do bạn cài đặt",
   "provider.settings.otherVersionDownloaded": "Không dùng: {version} · do OpenBot tải xuống",
+  "provider.settings.installedVersionIncomplete":
+    "Một số mô hình cần một thành phần mà phiên bản này không có. Hãy tải phiên bản của OpenBot để dùng các mô hình đó.",
   "provider.settings.useInstalledVersion": "Dùng phiên bản đã cài",
   "provider.settings.useDownloadedVersion": "Dùng phiên bản của OpenBot",
   "provider.settings.update": "Cập nhật",
@@ -282,23 +340,35 @@ export const messages = {
   "provider.settings.diagnostics": "Chẩn đoán",
   "provider.settings.cache": "Bộ nhớ đệm",
   "provider.settings.promptCache": "Bộ nhớ đệm prompt",
+  "provider.settings.promptCacheDescription":
+    "Thời gian Claude và Pi giữ ngữ cảnh của agent trong bộ nhớ đệm giữa các lượt.",
   "provider.settings.promptCacheHour": "1 giờ",
+  "provider.settings.promptCacheDefault": "Mặc định của nhà cung cấp",
   "provider.settings.promptCacheLoadFailed": "Không thể tải thời gian lưu bộ nhớ đệm prompt của máy chủ này.",
+  "provider.settings.cacheExpiryCompaction": "Thu gọn trước khi bộ nhớ đệm hết hạn",
+  "provider.settings.cacheExpiryCompactionDescription":
+    "Khi một cuộc trò chuyện có ngữ cảnh từ 200K token trở lên đang rảnh với bộ nhớ đệm 1 giờ, agent sẽ thu gọn ngữ cảnh trước khi bộ nhớ đệm hết hạn. Nhờ đó, tin nhắn tiếp theo không phải đọc lại toàn bộ ngữ cảnh mà không có bộ nhớ đệm.",
+  "provider.settings.cacheExpiryCompactionLoadFailed": "Không thể tải cài đặt thu gọn của máy chủ này.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Dùng thiết lập Claude Code của tôi",
-  "provider.settings.claudeUserSetupDescription": "Agent tải CLAUDE.md, kỹ năng, agent, hook và plugin của bạn từ ~/.claude. Khi tắt, mỗi lượt sẽ gửi prompt ngắn hơn. Tệp trong không gian làm việc vẫn được tải.",
-  "provider.settings.claudeUserSetupServerDescription": "Agent tải CLAUDE.md, kỹ năng, agent, hook và plugin từ ~/.claude trên máy chủ. Khi tắt, mỗi lượt sẽ gửi prompt ngắn hơn. Tệp trong không gian làm việc vẫn được tải.",
+  "provider.settings.claudeUserSetupDescription":
+    "Agent tải CLAUDE.md, kỹ năng, agent, hook và plugin của bạn từ ~/.claude. Khi tắt, mỗi lượt sẽ gửi prompt ngắn hơn. Tệp trong không gian làm việc vẫn được tải.",
+  "provider.settings.claudeUserSetupServerDescription":
+    "Agent tải CLAUDE.md, kỹ năng, agent, hook và plugin từ ~/.claude trên máy chủ. Khi tắt, mỗi lượt sẽ gửi prompt ngắn hơn. Tệp trong không gian làm việc vẫn được tải.",
   "provider.settings.claudeUserSetupLoadFailed": "Không thể tải cài đặt Claude Code.",
   "provider.settings.context": "Ngữ cảnh",
   "provider.settings.compactWindow": "Thu gọn cuộc trò chuyện khi đạt",
-  "provider.settings.compactWindowDescription": "Claude Code tóm tắt các lượt cũ của cuộc trò chuyện khi cuộc trò chuyện đạt kích thước này. Thấp hơn giúp các lượt nhanh và rẻ. Cao hơn giữ được nhiều chi tiết hơn. Mô hình có cửa sổ nhỏ hơn sẽ thu gọn theo giới hạn riêng.",
+  "provider.settings.compactWindowDescription":
+    "Claude Code tóm tắt các lượt cũ của cuộc trò chuyện khi cuộc trò chuyện đạt kích thước này. Thấp hơn giúp các lượt nhanh và rẻ. Cao hơn giữ được nhiều chi tiết hơn. Mô hình có cửa sổ nhỏ hơn sẽ thu gọn theo giới hạn riêng.",
   "provider.settings.compactWindowDefault": "Mặc định của Claude Code",
   "provider.settings.compactWindowTokens": "{size} token",
   "provider.settings.compactWindowLoadFailed": "Không thể tải kích thước thu gọn của máy chủ này.",
   "provider.settings.environment": "Môi trường",
   "provider.settings.environmentVariables": "Biến",
-  "provider.settings.environmentDescription": "Khóa API, base URL và các cài đặt khác mà mỗi tiến trình {name} nhận được. Thay đổi sẽ áp dụng khi các lượt hiện tại kết thúc.",
-  "provider.settings.environmentCodexHint": "OPENAI_BASE_URL, cùng với OPENAI_API_KEY làm khóa, sẽ gửi các yêu cầu mô hình của ChatGPT đến địa chỉ đó.",
+  "provider.settings.environmentDescription":
+    "Khóa API, base URL và các cài đặt khác mà mỗi tiến trình {name} nhận được. Thay đổi sẽ áp dụng khi các lượt hiện tại kết thúc.",
+  "provider.settings.environmentCodexHint":
+    "OPENAI_BASE_URL, cùng với OPENAI_API_KEY làm khóa, sẽ gửi các yêu cầu mô hình của ChatGPT đến địa chỉ đó.",
   "provider.settings.environmentShellNote": "Các lệnh mà agent chạy có thể đọc những giá trị này.",
   "provider.settings.environmentAdd": "Thêm biến",
   "provider.settings.environmentNamePlaceholder": "VARIABLE_NAME",
@@ -310,13 +380,17 @@ export const messages = {
   "provider.settings.environmentSensitiveLabel": "Giữ bí mật {name}",
   "provider.settings.environmentRemoveLabel": "Gỡ {name}",
   "provider.settings.environmentUnnamed": "biến {index}",
-  "provider.settings.environmentPending": "Khi lưu, {name} sẽ khởi động lại sau khi các lượt hiện tại kết thúc. Giá trị nhạy cảm vẫn ở trên máy chủ.",
+  "provider.settings.environmentPending":
+    "Khi lưu, {name} sẽ khởi động lại sau khi các lượt hiện tại kết thúc. Giá trị nhạy cảm vẫn ở trên máy chủ.",
   "provider.settings.environmentDone": "Đã lưu. {name} sẽ khởi động lại khi các lượt hiện tại kết thúc.",
   "provider.settings.environmentDiscard": "Hủy bỏ",
   "provider.settings.environmentSave": "Lưu",
   "provider.settings.environmentLoadFailed": "Không thể tải các biến của {name}.",
   "provider.settings.models": "Mô hình",
-  "provider.settings.modelsDescription": { one: "{shown}/{count} mô hình hiển thị trong bộ chọn mô hình.", other: "{shown}/{count} mô hình hiển thị trong bộ chọn mô hình." },
+  "provider.settings.modelsDescription": {
+    one: "{shown}/{count} mô hình hiển thị trong bộ chọn mô hình.",
+    other: "{shown}/{count} mô hình hiển thị trong bộ chọn mô hình.",
+  },
   "provider.settings.modelsSearch": "Tìm mô hình",
   "provider.settings.modelsHideAll": "Ẩn tất cả",
   "provider.settings.modelsReset": "Đặt lại mặc định",
@@ -332,11 +406,15 @@ export const messages = {
   "provider.settings.makeDefault": "Đặt làm mặc định",
   "provider.settings.useTitle": "Dùng {name}",
   "provider.settings.deleteTitle": "Xóa {name}",
-  "provider.settings.deleteOn": "Tắt {name} và xóa CLI mà OpenBot đã tải xuống. Tài khoản, thông tin đăng nhập và agent vẫn được giữ.",
-  "provider.settings.deleteOff": "Xóa CLI mà OpenBot đã tải xuống cho {name} ({size}). Tài khoản, thông tin đăng nhập và agent vẫn được giữ.",
+  "provider.settings.deleteOn":
+    "Tắt {name} và xóa CLI mà OpenBot đã tải xuống. Tài khoản, thông tin đăng nhập và agent vẫn được giữ.",
+  "provider.settings.deleteOff":
+    "Xóa CLI mà OpenBot đã tải xuống cho {name} ({size}). Tài khoản, thông tin đăng nhập và agent vẫn được giữ.",
   "provider.settings.removeDownloadFailed": "Không thể gỡ bản tải xuống.",
   "provider.settings.endpoints": "Endpoint",
   "provider.settings.noEndpoints": "Không có endpoint.",
   "provider.settings.endpointModels": { one: "{url} · 1 mô hình", other: "{url} · {count} mô hình" },
-  "provider.settings.disconnectLocalOnly": "OpenBot sẽ đăng xuất {provider} trên máy tính này. {provider} CLI trong terminal của bạn vẫn giữ phiên đăng nhập riêng.",
+  "provider.settings.disconnectLocalOnly":
+    "OpenBot sẽ đăng xuất {provider} trên máy tính này. {provider} CLI trong terminal của bạn vẫn giữ phiên đăng nhập riêng.",
+  "provider.settings.updateAll": "Cập nhật tất cả",
 } as const satisfies PartialTranslation<typeof source>;

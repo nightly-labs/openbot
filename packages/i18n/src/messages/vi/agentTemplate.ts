@@ -13,7 +13,8 @@ export const messages = {
   "agentTemplate.routine.paused": "Tạm dừng",
   "agentTemplate.install.title": "Thêm {name}",
   "agentTemplate.install.nameFallback": "agent được chia sẻ",
-  "agentTemplate.install.description": "Hãy đọc hướng dẫn, kỹ năng và tác vụ định kỳ của agent được chia sẻ này trước khi thêm.",
+  "agentTemplate.install.description":
+    "Hãy đọc hướng dẫn, kỹ năng và tác vụ định kỳ của agent được chia sẻ này trước khi thêm.",
   "agentTemplate.install.loading": "Đang tải agent…",
   "agentTemplate.install.pending": "Đang thêm…",
   "agentTemplate.install.action": "Thêm agent",
@@ -24,7 +25,8 @@ export const messages = {
   "agentTemplate.install.ready": "Hướng dẫn, kỹ năng và tác vụ định kỳ của agent đã sẵn sàng.",
   "agentTemplate.publish.title": "Xuất bản {name}",
   "agentTemplate.publish.nameFallback": "agent",
-  "agentTemplate.publish.description": "Chia sẻ agent này dưới dạng mẫu. Hướng dẫn, kỹ năng và tác vụ định kỳ sẽ được xuất bản. Tệp và bộ nhớ thì không.",
+  "agentTemplate.publish.description":
+    "Chia sẻ agent này dưới dạng mẫu. Hướng dẫn, kỹ năng và tác vụ định kỳ sẽ được xuất bản. Tệp và bộ nhớ thì không.",
   "agentTemplate.publish.published": "Đã xuất bản",
   "agentTemplate.publish.unpublish": "Hủy xuất bản",
   "agentTemplate.publish.unpublishing": "Đang hủy xuất bản…",
@@ -44,7 +46,10 @@ export const messages = {
   "agentTemplate.publish.skillsAttention": "Kỹ năng cần xem lại",
   "agentTemplate.publish.instructionsAndSkills": "Hướng dẫn và kỹ năng",
   "agentTemplate.publish.noRoutines": "Không có tác vụ định kỳ",
-  "agentTemplate.publish.routinesMore": { one: "{name} và {count} tác vụ khác", other: "{name} và {count} tác vụ khác" },
+  "agentTemplate.publish.routinesMore": {
+    one: "{name} và {count} tác vụ khác",
+    other: "{name} và {count} tác vụ khác",
+  },
   "agentTemplate.publish.readFailed": "Không thể đọc agent.",
   "agentTemplate.publish.copied": "Đã sao chép liên kết",
   "agentTemplate.publish.updated": "Đã cập nhật agent",

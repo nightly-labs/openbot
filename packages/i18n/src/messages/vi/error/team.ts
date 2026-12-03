@@ -33,14 +33,16 @@ export const messages = {
   "error.team.ownerCannotRemove": "Không thể xóa tài khoản chủ sở hữu.",
   "error.team.serverNotConfigured": "Máy chủ nhóm chưa được cấu hình.",
   "error.team.accountChangedDuringRequest": "Tài khoản đăng nhập đã thay đổi trong khi yêu cầu đang được xử lý.",
-  "error.team.serverFileUnreadable": "Không thể đọc tệp máy chủ nhóm trên máy tính này. Hãy chuyển tệp sang chỗ khác trước khi cấu hình máy chủ để tệp không bị ghi đè.",
+  "error.team.serverFileUnreadable":
+    "Không thể đọc tệp máy chủ nhóm trên máy tính này. Hãy chuyển tệp sang chỗ khác trước khi cấu hình máy chủ để tệp không bị ghi đè.",
   "error.team.emailInvalid": "Nhập địa chỉ email hợp lệ.",
   "error.team.accountNameTooLong": "Tên tài khoản quá dài.",
   "error.team.avatarUrlTooLong": "URL ảnh đại diện của tài khoản quá dài.",
   "error.team.avatarUrlInvalid": "URL ảnh đại diện của tài khoản không hợp lệ.",
   "error.team.serverNameLength": "Tên máy chủ phải có từ {min} đến {max} ký tự.",
   "error.team.serverNameHostname": "Tên máy chủ phải tạo được một hostname công khai hợp lệ.",
-  "error.team.usernameInvalid": "Tên người dùng phải có từ 3 đến 32 ký tự gồm chữ cái, chữ số, dấu chấm, dấu gạch ngang hoặc dấu gạch dưới.",
+  "error.team.usernameInvalid":
+    "Tên người dùng phải có từ 3 đến 32 ký tự gồm chữ cái, chữ số, dấu chấm, dấu gạch ngang hoặc dấu gạch dưới.",
   "error.team.passwordLength": "Mật khẩu phải có từ 12 đến 256 ký tự.",
   "error.team.bindFailed": "Không thể gắn Team API.",
   "error.team.signInRequired": "Cần đăng nhập OpenBot.",
@@ -51,11 +53,17 @@ export const messages = {
   "error.team.tooManySignInAttempts": "Đăng nhập quá nhiều lần. Hãy thử lại sau.",
   "error.team.clientUpdateRequired": "Hãy cập nhật ứng dụng OpenBot này trước khi kết nối với host này.",
   "error.team.hostUpdateRequired": "Hãy cập nhật OpenBot trên host trước khi kết nối.",
+  "error.team.serverSafeMode": "Máy chủ này đang ở chế độ an toàn vì OpenBot trên máy chủ không khởi động được.",
+  "error.team.serverSafeModeNewerDatabase":
+    "OpenBot {version} trên máy chủ này không thể mở dữ liệu của nó, vì một phiên bản OpenBot mới hơn đã lưu dữ liệu đó. Một bản phát hành OpenBot mới hơn trên máy chủ sẽ khắc phục lỗi này.",
+  "error.team.serverSafeModeStartFailed":
+    "OpenBot {version} trên máy chủ này đã dừng sau nhiều lần khởi động thất bại. Một bản phát hành OpenBot mới hơn trên máy chủ sẽ khắc phục lỗi này.",
   "error.team.sidebarLayoutUnavailable": "Bố cục thanh bên không khả dụng.",
   "error.team.providersUnsupported": "Kết nối này không hỗ trợ cài đặt nhà cung cấp.",
   "error.team.providerNotManaged": "OpenBot không quản lý CLI của nhà cung cấp này.",
   "error.team.channelsUnsupported": "Kết nối này không hỗ trợ cuộc trò chuyện trong kênh.",
-  "error.team.channelContextUnsupported": "Kết nối này không hỗ trợ tạo cuộc trò chuyện mới hoặc thu gọn ngữ cảnh trong kênh.",
+  "error.team.channelContextUnsupported":
+    "Kết nối này không hỗ trợ tạo cuộc trò chuyện mới hoặc thu gọn ngữ cảnh trong kênh.",
   "error.team.channelPictureUnsupported": "Kết nối này không hỗ trợ ảnh kênh.",
   "error.team.channelDeleteUnsupported": "Kết nối này không hỗ trợ xóa kênh.",
   "error.team.historyDeleteUnsupported": "Kết nối này không hỗ trợ xóa lịch sử.",
@@ -75,8 +83,10 @@ export const messages = {
   "error.team.routinesOnceUnsupported": "Kết nối này không thể lưu tác vụ định kỳ chỉ chạy một lần.",
   "error.team.routineRunCommandUnsupported": "Kết nối này không thể cung cấp lệnh chạy của tác vụ định kỳ.",
   "error.team.threadQueueUnsupported": "Kết nối này không thể hiển thị hàng đợi của luồng phụ.",
-  "error.team.threadRequestsUnsupported": "Kết nối này không thể hiển thị các yêu cầu của luồng phụ gửi đến agent khác.",
+  "error.team.threadRequestsUnsupported":
+    "Kết nối này không thể hiển thị các yêu cầu của luồng phụ gửi đến agent khác.",
   "error.team.hostTurnLimitsUnsupported": "Kết nối này không thể hiển thị hoặc thay đổi giới hạn luồng của máy chủ.",
+  "error.team.hostAgentLimitUnsupported": "Kết nối này không thể hiện hoặc thay đổi giới hạn agent của máy chủ.",
   "error.team.usageLimitUnsupported": "Kết nối này không thể hiển thị hoặc thay đổi giới hạn sử dụng của agent.",
   "error.team.hermesImportUnsupported": "Kết nối này không thể nhập hồ sơ Hermes từ máy chủ.",
   "error.team.providerDetectionUnsupported": "Kết nối này không thể tìm các máy chủ mô hình và agent của máy chủ.",
@@ -84,8 +94,11 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Kết nối này không thể dừng lượt chạy tác vụ định kỳ.",
   "error.team.sidebarFoldersUnsupported": "Kết nối này không hỗ trợ thư mục lồng trong thư mục.",
   "error.team.libraryFoldersUnsupported": "Kết nối này không hỗ trợ thư mục thư viện.",
-  "error.team.agentNotificationLevelsUnsupported": "Máy chủ này không thể lưu mức thông báo riêng của bạn cho từng agent. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
-  "error.team.sidebarPinsUnsupported": "Máy chủ này không thể lưu các cuộc trò chuyện đã ghim của bạn cho mọi thiết bị. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
+  "error.team.workflowFoldersUnsupported": "Kết nối này không hỗ trợ thư mục quy trình.",
+  "error.team.agentNotificationLevelsUnsupported":
+    "Máy chủ này không thể lưu mức thông báo riêng của bạn cho từng agent. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
+  "error.team.sidebarPinsUnsupported":
+    "Máy chủ này không thể lưu các cuộc trò chuyện đã ghim của bạn cho mọi thiết bị. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
   "error.team.agentInstructionsUnsupported": "Kết nối này không hỗ trợ sửa hướng dẫn của agent.",
   "error.team.agentPublishUnsupported": "Kết nối này không hỗ trợ xuất bản agent.",
   "error.team.agentUpdateUnsupported": "Kết nối này không hỗ trợ cập nhật agent.",
@@ -96,10 +109,19 @@ export const messages = {
   "error.team.conversationFileSearchUnsupported": "Kết nối này không hỗ trợ tìm kiếm tệp.",
   "error.team.threadMessageSearchUnsupported": "Kết nối này không hỗ trợ tìm kiếm luồng phụ.",
   "error.team.sideQuestionUnsupported": "Kết nối này không hỗ trợ câu hỏi phụ.",
-  "error.team.liveVoiceUnsupported": "Máy chủ này không hỗ trợ giọng nói trực tiếp của Codex. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
-  "error.team.routineFlowsUnsupported": "Máy chủ này không hỗ trợ luồng tác vụ định kỳ. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
-  "error.team.routineCanvasTooLarge": "Canvas của tác vụ định kỳ này quá lớn để gửi đến thiết bị này. Hãy rút gọn hướng dẫn của tác vụ định kỳ trên máy tính đang chạy máy chủ.",
-  "error.team.conversationPageTooLarge": "Một tin nhắn trong cuộc trò chuyện này quá lớn để gửi đến thiết bị này. Hãy mở cuộc trò chuyện trên máy tính đang chạy máy chủ.",
+  "error.team.liveVoiceUnsupported":
+    "Máy chủ này không hỗ trợ giọng nói trực tiếp của Codex. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
+  "error.team.voiceTranscriptionUnsupported":
+    "Máy chủ này không hỗ trợ đọc chính tả. Hãy cập nhật OpenBot trên máy tính chạy máy chủ.",
+  "error.team.clientBrowserUnsupported":
+    "Máy chủ này không hỗ trợ thẻ Chrome được chia sẻ. Hãy cập nhật OpenBot trên máy tính chạy máy chủ.",
+  "error.team.clientBrowserCommandUnknown": "Agent không còn chờ thao tác Chrome này nữa.",
+  "error.team.routineFlowsUnsupported":
+    "Máy chủ này không hỗ trợ luồng tác vụ định kỳ. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
+  "error.team.routineCanvasTooLarge":
+    "Canvas của tác vụ định kỳ này quá lớn để gửi đến thiết bị này. Hãy rút gọn hướng dẫn của tác vụ định kỳ trên máy tính đang chạy máy chủ.",
+  "error.team.conversationPageTooLarge":
+    "Một tin nhắn trong cuộc trò chuyện này quá lớn để gửi đến thiết bị này. Hãy mở cuộc trò chuyện trên máy tính đang chạy máy chủ.",
   "error.team.agentImportUnsupported": "Kết nối này không hỗ trợ nhập agent.",
   "error.team.instanceTransferUnsupported": "Kết nối này không hỗ trợ chuyển agent.",
   "error.team.liveActivityUnsupported": "Host này không thể cập nhật Hoạt động trực tiếp của điện thoại.",
@@ -110,12 +132,16 @@ export const messages = {
   "error.team.hostIdentityUnsupported": "Kết nối này không hỗ trợ thay đổi danh tính máy chủ.",
   "error.team.hostUpdateUnsupported": "Kết nối này không hỗ trợ cập nhật host.",
   "error.team.hostTimezoneUnsupported": "Kết nối này không hỗ trợ múi giờ của máy chủ.",
+  "error.team.hostSignalHomeUnsupported": "Kết nối này không hỗ trợ lựa chọn máy chủ Signal.",
+  "error.team.hostVoiceModelUnsupported": "Kết nối này không hỗ trợ mô hình nhận dạng giọng nói của máy chủ.",
   "error.team.hostRestartUnsupported": "Kết nối này không hỗ trợ khởi động lại máy chủ.",
+  "error.team.ownerTransferUnsupported": "Máy chủ này không hỗ trợ chuyển quyền sở hữu.",
   "error.team.hostKeyRotationUnsupported": "Kết nối này không hỗ trợ thay đổi khóa máy chủ.",
   "error.team.localServersUnsupported": "Kết nối này không hỗ trợ máy chủ trên máy tính này.",
   "error.team.routineResultsUnsupported": "Kết nối này không hỗ trợ đích đến của tác vụ định kỳ.",
   "error.team.agentMemoryLimitUnsupported": "Kết nối này không hỗ trợ giới hạn bộ nhớ của agent.",
   "error.team.agentFoldersUnsupported": "Kết nối này không hỗ trợ thư mục của agent.",
+  "error.team.channelFoldersUnsupported": "Kết nối này không hỗ trợ thư mục kênh.",
   "error.team.folderUnavailable": "Thư mục này không có trên máy tính host.",
   "error.team.memoryReviewUnsupported": "Kết nối này không hỗ trợ xem lại bộ nhớ.",
   "error.team.skillLearningUnsupported": "Kết nối này không hỗ trợ học kỹ năng.",
@@ -123,6 +149,10 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "Kết nối này không hỗ trợ thời gian lưu cache prompt.",
   "error.team.claudeUserSetupUnsupported": "Kết nối này không hỗ trợ công tắc thiết lập Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "Kết nối này không hỗ trợ kích thước thu gọn ngữ cảnh của Claude.",
+  "error.team.cacheExpiryCompactionUnsupported":
+    "Kết nối này không hỗ trợ thu gọn ngữ cảnh trước khi bộ nhớ đệm hết hạn.",
+  "error.team.mediaApprovalCreditsUnsupported": "Kết nối này không hỗ trợ giới hạn tín dụng cần phê duyệt.",
+  "error.team.mediaApprovalCreditsInvalid": "Hãy nhập một số nguyên tín dụng từ 0 đến 100.000.",
   "error.team.providerEnvironmentUnsupported": "Kết nối này không hỗ trợ biến của nhà cung cấp.",
   "error.team.modelVisibilityUnsupported": "Kết nối này không hỗ trợ danh sách mô hình.",
   "error.team.providerDefaultUnsupported": "Kết nối này không hỗ trợ nhà cung cấp mặc định.",
@@ -138,10 +168,14 @@ export const messages = {
   "error.team.browserViewUnavailable": "Chế độ xem trình duyệt trực tiếp không khả dụng.",
   "error.team.browserSessionNotFound": "Không tìm thấy phiên xem trình duyệt.",
   "error.team.mcpUnsupported": "Kết nối này không hỗ trợ máy chủ MCP.",
-  "error.team.mcpServerListNeedsUpdate": "Hãy cập nhật OpenBot trên thiết bị này để dùng nhiều hơn {limit} máy chủ MCP trên máy chủ này.",
+  "error.team.mcpServerListNeedsUpdate":
+    "Hãy cập nhật OpenBot trên thiết bị này để dùng nhiều hơn {limit} máy chủ MCP trên máy chủ này.",
+  "error.team.providerAccountListNeedsUpdate":
+    "Hãy cập nhật OpenBot trên thiết bị này để dùng hơn {limit} tài khoản của một nhà cung cấp trên máy chủ này.",
   "error.team.storageUnsupported": "Kết nối này không hỗ trợ bộ lưu trữ.",
   "error.team.machineResourcesUnsupported": "Kết nối này không hỗ trợ xem mức sử dụng máy.",
-  "error.team.machineAlertMemberInvalid": "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ này mới nhận được cảnh báo về máy.",
+  "error.team.machineAlertMemberInvalid":
+    "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ này mới nhận được cảnh báo về máy.",
   "error.team.hostedSitesUnsupported": "Kết nối này không hỗ trợ trang web.",
   "error.team.hostedSitesUnregistered": "Máy chủ này chưa đăng ký với OpenBot nên không có trang web nào.",
   "error.team.hostedSiteNotFound": "Không tìm thấy trang web.",
@@ -150,7 +184,8 @@ export const messages = {
   "error.team.logoNotFound": "Không tìm thấy logo máy chủ.",
   "error.team.updateRequired": "Cần cập nhật.",
   "error.team.defaultProviderRequiresV4": "Nhà cung cấp mặc định của host yêu cầu Team API v4.",
-  "error.team.newAgentProviderLocalOnly": "Agent mới sẽ bắt đầu với một nhà cung cấp mà chỉ host mới dùng được. Hãy đổi nhà cung cấp mặc định của host.",
+  "error.team.newAgentProviderLocalOnly":
+    "Agent mới sẽ bắt đầu với một nhà cung cấp mà chỉ host mới dùng được. Hãy đổi nhà cung cấp mặc định của host.",
   "error.team.hostAnalyticsUnsupported": "Ứng dụng này không hỗ trợ phân tích host.",
   "error.team.profileGenerationUnsupported": "Ứng dụng này không hỗ trợ tạo hồ sơ.",
   "error.team.searchQueryRequired": "Cần một truy vấn tìm kiếm hợp lệ.",
@@ -167,10 +202,12 @@ export const messages = {
   "error.team.ownerRequired": "Chỉ chủ sở hữu máy chủ này mới có thể thực hiện thao tác này.",
   "error.team.requestTooLarge": "Nội dung yêu cầu quá lớn.",
   "error.team.signInRelayUnsupported": "Máy chủ này không thể chuyển tiếp đăng nhập. Hãy cập nhật OpenBot trên host.",
-  "error.team.connectorsUnsupported": "Máy chủ này không thể quản lý các kết nối của nó từ đây. Hãy cập nhật OpenBot trên host.",
+  "error.team.connectorsUnsupported":
+    "Máy chủ này không thể quản lý các kết nối của nó từ đây. Hãy cập nhật OpenBot trên host.",
   "error.team.vaultUnsupported": "Máy chủ này không thể mở Kho bảo mật từ đây. Hãy cập nhật OpenBot trên host.",
   "error.team.vaultResetReadable": "Kho bảo mật trên máy chủ này vẫn đọc được nên chưa được đặt lại.",
-  "error.team.discordAccessUnsupported": "Máy chủ này không thể đặt vai trò Discord. Hãy cập nhật OpenBot trên máy chủ.",
+  "error.team.discordAccessUnsupported":
+    "Máy chủ này không thể đặt vai trò Discord. Hãy cập nhật OpenBot trên máy chủ.",
   "error.team.connectorPageRefused": "Máy chủ đã gửi một trang mà OpenBot không mở.",
   "error.team.signInRelayUnknown": "Lượt đăng nhập này đã kết thúc hoặc không tồn tại.",
   "error.team.signInRelayUsed": "Lượt đăng nhập này đã được gửi.",
@@ -179,10 +216,18 @@ export const messages = {
   "error.team.hostPersonalityUnsupported": "Kết nối này không hỗ trợ tính cách của máy chủ.",
   "error.team.agentWaitsUnsupported": "Kết nối này không hỗ trợ các lượt chờ đang mở.",
   "error.team.pendingApprovalUnsupported": "Kết nối này không hỗ trợ đọc toàn bộ yêu cầu phê duyệt.",
+  "error.team.pendingPromptsUnsupported": "Kết nối này không hỗ trợ đọc các câu hỏi đang mở.",
   "error.team.phoneFeedbackUnsupported": "Kết nối này không hỗ trợ gửi báo cáo từ ứng dụng điện thoại.",
   "error.team.messagePinsUnsupported": "Kết nối này không hỗ trợ tin nhắn đã ghim.",
-  "error.team.queuedMessageThreadUnsupported": "Kết nối này không hỗ trợ chạy tin nhắn trong hàng đợi thành một luồng mới.",
+  "error.team.queuedMessageThreadUnsupported":
+    "Kết nối này không hỗ trợ chạy tin nhắn trong hàng đợi thành một luồng mới.",
   "error.team.backgroundProcessesUnsupported": "Kết nối này không hỗ trợ tiến trình nền.",
   "error.team.providerUseUnsupported": "Kết nối này không hỗ trợ bật và tắt nhà cung cấp.",
   "error.team.providerUseInvalid": "Nhà cung cấp này không có công tắc bật/tắt.",
+  "error.team.mediaApprovalChoiceUnsupported":
+    "Máy chủ này không hỗ trợ chọn mô hình trong phê duyệt nội dung đa phương tiện. Hãy cập nhật OpenBot trên máy chủ.",
+  "error.team.mediaApprovalChoiceInvalid": "Lựa chọn phê duyệt nội dung đa phương tiện không hợp lệ.",
+  "error.team.remoteChatContentUnsupported":
+    "Kết nối này không hỗ trợ cài đặt nội dung từ xa. Hãy cập nhật OpenBot trên máy chủ.",
+  "error.team.remoteChatContentRequired": "Cài đặt nội dung từ xa phải là bật hoặc tắt.",
 } as const satisfies PartialTranslation<typeof source>;

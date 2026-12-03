@@ -4,6 +4,7 @@ import type { messages as source } from "../en/dialog";
 export const messages = {
   "dialog.chooseSiteDirectory": "Chọn thư mục trang web tĩnh",
   "dialog.chooseAgentFolder": "Chọn thư mục cho {agent}",
+  "dialog.chooseChannelFolder": "Chọn thư mục cho {channel}",
   "dialog.chooseAgentExclusion": "Chọn thư mục mà {agent} không được thay đổi",
   "dialog.chooseSkill": "Chọn thư mục kỹ năng hoặc tệp ZIP",
   "dialog.filter.skillPackages": "Gói kỹ năng",
@@ -21,6 +22,8 @@ export const messages = {
   "dialog.saveTransfer": "Lưu tệp chuyển dữ liệu",
   "dialog.chooseTransfer": "Chọn tệp chuyển dữ liệu",
   "dialog.filter.transfer": "Tệp chuyển dữ liệu OpenBot",
+  "dialog.saveWorkflow": "Lưu tệp quy trình",
+  "dialog.filter.workflow": "Tệp quy trình OpenBot",
   "dialog.chooseExternalLinkApp": "Chọn trình duyệt",
   "dialog.filter.applications": "Ứng dụng",
 } as const satisfies PartialTranslation<typeof source>;

@@ -23,5 +23,9 @@ export const messages = {
   "preview.tooLarge.title": "Tệp quá lớn để xem trước",
   "preview.tooLarge.description": "Chỉ xem trước được tệp tối đa 100 MB. Bạn có thể mở tệp này bằng ứng dụng mặc định.",
   "preview.spreadsheet.readFailed": "Không thể đọc bảng tính này.",
+  "preview.spreadsheet.tooLarge": "Bảng tính này quá lớn để xem trước. Hãy mở hoặc tải tệp xuống để xem toàn bộ.",
   "preview.spreadsheet.truncated": "Bản xem trước chỉ gồm {rows} hàng và {columns} cột đầu tiên.",
+  "preview.document.readFailed": "Không thể đọc tài liệu này.",
+  "preview.document.empty": "Tài liệu này không có văn bản để hiển thị.",
+  "preview.document.truncated": "Bản xem trước chỉ gồm phần đầu của tài liệu.",
 } as const satisfies PartialTranslation<typeof source>;

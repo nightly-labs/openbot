@@ -9,8 +9,10 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "Giao lại tác vụ đã dừng của {name}",
   "channel.stoppedTask.reassign": "Giao lại",
   "channel.stoppedTask.cancel": "Hủy tác vụ",
-  "channel.stoppedTask.assignmentLoop": "{names} đã chuyển tác vụ này qua lại quá nhiều lần. Tác vụ đã dừng để tránh vòng lặp.",
-  "channel.stoppedTask.assignmentLoopMembers": "Các thành viên đã chuyển tác vụ này qua lại quá nhiều lần. Tác vụ đã dừng để tránh vòng lặp.",
+  "channel.stoppedTask.assignmentLoop":
+    "{names} đã chuyển tác vụ này qua lại quá nhiều lần. Tác vụ đã dừng để tránh vòng lặp.",
+  "channel.stoppedTask.assignmentLoopMembers":
+    "Các thành viên đã chuyển tác vụ này qua lại quá nhiều lần. Tác vụ đã dừng để tránh vòng lặp.",
   "channel.conversation.noMembers": "Hãy thêm agent trong cài đặt kênh để bắt đầu làm việc.",
   "channel.conversation.waitFull": "Đang chờ - {name} sẽ bắt đầu khi một tác vụ đang chạy kết thúc",
   "channel.conversation.archivedNotice": "Kênh đã xóa. Chỉ xem trước.",
@@ -20,27 +22,38 @@ export const messages = {
   "channel.panel.close": "Đóng bảng kênh",
   "channel.settings.title": "Cài đặt kênh",
   "channel.settings.memories": "Bộ nhớ",
+  "channel.settings.folders.title": "Thư mục",
+  "channel.settings.folders.description":
+    "Mọi thành viên của {channel} có thể thay đổi tệp và chạy lệnh trong các thư mục này.",
+  "channel.settings.folders.toastAdded": "Thành viên của {channel} giờ có thể thay đổi tệp trong {folder}",
+  "channel.settings.folders.toastRemoved": "Thành viên của {channel} không còn có thể thay đổi tệp trong {folder}",
   "channel.settings.isolated": "Giữ bộ nhớ trong kênh này",
-  "channel.settings.isolatedDescription": "Agent lưu những gì học được ở đây vào bộ nhớ của kênh. Các cuộc trò chuyện khác của agent không thấy được.",
+  "channel.settings.isolatedDescription":
+    "Agent lưu những gì học được ở đây vào bộ nhớ của kênh. Các cuộc trò chuyện khác của agent không thấy được.",
   "channel.settings.browser": "Trình duyệt",
   "channel.settings.browserEveryone": "Mọi thành viên",
   "channel.settings.browserNone": "Không ai",
   "channel.settings.memoryCount": { one: "Đã lưu {count}", other: "Đã lưu {count}" },
   "channel.settings.newConversation.title": "Cuộc trò chuyện mới",
-  "channel.settings.newConversation.description": "Các thành viên quên các tin nhắn trước đó. Thiết lập kênh vẫn giữ nguyên.",
+  "channel.settings.newConversation.description":
+    "Các thành viên quên các tin nhắn trước đó. Thiết lập kênh vẫn giữ nguyên.",
   "channel.settings.newConversation.button": "Bắt đầu",
   "channel.settings.newConversation.confirmTitle": "Bắt đầu cuộc trò chuyện mới trong {name}?",
-  "channel.settings.newConversation.confirmDescription": "Các thành viên sẽ quên các tin nhắn trước đó của kênh này. Các tin nhắn vẫn hiển thị phía trên một đường phân cách. Thành viên, hướng dẫn, bộ nhớ và tác vụ định kỳ không thay đổi.",
+  "channel.settings.newConversation.confirmDescription":
+    "Các thành viên sẽ quên các tin nhắn trước đó của kênh này. Các tin nhắn vẫn hiển thị phía trên một đường phân cách. Thành viên, hướng dẫn, bộ nhớ và tác vụ định kỳ không thay đổi.",
   "channel.settings.newConversation.confirm": "Bắt đầu cuộc trò chuyện mới",
   "channel.settings.newConversation.failed": "Không thể bắt đầu cuộc trò chuyện mới.",
   "channel.settings.compact.title": "Thu gọn ngữ cảnh",
-  "channel.settings.compact.description": "Các thành viên giữ một bản tóm tắt ngắn về phiên trong kênh và dùng ít token hơn.",
+  "channel.settings.compact.description":
+    "Các thành viên giữ một bản tóm tắt ngắn về phiên trong kênh và dùng ít token hơn.",
   "channel.settings.compact.failed": "Không thể thu gọn ngữ cảnh của kênh.",
   "channel.settings.deleteHistory.title": "Xóa lịch sử",
-  "channel.settings.deleteHistory.description": "Các tin nhắn bị xóa và các thành viên sẽ quên chúng. Thiết lập kênh vẫn giữ nguyên.",
+  "channel.settings.deleteHistory.description":
+    "Các tin nhắn bị xóa và các thành viên sẽ quên chúng. Thiết lập kênh vẫn giữ nguyên.",
   "channel.settings.deleteHistory.button": "Xóa",
   "channel.settings.deleteHistory.confirmTitle": "Xóa lịch sử của {name}?",
-  "channel.settings.deleteHistory.confirmDescription": "Mọi tin nhắn và tệp của kênh này sẽ bị xóa khỏi OpenBot, và các thành viên sẽ quên chúng. Bạn không thể hoàn tác. Thành viên, hướng dẫn, bộ nhớ, tác vụ định kỳ và tác vụ không thay đổi.",
+  "channel.settings.deleteHistory.confirmDescription":
+    "Mọi tin nhắn và tệp của kênh này sẽ bị xóa khỏi OpenBot, và các thành viên sẽ quên chúng. Bạn không thể hoàn tác. Thành viên, hướng dẫn, bộ nhớ, tác vụ định kỳ và tác vụ không thay đổi.",
   "channel.settings.deleteHistory.confirm": "Xóa lịch sử",
   "channel.settings.deleteHistory.failed": "Không thể xóa lịch sử.",
   "channel.settings.routines": "Tác vụ định kỳ",

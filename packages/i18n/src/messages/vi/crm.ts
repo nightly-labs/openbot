@@ -157,7 +157,10 @@ export const messages = {
   "crm.payment.actions": "Thao tác cho {invoice}",
   "crm.payment.markPaid": "Đánh dấu đã trả",
   "crm.payment.markUnpaid": "Đánh dấu chưa trả",
-  "crm.payment.markedPaid": { one: "Đã đánh dấu {count} thanh toán là đã trả", other: "Đã đánh dấu {count} thanh toán là đã trả" },
+  "crm.payment.markedPaid": {
+    one: "Đã đánh dấu {count} thanh toán là đã trả",
+    other: "Đã đánh dấu {count} thanh toán là đã trả",
+  },
   "crm.payment.paid": "Đã trả",
   "crm.payment.edit": "Sửa",
   "crm.payment.split": "Chia nhỏ",
@@ -207,6 +210,7 @@ export const messages = {
   "crm.customer.paidOn": "Đã trả {date}",
   "crm.customer.billing": "Thanh toán",
   "crm.customer.details": "Chi tiết",
+  "crm.customer.added": "Đã thêm",
   "crm.customer.activity": "Hoạt động",
   "crm.customer.loading": "Đang tải…",
   "crm.activity.customerCreated": "{actor} đã thêm khách hàng này",
@@ -226,7 +230,10 @@ export const messages = {
   "crm.activity.paymentChanged": "{actor} đã đổi {field} của {invoice} từ {from} sang {to}",
   "crm.activity.paymentPaid": "{actor} đã đánh dấu {invoice} trị giá {amount} là đã trả",
   "crm.activity.paymentUnpaid": "{actor} đã đánh dấu {invoice} là chưa trả",
-  "crm.activity.paymentSplit": { one: "{actor} đã chia {invoice} thành {count} thanh toán", other: "{actor} đã chia {invoice} thành {count} thanh toán" },
+  "crm.activity.paymentSplit": {
+    one: "{actor} đã chia {invoice} thành {count} thanh toán",
+    other: "{actor} đã chia {invoice} thành {count} thanh toán",
+  },
   "crm.activity.paymentDeleted": "{actor} đã xóa {invoice} trị giá {amount}",
   "crm.activity.proposalRejected": "{actor} đã từ chối một đề xuất",
   "crm.activity.customerLinked": "{actor} đã liên kết khách hàng này ({id})",
@@ -250,8 +257,14 @@ export const messages = {
   "crm.proposal.paymentUpdate": "Thay đổi {invoice} của {customer}",
   "crm.proposal.paymentUpdateOther": "Thay đổi một thanh toán của {customer}",
   "crm.proposal.paymentPaidOne": "Đánh dấu {invoice} của {customer} là đã trả",
-  "crm.proposal.paymentPaid": { one: "Đánh dấu {count} thanh toán là đã trả", other: "Đánh dấu {count} thanh toán là đã trả" },
-  "crm.proposal.paymentUnpaid": { one: "Đánh dấu {count} thanh toán là chưa trả", other: "Đánh dấu {count} thanh toán là chưa trả" },
+  "crm.proposal.paymentPaid": {
+    one: "Đánh dấu {count} thanh toán là đã trả",
+    other: "Đánh dấu {count} thanh toán là đã trả",
+  },
+  "crm.proposal.paymentUnpaid": {
+    one: "Đánh dấu {count} thanh toán là chưa trả",
+    other: "Đánh dấu {count} thanh toán là chưa trả",
+  },
   "crm.proposal.paymentSplit": { one: "Chia {invoice} thành {count} phần", other: "Chia {invoice} thành {count} phần" },
   "crm.review.button": "Đề xuất",
   "crm.review.title": "Đề xuất",
@@ -300,7 +313,8 @@ export const messages = {
   "crm.source.keyLabel": "Khóa hạn chế",
   "crm.source.keyPlaceholder": "rk_live_…",
   "crm.source.createKey": "Tạo khóa trong {source}",
-  "crm.source.stripeKeyHelp": "Stripe sẽ mở một khóa chỉ đọc, sẵn sàng để tạo. Hãy tạo khóa, rồi sao chép và dán vào đây. OpenBot chỉ đọc dữ liệu từ Stripe.",
+  "crm.source.stripeKeyHelp":
+    "Stripe sẽ mở một khóa chỉ đọc, sẵn sàng để tạo. Hãy tạo khóa, rồi sao chép và dán vào đây. OpenBot chỉ đọc dữ liệu từ Stripe.",
   "crm.source.connect": "Kết nối",
   "crm.source.account": "Tài khoản",
   "crm.source.testMode": "Chế độ thử nghiệm",
@@ -311,7 +325,8 @@ export const messages = {
   "crm.source.never": "Chưa có",
   "crm.source.failed": "Đồng bộ thất bại",
   "crm.source.errorInvalidKey": "{source} không chấp nhận khóa. Hãy ngắt kết nối và kết nối lại bằng khóa mới.",
-  "crm.source.errorPermission": "Khóa không đọc được mọi dữ liệu mà quá trình đồng bộ cần. Hãy cấp quyền Read cho khóa trong {source}.",
+  "crm.source.errorPermission":
+    "Khóa không đọc được mọi dữ liệu mà quá trình đồng bộ cần. Hãy cấp quyền Read cho khóa trong {source}.",
   "crm.source.errorRateLimited": "{source} nhận quá nhiều yêu cầu. Lần đồng bộ tiếp theo sẽ thử lại.",
   "crm.source.errorNetwork": "OpenBot không thể kết nối tới {source}. Lần đồng bộ tiếp theo sẽ thử lại.",
   "crm.source.errorFailed": "{source} gửi phản hồi mà OpenBot không đọc được. Lần đồng bộ tiếp theo sẽ thử lại.",
@@ -325,5 +340,6 @@ export const messages = {
   "crm.connectors.synced": "Đã đồng bộ {time}",
   "crm.source.disconnect": "Ngắt kết nối",
   "crm.source.disconnectTitle": "Ngắt kết nối {source}?",
-  "crm.source.disconnectBody": "OpenBot sẽ dừng đồng bộ và xóa khóa. Các hàng đã nhập vẫn được giữ, và bạn có thể thay đổi chúng.",
+  "crm.source.disconnectBody":
+    "OpenBot sẽ dừng đồng bộ và xóa khóa. Các hàng đã nhập vẫn được giữ, và bạn có thể thay đổi chúng.",
 } as const satisfies PartialTranslation<typeof source>;

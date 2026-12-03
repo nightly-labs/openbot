@@ -6,7 +6,8 @@ export const messages = {
   "sharedTable.description": "Những gì các agent lưu giữ giữa các tác vụ, kèm agent đã tạo từng nhóm bản ghi",
   "sharedTable.close": "Đóng bảng",
   "sharedTable.loading": "Đang tải bảng…",
-  "sharedTable.empty": "Chưa có bảng nào. Agent tự tạo bảng khi một tác vụ cần lưu bản ghi giữa các lượt, và mọi agent đều có thể dùng bảng đó.",
+  "sharedTable.empty":
+    "Chưa có bảng nào. Agent tự tạo bảng khi một tác vụ cần lưu bản ghi giữa các lượt, và mọi agent đều có thể dùng bảng đó.",
   "sharedTable.loadFailed": "Không thể tải các bảng.",
   "sharedTable.deleteFailed": "Không thể xóa mục này.",
   "sharedTable.madeOutside": "Tạo bên ngoài OpenBot · agent nào cũng có thể xóa",

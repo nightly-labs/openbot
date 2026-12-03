@@ -66,6 +66,9 @@ export const messages = {
   "files.library.agents": "Agent",
   "files.library.allAgents": { one: "{count} agent", other: "Tất cả {count} agent" },
   "files.library.folders": "Thư mục",
+  "files.library.loadingFolders": "Đang tải thư mục",
+  "files.library.workflows": "Quy trình",
+  "files.library.workflowsOf": "Quy trình trong {name}",
   "files.library.favorite": "Yêu thích: {name}",
   "files.folder.new": "Thư mục mới",
   "files.folder.name": "Tên thư mục",
@@ -83,7 +86,10 @@ export const messages = {
   "files.folder.move": "Di chuyển",
   "files.folder.moveTo": "Di chuyển đến",
   "files.folder.remove": "Xóa khỏi thư mục",
-  "files.folder.filesMoved": { one: "Đã di chuyển {count} tệp đến {name}", other: "Đã di chuyển {count} tệp đến {name}" },
+  "files.folder.filesMoved": {
+    one: "Đã di chuyển {count} tệp đến {name}",
+    other: "Đã di chuyển {count} tệp đến {name}",
+  },
   "files.folder.filesRemoved": { one: "Đã xóa {count} tệp khỏi thư mục", other: "Đã xóa {count} tệp khỏi thư mục" },
   "files.folder.folderMoved": "Đã di chuyển {folder} đến {name}",
   "files.folder.changeFailed": "Không thay đổi được thư mục",
@@ -97,8 +103,10 @@ export const messages = {
   "files.status.remote": "Trên máy chủ",
   "files.delete.titleAvailable": "Xóa tệp này?",
   "files.delete.titleRemoved": "Gỡ tệp này?",
-  "files.delete.descriptionAvailable": "“{name}” sẽ bị xóa khỏi ổ đĩa. Các tin nhắn hiển thị tệp này vẫn ở lại cuộc trò chuyện nhưng không còn tệp.",
-  "files.delete.descriptionRemoved": "“{name}” sẽ bị gỡ khỏi danh sách. Tin nhắn đã gửi tệp này vẫn ở lại cuộc trò chuyện.",
+  "files.delete.descriptionAvailable":
+    "“{name}” sẽ bị xóa khỏi ổ đĩa. Các tin nhắn hiển thị tệp này vẫn ở lại cuộc trò chuyện nhưng không còn tệp.",
+  "files.delete.descriptionRemoved":
+    "“{name}” sẽ bị gỡ khỏi danh sách. Tin nhắn đã gửi tệp này vẫn ở lại cuộc trò chuyện.",
   "files.delete.deleting": "Đang xóa…",
   "files.delete.removing": "Đang gỡ…",
   "files.delete.failed": "Không xóa được tệp.",
@@ -117,7 +125,8 @@ export const messages = {
   "files.storage.measureFailed": "Không đo được dung lượng lưu trữ.",
   "files.storage.byType": "Lưu trữ theo loại",
   "files.storage.emptyTitle": "Chưa lưu gì",
-  "files.storage.emptyDescription": "Không gian làm việc của agent, tệp trò chuyện và lịch sử trò chuyện sẽ hiển thị tại đây khi bạn bắt đầu dùng OpenBot.",
+  "files.storage.emptyDescription":
+    "Không gian làm việc của agent, tệp trò chuyện và lịch sử trò chuyện sẽ hiển thị tại đây khi bạn bắt đầu dùng OpenBot.",
   "files.storage.agents": "Agent",
   "files.storage.largestChats": "Cuộc trò chuyện lớn nhất",
   "files.storage.files": "Tệp",
@@ -147,7 +156,8 @@ export const messages = {
   "files.machine.alertSent": "Cảnh báo được gửi đến {name}.",
   "files.machine.alerts": "Cảnh báo",
   "files.machine.notify": "Thông báo",
-  "files.machine.notifyDescription": "Nhận thông báo khi vượt quá một mức. Chỉ chủ sở hữu và quản trị viên mới nhận được.",
+  "files.machine.notifyDescription":
+    "Nhận thông báo khi vượt quá một mức. Chỉ chủ sở hữu và quản trị viên mới nhận được.",
   "files.machine.notifyLabel": "Thành viên nhận thông báo: {name}",
   "files.machine.diskAlert": "Cảnh báo ổ đĩa",
   "files.machine.memoryAlert": "Cảnh báo bộ nhớ",
@@ -159,8 +169,10 @@ export const messages = {
   "files.cleanup.canBeCleared": "Có thể giải phóng {size}",
   "files.cleanup.description.caches": "Bản sao của tệp máy chủ. OpenBot sẽ tải lại khi bạn mở chúng.",
   "files.cleanup.description.logs": "Nhật ký chẩn đoán. Nhật ký mới sẽ bắt đầu ngay.",
-  "files.cleanup.description.runtimes": "Các phiên bản CLI cũ của nhà cung cấp mà không agent nào dùng. OpenBot giữ lại phiên bản đang dùng.",
-  "files.cleanup.description.runtimeDownloads": "Các bản CLI đã tải về của {providers} và mọi phiên bản CLI cũ hơn. Không agent nào dùng chúng: các nhà cung cấp này đang tắt hoặc dùng CLI bạn đã cài. OpenBot sẽ tải lại CLI khi nhà cung cấp cần.",
+  "files.cleanup.description.runtimes":
+    "Các phiên bản CLI cũ của nhà cung cấp mà không agent nào dùng. OpenBot giữ lại phiên bản đang dùng.",
+  "files.cleanup.description.runtimeDownloads":
+    "Các bản CLI đã tải về của {providers} và mọi phiên bản CLI cũ hơn. Không agent nào dùng chúng: các nhà cung cấp này đang tắt hoặc dùng CLI bạn đã cài. OpenBot sẽ tải lại CLI khi nhà cung cấp cần.",
   "files.cleanup.clear": "Xóa",
   "files.cleanup.clearCategory": "Xóa {category}",
   "files.cleanup.confirm.caches": "Xóa tệp máy chủ đã lưu đệm?",
@@ -183,6 +195,8 @@ export const messages = {
   "files.conversation.title": "Tệp",
   "files.conversation.summary": "{files} · cuộc trò chuyện {size}",
   "files.conversation.close": "Đóng tệp",
+  "files.conversation.workspace": "Thư mục không gian làm việc",
+  "files.conversation.workspaces": "Các thư mục không gian làm việc",
   "files.conversation.emptyTitle": "Không có tệp nào trong cuộc trò chuyện này",
   "files.conversation.emptyDescription": "Tệp bạn đính kèm và tệp do agent tạo sẽ hiển thị tại đây.",
 } as const satisfies PartialTranslation<typeof source>;

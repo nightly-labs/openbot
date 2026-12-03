@@ -63,10 +63,16 @@ export const messages = {
   "mobile.app.update.group.deprecated": "Ngừng hỗ trợ",
   "mobile.app.update.group.security": "Bảo mật",
   "mobile.app.update.requiredTitle": "Cần cập nhật",
-  "mobile.app.update.requiredBody": "OpenBot {version} không còn được hỗ trợ. Hãy cập nhật lên {minimum} hoặc mới hơn để tiếp tục.",
+  "mobile.app.update.requiredBody":
+    "OpenBot {version} không còn được hỗ trợ. Hãy cập nhật lên {minimum} hoặc mới hơn để tiếp tục.",
   "mobile.app.update.notesFailed": "Không thể tải ghi chú phát hành.",
   "mobile.app.update.notesEmpty": "Chưa có ghi chú phát hành cho phiên bản này.",
   "mobile.app.update.fullChangelog": "Toàn bộ nhật ký thay đổi",
+  "mobile.app.update.quickTitle": "Đã có bản cập nhật nhanh",
+  "mobile.app.update.restart": "Khởi động lại",
+  "mobile.app.update.showAll": { one: "Hiện tất cả {count}", other: "Hiện tất cả {count}" },
+  "mobile.app.update.showMore": "Hiện thêm",
+  "mobile.app.update.showLess": "Thu gọn",
   "mobile.app.rate.title": "Bạn thích OpenBot chứ?",
   "mobile.app.rate.body": "Một lượt đánh giá giúp các nhóm khác tìm thấy OpenBot.",
   "mobile.app.rate.ratingLabel": "Đánh giá",
@@ -85,4 +91,5 @@ export const messages = {
   "mobile.app.rate.thanks": "Cảm ơn bạn — điều đó giúp ích rất nhiều.",
   "mobile.app.rate.feedbackThanks": "Cảm ơn bạn — chúng tôi đọc mọi tin nhắn.",
   "mobile.app.rate.openFailed": "Không thể mở trang.",
+  "mobile.app.notification.unreadable": "Bạn có thông báo mới. Hãy mở OpenBot để xem.",
 } as const satisfies PartialTranslation<typeof source>;

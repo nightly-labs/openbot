@@ -29,27 +29,36 @@ export const messages = {
   "error.skill.replaceModified": "Kỹ năng này có thay đổi cục bộ. Hãy xác nhận thay thế để tiếp tục.",
   "error.skill.removeModified": "Kỹ năng này có thay đổi cục bộ. Hãy xác nhận gỡ bỏ để xóa các thay đổi đó.",
   "error.skill.notFound": "Không tìm thấy kỹ năng.",
-  "error.skill.disableModified": "Kỹ năng này có thay đổi cục bộ. Hãy lưu hoặc đồng bộ cả hai bản sao của nhà cung cấp trước khi tắt.",
+  "error.skill.disableModified":
+    "Kỹ năng này có thay đổi cục bộ. Hãy lưu hoặc đồng bộ cả hai bản sao của nhà cung cấp trước khi tắt.",
   "error.skill.disableNeedsRepair": "Kỹ năng này cần được sửa chữa trước khi có thể tắt.",
   "error.skill.enableNeedsRepair": "Kỹ năng này cần được sửa chữa trước khi có thể bật.",
-  "error.skill.providerFolderOccupied": "Thư mục nhà cung cấp của kỹ năng này đã bị chiếm. Hãy di chuyển hoặc đồng bộ các tệp trong đó trước khi bật.",
+  "error.skill.providerFolderOccupied":
+    "Thư mục nhà cung cấp của kỹ năng này đã bị chiếm. Hãy di chuyển hoặc đồng bộ các tệp trong đó trước khi bật.",
   "error.skill.chooseLocalAgent": "Hãy chọn một agent cục bộ trước.",
   "error.skill.localLibraryUnavailable": "Thư viện kỹ năng cục bộ không khả dụng.",
   "error.skill.lockInvalid": "Bản ghi kỹ năng đã cài đặt không hợp lệ. Bản ghi được giữ nguyên.",
   "error.skill.installPathSymlink": "Đường dẫn cài đặt kỹ năng không được chứa liên kết tượng trưng.",
   "error.skill.duplicateSlug": "Có hai kỹ năng cùng tên “{slug}”. Hãy đổi tên một kỹ năng trước khi xuất bản.",
   "error.skill.publishNeedsRepair": "{name} có thay đổi cục bộ hoặc cần sửa chữa trước khi xuất bản.",
-  "error.skill.publishUntracked": "{name} được cài đặt trước khi có tính năng theo dõi phiên bản chính xác. Hãy cập nhật hoặc sửa chữa nó trước khi xuất bản.",
+  "error.skill.publishUntracked":
+    "{name} được cài đặt trước khi có tính năng theo dõi phiên bản chính xác. Hãy cập nhật hoặc sửa chữa nó trước khi xuất bản.",
   "error.skill.tooManySkills": "Một agent chỉ có thể có tối đa {limit} kỹ năng.",
+  "error.skill.ownSkillExists":
+    "Agent này đã có kỹ năng riêng tên {slug}. Hãy nhờ agent đổi tên hoặc xóa kỹ năng đó, rồi thêm lại kỹ năng này.",
   "error.skill.managedSlug": "OpenBot cấp cho mỗi agent một kỹ năng {slug} riêng. Hãy đặt tên khác cho kỹ năng này.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md lớn hơn 64 KB. Hãy rút gọn trước khi xuất bản.",
   "error.skill.localNoRevisions": "Kỹ năng cục bộ không có bản sửa đổi nào đã xuất bản.",
-  "error.skill.localNotFound": "Kỹ năng cục bộ này không tồn tại. Hãy kiểm tra ID của nó trong danh sách kỹ năng cục bộ.",
-  "error.skill.localRevisionNotFound": "Kỹ năng cục bộ này không có bản sửa đổi {revision}. Bản sửa đổi mới nhất là {latest}.",
+  "error.skill.localNotFound":
+    "Kỹ năng cục bộ này không tồn tại. Hãy kiểm tra ID của nó trong danh sách kỹ năng cục bộ.",
+  "error.skill.localRevisionNotFound":
+    "Kỹ năng cục bộ này không có bản sửa đổi {revision}. Bản sửa đổi mới nhất là {latest}.",
   "error.skill.localNameTaken": "Đã có một kỹ năng cục bộ trùng tên này. Hãy sửa đổi kỹ năng đó.",
-  "error.skill.localNameClash": "Tên này và kỹ năng cục bộ “{name}” đều trở thành “{slug}”. Để thay đổi kỹ năng đó, hãy sửa đổi nó. Để thêm kỹ năng mới, hãy đổi các chữ cái Latinh hoặc chữ số trong tên này.",
+  "error.skill.localNameClash":
+    "Tên này và kỹ năng cục bộ “{name}” đều trở thành “{slug}”. Để thay đổi kỹ năng đó, hãy sửa đổi nó. Để thêm kỹ năng mới, hãy đổi các chữ cái Latinh hoặc chữ số trong tên này.",
   "error.skill.localKeepName": "Hãy giữ nguyên tên kỹ năng khi sửa đổi.",
-  "error.skill.localRelativeFolder": "Hãy dùng thư mục kỹ năng tương đối nằm trong không gian làm việc hiện tại của agent.",
+  "error.skill.localRelativeFolder":
+    "Hãy dùng thư mục kỹ năng tương đối nằm trong không gian làm việc hiện tại của agent.",
   "error.skill.localSourceOutside": "Nguồn kỹ năng phải nằm trong không gian làm việc của agent.",
   "error.skill.localSourceNotFolder": "Nguồn kỹ năng phải là một thư mục.",
   "error.skill.localMissingSkillFile": "Thư mục kỹ năng cần có SKILL.md ở thư mục gốc.",
@@ -59,7 +68,8 @@ export const messages = {
   "error.skill.githubNotFound": "OpenBot không thể mở {repository}. Kho mã này là riêng tư hoặc không tồn tại.",
   "error.skill.githubNoSkills": "Không có SKILL.md trong {folder}.",
   "error.skill.githubUnavailable": "OpenBot hiện không thể đọc GitHub. Hãy thử lại sau.",
-  "error.skill.githubRateLimited": "GitHub giới hạn số lần OpenBot có thể đọc khi không có tài khoản. Hãy thử lại sau một giờ.",
+  "error.skill.githubRateLimited":
+    "GitHub giới hạn số lần OpenBot có thể đọc khi không có tài khoản. Hãy thử lại sau một giờ.",
   "error.skill.githubTooLarge": "OpenBot không thể đọc hết các tệp của {repository}. Kho mã quá lớn.",
   "error.skill.githubHostTooOld": "Hãy cập nhật máy chủ này để thêm kỹ năng từ GitHub.",
   "error.skill.publishGithub": "{name} đến từ GitHub. Bạn chỉ có thể xuất bản các kỹ năng do bạn tạo.",
