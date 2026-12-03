@@ -505,6 +505,7 @@ export class ProviderRuntime implements ProviderPort {
               [],
               undefined,
               this.#credentials.launchProcess,
+              cli.version,
             );
         this.#bindClient(client);
         return client;
