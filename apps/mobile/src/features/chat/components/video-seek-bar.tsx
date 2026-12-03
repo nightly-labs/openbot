@@ -33,6 +33,7 @@ export interface VideoProgress {
   buffered: SharedValue<number>;
   scrubbing: SharedValue<boolean>;
   seekTo: (seconds: number) => void;
+  position: () => number;
   beginScrub: () => void;
   scrubTo: (fraction: number) => void;
   endScrub: (fraction: number) => void;
@@ -82,6 +83,11 @@ export function useVideoProgress(player: VideoPlayer): VideoProgress {
     progress.set(target / length);
   }
 
+  function position() {
+    const pending = pendingSeek.current;
+    return pending && Date.now() < pending.until ? pending.target : player.currentTime;
+  }
+
   function beginScrub() {
     resumeAfterScrub.current = player.playing;
     if (player.playing) player.pause();
@@ -102,7 +108,7 @@ export function useVideoProgress(player: VideoPlayer): VideoProgress {
     resumeAfterScrub.current = false;
   }
 
-  return { progress, buffered, scrubbing, seekTo, beginScrub, scrubTo, endScrub };
+  return { progress, buffered, scrubbing, seekTo, position, beginScrub, scrubTo, endScrub };
 }
 
 interface VideoSeekBarProps {

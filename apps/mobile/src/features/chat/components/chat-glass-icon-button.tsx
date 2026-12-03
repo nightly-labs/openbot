@@ -15,7 +15,6 @@ interface ChatGlassButtonProps extends PropsWithChildren {
   className?: string;
   colorScheme?: GlassColorScheme;
   disabled?: boolean;
-  expanded?: boolean;
   fallbackBackground: ViewStyle["backgroundColor"];
   height?: number;
   hidden?: boolean;
@@ -31,7 +30,6 @@ export function ChatGlassButton({
   className = "flex-1 flex-row items-center justify-center",
   colorScheme,
   disabled = false,
-  expanded,
   fallbackBackground,
   height = 48,
   hidden,
@@ -77,7 +75,7 @@ export function ChatGlassButton({
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
         accessibilityRole="button"
-        accessibilityState={{ disabled, expanded }}
+        accessibilityState={{ disabled }}
         disabled={disabled}
         className={className}
         hitSlop={4}

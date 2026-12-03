@@ -293,6 +293,7 @@ function VideoViewerContent({
   const shrink = useSharedValue(1);
   const fade = useSharedValue(1);
   const gestureMode = useSharedValue(MODE_NONE);
+  const stageKey = useSharedValue("");
 
   useEffect(() => () => hiddenSource.set(false), [hiddenSource]);
 
@@ -307,6 +308,19 @@ function VideoViewerContent({
     );
     return () => clearTimeout(timer);
   }, [arrived, chromeShown, playback.playing, scrubbing, adjustingVolume, screenReader, lastActivity]);
+
+  useEffect(() => {
+    if (arrived && !playback.playing) setChromeShown(true);
+  }, [arrived, playback.playing]);
+
+  useAnimatedReaction(
+    () => `${W}x${H}`,
+    (next) => {
+      const previous = stageKey.get();
+      stageKey.set(next);
+      if (previous !== "" && previous !== next) resetZoom();
+    },
+  );
 
   useAnimatedReaction(
     () => scale.get() > ZOOMED,
@@ -352,7 +366,7 @@ function VideoViewerContent({
   function skip(seconds: number) {
     keepChrome();
     void haptics.selection();
-    progress.seekTo(player.currentTime + seconds);
+    progress.seekTo(progress.position() + seconds);
   }
 
   function changeSpeed() {
@@ -360,13 +374,17 @@ function VideoViewerContent({
     void haptics.selection();
     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
     setSpeed(next);
-    player.playbackRate = next;
+    if (player.playing) player.playbackRate = next;
   }
 
   function toggleMute() {
     keepChrome();
     void haptics.selection();
-    player.muted = !player.muted;
+    if (player.muted || player.volume > 0) {
+      player.muted = !player.muted;
+      return;
+    }
+    player.volume = 1;
   }
 
   function changeVolume(next: number) {
@@ -631,6 +649,7 @@ function VideoViewerContent({
   return (
     <View
       style={StyleSheet.absoluteFill}
+      accessibilityViewIsModal
       onLayout={({ nativeEvent: { layout } }) =>
         setStage((known) =>
           known?.width === layout.width && known.height === layout.height
