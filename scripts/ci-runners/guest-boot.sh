@@ -12,6 +12,12 @@ job_start() {
   [ -n "$stamp" ] && echo " job=$(date -u -d "$stamp" +%s)"
 }
 
+output_time() {
+  local stamp
+  stamp=$(sed -n "s/^\([0-9-]\{10\} [0-9:]\{8\}\)Z: $1.*/\1/p" "$RUNNER_OUT" 2>/dev/null | head -1)
+  [ -n "$stamp" ] && echo " $2=$(date -u -d "$stamp" +%s)"
+}
+
 report_job() {
   stage end
   if compgen -G "$RUNNER_DIR/_diag/Worker_*.log" > /dev/null; then
@@ -20,9 +26,9 @@ report_job() {
     echo OPENBOT_CI_NO_JOB
     tail -n 8 "$RUNNER_OUT" 2>/dev/null | tr -cd '[:print:]\n' | sed 's/^/OPENBOT_CI_RUNNER_OUT /'
   fi
-  echo "OPENBOT_CI_STAGES $STAGES$(job_start)"
+  echo "OPENBOT_CI_STAGES $STAGES$(job_start)$(output_time "Listening for Jobs" listen)"
 }
-trap 'report_job > /dev/ttyS1 2>&1 || true; sync; systemctl poweroff --no-block' EXIT
+trap 'report_job > /dev/ttyS1 2>&1 || true; sync; systemctl poweroff --force --force' EXIT
 
 CFG=$(tr -d '\0' < /dev/vdb)
 IP=$(sed -n 's/^IP=//p' <<< "$CFG")

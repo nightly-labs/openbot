@@ -102,7 +102,9 @@ while kill -0 "$VM_PID" 2>/dev/null; do
     PEAK_KB=$(awk '/^VmHWM/ {print $2}' "/proc/$QEMU_PID/status" 2>/dev/null || echo "$PEAK_KB")
     CPU_TICKS=$(awk '{print $14 + $15}' "/proc/$QEMU_PID/stat" 2>/dev/null || echo "$CPU_TICKS")
   fi
-  sleep 10
+  sleep 10 &
+  wait -n "$VM_PID" $! || true
+  kill $! 2>/dev/null || true
 done
 wait "$VM_PID" || true
 T_END=$(date +%s.%2N)
@@ -122,9 +124,9 @@ log_stages() {
       n = split(guest, kv, " ")
       for (i = 1; i <= n; i++) { split(kv[i], p, "="); g[p[1] (i == 1 ? "_host" : "")] = p[2] }
       g["vm_end"] = h[4]
-      printf "vm stages: runner=%s jit=%.1fs disk=%.1fs boot=%s kernel=%s net=%s wait_job=%s job=%s shutdown=%s\n",
+      printf "vm stages: runner=%s jit=%.1fs disk=%.1fs boot=%s kernel=%s net=%s listen=%s wait_job=%s job=%s shutdown=%s\n",
         name, h[2] - h[1], h[3] - h[2], d("start_host", "start"), ("booted" in g ? g["booted"] "s" : "-"),
-        d("start", "net"), d("runner", "job"), d("job", "end"), d("end", "vm_end")
+        d("start", "net"), d("runner", "listen"), d("runner", "job"), d("job", "end"), d("end", "vm_end")
     }'
   sed -n 's/^OPENBOT_CI_RUNNER_OUT /runner output: /p' <<< "$RESULT"
 }
