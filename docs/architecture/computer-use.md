@@ -221,9 +221,10 @@ display with `caffeinate -u -t 5` and waits up to 2 s for the lock to clear
 (`mac-screen-wake.ts`, the same wake as Control Computer, #15706). The tap holds that call and the
 lines after it in the same connection until the wait ends, so the order of requests and answers
 stays the same. A Mac that asks for a password stays locked: the call then goes to the driver after
-2 s, and the driver's refusal still tells the agent to ask for an unlock. Later calls under the same
-hold do not wait again. `scripts/computer-use-display-wake-e2e.ts` drives the real tap with a fake
-daemon and a fake lock state for the three cases.
+2 s, and the driver's refusal still tells the agent to ask for an unlock. A call from another
+connection (another agent) during the wake waits for the same wake. Later calls under the same hold
+do not wait again. `scripts/computer-use-display-wake-e2e.ts` drives the real tap with a fake
+daemon and a fake lock state for these cases.
 
 Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 `CUA_DRIVER_RS_UPDATE_CHECK=0`. OpenBot ships the driver, so its vendor analytics are not something
