@@ -21,6 +21,7 @@ interface TeamWebRtcHostGatewayOptions extends TeamWebRtcHostPeerOptions {
   privateNetwork?: () => boolean;
   preferredSignalHome?: () => string | null;
   signalHomeAnswers?: (home: string) => Effect.Effect<boolean>;
+  measuredSignalHome?: (current: string | null) => Effect.Effect<string | null>;
 }
 
 const logger = createOpenBotLogger("team-webrtc-host");
@@ -332,10 +333,15 @@ export class TeamWebRtcHostGateway {
 
   readonly #checkSignalHomeReturn = (): void => {
     const preferred = this.#options.preferredSignalHome?.() ?? null;
-    if (preferred === null || preferred === this.#signalHome || this.#signalEnded || !this.#signalHomed) return;
-    const answers = this.#options.signalHomeAnswers?.(preferred) ?? Effect.succeed(true);
+    if (preferred === this.#signalHome || this.#signalEnded || !this.#signalHomed) return;
+    const moves =
+      preferred === null
+        ? (this.#options.measuredSignalHome?.(this.#signalHome) ?? Effect.succeed(null)).pipe(
+            Effect.map((measured) => measured !== null && measured !== this.#signalHome && !this.hasActiveTransfers()),
+          )
+        : (this.#options.signalHomeAnswers?.(preferred) ?? Effect.succeed(true));
     const fiber = this.#runtime.runFork(
-      answers.pipe(Effect.flatMap((answered) => (answered ? this.#followSignalHome() : Effect.void))),
+      moves.pipe(Effect.flatMap((move) => (move ? this.#followSignalHome() : Effect.void))),
     );
     this.#operations.add(fiber);
     fiber.addObserver(() => this.#operations.delete(fiber));

@@ -208,6 +208,7 @@ export type RelayCaller = { kind: "server"; hostId: string } | { kind: "personal
 export interface RemoteHostTicketHome {
   readonly failedSignalUrl?: string;
   readonly preferredSignalHome?: string | null;
+  readonly measuredSignalHome?: string | null;
 }
 
 export interface RemoteSignalHomeEntry {
@@ -821,6 +822,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
             signalHome: true,
             ...(home.failedSignalUrl === undefined ? {} : { failedSignalUrl: home.failedSignalUrl }),
             ...(home.preferredSignalHome ? { preferredSignalHome: home.preferredSignalHome } : {}),
+            ...(home.measuredSignalHome ? { measuredSignalHome: home.measuredSignalHome } : {}),
           }
         : // `false` keeps the stored home: the host peer of this build still connects to it.
           { machineToken, signalHome: false };
