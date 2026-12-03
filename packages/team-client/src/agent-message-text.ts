@@ -6,7 +6,7 @@ const FILE_CITATION_OR_CODE =
 const FILE_CITATION_ATTRIBUTE = /([A-Za-z_][\w-]*)=(?:"([^"]*)"|(\S+))/gu;
 const LABEL_MARKDOWN = /[\\`*_[\]<>~$&|]/gu;
 const MEMORY_CITATION_OR_CODE =
-  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(?<!\s)(\s*)<oai-mem-(?:citation\s*>([\s\S]*?)(<\/oai-mem-citation\s*>|$)|(?:c(?:i(?:t(?:a(?:t(?:i(?:o(?:n\s*)?)?)?)?)?)?)?)?$)/gu;
+  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(?<!\s)(\s*)<oai-mem-(?:citation\s*>((?:(?!<oai-mem-citation)[\s\S])*?)(<\/oai-mem-citation\s*>|$)|(?:c(?:i(?:t(?:a(?:t(?:i(?:o(?:n\s*)?)?)?)?)?)?)?)?$)/gu;
 const CITATION_ENTRIES_TAG = "<citation_entries>";
 
 export function cleanAgentMessageText(message: string): string {
