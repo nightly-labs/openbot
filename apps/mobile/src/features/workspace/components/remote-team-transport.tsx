@@ -266,7 +266,7 @@ export const RemoteTeamTransport = memo(
     backgroundReads.current ??= createRequestLimiter(BACKGROUND_READS_IN_FLIGHT);
     const backgroundLane = backgroundReads.current;
     const uploads = useRef<ReturnType<typeof createRequestLimiter> | null>(null);
-    uploads.current ??= createRequestLimiter(1);
+    uploads.current ??= createRequestLimiter(1, "oldest");
     const uploadLane = uploads.current;
 
     const viewListeners = useRef(new Map<string, (event: BrowserViewBridgeEvent) => void>());

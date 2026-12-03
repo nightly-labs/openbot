@@ -47,6 +47,9 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
       actions.kept?.forget();
     }
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
+    const reusedDrafts = actions.kept?.ids.some(Boolean) === true;
+    if (sending && reusedDrafts && actions.kept)
+      return uploadChatAttachments(files, { ...actions, kept: { ...actions.kept, ids: [] } });
     throw error;
   }
 }

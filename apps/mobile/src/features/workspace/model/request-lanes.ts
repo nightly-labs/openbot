@@ -75,7 +75,7 @@ export function createDownloadQueue(): DownloadQueue {
   };
 }
 
-export function createRequestLimiter(limit: number) {
+export function createRequestLimiter(limit: number, first: "newest" | "oldest" = "newest") {
   let running = 0;
   const waiting: (() => void)[] = [];
   return async <T>(task: () => Promise<T>): Promise<T> => {
@@ -84,7 +84,7 @@ export function createRequestLimiter(limit: number) {
     try {
       return await task();
     } finally {
-      const next = waiting.pop();
+      const next = first === "oldest" ? waiting.shift() : waiting.pop();
       if (next) next();
       else running -= 1;
     }
