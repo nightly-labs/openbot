@@ -18,10 +18,18 @@ export const EMAIL_LIMITS = {
   preview: 300,
   text: 200_000,
   dictation: 20_000,
+  instruction: 2_000,
+  suggestions: 3,
+  suggestThread: 12,
+  suggestionLabel: 80,
   page: 100,
   threadMessages: 100,
   recipients: 100,
   attachments: 100,
+  sendFiles: 10,
+  sendBytes: 25 * 1024 * 1024,
+  fileBytes: 100 * 1024 * 1024,
+  part: 64,
   fileName: 255,
   mimeType: 255,
   tags: 100,
@@ -54,6 +62,8 @@ export const EMAIL_ERROR_CODES = [
   "keywords",
   "duplicate",
   "missing",
+  "too-large",
+  "files-gone",
 ] as const;
 export type EmailErrorCode = (typeof EMAIL_ERROR_CODES)[number];
 
@@ -205,6 +215,13 @@ export interface EmailAttachment {
   name: string;
   size: number;
   type: string;
+  part?: string;
+}
+
+export interface EmailAttachmentInput {
+  accountId: string;
+  ref: EmailMessageRef;
+  part: string;
 }
 
 export interface EmailMessage {
@@ -298,6 +315,7 @@ export interface EmailSendInput {
   subject: string;
   text: string;
   replyTo: EmailMessageRef | null;
+  attachments?: string[];
   draft?: EmailMessageRef;
 }
 
@@ -343,6 +361,30 @@ export interface EmailEnhanceInput {
 
 export interface EmailEnhanceResult {
   text: string;
+}
+
+export const EMAIL_REWRITES = ["improve", "shorter", "friendlier", "formal", "custom"] as const;
+
+export type EmailRewrite = (typeof EMAIL_REWRITES)[number];
+
+export interface EmailSuggestInput {
+  accountId: string;
+  refs: EmailMessageRef[];
+  from: string;
+  instruction: string;
+  draft: string;
+  rewrite: EmailRewrite | null;
+  provider: AgentProviderRef | null;
+  model: string | null;
+}
+
+export interface EmailSuggestedReply {
+  label: string;
+  text: string;
+}
+
+export interface EmailSuggestResult {
+  replies: EmailSuggestedReply[];
 }
 
 export const EMAIL_EMPTY_OVERVIEW: EmailOverview = { accounts: [], folders: [], tags: [], rules: [] };
@@ -631,12 +673,30 @@ export function isEmailThreadInput(value: unknown): value is EmailThreadInput {
   );
 }
 
+const PART_PATTERN = /^(\d+(\.\d+)*)?$/;
+
+function isPart(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_LIMITS.part) && PART_PATTERN.test(value);
+}
+
 function isAttachment(value: unknown): value is EmailAttachment {
   return (
     isDynamicRecord(value) &&
     isBoundedString(value.name, EMAIL_LIMITS.fileName) &&
     isCount(value.size) &&
-    isBoundedString(value.type, EMAIL_LIMITS.mimeType)
+    isBoundedString(value.type, EMAIL_LIMITS.mimeType) &&
+    (value.part === undefined || isPart(value.part))
+  );
+}
+
+export function isEmailAttachmentInput(value: unknown): value is EmailAttachmentInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "ref", "part"]) &&
+    isIdentifier(value.accountId) &&
+    isEmailMessageRef(value.ref) &&
+    isPart(value.part) &&
+    value.part.length > 0
   );
 }
 
@@ -840,10 +900,14 @@ export function isEmailApplyResult(value: unknown): value is EmailApplyResult {
   return value.ok === true && isNullable(value.id, isIdentifier) && isRefs(value.refs);
 }
 
+function isFileIds(value: unknown): value is string[] {
+  return isListOf(value, EMAIL_LIMITS.sendFiles, isIdentifier) && new Set(value).size === value.length;
+}
+
 export function isEmailSendInput(value: unknown): value is EmailSendInput {
   return (
     isDynamicRecord(value) &&
-    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "draft"]) &&
+    hasOnly(value, ["accountId", "from", "to", "cc", "subject", "text", "replyTo", "attachments", "draft"]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isEmailAddress) &&
@@ -852,6 +916,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isBoundedString(value.subject, EMAIL_LIMITS.subject) &&
     isBoundedString(value.text, EMAIL_LIMITS.text) &&
     isNullable(value.replyTo, isEmailMessageRef) &&
+    (value.attachments === undefined || isFileIds(value.attachments)) &&
     isOptional(value.draft, isEmailMessageRef)
   );
 }
@@ -899,6 +964,49 @@ export function isEmailEnhanceInput(value: unknown): value is EmailEnhanceInput 
 
 export function isEmailEnhanceResult(value: unknown): value is EmailEnhanceResult {
   return isDynamicRecord(value) && hasOnly(value, ["text"]) && isBoundedString(value.text, EMAIL_LIMITS.dictation);
+}
+
+export function isEmailSuggestInput(value: unknown): value is EmailSuggestInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["accountId", "refs", "from", "instruction", "draft", "rewrite", "provider", "model"]) &&
+    isIdentifier(value.accountId) &&
+    isFilledRefs(value.refs) &&
+    isEmailAddress(value.from) &&
+    isBoundedString(value.instruction, EMAIL_LIMITS.instruction) &&
+    isBoundedString(value.draft, EMAIL_LIMITS.dictation) &&
+    isNullable(value.rewrite, isEmailRewrite) &&
+    hasRewriteText(value.rewrite, value.draft, value.instruction) &&
+    isNullable(value.provider, isAgentProviderRef) &&
+    isNullable(value.model, isAgentModel)
+  );
+}
+
+function isEmailRewrite(value: unknown): value is EmailRewrite {
+  return EMAIL_REWRITES.some((rewrite) => rewrite === value);
+}
+
+function hasRewriteText(rewrite: EmailRewrite | null, draft: string, instruction: string): boolean {
+  if (rewrite === null) return true;
+  if (draft.trim().length === 0) return false;
+  return rewrite !== "custom" || instruction.trim().length > 0;
+}
+
+function isSuggestedReply(value: unknown): value is EmailSuggestedReply {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["label", "text"]) &&
+    isBoundedString(value.label, EMAIL_LIMITS.suggestionLabel) &&
+    isFilledText(value.text, EMAIL_LIMITS.dictation)
+  );
+}
+
+export function isEmailSuggestResult(value: unknown): value is EmailSuggestResult {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["replies"]) &&
+    isListOf(value.replies, EMAIL_LIMITS.suggestions, isSuggestedReply)
+  );
 }
 
 export function isEmailSendResult(value: unknown): value is EmailSendResult {
