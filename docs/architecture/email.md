@@ -348,7 +348,10 @@ shows as a plain folder.
 - The host keeps the `text/html` part of a message in the optional `EmailMessage.html`, at most
   `EMAIL_LIMITS.html` characters, with comments, scripts and the title removed (`mailHtml`). The
   optional `EmailMessage.inline` lists the inline picture parts (`Content-ID`, part, size) that the
-  HTML uses as `cid:` URLs, at most `EMAIL_LIMITS.inlinePictures`. An older peer ignores both fields.
+  HTML uses as `cid:` URLs, at most `EMAIL_LIMITS.inlinePictures`. It lists only the types in
+  `EMAIL_INLINE_PICTURE_TYPES` (and `image/jpg`, `image/pjpeg`) up to
+  `EMAIL_LIMITS.inlinePictureBytes`, so a client never downloads a part that it refuses. An older
+  peer ignores both fields.
   When a thread is larger than one WebRTC frame, the host first removes `html` and `inline` from the
   oldest messages, and then removes messages. Such a message shows its plain text.
 - The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes

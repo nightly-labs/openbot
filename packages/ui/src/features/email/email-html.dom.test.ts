@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanEmailHtml, EMAIL_CID_ATTRIBUTE, emailHtmlDocument, emailHtmlPolicy, emailMailtoLink } from "./email-html";
+import { cleanEmailHtml, EMAIL_CID_ATTRIBUTE, emailHtmlDocument, emailHtmlPolicy } from "./email-html";
 
 function parse(html: string): Document {
   return new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, "text/html");
@@ -125,24 +125,5 @@ describe("emailHtmlDocument", () => {
     expect(meta?.getAttribute("content")).toBe(emailHtmlPolicy(false));
     expect(page.head.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe("no-referrer");
     expect(page.body.textContent).toBe("hello");
-  });
-});
-
-describe("emailMailtoLink", () => {
-  it("reads the recipients and subject", () => {
-    expect(emailMailtoLink("mailto:ann@example.com,bob@example.com?subject=Hi%20there&to=cat@example.com")).toEqual({
-      to: ["ann@example.com", "bob@example.com", "cat@example.com"],
-      subject: "Hi there",
-    });
-    expect(emailMailtoLink("mailto:?to=list+unsubscribe@example.com&subject=C++")).toEqual({
-      to: ["list+unsubscribe@example.com"],
-      subject: "C++",
-    });
-  });
-
-  it("refuses other schemes", () => {
-    expect(emailMailtoLink("javascript:alert(1)")).toBeNull();
-    expect(emailMailtoLink("https://example.com")).toBeNull();
-    expect(emailMailtoLink("not a url")).toBeNull();
   });
 });

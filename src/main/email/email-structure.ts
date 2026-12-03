@@ -1,5 +1,5 @@
 import type { EmailAttachment, EmailInlinePart } from "@openbot/contracts/ipc";
-import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
+import { EMAIL_INLINE_PICTURE_TYPES, EMAIL_LIMITS } from "@openbot/contracts/ipc";
 import type { FetchMessageObject, MessageStructureObject } from "imapflow";
 import { decodePart, htmlToText } from "./email-text";
 
@@ -78,6 +78,12 @@ export function contentIdOf(value: string | undefined): string {
   return (value ?? "").trim().replace(/^<|>$/gu, "").trim();
 }
 
+const SHOWN_PICTURE_TYPES = new Set<string>([...EMAIL_INLINE_PICTURE_TYPES, "image/jpg", "image/pjpeg"]);
+
+function isShownPictureType(type: string): boolean {
+  return SHOWN_PICTURE_TYPES.has(type.toLowerCase());
+}
+
 export function inlinePartsOf(
   structure: MessageStructureObject | undefined,
   used: ReadonlySet<string>,
@@ -85,7 +91,8 @@ export function inlinePartsOf(
   if (!structure) return [];
   const found: EmailInlinePart[] = [];
   walk(structure, (node) => {
-    if (found.length >= EMAIL_LIMITS.inlinePictures || !node.type.toLowerCase().startsWith("image/")) return;
+    if (found.length >= EMAIL_LIMITS.inlinePictures || !isShownPictureType(node.type)) return;
+    if (decodedSize(node) > EMAIL_LIMITS.inlinePictureBytes) return;
     const contentId = contentIdOf(node.id);
     if (!contentId || contentId.length > EMAIL_LIMITS.contentId || /[\s<>]/u.test(contentId)) return;
     if (!used.has(contentId.toLowerCase())) return;
