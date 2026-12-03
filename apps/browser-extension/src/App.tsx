@@ -444,7 +444,9 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
           ? target
             ? xStatus(target)
             : Promise.resolve(
-                view.status === "failed" ? xServerFailed(null) : { ready: false, reason: "panel-connecting" },
+                view.status === "failed" || view.status === "empty"
+                  ? xServerFailed(null)
+                  : { ready: false, reason: "panel-connecting" },
               )
           : target
             ? xSend(target, request.payload, request.clientMessageId ?? crypto.randomUUID())
