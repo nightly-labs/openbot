@@ -57,7 +57,11 @@ a copy saves no query on this route.
 
 Users, sign-in sessions, licenses, billing, hosted servers, invitations and transfers stay in D1
 only. The host list still reads name, role, `hidden_at` and the hosted server columns from D1 on
-each call, in a light query with no JSON subqueries.
+each call, in a light query with no JSON subqueries. `GET /v2/remote/hosts` reads the caller's
+pending incoming owner transfers in the same statement (a `json_group_array` column on each row), so
+the host list and its transfers cost 1 D1 query, not 2. The transfers have the same staleness as the
+host rows: replica lag at the client bookmark. `GET /v2/remote/owner-transfers` keeps its own query
+for older clients.
 
 ## Fill and invalidation
 

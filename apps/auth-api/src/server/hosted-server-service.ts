@@ -244,6 +244,7 @@ export interface HostedServerServiceOptions {
   developerKey?: string | null;
   schedule?: (work: Effect.Effect<void>) => void;
   sessionTruth?: SessionTruth | null;
+  flushSessionRevocations?: () => Effect.Effect<void>;
 }
 
 export interface CheckoutReturn {
@@ -284,6 +285,7 @@ class HostedServerDependencies extends Context.Service<
     analytics: AccountAnalytics;
     schedule: (work: Effect.Effect<void>) => void;
     sessionTruth: SessionTruth | null;
+    flushSessionRevocations: () => Effect.Effect<void>;
   }
 >()("auth-api/HostedServerService/Dependencies") {}
 
@@ -341,6 +343,7 @@ export class HostedServerService {
       analytics: this.#analytics,
       schedule: options.schedule ?? ((work) => void Effect.runFork(work)),
       sessionTruth: options.sessionTruth ?? null,
+      flushSessionRevocations: options.flushSessionRevocations ?? (() => Effect.void),
     });
   }
 
@@ -1170,6 +1173,7 @@ export class HostedServerService {
       );
       if (redeemed?.meta.changes !== 1) return yield* invalidClaim();
       dependencies.sessionTruth?.changed([row.owner_user_id]);
+      if (row.auth_session_id) yield* dependencies.flushSessionRevocations();
       if (poolStart) yield* this.#recordReady(poolStart, now);
       const user = yield* hostedCall(() =>
         dependencies.database
@@ -3049,6 +3053,7 @@ export class HostedServerService {
       ]),
     );
     dependencies.sessionTruth?.changed([row.owner_user_id]);
+    yield* dependencies.flushSessionRevocations();
   });
 
   readonly #findLostSandbox = Effect.fn("HostedServerService.findLostSandbox")(function* (

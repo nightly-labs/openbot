@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -32,10 +32,24 @@ const BUSY_PEER_PAUSE_MS = 15_000;
 const HUNG_PEER_WAIT_MS = 45_000;
 const SLOW_DRAIN_INGRESS = 60;
 const SLOW_DRAIN_WAIT_MS = 120_000;
-const LARGE_TRUSTED_TOKENS = 100_000;
-const LARGE_REVOKED_SESSIONS = 10_000;
-const LARGE_REVOKED_EPOCHS = 2_000;
-const LARGE_USED_TICKETS = 50_000;
+const LARGE_STATE: StateSize = {
+  trustedTokens: 100_000,
+  revokedSessions: 10_000,
+  revokedEpochs: 2_000,
+  usedTickets: 50_000,
+  endedHosts: 0,
+  endedSessionsPerHost: 0,
+};
+const PRODUCTION_STATE: StateSize = {
+  trustedTokens: 20_000,
+  revokedSessions: 330_000,
+  revokedEpochs: 25_000,
+  usedTickets: 600,
+  endedHosts: 12_000,
+  endedSessionsPerHost: 16,
+};
+const SNAPSHOT_WRITES_MEASURED = 3;
+const SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN = 0.25;
 const LARGE_STATE_HOSTS = 1_000;
 const LARGE_STATE_ADMIT_BATCH = 50;
 const EVENT_LOOP_TURN_CPU_LIMIT_MS = 1_000;
@@ -344,6 +358,15 @@ interface SnapshotPayload {
   signalId: string;
 }
 
+interface StateSize {
+  trustedTokens: number;
+  revokedSessions: number;
+  revokedEpochs: number;
+  usedTickets: number;
+  endedHosts: number;
+  endedSessionsPerHost: number;
+}
+
 interface ReportCounts {
   platform: string;
   reusePortProbes?: { first: number; second: number };
@@ -352,16 +375,17 @@ interface ReportCounts {
   webhooks?: { beforeDrain: number[]; duringDrain: number[][]; afterDrain: number[] };
   discord?: { connections: number; maximumOpen: number };
   hungPeerDrainDiscord?: { maximumOpen: number; openAtEnd: number };
-  largeState?: {
-    trustedTokens: number;
-    revokedSessions: number;
-    revokedEpochs: number;
-    usedTickets: number;
+  largeState?: StateSize & {
     sockets: number;
     longestEventLoopTurn: { old: LongestTurn | null; new: LongestTurn | null };
     drainMilliseconds: number | null;
   };
   hungOldDrainDiscord?: { maximumOpen: number; openAtEnd: number };
+  snapshotWrites?: StateSize & {
+    snapshotBytes: number;
+    writes: number;
+    longestEventLoopTurn: LongestTurn | null;
+  };
   slowJoin?: { answerDelayMilliseconds: number; joinMilliseconds: number };
   olderNewPeer?: { refused: number; answered: number };
   crashRestartResumeChecks?: number;
@@ -589,7 +613,7 @@ const LONGEST_TURN_PROBE = `
 import { existsSync, writeFileSync } from "node:fs";
 const file = process.env.LONGEST_TURN_FILE ?? "";
 const startFile = process.env.LONGEST_TURN_START_FILE ?? "";
-const longest = { cpuMilliseconds: 0, wallMilliseconds: 0 };
+const longest = { cpuMilliseconds: 0, wallMilliseconds: 0, cpuMillisecondsBeforeStart: 0 };
 let counting = false;
 let lastWall = performance.now();
 let lastCpu = process.threadCpuUsage();
@@ -601,6 +625,9 @@ setInterval(() => {
   lastCpu = process.threadCpuUsage();
   if (!counting) {
     counting = existsSync(startFile);
+    if (cpu <= longest.cpuMillisecondsBeforeStart) return;
+    longest.cpuMillisecondsBeforeStart = cpu;
+    writeFileSync(file, JSON.stringify(longest));
     return;
   }
   if (cpu <= longest.cpuMilliseconds && wall <= longest.wallMilliseconds) return;
@@ -613,6 +640,7 @@ setInterval(() => {
 interface LongestTurn {
   cpuMilliseconds: number;
   wallMilliseconds: number;
+  cpuMillisecondsBeforeStart: number;
 }
 
 const LONGEST_TURN_START_FILE = join(STATE_DIR, "longest-turn-start");
@@ -633,7 +661,7 @@ function longestTurnProbe(name: string) {
   };
 }
 
-function writeLargeSnapshot() {
+function writeLargeSnapshot(size: StateSize) {
   const now = Date.now();
   const nowSeconds = Math.floor(now / 1_000);
   const payload = {
@@ -643,7 +671,7 @@ function writeLargeSnapshot() {
     lastAuthEventAt: null,
     ticketCutoff: 0,
     routeCutoff: 0,
-    trusted: Array.from({ length: LARGE_TRUSTED_TOKENS }, (_, index) => [
+    trusted: Array.from({ length: size.trustedTokens }, (_, index) => [
       randomUUID(),
       {
         expiresAt: nowSeconds + 3_600,
@@ -653,13 +681,16 @@ function writeLargeSnapshot() {
       },
     ]),
     refusals: {
-      usedTicketIds: Array.from({ length: LARGE_USED_TICKETS }, () => [randomUUID(), nowSeconds + 300]),
-      revokedEpochs: Array.from({ length: LARGE_REVOKED_EPOCHS }, (_, index) => [`host-large-revoked-${index}`, 2]),
-      revokedSessions: Array.from({ length: LARGE_REVOKED_SESSIONS }, () => [
+      usedTicketIds: Array.from({ length: size.usedTickets }, () => [randomUUID(), nowSeconds + 300]),
+      revokedEpochs: Array.from({ length: size.revokedEpochs }, (_, index) => [`host-large-revoked-${index}`, 2]),
+      revokedSessions: Array.from({ length: size.revokedSessions }, () => [
         `session-${randomUUID()}`,
         nowSeconds + 86_400,
       ]),
-      endedHostSessions: [],
+      endedHostSessions: Array.from({ length: size.endedHosts }, (_, index) => [
+        `host-large-ended-${index}`,
+        Array.from({ length: size.endedSessionsPerHost }, () => [`session-${randomUUID()}`, nowSeconds + 86_400]),
+      ]),
       slackRouteFloors: [],
       telegramRouteFloors: [],
       discordRouteFloors: [],
@@ -1215,7 +1246,7 @@ try {
   await check("A handoff with a large state never blocks a process for 1 s or more", async () => {
     await stopRunningSlots();
     authEventsAvailable = true;
-    writeLargeSnapshot();
+    writeLargeSnapshot(LARGE_STATE);
     const environment = {
       REMOTE_MAX_CONNECTIONS_PER_IP: String(LARGE_STATE_HOSTS * 4),
       REMOTE_MAX_MESSAGES_PER_MINUTE: String(LARGE_STATE_HOSTS * 20),
@@ -1258,10 +1289,7 @@ try {
       oldTurn = oldProbe.read();
       newTurn = nextProbe.read();
       counts.largeState = {
-        trustedTokens: LARGE_TRUSTED_TOKENS,
-        revokedSessions: LARGE_REVOKED_SESSIONS,
-        revokedEpochs: LARGE_REVOKED_EPOCHS,
-        usedTickets: LARGE_USED_TICKETS,
+        ...LARGE_STATE,
         sockets: hosts.length,
         longestEventLoopTurn: { old: oldTurn, new: newTurn },
         drainMilliseconds,
@@ -1275,7 +1303,52 @@ try {
       oldTurn.cpuMilliseconds < EVENT_LOOP_TURN_CPU_LIMIT_MS && newTurn.cpuMilliseconds < EVENT_LOOP_TURN_CPU_LIMIT_MS,
       `An event loop turn used ${EVENT_LOOP_TURN_CPU_LIMIT_MS} ms of main thread CPU or more: ${turns}`,
     );
-    return `${LARGE_TRUSTED_TOKENS} trusted tokens, ${LARGE_REVOKED_SESSIONS} revoked sessions, ${LARGE_STATE_HOSTS} host sockets; longest event loop turn: ${turns}`;
+    return `${LARGE_STATE.trustedTokens} trusted tokens, ${LARGE_STATE.revokedSessions} revoked sessions, ${LARGE_STATE_HOSTS} host sockets; longest event loop turn: ${turns}`;
+  });
+
+  await check("A process with a production-size state writes its snapshot without a long event loop turn", async () => {
+    await stopRunningSlots();
+    writeLargeSnapshot(PRODUCTION_STATE);
+    const probe = longestTurnProbe("O");
+    const running = startSignal("O", healthA, healthB, probe.environment, probe.bunArguments);
+    let longest: LongestTurn | null = null;
+    let writes = 0;
+    try {
+      await waitReady(running);
+      expect(said(running, "restored its state snapshot"), "O did not restore the production-size snapshot.");
+      let written = statSync(SNAPSHOT_FILE).mtimeMs;
+      await waitFor(() => statSync(SNAPSHOT_FILE).mtimeMs !== written, "first snapshot write after the restore");
+      written = statSync(SNAPSHOT_FILE).mtimeMs;
+      writeFileSync(LONGEST_TURN_START_FILE, "");
+      while (writes < SNAPSHOT_WRITES_MEASURED) {
+        await waitFor(() => statSync(SNAPSHOT_FILE).mtimeMs !== written, `snapshot write ${writes + 1}`);
+        written = statSync(SNAPSHOT_FILE).mtimeMs;
+        writes += 1;
+      }
+    } finally {
+      await answeredAfterStall([running]);
+      longest = probe.read();
+    }
+    const sealed = readFileSync(SNAPSHOT_FILE, "utf8");
+    const envelope: { payload: string } = JSON.parse(sealed);
+    const resealed = JSON.stringify({
+      payload: envelope.payload,
+      signature: hmac(SESSION_SECRET, `openbot-signal-state-v1.${envelope.payload}`),
+    });
+    counts.snapshotWrites = {
+      ...PRODUCTION_STATE,
+      snapshotBytes: Buffer.byteLength(sealed),
+      writes,
+      longestEventLoopTurn: longest,
+    };
+    expect(sealed === resealed, "The written snapshot is not the JSON.stringify form with its own signature.");
+    expect(longest !== null, "O did not write its longest event loop turn.");
+    const turn = `${longest.cpuMilliseconds} ms CPU (${longest.wallMilliseconds} ms wall); longest start turn: ${longest.cpuMillisecondsBeforeStart} ms CPU`;
+    expect(
+      longest.cpuMilliseconds < longest.cpuMillisecondsBeforeStart * SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN,
+      `An event loop turn during ${writes} snapshot writes used ${SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN * 100}% of the longest start turn or more: ${turn}`,
+    );
+    return `${Math.round(Buffer.byteLength(sealed) / 1_048_576)} MB snapshot written ${writes} times in the released format; longest event loop turn: ${turn}`;
   });
 
   await check("A new process that gets the state after 8 s joins, and the old process stays linked", async () => {

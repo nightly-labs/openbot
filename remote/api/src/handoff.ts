@@ -29,7 +29,7 @@ import {
 import type { RemoteTicketClaims } from "./protocol";
 import { sameSecret } from "./same-secret";
 import type { SignalService, SignalSibling, SignalSocketCounts, SignalTokens } from "./signal-service";
-import type { TrustedResumeTokenEntry } from "./state-snapshot";
+import { jsonStringStream, type TrustedResumeTokenEntry } from "./state-snapshot";
 import { type RemoteTokenService, RemoteTokenUnavailableError } from "./tokens";
 
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
@@ -77,7 +77,7 @@ export interface HandoffDependencies {
   readonly tokens: RemoteTokenService;
   readonly runtime: ManagedRuntime.ManagedRuntime<SignalTokens, never>;
   readonly discordApi: () => DiscordApi | null;
-  readonly sealedState: () => string;
+  readonly sealedState: () => Promise<readonly string[]>;
   readonly writeSnapshot: () => Promise<void>;
   readonly handle: (request: Request) => Promise<Response>;
   readonly stopListening: () => void;
@@ -502,13 +502,14 @@ export class SignalHandoff {
     };
   }
 
-  #acceptJoin(): Response {
+  async #acceptJoin(): Promise<Response> {
     if (this.#role !== null || this.#state !== "ready") return new Response(null, { status: 409 });
     this.link("new");
-    return Response.json(
-      { snapshot: this.#dependencies.sealedState(), discord: this.#dependencies.discordApi() !== null },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const sealed = await this.#dependencies.sealedState();
+    const discord = this.#dependencies.discordApi() !== null;
+    return new Response(jsonStringStream('{"snapshot":', sealed, `,"discord":${discord}}`), {
+      headers: { "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 
   async #acceptForward(request: Request): Promise<Response> {

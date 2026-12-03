@@ -19,7 +19,7 @@ import {
   openSnapshot,
   readSnapshotFile,
   type SignalStatePayload,
-  sealSnapshot,
+  sealSnapshotInTurns,
   writeSnapshotFile,
 } from "./state-snapshot";
 import { TelegramBotApi } from "./telegram";
@@ -559,13 +559,27 @@ const statePayload = (): SignalStatePayload => {
     refusals: signal.exportRefusals(),
   };
 };
-const writeSnapshot = async () => {
-  if (!stateDirectory) return;
-  await controlPlane.runPromise(
-    writeSnapshotFile(stateDirectory, sealSnapshot(statePayload(), config.sessionSecret)).pipe(
+const writeSnapshotNow = (directory: string) =>
+  controlPlane.runPromise(
+    Effect.tryPromise(() => sealSnapshotInTurns(statePayload(), config.sessionSecret)).pipe(
+      Effect.flatMap((sealed) => writeSnapshotFile(directory, sealed)),
       Effect.catch(() => Effect.sync(() => console.error("OpenBot Signal could not write its state snapshot."))),
     ),
   );
+let pendingSnapshotWrite: Promise<void> | null = null;
+const writeSnapshot = (): Promise<void> => {
+  if (!stateDirectory) return Promise.resolve();
+  const run = () => writeSnapshotNow(stateDirectory);
+  const write = (pendingSnapshotWrite ?? Promise.resolve()).then(run, run);
+  pendingSnapshotWrite = write;
+  const settle = () => {
+    if (pendingSnapshotWrite === write) pendingSnapshotWrite = null;
+  };
+  void write.then(settle, settle);
+  return write;
+};
+const writeSnapshotWhenIdle = () => {
+  if (pendingSnapshotWrite === null) void writeSnapshot();
 };
 const handoff = new SignalHandoff({
   healthPort: config.healthPort,
@@ -578,7 +592,7 @@ const handoff = new SignalHandoff({
   tokens,
   runtime: signalRuntime,
   discordApi: () => discordApi,
-  sealedState: () => sealSnapshot(statePayload(), config.sessionSecret),
+  sealedState: () => sealSnapshotInTurns(statePayload(), config.sessionSecret),
   writeSnapshot,
   handle: (request) => app.handle(request),
   stopListening: () => {
@@ -740,7 +754,7 @@ const listen = () => {
 listen();
 handoff.ready();
 if (entry.isEntry && handoff.role === null) setTelegramWebhooks();
-const snapshotTimer = stateDirectory ? setInterval(() => void writeSnapshot(), config.snapshotSeconds * 1_000) : null;
+const snapshotTimer = stateDirectory ? setInterval(writeSnapshotWhenIdle, config.snapshotSeconds * 1_000) : null;
 if (stateDirectory) void writeSnapshot();
 console.log(`OpenBot Signal health is at http://${config.healthHost}:${healthServer.port} (${startedAt}).`);
 
@@ -853,6 +867,7 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    await pendingSnapshotWrite?.catch(() => undefined);
     await handoff.releaseDiscord();
     handoff.close();
     healthServer.stop(true);

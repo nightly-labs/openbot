@@ -24,6 +24,9 @@ const HOST_TRUTH_RETRY_BATCH = 50;
 const DEFAULT_SAMPLE = 100;
 const DEFAULT_SWEEP = 50;
 const MAX_SWEEP = 200;
+const HOST_TRUTH_SYNC_ROUNDS = 3;
+const HOST_TRUTH_SYNC_ROUND_BUDGET_MS = 10_000;
+const HOST_TRUTH_LANE_STALE_MS = 30_000;
 
 export interface HostTruthBindings {
   readonly DB: D1Database;
@@ -270,6 +273,20 @@ const queueFailed = Effect.fn("HostTruth.queue")(function* (
   if (!queued) console.error("Host truth sync could not be queued.");
 });
 
+const queueDeferred = Effect.fn("HostTruth.queueDeferred")(function* (
+  target: HostTruthTarget,
+  deferred: readonly string[],
+  now: number,
+) {
+  const queued = yield* attempt(() =>
+    target.database.batch([
+      queueStatement(target.database, deferred, now),
+      ...countStatement(target.database, now, { "sync.deferred": deferred.length }),
+    ]),
+  );
+  if (!queued) console.error("Host truth sync could not be queued.");
+});
+
 const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
   target: HostTruthTarget,
   hostIds: readonly string[],
@@ -293,6 +310,57 @@ const syncAndQueue = Effect.fn("HostTruth.sync")(function* (
   const failed = synced.filter((result) => result.applied === null).map((result) => result.hostId);
   if (failed.length > 0) return yield* queueFailed(target, failed, now, counts);
   yield* countKinds(target.database, now, counts);
+});
+
+interface SyncLane {
+  runningSince: number | null;
+  readonly waiting: Set<string>;
+}
+
+const syncLanes = new WeakMap<DurableObjectNamespace<HostState>, SyncLane>();
+
+function syncLane(namespace: DurableObjectNamespace<HostState>): SyncLane {
+  const known = syncLanes.get(namespace);
+  if (known) return known;
+  const lane: SyncLane = { runningSince: null, waiting: new Set() };
+  syncLanes.set(namespace, lane);
+  return lane;
+}
+
+function takeWaiting(lane: SyncLane): string[] {
+  const hostIds = [...lane.waiting];
+  lane.waiting.clear();
+  return hostIds;
+}
+
+const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
+  target: HostTruthTarget,
+  hostIds: readonly string[],
+  now: number,
+) {
+  if (hostIds.length === 0) return;
+  const lane = syncLane(target.namespace);
+  for (const hostId of hostIds) lane.waiting.add(hostId);
+  const started = Date.now();
+  if (lane.runningSince !== null && started - lane.runningSince < HOST_TRUTH_LANE_STALE_MS) return;
+  lane.runningSince = started;
+  yield* Effect.gen(function* () {
+    for (
+      let round = 0;
+      round < HOST_TRUTH_SYNC_ROUNDS && lane.waiting.size > 0 && Date.now() - started < HOST_TRUTH_SYNC_ROUND_BUDGET_MS;
+      round += 1
+    ) {
+      yield* syncAndQueue(target, takeWaiting(lane), round === 0 ? now : Date.now());
+    }
+    const left = takeWaiting(lane);
+    if (left.length > 0) yield* queueDeferred(target, left, Date.now());
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        if (lane.runningSince === started) lane.runningSince = null;
+      }),
+    ),
+  );
 });
 
 const countKinds = Effect.fn("HostTruth.count")(function* (
@@ -366,7 +434,7 @@ export function hostTruthStore(
   const sample = positive(bindings.HOST_TRUTH_SAMPLE, DEFAULT_SAMPLE, Number.MAX_SAFE_INTEGER);
   return {
     mode,
-    sync: (hostIds, now) => syncAndQueue(target, hostIds, now),
+    sync: (hostIds, now) => syncTogether(target, hostIds, now),
     compare: (hostId, place, expected, now) =>
       mode === "compare" && random() * sample < 1 ? compareHost(target, hostId, place, expected, now) : Effect.void,
   };

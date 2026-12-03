@@ -49,6 +49,15 @@ for _ in $(seq 1 30); do
 done
 stage net
 
+JIT_PORT=/dev/virtio-ports/org.openbot.jit
+if [ -e "$JIT_PORT" ]; then
+  exec {port}<>"$JIT_PORT"
+  echo READY >&"$port"
+  stage ready
+  read -r JIT <&"$port"
+  exec {port}>&-
+fi
+
 cd "$RUNNER_DIR"
 stage runner
 runuser -u runner -- ./run.sh --jitconfig "$JIT" > "$RUNNER_OUT" 2>&1
