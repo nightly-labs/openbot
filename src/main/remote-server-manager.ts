@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { open } from "node:fs/promises";
+import { open, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { AccountLivePresence } from "@openbot/contracts/account-live";
 import { isValidAvatarImage } from "@openbot/contracts/avatar-images";
@@ -302,6 +302,7 @@ export const AGENT_IMPORT_UPLOAD_TIMEOUT_MS = TEAM_WEBRTC_REMOTE_REQUEST_TIMEOUT
 const INSTANCE_TRANSFER_PART_TIMEOUT_MS = 3 * 60_000;
 const HOST_RESTART_RETRY_MS = 30 * 60_000;
 const REMOTE_PICTURES_DIRECTORY = "remote-pictures";
+const REMOTE_ATTACHMENT_COPIES_DIRECTORY = "remote-attachment-copies";
 export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #scope = Scope.makeUnsafe();
   readonly #platform: Layer.Layer<RemoteRequest>;
@@ -318,6 +319,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly #attachments = new RemoteAttachmentCache();
   readonly #attachmentPreviews = new RemoteAttachmentCache(Date.now, REMOTE_ATTACHMENT_PREVIEW_LIMITS);
   readonly #pictures: RemotePictureCache;
+  readonly #attachmentCopies: string;
   readonly #attachmentStops = new Map<string, Deferred.Deferred<never, RemoteWorkflowError>>();
   readonly #localLevels: LocalNotificationLevels | null;
   readonly #syncedLevels = new Map<string, AgentNotificationLevelsSnapshot>();
@@ -376,6 +378,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     super();
     this.#store = new RemoteServerStore({ path, cipher });
     this.#pictures = new RemotePictureCache(join(dirname(path), REMOTE_PICTURES_DIRECTORY));
+    this.#attachmentCopies = join(dirname(path), REMOTE_ATTACHMENT_COPIES_DIRECTORY);
     this.#appVersion = options.appVersion ?? null;
     this.#connections = new RemoteServerConnections({
       appVersion: this.#appVersion,
@@ -1339,7 +1342,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       if (!current) return;
       this.#clearServerConnectionState(serverId);
       if (forget) {
-        this.#forgetPictures(serverId);
+        this.#forgetServerFiles(serverId);
         yield* this.#store.remove(serverId);
       } else {
         const encryptedToken = yield* remoteDecode(() => this.#store.sealToken(""));
@@ -1543,7 +1546,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         yield* this.request(serverId, path, decodeVoid, { method: "POST" }).pipe(Effect.catch(() => Effect.void));
       }
       this.#clearServerConnectionState(serverId);
-      this.#forgetPictures(serverId);
+      this.#forgetServerFiles(serverId);
       yield* this.#store.remove(serverId);
       this.#emitChanged();
     },
@@ -1757,8 +1760,17 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#attachmentPreviews.forget(serverId);
   }
 
-  #forgetPictures(serverId: string): void {
+  #forgetServerFiles(serverId: string): void {
     this.#background(this.#owned(this.#pictures.forget(serverId)));
+    this.#background(this.#owned(removeDirectory(this.#serverAttachmentCopies(serverId))));
+  }
+
+  attachmentCopyDirectory(serverId: string, attachmentId: string): string {
+    return join(this.#serverAttachmentCopies(serverId), sha256Hex(attachmentId));
+  }
+
+  #serverAttachmentCopies(serverId: string): string {
+    return join(this.#attachmentCopies, sha256Hex(serverId));
   }
 
   request<T>(
@@ -2809,8 +2821,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return this.#webrtcTransport?.hasActiveTransfers() ?? false;
   }
 
-  forgetSavedPictures(): Effect.Effect<void> {
-    return this.#pictures.clear();
+  forgetSavedServerFiles(): Effect.Effect<void> {
+    return Effect.andThen(this.#pictures.clear(), removeDirectory(this.#attachmentCopies));
   }
 
   readonly disconnectRemoteSessions = Effect.fn("RemoteManager.disconnectRemoteSessions")(
@@ -2823,7 +2835,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       }
       this.#attachments.clear();
       this.#attachmentPreviews.clear();
-      yield* this.#pictures.clear();
+      yield* this.forgetSavedServerFiles();
       if (!transport) return;
       yield* transport.forgetStoredSessions();
       yield* Effect.forEach(
@@ -2888,7 +2900,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     for (const serverId of removedHostIds) {
       yield* transport.disconnect(serverId).pipe(Effect.catch(() => Effect.void));
       this.#clearServerConnectionState(serverId);
-      this.#forgetPictures(serverId);
+      this.#forgetServerFiles(serverId);
     }
     for (const serverId of staleTransportHostIds) this.#clearServerConnectionState(serverId);
     yield* this.#store.replaceServers(servers);
@@ -3035,4 +3047,12 @@ async function fileResponseBytes(response: Response, maxBytes: number | undefine
   if (maxBytes !== undefined && bytes.byteLength > maxBytes)
     throw new Error(sourceText("error.attachment.previewTooLarge"));
   return bytes;
+}
+
+function sha256Hex(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function removeDirectory(path: string): Effect.Effect<void> {
+  return Effect.tryPromise(() => rm(path, { recursive: true, force: true })).pipe(Effect.ignore);
 }

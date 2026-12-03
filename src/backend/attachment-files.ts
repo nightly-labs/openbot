@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import {
   copyFile,
   type FileHandle,
+  link,
   lstat,
   mkdir,
   open,
@@ -27,6 +28,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { isHeldTargetError } from "./atomic-json-file";
 import { type AttachmentOperationError, attachmentCall, attachmentFailure, attachmentSync } from "./attachment-effects";
+import { errorCode } from "./database/database-rows";
 import { sha256File } from "./file-hash";
 import { ImageSizeMemory } from "./image-header-size";
 import { isWithin } from "./workspace-paths";
@@ -95,11 +97,13 @@ export interface AttachmentFilesOptions {
 export class AttachmentFiles {
   readonly #draftsRoot: string;
   readonly #transfersRoot: string;
+  readonly #workingCopiesRoot: string;
   readonly imageSizes = new ImageSizeMemory();
 
   constructor(options: AttachmentFilesOptions) {
     this.#draftsRoot = join(options.userDataPath, "attachment-drafts");
     this.#transfersRoot = join(options.sharedRoot, "Transfers");
+    this.#workingCopiesRoot = join(options.userDataPath, "attachment-working-copies");
   }
 
   readonly initialize = Effect.fn("AttachmentFiles.initialize")(function* (
@@ -183,6 +187,25 @@ export class AttachmentFiles {
   }
   resolveTransfer(attachment: StoredAttachment) {
     return resolveManagedAttachmentEffect(this.#transfersRoot, attachment);
+  }
+
+  readonly workingCopy = Effect.fn("AttachmentFiles.workingCopy")(function* (
+    this: AttachmentFiles,
+    verifiedPath: string,
+  ): Effect.fn.Return<string, AttachmentOperationError> {
+    const root = yield* attachmentCall(() => realpath(this.#transfersRoot));
+    if (!isWithin(root, verifiedPath)) return verifiedPath;
+    return yield* publishWorkingCopy(this.#workingCopyDirectory(verifiedPath), basename(verifiedPath), (target) =>
+      copyFile(verifiedPath, target),
+    );
+  }).bind(this);
+
+  removeWorkingCopy(managedPath: string): Effect.Effect<void, AttachmentOperationError> {
+    return this.remove(this.#workingCopyDirectory(managedPath));
+  }
+
+  #workingCopyDirectory(managedPath: string): string {
+    return join(this.#workingCopiesRoot, createHash("sha256").update(managedPath).digest("hex"));
   }
 
   readonly prepareDrafts = Effect.fn("AttachmentFiles.prepareDrafts")(function* (
@@ -561,6 +584,44 @@ export class AttachmentFiles {
       ),
     };
   }).bind(this);
+}
+
+export const publishWorkingCopy = Effect.fn("Attachments.publishWorkingCopy")(function* (
+  directory: string,
+  name: string,
+  write: (path: string) => Promise<void>,
+): Effect.fn.Return<string, AttachmentOperationError> {
+  const target = join(directory, name);
+  yield* attachmentCall(async () => {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    if (await isExistingFile(target)) return;
+    const temporary = join(directory, `.${randomUUID()}.tmp`);
+    try {
+      await write(temporary);
+      await publishWithoutReplace(temporary, target);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  }).pipe(Effect.uninterruptible);
+  return target;
+});
+
+async function isExistingFile(path: string): Promise<boolean> {
+  return stat(path).then(
+    (metadata) => metadata.isFile(),
+    () => false,
+  );
+}
+
+async function publishWithoutReplace(source: string, target: string): Promise<void> {
+  try {
+    await link(source, target);
+  } catch (error) {
+    if (errorCode(error) === "EEXIST") return;
+    await copyFile(source, target, constants.COPYFILE_EXCL).catch((copyError: unknown) => {
+      if (errorCode(copyError) !== "EEXIST") throw copyError;
+    });
+  }
 }
 
 const resolveManagedAttachmentEffect = Effect.fn("Attachments.resolveManagedAttachment")(
