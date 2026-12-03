@@ -79,6 +79,7 @@ export interface OpenBotDynamicIslandProps {
   presentation: DynamicIslandPresentation;
   state: DynamicIslandViewState;
   displayMode?: "notch" | "island";
+  builtInDisplay?: boolean;
   notchSize?: DynamicIslandNotchSize | undefined;
   variant?: AppVariant;
   widthPercent?: number;
@@ -131,6 +132,8 @@ const STATUS_COMPACT_AVATAR_OVERLAP = 6;
 const STATUS_COMPACT_NOTCH_EDGE_PADDING = 12;
 const STATUS_COMPACT_ISLAND_INLINE_PADDING = 8;
 const STATUS_COMPACT_BADGE_CHROME_WIDTH = 32;
+const STATUS_COMPACT_BADGE_FONT_SIZE = 13;
+const STATUS_COMPACT_NAME_FONT_SIZE = 11;
 const STATUS_COMPACT_NOTCH_MIN_WIDTH = 360;
 const STATUS_COMPACT_ISLAND_MIN_WIDTH = 212;
 const STATUS_COMPACT_NAME_MAX_WIDTH = { notch: 72, island: 96 } as const;
@@ -288,8 +291,10 @@ function compactStatusGeometry(
 
   const badge = OPENBOT_ISLAND_MODE_CONFIG[mode].badge;
   if (!badge) return undefined;
-  const badgeWidth = Math.ceil(measureCompactText(t(badge.label), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH);
-  const measuredNameWidth = agent ? measureCompactText(agent.name, 600) : 0;
+  const badgeWidth = Math.ceil(
+    measureCompactText(t(badge.label), 600, STATUS_COMPACT_BADGE_FONT_SIZE) + STATUS_COMPACT_BADGE_CHROME_WIDTH,
+  );
+  const measuredNameWidth = agent ? measureCompactText(agent.name, 600, STATUS_COMPACT_NAME_FONT_SIZE) : 0;
   const notchNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.notch, Math.ceil(measuredNameWidth));
   const islandNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.island, Math.ceil(measuredNameWidth));
   const workingAvatarStackWidth =
@@ -305,18 +310,10 @@ function compactStatusGeometry(
   const notchTrailingWidth = STATUS_COMPACT_NOTCH_EDGE_PADDING + badgeWidth;
   const notchWidthDelta = physicalNotchWidth - STATUS_COMPACT_NOTCH_WIDTH;
   const notchContentWidth = physicalNotchWidth + 2 * Math.max(notchLeadingWidth, notchTrailingWidth);
-  const notchWidth = clampCompactWidth(
-    notchContentWidth,
-    STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta,
-    STATUS_COMPACT_BASE_WIDTH.notch + notchWidthDelta,
-  );
+  const notchWidth = compactWidthAtLeast(notchContentWidth, STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta);
   const islandSideWidth = Math.max(islandLeadingContentWidth, badgeWidth);
   const islandContentWidth = STATUS_COMPACT_ISLAND_INLINE_PADDING * 2 + islandSideWidth * 2;
-  const islandWidth = clampCompactWidth(
-    islandContentWidth,
-    STATUS_COMPACT_ISLAND_MIN_WIDTH,
-    STATUS_COMPACT_BASE_WIDTH.island,
-  );
+  const islandWidth = compactWidthAtLeast(islandContentWidth, STATUS_COMPACT_ISLAND_MIN_WIDTH);
 
   return {
     notch: { width: notchWidth, minimum: Math.min(notchWidth, Math.ceil(notchContentWidth / 2) * 2) },
@@ -380,29 +377,29 @@ function interpolateIdleWidth(defaultWidth: number, minimum: number, percent: nu
   return Math.ceil((minimum + (defaultWidth - minimum) * progress) / 2) * 2;
 }
 
-function clampCompactWidth(width: number, minimum: number, maximum: number): number {
-  const evenWidth = Math.ceil(width / 2) * 2;
-  return Math.min(maximum, Math.max(minimum, evenWidth));
+function compactWidthAtLeast(width: number, minimum: number): number {
+  return Math.max(minimum, Math.ceil(width / 2) * 2);
 }
 
-function measureCompactText(text: string, weight: number): number {
+function measureCompactText(text: string, weight: number, fontSize: number): number {
   const hasCanvas = !navigator.userAgent.includes("jsdom");
   if (hasCanvas) {
     try {
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       if (context) {
-        context.font = `${weight} 11px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+        context.font = `${weight} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
         return context.measureText(text).width;
       }
     } catch {}
   }
-  return Array.from(text).reduce((width, character) => {
+  const estimatedWidth = Array.from(text).reduce((width, character) => {
     if (character === " ") return width + 3;
     if (/[ilI1.,'`]/.test(character)) return width + 3.5;
     if (/[mwMW@%]/.test(character)) return width + 8.5;
     return width + 6;
   }, 0);
+  return (estimatedWidth * fontSize) / STATUS_COMPACT_NAME_FONT_SIZE;
 }
 
 export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Element {
@@ -598,7 +595,7 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
       <AmbientMotion when={ambientMotion()}>
         <DynamicIsland
           label={
-            props.displayMode === "island"
+            props.displayMode === "island" && props.builtInDisplay !== true
               ? t("island.label.externalDisplay", { label: t(config().label) })
               : t(config().label)
           }

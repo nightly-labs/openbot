@@ -34,6 +34,7 @@
 @import "@openbot/ui/features/agent-dock/agent-dock.css";
 @import "./features/agent-dock/agent-dock.css";
 @import "./features/account/account-update-island.css";
+@import "./features/account/extension-sign-in.css";
 @import "@openbot/ui/features/servers/join-server-dialog.css";
 @import "@openbot/ui/features/servers/add-server-dialog.css";
 @import "@openbot/ui/features/servers/hosted-pricing-page.css";

@@ -763,4 +763,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "“เฉพาะเสียงของฉัน” จะปิดจนกว่าคุณจะบันทึกเสียงอีกครั้ง",
   "mobile.settings.voice.profile.tooShort": "การบันทึกสั้นเกินไป อ่านข้อความทั้งหมดออกเสียง",
   "mobile.settings.voice.profile.failed": "OpenBot บันทึกเสียงของคุณไม่สำเร็จ ลองอีกครั้ง",
+  "mobile.settings.profile.extensionSignIn.title": "คำขอลงชื่อเข้าใช้จากส่วนขยาย",
+  "mobile.settings.profile.extensionSignIn.snoozed": "ซ่อนจนถึง {time}",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "ซ่อนจนกว่าคุณจะเปิดอีกครั้ง",
+  "mobile.settings.profile.extensionSignIn.turnOn": "เปิดอีกครั้ง",
+  "mobile.settings.profile.extensionSignIn.failed": "ไม่สามารถเปิดคำขอลงชื่อเข้าใช้อีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;
