@@ -5,6 +5,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { bundledLibraryLicense, isPortableLoadPath, readMachOLoadPaths } from "./mac-runtime-dylibs";
 import { createRemoteDesktopInputDigest, loadNativeRuntimeLock } from "./native-runtime-lock";
 import { runtimeTarget } from "./remote-desktop-runtime-release";
+import { isRedistributableDll, readWindowsImportedDlls } from "./windows-pe-imports";
 
 const logger = createOpenBotLogger("verify-remote-desktop-runtime");
 
@@ -87,6 +88,7 @@ if (platform === "linux") {
     distributionChecksumEntries,
   );
 }
+if (platform === "win32") verifyWindowsSystemImports(names);
 
 logger.info(`Verified the Sunshine and Moonlight Web runtime in ${root}`);
 
@@ -100,6 +102,19 @@ async function verifyMachOLoadPaths(libraries: string[]) {
   if (unportable.length > 0) {
     throw new Error(
       `The runtime loads libraries that exist only on the machine that built it:\n${unportable.join("\n")}`,
+    );
+  }
+}
+
+function verifyWindowsSystemImports(binaries: string[]): void {
+  const redistributable = binaries.flatMap((name) =>
+    readWindowsImportedDlls(join(root, name))
+      .filter(isRedistributableDll)
+      .map((dll) => `  ${name} loads ${dll}`),
+  );
+  if (redistributable.length > 0) {
+    throw new Error(
+      `The runtime loads libraries that a clean Windows installation does not have:\n${redistributable.join("\n")}`,
     );
   }
 }
