@@ -62,7 +62,7 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
       .setPriority(NotificationPriority.HIGH)
       .setAutoDismiss(true)
     // `expo-notifications` gives the app this object as the notification data.
-    if (opened != null) builder.setBody(opened.data())
+    if (opened != null) builder.setBody(opened.data()).setGroup("${opened.serverId}/${opened.agentId}")
     // Android 8 and later play the sound of the channel. Earlier versions play the sound of the content.
     when {
       sound == null -> builder.setSound(null).setVibrationPattern(null)

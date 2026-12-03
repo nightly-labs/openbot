@@ -94,6 +94,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.credits.activity.bought": "Bought credits",
   "mobile.settings.credits.activity.free": "Free credits",
   "mobile.settings.credits.activity.expired": "Free credits ended",
+  "mobile.settings.credits.activity.license": "License credits",
+  "mobile.settings.credits.activity.licenseExpired": "License credits ended",
   "mobile.settings.credits.activity.refund": "Purchase refunded",
   "mobile.settings.credits.activity.movedTo": "Moved to {name}",
   "mobile.settings.credits.activity.movedFrom": "Moved from {name}",

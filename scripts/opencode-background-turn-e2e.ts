@@ -239,6 +239,11 @@ try {
   assert.equal((await runTurn(client, fourth, { text: "child" })).status, "completed");
   await four.until("the running background subagent", (event) => event.subagents?.[0] === "running");
   await four.until("the background subagent's end", (event) => event.subagents?.[0] === "completed");
+  assert.equal(
+    client.canReleaseProcess?.(),
+    false,
+    "The idle release keeps the process while the background watch runs, also after the subagent record ends.",
+  );
   const answer = await four.until(
     "the turn after the background subagent",
     (event) => event.method === "turn/started" && event.unprompted,

@@ -333,9 +333,9 @@ function userFramedTeammateText(
     ].join("\n");
   if (delivery.expectsReply === false)
     return [
-      `${teammate} sent you this message through OpenBot. It needs no answer: send no reply or acknowledgement.`,
+      `${teammate} sent you this message through OpenBot. It needs no answer: send the teammate no reply or acknowledgement, but tell the user each new result or finding for their work.`,
       steersQuietTurn
-        ? `When nothing in it is for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`
+        ? `When nothing in it is new for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`
         : null,
       USER_LANGUAGE_LINE,
       displayText,
@@ -502,10 +502,10 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       : delivery.expectsReply === false
         ? [
             NO_ANSWER_LINE,
-            "Use it if it changes your work, and continue. Send no reply, acknowledgement or result: OpenBot sends the sender nothing back.",
+            "Use it if it changes your work, and continue. Send the sender no reply, acknowledgement or result: OpenBot sends it nothing back. Tell the user each new result or finding for their work.",
             sources.externalChat
-              ? `OpenBot posts your written answer in the external chat of this turn. When nothing in it is for the people in that chat, answer only ${QUIET_ANSWER}: nothing is posted.`
-              : `When nothing in it is for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
+              ? `OpenBot posts your written answer in the external chat of this turn. When nothing in it is new for the people in that chat, answer only ${QUIET_ANSWER}: nothing is posted.`
+              : `When nothing in it is new for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
             USER_LANGUAGE_LINE,
           ]
         : [
@@ -767,7 +767,7 @@ export function compactionContinuationPrompt(): string {
 
 export function providerExitContinuationPrompt(): string {
   return [
-    "OpenBot note, not a message from the user. Your last turn stopped because your provider process exited while you wrote your answer, so the user got only its first part.",
+    "OpenBot note, not a message from the user. Your last turn stopped before you finished your answer, so the user got only its first part.",
     "Continue now: give the complete answer to the user's last message. Do not repeat finished work. An action that you started before the stop possibly finished or possibly still runs: check its result before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action. If you must wait, need the user's input or approval, or are blocked, say so in one short line and end your turn.",
     USER_LANGUAGE_LINE,
   ].join("\n");

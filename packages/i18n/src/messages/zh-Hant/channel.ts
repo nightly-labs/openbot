@@ -14,6 +14,8 @@ export const messages = {
   "channel.stoppedTask.assignmentLoopMembers": "成員互相傳遞這個任務的次數過多。為防止迴圈，任務已停止。",
   "channel.conversation.noMembers": "請在頻道設定中新增助手以開始工作。",
   "channel.conversation.waitFull": "等待中 - 正在執行的任務結束後 {name} 將開始",
+  "channel.conversation.waitHere": "等待中 - {name} 先完成另一項任務",
+  "channel.conversation.askSomeoneElse": "改問其他成員",
   "channel.conversation.archivedNotice": "已刪除的頻道，僅供預覽。",
   "channel.composer.label": "發訊息到頻道",
   "channel.composer.placeholder": "發訊息給 {name}",

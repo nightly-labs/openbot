@@ -13,6 +13,8 @@ export const messages = {
   "channel.stoppedTask.assignmentLoopMembers": "สมาชิกส่งงานนี้ต่อกันไปมาหลายครั้งเกินไป งานจึงหยุดเพื่อป้องกันการวนซ้ำ",
   "channel.conversation.noMembers": "เพิ่มเอเจนต์ในการตั้งค่าช่องเพื่อเริ่มงาน",
   "channel.conversation.waitFull": "กำลังรอ - {name} จะเริ่มเมื่องานที่กำลังทำเสร็จสิ้น",
+  "channel.conversation.waitHere": "กำลังรอ - {name} ทำงานอื่นให้เสร็จก่อน",
+  "channel.conversation.askSomeoneElse": "ถามคนอื่น",
   "channel.conversation.archivedNotice": "ช่องที่ลบแล้ว ดูได้อย่างเดียว",
   "channel.composer.label": "ข้อความถึงช่อง",
   "channel.composer.placeholder": "ส่งข้อความถึง {name}",

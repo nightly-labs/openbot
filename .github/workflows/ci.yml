@@ -697,6 +697,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:push-notification-away
 
+      - name: Run the teammate answer notification E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:user-answer-turn
+
       - name: Run the computer activity phone notification E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:computer-activity
@@ -1232,6 +1236,7 @@ jobs:
             .openbot-build/server-mute-e2e/
             .openbot-build/desktop-notifications-e2e/
             .openbot-build/push-notification-away-e2e/
+            .openbot-build/user-answer-turn-e2e/
             .openbot-build/computer-activity-e2e/
             .openbot-build/live-update-android-e2e/
             .openbot-build/notification-summary-e2e/
