@@ -62,7 +62,9 @@ main chat, or the side or messaging thread where the turn runs. A turn gets one 
 the daemon dies again during it. The
 notice is a `no-answer-notice` system message, which every released desktop, web and mobile client
 shows as a chat line, so a joined server needs no new capability. A turn that did not use Computer
-Use, an idle agent, and a restart that does not come back get no notice. `bun run
+Use, an idle agent, a turn that ended before the daemon was ready again, and a restart that does not
+come back get no notice. An error state while the daemon still runs, such as a failed permission
+read, keeps the proxies open, so it gives no notice either. `bun run
 test:computer-use-restart-notice` checks these cases with a fake Codex and a fake driver.
 
 `capabilities.computerUse` is pushed by main from the daemon's own permission answer. It is no
