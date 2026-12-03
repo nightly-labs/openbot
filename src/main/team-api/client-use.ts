@@ -51,6 +51,7 @@ import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/cu
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
+import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
@@ -282,6 +283,9 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   CRM_ROUTES.customers,
   CRM_ROUTES.payments,
   CRM_ROUTES.activity,
+  EMAIL_ROUTES.overview,
+  EMAIL_ROUTES.list,
+  EMAIL_ROUTES.thread,
   PROVIDER_ACCOUNTS_ROUTES.list,
   PROVIDER_ACCOUNTS_ROUTES.usage,
   PROVIDER_ACCOUNTS_ROUTES.signInStatus,

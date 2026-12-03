@@ -78,9 +78,18 @@
     "APNS_TEAM_ID": "8A47NKRZSJ",
     "APNS_TOPIC": "run.openbot.mobile",
     "HOST_STATE_MODE": "read",
+    "HOST_TRUTH_MODE": "compare",
+    "HOST_TRUTH_SAMPLE": "1",
+    "HOST_TRUTH_SWEEP": "200",
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
-    "HOST_LIVE_MODE": "on"
+    "HOST_LIVE_MODE": "on",
+    "BILLING_D1_MODE": "compare",
+    "BILLING_D1_COMPARE_SAMPLE": "1",
+    "BILLING_D1_BACKFILL_ROWS": "2000",
+    "SESSION_TRUTH_MODE": "compare",
+    "SESSION_TRUTH_COMPARE_SAMPLE": "10",
+    "SESSION_TRUTH_SWEEP_USERS": "300"
   },
   "durable_objects": {
     "bindings": [
@@ -117,6 +126,12 @@
       "database_name": "openbot-auth",
       "database_id": "0cf7e5c1-63ad-4089-810a-e9eb67dd863d",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "BILLING_DB",
+      "database_name": "openbot-billing",
+      "database_id": "8c184820-1d86-43e4-9a6d-72b416465d85",
+      "migrations_dir": "migrations-billing"
     }
   ],
   "r2_buckets": [
@@ -237,7 +252,10 @@
         "SIGNAL_ENTRY_ZONE_ID": "",
         "CF_ACCESS_TEAM_DOMAIN": "",
         "CF_ACCESS_ADMIN_AUD": "",
-        "HOST_STATE_MODE": "off"
+        "HOST_STATE_MODE": "off",
+        "HOST_TRUTH_MODE": "off",
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -248,6 +266,12 @@
           "database_name": "openbot-auth-test",
           "database_id": "38f1a836-6c70-44bb-bbf3-f0bbc5b766b3",
           "migrations_dir": "migrations"
+        },
+        {
+          "binding": "BILLING_DB",
+          "database_name": "openbot-billing-test",
+          "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
+          "migrations_dir": "migrations-billing"
         }
       ],
       "r2_buckets": [
@@ -377,8 +401,11 @@
         "APNS_TEAM_ID": "8A47NKRZSJ",
         "APNS_TOPIC": "run.openbot.mobile",
         "HOST_STATE_MODE": "off",
+        "HOST_TRUTH_MODE": "off",
         "ACCOUNT_LIVE_MODE": "on",
-        "ACCOUNT_LIVE_TICKETS": "on"
+        "ACCOUNT_LIVE_TICKETS": "on",
+        "BILLING_D1_MODE": "off",
+        "SESSION_TRUTH_MODE": "off"
       },
       "durable_objects": {
         "bindings": [
@@ -399,6 +426,12 @@
           "database_name": "openbot-auth-test",
           "database_id": "38f1a836-6c70-44bb-bbf3-f0bbc5b766b3",
           "migrations_dir": "migrations"
+        },
+        {
+          "binding": "BILLING_DB",
+          "database_name": "openbot-billing-test",
+          "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
+          "migrations_dir": "migrations-billing"
         }
       ],
       "r2_buckets": [

@@ -144,6 +144,7 @@ export interface AcpFlavor {
   interruptToolsOnStop?: true;
   streamAnswerBeforePromptReturns?: true;
   thoughtsInsideAnswer?: true;
+  leadingTaggedThoughts?: true;
   resumesAnswerAfterThought?: { report: RegExp };
   promptOpenForBackgroundTasks?: true;
   silentTurnLimitMs?: number;
@@ -162,6 +163,7 @@ export interface AcpFlavor {
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
   attemptRetry?: (update: SessionUpdate) => boolean;
+  finishedCompaction?: (update: SessionUpdate) => string | null;
   turnStallMs?: number;
   openToolStallMs?: number;
   subagentTools?: readonly string[];
@@ -182,6 +184,7 @@ export interface AcpFlavor {
   contextCompaction?: "handoff";
   compactsItself?: true;
   reopenKeepsPrompts?: true;
+  keepsFailedPrompts?: true;
   noiseChunk?: RegExp;
   signInLostChunk?: RegExp;
   signInUnusable?(error: RequestError): string | null;
@@ -197,6 +200,7 @@ export interface AcpFlavor {
   promptRun?(response: PromptResponse): string | undefined;
   userQuestions?: AcpUserRequest;
   planApproval?: AcpUserRequest;
+  mcpElicitationMethod?: string;
 }
 
 interface AcpUserRequest {
@@ -297,6 +301,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
         : { outcome: "cancelled" };
     },
   },
+  mcpElicitationMethod: "x.ai/mcp/elicit",
   planApproval: {
     method: "x.ai/exit_plan_mode",
     questions: (params) => [planApprovalQuestion(params.planContent)],

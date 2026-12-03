@@ -62,7 +62,7 @@ import { getDomain } from "tldts";
 import type { AgentApiKeys, SavedApiKey } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import { type BrowserOperationError, browserFailure, secureInputFailure } from "../browser-effects";
-import type { PreparedBrowserSecret } from "../browser-host";
+import type { AgentScriptTab, PreparedBrowserSecret } from "../browser-host";
 import type { BrowserCardVault } from "../browser-tool-actions";
 import { repairBrowserToolInput } from "../browser-tool-input";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
@@ -278,6 +278,46 @@ interface MediaApprovalAnswer {
   readonly decision: ToolApprovalDecision;
   readonly choice?: MediaApprovalChoice;
   readonly via: CreditAnswerVia;
+}
+
+const RELOAD_AND_RETRY =
+  "with navigate direction=reload, not with evaluate or by opening its address again, and call submit_secret again.";
+
+function agentScriptTabOwner(
+  tab: AgentScriptTab,
+  agentId: string,
+  agentName: (agentId: string) => string | undefined,
+): string {
+  if (tab.ownerAgentId === null) return "a tab that the user opened";
+  if (tab.ownerAgentId === agentId) return "a tab of another chat of this agent";
+  const name = agentName(tab.ownerAgentId);
+  return name ? `a tab of the agent ${JSON.stringify(name)}` : "a tab of another agent";
+}
+
+function agentScriptNote(
+  tabs: readonly AgentScriptTab[],
+  agentId: string,
+  agentName: (agentId: string) => string | undefined,
+): string {
+  if (tabs.length === 0)
+    return `a script that ran with evaluate can still run in this page or in data that this site keeps in the browser. Reload this page ${RELOAD_AND_RETRY}`;
+  const usable = tabs.flatMap((tab) => (tab.tabId === null ? [] : [tab.tabId]));
+  const hidden = [
+    ...new Set(tabs.filter((tab) => tab.tabId === null).map((tab) => agentScriptTabOwner(tab, agentId, agentName))),
+  ];
+  const steps = [
+    ...(usable.length === 0
+      ? []
+      : [
+          `Close ${usable.length === 1 ? "tab" : "tabs"} ${usable.join(", ")} with close_tab, or navigate ${usable.length === 1 ? "it" : "them"} to another site.`,
+        ]),
+    ...(hidden.length === 0
+      ? []
+      : [
+          `Ask the user to close ${hidden.join(", ")} on this site in the Browser panel. list_tabs does not show tabs of other agents or of the user.`,
+        ]),
+  ];
+  return `a script that ran with evaluate can still run in another open tab of this site. ${steps.join(" ")} Then reload this page ${RELOAD_AND_RETRY}`;
 }
 
 const TOOL_APPROVAL_METHOD = "openbot/tool-approval";
@@ -555,6 +595,12 @@ export interface AttentionRegistryOptions {
   approvalAutomation?: ApprovalAutomationPolicy | undefined;
   workspaceSandboxed?(agentId: string): boolean;
   confinedWritesAllowed?(agentId: string, paths: readonly string[]): boolean;
+  beforeFileChangeAccepted?(
+    client: AgentClient,
+    threadId: string | null,
+    agentId: string,
+    paths: readonly string[],
+  ): Effect.Effect<void>;
   messagingThread?(threadId: string): boolean;
   messagingRequestTurn?(agentId: string, turnId: string): boolean;
   approvalChatThread?(agentId: string, threadId: string): string;
@@ -603,6 +649,7 @@ export class AttentionRegistry {
   readonly #approvalAutomation: ApprovalAutomationPolicy;
   readonly #workspaceSandboxed: (agentId: string) => boolean;
   readonly #confinedWritesAllowed: (agentId: string, paths: readonly string[]) => boolean;
+  readonly #beforeFileChangeAccepted: NonNullable<AttentionRegistryOptions["beforeFileChangeAccepted"]>;
   readonly #messagingThread: (threadId: string) => boolean;
   readonly #messagingRequestTurn: (agentId: string, turnId: string) => boolean;
   readonly #approvalChatThread: (agentId: string, threadId: string) => string;
@@ -634,6 +681,7 @@ export class AttentionRegistry {
     this.#approvalAutomation = options.approvalAutomation ?? NO_APPROVAL_AUTOMATION;
     this.#workspaceSandboxed = options.workspaceSandboxed ?? (() => false);
     this.#confinedWritesAllowed = options.confinedWritesAllowed ?? (() => false);
+    this.#beforeFileChangeAccepted = options.beforeFileChangeAccepted ?? (() => Effect.void);
     this.#messagingThread = options.messagingThread ?? (() => false);
     this.#messagingRequestTurn = options.messagingRequestTurn ?? (() => false);
     this.#approvalChatThread = options.approvalChatThread ?? ((_agentId, threadId) => threadId);
@@ -1157,6 +1205,10 @@ export class AttentionRegistry {
         )
         .pipe(toAttentionOperationFailed);
     } else {
+      if (input.decision === "accept") {
+        this.#approvals.delete(input.requestId);
+        yield* this.#beforeAccept(pending.client, pending.approval, pending.params);
+      }
       pending.client.respond(
         pending.id,
         approvalReply(pending.method, pending.params, input.decision, "The user declined this action."),
@@ -1280,8 +1332,25 @@ export class AttentionRegistry {
 
   #answerWithoutAsking(client: AgentClient, request: AppServerRequest, approval: AgentApproval): boolean {
     if (!this.#answersForAgent(approval.agentId) && !this.#confinedWrite(request, approval)) return false;
-    client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
+    const answer = () => client.respond(request.id, approvalReply(request.method, request.params, "accept", ""));
+    if (approval.kind !== "file-change") answer();
+    else
+      Effect.runFork(this.#beforeAccept(client, approval, request.params).pipe(Effect.ensuring(Effect.sync(answer))));
     return true;
+  }
+
+  #beforeAccept(client: AgentClient, approval: AgentApproval, params: unknown): Effect.Effect<void> {
+    if (approval.kind !== "file-change") return Effect.void;
+    const paths = [
+      getString(params, "grantRoot"),
+      ...getArray(params, "confinedWritePaths"),
+      ...getArray(params, "filePaths"),
+    ].filter(isString);
+    if (paths.length === 0) return Effect.void;
+    const threadId = getString(params, "threadId") ?? getString(params, "conversationId");
+    return this.#beforeFileChangeAccepted(client, threadId, approval.agentId, paths).pipe(
+      Effect.catchCause(() => Effect.void),
+    );
   }
 
   #confinedWrite(request: AppServerRequest, approval: AgentApproval): boolean {
@@ -2774,7 +2843,7 @@ export class AttentionRegistry {
       const savedLoginSkipped = this.#scriptSkippedLogins.get(tabId) === request.origin;
       return skip(
         "agent-scripted-origin",
-        "a script that you ran with evaluate can still run in this page or in another open page of this site. First close or navigate each other tab of this site, also a popup or opener tab where you did not run evaluate. A tab of another agent or a channel can also block the fill, and list_tabs does not show it: when no other tab of this site is in list_tabs, ask the user to close the other tabs of this site. Then reload this page with navigate direction=reload, not with evaluate or by opening its address again, and call submit_secret again.",
+        agentScriptNote(pending.secret?.agentScriptTabs ?? [], agentId, this.#agentName),
         savedLoginSkipped ? { ...(loginId ? { loginId } : {}), card: "agent-script" } : {},
       );
     }

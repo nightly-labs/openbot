@@ -486,7 +486,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Plaats een samenvatting van deze pull request in ons teamkanaal.",
   "marketplace.plugin.composio.prompt.apps": "Welke apps en acties kun je via Composio gebruiken?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Je vindt deze in je Composio-account, onder Settings > Sessions & API Key.",
+    "Gebruik de Composio Connect-sleutel die met ck_ begint. Je vindt deze in je Composio-account, onder Settings > Sessions & API Key. Een projectsleutel die met ak_ begint, werkt hier niet, omdat die een eigen sessieadres nodig heeft.",
   "marketplace.plugin.neon.tagline": "Postgres-projecten, branches en migraties",
   "marketplace.plugin.neon.description":
     "Met Neon kunnen agents projecten en branches tonen, SQL uitvoeren, tabelschema’s lezen, schemawijzigingen testen op een tijdelijke branch, trage query’s vinden en de Neon-documentatie doorzoeken. Elke gebruiker logt via de browser in met een eigen Neon-account en kan bij het autoriseren alleen-lezentoegang kiezen. Met volledige toegang kunnen agents SQL uitvoeren die data wijzigt of verwijdert, en branches, databases en projecten maken, resetten of verwijderen. Neon raadt de MCP-server aan voor ontwikkeling en testen, niet voor productiedatabases.",

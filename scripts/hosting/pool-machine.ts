@@ -23,9 +23,9 @@ OPENBOT_HOSTING
 `;
 }
 
-export function prepareScript(machineId: string, release: PoolRelease, authApi: string, keys: string) {
+export function prepareScript(hostname: string, release: PoolRelease, authApi: string, keys: string) {
   return `${hostingCopy()}
-bash ${MACHINE_HOSTING}/move-from-boat.sh prepare lsw-${machineId} 1000 1000 '${release.url}' ${release.sha256} '${authApi}'
+bash ${MACHINE_HOSTING}/move-from-boat.sh prepare ${hostname} 1000 1000 '${release.url}' ${release.sha256} '${authApi}'
 bash ${MACHINE_HOSTING}/leaseweb-bootstrap.sh '${keys}'
 `;
 }

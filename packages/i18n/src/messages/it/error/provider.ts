@@ -497,6 +497,8 @@ export const messages = {
     "Claude Code non ha trovato la sessione salvata di questa chat. OpenBot ha avviato una nuova sessione di Claude Code con la cronologia della chat. Riprova.",
   "error.provider.opencodeSessionMissing":
     "OpenCode non ha trovato la sessione salvata di questa chat. OpenBot ha avviato una nuova sessione di OpenCode con la cronologia della chat. Riprova.",
+  "error.provider.sessionTurnLimit":
+    "Il servizio del modello consente solo un numero fisso di turni per sessione, e questa chat lo ha raggiunto. OpenBot ha avviato una nuova sessione di {provider} con la cronologia della chat. Riprova.",
   "error.provider.grokSignIn": "Esegui `grok login` o imposta XAI_API_KEY per usare Grok.",
   "error.provider.acpSignInNoStart":
     "Il provider non si è avviato, quindi l’accesso non è potuto iniziare. Riprova o riavvia OpenBot.",
@@ -577,6 +579,8 @@ export const messages = {
     "Le impostazioni salvate dei provider non sono leggibili. Aggiorna OpenBot prima di modificarle.",
   "error.provider.useChangeFailed": "OpenBot non è riuscito a modificare l'impostazione del provider.",
   "error.provider.accountsUnsupported": "{provider} può avere un solo account.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} non può distribuire gli agenti tra più account. Scegli l’account di ogni agente.",
   "error.provider.accountNeedsConnection": "Connetti {provider} prima di aggiungere un altro account.",
   "error.provider.usageResetUnsupported": "{provider} non può azzerare i limiti di utilizzo.",
   "error.provider.signOutUnsupported": "OpenBot non può disconnettere l'accesso a {provider}.",
@@ -622,6 +626,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} non offre {model} al momento. Scegli un altro modello per questo agente, poi riprova.",
   "error.provider.piStopped": "Pi non è in esecuzione. Connetti Pi e riprova.",
+  "error.provider.piStartTimeout":
+    "{provider} ha impiegato troppo tempo ad avviarsi. Riavvia {provider} per riprovare.",
   "error.provider.piSessionMissing": "Il file della sessione di Pi non è disponibile su questo computer.",
   "error.provider.piResumeCancelled": "Pi ha annullato la ripresa della sessione. Riprova.",
   "error.provider.piSessionIdentity":

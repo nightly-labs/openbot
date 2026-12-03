@@ -611,6 +611,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "作成中",
   "settings.hostedServers.state.starting": "起動中",
   "settings.hostedServers.state.restoring": "データを復元中",
+  "settings.hostedServers.state.moving": "{plan} に移行中",
   "settings.hostedServers.state.running": "実行中",
   "settings.hostedServers.state.stopping": "停止中",
   "settings.hostedServers.state.stopped": "停止済み",

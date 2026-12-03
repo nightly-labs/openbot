@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Update each joined server to this version too. The agent limit setting, the NEAR crypto wallet, the agents that continue by themselves and many fixes below work on a server only when the server has this version.",
+      "Sign in again once to the websites that you use in the built-in browser. From now on, these sign-ins stay after OpenBot restarts or installs an update."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Use a Terminal pane in the side panel of a local agent. It is a full terminal that starts in the agent's folder. The shell keeps running when you close the pane. It ends when you delete the agent or quit OpenBot.",
+          "Drag a side panel tab to change its order, to move it to another group, or to split a group. A dashed zone shows where the tab goes. The side panel has at most 3 groups.",
+          "Set how many agents a server can have. Owners and admins choose 1 to 500 in Server Settings › Agent defaults › Agents on this server. The default stays 100. While a server has more than 100 agents, OpenBot apps of an older version cannot connect to it until they update.",
+          "Dictate in the message box of the web app. The server writes the text with its own speech recognition model, which finds the language that you speak. The server must be on version 0.78.0 or later.",
+          "Set up the NEAR crypto wallet of a joined server. Owners and admins do this in Server settings › Vault › Crypto, in the desktop app or in the web client. The passkey signature opens in the browser of your own computer. Chat payment cards for that server also work.",
+          "Change the plan of a hosted server in Billing. Choose \"Change plan\" in the menu of the server. An upgrade starts now, and you pay only for the days left in the period. A smaller plan starts at the renewal. After an upgrade, the server moves to a machine of the new plan when no one uses it, or when you choose \"Move now\"."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "\"Load remote content in chats\" is on by default again. Agent pages run at once, and pictures, site icons and diagrams in chats load with no click, as before 0.81.0. If you turned the setting off, it stays off. Owners and admins can turn it off in Server Settings › General › Privacy.",
+          "A muted agent shows no unread count. Its unread replies do not add to the folder counts, the Unread tab, the Unread filter or the agent dock. A question or an approval still shows. Unmute the agent to see its count again.",
+          "A joined server that you opened before shows its agents and chats at once when you switch to it. OpenBot loads the new data in the background and shows no loading screen.",
+          "An account pool no longer moves agents between Gemini accounts. Google can suspend accounts that a tool switches automatically. Each Gemini agent stays on the account that you pick for it."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "An agent that ends its turn with no answer now continues by itself when the work is not done. Before, the request stopped with a notice and you had to ask again.",
+          "An agent with open steps in its plan continues while it still works on them. Before, it stopped after a turn that did not mark a step as done, and you had to send a message or click \"Keep working\".",
+          "An agent whose thread waits for your answer or approval now shows in \"Needs you\" in the sidebar. Click the agent to open that thread. Before, only questions in the main chat showed there, and you had to find the question on the Threads page.",
+          "A chat no longer jumps back up to an old message when a new message comes in. Before, this occurred after you opened an old message from a pin, a search result, a reply link or a notification, when the chat could not show it. Now the chat goes to that place one time and then stays where you are.",
+          "On Windows, OpenBot no longer closes after a few GPU driver resets. Agents and routines continue. When the GPU keeps failing, OpenBot restarts once when the agents are idle and draws on the CPU until the next start.",
+          "On macOS, OpenBot no longer pulls you back to its Space when you swipe or switch to another Space. Before, the Dynamic Island or the agent dock made macOS go back to the OpenBot window a moment later, also from full screen.",
+          "OpenBot no longer freezes for seconds at a time after a start when you have long chats. The background clean-up of old chat events now works in short steps and starts 1 minute after the app opens. A server must be on this version to get the fix."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

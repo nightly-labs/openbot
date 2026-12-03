@@ -1,0 +1,215 @@
+import { randomUUID } from "node:crypto";
+import type { EmailMessageRef, EmailSendInput } from "@openbot/contracts/ipc";
+import { Effect } from "effect";
+import { createTransport } from "nodemailer";
+import MailComposer from "nodemailer/lib/mail-composer";
+import type Mail from "nodemailer/lib/mailer";
+import type SMTPPool from "nodemailer/lib/smtp-pool";
+import type { SMTPSentMessageInfo, SMTPTransportOptions } from "nodemailer/lib/smtp-transport";
+import type { StoredEmailAccount } from "./email-account-store";
+import { emailError, mailFailure } from "./email-errors";
+import { type FolderList, folderWithRole } from "./email-folders";
+import {
+  CONNECT_TIMEOUT_MS,
+  failureContext,
+  type ImapSession,
+  type MailAccess,
+  OPERATION_TIMEOUT_MS,
+  tlsOptions,
+} from "./email-imap";
+import type { EmailError } from "./email-operations";
+import { domainOf, isLoopbackHost } from "./email-presets";
+import { messageIds, parseHeaderBlock } from "./email-text";
+
+const SEND_TIMEOUT_MS = OPERATION_TIMEOUT_MS + CONNECT_TIMEOUT_MS + 10_000;
+const SENT_NAMES = ["sent", "sent items", "sent messages", "sent mail"];
+const SENT_FALLBACK = "Sent";
+const HELLO_NAME = "[127.0.0.1]";
+const REFERENCES_LIMIT = 20;
+const SMTP_IDLE_MS = 60_000;
+
+export interface ReplyHeaders {
+  inReplyTo: string;
+  references: string[];
+}
+
+export interface ComposedMessage {
+  raw: Buffer;
+  envelope: { from: string; to: string[] };
+}
+
+function smtpOptions(access: MailAccess): SMTPTransportOptions {
+  const { smtp } = access.account;
+  return {
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.security === "tls",
+    requireTLS: smtp.security === "starttls",
+    ignoreTLS: false,
+    auth: { user: access.account.username, pass: access.password },
+    name: HELLO_NAME,
+    tls: tlsOptions(smtp),
+    connectionTimeout: CONNECT_TIMEOUT_MS,
+    greetingTimeout: CONNECT_TIMEOUT_MS,
+    socketTimeout: OPERATION_TIMEOUT_MS,
+    logger: false,
+    debug: false,
+    transactionLog: false,
+    allowInternalNetworkInterfaces: isLoopbackHost(smtp.host),
+  };
+}
+
+function withTransport<A>(
+  access: MailAccess,
+  use: (transport: Mail<SMTPSentMessageInfo, SMTPTransportOptions>) => Promise<A>,
+) {
+  const context = failureContext(access.account);
+  return Effect.acquireUseRelease(
+    Effect.try({ try: () => createTransport(smtpOptions(access)), catch: (cause) => mailFailure(cause, context) }),
+    (transport) => Effect.tryPromise({ try: () => use(transport), catch: (cause) => mailFailure(cause, context) }),
+    (transport) => Effect.sync(() => transport.close()),
+  ).pipe(Effect.timeoutOrElse({ duration: SEND_TIMEOUT_MS, orElse: () => Effect.fail(emailError("timeout")) }));
+}
+
+export const verifySmtp = Effect.fn("EmailSend.verify")(function* (access: MailAccess) {
+  yield* withTransport(access, (transport) => transport.verify());
+});
+
+export const composeMessage = Effect.fn("EmailSend.compose")(function* (
+  account: StoredEmailAccount,
+  input: EmailSendInput,
+  reply: ReplyHeaders | null,
+) {
+  const composer = new MailComposer({
+    from: { name: account.name, address: input.from },
+    to: input.to,
+    cc: input.cc,
+    subject: input.subject,
+    text: input.text,
+    date: new Date(),
+    messageId: `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`,
+    ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
+    xMailer: false,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  });
+  const raw = yield* Effect.tryPromise({ try: () => composer.compile().build(), catch: () => emailError("server") });
+  return {
+    raw,
+    envelope: { from: input.from, to: [...input.to, ...input.cc] },
+  } satisfies ComposedMessage;
+});
+
+interface PoolOptions extends SMTPPool.Options {
+  idleTimeout: number;
+  maxRequeues: number;
+}
+
+function poolOptions(access: MailAccess): PoolOptions {
+  return {
+    ...smtpOptions(access),
+    pool: true,
+    maxConnections: 1,
+    idleTimeout: SMTP_IDLE_MS,
+    maxRequeues: 0,
+  };
+}
+
+function createPool(access: MailAccess) {
+  return createTransport(poolOptions(access));
+}
+
+type PooledTransport = ReturnType<typeof createPool>;
+
+export class SmtpPool {
+  readonly #transports = new Map<string, PooledTransport>();
+
+  send(access: MailAccess, message: ComposedMessage): Effect.Effect<void, EmailError> {
+    const accountId = access.account.id;
+    const context = failureContext(access.account);
+    return Effect.flatMap(this.#transport(access), (transport) =>
+      Effect.tryPromise({
+        try: () => transport.sendMail({ raw: message.raw, envelope: message.envelope }),
+        catch: (cause) => mailFailure(cause, context),
+      }).pipe(
+        Effect.timeoutOrElse({ duration: SEND_TIMEOUT_MS, orElse: () => Effect.fail(emailError("timeout")) }),
+        Effect.tapError(() => Effect.sync(() => this.#drop(accountId, transport))),
+        Effect.asVoid,
+      ),
+    );
+  }
+
+  close(accountId: string): Effect.Effect<void> {
+    return Effect.sync(() => {
+      const transport = this.#transports.get(accountId);
+      if (transport) this.#drop(accountId, transport);
+    });
+  }
+
+  closeAll(): Effect.Effect<void> {
+    return Effect.sync(() => {
+      for (const [accountId, transport] of [...this.#transports]) this.#drop(accountId, transport);
+    });
+  }
+
+  #transport(access: MailAccess): Effect.Effect<PooledTransport, EmailError> {
+    return Effect.suspend(() => {
+      const accountId = access.account.id;
+      const current = this.#transports.get(accountId);
+      if (current) return Effect.succeed(current);
+      const context = failureContext(access.account);
+      return Effect.try({
+        try: () => createPool(access),
+        catch: (cause) => mailFailure(cause, context),
+      }).pipe(Effect.tap((created) => Effect.sync(() => this.#transports.set(accountId, created))));
+    });
+  }
+
+  #drop(accountId: string, transport: PooledTransport): void {
+    if (this.#transports.get(accountId) === transport) this.#transports.delete(accountId);
+    transport.close();
+  }
+}
+
+export const replyHeaders = Effect.fn("EmailSend.replyHeaders")(function* (session: ImapSession, ref: EmailMessageRef) {
+  const fetched = yield* session.withMailbox(ref.folderPath, () =>
+    session.call((client) =>
+      client.fetchOne(String(ref.uid), { uid: true, envelope: true, headers: ["references"] }, { uid: true }),
+    ),
+  );
+  if (!fetched) return yield* emailError("missing");
+  const messageId = messageIds(fetched.envelope?.messageId)[0];
+  if (!messageId) return null;
+  const earlier = messageIds(parseHeaderBlock(fetched.headers).get("references"));
+  const references = [...earlier.filter((id) => id !== messageId), messageId].slice(-REFERENCES_LIMIT);
+  return { inReplyTo: messageId, references } satisfies ReplyHeaders;
+});
+
+export const markAnswered = Effect.fn("EmailSend.markAnswered")(function* (session: ImapSession, ref: EmailMessageRef) {
+  yield* session.withMailbox(ref.folderPath, () =>
+    session.call((client) => client.messageFlagsAdd([ref.uid], ["\\Answered"], { uid: true })),
+  );
+});
+
+export const sentFolder = Effect.fn("EmailSend.sentFolder")(function* (session: ImapSession, list: FolderList) {
+  const role = folderWithRole(list, "sent");
+  if (role) return { path: role.path, created: false };
+  const named = list.folders.find(
+    (folder) =>
+      folder.selectable &&
+      SENT_NAMES.includes(folder.name.toLowerCase()) &&
+      (folder.parentPath === null || folder.parentPath.toUpperCase() === "INBOX"),
+  );
+  if (named) return { path: named.path, created: false };
+  const created = yield* session.call((client) => client.mailboxCreate(SENT_FALLBACK));
+  yield* session.call((client) => client.mailboxSubscribe(created.path)).pipe(Effect.ignore);
+  return { path: created.path, created: true };
+});
+
+export const appendSent = Effect.fn("EmailSend.appendSent")(function* (
+  session: ImapSession,
+  path: string,
+  raw: Buffer,
+) {
+  yield* session.call((client) => client.append(path, raw, ["\\Seen"], new Date()));
+});

@@ -61,4 +61,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "Команду нужно проверить",
   "mobile.liveActivity.island.approvalFileChange": "Изменения файлов нужно проверить",
   "mobile.liveActivity.island.approvalPermissions": "Разрешения нужно проверить",
+  "mobile.liveActivity.androidChannel": "Обновления в реальном времени",
+  "mobile.liveActivity.voiceCall.mute": "Без звука",
+  "mobile.liveActivity.voiceCall.unmute": "Включить звук",
+  "mobile.liveActivity.voiceCall.end": "Завершить",
 } as const satisfies PartialTranslation<typeof source>;

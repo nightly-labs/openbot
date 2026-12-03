@@ -62,4 +62,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "Polecenie wymaga sprawdzenia",
   "mobile.liveActivity.island.approvalFileChange": "Zmiany plików wymagają sprawdzenia",
   "mobile.liveActivity.island.approvalPermissions": "Uprawnienia wymagają sprawdzenia",
+  "mobile.liveActivity.androidChannel": "Aktualizacje na żywo",
+  "mobile.liveActivity.voiceCall.mute": "Wycisz",
+  "mobile.liveActivity.voiceCall.unmute": "Wyłącz wyciszenie",
+  "mobile.liveActivity.voiceCall.end": "Zakończ",
 } as const satisfies PartialTranslation<typeof source>;

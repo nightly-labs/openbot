@@ -18,6 +18,7 @@ const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
+const COMPLETED_FORMS = 10;
 
 export const FinishCheckResult = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
@@ -40,6 +41,7 @@ export interface FinishCheckInput {
   answer: string;
   earlierAnswers?: readonly string[];
   earlierGaps?: readonly string[];
+  completedForms?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
 }
@@ -94,6 +96,43 @@ function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): 
   ];
 }
 
+export function completedFormLine(message: Pick<ConversationMessage, "questionPrompt" | "uiBlock">): string | null {
+  const resolution = message.questionPrompt?.resolution;
+  const block = message.uiBlock;
+  if (resolution?.status !== "answered" || block?.state.autoAnswer?.done) return null;
+  const answered = (message.questionPrompt?.questions ?? []).filter(
+    (question) => resolution.responses[question.id]?.status === "answered",
+  );
+  const secret = answered.some((question) => question.isSecret);
+  if (answered.length === 0 || (block?.apiKey && !secret)) return null;
+  const status = block?.apiKey || block?.vault ? "saved" : block?.location ? "shared" : "answered";
+  const kind = block?.apiKey
+    ? "API key form"
+    : block?.vault
+      ? "Vault form"
+      : block?.location
+        ? "location form"
+        : !block
+          ? "question"
+          : secret
+            ? "secure form"
+            : "form";
+  const title = block && "title" in block.spec && block.spec.title ? ` "${oneLine(block.spec.title)}"` : "";
+  const fields = answered.map((question) => oneLine(question.header)).join(", ");
+  return `${status}: ${kind}${title} (${fields})`;
+}
+
+function completedFormLines(forms: readonly string[]): string[] {
+  if (forms.length === 0) return [];
+  return [
+    "",
+    "Forms of this request that the user already completed in the chat. OpenBot keeps the values private and gave the result to the agent:",
+    "<completed-forms>",
+    ...forms.slice(-COMPLETED_FORMS).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
+    "</completed-forms>",
+  ];
+}
+
 function stepLine(step: FinishCheckStep): string {
   const named = [step.tool, step.command].filter((part) => part !== undefined && part.trim() !== "").join(": ");
   const what = oneLine(named || (step.text ?? "tool"));
@@ -110,6 +149,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const forms = completedFormLines(input.completedForms ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
   return [
@@ -149,6 +189,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
         ]
       : []),
     ...earlier,
+    ...forms,
     "",
     ...(tools.length === 0
       ? ["The agent used no tools in its last turn."]
@@ -195,6 +236,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(earlier.length > 0
       ? [
           "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words.",
+        ]
+      : []),
+    ...(forms.length > 0
+      ? [
+          "A form in <completed-forms> is done. Do not tell the agent to show it again or to ask the user again for the same key, answer, or item, also not in different words, unless a tool step shows that the given value was refused.",
         ]
       : []),
     "",

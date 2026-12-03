@@ -1,0 +1,27 @@
+.email-window-page {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.email-window-page > * {
+  grid-row: 1;
+  grid-column: 1;
+  min-height: 0;
+}
+
+@media (min-width: 721px) {
+  .app-frame-edge[data-window-page-kind="titled"] > .window-page > .email-window-page .email-head {
+    margin-inline-start: max(0px, calc(var(--top-row-tabs-start, var(--left-panel-width)) - var(--email-side)));
+    -webkit-app-region: drag;
+  }
+
+  .app-frame-edge[data-window-page-kind="titled"]
+    > .window-page
+    > .email-window-page
+    .email-head
+    :is(button, input, a) {
+    -webkit-app-region: no-drag;
+  }
+}

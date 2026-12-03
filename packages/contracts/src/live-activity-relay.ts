@@ -13,3 +13,13 @@ export interface LiveActivityRelayPush {
 
 export const LIVE_ACTIVITY_SEALED_LIMIT = 3_600;
 export const LIVE_ACTIVITY_TOKEN_PATTERN = /^(?:[0-9a-f]{2}){8,256}$/u;
+
+export interface AndroidLiveUpdateRelayPush {
+  token: string;
+  sessionId: string;
+  event: "update" | "end";
+  sealed: string | null;
+  timestamp: number;
+  staleAt: number | null;
+  urgent: boolean;
+}

@@ -189,7 +189,8 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
       activeAgentId={activeAgentId()}
       agentStates={Object.fromEntries(
         Object.entries(props.agentStates).filter(
-          ([agentId, state]) => state.kind !== "unread" || !readAgentIds().has(agentId),
+          ([agentId, state]) =>
+            state.kind !== "unread" || (!readAgentIds().has(agentId) && !mutedAgentIds().has(agentId)),
         ),
       )}
       onSelectAgent={(agentId) => {

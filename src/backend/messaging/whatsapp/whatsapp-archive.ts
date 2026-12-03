@@ -46,11 +46,17 @@ export class WhatsAppArchive {
 
   save(chatJid: string, threadKey: string, authorId: string, entry: ContextEntry, media: WAMessage | null): void {
     const saved = this.#write(() =>
-      this.#store.save(this.connectionId, chatJid, threadKey, authorId, entry, new Date(this.#now()).toISOString()),
+      this.#store.save(this.connectionId, chatJid, threadKey, authorId, entry, this.#keptSince(entry.sentAt)),
     );
     if (!saved || !media) return;
     for (const file of entry.files ?? [])
       if (file.size <= ATTACHMENT_LIMITS.fileBytes) this.#enqueue(chatJid, entry.id, file, media);
+  }
+
+  #keptSince(sentAt: string): string {
+    const now = this.#now();
+    const sent = Date.parse(sentAt);
+    return new Date(Number.isFinite(sent) ? Math.min(sent, now) : now).toISOString();
   }
 
   between(chatJid: string, threadKey: string, afterId: string | null, beforeId: string): ContextEntry[] {

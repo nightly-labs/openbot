@@ -463,6 +463,8 @@ export const messages = {
     "لم يعثر Claude Code على الجلسة المحفوظة لهذه الدردشة. بدأ OpenBot جلسة Claude Code جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.opencodeSessionMissing":
     "لم يعثر OpenCode على الجلسة المحفوظة لهذه الدردشة. بدأ OpenBot جلسة OpenCode جديدة بسجل الدردشة. أعد المحاولة.",
+  "error.provider.sessionTurnLimit":
+    "تسمح خدمة النموذج بعدد محدد فقط من الأدوار في الجلسة الواحدة، وقد وصلت هذه الدردشة إليه. بدأ OpenBot جلسة {provider} جديدة بسجل الدردشة. أعد المحاولة.",
   "error.provider.grokSignIn": "شغّل `grok login` أو عيّن XAI_API_KEY لاستخدام Grok.",
   "error.provider.acpSignInNoStart": "لم يبدأ المزوّد، لذلك لم يبدأ تسجيل الدخول. حاول مرة أخرى، أو أعد تشغيل OpenBot.",
   "error.provider.acpSignInTimedOut": "انتهت مهلة تسجيل الدخول.",
@@ -539,6 +541,7 @@ export const messages = {
   "error.provider.useSettingsReadOnly": "تتعذّر قراءة إعدادات المزوّد المحفوظة. حدّث OpenBot قبل تغييرها.",
   "error.provider.useChangeFailed": "تعذّر على OpenBot تغيير إعداد المزوّد.",
   "error.provider.accountsUnsupported": "لا يقبل {provider} إلا حسابًا واحدًا.",
+  "error.provider.accountPoolUnsupported": "لا يمكن لـ {provider} توزيع الوكلاء على عدة حسابات. اختر حساب كل وكيل.",
   "error.provider.accountNeedsConnection": "اربط {provider} قبل إضافة حساب آخر.",
   "error.provider.usageResetUnsupported": "لا يستطيع {provider} إعادة تعيين حدود الاستخدام.",
   "error.provider.signOutUnsupported": "لا يستطيع OpenBot فصل تسجيل الدخول إلى {provider}.",
@@ -576,6 +579,7 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "لا يوفّر {provider} النموذج {model} الآن. اختر نموذجًا آخر لهذا الوكيل، ثم حاول مرة أخرى.",
   "error.provider.piStopped": "Pi لا يعمل. اربط Pi وأعد المحاولة.",
+  "error.provider.piStartTimeout": "استغرق {provider} وقتًا طويلًا جدًا للبدء. أعد تشغيل {provider} لإعادة المحاولة.",
   "error.provider.piSessionMissing": "ملف جلسة Pi غير متاح على هذا الحاسوب.",
   "error.provider.piResumeCancelled": "ألغى Pi استئناف الجلسة. أعد المحاولة.",
   "error.provider.piSessionIdentity": "أرجع Pi جلسة مختلفة. لم تُستبدل الجلسة المحفوظة.",

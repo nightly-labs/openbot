@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} wurde nicht rechtzeitig gestartet",
   "server.connection.sleeping": "{name} ruht",
   "server.connection.waking": "{name} wird gestartet",
+  "server.connection.moving": "{name} wird auf {plan} umgezogen",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "Der Cloud-Anbieter begrenzt gerade neue Starts. OpenBot versucht es bald erneut.",
   "server.connection.updating": "{name} wird aktualisiert",
@@ -176,6 +177,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Einmaliger Anmeldeschlüssel wird hinzugefügt",
   "server.hosted.detail.start.boot": "Maschine wird eingeschaltet",
   "server.hosted.detail.start.restore": "Daten werden wiederhergestellt",
+  "server.hosted.detail.start.moveSave": "Deine Daten werden gesichert",
+  "server.hosted.detail.start.moveCopy": "Daten werden auf die neue Maschine kopiert",
   "server.hosted.detail.start.app": "OpenBot wird gestartet",
   "server.hosted.detail.start.wait": "Warten auf eine Antwort von OpenBot",
   "server.hosted.detail.connect.signIn": "Anmeldung mit deinem Konto läuft",
@@ -363,6 +366,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Die CRM-Seite für Eigentümer und Admins zeigen, Agenten das CRM lesen lassen und Stripe synchronisieren. Beim Ausschalten bleiben die Daten erhalten.",
+  "server.settings.experimentalEmail": "E-Mail",
+  "server.settings.experimentalEmailDescription":
+    "Die E-Mail-Seite allen Mitgliedern zeigen und die Postfächer auf neue Mails prüfen. Beim Ausschalten bleiben die Konten erhalten.",
   "server.settings.agentDefaultsTitle": "Standardwerte für Agenten",
   "server.settings.threadsCard": "Threads und Zeitzone",
   "server.settings.creditsCard": "Credits",

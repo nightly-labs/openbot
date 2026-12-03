@@ -93,7 +93,8 @@ about a minute, and each other typecheck takes a few seconds. When `openbot-data
 `openbot-database-schema-history.json` is staged, the hook also runs `src/backend/openbot-database-schema-parity.test.ts`.
 
 `check:staged` lets Biome fix the working-tree copy of each staged file, and the hook then stages
-those files again. It stages again only the files that have no unstaged changes; otherwise the commit
+those files again. When `.github/workflows/ci.yml` is staged, `check:ci-shards --fix` also gives each
+new step in a sharded CI job a shard (see [CI runners](ci-runners.md#speed)). It stages again only the files that have no unstaged changes; otherwise the commit
 would also take the author's unstaged edits. When Biome changes a file that is only partly staged,
 the hook stops the commit and names the file.
 
@@ -136,6 +137,18 @@ if a step fails. The steps have separate logs. The groups run in this order:
 The desktop test shards keep separate runners. The API checks, artifact uploads, and production
 deployment dependencies keep their existing order. Local commands do not change. Compare job
 times on GitHub before claiming a time reduction; parallel steps share the runner's resources.
+
+All CI jobs except `deploy-production`, and the Changelog and Vulnerability scan workflows, can
+run on the self-hosted `openbot-ci` runners instead of `ubuntu-latest`. The repository variable `CI_SELF_HOSTED` turns this on. Pull requests from forks
+and Dependabot always use `ubuntu-latest`. See [CI runners](ci-runners.md).
+
+The `Vulnerability scan` workflow is not a required check. On a pull request, it runs only when a
+`bun.lock`, a `package.json`, `osv-scanner.toml` or the workflow changes. It scans the pull request and its base
+branch, and fails only on a vulnerability with CVSS 7.0 or more that the pull request adds. A daily
+run and each dependency change on `main` scan all lockfiles. When they find a vulnerability with
+CVSS 7.0 or more, they open or update the issue "OSV-Scanner finds vulnerabilities on main"; the next
+run without them closes it. Fix it with a version bump, or with a reviewed exception that has an end
+date in `osv-scanner.toml`.
 
 The `Provider CLI canary` workflow is not a pull request check. It runs every six hours on the newest
 upstream provider CLIs, which reach users without an OpenBot release; see

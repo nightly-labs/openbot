@@ -1,0 +1,57 @@
+import type { PartialTranslation } from "../../../message";
+import type { messages as source } from "../../en/mobile/appLock";
+
+export const messages = {
+  "mobile.appLock.title": "ล็อกแอป",
+  "mobile.appLock.method.pin": "รหัส PIN",
+  "mobile.appLock.method.faceId": "Face ID",
+  "mobile.appLock.method.touchId": "Touch ID",
+  "mobile.appLock.method.phone": "ปลดล็อกด้วยโทรศัพท์",
+  "mobile.appLock.methods.title": "ปลดล็อกด้วย",
+  "mobile.appLock.methods.footer":
+    "เปิดใช้ PIN, {method} หรือทั้งสองอย่าง จากนั้น OpenBot จะล็อกเมื่อคุณออกจากแอป และขอให้ใช้อย่างใดอย่างหนึ่งเมื่อคุณกลับมา",
+  "mobile.appLock.methods.footerPinOnly": "เปิดใช้ PIN จากนั้น OpenBot จะล็อกเมื่อคุณออกจากแอป และขอ PIN เมื่อคุณกลับมา",
+  "mobile.appLock.changePin": "เปลี่ยน PIN",
+  "mobile.appLock.lockAfter.title": "ล็อก OpenBot",
+  "mobile.appLock.lockAfter.immediately": "ทันที",
+  "mobile.appLock.lockAfter.minutes": { other: "หลังจาก {count} นาที" },
+  "mobile.appLock.lockAfter.hours": { other: "หลังจาก {count} ชั่วโมง" },
+  "mobile.appLock.lockWithPhone": "เมื่อโทรศัพท์ล็อก",
+  "mobile.appLock.lockAfter.footer": "เวลาจะเริ่มนับเมื่อคุณออกจาก OpenBot และ OpenBot จะล็อกทุกครั้งที่เริ่มทำงานใหม่",
+  "mobile.appLock.device.turnOnPrompt": "เปิดใช้ {method} สำหรับ OpenBot",
+  "mobile.appLock.device.failed": "{method} ยืนยันไม่สำเร็จ ลองอีกครั้ง",
+  "mobile.appLock.device.unavailable": "ตั้งรหัสผ่านบนโทรศัพท์ของคุณก่อน",
+  "mobile.appLock.pinSetup.title": "รหัส PIN",
+  "mobile.appLock.pinSetup.enter": "ป้อน PIN ใหม่ 4 หลัก",
+  "mobile.appLock.pinSetup.confirm": "ป้อน PIN อีกครั้ง",
+  "mobile.appLock.pinSetup.mismatch": "PIN ไม่ตรงกัน ลองอีกครั้ง",
+  "mobile.appLock.pinSetup.saveFailed": "บันทึก PIN ไม่สำเร็จ ลองอีกครั้ง",
+  "mobile.appLock.lock.title": "OpenBot ถูกล็อก",
+  "mobile.appLock.lock.confirmTitle": "ยืนยันว่าเป็นคุณ",
+  "mobile.appLock.lock.enterPin": "ป้อน PIN ของคุณ",
+  "mobile.appLock.lock.unlockPrompt": "ปลดล็อก OpenBot",
+  "mobile.appLock.lock.useDevice": "ใช้ {method}",
+  "mobile.appLock.lock.unlock": "ปลดล็อก",
+  "mobile.appLock.lock.wrongPin": "PIN ไม่ถูกต้อง",
+  "mobile.appLock.lock.attemptsLeft": {
+    other: "PIN ไม่ถูกต้อง เหลืออีก {count} ครั้งก่อนออกจากระบบ",
+  },
+  "mobile.appLock.lock.waitSeconds": {
+    other: "ลองหลายครั้งเกินไป ลองอีกครั้งใน {count} วินาที",
+  },
+  "mobile.appLock.lock.waitMinutes": {
+    other: "ลองหลายครั้งเกินไป ลองอีกครั้งใน {count} นาที",
+  },
+  "mobile.appLock.lock.checkFailed": "ตรวจสอบ PIN ไม่สำเร็จ ลองอีกครั้ง",
+  "mobile.appLock.lock.pinMissing": "โทรศัพท์เครื่องนี้ไม่มี PIN สำหรับ OpenBot ออกจากระบบเพื่อรีเซ็ตการล็อกแอป",
+  "mobile.appLock.lock.loadFailed": "อ่านการตั้งค่าล็อกแอปไม่สำเร็จ",
+  "mobile.appLock.lock.retry": "ลองอีกครั้ง",
+  "mobile.appLock.lock.forgotPin": "ลืม PIN ใช่ไหม",
+  "mobile.appLock.lock.signOut": "ออกจากระบบ",
+  "mobile.appLock.lock.signOutTitle": "ออกจากระบบ OpenBot ไหม",
+  "mobile.appLock.lock.signOutBody":
+    "การดำเนินการนี้จะนำการล็อกแอปออกและออกจากระบบบนโทรศัพท์เครื่องนี้ เชื่อมต่อใหม่โดยสแกนรหัสใหม่จาก OpenBot บนแอปเดสก์ท็อปของคุณ",
+  "mobile.appLock.lock.signedOut": "ป้อน PIN ผิดหลายครั้งเกินไป OpenBot ได้ออกจากระบบบนโทรศัพท์เครื่องนี้แล้ว",
+  "mobile.appLock.lock.delete": "ลบตัวเลข",
+  "mobile.appLock.lock.progress": { other: "ป้อนแล้ว {count} จาก 4 หลัก" },
+} as const satisfies PartialTranslation<typeof source>;

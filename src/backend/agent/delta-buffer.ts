@@ -6,7 +6,7 @@ import type { ConversationRuntime } from "./conversation-runtime";
 
 const logger = createOpenBotLogger("delta-buffer");
 
-const STORAGE_FAILURE_CODES = new Set([5, 6, 10, 13]);
+const STORAGE_FAILURE_CODES = new Set([5, 6, 10, 13, 14]);
 const SAVE_INTERVAL_MS = 100;
 const SAVE_INTERVAL_PER_MESSAGE_MS = 10;
 const LONGEST_SAVE_INTERVAL_MS = 500;

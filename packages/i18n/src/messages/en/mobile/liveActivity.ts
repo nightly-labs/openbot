@@ -46,4 +46,8 @@ export const messages = defineMessages("mobile.liveActivity", {
   "mobile.liveActivity.island.approvalCommand": "Command needs review",
   "mobile.liveActivity.island.approvalFileChange": "File changes need review",
   "mobile.liveActivity.island.approvalPermissions": "Permissions need review",
+  "mobile.liveActivity.androidChannel": "Live updates",
+  "mobile.liveActivity.voiceCall.mute": "Mute",
+  "mobile.liveActivity.voiceCall.unmute": "Unmute",
+  "mobile.liveActivity.voiceCall.end": "End",
 });

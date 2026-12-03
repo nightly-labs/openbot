@@ -1,5 +1,5 @@
 import type { AppTextKey } from "@openbot/i18n";
-import { createEffect, createSignal, For, onCleanup, onSettled, untrack } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { documentStillFaces } from "../../document-rendering";
 import { PlushLoader } from "../../plush-loader";
 import { useText } from "../../text";
@@ -115,6 +115,7 @@ export interface AppLoadingScreenProps {
   seed?: number;
   label?: string;
   title?: string;
+  detail?: string | undefined;
   exit?: "playToEnd" | "holdThenFade" | "fade" | undefined;
   immediate?: boolean;
 }
@@ -256,9 +257,12 @@ export function AppLoadingScreen(props: AppLoadingScreenProps) {
           <PlushLoader layout="stack" size={THINKING_SIZE} />
         )}
         {!pileScene && (
-          <p class="app-loading-status">
-            {props.title ?? <For each={[status()]}>{(line) => <span class="app-loading-line">{t(line)}</span>}</For>}
-          </p>
+          <div class="app-loading-copy">
+            <p class="app-loading-status" data-detailed={props.detail ? "" : undefined}>
+              {props.title ?? <For each={[status()]}>{(line) => <span class="app-loading-line">{t(line)}</span>}</For>}
+            </p>
+            <Show when={props.detail}>{(detail) => <p class="app-loading-detail">{detail()}</p>}</Show>
+          </div>
         )}
       </div>
     </main>

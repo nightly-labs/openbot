@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useAgentThreadUnread } from "@/features/chat/components/use-agent-thread-reads";
+import { useMutedAgentIds } from "@/features/settings/model/notification-levels";
 import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
@@ -81,12 +82,15 @@ export function agentListWaitReason(activity: MobileAgentActivity | undefined) {
 export function useAgentListUnreadCount(agentId: string): number {
   const own = useAgentUnread(agentId);
   const ownCount = useAgentUnreadCount(agentId);
-  return own ? Math.max(1, ownCount) : 0;
+  const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const muted = useMutedAgentIds(serverId).has(agentId);
+  return own && !muted ? Math.max(1, ownCount) : 0;
 }
 
 export function useAgentListUnreadThreads(agentId: string): boolean {
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
-  return useAgentThreadUnread(serverId, agentId) > 0;
+  const muted = useMutedAgentIds(serverId).has(agentId);
+  return useAgentThreadUnread(serverId, agentId) > 0 && !muted;
 }
 
 const NO_AGENT_IDS: ReadonlySet<string> = new Set();

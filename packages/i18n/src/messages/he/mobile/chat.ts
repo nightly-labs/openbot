@@ -714,4 +714,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "הסוכן הזה לא מכווץ את ההקשר שלו.",
   "mobile.chat.context.lastCompaction": "הכיווץ האחרון: {before} ← {after} טוקנים",
   "mobile.chat.context.unavailable": "הצ׳אט הזה לא מדווח כרגע על ההקשר שלו.",
+  "mobile.chat.liveVoice.sendNow": "שליחה עכשיו",
 } as const satisfies PartialTranslation<typeof source>;

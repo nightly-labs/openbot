@@ -20,8 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "Parar o agente e enviar esta mensagem agora",
   "queue.item.sendNow": "Enviar agora",
   "queue.item.notSteered": "Não orientada",
-  "queue.item.steerFallback.providerUnsupported":
-    "Este provedor não pode orientar um turno em andamento, então a mensagem espera na fila.",
   "queue.item.steerFallback.steerFailed": "A orientação falhou, então a mensagem espera na fila.",
   "queue.item.steerFallback.routineRun": "Uma rotina está em execução, então a mensagem espera na fila.",
   "queue.item.runAsTask": "Executar em novo tópico",

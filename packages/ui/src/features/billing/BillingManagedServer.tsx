@@ -6,6 +6,13 @@ import type { SettingsHostedServersStore } from "../settings/stores/hosted-serve
 import { BillingServerLifecycle, type BillingServerLifecycleAction } from "./BillingServerLifecycle";
 import { BillingStorageDialog } from "./BillingStorageDialog";
 import type { BillingStore } from "./billing-store";
+import { canChangePlan, PlanChangeDialog, type PlanMoveProgress } from "./PlanChangeDialog";
+
+const MOVE_REFRESH_INTERVAL_MS = 5_000;
+
+function dialogStart(open: "plans" | "move" | "moving") {
+  return open === "plans" ? {} : { start: open };
+}
 
 export function BillingManagedServer(props: {
   server: HostedServerSummary;
@@ -22,6 +29,38 @@ export function BillingManagedServer(props: {
     error: string | null;
   }>({ action: null, name: "", pending: false, error: null });
   const [addingStorage, setAddingStorage] = createSignal(false);
+  const [changingPlan, setChangingPlan] = createSignal<"plans" | "move" | "moving" | null>(null);
+  const [moveSeen, setMoveSeen] = createSignal(false);
+  createEffect(
+    () => Boolean(props.server.movingTo),
+    (moving) => {
+      if (moving) setMoveSeen(true);
+    },
+  );
+  createEffect(
+    () => props.plan.move === "pending",
+    (pending) => {
+      if (pending) setMoveSeen(false);
+    },
+  );
+  const moveProgress = (): PlanMoveProgress => {
+    if (props.server.movingTo) return props.server.restoring ? "copy" : "save";
+    return moveSeen() && props.server.state === "running" ? "done" : "waiting";
+  };
+  createEffect(
+    () => changingPlan() !== null && props.plan.move === "requested" && moveProgress() !== "done",
+    (watching) => {
+      if (!watching) return;
+      const timer = window.setInterval(() => void props.hosting.load(), MOVE_REFRESH_INTERVAL_MS);
+      return () => window.clearInterval(timer);
+    },
+  );
+  createEffect(
+    () => moveProgress() === "done",
+    (done) => {
+      if (done) void props.billing.load();
+    },
+  );
   createEffect(
     () => ({
       requested: props.hosting.state.pendingDelete?.serverId === props.server.serverId,
@@ -106,16 +145,32 @@ export function BillingManagedServer(props: {
     <>
       <BillingServerLifecycle
         name={props.server.name}
-        planDescription={t("billing.server.summary", {
-          plan: t(planNames[props.plan.plan]),
-          size: format.number(serverStorageGb(props.plan)),
-        })}
+        planDescription={
+          props.plan.scheduledPlan && props.plan.currentPeriodEnd !== null
+            ? t("billing.server.summaryScheduled", {
+                plan: t(planNames[props.plan.plan]),
+                size: format.number(serverStorageGb(props.plan)),
+                next: t(planNames[props.plan.scheduledPlan]),
+                date: format.date(new Date(props.plan.currentPeriodEnd), {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                  timeZone: "UTC",
+                }),
+              })
+            : t("billing.server.summary", {
+                plan: t(planNames[props.plan.plan]),
+                size: format.number(serverStorageGb(props.plan)),
+              })
+        }
         price={price()}
         paidThrough={props.server.deletionScheduledAt ?? props.paidThrough}
         running={props.server.state === "running"}
-        statusLabel={t(
-          props.server.restoring ? "settings.hostedServers.state.restoring" : stateNames[props.server.state],
-        )}
+        statusLabel={
+          props.server.movingTo
+            ? t("settings.hostedServers.state.moving", { plan: t(planNames[props.server.movingTo]) })
+            : t(props.server.restoring ? "settings.hostedServers.state.restoring" : stateNames[props.server.state])
+        }
         cancelAtPeriodEnd={props.plan.cancelAtPeriodEnd}
         scheduled={props.server.deletionScheduledAt != null}
         action={dialog.action}
@@ -142,6 +197,19 @@ export function BillingManagedServer(props: {
             });
         }}
         onConfirm={() => void confirm()}
+        onChangePlan={
+          props.server.deletionScheduledAt == null && canChangePlan(props.plan)
+            ? () => setChangingPlan("plans")
+            : undefined
+        }
+        onMoveNow={
+          props.server.deletionScheduledAt == null && props.plan.move === "pending" && !props.server.movingTo
+            ? () => setChangingPlan("move")
+            : undefined
+        }
+        onShowMove={
+          props.plan.move === "requested" || props.server.movingTo ? () => setChangingPlan("moving") : undefined
+        }
         onAddStorage={
           props.server.deletionScheduledAt == null && (props.plan.storageUpgrades?.length ?? 0) > 0
             ? () => setAddingStorage(true)
@@ -153,6 +221,18 @@ export function BillingManagedServer(props: {
             : undefined
         }
       />
+      <Show when={changingPlan()}>
+        {(start) => (
+          <PlanChangeDialog
+            plan={props.plan}
+            serverName={props.server.name}
+            store={props.billing}
+            {...dialogStart(start())}
+            moveProgress={moveProgress()}
+            onClose={() => setChangingPlan(null)}
+          />
+        )}
+      </Show>
       <Show when={addingStorage()}>
         <BillingStorageDialog
           plan={props.plan}
