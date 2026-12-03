@@ -48,7 +48,7 @@ function logD1Failure(operation: D1Operation, failure: D1FailureClass, retry: D1
   console.error("D1 call failed:", failure, operation, `retry=${retry}`);
 }
 
-function isReadOnly(sql: string): boolean {
+export function isReadOnlySql(sql: string): boolean {
   return READ_ONLY_SQL.test(sql) && !WRITE_KEYWORD.test(sql);
 }
 
@@ -89,7 +89,7 @@ class ObservedStatement implements D1PreparedStatement {
     readonly sampler?: D1ReadSampler,
     readonly values: readonly unknown[] = [],
   ) {
-    this.#readOnly = isReadOnly(sql);
+    this.#readOnly = isReadOnlySql(sql);
   }
 
   bind(...values: unknown[]): D1PreparedStatement {
@@ -131,7 +131,9 @@ function observedBatch<T>(
   const sources = statements.map((statement) =>
     statement instanceof ObservedStatement ? statement.source : statement,
   );
-  const readOnly = statements.every((statement) => statement instanceof ObservedStatement && isReadOnly(statement.sql));
+  const readOnly = statements.every(
+    (statement) => statement instanceof ObservedStatement && isReadOnlySql(statement.sql),
+  );
   return observedCall("batch", readOnly, () => target.batch<T>(sources));
 }
 
