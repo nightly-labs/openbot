@@ -22,14 +22,20 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
   const heightDp = environment.widgetSize?.height ?? 220;
   const narrow = widthDp < 200;
   const short = heightDp < 150;
-  const surface = dark ? "#141414" : "#FCFCFC";
-  const tile = dark ? "#212121" : "#F2F2F2";
+  const tall = heightDp >= 300;
+  const edge = 14;
+  const groupedEdge = 10;
+  const surface = dark ? "#0E0E11" : "#FCFCFC";
+  const tile = dark ? "#1E1E22" : "#F0F0F3";
   const primary = dark ? "#FFFFFF" : "#141414";
-  const secondary = dark ? "#96969B" : "#69696E";
+  const secondary = dark ? "#A1A1AA" : "#69696E";
   const orange = dark ? "#FFA04D" : "#C25E00";
   const blue = dark ? "#8AB4F8" : "#1A73E8";
   const red = dark ? "#F28B82" : "#D93025";
   const green = dark ? "#81C995" : "#188038";
+  const cardInk = dark ? "#FFFFFF" : "#141416";
+  const cardSoft = dark ? "#D8D8DE" : "#3C3C43";
+  const cardAlert = dark ? "#FFA04D" : "#B35300";
   const open = (url: string) => ({ $type: "widgetURL", url });
   const mix = (color: string, base: string, share: number) => {
     const channels = (hex: string) => {
@@ -45,6 +51,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
       )
       .join("")}`;
   };
+  const cardColor = (color: string) => (dark ? mix(color, "#141416", 0.45) : mix(color, "#FFFFFF", 0.3));
 
   const text = (
     value: string,
@@ -61,20 +68,20 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
     <Box modifiers={[size(dp, dp), background(color), cornerRadius(dp / 2)]}>{null}</Box>
   );
   const gap = (dp: number) => <Spacer modifiers={[height(dp), width(dp)]} />;
-  const avatar = (agent: { avatar: string; photo: boolean }, dp: number, fallback: string) =>
-    agent.avatar ? (
+  const avatar = (item: { avatar: string; photo: boolean }, dp: number, fallback: string) =>
+    item.avatar ? (
       <Image
-        source={{ uri: props.dir + agent.avatar }}
+        source={{ uri: props.dir + item.avatar }}
         contentScale="crop"
-        modifiers={agent.photo ? [size(dp, dp), cornerRadius(dp / 2)] : [size(dp, dp)]}
+        modifiers={item.photo ? [size(dp, dp), cornerRadius(dp / 2)] : [size(dp, dp)]}
       />
     ) : (
       dot(fallback, dp)
     );
-  const root = (url: string, children: (ReactElement | null)[]) => (
+  const root = (url: string, children: (ReactElement | null)[], inset = edge) => (
     <Box
       contentAlignment="topStart"
-      modifiers={[fillMaxSize(), background(surface), cornerRadius(24), paddingAll(14), open(url)]}
+      modifiers={[fillMaxSize(), background(surface), cornerRadius(24), paddingAll(inset), open(url)]}
     >
       {children}
     </Box>
@@ -84,35 +91,96 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
       {children}
     </Column>
   );
+  const picture = (item: { avatar: string; photo: boolean; corner: string }, dp: number) => (
+    <Box key="picture" contentAlignment="bottomEnd" modifiers={[fillMaxSize()]}>
+      {item.corner ? (
+        <Image source={{ uri: props.dir + item.corner }} contentScale="crop" modifiers={[size(dp, dp)]} />
+      ) : item.avatar ? (
+        avatar(item, Math.round(dp * 0.8), cardSoft)
+      ) : null}
+    </Box>
+  );
+  const card = (
+    key: string,
+    url: string,
+    color: string,
+    item: { avatar: string; photo: boolean; corner: string },
+    pictureDp: number,
+    content: (ReactElement | null)[],
+    shape: ReturnType<typeof fillMaxWidth>[],
+  ) => (
+    <Box
+      key={key}
+      contentAlignment="topStart"
+      modifiers={[...shape, background(cardColor(color)), cornerRadius(16), open(url)]}
+    >
+      {picture(item, pictureDp)}
+      <Column key="content" modifiers={[fillMaxSize(), paddingAll(12)]}>
+        {content}
+      </Column>
+    </Box>
+  );
+  const solo = (
+    url: string,
+    color: string,
+    item: { avatar: string; photo: boolean; corner: string },
+    content: (ReactElement | null)[],
+  ) => (
+    <Box
+      contentAlignment="topStart"
+      modifiers={[fillMaxSize(), background(cardColor(color)), cornerRadius(24), open(url)]}
+    >
+      {picture(item, 96)}
+      <Column key="content" modifiers={[fillMaxSize(), paddingAll(edge)]}>
+        {content}
+      </Column>
+    </Box>
+  );
+  const heroHeight = tall ? 120 : 100;
+  const heroPicture = tall ? 88 : 76;
+  const stacked = (
+    url: string,
+    hero: (shape: ReturnType<typeof fillMaxWidth>[]) => ReactElement,
+    rest: (ReactElement | null)[],
+  ) =>
+    short || rest.length === 0
+      ? root(url, [hero([fillMaxSize()])], groupedEdge)
+      : root(
+          url,
+          [
+            <Column key="stack" modifiers={[fillMaxSize()]}>
+              {hero([fillMaxWidth(), height(heroHeight)])}
+              {gap(12)}
+              <LazyColumn modifiers={[fillMaxSize(), padding(4, 0, 4, 0)]}>{rest}</LazyColumn>
+            </Column>,
+          ],
+          groupedEdge,
+        );
   const stateColor = (agent: WidgetAgent) =>
     agent.state === "waiting" ? orange : agent.state === "working" ? blue : secondary;
-  const row = (agent: WidgetAgent, detail: string, detailColor: string, lines: number, tinted: boolean) => (
-    <Column key={agent.key} modifiers={[fillMaxWidth(), padding(0, 0, 0, tinted ? 8 : 14)]}>
-      <Row
-        verticalAlignment="top"
-        modifiers={[
-          fillMaxWidth(),
-          ...(tinted ? [background(tile), cornerRadius(16), paddingAll(10)] : []),
-          open(agent.url),
-        ]}
-      >
-        <Column modifiers={[padding(0, 2, 0, 0)]}>{avatar(agent, 32, agent.color)}</Column>
+  const row = (agent: WidgetAgent, options: { label: boolean; lines: number; time: boolean }) => (
+    <Column key={agent.key} modifiers={[fillMaxWidth(), padding(0, 0, 0, 12)]}>
+      <Row verticalAlignment="top" modifiers={[fillMaxWidth(), open(agent.url)]}>
+        <Column modifiers={[padding(0, 2, 0, 0)]}>{avatar(agent, 28, agent.color)}</Column>
         {gap(10)}
         <Column>
           <Row verticalAlignment="center">
             {text(agent.name, 14, primary, 1, "500")}
             {agent.server ? text(` · ${agent.server}`, 12, secondary) : null}
           </Row>
-          <Row verticalAlignment="center">
-            {text(agent.label, 12, stateColor(agent), 1, "bold")}
-            {agent.time ? text(` · ${agent.time}`, 12, secondary) : null}
-          </Row>
-          {detail ? text(detail, 13, detailColor, lines) : null}
+          {options.label || options.time ? (
+            <Row verticalAlignment="center">
+              {options.label ? text(agent.label, 12, stateColor(agent), 1, "bold") : null}
+              {options.time && agent.time ? text(options.label ? ` · ${agent.time}` : agent.time, 12, secondary) : null}
+            </Row>
+          ) : null}
+          {options.lines > 0 && agent.text
+            ? text(agent.text, 13, agent.state === "working" ? blue : secondary, options.lines)
+            : null}
         </Column>
       </Row>
     </Column>
   );
-
   if (!props?.kind) return root("openbot://widget", [dot(secondary, 24)]);
   if (props.notice) {
     return root(props.homeUrl, [
@@ -142,50 +210,30 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
         </Column>,
       ]);
     }
-    if (narrow) {
-      const card = mix(first.color, "#1C1C1E", 0.5);
-      const alert = "#FFA04D";
-      return (
-        <Box
-          contentAlignment="topStart"
-          modifiers={[fillMaxSize(), background(card), cornerRadius(24), open(first.url)]}
-        >
-          <Box key="picture" contentAlignment="bottomEnd" modifiers={[fillMaxSize()]}>
-            {first.avatar ? (
-              <Image source={{ uri: props.dir + first.avatar }} contentScale="crop" modifiers={[size(84, 84)]} />
-            ) : null}
-          </Box>
-          <Column key="text" modifiers={[fillMaxSize(), paddingAll(14)]}>
-            <Row verticalAlignment="center">
-              {dot(alert, 9)}
-              {gap(6)}
-              {text(agents.length > 1 ? `${props.title} · ${agents.length}` : props.title, 12, alert, 1, "500")}
-            </Row>
-            {gap(8)}
-            {text(first.name, 18, "#FFFFFF", 1, "bold")}
-            <Row verticalAlignment="center">
-              {text(first.label, 12, alert, 1, "500")}
-              {first.server ? text(` · ${first.server}`, 12, "#D8D8DE") : null}
-            </Row>
-            {text(first.text, 12, "#D8D8DE", 2)}
-          </Column>
-        </Box>
-      );
-    }
-    return root(props.homeUrl, [
-      <Column key="list" modifiers={[fillMaxSize()]}>
-        <Row verticalAlignment="center">
-          {dot(orange, 10)}
-          {gap(8)}
-          {text(`${props.title} · ${agents.length}`, 14, orange, 1, "500")}
-        </Row>
-        {text(props.updated, 12, secondary)}
-        {gap(8)}
-        <LazyColumn modifiers={[fillMaxSize()]}>
-          {agents.map((agent) => row(agent, agent.text, secondary, 1, true))}
-        </LazyColumn>
-      </Column>,
-    ]);
+    const content = (lines: number, trailing: number) => [
+      <Row key="title" verticalAlignment="center">
+        {dot(cardAlert, 8)}
+        {gap(6)}
+        {text(agents.length > 1 ? `${props.title} · ${agents.length}` : props.title, 12, cardAlert, 1, "500")}
+      </Row>,
+      gap(6),
+      text(first.name, 18, cardInk, 1, "bold"),
+      <Row key="state" verticalAlignment="center">
+        {text(first.label, 12, cardAlert, 1, "500")}
+        {first.server ? text(` · ${first.server}`, 12, cardSoft) : null}
+      </Row>,
+      lines > 0 ? (
+        <Column key="text" modifiers={[padding(0, 2, trailing, 0)]}>
+          {text(first.text, 13, cardSoft, lines)}
+        </Column>
+      ) : null,
+    ];
+    if (narrow) return solo(first.url, first.color, first, content(2, 0));
+    return stacked(
+      first.url,
+      (shape) => card("first", first.url, first.color, first, heroPicture, content(tall || short ? 2 : 1, 68), shape),
+      agents.slice(1).map((agent) => row(agent, { label: true, lines: tall ? 1 : 0, time: true })),
+    );
   }
 
   if (props.kind === "favoriteAgents") {
@@ -246,11 +294,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
           text(props.empty, 13, secondary, 3)
         ) : (
           <LazyColumn modifiers={[fillMaxSize()]}>
-            {agents.map((agent) =>
-              agent.state === "working"
-                ? row(agent, agent.text, blue, 1, false)
-                : row(agent, agent.text, secondary, 2, false),
-            )}
+            {agents.map((agent) => row(agent, { label: true, lines: agent.state === "working" ? 1 : 2, time: true }))}
           </LazyColumn>
         )}
       </Column>,
@@ -280,48 +324,32 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): Reac
       bottom([failed]),
     ]);
   }
-  if (narrow) {
-    return root(next.url, [
-      <Column key="next">
-        {text(props.next, 12, secondary)}
-        {gap(8)}
-        {text(next.time, 32, primary, 1, "500")}
-        {next.day ? text(next.day, 12, secondary) : null}
-      </Column>,
-      bottom([
-        text(next.name, 14, primary, 2, "500"),
-        <Row key="owner" verticalAlignment="center">
-          {avatar(next, 16, blue)}
-          {gap(5)}
-          {text(next.owner, 12, secondary)}
-        </Row>,
-        failed ? gap(8) : null,
-        failed,
-      ]),
-    ]);
-  }
-  return root(props.homeUrl, [
-    <Column key="list" modifiers={[fillMaxSize()]}>
-      {text(props.title, 14, primary, 1, "500")}
-      {text(props.updated, 12, secondary)}
-      {gap(8)}
-      {routines.slice(0, short ? 1 : 3).map((routine) => (
-        <Row key={routine.key} verticalAlignment="center" modifiers={[fillMaxWidth(), height(44), open(routine.url)]}>
-          <Column modifiers={[width(62)]}>
-            {text(routine.time, 14, primary, 1, "500")}
-            {routine.day ? text(routine.day, 12, secondary) : null}
-          </Column>
-          {avatar(routine, 22, blue)}
-          {gap(10)}
-          <Column>
-            {text(routine.name, 14, primary, 1, "500")}
-            {text(routine.owner, 12, secondary)}
-          </Column>
-        </Row>
-      ))}
+  const content = (trailing: number) => [
+    text(next.day ? `${props.next} · ${next.day}` : props.next, 12, cardSoft),
+    gap(2),
+    text(next.time, 30, cardInk, 1, "bold"),
+    gap(2),
+    <Column key="name" modifiers={[padding(0, 0, trailing, 0)]}>
+      {text(next.name, 14, cardInk, 2, "500")}
+      {text(next.owner, 12, cardSoft)}
     </Column>,
-    bottom([failed]),
-  ]);
+  ];
+  if (narrow) return solo(next.url, next.color, next, content(0));
+  const later = (routine: WidgetRoutine) => (
+    <Column key={routine.key} modifiers={[fillMaxWidth(), padding(0, 0, 0, 10)]}>
+      <Row verticalAlignment="center" modifiers={[fillMaxWidth(), open(routine.url)]}>
+        {avatar(routine, 26, routine.color)}
+        {gap(10)}
+        <Column>
+          {text(routine.day ? `${routine.day} ${routine.time}` : routine.time, 14, primary, 1, "500")}
+          {text(routine.name, 12, secondary)}
+        </Column>
+      </Row>
+    </Column>
+  );
+  const rest = routines.slice(1).map(later);
+  if (failed) rest.push(failed);
+  return stacked(next.url, (shape) => card("next", next.url, next.color, next, heroPicture, content(68), shape), rest);
 }
 
 const needsYou = createWidget(WIDGET_NAMES.needsYou, openBotWidget);

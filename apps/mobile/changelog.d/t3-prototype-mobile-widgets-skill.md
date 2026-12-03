@@ -4,6 +4,9 @@
   approval, answer or browser step; "Agents" shows your pinned agents and their state; "Recent
   chats" shows the newest replies; "Routines" shows the next routine runs and the last run that
   failed. A tap opens the chat or the routines of that server.
+- "Needs you" and "Routines" show the first item as a card in the agent's color, with its picture
+  in the corner, above or beside the other items. The widgets follow light and dark
+  mode on iPhone and Android.
 - Lock Screen widgets on iPhone for "Needs you", "Agents" and the next routine.
 - On iPhone, you can choose the agent of the small "Agents" widget: touch and hold the widget, then
   tap Edit Widget.

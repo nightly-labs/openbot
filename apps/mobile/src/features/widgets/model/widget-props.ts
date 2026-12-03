@@ -25,6 +25,7 @@ export interface WidgetAgent {
   server: string;
   avatar: string;
   photo: boolean;
+  corner: string;
   color: string;
   state: WidgetAgentState;
   label: string;
@@ -66,6 +67,8 @@ export interface WidgetRoutine {
   owner: string;
   avatar: string;
   photo: boolean;
+  corner: string;
+  color: string;
   at: number;
   time: string;
   day: string;
@@ -94,6 +97,7 @@ export interface WidgetPropsSet {
 export const WIDGET_AGENT_LIMIT = 12;
 export const WIDGET_ROUTINE_LIMIT = 6;
 const WIDGET_ATTENTION_NAMES = 3;
+const WIDGET_NEEDS_YOU_ROWS = 3;
 const WIDGET_TEXT_LIMIT = 240;
 
 export interface WidgetAvatarSource {
@@ -104,6 +108,7 @@ export interface WidgetAvatarSource {
 export interface WidgetPicture {
   file: string;
   photo: boolean;
+  corner: string;
 }
 
 export interface ServerRoutines {
@@ -121,6 +126,7 @@ export interface WidgetPropsInput {
   dir: string;
   now: number;
   text: MobileText;
+  accent: string;
 }
 
 function short(value: string | null | undefined): string {
@@ -186,6 +192,7 @@ function widgetAgent(input: WidgetPropsInput, agent: WatchAgent, servers: number
     server: servers > 1 ? agent.server : "",
     avatar: picture?.file ?? "",
     photo: picture?.photo ?? false,
+    corner: picture?.corner ?? "",
     color: agent.color,
     state: agent.state,
     label,
@@ -240,6 +247,8 @@ function upcomingRoutines(input: WidgetPropsInput, agents: readonly WatchAgent[]
         owner: (owner.kind === "agent" ? agent?.name : server.channelName(owner.channelId)) ?? server.serverName,
         avatar: picture?.file ?? "",
         photo: picture?.photo ?? false,
+        corner: picture?.corner ?? "",
+        color: agent?.color ?? input.accent,
         at,
         time: input.text.format.date(new Date(at), { hour: "2-digit", minute: "2-digit" }),
         day: routineDay(at, input.text, input.now),
@@ -297,7 +306,10 @@ export function buildWidgetProps(input: WidgetPropsInput): WidgetPropsSet {
       inline: t("mobile.widget.needsYou.inline", { number: input.text.format.number(waiting.length) }),
       clear: t("mobile.widget.needsYou.clear"),
       clearDetail: t("mobile.widget.needsYou.clearDetail"),
-      more: waiting.length > 2 ? t("mobile.liveActivity.moreChats", { count: waiting.length - 2 }) : "",
+      more:
+        waiting.length > WIDGET_NEEDS_YOU_ROWS
+          ? t("mobile.liveActivity.moreChats", { count: waiting.length - WIDGET_NEEDS_YOU_ROWS })
+          : "",
       agents: waiting.slice(0, WIDGET_AGENT_LIMIT).map(toWidget),
     },
     favoriteAgents: {

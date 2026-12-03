@@ -28,6 +28,7 @@ const PICTURE_DELAY_MS = 2_500;
 const ROUTINE_REFRESH_MS = 15 * 60_000;
 const ROUTINE_PAST_MS = 24 * 60 * 60_000;
 const ROUTINE_AHEAD_MS = 7 * 24 * 60 * 60_000;
+const WIDGET_FALLBACK_ACCENT = "#0A84FF";
 
 let currentSend: (() => void) | null = null;
 
@@ -65,6 +66,7 @@ export function resetWidgets(): void {
       dir: kit.dir,
       now,
       text: currentText(),
+      accent: WIDGET_FALLBACK_ACCENT,
     }),
     now,
   );
@@ -103,6 +105,7 @@ function WidgetKitSync({
         dir: kit.dir,
         now,
         text,
+        accent,
       });
     }
     const byKey = new Map(agents.map((agent) => [`${agent.serverId}/${agent.id}`, agent]));
@@ -143,6 +146,7 @@ function WidgetKitSync({
       dir: kit.dir,
       now,
       text,
+      accent,
     });
   }, [locked, kit, agents, servers, preferences, sidebarByServer, liveState, actions, text, accent, routines]);
   const buildRef = useRef(build);

@@ -252,6 +252,7 @@
               "displayName": "Needs you",
               "description": "See the agents that wait for your approval or answer.",
               "ios": {
+                "contentMarginsDisabled": true,
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium",
@@ -275,6 +276,7 @@
               "displayName": "Agents",
               "description": "Open the chat of a pinned agent and see its state.",
               "ios": {
+                "contentMarginsDisabled": true,
                 "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "accessoryCircular"],
                 "configuration": {
                   "title": "Agent",
@@ -304,6 +306,7 @@
               "displayName": "Recent chats",
               "description": "Read the newest replies of your agents.",
               "ios": {
+                "contentMarginsDisabled": true,
                 "supportedFamilies": ["systemMedium", "systemLarge"]
               },
               "android": {
@@ -320,6 +323,7 @@
               "displayName": "Routines",
               "description": "See the next routine runs and the last run that failed.",
               "ios": {
+                "contentMarginsDisabled": true,
                 "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "accessoryRectangular"]
               },
               "android": {

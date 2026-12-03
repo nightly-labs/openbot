@@ -155,7 +155,10 @@ Rules for the build table:
   - **Android shapes and effects.** There is no border, shadow, opacity,
     gradient, blur, clip shape or rotation. Draw a circle avatar, a ring, a
     gradient or a badge as a picture that the app writes to
-    `widgetsDirectory`, as the Live Activity does with Skia.
+    `widgetsDirectory`, as the Live Activity does with Skia. There is no
+    offset either: for a picture that comes out of a corner, the app writes
+    a cut copy (the top-left part, `agent-corners` in
+    `model/widget-pictures.ts`) and the layout puts it at `bottomEnd`.
     `cornerRadius` has an effect only on Android 12 (API 31) and later; the
     corners are square before it.
   - **Android text.** Font weights are only normal, medium and bold
@@ -216,7 +219,10 @@ Rules for the build table:
   - A tap target is 44 × 44 pt on iOS and 48 × 48 dp on Android.
   - iOS content margins are 16 pt, or 11 pt for grouped content. Smaller on
     the Lock Screen. Use `widgetContentMargins` from the environment; do not
-    set your own margins.
+    set your own margins. Exception: a card inside the widget needs the
+    11 pt margin. Then set `ios.contentMarginsDisabled` for the widget in
+    `app.json`, add the padding in each layout, and give the Lock Screen
+    families `padding({ ...environment.widgetContentMargins })`.
   - On iOS the system sets the corner radius of the widget. Inner shapes use
     the container shape. On Android 12 and later the launcher sets the
     radius (at most 28 dp); inner corners must be smaller.

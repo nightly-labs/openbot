@@ -33,17 +33,25 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
   const dark = environment.colorScheme === "dark";
   const primary = { type: "hierarchical", style: "primary" } as const;
   const secondary = { type: "hierarchical", style: "secondary" } as const;
-  const orange = full ? (dark ? "#FF9F0A" : "#FF9500") : primary;
+  const orange = full ? (dark ? "#FF9F0A" : "#C25E00") : primary;
   const blue = full ? (dark ? "#0A84FF" : "#007AFF") : primary;
   const red = full ? (dark ? "#FF453A" : "#FF3B30") : primary;
   const green = full ? (dark ? "#30D158" : "#34C759") : primary;
-  const tile = dark ? "#2C2C2E" : "#ECECF0";
-  const surface = dark ? "#1C1C1E" : "#FFFFFF";
+  const tile = dark ? "#1C1C1E" : "#F0F0F3";
+  const surface = dark ? "#0B0B0D" : "#FFFFFF";
+  const cardBase = dark ? "#141416" : "#FFFFFF";
+  const cardInk = full ? (dark ? "#FFFFFF" : "#141416") : primary;
+  const cardSoft = full ? (dark ? "#D8D8DE" : "#3C3C43") : secondary;
+  const cardAlert = full ? (dark ? "#FFA04D" : "#B35300") : primary;
   const accessory = family.indexOf("accessory") === 0;
   const big = family === "systemLarge" || family === "systemExtraLarge";
   const wide = family !== "systemSmall";
+  const edge = 16;
+  const groupedEdge = 11;
+  const cardRadius = 14;
   const fill = frame({ maxWidth: 10_000, maxHeight: 10_000, alignment: "topLeading" });
   const bare = containerBackground("#00000000", "widget");
+  const accessoryInset = padding({ ...environment.widgetContentMargins });
   const mix = (color: string, base: string, share: number) => {
     const channels = (hex: string) => {
       const digits = /^#?([0-9a-f]{6})/i.exec(hex)?.[1] ?? "0A84FF";
@@ -58,25 +66,42 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
       )
       .join("")}`;
   };
-  const root = (url: string, children: ReactElement | (ReactElement | null)[]) => (
+  const wash = (color: string) => ({
+    type: "linearGradient" as const,
+    colors: dark
+      ? [mix(color, cardBase, 0.6), mix(color, cardBase, 0.22)]
+      : [mix(color, cardBase, 0.42), mix(color, cardBase, 0.18)],
+    startPoint: { x: 0, y: 0 },
+    endPoint: { x: 1, y: 1 },
+  });
+  const root = (url: string, children: ReactElement | (ReactElement | null)[], inset = edge) => (
     <VStack
       alignment="leading"
       spacing={0}
-      modifiers={[fill, dynamicTypeSize({ max: "xxLarge" }), containerBackground(surface, "widget"), widgetURL(url)]}
+      modifiers={[
+        fill,
+        padding({ all: inset }),
+        dynamicTypeSize({ max: "xxLarge" }),
+        containerBackground(surface, "widget"),
+        widgetURL(url),
+      ]}
     >
       {children}
     </VStack>
   );
   const line = (
     value: string,
-    style: "title3" | "headline" | "subheadline" | "footnote" | "caption" | "caption2",
+    style: "title2" | "title3" | "headline" | "subheadline" | "footnote" | "caption" | "caption2",
     color: typeof primary | typeof secondary | string,
     lines = 1,
     hidden = false,
   ) => (
     <Text
       modifiers={[
-        font({ textStyle: style, weight: style === "headline" || style === "title3" ? "semibold" : undefined }),
+        font({
+          textStyle: style,
+          weight: style === "title2" || style === "title3" ? "bold" : style === "headline" ? "semibold" : undefined,
+        }),
         foregroundStyle(color),
         lineLimit(lines),
         ...(hidden ? [privacySensitive()] : []),
@@ -85,19 +110,47 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
       {value}
     </Text>
   );
-  const avatar = (agent: { avatar: string; photo: boolean }, size: number) =>
-    agent.avatar ? (
+  const ago = (at: number, color: typeof secondary | string) =>
+    at <= 0 ? null : (
+      <Text
+        date={new Date(at)}
+        dateStyle="relative"
+        modifiers={[font({ textStyle: "caption2" }), foregroundStyle(color), lineLimit(1)]}
+      />
+    );
+  const avatar = (item: { avatar: string; photo: boolean }, size: number) =>
+    item.avatar ? (
       <Image
-        uiImage={props.dir + agent.avatar}
+        uiImage={props.dir + item.avatar}
         modifiers={[
           resizable(),
           frame({ width: size, height: size }),
           widgetAccentedRenderingMode("desaturated"),
-          ...(agent.photo ? [clipShape("circle")] : []),
+          ...(item.photo ? [clipShape("circle")] : []),
         ]}
       />
     ) : (
       <Image systemName="person.crop.circle.fill" size={size * 0.9} color={dark ? "#98989F" : "#8E8E93"} />
+    );
+  const peek = (item: { avatar: string; photo: boolean }, size: number, push: number) =>
+    item.avatar ? (
+      <Image
+        uiImage={props.dir + item.avatar}
+        modifiers={[
+          resizable(),
+          frame({ width: size, height: size }),
+          widgetAccentedRenderingMode("desaturated"),
+          ...(item.photo ? [clipShape("circle")] : []),
+          offset({ x: Math.round(push * 0.7), y: push }),
+        ]}
+      />
+    ) : (
+      <Image
+        systemName="person.crop.circle.fill"
+        size={size * 0.9}
+        color="#8E8E93"
+        modifiers={[offset({ x: Math.round(push * 0.7), y: push })]}
+      />
     );
   const symbol = (
     name:
@@ -112,6 +165,79 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
     color: typeof primary | typeof secondary | string,
     size: number,
   ) => <Image systemName={name} size={size} modifiers={[foregroundStyle(color)]} />;
+  const card = (
+    key: string,
+    color: string,
+    picture: ReactElement,
+    content: (ReactElement | null)[],
+    shape: ReturnType<typeof frame>,
+  ) => (
+    <ZStack
+      key={key}
+      alignment="bottomTrailing"
+      modifiers={[
+        shape,
+        background(full ? wash(color) : "#8080802E", shapes.roundedRectangle({ cornerRadius: cardRadius })),
+        clipShape("roundedRectangle", cardRadius),
+      ]}
+    >
+      {picture}
+      <VStack alignment="leading" spacing={2} modifiers={[fill, padding({ all: 12 })]}>
+        {content}
+      </VStack>
+    </ZStack>
+  );
+  const soloCard = (url: string, color: string, picture: ReactElement, content: (ReactElement | null)[]) => (
+    <ZStack
+      alignment="bottomTrailing"
+      modifiers={[
+        fill,
+        dynamicTypeSize({ max: "xxLarge" }),
+        containerBackground(wash(color), "widget"),
+        widgetURL(url),
+      ]}
+    >
+      {picture}
+      <VStack alignment="leading" spacing={2} modifiers={[fill, padding({ all: edge })]}>
+        {content}
+      </VStack>
+    </ZStack>
+  );
+  const halfCard = frame({ maxWidth: 10_000, maxHeight: 10_000, alignment: "topLeading" });
+  const topCard = (height: number) =>
+    frame({ maxWidth: 10_000, minHeight: height, maxHeight: height, alignment: "topLeading" });
+  const spread = (items: ReactElement[], gap: number, prefix: string) =>
+    items.flatMap((item, index) =>
+      index === 0 ? [item] : [<Spacer key={`${prefix}-${String(item.key)}`} minLength={gap} />, item],
+    );
+  const stateTint = (agent: WidgetAgent) =>
+    agent.state === "waiting" ? orange : agent.state === "working" ? blue : secondary;
+  const name = (agent: WidgetAgent, server: boolean) =>
+    server && agent.server ? `${agent.name} · ${agent.server}` : agent.name;
+  const row = (
+    agent: WidgetAgent,
+    options: { label?: boolean; text?: number; server?: boolean; time?: boolean; size?: number },
+  ) => (
+    <Link key={agent.key} destination={agent.url}>
+      <HStack alignment="top" spacing={10}>
+        {avatar(agent, options.size ?? 30)}
+        <VStack alignment="leading" spacing={1}>
+          <HStack spacing={6}>
+            {line(name(agent, options.server ?? true), "subheadline", primary)}
+            <Spacer />
+            {options.time ? ago(agent.at, secondary) : null}
+          </HStack>
+          {options.label ? line(agent.label, "caption", stateTint(agent)) : null}
+          {options.text
+            ? agent.state === "working" && !options.label
+              ? line(agent.text ? `${agent.label} · ${agent.text}` : agent.label, "footnote", blue)
+              : line(agent.text, "footnote", secondary, options.text, true)
+            : null}
+        </VStack>
+        <Spacer />
+      </HStack>
+    </Link>
+  );
   const updated = () => line(props.updated, "caption2", secondary);
   const notice = () =>
     props.notice ? (
@@ -127,13 +253,13 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
     if (family === "accessoryInline") return <Text modifiers={[bare]}>{props.notice.title}</Text>;
     if (family === "accessoryCircular") {
       return (
-        <ZStack modifiers={[bare, widgetURL(props.homeUrl)]}>
+        <ZStack modifiers={[accessoryInset, bare, widgetURL(props.homeUrl)]}>
           <AccessoryWidgetBackground />
           {symbol("lock.fill", primary, 20)}
         </ZStack>
       );
     }
-    return root(props.homeUrl, [notice()]);
+    return root(props.homeUrl, [notice()], accessory ? 0 : edge);
   }
 
   if (props.kind === "needsYou") {
@@ -141,7 +267,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
     const first = agents[0];
     if (family === "accessoryInline") {
       return (
-        <HStack modifiers={[bare, widgetURL(first?.url ?? props.homeUrl)]}>
+        <HStack modifiers={[accessoryInset, bare, widgetURL(first?.url ?? props.homeUrl)]}>
           <Image systemName={first ? "exclamationmark.circle.fill" : "checkmark.circle.fill"} />
           <Text>{first ? props.inline : props.clear}</Text>
         </HStack>
@@ -149,7 +275,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
     }
     if (family === "accessoryCircular") {
       return (
-        <ZStack modifiers={[bare, widgetURL(first?.url ?? props.homeUrl)]}>
+        <ZStack modifiers={[accessoryInset, bare, widgetURL(first?.url ?? props.homeUrl)]}>
           <AccessoryWidgetBackground />
           <VStack spacing={1}>
             {symbol(first ? "exclamationmark.circle.fill" : "checkmark.circle.fill", primary, 16)}
@@ -162,7 +288,11 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
     }
     if (family === "accessoryRectangular") {
       return (
-        <VStack alignment="leading" spacing={1} modifiers={[fill, bare, widgetURL(first?.url ?? props.homeUrl)]}>
+        <VStack
+          alignment="leading"
+          spacing={1}
+          modifiers={[fill, accessoryInset, bare, widgetURL(first?.url ?? props.homeUrl)]}
+        >
           <HStack spacing={4}>
             {symbol(first ? "exclamationmark.circle.fill" : "checkmark.circle.fill", primary, 13)}
             {line(first ? props.inline : props.clear, "headline", primary)}
@@ -177,105 +307,107 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
         </VStack>
       );
     }
-    const header = (
-      <HStack spacing={6}>
-        {symbol(first ? "exclamationmark.circle.fill" : "checkmark.circle.fill", first ? orange : green, 16)}
-        {line(first ? props.title : props.clear, "headline", first ? orange : primary)}
-        {first && wide ? line(String(agents.length), "headline", secondary) : null}
-        <Spacer />
-        {wide ? updated() : null}
-      </HStack>
-    );
     if (!first) {
       return root(props.homeUrl, [
         <VStack key="clear" alignment="leading" spacing={4} modifiers={[fill]}>
-          {header}
+          <HStack spacing={6}>
+            {symbol("checkmark.circle.fill", green, 16)}
+            {line(props.clear, "headline", primary)}
+            <Spacer />
+            {wide ? updated() : null}
+          </HStack>
           <Spacer />
           {line(props.clearDetail, wide ? "title3" : "subheadline", primary, 3)}
           {wide ? null : updated()}
         </VStack>,
       ]);
     }
+    const title = agents.length > 1 ? `${props.title} · ${agents.length}` : props.title;
+    const heading = (
+      <HStack key="heading" spacing={4} modifiers={[padding({ bottom: 6 })]}>
+        {symbol("exclamationmark.circle.fill", cardAlert, 13)}
+        {line(title, "caption", cardAlert)}
+      </HStack>
+    );
+    const state = (
+      <HStack key="state" spacing={0}>
+        {line(first.label, "caption", cardAlert)}
+        {first.server ? line(` · ${first.server}`, "caption", cardSoft) : null}
+      </HStack>
+    );
     if (!wide) {
-      const base = "#1C1C1E";
-      const white = full ? "#FFFFFF" : primary;
-      const soft = full ? "#D8D8DE" : secondary;
-      const alert = full ? "#FF9F0A" : primary;
-      return (
-        <ZStack
-          alignment="bottomTrailing"
-          modifiers={[
-            fill,
-            dynamicTypeSize({ max: "xxLarge" }),
-            containerBackground(
-              {
-                type: "linearGradient",
-                colors: [mix(first.color, base, 0.6), mix(first.color, base, 0.2)],
-                startPoint: { x: 0, y: 0 },
-                endPoint: { x: 1, y: 1 },
-              },
-              "widget",
-            ),
-            widgetURL(first.url),
-          ]}
-        >
-          {first.avatar ? (
-            <Image
-              uiImage={props.dir + first.avatar}
-              modifiers={[
-                resizable(),
-                frame({ width: 100, height: 100 }),
-                widgetAccentedRenderingMode("desaturated"),
-                ...(first.photo ? [clipShape("circle")] : []),
-                offset({ x: 30, y: 30 }),
-              ]}
-            />
-          ) : (
-            <Image
-              systemName="person.crop.circle.fill"
-              size={92}
-              color="#8E8E93"
-              modifiers={[offset({ x: 30, y: 30 })]}
-            />
-          )}
-          <VStack alignment="leading" spacing={2} modifiers={[fill]}>
-            <HStack spacing={4} modifiers={[padding({ bottom: 6 })]}>
-              {symbol("exclamationmark.circle.fill", alert, 13)}
-              {line(agents.length > 1 ? `${props.title} · ${agents.length}` : props.title, "caption", alert)}
-            </HStack>
-            <Text modifiers={[font({ textStyle: "title3", weight: "bold" }), foregroundStyle(white), lineLimit(1)]}>
-              {first.name}
-            </Text>
-            <HStack spacing={0}>
-              {line(first.label, "caption", alert)}
-              {first.server ? line(` · ${first.server}`, "caption", soft) : null}
-            </HStack>
-            {line(first.text, "caption", soft, 2, true)}
+      return soloCard(first.url, first.color, peek(first, 100, 30), [
+        heading,
+        line(first.name, "title3", cardInk),
+        state,
+        line(first.text, "caption", cardSoft, 2, true),
+        <Spacer key="end" />,
+      ]);
+    }
+    const others = agents.slice(1, 3);
+    if (big) {
+      return root(
+        first.url,
+        [
+          card(
+            "first",
+            first.color,
+            peek(first, 120, 26),
+            [
+              heading,
+              line(first.name, "title2", cardInk),
+              state,
+              <VStack key="text" alignment="leading" modifiers={[padding({ top: 4, trailing: 96 })]}>
+                {line(first.text, "footnote", cardSoft, 3, true)}
+              </VStack>,
+            ],
+            topCard(158),
+          ),
+          <VStack key="others" alignment="leading" spacing={0} modifiers={[fill, padding({ top: 12, horizontal: 5 })]}>
+            {spread(
+              agents.slice(1, 5).map((agent) => row(agent, { label: true, text: 1, time: false })),
+              10,
+              "gap",
+            )}
             <Spacer />
-          </VStack>
-        </ZStack>
+          </VStack>,
+        ],
+        groupedEdge,
       );
     }
-    const rows = big ? 5 : agents.length > 2 ? 2 : agents.length;
-    return root(props.homeUrl, [
-      <VStack key="list" alignment="leading" spacing={big ? 10 : 6} modifiers={[fill]}>
-        {header}
-        {agents.slice(0, rows).map((agent) => (
-          <Link key={agent.key} destination={agent.url}>
-            <HStack spacing={8}>
-              {avatar(agent, big ? 32 : 26)}
-              <VStack alignment="leading" spacing={0}>
-                {line(agent.server ? `${agent.name} · ${agent.server}` : agent.name, "subheadline", primary)}
-                {line(agent.text, "footnote", secondary, big ? 2 : 1, true)}
-              </VStack>
-              <Spacer />
-              {line(agent.label, "caption", orange)}
-            </HStack>
-          </Link>
-        ))}
-        {!big && agents.length > rows ? line(props.more, "caption", secondary) : null}
-      </VStack>,
-    ]);
+    const hero = card(
+      "first",
+      first.color,
+      peek(first, 84, 24),
+      [
+        heading,
+        line(first.name, "title3", cardInk),
+        state,
+        <VStack key="text" alignment="leading" modifiers={[padding({ top: 2, trailing: others.length ? 30 : 76 })]}>
+          {line(first.text, "footnote", cardSoft, 2, true)}
+        </VStack>,
+      ],
+      halfCard,
+    );
+    if (others.length === 0) return root(first.url, [hero], groupedEdge);
+    return root(
+      first.url,
+      [
+        <HStack key="split" alignment="top" spacing={12} modifiers={[fill]}>
+          {hero}
+          <VStack alignment="leading" spacing={0} modifiers={[halfCard, padding({ vertical: 4 })]}>
+            {spread(
+              others.map((agent) => row(agent, { label: true, server: false, size: 28 })),
+              10,
+              "gap",
+            )}
+            <Spacer />
+            {props.more ? line(props.more, "caption", secondary) : null}
+          </VStack>
+        </HStack>,
+      ],
+      groupedEdge,
+    );
   }
 
   if (props.kind === "favoriteAgents") {
@@ -324,23 +456,6 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
         </HStack>
       </Link>
     );
-    const attention = (
-      <Link key="attention" destination={props.attentionUrl}>
-        <HStack
-          spacing={8}
-          modifiers={[
-            padding({ all: 10 }),
-            frame({ maxWidth: 10_000, alignment: "leading" }),
-            background(tile, shapes.roundedRectangle({ cornerRadius: 12 })),
-          ]}
-        >
-          {agents.some((agent) => agent.state === "waiting")
-            ? symbol("exclamationmark.circle.fill", orange, 16)
-            : symbol("checkmark.circle.fill", green, 16)}
-          {line(props.attention, "footnote", primary, 2)}
-        </HStack>
-      </Link>
-    );
     return root(props.homeUrl, [
       <VStack key="grid" alignment="leading" spacing={big ? 14 : 10} modifiers={[fill]}>
         <HStack>
@@ -358,7 +473,6 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
             </HStack>
           ))}
         <Spacer />
-        {big ? attention : null}
       </VStack>,
     ]);
   }
@@ -421,7 +535,11 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
   const next: WidgetRoutine | undefined = routines[0];
   if (family === "accessoryRectangular" || family === "accessoryInline" || family === "accessoryCircular") {
     return (
-      <VStack alignment="leading" spacing={1} modifiers={[fill, bare, widgetURL(next?.url ?? props.homeUrl)]}>
+      <VStack
+        alignment="leading"
+        spacing={1}
+        modifiers={[fill, accessoryInset, bare, widgetURL(next?.url ?? props.homeUrl)]}
+      >
         <HStack spacing={4}>
           {symbol("clock", primary, 12)}
           {line(props.next, "caption", primary)}
@@ -432,7 +550,7 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
     );
   }
   const failed = props.failed ? (
-    <Link destination={props.failedUrl}>
+    <Link key="failed" destination={props.failedUrl}>
       <HStack
         spacing={8}
         modifiers={[
@@ -460,63 +578,78 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
       </VStack>,
     ]);
   }
-  if (!wide) {
-    return root(next.url, [
-      <VStack key="next" alignment="leading" spacing={1} modifiers={[fill]}>
-        <HStack spacing={5}>
-          {symbol("clock", blue, 14)}
-          {line(props.next, "caption", secondary)}
-        </HStack>
-        <Spacer />
-        <Text modifiers={[font({ size: 34, weight: "bold", design: "rounded" }), monospacedDigit(), lineLimit(1)]}>
-          {next.time}
-        </Text>
-        <Text
-          date={new Date(next.at)}
-          dateStyle="relative"
-          modifiers={[font({ textStyle: "caption" }), foregroundStyle(secondary), lineLimit(1)]}
-        />
-        {line(next.name, "subheadline", primary, 2)}
-        <HStack spacing={5}>
-          {avatar(next, 16)}
-          {line(next.owner, "caption", secondary)}
-        </HStack>
-      </VStack>,
-    ]);
-  }
-  const shownRoutines = routines.slice(0, big ? 6 : failed ? 2 : 3);
-  return root(props.homeUrl, [
-    <VStack key="list" alignment="leading" spacing={8} modifiers={[fill]}>
-      <HStack spacing={6}>
-        {symbol("clock", blue, 15)}
-        {line(props.title, "headline", primary)}
-        <Spacer />
-        {updated()}
-      </HStack>
-      {shownRoutines.map((routine) => (
-        <Link key={routine.key} destination={routine.url}>
-          <HStack spacing={10}>
-            <VStack alignment="leading" spacing={0} modifiers={[frame({ width: 58, alignment: "leading" })]}>
-              <Text
-                modifiers={[font({ textStyle: "subheadline", weight: "semibold" }), monospacedDigit(), lineLimit(1)]}
-              >
-                {routine.time}
-              </Text>
-              {routine.day ? line(routine.day, "caption2", secondary) : null}
-            </VStack>
-            {avatar(routine, 22)}
-            <VStack alignment="leading" spacing={0}>
-              {line(routine.name, "subheadline", primary)}
-              {line(routine.owner, "caption2", secondary)}
-            </VStack>
-            <Spacer />
-          </HStack>
-        </Link>
-      ))}
-      <Spacer />
-      {failed}
+  const clock = (size: number) => (
+    <Text
+      key="time"
+      modifiers={[
+        font({ size, weight: "bold", design: "rounded" }),
+        foregroundStyle(cardInk),
+        monospacedDigit(),
+        lineLimit(1),
+      ]}
+    >
+      {next.time}
+    </Text>
+  );
+  const nextContent = (trailing: number) => [
+    line(next.day ? `${props.next} · ${next.day}` : props.next, "caption", cardSoft),
+    clock(34),
+    <Text
+      key="in"
+      date={new Date(next.at)}
+      dateStyle="relative"
+      modifiers={[font({ textStyle: "caption" }), foregroundStyle(cardAlert), lineLimit(1)]}
+    />,
+    <Spacer key="push" />,
+    <VStack key="name" alignment="leading" spacing={0} modifiers={[padding({ trailing })]}>
+      {line(next.name, "subheadline", cardInk, 2)}
+      {line(next.owner, "caption", cardSoft)}
     </VStack>,
-  ]);
+  ];
+  if (!wide) return soloCard(next.url, next.color, peek(next, 88, 26), nextContent(40));
+  const later = (routine: WidgetRoutine) => (
+    <Link key={routine.key} destination={routine.url}>
+      <HStack spacing={8}>
+        {avatar(routine, 26)}
+        <VStack alignment="leading" spacing={0}>
+          <Text modifiers={[font({ textStyle: "subheadline", weight: "semibold" }), monospacedDigit(), lineLimit(1)]}>
+            {routine.day ? `${routine.day} ${routine.time}` : routine.time}
+          </Text>
+          {line(routine.name, "caption", secondary)}
+        </VStack>
+        <Spacer />
+      </HStack>
+    </Link>
+  );
+  if (big) {
+    return root(
+      next.url,
+      [
+        card("next", next.color, peek(next, 112, 26), nextContent(96), topCard(156)),
+        <VStack key="later" alignment="leading" spacing={0} modifiers={[fill, padding({ top: 12, horizontal: 5 })]}>
+          {spread(routines.slice(1, failed ? 4 : 5).map(later), 10, "gap")}
+          <Spacer />
+          {failed}
+        </VStack>,
+      ],
+      groupedEdge,
+    );
+  }
+  const side = routines.slice(1, failed ? 2 : 3).map(later);
+  return root(
+    next.url,
+    [
+      <HStack key="split" alignment="top" spacing={12} modifiers={[fill]}>
+        {card("next", next.color, peek(next, 80, 22), nextContent(30), halfCard)}
+        <VStack alignment="leading" spacing={0} modifiers={[halfCard, padding({ vertical: 4 })]}>
+          {spread(side, 10, "gap")}
+          <Spacer />
+          {failed}
+        </VStack>
+      </HStack>,
+    ],
+    groupedEdge,
+  );
 }
 
 const needsYou = createWidget(WIDGET_NAMES.needsYou, openBotWidget);
