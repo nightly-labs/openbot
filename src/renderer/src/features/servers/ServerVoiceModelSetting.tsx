@@ -73,12 +73,11 @@ export function ServerVoiceModelSetting(
     return isLocalVoiceModelId(modelId) ? modelId : null;
   };
   const localModels = createMemo(() =>
-    VOICE_MODELS.flatMap((model) =>
-      model.kind === "local" &&
-      (!model.retired || model.id === selected() || (status(model.id)?.phase ?? "missing") !== "missing")
-        ? [model]
-        : [],
-    ),
+    VOICE_MODELS.flatMap((model) => {
+      if (model.kind !== "local") return [];
+      const current = status(model.id);
+      return current && (!model.retired || model.id === selected() || current.phase !== "missing") ? [model] : [];
+    }),
   );
   const choices = createMemo((): ModelChoice<LocalVoiceModelId>[] =>
     localModels().map((model) => ({ id: model.id, name: model.name, place: "local" })),
