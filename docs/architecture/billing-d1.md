@@ -45,6 +45,7 @@ is `BILLING_DB` (`billing_d1_mixed_batch`).
 | Main fence, audit triggers with the copy guard | `apps/auth-api/migrations/0101_billing_d1_fence.sql` |
 | `synced_at` | `apps/auth-api/migrations-billing/0002_billing_d1_synced.sql` |
 | Truth, fence, reverse outbox, audit triggers | `apps/auth-api/migrations-billing/0003_billing_d1_truth.sql` |
+| Hold after a failed cutover or rollback | `apps/auth-api/migrations-billing/0004_billing_d1_hold.sql` |
 | Check script | `apps/auth-api/scripts/billing-d1-check.ts` (`bun run api:billing-d1:check`) |
 | E2E | `apps/auth-api/scripts/billing-d1-dual-write-e2e.ts` (`bun run test:billing-d1-dual-write`) |
 
@@ -80,10 +81,13 @@ most 3 minutes before the reads go back to the main D1). The write response itse
 `bun run api:billing-d1:check` runs only read-only `SELECT` statements (the script refuses any other
 statement). For each table it compares, on both databases, the row count, the total length of the
 row JSON and the sums of the money columns. It also shows the truth, the fences, the main outbox, the
-reverse outbox, the capture gate, the epoch, `synced_at`, the backfill state and the queued
-compares. It writes `.openbot-build/billing-d1-check/report.json` and exits 1 on a difference.
-`settled` is true only when the outbox of the current truth is empty: the main outbox while the
-truth is the main D1, the reverse outbox while the truth is `BILLING_DB`.
+reverse outbox, the capture gate, the epoch, `synced_at`, the hold, the backfill state and the
+queued compares. It writes `.openbot-build/billing-d1-check/report.json` and exits 1 on a difference.
+
+- While the truth is the main D1, `settled` is true when the main outbox is empty.
+- While the truth is `BILLING_DB`, the main D1 stays frozen, so the check does not compare the two
+  databases and `same` is `null`. `settled` is true when the `BILLING_DB` fence is open, `reverse` is
+  1, the main fence is closed, the main capture is off and the main outbox is empty.
 
 ```sh
 bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- bun run api:billing-d1:check
@@ -133,8 +137,11 @@ In `read`, `compare` and `write`, the billing handle routes each billing stateme
 handle reads the truth once per request and keeps it for at most 2 seconds per isolate. A statement
 that gets `billing_d1_moved` reads the truth again and runs again, up to 8 tries with backoff (100 ms
 to 2 s, with jitter). It does not retry other errors. A batch runs on one database, so a retry runs
-the full batch again. In `read` and `compare`, a failed truth read uses the main D1. In `write`, it
-fails the request: there is no fallback.
+the full batch again. In `read` and `compare`, a failed truth read uses the main D1 only while the main
+fence is open. While the main fence is closed (the truth is `BILLING_DB`, or a cutover runs), or when
+the fence read also fails, the request fails: the frozen main D1 can answer a conditional write that
+changes 0 rows with no `billing_d1_moved`. In `write`, a failed truth read fails the request: there is
+no fallback.
 
 ### Cutover
 
@@ -143,9 +150,10 @@ and the outbox is empty:
 
 1. Close the main fence. A billing write on the main D1 now gets `billing_d1_moved` and waits.
 2. Drain the main outbox to empty (at most 5 rounds), and clear the queued compares.
-3. Run the aggregate check on both databases. On a difference, open the main fence again, write the
-   failure to `billing_d1_capture.last_failure`, and stay on the main D1. The next cron run tries
-   again.
+3. Run the aggregate check on both databases. On a difference or another failure, open the main
+   fence again, write the failure to `billing_d1_capture.last_failure` and to
+   `billing_d1_state.hold` on `BILLING_DB`, and stay on the main D1. The copy continues, but the cron
+   does not close the main fence again while `hold` is set.
 4. In one `BILLING_DB` batch: clear the reverse outbox, and set `truth = billing`, `closed = 0`,
    `reverse = 1`.
 5. Stop the main capture. The main fence stays closed.
@@ -160,27 +168,42 @@ The copy back does not lose data. The reverse outbox has the key of each row tha
 `BILLING_DB` after the cutover, so the cron copies the full current rows back to the main D1:
 
 1. Copy the reverse outbox to the main D1 with the main fence bypass, while `BILLING_DB` stays open.
-2. When the outbox is empty, close the `BILLING_DB` fence. A billing write now waits.
+   Each cron run copies for at most 20 seconds, in batches of 200 keys.
+2. When the outbox is empty and `hold` is not set, close the `BILLING_DB` fence. A billing write now
+   waits.
 3. Drain the reverse outbox to empty (at most 5 rounds), then run the aggregate check. On a
-   difference or a remaining outbox, open the `BILLING_DB` fence again and stay on `BILLING_DB`.
+   difference, a remaining outbox or another failure, open the `BILLING_DB` fence again, write the
+   failure to `billing_d1_state.hold`, and stay on `BILLING_DB`. The copy in step 1 continues, but
+   the cron does not close the `BILLING_DB` fence again while `hold` is set.
 4. Turn the main capture on with the same epoch and clear the main outbox. There is no new backfill:
    the two databases are the same.
 5. In one `BILLING_DB` batch: clear the reverse outbox, and set `truth = main`, `reverse = 0`. Then
    open the main fence.
+
+### Hold
+
+A failed cutover or rollback writes `stage:failure` to `billing_d1_state.hold` on `BILLING_DB`, for
+example `verify:cutover:credit_ledger`. While `hold` is set, the cron does not close a fence for a
+cutover or a rollback, so a difference that stays does not make billing writes wait each minute.
+Find and repair the cause with the check script, then clear the hold on `BILLING_DB`:
+
+```sql
+UPDATE billing_d1_state SET hold = NULL WHERE id = 1;
+```
 
 ### Runbook: read to write
 
 1. Run the check. Continue only with `same: true` and `settled: true`.
 2. Set `"BILLING_D1_MODE": "write"` in the top-level `vars` of `apps/auth-api/wrangler.jsonc` and
    deploy the Worker in the normal release.
-3. Watch `SELECT truth, closed, synced_at FROM billing_d1_state` on `BILLING_DB`. The next cron run
-   sets `truth = billing`. If it stays `main`, read `last_failure` in `billing_d1_capture` on the
-   main D1.
-4. Run the check again. It shows `truth: billing` and `settled: true` when the reverse outbox is
-   empty.
+3. Watch `SELECT truth, closed, hold, synced_at FROM billing_d1_state` on `BILLING_DB`. The next cron
+   run sets `truth = billing`. If it stays `main`, read `hold` there and `last_failure` in
+   `billing_d1_capture` on the main D1, then see [Hold](#hold).
+4. Run the check again. It shows `truth: billing`, `same: null` and `settled: true`.
 
 Rollback: set `"BILLING_D1_MODE": "read"` and deploy. The next cron runs copy the writes back. Watch
-`truth` become `main`, then run the check.
+`truth` become `main`. If `hold` is set, see [Hold](#hold). Then run the check: it shows
+`truth: main`, `same: true` and `settled: true`.
 
 ### Worker rollback
 
@@ -195,15 +218,52 @@ Rollback: set `"BILLING_D1_MODE": "read"` and deploy. The next cron runs copy th
 ### Other writers after the cutover
 
 Seeds, admin scripts and manual SQL on the billing tables go to `BILLING_DB` while the truth is
-`BILLING_DB`. The main fence refuses them on the main D1. For a manual user delete, delete the rows of
-the user in the 13 tables on `BILLING_DB` (the reverse outbox records the deletes) and the other rows on
-the main D1.
+`BILLING_DB`. The main fence refuses them on the main D1.
+
+A manual user delete needs two steps, because `BILLING_DB` has no foreign keys to `users`, and on the
+main D1 `credit_*.user_id` has `ON DELETE CASCADE` and `actor_user_id` has `ON DELETE SET NULL`
+(migrations 0064, 0067, 0072, 0079 and 0090). The cascade changes the fenced tables, so a plain user
+delete on the main D1 fails with `billing_d1_moved`.
+
+1. On `BILLING_DB`, do what the foreign keys do on the main D1. The reverse outbox records each
+   change:
+
+   ```sql
+   DELETE FROM credit_purchases WHERE user_id = '<user>';
+   DELETE FROM credit_code_redemptions WHERE user_id = '<user>';
+   DELETE FROM credit_welcome_inboxes WHERE user_id = '<user>';
+   DELETE FROM credit_balance_snapshots WHERE user_id = '<user>';
+   DELETE FROM credit_audit WHERE user_id = '<user>';
+   DELETE FROM credit_ledger WHERE user_id = '<user>';
+   DELETE FROM credit_holds WHERE user_id = '<user>';
+   DELETE FROM credit_grants WHERE user_id = '<user>';
+   UPDATE credit_ledger SET actor_user_id = NULL WHERE actor_user_id = '<user>';
+   UPDATE credit_holds SET actor_user_id = NULL WHERE actor_user_id = '<user>';
+   UPDATE credit_audit SET actor_user_id = NULL WHERE actor_user_id = '<user>';
+   ```
+
+2. On the main D1, delete the user with the main fence bypass, in one command:
+
+   ```sql
+   UPDATE billing_d1_capture SET bypass = 1 WHERE id = 1;
+   DELETE FROM users WHERE id = '<user>';
+   UPDATE billing_d1_capture SET bypass = 0 WHERE id = 1;
+   ```
+
+   Then make sure that `SELECT bypass FROM billing_d1_capture WHERE id = 1` gives 0. While `bypass`
+   is 1, the main fence does not refuse a billing write.
 
 ### Cost and risk
 
 - The reverse outbox adds about 1 row written per billing row written on `BILLING_DB`. It keeps one
   row per changed billing row (a later change of the same row replaces it), so its size is at most the
   number of billing rows that changed since the cutover. The cron empties it only in a rollback.
+- A rollback copies back each key in the reverse outbox. One batch of 200 keys sends 4 D1 calls. At
+  30 to 100 ms for each call (an estimate, not measured in production), a cron run copies about
+  10,000 to 33,000 keys in its 20 seconds, so about 14 to 48 million keys a day. With the write
+  estimate below (1.4 to 3.5 million rows a day, of which many change the same keys), a rollback
+  after some weeks in `write` takes some hours. Measure the outbox size before a rollback:
+  `SELECT count(*) FROM billing_d1_reverse_changes` on `BILLING_DB`.
 - The aggregate check reads all rows of the 13 tables on both databases. It can reach the D1 time
   limit when the tables grow. Then the cutover or the rollback fails safely and opens the fence again.
 - While a fence is closed, a billing write waits up to about 7 seconds in its retries. A cutover or a

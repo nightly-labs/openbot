@@ -18,7 +18,7 @@ const MAIN_STATE_SQL = `SELECT enabled, epoch, closed, bypass, copy_failures, la
        (SELECT count(*) FROM billing_d1_changes) AS changes
   FROM billing_d1_capture WHERE id = 1`;
 
-const BILLING_STATE_SQL = `SELECT epoch, truth, closed, bypass, reverse, drained_changes, last_drain_at, synced_at, lease_until,
+const BILLING_STATE_SQL = `SELECT epoch, truth, closed, bypass, reverse, hold, drained_changes, last_drain_at, synced_at, lease_until,
        (SELECT count(*) FROM billing_d1_reverse_changes) AS reverse_changes,
        (SELECT count(*) FROM billing_d1_backfill WHERE phase = 'done' AND epoch = s.epoch) AS backfill_done,
        (SELECT count(*) FROM billing_d1_compare_pending) AS compare_pending
@@ -97,24 +97,34 @@ function stateRow(rows: readonly Schema.JsonObject[]): Schema.JsonObject {
   return rows[0] ?? {};
 }
 
+function billingTruthSettled(mainState: Schema.JsonObject, billingState: Schema.JsonObject): boolean {
+  return (
+    billingState.closed === 0 &&
+    billingState.reverse === 1 &&
+    mainState.closed === 1 &&
+    mainState.enabled === 0 &&
+    mainState.changes === 0
+  );
+}
+
 export async function checkBillingD1(target: Target) {
-  const main = decodeAggregates(await execute(target, "DB", BILLING_D1_AGGREGATE_STATEMENTS));
-  const billing = decodeAggregates(await execute(target, "BILLING_DB", BILLING_D1_AGGREGATE_STATEMENTS));
   const mainState = stateRow(await execute(target, "DB", [MAIN_STATE_SQL]));
   const billingState = stateRow(await execute(target, "BILLING_DB", [BILLING_STATE_SQL]));
-  const differences = billingD1AggregateDifferences(main, billing);
   const truth = billingState.truth === "billing" ? "billing" : "main";
-  const settled = truth === "billing" ? billingState.reverse_changes === 0 : mainState.changes === 0;
+  const billing = decodeAggregates(await execute(target, "BILLING_DB", BILLING_D1_AGGREGATE_STATEMENTS));
+  const main = truth === "main" ? decodeAggregates(await execute(target, "DB", BILLING_D1_AGGREGATE_STATEMENTS)) : null;
+  const differences = main ? billingD1AggregateDifferences(main, billing) : [];
+  const settled = truth === "billing" ? billingTruthSettled(mainState, billingState) : mainState.changes === 0;
   return {
     checkedAt: new Date().toISOString(),
     target: { env: target.env, local: target.local },
     truth,
     settled,
-    same: differences.length === 0,
+    same: main ? differences.length === 0 : null,
     differences,
     mainState,
     billingState,
-    tables: main.map((row: BillingD1Aggregate) => ({ table: row.table_name, rows: row.row_count })),
+    tables: billing.map((row: BillingD1Aggregate) => ({ table: row.table_name, rows: row.row_count })),
   };
 }
 
@@ -146,7 +156,7 @@ async function main() {
     ),
   );
   console.log(`Report: ${out}`);
-  if (!report.same) process.exitCode = 1;
+  if (report.same === false) process.exitCode = 1;
 }
 
 if (import.meta.main) await main();

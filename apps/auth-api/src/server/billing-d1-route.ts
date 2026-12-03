@@ -10,6 +10,7 @@ const MOVED_MAX_DELAY_MS = 2_000;
 const CAUSE_DEPTH = 4;
 
 const TRUTH_SQL = "SELECT truth FROM billing_d1_state WHERE id = 1";
+const MAIN_FENCE_SQL = "SELECT closed FROM billing_d1_capture WHERE id = 1";
 
 interface CachedTruth {
   readonly truth: BillingD1Truth;
@@ -65,12 +66,19 @@ class BillingD1Route {
       truthCache.set(this.billingSource, { truth, at: Date.now() });
       return truth;
     } catch (error) {
-      if (this.fallback === null) {
-        truthCache.delete(this.billingSource);
-        throw error;
-      }
+      truthCache.delete(this.billingSource);
+      if (this.fallback === null || !(await this.#mainOpen())) throw error;
       truthCache.set(this.billingSource, { truth: this.fallback, at: Date.now() });
       return this.fallback;
+    }
+  }
+
+  async #mainOpen(): Promise<boolean> {
+    try {
+      const row = await this.main.prepare(MAIN_FENCE_SQL).first<{ closed: number }>();
+      return row?.closed !== 1;
+    } catch {
+      return false;
     }
   }
 

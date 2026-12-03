@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { CREDIT_METADATA, CREDIT_METADATA_KIND, creditStopAt, formatCreditCode } from "@openbot/contracts/credits";
 import { Schema } from "effect";
 import { BILLING_D1_TABLES } from "../src/server/billing-d1-tables";
+import { checkBillingD1 } from "./billing-d1-check";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "billing-d1-dual-write");
@@ -35,6 +36,7 @@ const JOB_WRITE_CHARGED = "00000000-0000-4000-8000-0000000a11ce";
 const JOB_WRITE_RELEASED = "00000000-0000-4000-8000-0000000b0b00";
 const BURST_TRANSFERS = 16;
 const BURST_SPACING_MS = 15;
+const REVERSE_BULK_ROWS = 1_200;
 const WEBHOOK_SECRET = "whsec_billing_dual_offline";
 const PURCHASE_STOP = creditStopAt(0, "eur");
 
@@ -1316,7 +1318,7 @@ async function scenario(app: string) {
         billing: await one(
           worker,
           "billing",
-          `SELECT truth, epoch, closed, bypass, reverse,
+          `SELECT truth, epoch, closed, bypass, reverse, hold,
                   (SELECT count(*) FROM billing_d1_reverse_changes) AS reverse_changes,
                   (SELECT count(*) FROM billing_d1_backfill WHERE phase = 'done' AND epoch = s.epoch) AS backfill_done
              FROM billing_d1_state s WHERE id = 1`,
@@ -1416,6 +1418,16 @@ async function scenario(app: string) {
         200,
       );
       await sql(worker, "billing", bypassed(restored));
+      await tick("cron */1 (held after a failed check)");
+      const held = await truthState();
+      check(
+        "write: after a failed check, the cron holds the cutover and keeps the main D1 open until an operator clears the hold",
+        held.billing.truth === "main" &&
+          held.main.closed === 0 &&
+          String(held.billing.hold).startsWith("verify:cutover:credit_ledger"),
+        held,
+      );
+      await sql(worker, "billing", ["UPDATE billing_d1_state SET hold = NULL WHERE id = 1"]);
 
       phase = "write-cutover";
       const beforeCutover = await balances("main");
@@ -1506,6 +1518,11 @@ async function scenario(app: string) {
         200,
       );
       await replayPurchase();
+      await sql(worker, "billing", [
+        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${REVERSE_BULK_ROWS})
+         INSERT INTO credit_code_limits (key_hash, window_start, count)
+         SELECT printf('%064x', i), ${Date.now()}, 1 FROM n`,
+      ]);
       const holdTick = await tick("cron */1 (hold)");
       const writeSteps = steps.slice(writeStart);
       const writeRequests = writeSteps.filter((entry) => entry.name !== "cron */1 (hold)");
@@ -1526,8 +1543,19 @@ async function scenario(app: string) {
       const writeState = await truthState();
       check(
         "write: BILLING_DB keeps its changes in the reverse outbox",
-        writeState.billing.truth === "billing" && Number(writeState.billing.reverse_changes) > 0,
+        writeState.billing.truth === "billing" && Number(writeState.billing.reverse_changes) > REVERSE_BULK_ROWS,
         writeState,
+      );
+      const writeCheck = await checkBillingD1({
+        config: configs.config("write"),
+        env: null,
+        local: true,
+        persistTo: state,
+      });
+      check(
+        "write: the check script shows truth billing, settled, and no compare against the frozen main D1",
+        writeCheck.truth === "billing" && writeCheck.settled && writeCheck.same === null,
+        { truth: writeCheck.truth, settled: writeCheck.settled, same: writeCheck.same },
       );
       const writeFinalCredits = await step("GET /v1/me/credits (write, final)", "/v1/me/credits", ownerAuth);
       const writeFinalActivity = await step(
@@ -1538,6 +1566,26 @@ async function scenario(app: string) {
 
       phase = "rollback";
       await switchMode("read");
+      const frozenMain = await balances("main");
+      const truthDown = await balances("billing");
+      await control(worker, "all");
+      const downTransfer = await step(
+        "POST /v1/me/credits/transfer (truth read fails)",
+        "/v1/me/credits/transfer",
+        transfer,
+      );
+      const downRead = await step("GET /v1/me/credits (truth read fails)", "/v1/me/credits", ownerAuth);
+      await control(worker, "none");
+      const afterDownMain = await balances("main");
+      const afterDownBilling = await balances("billing");
+      check(
+        "rollback: with BILLING_DB as the truth and its truth read failing, a request fails and does not use the frozen main D1",
+        downTransfer.status >= 500 &&
+          downRead.status >= 500 &&
+          sameJson(afterDownMain, frozenMain) &&
+          sameJson(afterDownBilling, truthDown),
+        { transfer: downTransfer.status, read: downRead.status, main: afterDownMain, billing: afterDownBilling },
+      );
       const beforeRollback = await balances("billing");
       const rollback = await burst("rollback");
       const rollbackState = await truthState();
@@ -1617,6 +1665,17 @@ async function scenario(app: string) {
       check("rollback: compare mode copies the new writes to BILLING_DB again", differences(finalDiff) === 0, {
         ...finalDiff,
       });
+      const compareCheck = await checkBillingD1({
+        config: configs.config("compare"),
+        env: null,
+        local: true,
+        persistTo: state,
+      });
+      check(
+        "rollback: the check script shows truth main, the same rows and settled",
+        compareCheck.truth === "main" && compareCheck.same === true && compareCheck.settled,
+        { truth: compareCheck.truth, settled: compareCheck.settled, differences: compareCheck.differences.length },
+      );
 
       const transferRows = (label: string) => {
         const entry = steps.find((item) => item.phase === label && item.name === "POST /v1/me/credits/transfer");

@@ -68,6 +68,7 @@ interface LeaseRow {
   truth: string;
   closed: number;
   reverse: number;
+  hold: string | null;
 }
 
 interface CopyCounts {
@@ -119,6 +120,7 @@ const KEPT_DIFFERENCES = 100;
 const SETTLE_ROUNDS = 5;
 const REVERSE_BATCH = 200;
 const REVERSE_ROUNDS = 5;
+const REVERSE_BUDGET_MS = 20_000;
 
 const GATE_SQL = `SELECT enabled, epoch, closed, (SELECT max(change_id) - min(change_id) FROM billing_d1_changes) AS span
   FROM billing_d1_capture WHERE id = 1`;
@@ -247,6 +249,15 @@ class BillingD1Copy {
     );
   }
 
+  #holdSwitch(stage: BillingD1Stage, error: BillingD1CopyError) {
+    return d1Call(stage, () =>
+      this.#billing
+        .prepare("UPDATE billing_d1_state SET hold = ?1, updated_at = ?2 WHERE id = 1")
+        .bind(`${error.stage}:${error.failure}`, this.#now)
+        .run(),
+    );
+  }
+
   readonly #gate = Effect.fn("BillingD1Copy.gate")(function* (this: BillingD1Copy) {
     const gate = yield* d1Call("gate", () => this.#main.prepare(GATE_SQL).first<GateRow>());
     if (!gate) return yield* new BillingD1CopyError({ stage: "gate", failure: "missing" });
@@ -289,7 +300,7 @@ class BillingD1Copy {
         .prepare(
           `UPDATE billing_d1_state SET lease_owner = ?1, lease_until = ?2, updated_at = ?3
             WHERE id = 1 AND lease_until <= ?3
-           RETURNING epoch, truth, closed, reverse`,
+           RETURNING epoch, truth, closed, reverse, hold`,
         )
         .bind(this.#owner, this.#now + LEASE_MS, this.#now)
         .first<LeaseRow>(),
@@ -656,6 +667,7 @@ class BillingD1Copy {
     yield* this.#setMainClosed("cutover", 1);
     const drained = yield* this.#settleCutover(backfill).pipe(
       Effect.onError(() => Effect.ignore(this.#setMainClosed("cutover", 0))),
+      Effect.tapError((error) => Effect.ignore(this.#holdSwitch("cutover", error))),
     );
     yield* d1Call("cutover", () =>
       this.#billing.batch([
@@ -673,10 +685,14 @@ class BillingD1Copy {
     return drained;
   }).bind(this);
 
-  readonly #reverseDrain = Effect.fn("BillingD1Copy.reverseDrain")(function* (this: BillingD1Copy) {
+  readonly #reverseDrain = Effect.fn("BillingD1Copy.reverseDrain")(function* (
+    this: BillingD1Copy,
+    rounds: number,
+    until: number,
+  ) {
     let reversed = 0;
     let caughtUp = false;
-    for (let round = 0; round < REVERSE_ROUNDS; round += 1) {
+    for (let round = 0; round < rounds && (round === 0 || Date.now() < until); round += 1) {
       const changes = yield* d1Call("reverse", () =>
         this.#billing
           .prepare("SELECT change_id, table_name, row_key FROM billing_d1_reverse_changes ORDER BY change_id LIMIT ?1")
@@ -776,13 +792,14 @@ class BillingD1Copy {
     if (gate.enabled === 1) yield* disableCapture(this.#main, this.#now, null);
     let reversed = 0;
     if (lease.closed !== 1) {
-      const open = yield* this.#reverseDrain();
+      const open = yield* this.#reverseDrain(Number.POSITIVE_INFINITY, Date.now() + REVERSE_BUDGET_MS);
       reversed += open.reversed;
-      if (!open.caughtUp) return { reversed, done: false };
+      if (!open.caughtUp || lease.hold !== null) return { reversed, done: false };
       yield* this.#setBillingClosed("rollback", 1);
     }
     reversed += yield* this.#settleRollback().pipe(
       Effect.onError(() => Effect.ignore(this.#setBillingClosed("rollback", 0))),
+      Effect.tapError((error) => Effect.ignore(this.#holdSwitch("rollback", error))),
     );
     yield* d1Call("rollback", () =>
       this.#billing.batch([
@@ -803,7 +820,7 @@ class BillingD1Copy {
   readonly #settleRollback = Effect.fn("BillingD1Copy.settleRollback")(function* (this: BillingD1Copy) {
     let settled = 0;
     for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
-      const step = yield* this.#reverseDrain();
+      const step = yield* this.#reverseDrain(REVERSE_ROUNDS, Number.POSITIVE_INFINITY);
       settled += step.reversed;
       if (step.caughtUp) break;
     }
@@ -836,7 +853,8 @@ class BillingD1Copy {
     }
     const epoch = gate.enabled === 1 ? gate.epoch : ((yield* this.#enable()) ?? gate.epoch + 1);
     const copied = yield* this.#copy(mode, epoch, lease.epoch);
-    const ready = mode === "write" && gate.enabled === 1 && copied.backfillDone && this.#caughtUp;
+    const ready =
+      mode === "write" && gate.enabled === 1 && copied.backfillDone && this.#caughtUp && lease.hold === null;
     if (!ready) {
       if (gate.closed === 1) yield* this.#setMainClosed("gate", 0);
       return { step: "copy", truth: "main", counts: copied.counts };
