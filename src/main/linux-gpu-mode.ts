@@ -143,6 +143,7 @@ export function configureLinuxGpu(options: ConfigureLinuxGpuOptions): LinuxGpuMo
   if (mode.reason === "server") startGpuProcessOnSwiftShader(options.ownsInstance);
   if (!options.ownsInstance) return mode;
   if (mode.reason !== "server") {
+    if (mode.reason === "expired-failure-retry") removeFile(crashPath);
     writeGpuFailure(
       startPath,
       chromiumMajor,
