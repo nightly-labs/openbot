@@ -81,6 +81,9 @@ export const messages = {
   "error.agent.modelNotListed": "Le modèle « {model} » n’est pas disponible. Modèles disponibles : {models}.",
   "error.agent.providerNotListed":
     "Aucun modèle {provider} n’est disponible pour le moment. Appelez list_models pour voir les modèles disponibles.",
+  "error.agent.providerNotReady":
+    "{provider} ne peut pas fonctionner pour le moment : {reason} L’utilisateur corrige cela dans {settings}.",
+  "error.agent.providerOff": "{provider} est désactivé. L’utilisateur l’active dans {settings}.",
   "error.agent.creatorModelNotListed":
     "Votre modèle « {model} » n’est pas dans la liste des modèles pour le moment, donc le nouvel agent ne peut pas démarrer avec. Réessayez dans quelques secondes, ou indiquez dans provider et model un modèle que list_models affiche.",
   "error.agent.reasoningEffortUnsupported":
