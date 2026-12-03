@@ -48,6 +48,7 @@ export const messages = {
   "channel.settings.compact.description":
     "Üyeler kanal oturumlarının kısa bir özetini tutar ve daha az token kullanır.",
   "channel.settings.compact.failed": "Kanal bağlamı sıkıştırılamadı.",
+  "channel.settings.compact.started": "Sıkıştırma başladı. Üyeler kanal bağlamını arka planda kısaltır.",
   "channel.settings.deleteHistory.title": "Geçmişi sil",
   "channel.settings.deleteHistory.description": "Mesajlar silinir ve üyeler onları unutur. Kanal kurulumu kalır.",
   "channel.settings.deleteHistory.button": "Sil",

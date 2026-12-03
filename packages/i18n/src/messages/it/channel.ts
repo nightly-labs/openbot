@@ -49,6 +49,8 @@ export const messages = {
   "channel.settings.compact.description":
     "I membri conservano un breve riepilogo della sessione del canale e usano meno token.",
   "channel.settings.compact.failed": "Impossibile compattare il contesto del canale.",
+  "channel.settings.compact.started":
+    "La compattazione è iniziata. I membri accorciano il contesto del canale in background.",
   "channel.settings.deleteHistory.title": "Elimina cronologia",
   "channel.settings.deleteHistory.description":
     "I messaggi vengono eliminati e i membri li dimenticano. La configurazione del canale resta.",

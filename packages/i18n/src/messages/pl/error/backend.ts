@@ -112,6 +112,12 @@ export const messages = {
     "Żaden członek tego kanału nie może kompaktować na żądanie. Członkowie, którzy to obsługują, kompaktują kontekst automatycznie, gdy jest prawie pełny.",
   "error.backend.channelCompactProviderUnavailable":
     "Dostawca członków kanału teraz nie działa. Odśwież dostawców, a potem ponownie kompaktuj kanał.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Członkowie nie mogli otworzyć rozmowy w kanale, aby ją skompaktować. Wyślij wiadomość w kanale, a potem skompaktuj go ponownie.",
+  "error.backend.channelCompactStartFailed":
+    "Dostawca członków kanału nie rozpoczął kompaktowania. Skompaktuj kanał ponownie później albo zacznij nową rozmowę.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Ten agent nie mógł skompaktować swojej rozmowy w kanale. Pozostali członkowie kanału skompaktowali swoje. Skompaktuj kanał ponownie później.",
   "error.backend.channelArchived": "Przywróć ten kanał, zanim wyślesz wiadomości lub zmienisz zadania.",
   "error.backend.channelArchiveRunning": "Zatrzymaj trwającą pracę w tym kanale, a potem go usuń.",
   "error.backend.channelReferenceUnavailable": "Wskazana wiadomość kanału jest niedostępna.",

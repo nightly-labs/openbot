@@ -52,6 +52,7 @@ export const messages = {
   "channel.settings.compact.title": "Сжать контекст",
   "channel.settings.compact.description": "Участники сохраняют краткую сводку сессии канала и тратят меньше токенов.",
   "channel.settings.compact.failed": "Не удалось сжать контекст канала.",
+  "channel.settings.compact.started": "Сжатие началось. Участники сокращают контекст канала в фоновом режиме.",
   "channel.settings.deleteHistory.title": "Удалить историю",
   "channel.settings.deleteHistory.description":
     "Сообщения удаляются, и участники их забывают. Настройки канала остаются.",

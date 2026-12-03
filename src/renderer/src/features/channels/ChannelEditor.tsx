@@ -428,6 +428,7 @@ export function ChannelEditor(props: ChannelEditorProps) {
             channelName={current().name}
             startNewConversation={() => channels.clearContext(current().id)}
             compact={compactBlocked() === current().id ? undefined : () => channels.compactContext(current().id)}
+            compactStartConfirmed={channels.compactStartConfirmed()}
             deleteHistory={deleteHistoryAction(current().id)}
           />
         )}

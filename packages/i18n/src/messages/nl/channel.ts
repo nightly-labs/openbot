@@ -49,6 +49,8 @@ export const messages = {
   "channel.settings.compact.description":
     "De leden houden een korte samenvatting van hun kanaalsessie en gebruiken minder tokens.",
   "channel.settings.compact.failed": "Kan de kanaalcontext niet comprimeren.",
+  "channel.settings.compact.started":
+    "Het comprimeren is begonnen. De leden maken de kanaalcontext op de achtergrond korter.",
   "channel.settings.deleteHistory.title": "Geschiedenis wissen",
   "channel.settings.deleteHistory.description":
     "De berichten worden gewist en de leden vergeten ze. De kanaalinstellingen blijven.",

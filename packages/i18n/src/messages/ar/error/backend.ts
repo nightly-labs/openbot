@@ -103,6 +103,12 @@ export const messages = {
     "لا يمكن لأي عضو في هذه القناة الضغط عند الطلب. الأعضاء الذين يدعمونه يضغطون سياقهم تلقائيًا عندما يكاد يمتلئ.",
   "error.backend.channelCompactProviderUnavailable":
     "مزوّد أعضاء القناة لا يعمل الآن. حدّث المزوّدين، ثم اضغط سياق القناة مرة أخرى.",
+  "error.backend.channelCompactSessionUnavailable":
+    "لم يتمكن الأعضاء من فتح محادثة القناة لضغطها. أرسل رسالة في القناة، ثم اضغطها مرة أخرى.",
+  "error.backend.channelCompactStartFailed":
+    "لم يبدأ مزوّد أعضاء القناة الضغط. اضغط القناة مرة أخرى لاحقًا، أو ابدأ محادثة جديدة.",
+  "error.backend.channelMemberCompactNotStarted":
+    "لم يتمكن هذا الوكيل من ضغط محادثته في القناة. ضغط الأعضاء الآخرون في القناة محادثاتهم. اضغط القناة مرة أخرى لاحقًا.",
   "error.backend.channelArchived": "استعد هذه القناة قبل إرسال الرسائل أو تغيير المهام.",
   "error.backend.channelArchiveRunning": "أوقف العمل الجاري في هذه القناة، ثم احذفها.",
   "error.backend.channelReferenceUnavailable": "رسالة القناة المشار إليها غير متاحة.",

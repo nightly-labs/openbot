@@ -109,6 +109,12 @@ export const messages = {
     "Bu kanalın hiçbir üyesi istek üzerine sıkıştıramaz. Bunu destekleyen üyeler, bağlamları neredeyse dolduğunda otomatik olarak sıkıştırır.",
   "error.backend.channelCompactProviderUnavailable":
     "Kanal üyelerinin sağlayıcısı şu anda çalışmıyor. Sağlayıcıları yenileyin, ardından kanalı yeniden sıkıştırın.",
+  "error.backend.channelCompactSessionUnavailable":
+    "Üyeler sıkıştırmak için kanal konuşmalarını açamadı. Kanala bir mesaj gönderin, ardından yeniden sıkıştırın.",
+  "error.backend.channelCompactStartFailed":
+    "Kanal üyelerinin sağlayıcısı sıkıştırmayı başlatmadı. Kanalı daha sonra yeniden sıkıştırın veya yeni bir konuşma başlatın.",
+  "error.backend.channelMemberCompactNotStarted":
+    "Bu ajan kanal konuşmasını sıkıştıramadı. Kanalın diğer üyeleri kendi konuşmalarını sıkıştırdı. Kanalı daha sonra yeniden sıkıştırın.",
   "error.backend.channelArchived": "Mesaj göndermeden veya görevleri değiştirmeden önce bu kanalı geri yükleyin.",
   "error.backend.channelArchiveRunning": "Bu kanaldaki devam eden işi durdurun, ardından kanalı silin.",
   "error.backend.channelReferenceUnavailable": "Referans verilen kanal mesajı kullanılamıyor.",
