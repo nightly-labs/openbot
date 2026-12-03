@@ -63,19 +63,21 @@ install() {
     remote "sed -i -e 's|^APT_MIRROR=.*|APT_MIRROR=$mirror|' -e 's|^APT_SECURITY_MIRROR=.*|APT_SECURITY_MIRROR=$security|' /etc/openbot-ci/config"
   fi
   remote 'systemctl enable --now openbot-ci-net.service && /opt/openbot-ci/net.sh'
-  if remote 'systemctl is-active -q "openbot-ci-runner@1"'; then
-    echo "Slots already run: the image build and the isolation probe are skipped."
+  if remote ". /etc/openbot-ci/config; systemctl is-active -q \"openbot-ci-runner@\$SLOTS\""; then
+    echo "All slots already run: the image build and the isolation probe are skipped."
   else
-    local probe
-    probe=$(remote '. /etc/openbot-ci/config; systemctl start openbot-ci-image.service && systemctl start openbot-ci-runner@1 &&
-      for _ in $(seq 1 60); do ping -c1 -W1 "${GATEWAY%.*}.11" >/dev/null 2>&1 && break; sleep 2; done && /opt/openbot-ci/probe.sh')
-    echo "$probe"
-    if ! grep -qx 'PROBE github-https OPEN' <<< "$probe" || ! grep -qx 'PROBE npm-registry OPEN' <<< "$probe" \
+    local probe=""
+    if ! probe=$(remote '. /etc/openbot-ci/config; systemctl start openbot-ci-image.service && systemctl start openbot-ci-runner@1 &&
+      for _ in $(seq 1 60); do ping -c1 -W1 "${GATEWAY%.*}.11" >/dev/null 2>&1 && break; sleep 2; done && /opt/openbot-ci/probe.sh') ||
+      ! grep -qx 'PROBE github-https OPEN' <<< "$probe" || ! grep -qx 'PROBE npm-registry OPEN' <<< "$probe" \
       || ! grep -qx 'PROBE other-vm BLOCKED' <<< "$probe" || ! grep -q '^CONTROL host reaches' <<< "$probe" \
       || grep -E '^PROBE .* OPEN$' <<< "$probe" | grep -vqxE 'PROBE (github-https|npm-registry) OPEN'; then
-      echo "The isolation probe did not pass. No slot is started." >&2
+      echo "$probe"
+      remote 'systemctl stop openbot-ci-runner@1' || true
+      echo "The isolation probe did not pass. No slot runs." >&2
       exit 1
     fi
+    echo "$probe"
   fi
   remote "systemctl enable --now openbot-ci-image.timer \$(seq -f 'openbot-ci-runner@%g' 1 $slots)"
   check
