@@ -15,7 +15,14 @@ interface Report {
   shared?: { linkShown: boolean; opened: boolean; workspaceLinksInFile: number };
   workspace?: { linkInOwnMessage: number; linkInAgentReply: boolean; opened: boolean };
   quote?: { absolutePath: boolean; reopened: boolean };
-  plainText?: { wholeNameLinks: number; folderLinks: number; cutNameLinks: number };
+  plainText?: {
+    links: Record<keyof typeof plainNames | "folder" | "missing", number>;
+    cutNameLinks: number;
+    folderEntries: number;
+    openedFromFolder: boolean;
+    openedSpacedName: boolean;
+    missingOpensFolder: boolean;
+  };
   outside?: { opened: boolean } | { skipped: "workspace access" };
   directChat?: { sharedOpened: boolean; workspaceOpened: boolean; workspaceLinksInSharedFile: number };
   agentReplies?: string[] | undefined;
@@ -47,6 +54,7 @@ const plainNames = {
   parenFirst: `(copy) e2e-plain-${id}.ai`,
   spaced: `e2e-cut-${id} (final).ai`,
 };
+const plainMissingName = `e2e-missing-${id}.ai`;
 let workspaceFile: string | null = null;
 mkdirSync(OUT, { recursive: true });
 
@@ -202,26 +210,51 @@ try {
     [
       `Saved in ~/OpenBot/Shared/${plainFolderName}/`,
       ...Object.values(plainNames).map((plainName) => `- ~/OpenBot/Shared/${plainFolderName}/${plainName}`),
+      `- ~/OpenBot/Shared/${plainFolderName}/${plainMissingName}`,
     ].join("\n"),
     null,
   );
   const plainLink = (linkName: string) =>
     conversation().getByRole("button", { name: english("chat.file.openShared", { name: linkName }), exact: true });
   await plainLink(plainNames.whole).first().waitFor({ timeout: UI_WAIT_MS });
-  report.plainText = {
-    wholeNameLinks: await plainLink(plainNames.whole).count(),
-    folderLinks: await plainLink("Shared file").count(),
-    cutNameLinks: await plainLink(`e2e-cut-${id}`).count(),
+  const links = {
+    whole: await plainLink(plainNames.whole).count(),
+    parenFirst: await plainLink(plainNames.parenFirst).count(),
+    spaced: await plainLink(plainNames.spaced).count(),
+    folder: await plainLink(plainFolderName).count(),
+    missing: await plainLink(plainMissingName).count(),
   };
+  const cutNameLinks = await plainLink(`e2e-cut-${id}`).count();
   await shot("plain-text-paths");
+  const folderList = () => panel().getByRole("list", { name: plainFolderName, exact: true });
+  const openTab = (tabName: string) => page.getByRole("tab", { name: tabName, exact: true, selected: true });
+  await plainLink(plainFolderName).first().click();
+  await folderList().waitFor({ timeout: UI_WAIT_MS });
+  const folderEntries = await folderList().getByRole("listitem").count();
+  await shot("plain-text-folder");
+  await folderList().getByRole("button", { name: plainNames.parenFirst }).click();
+  await openTab(plainNames.parenFirst).waitFor({ timeout: UI_WAIT_MS });
+  await plainLink(plainNames.spaced).first().click();
+  await openTab(plainNames.spaced).waitFor({ timeout: UI_WAIT_MS });
+  await plainLink(plainMissingName).first().click();
+  await folderList().waitFor({ timeout: UI_WAIT_MS });
+  report.plainText = {
+    links,
+    cutNameLinks,
+    folderEntries,
+    openedFromFolder: true,
+    openedSpacedName: true,
+    missingOpensFolder: true,
+  };
 
   assert.equal(linkInOwnMessage, 0, "A person's message in a channel must not link a workspace path.");
   assert.equal(workspaceLinksInSharedFile, 0, "A shared file in a channel must not link a workspace path.");
   assert.equal(report.directChat?.workspaceLinksInSharedFile, 1, "A shared file in a direct chat links it.");
   assert.equal(report.quote?.absolutePath, true, "A channel quote of a workspace file must name its absolute path.");
-  assert.ok((report.plainText?.wholeNameLinks ?? 0) >= 1, "A plain-text shared file path links the file.");
-  assert.equal(report.plainText?.folderLinks, 0, "A plain-text shared path must not link its folder as a file.");
+  for (const [kind, count] of Object.entries(report.plainText?.links ?? {}))
+    assert.ok(count >= 1, `A plain-text shared path links its whole name: ${kind}.`);
   assert.equal(report.plainText?.cutNameLinks, 0, "A plain-text shared path must not link half a file name.");
+  assert.equal(report.plainText?.folderEntries, Object.keys(plainNames).length, "The folder link lists its files.");
   assert.deepEqual(report.pageErrors, []);
   report.passed = true;
 } catch (error) {

@@ -561,39 +561,103 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const serverId = deps.props.server?.id ?? "local";
     const target = { agentId: ownerAgentId, serverId };
     const generation = deps.nextFilePreviewGeneration();
+    const current = () =>
+      scopeActive() &&
+      generation === deps.currentFilePreviewGeneration() &&
+      conversationOwnerId(deps.props) === ownerAgentId;
+    const agent = conversationRuntime(deps.props).agent;
+    const showFolder = (folder: string, onFailure: () => void, onShown?: (directory: WorkspaceDirectory) => void) =>
+      void agent.listSharedDirectory({ path: folder }).then((directory) => {
+        if (!current()) return;
+        showSharedFolder(ownerAgentId, folder, directory, place, threadId);
+        onShown?.(directory);
+      }, onFailure);
     deps.setComposerError(null, target);
-    void conversationRuntime(deps.props)
-      .agent.previewSharedFile({ path })
-      .then(
-        (preview) => {
-          if (
-            !scopeActive() ||
-            generation !== deps.currentFilePreviewGeneration() ||
-            conversationOwnerId(deps.props) !== ownerAgentId
-          ) {
-            releaseFilePreviewPage(preview.pageUrl);
+    void agent.previewSharedFile({ path }).then(
+      (preview) => {
+        if (!current()) {
+          releaseFilePreviewPage(preview.pageUrl);
+          return;
+        }
+        showSidebarFile({ ownerAgentId, threadId, source: { kind: "shared", path }, preview }, place);
+      },
+      (error) => {
+        if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
+        const showError = () => {
+          if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
+          if (fallback) {
+            if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, fallback);
             return;
           }
-          showSidebarFile({ ownerAgentId, threadId, source: { kind: "shared", path }, preview }, place);
-        },
-        (error) => {
-          if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
-          const showError = () => {
+          const failed = () => {
             if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
-            if (fallback) {
-              if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, fallback);
-            } else {
-              deps.setComposerError(filePreviewError(error, path), target);
-              fileTabReadFailed(place);
-            }
+            deps.setComposerError(filePreviewError(error, path), target);
+            fileTabReadFailed(place);
           };
+          const folder = sharedParentPath(path);
+          if (!folder) {
+            failed();
+            return;
+          }
+          showFolder(folder, failed, (directory) => {
+            const name = sharedPathName(path);
+            const listed = directory.entries.some((entry) => entry.name === name);
+            deps.setComposerError(
+              listed ? filePreviewError(error, path) : t("attachment.error.fileNotFound", { name }),
+              target,
+            );
+          });
+        };
+        showFolder(path, () => {
           if (serverId !== "local" || deps.props.runtime) {
             showError();
             return;
           }
-          void conversationRuntime(deps.props).agent.openSharedFile({ path, action: "reveal" }).catch(showError);
+          void agent.openSharedFile({ path, action: "reveal" }).catch(showError);
+        });
+      },
+    );
+  }
+
+  function openSharedFolder(path: string, place: FileTabPlace = "here") {
+    const ownerAgentId = conversationOwnerId(deps.props);
+    if (!ownerAgentId) return;
+    const target = { agentId: ownerAgentId, serverId: deps.props.server?.id ?? "local" };
+    const generation = deps.nextFilePreviewGeneration();
+    deps.setComposerError(null, target);
+    void conversationRuntime(deps.props)
+      .agent.listSharedDirectory({ path })
+      .then(
+        (directory) => {
+          if (generation !== deps.currentFilePreviewGeneration() || conversationOwnerId(deps.props) !== ownerAgentId)
+            return;
+          showSharedFolder(ownerAgentId, path, directory, place);
+        },
+        (error) => {
+          if (generation !== deps.currentFilePreviewGeneration()) return;
+          deps.setComposerError(filePreviewError(error, path), target);
+          fileTabReadFailed(place);
         },
       );
+  }
+
+  function showSharedFolder(
+    ownerAgentId: string,
+    path: string,
+    directory: WorkspaceDirectory,
+    place: FileTabPlace,
+    threadId?: string,
+  ) {
+    showSidebarFile(
+      {
+        ownerAgentId,
+        threadId,
+        source: { kind: "shared-folder", path: directory.path || path },
+        preview: null,
+        directory,
+      },
+      place,
+    );
   }
 
   function openWorkspaceFile(
@@ -712,7 +776,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const tab: SidePanelFile = {
       key,
       name: file.directory?.name ?? file.preview?.name ?? key,
-      folder: source.kind === "workspace-folder",
+      folder: source.kind === "workspace-folder" || source.kind === "shared-folder",
       source,
       unavailable: false,
       threadId,
@@ -759,6 +823,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     if (source.kind === "attachment") void previewAttachment(source.attachment, "open");
     else if (source.kind === "shared") openSharedFile(source.path, "open");
     else if (source.kind === "workspace") openWorkspaceFile(source.path, source.folder, source.agentId, "open");
+    else if (source.kind === "shared-folder") openSharedFolder(source.path, "open");
     else openWorkspaceFolder(source.path, source.agentId, "open");
   }
 
@@ -810,8 +875,12 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
       generation === deps.currentFilePreviewGeneration() &&
       deps.sidebarFilePreview()?.source === source;
     const agent = conversationRuntime(deps.props).agent;
-    if (source.kind === "workspace-folder") {
-      void agent.listWorkspaceDirectory({ agentId: source.agentId, path: source.path }).then(
+    if (source.kind === "workspace-folder" || source.kind === "shared-folder") {
+      const listing =
+        source.kind === "shared-folder"
+          ? agent.listSharedDirectory({ path: source.path })
+          : agent.listWorkspaceDirectory({ agentId: source.agentId, path: source.path });
+      void listing.then(
         (directory) => {
           if (!current() || JSON.stringify(directory) === JSON.stringify(file.directory)) return;
           deps.setSidebarFilePreview({ ownerAgentId, threadId: file.threadId, source, preview: null, directory });
@@ -864,7 +933,9 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
 
   function openSidebarFileBack() {
     const path = sidebarFileBack();
-    if (path !== null) openWorkspaceFolder(path, previewWorkspaceAgentId(), "here");
+    if (path === null) return;
+    if (deps.sidebarFilePreview()?.source.kind === "shared-folder") openSharedFolder(path, "here");
+    else openWorkspaceFolder(path, previewWorkspaceAgentId(), "here");
   }
 
   function openSidebarFileExternally() {
@@ -887,7 +958,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
       attachmentFileAction(source.attachment, action);
       return;
     }
-    if (source.kind === "workspace-folder") return;
+    if (source.kind === "workspace-folder" || source.kind === "shared-folder") return;
     const target = { agentId: file.ownerAgentId, serverId: deps.props.server?.id ?? "local" };
     const agent = conversationRuntime(deps.props).agent;
     const request =
@@ -966,6 +1037,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     openWorkspaceFile,
     openWorkspaceFolder,
     openWorkspaceFolderEntry,
+    openSharedFolder,
     openPreviewPageFile,
     previewQuoteId,
     previewFileKey,
@@ -982,7 +1054,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
 
 export function filePreviewKey(source: SidebarFilePreview["source"]): string {
   if (source.kind === "attachment") return `attachment\u0000${source.attachment.id}`;
-  if (source.kind === "shared") return `shared\u0000${source.path}`;
+  if (source.kind === "shared" || source.kind === "shared-folder") return `${source.kind}\u0000${source.path}`;
   return `${source.kind}\u0000${source.agentId}\u0000${source.path}`;
 }
 
@@ -996,6 +1068,15 @@ function filePreviewError(error: unknown, path: string): string {
   return message === fallback && matchingSourceKeys(normalizeMessage(error)).some((key) => MISSING_PATH_KEYS.has(key))
     ? t("attachment.error.fileNotFound", { name })
     : message;
+}
+
+function sharedPathName(path: string): string {
+  return decodedPath(path).replaceAll("\\", "/").split("/").filter(Boolean).at(-1) ?? path;
+}
+
+function sharedParentPath(path: string): string | null {
+  const parent = path.replace(/[^/\\]+[/\\]?$/u, "");
+  return parent && parent !== path ? parent : null;
 }
 
 const MISSING_PATH_KEYS = new Set([

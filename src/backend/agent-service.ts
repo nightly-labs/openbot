@@ -142,6 +142,7 @@ import type {
   VoiceLiveStart,
   WithdrawFeedbackInput,
   WithdrawFeedbackResult,
+  WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
 import {
   AGENT_TASK_LIMIT_DEFAULT,
@@ -423,6 +424,7 @@ import type { WorkflowTools } from "./workflows/workflow-tools";
 import { type MediaImageRole, type MediaPictureRole, mediaInputText } from "./workflows/workflow-walk";
 import type { WorkflowRunEnd } from "./workflows/workflows";
 import {
+  listSharedDirectory,
   listWorkspaceDirectory,
   type ResolvedSharedFile,
   resolveSharedFile,
@@ -5531,6 +5533,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): Effect.Effect<ResolvedSharedFile, AgentLifecycleFailed> {
     return resolveSharedFile(this.#store.sharedRoot, inputPath, options).pipe(
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "resolveSharedFile", cause: failure.cause })),
+    );
+  }
+
+  listSharedDirectory(inputPath: string): Effect.Effect<WorkspaceDirectory, AgentLifecycleFailed> {
+    return listSharedDirectory(this.#store.sharedRoot, inputPath).pipe(
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "listSharedDirectory", cause: failure.cause }),
+      ),
     );
   }
 

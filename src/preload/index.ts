@@ -1628,6 +1628,7 @@ const openbotApi: OpenBotDesktopApi = {
       releaseFilePreview: decodeVoid,
       addPreviewPage: decodeOptionalFilePreviewPageUrl,
       listWorkspaceDirectory: decodeWorkspaceDirectory,
+      listSharedDirectory: decodeWorkspaceDirectory,
     }),
     ...agentFoldersGroup,
     ...bridgeGroup(IPC_ENDPOINTS.channelFolders, {
