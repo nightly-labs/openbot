@@ -5125,6 +5125,36 @@ try {
         list(field(afterRemove.body, "templates")).length === 0,
       [summary(removed), summary(removedAgain), summary(afterRemove)],
     );
+    const keptLogo = await templateCall(EMAIL_TEMPLATE_ROUTES.picture, { id: field(logo, "id") }, adaToken);
+    check(
+      "the logo of the deleted template stays readable, because older sent messages show it",
+      keptLogo.status === 200 && field(keptLogo.body, "ok") === true && field(keptLogo.body, "data") === onePixelPng,
+      summary(keptLogo),
+    );
+    const longText = "x".repeat(Math.floor(EMAIL_TEMPLATE_LIMITS.libraryBytes / 5) - 2_000);
+    const bigSaves = [];
+    for (let index = 0; index < 6; index += 1)
+      bigSaves.push(
+        await templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, {
+          ...templateInput,
+          name: `E2E long ${index}`,
+          text: longText,
+          logo: null,
+        }),
+      );
+    const bigLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    const bigTemplates = list(field(bigLibrary.body, "templates"));
+    check(
+      "the host refuses a template save that makes the library larger than its byte limit, and the library still fits in one frame",
+      bigSaves.slice(0, 5).every((response) => field(response.body, "ok") === true) &&
+        bigSaves[5]?.status === 502 &&
+        bigLibrary.status === 200 &&
+        bigTemplates.length === 5 &&
+        Buffer.byteLength(JSON.stringify(bigLibrary.body)) <= WEBRTC_FRAME_BODY_BUDGET,
+      [...bigSaves.map(summary), summary(bigLibrary)],
+    );
+    for (const template of bigTemplates)
+      await templateCall(EMAIL_TEMPLATE_ROUTES.removeTemplate, { id: field(template, "id") });
     const tagCreate = await call("POST", EMAIL_ROUTES.apply, {
       token: bobToken,
       json: { kind: "tag-create", name: "E2E follow up", hue: 200 },

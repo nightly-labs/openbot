@@ -863,7 +863,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const addPicture = Effect.fn("EmailService.addPicture")(function* (upload: EmailPictureUpload) {
     yield* load;
-    const picture = yield* templateStore.addPicture(upload);
+    const picture = yield* templateStore.addPicture(upload, Date.now());
     if (!picture) return { ok: false, error: EMAIL_PICTURE_ERROR } satisfies EmailPictureResult;
     return { ok: true, picture } satisfies EmailPictureResult;
   });

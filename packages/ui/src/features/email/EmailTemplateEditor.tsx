@@ -389,6 +389,7 @@ export function EmailTemplateDialog(props: {
                       <Textarea
                         value={current().text}
                         rows={6}
+                        maxlength={EMAIL_LIMITS.text}
                         placeholder={t("email.template.sample")}
                         onValueChange={(text) => change({ text })}
                       />

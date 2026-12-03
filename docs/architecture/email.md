@@ -260,8 +260,14 @@ the upload (`email-picture-upload.ts`).
 The host stores the templates and signatures for the whole server in
 `<userData>/email-templates.json`, and the pictures in `<userData>/email-template-pictures/`
 (`email-template-store.ts`). Each member can add, change and delete templates and signatures. The
-host refuses a template whose logo or picture it does not have, and deletes a picture that no
-template uses after 24 hours. A save, a delete and a signature change send `email-changed`.
+host refuses a template whose logo or picture it does not have. It refuses a save that makes the
+library (templates, signatures and defaults) larger than 1,000,000 bytes of JSON, so that the
+`templates` route stays in one WebRTC frame. The host keeps each picture that a saved template used
+(`keptPictures` in the file), also after a change or a delete of the template, because older sent
+messages show it in the thread. It deletes an upload that no template used after 24 hours, and
+refuses a new upload while 20 uploads that no template used remain. A save, a delete and a signature
+change send `email-changed`. The client loads the library again after `email-changed` and after a
+reconnect; one load runs at a time, and a load error shows once until a load succeeds.
 
 A signature (`EmailSignature`) has a name and a text, and all members of the server can use it (at
 most 50). Each mailbox can have one default signature (`EmailSignatureDefault`), which a new email
@@ -275,8 +281,9 @@ signature per mailbox) is not read; the store drops it.
 
 In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
 `<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
-marker (`readEmailDesignMarker`), `EmailMessage.template` has the design, and the thread shows the
-message in its design with the same preview as the composer. The preview is not clickable; the
+marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and
+the thread shows the message in its design with the same preview as the composer. An incoming
+message keeps the plain text view: its picture IDs are those of the sender's host. The preview is not clickable; the
 recipient's mail app opens the links. An `email-v1` client ignores the optional field.
 
 While a template is chosen, a preview of the HTML shows under the composer. The renderer makes it

@@ -35,6 +35,10 @@ const PICTURE_EXTENSIONS: Record<EmailPictureType, string> = {
 
 const UNUSED_PICTURE_AGE_MS = 24 * 60 * 60 * 1000;
 
+interface StoredLibrary extends EmailTemplateLibrary {
+  keptPictures: string[];
+}
+
 interface PictureSize {
   width: number;
   height: number;
@@ -45,7 +49,7 @@ export interface StoredPicture {
   bytes: Buffer;
 }
 
-function decodeLibrary(parsed: unknown): EmailTemplateLibrary | null {
+function decodeLibrary(parsed: unknown): StoredLibrary | null {
   if (!isDynamicRecord(parsed) || parsed.version !== 1) return null;
   const templates = Array.isArray(parsed.templates)
     ? parsed.templates.filter(isEmailTemplate).slice(0, EMAIL_TEMPLATE_LIMITS.templates)
@@ -60,7 +64,18 @@ function decodeLibrary(parsed: unknown): EmailTemplateLibrary | null {
         .filter((entry) => entry.signatureId !== null && known.has(entry.signatureId))
         .slice(0, EMAIL_LIMITS.accounts)
     : [];
-  return { templates, signatures, defaults };
+  const keptPictures = Array.isArray(parsed.keptPictures) ? parsed.keptPictures.filter(isEmailPictureId) : [];
+  return { templates, signatures, defaults, keptPictures };
+}
+
+function libraryBytes(library: EmailTemplateLibrary): number {
+  const { templates, signatures, defaults } = library;
+  return Buffer.byteLength(JSON.stringify({ templates, signatures, defaults }));
+}
+
+function growsPastBudget(before: EmailTemplateLibrary, after: EmailTemplateLibrary): boolean {
+  const size = libraryBytes(after);
+  return size > EMAIL_TEMPLATE_LIMITS.libraryBytes && size > libraryBytes(before);
 }
 
 function pngSize(bytes: Buffer): PictureSize | null {
@@ -108,20 +123,22 @@ function pictureSize(type: EmailPictureType, bytes: Buffer): PictureSize | null 
   return fits(size.width) && fits(size.height) ? size : null;
 }
 
-function usedPictureIds(templates: readonly EmailTemplate[]): Set<string> {
-  return new Set(
-    templates.flatMap((template) => [template.logo?.id, template.picture?.id].filter((id) => id !== undefined)),
-  );
+function templatePictureIds(templates: readonly EmailTemplate[]): string[] {
+  return templates.flatMap((template) => [template.logo?.id, template.picture?.id].filter((id) => id !== undefined));
+}
+
+function keptPictureIds(library: StoredLibrary): Set<string> {
+  return new Set([...library.keptPictures, ...templatePictureIds(library.templates)]);
 }
 
 export class EmailTemplateStore {
-  readonly #store: PreferenceStore<EmailTemplateLibrary>;
+  readonly #store: PreferenceStore<StoredLibrary>;
   readonly #pictures: string;
 
   constructor(options: { directory: string }) {
     this.#store = new PreferenceStore({
       path: join(options.directory, "email-templates.json"),
-      defaultValue: { templates: [], signatures: [], defaults: [] },
+      defaultValue: { templates: [], signatures: [], defaults: [], keptPictures: [] },
       decode: decodeLibrary,
     });
     this.#pictures = join(options.directory, "email-template-pictures");
@@ -148,6 +165,7 @@ export class EmailTemplateStore {
       const saved: EmailTemplate = { ...fields, id: id ?? randomUUID(), updatedAt: now };
       yield* this.#update((library) => ({
         ...library,
+        keptPictures: [...keptPictureIds({ ...library, templates: [...library.templates, saved] })],
         templates:
           id === null
             ? [...library.templates, saved]
@@ -163,6 +181,7 @@ export class EmailTemplateStore {
       if (!this.#store.get().templates.some((template) => template.id === id)) return false;
       yield* this.#update((library) => ({
         ...library,
+        keptPictures: [...keptPictureIds(library)],
         templates: library.templates.filter((template) => template.id !== id),
       }));
       yield* this.#dropUnusedPictures(now);
@@ -215,12 +234,14 @@ export class EmailTemplateStore {
     }));
   }
 
-  addPicture(upload: EmailPictureUpload): Effect.Effect<EmailTemplatePicture | null, EmailError> {
+  addPicture(upload: EmailPictureUpload, now: number): Effect.Effect<EmailTemplatePicture | null, EmailError> {
     return Effect.gen({ self: this }, function* () {
       const bytes = Buffer.from(upload.data, "base64");
       if (bytes.length > EMAIL_TEMPLATE_LIMITS.pictureBytes) return null;
       const size = pictureSize(upload.type, bytes);
       if (!size) return null;
+      const unused = yield* this.#dropUnusedPictures(now);
+      if (unused >= EMAIL_TEMPLATE_LIMITS.unusedPictures) return null;
       const id = randomBytes(16).toString("hex");
       const path = join(this.#pictures, `${id}.${PICTURE_EXTENSIONS[upload.type]}`);
       yield* writeFileAtomically(path, bytes, { createDirectory: true }).pipe(Effect.mapError(() => saveFailedError()));
@@ -245,25 +266,35 @@ export class EmailTemplateStore {
     });
   }
 
-  #update(change: (library: EmailTemplateLibrary) => EmailTemplateLibrary): Effect.Effect<void, EmailError> {
-    return this.#store.update(change).pipe(
-      Effect.asVoid,
-      Effect.mapError(() => saveFailedError()),
-    );
+  #update(change: (library: StoredLibrary) => StoredLibrary): Effect.Effect<void, EmailError> {
+    let refused = false;
+    return this.#store
+      .update((library) => {
+        const next = change(library);
+        refused = growsPastBudget(library, next);
+        return refused ? library : next;
+      })
+      .pipe(
+        Effect.mapError(() => saveFailedError()),
+        Effect.flatMap(() => (refused ? Effect.fail(saveFailedError()) : Effect.void)),
+      );
   }
 
-  #dropUnusedPictures(now: number): Effect.Effect<void> {
-    const used = usedPictureIds(this.#store.get().templates);
+  #dropUnusedPictures(now: number): Effect.Effect<number> {
+    const kept = keptPictureIds(this.#store.get());
     const directory = this.#pictures;
     return Effect.tryPromise(async () => {
       const files = await readdir(directory).catch(() => []);
+      let unused = 0;
       for (const file of files) {
         const id = file.split(".", 1)[0] ?? "";
-        if (used.has(id)) continue;
+        if (kept.has(id)) continue;
         const path = join(directory, file);
         const { mtimeMs } = await stat(path);
         if (now - mtimeMs > UNUSED_PICTURE_AGE_MS) await rm(path, { force: true });
+        else unused += 1;
       }
-    }).pipe(Effect.ignore);
+      return unused;
+    }).pipe(Effect.orElseSucceed(() => 0));
   }
 }

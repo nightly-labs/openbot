@@ -87,17 +87,18 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
   const base = baseMessage(folderPath, fetched, own);
   const fromParsed = email.from && !email.from.group ? person(email.from) : base.from;
   const body = clip(bodyText(email), EMAIL_LIMITS.text);
+  const outgoing = isOutgoing(own, folderPath, fromParsed.address);
   const message: EmailMessage = {
     ...base,
     from: fromParsed,
     to: email.to ? people(email.to) : base.to,
     cc: email.cc ? people(email.cc) : base.cc,
     subject: (email.subject ?? base.subject).slice(0, EMAIL_LIMITS.subject),
-    outgoing: isOutgoing(own, folderPath, fromParsed.address),
+    outgoing,
     text: body.text,
     truncated: body.truncated,
     attachments: parsedAttachments(email),
-    ...templateOf(email),
+    ...(outgoing ? templateOf(email) : {}),
   };
   return message;
 });

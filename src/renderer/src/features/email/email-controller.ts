@@ -289,7 +289,9 @@ export function createEmailController(
     pictures: {},
   });
   const requestedPictures = new Set<string>();
-  let libraryRun = 0;
+  let libraryLoad: Promise<void> | null = null;
+  let libraryStale = false;
+  let libraryFailed = false;
   const pending = new Map<PendingEdit, number | null>();
   const overviewEdits = new Map<OverviewEdit, number | null>();
   const queuedSends = new Set<QueuedSend>();
@@ -626,18 +628,33 @@ export function createEmailController(
     return result;
   }
 
-  async function loadLibrary(): Promise<void> {
-    if (!access.templates()) return;
-    const run = ++libraryRun;
+  async function fetchLibrary(): Promise<void> {
     try {
       const library = await host.templates();
-      if (disposed || run !== libraryRun) return;
+      if (disposed) return;
+      libraryFailed = false;
       setTemplateState((draft) => {
         draft.library = library;
       });
     } catch (error) {
-      if (!disposed && run === libraryRun) failed(error);
+      if (disposed || libraryFailed) return;
+      libraryFailed = true;
+      failed(error);
     }
+  }
+
+  function loadLibrary(): void {
+    if (!access.templates() || disposed) return;
+    if (libraryLoad) {
+      libraryStale = true;
+      return;
+    }
+    libraryLoad = fetchLibrary().finally(() => {
+      libraryLoad = null;
+      if (!libraryStale) return;
+      libraryStale = false;
+      loadLibrary();
+    });
   }
 
   function requestPicture(id: string): void {
@@ -659,7 +676,7 @@ export function createEmailController(
   }
 
   function changed(cause: EmailChangeCause): void {
-    void loadLibrary();
+    loadLibrary();
     for (const entry of places.values()) entry.at = 0;
     if (cause === "resync") {
       clearTimeout(changeTimer);
@@ -737,7 +754,7 @@ export function createEmailController(
   createEffect(
     () => access.templates(),
     (on) => {
-      if (on) void loadLibrary();
+      if (on) loadLibrary();
     },
   );
 

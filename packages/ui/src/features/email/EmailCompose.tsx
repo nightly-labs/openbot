@@ -49,6 +49,7 @@ import {
   isAddressList,
   resignedText,
   signatureText,
+  withoutSignature,
   withSignature,
 } from "./email-model";
 import type { EmailComposeDraft, EmailViewState } from "./email-state";
@@ -186,7 +187,7 @@ export function Composer(props: {
   };
   const sentTemplate = () => (props.templateModel?.templates ? template() : null);
   const toValid = () => !props.compose || isAddressList(to());
-  const ready = () => bodyBeforeSignature(text()).trim().length > 0 && toValid() && !dictating();
+  const ready = () => withoutSignature(text(), signature()).trim().length > 0 && toValid() && !dictating();
 
   return (
     <>

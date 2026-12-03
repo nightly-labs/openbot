@@ -414,6 +414,11 @@ export function resignedText(text: string, before: string, after: string, blank:
   return text.endsWith(tail) ? withSignature(text.slice(0, -tail.length), after) : null;
 }
 
+export function withoutSignature(text: string, signature: string): string {
+  const tail = withSignature("", signature);
+  return signature.trim() !== "" && text.endsWith(tail) ? text.slice(0, -tail.length) : text;
+}
+
 const SIGNATURE_LINE = /^--[ \t]*$/u;
 
 export function bodyBeforeSignature(text: string): string {

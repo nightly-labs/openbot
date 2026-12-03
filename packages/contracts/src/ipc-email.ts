@@ -281,6 +281,8 @@ export const EMAIL_TEMPLATE_LIMITS = {
   signature: 2_000,
   pictureBytes: 700_000,
   pictureSide: 10_000,
+  unusedPictures: 20,
+  libraryBytes: 1_000_000,
 } as const;
 
 export const EMAIL_TEMPLATE_DEFAULT_COLOR = "#7c5cbf";
