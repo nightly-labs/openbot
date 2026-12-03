@@ -542,7 +542,7 @@ export function replyAllAddresses(
     seen.add(key);
     addresses.push(person.address.trim());
   }
-  return addresses.slice(0, EMAIL_LIMITS.sendRecipients - 1);
+  return addresses.slice(0, EMAIL_LIMITS.recipients);
 }
 
 export interface EmailThreadFile {
