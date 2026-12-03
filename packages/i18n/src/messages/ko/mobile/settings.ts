@@ -680,4 +680,19 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "목소리를 다시 녹음할 때까지 '내 목소리만'이 꺼집니다.",
   "mobile.settings.voice.profile.tooShort": "녹음이 너무 짧습니다. 글 전체를 소리 내어 읽으세요.",
   "mobile.settings.voice.profile.failed": "OpenBot이 목소리를 저장하지 못했습니다. 다시 시도하세요.",
+  "mobile.settings.profile.extensionSignIn.title": "확장 프로그램 로그인 요청",
+  "mobile.settings.profile.extensionSignIn.snoozed": "{time}까지 숨김",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "다시 켤 때까지 숨김",
+  "mobile.settings.profile.extensionSignIn.turnOn": "다시 켜기",
+  "mobile.settings.profile.extensionSignIn.failed": "로그인 요청을 다시 켜지 못했어요.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "차에서는 내 목소리만",
+  "mobile.settings.voice.carPlay.footer":
+    "{car} 음성 대화에는 이 설정이 필요해요. OpenBot은 차 마이크에서 내 목소리만 들으므로, 스피커에서 나오는 에이전트 목소리와 차 안의 다른 사람 목소리는 메시지에 들어가지 않아요.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "차 마이크로 목소리를 녹음할 때까지 {car} 음성 대화는 꺼져 있어요. 차 마이크는 휴대폰과 다르게 목소리를 듣기 때문에 OpenBot은 차용 녹음을 따로 보관해요.",
+  "mobile.settings.voice.carPlay.connect":
+    "차 마이크로 녹음하려면 이 휴대폰을 {car}에 연결하세요. 차가 주차된 상태에서 하세요.",
+  "mobile.settings.voice.carPlay.deleteBody": "차에서 목소리를 다시 녹음할 때까지 {car} 음성 대화는 꺼져 있어요.",
 } as const satisfies PartialTranslation<typeof source>;

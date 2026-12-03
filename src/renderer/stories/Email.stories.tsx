@@ -1,34 +1,65 @@
+import type { TeamMemberSummary } from "@openbot/contracts/ipc";
 import { Toaster } from "@openbot/ui";
 import { onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { EmailScreen } from "../src/features/email/EmailScreen";
 import { desktopEmailHost } from "../src/features/email/email-port";
+import { createRemoteChatContent, RemoteChatContentProvider } from "../src/features/servers/remote-chat-content";
 import { PlatformProvider } from "../src/platform";
 import { STORY_MODELS } from "../src/preview/fixtures";
 import { type MockEmailMessage, type MockEmailSeed, mockEmailDemo } from "../src/preview/mock-email";
 import { createMockOpenBot } from "./mock-openbot";
 
+const MEMBER_AVATAR = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#f3c9a8"/><circle cx="32" cy="26" r="12" fill="#7a4a2e"/><path d="M10 64c2-14 11-22 22-22s20 8 22 22z" fill="#2f6f73"/></svg>',
+)}`;
+
+function storyPeople(): TeamMemberSummary[] {
+  return [
+    {
+      id: "member-ola",
+      username: "ola",
+      email: "ola@northwind.studio",
+      name: "Ola Nowak",
+      avatarUrl: MEMBER_AVATAR,
+      role: "member",
+      createdAt: "2026-11-02T09:00:00.000Z",
+      disabled: false,
+    },
+  ];
+}
+
 function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
   const previousApi = window.openbot;
   const mock = createMockOpenBot({ email: props.seed });
   window.openbot = mock.api;
+  const remoteContent = createRemoteChatContent(mock.api.hostAdmin);
+  const people = storyPeople();
   onCleanup(() => {
+    remoteContent.dispose();
     mock.dispose();
     window.openbot = previousApi;
   });
   const canManage = props.canManage !== false;
   return (
     <PlatformProvider>
-      <div style={{ height: "100vh", "--left-header-height": "38px" }}>
-        <EmailScreen
-          host={desktopEmailHost("local")}
-          canManage={() => canManage}
-          serverId="local"
-          dictation={{}}
-          models={() => STORY_MODELS}
-          sendShortcut="enter"
-        />
-      </div>
+      <RemoteChatContentProvider value={remoteContent}>
+        <div style={{ height: "100vh", "--left-header-height": "38px" }}>
+          <EmailScreen
+            host={desktopEmailHost("local")}
+            canManage={() => canManage}
+            templates={() => true}
+            canReorder={() => true}
+            features={() => ({ suggest: true, files: true })}
+            drafts={() => true}
+            serverId="local"
+            dictation={{}}
+            models={() => STORY_MODELS}
+            sendShortcut="enter"
+            people={() => people}
+          />
+        </div>
+      </RemoteChatContentProvider>
       <Toaster />
     </PlatformProvider>
   );
@@ -67,5 +98,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Inbox: Story = { render: () => <EmailStory seed={mockEmailDemo()} /> };
 export const LongInbox: Story = { render: () => <EmailStory seed={longInboxSeed()} /> };
+function syncSeed(): MockEmailSeed {
+  const demo = mockEmailDemo();
+  const retryAt = new Date(Date.now() + 4 * 60_000).toISOString();
+  const sync = (demo.accounts ?? []).map((account) => ({ accountId: account.id, loaded: 7, total: 20, retryAt }));
+  return { ...demo, sync };
+}
+
+export const SyncStatus: Story = { render: () => <EmailStory seed={syncSeed()} /> };
 export const Connect: Story = { render: () => <EmailStory seed={{}} /> };
 export const MemberWithoutAccount: Story = { render: () => <EmailStory seed={{}} canManage={false} /> };

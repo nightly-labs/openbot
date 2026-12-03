@@ -695,4 +695,19 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "もう一度声を録音するまで「自分の声だけ」はオフになります。",
   "mobile.settings.voice.profile.tooShort": "録音が短すぎます。文章全体を声に出して読んでください。",
   "mobile.settings.voice.profile.failed": "OpenBot は声を保存できませんでした。もう一度お試しください。",
+  "mobile.settings.profile.extensionSignIn.title": "拡張機能のサインインリクエスト",
+  "mobile.settings.profile.extensionSignIn.snoozed": "{time} まで非表示です。",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "再びオンにするまで非表示です。",
+  "mobile.settings.profile.extensionSignIn.turnOn": "再びオンにする",
+  "mobile.settings.profile.extensionSignIn.failed": "サインインリクエストを再びオンにできませんでした。",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "車内では自分の声だけ",
+  "mobile.settings.voice.carPlay.footer":
+    "{car} の音声会話にはこの設定が必要です。OpenBot は車のマイクからあなたの声だけを聞くので、スピーカーからのエージェントの声や車内のほかの人の声はメッセージに入りません。",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "車のマイクで声を録音するまで、{car} の音声会話はオフのままです。車のマイクは電話とは違うふうにあなたの声を拾うため、OpenBot は車用の録音を別に保存します。",
+  "mobile.settings.voice.carPlay.connect":
+    "車のマイクで録音するには、このスマートフォンを {car} に接続してください。車を停めているときに行ってください。",
+  "mobile.settings.voice.carPlay.deleteBody": "車内でもう一度声を録音するまで、{car} の音声会話はオフのままです。",
 } as const satisfies PartialTranslation<typeof source>;

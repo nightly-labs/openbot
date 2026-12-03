@@ -728,4 +728,20 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "«Только мой голос» выключится, пока вы снова не запишете голос.",
   "mobile.settings.voice.profile.tooShort": "Запись слишком короткая. Прочитайте вслух весь текст.",
   "mobile.settings.voice.profile.failed": "OpenBot не смог сохранить ваш голос. Попробуйте снова.",
+  "mobile.settings.profile.extensionSignIn.title": "Запросы на вход от расширения",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Скрыты до {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Скрыты, пока вы не включите их снова.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Включить снова",
+  "mobile.settings.profile.extensionSignIn.failed": "Не удалось снова включить запросы на вход.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Только мой голос в машине",
+  "mobile.settings.voice.carPlay.footer":
+    "Это нужно для голосовых диалогов в {car}. OpenBot слушает только ваш голос из микрофона машины, поэтому голос агента из динамиков и другие люди в машине не попадают в ваше сообщение.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Голосовые диалоги в {car} выключены, пока вы не запишете свой голос микрофоном машины. Этот микрофон слышит ваш голос иначе, чем телефон, поэтому OpenBot хранит отдельную запись для машины.",
+  "mobile.settings.voice.carPlay.connect":
+    "Подключите этот телефон к {car}, чтобы записать голос микрофоном машины. Делайте это на стоянке.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Голосовые диалоги в {car} выключены, пока вы снова не запишете голос в машине.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -597,4 +597,20 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "‘Alleen mijn stem’ staat uit tot je je stem opnieuw opneemt.",
   "mobile.settings.voice.profile.tooShort": "De opname was te kort. Lees de hele tekst hardop voor.",
   "mobile.settings.voice.profile.failed": "OpenBot kon je stem niet opslaan. Probeer het opnieuw.",
+  "mobile.settings.profile.extensionSignIn.title": "Inlogverzoeken van extensie",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Verborgen tot {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Verborgen tot je ze weer aanzet.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Weer aanzetten",
+  "mobile.settings.profile.extensionSignIn.failed": "Kan inlogverzoeken niet weer aanzetten.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Alleen mijn stem in de auto",
+  "mobile.settings.voice.carPlay.footer":
+    "Spraakgesprekken in {car} hebben dit nodig. OpenBot luistert alleen naar je stem via de automicrofoon, zodat de stem van de agent uit de speakers en andere mensen in de auto niet in je bericht komen.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Spraakgesprekken in {car} blijven uit tot je je stem opneemt met de automicrofoon. Die microfoon hoort je stem anders dan de telefoon, dus OpenBot bewaart een aparte opname voor de auto.",
+  "mobile.settings.voice.carPlay.connect":
+    "Verbind deze telefoon met {car} om op te nemen met de automicrofoon. Doe dit als de auto stilstaat.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Spraakgesprekken in {car} blijven uit tot je je stem opnieuw opneemt in de auto.",
 } as const satisfies PartialTranslation<typeof source>;

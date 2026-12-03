@@ -233,6 +233,7 @@ export function hasCustomProviderMediaKey(
   return providers.some(
     (provider) =>
       paysForMedia(provider.id) &&
+      providerEntry(provider).npm !== OPENCODE_COMPATIBLE_NPM &&
       provider.models.length > 0 &&
       (Boolean(provider.apiKey) || provider.headers.length > 0),
   );

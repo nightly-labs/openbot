@@ -201,6 +201,8 @@ export const messages = {
     "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet. OpenBot riproverà.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet, poi aggiorna i provider.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet, poi riprova.",
   "error.provider.acpStartTimedOut":
     "{provider} non ha finito di avviarsi entro {seconds} s. Il computer potrebbe essere occupato.",
   "error.provider.acpModelsTimedOut":
@@ -244,6 +246,8 @@ export const messages = {
     "OpenCode non ha un accesso per il provider di questo modello. Scegli un modello con l'etichetta Gratuito, oppure collega il provider: incolla una chiave OpenCode Go nelle impostazioni di OpenCode, oppure esegui `opencode auth login` in un terminale. Poi riprova.",
   "error.provider.opencodeProviderRefused":
     "Il provider del modello \"{provider}\" ha rifiutato la richiesta. OpenCode ha una chiave per questo provider, quindi la causa può essere la tua rete: alcuni provider bloccano VPN, proxy o alcuni paesi. Disattiva la VPN o usa un'altra rete, poi riprova. Se l'errore continua, la chiave potrebbe essere errata: esegui `opencode auth login` in un terminale e inserisci di nuovo la chiave.",
+  "error.provider.opencodeProviderKeyRefused":
+    'Il provider del modello "{provider}" ha rifiutato la chiave API che OpenCode ha per lui. Esegui `opencode auth login` in un terminale e inserisci la chiave corretta per questo provider. Poi riprova.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode ha rifiutato questo modello gratuito. Alcuni modelli gratuiti non sono disponibili in tutti i paesi. Scegli un altro modello con l'etichetta Gratuito, oppure incolla una chiave OpenCode Go nelle impostazioni di OpenCode e scegli un modello OpenCode Go.",
   "error.provider.customEndpointKeyRefused":
@@ -449,6 +453,8 @@ export const messages = {
     "La chiave API di Anthropic non ha credito API. Un piano Claude non paga le richieste fatte con una chiave API. Aggiungi credito nella Anthropic Console, oppure accedi a Claude nelle Impostazioni e seleziona l'account Claude nel menu dei modelli dell'agente.",
   "error.provider.claudeAccountNoCredit":
     "Il saldo crediti del tuo account Claude è troppo basso. Alcune richieste, come la modalità veloce, usano crediti di utilizzo anche se il tuo piano Claude non è esaurito. Aggiungi crediti nel tuo account Claude, oppure scegli un altro modello nel menu dei modelli dell'agente.",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code usa una chiave API di Anthropic non valida al posto del tuo piano Claude. Rimuovi la chiave dalle impostazioni di Claude Code o dalle variabili d'ambiente, poi riavvia OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code invia le richieste a {host}, non ad Anthropic: le impostazioni di Claude Code o le variabili d'ambiente definiscono questo indirizzo API. {host} ha rifiutato la richiesta per il saldo dell'account, non per il tuo piano Claude. Aggiungi fondi al tuo account {host}, oppure scegli un altro modello nel menu dei modelli dell'agente.\n{detail}",
   "error.provider.claudeServiceBlocked":

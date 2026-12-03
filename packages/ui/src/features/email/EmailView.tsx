@@ -1,4 +1,4 @@
-import { CircleAlert, IconButton, Mail, Search, Spinner } from "@openbot/ui";
+import { AppWindow, CircleAlert, IconButton, Mail, Search, Spinner } from "@openbot/ui";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import { createSignal, onSettled, Show } from "solid-js";
@@ -7,7 +7,14 @@ import { NewEmail } from "./EmailCompose";
 import { ConnectAccount } from "./EmailConnect";
 import type { EmailVoice } from "./EmailDictation";
 import { ListFilterMenu, ScopeMenu, SearchField, SenderStrip, ThreadList } from "./EmailList";
-import { focusIn, openReply, revealSelectedRow } from "./EmailParts";
+import {
+  focusIn,
+  openReply,
+  revealSelectedRow,
+  type SenderPictureSource,
+  type SenderPictures,
+  SenderPicturesContext,
+} from "./EmailParts";
 import { ReadingPane, ThreadTools } from "./EmailReading";
 import { EmailSide } from "./EmailSide";
 import { EMAIL_KEYS, type EmailModel } from "./email-model";
@@ -17,15 +24,37 @@ const SIDE_WIDTH = { start: 204, min: 168, max: 320 };
 const LIST_WIDTH = { start: 380, min: 280, max: 640 };
 const READING_MIN_WIDTH = 400;
 
-function PageHead(props: { title: string }) {
+type OpenWindow = (() => void) | undefined;
+
+function OpenWindowButton(props: { onOpen: OpenWindow }) {
+  const { t } = useText();
+  return (
+    <Show when={props.onOpen}>
+      {(open) => (
+        <IconButton
+          class="email-open-window"
+          variant="ghost"
+          label={t("email.page.openWindow")}
+          tooltip={t("email.page.openWindow")}
+          onClick={() => open()()}
+        >
+          <AppWindow aria-hidden="true" />
+        </IconButton>
+      )}
+    </Show>
+  );
+}
+
+function PageHead(props: { title: string; onOpenWindow: OpenWindow }) {
   return (
     <div class="email-head">
       <h2 class="email-title">{props.title}</h2>
+      <OpenWindowButton onOpen={props.onOpenWindow} />
     </div>
   );
 }
 
-function MailHeader(props: { view: EmailViewState }) {
+function MailHeader(props: { view: EmailViewState; onOpenWindow: OpenWindow }) {
   const { t } = useText();
   const view = props.view;
   return (
@@ -53,6 +82,7 @@ function MailHeader(props: { view: EmailViewState }) {
         <ListFilterMenu view={view} />
       </div>
       <Show when={view.selected()}>{(item) => <ThreadTools view={view} item={item()} />}</Show>
+      <OpenWindowButton onOpen={props.onOpenWindow} />
     </div>
   );
 }
@@ -193,6 +223,8 @@ export function EmailView(props: {
   model: EmailModel;
   voice?: EmailVoice | undefined;
   sendShortcut?: SendShortcut | undefined;
+  senderPictures?: SenderPictures | undefined;
+  onOpenWindow?: OpenWindow;
 }) {
   const { t } = useText();
   const view = createEmailView(props.model, props.voice, () => props.sendShortcut ?? "enter");
@@ -202,46 +234,53 @@ export function EmailView(props: {
   const pageObserver = new ResizeObserver(([entry]) => setPageWidth(entry?.contentRect.width ?? 0));
   onSettled(() => () => pageObserver.disconnect());
   const listMax = () => Math.min(LIST_WIDTH.max, Math.floor(pageWidth()) - sideWidth() - READING_MIN_WIDTH);
+  const [failedPictures, setFailedPictures] = createSignal<ReadonlySet<string>>(new Set());
+  const pictureSource: SenderPictureSource = {
+    list: (address) => (props.senderPictures?.(address) ?? []).filter((url) => !failedPictures().has(url)),
+    fail: (url) => setFailedPictures((current) => new Set(current).add(url)),
+  };
   const loaded = () => view.data.overview !== null;
   const connected = () => view.accounts().length > 0;
   useMailKeys(view);
 
   return (
-    <div
-      ref={(element) => pageObserver.observe(element)}
-      class="email-page"
-      style={{ "--email-side": `${sideWidth()}px`, "--email-list": `${listWidth()}px` }}
-    >
-      <Show
-        when={loaded()}
-        fallback={
-          <>
-            <PageHead title={t("email.page.title")} />
-            <LoadState failed={view.data.failed} />
-          </>
-        }
+    <SenderPicturesContext value={pictureSource}>
+      <div
+        ref={(element) => pageObserver.observe(element)}
+        class="email-page"
+        style={{ "--email-side": `${sideWidth()}px`, "--email-list": `${listWidth()}px` }}
       >
         <Show
-          when={connected()}
+          when={loaded()}
           fallback={
             <>
-              <PageHead title={t("email.page.title")} />
-              <NoAccount view={view} />
+              <PageHead title={t("email.page.title")} onOpenWindow={props.onOpenWindow} />
+              <LoadState failed={view.data.failed} />
             </>
           }
         >
-          <MailHeader view={view} />
-          <EmailSide
-            view={view}
-            width={sideWidth()}
-            defaultWidth={SIDE_WIDTH.start}
-            min={SIDE_WIDTH.min}
-            max={SIDE_WIDTH.max}
-            onResize={setSideWidth}
-          />
-          <MailColumns view={view} listWidth={listWidth()} listMax={listMax} onListResize={setListWidth} />
+          <Show
+            when={connected()}
+            fallback={
+              <>
+                <PageHead title={t("email.page.title")} onOpenWindow={props.onOpenWindow} />
+                <NoAccount view={view} />
+              </>
+            }
+          >
+            <MailHeader view={view} onOpenWindow={props.onOpenWindow} />
+            <EmailSide
+              view={view}
+              width={sideWidth()}
+              defaultWidth={SIDE_WIDTH.start}
+              min={SIDE_WIDTH.min}
+              max={SIDE_WIDTH.max}
+              onResize={setSideWidth}
+            />
+            <MailColumns view={view} listWidth={listWidth()} listMax={listMax} onListResize={setListWidth} />
+          </Show>
         </Show>
-      </Show>
-    </div>
+      </div>
+    </SenderPicturesContext>
   );
 }

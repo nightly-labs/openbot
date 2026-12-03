@@ -38,34 +38,34 @@ const cases: Case[] = [
     expected: { usedPercent: 100, resetsAt: weekReset },
   },
   {
-    name: "Opus window is spent while the all-models weekly window is not",
+    name: "a full Opus value that Claude Code does not show does not spend the weekly window",
     model: "claude-opus-5-5",
     rateLimits: {
       five_hour: { utilization: 20, resets_at: fiveHourReset },
       seven_day: { utilization: 70, resets_at: weekReset },
       seven_day_opus: { utilization: 100, resets_at: opusReset },
     },
-    expected: { usedPercent: 100, resetsAt: opusReset },
+    expected: { usedPercent: 70, resetsAt: weekReset },
   },
   {
-    name: "both weekly windows are spent, so the later reset holds",
+    name: "both weekly values are full, so the all-models reset holds",
     model: "claude-opus-5-5",
     rateLimits: {
       five_hour: { utilization: 20, resets_at: fiveHourReset },
       seven_day: { utilization: 100, resets_at: weekReset },
       seven_day_opus: { utilization: 100, resets_at: opusReset },
     },
-    expected: { usedPercent: 100, resetsAt: opusReset },
+    expected: { usedPercent: 100, resetsAt: weekReset },
   },
   {
-    name: "equal use keeps the model window",
+    name: "equal use keeps the all-models window",
     model: "claude-opus-5-5",
     rateLimits: {
       five_hour: { utilization: 20, resets_at: fiveHourReset },
       seven_day: { utilization: 50, resets_at: weekReset },
       seven_day_opus: { utilization: 50, resets_at: opusReset },
     },
-    expected: { usedPercent: 50, resetsAt: opusReset },
+    expected: { usedPercent: 50, resetsAt: weekReset },
   },
   {
     name: "no model window uses the all-models weekly window",
@@ -87,6 +87,16 @@ const cases: Case[] = [
       seven_day_sonnet: { utilization: 10, resets_at: opusReset },
     },
     expected: { usedPercent: 45, resetsAt: weekReset },
+  },
+  {
+    name: "a full Sonnet-only window that Claude Code shows still blocks a Sonnet model",
+    model: "claude-sonnet-5-5",
+    rateLimits: {
+      five_hour: { utilization: 20, resets_at: fiveHourReset },
+      seven_day: { utilization: 40, resets_at: weekReset },
+      seven_day_sonnet: { utilization: 100, resets_at: opusReset },
+    },
+    expected: { usedPercent: 100, resetsAt: opusReset },
   },
 ];
 

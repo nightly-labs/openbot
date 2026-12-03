@@ -83,6 +83,11 @@ export function isFillerAnswer(text: string): boolean {
   return FILLER_ANSWERS.has(phrase);
 }
 
+export function mayBecomeNoUpdateAnswer(text: string): boolean {
+  const answer = text.trim();
+  return ROUTINE_NO_UPDATE_MARKER.startsWith(answer) || HERMES_SILENT_MARKER.startsWith(answer.toLowerCase());
+}
+
 export function settleQuietRoutineTurn(
   snapshot: ConversationSnapshot,
   turnId: string,

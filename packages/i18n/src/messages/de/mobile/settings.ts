@@ -714,4 +714,20 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "„Nur meine Stimme“ ist aus, bis du deine Stimme neu aufnimmst.",
   "mobile.settings.voice.profile.tooShort": "Die Aufnahme war zu kurz. Lies den ganzen Text laut vor.",
   "mobile.settings.voice.profile.failed": "OpenBot konnte deine Stimme nicht speichern. Versuche es erneut.",
+  "mobile.settings.profile.extensionSignIn.title": "Anmeldeanfragen der Erweiterung",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Ausgeblendet bis {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Ausgeblendet, bis du sie wieder einschaltest.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Wieder einschalten",
+  "mobile.settings.profile.extensionSignIn.failed": "Anmeldeanfragen konnten nicht wieder eingeschaltet werden.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Nur meine Stimme im Auto",
+  "mobile.settings.voice.carPlay.footer":
+    "Sprachgespräche in {car} brauchen diese Einstellung. OpenBot hört nur auf deine Stimme aus dem Automikrofon, damit die Stimme des Agenten aus den Lautsprechern und andere Personen im Auto nicht in deine Nachricht gelangen.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Sprachgespräche in {car} bleiben aus, bis du deine Stimme mit dem Automikrofon aufnimmst. Das Automikrofon hört deine Stimme anders als das Telefon, deshalb speichert OpenBot eine eigene Aufnahme für das Auto.",
+  "mobile.settings.voice.carPlay.connect":
+    "Verbinde dieses Telefon mit {car}, um mit dem Automikrofon aufzunehmen. Mach das, während das Auto steht.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Sprachgespräche in {car} bleiben aus, bis du deine Stimme im Auto neu aufnimmst.",
 } as const satisfies PartialTranslation<typeof source>;

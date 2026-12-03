@@ -2031,6 +2031,47 @@ const TRYPOST: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/trypost",
 };
 
+const BULKPUBLISH: MarketplacePluginDetail = {
+  id: "plugin-bulkpublish",
+  slug: "bulkpublish",
+  name: "BulkPublish",
+  tagline: "Social media scheduling",
+  description:
+    "BulkPublish lets agents list your connected social media channels, upload images and video, and draft, schedule or publish posts on 15 networks, such as Instagram, TikTok, YouTube, LinkedIn, X and Pinterest. Agents can also read post analytics, and read and answer comments, direct messages and reviews in the Inbox. Sign in to your BulkPublish account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+  category: "automation",
+  creatorName: "BulkPublish",
+  iconUrl: "https://raw.githubusercontent.com/bulkpublish/bulkpublish-ai-toolkit/main/assets/logo.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-channels", text: "Which social media channels are connected to BulkPublish?" },
+    { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+    { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+  ],
+  apps: [
+    {
+      id: "app-bulkpublish-mcp",
+      name: "BulkPublish",
+      description:
+        "Channels, posts, media, analytics and the Inbox, over BulkPublish's MCP server with browser sign-in.",
+      iconUrl: "https://raw.githubusercontent.com/bulkpublish/bulkpublish-ai-toolkit/main/assets/logo.png",
+      server: {
+        name: "bulkpublish",
+        transport: "http",
+        url: "https://mcp.bulkpublish.com/mcp",
+        auth: [{ id: "bulkpublish-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.bulkpublish.com",
+  privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
+  termsUrl: "https://www.bulkpublish.com/terms/",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/bulkpublish",
+};
+
 const COMPOSIO: MarketplacePluginDetail = {
   id: "plugin-composio",
   slug: "composio",
@@ -2497,7 +2538,8 @@ const AHREFS: MarketplacePluginDetail = {
     "Ahrefs lets agents research keywords, backlinks, organic traffic, and competitor sites with Ahrefs data. Each user signs in to their own Ahrefs account through the browser.",
   category: "research",
   creatorName: "Ahrefs",
-  iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+  iconUrl:
+    "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
   version: "1.0.0",
   prompts: [
     { id: "prompt-keywords", text: "Find low-difficulty keywords about home espresso machines." },
@@ -2509,7 +2551,8 @@ const AHREFS: MarketplacePluginDetail = {
       id: "app-ahrefs-mcp",
       name: "Ahrefs",
       description: "Keyword, backlink, and site research, over Ahrefs's MCP server with browser sign-in.",
-      iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+      iconUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
       server: {
         name: "ahrefs",
         transport: "http",
@@ -3992,7 +4035,8 @@ const COINMARKETCAP: MarketplacePluginDetail = {
     "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
   category: "data-analytics",
   creatorName: "CoinMarketCap",
-  iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+  iconUrl:
+    "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
   version: "1.0.0",
   prompts: [
     {
@@ -4011,7 +4055,8 @@ const COINMARKETCAP: MarketplacePluginDetail = {
       name: "CoinMarketCap",
       description:
         "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
-      iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+      iconUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
       server: {
         name: "coinmarketcap",
         transport: "http",
@@ -10232,7 +10277,8 @@ const VIDIQ: MarketplacePluginDetail = {
     "vidIQ lets agents read YouTube channel and video statistics, keyword data, and trends. Access is read-only, and each user signs in to their own vidIQ account through the browser.",
   category: "data-analytics",
   creatorName: "vidIQ",
-  iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+  iconUrl:
+    "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
   version: "1.0.0",
   prompts: [
     { id: "prompt-top-videos", text: "Which of my videos got the most views in the last 90 days?" },
@@ -10244,7 +10290,8 @@ const VIDIQ: MarketplacePluginDetail = {
       id: "app-vidiq-mcp",
       name: "vidIQ",
       description: "YouTube channel analytics and keyword research, over vidIQ's MCP server with browser sign-in.",
-      iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+      iconUrl:
+        "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
       server: {
         name: "vidiq",
         transport: "http",
@@ -10882,6 +10929,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   OMNISEND,
   POSTIZ,
   TRYPOST,
+  BULKPUBLISH,
   COMPOSIO,
   CLICKUP,
   COINBASE,

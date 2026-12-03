@@ -135,7 +135,7 @@ function PlansReady({
           <SettingsRow
             leading={
               <View className="mr-1">
-                <Cloud color={foreground} size={22} strokeWidth={1.8} />
+                <Cloud color={foreground} size={22} />
               </View>
             }
             supportingText={t("mobile.settings.billing.offers.serverHint")}
@@ -159,7 +159,7 @@ function PlansReady({
         <SettingsRow
           leading={
             <View className="mr-1">
-              <Ticket color={foreground} size={22} strokeWidth={1.8} />
+              <Ticket color={foreground} size={22} />
             </View>
           }
           supportingText={t("mobile.server.hosted.joinHint")}
@@ -253,12 +253,22 @@ function PlansHeader({ description }: { description?: string }) {
   );
 }
 
-type OwnedServerState = "payment" | "setup" | "restoring" | "starting" | "running" | "stopped" | "planEnded" | "failed";
+type OwnedServerState =
+  | "payment"
+  | "setup"
+  | "restoring"
+  | "moving"
+  | "starting"
+  | "running"
+  | "stopped"
+  | "planEnded"
+  | "failed";
 
 const OWNED_STATE_TEXT = {
   payment: "mobile.server.hosted.state.payment",
   setup: "mobile.server.hosted.state.setup",
   restoring: "mobile.server.hosted.state.restoring",
+  moving: "mobile.server.hosted.state.moving",
   starting: "mobile.server.hosted.state.starting",
   running: "mobile.server.hosted.state.running",
   stopped: "mobile.server.hosted.state.stopped",
@@ -268,6 +278,7 @@ const OWNED_STATE_TEXT = {
 
 function ownedServerState(server: HostedServerSummary): OwnedServerState {
   if (server.error === "plan_ended") return "planEnded";
+  if (server.movingTo) return "moving";
   if (server.restoring) return "restoring";
   switch (server.state) {
     case "awaiting_payment":
@@ -350,7 +361,7 @@ function OwnedServerRow({ server, listed }: { server: HostedServerSummary; liste
         inSetup ? (
           <View className="flex-row items-center gap-1">
             {label}
-            <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+            <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} />
           </View>
         ) : (
           label

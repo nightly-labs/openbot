@@ -707,4 +707,21 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "«Solo mi voz» se desactiva hasta que vuelvas a grabar tu voz.",
   "mobile.settings.voice.profile.tooShort": "La grabación fue demasiado corta. Lee todo el texto en voz alta.",
   "mobile.settings.voice.profile.failed": "OpenBot no pudo guardar tu voz. Inténtalo de nuevo.",
+  "mobile.settings.profile.extensionSignIn.title": "Solicitudes de inicio de sesión de la extensión",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Ocultas hasta {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Ocultas hasta que las vuelvas a activar.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Volver a activar",
+  "mobile.settings.profile.extensionSignIn.failed":
+    "No se pudieron volver a activar las solicitudes de inicio de sesión.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Solo mi voz en el coche",
+  "mobile.settings.voice.carPlay.footer":
+    "Las conversaciones por voz en {car} necesitan esta opción. OpenBot solo escucha tu voz desde el micrófono del coche, así que la voz del agente en los altavoces y otras personas del coche no entran en tu mensaje.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Las conversaciones por voz en {car} siguen desactivadas hasta que grabes tu voz con el micrófono del coche. Ese micrófono oye tu voz de forma distinta al teléfono, así que OpenBot guarda una grabación aparte para el coche.",
+  "mobile.settings.voice.carPlay.connect":
+    "Conecta este teléfono a {car} para grabar con el micrófono del coche. Hazlo con el coche aparcado.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Las conversaciones por voz en {car} siguen desactivadas hasta que vuelvas a grabar tu voz en el coche.",
 } as const satisfies PartialTranslation<typeof source>;

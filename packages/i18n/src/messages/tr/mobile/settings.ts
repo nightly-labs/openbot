@@ -693,4 +693,20 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": 'Sesini yeniden kaydedene kadar "Yalnızca benim sesim" kapalı olur.',
   "mobile.settings.voice.profile.tooShort": "Kayıt çok kısaydı. Metnin tamamını sesli oku.",
   "mobile.settings.voice.profile.failed": "OpenBot sesini kaydedemedi. Yeniden dene.",
+  "mobile.settings.profile.extensionSignIn.title": "Uzantı oturum açma istekleri",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Şu zamana kadar gizli: {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Siz tekrar açana kadar gizli.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Tekrar aç",
+  "mobile.settings.profile.extensionSignIn.failed": "Oturum açma istekleri tekrar açılamadı.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Arabada yalnızca benim sesim",
+  "mobile.settings.voice.carPlay.footer":
+    "{car} üzerindeki sesli konuşmalar için bu gerekir. OpenBot araba mikrofonundan yalnızca senin sesini dinler; böylece hoparlörlerden gelen ajan sesi ve arabadaki diğer kişiler mesajına girmez.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Sesini araba mikrofonuyla kaydedene kadar {car} üzerindeki sesli konuşmalar kapalı kalır. Araba mikrofonu sesini telefondan farklı duyar, bu yüzden OpenBot araba için ayrı bir kayıt tutar.",
+  "mobile.settings.voice.carPlay.connect":
+    "Araba mikrofonuyla kaydetmek için bu telefonu {car} ile bağla. Bunu araba park hâlindeyken yap.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Sesini arabada yeniden kaydedene kadar {car} üzerindeki sesli konuşmalar kapalı kalır.",
 } as const satisfies PartialTranslation<typeof source>;

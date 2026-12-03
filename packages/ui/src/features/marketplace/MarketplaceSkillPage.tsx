@@ -29,6 +29,7 @@ import { IntegrationPage, type IntegrationStatus } from "../settings/Integration
 import { AddToAgents, type DialogSkill } from "./MarketplaceAgentsDialog";
 import { useInstalls } from "./MarketplaceCards";
 import { CopyListingLink, DetailState, SkillIcon, TryCard } from "./MarketplaceParts";
+import { LibraryDangerZone, libraryEntry } from "./MarketplaceSkillLibrary";
 import { VerifiedMark } from "./MarketplaceSkills";
 import { GithubTrustNote, githubOrigin } from "./marketplace-github";
 import { CATEGORY_LABELS } from "./marketplace-listing";
@@ -403,7 +404,16 @@ export function MarketplaceLocalSkillPage(props: { scope: MarketplaceScope; skil
     agentsWith(model(), props.skillId)
       .map((agent) => model().installedSkill(agent.id, props.skillId))
       .find((skill) => skill !== undefined);
-  const subtitle = (skill: InstalledSkill) => skill.description ?? words.sourceOf(skill);
+  const library = () => libraryEntry(model(), props.skillId);
+  const shown = (): LocalSkillView | undefined => {
+    const skill = installed();
+    if (skill)
+      return { name: skill.name, subtitle: skill.description ?? words.sourceOf(skill), source: words.sourceOf(skill) };
+    const entry = library();
+    if (!entry) return undefined;
+    const source = t("marketplace.skills.origin.local");
+    return { name: entry.name, subtitle: entry.description || source, source };
+  };
   createEffect(
     () => props.skillId,
     () => model().readSkills(),
@@ -411,7 +421,7 @@ export function MarketplaceLocalSkillPage(props: { scope: MarketplaceScope; skil
   return (
     <div class="marketplace-view">
       <Show
-        when={installed()}
+        when={shown()}
         fallback={
           <Text as="p" variant="body" tone="muted">
             {t("marketplace.skills.local.gone")}
@@ -425,18 +435,29 @@ export function MarketplaceLocalSkillPage(props: { scope: MarketplaceScope; skil
             name={skill().name}
             status={status(props.skillId).status}
             statusLabel={status(props.skillId).label}
-            subtitle={subtitle(skill())}
+            subtitle={skill().subtitle}
             actions={<AddToAgents model={model()} skill={{ id: props.skillId, name: skill().name }} />}
           >
             <SkillAgents
               model={model()}
               skill={{ id: props.skillId, name: skill().name }}
               title={t("marketplace.tab.agents")}
-              description={words.sourceOf(skill())}
+              description={skill().source}
             />
+            <Show when={library()}>
+              {(entry) => (
+                <LibraryDangerZone model={model()} skill={entry()} onDeleted={() => props.scope.nav.back()} />
+              )}
+            </Show>
           </IntegrationPage>
         )}
       </Show>
     </div>
   );
+}
+
+interface LocalSkillView {
+  name: string;
+  subtitle: string;
+  source: string;
 }

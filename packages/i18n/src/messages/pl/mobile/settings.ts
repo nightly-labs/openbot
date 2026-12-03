@@ -726,4 +726,20 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "Tryb „Tylko mój głos” wyłączy się, dopóki znów nie nagrasz głosu.",
   "mobile.settings.voice.profile.tooShort": "Nagranie było za krótkie. Przeczytaj na głos cały tekst.",
   "mobile.settings.voice.profile.failed": "OpenBot nie mógł zapisać Twojego głosu. Spróbuj ponownie.",
+  "mobile.settings.profile.extensionSignIn.title": "Prośby o logowanie z rozszerzenia",
+  "mobile.settings.profile.extensionSignIn.snoozed": "Ukryte do {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "Ukryte, dopóki nie włączysz ich ponownie.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "Włącz ponownie",
+  "mobile.settings.profile.extensionSignIn.failed": "Nie udało się ponownie włączyć próśb o logowanie.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Tylko mój głos w aucie",
+  "mobile.settings.voice.carPlay.footer":
+    "Rozmowy głosowe w {car} wymagają tej opcji. OpenBot słucha tylko Twojego głosu z mikrofonu auta, więc głos agenta z głośników i inne osoby w aucie nie trafiają do Twojej wiadomości.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Rozmowy głosowe w {car} są wyłączone, dopóki nie nagrasz swojego głosu mikrofonem auta. Mikrofon auta słyszy Twój głos inaczej niż telefon, więc OpenBot trzyma osobne nagranie dla auta.",
+  "mobile.settings.voice.carPlay.connect":
+    "Połącz ten telefon z {car}, aby nagrać mikrofonem auta. Zrób to, gdy auto stoi.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Rozmowy głosowe w {car} będą wyłączone, dopóki znów nie nagrasz głosu w aucie.",
 } as const satisfies PartialTranslation<typeof source>;

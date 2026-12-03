@@ -111,6 +111,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Pagamento pendente",
   "mobile.server.hosted.state.setup": "Configurando",
   "mobile.server.hosted.state.restoring": "Restaurando dados",
+  "mobile.server.hosted.state.moving": "Movendo",
   "mobile.server.hosted.state.starting": "Iniciando",
   "mobile.server.hosted.state.running": "Em execução",
   "mobile.server.hosted.state.stopped": "Parado",
@@ -1379,6 +1380,8 @@ export const messages = {
     "Este servidor MCP pede login. Entre pelo OpenBot em um computador e teste de novo.",
   "mobile.server.mcp.signIn": "Entrar",
   "mobile.server.mcp.signInHere": "Este servidor MCP pede que você entre. Toque em Entrar e teste de novo.",
+  "mobile.server.mcp.signInNotOffered":
+    "Este servidor não permite que o OpenBot entre. Um servidor que aceita uma chave no endereço ou nos cabeçalhos não precisa de login: toque em Testar conexão para ver se ele encontra as ferramentas. Se ele não encontrar nenhuma, conecte de outra forma, como com um servidor MCP local.",
   "mobile.server.mcp.signedInDescription": "{server} está conectado a este servidor MCP.",
   "mobile.server.mcp.signOut": "Sair",
   "mobile.server.mcp.saveFailed": "Não foi possível salvar a alteração. Tente de novo.",

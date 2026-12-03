@@ -661,4 +661,18 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "在你重新录制声音之前，“仅我的声音”将保持关闭。",
   "mobile.settings.voice.profile.tooShort": "录音太短。请大声读完整段文字。",
   "mobile.settings.voice.profile.failed": "OpenBot 无法保存你的声音。请重试。",
+  "mobile.settings.profile.extensionSignIn.title": "扩展程序登录请求",
+  "mobile.settings.profile.extensionSignIn.snoozed": "隐藏至 {time}。",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "隐藏，直到你重新开启。",
+  "mobile.settings.profile.extensionSignIn.turnOn": "重新开启",
+  "mobile.settings.profile.extensionSignIn.failed": "无法重新开启登录请求。",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "车内仅我的声音",
+  "mobile.settings.voice.carPlay.footer":
+    "{car} 中的语音对话需要此设置。OpenBot 只听取车载麦克风中你的声音，因此扬声器中智能体的声音和车内其他人的声音不会进入你的消息。",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "在你用车载麦克风录制声音之前，{car} 中的语音对话保持关闭。车载麦克风听到的声音与手机不同，所以 OpenBot 会为车辆单独保存一份录音。",
+  "mobile.settings.voice.carPlay.connect": "将这部手机连接到 {car}，即可用车载麦克风录制。请在停车时进行。",
+  "mobile.settings.voice.carPlay.deleteBody": "在你重新在车内录制声音之前，{car} 中的语音对话保持关闭。",
 } as const satisfies PartialTranslation<typeof source>;

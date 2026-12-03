@@ -719,4 +719,19 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "يتوقف «صوتي فقط» حتى تسجّل صوتك مرة أخرى.",
   "mobile.settings.voice.profile.tooShort": "كان التسجيل قصيرًا جدًا. اقرأ النص كله بصوت عالٍ.",
   "mobile.settings.voice.profile.failed": "تعذّر على OpenBot حفظ صوتك. حاول مرة أخرى.",
+  "mobile.settings.profile.extensionSignIn.title": "طلبات تسجيل الدخول من الإضافة",
+  "mobile.settings.profile.extensionSignIn.snoozed": "مخفية حتى {time}.",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "مخفية حتى تعيد تفعيلها.",
+  "mobile.settings.profile.extensionSignIn.turnOn": "تفعيل مجددًا",
+  "mobile.settings.profile.extensionSignIn.failed": "تعذّر إعادة تفعيل طلبات تسجيل الدخول.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "صوتي فقط في السيارة",
+  "mobile.settings.voice.carPlay.footer":
+    "المحادثات الصوتية في {car} تحتاج إلى هذا. يستمع OpenBot إلى صوتك فقط من ميكروفون السيارة، فلا يدخل صوت الوكيل من مكبرات الصوت ولا أصوات الآخرين في السيارة إلى رسالتك.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "تبقى المحادثات الصوتية في {car} متوقفة حتى تسجّل صوتك بميكروفون السيارة. يسمع ميكروفون السيارة صوتك بشكل مختلف عن الهاتف، لذا يحتفظ OpenBot بتسجيل منفصل للسيارة.",
+  "mobile.settings.voice.carPlay.connect": "صِل هذا الهاتف بـ {car} لتسجّل بميكروفون السيارة. افعل ذلك والسيارة متوقفة.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "تبقى المحادثات الصوتية في {car} متوقفة حتى تسجّل صوتك في السيارة مرة أخرى.",
 } as const satisfies PartialTranslation<typeof source>;

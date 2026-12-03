@@ -8,6 +8,7 @@ import { Stack } from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native/provider";
+import { LucideProvider } from "lucide-react-native/context";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -22,6 +23,8 @@ import { UpdateRequiredOverlay } from "@/features/app-update/components/update-r
 import { DevelopmentConnectLinkHandler } from "@/features/auth/components/development-connect-link-handler";
 import { MobileSessionProvider, useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { backgroundRefreshNative } from "@/features/background-refresh/background-refresh-native";
+import { installCarPlay, onCarPlayConnected, resetCarPlay } from "@/features/car-play/car-play-native";
+import { signedOutCarSnapshot } from "@/features/car-play/model/car-snapshot";
 import { loadOnboardingProgress } from "@/features/onboarding/model/onboarding-progress";
 import { resetNotificationAvatars } from "@/features/push-notifications/notification-avatars";
 import { installNotificationHandler } from "@/features/push-notifications/use-notification-taps";
@@ -64,6 +67,7 @@ import { supertonicModel } from "@/features/voice/model/supertonic-model";
 import { loadVoiceServer } from "@/features/voice/model/voice-server";
 import { loadVoiceSettings } from "@/features/voice/model/voice-settings";
 import { installWatch, resetWatch } from "@/features/watch/watch-native";
+import { resetWidgets } from "@/features/widgets/widget-sync";
 import { AppLoadingOverlayProvider, useAppLoadingOverlay } from "@/shared/components/app-loading-overlay";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { BloubStage } from "@/shared/components/bloub-stage/bloub-stage";
@@ -74,7 +78,7 @@ import { useReducedMotion } from "@/shared/lib/motion";
 import { nativeSplash } from "@/shared/lib/native-splash";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { queryClient } from "@/shared/lib/query-client";
-import { useText } from "@/shared/lib/text";
+import { currentText, useText } from "@/shared/lib/text";
 import { untilForeground } from "@/shared/lib/until-foreground";
 import { SplashContentReadyContext, useSplashGate } from "@/shared/lib/use-splash-gate";
 
@@ -86,6 +90,7 @@ installSupportLog();
 installQuickActions();
 installShortcuts();
 installWatch();
+installCarPlay();
 installAppLock();
 installNotificationHandler();
 backgroundRefreshNative?.install();
@@ -147,6 +152,8 @@ function RootNavigator() {
     resetShortcuts();
     resetNotificationAvatars();
     resetWatch();
+    resetCarPlay(signedOutCarSnapshot(currentText()));
+    resetWidgets();
   }, [loading, session]);
 
   useLayoutEffect(() => {
@@ -262,41 +269,57 @@ export default function RootLayout() {
       checkRecognitionModels();
     };
     void untilForeground().then(loadSettings);
-    return onShortcutVoiceRequest(() => {
+    const stopShortcutLaunch = onShortcutVoiceRequest(() => {
       if (started) return;
       void shortcutDataReadable().then((readable) => {
         logShortcutVoice(`Shortcut voice launch: settings ${readable ? "load now" : "wait for the foreground"}`);
         if (readable) void loadSettings();
       });
     });
+    const stopCarLaunch = onCarPlayConnected(() => {
+      if (started) return;
+      if (isAndroid) {
+        void loadSettings();
+        return;
+      }
+      void shortcutDataReadable().then((readable) => {
+        if (readable) void loadSettings();
+      });
+    });
+    return () => {
+      stopShortcutLaunch();
+      stopCarLaunch();
+    };
   }, []);
 
   return (
-    <UniwindGestureHandlerRootView className="flex-1">
-      <KeyboardProvider
-        preload={false}
-        statusBarTranslucent={isAndroid}
-        navigationBarTranslucent={isAndroid}
-        preserveEdgeToEdge={isAndroid}
-      >
-        <QueryClientProvider client={queryClient}>
-          <HeroUINativeProvider config={heroConfig}>
-            {animations ? null : <ReducedMotionConfig mode={ReduceMotion.Always} />}
-            <ThemeProvider value={colorScheme === "dark" ? darkTheme : lightTheme}>
-              <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
-              <BloubStageProvider>
-                <MobileSessionProvider>
-                  <MobileAnalyticsLifecycle />
-                  {__DEV__ ? <DevelopmentConnectLinkHandler /> : null}
-                  <AppLoadingOverlayProvider>
-                    <RootNavigator />
-                  </AppLoadingOverlayProvider>
-                </MobileSessionProvider>
-              </BloubStageProvider>
-            </ThemeProvider>
-          </HeroUINativeProvider>
-        </QueryClientProvider>
-      </KeyboardProvider>
-    </UniwindGestureHandlerRootView>
+    <LucideProvider strokeWidth={1.5} absoluteStrokeWidth>
+      <UniwindGestureHandlerRootView className="flex-1">
+        <KeyboardProvider
+          preload={false}
+          statusBarTranslucent={isAndroid}
+          navigationBarTranslucent={isAndroid}
+          preserveEdgeToEdge={isAndroid}
+        >
+          <QueryClientProvider client={queryClient}>
+            <HeroUINativeProvider config={heroConfig}>
+              {animations ? null : <ReducedMotionConfig mode={ReduceMotion.Always} />}
+              <ThemeProvider value={colorScheme === "dark" ? darkTheme : lightTheme}>
+                <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+                <BloubStageProvider>
+                  <MobileSessionProvider>
+                    <MobileAnalyticsLifecycle />
+                    {__DEV__ ? <DevelopmentConnectLinkHandler /> : null}
+                    <AppLoadingOverlayProvider>
+                      <RootNavigator />
+                    </AppLoadingOverlayProvider>
+                  </MobileSessionProvider>
+                </BloubStageProvider>
+              </ThemeProvider>
+            </HeroUINativeProvider>
+          </QueryClientProvider>
+        </KeyboardProvider>
+      </UniwindGestureHandlerRootView>
+    </LucideProvider>
   );
 }
