@@ -104,7 +104,10 @@ call ("Voice conversation"); the plush picture and the buttons show the phase.
   activity that opens stops that surface and shows its own; when the last activity closes while the
   car is connected, the surface starts again. Android stops JavaScript timers while no activity runs,
   so the app runs the headless task `OpenBotCarSession` while the car is connected; JavaScript ends it
-  when the car disconnects.
+  when the car disconnects. Known limit: the change from one surface to the other unmounts the car
+  session, so a car flow or voice conversation that runs then ends, and the car goes back to Home.
+  This occurs only when the car started the app with no activity and the user then opens or closes
+  the phone app.
 - **Microphone**: the speech module reads the car microphone through `CarAudioRecord`
   (`run.openbot.speech.CarMicrophone`) while the car is connected. The voice conversation does not set
   the call audio mode then, so the reply plays in the car speakers, and the car counts as foreground

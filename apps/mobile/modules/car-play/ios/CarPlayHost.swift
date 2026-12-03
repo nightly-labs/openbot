@@ -27,7 +27,6 @@ public final class CarPlayHost: NSObject, CPInterfaceControllerDelegate {
   private var voiceSession: String?
   private var voiceShape: String?
   private var shownSheet: String?
-  private var shownAlert = false
   private var ownPops: Set<ObjectIdentifier> = []
   private var commandSink: ((String) -> Void)?
   private var stateSink: ((Bool) -> Void)?
@@ -56,7 +55,6 @@ public final class CarPlayHost: NSObject, CPInterfaceControllerDelegate {
     voiceSession = nil
     voiceShape = nil
     shownSheet = nil
-    shownAlert = false
     renderRoot()
     CarPlayLink.shared.set(connected: true)
     stateSink?(true)
@@ -73,7 +71,7 @@ public final class CarPlayHost: NSObject, CPInterfaceControllerDelegate {
     serverList = nil
     clearVoice()
     shownSheet = nil
-    shownAlert = false
+    screen = nil
     images = [:]
     CarPlaySpeech.shared.stop()
     CarPlayLink.shared.set(connected: false)
@@ -98,7 +96,6 @@ public final class CarPlayHost: NSObject, CPInterfaceControllerDelegate {
     }
     let template = CPAlertTemplate(titleVariants: alert.titles, actions: [action])
     dismissPresented()
-    shownAlert = true
     controller.presentTemplate(template, animated: true, completion: nil)
   }
 
@@ -420,11 +417,9 @@ public final class CarPlayHost: NSObject, CPInterfaceControllerDelegate {
   private func dismissPresented() {
     guard let controller = interfaceController, controller.presentedTemplate != nil else {
       shownSheet = nil
-      shownAlert = false
       return
     }
     shownSheet = nil
-    shownAlert = false
     controller.dismissTemplate(animated: false, completion: nil)
   }
 

@@ -39,7 +39,7 @@ import {
 } from "./car-play-native";
 import { carPicture, syncCarPictures } from "./model/car-pictures";
 import type { CarCommand, CarRowTarget } from "./model/car-protocol";
-import { type CarCallView, type CarFlow, carScreen } from "./model/car-screens";
+import { type CarCallView, type CarFlow, carScreen, questionSheetId } from "./model/car-screens";
 import { buildCarSnapshot, type CarTarget, type CarWorkflow, carShownAgents } from "./model/car-snapshot";
 
 interface CarPlaySyncProps {
@@ -247,7 +247,9 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
     if (calling) voiced.set(agentKey(calling), calling);
     const looks = [...listed.values(), "|", ...voiced.values()]
       .map((agent) =>
-        typeof agent === "string" ? agent : `${agentKey(agent)}|${agent.avatarSeed}|${agent.avatarUrl ?? ""}`,
+        typeof agent === "string"
+          ? agent
+          : `${agentKey(agent)}|${agent.avatarSeed}|${agent.avatarHue}|${agent.avatarColor ?? ""}|${agent.avatarUrl ?? ""}`,
       )
       .join("\u001f");
     syncPicturesRef.current = () => syncCarPictures([...listed.values()], [...voiced.values()]);
@@ -514,7 +516,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
   const respondApproval = useCallback(
     async (current: WaitFlow, decision: "accept" | "decline") => {
       const { wait, serverId, session, name } = current;
-      if (wait.kind !== "approval") return;
+      if (wait.kind !== "approval" || current.stage === "sending") return;
       if (decision === "accept" && (!wait.whole || current.stage !== "ready")) return;
       setFlow({ ...current, stage: "sending" });
       const approval = liveState
@@ -608,6 +610,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         void actions.channelStore.markRead(serverId, channelId, () => Crypto.randomUUID()).catch(() => undefined);
         const problem = voiceProblem();
         if (problem) {
+          setFlow(null);
           alertVoice(problem);
           return;
         }
@@ -743,7 +746,8 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
       if (!current || current.session !== command.session) return;
       if (command.type === "back") closeFlow();
       else if (command.type === "button") press(current, command.button);
-      else if (current.kind === "wait") void answerQuestion(current, command.option);
+      else if (current.kind === "wait" && current.sheet && command.sheet === questionSheetId(current))
+        void answerQuestion(current, command.option);
     },
     [openRow, closeFlow, press, answerQuestion],
   );

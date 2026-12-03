@@ -56,6 +56,7 @@ internal object CarHost {
 
   fun disconnect() {
     context = null
+    screen = null
     home = null
     servers = null
     voice = null

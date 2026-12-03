@@ -7,6 +7,7 @@ public final class CarPlaySpeech: NSObject, AVSpeechSynthesizerDelegate {
 
   private let synthesizer = AVSpeechSynthesizer()
   private var token: String?
+  private var current: AVSpeechUtterance?
   private var finished: ((String, Bool) -> Void)?
 
   override private init() {
@@ -31,22 +32,25 @@ public final class CarPlaySpeech: NSObject, AVSpeechSynthesizerDelegate {
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = AVSpeechSynthesisVoice(language: language) ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
     token = next
+    current = utterance
     synthesizer.speak(utterance)
   }
 
   public func stop() {
-    guard let current = token else { return }
+    guard let stopping = token else { return }
     token = nil
+    current = nil
     synthesizer.stopSpeaking(at: .immediate)
     release()
-    finished?(current, false)
+    finished?(stopping, false)
   }
 
-  private func complete(_ success: Bool) {
-    guard let current = token else { return }
+  private func complete(_ spoken: ObjectIdentifier, _ success: Bool) {
+    guard let shown = current, ObjectIdentifier(shown) == spoken, let finishing = token else { return }
     token = nil
+    current = nil
     release()
-    finished?(current, success)
+    finished?(finishing, success)
   }
 
   private func release() {
@@ -56,10 +60,12 @@ public final class CarPlaySpeech: NSObject, AVSpeechSynthesizerDelegate {
   }
 
   public nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-    Task { @MainActor in self.complete(true) }
+    let spoken = ObjectIdentifier(utterance)
+    Task { @MainActor in self.complete(spoken, true) }
   }
 
   public nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-    Task { @MainActor in self.complete(false) }
+    let spoken = ObjectIdentifier(utterance)
+    Task { @MainActor in self.complete(spoken, false) }
   }
 }

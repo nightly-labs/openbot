@@ -41,6 +41,10 @@ export type CarFlow =
       runId: string | null;
     };
 
+export function questionSheetId(flow: { session: string; question: number }): string {
+  return `${flow.session}:${flow.question}`;
+}
+
 export interface CarCallView {
   open: boolean;
   phase: LiveConversationPhase;
@@ -204,7 +208,7 @@ function waitState(text: MobileText, flow: Extract<CarFlow, { kind: "wait" }>, p
     const question = wait.questions[flow.question];
     if (flow.sheet && question && flow.stage !== "sending") {
       sheet = {
-        id: `${flow.session}:${flow.question}`,
+        id: questionSheetId(flow),
         title: question.header || null,
         message: question.question,
         options: [

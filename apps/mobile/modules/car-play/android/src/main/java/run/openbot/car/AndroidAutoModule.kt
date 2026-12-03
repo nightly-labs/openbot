@@ -35,8 +35,12 @@ class AndroidAutoModule : Module() {
     }
 
     Function("speak") { token: String, text: String, language: String ->
-      val context = appContext.reactContext ?: return@Function
-      CarSpeech.speak(context, token, text, language)
+      val context = appContext.reactContext
+      if (context == null) {
+        sendEvent(SPEECH_EVENT, mapOf("token" to token, "done" to false))
+      } else {
+        CarSpeech.speak(context, token, text, language)
+      }
     }
 
     Function("stopSpeaking") {

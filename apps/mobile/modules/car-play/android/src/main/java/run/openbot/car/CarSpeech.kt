@@ -64,7 +64,13 @@ internal object CarSpeech {
         ready = status == TextToSpeech.SUCCESS
         val pending = waiting
         waiting = null
-        if (ready) pending?.invoke() else token?.let { complete(it, false) }
+        if (ready) {
+          pending?.invoke()
+        } else {
+          engine?.shutdown()
+          engine = null
+          token?.let { complete(it, false) }
+        }
       }
     }
     created.setAudioAttributes(attributes)
