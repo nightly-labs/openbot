@@ -14,7 +14,10 @@ import FileText from "lucide-react-native/icons/file-text";
 import { useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
-import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { isConnectionStop, stoppedInBackground } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
@@ -343,6 +346,9 @@ async function loadAttachmentCopy(
     await writeMediaFile(file, copy.base64);
     return { ...copy, fileUri: file.uri };
   } catch {
+    try {
+      if (file.exists) file.delete();
+    } catch {}
     return copy;
   }
 }
@@ -412,7 +418,8 @@ export function useAttachmentFile(
   });
   const fileQuery = (tappedDownload: boolean) =>
     attachmentFileQuery(serverId, attachment, downloadAttachment, tooLarge, tappedDownload);
-  const copy = small && hasCopy(attachment) && hasAttachmentCopies(serverId);
+  const hostCopies = useMobileWorkspaceSelector(() => small && hasAttachmentCopies(serverId));
+  const copy = small && hasCopy(attachment) && hostCopies;
   const query = useQuery({
     ...(copy
       ? attachmentCopyQuery(serverId, attachment, downloadAttachment, downloadAttachmentCopy, tooLarge)
