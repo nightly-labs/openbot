@@ -25,6 +25,7 @@ import {
   type HostedServerSize,
 } from "@openbot/contracts/hosted-servers";
 import { isOneOf } from "@openbot/contracts/runtime-values";
+import { TEAM_CLIENT_KINDS, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
 import { ACCOUNT_ACTIVITY_TIME_ZONE } from "./account-activity";
@@ -38,10 +39,11 @@ import {
 import type { HostedPoolGroup } from "./hosted-pool-snapshot";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
-export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 20;
+export const ACCOUNT_ANALYTICS_SCHEMA_VERSION = 26;
 const SEND_TIMEOUT_MS = 5_000;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
 const ACTIVITY_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+const SERVER_USAGE_REPORT_ID_PATTERN = /^[A-Za-z0-9_-]{16}$/u;
 
 const BILLING_ACTIONS = [
   "checkout_started",
@@ -90,17 +92,30 @@ export function isAnalyticsLicenseUsers(value: unknown): value is number {
 const WAKE_REASONS = ["create", "message", "restart", "schedule", "retention"] as const;
 const HOSTED_MACHINES = ["pool", "boat"] as const;
 export const MAX_HOSTED_START_MS = 2 * 60 * 60 * 1000;
-const PLAN_END_REASONS = ["canceled", "unpaid"] as const;
+export const PLAN_END_REASONS = ["canceled", "unpaid"] as const;
 export type PlanEndReason = (typeof PLAN_END_REASONS)[number];
 const ACCOUNT_SURFACES = ["desktop", "mobile", "web"] as const;
 export type AccountSurface = (typeof ACCOUNT_SURFACES)[number];
 const ATTRIBUTION_SOURCES = ["sign_in", "checkout"] as const;
+const SERVER_USAGE_KINDS = ["hosted", "self"] as const;
+export type ServerUsageKind = (typeof SERVER_USAGE_KINDS)[number];
+export const MAX_SERVER_USAGE_AI_TASKS = 1_000_000;
+export const MAX_SERVER_USAGE_MEMBERS = 10_000;
+export const MAX_SERVER_USAGE_MESSAGES = 1_000_000;
+export const SERVER_USAGE_CLIENTS: readonly TeamClientUseKind[] = [...TEAM_CLIENT_KINDS, "other"];
+interface ServerUsageClient {
+  activeMembers: number;
+  messages: number;
+}
+export type ServerUsageClients = Partial<Record<TeamClientUseKind, ServerUsageClient>>;
 export type AttributionSource = (typeof ATTRIBUTION_SOURCES)[number];
 
 const EMAIL_KINDS = ["sign_in_code", "team_invite", "contact", "welcome", "license", "owner_transfer"] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 const EMAIL_RESULTS = ["accepted", "rate_limited", "unknown", "failed"] as const;
 export type EmailResult = (typeof EMAIL_RESULTS)[number];
+const EMAIL_MAILBOXES = ["primary", "overflow", "overflow_2", "overflow_3"] as const;
+export type EmailMailbox = (typeof EMAIL_MAILBOXES)[number];
 
 const CREDIT_ACTIONS = [
   "checkout_started",
@@ -123,6 +138,7 @@ const MAX_ANALYTICS_CREDITS = 10_000_000;
 const MAX_ANALYTICS_MEDIA_SECONDS = 3_600;
 const MAX_ANALYTICS_MEDIA_COUNT = 16;
 const MEDIA_RESOLUTION_PATTERN = /^[A-Za-z0-9._:x-]{1,16}$/u;
+const MEDIA_RELEASE_REASON_PATTERN = /^[a-z0-9_.-]{1,64}$/u;
 
 export interface CreditActionEvent {
   name: "credit_action";
@@ -137,6 +153,7 @@ export interface CreditActionEvent {
   modelId?: string;
   kind?: CreditMediaGenerationKind | null;
   outcome?: CreditHoldAnalyticsOutcome | null;
+  reason?: string;
   resolution?: string | null;
   duration?: number | null;
   count?: number;
@@ -185,9 +202,19 @@ export type AccountAnalyticsEvent =
       durationMs?: number;
       machine?: (typeof HOSTED_MACHINES)[number];
     }
-  | { name: "email_sent" | "email_fallback_sent"; kind: EmailKind; result: EmailResult }
+  | { name: "email_sent"; kind: EmailKind; result: EmailResult; mailbox: EmailMailbox }
+  | { name: "email_fallback_sent"; kind: EmailKind; result: EmailResult }
   | { name: "hosted_pool_snapshot"; group: HostedPoolGroup }
   | { name: "account_activity_snapshot"; day: string; activeAccounts: number }
+  | {
+      name: "server_usage_day";
+      reportId: string;
+      day: string;
+      kind: ServerUsageKind;
+      aiTasks: number;
+      activeMembers: number;
+      clients: ServerUsageClients;
+    }
   | CreditActionEvent
   | CreditCodeRedeemEvent;
 
@@ -350,11 +377,13 @@ function accountEventProperties(event: AccountAnalyticsEvent): AnalyticsProperti
   }
   if (event.name === "email_sent" || event.name === "email_fallback_sent") {
     if (!isOneOf(EMAIL_KINDS, event.kind) || !isOneOf(EMAIL_RESULTS, event.result)) return null;
-    return { ...properties, kind: event.kind, result: event.result };
+    const mailbox = event.name === "email_sent" && isOneOf(EMAIL_MAILBOXES, event.mailbox) ? event.mailbox : null;
+    return { ...properties, kind: event.kind, result: event.result, ...(mailbox ? { mailbox } : {}) };
   }
   if (event.name === "hosted_pool_snapshot") return hostedPoolProperties(properties, event.group);
   if (event.name === "account_activity_snapshot")
     return accountActivityProperties(properties, event.day, event.activeAccounts);
+  if (event.name === "server_usage_day") return serverUsageProperties(properties, event);
   if (event.name === "credit_action") return creditActionProperties(properties, event);
   if (event.name === "credit_code_redeem") return creditCodeRedeemProperties(properties, event);
   if (event.name !== "hosted_server_action" || !isOneOf(HOSTED_SERVER_ACTIONS, event.action)) return null;
@@ -391,6 +420,41 @@ function accountActivityProperties(
   };
 }
 
+function isCountUpTo(value: unknown, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+function serverUsageProperties(
+  properties: AnalyticsProperties,
+  event: Extract<AccountAnalyticsEvent, { name: "server_usage_day" }>,
+): AnalyticsProperties | null {
+  if (
+    !SERVER_USAGE_REPORT_ID_PATTERN.test(event.reportId) ||
+    !ACTIVITY_DAY_PATTERN.test(event.day) ||
+    !isOneOf(SERVER_USAGE_KINDS, event.kind) ||
+    !isCountUpTo(event.aiTasks, MAX_SERVER_USAGE_AI_TASKS) ||
+    !isCountUpTo(event.activeMembers, MAX_SERVER_USAGE_MEMBERS)
+  )
+    return null;
+  const clients: AnalyticsProperties = {};
+  for (const kind of SERVER_USAGE_CLIENTS) {
+    const counts = event.clients[kind];
+    clients[`${kind}_members`] = counts?.activeMembers ?? 0;
+    clients[`${kind}_messages`] = counts?.messages ?? 0;
+  }
+  return {
+    ...properties,
+    report_id: event.reportId,
+    day: event.day,
+    time_zone: ACCOUNT_ACTIVITY_TIME_ZONE,
+    kind: event.kind,
+    ai_tasks: event.aiTasks,
+    active_members: event.activeMembers,
+    ...clients,
+    __timestamp: `${event.day}T12:00:00.000Z`,
+  };
+}
+
 function isAnalyticsCredits(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_ANALYTICS_CREDITS;
 }
@@ -423,6 +487,12 @@ function creditActionProperties(properties: AnalyticsProperties, event: CreditAc
   if (isCreditMediaModelId(event.modelId)) result.model_id = event.modelId;
   if (isOneOf(CREDIT_MEDIA_KINDS, event.kind)) result.kind = event.kind;
   if (isOneOf(CREDIT_HOLD_OUTCOMES, event.outcome)) result.outcome = event.outcome;
+  if (
+    event.action === "media_released" &&
+    typeof event.reason === "string" &&
+    MEDIA_RELEASE_REASON_PATTERN.test(event.reason)
+  )
+    result.reason = event.reason;
   if (typeof event.resolution === "string" && MEDIA_RESOLUTION_PATTERN.test(event.resolution))
     result.resolution = event.resolution;
   if (isWholeInRange(event.duration, MAX_ANALYTICS_MEDIA_SECONDS)) result.duration_seconds = event.duration;

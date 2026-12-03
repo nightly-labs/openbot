@@ -112,7 +112,8 @@ export const messages = {
   "settings.quitGuard.always": "Zawsze",
   "settings.quitGuard.never": "Nigdy",
   "settings.externalLinks.title": "Otwieraj linki zewnętrzne w",
-  "settings.externalLinks.description": "Tu otwierają się linki z czatów, stron logowania i płatności.",
+  "settings.externalLinks.description":
+    "Tu otwierają się linki z czatów, stron logowania i płatności. Gdy wybierzesz OpenBot, w OpenBot otwierają się tylko linki z czatów w głównym oknie z agentami na tym komputerze. Inne linki otwierają się w domyślnej przeglądarce.",
   "settings.externalLinks.defaultBrowser": "Przeglądarka",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Przeglądarka ({name})",
@@ -250,7 +251,7 @@ export const messages = {
   "settings.notch.xwayland.title": "Wymagane ponowne uruchomienie",
   "settings.notch.xwayland.description":
     "W Wayland OpenBot musi używać XWayland, aby pokazać Dynamic Island nad innymi aplikacjami. Do tego czasu wyspa się nie pokazuje.",
-  "settings.notch.xwayland.unsupported": "W Wayland bez XWayland Dynamic Island nie może być nad innymi aplikacjami.",
+  "settings.notch.xwayland.unsupported": "Na tym pulpicie Wayland Dynamic Island nie może być nad innymi aplikacjami.",
   "settings.notch.xwayland.restart": "Uruchom ponownie",
   "settings.notch.idle.title": "Pokazuj bezczynną wyspę",
   "settings.notch.idle.description": "Pokazuj logo OpenBot i powitanie, gdy żaden status nie jest aktywny.",
@@ -280,7 +281,7 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "W Wayland OpenBot musi używać XWayland, aby pokazać dok nad innymi aplikacjami. Do tego czasu dok jest w oknie OpenBot.",
   "settings.agentDock.xwayland.unsupported":
-    "W Wayland bez XWayland dok nie może być nad innymi aplikacjami. Jest w oknie OpenBot.",
+    "Na tym pulpicie Wayland dok nie może być nad innymi aplikacjami. Jest w oknie OpenBot.",
   "settings.agentDock.xwayland.restart": "Uruchom ponownie",
   "settings.agentDock.noCompositor.title": "W oknie OpenBot",
   "settings.agentDock.noCompositor.description":
@@ -632,6 +633,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Tworzenie",
   "settings.hostedServers.state.starting": "Uruchamianie",
   "settings.hostedServers.state.restoring": "Przywracanie danych",
+  "settings.hostedServers.state.moving": "Przenoszenie na {plan}",
   "settings.hostedServers.state.running": "Działa",
   "settings.hostedServers.state.stopping": "Zatrzymywanie",
   "settings.hostedServers.state.stopped": "Zatrzymany",
@@ -934,4 +936,9 @@ export const messages = {
   "settings.transfer.copy.open": "Otwórz {server}",
   "settings.transfer.copy.loadFailed": "Nie udało się odczytać agentów",
   "settings.transfer.copy.failed": "Kopiowanie nie zostało ukończone",
+  "settings.profile.extensionSignIn.title": "Prośby o logowanie z rozszerzenia",
+  "settings.profile.extensionSignIn.snoozed": "Ukryte do {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Ukryte, dopóki nie włączysz ich ponownie.",
+  "settings.profile.extensionSignIn.turnOn": "Włącz ponownie",
+  "settings.profile.extensionSignIn.failed": "Nie udało się ponownie włączyć próśb o logowanie.",
 } as const satisfies PartialTranslation<typeof source>;

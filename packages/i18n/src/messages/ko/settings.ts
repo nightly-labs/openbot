@@ -111,7 +111,8 @@ export const messages = {
   "settings.quitGuard.always": "항상",
   "settings.quitGuard.never": "안 함",
   "settings.externalLinks.title": "외부 링크 열기",
-  "settings.externalLinks.description": "채팅, 로그인 페이지, 결제 페이지의 링크가 여기에서 열려요.",
+  "settings.externalLinks.description":
+    "채팅, 로그인 페이지, 결제 페이지의 링크가 여기에서 열려요. OpenBot을 선택하면 메인 창에서 이 컴퓨터의 에이전트와 나눈 채팅 링크만 OpenBot에서 열려요. 다른 링크는 기본 브라우저에서 열려요.",
   "settings.externalLinks.defaultBrowser": "기본 브라우저",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "기본 브라우저({name})",
@@ -242,8 +243,7 @@ export const messages = {
   "settings.notch.xwayland.title": "다시 시작 필요",
   "settings.notch.xwayland.description":
     "Wayland에서는 다른 앱 위에 Dynamic Island를 표시하려면 OpenBot이 XWayland를 사용해야 합니다. 그 전까지 아일랜드는 표시되지 않습니다.",
-  "settings.notch.xwayland.unsupported":
-    "XWayland가 없는 Wayland에서는 Dynamic Island를 다른 앱 위에 표시할 수 없습니다.",
+  "settings.notch.xwayland.unsupported": "이 Wayland 데스크톱에서는 Dynamic Island를 다른 앱 위에 표시할 수 없습니다.",
   "settings.notch.xwayland.restart": "다시 시작",
   "settings.notch.idle.title": "대기 상태 아일랜드 표시",
   "settings.notch.idle.description": "활성 상태가 없을 때 OpenBot 로고와 인사말을 표시해요.",
@@ -273,7 +273,7 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "Wayland에서는 다른 앱 위에 독을 표시하려면 OpenBot이 XWayland를 사용해야 합니다. 그 전까지 독은 OpenBot 창 안에 표시됩니다.",
   "settings.agentDock.xwayland.unsupported":
-    "XWayland가 없는 Wayland에서는 독을 다른 앱 위에 표시할 수 없습니다. OpenBot 창 안에 표시됩니다.",
+    "이 Wayland 데스크톱에서는 독을 다른 앱 위에 표시할 수 없습니다. OpenBot 창 안에 표시됩니다.",
   "settings.agentDock.xwayland.restart": "다시 시작",
   "settings.agentDock.noCompositor.title": "OpenBot 창 안에 표시",
   "settings.agentDock.noCompositor.description":
@@ -602,6 +602,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "생성 중",
   "settings.hostedServers.state.starting": "시작 중",
   "settings.hostedServers.state.restoring": "데이터 복원 중",
+  "settings.hostedServers.state.moving": "{plan}(으)로 옮기는 중",
   "settings.hostedServers.state.running": "실행 중",
   "settings.hostedServers.state.stopping": "중지 중",
   "settings.hostedServers.state.stopped": "중지됨",
@@ -867,4 +868,9 @@ export const messages = {
   "settings.transfer.copy.open": "{server} 열기",
   "settings.transfer.copy.loadFailed": "에이전트를 읽지 못했어요",
   "settings.transfer.copy.failed": "복사를 완료하지 못했어요",
+  "settings.profile.extensionSignIn.title": "확장 프로그램 로그인 요청",
+  "settings.profile.extensionSignIn.snoozed": "{time}까지 숨김",
+  "settings.profile.extensionSignIn.snoozedOff": "다시 켤 때까지 숨김",
+  "settings.profile.extensionSignIn.turnOn": "다시 켜기",
+  "settings.profile.extensionSignIn.failed": "로그인 요청을 다시 켜지 못했어요.",
 } as const satisfies PartialTranslation<typeof source>;

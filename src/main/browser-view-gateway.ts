@@ -36,6 +36,7 @@ import type { BrowserScreencastFrame } from "../backend/browser-cdp";
 import type { BrowserHost } from "../backend/browser-host";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
+import { HttpError } from "./team-api/http-error";
 import { rawDataSize, rawDataText } from "./ws-raw-data";
 
 const requireModule = createRequire(import.meta.url);
@@ -62,6 +63,7 @@ function framesInFlight(session: Pick<ManagedViewSession, "frameSizes" | "drawnS
   return count;
 }
 const MAX_SESSIONS = 4;
+const UNCONNECTED_SESSION_TTL_MS = 60_000;
 const MAX_INPUT_MESSAGE_BYTES = 6 * BROWSER_VIEW_MAX_CLIPBOARD_TEXT + 4 * 1024;
 
 export interface BrowserViewGatewayOptions {
@@ -69,6 +71,7 @@ export interface BrowserViewGatewayOptions {
   authenticate: (token: string) => { id: string } | null;
   onInput?: () => void;
   maxSessions?: number;
+  connectTimeoutMs?: number;
 }
 
 class BrowserViewPort extends Context.Service<
@@ -127,6 +130,7 @@ interface ManagedViewSession {
   reportDialog: boolean;
   dialog: BrowserViewDialog | null;
   lastActionAt: number;
+  connectTimer: ReturnType<typeof setTimeout> | null;
 }
 
 export class BrowserViewGateway {
@@ -134,7 +138,7 @@ export class BrowserViewGateway {
   readonly #layer: Layer.Layer<BrowserViewPort>;
   readonly #operations = new Set<Deferred.Deferred<void>>();
   #stopping: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
-  readonly #webSockets = new webSockets.WebSocketServer({ noServer: true });
+  readonly #webSockets = new webSockets.WebSocketServer({ noServer: true, maxPayload: MAX_INPUT_MESSAGE_BYTES });
   readonly #sessions = new Map<string, ManagedViewSession>();
 
   constructor(options: BrowserViewGatewayOptions) {
@@ -144,10 +148,10 @@ export class BrowserViewGateway {
 
   createSession(input: { memberId: string; teamSessionId: string; tabId: string }): BrowserViewSessionResponse {
     if (this.#sessions.size >= (this.#options.maxSessions ?? MAX_SESSIONS)) {
-      throw new Error(sourceText("error.backend.browserViewLimit"));
+      throw new HttpError(429, sourceText("error.backend.browserViewLimit"));
     }
     const id = randomUUID().replaceAll("-", "");
-    this.#sessions.set(id, {
+    const session: ManagedViewSession = {
       id,
       tabId: input.tabId,
       memberId: input.memberId,
@@ -173,7 +177,17 @@ export class BrowserViewGateway {
       reportDialog: false,
       dialog: null,
       lastActionAt: 0,
-    });
+      connectTimer: null,
+    };
+    const connectTimeoutMs = this.#options.connectTimeoutMs ?? UNCONNECTED_SESSION_TTL_MS;
+    session.connectTimer = setTimeout(() => {
+      session.connectTimer = null;
+      if (!session.socket && this.#sessions.get(id) === session) {
+        this.#dispatch(this.#closeSession(session, "The browser view connection timed out."));
+      }
+    }, connectTimeoutMs);
+    session.connectTimer.unref?.();
+    this.#sessions.set(id, session);
     return { id, tabId: input.tabId, streamPath: browserViewStreamPath(id) };
   }
 
@@ -282,6 +296,10 @@ export class BrowserViewGateway {
     session: ManagedViewSession,
     client: Ws.WebSocket,
   ): Effect.fn.Return<void, RemoteWorkflowError, BrowserViewPort> {
+    if (session.connectTimer) {
+      clearTimeout(session.connectTimer);
+      session.connectTimer = null;
+    }
     if (session.socket) session.socket.close(1000, "The browser view moved to a new connection.");
     session.socket = client;
     session.frameWidth = 0;
@@ -542,6 +560,10 @@ export class BrowserViewGateway {
     reason: string,
   ): Effect.fn.Return<void, RemoteWorkflowError, BrowserViewPort> {
     this.#sessions.delete(session.id);
+    if (session.connectTimer) {
+      clearTimeout(session.connectTimer);
+      session.connectTimer = null;
+    }
     const client = session.socket;
     session.socket = null;
     this.#forgetHeldFrame(session);

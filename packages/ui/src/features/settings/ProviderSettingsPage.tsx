@@ -3,6 +3,7 @@ import {
   isInstallerProvider,
   isManagedRuntimeProvider,
   type ManagedProviderId,
+  poolsProviderAccounts,
 } from "@openbot/contracts/agent-providers";
 import {
   type AgentModelId,
@@ -17,8 +18,10 @@ import {
   isProviderEnvironmentProvider,
   MAX_PROVIDER_ACCOUNTS,
   PROMPT_CACHE_TTLS,
+  PROVIDER_ACCOUNT_POOL_STRATEGIES,
   type PromptCacheTtl,
   type ProviderAccountPool,
+  type ProviderAccountPoolStrategy,
   type ProviderAccountState,
   type ProviderEnvironment,
   type ProviderEnvironmentVariableInput,
@@ -104,8 +107,12 @@ import {
 } from "../../components/provider-row";
 import { useText } from "../../text";
 import { toast } from "../../toast";
-import { AccountUsageWindowList } from "../account/AccountUsageDetails";
-import type { AccountUsageProviderRow, AccountUsageWindowRow } from "../account/account-usage-view";
+import { AccountUsageProviderPace } from "../account/AccountUsageDetails";
+import type {
+  AccountUsagePaceChoice,
+  AccountUsageProviderRow,
+  AccountUsageWindowRow,
+} from "../account/account-usage-view";
 import { providerUpdateAvailable, providerVersionLabel } from "../provider-updates/provider-update";
 import { DangerZone, DetailHeader, type IntegrationStatus } from "./IntegrationLayout";
 import { type KeyDialogText, OpenCodeKeyDialog, type ProviderKeyApi } from "./OpenCodeKeyDialog";
@@ -178,6 +185,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onMeasureProviderDownload?: ((provider: AgentProviderId) => Promise<ProviderRuntimeDownload>) | undefined;
   onRemoveProviderDownload?: ((provider: AgentProviderId) => Promise<void>) | undefined;
   usage?: readonly AccountUsageProviderRow[] | undefined;
+  usagePace?: AccountUsagePaceChoice | undefined;
   menuMount?: HTMLElement | undefined;
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onAddCustomProvider?: (() => void) | undefined;
@@ -815,11 +823,16 @@ function AccountsSection(props: SectionProps) {
   const adding = () => accounts().some((account) => account.state === "connecting" && account.email == null);
   const pool = () => (props.accountActions?.setPool ? props.option.accountPool : undefined);
   const planAccounts = () => accounts().filter((account) => !isApiKeyAccount(account.id, props.option.id));
-  const poolOffered = () => Boolean(props.accountActions?.setPool) && (planAccounts().length > 1 || Boolean(pool()));
+  const poolOffered = () =>
+    Boolean(props.accountActions?.setPool) &&
+    (Boolean(pool()) || (poolsProviderAccounts(props.option.id) && planAccounts().length > 1));
   const poolLabelId = `provider-settings-${props.option.id}-pool-label`;
   const maxAccounts = () => props.accountActions?.maxAccounts ?? MAX_PROVIDER_ACCOUNTS;
-  const setPool = (enabled: boolean, leftOut: readonly string[]) =>
-    run(props.option.name, () => props.accountActions?.setPool?.(props.option.id, enabled, leftOut));
+  const setPool = (enabled: boolean, leftOut: readonly string[], strategy?: ProviderAccountPoolStrategy) =>
+    run(props.option.name, () => props.accountActions?.setPool?.(props.option.id, enabled, leftOut, strategy));
+  const poolStrategy = () => pool()?.strategy ?? "fillFirst";
+  const poolDescription = (): AppTextKey =>
+    poolStrategy() === "spread" ? "provider.account.poolSpreadDescription" : "provider.account.poolDescription";
   const removeDescription = (account: ProviderPickerAccount | null) => {
     if (!account) return "";
     const first = accounts()[0];
@@ -875,7 +888,7 @@ function AccountsSection(props: SectionProps) {
           <Item class="settings-modal-row">
             <ItemContent>
               <ItemTitle id={poolLabelId}>{t("provider.account.pool")}</ItemTitle>
-              <ItemDescription>{t("provider.account.poolDescription")}</ItemDescription>
+              <ItemDescription>{t(poolDescription())}</ItemDescription>
             </ItemContent>
             <ItemActions>
               <Switch
@@ -883,6 +896,21 @@ function AccountsSection(props: SectionProps) {
                 disabled={props.disabled === true}
                 aria-labelledby={poolLabelId}
                 onChange={(enabled: boolean) => setPool(enabled, pool()?.leftOut ?? [])}
+              />
+            </ItemActions>
+          </Item>
+        </Show>
+        <Show when={poolOffered() && pool() && props.accountActions?.poolStrategy}>
+          <Item class="settings-modal-row">
+            <ItemContent>
+              <ItemTitle>{t("provider.account.poolStrategy")}</ItemTitle>
+            </ItemContent>
+            <ItemActions>
+              <PoolStrategySelect
+                value={poolStrategy()}
+                disabled={props.disabled === true}
+                menuMount={props.menuMount}
+                onChange={(strategy) => setPool(true, pool()?.leftOut ?? [], strategy)}
               />
             </ItemActions>
           </Item>
@@ -1032,6 +1060,48 @@ const OTHER_VERSION_ACTION = {
   system: "provider.settings.useDownloadedVersion",
 } as const satisfies Record<NonNullable<AgentProviderStatus["cliSource"]>, keyof AppMessages>;
 
+interface PoolStrategyOption {
+  readonly id: ProviderAccountPoolStrategy;
+  readonly labelKey: AppTextKey;
+}
+
+const POOL_STRATEGY_OPTION: Record<ProviderAccountPoolStrategy, PoolStrategyOption> = {
+  fillFirst: { id: "fillFirst", labelKey: "provider.account.poolFillFirst" },
+  spread: { id: "spread", labelKey: "provider.account.poolSpread" },
+};
+const POOL_STRATEGY_OPTIONS = PROVIDER_ACCOUNT_POOL_STRATEGIES.map((id) => POOL_STRATEGY_OPTION[id]);
+
+function PoolStrategySelect(props: {
+  value: ProviderAccountPoolStrategy;
+  disabled: boolean;
+  menuMount: HTMLElement | undefined;
+  onChange: (strategy: ProviderAccountPoolStrategy) => void;
+}) {
+  const { t } = useText();
+  return (
+    <Select<PoolStrategyOption>
+      class="provider-settings-select"
+      options={POOL_STRATEGY_OPTIONS}
+      optionValue="id"
+      optionTextValue={(option) => t(option.labelKey)}
+      value={POOL_STRATEGY_OPTION[props.value]}
+      disabled={props.disabled}
+      onChange={(option) => {
+        if (option && option.id !== props.value) props.onChange(option.id);
+      }}
+      placement="bottom-end"
+      itemComponent={(itemProps) => (
+        <SelectItem item={itemProps.item}>{t(itemProps.item.rawValue.labelKey)}</SelectItem>
+      )}
+    >
+      <SelectTrigger size="sm" aria-label={t("provider.account.poolStrategy")}>
+        <SelectValue<PoolStrategyOption>>{(state) => t(state.selectedOption().labelKey)}</SelectValue>
+      </SelectTrigger>
+      <SelectContent mount={props.menuMount} />
+    </Select>
+  );
+}
+
 function AccountRow(
   props: SectionProps & {
     account: ProviderPickerAccount;
@@ -1132,7 +1202,9 @@ function AccountRow(
         <Show when={inPool() && props.pool?.inUse === props.account.id}>
           <Badge variant="success-light">{t("provider.account.inUse")}</Badge>
         </Show>
-        <Show when={usage()}>{(reading) => <UsageBadge reading={reading()} name={name()} />}</Show>
+        <Show when={usage()}>
+          {(reading) => <UsageBadge reading={reading()} name={name()} pace={props.usagePace} />}
+        </Show>
         <Show when={signInAgain()}>
           <Button
             type="button"
@@ -1268,17 +1340,28 @@ function AccountRow(
 
 const RESET_CLOCK_MS = 30_000;
 
-function UsageBadge(props: { reading: AccountUsageProviderRow; name: string }) {
+function UsageBadge(props: {
+  reading: AccountUsageProviderRow;
+  name: string;
+  pace: AccountUsagePaceChoice | undefined;
+}) {
   const low = () =>
     props.reading.windows
       .filter((window) => window.tone !== "neutral")
       .sort((left, right) => left.remainingPercent - right.remainingPercent)[0];
   return (
-    <Show when={low()}>{(limit) => <LowUsageBadge reading={props.reading} name={props.name} limit={limit()} />}</Show>
+    <Show when={low()}>
+      {(limit) => <LowUsageBadge reading={props.reading} name={props.name} limit={limit()} pace={props.pace} />}
+    </Show>
   );
 }
 
-function LowUsageBadge(props: { reading: AccountUsageProviderRow; name: string; limit: AccountUsageWindowRow }) {
+function LowUsageBadge(props: {
+  reading: AccountUsageProviderRow;
+  name: string;
+  limit: AccountUsageWindowRow;
+  pace: AccountUsagePaceChoice | undefined;
+}) {
   const { t, format } = useText();
   const [now, setNow] = createSignal(Date.now());
   const clock = window.setInterval(() => setNow(Date.now()), RESET_CLOCK_MS);
@@ -1303,8 +1386,7 @@ function LowUsageBadge(props: { reading: AccountUsageProviderRow; name: string; 
           <ul class="account-usage-providers">
             <li class="account-usage-provider">
               <ProviderLogo provider={props.reading.provider} class="account-usage-provider-logo" />
-              <strong class="account-usage-provider-name">{props.name}</strong>
-              <AccountUsageWindowList windows={props.reading.windows} now={now()} />
+              <AccountUsageProviderPace row={props.reading} name={props.name} now={now()} pace={props.pace} />
             </li>
           </ul>
         </Popover.Content>

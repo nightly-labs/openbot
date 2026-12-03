@@ -115,7 +115,8 @@ export const messages = {
   "settings.quitGuard.always": "Sempre",
   "settings.quitGuard.never": "Nunca",
   "settings.externalLinks.title": "Abrir links externos em",
-  "settings.externalLinks.description": "Links de chats, páginas de login e páginas de cobrança abrem aqui.",
+  "settings.externalLinks.description":
+    "Links de chats, páginas de login e páginas de cobrança abrem aqui. Com o OpenBot, só os links dos chats da janela principal com agentes deste computador abrem no OpenBot. Os outros links abrem no navegador padrão.",
   "settings.externalLinks.defaultBrowser": "Navegador padrão",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Navegador padrão ({name})",
@@ -248,7 +249,7 @@ export const messages = {
   "settings.notch.xwayland.description":
     "No Wayland, o OpenBot precisa usar o XWayland para mostrar a Dynamic Island acima de outros apps. Até lá, a ilha não aparece.",
   "settings.notch.xwayland.unsupported":
-    "No Wayland sem XWayland, a Dynamic Island não pode aparecer acima de outros apps.",
+    "Nesta área de trabalho Wayland, a Dynamic Island não pode aparecer acima de outros apps.",
   "settings.notch.xwayland.restart": "Reiniciar",
   "settings.notch.idle.title": "Mostrar ilha ociosa",
   "settings.notch.idle.description": "Mostre o logotipo do OpenBot e a saudação quando não houver status ativo.",
@@ -278,7 +279,7 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "No Wayland, o OpenBot precisa usar o XWayland para mostrar o dock acima de outros apps. Até lá, o dock aparece na janela do OpenBot.",
   "settings.agentDock.xwayland.unsupported":
-    "No Wayland sem XWayland, o dock não pode aparecer acima de outros apps. Ele aparece na janela do OpenBot.",
+    "Nesta área de trabalho Wayland, o dock não pode aparecer acima de outros apps. Ele aparece na janela do OpenBot.",
   "settings.agentDock.xwayland.restart": "Reiniciar",
   "settings.agentDock.noCompositor.title": "Na janela do OpenBot",
   "settings.agentDock.noCompositor.description":
@@ -615,6 +616,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Criando",
   "settings.hostedServers.state.starting": "Iniciando",
   "settings.hostedServers.state.restoring": "Restaurando dados",
+  "settings.hostedServers.state.moving": "Movendo para {plan}",
   "settings.hostedServers.state.running": "Em execução",
   "settings.hostedServers.state.stopping": "Parando",
   "settings.hostedServers.state.stopped": "Parado",
@@ -886,4 +888,9 @@ export const messages = {
   "settings.transfer.copy.open": "Abrir {server}",
   "settings.transfer.copy.loadFailed": "Não foi possível ler os agentes",
   "settings.transfer.copy.failed": "A cópia não terminou",
+  "settings.profile.extensionSignIn.title": "Pedidos de entrada da extensão",
+  "settings.profile.extensionSignIn.snoozed": "Ocultos até {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Ocultos até você reativá-los.",
+  "settings.profile.extensionSignIn.turnOn": "Reativar",
+  "settings.profile.extensionSignIn.failed": "Não foi possível reativar os pedidos de entrada.",
 } as const satisfies PartialTranslation<typeof source>;

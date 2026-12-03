@@ -48,6 +48,7 @@ printf '%s\n' "$SERVICE_USER" >"$INSTALL/hosted/service-user"
 chmod 0644 "$INSTALL/hosted/service-user"
 install_hosting "$SOURCE"
 finish_swap
+install_memory_guard "$SOURCE" || echo "The memory guard is not installed." >&2
 
 install -d -o "$SERVICE_USER" -g "$(id -gn "$SERVICE_USER")" -m 0700 /srv/openbot-hosted
 printf 'OPENBOT_AUTH_API_URL=%s\n' "${AUTH_API_URL%/}" >"$INSTALL/hosted/openbot.env"

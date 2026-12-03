@@ -117,7 +117,7 @@ export const messages = {
   "settings.quitGuard.never": "Jamais",
   "settings.externalLinks.title": "Ouvrir les liens externes dans",
   "settings.externalLinks.description":
-    "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici.",
+    "Les liens des discussions, des pages de connexion et de facturation s’ouvrent ici. Avec OpenBot, seuls les liens des discussions de la fenêtre principale avec des agents de cet ordinateur s’ouvrent dans OpenBot. Les autres liens s’ouvrent dans le navigateur par défaut.",
   "settings.externalLinks.defaultBrowser": "Navigateur par défaut",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Navigateur par défaut ({name})",
@@ -254,7 +254,7 @@ export const messages = {
   "settings.notch.xwayland.description":
     "Sous Wayland, OpenBot doit utiliser XWayland pour afficher l’îlot dynamique au-dessus des autres apps. D’ici là, l’îlot ne s’affiche pas.",
   "settings.notch.xwayland.unsupported":
-    "Sous Wayland sans XWayland, l’îlot dynamique ne peut pas s’afficher au-dessus des autres apps.",
+    "Sur ce bureau Wayland, l’îlot dynamique ne peut pas s’afficher au-dessus des autres apps.",
   "settings.notch.xwayland.restart": "Redémarrer",
   "settings.notch.idle.title": "Afficher l’îlot au repos",
   "settings.notch.idle.description": "Afficher le logo OpenBot et un message d’accueil lorsqu’aucun état n’est actif.",
@@ -285,7 +285,7 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "Sous Wayland, OpenBot doit utiliser XWayland pour afficher le dock au-dessus des autres apps. D’ici là, le dock s’affiche dans la fenêtre OpenBot.",
   "settings.agentDock.xwayland.unsupported":
-    "Sous Wayland sans XWayland, le dock ne peut pas s’afficher au-dessus des autres apps. Il s’affiche dans la fenêtre OpenBot.",
+    "Sur ce bureau Wayland, le dock ne peut pas s’afficher au-dessus des autres apps. Il s’affiche dans la fenêtre OpenBot.",
   "settings.agentDock.xwayland.restart": "Redémarrer",
   "settings.agentDock.noCompositor.title": "Dans la fenêtre OpenBot",
   "settings.agentDock.noCompositor.description":
@@ -627,6 +627,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Création",
   "settings.hostedServers.state.starting": "Démarrage",
   "settings.hostedServers.state.restoring": "Restauration des données",
+  "settings.hostedServers.state.moving": "Déplacement vers {plan}",
   "settings.hostedServers.state.running": "En marche",
   "settings.hostedServers.state.stopping": "Arrêt en cours",
   "settings.hostedServers.state.stopped": "Arrêté",
@@ -900,4 +901,9 @@ export const messages = {
   "settings.transfer.copy.open": "Ouvrir {server}",
   "settings.transfer.copy.loadFailed": "Les agents n’ont pas pu être lus",
   "settings.transfer.copy.failed": "La copie n’a pas abouti",
+  "settings.profile.extensionSignIn.title": "Demandes de connexion de l’extension",
+  "settings.profile.extensionSignIn.snoozed": "Masquées jusqu’à {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Masquées jusqu’à ce que vous les réactiviez.",
+  "settings.profile.extensionSignIn.turnOn": "Réactiver",
+  "settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
 } as const satisfies PartialTranslation<typeof source>;

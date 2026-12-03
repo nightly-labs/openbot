@@ -17,6 +17,7 @@ const logPath = join(root, "grok.jsonl");
 const controlPath = join(root, "control.json");
 const MODEL = "grok-4.7";
 const FALLBACK = "grok-4.6";
+const MODEL_READS_PER_START = 3;
 
 process.env.HOME = home;
 process.env.OPENBOT_GROK_PATH = fakeGrok;
@@ -32,6 +33,7 @@ interface SetupLine {
   event: string;
   pid: number;
   setup: number;
+  cwd: string;
   models: string[];
 }
 
@@ -94,9 +96,21 @@ const idle = (agentId: string) =>
   !agents.listQueue(agentId).deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
 const setups = async () => (await readJsonl<SetupLine>(logPath)).filter((line) => line.event === "setup");
 
-async function restartGrok(partial: number, markLists = false): Promise<Set<number>> {
+async function everyStartReadModelsAgain(agentFolder: string) {
+  await waitFor("each start to read the models again", async () => {
+    const reads = (await setups()).filter((line) => line.cwd !== agentFolder);
+    return reads.length === MODEL_READS_PER_START * new Set(reads.map((line) => line.pid)).size;
+  });
+}
+
+async function restartGrok(
+  agentFolder: string,
+  partial: number,
+  options: { markLists?: boolean; whileStartReadsAgain?: boolean } = {},
+): Promise<Set<number>> {
+  if (!options.whileStartReadsAgain) await everyStartReadModelsAgain(agentFolder);
   const before = new Set((await setups()).map((line) => line.pid));
-  writeFileSync(controlPath, JSON.stringify({ partial, markLists }));
+  writeFileSync(controlPath, JSON.stringify({ partial, markLists: options.markLists === true }));
   await runCauseEffect(agents.restartProvider("grok"));
   await waitFor("the restart to end", async () => {
     const row = agents.getStatus().providers?.find((provider) => provider.id === "grok");
@@ -132,7 +146,7 @@ try {
   await waitFor("the first turn to end", async () => idle(agent.id));
   assert.equal(modelOf(agent.id), MODEL, "The agent starts on the model it was created with.");
 
-  const late = await restartGrok(2);
+  const late = await restartGrok(agent.workspacePath, 2);
   const lateLists = await listsAfter(
     "a list with the model",
     late,
@@ -141,9 +155,9 @@ try {
   report.restartWithLateList = { setups: lateLists, model: modelOf(agent.id) };
   assert.equal(report.restartWithLateList.model, MODEL, "A list that lacks the model only for a moment keeps it.");
 
-  const first = await restartGrok(Number.MAX_SAFE_INTEGER);
+  const first = await restartGrok(agent.workspacePath, Number.MAX_SAFE_INTEGER);
   await listsAfter("two short lists", first, (fresh) => fresh.length >= 2);
-  const second = await restartGrok(3);
+  const second = await restartGrok(agent.workspacePath, 3, { whileStartReadsAgain: true });
   const secondLists = await listsAfter(
     "a list with the model after the second restart",
     second,
@@ -152,14 +166,14 @@ try {
   report.restartDuringWait = { setups: secondLists, model: modelOf(agent.id) };
   assert.equal(report.restartDuringWait.model, MODEL, "A replaced process's activation does not move the agent.");
 
-  const once = await restartGrok(Number.MAX_SAFE_INTEGER, true);
+  const once = await restartGrok(agent.workspacePath, Number.MAX_SAFE_INTEGER, { markLists: true });
   const startMark = await waitFor("the first list of the start", async () => listMark());
   await waitFor("OpenBot to read the list again", async () => {
     const mark = listMark();
     return mark !== undefined && mark !== startMark;
   });
   const onceLists = (await setups()).filter((line) => !once.has(line.pid)).map((line) => line.models);
-  const gone = await restartGrok(Number.MAX_SAFE_INTEGER);
+  const gone = await restartGrok(agent.workspacePath, Number.MAX_SAFE_INTEGER);
   report.oneStartWithoutModel = { setups: onceLists, model: modelOf(agent.id) };
   assert.equal(report.oneStartWithoutModel.model, MODEL, "One start whose lists all lack the model keeps it.");
   const goneLists = await listsAfter("the agent to move", gone, () => modelOf(agent.id) !== MODEL);

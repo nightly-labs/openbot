@@ -18,6 +18,7 @@ const PAGE_ROUTES = [
   "/_home/pl",
   "/_home/pt",
   "/_home/ru",
+  "/_home/th",
   "/_home/tr",
   "/_home/zh",
 ] as const;

@@ -25,7 +25,7 @@ export const CHANNEL_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set(["create_ch
 const agentId = z.string().trim().min(1).max(INPUT_LIMITS.identifier);
 const agentIds = z
   .array(agentId)
-  .max(INPUT_LIMITS.agents)
+  .max(INPUT_LIMITS.hostAgents)
   .refine((ids) => new Set(ids).size === ids.length, "Pass each agent id once.");
 
 const channelFields = {
@@ -129,7 +129,7 @@ function requireAvailable(agents: readonly AgentSummary[], id: string): AgentSum
 }
 
 function requireMemberCount(count: number): void {
-  if (count > INPUT_LIMITS.agents) throw new Error(`A channel has at most ${INPUT_LIMITS.agents} members.`);
+  if (count > INPUT_LIMITS.hostAgents) throw new Error(`A channel has at most ${INPUT_LIMITS.hostAgents} members.`);
 }
 
 function channelIcon(icon: ChannelDraft["icon"]): Pick<ChannelDraft, "icon"> {

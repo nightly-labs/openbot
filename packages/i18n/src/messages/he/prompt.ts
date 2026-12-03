@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "יש להשלים את השלב ב-{host}",
   "prompt.browser.cancelled": "בוטל",
   "prompt.browser.reload":
-    "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. יש לבדוק את הדף ולהזין את מה שחסר. יש להשלים את ההתחברות ואז לטעון מחדש את דף הדפדפן לפני שבוחרים ב-״סיימתי״. בדיקת הדף נשארת חסומה עד שהדף נטען מחדש.",
+    "OpenBot לא הצליח להשלים את הזנת הסיסמה או הקוד. ייתכן שהשדות ריקים שוב. יש להזין שוב את כל הערכים ולהשלים כל בדיקה שהדף מבקש. יש להשלים את ההתחברות ואז לטעון מחדש את דף הדפדפן לפני שבוחרים ב-״סיימתי״. בדיקת הדף נשארת חסומה עד שהדף נטען מחדש.",
   "prompt.browser.continuing": "{name} ממשיך.",
   "prompt.browser.cancelledBody": "שלב הדפדפן בוטל.",
   "prompt.browser.pendingBody":
@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "נדרש קלט. {question}",
   "prompt.mediaApproval.imageTitle": "יצירת תמונה",
   "prompt.mediaApproval.videoTitle": "יצירת סרטון",
+  "prompt.mediaApproval.allowed": "אושר",
+  "prompt.mediaApproval.denied": "נדחה",
   "prompt.mediaApproval.imageModel": "מודל תמונות",
   "prompt.mediaApproval.videoModel": "מודל וידאו",
   "prompt.mediaApproval.duration": "משך",
@@ -82,6 +84,8 @@ export const messages = {
   "prompt.mediaApproval.setDefault": "הגדרה כברירת מחדל",
   "prompt.mediaApproval.perImage": "לתמונה",
   "prompt.mediaApproval.forSeconds": "ל־{count} ש׳",
+  "prompt.mediaApproval.freeCredits": "קרדיטים חינם",
+  "prompt.mediaApproval.paidOnly": "קרדיטים בתשלום בלבד",
   "prompt.mediaApproval.defaultFailed": "לא ניתן היה לשמור את מודל ברירת המחדל. יש לנסות שוב.",
   "prompt.creditsHold.needMore": "אני צריך עוד קרדיטים",
   "prompt.creditsHold.cannotUse": "אני לא יכול להשתמש בקרדיטים",

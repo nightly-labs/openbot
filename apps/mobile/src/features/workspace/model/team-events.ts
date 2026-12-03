@@ -49,6 +49,13 @@ export function applyBrowserEvent(liveState: LiveWorkspaceStore, serverId: strin
   }
 }
 
+async function refreshAgentUsageLimits(queryClient: QueryClient, scope: QueryScope, serverId: string): Promise<void> {
+  const filters = { queryKey: queryKeys.agentUsageLimits(scope, serverId), exact: true };
+  const readInProgress = queryClient.isFetching(filters) > 0;
+  await queryClient.invalidateQueries(filters, { cancelRefetch: false });
+  if (readInProgress) await queryClient.invalidateQueries(filters, { cancelRefetch: false });
+}
+
 export function syncEventQueries(
   queryClient: QueryClient,
   scope: QueryScope,
@@ -59,6 +66,7 @@ export function syncEventQueries(
     void applyMobileQueueEvent(queryClient, serverId, event);
   }
   applyTaskEvent(queryClient, scope, serverId, event);
+  if (event.type === "runtime-snapshot") void refreshAgentUsageLimits(queryClient, scope, serverId);
   if (event.type === "usage-changed") {
     queryClient.setQueryData<PlanLimits>(queryKeys.planLimits(scope, serverId), (current) =>
       current ? { ...current, usage: withUsageEvent(current.usage, event.usage) } : current,
@@ -68,7 +76,6 @@ export function syncEventQueries(
   if (
     event.type === "routines-changed" ||
     event.type === "channel-routines-changed" ||
-    event.type === "agents-changed" ||
     (event.type === "turn-completed" && event.origin === "routine")
   ) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(scope, serverId) });
@@ -145,12 +152,16 @@ export function syncEventQueries(
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflowList(scope, serverId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(scope, serverId, event.workflowId) });
   }
-  if (event.type === "agents-changed") {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.serverWorkflows(scope, serverId) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoles(scope, serverId) });
-    void queryClient.invalidateQueries({
-      queryKey: queryKeys.agentInfo(scope, serverId),
-      predicate: (query) => AGENT_SETTINGS_PARTS.includes(String(query.queryKey.at(-1))),
-    });
-  }
+  if (event.type === "agents-changed") invalidateAgentsChangedQueries(queryClient, scope, serverId);
+}
+
+export function invalidateAgentsChangedQueries(queryClient: QueryClient, scope: QueryScope, serverId: string): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoutines(scope, serverId) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.routineWebhooks(serverId) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.serverWorkflows(scope, serverId) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.serverRoles(scope, serverId) });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.agentInfo(scope, serverId),
+    predicate: (query) => AGENT_SETTINGS_PARTS.includes(String(query.queryKey.at(-1))),
+  });
 }

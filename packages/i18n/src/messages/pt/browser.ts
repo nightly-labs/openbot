@@ -101,7 +101,7 @@ export const messages = {
   "browser.secret.failed": "Não foi possível concluir a solicitação. Verifique a conexão e tente novamente.",
   "browser.secret.ended": "Esta solicitação de login terminou. Peça ao agente que tente de novo.",
   "browser.secret.vaultSkip.agentScript":
-    "O OpenBot não usou seu login salvo porque o agente executou um script nesta página. Para usá-lo, peça ao agente que recarregue a página e tente de novo.",
+    "O OpenBot não usou seu login salvo porque um agente executou um script neste site. Para usá-lo, feche as outras abas deste site e depois peça ao agente que recarregue a página e tente de novo.",
   "browser.secret.vaultSkip.fieldKind":
     "O OpenBot não usou seu login salvo porque o agente escolheu o campo errado na página.",
   "browser.secret.vaultSkip.loginChoice":
@@ -171,14 +171,13 @@ export const messages = {
   "browser.signIn.description":
     "Alguns sites recusam um login a partir de um servidor. Entre neste computador, e o OpenBot envia o login de {site} para {server}. Todos os agentes e membros em {server} podem usá-lo no navegador.",
   "browser.signIn.windowOpen":
-    "Entre na janela que abriu. O OpenBot envia o login quando ele estiver completo. Se a janela continuar aberta, selecione Concluído.",
+    "Entre na janela que abriu e conclua todas as etapas, como um código de verificação. Depois, selecione Concluído.",
   "browser.signIn.windowClosed":
     "A janela de login está fechada. Selecione Concluído para enviar o login ou abra a janela novamente.",
   "browser.signIn.reopen": "Abrir a janela de login",
   "browser.signIn.sending": "Enviando para {server}…",
-  "browser.signIn.sent": "Conectado a {site} em {server}",
+  "browser.signIn.sent": "Login de {site} enviado para {server}",
   "browser.signIn.notFound": "O OpenBot não encontrou um login para {site}. Entre na janela e selecione Concluído.",
-  "browser.signIn.stillSignedOut": "{server} ainda mostra uma página de login de {site}. Termine o login na janela.",
   "browser.signIn.failed": "O OpenBot não conseguiu enviar o login.",
   "browser.httpSignIn.title": "Entrar em {site}",
   "browser.httpSignIn.description": "Este site pede o próprio nome de usuário e senha.",
@@ -260,4 +259,25 @@ export const messages = {
   "browser.location.allowAlways": "Permitir sempre",
   "browser.location.unavailable": "Não foi possível obter a localização deste dispositivo.",
   "browser.location.answerFailed": "Não foi possível responder ao pedido de localização.",
+  "browser.elementNotes.pick": "Comentar elementos",
+  "browser.elementNotes.list": "Notas sobre elementos da página",
+  "browser.elementNotes.open": "Nota {number}: {text}",
+  "browser.elementNotes.remove": "Remover a nota {number}",
+  "browser.elementNotes.removeTitle": "Remover nota",
+  "browser.elementNotes.error": "Não foi possível alterar as notas desta página.",
+  "browser.elementNotes.placeholder": "O que deve mudar aqui?",
+  "browser.elementNotes.add": "Adicionar nota",
+  "browser.elementNotes.save": "Salvar",
+  "browser.elementNotes.close": "Fechar",
+  "browser.elementNotes.parent": "Selecionar o elemento pai",
+  "browser.elementNotes.openNote": "Abrir nota",
+  "browser.elementNotes.message.heading": "Notas sobre elementos da página na aba {tabId}:",
+  "browser.elementNotes.message.element": "Elemento",
+  "browser.elementNotes.message.page": "Página",
+  "browser.elementNotes.message.selector": "Seletor",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Texto",
+  "browser.elementNotes.message.source": "Origem",
+  "browser.elementNotes.message.hint":
+    "Para agir em um elemento, chame openbot_browser nesta aba com o alvo css: e o seletor da nota.",
 } as const satisfies PartialTranslation<typeof source>;

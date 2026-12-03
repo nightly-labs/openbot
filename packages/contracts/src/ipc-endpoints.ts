@@ -3,8 +3,16 @@ import type { AppAppearancePreference, SetAppAppearancePreferenceInput } from ".
 import type { AppInterfaceSizePreference, SetAppInterfaceSizePreferenceInput } from "./app-interface-size";
 import type { AppLanguagePreference, SetAppLanguagePreferenceInput } from "./app-language";
 import type { AppLogoColorPreference, SetAppLogoColorPreferenceInput } from "./app-logo-color";
-import type { BillingPortalRequest, BillingState, BillingStorageRequest } from "./billing";
+import type {
+  BillingPlanChangePreview,
+  BillingPlanChangeRequest,
+  BillingPlanMoveRequest,
+  BillingPortalRequest,
+  BillingState,
+  BillingStorageRequest,
+} from "./billing";
 import type { BillingDetails, BillingDetailsRequest } from "./billing-details";
+import type { CreditMediaCatalog } from "./credit-media";
 import type {
   CreditActivity,
   CreditCheckoutRequest,
@@ -14,6 +22,13 @@ import type {
   CreditTransferRequest,
 } from "./credits";
 import type { CustomServerCheckoutRequest, CustomServerCheckoutResult } from "./custom-server-plans";
+import type {
+  ExtensionSignInAnswer,
+  ExtensionSignInAnswerInput,
+  ExtensionSignInDenial,
+  ExtensionSignInDenyInput,
+  ExtensionSignInRequests,
+} from "./extension-sign-in";
 import type {
   CreateHostedServerInput,
   DeleteHostedServerInput,
@@ -62,7 +77,7 @@ import type {
   SetAgentDockInteractiveInput,
   SetAgentDockXWaylandInput,
 } from "./ipc-agent-dock";
-import type { AgentIpcRequest, ScopedAgentEvent } from "./ipc-agent-events";
+import type { AgentIpcRequest, AgentSyncChangedEvent, ScopedAgentEvent } from "./ipc-agent-events";
 import type {
   AddAgentFolderInput,
   AgentExclusionChange,
@@ -231,9 +246,10 @@ import type {
   BrowserBounds,
   BrowserControlState,
   BrowserDisplayState,
+  BrowserElementNote,
+  BrowserElementNotesChange,
   BrowserHttpSignInInput,
   BrowserLiveViewEvent,
-  BrowserLocalSignInEnd,
   BrowserLocalSignInFinish,
   BrowserLocalSignInInput,
   BrowserLocalSignInResult,
@@ -365,6 +381,32 @@ import type {
   SetDynamicIslandPreferenceInput,
 } from "./ipc-dynamic-island";
 import type {
+  EmailAccountInput,
+  EmailAccountPatch,
+  EmailAccountRef,
+  EmailAccountResult,
+  EmailApplyResult,
+  EmailAttachmentInput,
+  EmailChange,
+  EmailDetectInput,
+  EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
+  EmailEnhanceInput,
+  EmailEnhanceResult,
+  EmailListInput,
+  EmailListPage,
+  EmailOverview,
+  EmailSendInput,
+  EmailSendResult,
+  EmailSettings,
+  EmailSuggestInput,
+  EmailSuggestResult,
+  EmailThread,
+  EmailThreadInput,
+} from "./ipc-email";
+import type {
   AgentWebhookSecret,
   EventActivity,
   EventRoutine,
@@ -390,6 +432,7 @@ import type { GitHubConnectorRepositories, GitHubConnectorStatus } from "./ipc-g
 import type { GithubSkillSource } from "./ipc-github-skills";
 import type { ApplyHermesImportInput, HermesImportPreview } from "./ipc-hermes-import";
 import type { HiddenAgentsSnapshot, SetAgentHiddenInput } from "./ipc-hidden-agents";
+import type { HostAgentLimit, HostAgentLimitInput } from "./ipc-host-agent-limit";
 import type { HostAnalytics, HostAnalyticsInput } from "./ipc-host-analytics";
 import type { HostPersonality } from "./ipc-host-personality";
 import type { HostReleaseStatus } from "./ipc-host-release";
@@ -493,6 +536,15 @@ import type {
 } from "./ipc-messaging";
 import type { ProviderModelVisibility, ProviderModelVisibilityChange } from "./ipc-model-visibility";
 import type {
+  NearAgentsInput,
+  NearAllowPaymentInput,
+  NearDepositAddress,
+  NearDepositInput,
+  NearRuleInput,
+  NearWalletCreateInput,
+  NearWalletStatus,
+} from "./ipc-near-wallet";
+import type {
   NotificationOpenedEvent,
   NotificationPreference,
   WorkflowNotificationOpenedEvent,
@@ -527,6 +579,7 @@ import type {
   SteerQueuedMessageInput,
   UpdateQueuedMessageInput,
 } from "./ipc-queue";
+import type { HostRemoteChatContent, RemoteChatContentChange } from "./ipc-remote-chat-content";
 import type {
   RemoteDesktopSetupAction,
   RemoteDesktopSetupStatus,
@@ -564,10 +617,12 @@ import type { SidebarLayoutAction, SidebarLayoutSnapshot } from "./ipc-sidebar-l
 import type { SetSidebarPinsInput, SidebarPinsSnapshot } from "./ipc-sidebar-pins";
 import type {
   CreateLocalSkillInput,
+  DeleteLibrarySkillsInput,
   HostSkillLearning,
   InstalledSkill,
   InstallLocalSkillInput,
   InstallSkillInput,
+  LibrarySkill,
   LocalSkillRevisionInput,
   MarketplaceSkillDetail,
   MarketplaceSkillPage,
@@ -630,6 +685,14 @@ import type {
   UpdateHostIdentityInput,
   UpdateTeamMemberInput,
 } from "./ipc-team-host";
+import type {
+  TerminalExit,
+  TerminalOpenInput,
+  TerminalOutput,
+  TerminalResizeInput,
+  TerminalSnapshot,
+  TerminalWriteInput,
+} from "./ipc-terminal";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
 import type {
   HostVoiceModel,
@@ -705,9 +768,11 @@ import type {
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
+import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
 declare const resultType: unique symbol;
@@ -984,6 +1049,13 @@ export const IPC_ENDPOINTS = {
     list: scopedQuery<BackgroundProcess[] | null, "required">()("background-processes:list"),
     stop: scopedRequest<string, void, "required">()("background-processes:stop"),
   },
+  terminal: {
+    open: request<TerminalOpenInput, TerminalSnapshot>()("terminal:open"),
+    write: request<TerminalWriteInput, void>()("terminal:write"),
+    resize: request<TerminalResizeInput, void>()("terminal:resize"),
+    output: event<TerminalOutput>()("terminal:output"),
+    exit: event<TerminalExit>()("terminal:exit"),
+  },
   skills: {
     localList: request<undefined, MarketplaceSkillDetail[]>()("skills:local-list"),
     localGet: request<LocalSkillRevisionInput, MarketplaceSkillDetail>()("skills:local-get"),
@@ -994,6 +1066,7 @@ export const IPC_ENDPOINTS = {
     list: request<MarketplaceSkillQuery | undefined, MarketplaceSkillPage>()("skills:list"),
     get: request<string, MarketplaceSkillDetail>()("skills:get"),
     getBySlug: request<string, MarketplaceSkillDetail>()("skills:get-by-slug"),
+    pluginCatalog: request<undefined, PluginCatalog | null>()("skills:plugin-catalog"),
     listMine: request<undefined, SkillSubmission[]>()("skills:list-mine"),
     choosePackage: request<undefined, SkillPackagePreview | null>()("skills:choose-package"),
     submit: request<SubmitSkillInput, SkillSubmission>()("skills:submit"),
@@ -1259,6 +1332,8 @@ export const IPC_ENDPOINTS = {
     ),
     getTurnLimits: scopedQuery<HostTurnLimits, "required">()("host-admin:get-turn-limits"),
     setTurnLimits: scopedRequest<HostTurnLimitsInput, HostTurnLimits, "required">()("host-admin:set-turn-limits"),
+    getAgentLimit: scopedQuery<HostAgentLimit, "required">()("host-admin:get-agent-limit"),
+    setAgentLimit: scopedRequest<HostAgentLimitInput, HostAgentLimit, "required">()("host-admin:set-agent-limit"),
     getPersonality: scopedQuery<HostPersonality, "required">()("host-admin:get-personality"),
     setPersonality: scopedRequest<HostPersonality, HostPersonality, "required">()("host-admin:set-personality"),
     getAgentMemoryLimit: scopedQuery<HostAgentMemoryLimit, "required">()("host-admin:get-agent-memory-limit"),
@@ -1269,6 +1344,11 @@ export const IPC_ENDPOINTS = {
     setSkillLearning: scopedRequest<string, HostSkillLearning, "required">()("host-admin:set-skill-learning"),
     getBrowsingMemory: scopedQuery<HostBrowsingMemory, "required">()("host-admin:get-browsing-memory"),
     setBrowsingMemory: scopedRequest<boolean, HostBrowsingMemory, "required">()("host-admin:set-browsing-memory"),
+    getRemoteChatContent: scopedQuery<HostRemoteChatContent, "required">()("host-admin:get-remote-chat-content"),
+    setRemoteChatContent: scopedRequest<boolean, HostRemoteChatContent, "required">()(
+      "host-admin:set-remote-chat-content",
+    ),
+    remoteChatContent: event<RemoteChatContentChange>()("host-admin:remote-chat-content"),
     getMachineAlerts: scopedQuery<MachineAlertSettings, "required">()("host-admin:get-machine-alerts"),
     setMachineAlerts: scopedRequest<MachineAlertSettings, MachineAlertSettings, "required">()(
       "host-admin:set-machine-alerts",
@@ -1367,6 +1447,24 @@ export const IPC_ENDPOINTS = {
     disconnect: request<undefined, LinkAccountStatus>()("link-account:disconnect"),
     changed: event<LinkAccountStatus>()("link-account:changed"),
   },
+  nearWallet: {
+    status: scopedQuery<NearWalletStatus>()("near-wallet:status"),
+    create: scopedRequest<NearWalletCreateInput, NearWalletStatus>()("near-wallet:create"),
+    setBudget: scopedRequest<{ dailyBudgetUsd: string }, NearWalletStatus>()("near-wallet:set-budget"),
+    setAgents: scopedRequest<NearAgentsInput, NearWalletStatus>()("near-wallet:set-agents"),
+    renewGrant: scopedQuery<NearWalletStatus>()("near-wallet:renew-grant"),
+    freeze: scopedQuery<NearWalletStatus>()("near-wallet:freeze"),
+    unfreeze: scopedQuery<NearWalletStatus>()("near-wallet:unfreeze"),
+    deposit: scopedRequest<NearDepositInput, NearDepositAddress>()("near-wallet:deposit"),
+    saveRule: scopedRequest<NearRuleInput, NearWalletStatus>()("near-wallet:save-rule"),
+    removeRule: scopedRequest<{ domain: string }, NearWalletStatus>()("near-wallet:remove-rule"),
+    allowPayment: scopedRequest<NearAllowPaymentInput, NearWalletStatus>()("near-wallet:allow-payment"),
+    openSigning: scopedQuery<void>()("near-wallet:open-signing"),
+    cancelSigning: scopedQuery<NearWalletStatus>()("near-wallet:cancel-signing"),
+    checkBackup: scopedQuery<NearWalletStatus>()("near-wallet:check-backup"),
+    disconnect: scopedQuery<NearWalletStatus>()("near-wallet:disconnect"),
+    changed: event<NearWalletStatus>()("near-wallet:changed"),
+  },
   vault: {
     list: request<undefined, VaultState>()("vault:list"),
     save: request<VaultSaveInput, VaultState>()("vault:save"),
@@ -1418,6 +1516,9 @@ export const IPC_ENDPOINTS = {
     getState: request<undefined, BillingState>()("billing:get-state"),
     openPortal: request<BillingPortalRequest, void>()("billing:open-portal"),
     buyStorage: request<BillingStorageRequest, BillingState>()("billing:buy-storage"),
+    previewPlanChange: request<BillingPlanChangeRequest, BillingPlanChangePreview>()("billing:preview-plan-change"),
+    changePlan: request<BillingPlanChangeRequest, BillingState>()("billing:change-plan"),
+    requestPlanMove: request<BillingPlanMoveRequest, BillingState>()("billing:request-plan-move"),
     getDetails: request<undefined, BillingDetails>()("billing:get-details"),
     setDetails: request<BillingDetailsRequest, BillingDetails>()("billing:set-details"),
   },
@@ -1427,6 +1528,7 @@ export const IPC_ENDPOINTS = {
   credits: {
     getState: request<undefined, CreditsState>()("credits:get-state"),
     getActivity: request<undefined, CreditActivity>()("credits:get-activity"),
+    getCatalog: request<undefined, CreditMediaCatalog>()("credits:get-catalog"),
     openCheckout: request<CreditCheckoutRequest, void>()("credits:open-checkout"),
     transfer: request<CreditTransferRequest, CreditsState>()("credits:transfer"),
     redeem: request<CreditRedeemRequest, CreditRedeemResult>()("credits:redeem"),
@@ -1488,7 +1590,7 @@ export const IPC_ENDPOINTS = {
     getMobileConnectLink: request<undefined, MobileConnectLink | null>()("auth:get-mobile-connect-link"),
     createMobileConnectLink: request<undefined, MobileConnectLink>()("auth:create-mobile-connect-link"),
     revokeMobileConnectLink: request<undefined, void>()("auth:revoke-mobile-connect-link"),
-    listMobileConnectedDevices: request<undefined, MobileConnectedDevice[]>()("auth:list-mobile-connected-devices"),
+    listMobileConnectedDevices: request<string, MobileConnectedDevice[]>()("auth:list-mobile-connected-devices"),
     listAccountSessions: request<undefined, AccountSession[]>()("auth:list-account-sessions"),
     revokeAccountSession: request<string, void>()("auth:revoke-account-session"),
     revokeMobileConnectedDevice: request<string, void>()("auth:revoke-mobile-connected-device"),
@@ -1506,8 +1608,17 @@ export const IPC_ENDPOINTS = {
     listOwnerTransfers: request<undefined, OwnerTransfer[]>()("auth:list-owner-transfers"),
     acceptOwnerTransfer: request<string, AcceptedOwnerTransfer>()("auth:accept-owner-transfer"),
     declineOwnerTransfer: request<string, void>()("auth:decline-owner-transfer"),
+    listExtensionSignInRequests: request<undefined, ExtensionSignInRequests>()("auth:list-extension-sign-in-requests"),
+    answerExtensionSignInRequest: request<ExtensionSignInAnswerInput, ExtensionSignInAnswer>()(
+      "auth:answer-extension-sign-in-request",
+    ),
+    denyExtensionSignInRequest: request<ExtensionSignInDenyInput, ExtensionSignInDenial>()(
+      "auth:deny-extension-sign-in-request",
+    ),
+    unsnoozeExtensionSignIn: request<undefined, void>()("auth:unsnooze-extension-sign-in"),
     event: event<CentralAuthState>()("auth:event"),
     ownerTransfersChanged: event<undefined>()("auth:owner-transfers-changed"),
+    extensionSignInRequestsChanged: event<undefined>()("auth:extension-sign-in-requests-changed"),
   },
   update: {
     getStatus: request<undefined, UpdateStatus>()("update:get-status"),
@@ -1653,6 +1764,7 @@ export const IPC_ENDPOINTS = {
     respondToBrowserSecret: scopedRequest<LocalBrowserSecretResponse, void>()("agent:respond-to-browser-secret"),
     respondToBrowserTakeover: scopedRequest<RespondToBrowserTakeoverInput, void>()("agent:respond-to-browser-takeover"),
     scopedEvent: event<ScopedAgentEvent>()("agent:event"),
+    syncChanged: event<AgentSyncChangedEvent>()("agent:sync-changed"),
   },
   agentMemories: {
     getMemorySelection: scopedRequest<string, AgentMemorySelectionState | null>()("agent:get-memory-selection"),
@@ -1742,6 +1854,7 @@ export const IPC_ENDPOINTS = {
     mediaPrice: scopedRequest<WorkflowMediaPriceRequest, WorkflowMediaPrice>()("workflows:media-price"),
     folders: scopedQuery<WorkflowFoldersSnapshot>()("workflows:folders"),
     folderAction: scopedRequest<WorkflowFolderAction, WorkflowFoldersSnapshot>()("workflows:folder-action"),
+    setSpot: scopedRequest<WorkflowSpotInput, void>()("workflows:set-spot"),
   },
   crm: {
     overview: scopedQuery<CrmOverview>()("crm:overview"),
@@ -1754,6 +1867,24 @@ export const IPC_ENDPOINTS = {
     sourceSync: scopedRequest<CrmSourceInput, CrmApplyResult>()("crm:source-sync"),
     settings: scopedQuery<CrmSettings>()("crm:settings"),
     setSettings: scopedRequest<CrmSettings, CrmSettings>()("crm:set-settings"),
+  },
+  email: {
+    settings: scopedQuery<EmailSettings>()("email:settings"),
+    setSettings: scopedRequest<EmailSettings, EmailSettings>()("email:set-settings"),
+    overview: scopedQuery<EmailOverview>()("email:overview"),
+    detect: scopedRequest<EmailDetectInput, EmailDetectResult>()("email:detect"),
+    addAccount: scopedRequest<EmailAccountInput, EmailAccountResult>()("email:add-account"),
+    updateAccount: scopedRequest<EmailAccountPatch, EmailAccountResult>()("email:update-account"),
+    removeAccount: scopedRequest<EmailAccountRef, EmailApplyResult>()("email:remove-account"),
+    list: scopedRequest<EmailListInput, EmailListPage>()("email:list"),
+    thread: scopedRequest<EmailThreadInput, EmailThread>()("email:thread"),
+    apply: scopedRequest<EmailChange, EmailApplyResult>()("email:apply"),
+    send: scopedRequest<EmailSendInput, EmailSendResult>()("email:send"),
+    saveAttachment: scopedRequest<EmailAttachmentInput, boolean>()("email:save-attachment"),
+    saveDraft: scopedRequest<EmailDraftInput, EmailDraftResult>()("email:save-draft"),
+    deleteDraft: scopedRequest<EmailDraftRef, EmailSendResult>()("email:delete-draft"),
+    enhance: scopedRequest<EmailEnhanceInput, EmailEnhanceResult>()("email:enhance"),
+    suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
   },
   routineResults: {
     options: scopedQuery<RoutineResultConnectionOption[], "required">()("routine-results:options"),
@@ -1840,11 +1971,13 @@ export const IPC_ENDPOINTS = {
     sendWindowAction: request<BrowserWindowAction, void>()("browser:window-action"),
     windowModel: event<BrowserWindowModel>()("browser:window-model-event"),
     windowEvent: event<BrowserWindowEvent>()("browser:window-event"),
-    openLocalSignIn: request<BrowserLocalSignInInput, BrowserLocalSignInEnd>()("browser:local-sign-in-open"),
+    openLocalSignIn: request<BrowserLocalSignInInput, void>()("browser:local-sign-in-open"),
     finishLocalSignIn: request<BrowserLocalSignInFinish, BrowserLocalSignInResult | null>()(
       "browser:local-sign-in-finish",
     ),
     answerHttpSignIn: request<BrowserHttpSignInInput, void>()("browser:http-sign-in-answer"),
+    changeElementNotes: request<BrowserElementNotesChange, void>()("browser:element-notes-change"),
+    takeElementNotes: request<string, BrowserElementNote[]>()("browser:element-notes-take"),
   },
   browserInput: {
     sendLiveViewInput: untypedRequest("browser:send-live-view-input"),
@@ -1955,6 +2088,10 @@ export const IPC_ENDPOINTS = {
       "agent:admin:set-skill-enabled",
     ),
     readGithubSkills: scopedRequest<string, GithubSkillSource, "required">()("agent:admin:read-github-skills"),
+    listLibrarySkills: scopedQuery<LibrarySkill[], "required">()("agent:admin:list-library-skills"),
+    deleteLibrarySkills: scopedRequest<DeleteLibrarySkillsInput, void, "required">()(
+      "agent:admin:delete-library-skills",
+    ),
     addMarketplaceAgent: scopedRequest<InstallMarketplaceAgentInput, AddedAgent, "required">()(
       "agent:admin:add-marketplace-agent",
     ),
@@ -2101,6 +2238,7 @@ export const IPC_GROUP_PATHS = {
   computerUse: "computerUse",
   macAutomation: "macAutomation",
   backgroundProcesses: "backgroundProcesses",
+  terminal: "terminal",
   skills: "skills",
   customProviders: "customProviders",
   providerDetection: "providerDetection",
@@ -2114,11 +2252,13 @@ export const IPC_GROUP_PATHS = {
   bitwardenConnector: "bitwardenConnector",
   passwordManagers: "passwordManagers",
   linkAccount: "linkAccount",
+  nearWallet: "nearWallet",
   vault: "vault",
   hostedSites: "hostedSites",
   routineFeed: "routineFeed",
   workflows: "workflows",
   crm: "crm",
+  email: "email",
   routineResults: "routineResults",
   billing: "billing",
   referral: "referral",

@@ -19,6 +19,7 @@ import type {
   ChatBackgroundColor,
   ChatWindowTarget,
   DeleteHostedSiteInput,
+  DeleteLibrarySkillsInput,
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
@@ -91,6 +92,7 @@ import {
   isMemoryReviewInterval,
   isRemoteNetworkRoute,
   isSkillCategory,
+  LIBRARY_SKILL_DELETE_LIMIT,
   MAC_AUTOMATION_TARGETS,
   QUIT_GUARDS,
   RENDERER_TIMING_LIMITS,
@@ -447,6 +449,7 @@ export function parseExternalDestination(input: unknown): ExternalDestination {
     input !== "grok-bot-export" &&
     input !== "hosted-server-contact" &&
     input !== "download" &&
+    input !== "chrome-extension" &&
     input !== "mac-screen-recording"
   ) {
     throw new Error("Unknown external destination.");
@@ -554,6 +557,17 @@ export function parseUninstallSkill(input: unknown): UninstallSkillInput {
     skillId: requireSkillId(input.skillId),
     ...(input.removeModified === true ? { removeModified: true } : {}),
   };
+}
+
+export function parseDeleteLibrarySkills(input: unknown): DeleteLibrarySkillsInput {
+  if (
+    !isObject(input) ||
+    !Array.isArray(input.skillIds) ||
+    !input.skillIds.length ||
+    input.skillIds.length > LIBRARY_SKILL_DELETE_LIMIT
+  )
+    throw new Error("Invalid skill deletion.");
+  return { skillIds: input.skillIds.map(requireSkillId) };
 }
 
 export function parseSetEnabledSkill(input: unknown): SetEnabledSkillInput {

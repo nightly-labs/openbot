@@ -1090,12 +1090,6 @@
   height: var(--openbot-icon-sm);
 }
 
-.settings-page-search > svg,
-.settings-page-footer svg,
-.settings-page-nav-group .settings-modal-nav-item svg {
-  stroke-width: var(--openbot-icon-stroke-lg);
-}
-
 .settings-page-result-title {
   overflow: hidden;
   padding-inline-start: calc(var(--openbot-icon-sm) + var(--openbot-space-2));

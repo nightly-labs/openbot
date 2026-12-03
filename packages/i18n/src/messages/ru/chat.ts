@@ -217,6 +217,8 @@ export const messages = {
   "chat.marker.instructionsView": "Показать",
   "chat.marker.instructionsUndo": "Отменить",
   "chat.marker.instructionsUndone": "Отменено",
+  "chat.marker.keepWorking": "Продолжить работу",
+  "chat.marker.keepWorkingMessage": "Продолжай работу над моим запросом с того места, где остановился.",
   "chat.usageLimit.title": "Лимит использования {provider} исчерпан",
   "chat.usageLimit.modelTitle": "Лимит использования {model} исчерпан",
   "chat.usageLimit.onHold": "Сообщение отложено",
@@ -237,6 +239,7 @@ export const messages = {
   "chat.marker.settingLink": "Показан параметр",
   "chat.settingLink.desktopOnly": "Откройте его в приложении OpenBot на своём компьютере.",
   "chat.settingLink.agentChatOnly": "Откройте его в чате с этим агентом.",
+  "chat.settingLink.adminOnly": "Изменить этот параметр может только владелец сервера или администратор.",
   "chat.marker.skillSuggestion": "Предложен навык",
   "chat.marker.serverInstall": "Создал команду для установки сервера",
   "chat.marker.skill.created": "Навык создан",
@@ -452,6 +455,7 @@ export const messages = {
   "chat.video.wasInterrupted": "Создание видео было прервано.",
   "chat.video.didNotComplete": "Создание видео не завершено.",
   "chat.video.previewUnavailable": "Созданное видео недоступно.",
+  "chat.video.didNotLoad": "Не удалось загрузить это видео.",
   "chat.video.play": "Воспроизвести видео",
   "chat.video.pause": "Приостановить видео",
   "chat.video.position": "Позиция в видео",
@@ -530,6 +534,7 @@ export const messages = {
   "chat.selection.showMore": "Показать больше действий",
   "chat.selection.send": "Отправить указание по правке",
   "chat.row.label": "Сообщение. Автор: {name}",
+  "chat.row.pinned": "Закреплено",
   "chat.row.openChat": "Открыть чат: {name}",
   "chat.row.reactions": "Реакции: {emoji}",
   "chat.row.agentReaction": "{name} отреагировал: {emoji}",
@@ -555,6 +560,7 @@ export const messages = {
   "chat.send.unconfirmed": "Не подтверждено. Проверьте чат, прежде чем отправлять ещё раз.",
   "chat.send.edit": "Изменить",
   "chat.send.dismiss": "Скрыть",
+  "chat.send.waitingForFailed": "Ожидает неотправленное сообщение",
   "chat.history.olderFailed": "Не удалось загрузить прежние сообщения.",
   "chat.messageUnavailable": "Это сообщение больше недоступно.",
   "chat.activity.workingIn": "Работает в канале {channel}",
@@ -626,4 +632,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Удалён",
   "chat.feedbackWithdrawn.body":
     "Вашего отчёта больше нет на GitHub. Чтобы отправить исправленный отчёт, попросите агента.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Изображение с {host}. Оно не загружено, потому что внешний контент на этом сервере выключен.",
+  "chat.remoteContent.loadPicture": "Загрузить",
+  "chat.remoteContent.diagramNotDrawn":
+    "Эта диаграмма может загрузить изображение с другого сайта. Она не нарисована, потому что внешний контент на этом сервере выключен.",
+  "chat.remoteContent.loadDiagram": "Загрузить",
+  "chat.remoteContent.pageStatic":
+    "Показано без скриптов и внешнего контента, потому что внешний контент на этом сервере выключен.",
+  "chat.remoteContent.runPage": "Запустить",
 } as const satisfies PartialTranslation<typeof source>;

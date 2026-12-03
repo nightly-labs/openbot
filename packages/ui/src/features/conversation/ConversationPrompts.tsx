@@ -6,6 +6,7 @@ import type {
   BrowserTakeoverRequest,
   LocalBrowserSecretResponse,
   MediaApprovalChoice,
+  MediaApprovalOffer,
   MediaApprovalRead,
 } from "@openbot/contracts/ipc";
 import { browserPermissionSite } from "@openbot/contracts/team-protocol/browser-permissions-v1";
@@ -23,7 +24,10 @@ import {
 } from "@openbot/ui/features/conversation/MediaApprovalCard";
 import { type TextValue, useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createAnswerHold, type HoldAnswer } from "./answer-hold";
 import { CreditsHoldCard } from "./CreditsHoldCard";
+import { ResultWave } from "./ResultWave";
+import { type AnswerStep, answerTransition } from "./result-waves";
 import { UiBlockCard } from "./ui-blocks/UiBlockCard";
 
 export function ApprovalCard(props: {
@@ -34,6 +38,7 @@ export function ApprovalCard(props: {
   agentName?: string | undefined;
   sending?: boolean | undefined;
   media?: MediaApprovalControls | undefined;
+  onHold?: HoldAnswer;
 }) {
   const { t, errorMessage, sourceText } = useText();
   const [submitting, setSubmitting] = createSignal(false);
@@ -71,6 +76,7 @@ export function ApprovalCard(props: {
     };
   });
   const mediaOffer = () => mediaRead()?.media ?? null;
+  const hold = createAnswerHold(() => (mediaOffer() ? props.onHold : undefined));
   const creditsHold = () => {
     const hold = mediaRead()?.hold;
     const controls = props.media?.hold;
@@ -87,6 +93,7 @@ export function ApprovalCard(props: {
     if (submitting()) return;
     setSubmitting(true);
     setAccepting(decision === "accept");
+    hold.begin();
     const allowMedia = props.media?.allow;
     try {
       const completed = await (decision === "decline"
@@ -94,12 +101,18 @@ export function ApprovalCard(props: {
         : choice && allowMedia
           ? allowMedia(props.approval, choice)
           : props.onApprove());
-      if (!completed) setSubmitting(false);
+      if (completed) {
+        hold.answered(decision === "accept" ? "accepted" : "declined");
+        return;
+      }
+      setSubmitting(false);
+      hold.release();
     } catch (error) {
       toast.error(errorMessage(error, t("prompt.approval.answerFailed")), {
         report: { operation: "turn", source: "system", cause_code: classifyFailure(error) },
       });
       setSubmitting(false);
+      hold.release();
     }
   };
   const alwaysAllow = async () => {
@@ -129,16 +142,26 @@ export function ApprovalCard(props: {
             )}
           </Show>
           <Show when={mediaOffer()}>
-            {(offer) => (
-              <MediaApprovalCard
-                offer={offer()}
-                agentName={props.agentName}
-                submitting={submitting()}
-                onDeny={() => void submit("decline")}
-                onAllow={(choice) => void submit("accept", choice)}
-                onSetDefault={setMediaDefault()}
-              />
-            )}
+            {(offer) => {
+              const card = (step: () => AnswerStep) => {
+                const answered = () => <MediaAnswerCard offer={offer()} accepted={step() === "accepted"} />;
+                return (
+                  <Show when={step() === "pending"} fallback={answered()}>
+                    <MediaApprovalCard
+                      offer={offer()}
+                      agentName={props.agentName}
+                      submitting={submitting()}
+                      onDeny={() => void submit("decline")}
+                      onAllow={(choice) => void submit("accept", choice)}
+                      onSetDefault={setMediaDefault()}
+                    />
+                  </Show>
+                );
+              };
+              return (
+                <ResultWave step={hold.step()} transition={answerTransition} render={card} onSettle={hold.settle} />
+              );
+            }}
           </Show>
           <Show when={genericCard()}>
             <UiBlockCard
@@ -613,6 +636,22 @@ export function BrowserLocationCard(props: {
           </Button>
         </>
       }
+    />
+  );
+}
+
+function MediaAnswerCard(props: { offer: MediaApprovalOffer; accepted: boolean }) {
+  const { t } = useText();
+  const title = () =>
+    props.offer.kind === "image" ? t("prompt.mediaApproval.imageTitle") : t("prompt.mediaApproval.videoTitle");
+  return (
+    <UiBlockCard
+      class="approval-card"
+      status={props.accepted ? "answered" : "closed"}
+      outcome={props.accepted ? t("prompt.mediaApproval.allowed") : t("prompt.mediaApproval.denied")}
+      outcomeBadge
+      title={title()}
+      subtitle={props.offer.prompt}
     />
   );
 }

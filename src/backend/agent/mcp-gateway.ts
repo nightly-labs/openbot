@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import type {
   McpServerConfig,
@@ -12,7 +13,7 @@ import type {
   TestMcpServerInput,
 } from "@openbot/contracts/ipc";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, mcpConfigErrors, normalizeMcpConfig } from "@openbot/contracts/ipc";
-import { mcpAccountFragment, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
+import { mcpAccountFragment, mcpAccountUrl, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { type Logger, redactSecrets, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
@@ -100,6 +101,8 @@ export class McpGateway {
   readonly #reportedMissingCommands = new Map<string, string>();
   readonly #testedTools = new Map<string, string>();
   readonly #providerFailedStarts = new Set<string>();
+  readonly #reconnects = new Map<string, number>();
+  #reconnectSequence = 0;
   readonly #signInFailures = new Map<string, string>();
   readonly #proxy: McpOAuthProxy;
   readonly #logger: Logger;
@@ -121,6 +124,7 @@ export class McpGateway {
       settings: credentials.mcpOAuthProxySettings ?? null,
       target: (route) => this.#proxyTarget(route),
       refresh: (url, rejected) => (oauth ? oauth.refreshAccessToken(url, rejected) : Effect.succeed(null)),
+      scopeRefused: (url, rejected, scope) => (oauth ? oauth.recordScopeRefusal(url, rejected, scope) : Effect.void),
       signInEnded: (url) => !oauth?.signedIn(url),
       ...(credentials.appVersion
         ? {
@@ -226,18 +230,40 @@ export class McpGateway {
     return this.#handoff.record(configs);
   }
 
+  reconnects(mcpServerId: string): number {
+    return this.#reconnects.get(mcpServerId) ?? 0;
+  }
+
+  #reconnect(mcpServerId: string): void {
+    this.#reconnectSequence += 1;
+    this.#reconnects.set(mcpServerId, this.#reconnectSequence);
+  }
+
   list(): McpServerConfig[] {
     return this.#servers.list();
   }
 
   readonly save = Effect.fn("McpGateway.save")(function* (this: McpGateway, input: SaveMcpServerInput) {
     const previous = this.#servers.list().find((config) => config.id === input.config.id);
-    yield* Effect.try({
-      try: () => this.#servers.save(input.config),
+    const saved = yield* Effect.try({
+      try: () => this.#servers.save(this.accountConfig(input.config)),
       catch: (cause) => new McpGatewayFailed({ cause }),
     });
+    this.#reconnect(saved.id);
     return yield* this.changed(previous ? "now" : "after-background-work", [input.config.name, previous?.name]);
   }, Effect.uninterruptible);
+
+  accountConfig(config: McpServerConfig): McpServerConfig {
+    if (config.transport !== "http") return config;
+    const account = mcpOAuthAccountKey(config.url);
+    if (account === null) return config;
+    const signsInAs = (row: McpServerConfig) => row.transport === "http" && mcpOAuthAccountKey(row.url) === account;
+    const rows = this.#servers.list();
+    const saved = rows.find((row) => row.id === config.id);
+    if (saved && signsInAs(saved)) return config;
+    if (!rows.some((row) => row.id !== config.id && signsInAs(row))) return config;
+    return { ...config, url: mcpAccountUrl(config.url, randomUUID()) };
+  }
 
   readonly remove = Effect.fn("McpGateway.remove")(function* (this: McpGateway, input: RemoveMcpServerInput) {
     const removed = this.#servers.list().find((config) => config.id === input.mcpServerId);
@@ -246,6 +272,7 @@ export class McpGateway {
       catch: (cause) => new McpGatewayFailed({ cause }),
     });
     this.#providerFailedStarts.delete(input.mcpServerId);
+    this.#reconnects.delete(input.mcpServerId);
     const list = yield* this.changed("now", [removed?.name]);
     const removedResource = removed?.transport === "http" ? mcpOAuthAccountKey(removed.url) : null;
     if (
@@ -268,6 +295,7 @@ export class McpGateway {
       try: () => this.#servers.setEnabled(input.mcpServerId, input.enabled),
       catch: (cause) => new McpGatewayFailed({ cause }),
     });
+    if (input.enabled) this.#reconnect(input.mcpServerId);
     return yield* this.changed(input.enabled ? "after-background-work" : "now", [changed?.name]);
   }, Effect.uninterruptible);
 
@@ -320,7 +348,8 @@ export class McpGateway {
     }
     const outcome = yield* this.#probeStoredSignIn(config, silent, options.signInPlace ?? null);
     yield* this.#refreshForTestedTools(config, outcome);
-    const refused = outcome.error === null && (yield* this.signInOffer(config)) === "refused";
+    const refused =
+      (outcome.error === null || outcome.needs === "sign_in") && (yield* this.signInOffer(config)) === "refused";
     const error = refused
       ? sourceText("error.backend.mcpSignInAppNeeded")
       : outcome.error === null && this.#awaitsSignIn(config)
@@ -367,6 +396,7 @@ export class McpGateway {
     const route = saved !== undefined && this.#proxied(saved) ? mcpOAuthProxyRoute(saved.id, saved.url) : null;
     const failedStart = (route !== null && this.#proxy.failedStart(route)) || this.#providerFailedStarts.has(config.id);
     if (this.#testedTools.get(key) === tools && !failedStart) return;
+    this.#reconnect(config.id);
     yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
     if (failedStart) {
       if (route !== null) this.#proxy.reportedFailedStart(route);
@@ -397,7 +427,8 @@ export class McpGateway {
   ) {
     const github = config.id === GITHUB_CONNECTOR_MCP_SERVER_ID ? yield* this.#githubAuthorization() : null;
     const stored = this.#oauth;
-    return yield* callMcpServerTool(
+    const sent: { token: string | null } = { token: null };
+    const outcome = yield* callMcpServerTool(
       config,
       name,
       args,
@@ -405,9 +436,22 @@ export class McpGateway {
       config.id === GITHUB_CONNECTOR_MCP_SERVER_ID
         ? { accessToken: () => Effect.succeed(github) }
         : stored
-          ? { accessToken: (url) => stored.accessToken(url) }
+          ? {
+              accessToken: (url) =>
+                stored.accessToken(url).pipe(
+                  Effect.tap((token) =>
+                    Effect.sync(() => {
+                      sent.token = token;
+                    }),
+                  ),
+                ),
+            }
           : undefined,
     ).pipe(toMcpGatewayFailed);
+    const refusedScope = "refusedScope" in outcome ? outcome.refusedScope : undefined;
+    if (refusedScope === undefined || !stored || sent.token === null) return outcome;
+    yield* stored.recordScopeRefusal(config.url, sent.token, refusedScope).pipe(toMcpGatewayFailed);
+    return { error: sourceText("error.backend.mcpOAuthScopeNeeded") };
   });
 
   readonly signIn = Effect.fnUntraced(function* (
@@ -423,12 +467,16 @@ export class McpGateway {
       ...(open && deepLinkRedirectUrl !== undefined ? { deepLinkRedirectUrl } : {}),
     });
     const resource = mcpOAuthAccountKey(input.config.url);
-    const inUse =
-      resource !== null &&
-      this.#servers
-        .listEnabled()
-        .some((config) => config.transport === "http" && mcpOAuthAccountKey(config.url) === resource);
-    if (result.error === null && inUse) yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
+    const signedIn =
+      resource === null
+        ? []
+        : this.#servers
+            .listEnabled()
+            .filter((config) => config.transport === "http" && mcpOAuthAccountKey(config.url) === resource);
+    if (result.error === null && signedIn.length > 0) {
+      for (const config of signedIn) this.#reconnect(config.id);
+      yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
+    }
     if (resource !== null) {
       if (result.error === null) this.#signInFailures.delete(resource);
       else if (matchingSourceKeys(result.error)[0] !== "error.backend.mcpSignInCancelled")
@@ -522,11 +570,14 @@ export class McpGateway {
     return this.#servers
       .list()
       .filter((config) => config.transport === "http")
-      .map((config) => ({
-        mcpServerId: config.id,
-        signedIn: oauth?.signedIn(config.url) ?? false,
-        needsSignIn: this.#awaitsSignIn(config),
-      }));
+      .map((config) => {
+        const needsSignIn = this.#awaitsSignIn(config);
+        return {
+          mcpServerId: config.id,
+          signedIn: !needsSignIn && (oauth?.signedIn(config.url) ?? false),
+          needsSignIn,
+        };
+      });
   }
 
   serviceSignIns(host: string): McpServiceSignIn[] {

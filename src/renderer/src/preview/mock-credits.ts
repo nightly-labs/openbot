@@ -4,6 +4,7 @@ import {
   type CreditActivityEntry,
   type CreditsState,
   creditModelCharge,
+  creditsMovable,
   isCreditCode,
   normalizeCreditCode,
 } from "@openbot/contracts/credits";
@@ -55,7 +56,7 @@ function previewCreditActivity(): CreditActivityEntry[] {
     { id: "move:1:in", kind: "move", at: now - DAY_MS, credits: 200, actor: "you", serverId: "team" },
     { id: "purchase:1", kind: "purchase", at: now - DAY_MS - HOUR_MS, credits: 1_000, actor: "you" },
     generation("hold:6", 2 * DAY_MS, "chatgpt-image-2", { actor: "you" }),
-    { id: "grant:1", kind: "free", at: now - 3 * DAY_MS, credits: 50, actor: "openbot" },
+    { id: "grant:1", kind: "free", at: now - 3 * DAY_MS, credits: 50, actor: "openbot", source: "license" },
     generation("hold:7", 4 * DAY_MS, "veo-3.1-fast", { actor: "member", actorName: "Tom", serverId: "team" }),
     { id: "expiry:1", kind: "expired", at: now - 5 * DAY_MS, credits: -12, actor: "openbot" },
     { id: "refund:1", kind: "refund", at: now - 9 * DAY_MS, credits: -500, actor: "you", serverId: "team" },
@@ -92,6 +93,7 @@ export function createMockCredits(initial: Partial<CreditsState> = {}): CreditsD
   return {
     getState: async () => structuredClone(state),
     getActivity: async () => ({ entries: structuredClone(activity) }),
+    getCatalog: async () => ({ models: [] }),
     openCheckout: async (request) => {
       if (request.serverId === undefined) {
         state.balance += request.credits;
@@ -105,7 +107,7 @@ export function createMockCredits(initial: Partial<CreditsState> = {}): CreditsD
       const wallet = server(request.serverId);
       if (wallet?.role !== "owner") throw new Error(sourceText("error.billing.creditsServerOwner"));
       const toServer = request.direction === "to_server";
-      const available = toServer ? state.balance : wallet.balance;
+      const available = toServer ? creditsMovable(state) : wallet.balance;
       if (available < request.credits) throw new Error(sourceText("error.billing.creditsNotEnough"));
       const change = toServer ? request.credits : -request.credits;
       state.balance -= change;

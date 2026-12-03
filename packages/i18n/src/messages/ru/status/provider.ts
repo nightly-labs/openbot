@@ -18,6 +18,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Серверу модели не хватило памяти для этого чата. {provider} пробует снова: попытка {attempt}. Новому чату нужно меньше памяти.",
   "status.provider.modelRetryRecovered": "Поставщик модели снова отвечает.",
+  "status.provider.modelAttemptRetried": "Модель остановилась, не закончив ответ. {provider} попробовал снова.",
   "status.provider.retryRecovered": "{provider} снова получает ответы от своего сервера.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude ответил на стандартной скорости. С подпиской Claude быстрый режим расходует кредиты использования. Включите их в аккаунте Claude.",
@@ -33,4 +34,6 @@ export const messages = {
     "Claude ответил на стандартной скорости. Claude Code не смог использовать быстрый режим в этом ходе.",
   "status.provider.claudeOwnApiKey":
     "Claude Code настроен на использование ключа API Anthropic. Anthropic списывает каждый запрос с кредита API этого ключа, а не с вашего плана Claude. Чтобы использовать план, удалите ключ из настроек Claude Code или из переменных среды, затем перезапустите OpenBot.",
+  "status.provider.accountRemovesAfterTurn":
+    "OpenBot удалит этот аккаунт, когда закончатся текущие ходы. Затем его агенты будут использовать другие аккаунты.",
 } as const satisfies PartialTranslation<typeof source>;

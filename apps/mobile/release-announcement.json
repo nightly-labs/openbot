@@ -1,10 +1,10 @@
 {
-  "version": "1.4.13",
+  "version": "1.4.16",
   "highlights": [
-    "Choose how agents access your location: once, always, or never.",
-    "Background refresh keeps agents and chats up to date when you open the app.",
-    "Workflows now support image, video, and asset steps, with pause and resume controls.",
-    "Transfer ownership of your server to another OpenBot account.",
-    "Introducing Neon Coast, a sunset backdrop featuring a police chase and fireworks."
+    "Voice conversations keep going when you switch apps or lock your iPhone, with controls in the Dynamic Island and on the Lock Screen.",
+    "New Talk to Agent shortcut: start a voice conversation from the Action Button or Siri (iOS 26+).",
+    "Interrupt the agent by speaking, and turn on \"Only my voice\" so people or a TV nearby don't get in.",
+    "Tapping a reply notification now shows the message right away.",
+    "OpenBot now speaks Thai and Traditional Chinese, plus new speech recognition models and crash fixes."
   ]
 }

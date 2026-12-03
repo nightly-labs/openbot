@@ -13,6 +13,7 @@ import {
   ORDER_KEY_DESC,
   ORDERED_THREAD_MESSAGES,
 } from "./database/conversation-queries";
+import { supersedeAggregateEvents } from "./database/database-core";
 import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 
@@ -330,7 +331,9 @@ export class ConversationReadStore {
           occurredAt: updatedAt,
         },
       ],
-      (db) => {
+      (db, sequences) => {
+        const sequence = sequences[0];
+        if (sequence !== undefined) supersedeAggregateEvents(db, "thread-read", `${threadId}:${memberId}`, sequence);
         db.prepare(
           `INSERT INTO projection_thread_reads (
              thread_id, member_id, through_message_id, updated_at

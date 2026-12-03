@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type IncomingMessage } from "node:http";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { type AccountUsage, isAccountUsage, usageGroupForModel, usageQuotaForModel } from "@openbot/contracts/ipc";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { devNull, homedir, tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { isAccountUsage, usageQuotaForModel } from "@openbot/contracts/ipc";
 import { normalizeAccountUsage } from "../src/backend/agent/account-usage";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AgentCliInfo, resolveAntigravityCli } from "../src/backend/cli";
@@ -16,228 +15,195 @@ import {
 } from "../src/backend/provider-drivers";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-usage-e2e");
-const VERSION = "1.5.4";
-const ACCESS_TOKEN = "fake-access-token";
-const PROJECT = "fake-companion-project-123";
+const TOKEN_FILE = "antigravity-oauth-token";
+const FIRST = "first@example.com";
+const SECOND = "second@example.com";
+const SIGNED_OUT = "signed-out@example.com";
+const PROMPTED = "prompted@example.com";
+const SAVED_KEY = "fake-gemini-key";
+const WEEK_RESET = "2026-12-03T09:37:26Z";
+const FIVE_HOUR_RESET = "2026-12-01T20:37:26Z";
+const ARGON_RESET = "2026-12-04T10:00:00Z";
 
-const GOOGLE_QUOTA = {
-  groups: [
-    {
-      displayName: "Gemini Models",
-      description: "Models within this group: Gemini Flash, Gemini Pro",
-      buckets: [
-        {
-          bucketId: "gemini-weekly",
-          displayName: "Weekly Limit Remaining",
-          window: "weekly",
-          resetTime: "2026-11-17T11:59:31Z",
-          remainingFraction: 0.96,
-        },
-      ],
-    },
-    {
-      displayName: "Claude and GPT models",
-      description: "Models within this group: Claude Opus, Claude Sonnet, GPT-OSS",
-      buckets: [
-        {
-          bucketId: "third-party-weekly",
-          displayName: "Weekly Limit Remaining",
-          window: "weekly",
-          resetTime: "2026-11-18T08:00:00Z",
-          remainingFraction: 0.12,
-        },
-      ],
-    },
-  ],
-};
-const ARGON_QUOTA = {
-  groups: [
-    {
-      displayName: "Gemini Models",
-      description: "Models within this group: Gemini Flash, Gemini Pro",
-      buckets: [
-        {
-          displayName: "Weekly Limit Remaining",
-          window: "weekly",
-          resetTime: "2026-11-19T08:19:00Z",
-          remainingFraction: 1,
-        },
-      ],
-    },
-    {
-      displayName: "Gemini 4 Argon",
-      description:
-        "For paid Pro plans, Argon quota is separate. Higher Argon quota (included as part of the larger Gemini quota bucket) is available on Ultra plans.",
-      buckets: [
-        {
-          bucketId: "gemini-argon-wtu-weekly",
-          displayName: "Gemini 4 Argon Weekly Limit",
-          window: "weekly",
-          resetTime: "2026-11-18T10:00:00Z",
-        },
-        { bucketId: "gemini-argon-credits", window: "5h", resetTime: "2026-11-18T10:00:00Z", remainingAmount: "40" },
-      ],
-    },
-    {
-      displayName: "Claude and GPT models",
-      description: "Models within this group: Claude Opus, Claude Sonnet, GPT-OSS",
-      buckets: [
-        {
-          displayName: "Weekly Limit Remaining",
-          window: "weekly",
-          resetTime: "2026-11-20T11:15:00Z",
-          remainingFraction: 1,
-        },
-      ],
-    },
-  ],
-};
+const usageAnswer = (groups: unknown[]) => ({
+  conversation_id: "",
+  status: "SUCCESS",
+  duration_seconds: 0,
+  num_turns: 0,
+  command: { name: "usage", data: { groups } },
+});
 
-const NO_GEMINI_QUOTA = {
-  groups: [
-    {
-      displayName: "Claude and GPT models",
-      description: "Models within this group: Claude Opus, Claude Sonnet, GPT-OSS",
-      buckets: [
-        {
-          displayName: "Weekly Limit Remaining",
-          window: "weekly",
-          resetTime: "2026-11-17T11:59:31Z",
-          remainingFraction: 0.96,
-        },
-      ],
-    },
-  ],
-};
+const FIRST_USAGE = usageAnswer([
+  {
+    name: "Gemini Models",
+    buckets: [
+      {
+        id: "gemini-weekly",
+        name: "Weekly Limit Remaining",
+        description: "You have used some of your weekly limit.",
+        window: "weekly",
+        remaining_fraction: 0.75,
+        reset_time: WEEK_RESET,
+      },
+      {
+        id: "gemini-5h",
+        name: "Five Hour Limit Remaining",
+        description: "You have used some of your 5-hour limit.",
+        window: "5h",
+        remaining_fraction: 0.5,
+        reset_time: FIVE_HOUR_RESET,
+      },
+      { id: "gemini-unmetered", name: "Unmetered", window: "weekly", remaining_fraction: 0, disabled: true },
+    ],
+  },
+  {
+    name: "Claude and GPT models",
+    buckets: [
+      { id: "3p-weekly", window: "weekly", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+      { id: "3p-5h", window: "5h", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+    ],
+  },
+]);
 
-const FAKE_ANTIGRAVITY = `#!/usr/bin/env node
+const SECOND_USAGE = usageAnswer([
+  {
+    name: "Gemini Models",
+    buckets: [{ id: "gemini-weekly", window: "weekly", remaining_fraction: 0.1, reset_time: WEEK_RESET }],
+  },
+  {
+    name: "Gemini 4 Argon",
+    buckets: [{ id: "gemini-argon-weekly", window: "weekly", remaining_fraction: 0, reset_time: ARGON_RESET }],
+  },
+]);
+
+const FAKE_ANTIGRAVITY = (version: string) => `#!/usr/bin/env node
 if (process.argv[2] === "--version") {
-  process.stdout.write("${VERSION}\\n");
+  process.stdout.write("${version}\\n");
   process.exit(0);
 }
 const fs = require("node:fs");
+const path = require("node:path");
 const NL = String.fromCharCode(10);
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({ pid: process.pid, ...entry }) + NL);
-log({ method: "start", argv: process.argv.slice(2) });
-const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-function handle(message) {
-  if (message.method) log({ method: message.method, sessionId: message.params && message.params.sessionId });
-  if (message.id === undefined) return;
-  if (message.method === "initialize")
-    return write({ id: message.id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: [] } });
-  if (message.method === "session/new")
-    return write({ id: message.id, result: {
-      sessionId: "s-" + message.id,
-      models: { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" },
-    } });
-  if (message.method === "session/prompt") return write({ id: message.id, result: { stopReason: "end_turn" } });
-  write({ id: message.id, result: {} });
-}
-let buffer = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  let index;
-  while ((index = buffer.indexOf(NL)) >= 0) {
-    const line = buffer.slice(0, index);
-    buffer = buffer.slice(index + 1);
-    if (line.trim()) handle(JSON.parse(line));
+const env = {
+  force: process.env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE ?? null,
+  update: process.env.AGY_CLI_DISABLE_AUTO_UPDATE ?? null,
+  ssh: process.env.SSH_CONNECTION ?? null,
+  key: process.env.GEMINI_API_KEY ?? null,
+  geminiHome: process.env.GEMINI_HOME ?? null,
+  wsl: process.env.WSL_DISTRO_NAME ?? null,
+};
+if (process.argv[2] === "-p") {
+  const home = process.env.HOME;
+  const link = path.join(home, ".gemini", "antigravity-cli", "${TOKEN_FILE}");
+  let symlinked = false;
+  let target = null;
+  let email = null;
+  try {
+    symlinked = fs.lstatSync(link).isSymbolicLink();
+    target = fs.realpathSync(link);
+    email = JSON.parse(fs.readFileSync(link, "utf8")).id_token_email;
+  } catch {}
+  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env });
+  const answers = JSON.parse(fs.readFileSync(process.env.FAKE_AGY_ANSWERS, "utf8"));
+  const answer = answers[email ?? ""];
+  if (answer === undefined || answer === "signin") {
+    process.stderr.write("Authentication required. Please visit the URL to sign in: https://accounts.google.com/o/oauth2/auth" + NL);
+    setInterval(() => {}, 1000);
+  } else if (answer === "prompt") {
+    process.stdout.write(JSON.stringify({ conversation_id: "c-1", status: "SUCCESS", num_turns: 1, result: "Hi" }) + NL);
+    process.exit(0);
+  } else {
+    process.stdout.write("Checking usage" + NL + JSON.stringify(answer) + NL);
+    process.exit(0);
   }
-});
-setInterval(() => {}, 1000);
+} else {
+  log({ event: "start", argv: process.argv.slice(2), env });
+  const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
+  const handle = (message) => {
+    if (message.id === undefined) return;
+    if (message.method === "initialize")
+      return write({ id: message.id, result: { protocolVersion: 1, agentCapabilities: {}, authMethods: [] } });
+    if (message.method === "session/new")
+      return write({ id: message.id, result: {
+        sessionId: "s-" + message.id,
+        models: { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" },
+      } });
+    if (message.method === "session/prompt") log({ event: "prompt" });
+    write({ id: message.id, result: {} });
+  };
+  let buffer = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => {
+    buffer += chunk;
+    let index;
+    while ((index = buffer.indexOf(NL)) >= 0) {
+      const line = buffer.slice(0, index);
+      buffer = buffer.slice(index + 1);
+      if (line.trim()) handle(JSON.parse(line));
+    }
+  });
+  process.stdin.on("end", () => process.exit(0));
+}
 `;
+
+interface FakeEnvironment {
+  force: string | null;
+  update: string | null;
+  ssh: string | null;
+  key: string | null;
+  geminiHome: string | null;
+  wsl: string | null;
+}
 
 interface LogEntry {
   pid: number;
-  method: string;
+  event: "usage" | "start" | "prompt";
   argv?: string[];
-}
-
-interface QuotaRequest {
-  method: string | undefined;
-  path: string | undefined;
-  authorization: string | undefined;
-  userAgent: string | undefined;
-  body: string;
-}
-
-interface QuotaService {
-  status: number;
-  project: string | null;
-  quota: unknown;
+  home?: string;
+  cwd?: string;
+  symlinked?: boolean;
+  target?: string | null;
+  email?: string | null;
+  env?: FakeEnvironment;
 }
 
 interface UsageCase {
   name: string;
-  model: string | undefined;
-  readings: AccountRateLimitsReadResult[];
-  quotaRequests: QuotaRequest[];
-  acpMethods: string[];
+  readings: (AccountRateLimitsReadResult & { model: string | null; failed?: boolean })[];
+  usageRuns: LogEntry[];
+  acpStarts: LogEntry[];
+  elapsedMs: number;
 }
 
 interface Report {
   passed: boolean;
   cli?: AgentCliInfo;
-  userAgent?: string;
-  googleSignIn?: UsageCase & { acpMethodsDuringLaterReads: string[] };
-  perModel?: UsageCase[];
-  noGeminiGroup?: UsageCase[];
-  untouchedReset?: UsageCase;
-  groups?: AccountUsage;
-  apiKeySignIn?: UsageCase;
-  expiringToken?: UsageCase;
-  importedToken?: UsageCase;
-  forbidden?: UsageCase;
-  missingProject?: UsageCase;
+  firstAccount?: UsageCase & { homeRemoved: boolean; tokenUnchanged: boolean };
+  secondAccount?: UsageCase;
+  savedKey?: UsageCase;
+  noToken?: UsageCase;
+  signedOut?: UsageCase & { processStopped: boolean };
+  oldCli?: UsageCase;
+  prompted?: UsageCase & { later: UsageCase };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-usage-e2e-"));
 const log = join(root, "agy.jsonl");
-const geminiHome = join(root, "gemini");
-const tokenFile = join(geminiHome, "antigravity-acp", "antigravity-oauth-token");
+const answers = join(root, "answers.json");
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
-let current: AgentClient | undefined;
-const service: QuotaService = { status: 200, project: PROJECT, quota: GOOGLE_QUOTA };
-const quotaRequests: QuotaRequest[] = [];
+const savedEnvironment = { GEMINI_HOME: process.env.GEMINI_HOME, GEMINI_API_KEY: process.env.GEMINI_API_KEY };
 process.env.FAKE_AGY_LOG = log;
-process.env.GEMINI_HOME = geminiHome;
+process.env.FAKE_AGY_ANSWERS = answers;
+process.env.GEMINI_API_KEY = "a-key-in-the-app-environment";
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
+await writeFile(
+  answers,
+  JSON.stringify({ [FIRST]: FIRST_USAGE, [SECOND]: SECOND_USAGE, [SIGNED_OUT]: "signin", [PROMPTED]: "prompt" }),
+);
 
-async function body(request: IncomingMessage): Promise<string> {
-  let text = "";
-  for await (const chunk of request) text += String(chunk);
-  return text;
-}
-
-const server = createServer((request, response) => {
-  void body(request).then((parsed) => {
-    quotaRequests.push({
-      method: request.method,
-      path: request.url,
-      authorization: request.headers.authorization,
-      userAgent: request.headers["user-agent"],
-      body: parsed,
-    });
-    response.setHeader("Content-Type", "application/json");
-    if (service.status !== 200) {
-      response.statusCode = service.status;
-      response.end(JSON.stringify({ error: { code: service.status, message: "The caller does not have permission" } }));
-      return;
-    }
-    if (request.url === "/v1internal:loadCodeAssist")
-      return response.end(JSON.stringify(service.project ? { cloudaicompanionProject: service.project } : {}));
-    if (request.url === "/v1internal:retrieveUserQuotaSummary") return response.end(JSON.stringify(service.quota));
-    response.statusCode = 404;
-    response.end("{}");
-  });
-});
-await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-const quotaAddress = server.address();
-assert.ok(quotaAddress !== null && typeof quotaAddress === "object");
-process.env.OPENBOT_DEV_ANTIGRAVITY_CODE_ASSIST_URL = `http://127.0.0.1:${quotaAddress.port}/v1internal`;
-
-async function readLog(): Promise<LogEntry[]> {
+async function entries(): Promise<LogEntry[]> {
   const text = await readFile(log, "utf8").catch(() => "");
   return text
     .split("\n")
@@ -245,249 +211,213 @@ async function readLog(): Promise<LogEntry[]> {
     .map((line) => JSON.parse(line));
 }
 
-async function writeToken(accessToken: string, expiry: string): Promise<void> {
-  await mkdir(join(geminiHome, "antigravity-acp"), { recursive: true });
-  await writeFile(
-    tokenFile,
-    JSON.stringify({
-      token: { access_token: accessToken, token_type: "Bearer", refresh_token: "fake-refresh", expiry },
-      auth_method: "consumer",
-      id_token_email: "",
-    }),
-    { mode: 0o600 },
+async function exists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    () => false,
   );
 }
 
-const inOneHour = () => new Date(Date.now() + 3_600_000).toISOString();
-
-async function install(): Promise<AgentCliInfo> {
-  const executable = join(root, "antigravity", VERSION, "bin", "antigravity");
-  await mkdir(join(root, "antigravity", VERSION, "bin"), { recursive: true });
-  await writeFile(executable, FAKE_ANTIGRAVITY);
+async function install(version: string): Promise<AgentCliInfo> {
+  const executable = join(root, "antigravity", version, "bin", "antigravity");
+  await mkdir(join(root, "antigravity", version, "bin"), { recursive: true });
+  await writeFile(executable, FAKE_ANTIGRAVITY(version));
   await chmod(executable, 0o755);
   return await runCauseEffect(resolveAntigravityCli({ systemCandidates: [], bundledExecutable: executable }));
+}
+
+async function signedInHome(name: string, email: string): Promise<{ home: string; token: string; text: string }> {
+  const home = join(root, name);
+  const token = join(home, "antigravity-acp", TOKEN_FILE);
+  await mkdir(join(home, "antigravity-acp"), { recursive: true });
+  const text = JSON.stringify({
+    token: { access_token: "fake", token_type: "Bearer", refresh_token: "fake", expiry: "2099-01-01T00:00:00Z" },
+    auth_method: "consumer",
+    id_token_email: email,
+  });
+  await writeFile(token, text, { mode: 0o600 });
+  return { home, token, text };
 }
 
 async function readUsage(
   cli: AgentCliInfo,
   name: string,
-  reads: number,
-  model?: string,
+  models: (string | null)[],
   context: ProviderClientContext = NO_PROVIDER_CREDENTIALS,
 ): Promise<UsageCase> {
   await rm(log, { force: true });
-  quotaRequests.length = 0;
-  const client = requireProviderDriver("antigravity").createClient(cli, 10_000, context);
+  const client = requireProviderDriver("antigravity").createClient(cli, 30_000, context);
   clients.push(client);
-  current = client;
   client.start();
-  const readings = await Promise.all(
-    Array.from({ length: reads }, () =>
-      runCauseEffect(client.request("account/rateLimits/read", { model }, decodeAccountRateLimitsReadResult)),
-    ),
-  );
+  const startedAt = Date.now();
+  const readings: UsageCase["readings"] = [];
+  for (const model of models) {
+    const reading = await runCauseEffect(
+      client.request("account/rateLimits/read", model === null ? {} : { model }, decodeAccountRateLimitsReadResult),
+    ).then(
+      (result) => ({ model, ...result }),
+      () => ({ model, rateLimits: null, failed: true }),
+    );
+    readings.push(reading);
+  }
+  const elapsedMs = Date.now() - startedAt;
+  const logged = await entries();
   return {
     name,
-    model,
     readings,
-    quotaRequests: [...quotaRequests],
-    acpMethods: (await readLog()).map((entry) => entry.method),
+    usageRuns: logged.filter((entry) => entry.event === "usage"),
+    acpStarts: logged.filter((entry) => entry.event === "start"),
+    elapsedMs,
   };
 }
 
-const weekly = (usedPercent: number, resetTime: string) => ({
-  limitId: "antigravity",
-  primary: null,
-  secondary: { usedPercent, windowDurationMins: 10_080, resetsAt: Date.parse(resetTime) / 1_000 },
-});
+const at = (iso: string) => Date.parse(iso) / 1_000;
 
-function assertNoUsage(reading: UsageCase, calls: string[]): void {
-  for (const value of reading.readings) assert.equal(value.rateLimits, null, `${reading.name}: no reading`);
-  assert.deepEqual(
-    reading.quotaRequests.map((request) => request.path),
-    calls,
-    `${reading.name}: the Code Assist calls`,
-  );
-  assert.ok(!reading.acpMethods.includes("session/prompt"), `${reading.name}: no prompt reaches the ACP server`);
+function assertNoReading(reading: UsageCase, runs: number): void {
+  for (const value of reading.readings) assert.equal(value.rateLimits ?? null, null, `${reading.name}: no reading`);
+  assert.equal(reading.usageRuns.length, runs, `${reading.name}: usage runs`);
 }
 
 try {
-  const cli = await install();
+  const cli = await install("1.5.20");
   report.cli = cli;
-  assert.equal(cli.version, VERSION);
-  assert.equal(cli.source, "managed");
-  const os = process.platform === "win32" ? "windows" : process.platform;
-  const arch = process.arch === "x64" ? "amd64" : process.arch;
-  report.userAgent = `antigravity/hub/2.24.0 (aidev_client; os_type=${os}; arch=${arch}; cl=963137146)`;
 
-  await writeToken(ACCESS_TOKEN, inOneHour());
-  const google = await readUsage(cli, "Google sign-in", 1, "gemini-3.8-flash-high");
-  const expectedGoogle = weekly(4, "2026-11-17T11:59:31Z");
-  assert.deepEqual(google.readings[0]?.rateLimits, expectedGoogle);
-  assert.deepEqual(
-    google.quotaRequests,
-    [
-      {
-        method: "POST",
-        path: "/v1internal:loadCodeAssist",
-        authorization: `Bearer ${ACCESS_TOKEN}`,
-        userAgent: report.userAgent,
-        body: "{}",
-      },
-      {
-        method: "POST",
-        path: "/v1internal:retrieveUserQuotaSummary",
-        authorization: `Bearer ${ACCESS_TOKEN}`,
-        userAgent: report.userAgent,
-        body: JSON.stringify({ project: PROJECT }),
-      },
-    ],
-    "the token, Antigravity's User-Agent and the account's project",
-  );
-  const before = (await readLog()).length;
-  const client = current;
-  assert.ok(client, "the Google sign-in has a client");
-  const later = await Promise.all(
-    [0, 1].map(() =>
-      runCauseEffect(
-        client.request(
-          "account/rateLimits/read",
-          { model: "gemini-3.8-flash-high" },
-          decodeAccountRateLimitsReadResult,
-        ),
-      ),
-    ),
-  );
-  const logAfter = await readLog();
-  report.googleSignIn = {
-    ...google,
-    readings: [...google.readings, ...later],
-    quotaRequests: [...quotaRequests],
-    acpMethodsDuringLaterReads: logAfter.slice(before).map((entry) => entry.method),
+  const first = await signedInHome("first-gemini", FIRST);
+  process.env.GEMINI_HOME = first.home;
+  const firstCase = await readUsage(cli, "first account", [null, "claude-opus-5-5", "gemini-4-argon", null]);
+  const [run] = firstCase.usageRuns;
+  assert.ok(run, "the first read runs the usage command");
+  report.firstAccount = {
+    ...firstCase,
+    homeRemoved: !(await exists(run.home ?? "")),
+    tokenUnchanged: (await readFile(first.token, "utf8")) === first.text,
   };
-  for (const reading of later) assert.deepEqual(reading.rateLimits, expectedGoogle);
-  assert.equal(quotaRequests.length, 6, "each read calls Code Assist twice");
-  assert.deepEqual(report.googleSignIn.acpMethodsDuringLaterReads, [], "a usage read sends nothing over ACP");
-  assert.equal(logAfter.filter((entry) => entry.method === "start").length, 1, "a usage read starts no process");
-  assert.ok(!logAfter.some((entry) => entry.method === "session/prompt"), "a usage read sends no prompt");
-
-  service.quota = ARGON_QUOTA;
-  const flashRoom = weekly(0, "2026-11-19T08:19:00Z");
-  const argonSpent = weekly(100, "2026-11-18T10:00:00Z");
-  const perModel: UsageCase[] = [];
-  report.perModel = perModel;
-  for (const [model, expected] of [
-    ["gemini-3.8-flash-high", flashRoom],
-    ["gemini-3.1-pro", flashRoom],
-    ["gemini-4-argon-high", argonSpent],
-    ["gemini-4-argon", argonSpent],
-    [undefined, flashRoom],
-    ["gemini-codename-x", null],
-  ] as const) {
-    const reading = await readUsage(cli, `model ${model ?? "of the dock"}`, 1, model);
-    perModel.push(reading);
-    assert.deepEqual(reading.readings[0]?.rateLimits ?? null, expected, `the reading of ${model ?? "the dock"}`);
-  }
-
-  const usage = normalizeAccountUsage(perModel.find((reading) => reading.model === undefined)?.readings[0] ?? null);
-  report.groups = usage;
-  assert.ok(isAccountUsage(usage), "the reading with groups passes the IPC decoder");
-  const groups = usage.limits[0]?.groups ?? [];
-  assert.deepEqual(
-    groups.map((group) => [group.name, group.models, group.secondary?.usedPercent]),
-    [
-      ["Gemini Models", ["Gemini Flash", "Gemini Pro"], 0],
-      ["Gemini 4 Argon", ["Gemini 4 Argon"], 100],
-      ["Claude and GPT models", ["Claude Opus", "Claude Sonnet", "GPT-OSS"], 0],
-    ],
-  );
-  for (const [model, name] of [
-    ["gemini-3.8-flash-high", "Gemini Models"],
-    ["gemini-4-argon-high", "Gemini 4 Argon"],
-    ["claude-opus-4-6-thinking", "Claude and GPT models"],
-    ["gemini-codename-x", undefined],
-  ] as const)
-    assert.equal(usageGroupForModel(groups, model)?.name, name, `the group of ${model}`);
-  const dock = usage.limits[0];
-  assert.ok(dock, "the dock reading has a limit");
-  assert.equal(usageQuotaForModel(dock, "gemini-4-argon-high")?.secondary?.usedPercent, 100, "Argon's own quota");
-  assert.equal(usageQuotaForModel(dock, ""), dock, "no model keeps the reading");
-  assert.equal(usageQuotaForModel(dock, "gemini-codename-x"), undefined, "an unlisted model has no quota");
-
-  service.quota = NO_GEMINI_QUOTA;
-  const claudeRoom = weekly(4, "2026-11-17T11:59:31Z");
-  const noGeminiGroup: UsageCase[] = [];
-  report.noGeminiGroup = noGeminiGroup;
-  for (const [model, expected] of [
-    [undefined, claudeRoom],
-    ["claude-opus-4-6-thinking", claudeRoom],
-    ["gemini-3.8-flash-high", null],
-  ] as const) {
-    const reading = await readUsage(cli, `no Gemini group, model ${model ?? "of the dock"}`, 1, model);
-    noGeminiGroup.push(reading);
-    assert.deepEqual(reading.readings[0]?.rateLimits ?? null, expected, `no Gemini group: ${model ?? "the dock"}`);
-  }
-  const noGeminiUsage = normalizeAccountUsage(noGeminiGroup[0]?.readings[0] ?? null);
-  assert.ok(isAccountUsage(noGeminiUsage), "the reading with one group passes the IPC decoder");
-  assert.deepEqual(
-    noGeminiUsage.limits[0]?.groups?.map((group) => group.name),
-    ["Claude and GPT models"],
-    "the popover names the one group",
-  );
-
-  const rollingReset = new Date(Date.now() + 5 * 60 * 60_000).toISOString();
-  const weekReset = new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString();
-  service.quota = {
-    groups: [
-      {
-        displayName: "Gemini Models",
-        description: "Models within this group: Gemini Flash, Gemini Pro",
-        buckets: [
-          { displayName: "5h Limit Remaining", window: "5h", resetTime: rollingReset, remainingFraction: 1 },
-          { displayName: "Weekly Limit Remaining", window: "weekly", resetTime: weekReset, remainingFraction: 0.5 },
-        ],
-      },
-    ],
-  };
-  report.untouchedReset = await readUsage(cli, "untouched rolling reset", 1, "gemini-3.8-flash-high");
-  assert.deepEqual(
-    report.untouchedReset.readings[0]?.rateLimits,
-    {
-      limitId: "antigravity",
-      primary: { usedPercent: 0, windowDurationMins: 300, resetsAt: null },
-      secondary: { usedPercent: 50, windowDurationMins: 10_080, resetsAt: Date.parse(weekReset) / 1_000 },
-    },
-    "an unused quota shows no rolling reset, and a used quota keeps its reset",
-  );
-
-  service.quota = GOOGLE_QUOTA;
-  report.apiKeySignIn = await readUsage(cli, "API key sign-in", 1, undefined, {
-    ...NO_PROVIDER_CREDENTIALS,
-    apiKey: (provider) => (provider === "antigravity" ? "fake-gemini-key" : null),
+  assert.equal(firstCase.usageRuns.length, 1, "later reads within a minute use the kept reading");
+  assert.deepEqual(run.argv, [
+    "-p",
+    "/usage",
+    "--output-format",
+    "json",
+    "--print-timeout",
+    "20s",
+    "--log-file",
+    devNull,
+  ]);
+  assert.notEqual(run.home, homedir(), "the command gets a private home");
+  assert.equal(basename(run.cwd ?? ""), basename(run.home ?? "-"), "it runs in the private home");
+  assert.equal(run.email, FIRST, "the command reads the account's own token");
+  assert.equal(run.target, await realpath(first.token), "through a link to the account's token file");
+  if (process.platform !== "win32") assert.equal(run.symlinked, true, "OpenBot links the token and does not copy it");
+  assert.deepEqual(run.env, {
+    force: "1",
+    update: "true",
+    ssh: "127.0.0.1 0 127.0.0.1 0",
+    key: null,
+    geminiHome: null,
+    wsl: null,
   });
-  assertNoUsage(report.apiKeySignIn, []);
+  assert.ok(report.firstAccount.homeRemoved, "the private home is deleted");
+  assert.ok(report.firstAccount.tokenUnchanged, "the account's token file is unchanged");
+  assert.ok(
+    firstCase.acpStarts.length > 0 && firstCase.acpStarts.every((entry) => entry.env?.force === null),
+    "the ACP server keeps its own token storage, so no user must sign in again",
+  );
 
-  await writeToken(ACCESS_TOKEN, new Date(Date.now() + 30_000).toISOString());
-  report.expiringToken = await readUsage(cli, "token expires within a minute", 1);
-  assertNoUsage(report.expiringToken, []);
-  await writeToken("", "2000-01-01T00:00:00Z");
-  report.importedToken = await readUsage(cli, "imported token", 1);
-  assertNoUsage(report.importedToken, []);
+  const gemini = {
+    limitId: "antigravity",
+    primary: { usedPercent: 50, windowDurationMins: 300, resetsAt: at(FIVE_HOUR_RESET) },
+    secondary: { usedPercent: 25, windowDurationMins: 10_080, resetsAt: at(WEEK_RESET) },
+  };
+  const thirdParty = {
+    limitId: "antigravity",
+    primary: { usedPercent: 0, windowDurationMins: 300, resetsAt: null },
+    secondary: { usedPercent: 0, windowDurationMins: 10_080, resetsAt: null },
+  };
+  const [dock, claude, argon] = firstCase.readings;
+  assert.deepEqual(dock?.rateLimits, gemini, "the dock shows the Gemini pool");
+  assert.deepEqual(claude?.rateLimits, thirdParty, "a Claude model reads the Claude and GPT pool, with no 1970 reset");
+  assert.deepEqual(argon?.rateLimits, gemini, "Argon with no own bucket reads the Gemini pool");
+  const usage = normalizeAccountUsage(dock ?? null);
+  assert.ok(isAccountUsage(usage), "the reading passes the IPC decoder");
+  const limit = usage.limits[0];
+  assert.ok(limit);
+  assert.deepEqual(
+    limit.groups?.map((group) => [group.name, group.models]),
+    [
+      ["Gemini Models", ["gemini"]],
+      ["Claude and GPT models", ["claude", "gpt"]],
+    ],
+    "the disabled bucket is left out",
+  );
+  assert.equal(usageQuotaForModel(limit, "gpt-oss-120b")?.primary?.usedPercent, 0, "GPT reads the shared pool");
+  assert.equal(usageQuotaForModel(limit, "gemini-3.8-flash")?.primary?.usedPercent, 50);
 
-  await writeToken(ACCESS_TOKEN, inOneHour());
-  service.status = 403;
-  report.forbidden = await readUsage(cli, "403", 1);
-  assertNoUsage(report.forbidden, ["/v1internal:loadCodeAssist"]);
+  const second = await signedInHome("second-gemini", SECOND);
+  report.secondAccount = await readUsage(cli, "second account", [null, "gemini-4-argon", "claude-sonnet-5-5"], {
+    ...NO_PROVIDER_CREDENTIALS,
+    accountEnvironment: { GEMINI_HOME: second.home },
+  });
+  assert.equal(report.secondAccount.usageRuns[0]?.email, SECOND, "each account reads its own usage");
+  assert.deepEqual(report.secondAccount.readings[0]?.rateLimits, {
+    limitId: "antigravity",
+    primary: null,
+    secondary: { usedPercent: 90, windowDurationMins: 10_080, resetsAt: at(WEEK_RESET) },
+  });
+  assert.deepEqual(report.secondAccount.readings[1]?.rateLimits, {
+    limitId: "antigravity",
+    primary: null,
+    secondary: { usedPercent: 100, windowDurationMins: 10_080, resetsAt: at(ARGON_RESET) },
+  });
+  assert.equal(report.secondAccount.readings[2]?.rateLimits ?? null, null, "no Claude pool, no Claude reading");
 
-  service.status = 200;
-  service.project = null;
-  report.missingProject = await readUsage(cli, "no project", 1);
-  assertNoUsage(report.missingProject, ["/v1internal:loadCodeAssist"]);
+  const keyed = await signedInHome("key-gemini", FIRST);
+  process.env.GEMINI_HOME = keyed.home;
+  report.savedKey = await readUsage(cli, "saved key", [null], {
+    ...NO_PROVIDER_CREDENTIALS,
+    apiKey: (provider) => (provider === "antigravity" ? SAVED_KEY : null),
+  });
+  assertNoReading(report.savedKey, 0);
+
+  process.env.GEMINI_HOME = join(root, "empty-gemini");
+  report.noToken = await readUsage(cli, "no token file", [null]);
+  assertNoReading(report.noToken, 0);
+
+  process.env.GEMINI_HOME = (await signedInHome("signed-out-gemini", SIGNED_OUT)).home;
+  const signedOut = await readUsage(cli, "signed out", [null]);
+  const signedOutPid = signedOut.usageRuns[0]?.pid;
+  let processStopped = false;
+  try {
+    if (signedOutPid !== undefined) process.kill(signedOutPid, 0);
+  } catch {
+    processStopped = true;
+  }
+  report.signedOut = { ...signedOut, processStopped };
+  assertNoReading(signedOut, 1);
+  assert.equal(signedOut.readings[0]?.failed, true, "a sign-in prompt is a failed read, so the last reading stays");
+  assert.ok(signedOut.elapsedMs < 10_000, "a sign-in prompt stops the command at once");
+  assert.ok(processStopped, "the command does not wait for a sign-in");
+
+  const oldCli = await install("1.5.4");
+  process.env.GEMINI_HOME = (await signedInHome("old-cli-gemini", FIRST)).home;
+  report.oldCli = await readUsage(oldCli, "CLI before 1.5.16", [null]);
+  assertNoReading(report.oldCli, 0);
+
+  const promptCli = await install("1.5.21");
+  process.env.GEMINI_HOME = (await signedInHome("prompted-gemini", PROMPTED)).home;
+  const prompted = await readUsage(promptCli, "usage ran as a prompt", [null]);
+  assertNoReading(prompted, 1);
+  process.env.GEMINI_HOME = (await signedInHome("prompted-again-gemini", FIRST)).home;
+  const later = await readUsage(promptCli, "after a prompt", [null]);
+  report.prompted = { ...prompted, later };
+  assertNoReading(later, 0);
 
   report.passed = true;
 } finally {
   for (const client of clients) await runCauseEffect(client.stop()).catch(() => undefined);
-  await new Promise<void>((done) => server.close(() => done()));
+  for (const [name, value] of Object.entries(savedEnvironment)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

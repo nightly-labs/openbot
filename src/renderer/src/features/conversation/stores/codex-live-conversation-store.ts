@@ -1,4 +1,5 @@
 import type { OpenBotDesktopApi, VoiceLiveEvent } from "@openbot/contracts/ipc";
+import { toast } from "@openbot/ui";
 import type { VoicePhase, VoiceTalkMode } from "@openbot/ui/features/conversation/VoicePill";
 import { currentText } from "@openbot/ui/text";
 import { createStore, onCleanup } from "solid-js";
@@ -70,15 +71,19 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
   let silencedTurn: unknown = null;
   let silenceNextReply = false;
   let holding = false;
+  let awaitingAgent = false;
 
   function setStep(next: LiveStep): void {
     step = next;
+    if (next !== "thinking") awaitingAgent = false;
     setState((draft) => {
       draft.step = next;
     });
   }
 
-  function fail(message: string): void {
+  const endedToastId = `codex-live-ended-${deps.serverId}-${deps.agentId}`;
+
+  function fail(message: string | null): void {
     failed = true;
     release();
     setStep("listening");
@@ -92,8 +97,10 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
 
   function failEnded(error: string | null): void {
     const { t, errorMessage } = currentText();
-    fail(
+    fail(null);
+    toast.error(
       error ? errorMessage(new Error(error), t("error.voice.live.disconnected")) : t("error.voice.live.disconnected"),
+      { id: endedToastId },
     );
   }
 
@@ -117,7 +124,13 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
     } catch {
       return;
     }
-    if (typeof event !== "object" || event === null || !("type" in event) || !("turn" in event)) return;
+    if (typeof event !== "object" || event === null || !("type" in event)) return;
+    if (event.type === "delegation.created") {
+      awaitingAgent = true;
+      if (step !== "speaking" && !silenceNextReply) setStep("thinking");
+      return;
+    }
+    if (!("turn" in event)) return;
     const turn = event.turn;
     if (typeof turn !== "object" || turn === null || !("id" in turn) || !("role" in turn)) return;
     if (event.type === "turn.created" && turn.role === "user") {
@@ -126,7 +139,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
       if (silencedTurn === null) reply.muted = false;
       setStep("listening");
     } else if (event.type === "turn.done" && turn.role === "user") {
-      if (step !== "speaking") setStep("thinking");
+      if (step !== "speaking" && !silenceNextReply) setStep("thinking");
     } else if (event.type === "turn.created" && turn.role === "assistant") {
       currentReply = turn.id;
       if (silenceNextReply) {
@@ -280,7 +293,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
   }
 
   function holdReply(): void {
-    if (step !== "speaking" && step !== "thinking") return;
+    if (step !== "speaking" && (step !== "thinking" || awaitingAgent)) return;
     holding = true;
     reply.muted = true;
   }
@@ -307,6 +320,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
     });
     if (!muted && failed && !disposed) {
       failed = false;
+      toast.dismiss(endedToastId);
       setState((draft) => {
         draft.error = null;
       });
@@ -326,6 +340,7 @@ export function createCodexLiveConversation(deps: { agentId: string; serverId: s
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    toast.dismiss(endedToastId);
     stopEvents();
     release();
   }

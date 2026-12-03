@@ -82,10 +82,6 @@ export function DirectConversation(props: DirectConversationProps) {
     getScrollElement: () => messageList ?? null,
     estimateSize: () => 56,
     getItemKey: (index) => props.snapshot?.messages[index]?.id ?? index,
-    keyVersion: () => {
-      const messages = props.snapshot?.messages;
-      return `${messages?.[0]?.id ?? ""}:${messages?.at(-1)?.id ?? ""}`;
-    },
     scrollMargin: virtualScrollMargin,
     onChange: (instance) => {
       const first = instance.getVirtualItems()[0];
@@ -471,7 +467,7 @@ function messageTime(value: string, format: TextValue["format"]): string {
 
 function LockIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16">
+    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 16 16">
       <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
       <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
     </svg>

@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Option, Schema } from "effect";
+import { OPENCODE_GO_PROVIDER } from "./opencode-config";
 import { openCodeDataDirectory } from "./process-confinement";
 import {
   type AccountRateLimitsReadResult,
@@ -86,38 +87,138 @@ const readOwnKeys = Effect.fn("OpenCode.readOwnKeys")(function* () {
 const AuthFileEntries = Schema.Record(Schema.String, Schema.Unknown);
 const AuthFileEntry = Schema.Struct({ type: Schema.String });
 
+const readAuthFileProviders = Effect.fn("OpenCode.readAuthFileProviders")(function* (env: NodeJS.ProcessEnv) {
+  const authText =
+    env.OPENCODE_AUTH_CONTENT ||
+    (yield* Effect.try({
+      try: () => readFileSync(join(openCodeDataDirectory(env), "auth.json"), "utf8"),
+      catch: (cause) => new OpenCodeUsageFailed({ cause }),
+    }).pipe(Effect.orElseSucceed(() => "")));
+  const entries = Schema.decodeUnknownOption(Schema.fromJsonString(AuthFileEntries))(authText);
+  if (Option.isNone(entries)) return [];
+  return Object.entries(entries.value)
+    .filter(([, entry]) => Option.isSome(Schema.decodeUnknownOption(AuthFileEntry)(entry)))
+    .map(([provider]) => provider);
+});
+
+const PROVIDER_CREDENTIAL_QUERY = "SELECT 1 FROM credential WHERE integration_id = ? AND active IS NOT 0 LIMIT 1";
+const ACTIVE_CREDENTIAL_PROVIDERS_QUERY = "SELECT DISTINCT integration_id FROM credential WHERE active IS NOT 0";
+
+const hasStoredCredential = Effect.fn("OpenCode.hasStoredCredential")(function* (
+  env: NodeJS.ProcessEnv,
+  query: string,
+  provider: string,
+) {
+  const databasePath = openCodeDatabasePath(env);
+  if (env.OPENCODE_AUTH_CONTENT || !databasePath) return false;
+  return yield* Effect.try({
+    try: () => readOpenCodeDatabase(databasePath, (database) => database.prepare(query).get(provider) !== undefined),
+    catch: (cause) => new OpenCodeUsageFailed({ cause }),
+  }).pipe(Effect.orElseSucceed(() => false));
+});
+
 export const hasOpenCodeProviderKey = Effect.fn("OpenCode.hasProviderKey")(function* (
   provider: string,
   env: NodeJS.ProcessEnv,
 ) {
-  const dataDirectory = openCodeDataDirectory(env);
-  const inlineAuth = env.OPENCODE_AUTH_CONTENT;
-  const authText =
-    inlineAuth ||
-    (yield* Effect.try({
-      try: () => readFileSync(join(dataDirectory, "auth.json"), "utf8"),
-      catch: (cause) => new OpenCodeUsageFailed({ cause }),
-    }).pipe(Effect.orElseSucceed(() => "")));
-  const entries = Schema.decodeUnknownOption(Schema.fromJsonString(AuthFileEntries))(authText);
-  if (
-    Option.isSome(entries) &&
-    Object.hasOwn(entries.value, provider) &&
-    Option.isSome(Schema.decodeUnknownOption(AuthFileEntry)(entries.value[provider]))
-  )
-    return true;
+  if ((yield* readAuthFileProviders(env)).includes(provider)) return true;
+  return yield* hasStoredCredential(env, PROVIDER_CREDENTIAL_QUERY, provider);
+});
+
+const readStoredCredentialProviders = Effect.fn("OpenCode.readStoredCredentialProviders")(function* (
+  env: NodeJS.ProcessEnv,
+) {
   const databasePath = openCodeDatabasePath(env);
-  if (inlineAuth || !databasePath) return false;
+  if (env.OPENCODE_AUTH_CONTENT || !databasePath) return [];
   return yield* Effect.try({
     try: () =>
-      readOpenCodeDatabase(
-        databasePath,
-        (database) =>
-          database
-            .prepare("SELECT 1 FROM credential WHERE integration_id = ? AND active IS NOT 0 LIMIT 1")
-            .get(provider) !== undefined,
+      readOpenCodeDatabase(databasePath, (database) =>
+        database
+          .prepare(ACTIVE_CREDENTIAL_PROVIDERS_QUERY)
+          .all()
+          .flatMap((row) => (typeof row.integration_id === "string" ? [row.integration_id] : [])),
       ),
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
-  }).pipe(Effect.orElseSucceed(() => false));
+  }).pipe(Effect.orElseSucceed((): string[] => []));
+});
+
+export interface OpenCodeMediaProviders {
+  readonly paysForMedia: (provider: string) => boolean;
+  readonly paysForMediaKey: (variable: string) => boolean;
+}
+
+const OPENCODE_CATALOG_KEYS = ["models-dev:v3:catalog", "models-dev:v2:catalog"] as const;
+
+const MEDIA_PROVIDERS_WITHOUT_CATALOG: OpenCodeMediaProviders = {
+  paysForMedia: (provider) => provider !== OPENCODE_GO_PROVIDER,
+  paysForMediaKey: () => true,
+};
+
+const CatalogMeta = Schema.fromJsonString(Schema.Struct({ digest: Schema.String }));
+const CatalogBody = Schema.Record(Schema.String, Schema.Unknown);
+const Catalog = Schema.fromJsonString(
+  Schema.Struct({ digest: Schema.String, body: Schema.Union([CatalogBody, Schema.fromJsonString(CatalogBody)]) }),
+);
+const decodeCatalogProvider = Schema.decodeUnknownOption(
+  Schema.Struct({
+    env: Schema.optionalKey(Schema.Array(Schema.String)),
+    models: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+  }),
+);
+const isMediaModel = Schema.is(Schema.Struct({ type: Schema.Literals(["image", "video"]) }));
+
+let catalogCache: { readonly source: string; readonly media: OpenCodeMediaProviders } | null = null;
+
+function mediaProvidersOf(body: typeof CatalogBody.Type): OpenCodeMediaProviders {
+  const providers = new Set(["opencode"]);
+  const keys = new Set(["OPENCODE_API_KEY"]);
+  for (const [id, entry] of Object.entries(body)) {
+    const provider = decodeCatalogProvider(entry);
+    if (Option.isNone(provider) || !Object.values(provider.value.models ?? {}).some(isMediaModel)) continue;
+    providers.add(id);
+    for (const name of provider.value.env ?? []) keys.add(name.toUpperCase());
+  }
+  return { paysForMedia: (provider) => providers.has(provider), paysForMediaKey: (variable) => keys.has(variable) };
+}
+
+function readCatalogMediaProviders(database: DatabaseSync, databasePath: string): OpenCodeMediaProviders {
+  const select = database.prepare("SELECT value FROM kv WHERE key = ?");
+  for (const key of OPENCODE_CATALOG_KEYS) {
+    const meta = Schema.decodeUnknownOption(CatalogMeta)(select.get(`${key}:meta`)?.value);
+    if (Option.isNone(meta)) continue;
+    const source = `${databasePath}\n${key}\n${meta.value.digest}`;
+    if (catalogCache?.source === source) return catalogCache.media;
+    const catalog = Schema.decodeUnknownOption(Catalog)(select.get(key)?.value);
+    const media = Option.isSome(catalog) ? mediaProvidersOf(catalog.value.body) : MEDIA_PROVIDERS_WITHOUT_CATALOG;
+    if (Option.isNone(catalog) || catalog.value.digest === meta.value.digest) catalogCache = { source, media };
+    return media;
+  }
+  return MEDIA_PROVIDERS_WITHOUT_CATALOG;
+}
+
+export const readOpenCodeMediaProviders = Effect.fn("OpenCode.readMediaProviders")(function* (env: NodeJS.ProcessEnv) {
+  const databasePath = openCodeDatabasePath(env);
+  if (!databasePath || !existsSync(databasePath)) return MEDIA_PROVIDERS_WITHOUT_CATALOG;
+  return yield* Effect.try({
+    try: () => readOpenCodeDatabase(databasePath, (database) => readCatalogMediaProviders(database, databasePath)),
+    catch: (cause) => new OpenCodeUsageFailed({ cause }),
+  }).pipe(Effect.orElseSucceed(() => MEDIA_PROVIDERS_WITHOUT_CATALOG));
+});
+
+function hasMediaKeyVariable(env: NodeJS.ProcessEnv, media: OpenCodeMediaProviders): boolean {
+  return Object.entries(env).some(([name, value]) => {
+    const variable = name.toUpperCase();
+    return variable.endsWith("_API_KEY") && media.paysForMediaKey(variable) && Boolean(value?.trim());
+  });
+}
+
+export const hasOpenCodeMediaSignIn = Effect.fn("OpenCode.hasMediaSignIn")(function* (
+  env: NodeJS.ProcessEnv,
+  media: OpenCodeMediaProviders,
+) {
+  if (hasMediaKeyVariable(env, media)) return true;
+  if ((yield* readAuthFileProviders(env)).some(media.paysForMedia)) return true;
+  return (yield* readStoredCredentialProviders(env)).some(media.paysForMedia);
 });
 
 const RefusedTurn = Schema.Struct({

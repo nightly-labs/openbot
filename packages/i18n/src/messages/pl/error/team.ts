@@ -84,6 +84,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "To połączenie nie może pokazać kolejki wątku pobocznego.",
   "error.team.threadRequestsUnsupported": "To połączenie nie może pokazać próśb wątku pobocznego do innych agentów.",
   "error.team.hostTurnLimitsUnsupported": "To połączenie nie może pokazać ani zmienić limitów wątków serwera.",
+  "error.team.hostAgentLimitUnsupported": "To połączenie nie może pokazać ani zmienić limitu agentów serwera.",
   "error.team.usageLimitUnsupported": "To połączenie nie może pokazać ani zmienić limitów użycia agentów.",
   "error.team.hermesImportUnsupported": "To połączenie nie może zaimportować profili Hermes z serwera.",
   "error.team.providerDetectionUnsupported": "To połączenie nie może znaleźć serwerów modeli i agentów serwera.",
@@ -211,4 +212,7 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "Ten serwer nie obsługuje wyboru modelu w zatwierdzeniach multimediów. Zaktualizuj OpenBot na serwerze.",
   "error.team.mediaApprovalChoiceInvalid": "Wybór w zatwierdzeniu multimediów jest nieprawidłowy.",
+  "error.team.remoteChatContentUnsupported":
+    "To połączenie nie obsługuje ustawienia treści zdalnych. Zaktualizuj OpenBot na serwerze.",
+  "error.team.remoteChatContentRequired": "Ustawienie treści zdalnych musi być włączone lub wyłączone.",
 } as const satisfies PartialTranslation<typeof source>;

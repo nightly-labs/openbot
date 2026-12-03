@@ -45,7 +45,7 @@ export const messages = {
   "prompt.browser.title.pending": "Conclua a etapa ({host})",
   "prompt.browser.cancelled": "Cancelado",
   "prompt.browser.reload":
-    "O OpenBot não conseguiu terminar de inserir a senha ou o código. Confira a página e insira o que falta. Conclua o login e recarregue a página do navegador antes de escolher “Terminei”. A inspeção da página continua bloqueada até que a página seja recarregada.",
+    "O OpenBot não conseguiu terminar de inserir a senha ou o código. Os campos podem estar vazios de novo. Insira todos os valores outra vez e conclua qualquer verificação da página. Conclua o login e recarregue a página do navegador antes de escolher “Terminei”. A inspeção da página continua bloqueada até que a página seja recarregada.",
   "prompt.browser.continuing": "{name} está continuando.",
   "prompt.browser.cancelledBody": "A etapa no navegador foi cancelada.",
   "prompt.browser.pendingBody":
@@ -68,6 +68,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "Resposta necessária. {question}",
   "prompt.mediaApproval.imageTitle": "Gerar uma imagem",
   "prompt.mediaApproval.videoTitle": "Gerar um vídeo",
+  "prompt.mediaApproval.allowed": "Permitido",
+  "prompt.mediaApproval.denied": "Negado",
   "prompt.mediaApproval.imageModel": "Modelo de imagem",
   "prompt.mediaApproval.videoModel": "Modelo de vídeo",
   "prompt.mediaApproval.duration": "Duração",
@@ -82,6 +84,8 @@ export const messages = {
   "prompt.mediaApproval.setDefault": "Definir como padrão",
   "prompt.mediaApproval.perImage": "por imagem",
   "prompt.mediaApproval.forSeconds": "por {count} s",
+  "prompt.mediaApproval.freeCredits": "Créditos grátis",
+  "prompt.mediaApproval.paidOnly": "Só créditos pagos",
   "prompt.mediaApproval.defaultFailed": "Não foi possível salvar o modelo padrão. Tente novamente.",
   "prompt.creditsHold.needMore": "Preciso de mais créditos",
   "prompt.creditsHold.cannotUse": "Não posso usar créditos",

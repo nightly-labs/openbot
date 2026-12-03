@@ -112,7 +112,8 @@ export const messages = {
   "settings.quitGuard.always": "Всегда",
   "settings.quitGuard.never": "Никогда",
   "settings.externalLinks.title": "Открывать внешние ссылки в",
-  "settings.externalLinks.description": "Здесь открываются ссылки из чатов, страниц входа и оплаты.",
+  "settings.externalLinks.description":
+    "Здесь открываются ссылки из чатов, страниц входа и оплаты. При выборе OpenBot в OpenBot открываются только ссылки из чатов главного окна с агентами на этом компьютере. Остальные ссылки открываются в основном браузере.",
   "settings.externalLinks.defaultBrowser": "Основной браузер",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Основной браузер ({name})",
@@ -250,7 +251,7 @@ export const messages = {
   "settings.notch.xwayland.description":
     "В Wayland OpenBot должен использовать XWayland, чтобы показать Dynamic Island поверх других приложений. До этого остров не показан.",
   "settings.notch.xwayland.unsupported":
-    "В Wayland без XWayland Dynamic Island не может быть поверх других приложений.",
+    "На этом рабочем столе Wayland Dynamic Island не может быть поверх других приложений.",
   "settings.notch.xwayland.restart": "Перезапустить",
   "settings.notch.idle.title": "Показывать панель в режиме ожидания",
   "settings.notch.idle.description": "Показывать логотип OpenBot и приветствие, когда нет активного статуса.",
@@ -280,7 +281,7 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "В Wayland OpenBot должен использовать XWayland, чтобы показать док поверх других приложений. До этого док показан в окне OpenBot.",
   "settings.agentDock.xwayland.unsupported":
-    "В Wayland без XWayland док не может быть поверх других приложений. Он показан в окне OpenBot.",
+    "На этом рабочем столе Wayland док не может быть поверх других приложений. Он показан в окне OpenBot.",
   "settings.agentDock.xwayland.restart": "Перезапустить",
   "settings.agentDock.noCompositor.title": "В окне OpenBot",
   "settings.agentDock.noCompositor.description":
@@ -629,6 +630,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Создаётся",
   "settings.hostedServers.state.starting": "Запускается",
   "settings.hostedServers.state.restoring": "Восстановление данных",
+  "settings.hostedServers.state.moving": "Перенос на {plan}",
   "settings.hostedServers.state.running": "Работает",
   "settings.hostedServers.state.stopping": "Останавливается",
   "settings.hostedServers.state.stopped": "Остановлен",
@@ -931,4 +933,9 @@ export const messages = {
   "settings.transfer.copy.open": "Открыть {server}",
   "settings.transfer.copy.loadFailed": "Не удалось прочитать агентов",
   "settings.transfer.copy.failed": "Копирование не завершено",
+  "settings.profile.extensionSignIn.title": "Запросы на вход от расширения",
+  "settings.profile.extensionSignIn.snoozed": "Скрыты до {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Скрыты, пока вы не включите их снова.",
+  "settings.profile.extensionSignIn.turnOn": "Включить снова",
+  "settings.profile.extensionSignIn.failed": "Не удалось снова включить запросы на вход.",
 } as const satisfies PartialTranslation<typeof source>;

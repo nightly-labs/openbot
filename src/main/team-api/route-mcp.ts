@@ -13,13 +13,15 @@ import {
   parseTestMcpServer,
 } from "../ipc/mcp-inputs";
 import { type McpToolRuntimePreparation, prepareToolRuntimeForTest } from "../ipc/mcp-server-handlers";
-import type { TeamApiMcpServerOwners, TeamApiMcpServers } from "./dependencies";
+import type { TeamApiMcpNewServerScope, TeamApiMcpServerOwners, TeamApiMcpServers } from "./dependencies";
 import { HttpError } from "./http-error";
 import {
+  mcpTestConfig,
   requireMcpAccess,
   requireOwnMcpServer,
   requireVisibleMcpAddress,
   requireVisibleMcpTest,
+  restoreMaskedMcpSecrets,
   visibleMcpServers,
 } from "./mcp-member-access";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
@@ -38,6 +40,7 @@ export async function routeMcpServers(
   mcpServers: TeamApiMcpServers | undefined,
   toolRuntimes?: McpToolRuntimePreparation,
   owners?: TeamApiMcpServerOwners,
+  newServerScope?: TeamApiMcpNewServerScope,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   const list = method === "GET" && url.pathname === MCP_ROUTES.list;
@@ -62,12 +65,19 @@ export async function routeMcpServers(
     if (before.has(input.config.id)) requireOwnMcpServer(access, input.config.id);
     if (input.config.transport === "http") requireVisibleMcpAddress(access, rows, input.config.url);
     requireMcpListFits(capabilities, before.size + (before.has(input.config.id) ? 0 : 1));
+    const scope = access && !before.has(input.config.id) ? newServerScope : undefined;
+    const config = restoreMaskedMcpSecrets(input.config, rows);
     toolRuntimes?.startToolRuntimes();
-    const saved = await runCauseEffect(mcpServers.saveMcpServer(input));
+    const saved = await runCauseEffect(
+      mcpServers.saveMcpServer({ config: scope ? { ...config, enabled: false } : config }),
+    );
     const name = input.config.name.trim();
     const added = saved.find((server) => !before.has(server.id) && server.name === name);
+    if (added && scope) await runCauseEffect(scope.limit(added.id, scope.managedAgentIds(member.id)));
     if (added && owners) await runCauseEffect(owners.add(added.id, member.id));
-    return json(200, visibleMcpServers(access, saved));
+    if (!added || !scope || !input.config.enabled) return json(200, visibleMcpServers(access, saved));
+    const enabled = await runCauseEffect(mcpServers.setMcpServerEnabled({ mcpServerId: added.id, enabled: true }));
+    return json(200, visibleMcpServers(access, enabled));
   }
   if (remove) {
     const input = parseRemoveMcpServer(body);
@@ -80,11 +90,13 @@ export async function routeMcpServers(
   }
   if (test) {
     const parsed = parseTestMcpServer(body);
-    requireVisibleMcpTest(access, mcpServers.listMcpServers(), parsed.config);
-    if (toolRuntimes) await runCauseEffect(prepareToolRuntimeForTest(parsed.config, toolRuntimes));
+    const rows = mcpServers.listMcpServers();
+    requireVisibleMcpTest(access, rows, parsed.config);
+    const config = mcpTestConfig(access, rows, parsed.config);
+    if (toolRuntimes) await runCauseEffect(prepareToolRuntimeForTest(config, toolRuntimes));
     return json(
       200,
-      await runCauseEffect(mcpServers.testMcpServer(parsed, { storedCredentials: true, signInPlace: "host" })),
+      await runCauseEffect(mcpServers.testMcpServer({ config }, { storedCredentials: true, signInPlace: "host" })),
     );
   }
   const toggled = parseSetMcpServerEnabled(body);

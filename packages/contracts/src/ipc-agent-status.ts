@@ -98,9 +98,18 @@ export function withModelSources(status: AgentStatus, sources: readonly Provider
   };
 }
 
+export const PROVIDER_ACCOUNT_POOL_STRATEGIES = ["fillFirst", "spread"] as const;
+export type ProviderAccountPoolStrategy = (typeof PROVIDER_ACCOUNT_POOL_STRATEGIES)[number];
+
+export function isProviderAccountPoolStrategy(value: unknown): value is ProviderAccountPoolStrategy {
+  return PROVIDER_ACCOUNT_POOL_STRATEGIES.some((strategy) => strategy === value);
+}
+
 export interface ProviderAccountPool {
   leftOut: string[];
   inUse: string | null;
+  strategy?: ProviderAccountPoolStrategy;
+  accountModels?: true;
 }
 
 export const DEFAULT_PROVIDER_ACCOUNT_ID = "default";
@@ -111,7 +120,7 @@ export function isProviderAccountId(value: unknown): value is string {
   return typeof value === "string" && PROVIDER_ACCOUNT_ID.test(value);
 }
 
-export const MAX_PROVIDER_ACCOUNTS = 20;
+export const MAX_PROVIDER_ACCOUNTS = 100;
 
 export const PROVIDER_ACCOUNT_STATES = ["connected", "connecting", "checking", "signed-out", "error"] as const;
 export type ProviderAccountState = (typeof PROVIDER_ACCOUNT_STATES)[number];
@@ -122,6 +131,7 @@ export interface ProviderAccountStatus {
   email: string | null;
   state: ProviderAccountState;
   message: string | null;
+  usesApiKey?: boolean;
   models?: AgentModelOption[];
 }
 
@@ -135,6 +145,7 @@ export function isProviderAccountStatus(value: unknown): value is ProviderAccoun
     isNullableBoundedString(value.email, INPUT_LIMITS.email) &&
     isBoundedString(value.state, INPUT_LIMITS.identifier) &&
     isNullableBoundedString(value.message, INPUT_LIMITS.messageText) &&
+    (value.usesApiKey === undefined || typeof value.usesApiKey === "boolean") &&
     (value.models === undefined || (Array.isArray(value.models) && value.models.every(isAgentModelOption)))
   );
 }
@@ -176,7 +187,9 @@ export function isProviderAccountPool(value: unknown): value is ProviderAccountP
     Array.isArray(value.leftOut) &&
     value.leftOut.length <= MAX_PROVIDER_ACCOUNTS &&
     value.leftOut.every(isProviderAccountId) &&
-    (value.inUse === null || isProviderAccountId(value.inUse))
+    (value.inUse === null || isProviderAccountId(value.inUse)) &&
+    (value.strategy === undefined || isProviderAccountPoolStrategy(value.strategy)) &&
+    (value.accountModels === undefined || value.accountModels === true)
   );
 }
 
@@ -375,6 +388,7 @@ export interface SetProviderAccountPoolInput {
   provider: AgentProviderId;
   enabled: boolean;
   leftOut: string[];
+  strategy?: ProviderAccountPoolStrategy;
 }
 
 export interface SetLiveVoiceAccountInput {

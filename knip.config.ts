@@ -16,6 +16,7 @@ const config: KnipConfig = {
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
   },
   ignoreBinaries: [
+    "java",
     "xterm",
     "ssh-keygen",
     "openssl",
@@ -50,6 +51,8 @@ const config: KnipConfig = {
     "ffmpeg",
     "gdbus",
     "import",
+    "systemd-run",
+    "unshare",
   ],
   workspaces: {
     ".": {

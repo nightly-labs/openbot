@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Действия с вкладкой",
   "conversation.sidePanel.more": "Другие действия",
   "conversation.sidePanel.splitDown": "Разделить вниз",
+  "conversation.sidePanel.splitUp": "Разделить вверх",
+  "conversation.sidePanel.moveHere": "Переместить сюда",
   "conversation.sidePanel.moveUp": "Переместить в группу выше",
   "conversation.sidePanel.moveDown": "Переместить в группу ниже",
   "conversation.sidePanel.group": "Группа панелей {number}",
@@ -239,4 +241,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "Ждёт вашего подтверждения",
   "conversation.tasks.state.waitingAnswer": "Ждёт вас",
   "conversation.tasks.title": "Ветки",
+  "conversation.sidePanel.pane.terminal": "Терминал",
+  "conversation.terminal.exited": "Оболочка завершилась с кодом {code}.",
+  "conversation.terminal.restart": "Перезапустить",
 } as const satisfies PartialTranslation<typeof source>;

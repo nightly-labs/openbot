@@ -29,6 +29,7 @@ import { TaskAnswerCard, TaskPanel } from "@openbot/ui/features/tasks/TaskPanel"
 import { TASKS_SIDE_DEFAULT, TASKS_SIDE_MIN, TasksPage, type TasksVoice } from "@openbot/ui/features/tasks/TasksPage";
 import { currentText } from "@openbot/ui/text";
 import { appendVoiceTranscript } from "@openbot/ui/voice-recording";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -54,6 +55,7 @@ import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../co
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
+import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import type { TaskEvent, TasksSource } from "./tasks-port";
 
@@ -102,6 +104,7 @@ interface TasksViewProps {
   approvals: readonly AgentApproval[];
   onRespondApproval: (approval: AgentApproval, decision: "accept" | "decline") => Promise<boolean>;
   mediaApproval?: MediaApprovalControls | undefined;
+  approvalCard?: ((approval: AgentApproval) => JSX.Element | undefined) | undefined;
   onRead?: ((input: AgentTaskInput, messageId: string) => void) | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
@@ -144,6 +147,7 @@ function toastError(error: unknown, fallback: AppTextKey): void {
 }
 
 export function TasksView(props: TasksViewProps) {
+  const remoteChatContent = useRemoteChatContent();
   const [state, setState] = createStore<TasksViewState>({
     snapshots: {},
     conversations: {},
@@ -825,10 +829,12 @@ export function TasksView(props: TasksViewProps) {
               onOpenLink={props.onOpenLink}
               onPreview={(attachment) => props.onAttachmentAction(attachment, "open")}
               onAttachmentAction={props.onAttachmentAction}
+              remoteContent={remoteChatContent.enabled(props.serverId)}
               mediaSource={props.mediaSource}
               downloads={props.downloads}
               approval={approval()}
               media={props.mediaApproval}
+              approvalCard={props.approvalCard}
               onRespondApproval={async (decision) => {
                 const current = approval();
                 return current ? props.onRespondApproval(current, decision) : false;
