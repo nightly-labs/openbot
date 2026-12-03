@@ -18,7 +18,7 @@ import {
   providerFailure,
   providerSync,
 } from "./provider-client-effects";
-import { createDiagnosticStream } from "./stderr-diagnostics";
+import { shortenDiagnostic } from "./stderr-diagnostics";
 import { stopWindowsProcessTree } from "./windows-process-tree";
 import { TimeoutError } from "./with-timeout";
 
@@ -28,6 +28,7 @@ const AGENT_CHECK_TIMEOUT_MS = 20_000;
 const MODEL_LIST_TIMEOUT_MS = 10_000;
 const STOP_GRACE_MS = 2_000;
 const DETAIL_LIMIT = 300;
+const STDERR_LINE_LIMIT = 8_192;
 const UNREADABLE_CHARACTER = String.fromCharCode(0xfffd);
 const OPENBOT_ACP_PROTOCOL_VERSION = 1;
 
@@ -50,12 +51,10 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
         const spawnTarget = cliSpawnTarget(target.executable, target.args);
         let child: ChildProcessWithoutNullStreams | null = null;
         let lastStderr: string | null = null;
-        const stderrLines = createDiagnosticStream({
-          redact,
-          emit: (line) => {
-            lastStderr = line;
-          },
-        });
+        let pendingStderr = "";
+        const keepStderrLine = (line: string) => {
+          if (line.trim()) lastStderr = line;
+        };
         return yield* Effect.gen(function* () {
           child = yield* providerSync(() =>
             spawn(spawnTarget.command, spawnTarget.args, {
@@ -69,7 +68,11 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
           );
           const started = child;
           started.stderr.setEncoding("utf8");
-          started.stderr.on("data", (chunk: string) => stderrLines.push(chunk));
+          started.stderr.on("data", (chunk: string) => {
+            const lines = `${pendingStderr}${chunk}`.split(/\r?\n/u);
+            pendingStderr = (lines.pop() ?? "").slice(-STDERR_LINE_LIMIT);
+            for (const line of lines) keepStderrLine(line);
+          });
           const ended = Deferred.makeUnsafe<never, ProviderClientOperationError>();
           started.once("error", () =>
             Deferred.doneUnsafe(ended, Effect.fail(providerFailure(new CheckEnd("stopped")))),
@@ -121,8 +124,8 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
           return checkResult(initialization, target.executable, models);
         }).pipe(
           Effect.mapError((error) => {
-            stderrLines.flush();
-            return providerFailure(checkError(error.cause, lastStderr));
+            keepStderrLine(pendingStderr);
+            return providerFailure(checkError(error.cause, lastStderr, redact));
           }),
           Effect.ensuring(Effect.suspend(() => (child ? stopGroup(child) : Effect.void)).pipe(Effect.orDie)),
         );
@@ -140,9 +143,9 @@ class CheckEnd extends Error {}
 
 class CheckFailure extends Error {}
 
-function checkError(error: unknown, lastStderr: string | null): Error {
+function checkError(error: unknown, lastStderr: string | null, redact: (text: string) => string): Error {
   if (error instanceof CheckFailure || error instanceof TimeoutError) return new Error(error.message);
-  const detail = lastStderr ? readableDetail(lastStderr) : "";
+  const detail = lastStderr ? readableDetail(redact(lastStderr)) : "";
   const key =
     error instanceof CheckEnd ? "error.provider.customAgentCheckStopped" : "error.provider.customAgentCheckFailed";
   return new Error(`${sourceText(key)}${detail}`);
@@ -150,7 +153,7 @@ function checkError(error: unknown, lastStderr: string | null): Error {
 
 function readableDetail(line: string): string {
   if (line.includes(UNREADABLE_CHARACTER)) {
-    logger.warn("The agent check output is not UTF-8 text.", { detail: line });
+    logger.warn("The agent check output is not UTF-8 text.", { detail: shortenDiagnostic(line) });
     return "";
   }
   return ` ${Array.from(line).slice(0, DETAIL_LIMIT).join("")}`;
