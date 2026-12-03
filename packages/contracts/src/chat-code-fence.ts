@@ -1,4 +1,4 @@
-const FENCE_LINE = /^( {0,3})(`{3,}|~{3,})(.*)$/u;
+const FENCE_LINE = /^( {0,3})(`{3,}|~{3,})(.*?)\r?$/u;
 const MARKDOWN_FENCE_START = /^ {0,3}`{3,}[ \t]*(?:markdown|md)(?:[ \t][^\n`]*)?(?:\n|$)/iu;
 const NESTING_LANGUAGES = new Set(["markdown", "md"]);
 
@@ -27,15 +27,23 @@ function closesFence(line: FenceLine, open: FenceLine): boolean {
   return line.info === "" && line.marker[0] === open.marker[0] && line.marker.length >= open.marker.length;
 }
 
-function standardParseLeavesOpen(lines: readonly string[], from: number, target: number): boolean {
-  let open: { fence: FenceLine; index: number } | null = null;
-  for (let index = from; index < lines.length; index += 1) {
+function standardParseMisreadsOuterClose(lines: readonly string[], from: number, target: number): boolean {
+  let open: FenceLine | null = null;
+  for (let index = from; index < target; index += 1) {
     const fence = fenceLine(lines[index] ?? "");
     if (!fence) continue;
-    if (!open) open = { fence, index };
-    else if (closesFence(fence, open.fence)) open = null;
+    if (!open) open = fence;
+    else if (closesFence(fence, open)) open = null;
   }
-  return open?.index === target;
+  const outerClose = fenceLine(lines[target] ?? "");
+  if (open || !outerClose) return false;
+  for (let index = target + 1; index < lines.length; index += 1) {
+    const fence = fenceLine(lines[index] ?? "");
+    if (!fence) continue;
+    if (closesFence(fence, outerClose)) return false;
+    if (fence.info !== "") return true;
+  }
+  return true;
 }
 
 export function nestedMarkdownFenceClose(lines: readonly string[], start: number): number | null {
@@ -57,7 +65,7 @@ export function nestedMarkdownFenceClose(lines: readonly string[], start: number
       continue;
     }
     if (index === firstBareFence) return null;
-    return standardParseLeavesOpen(lines, firstBareFence + 1, index) ? index : null;
+    return standardParseMisreadsOuterClose(lines, firstBareFence + 1, index) ? index : null;
   }
   return null;
 }
