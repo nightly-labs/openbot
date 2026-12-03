@@ -386,7 +386,7 @@ async function live(): Promise<void> {
   const plan = await planPosts(changelog, endpoints);
   for (const post of plan.due) {
     process.stdout.write(
-      `  Post due: ${post.version} on ${post.stores.map((store) => MOBILE_STORE_NAMES[store]).join(" and ")}. The next run sends it.\n`,
+      `  Post due: ${post.version} on ${post.stores.map((store) => MOBILE_STORE_NAMES[store]).join(" and ")}. The next deploy sends it.\n`,
     );
   }
   for (const entry of plan.waiting) {

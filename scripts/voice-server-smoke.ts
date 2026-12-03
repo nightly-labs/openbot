@@ -301,6 +301,7 @@ try {
     await page.evaluate((settings) => window.openbot.voice.setSettings(settings), {
       modelId: savedVoice.modelId,
       language,
+      preferredLanguages: savedVoice.preferredLanguages,
     });
     const result = await page.evaluate(
       (audio) => window.openbot.voice.transcribe({ audio: new Uint8Array(audio) }),
@@ -333,6 +334,7 @@ try {
     await page.evaluate((settings) => window.openbot.voice.setSettings(settings), {
       modelId: savedVoice.modelId,
       language: savedVoice.language,
+      preferredLanguages: savedVoice.preferredLanguages,
     });
   }
   const speech = await page.evaluate(async () => {
