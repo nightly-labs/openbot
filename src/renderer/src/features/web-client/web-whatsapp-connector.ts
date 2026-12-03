@@ -1,4 +1,5 @@
 import { withWhatsAppReadOnly, withWhatsAppStatusReactions, withWhatsAppWorkingMessages } from "@openbot/contracts/ipc";
+import { WHATSAPP_ALL_GROUPS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-all-groups-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -7,6 +8,7 @@ import {
   type TeamAdminRequestError,
   whatsappConnectorAddOrchestrator,
   whatsappConnectorAddSender,
+  whatsappConnectorAllGroups,
   whatsappConnectorAnswerRequest,
   whatsappConnectorCancelLink,
   whatsappConnectorDisconnect,
@@ -64,7 +66,12 @@ export function webHostWhatsApp(
       run(serverId, (target) => whatsappConnectorReconnect(target, input)),
     hostSetWhatsAppEnabled: (input, serverId) => run(serverId, (target) => whatsappConnectorSetEnabled(target, input)),
     hostAddWhatsAppOrchestrator: (serverId) => run(serverId, whatsappConnectorAddOrchestrator),
-    hostListWhatsAppGroups: (input, serverId) => run(serverId, (target) => whatsappConnectorGroups(target, input)),
+    hostListWhatsAppGroups: (input, serverId) =>
+      run(serverId, (target) =>
+        has(WHATSAPP_ALL_GROUPS_CAPABILITY)
+          ? whatsappConnectorAllGroups(target, input)
+          : whatsappConnectorGroups(target, input),
+      ),
     hostAddWhatsAppSender: (input, serverId) => run(serverId, (target) => whatsappConnectorAddSender(target, input)),
     hostRemoveWhatsAppSender: (input, serverId) =>
       run(serverId, (target) => whatsappConnectorRemoveSender(target, input)),

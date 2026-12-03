@@ -194,6 +194,7 @@ import {
   type McpSignInState,
   type McpSignInStatus,
   type McpTestResult,
+  MESSAGING_LIMITS,
   type MediaApprovalCreditsSetting,
   type MediaApprovalCreditsUpdate,
   type MessagingOverview,
@@ -442,6 +443,7 @@ import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
+import { WHATSAPP_ALL_GROUPS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-all-groups-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
@@ -2474,20 +2476,28 @@ export function whatsappConnectorAddOrchestrator(
   return adminCall(() => request("POST", WHATSAPP_CONNECTOR_ROUTES.orchestrator, decodeMessagingOrchestrator, {}));
 }
 
+function decodeWhatsAppGroups(limit: number) {
+  return (value: unknown): WhatsAppGroupList => {
+    if (!isWhatsAppGroupList(value, limit)) throw new Error("Invalid WhatsApp groups response.");
+    return value;
+  };
+}
+
 export function whatsappConnectorGroups(
   request: TeamApiRequest,
   input: MessagingWorkspaceInput,
 ): Effect.Effect<WhatsAppGroupList, TeamAdminRequestError> {
   return adminCall(() =>
-    request(
-      "POST",
-      WHATSAPP_CONNECTOR_ROUTES.groups,
-      (value) => {
-        if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
-        return value;
-      },
-      { ...input },
-    ),
+    request("POST", WHATSAPP_CONNECTOR_ROUTES.groups, decodeWhatsAppGroups(MESSAGING_LIMITS.groups), { ...input }),
+  );
+}
+
+export function whatsappConnectorAllGroups(
+  request: TeamApiRequest,
+  input: MessagingWorkspaceInput,
+): Effect.Effect<WhatsAppGroupList, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", WHATSAPP_ALL_GROUPS_ROUTES.list, decodeWhatsAppGroups(MESSAGING_LIMITS.allGroups), { ...input }),
   );
 }
 

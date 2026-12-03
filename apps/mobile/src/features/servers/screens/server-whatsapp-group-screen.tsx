@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
+import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
   useConnectorAction,
   useServerConnectors,
@@ -16,6 +17,9 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useText } from "@/shared/lib/text";
 
+const PAGE_SIZE = 100;
+const END_DISTANCE = 600;
+
 export function ServerWhatsAppGroupScreen() {
   const { t, errorMessage } = useText();
   const { serverId, workspaceId } = useLocalSearchParams<{ serverId: string; workspaceId: string }>();
@@ -24,6 +28,7 @@ export function ServerWhatsAppGroupScreen() {
   const { addWhatsAppSender } = useMobileWorkspaceActions();
   const action = useConnectorAction(whatsapp.refetch);
   const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
   if (!server || !whatsappAvailable || !workspaceId)
     return (
       <SettingsContent>
@@ -54,6 +59,14 @@ export function ServerWhatsAppGroupScreen() {
   const added = (groupId: string) => allowed.some((sender) => sender.id === groupId);
   const query = search.trim().toLocaleLowerCase();
   const matches = query ? list.filter((group) => group.name.toLocaleLowerCase().includes(query)) : list;
+  const changeSearch = (text: string) => {
+    setSearch(text);
+    setLimit(PAGE_SIZE);
+  };
+  function onScroll({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) {
+    const end = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y;
+    if (end < END_DISTANCE && limit < matches.length) setLimit((current) => current + PAGE_SIZE);
+  }
   const add = (group: { id: string; name: string }) =>
     void action
       .perform(async () => {
@@ -63,7 +76,7 @@ export function ServerWhatsAppGroupScreen() {
         if (done && router.canGoBack()) router.back();
       });
   return (
-    <SettingsContent>
+    <SettingsContent onScroll={onScroll}>
       <SettingsNote>{t("mobile.server.connectors.whatsapp.groupDescription")}</SettingsNote>
       {action.error ? (
         <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="-mt-4 px-4 text-danger-text">
@@ -84,13 +97,13 @@ export function ServerWhatsAppGroupScreen() {
             autoCorrect={false}
             returnKeyType="search"
             value={search}
-            onChangeText={setSearch}
+            onChangeText={changeSearch}
           />
           {matches.length === 0 ? (
             <SettingsNote>{t("mobile.server.connectors.whatsapp.groupsNoMatch")}</SettingsNote>
           ) : (
             <SettingsSection>
-              {matches.map((group) => {
+              {matches.slice(0, limit).map((group) => {
                 const done = added(group.id);
                 return (
                   <SettingsRow

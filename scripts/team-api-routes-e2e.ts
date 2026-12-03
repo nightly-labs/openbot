@@ -61,12 +61,14 @@ import {
   isAccountUsage,
   isLocalVoiceModelId,
   isQueueSnapshot,
+  isWhatsAppGroupList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
   type LibraryFolderAction,
   LOCAL_VOICE_MODEL_IDS,
   type LocalVoiceModelId,
+  MESSAGING_LIMITS,
   type MediaApprovalOffer,
   type NearWalletStatus,
   NO_NEAR_WALLET,
@@ -593,6 +595,11 @@ import {
   WEBHOOK_AGENT_SECRET_CAPABILITY,
   WEBHOOK_AGENT_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
+import {
+  WHATSAPP_ALL_GROUPS_CAPABILITY,
+  WHATSAPP_ALL_GROUPS_CODECS,
+  WHATSAPP_ALL_GROUPS_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-all-groups-v1";
 import {
   WHATSAPP_CONNECTOR_CAPABILITY,
   WHATSAPP_CONNECTOR_CODECS,
@@ -2594,6 +2601,7 @@ const whatsappAccount: WhatsAppAccount = {
   pendingRequests: [{ code: "K7Q2ZP", senderId: "48600100400", name: "Ola", expiresAt: "2026-11-03T21:00:00.000Z" }],
 };
 let whatsappLinkError: WhatsAppLinkState["error"] = null;
+let whatsappGroups = [{ id: "120363000000000001@g.us", name: "Family" }];
 const whatsappMessaging: TeamApiConnectors["messaging"] = {
   slackOverview: unused("slackOverview"),
   discordOverview: unused("discordOverview"),
@@ -2669,7 +2677,7 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
   listWhatsAppGroups: (workspaceId) =>
     Effect.sync(() => {
       record("whatsapp.groups", workspaceId);
-      return { groups: [{ id: "120363000000000001@g.us", name: "Family" }] };
+      return { groups: structuredClone(whatsappGroups) };
     }),
   addWhatsAppSender: (workspaceId, sender) =>
     Effect.sync(() => {
@@ -13718,6 +13726,81 @@ try {
       [summary(off), summary(restored)],
     );
     whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.filter((sender) => sender.id !== group);
+  }
+
+  {
+    const v10 = { capabilities: [WHATSAPP_ALL_GROUPS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const released = { capabilities: [WHATSAPP_CONNECTOR_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
+    const late = "Group 750";
+    const savedGroups = whatsappGroups;
+    whatsappGroups = Array.from({ length: 940 }, (_, index) => ({
+      id: `120363${String(index).padStart(12, "0")}@g.us`,
+      name: `Group ${String(index).padStart(3, "0")}`,
+    }));
+    const groupCalls = () => calls.filter((entry) => entry.method === "whatsapp.groups").length;
+    const decoded = (codecs: typeof WHATSAPP_ALL_GROUPS_CODECS, route: string, reply: Reply, limit: number) => {
+      const codec = codecs.get(route);
+      assert(codec, route);
+      const value = codec.response(reply.status, reply.body);
+      assert(isWhatsAppGroupList(value, limit), "the group list does not pass the client's guard");
+      return value.groups;
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises whatsapp-all-groups-v1 to a protocol 10 peer only",
+      JSON.stringify(compatibility.body).includes(WHATSAPP_ALL_GROUPS_CAPABILITY) &&
+        !JSON.stringify(older.body).includes(WHATSAPP_ALL_GROUPS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const body = { workspaceId: WHATSAPP_NUMBER };
+    const callsBefore = groupCalls();
+    const unsupported = await call("POST", WHATSAPP_ALL_GROUPS_ROUTES.list, {
+      token: adaToken,
+      json: body,
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const member = await call("POST", WHATSAPP_ALL_GROUPS_ROUTES.list, { token: bobToken, json: body, ...v10 });
+    const bad = await call("POST", WHATSAPP_ALL_GROUPS_ROUTES.list, {
+      token: adaToken,
+      json: { workspaceId: "" },
+      ...v10,
+    });
+    check(
+      "a client without the capability gets 400, a member cannot list all groups, and a bad number is refused",
+      errorIs(unsupported, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+        bad.status === 400 &&
+        groupCalls() === callsBefore,
+      [summary(unsupported), summary(member), summary(bad)],
+    );
+    const all = await call("POST", WHATSAPP_ALL_GROUPS_ROUTES.list, { token: adaToken, json: body, ...v10 });
+    const cut = await call("POST", WHATSAPP_CONNECTOR_ROUTES.groups, { token: adaToken, json: body, ...released });
+    const allGroups = decoded(
+      WHATSAPP_ALL_GROUPS_CODECS,
+      WHATSAPP_ALL_GROUPS_ROUTES.list,
+      all,
+      MESSAGING_LIMITS.allGroups,
+    );
+    const cutGroups = decoded(
+      WHATSAPP_CONNECTOR_CODECS,
+      WHATSAPP_CONNECTOR_ROUTES.groups,
+      cut,
+      MESSAGING_LIMITS.groups,
+    );
+    check(
+      "a number in 940 groups: the new route gives every group, and the released route still gives at most 500",
+      all.status === 200 &&
+        allGroups.length === 940 &&
+        allGroups.some((entry) => entry.name === late) &&
+        cut.status === 200 &&
+        cutGroups.length === MESSAGING_LIMITS.groups &&
+        !cutGroups.some((entry) => entry.name === late) &&
+        isDeepStrictEqual(cutGroups, allGroups.slice(0, MESSAGING_LIMITS.groups)),
+      { all: { status: all.status, groups: allGroups.length }, cut: { status: cut.status, groups: cutGroups.length } },
+    );
+    whatsappGroups = savedGroups;
   }
 
   {

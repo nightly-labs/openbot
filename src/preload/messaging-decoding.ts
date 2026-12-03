@@ -10,6 +10,7 @@ import {
   isWhatsAppGroupList,
   isWhatsAppLinkState,
   isWhatsAppOverview,
+  MESSAGING_LIMITS,
   type MessagingOverview,
   type TelegramOverview,
   type WhatsAppGroupList,
@@ -53,6 +54,6 @@ export function decodeWhatsAppLinkStateReply(value: unknown): WhatsAppLinkState 
 }
 
 export function decodeWhatsAppGroupsReply(value: unknown): WhatsAppGroupList {
-  if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
+  if (!isWhatsAppGroupList(value, MESSAGING_LIMITS.allGroups)) throw new Error("Invalid WhatsApp groups response.");
   return value;
 }
