@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { SIDEBAR_PEOPLE_SECTION_ID, SIDEBAR_UNASSIGNED_SECTION_ID } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { MemoryReviewCursors } from "../src/backend/agent/memory-review-cursors";
+import { MemoryReviewSkillQuestions } from "../src/backend/agent/memory-review-skill-questions";
 import { readBrowserState } from "../src/backend/browser-state";
 import { LibraryFoldersStore } from "../src/backend/library-folders-store";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
@@ -154,6 +155,29 @@ const STORES: StoreCase[] = [
         marker: read,
         change: async (name) => {
           await run(cursors.set("agent-a", "thread-b", name));
+        },
+      };
+    },
+  },
+  {
+    name: "memory review skill questions",
+    current: 1,
+    keepsLastGood: false,
+    released: [
+      {
+        version: 1,
+        file: { version: 1, agents: [{ agentId: "agent-a", questions: ["Released"] }] },
+        marker: ["Released"],
+      },
+    ],
+    async open(path) {
+      const questions = new MemoryReviewSkillQuestions(path);
+      const asked: string[] = [...(await run(questions.list("agent-a")))];
+      return {
+        marker: () => asked,
+        change: async (name) => {
+          await run(questions.add("agent-a", [name]));
+          asked.splice(0, asked.length, ...(await run(questions.list("agent-a"))));
         },
       };
     },
