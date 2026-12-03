@@ -280,6 +280,10 @@ jobs:
         if: matrix.shard == 1 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser
 
+      - name: Run the browser element notes E2E
+        if: matrix.shard == 1 || matrix.shard == 0
+        run: xvfb-run -a bun run test:browser-element-notes
+
       - name: Run the agent browser session E2E
         if: matrix.shard == 2 || matrix.shard == 0
         run: xvfb-run -a bun run test:browser-agent-session

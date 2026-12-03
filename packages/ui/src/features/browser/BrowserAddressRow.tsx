@@ -6,6 +6,7 @@ import {
   Globe2,
   Input,
   Listbox,
+  MousePointerClick,
   Search,
   TriangleAlert,
   UserRound,
@@ -372,6 +373,25 @@ export function BrowserAddressRow(props: {
             <TriangleAlert /> {errorCount()}
           </span>
         )}
+      </Show>
+      <Show when={props.view.onPickElements && tab()}>
+        {(current) => {
+          const picking = () => current().elementNotes?.picking === true;
+          const pressed = () => (picking() ? "true" : "false");
+          return (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              class="no-drag browser-element-notes-toggle"
+              aria-label={t("browser.elementNotes.pick")}
+              aria-pressed={pressed()}
+              title={t("browser.elementNotes.pick")}
+              onClick={() => props.view.onPickElements?.(current().id, !picking())}
+            >
+              <MousePointerClick aria-hidden="true" />
+            </Button>
+          );
+        }}
       </Show>
       <BrowserPageMenu view={props.view} narrow={props.narrow} onNewTab={props.onNewTab} />
     </div>
