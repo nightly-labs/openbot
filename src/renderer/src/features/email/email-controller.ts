@@ -328,7 +328,7 @@ export function createEmailController(
   const threads = memory?.threads ?? new Map<string, CachedThread>();
   const inflight = new Map<string, Promise<EmailMessage[]>>();
   const suggestions = new Map<string, EmailSuggestedReply[]>();
-  let prefetching = false;
+  let prefetchRun: Promise<void> | null = null;
   let warming = false;
   const warmRuns = new Map<string, Promise<void>>();
   let cacheEpoch = 0;
@@ -1171,17 +1171,25 @@ export function createEmailController(
   }
 
   function prefetch(key: string): void {
-    if (prefetching || inflight.has(key)) return;
+    if (prefetchRun || inflight.has(key)) return;
     const target = item(key);
     if (!target) return;
     const cached = cachedThread(key, target);
     if (cached && Date.now() - cached.at < THREAD_FRESH_MS) return;
-    prefetching = true;
-    void fetchThread(key, target, false)
-      .catch(() => undefined)
+    void prefetchOne(key, target);
+  }
+
+  function prefetchOne(key: string, target: EmailListItem): Promise<void> {
+    const run: Promise<void> = fetchThread(key, target, false)
+      .then(
+        () => undefined,
+        () => undefined,
+      )
       .finally(() => {
-        prefetching = false;
+        if (prefetchRun === run) prefetchRun = null;
       });
+    prefetchRun = run;
+    return run;
   }
 
   async function preloadTop(run: number): Promise<void> {
@@ -1189,10 +1197,13 @@ export function createEmailController(
       .slice(0, PRELOAD_COUNT)
       .map((entry) => entry.key);
     for (const key of keys) {
+      while (prefetchRun) await prefetchRun;
       if (disposed || run !== listRun) return;
       const target = item(key);
       if (!target || cachedThread(key, target)) continue;
-      await (inflight.get(key) ?? fetchThread(key, target, false)).catch(() => undefined);
+      const running = inflight.get(key);
+      if (running) await running.catch(() => undefined);
+      else await prefetchOne(key, target);
     }
   }
 

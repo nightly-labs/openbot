@@ -242,6 +242,7 @@ const recall = Effect.fn("EmailRead.recall")(function* (
   uids: readonly number[],
   cache: BoundedCache<ReadMessage>,
   stored: StoredBodies,
+  current: () => boolean,
 ) {
   const known = new Map<number, ReadMessage>();
   const missing: number[] = [];
@@ -258,7 +259,7 @@ const recall = Effect.fn("EmailRead.recall")(function* (
   for (const { uid, body } of loaded) {
     if (!body) continue;
     known.set(uid, body);
-    cache.set(messageKey(box, uid), body);
+    if (current()) cache.set(messageKey(box, uid), body);
   }
   return known;
 });
@@ -270,12 +271,13 @@ const readFolder = Effect.fn("EmailRead.folder")(function* (
   own: ReadOwner,
   cache: BoundedCache<ReadMessage>,
   stored: StoredBodies,
+  current: () => boolean,
 ) {
   const { folderPath } = scope;
   return yield* session.withMailbox(folderPath, (mailbox) =>
     Effect.gen(function* () {
       const box = mailboxKey(scope, mailbox);
-      const known = yield* recall(box, scope.accountId, uids, cache, stored);
+      const known = yield* recall(box, scope.accountId, uids, cache, stored, current);
       const read: ReadMessage[] = [];
       if (known.size > 0) {
         const flagged = yield* session.call((client) =>
@@ -288,7 +290,7 @@ const readFolder = Effect.fn("EmailRead.folder")(function* (
       }
       const unknown = uids.filter((uid) => !known.has(uid));
       const fresh = unknown.length === 0 ? [] : yield* readUnknown(session, folderPath, unknown, own);
-      for (const item of fresh) {
+      for (const item of current() ? fresh : []) {
         const key = messageKey(box, item.message.ref.uid);
         cache.set(key, item);
         yield* stored.save(scope.accountId, key, item);
@@ -329,6 +331,7 @@ export interface ReadReuse {
   readonly version: (folderPath: string) => string | null;
   readonly empty: (folderPath: string) => boolean;
   readonly flagsVersioned: (folderPath: string) => boolean;
+  readonly current: () => boolean;
   readonly reads: BoundedCache<Versioned<ReadMessage[]>>;
   readonly replies: BoundedCache<Versioned<number[]>>;
 }
@@ -337,13 +340,18 @@ function reused<A, E>(
   cache: BoundedCache<Versioned<A>>,
   key: string,
   version: string | null,
+  current: () => boolean,
   load: Effect.Effect<A, E>,
 ): Effect.Effect<A, E> {
   return Effect.suspend(() => {
     if (version === null) return load;
     const hit = cache.get(key);
     if (hit?.version === version) return Effect.succeed(hit.value);
-    return Effect.tap(load, (value) => Effect.sync(() => cache.set(key, { version, value })));
+    return Effect.tap(load, (value) =>
+      Effect.sync(() => {
+        if (current()) cache.set(key, { version, value });
+      }),
+    );
   });
 }
 
@@ -390,13 +398,17 @@ export const readThread = Effect.fn("EmailRead.thread")(function* (
       reuse.reads,
       scopedKey(scope(folderPath), ["read", ...[...uids].sort((left, right) => left - right)]),
       reuse.flagsVersioned(folderPath) ? reuse.version(folderPath) : null,
-      inFolder(folderPath, (session) => readFolder(session, scope(folderPath), uids, owner, cache, stored)),
+      reuse.current,
+      inFolder(folderPath, (session) =>
+        readFolder(session, scope(folderPath), uids, owner, cache, stored, reuse.current),
+      ),
     );
   const repliesIn = (folderPath: string, ids: readonly string[]) =>
     reused(
       reuse.replies,
       scopedKey(scope(folderPath), ["replies", ...searchedIds(ids).sort()]),
       reuse.version(folderPath),
+      reuse.current,
       inFolder(folderPath, (session) => findReplies(session, folderPath, ids)),
     );
   const byFolder = new Map<string, number[]>();

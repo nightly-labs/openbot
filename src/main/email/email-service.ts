@@ -197,6 +197,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   const reusedReplies = new BoundedCache<Versioned<number[]>>(REUSE_CACHE_SIZE);
   const listedIds = new BoundedCache<string | null>(LISTED_ID_CACHE_SIZE);
   const sentAt = new Map<string, number>();
+  const generations = new Map<string, number>();
   const background = Scope.makeUnsafe();
   const states = new Map<string, EmailErrorCode | null>();
   const loading = Semaphore.makeUnsafe(1);
@@ -390,14 +391,26 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     save: (accountId, key, body) => Effect.asVoid(Effect.forkIn(bodies.write(accountId, key, body), background)),
   };
 
+  function generation(accountId: string): number {
+    return generations.get(accountId) ?? 0;
+  }
+
+  function nextGeneration(accountId: string): void {
+    generations.set(accountId, generation(accountId) + 1);
+  }
+
   function dropMessages(accountId: string): Effect.Effect<void> {
     return Effect.andThen(
-      Effect.sync(() => messages.dropAccount(accountId)),
+      Effect.sync(() => {
+        nextGeneration(accountId);
+        messages.dropAccount(accountId);
+      }),
       bodies.dropAccount(accountId),
     );
   }
 
   function dropReuse(accountId: string): void {
+    nextGeneration(accountId);
     reusedReads.dropAccount(accountId);
     reusedReplies.dropAccount(accountId);
   }
@@ -409,12 +422,14 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   function reuseFor(accountId: string): ReadReuse {
     const recent = sentRecently(accountId) ? undefined : sync.recentFolders(accountId, REUSE_FOLDERS_MAX_AGE_MS);
     const version = (folderPath: string) => recent?.versions[folderPath] || null;
+    const started = generation(accountId);
     return {
       version,
       empty: (folderPath) =>
         version(folderPath) !== null &&
         (recent?.folders.some((folder) => folder.path === folderPath && folder.total === 0) ?? false),
       flagsVersioned: (folderPath) => !(version(folderPath) ?? ":").endsWith(":"),
+      current: () => generation(accountId) === started,
       reads: reusedReads,
       replies: reusedReplies,
     };
