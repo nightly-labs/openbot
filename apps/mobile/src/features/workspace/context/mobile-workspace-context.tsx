@@ -1568,7 +1568,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const compatibilityRead = readTeamHostCompatibility(
         () => client.request("GET", TEAM_API_ROUTES.compatibility, (value) => value),
         TEAM_WEB_CLIENT_PROTOCOL,
-      );
+      ).then((compatibility) => {
+        context.phase("compatibility");
+        return compatibility;
+      });
       if (context.check && kept) {
         const { support } = await compatibilityRead;
         if (!context.isCurrent()) return;
@@ -3108,6 +3111,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     return trackWorkspaceActions(workspace, () => ({
       agents: agentsRef.current,
       pinnedAgentIds: currentPinnedAgentIds(),
+      servers: serversRef.current,
+      activeServerId: activeServerIdRef.current,
     }));
   }, [
     linkLocalServers,

@@ -2125,6 +2125,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         keepChannelDelivery: (deliveryId) => this.channels.keepForRetry(deliveryId),
         quietRoutineDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
+        routineRunEndedQuiet: (turnId) => {
+          this.#tools.endQuietRoutineRun(turnId);
+        },
         closeRoutineSession: (externalThreadId, archive) => this.#threads.closeRoutineThread(externalThreadId, archive),
         conversationTurnEnded: (agentId, sideThreadId, counts, memoryCommitted) =>
           this.#memoryReview.turnEnded(agentId, sideThreadId, counts, memoryCommitted),
@@ -3074,6 +3077,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyEmailChanged(): void {
     this.#emit({ type: "email-changed" });
+  }
+
+  notifyEmailTemplatesChanged(): void {
+    this.#emit({ type: "email-templates-changed" });
   }
 
   notifyEmailSyncChanged(accounts: EmailSyncStatus[]): void {
