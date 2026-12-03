@@ -30,7 +30,7 @@ export function CodePreview(props: {
   const { t } = useText();
   const chartView = useChatChartView();
   const chart = createMemo(() =>
-    props.kind === "chart" && !props.streaming ? parseChatChart(props.block.code) : null,
+    props.kind === "chart" && !props.streaming ? parseChatChart(props.block.code, props.block.language) : null,
   );
   const chartFailed = () => props.kind === "chart" && !props.streaming && chart() === null;
   const [remoteAllowed, setRemoteAllowed] = createSignal(false);
