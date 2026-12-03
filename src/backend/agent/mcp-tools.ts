@@ -192,7 +192,7 @@ export function mcpServersFromGateway(
   prepareTest?: (config: McpServerConfig) => Effect.Effect<void, unknown>,
   forAgent: (agentId: string) => McpServerConfig[] = () => [],
   allowsAgent: (mcpServerId: string, agentId: string) => boolean = () => true,
-  runtimeRefreshPending: (agentId: string) => boolean = () => false,
+  runtimeRefreshPendingSince: (agentId: string) => number | null = () => null,
 ): AgentMcpServers {
   const toToolFailure = Effect.mapError(
     (failure: McpGatewayFailed) => new ToolOperationFailed({ cause: failure.cause }),
@@ -203,8 +203,11 @@ export function mcpServersFromGateway(
     list: () => gateway.list(),
     builtIn: () => gateway.builtIn(),
     signIns: () => gateway.signIns(),
-    signInAwaitsNextTurn: (mcpServerId, agentId) =>
-      gateway.signedInThisRun(mcpServerId) && runtimeRefreshPending(agentId),
+    signInAwaitsNextTurn: (mcpServerId, agentId) => {
+      const signedInAt = gateway.signedInAt(mcpServerId);
+      const pendingSince = runtimeRefreshPendingSince(agentId);
+      return signedInAt !== null && pendingSince !== null && signedInAt >= pendingSince;
+    },
     signInFailure: (config) => gateway.signInFailure(config.url),
     accountConfig: (config) => gateway.accountConfig(config),
     save: (config) => gateway.save({ config }).pipe(toToolFailure),
