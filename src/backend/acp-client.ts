@@ -2286,7 +2286,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (this.#flavor.sessionBusy?.(error)) return yield* providerFailure(new ProviderSessionBusyError(this.#label));
       recovery = this.#flavor.restoreFailure?.(error, method) ?? null;
-      if (!recovery && isUnloadableSession(error)) {
+      if (!recovery && isUnloadableSession(error, method)) {
         logger.warn("An ACP agent could not open a saved session. OpenBot starts a new one.", {
           provider: this.provider,
           method,
@@ -2620,7 +2620,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (Option.isNone(ended)) break;
     }
     let thread = yield* providerSync(() => this.#requireThread(threadId));
-    if (thread.backgroundReplay) yield* Deferred.await(thread.backgroundReplay);
+    yield* this.#awaitBackgroundReplay(thread);
     if (thread.needsResume && !thread.activeTurn) {
       yield* this.#reopenThread(thread);
       thread = yield* providerSync(() => this.#requireThread(threadId));
@@ -4371,6 +4371,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  readonly #awaitBackgroundReplay = Effect.fn("AcpAgentClient.awaitBackgroundReplay")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+  ) {
+    const replay = thread.backgroundReplay;
+    if (!replay) return;
+    const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
+    const ended = yield* Deferred.await(replay).pipe(Effect.timeoutOption(limit));
+    if (Option.isSome(ended) || thread.backgroundReplay !== replay) return;
+    this.#backgroundReplays.delete(thread.id);
+    Deferred.doneUnsafe(replay, Exit.void);
+    thread.needsResume = true;
+    return yield* this.#sessionOpenTimedOut("session/load", limit);
+  });
+
   #sessionOpenTimedOut(method: string, limit: number): Effect.Effect<never, ProviderClientOperationError> {
     logger.warn("An ACP agent did not open a session in time. Only this message fails.", {
       provider: this.provider,
@@ -4433,6 +4448,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#heldByBackgroundSubagent(thread))
     ) {
       yield* Effect.sleep(ACP_BACKGROUND_POLL_MS);
+      if (this.#threads.get(thread.id) !== thread) break;
       const active = thread.activeTurn;
       if ((active && !active.unprompted) || this.#openingTurns.has(thread.id)) continue;
       const updatedAt = this.#backgroundSubagentRuns(thread)
@@ -4521,7 +4537,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       started = true;
       load.then(settle, settle);
       yield* providerCall(() => load).pipe(this.#backgroundTimeout("session/load"));
-      this.#applyBackgroundEntries(thread, updates);
+      if (this.#threads.get(thread.id) === thread) this.#applyBackgroundEntries(thread, updates);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -5662,8 +5678,12 @@ function isSessionNotFound(error: unknown, sessionId: string, flavor: AcpFlavor)
 const DAMAGED_SESSION_STORE =
   /\bdatabase disk image is malformed\b|\bfile is not a database\b|\bdatabase (?:is )?corrupt/iu;
 
-function isUnloadableSession(error: unknown): boolean {
-  return error instanceof RequestError && error.code === -32603 && DAMAGED_SESSION_STORE.test(failureText(error));
+const UNREADABLE_SESSION_STORE = /^Invalid Unified session store:/u;
+
+function isUnloadableSession(error: unknown, method: "load" | "resume"): boolean {
+  if (!(error instanceof RequestError)) return false;
+  if (error.code === -32603) return DAMAGED_SESSION_STORE.test(failureText(error));
+  return method === "load" && error.code === -31002 && UNREADABLE_SESSION_STORE.test(error.message);
 }
 
 function failureDetail(error: RequestError): string | null {
