@@ -56,12 +56,15 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot לא הצליח לטעון את הדף בחלון ההתחברות. בדקו את החיבור לאינטרנט, ואז פתחו שוב את חלון ההתחברות.",
   "error.backend.browserSignInReadFailed": "OpenBot לא הצליח לקרוא את ההתחברות מהחלון.",
+  "error.backend.browserSignInSitePrompt":
+    "האתר הזה מבקש שם משתמש וסיסמה משלו. OpenBot לא יכול לשלוח סוג כזה של התחברות מהמחשב הזה.",
   "error.backend.browserStopUnsupported": "המארח המרוחק הזה אינו יכול לעצור טעינת דף.",
   "error.backend.browserLocationFailed": "לא ניתן להגדיר את המיקום עבור הדף.",
   "error.backend.browserPermissionsUnsupported": "המארח המרוחק הזה לא יכול להשיב לבקשות מיקום.",
   "error.backend.browserLocationRequired": "שלח את מיקום המכשיר כדי לאשר את הבקשה.",
   "error.backend.browserHttpSignInInactive": "האתר הזה כבר לא מבקש התחברות. יש לטעון מחדש את הדף כדי לנסות שוב.",
   "error.backend.browserHttpSignInUnsupported": "המארח המרוחק הזה אינו יכול לקבל התחברות לאתר.",
+  "error.backend.browserElementNotesUnavailable": "הערות על רכיבי הדף אינן זמינות בכרטיסייה זו או במארח זה.",
   "error.backend.sharedDataLocalOnly": "נתונים משותפים מנוהלים במחשב שמריץ את הסוכנים האלה.",
   "error.backend.browserUrlProtocol": "מותר להשתמש רק בכתובות דפדפן של HTTP(S).",
   "error.backend.sunshineNotReady": "Sunshine לא הפך למוכן.",

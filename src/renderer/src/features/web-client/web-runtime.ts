@@ -15,6 +15,9 @@ import type {
   AgentWaitsSnapshot,
   AttachmentSummary,
   AvatarImageInput,
+  BrowserElementNote,
+  BrowserElementNotes,
+  BrowserElementNotesChange,
   BrowserHttpSignIn,
   BrowserHttpSignInInput,
   BrowserLiveViewEvent,
@@ -143,6 +146,12 @@ import {
   AGENT_WAITS_ROUTES,
   decodeAgentWaitsResponse,
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+  decodeBrowserElementNotesSnapshot,
+  decodeBrowserElementNotesTake,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
@@ -320,6 +329,7 @@ import { toast } from "@openbot/ui/toast";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { ServerAdminPort } from "../servers/servers-port";
+import { agentPictureDataUrl, agentPicturePath, readAgentPicture } from "./web-agent-pictures";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   createWebHostConnections,
@@ -387,6 +397,8 @@ export interface WebWorkspaceRuntime {
   reloadBrowserTab(tabId: string): Promise<void>;
   stopBrowserTab(tabId: string): Promise<void>;
   answerBrowserHttpSignIn(input: BrowserHttpSignInInput): Promise<void>;
+  changeBrowserElementNotes(change: BrowserElementNotesChange): Promise<void>;
+  takeBrowserElementNotes(tabId: string): Promise<BrowserElementNote[]>;
   closeBrowserTab(tabId: string): Promise<void>;
   takeBrowserControl(tabId: string): Promise<void>;
   releaseBrowserControl(tabId: string): Promise<void>;
@@ -490,6 +502,7 @@ export interface WebWorkspaceRuntime {
   react(input: SetMessageReactionInput): Promise<void>;
   setAvatar(agentId: string, image: AvatarImageInput | null): Promise<void>;
   agentAvatar(agentId: string, avatarUrl: string): Promise<string>;
+  hostAgentPicture?: (hostId: string, agentId: string, source: string) => Promise<string>;
   models(): Promise<ClientAgentModelOption[]>;
   status(): Promise<AgentStatus>;
   modelSources?: () => Promise<ProviderModelSourceEntry[]>;
@@ -550,6 +563,10 @@ export class WebHostConnectionError extends Error {
     );
     this.reference = reference;
   }
+}
+
+function elementNotesChangeBody(change: BrowserElementNotesChange) {
+  return change.kind === "start" ? { ...change, labels: { ...change.labels } } : { ...change };
 }
 
 function serverSafeModeText({ reason, appVersion }: ServerSafeModeReason): string {
@@ -1327,13 +1344,22 @@ export function createWebWorkspaceRuntime(
             ),
           )
         : new Map<string, BrowserHttpSignIn>();
+      const elementNotes = capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY)
+        ? new Map(
+            decodeBrowserElementNotesSnapshot(await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, {})).tabs.map(
+              ({ tabId, ...notes }) => [tabId, notes],
+            ),
+          )
+        : new Map<string, BrowserElementNotes>();
       return value.map(decodeWebBrowserTab).map((tab) => {
         const httpSignIn = httpSignIns.get(tab.id);
+        const notes = elementNotes.get(tab.id);
         return {
           ...tab,
           ...(held.has(tab.id) ? { userControl: true as const } : {}),
           ...pageStates.get(tab.id),
           ...(httpSignIn ? { httpSignIn } : {}),
+          ...(notes ? { elementNotes: notes } : {}),
         };
       });
     },
@@ -1361,6 +1387,18 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))
         throw new Error(currentText().t("error.backend.browserHttpSignInUnsupported"));
       decodeBrowserHttpSignInSnapshot(await request("POST", BROWSER_HTTP_SIGN_IN_ROUTES.answer, { ...input }));
+    },
+    async changeBrowserElementNotes(change) {
+      if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserElementNotesUnavailable"));
+      decodeBrowserElementNotesSnapshot(
+        await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, elementNotesChangeBody(change)),
+      );
+    },
+    async takeBrowserElementNotes(tabId) {
+      if (!capabilities.includes(BROWSER_ELEMENT_NOTES_CAPABILITY))
+        throw new Error(currentText().t("error.backend.browserElementNotesUnavailable"));
+      return decodeBrowserElementNotesTake(await request("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, { tabId }));
     },
     async closeBrowserTab(tabId) {
       await request("POST", TEAM_API_ROUTES.browser.close, { tabId });
@@ -1707,20 +1745,15 @@ export function createWebWorkspaceRuntime(
       );
     },
     async agentAvatar(agentId, avatarUrl) {
-      const version = new URL(avatarUrl).searchParams.get("v");
-      if (!version) throw new Error(currentText().t("error.remote.invalidData"));
-      const value = await request(
-        "GET",
-        `${TEAM_API_ROUTES.agent.avatar(agentId)}?${new URLSearchParams({ v: version })}`,
-      );
-      if (
-        !isDynamicRecord(value) ||
-        !isString(value.mimeType) ||
-        !isAvatarMimeType(value.mimeType) ||
-        !isString(value.base64)
-      )
-        throw new Error(currentText().t("error.remote.invalidData"));
-      return `data:${value.mimeType};base64,${value.base64}`;
+      return agentPictureDataUrl(await request("GET", agentPicturePath(agentId, avatarUrl)));
+    },
+    async hostAgentPicture(hostId, agentId, source) {
+      if (hostId === lockedHostId)
+        return readAgentPicture(accountId, hostId, agentId, source, async () =>
+          agentPictureDataUrl(await request("GET", agentPicturePath(agentId, source))),
+        );
+      if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+      return hosts.agentPicture(hostId, agentId, source);
     },
     async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId) {
       const result = await request("POST", TEAM_API_ROUTES.agent.messages(id), {
@@ -2148,7 +2181,7 @@ function channelPictureVersion(source: string, channelId: string): string | null
   }
 }
 
-function decodeWebFile(value: unknown): WebFile {
+export function decodeWebFile(value: unknown): WebFile {
   if (!isDynamicRecord(value)) throw new Error(currentText().t("error.remote.invalidData"));
   const base64 = requiredString(value, "base64");
   const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;

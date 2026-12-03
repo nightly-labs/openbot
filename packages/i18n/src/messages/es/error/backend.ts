@@ -63,6 +63,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot no pudo cargar la página en la ventana de inicio de sesión. Comprueba la conexión a internet y vuelve a abrir la ventana de inicio de sesión.",
   "error.backend.browserSignInReadFailed": "OpenBot no pudo leer el inicio de sesión de la ventana.",
+  "error.backend.browserSignInSitePrompt":
+    "Este sitio pide su propio nombre de usuario y contraseña. OpenBot no puede enviar este tipo de inicio de sesión desde este ordenador.",
   "error.backend.browserStopUnsupported": "Este host remoto no puede detener la carga de una página.",
   "error.backend.browserLocationFailed": "No se pudo establecer la ubicación de la página.",
   "error.backend.browserPermissionsUnsupported": "Este host remoto no puede responder a solicitudes de ubicación.",
@@ -70,6 +72,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Este sitio ya no pide iniciar sesión. Vuelve a cargar la página para intentarlo de nuevo.",
   "error.backend.browserHttpSignInUnsupported": "Este host remoto no puede recibir un inicio de sesión en un sitio.",
+  "error.backend.browserElementNotesUnavailable":
+    "Las notas sobre elementos de la página no están disponibles en esta pestaña o este host.",
   "error.backend.sharedDataLocalOnly": "Los datos compartidos se gestionan en el equipo que ejecuta estos agentes.",
   "error.backend.browserUrlProtocol": "Solo se permiten URL HTTP(S) en el navegador.",
   "error.backend.sunshineNotReady": "Sunshine no llegó a estar listo.",

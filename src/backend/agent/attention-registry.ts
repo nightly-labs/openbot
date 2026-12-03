@@ -161,6 +161,7 @@ interface PendingPrompt {
   autoAnswer?: { state: UiBlockAutoAnswer; timer: ReturnType<typeof setTimeout> };
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
   detached?: LateAnswerTarget;
+  detachedAt?: number;
   expireTimer?: ReturnType<typeof setTimeout>;
   subagent?: true;
 }
@@ -335,6 +336,7 @@ const TAKEOVER_TAB_ID_MISSING = "Give tabId: the id of the tab, from open or lis
 const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
+const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
 const TAKEOVER_ALREADY_WAITING = "A takeover of this tab already waits for the user. Wait for it to return.";
 const VAULT_UNAVAILABLE = "No Vault is available on this computer. Ask the user.";
 const ROUTINE_SAVED_LOGIN_NOT_FILLED =
@@ -922,6 +924,14 @@ export class AttentionRegistry {
     const handle = randomUUID();
     this.#localHandles.set(pending, handle);
     return handle;
+  }
+
+  hasDetachedQuestionHoldingRestart(now = Date.now()): boolean {
+    for (const pending of this.#prompts.values()) {
+      if (!pending.detached || pending.saving || pending.detachedAt === undefined) continue;
+      if (now - pending.detachedAt < DETACHED_QUESTION_RESTART_HOLD_MS) return true;
+    }
+    return false;
   }
 
   pendingPrompts(): RuntimeAttention["pendingPrompts"] {
@@ -1654,7 +1664,9 @@ export class AttentionRegistry {
       threadId: publicThreadId,
       turnId,
       tabId,
-      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) ? { reason } : {}),
+      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) && !tab.httpSignIn
+        ? { reason }
+        : {}),
     };
     const call = takeoverCall();
     const pending: PendingBrowserTakeover = {
@@ -2693,6 +2705,7 @@ export class AttentionRegistry {
     clearTimeout(pending.detach?.timer);
     delete pending.detach;
     pending.detached = target;
+    pending.detachedAt = Date.now();
     this.#routines.markRunningForTurn(pending.turnId);
     if (pending.client.running) {
       try {
@@ -2850,7 +2863,7 @@ export class AttentionRegistry {
     this.#scriptSkippedLogins.delete(tabId);
     const withCode = pending.secret.withCode;
     const codeFields =
-      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" in a form whose visible text names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
+      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
     if (pending.secret.vaultFillable !== true)
       return skip(
         "field-kind",
@@ -2960,6 +2973,11 @@ export class AttentionRegistry {
       pending.memberCompleted === true &&
       pending.request.reason === "sign-in-blocked" &&
       this.#browser.takeoverSignInArrived?.(pending.request.tabId) === false;
+    const signInUnchecked =
+      decision === "complete" &&
+      pending.memberCompleted === true &&
+      pending.request.reason === "sign-in-blocked" &&
+      !signInMissing;
     if (![...this.#takeovers.values()].some((candidate) => candidate.request.tabId === pending.request.tabId)) {
       this.#browser.endTakeover(pending.request.tabId, pending.personCompleted === true);
     }
@@ -2981,6 +2999,7 @@ export class AttentionRegistry {
         signInMissing,
         pending.secureInputFailed,
         pending.pageReloaded === true,
+        signInUnchecked,
       );
       this.#sendLateAnswer(
         pending.request.agentId,
@@ -2998,6 +3017,7 @@ export class AttentionRegistry {
         pending.personCancelled === true,
         pending.secureInputFailed,
         pending.pageReloaded === true,
+        signInUnchecked,
       ),
     );
   }

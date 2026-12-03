@@ -55,6 +55,8 @@ import {
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
   disconnectedPasswordManager,
+  EMAIL_PICTURE_ERROR,
+  EMAIL_TEMPLATE_LIMITS,
   type HermesImportPreview,
   type HiddenAgentsSnapshot,
   INSTANCE_TRANSFER_LIMITS,
@@ -115,6 +117,7 @@ import {
   AGENT_ARCHIVED_THREADS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
@@ -210,6 +213,10 @@ import {
   BITWARDEN_CONNECTOR_ROUTES,
 } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
 import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
+import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
@@ -294,6 +301,7 @@ import {
   decodeTeamProtocolSupportExpanded,
   TEAM_CURRENT_CAPABILITIES,
   TEAM_HISTORY_EXTENT_CAPABILITY,
+  TEAM_PROMPT_MULTI_SELECT_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   teamCapabilitiesForProtocol,
@@ -319,6 +327,17 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_SYNC_CAPABILITY,
+  EMAIL_TEMPLATE_ROUTES,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -537,6 +556,7 @@ import {
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_DISK_CAPABILITY, STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
@@ -665,6 +685,7 @@ import {
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
+import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
 import type { HostEventsApi } from "../src/main/host-events-api";
@@ -677,6 +698,7 @@ import {
   INSTANCE_TRANSFER_VERSION,
 } from "../src/main/instance-transfer-manifest";
 import { LibraryFoldersService, type LibraryFoldersSources } from "../src/main/library-folders-service";
+import { LocalSkillLibrary } from "../src/main/local-skill-library";
 import { MachineAlertMonitor, MachineAlertPreferenceStore } from "../src/main/machine-alerts";
 import {
   createMediaApprovalCreditsPreferenceStore,
@@ -2170,7 +2192,39 @@ const fakeAgentTasks: TeamApiAgentTasks = {
     };
     return { agentId, tasks: [task("task-queued", queue), asking], limit: 10 };
   },
-  readTask: unused("readTask"),
+  readTask: (agentId, taskId) => {
+    record("readTask", [agentId, taskId]);
+    return {
+      agentId,
+      threadId: "thread-multi-select",
+      activeTurnId: null,
+      revision: 1,
+      messages: [
+        {
+          id: "task-multi-select-question",
+          turnId: "turn-multi-select",
+          author: "assistant",
+          text: "",
+          createdAt: "2026-12-03T08:00:00.000Z",
+          status: "completed",
+          questionPrompt: {
+            requestId: "request-task-multi-select",
+            questions: [
+              {
+                id: "pick",
+                header: "Pick",
+                question: "Which reports?",
+                isSecret: false,
+                options: ["Sales", "Costs", "Stock", "Staff"].map((label) => ({ label, description: "" })),
+                multiSelect: true,
+              },
+            ],
+            resolution: null,
+          },
+        },
+      ],
+    };
+  },
   listArchivedTasks: (input) => {
     record("listArchivedTasks", input);
     return {
@@ -2391,6 +2445,34 @@ const browser: TeamApiBrowser = {
       return rest;
     });
     return Effect.void;
+  },
+  changeElementNotes: (change) => {
+    record("changeElementNotes", change.tabId, change.kind, "noteId" in change ? change.noteId : null);
+    browserTabs = browserTabs.map((tab) => {
+      if (tab.id !== change.tabId || !tab.elementNotes) return tab;
+      if (change.kind === "remove")
+        return {
+          ...tab,
+          elementNotes: {
+            ...tab.elementNotes,
+            notes: tab.elementNotes.notes.filter((note) => note.id !== change.noteId),
+          },
+        };
+      if (change.kind === "start" || change.kind === "stop")
+        return { ...tab, elementNotes: { ...tab.elementNotes, picking: change.kind === "start" } };
+      return tab;
+    });
+    return Effect.void;
+  },
+  takeElementNotes: (tabId) => {
+    record("takeElementNotes", tabId);
+    const notes = browserTabs.find((tab) => tab.id === tabId)?.elementNotes?.notes ?? [];
+    browserTabs = browserTabs.map((tab) => {
+      if (tab.id !== tabId) return tab;
+      const { elementNotes: _notes, ...rest } = tab;
+      return rest;
+    });
+    return Effect.succeed(notes);
   },
 };
 
@@ -2851,10 +2933,29 @@ const githubReader = githubSkillSource(async (url) => {
   if (file !== undefined) return new Response(file);
   return json(404, { message: "Not Found" });
 });
+const LIBRARY_SKILL_ID = "local-skill-6445a000-0000-4000-8000-000000000001";
 const githubSkillsAdmin: Pick<
   SkillMarketplaceService,
-  "listInstalled" | "install" | "uninstall" | "setEnabled" | "readGithub"
+  | "listInstalled"
+  | "install"
+  | "uninstall"
+  | "setEnabled"
+  | "readGithub"
+  | "listLibrary"
+  | "deleteLibrarySkills"
+  | "localLibrary"
 > = {
+  localLibrary: new LocalSkillLibrary(join(root, "skill-library"), () => agents),
+  listLibrary: () =>
+    Effect.succeed([
+      {
+        id: LIBRARY_SKILL_ID,
+        name: "Invoice follow-up",
+        description: "Drafts a reminder for unpaid invoices.",
+        agentIds: ["agent-ada", "agent-pi"],
+      },
+    ]),
+  deleteLibrarySkills: (skillIds) => Effect.sync(() => record("deleteLibrarySkills", [...skillIds])),
   readGithub: (link) =>
     githubReader.read(link).pipe(Effect.mapError((error) => new SkillMarketplaceFailure({ cause: error.cause }))),
   listInstalled: () => Effect.succeed([]),
@@ -2938,6 +3039,34 @@ const machine = new MachineAlertMonitor({
   store: machineAlertStore,
   members: () => store.listMembers(),
   onError: (message) => logged.push(message),
+});
+const emailDirectory = join(root, "email-user-data");
+mkdirSync(emailDirectory, { recursive: true });
+const emailCipher = {
+  canPersist: () => true,
+  encrypt: (value: string) => Buffer.from(value, "utf8"),
+  decrypt: (value: Buffer) => value.toString("utf8"),
+};
+const dictationPrompts: string[] = [];
+const emailService = createEmailService({
+  directory: emailDirectory,
+  cipher: emailCipher,
+  onChanged: () => {
+    for (const listener of agentEventListeners) listener({ type: "email-changed" });
+  },
+  onTemplatesChanged: () => {
+    for (const listener of agentEventListeners) listener({ type: "email-templates-changed" });
+  },
+  onSyncChanged: (accounts) => {
+    for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts });
+  },
+  generateText: (request) => {
+    dictationPrompts.push(request.prompt);
+    return request.prompt.includes("model down")
+      ? Effect.fail({ message: "The model is not available." })
+      : Effect.succeed("```\nHi Ada, the report is ready.\n```");
+  },
+  drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
 });
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
@@ -3066,8 +3195,10 @@ try {
     userDataPath: join(root, "user-data"),
     browse: (path) => agentFolders.browse(path),
   });
+  emailService.start();
   server = new TeamApiServer({
     appVersion: APP_VERSION,
+    email: emailService,
     agentCount: () => hostAgentCount,
     onMemberUse: (memberId, client) => reportMemberUse(memberId, client),
     onClientMessage: (client) => reportClientMessage(client),
@@ -4400,6 +4531,7 @@ try {
       ["error.agent.deleteWhenFolderFree", 409],
       ["error.agent.deleteIncomplete", 500],
       ["error.agent.deleteFolderLocked", 500],
+      ["error.agent.deleteFolderNoPermission", 500],
     ] as const) {
       deleteFailure = sourceText(key);
       const loggedBefore = logged.length;
@@ -4496,6 +4628,58 @@ try {
         isDeepStrictEqual(readBack.body, { backupModels, usageLimitReturn: null }) &&
         isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels }]),
       [summary(adminSet), summary(readBack)],
+    );
+    const effortCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const effortOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises agent-backup-model-effort-v1 to a protocol 10 peer only",
+      list(field(effortCompatibility.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) &&
+        effortOlder.status === 200 &&
+        !list(field(effortOlder.body, "capabilities")).includes(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY),
+      [summary(effortCompatibility), summary(effortOlder)],
+    );
+    const withEfforts = {
+      automatic: true,
+      order: [
+        { provider: "codex", model: "gpt-5.5", reasoningEffort: "high" },
+        { provider: "claude", model: "claude-opus-4-5", providerAccountId: "a0123456789abcdef" },
+      ],
+    };
+    const effortSet = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: withEfforts },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const effortRead = await call("POST", AGENT_BACKUP_MODELS_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: [...backupCapabilities, AGENT_BACKUP_MODEL_EFFORT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "an admin sets an effort on a backup model and reads it back",
+      effortSet.status === 200 &&
+        isDeepStrictEqual(effortRead.body, { backupModels: withEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: withEfforts }]),
+      [summary(effortSet), summary(effortRead)],
+    );
+    const reordered = { automatic: false, order: [backupModels.order[1], backupModels.order[0]] };
+    const olderSave = await call("POST", AGENT_BACKUP_MODELS_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", backupModels: reordered },
+      capabilities: backupCapabilities,
+    });
+    const keptEfforts = {
+      automatic: false,
+      order: [withEfforts.order[1], withEfforts.order[0]],
+    };
+    check(
+      "a peer without agent-backup-model-effort-v1 reorders the backup models and the host keeps their efforts",
+      olderSave.status === 200 &&
+        isDeepStrictEqual(olderSave.body, { backupModels: keptEfforts, usageLimitReturn: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", backupModels: keptEfforts }]),
+      summary(olderSave),
     );
     const ada = agents.find((item) => item.id === "agent-ada");
     const usageLimitReturn = {
@@ -4690,13 +4874,24 @@ try {
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${bobToken}`,
       ]);
-      const state = { declared: false, changed: 0, credits: 0, marked: false };
+      const state = {
+        declared: false,
+        changed: 0,
+        credits: 0,
+        emailSync: 0,
+        email: 0,
+        emailTemplates: 0,
+        marked: false,
+      };
       const waiters = new Set<() => void>();
       socket.addEventListener("message", (message) => {
         const value = JSON.parse(String(message.data));
         if (isDynamicRecord(value) && value.type === "chat-colors-changed") state.declared = true;
         if (isDynamicRecord(value) && value.type === "host-turn-limits-changed") state.changed++;
         if (isDynamicRecord(value) && value.type === "openbot-credits-changed") state.credits++;
+        if (isDynamicRecord(value) && value.type === "email-sync-changed") state.emailSync++;
+        if (isDynamicRecord(value) && value.type === "email-changed") state.email++;
+        if (isDynamicRecord(value) && value.type === "email-templates-changed") state.emailTemplates++;
         if (isDynamicRecord(value) && value.type === "library-folders-changed") state.marked = true;
         for (const wake of waiters) wake();
       });
@@ -4763,6 +4958,49 @@ try {
         creditsOlder.state.credits === 0,
       JSON.stringify({ listening: creditsListening.state, older: creditsOlder.state }),
     );
+    const syncListening = await openTurnLimitsSocket([EMAIL_SYNC_CAPABILITY]);
+    const syncOlder = await openTurnLimitsSocket([EMAIL_CAPABILITY]);
+    const syncStatus = { accountId: "e2e-email-account", loaded: 3, total: 20, retryAt: null };
+    for (const listener of agentEventListeners) listener({ type: "email-sync-changed", accounts: [syncStatus] });
+    const syncHeard = await syncListening.until(() => syncListening.state.emailSync === 1);
+    for (const listener of agentEventListeners) listener({ type: "library-folders-changed" });
+    const syncOlderMarked = await syncOlder.until(() => syncOlder.state.marked);
+    syncListening.socket.close();
+    syncOlder.socket.close();
+    check(
+      "email sync progress reaches a member socket that has email-sync-v1, and not a socket with only email-v1",
+      syncListening.ready && syncOlder.ready && syncHeard && syncOlderMarked && syncOlder.state.emailSync === 0,
+      JSON.stringify({ listening: syncListening.state, older: syncOlder.state }),
+    );
+    await Effect.runPromise(emailService.setSettings({ enabled: true }));
+    const templatesListening = await openTurnLimitsSocket([EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY]);
+    const templatesOlder = await openTurnLimitsSocket([EMAIL_CAPABILITY]);
+    const eventSignature = await Effect.runPromise(
+      emailService.saveSignature({ id: null, name: "E2E event", text: "Bob" }),
+    );
+    const templatesSaveHeard = await templatesListening.until(() => templatesListening.state.emailTemplates === 1);
+    if (eventSignature.ok) await Effect.runPromise(emailService.removeSignature({ id: eventSignature.signature.id }));
+    const templatesRemoveHeard = await templatesListening.until(() => templatesListening.state.emailTemplates === 2);
+    for (const listener of agentEventListeners) listener({ type: "library-folders-changed" });
+    const templatesMarked = await templatesListening.until(() => templatesListening.state.marked);
+    const templatesOlderMarked = await templatesOlder.until(() => templatesOlder.state.marked);
+    templatesListening.socket.close();
+    templatesOlder.socket.close();
+    await Effect.runPromise(emailService.setSettings({ enabled: false }));
+    check(
+      "a signature save and delete send email-templates-changed to a socket that has email-templates-v1, not email-changed, and nothing to a socket with only email-v1",
+      templatesListening.ready &&
+        templatesOlder.ready &&
+        eventSignature.ok &&
+        templatesSaveHeard &&
+        templatesRemoveHeard &&
+        templatesMarked &&
+        templatesOlderMarked &&
+        templatesListening.state.email === 0 &&
+        templatesOlder.state.emailTemplates === 0 &&
+        templatesOlder.state.email === 0,
+      JSON.stringify({ listening: templatesListening.state, older: templatesOlder.state }),
+    );
     const reloaded = new HostTurnLimitsPreferenceStore(hostTurnLimitsPath, () => 8);
     await runCauseEffect(reloaded.load());
     const chosen = { turnLimit: 32, automaticTurnLimit: 8, agentTaskLimit: 8, defaultAgentTaskLimit: 4 };
@@ -4799,6 +5037,614 @@ try {
       "an admin returns both limits to their defaults",
       adminReset.status === 200 && isDeepStrictEqual(adminReset.body, automatic),
       summary(adminReset),
+    );
+  }
+
+  {
+    const email = { capabilities: [EMAIL_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises email-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
+      [EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
+      [summary(compatibility), summary(older)],
+    );
+    check(
+      "the host advertises email-suggest-v1 and email-files-v1 to a protocol 10 peer only",
+      [EMAIL_SUGGEST_CAPABILITY, EMAIL_FILES_CAPABILITY].every(
+        (capability) =>
+          list(field(compatibility.body, "capabilities")).includes(capability) &&
+          !list(field(older.body, "capabilities")).includes(capability),
+      ),
+      [summary(compatibility), summary(older)],
+    );
+    check(
+      "the host advertises email-templates-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(EMAIL_TEMPLATES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_TEMPLATES_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", EMAIL_ROUTES.overview, {
+      token: bobToken,
+      json: {},
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the email routes without email-v1 get 400 serverTooOld",
+      errorIs(unsupported, 400, sourceText("error.email.serverTooOld")),
+      summary(unsupported),
+    );
+    const memberSettings = await call("POST", EMAIL_ROUTES.settings, { token: bobToken, json: {}, ...email });
+    check(
+      "a member reads the email switch, and it is off by default",
+      memberSettings.status === 200 && field(memberSettings.body, "enabled") === false,
+      summary(memberSettings),
+    );
+    const memberTurnOn = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: bobToken,
+      json: { enabled: true },
+      ...email,
+    });
+    check(
+      "a member cannot turn on email",
+      errorIs(memberTurnOn, 403, sourceText("error.team.adminRequired")),
+      summary(memberTurnOn),
+    );
+    const adminTurnOn = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: adaToken,
+      json: { enabled: true },
+      ...email,
+    });
+    const memberSettingsOn = await call("POST", EMAIL_ROUTES.settings, { token: bobToken, json: {}, ...email });
+    const invalidSettings = await call("POST", EMAIL_ROUTES.setSettings, {
+      token: adaToken,
+      json: { enabled: "yes" },
+      ...email,
+    });
+    check(
+      "an admin turns on email, members read it, and a switch that is not a boolean gets 400",
+      adminTurnOn.status === 200 &&
+        field(adminTurnOn.body, "enabled") === true &&
+        field(memberSettingsOn.body, "enabled") === true &&
+        invalidSettings.status === 400,
+      [summary(adminTurnOn), summary(memberSettingsOn), summary(invalidSettings)],
+    );
+    const memberOverview = await call("POST", EMAIL_ROUTES.overview, { token: bobToken, json: {}, ...email });
+    check(
+      "a member reads the overview, and the host has no mail account yet",
+      memberOverview.status === 200 && list(field(memberOverview.body, "accounts")).length === 0,
+      summary(memberOverview),
+    );
+    const memberDetect = await call("POST", EMAIL_ROUTES.detect, {
+      token: bobToken,
+      json: { address: "someone@gmail.com" },
+      ...email,
+    });
+    const memberAdd = await call("POST", EMAIL_ROUTES.addAccount, {
+      token: bobToken,
+      json: {
+        address: "someone@gmail.com",
+        name: "Someone",
+        username: "someone@gmail.com",
+        password: "app-password-e2e",
+        imap: { host: "imap.gmail.com", port: 993, security: "tls" },
+        smtp: { host: "smtp.gmail.com", port: 465, security: "tls" },
+      },
+      ...email,
+    });
+    check(
+      "a member cannot detect the mail settings or add a mail account",
+      errorIs(memberDetect, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberAdd, 403, sourceText("error.team.adminRequired")),
+      [summary(memberDetect), summary(memberAdd)],
+    );
+    const adminDetect = await call("POST", EMAIL_ROUTES.detect, {
+      token: adaToken,
+      json: { address: "someone@gmail.com" },
+      ...email,
+    });
+    check(
+      "an admin detects the Gmail settings",
+      adminDetect.status === 200 && field(adminDetect.body, "imap", "host") === "imap.gmail.com",
+      summary(adminDetect),
+    );
+    const invalid = await Promise.all([
+      call("POST", EMAIL_ROUTES.detect, { token: adaToken, json: { address: "not an address" }, ...email }),
+      call("POST", EMAIL_ROUTES.list, { token: bobToken, json: {}, ...email }),
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "unknown" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "tag-create", name: "Later", hue: 999 },
+        ...email,
+      }),
+    ]);
+    check(
+      "the host refuses an email request body that is not valid",
+      invalid.every((reply) => reply.status === 400),
+      invalid.map(summary),
+    );
+    const unknownAccount = await call("POST", EMAIL_ROUTES.list, {
+      token: bobToken,
+      json: { accountId: "account-none", folderPath: "INBOX" },
+      ...email,
+    });
+    check("a list for an unknown mail account gets 404", unknownAccount.status === 404, summary(unknownAccount));
+    const templateCall = (path: string, json: unknown, token = bobToken) =>
+      call("POST", path, {
+        token,
+        json,
+        capabilities: [EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY],
+        protocol: TEAM_PROTOCOL_V10,
+      });
+    const templateSend = (template: unknown) =>
+      templateCall(EMAIL_ROUTES.send, {
+        accountId: "account-none",
+        from: "bob@example.com",
+        to: ["ada@example.com"],
+        cc: [],
+        subject: "Welcome",
+        text: "Hi Ada,\n\nWelcome.\n\n-- \nBob",
+        replyTo: null,
+        template,
+      });
+    const withoutTemplates = await call("POST", EMAIL_TEMPLATE_ROUTES.templates, {
+      token: bobToken,
+      json: {},
+      ...email,
+    });
+    const emptyLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {});
+    check(
+      "the template routes need email-templates-v1, and a new host has no template and no signature",
+      errorIs(withoutTemplates, 400, sourceText("error.email.serverTooOld")) &&
+        emptyLibrary.status === 200 &&
+        isDeepStrictEqual(emptyLibrary.body, { templates: [], signatures: [], defaults: [] }),
+      [summary(withoutTemplates), summary(emptyLibrary)],
+    );
+    const onePixelPng =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const [pictureAdded, pictureBroken, pictureWrongType] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.addPicture, { type: "image/png", data: onePixelPng }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.addPicture, { type: "image/png", data: "bm90IGEgcGljdHVyZQ==" }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.addPicture, { type: "image/svg+xml", data: onePixelPng }),
+    ]);
+    const logo = field(pictureAdded.body, "picture");
+    check(
+      "a member adds a PNG picture and gets its size, a file that is not a picture gets the picture error, and an SVG gets 400",
+      pictureAdded.status === 200 &&
+        field(pictureAdded.body, "ok") === true &&
+        field(logo, "width") === 1 &&
+        field(logo, "height") === 1 &&
+        field(pictureBroken.body, "error") === EMAIL_PICTURE_ERROR &&
+        pictureWrongType.status === 400,
+      [summary(pictureAdded), summary(pictureBroken), summary(pictureWrongType)],
+    );
+    const pictureRead = await templateCall(EMAIL_TEMPLATE_ROUTES.picture, { id: field(logo, "id") }, adaToken);
+    check(
+      "another member reads the same picture bytes back",
+      pictureRead.status === 200 &&
+        field(pictureRead.body, "type") === "image/png" &&
+        field(pictureRead.body, "data") === onePixelPng,
+      summary(pictureRead),
+    );
+    const templateInput = {
+      id: null,
+      name: "E2E welcome",
+      design: "letter",
+      color: "#3478f6",
+      subject: "Welcome to Northwind",
+      text: "Hi,\n\nWelcome.",
+      logo,
+      picture: null,
+    };
+    const [saved, badColor, unknownPicture] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, templateInput),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, { ...templateInput, color: "blue" }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, {
+        ...templateInput,
+        picture: { id: "0".repeat(32), width: 10, height: 10 },
+      }),
+    ]);
+    const templateId = field(saved.body, "template", "id");
+    check(
+      "a member saves a template with a logo, a color that is not hex gets 400, and a picture that the host does not have is refused",
+      saved.status === 200 &&
+        typeof templateId === "string" &&
+        field(saved.body, "template", "name") === "E2E welcome" &&
+        isDeepStrictEqual(field(saved.body, "template", "logo"), logo) &&
+        badColor.status === 400 &&
+        field(unknownPicture.body, "ok") !== true,
+      [summary(saved), summary(badColor), summary(unknownPicture)],
+    );
+    const renamed = await templateCall(
+      EMAIL_TEMPLATE_ROUTES.saveTemplate,
+      { ...templateInput, id: templateId, name: "E2E welcome v2" },
+      adaToken,
+    );
+    const adminLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    const adminTemplates = list(field(adminLibrary.body, "templates"));
+    check(
+      "templates are server-wide: another member changes the template and sees one template with the new name",
+      field(renamed.body, "template", "id") === templateId &&
+        adminTemplates.length === 1 &&
+        field(adminTemplates[0], "name") === "E2E welcome v2",
+      [summary(renamed), summary(adminLibrary)],
+    );
+    const signatureInput = { id: null, name: "E2E work", text: "Bob\nNorthwind" };
+    const [signatureSaved, signatureTooLong, signatureNoName] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, signatureInput),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, {
+        ...signatureInput,
+        text: "x".repeat(EMAIL_TEMPLATE_LIMITS.signature + 1),
+      }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, { ...signatureInput, name: " " }),
+    ]);
+    const signatureId = field(signatureSaved.body, "signature", "id");
+    check(
+      "a member saves a named signature, and a signature that is too long or has no name gets 400",
+      signatureSaved.status === 200 &&
+        typeof signatureId === "string" &&
+        field(signatureSaved.body, "signature", "name") === "E2E work" &&
+        signatureTooLong.status === 400 &&
+        signatureNoName.status === 400,
+      [summary(signatureSaved), summary(signatureTooLong), summary(signatureNoName)],
+    );
+    const signatureRenamed = await templateCall(
+      EMAIL_TEMPLATE_ROUTES.saveSignature,
+      { ...signatureInput, id: signatureId, name: "E2E work v2" },
+      adaToken,
+    );
+    const [defaultUnknownMailbox, defaultUnknownSignature] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, { accountId: "account-none", signatureId }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, { accountId: "account-none", signatureId: "missing" }),
+    ]);
+    const signatureLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    const librarySignatures = list(field(signatureLibrary.body, "signatures"));
+    check(
+      "signatures are server-wide: another member renames it and sees it, and a default for an unknown mailbox gets missing",
+      field(signatureRenamed.body, "signature", "id") === signatureId &&
+        librarySignatures.length === 1 &&
+        field(librarySignatures[0], "name") === "E2E work v2" &&
+        field(defaultUnknownMailbox.body, "error") === "missing" &&
+        field(defaultUnknownSignature.body, "error") === "missing",
+      [summary(signatureRenamed), summary(defaultUnknownMailbox), summary(signatureLibrary)],
+    );
+    const signatureRemoved = await templateCall(EMAIL_TEMPLATE_ROUTES.removeSignature, { id: signatureId });
+    const signatureRemovedAgain = await templateCall(EMAIL_TEMPLATE_ROUTES.removeSignature, { id: signatureId });
+    check(
+      "a member deletes the signature, and a second delete gets missing",
+      field(signatureRemoved.body, "ok") === true && field(signatureRemovedAgain.body, "error") === "missing",
+      [summary(signatureRemoved), summary(signatureRemovedAgain)],
+    );
+    const [styledSend, unknownDesign, oldShape] = await Promise.all([
+      templateSend({ design: "letter", color: "#3478f6", logo, picture: null }),
+      templateSend({ design: "neon", color: "#3478f6", logo: null, picture: null }),
+      templateSend({ message: "welcome", design: "card", locale: "en" }),
+    ]);
+    check(
+      "a send with a template style passes the body check and fails only on the unknown account, and a style that is not valid gets 400",
+      styledSend.status === 200 &&
+        field(styledSend.body, "error") === "missing" &&
+        unknownDesign.status === 400 &&
+        oldShape.status === 400,
+      [summary(styledSend), summary(unknownDesign), summary(oldShape)],
+    );
+    const removed = await templateCall(EMAIL_TEMPLATE_ROUTES.removeTemplate, { id: templateId });
+    const removedAgain = await templateCall(EMAIL_TEMPLATE_ROUTES.removeTemplate, { id: templateId });
+    const afterRemove = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    check(
+      "a member deletes the template, a second delete gets missing, and the library is empty",
+      field(removed.body, "ok") === true &&
+        field(removedAgain.body, "error") === "missing" &&
+        list(field(afterRemove.body, "templates")).length === 0,
+      [summary(removed), summary(removedAgain), summary(afterRemove)],
+    );
+    const keptLogo = await templateCall(EMAIL_TEMPLATE_ROUTES.picture, { id: field(logo, "id") }, adaToken);
+    check(
+      "the logo of the deleted template stays readable, because older sent messages show it",
+      keptLogo.status === 200 && field(keptLogo.body, "ok") === true && field(keptLogo.body, "data") === onePixelPng,
+      summary(keptLogo),
+    );
+    const longText = "x".repeat(Math.floor(EMAIL_TEMPLATE_LIMITS.libraryBytes / 5) - 2_000);
+    const bigSaves = [];
+    for (let index = 0; index < 6; index += 1)
+      bigSaves.push(
+        await templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, {
+          ...templateInput,
+          name: `E2E long ${index}`,
+          text: longText,
+          logo: null,
+        }),
+      );
+    const bigLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    const bigTemplates = list(field(bigLibrary.body, "templates"));
+    check(
+      "the host refuses a template save that makes the library larger than its byte limit, and the library still fits in one frame",
+      bigSaves.slice(0, 5).every((response) => field(response.body, "ok") === true) &&
+        bigSaves[5]?.status === 502 &&
+        bigLibrary.status === 200 &&
+        bigTemplates.length === 5 &&
+        Buffer.byteLength(JSON.stringify(bigLibrary.body)) <= WEBRTC_FRAME_BODY_BUDGET,
+      [...bigSaves.map(summary), summary(bigLibrary)],
+    );
+    for (const template of bigTemplates)
+      await templateCall(EMAIL_TEMPLATE_ROUTES.removeTemplate, { id: field(template, "id") });
+    const tagCreate = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E follow up", hue: 200 },
+      ...email,
+    });
+    const tagId = field(tagCreate.body, "id");
+    const afterCreate = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reloaded = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      onTemplatesChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
+    });
+    const reloadedOverview = await Effect.runPromise(reloaded.overview()).finally(() => reloaded.dispose());
+    check(
+      "a member makes a tag, the overview shows it, and a new email service reads it from disk",
+      tagCreate.status === 200 &&
+        field(tagCreate.body, "ok") === true &&
+        typeof tagId === "string" &&
+        list(field(afterCreate.body, "tags")).some(
+          (tag) => field(tag, "id") === tagId && field(tag, "name") === "E2E follow up",
+        ) &&
+        reloadedOverview.tags.some((tag) => tag.id === tagId && tag.name === "E2E follow up"),
+      [summary(tagCreate), summary(afterCreate), reloadedOverview.tags],
+    );
+    const secondTag = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-create", name: "E2E waiting", hue: 40 },
+      ...email,
+    });
+    const secondTagId = field(secondTag.body, "id");
+    const tagOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "tag-order", tagIds: [secondTagId, tagId, "tag-none"] },
+      ...email,
+    });
+    const folderOrder = await call("POST", EMAIL_ROUTES.apply, {
+      token: bobToken,
+      json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX"] },
+      ...email,
+    });
+    const invalidOrder = await Promise.all([
+      call("POST", EMAIL_ROUTES.apply, { token: bobToken, json: { kind: "tag-order", tagIds: "x" }, ...email }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "folder-order", accountId: "account-none", paths: ["INBOX", "INBOX"] },
+        ...email,
+      }),
+    ]);
+    const afterOrder = await call("POST", EMAIL_ROUTES.overview, { token: adaToken, json: {}, ...email });
+    const reorderedService = createEmailService({
+      directory: emailDirectory,
+      cipher: emailCipher,
+      onChanged: () => {},
+      onTemplatesChanged: () => {},
+      onSyncChanged: () => {},
+      generateText: () => Effect.succeed(""),
+      drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
+    });
+    const reorderedOverview = await Effect.runPromise(reorderedService.overview()).finally(() =>
+      reorderedService.dispose(),
+    );
+    check(
+      "a member orders the tags, the host drops unknown tags, keeps the order on disk, and refuses a bad order",
+      tagOrder.status === 200 &&
+        field(tagOrder.body, "ok") === true &&
+        isDeepStrictEqual(field(afterOrder.body, "order", "tags"), [secondTagId, tagId]) &&
+        isDeepStrictEqual(reorderedOverview.order?.tags, [secondTagId, tagId]) &&
+        field(folderOrder.body, "ok") === false &&
+        invalidOrder.every((reply) => reply.status === 400),
+      [summary(tagOrder), summary(folderOrder), summary(afterOrder), invalidOrder.map(summary)],
+    );
+    check(
+      "the email overview has a sync status for each account",
+      Array.isArray(field(afterCreate.body, "sync")) &&
+        list(field(afterCreate.body, "sync")).length === list(field(afterCreate.body, "accounts")).length,
+      summary(afterCreate),
+    );
+    const memberEnhance = await call("POST", EMAIL_ROUTES.enhance, {
+      token: bobToken,
+      json: { text: "um hi ada uh the report is is ready", provider: null, model: null },
+      ...email,
+    });
+    const failedEnhance = await call("POST", EMAIL_ROUTES.enhance, {
+      token: bobToken,
+      json: { text: "the model down test", provider: "codex", model: "gpt-5" },
+      ...email,
+    });
+    const invalidEnhance = await Promise.all([
+      call("POST", EMAIL_ROUTES.enhance, {
+        token: bobToken,
+        json: { text: "   ", provider: null, model: null },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.enhance, { token: bobToken, json: { text: "hello" }, ...email }),
+    ]);
+    check(
+      "a member cleans up dictation through the host model, and the host refuses an empty dictation",
+      memberEnhance.status === 200 &&
+        field(memberEnhance.body, "text") === "Hi Ada, the report is ready." &&
+        dictationPrompts.some((prompt) =>
+          prompt.includes("<dictation>\num hi ada uh the report is is ready\n</dictation>"),
+        ) &&
+        errorIs(failedEnhance, 502, "The model is not available.") &&
+        invalidEnhance.every((reply) => reply.status === 400),
+      [summary(memberEnhance), summary(failedEnhance), invalidEnhance.map(summary)],
+    );
+    const suggestRequest = {
+      accountId: "account-none",
+      refs: [{ folderPath: "INBOX", uid: 7 }],
+      from: "someone@gmail.com",
+      instruction: "",
+      draft: "",
+      rewrite: null,
+      provider: null,
+      model: null,
+    };
+    const memberSuggest = await call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: suggestRequest, ...email });
+    const invalidSuggest = await Promise.all([
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { ...suggestRequest, refs: [] }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { ...suggestRequest, from: "nobody" }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, instruction: "x".repeat(2_001) },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, { token: bobToken, json: { accountId: "account-none" }, ...email }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, rewrite: "improve" },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, draft: "See you soon", rewrite: "custom" },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.suggest, {
+        token: bobToken,
+        json: { ...suggestRequest, draft: "See you soon", rewrite: "longer" },
+        ...email,
+      }),
+    ]);
+    const memberRewrite = await call("POST", EMAIL_ROUTES.suggest, {
+      token: bobToken,
+      json: { ...suggestRequest, draft: "See you soon", rewrite: "shorter" },
+      ...email,
+    });
+    check(
+      "a member asks for reply suggestions; the host reads the thread first and refuses a request that is not valid",
+      memberSuggest.status === 404 &&
+        memberRewrite.status === 404 &&
+        !dictationPrompts.some((prompt) => prompt.includes("You write email replies")) &&
+        invalidSuggest.every((reply) => reply.status === 400),
+      [summary(memberSuggest), summary(memberRewrite), invalidSuggest.map(summary)],
+    );
+    const attachmentRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 }, part: "2" };
+    const memberAttachment = await call("POST", EMAIL_ROUTES.attachment, {
+      token: bobToken,
+      json: attachmentRequest,
+      ...email,
+    });
+    const invalidAttachment = await Promise.all(
+      [
+        { ...attachmentRequest, part: "" },
+        { ...attachmentRequest, part: "2/../1" },
+        { ...attachmentRequest, ref: { folderPath: "INBOX", uid: -1 } },
+        { ...attachmentRequest, extra: true },
+      ].map((json) => call("POST", EMAIL_ROUTES.attachment, { token: bobToken, json, ...email })),
+    );
+    const sendUnknownFile = await call("POST", EMAIL_ROUTES.send, {
+      token: bobToken,
+      json: {
+        accountId: "account-none",
+        from: "someone@gmail.com",
+        to: ["ada@example.com"],
+        cc: ["bob@example.com"],
+        subject: "Files",
+        text: "See the files.",
+        replyTo: null,
+        attachments: ["draft-none"],
+      },
+      ...email,
+    });
+    const sendDuplicateFiles = await call("POST", EMAIL_ROUTES.send, {
+      token: bobToken,
+      json: {
+        accountId: "account-none",
+        from: "someone@gmail.com",
+        to: ["ada@example.com"],
+        cc: [],
+        subject: "Files",
+        text: "See the files.",
+        replyTo: null,
+        attachments: ["draft-a", "draft-a"],
+      },
+      ...email,
+    });
+    check(
+      "a member asks for a mail attachment and sends with Cc and files; the host refuses a request that is not valid",
+      memberAttachment.status === 404 &&
+        invalidAttachment.every((reply) => reply.status === 400) &&
+        sendUnknownFile.status === 200 &&
+        field(sendUnknownFile.body, "ok") === false &&
+        sendDuplicateFiles.status === 400,
+      [
+        summary(memberAttachment),
+        invalidAttachment.map(summary),
+        summary(sendUnknownFile),
+        summary(sendDuplicateFiles),
+      ],
+    );
+    const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const draftInput = {
+      accountId: "account-none",
+      from: "someone@gmail.com",
+      to: ["ada@example.com"],
+      cc: [],
+      subject: "E2E draft",
+      text: "Draft text",
+      replyTo: null,
+      replaces: null,
+    };
+    const draftRef = { accountId: "account-none", ref: { folderPath: "Drafts", uid: 7 } };
+    const draftsWithoutCapability = await Promise.all([
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, { token: bobToken, json: draftInput, ...email }),
+      call("POST", EMAIL_DRAFTS_ROUTES.deleteDraft, { token: bobToken, json: draftRef, ...email }),
+    ]);
+    check(
+      "the host advertises email-drafts-v1 to a protocol 10 peer only, and the draft routes without it get 400 serverTooOld",
+      list(field(compatibility.body, "capabilities")).includes(EMAIL_DRAFTS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_DRAFTS_CAPABILITY) &&
+        draftsWithoutCapability.every((reply) => errorIs(reply, 400, sourceText("error.email.serverTooOld"))),
+      draftsWithoutCapability.map(summary),
+    );
+    const invalidDrafts = await Promise.all([
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, {
+        token: bobToken,
+        json: { ...draftInput, to: ["not an address"] },
+        ...drafts,
+      }),
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, {
+        token: bobToken,
+        json: { ...draftInput, replaces: { folderPath: "Drafts", uid: -1 } },
+        ...drafts,
+      }),
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, { token: bobToken, json: { ...draftInput, extra: true }, ...drafts }),
+      call("POST", EMAIL_DRAFTS_ROUTES.deleteDraft, {
+        token: bobToken,
+        json: { accountId: "account-none" },
+        ...drafts,
+      }),
+    ]);
+    check(
+      "the host refuses a draft request body that is not valid",
+      invalidDrafts.every((reply) => reply.status === 400),
+      invalidDrafts.map(summary),
+    );
+    const memberDrafts = await Promise.all([
+      call("POST", EMAIL_DRAFTS_ROUTES.saveDraft, { token: bobToken, json: draftInput, ...drafts }),
+      call("POST", EMAIL_DRAFTS_ROUTES.deleteDraft, { token: bobToken, json: draftRef, ...drafts }),
+    ]);
+    check(
+      "a member saves and deletes a draft, and an unknown mail account gives missing",
+      memberDrafts.every(
+        (reply) =>
+          reply.status === 200 && field(reply.body, "ok") === false && field(reply.body, "error") === "missing",
+      ),
+      memberDrafts.map(summary),
     );
   }
 
@@ -5043,17 +5889,19 @@ try {
       cloudChoice.status === 400 && callsOf("setVoiceSettings").length === 0,
       summary(cloudChoice),
     );
+    fakeVoiceModels.settings = { ...fakeVoiceModels.settings, preferredLanguages: ["pl", "en"] };
     const selected = await call("POST", route.change, {
       token: adaToken,
       json: { action: "select", modelId: "whisper-turbo" },
       ...v10,
     });
     check(
-      "an admin selects the server speech model, and the host saves it with the old language",
+      "an admin selects the server speech model, and the host saves it with the old language and preferred languages",
       selected.status === 200 &&
         field(selected.body, "modelId") === "whisper-turbo" &&
         fakeVoiceModels.getSettings().modelId === "whisper-turbo" &&
-        fakeVoiceModels.getSettings().language === DEFAULT_VOICE_SETTINGS.language,
+        fakeVoiceModels.getSettings().language === DEFAULT_VOICE_SETTINGS.language &&
+        fakeVoiceModels.getSettings().preferredLanguages?.join(",") === "pl,en",
       summary(selected),
     );
     const download = await call("POST", route.change, {
@@ -8240,6 +9088,66 @@ try {
   }
 
   {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [SKILL_LIBRARY_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises skill-library-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SKILL_LIBRARY_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(SKILL_LIBRARY_CAPABILITY),
+    );
+
+    const listed = await call("POST", SKILL_LIBRARY_ROUTES.list, { ...v10, token: adaToken, json: {} });
+    check(
+      "an admin lists the skill library with the agents that have each skill",
+      listed.status === 200 &&
+        isDeepStrictEqual(field(listed.body, "skills"), [
+          {
+            id: LIBRARY_SKILL_ID,
+            name: "Invoice follow-up",
+            description: "Drafts a reminder for unpaid invoices.",
+            agentIds: ["agent-ada", "agent-pi"],
+          },
+        ]),
+      summary(listed),
+    );
+
+    const deletesBefore = callsOf("deleteLibrarySkills").length;
+    const noCapability = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [],
+      token: adaToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    const member = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      ...v10,
+      token: bobToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    const empty = await call("POST", SKILL_LIBRARY_ROUTES.delete, { ...v10, token: adaToken, json: { skillIds: [] } });
+    check(
+      "without the capability a delete gets 400, a member gets 403, an empty list is refused, and nothing is deleted",
+      errorIs(noCapability, 400, sourceText("error.team.skillsUnsupported")) &&
+        errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+        empty.status >= 400 &&
+        callsOf("deleteLibrarySkills").length === deletesBefore,
+      { noCapability: summary(noCapability), member: summary(member), empty: summary(empty) },
+    );
+
+    const deleted = await call("POST", SKILL_LIBRARY_ROUTES.delete, {
+      ...v10,
+      token: adaToken,
+      json: { skillIds: [LIBRARY_SKILL_ID] },
+    });
+    check(
+      "an admin deletes a skill from the skill library",
+      deleted.status === 200 &&
+        isDeepStrictEqual(callsOf("deleteLibrarySkills").slice(deletesBefore), [[[LIBRARY_SKILL_ID]]]),
+      summary(deleted),
+    );
+  }
+
+  {
     const v10 = { capabilities: [BROWSER_HTTP_SIGN_IN_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
@@ -8337,6 +9245,114 @@ try {
         isDeepStrictEqual(callsOf("answerHttpSignIn").at(-1), ["tab-site", "cancel"]) &&
         isDeepStrictEqual(cancelled.body, { tabs: [] }),
       summary(cancelled),
+    );
+    browserTabs = savedTabs;
+  }
+
+  {
+    const v10 = { capabilities: [BROWSER_ELEMENT_NOTES_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises browser-element-notes to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(BROWSER_ELEMENT_NOTES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(BROWSER_ELEMENT_NOTES_CAPABILITY),
+      [summary(compatibility).status, list(field(older.body, "capabilities")).length],
+    );
+    const savedTabs = browserTabs;
+    const note = (id: string, text: string) => ({
+      id,
+      text,
+      url: "https://shop.example.com/",
+      label: "button.buy",
+      selector: "main > button.buy",
+      html: '<button class="buy">Buy</button>',
+      elementText: "Buy",
+      source: "",
+    });
+    const notesTab = (id: string, notes: ReturnType<typeof note>[]) => ({
+      id,
+      title: "Shop",
+      url: "https://shop.example.com/",
+      loading: false,
+      ownerThreadId: null,
+      ownerAgentId: null,
+      elementNotes: { picking: false, notes },
+    });
+    browserTabs = [
+      notesTab("tab-site", [note("note-1", "Make it larger"), note("note-2", "Use the brand color")]),
+      notesTab("tab-private", [note("note-3", "Hidden")]),
+    ];
+    const changesBefore = callsOf("changeElementNotes").length;
+    const unsupported = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, {
+      token: bobToken,
+      json: {},
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the element notes routes without the capability get 400 browserElementNotesUnavailable",
+      errorIs(unsupported, 400, sourceText("error.backend.browserElementNotesUnavailable")),
+      summary(unsupported),
+    );
+    const memberState = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, { token: bobToken, json: {}, ...v10 });
+    check(
+      "a member sees the element notes of the tabs they can see only",
+      memberState.status === 200 &&
+        isDeepStrictEqual(memberState.body, {
+          tabs: [
+            {
+              tabId: "tab-site",
+              picking: false,
+              notes: [note("note-1", "Make it larger"), note("note-2", "Use the brand color")],
+            },
+          ],
+        }),
+      summary(memberState),
+    );
+    const hidden = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, {
+      token: bobToken,
+      json: { tabId: "tab-private" },
+      ...v10,
+    });
+    const badKind = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, {
+      token: bobToken,
+      json: { tabId: "tab-site", kind: "eval" },
+      ...v10,
+    });
+    check(
+      "the host refuses element notes for a hidden tab or with an unknown change",
+      errorIs(hidden, 404, sourceText("error.backend.browserTabNotFound")) &&
+        badKind.status === 400 &&
+        callsOf("changeElementNotes").length === changesBefore &&
+        callsOf("takeElementNotes").length === 0,
+      [summary(hidden), summary(badKind)],
+    );
+    const removed = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.change, {
+      token: bobToken,
+      json: { tabId: "tab-site", kind: "remove", noteId: "note-1" },
+      ...v10,
+    });
+    check(
+      "a member removes an element note; the reply has the notes that stay",
+      removed.status === 200 &&
+        isDeepStrictEqual(callsOf("changeElementNotes").slice(changesBefore), [["tab-site", "remove", "note-1"]]) &&
+        isDeepStrictEqual(removed.body, {
+          tabs: [{ tabId: "tab-site", picking: false, notes: [note("note-2", "Use the brand color")] }],
+        }),
+      summary(removed),
+    );
+    const taken = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.take, {
+      token: bobToken,
+      json: { tabId: "tab-site" },
+      ...v10,
+    });
+    const after = await call("POST", BROWSER_ELEMENT_NOTES_ROUTES.state, { token: bobToken, json: {}, ...v10 });
+    check(
+      "a member takes the element notes of a tab to send them; the tab has no notes after",
+      taken.status === 200 &&
+        isDeepStrictEqual(taken.body, { notes: [note("note-2", "Use the brand color")] }) &&
+        isDeepStrictEqual(after.body, { tabs: [] }),
+      [summary(taken), summary(after)],
     );
     browserTabs = savedTabs;
   }
@@ -11629,6 +12645,70 @@ try {
         field(alertRow, "unreadCount") === 1 &&
         logged.slice(alertLogStart).every((line) => !line.includes("Team API request failed")),
       [heldSequence, shownSequence, summary(readAfterDelete), summary(readPastHistory), field(alertRow, "unreadCount")],
+    );
+    const multiSelectChannel = pictures.store.create("channel-multi-select", {
+      name: "multi-select",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }],
+      leadAgentId: null,
+    });
+    pictures.store.update(multiSelectChannel);
+    const multiSelectAsker = { kind: "agent" as const, id: "agent-ada", name: "Ada" };
+    const multiSelectQuestion = alert("multi-select-question", multiSelectAsker);
+    pictures.store.commit("multi-select-question", {
+      channel: pictures.store.get(multiSelectChannel.id),
+      messages: [
+        {
+          ...multiSelectQuestion,
+          channelId: multiSelectChannel.id,
+          message: {
+            ...multiSelectQuestion.message,
+            questionPrompt: {
+              requestId: "request-multi-select",
+              questions: [
+                {
+                  id: "pick",
+                  header: "Pick",
+                  question: "Which reports?",
+                  isSecret: false,
+                  options: ["Sales", "Costs", "Stock", "Staff"].map((label) => ({ label, description: "" })),
+                  multiSelect: true,
+                },
+              ],
+              resolution: null,
+            },
+          },
+        },
+      ],
+      tasks: [],
+      assignments: [],
+    });
+    const readMultiSelect = (capabilities: string[]) =>
+      call("POST", CHANNEL_ROUTES.read, {
+        ...use,
+        capabilities,
+        json: { channelId: multiSelectChannel.id },
+      });
+    const withMultiSelect = await readMultiSelect([CHANNEL_CHATS_CAPABILITY, TEAM_PROMPT_MULTI_SELECT_CAPABILITY]);
+    const withoutMultiSelect = await readMultiSelect([CHANNEL_CHATS_CAPABILITY]);
+    const channelQuestion = (body: Json | undefined) =>
+      list(field(list(field(body, "messages"))[0], "message", "questionPrompt", "questions"))[0];
+    const phonePage = teamSideRouteCodec(CHANNEL_ROUTES.read)?.response(
+      CHANNEL_ROUTES.read,
+      withMultiSelect.status,
+      withMultiSelect.body,
+      { promptMultiSelect: true },
+    );
+    check(
+      "a channel page keeps the multi-select flag of an agent question only with prompt-multi-select-v1, and the client decoder keeps it",
+      withMultiSelect.status === 200 &&
+        field(channelQuestion(withMultiSelect.body), "multiSelect") === true &&
+        withoutMultiSelect.status === 200 &&
+        field(channelQuestion(withoutMultiSelect.body), "question") === "Which reports?" &&
+        field(channelQuestion(withoutMultiSelect.body), "multiSelect") === undefined &&
+        field(channelQuestion(parseJson(JSON.stringify(phonePage ?? null))), "multiSelect") === true,
+      [summary(withMultiSelect), summary(withoutMultiSelect)],
     );
     pictures.store.update(
       pictures.store.create("channel-mixed", {
@@ -16370,6 +17450,33 @@ try {
         logged.slice(loggedBeforeLimit).every((line) => !line.includes("Team API request failed")),
       [summary(fullMove), summary(fullStart), summary(fullFilesStart), summary(fullRestore)],
     );
+    const readTaskQuestion = (capabilities: string[]) =>
+      call("POST", AGENT_TASKS_ROUTES.read, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V9,
+        capabilities,
+        json: { agentId: "agent-ada", taskId: "task-idle" },
+      });
+    const taskWithMultiSelect = await readTaskQuestion([AGENT_TASKS_CAPABILITY, TEAM_PROMPT_MULTI_SELECT_CAPABILITY]);
+    const taskWithoutMultiSelect = await readTaskQuestion([AGENT_TASKS_CAPABILITY]);
+    const taskQuestion = (body: Json | undefined) =>
+      list(field(list(field(body, "messages"))[0], "questionPrompt", "questions"))[0];
+    const taskClientPage = teamSideRouteCodec(AGENT_TASKS_ROUTES.read)?.response(
+      AGENT_TASKS_ROUTES.read,
+      taskWithMultiSelect.status,
+      taskWithMultiSelect.body,
+      { agentTaskUiBlocks: true, promptMultiSelect: true },
+    );
+    check(
+      "a side thread page keeps the multi-select flag of an agent question only with prompt-multi-select-v1, and the client decoder keeps it",
+      taskWithMultiSelect.status === 200 &&
+        field(taskQuestion(taskWithMultiSelect.body), "multiSelect") === true &&
+        taskWithoutMultiSelect.status === 200 &&
+        field(taskQuestion(taskWithoutMultiSelect.body), "question") === "Which reports?" &&
+        field(taskQuestion(taskWithoutMultiSelect.body), "multiSelect") === undefined &&
+        field(taskQuestion(parseJson(JSON.stringify(taskClientPage ?? null))), "multiSelect") === true,
+      [summary(taskWithMultiSelect), summary(taskWithoutMultiSelect)],
+    );
   }
 
   {
@@ -18301,6 +19408,7 @@ try {
   if (channelHost) await Effect.runPromise(channelHost.stop());
   if (channelService) await Effect.runPromise(channelService.stop());
   if (server) await Effect.runPromise(server.stop());
+  await emailService.dispose();
   database.close();
   rmSync(root, { recursive: true, force: true });
 }

@@ -8,6 +8,8 @@ import type {
   BrowserBounds,
   BrowserControlState,
   BrowserElement,
+  BrowserElementNote,
+  BrowserElementNotesChange,
   BrowserEnvironment,
   BrowserHttpSignInInput,
   BrowserImageMode,
@@ -79,6 +81,7 @@ import { BrowserControlSessions } from "./browser-control-sessions";
 import { browserViewCursor } from "./browser-cursor";
 import { BrowserDiagnostics } from "./browser-diagnostics";
 import { type BrowserOperationError, browserCall, browserFailure, browserSync } from "./browser-effects";
+import { BrowserElementNotePicker } from "./browser-element-notes";
 import {
   type BrowserHostTab,
   type BrowserPreviewPage,
@@ -111,6 +114,7 @@ import {
   logUrlHost,
   normalizeBrowserUrl,
   preferredBrowserLanguageCodes,
+  withoutFragment,
 } from "./browser-policy";
 import {
   type BrowserProxyRelay,
@@ -233,7 +237,7 @@ const MIN_CAPTURE_SIDE = 64;
 const DOCUMENT_ENUMERATION_TIMEOUT_MS = 10_000;
 const PREVIEW_STALE_AFTER_MS = 1_000;
 const PAGE_CHANGE_INTERVAL_MS = 250;
-const VIEW_FRAME_QUALITY = 60;
+const VIEW_FRAME_QUALITY = 85;
 const VIEW_FRAME_MAX_WIDTH = 1_280;
 const VIEW_FRAME_MAX_HEIGHT = 800;
 const VIEW_FRAME_LIMIT = 2_048;
@@ -573,6 +577,7 @@ export class BrowserHost {
   readonly #documentListeners = new Set<(...args: BrowserHostEvents["documentChanged"]) => void>();
   readonly #siteVisitListeners = new Set<(...args: BrowserHostEvents["siteVisited"]) => void>();
   readonly #controls = new BrowserControlSessions();
+  readonly #elementNotes = new BrowserElementNotePicker(() => this.#emitChanged());
   readonly #reservedDownloadPaths = new Set<string>();
   #downloadNotes: BrowserDownloadNote[] = [];
   #activeDownloads = 0;
@@ -1328,6 +1333,25 @@ export class BrowserHost {
     };
     if (this.#takeoverTabIds.has(input.tabId)) this.#takeoverSignInTabIds.add(input.tabId);
     yield* this.reload(input.tabId).pipe(Effect.ignore);
+  }).bind(this);
+
+  readonly changeElementNotes = Effect.fn("BrowserHost.changeElementNotes")(function* (
+    this: BrowserHost,
+    input: BrowserElementNotesChange,
+  ): Effect.fn.Return<void, BrowserOperationError> {
+    const tab = yield* this.#requireTab(input.tabId);
+    if (input.kind === "start") return yield* this.#elementNotes.start(tab, input.labels);
+    if (input.kind === "stop") return yield* this.#elementNotes.stop(tab);
+    if (input.kind === "remove") return yield* this.#elementNotes.remove(tab, input.noteId);
+    return yield* this.#elementNotes.open(tab, input.noteId);
+  }).bind(this);
+
+  readonly takeElementNotes = Effect.fn("BrowserHost.takeElementNotes")(function* (
+    this: BrowserHost,
+    tabId: string,
+  ): Effect.fn.Return<BrowserElementNote[], BrowserOperationError> {
+    const tab = yield* this.#requireTab(tabId);
+    return yield* this.#elementNotes.take(tab);
   }).bind(this);
 
   readonly stop = Effect.fn("BrowserHost.stop")(function* (
@@ -2224,6 +2248,7 @@ export class BrowserHost {
     revision: number,
     action: BrowserAction,
   ): Effect.fn.Return<BrowserSnapshot, BrowserOperationError> {
+    yield* this.#stopElementPicking(tabId);
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
       Effect.gen({ self: this }, function* () {
         if (revision !== tab.revision) {
@@ -3042,7 +3067,8 @@ export class BrowserHost {
     const allTabs = this.listTabs();
     const tabs = allTabs
       .filter((tab) => this.#canUseToolTab(params, tab, chatOf))
-      .map((tab): ToolTab => {
+      .map((listed): ToolTab => {
+        const { elementNotes: _userNotes, ...tab } = listed;
         const hostTab = this.#tabs.get(tab.id);
         const engine = hostTab?.engine;
         const scrubbed = engine ? { ...tab, title: engine.scrubText(tab.title), url: engine.scrubText(tab.url) } : tab;
@@ -3117,6 +3143,7 @@ export class BrowserHost {
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
     let result: BrowserCardFillResult = { filled: [], unconfirmed: [] };
     const outcome: { approval: { page: string; frames: string[] } | null } = { approval: null };
+    yield* this.#stopElementPicking(args.tabId);
     const snapshot = yield* this.#runAction(
       args.tabId,
       "fill_card",
@@ -3182,6 +3209,7 @@ export class BrowserHost {
     hooks: BrowserDynamicToolHooks,
   ): Effect.fn.Return<DynamicToolResult, BrowserOperationError> {
     yield* browserSync(() => this.#requireToolTab(params, call.args.tabId));
+    yield* this.#stopElementPicking(call.args.tabId);
     const action = yield* browserSync(() => browserInputAction(call, hooks));
     const run = <A>(readResult: ActionResultReader<A>) =>
       this.#runAction(
@@ -3239,7 +3267,22 @@ export class BrowserHost {
         }),
       readResult,
       browserToolTimeout(args.timeoutMs),
-    );
+    ).pipe(Effect.catch((failure) => this.#leavePageAfterNavigationTimeout(tabId, failure)));
+  });
+
+  readonly #leavePageAfterNavigationTimeout = Effect.fn("BrowserHost.leavePageAfterNavigationTimeout")(function* (
+    this: BrowserHost,
+    tabId: string,
+    failure: BrowserOperationError,
+  ) {
+    if (
+      !isTimeoutError(failure.cause) ||
+      this.#takeoverTabIds.has(tabId) ||
+      this.#userControlTabIds.has(tabId) ||
+      !(yield* this.#leaveSilentPage(tabId))
+    )
+      return yield* failure;
+    return yield* browserFailure(new Error(STOPPED_PAGE_ERROR));
   });
 
   readonly #waitFor = Effect.fn("BrowserHost.waitFor")(function* <A>(
@@ -3376,6 +3419,7 @@ export class BrowserHost {
     call: BrowserInputCall,
     hooks: BrowserDynamicToolHooks,
   ) {
+    yield* this.#stopElementPicking(call.args.tabId);
     const action = yield* browserSync(() => browserInputAction(call, hooks));
     return yield* this.#runAction(
       call.args.tabId,
@@ -4148,6 +4192,7 @@ export class BrowserHost {
     contents.on("dom-ready", () => {
       void contents.insertCSS(":where(html) { scrollbar-gutter: stable; }").catch(() => undefined);
       if (this.#agentRunsTab(tab)) refuseCookieBanners(contents);
+      if (this.#tabs.get(tab.id) === tab) this.#elementNotes.pageLoaded(tab);
     });
     contents.on("did-stop-loading", () => {
       if (tab.closing || tab.contents !== contents || contents.isDestroyed()) return;
@@ -4249,6 +4294,7 @@ export class BrowserHost {
       if (this.#tabs.get(tab.id) !== tab) return;
       if (isMainFrame && isPersistableBrowserUrl(url)) tab.requestedUrl = persistentBrowserUrl(url);
       tab.revision += 1;
+      if (isMainFrame) this.#elementNotes.pageChanged(tab);
       this.#emitPageChange();
       this.#schedulePersist();
     });
@@ -4842,6 +4888,11 @@ export class BrowserHost {
     return yield* enqueueTabOperation(tab, operation, allowProtected);
   });
 
+  #stopElementPicking(tabId: string): Effect.Effect<void> {
+    const tab = this.#tabs.get(tabId);
+    return tab?.elementNotes?.picking ? this.#elementNotes.stop(tab).pipe(Effect.ignore) : Effect.void;
+  }
+
   readonly #runAction = Effect.fn("BrowserHost.runAction")(function* <A>(
     this: BrowserHost,
     tabId: string,
@@ -5076,6 +5127,9 @@ const CRASH_RELOAD_TIMEOUT_MS = 30_000;
 
 const SILENT_PAGE_EXIT_WAIT_MS = 5_000;
 
+const STOPPED_PAGE_ERROR =
+  "Browser navigate timed out. The page did not answer, so OpenBot stopped the page. Open another page or close the tab.";
+
 const VIEW_START_CHECK_MS = 3_000;
 
 const reloadCrashedPage = Effect.fn("BrowserHost.reloadCrashedPage")(function* (tab: BrowserHostTab) {
@@ -5307,9 +5361,4 @@ function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): 
     const candidate = join(root, suffix === 1 ? name : `${stem} (${suffix})${extension}`);
     if (!reserved.has(candidate) && !existsSync(candidate)) return candidate;
   }
-}
-
-function withoutFragment(url: string): string {
-  const fragment = url.indexOf("#");
-  return fragment === -1 ? url : url.slice(0, fragment);
 }

@@ -35,6 +35,7 @@ export interface HostTruthApplied {
   applied: boolean;
   filled: boolean;
   changes: readonly string[];
+  refused?: readonly string[];
 }
 
 export interface HostTruthExpected {
@@ -44,6 +45,7 @@ export interface HostTruthExpected {
     session_id: string;
     open: { user_id: string; membership_id: string; expires_at: number } | null;
     ended_at: number | null;
+    started_at?: number;
   };
 }
 
@@ -175,8 +177,14 @@ export class HostTruthTables {
       applied !== null &&
       newerAccountBookmark(applied, snapshot.bookmark) === applied &&
       applied !== snapshot.bookmark
-    )
-      return { applied: false, filled: true, changes: [] };
+    ) {
+      const stored = this.#host();
+      const refused =
+        stored && stored.deleted === 0 && snapshot.host
+          ? differentFields(stored, snapshot.host, HOST_FIELDS, "host")
+          : [];
+      return { applied: false, filled: true, changes: [], refused };
+    }
     const current = this.#host();
     const filled = current !== null && current.deleted === 0;
     if (!this.#schema && snapshot.host === null) return { applied: true, filled, changes: [] };

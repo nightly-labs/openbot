@@ -68,6 +68,8 @@ export const messages = {
     "Przenieś {agents} do wspólnego profilu przeglądarki. Otrzymają jego logowania i pliki cookie. Ich otwarte karty zostaną zamknięte.",
   "status.agent.browserProfileOwn":
     "Daj każdemu z {agents} własny profil przeglądarki. Ich otwarte karty zostaną zamknięte.",
+  "status.agent.addFolders": "Pozwól agentowi {agent} zmieniać pliki w {folders}.",
+  "status.agent.newAgentFolders": "Utwórz agenta {agent} i pozwól mu zmieniać pliki w {folders}.",
   "status.agent.feedbackSending": "Wysyłanie opinii do zespołu OpenBot…",
   "status.agent.workflowDelete":
     "Usuń przepływ pracy {title} razem z jego uruchomieniami i wersjami. Jego otwarte kroki zostaną zatrzymane.",
@@ -152,6 +154,7 @@ export const messages = {
   "status.agent.nextStepContinues": "Agent zatrzymał się przed następnym krokiem. Kontynuuje ({current} z {limit}).",
   "status.agent.planContinues": "Plan ma otwarte kroki. Agent kontynuuje ({current} z {limit}).",
   "status.agent.planStopped": "Agent zatrzymał się z otwartymi krokami w planie. Wyślij wiadomość, aby kontynuować.",
+  "status.agent.turnStopped": "Agent się zatrzymał.",
   "status.agent.continuationLimitReached":
     "Agent zatrzymał się przed ukończeniem prośby. Nie może ponownie kontynuować sam. Wyślij wiadomość, aby kontynuować.",
   "status.agent.compactionContinues": "Połączenie przerwało się, gdy agent kompaktował kontekst. Agent kontynuuje.",

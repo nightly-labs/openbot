@@ -33,6 +33,7 @@ interface ProbeResult {
   equal?: boolean;
   source?: { memberships: { membership_id: string; user_id: string }[] };
   copy?: unknown;
+  applied?: { applied: boolean; refused?: string[] };
   raw?: { host: { deleted: number } | null; differences: Record<string, number> };
   rows?: Record<string, number>;
   counts?: Record<string, number>;
@@ -177,7 +178,7 @@ function caller(worker: Unstable_DevWorker) {
   };
 }
 
-const TRUTH_READ = "FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?))";
+const TRUTH_READ = "WITH ids(host_id) AS (SELECT value FROM json_each(?))";
 const truthReads = (result: ProbeResult) => (result.d1Calls ?? []).filter((call) => call.sql.includes(TRUTH_READ));
 const truthWrites = (result: ProbeResult) =>
   (result.d1Calls ?? []).filter(
@@ -192,7 +193,14 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const worker = await startProbe(await ticketKeys());
 const call = caller(worker);
-const budget: { action: string; expected: number; rows: number; truthReads: number; truthD1Writes: number }[] = [];
+const budget: {
+  action: string;
+  expected: number;
+  rows: number;
+  truthReads: number;
+  truthReadsAllTables: boolean;
+  truthD1Writes: number;
+}[] = [];
 const report: {
   outbox?: { queueD1Writes: number; retryAttemptsBeforeRepair: number | null };
   budget?: typeof budget;
@@ -216,6 +224,9 @@ async function measured(action: string, expected: number, hostId: string, mode: 
     expected,
     rows: written,
     truthReads: truthReads(result).length,
+    truthReadsAllTables: truthReads(result).every(
+      (read) => read.sql.includes("FROM remote_memberships") && read.sql.includes("FROM remote_sessions"),
+    ),
     truthD1Writes: truthWrites(result).length,
   });
   return { result, written };
@@ -345,6 +356,15 @@ try {
     "flag shadow: the copy matches D1 after each write",
     shadowChecks.every((item) => item.equal) && triggerEnded.equal === false,
     { shadowChecks, beforeDelivery: triggerEnded.equal },
+  );
+  const syncs = (action: string) => budget.find((item) => item.action.startsWith(action))?.truthReads;
+  check(
+    "one sync per write: one D1 statement reads the host, its members and its sessions, and the event delivery does not sync a host that the write synced",
+    syncs("session end") === 1 &&
+      syncs("membership removed with an open session") === 1 &&
+      syncs("session ended by the sign-out trigger") === 1 &&
+      budget.every((item) => item.truthReadsAllTables),
+    { budget },
   );
 
   const deleteFill = await call("shadow", {
@@ -529,6 +549,59 @@ try {
     { counts: injected.counts, days: injected.days, objectCounts: injectedCopy.raw?.differences },
   );
 
+  await call("compare", {
+    op: "inject",
+    sql: "UPDATE remote_hosts SET auth_epoch = auth_epoch + 1, updated_at = ? WHERE host_id = ?",
+    binds: [clock.now - 1_000, "h-compare"],
+  });
+  const freshTicket = await call("compare", { op: "ticket", hostId: "h-compare", token: hostToken("h-compare") });
+  const fresh = await call("compare", { op: "counters" });
+  const freshCopy = await truth("h-compare");
+  check(
+    "flag compare: a difference from a host change of the last minute counts as lag, not as a difference",
+    freshTicket.ok &&
+      fresh.counts?.["lag.host.auth_epoch"] === 1 &&
+      fresh.counts?.["compare.host.auth_epoch"] === 1 &&
+      fresh.counts?.["place.host-ticket"] === 1 &&
+      differenceKinds(fresh.counts).length === 2 &&
+      freshCopy.equal === true,
+    { counts: fresh.counts },
+  );
+
+  const renameSession = (sessionId: string, startedAt: number) =>
+    call("compare", {
+      op: "inject",
+      sql: "UPDATE remote_sessions SET session_id = ?, started_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL",
+      binds: [sessionId, startedAt, "h-compare", "member"],
+    });
+  const startMember = () =>
+    call("compare", {
+      op: "session-start",
+      userId: "member",
+      hostId: "h-compare",
+      authSessionHash: tokenHash(signInToken("member")),
+    });
+  await renameSession("s-compare-old", clock.now - 120_000);
+  const oldStart = await startMember();
+  const oldSession = await call("compare", { op: "counters" });
+  await renameSession("s-compare-new", clock.now - 1_000);
+  const newStart = await startMember();
+  const newSession = await call("compare", { op: "counters" });
+  const newSessionCopy = await truth("h-compare");
+  check(
+    "flag compare: a session missing from the copy is a difference, but a session of the last minute counts as lag",
+    oldStart.ok &&
+      newStart.ok &&
+      oldSession.counts?.["compare.session.missing"] === 1 &&
+      oldSession.counts?.["place.start-session"] === 2 &&
+      newSession.counts?.["compare.session.missing"] === 1 &&
+      newSession.counts?.["lag.session.missing"] === 1 &&
+      newSession.counts?.["place.start-session"] === 2 &&
+      differenceKinds(newSession.counts).length === 3 &&
+      newSessionCopy.equal === true,
+    { before: oldSession.counts, after: newSession.counts },
+  );
+
   await call("shadow", {
     op: "session-start",
     userId: "member",
@@ -581,6 +654,17 @@ try {
       swept.counts?.["sweep.backfill"] === 1 &&
       swept.counts?.["repair.membership.removed"] === 1,
     { sweeps, counts: swept.counts, oldCopy, offCopy },
+  );
+
+  const beforeOld = await truth("h-shadow");
+  const oldSync = await call("shadow", { op: "old-sync", hostId: "h-shadow", signalHome: "old-home" });
+  const afterOld = await truth("h-shadow");
+  check(
+    "old snapshot: the copy refuses it and names each field that differs",
+    oldSync.applied?.applied === false &&
+      JSON.stringify(oldSync.applied?.refused) === JSON.stringify(["host.signal_home"]) &&
+      JSON.stringify(afterOld.copy) === JSON.stringify(beforeOld.copy),
+    { applied: oldSync.applied },
   );
 
   check(

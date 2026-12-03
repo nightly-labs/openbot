@@ -72,7 +72,7 @@ import {
   type ServerAppearance,
   serverAppearanceOrNull,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText } from "@openbot/i18n/source-english";
 import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
@@ -108,6 +108,7 @@ import type {
   HostStateCopy,
   HostStateCredential,
   HostStateFill,
+  HostStateInvalidation,
   HostStateListing,
   HostStateSession,
 } from "./host-state-object";
@@ -314,7 +315,7 @@ type RemoteReads = "request" | "replica" | "primary";
 const START_SESSION_ROLES: RemoteMemberRole[] = ["owner", "admin", "member"];
 
 const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status,
-    s.session_id AS active_session_id, s.expires_at AS active_expires_at
+    s.session_id AS active_session_id, s.expires_at AS active_expires_at, s.started_at AS active_started_at
   FROM remote_memberships m
   LEFT JOIN remote_sessions s
     ON s.host_id = m.host_id AND s.user_id = m.user_id AND s.membership_id = m.membership_id
@@ -329,6 +330,7 @@ const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_
 type StartSessionMembershipRow = RemoteMembershipRow & {
   active_session_id: string | null;
   active_expires_at: number | null;
+  active_started_at: number | null;
 };
 
 function activeStartSession(row: StartSessionMembershipRow | null): { sessionId: string; expiresAt: number } | null {
@@ -364,6 +366,7 @@ function startSessionTruth(userId: string, row: StartSessionMembershipRow | null
       session_id: row.active_session_id,
       open: { user_id: userId, membership_id: row.membership_id, expires_at: row.active_expires_at },
       ended_at: null,
+      ...(row.active_started_at === null ? {} : { started_at: row.active_started_at }),
     },
   };
 }
@@ -1630,7 +1633,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -2555,7 +2558,7 @@ export class RemoteControlPlane {
         ]),
       );
       yield* this.#hostChanged(input.hostId);
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([input.hostId]);
       if ((changed[0]?.meta.changes ?? 0) === 1) return;
       const current = yield* remoteCall(() =>
         dependencies.database
@@ -2833,7 +2836,7 @@ export class RemoteControlPlane {
       );
       yield* this.#hostChanged(hostId);
       if ((accepted?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([hostId]);
       return { hostId, hostName: transfer.host_name };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3123,8 +3126,8 @@ export class RemoteControlPlane {
           this.#authEventStatement(event, now),
         ]),
       );
-      yield* this.#hostChanged(session.host_id);
-      yield* this.#flushAuthEvents();
+      yield* this.#hostChanged(session.host_id, true, "access");
+      yield* this.#flushAuthEvents([session.host_id]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3152,11 +3155,11 @@ export class RemoteControlPlane {
       );
       const endedHosts = new Set((ended?.results ?? []).map((row) => row.host_id));
       yield* this.#hostTruthChanged([...endedHosts]);
-      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false), {
+      yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false, "access"), {
         concurrency: "unbounded",
         discard: true,
       });
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([...endedHosts]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3673,7 +3676,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
-      yield* this.#flushAuthEvents();
+      yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3712,7 +3715,7 @@ export class RemoteControlPlane {
             .prepare("UPDATE remote_hosts SET signal_home = NULL WHERE host_id = ?")
             .bind(hostId)
             .run(),
-        ).pipe(Effect.andThen(this.#hostChanged(hostId)));
+        ).pipe(Effect.andThen(this.#hostChanged(hostId, true, "access")));
       const home = placement.signalHome
         ? yield* this.#placeHost(host, signal, placement.failedSignalUrl, {
             location: placement.location ?? null,
@@ -4234,8 +4237,9 @@ export class RemoteControlPlane {
              AND (
                SELECT COUNT(*) FROM telegram_chat_routes WHERE host_id = ? AND NOT (bot_id = ? AND chat_id = ?)
              ) < ?
-           ON CONFLICT(bot_id, chat_id) DO UPDATE SET host_id = excluded.host_id, linked_at = excluded.linked_at
-           WHERE telegram_chat_routes.account_id = excluded.account_id`,
+           ON CONFLICT(bot_id, chat_id) DO UPDATE SET
+             host_id = excluded.host_id, account_id = excluded.account_id, linked_at = excluded.linked_at
+           WHERE telegram_chat_routes.account_id = excluded.account_id OR excluded.chat_id NOT LIKE '-%'`,
             )
             .bind(
               input.botId,
@@ -4636,7 +4640,7 @@ export class RemoteControlPlane {
       if (route?.host_id === code.host_id) return { hostId: route.host_id, linkedAt: route.linked_at };
       return yield* telegramLinkInvalid();
     }
-    if (route && route.account_id !== code.account_id) {
+    if (route && route.account_id !== code.account_id && isTelegramGroupChat(input.chatId)) {
       return yield* new RemoteControlPlaneError(
         409,
         "telegram_chat_taken",
@@ -5014,11 +5018,12 @@ export class RemoteControlPlane {
     this: RemoteControlPlane,
     hostId: string,
     truth = true,
+    scope: HostStateInvalidation = "all",
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId]);
     const hostState = dependencies.hostState;
-    if (!hostState || (yield* hostState.invalidate(hostId))) return;
+    if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(
       remoteCall(() => hostStateRetryStatement(dependencies.database, hostId, dependencies.now()).run()),
     );
@@ -5096,7 +5101,7 @@ export class RemoteControlPlane {
             .bind(chosen.id, host.host_id, host.signal_home)
       ).run(),
     );
-    yield* this.#hostChanged(host.host_id);
+    yield* this.#hostChanged(host.host_id, true, "access");
     if ((stored.meta.changes ?? 0) === 1) return chosen;
     const raced = yield* remoteCall(() =>
       dependencies.database
@@ -5204,6 +5209,7 @@ export class RemoteControlPlane {
 
   readonly #flushAuthEvents = Effect.fn("RemoteControlPlane.flushAuthEvents")(function* (
     this: RemoteControlPlane,
+    truthSynced: readonly string[] = [],
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const leasedEventIds = this.#leasedAuthEventIds.splice(0);
@@ -5217,6 +5223,7 @@ export class RemoteControlPlane {
         fetch: dependencies.fetch,
         now: dependencies.now(),
         leasedEventIds,
+        truthSynced,
       }),
     );
     if (!dependencies.schedule) return yield* delivery;
@@ -5480,6 +5487,10 @@ function telegramNotConfigured(): RemoteControlPlaneError {
   return new RemoteControlPlaneError(503, "telegram_not_configured", "Telegram is not configured.");
 }
 
+function isTelegramGroupChat(chatId: string): boolean {
+  return chatId.startsWith("-");
+}
+
 function telegramLinkInvalid(): RemoteControlPlaneError {
   return new RemoteControlPlaneError(404, "telegram_link_invalid", "The Telegram link is invalid or expired.");
 }
@@ -5604,6 +5615,7 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
   fetch: RemoteFetch;
   now: number;
   leasedEventIds?: readonly string[];
+  truthSynced?: readonly string[];
   claimOnlyWhenReplicaShowsDue?: boolean;
 }) {
   const { webhookSecret, accountLive } = input;
@@ -5735,7 +5747,9 @@ const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents"
       hostTruth
         ? Effect.suspend(() =>
             hostTruth.sync(
-              hostTruthSessionEndedHosts(events.filter((event) => event.attempts === 0).map((event) => event.payload)),
+              hostTruthSessionEndedHosts(
+                events.filter((event) => event.attempts === 0).map((event) => event.payload),
+              ).filter((hostId) => !input.truthSynced?.includes(hostId)),
               input.now,
             ),
           )

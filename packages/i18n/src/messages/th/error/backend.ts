@@ -54,12 +54,15 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot ไม่สามารถโหลดหน้าในหน้าต่างลงชื่อเข้าใช้ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วเปิดหน้าต่างลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.browserSignInReadFailed": "OpenBot ไม่สามารถอ่านการลงชื่อเข้าใช้จากหน้าต่างได้",
+  "error.backend.browserSignInSitePrompt":
+    "เว็บไซต์นี้ขอชื่อผู้ใช้และรหัสผ่านของตัวเอง OpenBot ส่งการลงชื่อเข้าใช้แบบนี้จากคอมพิวเตอร์เครื่องนี้ไม่ได้",
   "error.backend.browserStopUnsupported": "โฮสต์ระยะไกลนี้หยุดการโหลดหน้าไม่ได้",
   "error.backend.browserLocationFailed": "ไม่สามารถตั้งตำแหน่งสำหรับหน้านี้ได้",
   "error.backend.browserPermissionsUnsupported": "โฮสต์ระยะไกลนี้ตอบคำขอตำแหน่งไม่ได้",
   "error.backend.browserLocationRequired": "ส่งตำแหน่งของอุปกรณ์เพื่ออนุญาตคำขอ",
   "error.backend.browserHttpSignInInactive": "เว็บไซต์นี้ไม่ได้ขอให้ลงชื่อเข้าใช้แล้ว โหลดหน้าใหม่เพื่อลองอีกครั้ง",
   "error.backend.browserHttpSignInUnsupported": "โฮสต์ระยะไกลนี้รับการลงชื่อเข้าใช้เว็บไซต์ไม่ได้",
+  "error.backend.browserElementNotesUnavailable": "บันทึกบนองค์ประกอบของหน้าใช้ไม่ได้ในแท็บหรือโฮสต์นี้",
   "error.backend.sharedDataLocalOnly": "ข้อมูลที่แชร์จัดการบนคอมพิวเตอร์ที่รันเอเจนต์เหล่านี้",
   "error.backend.browserUrlProtocol": "อนุญาตเฉพาะ URL เบราว์เซอร์แบบ HTTP(S) เท่านั้น",
   "error.backend.sunshineNotReady": "Sunshine ไม่พร้อมใช้งาน",

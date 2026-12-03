@@ -115,6 +115,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Ödeme bekleniyor",
   "mobile.server.hosted.state.setup": "Kuruluyor",
   "mobile.server.hosted.state.restoring": "Geri yükleniyor",
+  "mobile.server.hosted.state.moving": "Taşınıyor",
   "mobile.server.hosted.state.starting": "Başlatılıyor",
   "mobile.server.hosted.state.running": "Çalışıyor",
   "mobile.server.hosted.state.stopped": "Durduruldu",
@@ -1352,11 +1353,15 @@ export const messages = {
     "Bu ayarlarla bir kez bağlanır ve araç sayısını gösterir. Hiçbir şey kaydedilmez.",
   "mobile.server.mcp.testFailed": "MCP sunucusu yanıt vermedi.",
   "mobile.server.mcp.connected": { one: "Bağlandı · {count} araç", other: "Bağlandı · {count} araç" },
+  "mobile.server.mcp.noTools":
+    "Bağlandı ama sunucu hiç araç sunmuyor. Hizmetin kendi ayarlarında hangi araçların açık olduğunu kontrol edin, sonra yeniden test edin.",
   "mobile.server.mcp.signInOnComputer":
     "Bu MCP sunucusu oturum açmanızı istiyor. Bir bilgisayardaki OpenBot'tan oturum açın, sonra yeniden test edin.",
   "mobile.server.mcp.signIn": "Oturum aç",
   "mobile.server.mcp.signInHere":
     "Bu MCP sunucusu oturum açmanızı istiyor. Oturum aç'a dokunun, sonra yeniden test edin.",
+  "mobile.server.mcp.signInNotOffered":
+    "Bu sunucu OpenBot'un oturum açmasına izin vermiyor. Adresinde veya başlıklarında anahtar kabul eden bir sunucunun oturum açmaya ihtiyacı yoktur: araçları bulup bulmadığını görmek için Bağlantıyı test et'e dokunun. Hiç araç bulamazsa yerel bir MCP sunucusu gibi başka bir yolla bağlanın.",
   "mobile.server.mcp.signedInDescription": "{server} bu MCP sunucusunda oturum açtı.",
   "mobile.server.mcp.signOut": "Oturumu kapat",
   "mobile.server.mcp.saveFailed": "Değişiklik kaydedilemedi. Tekrar deneyin.",

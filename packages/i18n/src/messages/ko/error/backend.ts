@@ -59,6 +59,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot이 로그인 창에서 페이지를 불러올 수 없었어요. 인터넷 연결을 확인한 다음 로그인 창을 다시 열어 주세요.",
   "error.backend.browserSignInReadFailed": "OpenBot이 창에서 로그인 정보를 읽을 수 없었어요.",
+  "error.backend.browserSignInSitePrompt":
+    "이 사이트는 자체 사용자 이름과 비밀번호를 요청합니다. OpenBot은 이 컴퓨터에서 이런 종류의 로그인을 보낼 수 없습니다.",
   "error.backend.browserStopUnsupported": "이 원격 호스트는 페이지 로딩을 중지할 수 없어요.",
   "error.backend.browserLocationFailed": "페이지의 위치를 설정할 수 없습니다.",
   "error.backend.browserPermissionsUnsupported": "이 원격 호스트는 위치 요청에 응답할 수 없습니다.",
@@ -66,6 +68,7 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "이 사이트는 더 이상 로그인을 요구하지 않아요. 다시 시도하려면 페이지를 새로고침하세요.",
   "error.backend.browserHttpSignInUnsupported": "이 원격 호스트는 사이트 로그인을 받을 수 없어요.",
+  "error.backend.browserElementNotesUnavailable": "이 탭 또는 호스트에서는 페이지 요소 메모를 사용할 수 없습니다.",
   "error.backend.sharedDataLocalOnly": "공유 데이터는 이 에이전트를 실행하는 컴퓨터에서 관리해요.",
   "error.backend.browserUrlProtocol": "브라우저 URL은 HTTP(S)만 사용할 수 있어요.",
   "error.backend.sunshineNotReady": "Sunshine이 준비되지 않았어요.",

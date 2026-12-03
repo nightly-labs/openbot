@@ -115,6 +115,7 @@ import {
   agentPictureMark,
   deleteSavedAgentPictures,
   deleteSavedServerPictures,
+  isHostAgentPicture,
   keepSavedAgentPictures,
   readSavedAgentPicture,
   saveAgentPicture,
@@ -313,6 +314,7 @@ export function createWebWorkspace(
     reads: {},
   });
   const [stepLines, setStepLines] = createSignal<TurnStepLines>({});
+  const [extensionSignInNotices, setExtensionSignInNotices] = createSignal(0);
   let generation = 0;
   let restartCapable = false;
   let selectedId: string | null = null;
@@ -723,6 +725,7 @@ export function createWebWorkspace(
                 ...(kept?.canGoBack === undefined ? {} : { canGoBack: kept.canGoBack }),
                 ...(kept?.canGoForward === undefined ? {} : { canGoForward: kept.canGoForward }),
                 ...(kept?.httpSignIn === undefined ? {} : { httpSignIn: kept.httpSignIn }),
+                ...(kept?.elementNotes === undefined ? {} : { elementNotes: kept.elementNotes }),
               };
             });
             draft.activeBrowserTabId = event.activeTabId;
@@ -746,6 +749,14 @@ export function createWebWorkspace(
                     httpSignIn: { origin: prompt.origin, ...(prompt.refused ? { refused: true as const } : {}) },
                   }
                 : tab;
+            });
+          });
+        if (event.type === "browser-element-notes-changed")
+          setState((draft) => {
+            const notes = new Map(event.tabs.map(({ tabId, ...state }) => [tabId, state]));
+            draft.browserTabs = draft.browserTabs.map(({ elementNotes: _notes, ...tab }) => {
+              const state = notes.get(tab.id);
+              return state ? { ...tab, elementNotes: state } : tab;
             });
           });
         if (event.type === "browser-user-control-changed")
@@ -917,7 +928,7 @@ export function createWebWorkspace(
       online: state.status === "online",
       listed: state.status === "online" && !state.agentsFromFrame && state.agents.length > 0,
       sources: state.agents.flatMap((agent) =>
-        agent.avatarUrl?.startsWith("openbot-avatar:") ? [{ id: agent.id, source: agent.avatarUrl }] : [],
+        isHostAgentPicture(agent.avatarUrl) ? [{ id: agent.id, source: agent.avatarUrl }] : [],
       ),
     }),
     ({ hostId, online, listed, sources }) => {
@@ -948,16 +959,20 @@ export function createWebWorkspace(
       );
     },
   );
+  function withShownPicture<T extends Pick<ClientAgentSummary, "id" | "avatarUrl">>(
+    agent: T,
+    loaded: ReadonlyMap<string, { source: string; url: string }>,
+  ): T {
+    if (!isHostAgentPicture(agent.avatarUrl)) return agent;
+    const avatar = loaded.get(agent.id);
+    return { ...agent, avatarUrl: avatar?.source === agent.avatarUrl ? avatar.url : null };
+  }
   const shownAgents = createMemo(() => {
     const colors = new Map(state.agentColors.map((entry) => [entry.agentId, entry.color]));
     const chatColors = new Map(state.chatColors.agents.map((entry) => [entry.agentId, entry.color]));
+    const loaded = avatars();
     return state.agents.map((agent) => {
-      const avatar = avatars().get(agent.id);
-      const {
-        avatarColor: _avatarColor,
-        chatColor: _chatColor,
-        ...shown
-      } = avatar && avatar.source === agent.avatarUrl ? { ...agent, avatarUrl: avatar.url } : agent;
+      const { avatarColor: _avatarColor, chatColor: _chatColor, ...shown } = withShownPicture(agent, loaded);
       const color = colors.get(agent.id);
       const chatColor = chatColors.get(agent.id);
       return {
@@ -2299,6 +2314,7 @@ export function createWebWorkspace(
           if (!live) hostPresence.lost();
         },
         presence: hostPresence.accept,
+        signInRequests: () => setExtensionSignInNotices((count) => count + 1),
       }) ?? null;
     const pageFocus = () => setPageFocused(!document.hidden && document.hasFocus());
     const focus = () => {
@@ -2353,8 +2369,14 @@ export function createWebWorkspace(
   return {
     state,
     stepLines,
+    extensionSignInNotices,
     hostViews,
     shownAgents,
+    listShownAgents: async () => {
+      const agents = await runtime.listAgents();
+      const loaded = avatars();
+      return agents.map((agent) => withShownPicture(agent, loaded));
+    },
     profiles,
     retryPanels: loadPanels,
     selected,

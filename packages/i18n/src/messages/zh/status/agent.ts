@@ -62,6 +62,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "将 {agents} 移到共享浏览器配置文件。它们会使用其中的登录信息和 Cookie。它们打开的标签页会关闭。",
   "status.agent.browserProfileOwn": "为 {agents} 各自提供专用的浏览器配置文件。它们打开的标签页会关闭。",
+  "status.agent.addFolders": "允许 {agent} 更改 {folders} 中的文件。",
+  "status.agent.newAgentFolders": "创建代理 {agent}，并允许它更改 {folders} 中的文件。",
   "status.agent.feedbackSending": "正在将你的反馈发送给 OpenBot 团队…",
   "status.agent.workflowDelete": "删除工作流 {title} 及其运行记录和版本。其未完成的步骤会停止。",
   "status.agent.deleteAgents": "删除 {agents} 及其聊天和文件。此操作无法撤销。",
@@ -170,6 +172,7 @@ export const messages = {
   "status.agent.nextStepContinues": "助手在下一步之前停下了。继续工作（{current}/{limit}）。",
   "status.agent.planContinues": "计划还有未完成的步骤。助手继续工作（{current}/{limit}）。",
   "status.agent.planStopped": "助手已停止，但计划还有未完成的步骤。发送消息即可继续。",
+  "status.agent.turnStopped": "助手已停止。",
   "status.agent.continuationLimitReached": "请求完成前助手已停止，且无法再自动继续。发送消息即可继续。",
   "status.agent.compactionContinues": "助手压缩上下文时连接中断。助手将继续工作。",
   "status.agent.providerExitContinues": "助手在完成回答前停止了。助手将继续工作。",

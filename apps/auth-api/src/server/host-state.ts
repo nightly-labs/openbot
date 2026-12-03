@@ -1,5 +1,12 @@
 import { type Duration, Effect } from "effect";
-import type { HostState, HostStateCopy, HostStateFill, HostStateQuery, HostStateSnapshot } from "./host-state-object";
+import type {
+  HostState,
+  HostStateCopy,
+  HostStateFill,
+  HostStateInvalidation,
+  HostStateQuery,
+  HostStateSnapshot,
+} from "./host-state-object";
 
 type HostStateMode = "off" | "write" | "read";
 
@@ -14,7 +21,7 @@ export interface HostStateStore {
   readonly mode: Exclude<HostStateMode, "off">;
   read(hostId: string, query: HostStateQuery): Effect.Effect<HostStateSnapshot | null>;
   fill(hostId: string, generation: number, now: number, entries: HostStateFill): Effect.Effect<void>;
-  invalidate(hostId: string): Effect.Effect<boolean>;
+  invalidate(hostId: string, scope?: HostStateInvalidation): Effect.Effect<boolean>;
 }
 
 function hostStateMode(value: string | undefined): HostStateMode {
@@ -60,8 +67,8 @@ export function hostStateStore(
       hostStateCall("fill", HOST_STATE_WRITE_LIMIT, () =>
         stub(hostId).fill(generation, now - HOST_STATE_RECHECK_MS, entries),
       ).pipe(Effect.asVoid),
-    invalidate: (hostId) =>
-      hostStateCall("invalidate", HOST_STATE_WRITE_LIMIT, () => stub(hostId).invalidate()).pipe(
+    invalidate: (hostId, scope = "all") =>
+      hostStateCall("invalidate", HOST_STATE_WRITE_LIMIT, () => stub(hostId).invalidate(scope)).pipe(
         Effect.map((generation) => generation !== null),
       ),
   };

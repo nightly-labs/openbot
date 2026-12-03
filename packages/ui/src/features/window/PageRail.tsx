@@ -2,6 +2,7 @@ import { AppLogo, type AppLogoVariant, ProviderLogo } from "@openbot/brand";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { usagePaceRemainingPercent, usageTone } from "@openbot/team-client/plan-limits";
 import {
+  AppWindow,
   Bot,
   BriefcaseBusiness,
   Button,
@@ -15,6 +16,7 @@ import {
   EyeOff,
   GalleryVerticalEnd,
   ListChecks,
+  Mail,
   MotionTooltip,
   Pin,
   PinOff,
@@ -502,6 +504,7 @@ export type PageRailPage =
   | "library"
   | "providers"
   | "crm"
+  | "email"
   | "marketplace"
   | "credits"
   | "settings";
@@ -514,6 +517,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "library",
   "providers",
   "crm",
+  "email",
 ] as const satisfies readonly PageRailPage[];
 export type PageRailPinnablePage = (typeof PAGE_RAIL_PINNABLE_PAGES)[number];
 
@@ -540,6 +544,8 @@ export interface PageRailProps {
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
+  onEmail?: ((button: HTMLElement) => void) | undefined;
+  onEmailWindow?: (() => void) | undefined;
   onMarketplace?: (() => void) | undefined;
   onCredits?: (() => void) | undefined;
   creditBalance?: number | undefined;
@@ -789,6 +795,17 @@ export function PageRail(props: PageRailProps) {
         icon: BriefcaseBusiness,
         open: onCrm,
         menu: onConnectors && [{ label: t("crm.connectors.title"), icon: Plug, open: onConnectors }],
+      });
+    }
+    const onEmail = props.onEmail;
+    if (onEmail) {
+      const onEmailWindow = props.onEmailWindow;
+      list.push({
+        id: "email",
+        label: t("app.rail.email"),
+        icon: Mail,
+        open: onEmail,
+        menu: onEmailWindow && [{ label: t("email.page.openWindow"), icon: AppWindow, open: () => onEmailWindow() }],
       });
     }
     return list;

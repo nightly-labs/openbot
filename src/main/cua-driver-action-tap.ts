@@ -46,6 +46,7 @@ const NOTHING: ObservedRequest = { tool: null, list: false, action: null, pointe
 const TOOL_LIST: ObservedRequest = { ...NOTHING, list: true };
 
 const DRIVER_CURSOR_TOOLS = new Set([
+  "move_cursor",
   "set_agent_cursor_enabled",
   "set_agent_cursor_motion",
   "set_agent_cursor_theme",
@@ -391,7 +392,7 @@ function withListedTools(
   hidden: ReadonlySet<string>,
   read: ((tools: readonly unknown[]) => void) | null,
 ): Buffer {
-  if (!read && !line.includes("agent_cursor")) return line;
+  if (!read && !line.includes("_cursor")) return line;
   const parsed = parseAnswerLine(line.toString("utf8", 0, line.length - 1));
   const result = parsed?.ok === true ? parsed.result : null;
   if (!parsed || !isDynamicRecord(result) || !Array.isArray(result.tools)) return line;

@@ -173,6 +173,7 @@ export const messages = {
   "conversation.voice.end": "Zakończ rozmowę głosową",
   "conversation.voice.error": "Nie udało się rozpocząć rozmowy głosowej.",
   "conversation.voice.notSent": "Wiadomość nie została wysłana. Powiedz to jeszcze raz.",
+  "conversation.voice.replyFailed": "Agent nie mógł odpowiedzieć. Powód jest widoczny na czacie.",
   "conversation.voice.offline": "Serwer nie jest połączony. Rozmowa będzie kontynuowana po ponownym połączeniu.",
   "conversation.speech.label": "{name} czyta odpowiedź na głos",
   "conversation.speech.stop": "Zatrzymaj czytanie",

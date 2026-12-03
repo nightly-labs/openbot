@@ -13,6 +13,7 @@ import { WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useCreditModels } from "../credits/credits-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
+import { serverHasEmail } from "../email/email-access";
 import { serverHasStorage } from "../files/storage-usage";
 import { createCreditAgentsRail } from "../servers/credit-agents-rail";
 import { openCreditPrices } from "../servers/credit-prices";
@@ -76,6 +77,14 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   function crmRailAction(): ((button: HTMLElement) => void) | undefined {
     return crmShown() ? windowPage.openCrm : undefined;
   }
+  function emailRailAction(): ((button: HTMLElement) => void) | undefined {
+    return serverHasEmail(activeServer()) && usage.emailEnabled() === true ? windowPage.openEmail : undefined;
+  }
+  function emailWindowAction(): (() => void) | undefined {
+    const server = activeServer();
+    if (!server || !emailRailAction() || !platform.appInfo() || platform.secondaryWindow) return undefined;
+    return () => void appPort().openEmailWindow({ serverId: server.id });
+  }
   const creditWallet = () => {
     const menu = windowPage.creditsMenu();
     return creditsRailWallet(menu.state, activeServer() ?? null, menu.localServerId);
@@ -127,7 +136,10 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         setPendingPluginSlug(provider);
         setSkillsMarketplaceOpen(true);
       }}
-      onAgents={() => windowPage.showAgents()}
+      onAgents={() => {
+        windowPage.showAgents();
+        if (layout.sidebarClosed()) layout.setSidebarClosed(false);
+      }}
       onWorkflows={() => windowPage.openWorkflows(null)}
       onPreloadWorkflows={() => void WorkflowsPage.preload()}
       onSchedule={windowPage.openSchedule}
@@ -137,6 +149,8 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
+      onEmail={emailRailAction()}
+      onEmailWindow={emailWindowAction()}
       onCredits={creditsRailAction()}
       creditBalance={creditWallet()?.balance}
       creditWelcome={creditWallet()?.welcome}

@@ -16,6 +16,7 @@ export const messages = {
   "prompt.question.skip": "跳過",
   "prompt.question.chooseAll": "選擇所有適用項。",
   "prompt.question.somethingElse": "其他",
+  "prompt.question.typeAnswer": "輸入你的回答",
   "prompt.question.emptyTitle": "沒有等待回答的問題。",
   "prompt.question.emptyBody": "當助手需要再次做決定時，它會繼續。",
   "prompt.approval.answerFailed": "無法回覆該批准請求，請重試。",
