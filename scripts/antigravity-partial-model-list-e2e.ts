@@ -121,14 +121,16 @@ async function startAntigravity(models: string[], failRelist = false): Promise<(
   });
   const fresh = await waitFor("OpenBot to read the list again after the start", async () => {
     const lines = (await lists()).filter((line) => !before.has(line.pid));
-    const started = lines.filter((line) => line.pid === lines.at(-1)?.pid);
-    const firstAt = started[0]?.at ?? Number.POSITIVE_INFINITY;
-    const relist = started.find((line) => line.at - firstAt >= PARTIAL_LIST_RECHECK_MS);
-    if (store.list().some((agent) => agent.model !== MODEL)) return started;
-    if (!relist) return null;
-    if (relist.event === "failed") return started;
-    const mark = relist.models?.find(isMark);
-    return mark && agents.listModels().some((model) => model.id === mark) ? started : null;
+    if (store.list().some((agent) => agent.model !== MODEL)) return lines;
+    for (const pid of new Set(lines.map((line) => line.pid))) {
+      const started = lines.filter((line) => line.pid === pid);
+      const firstAt = started[0]?.at ?? Number.POSITIVE_INFINITY;
+      const relist = started.find((line) => line.at - firstAt >= PARTIAL_LIST_RECHECK_MS);
+      if (relist?.event === "failed") return started;
+      const mark = relist?.models?.find(isMark);
+      if (mark && agents.listModels().some((model) => model.id === mark)) return started;
+    }
+    return null;
   });
   return fresh.map((line) => (line.event === "failed" ? "failed" : withoutMarks(line.models ?? [])));
 }
