@@ -5,6 +5,7 @@ import { type AgentNotificationLevelsEvent, agentNotificationLevelsEvent } from 
 import { type AgentSessionSettingsEvent, agentSessionSettingsEvent } from "./agent-session-settings-v1";
 import { withAgentTaskEventUiBlocks } from "./agent-task-ui-blocks-v1";
 import { type AgentTasksEvent, agentTasksEvent } from "./agent-tasks-v1";
+import { type AgentWaitsInvalidatedEvent, agentWaitsInvalidatedEvent } from "./agent-waits-events-v1";
 import { type BrowserElementNotesEvent, browserElementNotesEvent } from "./browser-element-notes-v1";
 import { type BrowserHttpSignInEvent, browserHttpSignInEvent } from "./browser-http-sign-in-v1";
 import { type BrowserPageStateEvent, browserPageStateEvent } from "./browser-page-state-v1";
@@ -67,6 +68,7 @@ export type OptionalTeamEvent =
   | BrowserProfilesEvent
   | BrowserUserControlEvent
   | AgentTasksEvent
+  | AgentWaitsInvalidatedEvent
   | ChannelEvent
   | HostAppearanceEvent
   | RemoteChatContentEvent
@@ -117,6 +119,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     browserProfilesEvent(value) ??
     browserUserControlEvent(value) ??
     agentTasksEvent(value) ??
+    agentWaitsInvalidatedEvent(value) ??
     channelEvent(value) ??
     hostAppearanceEvent(value) ??
     remoteChatContentEvent(value) ??
