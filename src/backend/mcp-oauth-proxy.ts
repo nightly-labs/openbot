@@ -550,7 +550,7 @@ async function pipeBody(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (!events || events.read(decoder.decode(value, { stream: true }))) watch();
+      if (!events || (!events.settled && events.read(decoder.decode(value, { stream: true })))) watch();
       written += value.byteLength;
       if (!response.write(value)) {
         pause();
@@ -575,7 +575,8 @@ function isEventStream(response: ServerResponse): boolean {
 
 class SseProgress {
   readonly #open: Set<JsonRpcId>;
-  #line = "";
+  #line: string[] = [];
+  #comment: boolean | null = null;
   #data: string[] = [];
   #waitsForClient = false;
 
@@ -592,19 +593,33 @@ class SseProgress {
   }
 
   read(text: string): boolean {
-    const lines = (this.#line + text).split(/\r?\n/u);
-    this.#line = lines.pop() ?? "";
-    let progress = this.#line.length > 0 && !this.#line.startsWith(":");
-    for (const line of lines) {
-      if (line.startsWith(":")) continue;
-      if (line === "") {
-        this.#dispatch();
-        continue;
+    let progress = false;
+    let start = 0;
+    while (start <= text.length) {
+      const end = text.indexOf("\n", start);
+      const piece = text.slice(start, end === -1 ? text.length : end);
+      if (piece.length > 0 && piece !== "\r") {
+        this.#comment ??= piece.startsWith(":");
+        if (!this.#comment) {
+          this.#line.push(piece);
+          progress = true;
+        }
       }
-      progress = true;
-      if (line.startsWith("data:")) this.#data.push(line.slice("data:".length).replace(/^ /u, ""));
+      if (end === -1) break;
+      this.#endLine();
+      start = end + 1;
     }
     return progress;
+  }
+
+  #endLine(): void {
+    const line = this.#line.join("").replace(/\r$/u, "");
+    const comment = this.#comment;
+    this.#line = [];
+    this.#comment = null;
+    if (comment) return;
+    if (line === "") this.#dispatch();
+    else if (line.startsWith("data:")) this.#data.push(line.slice("data:".length).replace(/^ /u, ""));
   }
 
   #dispatch(): void {
