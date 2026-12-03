@@ -74,6 +74,7 @@ export interface MessagingOrigin {
   authorId: string;
   authorName: string;
   platformMessageId: string;
+  mentioned?: boolean;
   replyTo?: { authorName: string; text: string; sentAt: string };
 }
 
@@ -4676,6 +4677,7 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
     isString(value.authorId) &&
     isString(value.authorName) &&
     isString(value.platformMessageId) &&
+    (value.mentioned === undefined || typeof value.mentioned === "boolean") &&
     (value.replyTo === undefined ||
       (isRecord(value.replyTo) &&
         isString(value.replyTo.authorName) &&
