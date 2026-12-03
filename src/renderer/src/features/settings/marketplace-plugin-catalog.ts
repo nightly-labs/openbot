@@ -9226,6 +9226,47 @@ const SNAPTRADE: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/snaptrade",
 };
 
+const SNIPTIDE: MarketplacePluginDetail = {
+  id: "plugin-sniptide",
+  slug: "sniptide",
+  name: "Sniptide",
+  tagline: "Search and save code snippets and collections",
+  description:
+    "Sniptide is an open-source, self-hostable pastebin with optional end-to-end encrypted pastes. Agents can search a user's snippets, read one, create or update a snippet, change its visibility, move it to the trash, and list or create collections. Each user signs in to their own Sniptide account, and the agent can do what that account can do. Free on Sniptide Cloud and when self-hosted.",
+  category: "coding",
+  creatorName: "Sniptide",
+  iconUrl: "https://sniptide.com/favicon.ico",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-search", text: "Search my Sniptide snippets for a debounce helper and show me the best match." },
+    { id: "prompt-save", text: "Save this function to Sniptide as a private snippet in my utilities collection." },
+    { id: "prompt-collection", text: "List my Sniptide collections and show me what is in the one for this project." },
+  ],
+  apps: [
+    {
+      id: "app-sniptide-mcp",
+      name: "Sniptide",
+      description:
+        "Snippet search, read, create and update, visibility settings, trash, and collections, over one MCP server with browser sign-in.",
+      iconUrl: "https://sniptide.com/favicon.ico",
+      server: {
+        name: "sniptide",
+        transport: "http",
+        url: "https://app.sniptide.com/api/mcp",
+        auth: [{ id: "sniptide-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://sniptide.com",
+  privacyPolicyUrl: "https://sniptide.com/privacy",
+  termsUrl: "https://sniptide.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/sniptide",
+};
+
 const SONARQUBE: MarketplacePluginDetail = {
   id: "plugin-sonarqube",
   slug: "sonarqube",
@@ -11104,6 +11145,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   SERVICEM8,
   SMARTLEAD,
   SNAPTRADE,
+  SNIPTIDE,
   SONARQUBE,
   SPACEFAST,
   SPEKO,

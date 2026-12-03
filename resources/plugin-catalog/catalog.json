@@ -1317,6 +1317,12 @@
       "detailSha256": "101192feee1ccd70d263c3bab9cbba042dbabcc102dfd915c59d49aec5b32571"
     },
     {
+      "slug": "sniptide",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "57b9830f0f749594a4557b2537fb1f0ec939b45c1826e6d300992c0dc9f5eabc"
+    },
+    {
       "slug": "sonarqube",
       "version": "1.0.0",
       "featured": false,
