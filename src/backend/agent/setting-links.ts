@@ -538,6 +538,22 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     words: "parallel concurrent concurrency simultaneous simultaneously threads task tasks",
     foundWithoutServerWord: ["parallel", "concurrent", "concurrency", "simultaneous", "simultaneously"],
   },
+  {
+    title: "Skill learning",
+    place: `On a computer: ${SERVER_SETTINGS} > Memory > Skill learning. On the phone app: the server's Server settings > Agents > Skill learning.`,
+    about:
+      "Only the owner or an admin; a member asks the owner. For all agents of the server. Automatic, the default: agents save what they learn as skills, and a card with Save and Skip shows only when a skill could not be saved. Ask first: that card shows for each skill suggestion. Off: no skill suggestions and no cards. Saved skills stay.",
+    words: "skill skills learning learn suggestion suggestions card cards popup save skip prompt automatic ask",
+    foundWithoutServerWord: ["skill", "learning", "suggestion", "popup", "skip", "prompt"],
+  },
+  {
+    title: "Memory review",
+    place: `On a computer: ${SERVER_SETTINGS} > Memory > Memory review. On the phone app: the server's Server settings > Agents > Memory review.`,
+    about:
+      "Only the owner or an admin; a member asks the owner. How often agents of the server look back over their chats in the background to save lasting facts and to find skills. Off stops this background review and its skill suggestions; agents still save a memory when the user asks.",
+    words: "memory memories review background remember facts turns interval",
+    foundWithoutServerWord: ["review", "background"],
+  },
 ];
 
 const CHAT_PLACES: readonly SettingLinkEntry[] = [
