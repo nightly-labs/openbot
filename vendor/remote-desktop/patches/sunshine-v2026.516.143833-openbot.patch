@@ -69,7 +69,7 @@ index 42a5dbe1..9ef25249 100644
 +target_compile_features(openbot-setup-test PRIVATE cxx_std_20)
 +target_link_libraries(openbot-setup-test PRIVATE nlohmann_json::nlohmann_json ${APP_KIT_LIBRARY} ${APP_SERVICES_LIBRARY})
 diff --git a/package-lock.json b/package-lock.json
-index f8381b16..049b6fbb 100644
+index f8381b16..8cd52e5d 100644
 --- a/package-lock.json
 +++ b/package-lock.json
 @@ -12,109 +12,42 @@
@@ -854,6 +854,19 @@ index f8381b16..049b6fbb 100644
        }
      },
      "node_modules/concat-map": {
+@@ -1748,9 +1452,9 @@
+       }
+     },
+     "node_modules/cross-spawn": {
+-      "version": "7.0.6",
+-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
+-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
++      "version": "7.1.0",
++      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.0.tgz",
++      "integrity": "sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==",
+       "dev": true,
+       "license": "MIT",
+       "dependencies": {
 @@ -1798,6 +1502,17 @@
          "node": ">=4.0.0"
        }
@@ -1170,10 +1183,10 @@ index f8381b16..049b6fbb 100644
    }
  }
 diff --git a/package.json b/package.json
-index f95d49f9..c85fcf15 100644
+index f95d49f9..5a977a35 100644
 --- a/package.json
 +++ b/package.json
-@@ -13,15 +13,19 @@
+@@ -13,15 +13,20 @@
      "date-fns": "4.1.0",
      "lucide-vue-next": "1.0.0",
      "marked": "18.0.3",
@@ -1193,7 +1206,8 @@ index f95d49f9..c85fcf15 100644
 +  },
 +  "overrides": {
 +    "serve": {
-+      "compression": "1.8.2"
++      "compression": "1.8.2",
++      "cross-spawn": "7.1.0"
 +    }
    }
  }

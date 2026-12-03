@@ -313,7 +313,7 @@
       "licenseSha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "patch": {
         "path": "vendor/remote-desktop/patches/sunshine-v2026.516.143833-openbot.patch",
-        "sha256": "4ea91062099f401949cecc744ff7023b9b7d2f3d7335dacc70323709d9a6eb6c"
+        "sha256": "e2e1e4e0209ef8544e6c63d0a5074e9b8a47e46eb9427dd5184f1fb7053a404c"
       },
       "overrides": [],
       "submodules": {
