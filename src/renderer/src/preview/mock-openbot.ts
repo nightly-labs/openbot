@@ -1441,6 +1441,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     onOpenSettings: () => () => undefined,
     onOpenUpdateSettings: () => () => undefined,
     openChatWindow: async () => undefined,
+    openEmailWindow: async () => undefined,
     getChatWindows: async () => [],
     onChatWindows: () => () => undefined,
     onQuitShortcutHint: () => () => undefined,
@@ -1744,7 +1745,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       () => emitAgentEvent({ type: "workflow-folders-changed" }),
     ),
     crm: mockCrm(options.crm ?? {}, () => emitAgentEvent({ type: "crm-changed" })),
-    email: mockEmail(options.email ?? mockEmailDemo(), () => emitAgentEvent({ type: "email-changed" })),
+    email: mockEmail(options.email ?? mockEmailDemo(), (type) => emitAgentEvent({ type })),
     routineResults: mockRoutineResults(routines, options, (agentId) =>
       emitAgentEvent({ type: "routines-changed", agentId }),
     ),
@@ -2572,6 +2573,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       uninstallAgentSkill: (input) => mockSkills.skills.uninstall(input),
       setAgentSkillEnabled: (input) => mockSkills.skills.setEnabled(input),
       readGithubSkills: (link) => mockSkills.readGithub(link),
+      listLibrarySkills: () => mockSkills.listLibrary(),
+      deleteLibrarySkills: (input) => mockSkills.deleteLibrary(input),
       addMarketplaceAgent: async (input) => {
         const { agent } = await api.marketplaceAgents.install(input);
         return { id: agent.id, name: agent.name };

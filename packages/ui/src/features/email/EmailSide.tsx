@@ -1,14 +1,14 @@
 import { EMAIL_LIMITS, type EmailAccount, type EmailFolder, type EmailTag } from "@openbot/contracts/ipc";
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   Button,
-  buttonVariants,
   CheckCheck,
   ChevronRight,
   ConfirmDialog,
-  ContextMenu,
   DropdownMenu,
-  Ellipsis,
+  FilePen,
   Folder,
   FolderPlus,
   IconButton,
@@ -27,7 +27,7 @@ import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
-import { FolderMark, MenuMark, SideRow, TagMark } from "./EmailParts";
+import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
 import {
   EMAIL_KEYS,
   EMAIL_PLACE_NAMES,
@@ -36,7 +36,14 @@ import {
   FOLDER_ICONS,
   TAG_COLORS,
 } from "./email-model";
-import { type EmailViewState, folderTarget, INBOX_TARGET, tagTarget } from "./email-state";
+import {
+  type EmailOrderItem,
+  type EmailViewState,
+  folderTarget,
+  INBOX_TARGET,
+  sectionTarget,
+  tagTarget,
+} from "./email-state";
 
 function NameField(props: {
   name: string;
@@ -101,35 +108,6 @@ function FolderNameRow(props: { view: EmailViewState; name: string; depth: numbe
   );
 }
 
-function SideMenu(props: { label: string; menu: JSX.Element; children: JSX.Element }) {
-  return (
-    <ContextMenu.Root modal={false}>
-      <ContextMenu.Trigger as="div" class="email-side-menu">
-        {props.children}
-      </ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content aria-label={props.label}>{props.menu}</ContextMenu.Content>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
-  );
-}
-
-function MoreMenu(props: { label: string; menu: JSX.Element }) {
-  return (
-    <DropdownMenu.Root placement="bottom-end" gutter={4}>
-      <DropdownMenu.Trigger
-        class={`${buttonVariants({ variant: "ghost", size: "icon-xs" })} email-folder-action`}
-        aria-label={props.label}
-      >
-        <Ellipsis aria-hidden="true" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content>{props.menu}</DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
-
 function MarkReadItem(props: { view: EmailViewState; place: EmailPlace }) {
   const { t } = useText();
   return (
@@ -143,7 +121,34 @@ function MarkReadItem(props: { view: EmailViewState; place: EmailPlace }) {
   );
 }
 
-function FolderItems(props: { view: EmailViewState; folder: EmailFolder }) {
+function MoveItems(props: { view: EmailViewState; item: EmailOrderItem }) {
+  const { t } = useText();
+  return (
+    <Show when={props.view.canReorder()}>
+      <DropdownMenu.Separator />
+      <DropdownMenu.Item
+        disabled={!props.view.canMoveBy(props.item, -1)}
+        onSelect={() => props.view.moveBy(props.item, -1)}
+      >
+        <ArrowUp aria-hidden="true" />
+        {t("email.side.moveUp")}
+      </DropdownMenu.Item>
+      <DropdownMenu.Item
+        disabled={!props.view.canMoveBy(props.item, 1)}
+        onSelect={() => props.view.moveBy(props.item, 1)}
+      >
+        <ArrowDown aria-hidden="true" />
+        {t("email.side.moveDown")}
+      </DropdownMenu.Item>
+    </Show>
+  );
+}
+
+function folderOrder(folder: EmailFolder, parent: string | null): EmailOrderItem {
+  return { kind: "folder", accountId: folder.accountId, parent, path: folder.path };
+}
+
+function FolderItems(props: { view: EmailViewState; folder: EmailFolder; parent: string | null }) {
   const { t } = useText();
   return (
     <>
@@ -163,6 +168,7 @@ function FolderItems(props: { view: EmailViewState; folder: EmailFolder }) {
         {t("email.action.rename")}
       </DropdownMenu.Item>
       <FolderIconMenu view={props.view} folder={props.folder} />
+      <MoveItems view={props.view} item={folderOrder(props.folder, props.parent)} />
       <Show when={props.view.folderDeletable(props.folder)}>
         <DropdownMenu.Separator />
         <DropdownMenu.Item
@@ -224,7 +230,7 @@ function folderBranchId(folder: EmailFolder) {
   return `email-folder-${folder.accountId}-${encodeURIComponent(folder.path)}`;
 }
 
-function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; depth: number }) {
+function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; parent: string | null; depth: number }) {
   const { t } = useText();
   const place = () => ({ kind: "folder" as const, accountId: props.folder.accountId, path: props.folder.path });
   const children = () => props.view.childrenOf(props.folder.accountId, props.folder.path);
@@ -250,7 +256,7 @@ function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; depth:
       >
         <SideMenu
           label={t("email.side.more", { name: props.folder.name })}
-          menu={<FolderItems view={props.view} folder={props.folder} />}
+          menu={<FolderItems view={props.view} folder={props.folder} parent={props.parent} />}
         >
           <div
             class="email-folder-row"
@@ -265,6 +271,7 @@ function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; depth:
               count={props.folder.unread}
               current={current()}
               dropTarget={target()}
+              order={folderOrder(props.folder, props.parent)}
               onClick={() => props.view.setPlace(place())}
             />
             <Show when={branched()}>
@@ -284,7 +291,7 @@ function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; depth:
             <span class="email-folder-actions">
               <MoreMenu
                 label={t("email.side.more", { name: props.folder.name })}
-                menu={<FolderItems view={props.view} folder={props.folder} />}
+                menu={<FolderItems view={props.view} folder={props.folder} parent={props.parent} />}
               />
             </span>
           </div>
@@ -294,13 +301,20 @@ function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; depth:
         <div
           class="email-collapse"
           id={folderBranchId(props.folder)}
-          data-collapsed={collapsed() ? "" : undefined}
+          data-open={collapsed() ? undefined : ""}
           inert={collapsed()}
         >
           <div>
             <ul class="email-side-list">
               <For each={children()} keyed={(entry) => entry.folder.path}>
-                {(entry) => <FolderBranch view={props.view} folder={entry().folder} depth={props.depth + 1} />}
+                {(entry) => (
+                  <FolderBranch
+                    view={props.view}
+                    folder={entry().folder}
+                    parent={entry().parent}
+                    depth={props.depth + 1}
+                  />
+                )}
               </For>
               <Show when={adding()}>
                 <li>
@@ -315,38 +329,75 @@ function FolderBranch(props: { view: EmailViewState; folder: EmailFolder; depth:
   );
 }
 
-function FolderSection(props: { view: EmailViewState; account: EmailAccount; title: string }) {
+function SideSection(props: {
+  view: EmailViewState;
+  section: string;
+  titleId: string;
+  title: string;
+  menu: JSX.Element;
+  action: JSX.Element;
+  children: JSX.Element;
+}) {
   const { t } = useText();
-  const titleId = () => `email-folders-${props.account.id}`;
+  const collapsed = () => props.view.isSectionCollapsed(props.section);
+  const bodyId = () => `${props.titleId}-items`;
   return (
-    <section class="email-side-section" aria-labelledby={titleId()}>
-      <SideMenu
-        label={t("email.side.more", { name: props.title })}
-        menu={
-          <DropdownMenu.Item onSelectAfterClose={() => props.view.startNewFolder(props.account.id, null)}>
-            <FolderPlus aria-hidden="true" />
-            {t("email.folders.new")}
-          </DropdownMenu.Item>
-        }
-      >
-        <header class="email-side-head">
-          <h3 class="email-side-title" id={titleId()}>
-            {props.title}
+    <section class="email-side-section" aria-labelledby={props.titleId}>
+      <SideMenu label={t("email.side.more", { name: props.title })} menu={props.menu}>
+        <header class="email-side-head" data-collapsed={collapsed() ? "" : undefined}>
+          <h3 class="email-side-title" id={props.titleId}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              class="email-side-toggle"
+              aria-expanded={collapsed() ? "false" : "true"}
+              aria-controls={bodyId()}
+              onClick={() => props.view.toggleSection(props.section)}
+            >
+              {props.title}
+              <ChevronRight aria-hidden="true" />
+            </Button>
           </h3>
-          <IconButton
-            label={t("email.folders.newIn", { address: props.account.address })}
-            size="icon-xs"
-            variant="ghost"
-            class="email-side-action"
-            onClick={() => props.view.startNewFolder(props.account.id, null)}
-          >
-            <FolderPlus aria-hidden="true" />
-          </IconButton>
+          {props.action}
         </header>
       </SideMenu>
+      <div class="email-collapse" id={bodyId()} data-open={collapsed() ? undefined : ""} inert={collapsed()}>
+        <div>{props.children}</div>
+      </div>
+    </section>
+  );
+}
+
+function FolderSection(props: { view: EmailViewState; account: EmailAccount; title: string }) {
+  const { t } = useText();
+  return (
+    <SideSection
+      view={props.view}
+      section={sectionTarget({ accountId: props.account.id })}
+      titleId={`email-folders-${props.account.id}`}
+      title={props.title}
+      menu={
+        <DropdownMenu.Item onSelectAfterClose={() => props.view.startNewFolder(props.account.id, null)}>
+          <FolderPlus aria-hidden="true" />
+          {t("email.folders.new")}
+        </DropdownMenu.Item>
+      }
+      action={
+        <IconButton
+          label={t("email.folders.newIn", { address: props.account.address })}
+          size="icon-xs"
+          variant="ghost"
+          class="email-side-action"
+          onClick={() => props.view.startNewFolder(props.account.id, null)}
+        >
+          <FolderPlus aria-hidden="true" />
+        </IconButton>
+      }
+    >
       <ul class="email-side-list">
         <For each={props.view.childrenOf(props.account.id, null)} keyed={(entry) => entry.folder.path}>
-          {(entry) => <FolderBranch view={props.view} folder={entry().folder} depth={0} />}
+          {(entry) => <FolderBranch view={props.view} folder={entry().folder} parent={null} depth={0} />}
         </For>
         <Show when={namingNewIn(props.view, props.account.id, null)}>
           <li>
@@ -354,7 +405,7 @@ function FolderSection(props: { view: EmailViewState; account: EmailAccount; tit
           </li>
         </Show>
       </ul>
-    </section>
+    </SideSection>
   );
 }
 
@@ -409,6 +460,7 @@ function TagItems(props: { view: EmailViewState; tag: EmailTag; onDelete: () => 
           </DropdownMenu.SubContent>
         </DropdownMenu.Portal>
       </DropdownMenu.Sub>
+      <MoveItems view={props.view} item={{ kind: "tag", tagId: props.tag.id }} />
       <DropdownMenu.Separator />
       <DropdownMenu.Item class="ui-action-menu-danger" onSelect={() => props.onDelete()}>
         <Trash2 aria-hidden="true" />
@@ -438,6 +490,7 @@ function TagRow(props: { view: EmailViewState; tag: EmailTag }) {
               name={props.tag.name}
               current={props.view.isPlace(place())}
               dropTarget={tagTarget(props.tag.id)}
+              order={{ kind: "tag", tagId: props.tag.id }}
               onClick={() => props.view.setPlace(place())}
             />
             <span class="email-folder-actions">
@@ -466,31 +519,29 @@ function TagSection(props: { view: EmailViewState }) {
   const { t } = useText();
   const adding = () => props.view.state.tagNaming?.kind === "new";
   return (
-    <section class="email-side-section" aria-labelledby="email-tags">
-      <SideMenu
-        label={t("email.side.more", { name: t("email.tags.title") })}
-        menu={
-          <DropdownMenu.Item onSelectAfterClose={() => props.view.startNewTag()}>
-            <Plus aria-hidden="true" />
-            {t("email.tags.new")}
-          </DropdownMenu.Item>
-        }
-      >
-        <header class="email-side-head">
-          <h3 class="email-side-title" id="email-tags">
-            {t("email.tags.title")}
-          </h3>
-          <IconButton
-            label={t("email.tags.new")}
-            size="icon-xs"
-            variant="ghost"
-            class="email-side-action"
-            onClick={() => props.view.startNewTag()}
-          >
-            <Plus aria-hidden="true" />
-          </IconButton>
-        </header>
-      </SideMenu>
+    <SideSection
+      view={props.view}
+      section={sectionTarget("tags")}
+      titleId="email-tags"
+      title={t("email.tags.title")}
+      menu={
+        <DropdownMenu.Item onSelectAfterClose={() => props.view.startNewTag()}>
+          <Plus aria-hidden="true" />
+          {t("email.tags.new")}
+        </DropdownMenu.Item>
+      }
+      action={
+        <IconButton
+          label={t("email.tags.new")}
+          size="icon-xs"
+          variant="ghost"
+          class="email-side-action"
+          onClick={() => props.view.startNewTag()}
+        >
+          <Plus aria-hidden="true" />
+        </IconButton>
+      }
+    >
       <ul class="email-side-list">
         <For each={props.view.tags()} keyed={(tag) => tag.id}>
           {(tag) => <TagRow view={props.view} tag={tag()} />}
@@ -501,7 +552,7 @@ function TagSection(props: { view: EmailViewState }) {
           </li>
         </Show>
       </ul>
-    </section>
+    </SideSection>
   );
 }
 
@@ -509,11 +560,12 @@ const PLACE_ICONS: Record<EmailSystemPlace, () => JSX.Element> = {
   inbox: () => <Inbox aria-hidden="true" />,
   unread: () => <Mail aria-hidden="true" />,
   starred: () => <Star aria-hidden="true" />,
+  drafts: () => <FilePen aria-hidden="true" />,
   sent: () => <Send aria-hidden="true" />,
   archive: () => <Archive aria-hidden="true" />,
 };
 
-const SIDE_PLACES: EmailSystemPlace[] = ["inbox", "unread", "starred", "sent", "archive"];
+const SIDE_PLACES: EmailSystemPlace[] = ["inbox", "unread", "starred", "drafts", "sent", "archive"];
 
 const READABLE_PLACES: ReadonlySet<EmailSystemPlace> = new Set(["inbox", "unread"]);
 
@@ -553,8 +605,11 @@ export function EmailSide(props: {
 }) {
   const { t } = useText();
   const view = props.view;
-  const countOf = (place: EmailSystemPlace) =>
-    place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
+  const countOf = (place: EmailSystemPlace) => {
+    if (place === "drafts") return view.draftCount();
+    return place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
+  };
+  const sidePlaces = () => SIDE_PLACES.filter((place) => place !== "drafts" || view.model.drafts);
   return (
     <nav id="email-side" class="email-side" aria-label={t("email.side.label")}>
       <PanelResizer
@@ -583,7 +638,7 @@ export function EmailSide(props: {
           </li>
         </ul>
         <ul class="email-side-list">
-          <For each={SIDE_PLACES}>
+          <For each={sidePlaces()}>
             {(place) => (
               <li>
                 <PlaceRow view={view} place={place} count={countOf(place)} />
@@ -595,6 +650,11 @@ export function EmailSide(props: {
           {(account) => <FolderSection view={view} account={account()} title={t("email.folders.title")} />}
         </For>
         <TagSection view={view} />
+        <span class="sr-only" aria-live="polite">
+          <Show when={view.state.orderNote} keyed>
+            {(note) => <span>{note.text}</span>}
+          </Show>
+        </span>
       </div>
     </nav>
   );

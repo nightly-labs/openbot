@@ -29,7 +29,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .browser-takeover-preview-bar span,
@@ -93,7 +92,6 @@
 .browser-takeover-preview-open-label > svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .browser-takeover-preview-open:hover .browser-takeover-preview-open-label,
@@ -128,7 +126,6 @@
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
   margin-bottom: var(--openbot-space-1);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .browser-takeover-preview-fallback strong {

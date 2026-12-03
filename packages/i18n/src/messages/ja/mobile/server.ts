@@ -1336,6 +1336,8 @@ export const messages = {
   "mobile.server.mcp.signIn": "サインイン",
   "mobile.server.mcp.signInHere":
     "この MCP サーバーはサインインを求めています。サインインをタップしてから、もう一度テストしてください。",
+  "mobile.server.mcp.signInNotOffered":
+    "このサーバーは OpenBot のサインインを受け付けません。アドレスやヘッダーのキーを受け付けるサーバーにはサインインは不要です。接続をテストをタップして、ツールが見つかるか確認してください。ツールが見つからない場合は、ローカルの MCP サーバーなど、別の方法で接続してください。",
   "mobile.server.mcp.signedInDescription": "{server} はこの MCP サーバーにサインインしています。",
   "mobile.server.mcp.signOut": "サインアウト",
   "mobile.server.mcp.saveFailed": "変更を保存できませんでした。もう一度お試しください。",

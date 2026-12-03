@@ -549,6 +549,59 @@ try {
     { counts: injected.counts, days: injected.days, objectCounts: injectedCopy.raw?.differences },
   );
 
+  await call("compare", {
+    op: "inject",
+    sql: "UPDATE remote_hosts SET auth_epoch = auth_epoch + 1, updated_at = ? WHERE host_id = ?",
+    binds: [clock.now - 1_000, "h-compare"],
+  });
+  const freshTicket = await call("compare", { op: "ticket", hostId: "h-compare", token: hostToken("h-compare") });
+  const fresh = await call("compare", { op: "counters" });
+  const freshCopy = await truth("h-compare");
+  check(
+    "flag compare: a difference from a host change of the last minute counts as lag, not as a difference",
+    freshTicket.ok &&
+      fresh.counts?.["lag.host.auth_epoch"] === 1 &&
+      fresh.counts?.["compare.host.auth_epoch"] === 1 &&
+      fresh.counts?.["place.host-ticket"] === 1 &&
+      differenceKinds(fresh.counts).length === 2 &&
+      freshCopy.equal === true,
+    { counts: fresh.counts },
+  );
+
+  const renameSession = (sessionId: string, startedAt: number) =>
+    call("compare", {
+      op: "inject",
+      sql: "UPDATE remote_sessions SET session_id = ?, started_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL",
+      binds: [sessionId, startedAt, "h-compare", "member"],
+    });
+  const startMember = () =>
+    call("compare", {
+      op: "session-start",
+      userId: "member",
+      hostId: "h-compare",
+      authSessionHash: tokenHash(signInToken("member")),
+    });
+  await renameSession("s-compare-old", clock.now - 120_000);
+  const oldStart = await startMember();
+  const oldSession = await call("compare", { op: "counters" });
+  await renameSession("s-compare-new", clock.now - 1_000);
+  const newStart = await startMember();
+  const newSession = await call("compare", { op: "counters" });
+  const newSessionCopy = await truth("h-compare");
+  check(
+    "flag compare: a session missing from the copy is a difference, but a session of the last minute counts as lag",
+    oldStart.ok &&
+      newStart.ok &&
+      oldSession.counts?.["compare.session.missing"] === 1 &&
+      oldSession.counts?.["place.start-session"] === 2 &&
+      newSession.counts?.["compare.session.missing"] === 1 &&
+      newSession.counts?.["lag.session.missing"] === 1 &&
+      newSession.counts?.["place.start-session"] === 2 &&
+      differenceKinds(newSession.counts).length === 3 &&
+      newSessionCopy.equal === true,
+    { before: oldSession.counts, after: newSession.counts },
+  );
+
   await call("shadow", {
     op: "session-start",
     userId: "member",

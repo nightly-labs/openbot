@@ -67,7 +67,7 @@
       "wrangler": "4.152.0",
       "yaml": "2.9.1",
       "zod": "4.6.7",
-      "lucide-solid": "1.33.0",
+      "lucide-solid": "1.84.0",
       "solid-sonner": "1.0.0",
       "solid-recharts": "1.0.1",
       "qrcode": "^1.5.4",
@@ -237,6 +237,7 @@
     "test:hosted-update-idle-wait": "bun scripts/hosted-update-idle-wait-e2e.ts",
     "test:hosted-stuck-setup-restart": "bun scripts/hosted-stuck-setup-restart-e2e.ts",
     "test:hosted-watchdog": "bun scripts/hosted-watchdog-e2e.ts",
+    "test:server-agent-cgroup": "bun scripts/server-agent-cgroup-e2e.ts",
     "test:main-stall-stack": "bun scripts/main-stall-stack-e2e.ts",
     "test:openbot-cli-control-replies": "bun scripts/hosting/openbot-cli-control-replies-e2e.ts",
     "test:browser-steps": "bun scripts/browser-steps-e2e.ts",
@@ -485,6 +486,7 @@
     "test:signal-host-home-check": "bun scripts/signal-host-home-check-e2e.ts",
     "test:client-home-watch": "bun scripts/client-home-watch-e2e.ts",
     "test:web-hidden-host-peers": "bun scripts/web-hidden-host-peers-e2e.ts",
+    "test:remote-peer-signal-home": "bun scripts/remote-peer-signal-home-e2e.ts",
     "test:browser-extension-reconnect-backoff": "bun scripts/browser-extension-reconnect-backoff-e2e.ts",
     "test:signal-handoff": "bun scripts/signal-handoff-e2e.ts",
     "test:signal-ingress-any-home": "bun scripts/signal-ingress-any-home-e2e.ts",
@@ -522,11 +524,13 @@
     "test:server-mute": "bun scripts/server-mute-e2e.ts",
     "test:desktop-notifications": "bun scripts/desktop-notifications-e2e.ts",
     "test:push-notification-away": "bun scripts/push-notification-away-e2e.ts",
+    "test:user-answer-turn": "bun scripts/user-answer-turn-e2e.ts",
     "test:computer-activity": "bun scripts/computer-activity-e2e.ts",
     "test:live-update-android": "bun scripts/live-update-android-e2e.ts",
     "test:cua-driver-foreground-input": "bun scripts/cua-driver-foreground-input-e2e.ts",
     "test:notification-summary": "bun scripts/notification-summary-e2e.ts",
     "test:thread-notifications": "bun scripts/thread-notifications-e2e.ts",
+    "test:browser-element-notes": "bun scripts/browser-element-notes-e2e.ts",
     "test:browser-http-sign-in": "bun scripts/browser-http-sign-in-e2e.ts",
     "test:browser-sign-in": "bun scripts/browser-sign-in-e2e.ts",
     "test:routine-pause-resume": "bun scripts/routine-pause-resume-e2e.ts",
@@ -768,10 +772,10 @@
     "tsx": "^4.23.15",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
   },
   "patchedDependencies": {
-    "lucide-solid@1.33.0": "patches/lucide-solid@1.33.0.patch",
     "@kobalte/core@2.0.0-alpha.0": "patches/@kobalte%2Fcore@2.0.0-alpha.0.patch",
     "dmg-builder@26.18.0": "patches/dmg-builder@26.18.0.patch",
     "solid-recharts@1.0.1": "patches/solid-recharts@1.0.1.patch",
@@ -793,7 +797,9 @@
     "solid-sonner@1.0.0": "patches/solid-sonner@1.0.0.patch",
     "@expo/cli@58.1.20": "patches/@expo%2Fcli@58.1.20.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
-    "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch"
+    "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
+    "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
+    "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
