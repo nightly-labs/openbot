@@ -250,7 +250,11 @@ export const messages = {
   "browser.location.block": "บล็อก",
   "browser.location.allow": "อนุญาต",
   "browser.location.allowAlways": "อนุญาตเสมอ",
-  "browser.location.unavailable": "ไม่สามารถรับตำแหน่งของอุปกรณ์นี้ได้",
+  "browser.location.retry": "ไม่สามารถรับตำแหน่งของอุปกรณ์นี้ได้ คลิก อนุญาต เพื่อลองอีกครั้ง หรือคลิก บล็อก",
+  "browser.location.denied":
+    "อุปกรณ์นี้ไม่ได้แชร์ตำแหน่ง เปิดตำแหน่งสำหรับ OpenBot ในการตั้งค่าของอุปกรณ์หรือเบราว์เซอร์นี้ แล้วคลิก อนุญาต อีกครั้ง หากต้องการหยุดคำขอ ให้คลิก บล็อก",
+  "browser.location.deniedMac":
+    "Mac เครื่องนี้ไม่ได้แชร์ตำแหน่ง เปิด การตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > บริการหาตำแหน่ง แล้วเปิดบริการหาตำแหน่งและ OpenBot จากนั้นคลิก อนุญาต อีกครั้ง หากต้องการหยุดคำขอ ให้คลิก บล็อก",
   "browser.location.answerFailed": "ตอบคำขอตำแหน่งไม่ได้",
   "browser.elementNotes.pick": "แสดงความคิดเห็นบนองค์ประกอบ",
   "browser.elementNotes.list": "บันทึกบนองค์ประกอบของหน้า",

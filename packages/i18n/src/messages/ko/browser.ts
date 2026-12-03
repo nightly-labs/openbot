@@ -243,7 +243,12 @@ export const messages = {
   "browser.location.block": "차단",
   "browser.location.allow": "허용",
   "browser.location.allowAlways": "항상 허용",
-  "browser.location.unavailable": "이 기기의 위치를 가져올 수 없습니다.",
+  "browser.location.retry":
+    "이 기기의 위치를 가져올 수 없습니다. 다시 시도하려면 허용을, 중단하려면 차단을 클릭하세요.",
+  "browser.location.denied":
+    "이 기기가 위치를 공유하지 않았습니다. 이 기기 또는 브라우저 설정에서 OpenBot의 위치를 켠 다음 허용을 다시 클릭하세요. 요청을 중단하려면 차단을 클릭하세요.",
+  "browser.location.deniedMac":
+    "이 Mac이 위치를 공유하지 않았습니다. 시스템 설정 > 개인정보 보호 및 보안 > 위치 서비스를 열고 위치 서비스와 OpenBot을 켠 다음 허용을 다시 클릭하세요. 요청을 중단하려면 차단을 클릭하세요.",
   "browser.location.answerFailed": "위치 요청에 응답할 수 없습니다.",
   "browser.elementNotes.pick": "요소에 댓글 달기",
   "browser.elementNotes.list": "페이지 요소 메모",
