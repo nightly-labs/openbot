@@ -343,7 +343,8 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     externalThreadId: string,
   ): Effect.fn.Return<AgentSessionSettingsSnapshot, ProviderClientOperationError> {
     const held = this.#sessions.get(externalThreadId);
-    if (!held?.child.readSessionSettings)
+    if (!held) return yield* new ProviderClientOperationError({ cause: unknownSession(externalThreadId) });
+    if (!held.child.readSessionSettings)
       return yield* new ProviderClientOperationError({
         cause: new Error(sourceText("error.provider.sessionSettingUnavailable")),
       });
