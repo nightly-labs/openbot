@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type AgentTaskInput,
+  agentVoiceUpdateOf,
   analyticsQuery,
   assertAnalyticsScope,
   assertHostAnalyticsScope,
@@ -1102,12 +1103,7 @@ export function agentIpcHandlers({
       setAgentVoices: scopedHandler(parseAgentVoiceChanges, {
         local: (input) =>
           runCauseEffect(
-            Effect.forEach(
-              input.agents,
-              (entry) =>
-                service.updateAgent({ agentId: entry.agentId, liveVoice: entry.live, spokenVoice: entry.spoken }),
-              { discard: true },
-            ),
+            Effect.forEach(input.agents, (entry) => service.updateAgent(agentVoiceUpdateOf(entry)), { discard: true }),
           ),
         remote: (input, serverId) => runCauseEffect(remoteServers.setAgentVoices(serverId, input)),
       }),

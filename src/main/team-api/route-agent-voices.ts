@@ -3,6 +3,7 @@ import {
   type AgentVoiceChanges,
   type AgentVoices,
   agentVoiceEntryOf,
+  agentVoiceUpdateOf,
   parseAgentVoiceChanges,
 } from "@openbot/contracts/ipc";
 import { AGENT_VOICES_CAPABILITY, AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
@@ -39,13 +40,7 @@ export async function routeAgentVoices(
     requireAgentLevel(context, entry.agentId, "manage");
   }
   for (const entry of input.agents)
-    await runCauseEffect(
-      agents.updateAgent(
-        { agentId: entry.agentId, liveVoice: entry.live, spokenVoice: entry.spoken },
-        undefined,
-        false,
-      ),
-    );
+    await runCauseEffect(agents.updateAgent(agentVoiceUpdateOf(entry), undefined, false));
   return json(200, snapshot());
 }
 

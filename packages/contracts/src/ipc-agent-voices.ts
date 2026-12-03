@@ -52,16 +52,27 @@ export function agentVoiceEntryOf(agent: {
 
 export const NO_AGENT_VOICE = { live: null, spoken: null } as const satisfies Omit<AgentVoiceEntry, "agentId">;
 
-export function withAgentVoiceChange<Agent extends { liveVoice?: CodexLiveVoice; spokenVoice?: SpeechVoice }>(
-  agent: Agent,
-  change: Omit<AgentVoiceChange, "agentId">,
-): Agent {
+export function withAgentVoiceChange<
+  Agent extends { liveVoice?: CodexLiveVoice | undefined; spokenVoice?: SpeechVoice | undefined },
+>(agent: Agent, change: Omit<AgentVoiceChange, "agentId">): Agent {
   const next = { ...agent };
   if (change.live === null) delete next.liveVoice;
   else if (change.live) next.liveVoice = change.live;
   if (change.spoken === null) delete next.spokenVoice;
   else if (change.spoken) next.spokenVoice = change.spoken;
   return next;
+}
+
+export function agentVoiceUpdateOf(change: AgentVoiceChange): {
+  agentId: string;
+  liveVoice?: CodexLiveVoice | null;
+  spokenVoice?: SpeechVoice | null;
+} {
+  return {
+    agentId: change.agentId,
+    ...(change.live === undefined ? {} : { liveVoice: change.live }),
+    ...(change.spoken === undefined ? {} : { spokenVoice: change.spoken }),
+  };
 }
 
 function hasOnlyKeys(value: DynamicRecord, keys: readonly string[]): boolean {

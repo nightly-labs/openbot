@@ -122,7 +122,7 @@ function VoiceSelect<Choice extends string>(props: VoiceSelectProps<Choice>) {
       onChange={(next) => {
         if (next && next !== props.value) props.onChange(next);
       }}
-      disabled={props.disabled}
+      disabled={props.disabled ?? false}
       placement="bottom-end"
       sameWidth={false}
       sectionComponent={(section) => {
