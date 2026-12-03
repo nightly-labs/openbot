@@ -2,21 +2,31 @@ import { readEmailDesignMarker } from "@openbot/brand/email-designs";
 import type { EmailAttachment, EmailMessage, EmailMessageRef, EmailOwner, EmailPerson } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import type { FetchMessageObject, SearchObject } from "imapflow";
+import type { FetchMessageObject, MessageStructureObject, SearchObject } from "imapflow";
 import PostalMime, { type Address, type Attachment, type Email } from "postal-mime";
 import { type BoundedCache, type MessageCacheScope, mailboxKey, messageKey } from "./email-cache";
 import { emailError } from "./email-errors";
 import type { ImapSession } from "./email-imap";
 import { messageTime, person } from "./email-list";
 import type { EmailError } from "./email-operations";
-import { attachmentsOf, partText, textPart } from "./email-structure";
-import { clip, collapseBlankLines, htmlToText, messageIds } from "./email-text";
+import {
+  attachmentsOf,
+  contentIdOf,
+  htmlPart,
+  inlinePartsOf,
+  partSource,
+  partText,
+  type TextPart,
+  textPart,
+} from "./email-structure";
+import { clip, collapseBlankLines, htmlToText, mailHtml, messageIds } from "./email-text";
 
 const FULL_SOURCE_LIMIT = 5 * 1024 * 1024;
 const INLINE_SOURCE_BYTES = 256 * 1024;
 const SOURCE_BATCH_BYTES = 8 * 1024 * 1024;
 const SENT_REPLY_LIMIT = 50;
 const SENT_SEARCH_IDS = 10;
+const ENCODED_HTML_LIMIT = Math.ceil(EMAIL_LIMITS.html * 1.4);
 
 export interface ReadMessage {
   message: EmailMessage;
@@ -57,6 +67,31 @@ function templateOf(email: Email): Pick<EmailMessage, "template"> {
   return marker ? { template: marker } : {};
 }
 
+const CID_REFERENCE = /cid:([^"'\s)>]+)/giu;
+
+function contentIdKey(value: string): string {
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  return contentIdOf(decoded).toLowerCase();
+}
+
+function usedContentIds(html: string): Set<string> {
+  return new Set([...html.matchAll(CID_REFERENCE)].map((match) => contentIdKey(match[1] ?? "")));
+}
+
+function richOf(
+  html: string | null,
+  structure: MessageStructureObject | undefined,
+): Pick<EmailMessage, "html" | "inline"> {
+  if (!html) return {};
+  const inline = inlinePartsOf(structure, usedContentIds(html));
+  return inline.length > 0 ? { html, inline } : { html };
+}
+
 type ReadOwner = EmailOwner & { sentFolder: string | null };
 
 function isOutgoing(own: ReadOwner, folderPath: string, address: string): boolean {
@@ -91,6 +126,7 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
   const fromParsed = email.from && !email.from.group ? person(email.from) : base.from;
   const body = clip(bodyText(email), EMAIL_LIMITS.text);
   const outgoing = isOutgoing(own, folderPath, fromParsed.address);
+  const template = outgoing ? templateOf(email) : {};
   const message: EmailMessage = {
     ...base,
     from: fromParsed,
@@ -101,9 +137,28 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
     text: body.text,
     truncated: body.truncated,
     attachments: fetched.bodyStructure ? attachmentsOf(fetched.bodyStructure) : parsedAttachments(email),
-    ...(outgoing ? templateOf(email) : {}),
+    ...(template.template ? template : richOf(mailHtml(email.html), fetched.bodyStructure)),
   };
   return message;
+});
+
+const fetchPart = Effect.fn("EmailRead.part")(function* (
+  session: ImapSession,
+  uid: number,
+  part: TextPart,
+  maxLength: number,
+) {
+  const fetched = yield* session.call((client) =>
+    client.fetchOne(String(uid), { uid: true, bodyParts: [{ key: part.key, start: 0, maxLength }] }, { uid: true }),
+  );
+  return fetched || null;
+});
+
+const readHtmlPart = Effect.fn("EmailRead.htmlPart")(function* (session: ImapSession, fetched: FetchMessageObject) {
+  const part = htmlPart(fetched.bodyStructure);
+  if (!part || part.size > ENCODED_HTML_LIMIT) return null;
+  const partFetch = yield* fetchPart(session, fetched.uid, part, ENCODED_HTML_LIMIT);
+  return mailHtml(partFetch ? (partSource(partFetch, part) ?? undefined) : undefined);
 });
 
 const readTextOnly = Effect.fn("EmailRead.textOnly")(function* (
@@ -114,23 +169,19 @@ const readTextOnly = Effect.fn("EmailRead.textOnly")(function* (
 ) {
   const base = baseMessage(folderPath, fetched, own);
   const part = textPart(fetched.bodyStructure);
-  const maxLength = EMAIL_LIMITS.text * 4;
-  const partFetch = part
-    ? yield* session.call((client) =>
-        client.fetchOne(
-          String(fetched.uid),
-          { uid: true, bodyParts: [{ key: part.key, start: 0, maxLength }] },
-          { uid: true },
-        ),
-      )
-    : false;
+  const partFetch = part ? yield* fetchPart(session, fetched.uid, part, EMAIL_LIMITS.text * 4) : null;
   const text = part && partFetch ? (partText(partFetch, part) ?? "") : "";
   const body = clip(collapseBlankLines(text), EMAIL_LIMITS.text);
+  const html =
+    part?.html && part.size <= ENCODED_HTML_LIMIT && partFetch
+      ? mailHtml(partSource(partFetch, part) ?? undefined)
+      : yield* readHtmlPart(session, fetched);
   const message: EmailMessage = {
     ...base,
     text: body.text,
     truncated: true,
     attachments: attachmentsOf(fetched.bodyStructure),
+    ...richOf(html, fetched.bodyStructure),
   };
   return message;
 });
