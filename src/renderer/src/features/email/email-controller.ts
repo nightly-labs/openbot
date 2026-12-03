@@ -1,5 +1,7 @@
 import {
+  EMAIL_EMPTY_TEMPLATE_LIBRARY,
   EMAIL_LIMITS,
+  EMAIL_PICTURE_ERROR,
   type EmailApplyResult,
   type EmailChange,
   type EmailErrorCode,
@@ -11,6 +13,9 @@ import {
   type EmailOverview,
   type EmailSendInput,
   type EmailTag,
+  type EmailTemplateInput,
+  type EmailTemplateLibrary,
+  type EmailTemplateStyle,
   type EmailThreadSummary,
 } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
@@ -29,7 +34,7 @@ import {
   senderName,
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
-import { createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
+import { createEffect, createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
 import type { EmailChangeCause, EmailHost } from "./email-port";
 
 const CHANGE_DELAY_MS = 200;
@@ -85,7 +90,23 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
+    ...(input.template ? { template: plainStyle(input.template) } : {}),
   };
+}
+
+function plainStyle(style: EmailTemplateStyle): EmailTemplateStyle {
+  const picture = (value: EmailTemplateStyle["logo"]) =>
+    value && { id: value.id, width: value.width, height: value.height };
+  return { design: style.design, color: style.color, logo: picture(style.logo), picture: picture(style.picture) };
+}
+
+function plainTemplateInput(input: EmailTemplateInput): EmailTemplateInput {
+  return { id: input.id, name: input.name, subject: input.subject, text: input.text, ...plainStyle(input) };
+}
+
+interface TemplateState {
+  library: EmailTemplateLibrary;
+  pictures: Record<string, string>;
 }
 
 interface Source {
@@ -255,10 +276,20 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
   return { ...structuredClone(memory.data), loading: false, failed: false, threadLoading: false };
 }
 
-export function createEmailController(host: EmailHost, canManage: () => boolean, serverId: string): EmailModel {
+export function createEmailController(
+  host: EmailHost,
+  access: { canManage: () => boolean; templates: () => boolean },
+  serverId: string,
+): EmailModel {
   const { t, errorMessage } = useText();
   const memory = savedMemory(host, serverId);
   const [data, setData] = createStore<EmailData>(restoredData(memory));
+  const [templateState, setTemplateState] = createStore<TemplateState>({
+    library: structuredClone(EMAIL_EMPTY_TEMPLATE_LIBRARY),
+    pictures: {},
+  });
+  const requestedPictures = new Set<string>();
+  let libraryRun = 0;
   const pending = new Map<PendingEdit, number | null>();
   const overviewEdits = new Map<OverviewEdit, number | null>();
   const queuedSends = new Set<QueuedSend>();
@@ -595,7 +626,40 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     return result;
   }
 
+  async function loadLibrary(): Promise<void> {
+    if (!access.templates()) return;
+    const run = ++libraryRun;
+    try {
+      const library = await host.templates();
+      if (disposed || run !== libraryRun) return;
+      setTemplateState((draft) => {
+        draft.library = library;
+      });
+    } catch (error) {
+      if (!disposed && run === libraryRun) failed(error);
+    }
+  }
+
+  function requestPicture(id: string): void {
+    if (requestedPictures.has(id)) return;
+    requestedPictures.add(id);
+    void host
+      .picture({ id })
+      .then((result) => {
+        if (disposed) return;
+        if (!result.ok) {
+          requestedPictures.delete(id);
+          return;
+        }
+        setTemplateState((draft) => {
+          draft.pictures[id] = `data:${result.type};base64,${result.data}`;
+        });
+      })
+      .catch(() => requestedPictures.delete(id));
+  }
+
   function changed(cause: EmailChangeCause): void {
+    void loadLibrary();
     for (const entry of places.values()) entry.at = 0;
     if (cause === "resync") {
       clearTimeout(changeTimer);
@@ -670,6 +734,12 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
     if (saved) saveMemory(host, serverId, saved);
   });
   void (memory ? refresh() : reset()).then(() => warmPlaces());
+  createEffect(
+    () => access.templates(),
+    (on) => {
+      if (on) void loadLibrary();
+    },
+  );
 
   function track(entry: PendingEdit): void {
     pending.set(entry, null);
@@ -1005,7 +1075,130 @@ export function createEmailController(host: EmailHost, canManage: () => boolean,
   return {
     data,
     get canManage() {
-      return canManage();
+      return access.canManage();
+    },
+    get templates() {
+      return access.templates();
+    },
+    get templateLibrary() {
+      return templateState.library;
+    },
+    async saveTemplate(input) {
+      try {
+        const result = await host.saveTemplate(plainTemplateInput(input));
+        if (disposed) return result.ok ? result.template : null;
+        if (!result.ok) {
+          refused(result.error);
+          return null;
+        }
+        setTemplateState((draft) => {
+          const index = draft.library.templates.findIndex((entry) => entry.id === result.template.id);
+          if (index === -1) draft.library.templates.push(result.template);
+          else draft.library.templates[index] = result.template;
+        });
+        toast.success(t("email.template.saved", { name: result.template.name }));
+        return result.template;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    removeTemplate(id) {
+      const name = templateState.library.templates.find((entry) => entry.id === id)?.name ?? "";
+      void host
+        .removeTemplate({ id })
+        .then((result) => {
+          if (disposed) return;
+          if (!result.ok) {
+            refused(result.error);
+            return;
+          }
+          setTemplateState((draft) => {
+            draft.library.templates = draft.library.templates.filter((entry) => entry.id !== id);
+          });
+          toast(t("email.template.removed", { name }));
+        })
+        .catch(failed);
+    },
+    async saveSignature(input) {
+      try {
+        const result = await host.saveSignature({ id: input.id, name: input.name, text: input.text });
+        if (disposed) return result.ok ? result.signature : null;
+        if (!result.ok) {
+          refused(result.error);
+          return null;
+        }
+        setTemplateState((draft) => {
+          const index = draft.library.signatures.findIndex((entry) => entry.id === result.signature.id);
+          if (index === -1) draft.library.signatures.push(result.signature);
+          else draft.library.signatures[index] = result.signature;
+        });
+        toast.success(t("email.template.saved", { name: result.signature.name }));
+        return result.signature;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    removeSignature(id) {
+      const name = templateState.library.signatures.find((entry) => entry.id === id)?.name ?? "";
+      void host
+        .removeSignature({ id })
+        .then((result) => {
+          if (disposed) return;
+          if (!result.ok) {
+            refused(result.error);
+            return;
+          }
+          setTemplateState((draft) => {
+            draft.library.signatures = draft.library.signatures.filter((entry) => entry.id !== id);
+            draft.library.defaults = draft.library.defaults.filter((entry) => entry.signatureId !== id);
+          });
+          toast(t("email.template.removed", { name }));
+        })
+        .catch(failed);
+    },
+    async setDefaultSignature(accountId, signatureId) {
+      try {
+        const result = await host.setDefaultSignature({ accountId, signatureId });
+        if (disposed) return result.ok;
+        if (!result.ok) {
+          refused(result.error);
+          return false;
+        }
+        setTemplateState((draft) => {
+          const others = draft.library.defaults.filter((entry) => entry.accountId !== accountId);
+          draft.library.defaults = signatureId === null ? others : [...others, { accountId, signatureId }];
+        });
+        return true;
+      } catch (error) {
+        failed(error);
+        return false;
+      }
+    },
+    async addPicture(type, base64) {
+      try {
+        const result = await host.addPicture({ type, data: base64 });
+        if (disposed) return result.ok ? result.picture : null;
+        if (!result.ok) {
+          if (result.error === EMAIL_PICTURE_ERROR) toast.error(t("email.template.pictureFailed"));
+          else refused(result.error);
+          return null;
+        }
+        setTemplateState((draft) => {
+          draft.pictures[result.picture.id] = `data:${type};base64,${base64}`;
+        });
+        requestedPictures.add(result.picture.id);
+        return result.picture;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    pictureUrl(id) {
+      const url = templateState.pictures[id];
+      if (url === undefined) requestPicture(id);
+      return url ?? null;
     },
     setPlace,
     setQuery(query) {

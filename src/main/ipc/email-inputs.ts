@@ -6,8 +6,13 @@ import {
   type EmailDetectInput,
   type EmailEnhanceInput,
   type EmailListInput,
+  type EmailPictureUpload,
   type EmailSendInput,
   type EmailSettings,
+  type EmailSignatureDefault,
+  type EmailSignatureInput,
+  type EmailTemplateInput,
+  type EmailTemplateRef,
   type EmailThreadInput,
   isEmailAccountInput,
   isEmailAccountPatch,
@@ -16,8 +21,14 @@ import {
   isEmailDetectInput,
   isEmailEnhanceInput,
   isEmailListInput,
+  isEmailPictureRef,
+  isEmailPictureUpload,
   isEmailSendInput,
   isEmailSettings,
+  isEmailSignatureDefault,
+  isEmailSignatureInput,
+  isEmailTemplateInput,
+  isEmailTemplateRef,
   isEmailThreadInput,
 } from "@openbot/contracts/ipc";
 import { registerSecretValue } from "@openbot/logging";
@@ -71,5 +82,35 @@ export function parseEmailSend(value: unknown): EmailSendInput {
 
 export function parseEmailEnhance(value: unknown): EmailEnhanceInput {
   if (!isEmailEnhanceInput(value)) throw new Error("Invalid email dictation.");
+  return value;
+}
+
+export function parseEmailTemplateInput(value: unknown): EmailTemplateInput {
+  if (!isEmailTemplateInput(value)) throw new Error("Invalid email template.");
+  return value;
+}
+
+export function parseEmailTemplateRef(value: unknown): EmailTemplateRef {
+  if (!isEmailTemplateRef(value)) throw new Error("Invalid email template request.");
+  return value;
+}
+
+export function parseEmailSignatureInput(value: unknown): EmailSignatureInput {
+  if (!isEmailSignatureInput(value)) throw new Error("Invalid email signature.");
+  return value;
+}
+
+export function parseEmailSignatureDefault(value: unknown): EmailSignatureDefault {
+  if (!isEmailSignatureDefault(value)) throw new Error("Invalid email signature default.");
+  return value;
+}
+
+export function parseEmailPictureUpload(value: unknown): EmailPictureUpload {
+  if (!isEmailPictureUpload(value)) throw new Error("Invalid email picture.");
+  return value;
+}
+
+export function parseEmailPictureRef(value: unknown): EmailTemplateRef {
+  if (!isEmailPictureRef(value)) throw new Error("Invalid email picture request.");
   return value;
 }

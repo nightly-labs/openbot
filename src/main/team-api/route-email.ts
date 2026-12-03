@@ -5,7 +5,13 @@ import type {
   EmailThread,
   EmailThreadSummary,
 } from "@openbot/contracts/ipc";
-import { EMAIL_ADMIN_ROUTES, EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_ADMIN_ROUTES,
+  EMAIL_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_TEMPLATE_ROUTES,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { EmailError } from "../email/email-operations";
@@ -17,8 +23,14 @@ import {
   parseEmailDetect,
   parseEmailEnhance,
   parseEmailList,
+  parseEmailPictureRef,
+  parseEmailPictureUpload,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSignatureDefault,
+  parseEmailSignatureInput,
+  parseEmailTemplateInput,
+  parseEmailTemplateRef,
   parseEmailThread,
 } from "../ipc/email-inputs";
 import type { TeamApiEmail } from "./dependencies";
@@ -27,6 +39,7 @@ import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 
 const EMAIL_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_ROUTES));
+const TEMPLATE_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_TEMPLATE_ROUTES));
 
 const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   auth: 502,
@@ -112,8 +125,10 @@ export async function routeEmail(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   const path = url.pathname;
-  if (method !== "POST" || !EMAIL_PATHS.has(path)) return "unmatched";
+  if (method !== "POST" || !(EMAIL_PATHS.has(path) || TEMPLATE_PATHS.has(path))) return "unmatched";
   if (!email || !capabilities.has(EMAIL_CAPABILITY)) throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (TEMPLATE_PATHS.has(path) && !capabilities.has(EMAIL_TEMPLATES_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
   switch (path) {
@@ -143,6 +158,22 @@ export async function routeEmail(
       return json(200, await run(email.send(parse(parseEmailSend, body))));
     case EMAIL_ROUTES.enhance:
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
+    case EMAIL_TEMPLATE_ROUTES.templates:
+      return json(200, fitted(await run(email.templates())));
+    case EMAIL_TEMPLATE_ROUTES.saveTemplate:
+      return json(200, await run(email.saveTemplate(parse(parseEmailTemplateInput, body))));
+    case EMAIL_TEMPLATE_ROUTES.removeTemplate:
+      return json(200, await run(email.removeTemplate(parse(parseEmailTemplateRef, body))));
+    case EMAIL_TEMPLATE_ROUTES.saveSignature:
+      return json(200, await run(email.saveSignature(parse(parseEmailSignatureInput, body))));
+    case EMAIL_TEMPLATE_ROUTES.removeSignature:
+      return json(200, await run(email.removeSignature(parse(parseEmailTemplateRef, body))));
+    case EMAIL_TEMPLATE_ROUTES.setDefaultSignature:
+      return json(200, await run(email.setDefaultSignature(parse(parseEmailSignatureDefault, body))));
+    case EMAIL_TEMPLATE_ROUTES.addPicture:
+      return json(200, await run(email.addPicture(parse(parseEmailPictureUpload, body))));
+    case EMAIL_TEMPLATE_ROUTES.picture:
+      return json(200, await run(email.picture(parse(parseEmailPictureRef, body))));
   }
   return "unmatched";
 }

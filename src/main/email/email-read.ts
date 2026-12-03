@@ -1,3 +1,4 @@
+import { readEmailDesignMarker } from "@openbot/brand/email-designs";
 import type { EmailAttachment, EmailMessage, EmailMessageRef, EmailOwner, EmailPerson } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -47,6 +48,12 @@ function bodyText(email: Email): string {
   return email.html ? htmlToText(email.html) : "";
 }
 
+function templateOf(email: Email): Pick<EmailMessage, "template"> {
+  if (!email.html || !email.text?.trim()) return {};
+  const marker = readEmailDesignMarker(email.html);
+  return marker ? { template: marker } : {};
+}
+
 type ReadOwner = EmailOwner & { sentFolder: string | null };
 
 function isOutgoing(own: ReadOwner, folderPath: string, address: string): boolean {
@@ -90,6 +97,7 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
     text: body.text,
     truncated: body.truncated,
     attachments: parsedAttachments(email),
+    ...templateOf(email),
   };
   return message;
 });

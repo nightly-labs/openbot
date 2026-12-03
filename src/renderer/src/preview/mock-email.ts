@@ -1,5 +1,7 @@
 import {
   canSendFromEmailAddress,
+  EMAIL_PICTURE_ERROR,
+  EMAIL_TEMPLATE_LIMITS,
   type EmailAccount,
   type EmailAccountResult,
   type EmailApplyResult,
@@ -12,9 +14,13 @@ import {
   type EmailMessage,
   type EmailMessageRef,
   type EmailPerson,
+  type EmailPictureType,
   type EmailRule,
   type EmailServer,
+  type EmailSignature,
+  type EmailSignatureDefault,
   type EmailTag,
+  type EmailTemplate,
   type EmailThreadSummary,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
@@ -35,6 +41,9 @@ export interface MockEmailSeed {
   tags?: EmailTag[];
   rules?: EmailRule[];
   messages?: MockEmailMessage[];
+  templates?: EmailTemplate[];
+  signatures?: EmailSignature[];
+  defaults?: EmailSignatureDefault[];
 }
 
 const PAGE_SIZE = 25;
@@ -432,7 +441,21 @@ export function mockEmailDemo(now = Date.now()): MockEmailSeed {
     tags: demoTags(),
     rules: demoRules(),
     messages: demoMessages(now),
+    signatures: [
+      { id: "signature-studio", name: "Studio", text: "Anna Kowalska\nNorthwind Studio", updatedAt: now },
+      { id: "signature-short", name: "Short", text: "Anna", updatedAt: now },
+    ],
+    defaults: [{ accountId: NORTHWIND, signatureId: "signature-studio" }],
   };
+}
+
+function pictureSize(type: EmailPictureType, data: string): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => resolve(null);
+    image.src = `data:${type};base64,${data}`;
+  });
 }
 
 class MockEmailError extends Error {
@@ -482,6 +505,10 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
   let tags: EmailTag[] = structuredClone(seed.tags ?? []);
   let rules: EmailRule[] = structuredClone(seed.rules ?? []);
   let messages: MockEmailMessage[] = structuredClone(seed.messages ?? []);
+  let templates: EmailTemplate[] = structuredClone(seed.templates ?? []);
+  let signatures: EmailSignature[] = structuredClone(seed.signatures ?? []);
+  let defaults: EmailSignatureDefault[] = structuredClone(seed.defaults ?? []);
+  const pictures = new Map<string, { type: EmailPictureType; data: string }>();
 
   const failure = (error: EmailErrorCode): { ok: false; error: EmailErrorCode } => ({ ok: false, error });
   const findAccount = (accountId: string) => accounts.find((account) => account.id === accountId);
@@ -774,6 +801,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       folders = folders.filter((entry) => entry.accountId !== input.accountId);
       messages = messages.filter((message) => message.accountId !== input.accountId);
       rules = rules.filter((rule) => rule.accountId !== input.accountId);
+      defaults = defaults.filter((entry) => entry.accountId !== input.accountId);
       return done(null);
     },
     list: async (input) => {
@@ -850,6 +878,60 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return changed({ ok: true });
     },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
+    templates: async () => ({
+      templates: structuredClone(templates),
+      signatures: structuredClone(signatures),
+      defaults: structuredClone(defaults),
+    }),
+    saveTemplate: async (input) => {
+      const { id, ...fields } = input;
+      if (id !== null && !templates.some((template) => template.id === id)) return failure("missing");
+      if (id === null && templates.length >= EMAIL_TEMPLATE_LIMITS.templates) return failure("server");
+      const template: EmailTemplate = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
+      templates =
+        id === null ? [...templates, template] : templates.map((entry) => (entry.id === id ? template : entry));
+      return changed({ ok: true, template: structuredClone(template) });
+    },
+    removeTemplate: async (input) => {
+      if (!templates.some((template) => template.id === input.id)) return failure("missing");
+      templates = templates.filter((template) => template.id !== input.id);
+      return changed({ ok: true });
+    },
+    saveSignature: async (input) => {
+      const { id, ...fields } = input;
+      if (id !== null && !signatures.some((signature) => signature.id === id)) return failure("missing");
+      if (id === null && signatures.length >= EMAIL_TEMPLATE_LIMITS.signatures) return failure("server");
+      const signature: EmailSignature = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
+      signatures =
+        id === null ? [...signatures, signature] : signatures.map((entry) => (entry.id === id ? signature : entry));
+      return changed({ ok: true, signature: structuredClone(signature) });
+    },
+    removeSignature: async (input) => {
+      if (!signatures.some((signature) => signature.id === input.id)) return failure("missing");
+      signatures = signatures.filter((signature) => signature.id !== input.id);
+      defaults = defaults.filter((entry) => entry.signatureId !== input.id);
+      return changed({ ok: true });
+    },
+    setDefaultSignature: async (input) => {
+      const { signatureId } = input;
+      if (!findAccount(input.accountId)) return failure("missing");
+      if (signatureId !== null && !signatures.some((signature) => signature.id === signatureId))
+        return failure("missing");
+      const others = defaults.filter((entry) => entry.accountId !== input.accountId);
+      defaults = signatureId === null ? others : [...others, { ...input }];
+      return changed({ ok: true });
+    },
+    addPicture: async (input) => {
+      const size = await pictureSize(input.type, input.data);
+      if (!size) return { ok: false, error: EMAIL_PICTURE_ERROR };
+      const id = crypto.randomUUID().replaceAll("-", "");
+      pictures.set(id, { type: input.type, data: input.data });
+      return { ok: true, picture: { id, ...size } };
+    },
+    picture: async (input) => {
+      const stored = pictures.get(input.id);
+      return stored ? { ok: true, ...stored } : failure("missing");
+    },
   };
 }
 

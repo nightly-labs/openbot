@@ -1,5 +1,5 @@
 import type { AgentEvent, TeamRealtimeEvent } from "@openbot/contracts/ipc";
-import { EMAIL_ROUTES, emailEvent } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_ROUTES, EMAIL_TEMPLATE_ROUTES, emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
   decodeRemoteEmailAccountResult,
@@ -8,8 +8,14 @@ import {
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
+  decodeRemoteEmailPictureData,
+  decodeRemoteEmailPictureResult,
+  decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureResult,
+  decodeRemoteEmailTemplateLibrary,
+  decodeRemoteEmailTemplateResult,
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
@@ -36,6 +42,14 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     apply: (change) => post(EMAIL_ROUTES.apply, decodeRemoteEmailApplyResult, change),
     send: (input) => post(EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
     enhance: (input) => post(EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
+    templates: () => post(EMAIL_TEMPLATE_ROUTES.templates, decodeRemoteEmailTemplateLibrary, {}),
+    saveTemplate: (input) => post(EMAIL_TEMPLATE_ROUTES.saveTemplate, decodeRemoteEmailTemplateResult, input),
+    removeTemplate: (input) => post(EMAIL_TEMPLATE_ROUTES.removeTemplate, decodeRemoteEmailSaveResult, input),
+    saveSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.saveSignature, decodeRemoteEmailSignatureResult, input),
+    removeSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.removeSignature, decodeRemoteEmailSaveResult, input),
+    setDefaultSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+    addPicture: (input) => post(EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, input),
+    picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
     onChanged: (listener) =>
       options.onHostEvent((event) => {

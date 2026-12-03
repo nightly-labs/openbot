@@ -1,4 +1,9 @@
-import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_TEMPLATE_ROUTES,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
   decodeRemoteEmailAccountResult,
@@ -7,8 +12,14 @@ import {
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
+  decodeRemoteEmailPictureData,
+  decodeRemoteEmailPictureResult,
+  decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureResult,
+  decodeRemoteEmailTemplateLibrary,
+  decodeRemoteEmailTemplateResult,
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import { Effect } from "effect";
@@ -26,14 +37,23 @@ import {
   parseEmailDetect,
   parseEmailEnhance,
   parseEmailList,
+  parseEmailPictureRef,
+  parseEmailPictureUpload,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSignatureDefault,
+  parseEmailSignatureInput,
+  parseEmailTemplateInput,
+  parseEmailTemplateRef,
   parseEmailThread,
 } from "./email-inputs";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 interface EmailRemoteServers {
-  supportsCapability(serverId: string, capability: typeof EMAIL_CAPABILITY): boolean;
+  supportsCapability(
+    serverId: string,
+    capability: typeof EMAIL_CAPABILITY | typeof EMAIL_TEMPLATES_CAPABILITY,
+  ): boolean;
   request<T>(
     serverId: string,
     path: string,
@@ -52,6 +72,11 @@ export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies)
     if (!remoteServers.supportsCapability(serverId, EMAIL_CAPABILITY))
       throw new Error(sourceText("error.email.serverTooOld"));
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+  function remoteTemplates<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, EMAIL_TEMPLATES_CAPABILITY))
+      throw new Error(sourceText("error.email.serverTooOld"));
+    return remote(serverId, path, decoder, body);
   }
   return {
     email: {
@@ -98,11 +123,55 @@ export function emailIpcHandlers({ email, remoteServers }: EmailIpcDependencies)
       }),
       send: scopedHandler(parseEmailSend, {
         local: (input) => Effect.runPromise(email.send(input)),
-        remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input),
+        remote: (input, serverId) => {
+          if (input.template && !remoteServers.supportsCapability(serverId, EMAIL_TEMPLATES_CAPABILITY))
+            throw new Error(sourceText("error.email.serverTooOld"));
+          return remote(serverId, EMAIL_ROUTES.send, decodeRemoteEmailSendResult, input);
+        },
       }),
       enhance: scopedHandler(parseEmailEnhance, {
         local: (input) => Effect.runPromise(email.enhance(input)),
         remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
+      }),
+      templates: scopedQueryHandler({
+        local: () => Effect.runPromise(email.templates()),
+        remote: (serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.templates, decodeRemoteEmailTemplateLibrary, {}),
+      }),
+      saveTemplate: scopedHandler(parseEmailTemplateInput, {
+        local: (input) => Effect.runPromise(email.saveTemplate(input)),
+        remote: (input, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.saveTemplate, decodeRemoteEmailTemplateResult, input),
+      }),
+      removeTemplate: scopedHandler(parseEmailTemplateRef, {
+        local: (ref) => Effect.runPromise(email.removeTemplate(ref)),
+        remote: (ref, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.removeTemplate, decodeRemoteEmailSaveResult, ref),
+      }),
+      saveSignature: scopedHandler(parseEmailSignatureInput, {
+        local: (input) => Effect.runPromise(email.saveSignature(input)),
+        remote: (input, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.saveSignature, decodeRemoteEmailSignatureResult, input),
+      }),
+      removeSignature: scopedHandler(parseEmailTemplateRef, {
+        local: (ref) => Effect.runPromise(email.removeSignature(ref)),
+        remote: (ref, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.removeSignature, decodeRemoteEmailSaveResult, ref),
+      }),
+      setDefaultSignature: scopedHandler(parseEmailSignatureDefault, {
+        local: (input) => Effect.runPromise(email.setDefaultSignature(input)),
+        remote: (input, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+      }),
+      addPicture: scopedHandler(parseEmailPictureUpload, {
+        local: (upload) => Effect.runPromise(email.addPicture(upload)),
+        remote: (upload, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, upload),
+      }),
+      picture: scopedHandler(parseEmailPictureRef, {
+        local: (ref) => Effect.runPromise(email.picture(ref)),
+        remote: (ref, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, ref),
       }),
     },
   };

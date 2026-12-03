@@ -12,9 +12,20 @@ import type {
   EmailListInput,
   EmailListPage,
   EmailOverview,
+  EmailPictureData,
+  EmailPictureResult,
+  EmailPictureUpload,
+  EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureDefault,
+  EmailSignatureInput,
+  EmailSignatureResult,
+  EmailTemplateInput,
+  EmailTemplateLibrary,
+  EmailTemplateRef,
+  EmailTemplateResult,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -41,6 +52,14 @@ export interface EmailOperations {
   apply(change: EmailChange): Effect.Effect<EmailApplyResult, EmailError>;
   send(input: EmailSendInput): Effect.Effect<EmailSendResult, EmailError>;
   enhance(input: EmailEnhanceInput): Effect.Effect<EmailEnhanceResult, EmailError>;
+  templates(): Effect.Effect<EmailTemplateLibrary, EmailError>;
+  saveTemplate(input: EmailTemplateInput): Effect.Effect<EmailTemplateResult, EmailError>;
+  removeTemplate(ref: EmailTemplateRef): Effect.Effect<EmailSaveResult, EmailError>;
+  saveSignature(input: EmailSignatureInput): Effect.Effect<EmailSignatureResult, EmailError>;
+  removeSignature(ref: EmailTemplateRef): Effect.Effect<EmailSaveResult, EmailError>;
+  setDefaultSignature(input: EmailSignatureDefault): Effect.Effect<EmailSaveResult, EmailError>;
+  addPicture(upload: EmailPictureUpload): Effect.Effect<EmailPictureResult, EmailError>;
+  picture(ref: EmailTemplateRef): Effect.Effect<EmailPictureData, EmailError>;
 }
 
 export interface EmailServiceOptions {

@@ -12,9 +12,21 @@ import {
   isEmailListInput,
   isEmailListPage,
   isEmailOverview,
+  isEmailPictureData,
+  isEmailPictureRef,
+  isEmailPictureResult,
+  isEmailPictureUpload,
+  isEmailSaveResult,
   isEmailSendInput,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSignatureDefault,
+  isEmailSignatureInput,
+  isEmailSignatureResult,
+  isEmailTemplateInput,
+  isEmailTemplateLibrary,
+  isEmailTemplateRef,
+  isEmailTemplateResult,
   isEmailThread,
   isEmailThreadInput,
 } from "../ipc-email";
@@ -23,6 +35,7 @@ import { type AdminDecoder, adminRoute, empty, type OptionalRouteCodec } from ".
 import { decodeTeamProtocolV2Json } from "./webrtc-framing";
 
 export const EMAIL_CAPABILITY = "email-v1";
+export const EMAIL_TEMPLATES_CAPABILITY = "email-templates-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
@@ -37,6 +50,17 @@ export const EMAIL_ROUTES = {
   apply: "/v1/email/apply",
   send: "/v1/email/send",
   enhance: "/v1/email/enhance",
+} as const;
+
+export const EMAIL_TEMPLATE_ROUTES = {
+  templates: "/v1/email/templates",
+  saveTemplate: "/v1/email/save-template",
+  removeTemplate: "/v1/email/remove-template",
+  saveSignature: "/v1/email/save-signature",
+  removeSignature: "/v1/email/remove-signature",
+  setDefaultSignature: "/v1/email/set-default-signature",
+  addPicture: "/v1/email/add-picture",
+  picture: "/v1/email/picture",
 } as const;
 
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
@@ -88,5 +112,34 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
     EMAIL_ROUTES.enhance,
     adminRoute(guarded(isEmailEnhanceInput, "dictation"), guarded(isEmailEnhanceResult, "dictation result")),
+  ],
+  [EMAIL_TEMPLATE_ROUTES.templates, adminRoute(empty, guarded(isEmailTemplateLibrary, "templates"))],
+  [
+    EMAIL_TEMPLATE_ROUTES.saveTemplate,
+    adminRoute(guarded(isEmailTemplateInput, "template"), guarded(isEmailTemplateResult, "template result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.removeTemplate,
+    adminRoute(guarded(isEmailTemplateRef, "template"), guarded(isEmailSaveResult, "template result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.saveSignature,
+    adminRoute(guarded(isEmailSignatureInput, "signature"), guarded(isEmailSignatureResult, "signature result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.removeSignature,
+    adminRoute(guarded(isEmailTemplateRef, "signature"), guarded(isEmailSaveResult, "signature result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.setDefaultSignature,
+    adminRoute(guarded(isEmailSignatureDefault, "signature"), guarded(isEmailSaveResult, "signature result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.addPicture,
+    adminRoute(guarded(isEmailPictureUpload, "picture"), guarded(isEmailPictureResult, "picture result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.picture,
+    adminRoute(guarded(isEmailPictureRef, "picture"), guarded(isEmailPictureData, "picture")),
   ],
 ]);

@@ -12,9 +12,20 @@ import type {
   EmailListInput,
   EmailListPage,
   EmailOverview,
+  EmailPictureData,
+  EmailPictureResult,
+  EmailPictureUpload,
+  EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureDefault,
+  EmailSignatureInput,
+  EmailSignatureResult,
+  EmailTemplateInput,
+  EmailTemplateLibrary,
+  EmailTemplateRef,
+  EmailTemplateResult,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -35,6 +46,14 @@ export interface EmailHost {
   apply(change: EmailChange): Promise<EmailApplyResult>;
   send(input: EmailSendInput): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
+  templates(): Promise<EmailTemplateLibrary>;
+  saveTemplate(input: EmailTemplateInput): Promise<EmailTemplateResult>;
+  removeTemplate(input: EmailTemplateRef): Promise<EmailSaveResult>;
+  saveSignature(input: EmailSignatureInput): Promise<EmailSignatureResult>;
+  removeSignature(input: EmailTemplateRef): Promise<EmailSaveResult>;
+  setDefaultSignature(input: EmailSignatureDefault): Promise<EmailSaveResult>;
+  addPicture(input: EmailPictureUpload): Promise<EmailPictureResult>;
+  picture(input: EmailTemplateRef): Promise<EmailPictureData>;
   openUrl(url: string): void;
   onChanged(listener: (cause: EmailChangeCause) => void): () => void;
 }
@@ -54,6 +73,14 @@ export function desktopEmailHost(serverId: string): EmailHost {
     apply: (change) => api().apply(change, serverId),
     send: (input) => api().send(input, serverId),
     enhance: (input) => api().enhance(input, serverId),
+    templates: () => api().templates(serverId),
+    saveTemplate: (input) => api().saveTemplate(input, serverId),
+    removeTemplate: (input) => api().removeTemplate(input, serverId),
+    saveSignature: (input) => api().saveSignature(input, serverId),
+    removeSignature: (input) => api().removeSignature(input, serverId),
+    setDefaultSignature: (input) => api().setDefaultSignature(input, serverId),
+    addPicture: (input) => api().addPicture(input, serverId),
+    picture: (input) => api().picture(input, serverId),
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {
       const events = window.openbot.agent.onScopedEvent((scoped) => {

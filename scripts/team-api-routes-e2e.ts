@@ -55,6 +55,8 @@ import {
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
   disconnectedPasswordManager,
+  EMAIL_PICTURE_ERROR,
+  EMAIL_TEMPLATE_LIMITS,
   type HermesImportPreview,
   type HiddenAgentsSnapshot,
   INSTANCE_TRANSFER_LIMITS,
@@ -319,7 +321,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
-import { EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_TEMPLATE_ROUTES,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -4837,6 +4844,12 @@ try {
         !list(field(older.body, "capabilities")).includes(EMAIL_CAPABILITY),
       [summary(compatibility), summary(older)],
     );
+    check(
+      "the host advertises email-templates-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(EMAIL_TEMPLATES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(EMAIL_TEMPLATES_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
     const unsupported = await call("POST", EMAIL_ROUTES.overview, {
       token: bobToken,
       json: {},
@@ -4943,6 +4956,175 @@ try {
       ...email,
     });
     check("a list for an unknown mail account gets 404", unknownAccount.status === 404, summary(unknownAccount));
+    const templateCall = (path: string, json: unknown, token = bobToken) =>
+      call("POST", path, {
+        token,
+        json,
+        capabilities: [EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY],
+        protocol: TEAM_PROTOCOL_V10,
+      });
+    const templateSend = (template: unknown) =>
+      templateCall(EMAIL_ROUTES.send, {
+        accountId: "account-none",
+        from: "bob@example.com",
+        to: ["ada@example.com"],
+        cc: [],
+        subject: "Welcome",
+        text: "Hi Ada,\n\nWelcome.\n\n-- \nBob",
+        replyTo: null,
+        template,
+      });
+    const withoutTemplates = await call("POST", EMAIL_TEMPLATE_ROUTES.templates, {
+      token: bobToken,
+      json: {},
+      ...email,
+    });
+    const emptyLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {});
+    check(
+      "the template routes need email-templates-v1, and a new host has no template and no signature",
+      errorIs(withoutTemplates, 400, sourceText("error.email.serverTooOld")) &&
+        emptyLibrary.status === 200 &&
+        isDeepStrictEqual(emptyLibrary.body, { templates: [], signatures: [], defaults: [] }),
+      [summary(withoutTemplates), summary(emptyLibrary)],
+    );
+    const onePixelPng =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const [pictureAdded, pictureBroken, pictureWrongType] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.addPicture, { type: "image/png", data: onePixelPng }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.addPicture, { type: "image/png", data: "bm90IGEgcGljdHVyZQ==" }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.addPicture, { type: "image/svg+xml", data: onePixelPng }),
+    ]);
+    const logo = field(pictureAdded.body, "picture");
+    check(
+      "a member adds a PNG picture and gets its size, a file that is not a picture gets the picture error, and an SVG gets 400",
+      pictureAdded.status === 200 &&
+        field(pictureAdded.body, "ok") === true &&
+        field(logo, "width") === 1 &&
+        field(logo, "height") === 1 &&
+        field(pictureBroken.body, "error") === EMAIL_PICTURE_ERROR &&
+        pictureWrongType.status === 400,
+      [summary(pictureAdded), summary(pictureBroken), summary(pictureWrongType)],
+    );
+    const pictureRead = await templateCall(EMAIL_TEMPLATE_ROUTES.picture, { id: field(logo, "id") }, adaToken);
+    check(
+      "another member reads the same picture bytes back",
+      pictureRead.status === 200 &&
+        field(pictureRead.body, "type") === "image/png" &&
+        field(pictureRead.body, "data") === onePixelPng,
+      summary(pictureRead),
+    );
+    const templateInput = {
+      id: null,
+      name: "E2E welcome",
+      design: "letter",
+      color: "#3478f6",
+      subject: "Welcome to Northwind",
+      text: "Hi,\n\nWelcome.",
+      logo,
+      picture: null,
+    };
+    const [saved, badColor, unknownPicture] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, templateInput),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, { ...templateInput, color: "blue" }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveTemplate, {
+        ...templateInput,
+        picture: { id: "0".repeat(32), width: 10, height: 10 },
+      }),
+    ]);
+    const templateId = field(saved.body, "template", "id");
+    check(
+      "a member saves a template with a logo, a color that is not hex gets 400, and a picture that the host does not have is refused",
+      saved.status === 200 &&
+        typeof templateId === "string" &&
+        field(saved.body, "template", "name") === "E2E welcome" &&
+        isDeepStrictEqual(field(saved.body, "template", "logo"), logo) &&
+        badColor.status === 400 &&
+        field(unknownPicture.body, "ok") !== true,
+      [summary(saved), summary(badColor), summary(unknownPicture)],
+    );
+    const renamed = await templateCall(
+      EMAIL_TEMPLATE_ROUTES.saveTemplate,
+      { ...templateInput, id: templateId, name: "E2E welcome v2" },
+      adaToken,
+    );
+    const adminLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    const adminTemplates = list(field(adminLibrary.body, "templates"));
+    check(
+      "templates are server-wide: another member changes the template and sees one template with the new name",
+      field(renamed.body, "template", "id") === templateId &&
+        adminTemplates.length === 1 &&
+        field(adminTemplates[0], "name") === "E2E welcome v2",
+      [summary(renamed), summary(adminLibrary)],
+    );
+    const signatureInput = { id: null, name: "E2E work", text: "Bob\nNorthwind" };
+    const [signatureSaved, signatureTooLong, signatureNoName] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, signatureInput),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, {
+        ...signatureInput,
+        text: "x".repeat(EMAIL_TEMPLATE_LIMITS.signature + 1),
+      }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, { ...signatureInput, name: " " }),
+    ]);
+    const signatureId = field(signatureSaved.body, "signature", "id");
+    check(
+      "a member saves a named signature, and a signature that is too long or has no name gets 400",
+      signatureSaved.status === 200 &&
+        typeof signatureId === "string" &&
+        field(signatureSaved.body, "signature", "name") === "E2E work" &&
+        signatureTooLong.status === 400 &&
+        signatureNoName.status === 400,
+      [summary(signatureSaved), summary(signatureTooLong), summary(signatureNoName)],
+    );
+    const signatureRenamed = await templateCall(
+      EMAIL_TEMPLATE_ROUTES.saveSignature,
+      { ...signatureInput, id: signatureId, name: "E2E work v2" },
+      adaToken,
+    );
+    const [defaultUnknownMailbox, defaultUnknownSignature] = await Promise.all([
+      templateCall(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, { accountId: "account-none", signatureId }),
+      templateCall(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, { accountId: "account-none", signatureId: "missing" }),
+    ]);
+    const signatureLibrary = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    const librarySignatures = list(field(signatureLibrary.body, "signatures"));
+    check(
+      "signatures are server-wide: another member renames it and sees it, and a default for an unknown mailbox gets missing",
+      field(signatureRenamed.body, "signature", "id") === signatureId &&
+        librarySignatures.length === 1 &&
+        field(librarySignatures[0], "name") === "E2E work v2" &&
+        field(defaultUnknownMailbox.body, "error") === "missing" &&
+        field(defaultUnknownSignature.body, "error") === "missing",
+      [summary(signatureRenamed), summary(defaultUnknownMailbox), summary(signatureLibrary)],
+    );
+    const signatureRemoved = await templateCall(EMAIL_TEMPLATE_ROUTES.removeSignature, { id: signatureId });
+    const signatureRemovedAgain = await templateCall(EMAIL_TEMPLATE_ROUTES.removeSignature, { id: signatureId });
+    check(
+      "a member deletes the signature, and a second delete gets missing",
+      field(signatureRemoved.body, "ok") === true && field(signatureRemovedAgain.body, "error") === "missing",
+      [summary(signatureRemoved), summary(signatureRemovedAgain)],
+    );
+    const [styledSend, unknownDesign, oldShape] = await Promise.all([
+      templateSend({ design: "letter", color: "#3478f6", logo, picture: null }),
+      templateSend({ design: "neon", color: "#3478f6", logo: null, picture: null }),
+      templateSend({ message: "welcome", design: "card", locale: "en" }),
+    ]);
+    check(
+      "a send with a template style passes the body check and fails only on the unknown account, and a style that is not valid gets 400",
+      styledSend.status === 200 &&
+        field(styledSend.body, "error") === "missing" &&
+        unknownDesign.status === 400 &&
+        oldShape.status === 400,
+      [summary(styledSend), summary(unknownDesign), summary(oldShape)],
+    );
+    const removed = await templateCall(EMAIL_TEMPLATE_ROUTES.removeTemplate, { id: templateId });
+    const removedAgain = await templateCall(EMAIL_TEMPLATE_ROUTES.removeTemplate, { id: templateId });
+    const afterRemove = await templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken);
+    check(
+      "a member deletes the template, a second delete gets missing, and the library is empty",
+      field(removed.body, "ok") === true &&
+        field(removedAgain.body, "error") === "missing" &&
+        list(field(afterRemove.body, "templates")).length === 0,
+      [summary(removed), summary(removedAgain), summary(afterRemove)],
+    );
     const tagCreate = await call("POST", EMAIL_ROUTES.apply, {
       token: bobToken,
       json: { kind: "tag-create", name: "E2E follow up", hue: 200 },

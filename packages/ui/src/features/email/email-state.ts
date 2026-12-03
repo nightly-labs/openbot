@@ -6,6 +6,7 @@ import type { SendShortcut } from "../conversation/send-shortcut";
 import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
+  type EmailChosenTemplate,
   type EmailFilter,
   type EmailListItem,
   type EmailModel,
@@ -35,6 +36,7 @@ export interface EmailComposeDraft {
   to: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
 }
 
 export interface EmailSender {

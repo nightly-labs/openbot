@@ -1,4 +1,10 @@
-import { canSendFromEmailAddress, EMAIL_LIMITS, type EmailAccount, emailDomainOf } from "@openbot/contracts/ipc";
+import {
+  canSendFromEmailAddress,
+  EMAIL_LIMITS,
+  type EmailAccount,
+  type EmailTemplate,
+  emailDomainOf,
+} from "@openbot/contracts/ipc";
 import {
   AtSign,
   Button,
@@ -17,7 +23,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { appendVoiceTranscript } from "../../voice-recording";
 import { isSendShortcutKey, type SendShortcut } from "../conversation/send-shortcut";
 import { voiceButtonLabel } from "../conversation/VoiceRecordingMorph";
@@ -30,13 +36,28 @@ import {
   type EmailVoiceTarget,
 } from "./EmailDictation";
 import { MenuMark } from "./EmailParts";
-import { addressesOf, addressList, isAddressList } from "./email-model";
+import { EmailSignatureDialog } from "./EmailSignature";
+import { EmailTemplateDialog } from "./EmailTemplateEditor";
+import { EmailTemplateMenu, EmailTemplatePreview } from "./EmailTemplateMenu";
+import {
+  addressesOf,
+  addressList,
+  bodyBeforeSignature,
+  defaultSignatureId,
+  type EmailChosenTemplate,
+  type EmailModel,
+  isAddressList,
+  resignedText,
+  signatureText,
+  withSignature,
+} from "./email-model";
 import type { EmailComposeDraft, EmailViewState } from "./email-state";
 
 export interface EmailDraft {
   to: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
 }
 
 export function Composer(props: {
@@ -44,6 +65,9 @@ export function Composer(props: {
   initial: string;
   initialTo?: readonly string[];
   initialSubject?: string;
+  initialTemplate?: EmailChosenTemplate | null;
+  templateModel?: EmailModel | undefined;
+  accountId?: string | undefined;
   compose?: boolean;
   fromField?: JSX.Element;
   class?: string;
@@ -54,9 +78,31 @@ export function Composer(props: {
   sendShortcut?: SendShortcut | undefined;
 }) {
   const { t } = useText();
-  const [text, setTextSignal] = createSignal(untrack(() => props.initial));
+  const [pickedSignature, setPickedSignature] = createSignal<string | null | undefined>(undefined);
+  const signatureId = () => {
+    const model = props.templateModel;
+    const accountId = props.accountId;
+    if (!model || !accountId) return null;
+    const picked = pickedSignature();
+    if (picked === undefined) return defaultSignatureId(model.templateLibrary, accountId);
+    return model.templateLibrary.signatures.some((entry) => entry.id === picked) ? picked : null;
+  };
+  const signature = () => {
+    const model = props.templateModel;
+    return model ? signatureText(model.templateLibrary, signatureId()) : "";
+  };
+  const signedBlank = () => withSignature("", signature());
+  const [text, setTextSignal] = createSignal(untrack(() => (props.initial === "" ? signedBlank() : props.initial)));
   const [to, setTo] = createSignal(untrack(() => props.initialTo?.join(", ") ?? ""));
   const [subject, setSubject] = createSignal(untrack(() => props.initialSubject ?? ""));
+  const [template, setTemplate] = createSignal<EmailChosenTemplate | null>(
+    untrack(() => props.initialTemplate ?? null),
+  );
+  const [managing, setManaging] = createSignal(false);
+  const [signing, setSigning] = createSignal(false);
+  let blankText = untrack(signedBlank);
+  let filledText: string | null = null;
+  let filledSubject: string | null = null;
   let toField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
   onSettled(() => {
@@ -65,6 +111,29 @@ export function Composer(props: {
   const setText = (next: string) => {
     setTextSignal(next);
     props.onTextChange?.(next);
+  };
+  const isBlank = () => {
+    const current = untrack(text);
+    return current === "" || current === blankText || current === filledText;
+  };
+  let shownSignature = untrack(signature);
+  const applySignature = (next: string, force: boolean) => {
+    if (next === shownSignature) return;
+    const current = untrack(text);
+    const resigned = resignedText(current, shownSignature, next, isBlank());
+    const updated = resigned ?? (force ? withSignature(bodyBeforeSignature(current).trimEnd(), next) : null);
+    filledText = filledText === null ? null : resignedText(filledText, shownSignature, next, true);
+    blankText = withSignature("", next);
+    shownSignature = next;
+    if (updated !== null) setText(updated);
+  };
+  createEffect(signature, (next) => {
+    applySignature(next, false);
+  });
+  const pickSignature = (id: string | null) => {
+    const model = props.templateModel;
+    setPickedSignature(id);
+    applySignature(model ? signatureText(model.templateLibrary, id) : "", true);
   };
   const voiceTarget: EmailVoiceTarget = {
     text: () => untrack(text),
@@ -102,108 +171,177 @@ export function Composer(props: {
     if (voice.phase === "recording") voice.finish();
     else if (voice.phase !== "transcribing" || voice.enhancing) voice.cancel();
   });
+  const pickTemplate = (choice: EmailChosenTemplate | null, source: EmailTemplate | null) => {
+    setTemplate(choice);
+    if (!source) return;
+    if (source.text.trim() !== "" && isBlank()) {
+      const filled = withSignature(source.text, signature());
+      setText(filled);
+      filledText = filled;
+    }
+    if (props.compose && source.subject.trim() !== "" && (subject().trim() === "" || subject() === filledSubject)) {
+      setSubject(source.subject);
+      filledSubject = source.subject;
+    }
+  };
+  const sentTemplate = () => (props.templateModel?.templates ? template() : null);
   const toValid = () => !props.compose || isAddressList(to());
-  const ready = () => text().trim().length > 0 && toValid() && !dictating();
+  const ready = () => bodyBeforeSignature(text()).trim().length > 0 && toValid() && !dictating();
 
   return (
-    <form
-      class={["email-composer", props.class]}
-      aria-label={props.label}
-      data-phase={dictationPhase(ownVoice())}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!ready()) return;
-        const draft = { to: addressList(to()), subject: subject().trim(), text: text() };
-        props.onSend(draft, () => {
-          setTo(draft.to.join(", "));
-          setSubject(draft.subject);
-          setText(draft.text);
-        });
-        if (!props.compose) setText("");
-      }}
-    >
-      <Show when={props.voice?.cleanup}>{(cleanup) => <ComposerSettings cleanup={cleanup()} />}</Show>
-      <Show when={props.compose}>
-        <div class="email-composer-fields">
-          <div class="email-composer-field">
-            <span>{t("email.compose.from")}</span>
-            {props.fromField}
-          </div>
-          <label class="email-composer-field">
-            <span>{t("email.compose.to")}</span>
-            <Input
-              ref={toField}
-              aria-label={t("email.compose.to")}
-              value={to()}
-              placeholder={t("email.compose.toPlaceholder")}
-              invalid={to().trim().length > 0 && !toValid()}
-              onValueChange={setTo}
-            />
-          </label>
-          <label class="email-composer-field">
-            <span>{t("email.compose.subject")}</span>
-            <Input
-              aria-label={t("email.compose.subject")}
-              value={subject()}
-              maxlength={EMAIL_LIMITS.subject}
-              placeholder={t("email.compose.subject")}
-              onValueChange={setSubject}
-            />
-          </label>
-        </div>
-      </Show>
-      <Textarea
-        ref={textField}
-        class="email-composer-text"
-        aria-label={t("email.compose.message")}
-        placeholder={t("email.compose.placeholder")}
-        value={shownText()}
-        rows={textRows()}
-        readonly={dictating()}
-        onValueChange={setText}
-        onKeyDown={(event) => {
-          if (!sendsOnKey(event, props.sendShortcut ?? "enter")) return;
+    <>
+      <form
+        class={["email-composer", props.class]}
+        aria-label={props.label}
+        data-phase={dictationPhase(ownVoice())}
+        onSubmit={(event) => {
           event.preventDefault();
-          event.currentTarget.form?.requestSubmit();
+          if (!ready()) return;
+          const draft = { to: addressList(to()), subject: subject().trim(), text: text(), template: sentTemplate() };
+          const restoredBlank = blankText;
+          props.onSend(draft, () => {
+            setTo(draft.to.join(", "));
+            setSubject(draft.subject);
+            setText(draft.text);
+            setTemplate(draft.template);
+          });
+          if (props.compose) return;
+          setText(restoredBlank);
+          setTemplate(null);
+          filledText = null;
         }}
-      />
-      <div class="email-composer-bar">
-        <Show when={props.voice}>
-          {(voice) => (
-            <IconButton
-              variant={voiceVariant()}
-              label={voiceLabel(voice().modelProgress)}
-              aria-pressed={voicePressed()}
-              aria-busy={voiceBusy()}
-              disabled={
-                voicePhase() === "transcribing" || ((voice().phase !== "idle" || voice().enhancing) && !ownVoice())
-              }
-              onClick={toggleVoice}
-            >
-              <Show when={voicePending()} fallback={<Mic aria-hidden="true" />}>
-                <Spinner size="sm" />
-              </Show>
-            </IconButton>
-          )}
+      >
+        <Show when={props.voice?.cleanup}>{(cleanup) => <ComposerSettings cleanup={cleanup()} />}</Show>
+        <Show when={props.compose}>
+          <div class="email-composer-fields">
+            <div class="email-composer-field">
+              <span>{t("email.compose.from")}</span>
+              {props.fromField}
+            </div>
+            <label class="email-composer-field">
+              <span>{t("email.compose.to")}</span>
+              <Input
+                ref={toField}
+                aria-label={t("email.compose.to")}
+                value={to()}
+                placeholder={t("email.compose.toPlaceholder")}
+                invalid={to().trim().length > 0 && !toValid()}
+                onValueChange={setTo}
+              />
+            </label>
+            <label class="email-composer-field">
+              <span>{t("email.compose.subject")}</span>
+              <Input
+                aria-label={t("email.compose.subject")}
+                value={subject()}
+                maxlength={EMAIL_LIMITS.subject}
+                placeholder={t("email.compose.subject")}
+                onValueChange={setSubject}
+              />
+            </label>
+          </div>
         </Show>
-        <Show when={voicePhase() === "recording"}>
-          <span class="email-composer-listening" role="status">
-            {t("conversation.voice.phase.listening")}
-          </span>
-        </Show>
-        <span class="email-grow" />
-        <Show when={!props.compose}>{props.fromField}</Show>
-        <Show when={props.onDiscard}>
-          <Button variant="ghost" size="sm" type="button" disabled={dictating()} onClick={() => props.onDiscard?.()}>
-            {t("email.compose.discard")}
+        <Textarea
+          ref={textField}
+          class="email-composer-text"
+          aria-label={t("email.compose.message")}
+          placeholder={t("email.compose.placeholder")}
+          value={shownText()}
+          rows={textRows()}
+          readonly={dictating()}
+          onValueChange={setText}
+          onKeyDown={(event) => {
+            if (!sendsOnKey(event, props.sendShortcut ?? "enter")) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }}
+        />
+        <div class="email-composer-bar">
+          <Show when={props.voice}>
+            {(voice) => (
+              <IconButton
+                variant={voiceVariant()}
+                label={voiceLabel(voice().modelProgress)}
+                aria-pressed={voicePressed()}
+                aria-busy={voiceBusy()}
+                disabled={
+                  voicePhase() === "transcribing" || ((voice().phase !== "idle" || voice().enhancing) && !ownVoice())
+                }
+                onClick={toggleVoice}
+              >
+                <Show when={voicePending()} fallback={<Mic aria-hidden="true" />}>
+                  <Spinner size="sm" />
+                </Show>
+              </IconButton>
+            )}
+          </Show>
+          <Show when={voicePhase() === "recording"}>
+            <span class="email-composer-listening" role="status">
+              {t("conversation.voice.phase.listening")}
+            </span>
+          </Show>
+          <Show when={props.templateModel?.templates ? props.templateModel : undefined}>
+            {(model) => (
+              <EmailTemplateMenu
+                model={model()}
+                chosen={template()}
+                disabled={dictating()}
+                onPick={pickTemplate}
+                onManage={() => setManaging(true)}
+                signature={
+                  props.accountId
+                    ? { chosenId: signatureId(), onPick: pickSignature, onManage: () => setSigning(true) }
+                    : undefined
+                }
+              />
+            )}
+          </Show>
+          <span class="email-grow" />
+          <Show when={!props.compose}>{props.fromField}</Show>
+          <Show when={props.onDiscard}>
+            <Button variant="ghost" size="sm" type="button" disabled={dictating()} onClick={() => props.onDiscard?.()}>
+              {t("email.compose.discard")}
+            </Button>
+          </Show>
+          <Button size="sm" type="submit" disabled={!ready()}>
+            <Send aria-hidden="true" />
+            {t("email.compose.send")}
           </Button>
-        </Show>
-        <Button size="sm" type="submit" disabled={!ready()}>
-          <Send aria-hidden="true" />
-          {t("email.compose.send")}
-        </Button>
-      </div>
-    </form>
+        </div>
+      </form>
+      <Show when={props.templateModel}>
+        {(model) => (
+          <>
+            <Show when={sentTemplate()}>
+              {(chosen) => (
+                <EmailTemplatePreview
+                  style={chosen().style}
+                  subject={subject()}
+                  text={text()}
+                  pictureUrl={(id) => model().pictureUrl(id)}
+                />
+              )}
+            </Show>
+            <Show when={managing()}>
+              <EmailTemplateDialog
+                model={model()}
+                chosen={template()}
+                onClose={() => setManaging(false)}
+                onUse={(choice, source) => pickTemplate(choice, source)}
+              />
+            </Show>
+            <Show when={signing()}>
+              <EmailSignatureDialog
+                model={model()}
+                chosenId={signatureId()}
+                onClose={() => setSigning(false)}
+                onUse={pickSignature}
+              />
+            </Show>
+          </>
+        )}
+      </Show>
+    </>
   );
 }
 
@@ -231,7 +369,7 @@ function CleanupModelMenu(props: { cleanup: EmailDictationCleanup }) {
       <DropdownMenu.SubTrigger disabled={!props.cleanup.enabled}>
         <span>{t("email.compose.cleanModel")}</span>
         <span class="ui-menu-trailing">{chosen()?.name ?? t("email.compose.cleanModelAuto")}</span>
-        <ChevronRight class="ui-menu-trailing" aria-hidden="true" />
+        <ChevronRight class="email-sub-chevron size-4" aria-hidden="true" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
         <DropdownMenu.SubContent class="ui-action-menu email-model-menu" aria-label={t("email.compose.cleanModel")}>
@@ -386,7 +524,7 @@ export function FromMenu(props: { account: EmailAccount; value: string; onChange
   );
 }
 
-const BLANK_DRAFT: EmailComposeDraft = { accountId: "", from: "", to: [], subject: "", text: "" };
+const BLANK_DRAFT: EmailComposeDraft = { accountId: "", from: "", to: [], subject: "", text: "", template: null };
 
 export function NewEmail(props: { view: EmailViewState }) {
   return (
@@ -415,6 +553,9 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
           initial={saved.text}
           initialTo={saved.to}
           initialSubject={saved.subject}
+          initialTemplate={saved.template}
+          templateModel={view.model}
+          accountId={account()?.id}
           fromField={
             <Show when={account()}>
               {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={setFrom} />}
@@ -432,6 +573,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 subject: draft.subject,
                 text: draft.text,
                 replyTo: null,
+                ...(draft.template ? { template: draft.template.style } : {}),
               },
               () => view.openDraft({ accountId, from: sender, ...draft }),
             );

@@ -30,6 +30,7 @@ import { Composer, FromMenu } from "./EmailCompose";
 import { DictationGlow } from "./EmailDictation";
 import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
+import { EmailTemplatePreview } from "./EmailTemplateMenu";
 import {
   attachmentNames,
   EMAIL_KEYS,
@@ -42,7 +43,9 @@ import {
 } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
-function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
+type PictureUrl = (id: string) => string | null;
+
+function MessageView(props: { message: EmailMessage; collapsed: boolean; pictureUrl: PictureUrl | null }) {
   const { t } = useText();
   const time = useEmailTime();
   const [open, setOpen] = createSignal(untrack(() => !props.collapsed));
@@ -61,7 +64,19 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
       </Button>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
         <div class="email-message-body">
-          <For each={paragraphsOf(props.message.text)}>{(paragraph) => <p>{paragraph}</p>}</For>
+          <Show
+            when={designOf(props.message, props.pictureUrl)}
+            fallback={<For each={paragraphsOf(props.message.text)}>{(paragraph) => <p>{paragraph}</p>}</For>}
+          >
+            {(design) => (
+              <EmailTemplatePreview
+                style={design().style}
+                subject={props.message.subject}
+                text={props.message.text}
+                pictureUrl={design().pictureUrl}
+              />
+            )}
+          </Show>
           <Show when={props.message.truncated}>
             <p class="email-message-note">{t("email.thread.truncated")}</p>
           </Show>
@@ -71,10 +86,20 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
   );
 }
 
+function designOf(message: EmailMessage, pictureUrl: PictureUrl | null) {
+  const style = message.template;
+  return style && pictureUrl ? { style, pictureUrl } : null;
+}
+
+function threadPictures(view: EmailViewState): PictureUrl | null {
+  const model = view.model;
+  return model.templates ? (id) => model.pictureUrl(id) : null;
+}
+
 const FOLD_KEEPS_FIRST = 1;
 const FOLD_KEEPS_LAST = 2;
 
-function ThreadMessages(props: { messages: EmailMessage[] }) {
+function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUrl | null }) {
   const { t } = useText();
   const [unfolded, setUnfolded] = createSignal(false);
   const hidden = () => props.messages.length - FOLD_KEEPS_FIRST - FOLD_KEEPS_LAST;
@@ -93,7 +118,11 @@ function ThreadMessages(props: { messages: EmailMessage[] }) {
               </Button>
             </Show>
             <Show when={shown(index())}>
-              <MessageView message={message} collapsed={index() < props.messages.length - 1} />
+              <MessageView
+                message={message}
+                collapsed={index() < props.messages.length - 1}
+                pictureUrl={props.pictureUrl}
+              />
             </Show>
           </>
         )}
@@ -420,6 +449,8 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       onTextChange={(text) => view.setReply(key, text)}
       voice={view.voice}
       sendShortcut={view.sendShortcut()}
+      templateModel={view.model}
+      accountId={props.item.accountId}
       fromField={<ReplyFrom account={account()} value={from()} onChange={setChosen} />}
       onSend={(draft, restore) => {
         const reply = untrack(target);
@@ -432,6 +463,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             subject: reply.subject,
             text: draft.text,
             replyTo: reply.replyTo,
+            ...(draft.template ? { template: draft.template.style } : {}),
           },
           () => {
             restore();
@@ -469,7 +501,7 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
             <>
               <Attachments names={attachmentNames(list())} />
               <For each={[props.item.key]} keyed>
-                {() => <ThreadMessages messages={list()} />}
+                {() => <ThreadMessages messages={list()} pictureUrl={threadPictures(view)} />}
               </For>
               <For each={[props.item.key]} keyed>
                 {() => <ReplyBox view={view} item={props.item} messages={list()} />}
