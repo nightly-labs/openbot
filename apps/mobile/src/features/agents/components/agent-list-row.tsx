@@ -109,7 +109,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
 
   const row = (
     <ChatLinkPressable
-      chatId={waitingChannel?.id ?? agent.id}
+      chatId={waitingChannel?.id ?? waitingThreadTaskId ?? agent.id}
       accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
@@ -117,7 +117,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
         if (event.nativeEvent.actionName === "pin") toggleAgentPin(agent.id);
       }}
       className="w-full"
-      onPressIn={agentChatPreview.onPressIn}
+      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}

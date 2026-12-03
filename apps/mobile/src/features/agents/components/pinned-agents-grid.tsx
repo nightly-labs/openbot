@@ -148,11 +148,11 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
     : t("mobile.agent.list.openPinned", { name: agent.name });
   const trigger = (
     <ChatLinkPressable
-      chatId={agent.id}
+      chatId={waitingThreadTaskId ?? agent.id}
       accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
       accessibilityRole="button"
       className="w-full items-center gap-2 px-1"
-      onPressIn={agentChatPreview.onPressIn}
+      onPressIn={waitingThreadTaskId ? undefined : agentChatPreview.onPressIn}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}

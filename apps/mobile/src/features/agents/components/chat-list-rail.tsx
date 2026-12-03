@@ -92,7 +92,7 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   return (
     <Link href={agentOpenHref(agent, waitingThreadTaskId)} asChild>
       <ChatLinkPressable
-        chatId={agent.id}
+        chatId={waitingThreadTaskId ?? agent.id}
         onOpen={prefetchChat}
         accessibilityRole="button"
         accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadCount, unreadThreads)}
