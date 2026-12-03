@@ -2448,6 +2448,74 @@ const AFFINITY: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/affinity",
 };
 
+const AGENTAPIGATE: MarketplacePluginDetail = {
+  id: "plugin-agentapigate",
+  slug: "agentapigate",
+  name: "AgentAPIGate",
+  tagline: "Live web, news, B2B, and SEC filing data",
+  description:
+    "AgentAPIGate gives agents read-only access to live Google SERP results, news, clean webpage Markdown extraction, company profiles, job postings, and SEC filings through one MCP server. Each user connects with their own AgentAPIGate API key, and requests use that account's credits.",
+  category: "research",
+  creatorName: "AgentAPIGate",
+  iconUrl: "https://agentapigate.ai/favicon.ico",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-web-brief",
+      text: "Search the latest news on Stripe stablecoin payments and extract clean Markdown summaries from the top 3 sources.",
+    },
+    {
+      id: "prompt-company-hiring",
+      text: "Look up Anthropic's company profile and summarize its latest open engineering job postings.",
+    },
+    {
+      id: "prompt-sec-filings",
+      text: "Find NVIDIA's most recent 10-Q SEC filing and summarize data center revenue growth.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-agentapigate-mcp",
+      name: "AgentAPIGate",
+      description:
+        "Web search, news, webpage Markdown, B2B company profiles, job postings, and SEC filings over AgentAPIGate's HTTP MCP server.",
+      iconUrl: "https://agentapigate.ai/favicon.ico",
+      server: {
+        name: "agentapigate",
+        transport: "http",
+        url: "https://mcp.agentapigate.ai/v1/mcp",
+        auth: [
+          {
+            id: "agentapigate-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                placeholder: "aag_live_…",
+                hint: "Create a key at agentapigate.ai/dashboard.",
+              },
+            ],
+            docsUrl: "https://agentapigate.ai/mcp",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://agentapigate.ai",
+  privacyPolicyUrl: "https://agentapigate.ai/privacy",
+  termsUrl: "https://agentapigate.ai/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/agentapigate",
+};
+
 const AGENTMAIL: MarketplacePluginDetail = {
   id: "plugin-agentmail",
   slug: "agentmail",
@@ -10892,6 +10960,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   ADOBE_ANALYTICS,
   ADSPIRER,
   AFFINITY,
+  AGENTAPIGATE,
   AGENTMAIL,
   AHREFS,
   AIRWALLEX,
