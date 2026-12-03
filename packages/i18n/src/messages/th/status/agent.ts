@@ -73,6 +73,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "ย้าย {agents} ไปยังโปรไฟล์เบราว์เซอร์ที่แชร์ เอเจนต์จะได้รับการลงชื่อเข้าใช้และคุกกี้ของโปรไฟล์นั้น แท็บที่เปิดอยู่จะปิด",
   "status.agent.browserProfileOwn": "ให้ {agents} แต่ละตัวมีโปรไฟล์เบราว์เซอร์ของตัวเอง แท็บที่เปิดอยู่จะปิด",
+  "status.agent.addFolders": "อนุญาตให้ {agent} เปลี่ยนไฟล์ใน {folders}",
+  "status.agent.newAgentFolders": "สร้างเอเจนต์ {agent} และอนุญาตให้เปลี่ยนไฟล์ใน {folders}",
   "status.agent.feedbackSending": "กำลังส่งความคิดเห็นของคุณถึงทีม OpenBot…",
   "status.agent.workflowDelete": "ลบเวิร์กโฟลว์ {title} พร้อมการรันและเวอร์ชันทั้งหมด ขั้นตอนที่เปิดอยู่จะหยุด",
   "status.agent.deleteAgents": "ลบ {agents} พร้อมแชทและไฟล์ทั้งหมด ย้อนกลับไม่ได้",

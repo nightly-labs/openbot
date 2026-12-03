@@ -97,6 +97,7 @@ import { customAgentIpcHandlers } from "./ipc/custom-agent-handlers";
 import { customProviderIpcHandlers } from "./ipc/custom-provider-handlers";
 import { registerIpcGroups } from "./ipc/define-ipc-group";
 import { dynamicIslandIpcHandlers } from "./ipc/dynamic-island-handlers";
+import { emailIpcHandlers } from "./ipc/email-handlers";
 import { eventsIpcHandlers } from "./ipc/events-handlers";
 import { githubConnectorIpcHandlers } from "./ipc/github-connector-handlers";
 import { hostAdminIpcHandlers } from "./ipc/host-admin-handlers";
@@ -570,6 +571,7 @@ const {
   forwardAttachmentImportProgress,
   forwardInstanceTransferUploadProgress,
   forwardOwnerTransfersChanged,
+  forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
   getMainWindow: () => windowHolder.current,
   getChatWindows: () => windows.getChatWindows(),
@@ -729,7 +731,17 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
       void Effect.runPromise(services.providerRuntimes.stop()).catch((error) =>
         logger.warn("Provider runtimes did not stop.", toLogValue(error)),
       );
+    closeDatabaseBeforeSessionEnds();
   });
+}
+
+function closeDatabaseBeforeSessionEnds(): void {
+  if (!services) return;
+  try {
+    services.closeDatabase();
+  } catch (error) {
+    logger.warn("The database did not close before Windows ended the session.", toLogValue(error));
+  }
 }
 
 function registerIpcHandlers({
@@ -856,6 +868,7 @@ function registerIpcHandlers({
   workflows,
   workflowGitHub,
   crm,
+  email,
   routineResults,
 }: ApplicationServices): void {
   const getDialogParent = () => windows.getChatWindows().find((window) => window.isFocused()) ?? windowHolder.current;
@@ -1058,6 +1071,7 @@ function registerIpcHandlers({
       translate: language.translate,
     }),
     ...crmIpcHandlers({ crm, remoteServers }),
+    ...emailIpcHandlers({ email, remoteServers, getMainWindow: getDialogParent, translate: language.translate }),
     ...routineResultIpcHandlers({ routineResults, remoteServers }),
     ...channelMemoryIpcHandlers({ service, remoteServers }),
     ...channelRoutineIpcHandlers({ service, remoteServers }),
@@ -1761,6 +1775,7 @@ if (!hasSingleInstanceLock) {
       built.vault.onChanged(forwardVaultState);
       remoteServers.on("changed", forwardServers);
       forwardOwnerTransferReloads(remoteServers, built.centralAuth, forwardOwnerTransfersChanged);
+      built.centralAuth.on("extensionSignInRequestsChanged", forwardExtensionSignInRequestsChanged);
       remoteServers.on("agent", (serverId, event, bufferedLive) => {
         forwardAgentEvent(serverId, event, bufferedLive);
       });

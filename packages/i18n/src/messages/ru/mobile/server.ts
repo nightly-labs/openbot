@@ -131,6 +131,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Ожидает оплаты",
   "mobile.server.hosted.state.setup": "Настраивается",
   "mobile.server.hosted.state.restoring": "Восстановление данных",
+  "mobile.server.hosted.state.moving": "Перенос",
   "mobile.server.hosted.state.starting": "Запускается",
   "mobile.server.hosted.state.running": "Работает",
   "mobile.server.hosted.state.stopped": "Остановлен",
@@ -1478,6 +1479,8 @@ export const messages = {
     "Этот сервер MCP просит войти. Войдите через OpenBot на компьютере и проверьте снова.",
   "mobile.server.mcp.signIn": "Войти",
   "mobile.server.mcp.signInHere": "Этот сервер MCP просит войти. Нажмите «Войти», затем проверьте снова.",
+  "mobile.server.mcp.signInNotOffered":
+    "Этот сервер не позволяет OpenBot войти. Серверу, который принимает ключ в адресе или в заголовках, вход не нужен: нажмите «Проверить подключение», чтобы узнать, находит ли он инструменты. Если инструментов нет, подключитесь другим способом, например через локальный сервер MCP.",
   "mobile.server.mcp.signedInDescription": "{server} выполнил вход на этот сервер MCP.",
   "mobile.server.mcp.signOut": "Выйти",
   "mobile.server.mcp.saveFailed": "Не удалось сохранить изменение. Повторите попытку.",

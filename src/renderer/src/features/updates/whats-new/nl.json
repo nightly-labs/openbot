@@ -1,5 +1,47 @@
 [
   {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De instelling voor het aantal agents, de NEAR-cryptowallet, de agents die zelf verderwerken en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft.",
+      "Log één keer opnieuw in op de websites die je gebruikt in de ingebouwde browser. Vanaf nu blijven deze inloggegevens bewaard na een herstart van OpenBot of een update."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gebruik een Terminal-paneel in het zijpaneel van een lokale agent. Het is een volledige terminal die start in de map van de agent. De shell blijft draaien als je het paneel sluit. Hij stopt wanneer je de agent verwijdert of OpenBot afsluit.",
+          "Sleep een tab van het zijpaneel om de volgorde te wijzigen, naar een andere groep te verplaatsen of een groep te splitsen. Een gestreepte zone laat zien waar de tab komt. Het zijpaneel heeft maximaal 3 groepen.",
+          "Stel in hoeveel agents een server kan hebben. Eigenaren en beheerders kiezen een getal van 1 tot 500 in Serverinstellingen › Standaarden voor agents › Agents op deze server. De standaard blijft 100. Zolang een server meer dan 100 agents heeft, kunnen OpenBot-apps van een oudere versie geen verbinding met de server maken totdat ze zijn bijgewerkt.",
+          "Dicteer in het berichtvak van de webapp. De server zet de tekst om met zijn eigen spraakherkenningsmodel, dat de taal herkent die je spreekt. De server moet versie 0.78.0 of later hebben.",
+          "Stel de NEAR-cryptowallet van een server waarbij je bent aangesloten in. Eigenaren en beheerders doen dit in Serverinstellingen › Kluis › Crypto, in de desktopapp of in de webclient. De handtekening van de toegangssleutel opent in de browser van je eigen computer. Chatbetaalkaarten voor die server werken ook.",
+          "Wijzig het abonnement van een gehoste server in Facturering. Kies “Abonnement wijzigen” in het menu van de server. Een upgrade gaat meteen in, en je betaalt alleen voor de resterende dagen van de periode. Een kleiner abonnement gaat in bij de verlenging. Na een upgrade verhuist de server naar een machine van het nieuwe abonnement wanneer niemand hem gebruikt, of wanneer je “Nu verhuizen” kiest."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Externe inhoud laden in chats” staat weer standaard aan. Agentpagina’s werken meteen, en afbeeldingen, sitepictogrammen en diagrammen in chats laden zonder klik, zoals vóór 0.81.0. Als je de instelling hebt uitgezet, blijft hij uit. Eigenaren en beheerders kunnen hem uitzetten in Serverinstellingen › Algemeen › Privacy.",
+          "Een gedempte agent toont geen aantal ongelezen berichten. De ongelezen antwoorden tellen niet mee in de mapaantallen, het tabblad Ongelezen, het filter Ongelezen of het agentdock. Een vraag of goedkeuring verschijnt nog wel. Zet de demping van de agent uit om het aantal weer te zien.",
+          "Een server waarbij je bent aangesloten en die je eerder opende, toont zijn agents en chats meteen wanneer je naar die server overschakelt. OpenBot laadt de nieuwe gegevens op de achtergrond en toont geen laadscherm.",
+          "Een accountpool verplaatst agents niet meer tussen Gemini-accounts. Google kan accounts opschorten die een tool automatisch wisselt. Elke Gemini-agent blijft op het account dat je voor hem kiest."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een agent die zijn beurt eindigt zonder antwoord, gaat nu vanzelf verder als het werk niet af is. Eerder stopte het verzoek met een melding en moest je opnieuw vragen.",
+          "Een agent met open stappen in zijn plan gaat door terwijl hij er nog aan werkt. Eerder stopte hij na een beurt die geen stap als klaar markeerde, en moest je een bericht sturen of op “Verder werken” klikken.",
+          "Een agent waarvan de thread op je antwoord of goedkeuring wacht, verschijnt nu in “Heeft je nodig” in de zijbalk. Klik op de agent om die thread te openen. Eerder verschenen daar alleen vragen uit de hoofdchat, en moest je de vraag op de pagina Threads zoeken.",
+          "Een chat springt niet meer terug naar een oud bericht wanneer er een nieuw bericht binnenkomt. Eerder gebeurde dit nadat je een oud bericht had geopend vanuit een vastgemaakt bericht, een zoekresultaat, een antwoordlink of een melding, wanneer de chat dat bericht niet kon tonen. Nu gaat de chat één keer naar die plek en blijft daarna staan waar jij bent.",
+          "Op Windows sluit OpenBot zich niet meer na enkele resets van het GPU-stuurprogramma. Agents en routines blijven doorgaan. Als de GPU blijft falen, start OpenBot één keer opnieuw wanneer de agents inactief zijn, en tekent het via de CPU tot de volgende start.",
+          "Op macOS haalt OpenBot je niet meer terug naar zijn bureaublad wanneer je veegt of naar een ander bureaublad schakelt. Eerder bracht het Dynamic Island of het agentdock macOS even later terug naar het OpenBot-venster, ook vanuit volledig scherm.",
+          "OpenBot bevriest na een start niet meer enkele seconden wanneer je lange chats hebt. De achtergrondopschoning van oude chatgebeurtenissen werkt nu in korte stappen en start 1 minuut nadat de app opent. Een server moet deze versie hebben om de oplossing te krijgen."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

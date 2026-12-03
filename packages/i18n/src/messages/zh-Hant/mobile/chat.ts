@@ -678,4 +678,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "該助手不會壓縮上下文。",
   "mobile.chat.context.lastCompaction": "上次壓縮：{before} → {after} 個 token",
   "mobile.chat.context.unavailable": "此聊天目前未報告其上下文。",
+  "mobile.chat.liveVoice.sendNow": "立即傳送",
 } as const satisfies PartialTranslation<typeof source>;

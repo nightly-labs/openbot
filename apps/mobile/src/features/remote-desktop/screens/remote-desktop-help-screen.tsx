@@ -19,7 +19,7 @@ export function RemoteDesktopHelpScreen() {
   const { t } = useText();
   const foreground = String(useThemeColor("foreground"));
   const row = (Icon: LucideIcon, title: string, body: string) => (
-    <SettingsRow leading={<Icon color={foreground} size={20} strokeWidth={1.8} />} supportingText={body}>
+    <SettingsRow leading={<Icon color={foreground} size={20} />} supportingText={body}>
       <Typography.Paragraph>{title}</Typography.Paragraph>
     </SettingsRow>
   );

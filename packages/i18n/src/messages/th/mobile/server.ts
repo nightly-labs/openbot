@@ -213,6 +213,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "รอการชำระเงิน",
   "mobile.server.hosted.state.setup": "กำลังตั้งค่า",
   "mobile.server.hosted.state.restoring": "กำลังกู้คืนข้อมูล",
+  "mobile.server.hosted.state.moving": "กำลังย้าย",
   "mobile.server.hosted.state.starting": "กำลังเริ่ม",
   "mobile.server.hosted.state.running": "กำลังทำงาน",
   "mobile.server.hosted.state.stopped": "หยุดแล้ว",
@@ -1641,6 +1642,8 @@ export const messages = {
   "mobile.server.mcp.signInOnComputer": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ ลงชื่อเข้าใช้จาก OpenBot บนคอมพิวเตอร์ แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signIn": "ลงชื่อเข้าใช้",
   "mobile.server.mcp.signInHere": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ แตะลงชื่อเข้าใช้ แล้วทดสอบอีกครั้ง",
+  "mobile.server.mcp.signInNotOffered":
+    "เซิร์ฟเวอร์นี้ไม่ให้ OpenBot ลงชื่อเข้าใช้ เซิร์ฟเวอร์ที่รับคีย์ในที่อยู่หรือในเฮดเดอร์ไม่ต้องลงชื่อเข้าใช้ แตะทดสอบการเชื่อมต่อเพื่อดูว่าพบเครื่องมือหรือไม่ หากไม่พบเครื่องมือ ให้เชื่อมต่อด้วยวิธีอื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
   "mobile.server.mcp.signedInDescription": "{server} ลงชื่อเข้าใช้เซิร์ฟเวอร์ MCP นี้แล้ว",
   "mobile.server.mcp.signOut": "ออกจากระบบ",
   "mobile.server.mcp.saveFailed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้ ลองอีกครั้ง",

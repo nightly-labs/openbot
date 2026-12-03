@@ -3,10 +3,13 @@ import { createEffect, createMemo, createSignal, createStore, untrack } from "so
 import { createSimpleContext } from "../../simple-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import { desktopCrmHost } from "../crm/crm-port";
+import { serverHasEmail } from "../email/email-access";
+import { createEmailEnabled } from "../email/email-enabled";
+import { desktopEmailHost } from "../email/email-port";
 import { serverCanAdminister } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 
-type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm";
+type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
 
 const context = createSimpleContext({
   name: "UsageProvider",
@@ -30,6 +33,16 @@ const context = createSimpleContext({
       createMemo(() => {
         const serverId = crmServerId();
         return serverId === undefined ? undefined : desktopCrmHost(serverId);
+      }),
+    );
+    const emailServerId = createMemo(() => {
+      const server = activeServer();
+      return serverHasEmail(server) ? server.id : undefined;
+    });
+    const email = createEmailEnabled(
+      createMemo(() => {
+        const serverId = emailServerId();
+        return serverId === undefined ? undefined : desktopEmailHost(serverId);
       }),
     );
     let trigger: HTMLElement | null = null;
@@ -70,6 +83,10 @@ const context = createSimpleContext({
       open("crm", serverId, source);
     }
 
+    function openEmail(serverId: string, source: HTMLElement | null) {
+      open("email", serverId, source);
+    }
+
     let previousServer = untrack(activeServerId);
     createEffect(activeServerId, (serverId) => {
       if (serverId !== previousServer && untrack(() => state.serverId))
@@ -100,7 +117,9 @@ const context = createSimpleContext({
       takeWorkflowRequest: () => setWorkflowRequest(undefined),
       openLibrary,
       openCrm,
+      openEmail,
       crmEnabled: crm.enabled,
+      emailEnabled: email.enabled,
       crmConnectorsRequest,
       takeCrmConnectorsRequest: () => setCrmConnectorsRequest(undefined),
       closeUsage() {

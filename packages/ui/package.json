@@ -102,6 +102,8 @@
     "./features/billing/LicenseSection": "./src/features/billing/LicenseSection.tsx",
     "./features/billing/money": "./src/features/billing/money.ts",
     "./features/billing/OrderForm": "./src/features/billing/OrderForm.tsx",
+    "./features/billing/PlanChangeDialog": "./src/features/billing/PlanChangeDialog.tsx",
+    "./features/billing/plan-change-dialog.css": "./src/features/billing/plan-change-dialog.css",
     "./features/billing/license-store": "./src/features/billing/license-store.ts",
     "./features/billing/StorageTierDialog": "./src/features/billing/StorageTierDialog.tsx",
     "./features/billing/storage-tier-dialog.css": "./src/features/billing/storage-tier-dialog.css",
@@ -344,6 +346,7 @@
     "./features/settings/SettingsHostedServersTab": "./src/features/settings/SettingsHostedServersTab.tsx",
     "./features/settings/SettingsHostedSitesTab": "./src/features/settings/SettingsHostedSitesTab.tsx",
     "./features/settings/SettingsMobileConnectTab": "./src/features/settings/SettingsMobileConnectTab.tsx",
+    "./features/settings/ExtensionSignInSnoozeRow": "./src/features/settings/ExtensionSignInSnoozeRow.tsx",
     "./features/settings/SettingsProfileTab": "./src/features/settings/SettingsProfileTab.tsx",
     "./features/settings/SettingsUpdatesTab": "./src/features/settings/SettingsUpdatesTab.tsx",
     "./features/settings/app-settings": "./src/features/settings/app-settings.ts",
@@ -581,6 +584,11 @@
     "./features/crm/crm-model": "./src/features/crm/crm-model.ts",
     "./features/crm/crm-state": "./src/features/crm/crm-state.ts",
     "./features/crm/crm.css": "./src/features/crm/crm.css",
+    "./features/email/EmailDictation": "./src/features/email/EmailDictation.tsx",
+    "./features/email/EmailView": "./src/features/email/EmailView.tsx",
+    "./features/email/email-model": "./src/features/email/email-model.ts",
+    "./features/email/email-state": "./src/features/email/email-state.ts",
+    "./features/email/email.css": "./src/features/email/email.css",
     "./features/conversation/ConversationHeader": "./src/features/conversation/ConversationHeader.tsx"
   },
   "dependencies": {

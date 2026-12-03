@@ -5,7 +5,7 @@
   "description": "Ahrefs lets agents research keywords, backlinks, organic traffic, and competitor sites with Ahrefs data. Each user signs in to their own Ahrefs account through the browser.",
   "category": "research",
   "creatorName": "Ahrefs",
-  "iconUrl": "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+  "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
   "version": "1.0.0",
   "prompts": [
     { "id": "prompt-keywords", "text": "Find low-difficulty keywords about home espresso machines." },
@@ -17,7 +17,7 @@
       "id": "app-ahrefs-mcp",
       "name": "Ahrefs",
       "description": "Keyword, backlink, and site research, over Ahrefs's MCP server with browser sign-in.",
-      "iconUrl": "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+      "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
       "server": {
         "name": "ahrefs",
         "transport": "http",

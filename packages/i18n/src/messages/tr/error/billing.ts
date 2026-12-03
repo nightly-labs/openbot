@@ -11,6 +11,9 @@ export const messages = {
   "error.billing.storageUnavailable": "Bu depolama alanı bu sunucu için kullanılamaz.",
   "error.billing.storagePaymentFailed":
     "Depolama alanının ödemesi başarısız oldu. Ödeme yöntemini güncelleyip tekrar deneyin.",
+  "error.billing.planChangeUnavailable": "Bu plan değişikliği bu sunucu için kullanılamaz.",
+  "error.billing.planPaymentFailed": "Yeni planın ödemesi başarısız oldu. Ödeme yöntemini güncelleyip tekrar deneyin.",
+  "error.billing.planQuoteExpired": "Fiyat değişti. Yeni fiyatı kontrol edip tekrar deneyin.",
   "error.billing.licenseExists": "Bu hesabın zaten bir lisansı var. Bunun yerine kullanıcı sayısını değiştirin.",
   "error.billing.licenseCurrency": "Lisans, diğer planlarınızın para birimini kullanmalıdır.",
   "error.billing.planCurrency": "Yeni bir plan, diğer planlarınızın para birimini kullanmalıdır.",
