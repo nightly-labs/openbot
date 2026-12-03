@@ -125,7 +125,6 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   let preparingModelId: VoiceModelId | null = null;
   let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
-  let recordingMicrophone = "";
 
   async function startVoiceRecording(threadKey?: string): Promise<void> {
     const agentId = conversationOwnerId(deps.props);
@@ -196,7 +195,6 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       const recorder = new MediaRecorder(stream);
       resources.voiceStream = stream;
       resources.voiceRecorder = recorder;
-      recordingMicrophone = microphoneName(stream);
       resources.voiceAgentId = agentId;
       resources.voiceServerId = serverId;
       resources.voiceThreadSend = false;
@@ -218,7 +216,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
           stopNotice = "microphone";
           deps.setVoicePhase("transcribing");
         }
-        void finishVoiceRecording(recorder.mimeType);
+        void finishVoiceRecording(recorder);
       });
       recorder.start(cloud ? STREAM_INTERVAL_MS : LIVE_TRANSCRIPT_INTERVAL_MS);
       startVoiceMeter(stream);
@@ -374,7 +372,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     } catch {}
   }
 
-  async function finishVoiceRecording(mimeType: string): Promise<void> {
+  async function finishVoiceRecording(recorder: Pick<MediaRecorder, "mimeType" | "stream">): Promise<void> {
+    const mimeType = recorder.mimeType;
     const targetAgentId = resources.voiceAgentId;
     const targetServerId = resources.voiceServerId;
     const threadKey = deps.voiceThreadKey();
@@ -383,8 +382,6 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const submitRequest = resources.voiceSubmitRequest;
     const notice = stopNotice;
     stopNotice = null;
-    const microphone = recordingMicrophone;
-    recordingMicrophone = "";
     const offerLanguageChoice = usesDefaultParakeet;
     usesDefaultParakeet = false;
     const cloud = resources.voiceCloudStream;
@@ -429,7 +426,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         const audio = await recordingToWav(new Blob(chunks, { type: mimeType }));
         result = await voice.transcribe({ audio });
       }
-      if (!result.text.trim()) throw new Error(await noSpeechText(new Blob(chunks, { type: mimeType }), microphone));
+      if (!result.text.trim())
+        throw new Error(await noSpeechText(new Blob(chunks, { type: mimeType }), microphoneName(recorder.stream)));
       analytics.track("voice_transcription", {
         result: "succeeded",
         audio_duration_seconds: audioDurationSeconds,
