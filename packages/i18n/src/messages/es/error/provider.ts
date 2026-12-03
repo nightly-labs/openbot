@@ -453,7 +453,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code usa una clave de API de Anthropic que no es válida en lugar de tu plan de Claude. Quita la clave de la configuración de Claude Code o de las variables de entorno y luego reinicia OpenBot.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude rechazó el token de inicio de sesión de la variable de entorno CLAUDE_CODE_OAUTH_TOKEN. Un nuevo inicio de sesión en OpenBot no reemplaza este token. Quita la variable del entorno del ordenador que ejecuta OpenBot, o reemplázala por un token válido. Después, reinicia OpenBot.",
+    "Claude rechazó el token de inicio de sesión de la variable de entorno CLAUDE_CODE_OAUTH_TOKEN. Un nuevo inicio de sesión en OpenBot no reemplaza este token. Quita la variable de las variables de entorno o de los ajustes de Claude Code del ordenador que ejecuta OpenBot, o reemplázala por un token válido. Después, reinicia OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude rechazó el token de inicio de sesión de CLAUDE_CODE_OAUTH_TOKEN, en la sección Entorno de los ajustes de Claude. Un nuevo inicio de sesión en OpenBot no reemplaza este token. Quita la variable allí, o reemplázala por un token válido. Después, envía tu mensaje de nuevo.",
   "error.provider.claudeCustomEndpointBilling":

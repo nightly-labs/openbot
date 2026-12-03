@@ -447,7 +447,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude heeft het aanmeldtoken uit de omgevingsvariabele CLAUDE_CODE_OAUTH_TOKEN geweigerd. Een nieuwe aanmelding in OpenBot vervangt dit token niet. Verwijder de variabele uit de omgeving van de computer waarop OpenBot draait, of vervang hem door een geldig token. Start OpenBot daarna opnieuw.",
+    "Claude heeft het aanmeldtoken uit de omgevingsvariabele CLAUDE_CODE_OAUTH_TOKEN geweigerd. Een nieuwe aanmelding in OpenBot vervangt dit token niet. Verwijder de variabele uit de omgevingsvariabelen of de Claude Code-instellingen van de computer waarop OpenBot draait, of vervang hem door een geldig token. Start OpenBot daarna opnieuw.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN, in de sectie Omgeving van de Claude-instellingen, geweigerd. Een nieuwe aanmelding in OpenBot vervangt dit token niet. Verwijder de variabele daar, of vervang hem door een geldig token. Stuur je bericht daarna opnieuw.",
   "error.provider.claudeCustomEndpointBilling":

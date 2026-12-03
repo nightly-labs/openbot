@@ -439,7 +439,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code использует недействительный ключ API Anthropic вместо вашего плана Claude. Удалите ключ из настроек Claude Code или из переменных среды, затем перезапустите OpenBot.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude отклонил токен входа из переменной окружения CLAUDE_CODE_OAUTH_TOKEN. Новый вход в OpenBot не заменяет этот токен. Удалите переменную из окружения компьютера, на котором работает OpenBot, или замените её действительным токеном. Затем перезапустите OpenBot.",
+    "Claude отклонил токен входа из переменной окружения CLAUDE_CODE_OAUTH_TOKEN. Новый вход в OpenBot не заменяет этот токен. Удалите переменную из переменных окружения или из настроек Claude Code на компьютере, на котором работает OpenBot, или замените её действительным токеном. Затем перезапустите OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude отклонил токен входа в CLAUDE_CODE_OAUTH_TOKEN в разделе «Окружение» настроек Claude. Новый вход в OpenBot не заменяет этот токен. Удалите там переменную или замените её действительным токеном. Затем отправьте сообщение ещё раз.",
   "error.provider.claudeCustomEndpointBilling":
