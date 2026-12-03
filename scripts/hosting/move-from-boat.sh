@@ -944,6 +944,17 @@ discard() {
   echo "Removed the restored data on $(hostname). The apt packages of the import stay. The machine is prepared again: run the import."
 }
 
+install_newest_release() {
+  local updater=/opt/OpenBot/hosted/openbot-hosted-update before
+  [ -x "$updater" ] || fail "This machine has no OpenBot updater. Nothing was restored."
+  before=$(installed_version)
+  "$updater" stage || echo "The newest OpenBot release was not staged. The restore uses OpenBot $before." >&2
+  "$updater" apply || fail "The staged OpenBot release was not installed. Nothing was restored."
+  systemctl disable --quiet openbot.service
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine after its update. Nothing was restored."
+  if [ "$(installed_version)" != "$before" ]; then echo "Installed OpenBot $(installed_version) over $before."; fi
+}
+
 restore() {
   [ "$#" -eq 1 ] || fail "usage: $0 restore <sha256 of the encrypted archive> (the age key and the archive URL on standard input)"
   local expected=$1 identity url dir key summer
@@ -955,6 +966,7 @@ restore() {
   command -v age >/dev/null || fail "This machine has no age. Run leaseweb-bootstrap.sh again."
   is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
   openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
+  install_newest_release
   dir=$(mktemp -d /var/tmp/openbot-restore.XXXXXX)
   key=$(mktemp /run/openbot-restore-key.XXXXXX)
   trap "rm -rf '$dir' '$key'" EXIT
