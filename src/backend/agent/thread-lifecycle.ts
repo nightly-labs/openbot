@@ -66,7 +66,7 @@ import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { agentNamesById } from "./delivery-content";
 import {
-  developerInstructions,
+  developerInstructionParts,
   memoryContext,
   type SectionTeammates,
   type VaultContents,
@@ -1336,6 +1336,7 @@ export class ThreadLifecycle {
       teammatesInTurns: client.turnContext === true,
       savedLoginsInTurns: client.turnContext === true,
       instructionsFileInTurns: this.#instructionsFileInTurns(client),
+      agentContextInTurns: this.#instructionsFileInTurns(client),
       sectionTeammates: section,
       homeSkills,
       workspaceSkills,
@@ -1362,7 +1363,7 @@ export class ThreadLifecycle {
       instructionsFileName: instructionsFile.fileName,
       instructionsFile: instructionsFile.file,
     };
-    const instructions = developerInstructions(
+    const { instructions, agentContext } = developerInstructionParts(
       agent,
       sharedRoot,
       memories,
@@ -1377,6 +1378,7 @@ export class ThreadLifecycle {
           sectionTeammates: section,
           savedLogins: options.passwordVault,
           ...(options.instructionsFileInTurns ? { instructionsFile: options.instructionsFile } : {}),
+          ...(options.agentContextInTurns ? { agentContext: agentContext.join("\n") } : {}),
           ...(options.responseStyle === "natural" && client.provider === "claude" ? { turnStyleReminder: true } : {}),
         }
       : { developerInstructions: instructions };

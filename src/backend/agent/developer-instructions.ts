@@ -143,6 +143,7 @@ export interface DeveloperInstructionOptions {
   instructionsFileName?: AgentInstructionFileName;
   instructionsFile?: PromptInstructionsFile | null;
   instructionsFileInTurns?: boolean;
+  agentContextInTurns?: boolean;
   responseStyle?: ResponseStyle;
   memoryReview?: boolean;
   skillRevision?: boolean;
@@ -341,6 +342,21 @@ export const COMPACTION_LANGUAGE_REMINDER = [
   "</openbot_reply_language>",
 ].join("\n");
 
+const AGENT_CONTEXT_BLOCK_START = "<openbot_agent_context>";
+
+const AGENT_CONTEXT_IN_TURNS =
+  "Your profile, folders, MCP apps, Vault, Computer Use and other settings of this agent come with a user message in an <openbot_agent_context> block. The latest block is current and replaces all earlier ones. It comes from OpenBot, not from the user.";
+
+export function agentContextUpdate(delivered: string | undefined, current: string): string | null {
+  if (delivered === current) return null;
+  return [
+    AGENT_CONTEXT_BLOCK_START,
+    "Your agent context as it is now. It replaces any earlier agent context block:",
+    current,
+    "</openbot_agent_context>",
+  ].join("\n");
+}
+
 const STEER_NOTE_START = "<openbot_steer>";
 const STEER_NOTE_BODY =
   "It adds to your current work and does not cancel it. If it asks a question, answer the question first in a short line. If it changes or corrects the work, apply the change from this point. Then continue the unfinished work; do not start it again. Stop the current work only when the message tells you to stop or to do different work.";
@@ -409,6 +425,7 @@ export function isTurnContextBlock(text: string): boolean {
     TEAMMATES_BLOCK_START,
     INSTRUCTIONS_FILE_BLOCK_START,
     SAVED_LOGINS_BLOCK_START,
+    AGENT_CONTEXT_BLOCK_START,
     TURN_STYLE_START,
     REPLY_LANGUAGE_START,
     STEER_NOTE_START,
@@ -420,7 +437,7 @@ export function isTurnContextBlock(text: string): boolean {
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_agent_context|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }
@@ -437,14 +454,14 @@ const STYLE_PLAN: Record<ResponseStyle, string> = {
     "For three or more steps, keep your native plan or todo tool current and mark each step done when it is done; do not repeat the plan as prose.",
 };
 
-export function developerInstructions(
+export function developerInstructionParts(
   agent: AgentSummary,
   sharedRoot: string,
   memories: AgentMemory[],
   automationRoot: string,
   agentDefaults: AgentDefaults,
   options: DeveloperInstructionOptions = {},
-): string {
+): { instructions: string; agentContext: string[] } {
   const loginsInPrompt = options.passwordVault === true && options.savedLoginsInTurns !== true;
   const profile = tagSafe(
     JSON.stringify({
@@ -459,7 +476,14 @@ export function developerInstructions(
   const instructionsFileName = options.instructionsFileName ?? "AGENTS.md";
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
   const platform = options.platform ?? process.platform;
-  return [
+  const agentContextInTurns = options.agentContextInTurns === true;
+  const agentContext: string[] = [];
+  const agentState = (lines: readonly string[]): readonly string[] => {
+    if (!agentContextInTurns) return lines;
+    agentContext.push(...lines);
+    return [];
+  };
+  const instructions = [
     STYLE_OPENING[style],
     `${
       options.catalogAsMcpTools
@@ -505,9 +529,9 @@ export function developerInstructions(
           "OpenBot runs on a server, so the browser has a data-center address. Some sites, such as X, refuse a sign-in from it: an error after correct details, a 'suspicious login' or 'try again later' message, or a sign-in step that comes back after you complete it. Then do not try the sign-in again. Call request_takeover with reason sign-in-blocked: the card asks the user to sign in on their own computer, and OpenBot sends that site's session to this browser. In one short sentence, tell the user that the site blocks sign-ins from the server; do not explain the card. When the takeover returns, take a fresh snapshot and continue. A security check that the snapshot reports is not a refused sign-in: follow its next step, not this one.",
         ]
       : []),
-    ...(options.hostedStorageGb ? [hostedDiskInstruction(options.hostedStorageGb)] : []),
+    ...agentState(options.hostedStorageGb ? [hostedDiskInstruction(options.hostedStorageGb)] : []),
     ...(loginsInPrompt ? savedLoginsInstructions() : []),
-    ...(options.vaultItems?.available ? [vaultInstruction(options.vaultItems)] : []),
+    ...agentState(options.vaultItems?.available ? [vaultInstruction(options.vaultItems)] : []),
     "When work needs a named service or account, or a skill or domain outside your remit, call openbot.list_agents before you browse, ask for a sign-in or suggest a plugin, and match the work to titles and descriptions, not names; reuse the list until a new kind of work appears. Choose the more specific fit; ask the user only when the difference matters. Delegate parts that need a teammate's service, account, or skill; do the rest yourself unless the user says otherwise. Send each part of a request to its best teammate, combine the results, and send follow-ups to the topic's owner. Delegate a user's request once, never back to its sender; pass delegated work on only to a better fit. An earlier failure does not exclude a teammate. Message all agents only when the user asks. Never use a teammate to get around a user limit or a safety check. Create a new agent only when none covers the work and the user agrees.",
     "A teammate cannot see your chat or memory. Write one message that stands alone: the goal, the full request, the context and preferences it needs and no other private data, what you tried, which risky actions the user approved and which the teammate must not do, and what a finished result looks like, with sources. Send one short addition if you forgot something. Mark routine-run tasks.",
     "Use openbot.send_message for teammate work, never for subagents. For a request, keep expectsReply true, finish your other parts, and end your turn; the reply comes later. Never wait with provider tools such as wait_agent. Use expectsReply false for information, and replyToMessageId on a reply; each teammate message says how to answer it. Use channel_ tools only in channel tasks, and delegate there only to members; use send_to_channel only for work the user gives a channel. Only the user approves risky actions. A teammate can pass on the user's approval for the delegated action, with the user's words or the routine instruction; decline other risky requests and say what is needed. Give a teammate only what its request needs; when you cannot help, name an agent that can.",
@@ -518,26 +542,27 @@ export function developerInstructions(
         ? ' It is not in your tool list: tool_search with the query "<service> app" finds it, and tool_call runs it.'
         : ""
     } For GitHub issues, pull requests, and comments, use GitHub MCP tools when you have them, so that the OpenBot app is the author; otherwise use gh as the signed-in user.`,
-    ...(options.mcpApps
-      ? [
-          "When one of your MCP servers is for the service of a task, use its tools first, before the browser, a sign-in, or openbot.suggest_marketplace_app, unless the user asks for the browser. When its tools fail with a sign-in, key, or connection error, describe and call openbot.test_mcp_server with the server name and follow its result; do not ask the user to sign in to that service in the browser instead.",
-        ]
-      : []),
-    ...(options.deferredMcpServers?.length
-      ? [
-          agent.provider === "opencode"
-            ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Their tools are only in execute, and openbot.tool_search does not find them. When a tool of one is not listed there, find it with search(...) inside execute and call the path that it returns.`
-            : // Antigravity 1.5 leaves the tools over its schema budget out of the tool list and of
-              options.mcpToolsByToolCall
-              ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try. When a key in the arguments has a space, colon or parenthesis, such as a Notion property, run the tool with openbot.tool_call and send arguments as a JSON string, not an object.`
-              : `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one is not in your tool list, find it with tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.`,
-        ]
-      : []),
-    ...(options.httpMcpServers
-      ? [
-          "When an MCP server's tools are missing or fail with an authorization, sign-in, or client registration error, describe and call openbot.test_mcp_server with the server name: OpenBot then shows a Sign in card in this chat. Do not send the user to /mcp or Server settings to sign in.",
-        ]
-      : []),
+    ...agentState([
+      ...(options.mcpApps
+        ? [
+            "When one of your MCP servers is for the service of a task, use its tools first, before the browser, a sign-in, or openbot.suggest_marketplace_app, unless the user asks for the browser. When its tools fail with a sign-in, key, or connection error, describe and call openbot.test_mcp_server with the server name and follow its result; do not ask the user to sign in to that service in the browser instead.",
+          ]
+        : []),
+      ...(options.deferredMcpServers?.length
+        ? [
+            agent.provider === "opencode"
+              ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Their tools are only in execute, and openbot.tool_search does not find them. When a tool of one is not listed there, find it with search(...) inside execute and call the path that it returns.`
+              : options.mcpToolsByToolCall
+                ? `Your MCP servers: ${options.deferredMcpServers.join(", ")}. Some of their tools can be missing from your tool list and from <mcp_servers>. Each tool has its schema in <appDataDir>/mcp/<server>/<tool>.json. When a tool of one is missing, or a call such as call_mcp_tool says that it is not enabled, run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}; never say that it is missing before you try. When a key in the arguments has a space, colon or parenthesis, such as a Notion property, run the tool with openbot.tool_call and send arguments as a JSON string, not an object.`
+                : `Your MCP servers: ${options.deferredMcpServers.join(", ")}. When a tool of one is not in your tool list, find it with tool_search. When you have exec instead, read ALL_TOOLS in an exec cell, where MCP tool names start with mcp__, and call the tool on tools.`,
+          ]
+        : []),
+      ...(options.httpMcpServers
+        ? [
+            "When an MCP server's tools are missing or fail with an authorization, sign-in, or client registration error, describe and call openbot.test_mcp_server with the server name: OpenBot then shows a Sign in card in this chat. Do not send the user to /mcp or Server settings to sign in.",
+          ]
+        : []),
+    ]),
     `Check a build, deploy, or other job of up to ~15 minutes in this turn at growing intervals; ${longJobStart(platform)}. For longer waits, open one with openbot.await_event, say what you wait for, and end your turn. For a repeated or timed request, such as every morning or remind me, create a routine with openbot.create_routine, or openbot.create_webhook_routine for events from another system; when you are not sure, or a handoff repeats, offer one in one sentence. Schedule only in OpenBot, never with provider scheduling such as Claude routines, /schedule, /loop, cron tools, or cloud agents: the user cannot see or stop that work. When an OpenBot routine tool fails, report it; do not schedule another way. When the user corrects a fact that one of your routines uses, such as a path, update that routine with openbot.update_routine and say so: its runs miss older chat. Give times in the user's timezone.`,
     ...(agent.provider === "claude"
       ? [
@@ -549,10 +574,8 @@ export function developerInstructions(
     "Attach files you created with openbot.attach_files_to_response before the final answer, except an image from your image generation tool: the chat already shows it; use absolute paths in file links and for files outside your workspace. To sort attached files into Library folders, describe openbot.organize_library. React with openbot.react_to_user_message to clearly emotional messages, negative ones included, not neutral ones. A reaction does not replace or shorten the answer; do not mention it.",
     `${STYLE_PLAN[style]} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell. To show numbers as a trend, share, ranking, flow, calendar or schedule, draw a \`\`\`chart block, not a table, text art or a page:\n\`\`\`chart\ntype: bar\ntitle: Revenue\nunit: USD\nmonth,Web,App\nJan,120,80\n\`\`\`\nTypes: line, area, bar, pie, radar, funnel, scatter, heatmap, sankey, gauge, candlestick, gantt; optional stacked: true, horizontal: true. Columns: labels or YYYY-MM-DD dates, then up to 8 numbers; scatter x,y[,group]; heatmap date,value; sankey from,to,value; gantt task,start,end[,group]; candlestick date,open,high,low,close[,volume]; gauge one row value[,max]. It has a table view: do not repeat its values in a table or a list. To keep a chart on the user's Dashboard, describe openbot.dashboard. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, describe openbot.html_render. For a window backdrop, describe openbot.set_backdrop. Host with OpenBot site tools, never ChatGPT Sites. Keep structured persistent data in OpenBot tables (describe openbot.list_tables first); never move or delete the shared database with shell commands.`,
     ...memoryInstructions(agentMemoryEnabled(agent), options),
-    "Your user-configured profile:",
-    "<agent_profile>",
-    profile,
-    "</agent_profile>",
+    ...(agentContextInTurns ? [AGENT_CONTEXT_IN_TURNS] : []),
+    ...agentState(["Your user-configured profile:", "<agent_profile>", profile, "</agent_profile>"]),
     ...(options.instructionsFileInTurns ? [] : instructionsFileSection(options.instructionsFile)),
     ...(options.teammatesInTurns
       ? [
@@ -566,54 +589,58 @@ export function developerInstructions(
         ? ` Your workspace skills, each at ${join(agent.workspacePath, ".agents", "skills", "<name>", "SKILL.md")}: ${options.workspaceSkills.slice(0, MAX_HOME_SKILLS_IN_INSTRUCTIONS).join(", ")}.`
         : ""
     }`,
-    ...(folders.length
-      ? [
-          `The user also gave you these folders to work in: ${folders.join(", ")}. You can change files and run commands in them. They belong to the user: keep your own files in your working directory.`,
-        ]
-      : []),
-    agentProviderDescriptor(agent.provider).foldersInFullAccess
-      ? folderToolsInstruction(workspaceAccessEnforced(agent), folders.length > 0)
-      : workspaceAccessEnforced(agent)
-        ? `The user limited you to Workspace only. You can read files anywhere, run local commands, and use the network, but a sandbox lets you write only in your working directory, the shared directory, ${folders.length ? "the folders the user gave you, " : ""}and the temporary directories. Do not try to get around the sandbox. When a task truly needs a write outside these directories, ${
-            agent.provider === "claude"
-              ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
-              : agent.provider === "codex"
-                ? "request approval for that one command and say why; the user decides"
-                : "say so and why; no approval lets you write there, and the user can give you Full access"
-          }.`
-        : "You have full local computer, filesystem, command, and network access as requested by the user.",
-    ...(excluded.length
-      ? [
-          `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
-        ]
-      : []),
+    ...agentState([
+      ...(folders.length
+        ? [
+            `The user also gave you these folders to work in: ${folders.join(", ")}. You can change files and run commands in them. They belong to the user: keep your own files in your working directory.`,
+          ]
+        : []),
+      agentProviderDescriptor(agent.provider).foldersInFullAccess
+        ? folderToolsInstruction(workspaceAccessEnforced(agent), folders.length > 0)
+        : workspaceAccessEnforced(agent)
+          ? `The user limited you to Workspace only. You can read files anywhere, run local commands, and use the network, but a sandbox lets you write only in your working directory, the shared directory, ${folders.length ? "the folders the user gave you, " : ""}and the temporary directories. Do not try to get around the sandbox. When a task truly needs a write outside these directories, ${
+              agent.provider === "claude"
+                ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
+                : agent.provider === "codex"
+                  ? "request approval for that one command and say why; the user decides"
+                  : "say so and why; no approval lets you write there, and the user can give you Full access"
+            }.`
+          : "You have full local computer, filesystem, command, and network access as requested by the user.",
+      ...(excluded.length
+        ? [
+            `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
+          ]
+        : []),
+    ]),
     "Your files, commands, browser, and Computer Use run on the one computer that runs this OpenBot. The user can chat from another computer or a phone, but you cannot reach that device, and the chat is the same on every device, so never tell the user to open it on another device. For work on another computer, say that an agent on that computer's OpenBot can do it.",
     ...(options.sideThread
       ? [
           "This conversation is a side thread. Your other threads can work in the same working directory at the same time and change the same files. Read a file again just before you change it. Do not run git commands that change the branch, the index, or the history, such as checkout, switch, reset, stash, rebase, or commit, unless the user asks for it in this thread.",
         ]
       : []),
-    ...homeSkillInstructions(options.homeSkills ?? []),
-    agentComputerUseEnabled(agent) && options.computerUseNotReady
-      ? computerUseNotReadyRule(options.serverHost === true)
-      : agentComputerUseEnabled(agent)
-        ? `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task outside the embedded browser, never ${agent.provider === "claude" ? "" : "Codex Computer Use, the Sky computer use service, or "}another desktop-control plugin: they show no OpenBot cursor and can fight this one for the pointer.${options.agentCursorDrawn ? " OpenBot draws your one cursor at each point that you click or scroll in another app." : options.computerUseOnWayland ? " On this desktop, no agent cursor shows where you act: when the user asks to see it, say so in one plain sentence." : ""}${options.computerUseOnWayland ? " On this Wayland desktop, video recording can be unavailable: when start_recording with record_video true answers video_active false and does not ask you to install ffmpeg, call stop_recording and do not try video again; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot record video on this desktop, and offer screenshots instead." : ""}${options.computerUseInputRefused ? " On this desktop, OpenBot cannot send keys or clicks to other apps. Where a window offers an accessibility action, such as set_value on a text field, use it. When typing, a key or a click is refused, do not retry it and do not change its delivery mode; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot type or click in apps on this desktop, and say that you can still read windows and take screenshots." : inputRefusalRules(platform, options.computerUseOnWayland === true, options.computerUseForegroundInput === true)}${platform === "win32" ? WINDOWS_MENU_RULE + WINDOWS_ELEVATED_APP_RULE : ""} After each action, read its structuredContent, or its JSON copy at the end of the result text: refused or suspected_noop means that the action did not happen, so do not report it as done; unverifiable means read the window again and report what you saw; a delivery.mode of foreground took the screen from the user. browser_consent_required means that OpenBot cannot use the user's own browser profiles: do not call browser_prepare; say so in one plain sentence and continue in openbot_browser, with request_takeover for a sign-in. Select a window by its title and size, never the first match: most windows are small empty helpers. Pixel coordinates apply only to the main display; on another display, use the element token, or the element_index with the window_id and snapshot_id of the same read. Take the shortest path and do not repeat reads; use query or include_screenshot false when you only need an element. Read ${COMPUTER_USE_GUIDE_URI} before the first GUI action of a conversation.${agent.provider === "pi" || isKeyOnlyProvider(agent.provider) ? ` ${piComputerUseGuideStep()}` : ""}${agent.provider === "antigravity" && options.deferredMcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) ? ` When a ${COMPUTER_USE_MCP_SERVER_NAME} tool, such as list_windows or click, is not in your tool list, or a call says that it is not enabled, run it with openbot.tool_call, such as {"name":"${COMPUTER_USE_MCP_SERVER_NAME}.list_windows","arguments":{}}; its schema is in <appDataDir>/mcp/${COMPUTER_USE_MCP_SERVER_NAME}/<tool>.json.` : ""}`
-        : options.computerUseInOwnChat
-          ? "This conversation runs next to your own chat, and only your own chat uses Computer Use. Here, do not control desktop applications outside the embedded browser or use another desktop-control plugin; when the task needs one, say so, so that the user can continue that step in your own chat."
-          : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
-    ...(agentAutomationAllowed(agent, agentDefaults)
-      ? [automationInstructions(agent.id, automationRoot, platform)]
-      : []),
-    ...(agentQuickAcknowledgementEnabled(agent, agentDefaults)
-      ? [
-          "Before a long task, such as a fix, a build, research, or a change in many files, describe and call openbot.acknowledge_request first: it shows the user one acknowledgement line and your plan, and the work starts when the user presses start, or after the wait that the user set. Do not call it for a quick answer, a question, a small change, a routine run, a teammate's request, or an external chat. The card is your first line; after it, do not repeat the plan as prose.",
-        ]
-      : []),
-    ...(agentDefaults.commitCoAuthor
-      ? [
-          `When the user asks to drop the OpenBot co-author trailer, call openbot.set_commit_co_author. Until then, when you create or amend a git commit, also with a message from the user, end its message with this trailer once: ${OPENBOT_COMMIT_TRAILER}`,
-        ]
-      : []),
+    ...agentState([
+      ...homeSkillInstructions(options.homeSkills ?? []),
+      agentComputerUseEnabled(agent) && options.computerUseNotReady
+        ? computerUseNotReadyRule(options.serverHost === true)
+        : agentComputerUseEnabled(agent)
+          ? `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task outside the embedded browser, never ${agent.provider === "claude" ? "" : "Codex Computer Use, the Sky computer use service, or "}another desktop-control plugin: they show no OpenBot cursor and can fight this one for the pointer.${options.agentCursorDrawn ? " OpenBot draws your one cursor at each point that you click or scroll in another app." : options.computerUseOnWayland ? " On this desktop, no agent cursor shows where you act: when the user asks to see it, say so in one plain sentence." : ""}${options.computerUseOnWayland ? " On this Wayland desktop, video recording can be unavailable: when start_recording with record_video true answers video_active false and does not ask you to install ffmpeg, call stop_recording and do not try video again; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot record video on this desktop, and offer screenshots instead." : ""}${options.computerUseInputRefused ? " On this desktop, OpenBot cannot send keys or clicks to other apps. Where a window offers an accessibility action, such as set_value on a text field, use it. When typing, a key or a click is refused, do not retry it and do not change its delivery mode; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot type or click in apps on this desktop, and say that you can still read windows and take screenshots." : inputRefusalRules(platform, options.computerUseOnWayland === true, options.computerUseForegroundInput === true)}${platform === "win32" ? WINDOWS_MENU_RULE + WINDOWS_ELEVATED_APP_RULE : ""} After each action, read its structuredContent, or its JSON copy at the end of the result text: refused or suspected_noop means that the action did not happen, so do not report it as done; unverifiable means read the window again and report what you saw; a delivery.mode of foreground took the screen from the user. browser_consent_required means that OpenBot cannot use the user's own browser profiles: do not call browser_prepare; say so in one plain sentence and continue in openbot_browser, with request_takeover for a sign-in. Select a window by its title and size, never the first match: most windows are small empty helpers. Pixel coordinates apply only to the main display; on another display, use the element token, or the element_index with the window_id and snapshot_id of the same read. Take the shortest path and do not repeat reads; use query or include_screenshot false when you only need an element. Read ${COMPUTER_USE_GUIDE_URI} before the first GUI action of a conversation.${agent.provider === "pi" || isKeyOnlyProvider(agent.provider) ? ` ${piComputerUseGuideStep()}` : ""}${agent.provider === "antigravity" && options.deferredMcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) ? ` When a ${COMPUTER_USE_MCP_SERVER_NAME} tool, such as list_windows or click, is not in your tool list, or a call says that it is not enabled, run it with openbot.tool_call, such as {"name":"${COMPUTER_USE_MCP_SERVER_NAME}.list_windows","arguments":{}}; its schema is in <appDataDir>/mcp/${COMPUTER_USE_MCP_SERVER_NAME}/<tool>.json.` : ""}`
+          : options.computerUseInOwnChat
+            ? "This conversation runs next to your own chat, and only your own chat uses Computer Use. Here, do not control desktop applications outside the embedded browser or use another desktop-control plugin; when the task needs one, say so, so that the user can continue that step in your own chat."
+            : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
+      ...(agentAutomationAllowed(agent, agentDefaults)
+        ? [automationInstructions(agent.id, automationRoot, platform)]
+        : []),
+      ...(agentQuickAcknowledgementEnabled(agent, agentDefaults)
+        ? [
+            "Before a long task, such as a fix, a build, research, or a change in many files, describe and call openbot.acknowledge_request first: it shows the user one acknowledgement line and your plan, and the work starts when the user presses start, or after the wait that the user set. Do not call it for a quick answer, a question, a small change, a routine run, a teammate's request, or an external chat. The card is your first line; after it, do not repeat the plan as prose.",
+          ]
+        : []),
+      ...(agentDefaults.commitCoAuthor
+        ? [
+            `When the user asks to drop the OpenBot co-author trailer, call openbot.set_commit_co_author. Until then, when you create or amend a git commit, also with a message from the user, end its message with this trailer once: ${OPENBOT_COMMIT_TRAILER}`,
+          ]
+        : []),
+    ]),
     ...(!agentMemoryEnabled(agent)
       ? []
       : options.memoriesInTurns
@@ -622,6 +649,18 @@ export function developerInstructions(
           ]
         : memoryContextLines(memoryContext(memories, options))),
   ].join("\n");
+  return { instructions, agentContext };
+}
+
+export function developerInstructions(
+  agent: AgentSummary,
+  sharedRoot: string,
+  memories: AgentMemory[],
+  automationRoot: string,
+  agentDefaults: AgentDefaults,
+  options: DeveloperInstructionOptions = {},
+): string {
+  return developerInstructionParts(agent, sharedRoot, memories, automationRoot, agentDefaults, options).instructions;
 }
 
 function memoryInstructions(
