@@ -1214,6 +1214,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             .accountReset(provider, account)
             .pipe(Effect.andThen(this.#usageLimits.credentialChanged(provider, account)));
         },
+        onProviderSignedOut: (provider) => this.#signedOutProviders.add(provider),
         onAccountsChanged: () => this.#retryHeldMoves(),
         onProvidersUnready: () => this.#refreshHeldAgents(),
       },
@@ -6860,7 +6861,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     for (const provider of changed)
       if (!signIn.has(provider))
         Effect.runFork(this.#usageLimits.credentialChanged(provider, null).pipe(Effect.forkIn(this.#scope)));
-    for (const provider of signIn) this.#signedOutProviders.add(provider);
     for (const provider of this.#signedOutProviders)
       if (providers.some((entry) => entry.id === provider && entry.state === "available")) {
         this.#signedOutProviders.delete(provider);
