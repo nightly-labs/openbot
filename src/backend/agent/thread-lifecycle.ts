@@ -1066,6 +1066,10 @@ export class ThreadLifecycle {
     return client.provider === "claude" && client.turnContext === true;
   }
 
+  #agentContextInTurns(client: AgentClient): boolean {
+    return client.provider === "claude" && client.turnContext === true;
+  }
+
   #rememberTurnContext(client: AgentClient, externalThreadId: string, key: string): void {
     if (client.turnContext === true) this.#givenTurnContext.set(externalThreadId, key);
   }
@@ -1263,7 +1267,7 @@ export class ThreadLifecycle {
       teammatesInTurns: client.turnContext === true,
       savedLoginsInTurns: client.turnContext === true,
       instructionsFileInTurns: this.#instructionsFileInTurns(client),
-      agentContextInTurns: this.#instructionsFileInTurns(client),
+      agentContextInTurns: this.#agentContextInTurns(client),
       sectionTeammates: section,
       homeSkills,
       workspaceSkills,
