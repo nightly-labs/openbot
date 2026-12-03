@@ -38,6 +38,8 @@ export const messages = {
     many: "Połączono · {count} narzędzi",
     other: "Połączono · {count} narzędzia",
   },
+  "mcp.test.noTools":
+    "Połączono, ale serwer nie udostępnia żadnych narzędzi. Sprawdź w ustawieniach usługi, które narzędzia są włączone, a potem przetestuj ponownie.",
   "mcp.status.testing": "Testowanie…",
   "mcp.status.failed": "Błąd",
   "mcp.status.enabled": "Włączony",
@@ -109,6 +111,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Anuluj logowanie",
   "mcp.panel.useAddress": "Użyj tego adresu",
   "mcp.panel.signInTo": "Zaloguj się do {name}",
+  "mcp.panel.noSignInNeeded": "{name} nie wymaga logowania. Już działa.",
   "mcp.panel.signInWaiting": {
     one: "Dokończ logowanie w przeglądarce. OpenBot przestanie czekać po {count} minucie.",
     few: "Dokończ logowanie w przeglądarce. OpenBot przestanie czekać po {count} minutach.",

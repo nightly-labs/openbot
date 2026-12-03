@@ -1,5 +1,6 @@
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { createEffect, createMemo, createSignal, createStore, untrack } from "solid-js";
+import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import { desktopCrmHost } from "../crm/crm-port";
@@ -14,13 +15,14 @@ type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "
 const context = createSimpleContext({
   name: "UsageProvider",
   init: () => {
+    const emailWindow = usePlatform().emailWindow;
     const [state, setState] = createStore<{
       serverId: string | null;
       agentId?: string | undefined;
       view: HostPaneView;
     }>({
-      serverId: null,
-      view: "usage",
+      serverId: emailWindow?.serverId ?? null,
+      view: emailWindow ? "email" : "usage",
     });
     const [workflowRequest, setWorkflowRequest] = createSignal<{ serverId: string; workflowId: string }>();
     const [crmConnectorsRequest, setCrmConnectorsRequest] = createSignal<string>();
@@ -48,6 +50,7 @@ const context = createSimpleContext({
     let trigger: HTMLElement | null = null;
 
     function open(view: HostPaneView, serverId: string, source: HTMLElement | null, agentId?: string) {
+      if (emailWindow) return;
       trigger = source;
       setState((draft) => {
         draft.serverId = serverId;
@@ -99,6 +102,7 @@ const context = createSimpleContext({
     });
 
     function clear() {
+      if (emailWindow) return;
       setWorkflowRequest(undefined);
       setCrmConnectorsRequest(undefined);
       setState((draft) => {

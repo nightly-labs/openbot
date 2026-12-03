@@ -12,7 +12,7 @@ const WAIT_MS = 30_000;
 const BURST = 12;
 const browserExecutable = argument("browser-executable");
 
-type ListAnswer = "empty" | "revoked";
+type ListAnswer = "empty" | "revoked" | "offline";
 
 interface Phase {
   name: string;
@@ -23,22 +23,72 @@ interface Phase {
   lastReason: string;
   sendLists: number;
   sendReached: boolean;
+  sessionStarts: number;
+  sessionCreates: number;
+  sessionEnds: number;
 }
+
+const OFFLINE_HOST = {
+  hostId: "retry-e2e-host",
+  name: "Retry host",
+  logoKey: null,
+  devicePublicKey: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+  membershipId: "retry-e2e-membership",
+  role: "member",
+};
+const SESSION_PATH = /^\/v2\/remote\/sessions\/([^/]+)\/(ticket|end)$/u;
 
 let answer: ListAnswer = "empty";
 let lists = 0;
+let sessionStarts = 0;
+let sessionCreates = 0;
+let sessionEnds = 0;
+let activeSession: string | null = null;
 const mock = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch(request) {
+  fetch(request, server) {
     const path = new URL(request.url).pathname;
+    if (path === "/signal" && server.upgrade(request)) return undefined;
     if (path === "/v2/remote/hosts/" && request.method === "GET") {
       lists += 1;
-      return answer === "empty"
-        ? Response.json({ hosts: [] })
-        : Response.json({ error: "session_invalid" }, { status: 401 });
+      if (answer === "revoked") return Response.json({ error: "session_invalid" }, { status: 401 });
+      return Response.json({ hosts: answer === "offline" ? [OFFLINE_HOST] : [] });
+    }
+    if (path === "/v2/remote/sessions/" && request.method === "POST") {
+      sessionStarts += 1;
+      if (!activeSession) {
+        sessionCreates += 1;
+        activeSession = `retry-e2e-session-${sessionCreates}`;
+      }
+      return Response.json({
+        sessionId: activeSession,
+        hostId: OFFLINE_HOST.hostId,
+        expiresAt: Date.now() + 3_600_000,
+      });
+    }
+    const session = SESSION_PATH.exec(path);
+    if (session && request.method === "POST" && session[2] === "ticket")
+      return Response.json({
+        ticket: "retry-e2e-ticket",
+        expiresAt: Date.now() + 60_000,
+        signalUrl: `ws://127.0.0.1:${server.port}/signal`,
+      });
+    if (session && request.method === "POST" && session[2] === "end") {
+      sessionEnds += 1;
+      if (activeSession === session[1]) activeSession = null;
+      return Response.json({ ok: true });
     }
     return Response.json({ error: "not_found" }, { status: 404 });
+  },
+  websocket: {
+    open(socket) {
+      socket.send(
+        JSON.stringify({ type: "error", version: 1, code: "host_unavailable", message: "The host is offline." }),
+      );
+      socket.close(1013, "The host is offline.");
+    },
+    message() {},
   },
 });
 const apiUrl = `http://127.0.0.1:${mock.port}`;
@@ -107,6 +157,9 @@ async function runPhase(worker: Worker, name: string, token: string, listAnswer:
   answer = listAnswer;
   await signIn(worker, token);
   const before = lists;
+  const startsBefore = sessionStarts;
+  const createsBefore = sessionCreates;
+  const endsBefore = sessionEnds;
   const tab = await context.newPage();
   for (let index = 0; index < BURST; index += 1)
     await tab.goto(`data:text/html,<title>${name} ${index}</title>`, { waitUntil: "load" });
@@ -124,6 +177,9 @@ async function runPhase(worker: Worker, name: string, token: string, listAnswer:
     lastReason,
     sendLists: lists - beforeSend,
     sendReached,
+    sessionStarts: sessionStarts - startsBefore,
+    sessionCreates: sessionCreates - createsBefore,
+    sessionEnds: sessionEnds - endsBefore,
   };
   phases.push(phase);
   return phase;
@@ -155,6 +211,16 @@ try {
   assert.equal(revoked.lists, 1, `A revoked session listed ${revoked.lists} times, expected 1.`);
   assert.match(revoked.lastReason, /^server-failed/u);
   assert.equal(revoked.sendLists, 0, "A send with a refused session must wait for a new sign-in.");
+
+  const offline = await runPhase(worker, "offline server", "retry-e2e-token-4", "offline");
+  assert.match(offline.lastReason, /^server-failed/u);
+  assert.equal(offline.sendReached, false);
+  assert.ok(
+    offline.sessionStarts >= 2,
+    `The offline server got ${offline.sessionStarts} connects, expected 2 or more.`,
+  );
+  assert.equal(offline.sessionEnds, 0, "A failed connect must keep its remote session for the next try.");
+  assert.equal(offline.sessionCreates, 1, "Each try after the first must use the same remote session.");
   passed = true;
 } finally {
   const path = writeReport(NAME, { burst: BURST, phases, passed });
