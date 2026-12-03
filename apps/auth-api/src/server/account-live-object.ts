@@ -104,6 +104,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #ticketsInFlight = 0;
   #remote: RemoteControlPlane | null = null;
   #truth: SessionTruthStore | null = null;
+  readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -250,9 +251,8 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return this.#sessionTruth().touch(sessionId, usedAt);
   }
 
-  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult & { readonly cold: boolean } {
-    const cold = this.#truth === null;
-    return { ...this.#sessionTruth().check(input), cold };
+  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult & { readonly ageMs: number } {
+    return { ...this.#sessionTruth().check(input), ageMs: Date.now() - this.#madeAt };
   }
 
   sessionTruthPing(): boolean {

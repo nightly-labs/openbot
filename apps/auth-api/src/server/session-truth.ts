@@ -419,7 +419,7 @@ const compareWith = Effect.fn("SessionTruth.compare")(function* (
   yield* countLater(database, now, `compare.ms.${latencyBucket(took)}`);
   if (ping) {
     yield* countLater(database, now, "compare.slow");
-    yield* countLater(database, now, result.cold ? "compare.slow.cold" : "compare.slow.warm");
+    yield* countLater(database, now, result.ageMs <= took ? "compare.slow.cold" : "compare.slow.warm");
     const pingBucket = Result.isSuccess(ping) ? latencyBucket(pingTook) : "failed";
     yield* countLater(database, now, `compare.slow.ping.${pingBucket}`);
   }
