@@ -805,6 +805,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
           workflowId: summary.id,
           title: summary.title,
           steps: summary.steps,
+          ...(summary.paused ? { paused: true } : {}),
           ...(summary.lastRun ? { lastRun: summary.lastRun } : {}),
         })),
       );
@@ -815,6 +816,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       return openBotToolResult({
         title: detail.summary.title,
         revision: detail.revision,
+        ...(detail.summary.paused ? { paused: true } : {}),
         ...compactGraph(detail.graph, input.layout === true),
         triggers: detail.triggers.map((trigger) => ({
           nodeId: trigger.nodeId,

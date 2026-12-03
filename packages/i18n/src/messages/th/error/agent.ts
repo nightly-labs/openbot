@@ -49,6 +49,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "ตั้งค่าเอเจนต์ไม่สำเร็จ และนำเอเจนต์ที่ไม่สมบูรณ์ออกไม่ได้",
   "error.agent.modelUnavailable": "โมเดลของเอเจนต์ที่เลือกใช้ไม่ได้",
   "error.agent.modelProviderNotConnected": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้เชื่อมต่อ",
+  "error.agent.modelProviderFailed": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ {provider} มีข้อผิดพลาด: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ ตรวจสอบ {provider} ใน การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ แล้วลองอีกครั้ง ข้อผิดพลาดล่าสุด: {detail}",
   "error.agent.modelProviderSignInRequired":
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ต้องลงชื่อเข้าใช้ ลงชื่อเข้าใช้ {provider} แล้วลองอีกครั้ง",
   "error.agent.modelProviderNotInstalled": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ยังไม่ได้ติดตั้ง",

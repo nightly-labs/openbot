@@ -72,7 +72,7 @@ import {
   updateTag,
 } from "./email-apply";
 import { downloadAttachment } from "./email-attachment";
-import { BoundedCache, messageKey, validityKey } from "./email-cache";
+import { BoundedCache, listedKey, messageKey, validityKey } from "./email-cache";
 import { detectEmailSettings } from "./email-detect";
 import { enhanceDictation } from "./email-dictation";
 import { draftReplyHeaders, draftsFolder, knownDraftsFolder, removeDraft, writeDraft } from "./email-drafts";
@@ -84,7 +84,7 @@ import type { EmailError, EmailService, EmailServiceOptions } from "./email-oper
 import type { EmailPreferences } from "./email-preferences";
 import { EmailPreferenceStore } from "./email-preferences";
 import { domainOf, presetForDomain, presetForHost } from "./email-presets";
-import { type ReadMessage, readThread } from "./email-read";
+import { type InFolder, type ReadMessage, readThread } from "./email-read";
 import {
   appendSent,
   composeMessage,
@@ -100,7 +100,7 @@ import { suggestReplies } from "./email-suggest";
 import { createEmailSync, type EmailPageInput, type EmailSync, type EmailSyncSnapshot } from "./email-sync";
 import { EmailTemplateStore } from "./email-template-store";
 import { type CachedThread, EmailThreadCache, EmailThreadFile, type FlagChange, threadKey } from "./email-thread-cache";
-import { summarizeThreads } from "./email-threads";
+import { type ListedMessage, summarizeThreads } from "./email-threads";
 import { EmailThrottle } from "./email-throttle";
 import { EmailWatcher } from "./email-watcher";
 
@@ -116,6 +116,7 @@ const THREAD_MIN_RECHECK_MS = 5_000;
 const THREAD_SAVE_DELAY_MS = 5_000;
 const PREFETCH_THREADS = 20;
 const MORE_PAGE_CACHE_SIZE = 60;
+const LISTED_ID_CACHE_SIZE = 2_000;
 const MORE_PAGE_FRESH_MS = 60_000;
 const CONNECTION_CODES: ReadonlySet<EmailErrorCode> = new Set([
   "auth",
@@ -221,6 +222,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   });
   const reading = new Map<string, Deferred.Deferred<void>>();
   const morePages = new BoundedCache<MorePage>(MORE_PAGE_CACHE_SIZE);
+  const listedIds = new BoundedCache<string | null>(LISTED_ID_CACHE_SIZE);
   const moreRuns = new Map<string, Deferred.Deferred<void>>();
   const listGenerations = new Map<string, number>();
   const prefetching = new Set<string>();
@@ -375,12 +377,34 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   function withSession<A>(
     accountId: string,
     operation: (session: ImapSession, access: MailAccess) => Effect.Effect<A, EmailError>,
+    mailbox: string | null = null,
   ): Effect.Effect<A, EmailError> {
     return Effect.flatMap(requireAccess(accountId), (access) =>
       track(
         accountId,
-        pool.use(access, (session) => operation(session, access)),
+        pool.use(access, (session) => operation(session, access), mailbox),
       ),
+    );
+  }
+
+  function rememberIds(accountId: string, listed: readonly ListedMessage[]): void {
+    for (const message of listed)
+      listedIds.set(listedKey({ accountId, folderPath: message.folderPath }, message.uid), message.messageId);
+  }
+
+  function listedIdsOf(accountId: string, refs: readonly EmailMessageRef[]): string[] | null {
+    const ids: string[] = [];
+    for (const ref of refs) {
+      const id = listedIds.get(listedKey({ accountId, folderPath: ref.folderPath }, ref.uid));
+      if (id === undefined) return null;
+      if (id !== null) ids.push(id);
+    }
+    return ids;
+  }
+
+  function emptyFolder(accountId: string, folderPath: string): boolean {
+    return (
+      sync.cachedFolders(accountId)?.folders.some((folder) => folder.path === folderPath && folder.total === 0) ?? false
     );
   }
 
@@ -411,14 +435,16 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     accountId: string,
     paths: readonly string[],
   ) {
-    const has = (list: FolderList) =>
-      paths.every((path) => list.folders.some((folder) => folder.path === path && folder.selectable));
     const cached = yield* folderList(session, accountId, false);
-    if (has(cached)) return cached;
+    if (hasFolders(cached, paths)) return cached;
     const fresh = yield* folderList(session, accountId, true);
-    if (!has(fresh)) return yield* emailError("missing");
+    if (!hasFolders(fresh, paths)) return yield* emailError("missing");
     return fresh;
   });
+
+  function hasFolders(list: FolderList, paths: readonly string[]): boolean {
+    return paths.every((path) => list.folders.some((folder) => folder.path === path && folder.selectable));
+  }
 
   function restartWatcher(): Effect.Effect<void> {
     return Effect.suspend(() => {
@@ -439,6 +465,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       states.delete(accountId);
       listings.dropAccount(accountId);
       messages.dropAccount(accountId);
+      listedIds.dropAccount(accountId);
       threads.dropAccount(accountId);
       morePages.dropAccount(accountId);
       return Effect.all([pool.close(accountId), smtp.close(accountId), sync.flush(), saveThreads], {
@@ -510,6 +537,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     if (!input.enabled) {
       threads.clear();
       messages.clear();
+      listedIds.clear();
       morePages.clear();
       savedThreads = threads.revision();
       yield* Effect.all([pool.closeAll(), smtp.closeAll(), threadFile.remove()], {
@@ -662,6 +690,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         })
       : yield* morePage(input);
     prefetchNextPage(input, page);
+    rememberIds(input.accountId, page.messages);
     const summaries = summarizeThreads(
       input.accountId,
       input.folderPath,
@@ -750,18 +779,23 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const mark = threads.mark(accountId);
     const versions = sync.cachedFolders(accountId)?.versions ?? {};
     const refFolders = [...new Set(input.refs.map((ref) => ref.folderPath))];
-    const read = yield* withSession(accountId, (session, access) =>
-      Effect.gen(function* () {
-        const folders = yield* knownFolders(session, accountId, refFolders);
-        const sent = folderWithRole(folders, "sent")?.path ?? null;
-        const drafts = input.drafts ? knownDraftsFolder(folders, accountId) : null;
-        const found = yield* readThread(session, access.account, input.refs, { sent, drafts }, messages);
-        const depends = [
-          ...new Set([...refFolders, ...(sent === null ? [] : [sent]), ...(drafts === null ? [] : [drafts])]),
-        ];
-        return { found, depends };
-      }),
-    );
+    const access = yield* requireAccess(accountId);
+    const listed = sync.cachedFolders(accountId);
+    const folders =
+      listed && hasFolders(listed, refFolders)
+        ? listed
+        : yield* withSession(accountId, (session) => knownFolders(session, accountId, refFolders));
+    const sent = folderWithRole(folders, "sent")?.path ?? null;
+    const drafts = input.drafts ? knownDraftsFolder(folders, accountId) : null;
+    const inFolder: InFolder = (folderPath, use) => withSession(accountId, use, folderPath);
+    const found = yield* readThread(inFolder, access.account, input.refs, { sent, drafts }, messages, {
+      listedIds: listedIdsOf(accountId, input.refs),
+      empty: (folderPath) => emptyFolder(accountId, folderPath),
+    });
+    const depends = [
+      ...new Set([...refFolders, ...(sent === null ? [] : [sent]), ...(drafts === null ? [] : [drafts])]),
+    ];
+    const read = { found, depends };
     const cached: CachedThread = {
       accountId,
       folders: refFolders,
@@ -1393,6 +1427,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           disposed = true;
           listings.clear();
           messages.clear();
+          listedIds.clear();
           morePages.clear();
           return Effect.all([sync.flush(), saveThreads], { discard: true }).pipe(
             Effect.andThen(Scope.close(background, Exit.void)),

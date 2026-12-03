@@ -11,7 +11,7 @@ OVERLAY="$VMS/slot$SLOT.qcow2"
 ENVFILE="$VMS/slot$SLOT.env"
 RESULT_FILE="$VMS/slot$SLOT.result"
 NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
-TOKEN=$(cat /etc/openbot-ci/github-token)
+TOKEN=$(/opt/openbot-ci/github-token.sh)
 mkdir -p "$VMS"
 FAILURES_FILE="$VMS/slot$SLOT.failures"
 MIN_VM_SECONDS=20
@@ -45,13 +45,19 @@ RUNNER_ID=""
 cleanup() {
   local status=$?
   rm -f "$OVERLAY" "$ENVFILE" "$RESULT_FILE"
-  [ -n "$RUNNER_ID" ] && api -X DELETE "https://api.github.com/orgs/$ORG/actions/runners/$RUNNER_ID" >/dev/null 2>&1 || true
+  if [ -n "$RUNNER_ID" ]; then
+    local code
+    TOKEN=$(/opt/openbot-ci/github-token.sh 2>/dev/null || echo "$TOKEN")
+    code=$(api -o /dev/null -w '%{http_code}' -X DELETE "https://api.github.com/orgs/$ORG/actions/runners/$RUNNER_ID" 2>/dev/null || true)
+    echo "runner delete: ran=$VM_RAN http=${code:-none}"
+  fi
   record_result "$status"
 }
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 
 [ "$FAILURES" -gt 0 ] && wait_after_failures
+T_START=$(date +%s.%2N)
 
 VM_MEMORY_MB=$MEMORY_MB
 BIG_LABEL=""
@@ -69,12 +75,14 @@ request=$(jq -nc --arg name "$NAME" --argjson labels "$labels" --argjson group "
 response=$(api -X POST "https://api.github.com/orgs/$ORG/actions/runners/generate-jitconfig" -d "$request")
 RUNNER_ID=$(jq -r '.runner.id' <<< "$response")
 JIT=$(jq -r '.encoded_jit_config' <<< "$response")
+T_JIT=$(date +%s.%2N)
 
 BASE=$(readlink -f "$STATE/images/base.qcow2")
 rm -f "$OVERLAY" "$RESULT_FILE"
 qemu-img create -q -f qcow2 -b "$BASE" -F qcow2 "$OVERLAY"
 ( umask 077; printf 'IP=%s.%d\nGATEWAY=%s\nDNS=%s\nJIT=%s\n' "${GATEWAY%.*}" "$((10 + SLOT))" "$GATEWAY" "$DNS" "$JIT" > "$ENVFILE" )
 truncate -s 16K "$ENVFILE"
+T_QEMU=$(date +%s.%2N)
 
 timeout "$JOB_TIMEOUT" qemu-system-x86_64 -name "$NAME" -machine q35,accel=kvm -cpu host \
   -smp "$VCPUS" -m "$VM_MEMORY_MB" -no-reboot \
@@ -95,12 +103,33 @@ while kill -0 "$VM_PID" 2>/dev/null; do
     PEAK_KB=$(awk '/^VmHWM/ {print $2}' "/proc/$QEMU_PID/status" 2>/dev/null || echo "$PEAK_KB")
     CPU_TICKS=$(awk '{print $14 + $15}' "/proc/$QEMU_PID/stat" 2>/dev/null || echo "$CPU_TICKS")
   fi
-  sleep 10
+  sleep 10 &
+  wait -n "$VM_PID" $! || true
+  kill $! 2>/dev/null || true
 done
 wait "$VM_PID" || true
-case "$(tr -d '\0\r' 2>/dev/null < "$RESULT_FILE" || true)" in
+T_END=$(date +%s.%2N)
+RESULT=$(tr -d '\0\r' 2>/dev/null < "$RESULT_FILE" || true)
+case "$RESULT" in
   *OPENBOT_CI_JOB_RAN*) VM_RAN=1 ;;
   *OPENBOT_CI_NO_JOB*) ;;
   *) [ $((SECONDS - STARTED)) -ge "$MIN_VM_SECONDS" ] && VM_RAN=1 ;;
 esac
+log_stages() {
+  local guest
+  guest=$(sed -n 's/^OPENBOT_CI_STAGES //p' <<< "$RESULT" | tail -1)
+  awk -v guest="start=$T_QEMU $guest" -v host="$T_START $T_JIT $T_QEMU $T_END" -v name="$NAME" '
+    function d(a, b) { return (a in g && b in g) ? sprintf("%.1fs", g[b] - g[a]) : "-" }
+    BEGIN {
+      split(host, h, " ")
+      n = split(guest, kv, " ")
+      for (i = 1; i <= n; i++) { split(kv[i], p, "="); g[p[1] (i == 1 ? "_host" : "")] = p[2] }
+      g["vm_end"] = h[4]
+      printf "vm stages: runner=%s jit=%.1fs disk=%.1fs boot=%s kernel=%s net=%s listen=%s wait_job=%s job=%s shutdown=%s\n",
+        name, h[2] - h[1], h[3] - h[2], d("start_host", "start"), ("booted" in g ? g["booted"] "s" : "-"),
+        d("start", "net"), d("runner", "listen"), d("runner", "job"), d("job", "end"), d("end", "vm_end")
+    }'
+  sed -n 's/^OPENBOT_CI_RUNNER_OUT /runner output: /p' <<< "$RESULT"
+}
+log_stages
 echo "vm stats: runner=$NAME lifetime=$((SECONDS - STARTED))s cpu=$((CPU_TICKS / $(getconf CLK_TCK)))s peak_rss=$((PEAK_KB / 1024))MB"
