@@ -324,10 +324,11 @@ export function RemoteDesktopScreen() {
     else next.delete(code);
     setModifiers(next);
   };
+  const hostTypesText = viewing?.host.platform === "win32";
   const type = (before: string, after: string) => {
     const change = typedChange(before, after);
     for (let index = 0; index < change.backspaces; index += 1) call(viewerCall("key", "Backspace", "Backspace"));
-    if (change.text) call(viewerCall("type", change.text));
+    if (change.text) call(viewerCall("type", change.text, hostTypesText));
     if (change.text || change.backspaces > 0) releaseModifiers();
   };
   const toggleKeyboard = () => {
@@ -348,7 +349,7 @@ export function RemoteDesktopScreen() {
       setNotice(t("mobile.server.remoteDesktop.clipboardEmpty"));
       return;
     }
-    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH)));
+    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH), hostTypesText));
     void haptics.notification("success");
     setNotice(t("mobile.server.remoteDesktop.pasted"));
   };
