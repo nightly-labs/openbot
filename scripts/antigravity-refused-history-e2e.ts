@@ -285,7 +285,7 @@ try {
   assert.equal(mediaTool.status, "failed", "A refused image after a tool step fails the message.");
   assert.equal(
     mediaTool.error,
-    sourceText("error.provider.imageUnreadable", { provider: providerLabel("antigravity") }),
+    sourceText("error.provider.fileUnreadable", { provider: providerLabel("antigravity") }),
     "The message shows the unreadable-image text.",
   );
   const afterMedia = await send(agent.id, "Are you here?");

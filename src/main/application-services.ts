@@ -2258,6 +2258,7 @@ export async function createApplicationServices({
     mailbox,
     browser,
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
+    pdfPasswordWorkerPath: join(__dirname, "pdf-password-worker.js"),
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
