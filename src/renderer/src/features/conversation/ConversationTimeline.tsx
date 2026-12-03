@@ -63,7 +63,7 @@ import {
   serverRoleCanAdminister,
   serverSupportsCapability,
 } from "../servers/server-capabilities";
-import { speechModelReady } from "../speech/speech-model";
+import { speechModelMissing, speechModelReady } from "../speech/speech-model";
 import { recordingGone, speechReading, spokenReply } from "../speech/speech-playback";
 import {
   recordingWaveform,
@@ -258,8 +258,10 @@ export function ConversationTimeline() {
   const readAloudAction = (message: AgentMessage) => {
     const agentId = props.agent?.id;
     if (props.runtime || !agentId || message.author !== "agent" || message.streaming || !message.body.trim()) return;
+    const ready = speechModelReady();
+    if (!ready && !speechModelMissing()) return;
     if (!speechTextFromMarkdown(message.body)) return;
-    if (!speechModelReady())
+    if (!ready)
       return {
         reading: false,
         onToggle: () => reportSpeechVoiceMissing(props.appSettingOpener?.("voice.read-replies")),
