@@ -185,6 +185,27 @@ shutdown has no use. Closing the serial port waits until the report is sent. The
 downloads use `curl --retry`, because the CI VMs of the host share its address and
 `codeload.github.com` can answer 429.
 
+### Capacity
+
+Measured on 2026-12-03 (10 Lilith slots and three developers):
+
+| Item | Value |
+| --- | --- |
+| CI runs in a busy hour (10:00 to 18:00) | about 33, at most 43 |
+| Self-hosted slot time in a busy hour | about 2400 slot-minutes, at most 3028 |
+| Slot time of a full run (all lanes, including 35 s of setup for each job) | about 89 minutes (94 before the faster `i18n:check`) |
+| One slot at 90 % use | 54 slot-minutes an hour |
+| Slots on 2026-12-03 evening | 56 (25, 9, 10 and 12) |
+
+Three times the pull requests need about 7200 slot-minutes in a busy hour: about 133 slots, or
+fewer when a run costs less. The GitHub overflow adds up to 18 GitHub-hosted jobs. Size a new host
+by its CPU and memory: about 1.5 CPU threads for each slot (`openbot-ci` with 32 threads is at
+93 to 95 % CPU with 23 to 25 slots), and 4 GB for each small slot and 7 GB for each big slot in
+`SLICE_MEMORY_MAX`. A host with no other service keeps about 10 % of its memory for itself; a host
+with a node or validator keeps the service peak plus 50 % and 4 GB. Jobs on the nested VMs of
+`openbot-ci-4` took about as long as on `openbot-ci-2` and `openbot-ci-3`; their boot took 11 s
+instead of 6 s.
+
 ## How a host works
 
 - Each slot (`openbot-ci-runner@<n>.service`) is a loop. It asks GitHub for a one-time runner
@@ -218,7 +239,24 @@ token in `/etc/openbot-ci/github-token`, which expires on 2026-12-31. No token g
 
 ## Install
 
-The host needs KVM inside it: bare metal, or a VM with nested virtualization (Contabo VDS has it;
+From a computer with SSH access to the new host and to a runner host that has the App key, run:
+
+```sh
+scripts/ci-runners/ci-host.sh install <ssh-host> <runner-prefix> <slots> <big-slots> <slice-memory-max> \
+  [<apt-mirror> <apt-security-mirror>]
+scripts/ci-runners/ci-host.sh check <ssh-host>
+```
+
+`install` stops when the host has no `/dev/kvm`. It copies `scripts/ci-runners/`, runs `install.sh`,
+allows only key login over SSH, copies the App key and its IDs from `KEY_FROM` (default
+`openbot-ci-2`), writes the config, builds the image, and starts the slots only when the isolation
+probe passes. It can run again on a host with running slots: it then keeps the image and skips
+the probe. `check` lists what a working host needs (KVM, key-only SSH, config, App key and token,
+image, network, timer, all slots active, slice limit) and exits with 1 when a line fails.
+On 2026-12-03, `openbot-ci` still allowed SSH password login; it also runs the IOTA node, so
+change it only with whoever runs that node.
+
+The manual steps follow. The host needs KVM inside it: bare metal, or a VM with nested virtualization (Contabo VDS has it;
 Contabo Cloud VPS and Leaseweb VPS do not). Check `ls /dev/kvm` and `grep -c svm /proc/cpuinfo`
 first. Allow only key login over SSH (`PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`),
 because the host keeps the App key. Copy `scripts/ci-runners/` to the host and run these commands
