@@ -7,6 +7,7 @@ import {
   isAgentAnswer,
   latestTurnAnswer,
   type SpeechLanguage,
+  type SpeechVoice,
 } from "@openbot/contracts/ipc";
 import { speechLanguageOf } from "@openbot/contracts/speech-language";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
@@ -85,6 +86,18 @@ let readingsGeneration = 0;
 const waitingReadings: UpcomingReading[] = [];
 const readUpdates = new Map<string, { turnId: string; ids: Set<string> }>();
 
+type AgentSpeechVoiceLookup = (serverId: string, agentId: string) => SpeechVoice | undefined;
+
+let agentSpeechVoiceLookup: AgentSpeechVoiceLookup | undefined;
+
+export function setAgentSpeechVoices(lookup: AgentSpeechVoiceLookup | undefined): void {
+  agentSpeechVoiceLookup = lookup;
+}
+
+function agentSpeechVoice(source: SpeechSource): SpeechVoice | undefined {
+  return agentSpeechVoiceLookup?.(source.serverId, source.speakerId ?? source.agentId);
+}
+
 function afterReadings(read: () => Promise<void>): Promise<void> {
   const own = readingsGeneration;
   const next = readings.then(() => (own === readingsGeneration ? read() : undefined));
@@ -98,7 +111,7 @@ function readAfterReadings(
   fallback: SpeechLanguage,
   trigger: SpeechTrigger,
 ): Promise<void> {
-  const waiting = speechInput(markdown, fallback);
+  const waiting = speechInput(markdown, fallback, agentSpeechVoice(source));
   if (waiting) {
     waitingReadings.push(waiting);
     if (waitingReadings.length === 1) setUpcomingReading(waiting);
@@ -417,7 +430,12 @@ async function readChannelReply(channel: SpeechAgent, entry: ChannelMessage, mes
     if (!message.always && !(await speechPort().voice.getSpeechSettings()).readReplies) return;
     if (!loading.has(own)) return;
     loading.delete(own);
-    await readAfterReadings(entry.message.text, { ...channel, messageId: entry.id }, message.language, trigger);
+    await readAfterReadings(
+      entry.message.text,
+      { ...channel, messageId: entry.id, speakerId: entry.author.id },
+      message.language,
+      trigger,
+    );
   } catch (error) {
     if (!loading.has(own)) return;
     desktopAnalytics.track("speech_reply", { trigger, result: "failed", failure_code: "load_failed" });
@@ -487,13 +505,14 @@ function startRecording(messageId: string, url: string, from: number): void {
   });
 }
 
-function speechInput(markdown: string, fallback: SpeechLanguage): UpcomingReading | undefined {
+function speechInput(markdown: string, fallback: SpeechLanguage, voice?: SpeechVoice): UpcomingReading | undefined {
   const text = markdown ? speechTextFromMarkdown(markdown) : "";
   if (!text) return undefined;
+  const spoken = voice ? { voice } : {};
   const language = speechLanguageOf(text, fallback);
-  if (language) return { text, language };
-  if (voiceServer()?.routes.speech) return { text, language: fallback };
-  if (speechModelFindsLanguage()) return { text, language: null };
+  if (language) return { text, language, ...spoken };
+  if (voiceServer()?.routes.speech) return { text, language: fallback, ...spoken };
+  if (speechModelFindsLanguage()) return { text, language: null, ...spoken };
   return undefined;
 }
 
@@ -513,14 +532,14 @@ async function speak(
       await voiceServerLoaded();
       if (generation !== readingsGeneration) return;
     }
-    const input = speechInput(markdown, fallback);
+    const input = speechInput(markdown, fallback, agentSpeechVoice(source));
     if (!input) {
       if (markdown && speechTextFromMarkdown(markdown)) reportUnreadableLanguage();
       return;
     }
     spoken = own;
     void loadSpeechSpeed();
-    const result = await readAloud(input.text, input.language, source, prepared);
+    const result = await readAloud(input.text, input.language, source, prepared, input.voice);
     analytics.track("speech_reply", {
       trigger,
       result: "succeeded",

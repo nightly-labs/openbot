@@ -252,7 +252,17 @@ export const messages = {
   "chat.code.blockLabel": "{language} のコードブロック",
   "chat.code.copied": "コードをコピーしました",
   "chat.code.copy": "コードをコピー",
+  "chat.code.wrapLines": "長い行を折り返す",
   "chat.visual.loadFailed": "{title} を読み込めません",
+  "chat.visual.pageUnavailable": "このページを読み込めませんでした",
+  "chat.visual.pageMissing": "ページのファイルが削除または移動されました。",
+  "chat.visual.pageTooLarge":
+    "ページが {megabytes} MB を超えています。チャットには {megabytes} MB までのページしか表示できません。",
+  "chat.visual.pageServerFailed": "サーバーからページが届きませんでした。",
+  "chat.visual.pageUnreadable": "OpenBot はページのファイルを読み取れません。",
+  "chat.visual.pageMakeAgain": "エージェントにページをもう一度作るよう依頼してください。",
+  "chat.visual.pageMakeSmaller": "エージェントにもっと小さいページを依頼してください。",
+  "chat.visual.pageCheckServer": "サーバーが接続されていることを確認してから、チャットをもう一度開いてください。",
   "chat.visual.fullScreen": "全画面表示",
   "chat.visual.openInSidePanel": "サイドパネルで開く",
   "chat.visual.exitFullScreen": "全画面表示を終了",
@@ -357,6 +367,10 @@ export const messages = {
   "chat.message.attachment": "添付ファイル",
   "chat.message.showFull": "メッセージ全体を表示",
   "chat.message.showLess": "折りたたむ",
+  "chat.message.stoppedBeforeText":
+    "エージェントは返信を書く前に停止しました。続けるにはメッセージを送信してください。",
+  "chat.message.failedBeforeText":
+    "エージェントがテキストを書く前に返信が失敗しました。もう一度試すにはメッセージを送信してください。",
   "chat.actions.userLabel": "ユーザーのメッセージの操作",
   "chat.actions.label": "{name} のメッセージの操作",
   "chat.actions.addReaction": "リアクションを追加",
