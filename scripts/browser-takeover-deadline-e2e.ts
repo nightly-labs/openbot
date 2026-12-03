@@ -181,7 +181,13 @@ function answerOf(result: unknown): AgentAnswer & { success: boolean } {
   }
 }
 
-function ownerCardCall(turnId: string, agentIds: string[], answerBeforeMs?: number, callAgain = true) {
+function ownerCardCall(
+  turnId: string,
+  agentIds: string[],
+  answerBeforeMs?: number,
+  callAgain = true,
+  command: string | null = null,
+) {
   const id = nextRequest++;
   const stop = new AbortController();
   const request: AppServerRequest = {
@@ -213,7 +219,7 @@ function ownerCardCall(turnId: string, agentIds: string[], answerBeforeMs?: numb
         threadId: THREAD,
         turnId,
         kind: "permissions",
-        command: null,
+        command,
         cwd: null,
         reason: `Delete ${agentIds.join(", ")}`,
         grantRoot: null,
@@ -1397,6 +1403,21 @@ try {
     assert.equal(ownerCardOpen(first.id), true, "the answer for other agents closed the waiting card");
     registry.clearForTurn(THREAD, "turn-owner-3", true);
     assert.equal(ownerCardOpen(first.id), false);
+    return "separate";
+  });
+
+  await step("an owner call with other card text gets its own card", async () => {
+    const first = ownerCardCall("turn-owner-9", ["agent-a"], DEADLINE_MS, true, "Report: error one");
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const shown = count("approval");
+    const changed = ownerCardCall("turn-owner-9", ["agent-a"], 60_000, true, "Report: error one, error two");
+    assert.equal(count("approval"), shown + 1, "a call with other card text joined the card the owner saw");
+    await answerOwnerCard(first.id, "accept");
+    assert.equal(ownerCardOpen(changed.id), true, "the answer to the old card answered the new one");
+    await answerOwnerCard(changed.id, "decline");
+    assert.equal(await changed.decision, "decline");
+    registry.clearForTurn(THREAD, "turn-owner-9", true);
     return "separate";
   });
 

@@ -246,11 +246,15 @@ function toolAnswer(
   };
 }
 
-function ownerCardCall(agentId: string, request: AppServerRequest): Omit<OwnerCardCall, "providerRequestId"> | null {
+function ownerCardCall(
+  approval: AgentApproval,
+  request: AppServerRequest,
+): Omit<OwnerCardCall, "providerRequestId"> | null {
   if (request.answerBeforeMs === undefined || !isDynamicToolCall(request.params)) return null;
   const { threadId, turnId, tool } = request.params;
+  const card = [approval.command, approval.reason];
   return {
-    key: JSON.stringify([agentId, threadId, turnId, tool, request.params.arguments ?? null]),
+    key: JSON.stringify([approval.agentId, threadId, turnId, tool, request.params.arguments ?? null, card]),
     threadId,
     turnId,
   };
@@ -1567,7 +1571,7 @@ export class AttentionRegistry {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
-    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval.agentId, request) : null;
+    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval, request) : null;
     if (call) {
       const held = this.#heldOwnerAnswers.get(call.key);
       if (held) {
