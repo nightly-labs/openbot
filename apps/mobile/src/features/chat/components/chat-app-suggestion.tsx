@@ -73,19 +73,17 @@ function PluginSuggestion({ serverId, messageId, slug }: { serverId: string; mes
   const app = plugin.apps[0] ?? null;
   const method = app ? pluginConnectMethod(app, canRelay) : null;
   const needsMac = macUnavailable && plugin.apps.some((entry) => entry.needsMac);
-  const state: SuggestionState =
-    macUnavailable && plugin.apps.some((entry) => entry.needsMac)
-      ? "unavailable"
-      : !canManage
-        ? blockedState(access)
-        : mcpServers.data
-          ? pluginInstalled(plugin, mcpServers.data)
-            ? "connected"
-            : "available"
-          : // A failed read cannot tell; Connect opens the listing, which shows the real state.
-            mcpServers.isError
-            ? "available"
-            : "pending";
+  const state: SuggestionState = needsMac
+    ? "unavailable"
+    : !canManage
+      ? blockedState(access)
+      : mcpServers.data
+        ? pluginInstalled(plugin, mcpServers.data)
+          ? "connected"
+          : "available"
+        : mcpServers.isError
+          ? "available"
+          : "pending";
   return (
     <SuggestionCard
       messageId={messageId}
