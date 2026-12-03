@@ -58,26 +58,24 @@ const ServerSelection = createSimpleContext({
       if (switchingServers) setBrowserVisibilitySuspended(true);
       if (switchingServers && recoverAuthoritativeServer) {
         serverOpenTiming.begin(servers().find((server) => server.id === serverId));
+      } else if (!switchingServers) {
+        serverOpenTiming.cancelOtherThan(serverId);
       }
-      const replaced = () => {
-        serverOpenTiming.cancel(serverId);
-        return false;
-      };
       try {
         if (switchingServers) {
           stopComposerTyping();
           setDirectTyping(false);
           await disconnectRemoteDesktopWorkspace(false);
-          if (!selectionIsCurrent()) return replaced();
+          if (!selectionIsCurrent()) return false;
           await serversPort()
             .browser.setVisible({ visible: false })
             .catch(() => undefined);
-          if (!selectionIsCurrent()) return replaced();
+          if (!selectionIsCurrent()) return false;
         }
         let nextServers: ServerSummary[];
         try {
           nextServers = await serversPort().servers.select(serverId);
-          if (!selectionIsCurrent()) return replaced();
+          if (!selectionIsCurrent()) return false;
           const authoritativeServerId = nextServers.find((server) => server.active)?.id;
           if (authoritativeServerId !== serverId) {
             serverOpenTiming.drop(serverId);

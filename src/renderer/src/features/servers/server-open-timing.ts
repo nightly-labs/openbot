@@ -42,9 +42,9 @@ export function createServerOpenTiming() {
     drop(serverId: string) {
       if (pending?.serverId === serverId) pending = null;
     },
-    cancel(serverId: string) {
+    cancelOtherThan(serverId: string) {
       const open = pending;
-      if (!open || open.serverId !== serverId) return;
+      if (!open || open.serverId === serverId) return;
       pending = null;
       send(open, "cancelled");
     },
