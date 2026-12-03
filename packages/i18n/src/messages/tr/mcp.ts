@@ -104,6 +104,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Oturum açmayı iptal et",
   "mcp.panel.useAddress": "Bu adresi kullan",
   "mcp.panel.signInTo": "Oturum aç: {name}",
+  "mcp.panel.noSignInNeeded": "{name} oturum açma gerektirmiyor. Zaten çalışıyor.",
   "mcp.panel.signInWaiting": {
     one: "Oturum açmayı tarayıcınızda tamamlayın. OpenBot {count} dakika sonra beklemeyi bırakır.",
     other: "Oturum açmayı tarayıcınızda tamamlayın. OpenBot {count} dakika sonra beklemeyi bırakır.",
