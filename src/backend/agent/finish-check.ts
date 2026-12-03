@@ -243,7 +243,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
     ...(earlier.length > 0
       ? [
-          'Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Choose "continue" only for work that the agent did not do yet.',
+          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Do not ask again for a step that the agent already did, unless a later change of the agent makes it necessary again.",
         ]
       : []),
     ...(forms.length > 0

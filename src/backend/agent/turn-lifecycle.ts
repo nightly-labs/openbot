@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { type AgentProviderId, agentProviderName, KEY_ONLY_PROVIDERS } from "@openbot/contracts/agent-providers";
 import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -11,7 +10,6 @@ import {
   type BrowserTab,
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
-  CONVERSATION_TRACE_TEXT_LIMIT,
   type ConversationMessage,
   type ConversationPlan,
   type ConversationSnapshot,
@@ -142,6 +140,7 @@ import {
   type ToolUsageSignal,
   toolActivity,
   toolCallName,
+  toolEvidence,
   toolFailed,
   toolFailureText,
   toolProgressText,
@@ -164,21 +163,6 @@ function modelAtCapacity(error: DynamicRecord | null, details: string | null): b
   return error?.codexErrorInfo === "serverOverloaded" || (details !== null && MODEL_AT_CAPACITY.test(details));
 }
 const ENDED_TURN_LIMIT = 256;
-
-function toolEvidence(step: ConversationTraceStep, outcome: ToolOutcome | undefined): string | null {
-  const parts = [
-    outcome?.tool ?? null,
-    step.command ?? null,
-    step.text ?? null,
-    outcome?.result ?? null,
-    step.error ?? null,
-  ];
-  const shortened = parts.some((part) => part !== null && part.length >= CONVERSATION_TRACE_TEXT_LIMIT);
-  if (step.endedAt === null || shortened) return null;
-  return createHash("sha256")
-    .update(JSON.stringify([...parts, step.failed === true]))
-    .digest("base64url");
-}
 const SELF_STARTED_ORIGIN_LIMIT = 4096;
 const REQUEST_SEARCH_TURN_LIMIT = 64;
 
@@ -3096,7 +3080,9 @@ export class TurnLifecycle {
               nextStep: !awaitsEarlierRequest,
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
-              evidence: toolSteps.map((step) => toolEvidence(step, toolOutcomes.get(step.id))),
+              evidence: toolSteps.map((step) =>
+                step.endedAt === null ? null : (toolOutcomes.get(step.id)?.evidence ?? null),
+              ),
             });
       const gap =
         proposed?.kind === "check" && checkedAnswer !== undefined
@@ -4186,6 +4172,7 @@ export class TurnLifecycle {
           : {
               tool: toolCallName(item),
               result: completed ? toolResultText(item, (text) => redactText(this.#hooks.redactMcp(text))) : null,
+              evidence: completed ? toolEvidence(item) : null,
             }),
       });
     } else if (item.type === "agentMessage")

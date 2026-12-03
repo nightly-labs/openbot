@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { RequestError } from "@agentclientprotocol/sdk";
 import { isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -573,6 +574,18 @@ function isShellCommand(item: ThreadItem): boolean {
 
 export function toolFailureText(item: ThreadItem, redact: (text: string) => string): string | null {
   return getString(item, "status") === "failed" ? boundedResultText(item, redact) : null;
+}
+
+const TOOL_CALL_KEYS = ["command", "cwd", "arguments", "changes", "query"] as const;
+
+export function toolEvidence(item: ThreadItem): string | null {
+  const call = TOOL_CALL_KEYS.flatMap((key) =>
+    item[key] === undefined || item[key] === null ? [] : [[key, item[key]]],
+  );
+  if (call.length === 0) return null;
+  return createHash("sha256")
+    .update(JSON.stringify([item.type, toolCallName(item), call, resultText(item), toolFailed(item)]))
+    .digest("base64url");
 }
 
 export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
