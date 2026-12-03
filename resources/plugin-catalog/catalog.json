@@ -1287,6 +1287,12 @@
       "detailSha256": "0887594643ea4656edfb9484813d333ed7fca8e0277aea046b5ee15b1f10d751"
     },
     {
+      "slug": "sequenzy",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "02a986b151a3d358e81d4cc6234ad3ff8ed250c2c8ad699f1d29b8967b7fe044"
+    },
+    {
       "slug": "seranking",
       "version": "1.0.0",
       "featured": false,
