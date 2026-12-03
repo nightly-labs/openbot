@@ -234,6 +234,7 @@ interface HostServiceOptions {
   privateNetwork?: () => boolean;
   preferredSignalHome?: () => string | null;
   signalHomeAnswers?: (home: string) => Effect.Effect<boolean>;
+  measuredSignalHome?: (current: string | null) => Effect.Effect<string | null>;
   registerRemoteHost?: (input: {
     hostId: string;
     name: string;
@@ -644,6 +645,7 @@ export class HostService extends EventEmitter<HostEvents> {
           ...(options.privateNetwork ? { privateNetwork: options.privateNetwork } : {}),
           ...(options.preferredSignalHome ? { preferredSignalHome: options.preferredSignalHome } : {}),
           ...(options.signalHomeAnswers ? { signalHomeAnswers: options.signalHomeAnswers } : {}),
+          ...(options.measuredSignalHome ? { measuredSignalHome: options.measuredSignalHome } : {}),
         })
       : null;
   }
