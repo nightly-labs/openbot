@@ -497,7 +497,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
                         transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
                       }}
                     >
-                      <ChevronDown color={mutedColor} size={20} strokeWidth={2.4} />
+                      <ChevronDown color={mutedColor} size={20} />
                     </Animated.View>
                   </View>
                   {subtitle ? (
@@ -521,7 +521,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
                 systemName="checkmark"
                 onPress={stopEditing}
               >
-                <Check color={mutedColor} size={18} strokeWidth={2} />
+                <Check color={mutedColor} size={18} />
               </ServerDrawerIconButton>
             ) : activeServer ? (
               <ServerDrawerIconButton
@@ -530,7 +530,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
                 systemName="gearshape"
                 onPress={() => onNavigate({ pathname: "/server-settings", params: { serverId: activeServer.id } })}
               >
-                <Settings color={mutedColor} size={18} strokeWidth={1.8} />
+                <Settings color={mutedColor} size={18} />
               </ServerDrawerIconButton>
             ) : null}
           </View>
@@ -587,7 +587,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
                     borderRadius: SERVER_AVATAR_SIZE * SERVER_AVATAR_CORNER_RATIO,
                   }}
                 >
-                  <Plus color={mutedColor} size={20} strokeWidth={2} />
+                  <Plus color={mutedColor} size={20} />
                 </View>
                 <Typography.Paragraph className="font-medium" numberOfLines={1} style={typeScale.rowTitle}>
                   {showsPlans ? t("mobile.server.drawer.add") : t("mobile.server.drawer.join")}
@@ -615,7 +615,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
                       borderRadius: SERVER_AVATAR_SIZE * SERVER_AVATAR_CORNER_RATIO,
                     }}
                   >
-                    <Folder color={mutedColor} size={20} strokeWidth={2} />
+                    <Folder color={mutedColor} size={20} />
                   </View>
                   <Typography.Paragraph
                     className="min-w-0 shrink font-medium"
@@ -635,7 +635,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
                       transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
                     }}
                   >
-                    <ChevronDown color={mutedColor} size={18} strokeWidth={2.4} />
+                    <ChevronDown color={mutedColor} size={18} />
                   </Animated.View>
                 </Pressable>
                 <ServerListCollapse open={showsHidden} reducedMotion={reducedMotion}>
@@ -686,7 +686,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
               {session.user.email}
             </Typography.Paragraph>
           </View>
-          <ChevronRight color={mutedColor} size={18} strokeWidth={2} style={MIRROR_IN_RTL} />
+          <ChevronRight color={mutedColor} size={18} style={MIRROR_IN_RTL} />
         </Pressable>
       </View>
     </>
@@ -956,7 +956,7 @@ function DrawerEditRow({
         className="min-w-0 flex-1 flex-row items-center gap-3"
         style={{ opacity: pinned ? 1 : UNPINNED_OPACITY }}
       >
-        <Icon color={String(secondary)} size={20} strokeWidth={1.8} />
+        <Icon color={String(secondary)} size={20} />
         <Typography.Paragraph className="min-w-0 flex-1" numberOfLines={1} style={typeScale.rowTitle}>
           {label}
         </Typography.Paragraph>
@@ -977,10 +977,10 @@ function DrawerEditRow({
         }}
       >
         {pinned ? (
-          <Pin color={String(foreground)} fill={String(foreground)} size={18} strokeWidth={1.8} />
+          <Pin color={String(foreground)} fill={String(foreground)} size={18} />
         ) : (
           <View style={{ opacity: UNPINNED_OPACITY }}>
-            <PinOff color={String(foreground)} size={18} strokeWidth={1.8} />
+            <PinOff color={String(foreground)} size={18} />
           </View>
         )}
       </Pressable>
@@ -1090,7 +1090,7 @@ const DrawerRow = memo(function DrawerRow({
       delayLongPress={longPressDelay}
       onLongPress={onLongPress}
     >
-      <Icon color={String(secondary)} size={20} strokeWidth={1.8} />
+      <Icon color={String(secondary)} size={20} />
       <Typography.Paragraph className="min-w-0 flex-1" numberOfLines={1} style={typeScale.rowTitle}>
         {label}
       </Typography.Paragraph>

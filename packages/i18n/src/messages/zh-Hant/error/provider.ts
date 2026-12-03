@@ -170,6 +170,7 @@ export const messages = {
   "error.provider.acpSessionOpenTimedOut": "{provider} 未能及時開啟此對話，因此此訊息沒有開始。請重新發送此訊息。",
   "error.provider.serviceUnreachable": "{provider} 無法連線到其服務。請檢查網路連線。OpenBot 將重試。",
   "error.provider.serviceUnreachableRefresh": "{provider} 無法連線到其服務。請檢查網路連線，然後重新整理供應商。",
+  "error.provider.serviceUnreachableTryAgain": "{provider} 無法連線到其服務。請檢查網路連線，然後重試。",
   "error.provider.acpStartTimedOut": "{provider} 未在 {seconds} 秒內完成啟動，電腦可能正忙。",
   "error.provider.acpModelsTimedOut": "{provider} 未在 {seconds} 秒內列出模型，電腦可能正忙。",
   "error.provider.startStopped": "{provider} 連續多次啟動失敗，OpenBot 已停止嘗試。請重新整理供應商以重試。",
@@ -391,6 +392,8 @@ export const messages = {
     "該 Anthropic API 金鑰沒有 API 額度。Claude 方案不支付使用 API 金鑰的請求。請在 Anthropic Console 中儲值，或在設定中登入 Claude，並在智慧體的模型選單中選擇 Claude 帳號。",
   "error.provider.claudeAccountNoCredit":
     "你的 Claude 帳戶額度餘額不足。部分請求（例如快速模式）即使在 Claude 方案仍有用量時也會使用用量額度。請在你的 Claude 帳戶中新增用量額度，或在智慧體的模型選單中選擇其他模型。",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code 正在使用一個無效的 Anthropic API 金鑰，而不是你的 Claude 方案。請從 Claude Code 設定或環境變數中移除該金鑰，然後重新啟動 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 將請求傳送到 {host}，而不是 Anthropic：Claude Code 設定或環境變數中指定了這個 API 地址。{host} 因帳戶餘額拒絕了請求，不是你的 Claude 方案的問題。請為你的 {host} 帳戶儲值，或在智慧體的模型選單中選擇其他模型。\n{detail}",
   "error.provider.claudeServiceBlocked":

@@ -14,7 +14,12 @@ import {
   isBrowserTakeoverRequest,
 } from "./ipc-approvals";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
-import type { BrowserControlState, BrowserTab } from "./ipc-browser";
+import {
+  type BrowserControlState,
+  type BrowserElementNote,
+  type BrowserTab,
+  isBrowserElementNote,
+} from "./ipc-browser";
 import { type AgentChatColorEntry, isChatColors, type MemberChatColorEntry } from "./ipc-chat-colors";
 import { type AgentPromptQuestion, isAgentPromptQuestion, isConversationMessage } from "./ipc-conversation-messages";
 import { CONVERSATION_SUBAGENT_TITLE_LIMIT } from "./ipc-conversation-subagents";
@@ -66,6 +71,7 @@ export interface AgentTurnCompletedEvent {
   origin?: AgentTurnOrigin;
   quiet?: true;
   continues?: true;
+  answersUser?: true;
 }
 
 export type AgentEvent =
@@ -81,6 +87,7 @@ export type AgentEvent =
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
+  | { type: "email-templates-changed" }
   | { type: "email-sync-changed"; accounts: EmailSyncStatus[] }
   | { type: "vault-changed" }
   | { type: "near-wallet-changed" }
@@ -174,6 +181,7 @@ export type AgentEvent =
       tabs: { tabId: string; canGoBack: boolean; canGoForward: boolean }[];
     }
   | { type: "browser-http-sign-in-changed"; tabs: { tabId: string; origin: string; refused: boolean }[] }
+  | { type: "browser-element-notes-changed"; tabs: { tabId: string; picking: boolean; notes: BrowserElementNote[] }[] }
   | {
       type: "browser-permissions-changed";
       requests: { tabId: string; id: string; origin: string; permission: "geolocation" }[];
@@ -241,6 +249,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isEmailSyncStatusList(value.accounts);
     case "crm-changed":
     case "email-changed":
+    case "email-templates-changed":
     case "vault-changed":
     case "near-wallet-changed":
     case "browser-profiles-changed":
@@ -352,7 +361,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isString(value.turnId) &&
         (value.origin === undefined || isAgentTurnOrigin(value.origin)) &&
         (value.quiet === undefined || value.quiet === true) &&
-        (value.continues === undefined || value.continues === true)
+        (value.continues === undefined || value.continues === true) &&
+        (value.answersUser === undefined || value.answersUser === true)
       );
     case "prompt":
       return (
@@ -410,6 +420,18 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         Array.isArray(value.tabs) &&
         value.tabs.every(
           (tab) => isDynamicRecord(tab) && isString(tab.tabId) && isString(tab.origin) && isBoolean(tab.refused),
+        )
+      );
+    case "browser-element-notes-changed":
+      return (
+        Array.isArray(value.tabs) &&
+        value.tabs.every(
+          (tab) =>
+            isDynamicRecord(tab) &&
+            isString(tab.tabId) &&
+            isBoolean(tab.picking) &&
+            Array.isArray(tab.notes) &&
+            tab.notes.every(isBrowserElementNote),
         )
       );
     case "error":

@@ -2,11 +2,19 @@ import {
   isEmailAccountResult,
   isEmailApplyResult,
   isEmailDetectResult,
+  isEmailDraftResult,
   isEmailEnhanceResult,
   isEmailListPage,
   isEmailOverview,
+  isEmailPictureData,
+  isEmailPictureResult,
+  isEmailSaveResult,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSignatureResult,
+  isEmailSuggestResult,
+  isEmailTemplateLibrary,
+  isEmailTemplateResult,
   isEmailThread,
 } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
@@ -20,3 +28,11 @@ export const decodeRemoteEmailListPage = guardedDecoder(isEmailListPage, "remote
 export const decodeRemoteEmailThread = guardedDecoder(isEmailThread, "remote email thread");
 export const decodeRemoteEmailSendResult = guardedDecoder(isEmailSendResult, "remote email send result");
 export const decodeRemoteEmailEnhanceResult = guardedDecoder(isEmailEnhanceResult, "remote email dictation result");
+export const decodeRemoteEmailTemplateLibrary = guardedDecoder(isEmailTemplateLibrary, "remote email templates");
+export const decodeRemoteEmailTemplateResult = guardedDecoder(isEmailTemplateResult, "remote email template result");
+export const decodeRemoteEmailSignatureResult = guardedDecoder(isEmailSignatureResult, "remote email signature result");
+export const decodeRemoteEmailSaveResult = guardedDecoder(isEmailSaveResult, "remote email save result");
+export const decodeRemoteEmailPictureResult = guardedDecoder(isEmailPictureResult, "remote email picture result");
+export const decodeRemoteEmailPictureData = guardedDecoder(isEmailPictureData, "remote email picture");
+export const decodeRemoteEmailSuggestResult = guardedDecoder(isEmailSuggestResult, "remote email reply suggestions");
+export const decodeRemoteEmailDraftResult = guardedDecoder(isEmailDraftResult, "remote email draft result");
