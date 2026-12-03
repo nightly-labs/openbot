@@ -542,6 +542,22 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["parallel", "concurrent", "concurrency", "simultaneous", "simultaneously"],
   },
   {
+    title: "Skill learning",
+    place: `On a computer: ${SERVER_SETTINGS} > Memory > Skill learning. On the phone app: the server's Server settings > Agents > Skill learning.`,
+    about:
+      "Only the owner or an admin; a member asks the owner. For all agents of the server. Automatic, the default: agents save what they learn as skills, and a card with Save and Skip shows only when a skill could not be saved. Ask first: that card shows for each skill suggestion. Off: no skill suggestions and no cards. Saved skills stay.",
+    words: "skill skills learning learn suggestion suggestions card cards popup save skip prompt automatic ask",
+    foundWithoutServerWord: ["skill", "learning", "suggestion", "popup", "skip", "prompt"],
+  },
+  {
+    title: "Memory review",
+    place: `On a computer: ${SERVER_SETTINGS} > Memory > Memory review. On the phone app: the server's Server settings > Agents > Memory review.`,
+    about:
+      "Only the owner or an admin; a member asks the owner. How often agents of the server look back over their chats in the background to save lasting facts and to find skills. Off stops this background review and its skill suggestions; agents still save a memory when the user asks.",
+    words: "memory memories review background remember facts turns interval",
+    foundWithoutServerWord: ["review", "background"],
+  },
+  {
     title: "Switch server",
     place: `On a computer: ${SERVER_BUTTON}. It shows the picture of the open server. Click it, then click a server in Servers. Ctrl+1 to Ctrl+9 (Command+1 to Command+9 on a Mac) open the servers in that order. In that menu, Server layout > Server rail shows all servers as a list on the left instead.`,
     about: "Each server has its own agents, chats and settings. The desktop app shows one server at a time.",
