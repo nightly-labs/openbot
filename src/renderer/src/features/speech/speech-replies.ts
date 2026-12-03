@@ -46,6 +46,12 @@ export interface ChannelReplyView {
 
 const WORKING_TASK_STATES: ReadonlySet<ChannelTask["state"]> = new Set(["queued", "running", "waiting"]);
 
+export type DictatedReplyEnd = "finished" | "failed";
+
+function turnReplyEnd(status: string): DictatedReplyEnd {
+  return status === "failed" ? "failed" : "finished";
+}
+
 interface DictatedMessage {
   dictatedAt: number;
   language: SpeechLanguage;
@@ -72,7 +78,7 @@ const followed = new Map<string, DictatedMessage>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
 const replyStartListeners = new Set<(agent: SpeechAgent) => void>();
-const replyEndListeners = new Set<(agent: SpeechAgent) => void>();
+const replyEndListeners = new Set<(agent: SpeechAgent, end: DictatedReplyEnd) => void>();
 const drops = new Map<string, number>();
 let readings: Promise<void> = Promise.resolve();
 let readingsGeneration = 0;
@@ -173,8 +179,8 @@ function endChannelReplyAfterLifetime(channel: SpeechAgent, message: DictatedMes
   );
 }
 
-function endAfterReadings(agent: SpeechAgent): void {
-  void afterReadings(async () => {}).finally(replyEndedUnlessDropped(agent));
+function endAfterReadings(agent: SpeechAgent, end: DictatedReplyEnd = "finished"): void {
+  void afterReadings(async () => {}).finally(replyEndedUnlessDropped(agent, end));
 }
 
 export function followDictatedChannelReply(channel: SpeechAgent, view: ChannelReplyView): void {
@@ -196,7 +202,7 @@ export function followDictatedChannelReply(channel: SpeechAgent, view: ChannelRe
   );
   dictated.delete(key);
   if (answer?.message.status === "completed") void readChannelReply(channel, answer, message);
-  else endAfterReadings(channel);
+  else endAfterReadings(channel, task.state === "failed" ? "failed" : "finished");
 }
 
 function takeDeliveryTurn(message: DictatedMessage): void {
@@ -236,20 +242,20 @@ export function onDictatedReplyStart(listener: (agent: SpeechAgent) => void): ()
   return () => replyStartListeners.delete(listener);
 }
 
-export function onDictatedReplyEnd(listener: (agent: SpeechAgent) => void): () => void {
+export function onDictatedReplyEnd(listener: (agent: SpeechAgent, end: DictatedReplyEnd) => void): () => void {
   replyEndListeners.add(listener);
   return () => replyEndListeners.delete(listener);
 }
 
-function replyEnded(agent: SpeechAgent): void {
-  for (const listener of replyEndListeners) listener(agent);
+function replyEnded(agent: SpeechAgent, end: DictatedReplyEnd = "finished"): void {
+  for (const listener of replyEndListeners) listener(agent, end);
 }
 
-function replyEndedUnlessDropped(agent: SpeechAgent): () => void {
+function replyEndedUnlessDropped(agent: SpeechAgent, end: DictatedReplyEnd = "finished"): () => void {
   const key = agentKey(agent);
   const before = drops.get(key);
   return () => {
-    if (drops.get(key) === before) replyEnded(agent);
+    if (drops.get(key) === before) replyEnded(agent, end);
   };
 }
 
@@ -311,7 +317,7 @@ export function readDictatedReplies(
   if (event.status === "completed" && message.always && !message.channel)
     followed.set(key, { ...message, turnId: undefined });
   if (event.status === "completed" && !event.quiet) void readReply(agent, event.turnId, message);
-  else endAfterReadings(agent);
+  else endAfterReadings(agent, turnReplyEnd(event.status));
 }
 
 function followTurn(key: string, turnId: string): void {
@@ -326,7 +332,11 @@ function readFollowedTurn(agent: SpeechAgent, event: AgentTurnCompletedEvent): b
   const message = followed.get(key);
   if (!message?.turnId || message.turnId !== event.turnId) return false;
   message.turnId = undefined;
-  if (event.status !== "completed") followed.delete(key);
+  if (event.status === "failed") {
+    followed.delete(key);
+    for (const listener of replyStartListeners) listener(agent);
+    endAfterReadings(agent, "failed");
+  } else if (event.status !== "completed") followed.delete(key);
   else if (!event.quiet && !event.continues) {
     followed.delete(key);
     for (const listener of replyStartListeners) listener(agent);

@@ -15,7 +15,7 @@ import {
 } from "@openbot/team-client/remote-peer";
 import { errorReference } from "@openbot/user-errors/reference";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { MobileConnectionAnalytics } from "@/features/analytics/connection";
+import { type ConnectPhase, MobileConnectionAnalytics } from "@/features/analytics/connection";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { phoneVpn } from "@/features/support/model/phone-network-capture";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
@@ -51,6 +51,7 @@ export interface ServerLoadContext {
   isCurrent(): boolean;
   stage: RemoteConnectionStage;
   check: boolean;
+  phase(phase: ConnectPhase): void;
 }
 
 interface Props {
@@ -154,6 +155,7 @@ export const ServerConnection = memo(function ServerConnection({
     (step: RemoteTeamDiagnostic["step"], detail: string | undefined) => analytics.diagnostic(step, detail),
     [analytics],
   );
+  const handlePhase = useCallback((phase: ConnectPhase) => analytics.phase(phase), [analytics]);
   const lostAfterMs = useRef(REMOTE_PEER_LOST_AFTER_MS);
   const handleConnectionUpdate = useCallback(
     (update: RemoteTeamConnectionUpdate) => {
@@ -202,6 +204,7 @@ export const ServerConnection = memo(function ServerConnection({
       if (nativeActive.current) handleConnectionUpdate(update);
     },
     onDiagnostic: handleDiagnostic,
+    onPhase: handlePhase,
     onMembershipChanged: async () => onMembershipChangedRef.current?.(),
   };
   const nativeHandlers = useRef(handlers);
@@ -253,15 +256,24 @@ export const ServerConnection = memo(function ServerConnection({
     let disposed = false;
     let failure: RemoteConnectionFailure | null = null;
     let loggedStatus = "";
-    let context: ServerLoadContext = { stage: "connection", isCurrent: () => false, check: false };
+    let context: ServerLoadContext = {
+      stage: "connection",
+      isCurrent: () => false,
+      check: false,
+      phase: () => undefined,
+    };
     const recovery = createRemoteConnectionRecovery(
       (quickCheck) => {
         const attempt = ++generation.current;
         const check = quickCheck && !fullLoadRef.current;
+        const isCurrent = () => !disposed && activeRef.current && attempt === generation.current;
         context = {
           stage: "connection",
-          isCurrent: () => !disposed && activeRef.current && attempt === generation.current,
+          isCurrent,
           check,
+          phase: (phase) => {
+            if (isCurrent()) analytics.phase(phase);
+          },
         };
         const finish = backgroundRef.current ? null : analytics.attempt();
         const initiatingContext = context;
@@ -389,6 +401,7 @@ export const ServerConnection = memo(function ServerConnection({
       onTeamEvent={webTeamEvent}
       onConnectionUpdate={webConnectionUpdate}
       onDiagnostic={handleDiagnostic}
+      onPhase={handlePhase}
       onSyncEvent={webSyncEvent}
       onNewPage={handleNewPage}
     />

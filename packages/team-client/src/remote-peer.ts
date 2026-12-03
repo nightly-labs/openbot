@@ -510,11 +510,17 @@ export interface RemoteHostProtocols {
   set(hostId: string, protocol: number): void;
 }
 
+export interface RemoteSignalHomes {
+  get(hostId: string): string | undefined;
+  set(hostId: string, signalUrl: string): void;
+}
+
 export function createRemoteTeamPeer(
   actions: ActionsRef,
   options: {
     waitForHost?: boolean;
     hostProtocols?: RemoteHostProtocols;
+    signalHomes?: RemoteSignalHomes;
     clientProtocol?: TeamProtocolSupportV1["protocol"];
     clientKind?: TeamClientKind;
   } = {},
@@ -1079,7 +1085,9 @@ export function createRemoteTeamPeer(
         uninterruptible: true,
       });
       const known = lastSignal?.hostId === hostId ? lastSignal : null;
-      const preparedSocket = known && Date.now() >= signalRetryAt ? prepareSignalSocket(known.signalUrl) : null;
+      const expectedSignalUrl = known?.signalUrl ?? options.signalHomes?.get(hostId);
+      const preparedSocket =
+        expectedSignalUrl && Date.now() >= signalRetryAt ? prepareSignalSocket(expectedSignalUrl) : null;
       const bootstrap = yield* RemotePeerIO.use((io) => io.bootstrap(hostId, clientPublicKey, existingSessionId)).pipe(
         Effect.tapError(() => Effect.sync(() => preparedSocket?.close())),
       );
@@ -1089,7 +1097,7 @@ export function createRemoteTeamPeer(
         yield* peerCall(() => actions.current.endSession(bootstrap.sessionId)).pipe(Effect.catch(() => Effect.void));
         return yield* new RemotePeerError({ message: sourceText("error.remote.connectionReplaced") });
       }
-      const usableSocket = preparedSocket && known?.signalUrl === bootstrap.signalUrl ? preparedSocket : null;
+      const usableSocket = preparedSocket && expectedSignalUrl === bootstrap.signalUrl ? preparedSocket : null;
       if (preparedSocket && !usableSocket) preparedSocket.close();
       const state: PeerState = {
         generation: currentGeneration,
@@ -1439,6 +1447,7 @@ export function createRemoteTeamPeer(
         if (state.iceServers.length === 0)
           return yield* referenced(sourceText("error.remote.relayUnavailable"), "signal/no_ice_servers");
         lastSignal = { hostId: state.hostId, signalUrl: state.signalUrl, iceServers: state.iceServers, at: Date.now() };
+        options.signalHomes?.set(state.hostId, state.signalUrl);
         const connectionId = state.connectionId;
         state.signalReady = true;
         const preparedConnection = state.offerPending ? state.connection : null;
@@ -1801,7 +1810,8 @@ export function createRemoteTeamPeer(
             status: frame.result.status,
             body: sideRoute
               ? yield* peerDecode(() =>
-                  withWireAttachmentDimensions(
+                  withWireSideRouteExtensions(
+                    state,
                     sideRoute.response(pending.path, status, body, {
                       historyExtent: true,
                       channelAttention: true,
@@ -2723,5 +2733,10 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
     addSkillSuggestionNames(decoded, wire);
     addPromptQuestionDetails(decoded, wire);
   }
+  return withWireAttachmentDimensions(decoded, wire);
+}
+
+function withWireSideRouteExtensions<T>(state: PeerState, decoded: T, wire: unknown): T {
+  if (sendsBlockExtensions(state)) addPromptQuestionDetails(decoded, wire);
   return withWireAttachmentDimensions(decoded, wire);
 }
