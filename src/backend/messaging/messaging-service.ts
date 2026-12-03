@@ -1508,10 +1508,7 @@ export class MessagingService {
           if (result.status === "duplicate") return;
           const key = `${result.link.linkId}:${message.platformMessageId}`;
           if (result.status === "busy") {
-            if (
-              !this.#quietEnd(live.record.connectionId, message.target) &&
-              !this.#withoutStatusPost(live.record.connectionId)
-            )
+            if (!this.#withoutStatusPost(live.record.connectionId))
               yield* adapter
                 .post(message.target, { text: sourceText("status.messaging.busy") })
                 .pipe(toMessagingOperationFailed);
@@ -1527,8 +1524,7 @@ export class MessagingService {
                 if (
                   this.#posts.has(key) ||
                   !this.#targets.has(key) ||
-                  this.#withoutStatusPost(live.record.connectionId) ||
-                  this.#quietEnd(live.record.connectionId, message.target)
+                  this.#withoutStatusPost(live.record.connectionId)
                 )
                   return;
                 const messageId = yield* adapter
@@ -1943,12 +1939,7 @@ export class MessagingService {
     }
     if (activity.type === "started") {
       if (!live) return;
-      if (
-        !post?.messageId &&
-        (activity.teammateRequest ||
-          this.#withoutStatusPost(live.record.connectionId) ||
-          this.#quietEnd(live.record.connectionId, target))
-      ) {
+      if (!post?.messageId && (activity.teammateRequest || this.#withoutStatusPost(live.record.connectionId))) {
         this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: null, stopToken: null });
         this.#status.restored.delete(key);
         yield* this.#status.save();
@@ -2113,7 +2104,7 @@ export class MessagingService {
         if (!this.#status.restored.has(key)) continue;
         if (this.#threads.isPending(linkId, key.slice(linkId.length + 1))) continue;
         this.#status.restored.delete(key);
-        const quiet = this.#withoutStatusPost(connectionId) || this.#quietEnd(connectionId, post.target);
+        const quiet = this.#withoutStatusPost(connectionId);
         const text = quiet ? "" : sourceText("status.messaging.stopped");
         post = { ...post, final: { answer: false, text, reaction: "stopped" } };
         this.#posts.set(key, post);
