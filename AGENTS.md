@@ -82,6 +82,12 @@ adding a module or moving ownership between workspaces.
   joined server (`src/main/remote-picture-cache.ts`,
   `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
   pictures while the host is offline. Sign-out, server removal and the end of access delete it.
+  The Home Screen and Lock Screen widgets of the phone (`apps/mobile/src/features/widgets/`) keep a
+  copy of the agents and their pictures and states, the requests they wait on, the start of their
+  last reply, and the names and times of the next routine runs, in the App Group on iOS and in the
+  app storage on Android. With the app lock on, the widgets keep no agent data. Sign-out and session
+  expiry delete it, and server removal removes the data of that server. Decided by the developer on
+  2026-11-30.
 - Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
   sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
   of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.

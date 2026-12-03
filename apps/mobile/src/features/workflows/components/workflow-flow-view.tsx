@@ -120,7 +120,7 @@ export function FlowStepCard({
             </Typography.Paragraph>
           ) : null}
         </View>
-        {problem ? <TriangleAlert color={String(danger)} size={16} strokeWidth={2} /> : null}
+        {problem ? <TriangleAlert color={String(danger)} size={16} /> : null}
       </View>
       {status === "running" && size ? (
         <RunningRing width={size.width} height={size.height} radius={GROUPED_RADIUS} />
@@ -164,7 +164,7 @@ function FlowJump({ label, loop }: { label: string; loop: boolean }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   return (
     <View className="flex-row items-center justify-center gap-1.5 px-2 py-1" style={{ maxWidth: FLOW_CARD_WIDTH }}>
-      <CornerDownLeft color={muted} size={14} strokeWidth={2} />
+      <CornerDownLeft color={muted} size={14} />
       <Typography.Paragraph className="shrink text-grouped-secondary" numberOfLines={2} style={typeScale.small}>
         {t(loop ? "mobile.workflow.flow.loop" : "mobile.workflow.flow.jump", { step: label })}
       </Typography.Paragraph>

@@ -8,6 +8,7 @@ import { Stack } from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { HeroUINativeProvider } from "heroui-native/provider";
+import { LucideProvider } from "lucide-react-native/context";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -64,6 +65,7 @@ import { supertonicModel } from "@/features/voice/model/supertonic-model";
 import { loadVoiceServer } from "@/features/voice/model/voice-server";
 import { loadVoiceSettings } from "@/features/voice/model/voice-settings";
 import { installWatch, resetWatch } from "@/features/watch/watch-native";
+import { resetWidgets } from "@/features/widgets/widget-sync";
 import { AppLoadingOverlayProvider, useAppLoadingOverlay } from "@/shared/components/app-loading-overlay";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { BloubStage } from "@/shared/components/bloub-stage/bloub-stage";
@@ -147,6 +149,7 @@ function RootNavigator() {
     resetShortcuts();
     resetNotificationAvatars();
     resetWatch();
+    resetWidgets();
   }, [loading, session]);
 
   useLayoutEffect(() => {
@@ -272,31 +275,33 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <UniwindGestureHandlerRootView className="flex-1">
-      <KeyboardProvider
-        preload={false}
-        statusBarTranslucent={isAndroid}
-        navigationBarTranslucent={isAndroid}
-        preserveEdgeToEdge={isAndroid}
-      >
-        <QueryClientProvider client={queryClient}>
-          <HeroUINativeProvider config={heroConfig}>
-            {animations ? null : <ReducedMotionConfig mode={ReduceMotion.Always} />}
-            <ThemeProvider value={colorScheme === "dark" ? darkTheme : lightTheme}>
-              <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
-              <BloubStageProvider>
-                <MobileSessionProvider>
-                  <MobileAnalyticsLifecycle />
-                  {__DEV__ ? <DevelopmentConnectLinkHandler /> : null}
-                  <AppLoadingOverlayProvider>
-                    <RootNavigator />
-                  </AppLoadingOverlayProvider>
-                </MobileSessionProvider>
-              </BloubStageProvider>
-            </ThemeProvider>
-          </HeroUINativeProvider>
-        </QueryClientProvider>
-      </KeyboardProvider>
-    </UniwindGestureHandlerRootView>
+    <LucideProvider strokeWidth={1.5} absoluteStrokeWidth>
+      <UniwindGestureHandlerRootView className="flex-1">
+        <KeyboardProvider
+          preload={false}
+          statusBarTranslucent={isAndroid}
+          navigationBarTranslucent={isAndroid}
+          preserveEdgeToEdge={isAndroid}
+        >
+          <QueryClientProvider client={queryClient}>
+            <HeroUINativeProvider config={heroConfig}>
+              {animations ? null : <ReducedMotionConfig mode={ReduceMotion.Always} />}
+              <ThemeProvider value={colorScheme === "dark" ? darkTheme : lightTheme}>
+                <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+                <BloubStageProvider>
+                  <MobileSessionProvider>
+                    <MobileAnalyticsLifecycle />
+                    {__DEV__ ? <DevelopmentConnectLinkHandler /> : null}
+                    <AppLoadingOverlayProvider>
+                      <RootNavigator />
+                    </AppLoadingOverlayProvider>
+                  </MobileSessionProvider>
+                </BloubStageProvider>
+              </ThemeProvider>
+            </HeroUINativeProvider>
+          </QueryClientProvider>
+        </KeyboardProvider>
+      </UniwindGestureHandlerRootView>
+    </LucideProvider>
   );
 }

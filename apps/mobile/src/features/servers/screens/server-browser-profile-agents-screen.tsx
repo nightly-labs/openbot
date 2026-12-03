@@ -105,7 +105,7 @@ export function ServerBrowserProfileAgentsScreen() {
                   animateIdle={false}
                 />
               }
-              trailing={inProfile ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={inProfile ? <Check size={18} color={accent} /> : null}
               onPress={() => toggle(agent.id, inProfile)}
             >
               <Typography.Paragraph numberOfLines={1}>{agent.name}</Typography.Paragraph>
