@@ -69,13 +69,18 @@ declare namespace chrome {
   export namespace notifications {
     function create(
       id: string,
-      options: { type: "basic"; iconUrl: string; title: string; message: string },
+      options: { type: "basic"; iconUrl: string; title: string; message: string; requireInteraction?: boolean },
     ): Promise<string>;
     function clear(id: string): Promise<boolean>;
     const onClicked: { addListener(listener: (id: string) => void): void };
   }
+  export namespace action {
+    function setBadgeText(details: { text: string }): Promise<void>;
+  }
   export namespace windows {
     const WINDOW_ID_CURRENT: number;
+    function getLastFocused(): Promise<{ id?: number; focused: boolean }>;
+    function getCurrent(): Promise<{ id?: number }>;
   }
   export namespace offscreen {
     function createDocument(details: { url: string; reasons: string[]; justification: string }): Promise<void>;

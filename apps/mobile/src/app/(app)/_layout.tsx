@@ -33,6 +33,7 @@ import type { ShortcutOpenTarget } from "@/features/shortcuts/model/shortcut-tar
 import { ShortcutVoiceCallStarter, startShortcutVoiceCall } from "@/features/shortcuts/shortcut-voice-call";
 import { logShortcutVoice, setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
 import { VoiceCallHost } from "@/features/voice/components/voice-call-host";
+import { setWidgetNavigator } from "@/features/widgets/model/widget-links";
 import {
   MobileWorkspaceProvider,
   useMobileWorkspaceReader,
@@ -252,6 +253,13 @@ function AuthenticatedStack() {
     [closeDrawer, openFromOutside],
   );
   useEffect(() => setQuickActionNavigator(openQuickAction), [openQuickAction]);
+  useEffect(
+    () =>
+      setWidgetNavigator((target) =>
+        target.type === "chat" ? openFromOutside(target.agentId, target.serverId) : openQuickAction(target),
+      ),
+    [openFromOutside, openQuickAction],
+  );
   const openShortcutTarget = useCallback(
     (target: ShortcutOpenTarget) => {
       if (target.screen === "chat") {

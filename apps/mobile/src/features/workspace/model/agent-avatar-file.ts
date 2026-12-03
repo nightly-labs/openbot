@@ -44,7 +44,7 @@ export function agentAvatarFile(agent: AvatarFileAgent, pixels: number, mood: Av
 }
 
 const wantedNames = new Map<string, ReadonlySet<string>>();
-const writing = new Set<string>();
+const writing = new Map<string, Promise<unknown>>();
 
 export function syncAvatarFolder(
   folder: Directory,
@@ -68,11 +68,18 @@ export function syncAvatarFolder(
           () => folder.exists && wantedNames.get(folder.uri)?.has(source.name) === true,
         );
         if (!written) continue;
-        writing.add(file.uri);
-        void written.catch(fail).finally(() => writing.delete(file.uri));
+        writing.set(
+          file.uri,
+          written.catch(fail).finally(() => writing.delete(file.uri)),
+        );
       } catch (error) {
         fail(error);
       }
     }
   for (const entry of folder.list()) if (!named.has(entry.name)) entry.delete();
+}
+
+export async function avatarFolderWritten(folder: Directory): Promise<void> {
+  const prefix = folder.uri.endsWith("/") ? folder.uri : `${folder.uri}/`;
+  await Promise.allSettled([...writing].filter(([uri]) => uri.startsWith(prefix)).map(([, write]) => write));
 }

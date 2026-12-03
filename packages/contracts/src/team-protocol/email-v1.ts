@@ -14,12 +14,24 @@ import {
   isEmailListInput,
   isEmailListPage,
   isEmailOverview,
+  isEmailPictureData,
+  isEmailPictureRef,
+  isEmailPictureResult,
+  isEmailPictureUpload,
+  isEmailSaveResult,
   isEmailSendInput,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSignatureDefault,
+  isEmailSignatureInput,
+  isEmailSignatureResult,
   isEmailSuggestInput,
   isEmailSuggestResult,
   isEmailSyncStatusList,
+  isEmailTemplateInput,
+  isEmailTemplateLibrary,
+  isEmailTemplateRef,
+  isEmailTemplateResult,
   isEmailThread,
   isEmailThreadInput,
 } from "../ipc-email";
@@ -34,6 +46,8 @@ export const EMAIL_SUGGEST_CAPABILITY = "email-suggest-v1";
 
 export const EMAIL_FILES_CAPABILITY = "email-files-v1";
 export const EMAIL_SYNC_CAPABILITY = "email-sync-v1";
+
+export const EMAIL_TEMPLATES_CAPABILITY = "email-templates-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
@@ -52,6 +66,17 @@ export const EMAIL_ROUTES = {
   attachment: "/v1/email/attachment",
 } as const;
 
+export const EMAIL_TEMPLATE_ROUTES = {
+  templates: "/v1/email/templates",
+  saveTemplate: "/v1/email/save-template",
+  removeTemplate: "/v1/email/remove-template",
+  saveSignature: "/v1/email/save-signature",
+  removeSignature: "/v1/email/remove-signature",
+  setDefaultSignature: "/v1/email/set-default-signature",
+  addPicture: "/v1/email/add-picture",
+  picture: "/v1/email/picture",
+} as const;
+
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
   EMAIL_ROUTES.setSettings,
   EMAIL_ROUTES.detect,
@@ -65,6 +90,13 @@ export type EmailEvent = { type: "email-changed" };
 export function emailEvent(value: unknown): EmailEvent | null {
   if (!isDynamicRecord(value) || value.type !== "email-changed") return null;
   return { type: "email-changed" };
+}
+
+export type EmailTemplatesEvent = { type: "email-templates-changed" };
+
+export function emailTemplatesEvent(value: unknown): EmailTemplatesEvent | null {
+  if (!isDynamicRecord(value) || value.type !== "email-templates-changed") return null;
+  return { type: "email-templates-changed" };
 }
 
 const fileOnly: AdminDecoder = () => {
@@ -112,6 +144,35 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
     EMAIL_ROUTES.enhance,
     adminRoute(guarded(isEmailEnhanceInput, "dictation"), guarded(isEmailEnhanceResult, "dictation result")),
+  ],
+  [EMAIL_TEMPLATE_ROUTES.templates, adminRoute(empty, guarded(isEmailTemplateLibrary, "templates"))],
+  [
+    EMAIL_TEMPLATE_ROUTES.saveTemplate,
+    adminRoute(guarded(isEmailTemplateInput, "template"), guarded(isEmailTemplateResult, "template result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.removeTemplate,
+    adminRoute(guarded(isEmailTemplateRef, "template"), guarded(isEmailSaveResult, "template result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.saveSignature,
+    adminRoute(guarded(isEmailSignatureInput, "signature"), guarded(isEmailSignatureResult, "signature result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.removeSignature,
+    adminRoute(guarded(isEmailTemplateRef, "signature"), guarded(isEmailSaveResult, "signature result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.setDefaultSignature,
+    adminRoute(guarded(isEmailSignatureDefault, "signature"), guarded(isEmailSaveResult, "signature result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.addPicture,
+    adminRoute(guarded(isEmailPictureUpload, "picture"), guarded(isEmailPictureResult, "picture result")),
+  ],
+  [
+    EMAIL_TEMPLATE_ROUTES.picture,
+    adminRoute(guarded(isEmailPictureRef, "picture"), guarded(isEmailPictureData, "picture")),
   ],
   [
     EMAIL_ROUTES.suggest,

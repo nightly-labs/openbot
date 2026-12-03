@@ -1304,6 +1304,8 @@ export const messages = {
     "이 MCP 서버는 로그인이 필요해요. 컴퓨터의 OpenBot에서 로그인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signIn": "로그인",
   "mobile.server.mcp.signInHere": "이 MCP 서버는 로그인을 요청합니다. 로그인을 탭한 다음 다시 테스트하세요.",
+  "mobile.server.mcp.signInNotOffered":
+    "이 서버는 OpenBot의 로그인을 허용하지 않아요. 주소나 헤더의 키를 받는 서버는 로그인이 필요 없어요. 연결 테스트를 탭해 도구를 찾는지 확인하세요. 도구를 찾지 못하면 로컬 MCP 서버 같은 다른 방법으로 연결하세요.",
   "mobile.server.mcp.signedInDescription": "{server}이(가) 이 MCP 서버에 로그인되어 있어요.",
   "mobile.server.mcp.signOut": "로그아웃",
   "mobile.server.mcp.saveFailed": "변경 사항을 저장하지 못했어요. 다시 시도해 주세요.",

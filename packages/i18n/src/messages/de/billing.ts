@@ -263,6 +263,8 @@ export const messages = {
   "billing.details.vatId": "EU-USt-IdNr. (optional)",
   "billing.details.vatIdInvalid": "Das ist keine USt-IdNr. des gewählten Landes.",
   "billing.details.companyName": "Firmenname",
+  "billing.details.vatIdAdd": "USt-IdNr. hinzufügen",
+  "billing.details.companyTitle": "Firmendaten",
   "billing.details.addressLine1": "Adresse",
   "billing.details.addressLine2": "Adresszeile 2 (optional)",
   "billing.details.postalCode": "Postleitzahl",

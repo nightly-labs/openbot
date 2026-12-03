@@ -4,6 +4,7 @@ import { messages as mobileApp } from "./mobile/app";
 import { messages as mobileAppLock } from "./mobile/appLock";
 import { messages as mobileAuth } from "./mobile/auth";
 import { messages as mobileBrowser } from "./mobile/browser";
+import { messages as mobileCar } from "./mobile/car";
 import { messages as mobileChannel } from "./mobile/channel";
 import { messages as mobileChat } from "./mobile/chat";
 import { messages as mobileLink } from "./mobile/link";
@@ -16,6 +17,7 @@ import { messages as mobileSettings } from "./mobile/settings";
 import { messages as mobileShare } from "./mobile/share";
 import { messages as mobileShared } from "./mobile/shared";
 import { messages as mobileWatch } from "./mobile/watch";
+import { messages as mobileWidget } from "./mobile/widget";
 import { messages as mobileWorkflow } from "./mobile/workflow";
 import { messages as mobileWorkspace } from "./mobile/workspace";
 import { shared } from "./shared";
@@ -43,6 +45,8 @@ export const enMobile = {
   ...mobileShare,
   ...mobileShared,
   ...mobileWatch,
+  ...mobileCar,
+  ...mobileWidget,
 } as const satisfies MessageCatalog;
 
 export type AppMobileMessages = typeof enMobile;

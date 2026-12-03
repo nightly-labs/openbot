@@ -193,8 +193,10 @@ The body must be a JSON object with a `type` string. OpenBot reads the request a
 | `occurredAt` | The `timestamp` field of the body when it is a date string, otherwise the receipt time. |
 | `data` | The complete body. A filter reads it from the root, for example `/metadata/trigger_slug` for a Composio trigger. |
 
-The responses and the retry rules are the same as for the OpenBot format. A host that has an older
-OpenBot version cannot check this format, and the relay answers `401`.
+The responses and the retry rules are the same as for the OpenBot format, with one difference: when
+the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept
+only `200` or `201` as success. Thus a `200` can be a new event or a duplicate. A host that has an
+older OpenBot version cannot check this format, and the relay answers `401`.
 
 ## History
 

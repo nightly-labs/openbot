@@ -34,6 +34,30 @@ describe("toolFailureText", () => {
     expect(text?.length).toBeLessThanOrEqual(CONVERSATION_TRACE_TEXT_LIMIT);
   });
 
+  it("gives the error of a failed browser result in place of its page snapshot", () => {
+    const result = JSON.stringify({
+      tabId: "tab-1",
+      status: "failed",
+      error: `TypeError: no chat list for ${secret}`,
+      steps: 3,
+      snapshot: { title: "Chats", elements: Array.from({ length: 2000 }, (_, index) => `[e${index}] button`) },
+    });
+    const text = toolFailureText(
+      item({
+        type: "dynamicToolCall",
+        namespace: "openbot_browser",
+        tool: "run_script",
+        status: "failed",
+        contentItems: [
+          { type: "inputText", text: result },
+          { type: "inputText", text: "The tab was closed." },
+        ],
+      }),
+      redact,
+    );
+    expect(text).toBe("TypeError: no chat list for •••\nThe tab was closed.");
+  });
+
   it("keeps the end of a long command output, where the error is", () => {
     const output = `${"line\n".repeat(CONVERSATION_TRACE_TEXT_LIMIT)}npm ERR! token ${secret} is not valid`;
     const text = toolFailureText(item({ type: "toolCall", name: "Bash", status: "failed", error: output }), redact);

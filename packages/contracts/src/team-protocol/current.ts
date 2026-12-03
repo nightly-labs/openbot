@@ -118,6 +118,7 @@ import {
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_SYNC_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
 } from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
@@ -951,6 +952,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [BROWSER_ELEMENT_NOTES_CAPABILITY, V10],
   [EMAIL_SUGGEST_CAPABILITY, V10],
   [EMAIL_FILES_CAPABILITY, V10],
+  [EMAIL_TEMPLATES_CAPABILITY, V10],
   [USER_ANSWER_TURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

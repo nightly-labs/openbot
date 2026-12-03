@@ -1,10 +1,13 @@
 import type { MobileWorkspaceActions, MobileWorkspaceState } from "../workspace/model/workspace-types";
 import { attachmentSizeBucket } from "./events";
 import { mobileAnalytics } from "./mobile-analytics";
+import { beginServerOpen } from "./server-open";
 
 export function trackWorkspaceActions(
   workspace: MobileWorkspaceActions,
-  state: () => Pick<MobileWorkspaceState, "agents" | "pinnedAgentIds">,
+  state: () => Pick<MobileWorkspaceState, "agents" | "pinnedAgentIds" | "servers"> & {
+    activeServerId: string | null;
+  },
 ): MobileWorkspaceActions {
   const run = mobileAnalytics.operation.bind(mobileAnalytics);
   const agentProperties = (id: string) => {
@@ -79,6 +82,9 @@ export function trackWorkspaceActions(
     removeServer: (id) =>
       run("team_action", { action: "server_removed", server_kind: "remote" }, () => workspace.removeServer(id)),
     selectServer: (id) => {
+      const { servers, activeServerId } = state();
+      const server = servers.find((candidate) => candidate.id === id);
+      if (server && activeServerId !== null && activeServerId !== id) beginServerOpen(server);
       workspace.selectServer(id);
       mobileAnalytics.track("team_action", { action: "server_selected", server_kind: "remote", result: "succeeded" });
     },

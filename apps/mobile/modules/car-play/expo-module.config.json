@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CarPlayModule"]
+  },
+  "android": {
+    "modules": ["run.openbot.car.AndroidAutoModule"]
+  }
+}

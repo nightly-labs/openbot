@@ -15,7 +15,14 @@ import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
-import { type EmailEvent, type EmailSyncEvent, emailEvent, emailSyncEvent } from "./email-v1";
+import {
+  type EmailEvent,
+  type EmailSyncEvent,
+  type EmailTemplatesEvent,
+  emailEvent,
+  emailSyncEvent,
+  emailTemplatesEvent,
+} from "./email-v1";
 import { type HostAppearanceEvent, hostAppearanceEvent } from "./host-appearance-v1";
 import { type HostTurnLimitsEvent, hostTurnLimitsEvent } from "./host-turn-limits-events-v1";
 import { type HostRestartEvent, hostRestartEvent } from "./host-update-v1";
@@ -85,7 +92,8 @@ export type OptionalTeamEvent =
   | WorkflowSpotEvent
   | CrmEvent
   | EmailEvent
-  | EmailSyncEvent;
+  | EmailSyncEvent
+  | EmailTemplatesEvent;
 
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
@@ -133,7 +141,8 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     workflowSpotEvent(value) ??
     crmEvent(value) ??
     emailEvent(value) ??
-    emailSyncEvent(value);
+    emailSyncEvent(value) ??
+    emailTemplatesEvent(value);
   return event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
 }
 

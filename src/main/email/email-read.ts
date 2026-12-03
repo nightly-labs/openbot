@@ -1,3 +1,4 @@
+import { readEmailDesignMarker } from "@openbot/brand/email-designs";
 import type { EmailAttachment, EmailMessage, EmailMessageRef, EmailOwner, EmailPerson } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -48,6 +49,12 @@ function bodyText(email: Email): string {
   return email.html ? htmlToText(email.html) : "";
 }
 
+function templateOf(email: Email): Pick<EmailMessage, "template"> {
+  if (!email.html || !email.text?.trim()) return {};
+  const marker = readEmailDesignMarker(email.html);
+  return marker ? { template: marker } : {};
+}
+
 type ReadOwner = EmailOwner & { sentFolder: string | null };
 
 function isOutgoing(own: ReadOwner, folderPath: string, address: string): boolean {
@@ -81,16 +88,18 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
   const base = baseMessage(folderPath, fetched, own);
   const fromParsed = email.from && !email.from.group ? person(email.from) : base.from;
   const body = clip(bodyText(email), EMAIL_LIMITS.text);
+  const outgoing = isOutgoing(own, folderPath, fromParsed.address);
   const message: EmailMessage = {
     ...base,
     from: fromParsed,
     to: email.to ? people(email.to) : base.to,
     cc: email.cc ? people(email.cc) : base.cc,
     subject: (email.subject ?? base.subject).slice(0, EMAIL_LIMITS.subject),
-    outgoing: isOutgoing(own, folderPath, fromParsed.address),
+    outgoing,
     text: body.text,
     truncated: body.truncated,
     attachments: fetched.bodyStructure ? attachmentsOf(fetched.bodyStructure) : parsedAttachments(email),
+    ...(outgoing ? templateOf(email) : {}),
   };
   return message;
 });

@@ -18,18 +18,29 @@ import type {
   EmailListInput,
   EmailListPage,
   EmailOverview,
+  EmailPictureData,
+  EmailPictureResult,
+  EmailPictureUpload,
+  EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureDefault,
+  EmailSignatureInput,
+  EmailSignatureResult,
   EmailSuggestInput,
   EmailSuggestResult,
   EmailSyncStatus,
+  EmailTemplateInput,
+  EmailTemplateLibrary,
+  EmailTemplateRef,
+  EmailTemplateResult,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
 import { appPort } from "../../app-port";
 
-export type EmailChangeCause = "change" | "resync";
+export type EmailChangeCause = "change" | "templates" | "resync";
 
 export interface EmailFeatures {
   suggest: boolean;
@@ -51,6 +62,14 @@ export interface EmailHost {
   saveDraft(input: EmailDraftInput): Promise<EmailDraftResult>;
   deleteDraft(input: EmailDraftRef): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
+  templates(): Promise<EmailTemplateLibrary>;
+  saveTemplate(input: EmailTemplateInput): Promise<EmailTemplateResult>;
+  removeTemplate(input: EmailTemplateRef): Promise<EmailSaveResult>;
+  saveSignature(input: EmailSignatureInput): Promise<EmailSignatureResult>;
+  removeSignature(input: EmailTemplateRef): Promise<EmailSaveResult>;
+  setDefaultSignature(input: EmailSignatureDefault): Promise<EmailSaveResult>;
+  addPicture(input: EmailPictureUpload): Promise<EmailPictureResult>;
+  picture(input: EmailTemplateRef): Promise<EmailPictureData>;
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
   saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
   addFiles(files: readonly File[]): Promise<DraftAttachment[]>;
@@ -77,6 +96,14 @@ export function desktopEmailHost(serverId: string): EmailHost {
     saveDraft: (input) => api().saveDraft(input, serverId),
     deleteDraft: (input) => api().deleteDraft(input, serverId),
     enhance: (input) => api().enhance(input, serverId),
+    templates: () => api().templates(serverId),
+    saveTemplate: (input) => api().saveTemplate(input, serverId),
+    removeTemplate: (input) => api().removeTemplate(input, serverId),
+    saveSignature: (input) => api().saveSignature(input, serverId),
+    removeSignature: (input) => api().removeSignature(input, serverId),
+    setDefaultSignature: (input) => api().setDefaultSignature(input, serverId),
+    addPicture: (input) => api().addPicture(input, serverId),
+    picture: (input) => api().picture(input, serverId),
     suggest: (input) => api().suggest(input, serverId),
     saveAttachment: (input) => api().saveAttachment(input, serverId),
     addFiles: async (files) =>
@@ -87,7 +114,9 @@ export function desktopEmailHost(serverId: string): EmailHost {
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {
       const events = window.openbot.agent.onScopedEvent((scoped) => {
-        if (scoped.serverId === serverId && scoped.event.type === "email-changed") listener("change");
+        if (scoped.serverId !== serverId) return;
+        if (scoped.event.type === "email-changed") listener("change");
+        else if (scoped.event.type === "email-templates-changed") listener("templates");
       });
       let online: boolean | undefined;
       const reconnect = window.openbot.servers.onEvent((servers) => {

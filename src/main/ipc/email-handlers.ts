@@ -7,6 +7,8 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_TEMPLATE_ROUTES,
+  EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
@@ -18,9 +20,15 @@ import {
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
+  decodeRemoteEmailPictureData,
+  decodeRemoteEmailPictureResult,
+  decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureResult,
   decodeRemoteEmailSuggestResult,
+  decodeRemoteEmailTemplateLibrary,
+  decodeRemoteEmailTemplateResult,
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import { Effect } from "effect";
@@ -43,9 +51,15 @@ import {
   parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
+  parseEmailPictureRef,
+  parseEmailPictureUpload,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSignatureDefault,
+  parseEmailSignatureInput,
   parseEmailSuggest,
+  parseEmailTemplateInput,
+  parseEmailTemplateRef,
   parseEmailThread,
 } from "./email-inputs";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
@@ -57,7 +71,8 @@ interface EmailRemoteServers {
       | typeof EMAIL_CAPABILITY
       | typeof EMAIL_DRAFTS_CAPABILITY
       | typeof EMAIL_SUGGEST_CAPABILITY
-      | typeof EMAIL_FILES_CAPABILITY,
+      | typeof EMAIL_FILES_CAPABILITY
+      | typeof EMAIL_TEMPLATES_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -94,6 +109,10 @@ export function emailIpcHandlers({
   function remote<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
     requireEmail(serverId);
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
+  function remoteTemplates<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
+    requireEmail(serverId, EMAIL_TEMPLATES_CAPABILITY);
+    return remote(serverId, path, decoder, body);
   }
   async function saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean> {
     const path = await chooseSavePath(getMainWindow(), translate, basename(file.name) || "attachment");
@@ -157,6 +176,7 @@ export function emailIpcHandlers({
         local: (input) => Effect.runPromise(email.send(input)),
         remote: ({ draft, ...input }, serverId) => {
           if (input.attachments?.length) requireEmail(serverId, EMAIL_FILES_CAPABILITY);
+          if (input.template) requireEmail(serverId, EMAIL_TEMPLATES_CAPABILITY);
           return remote(
             serverId,
             EMAIL_ROUTES.send,
@@ -182,6 +202,46 @@ export function emailIpcHandlers({
       enhance: scopedHandler(parseEmailEnhance, {
         local: (input) => Effect.runPromise(email.enhance(input)),
         remote: (input, serverId) => remote(serverId, EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
+      }),
+      templates: scopedQueryHandler({
+        local: () => Effect.runPromise(email.templates()),
+        remote: (serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.templates, decodeRemoteEmailTemplateLibrary, {}),
+      }),
+      saveTemplate: scopedHandler(parseEmailTemplateInput, {
+        local: (input) => Effect.runPromise(email.saveTemplate(input)),
+        remote: (input, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.saveTemplate, decodeRemoteEmailTemplateResult, input),
+      }),
+      removeTemplate: scopedHandler(parseEmailTemplateRef, {
+        local: (ref) => Effect.runPromise(email.removeTemplate(ref)),
+        remote: (ref, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.removeTemplate, decodeRemoteEmailSaveResult, ref),
+      }),
+      saveSignature: scopedHandler(parseEmailSignatureInput, {
+        local: (input) => Effect.runPromise(email.saveSignature(input)),
+        remote: (input, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.saveSignature, decodeRemoteEmailSignatureResult, input),
+      }),
+      removeSignature: scopedHandler(parseEmailTemplateRef, {
+        local: (ref) => Effect.runPromise(email.removeSignature(ref)),
+        remote: (ref, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.removeSignature, decodeRemoteEmailSaveResult, ref),
+      }),
+      setDefaultSignature: scopedHandler(parseEmailSignatureDefault, {
+        local: (input) => Effect.runPromise(email.setDefaultSignature(input)),
+        remote: (input, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+      }),
+      addPicture: scopedHandler(parseEmailPictureUpload, {
+        local: (upload) => Effect.runPromise(email.addPicture(upload)),
+        remote: (upload, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, upload),
+      }),
+      picture: scopedHandler(parseEmailPictureRef, {
+        local: (ref) => Effect.runPromise(email.picture(ref)),
+        remote: (ref, serverId) =>
+          remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, ref),
       }),
       suggest: scopedHandler(parseEmailSuggest, {
         local: (input) => Effect.runPromise(email.suggest(input)),

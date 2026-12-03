@@ -168,6 +168,7 @@ export const messages = {
   "conversation.voice.end": "结束语音对话",
   "conversation.voice.error": "无法开始语音对话。",
   "conversation.voice.notSent": "消息未发送。请再说一次。",
+  "conversation.voice.replyFailed": "助手无法回答。聊天中显示了原因。",
   "conversation.voice.offline": "服务器未连接。重新连接后，对话会继续。",
   "conversation.speech.label": "{name} 正在朗读回复",
   "conversation.speech.stop": "停止朗读",

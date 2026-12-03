@@ -65,7 +65,7 @@ export function indexRunView(view: WorkflowRunView, focusRunId?: string): Readon
   for (const step of all) {
     const result = resultOf(step, step.runId ? numbers.get(step.runId) : undefined);
     if (result) results.set(step.nodeId, [...(results.get(step.nodeId) ?? []), result]);
-    if (step.runId !== null && step.runId !== focused?.run.id) continue;
+    if (step.runId === null ? step.status === "approval" : step.runId !== focused?.run.id) continue;
     shown.set(step.nodeId, step);
     if (step.status === "running" && step.startedAt)
       pending.set(step.nodeId, [...(pending.get(step.nodeId) ?? []), { id: step.id, at: step.startedAt }]);

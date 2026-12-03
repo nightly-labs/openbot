@@ -22,15 +22,25 @@ import type {
   EmailListPage,
   EmailMessageRef,
   EmailOwner,
+  EmailPictureData,
+  EmailPictureResult,
+  EmailPictureUpload,
+  EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
   EmailServer,
   EmailSettings,
+  EmailSignatureDefault,
+  EmailSignatureInput,
+  EmailSignatureResult,
   EmailSuggestInput,
   EmailSyncStatus,
+  EmailTemplateInput,
+  EmailTemplateRef,
+  EmailTemplateResult,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
-import { canSendFromEmailAddress, EMAIL_LIMITS } from "@openbot/contracts/ipc";
+import { canSendFromEmailAddress, EMAIL_LIMITS, EMAIL_PICTURE_ERROR } from "@openbot/contracts/ipc";
 import { registerSecretValue } from "@openbot/logging";
 import { Effect, Exit, Result, Scope, Semaphore } from "effect";
 import type { EmailAccountEntry, StoredEmailAccount } from "./email-account-store";
@@ -87,6 +97,7 @@ import {
 import { EmailSnapshotFile } from "./email-snapshot";
 import { suggestReplies } from "./email-suggest";
 import { createEmailSync, type EmailPageInput, type EmailSync, type EmailSyncSnapshot } from "./email-sync";
+import { EmailTemplateStore } from "./email-template-store";
 import { summarizeThreads } from "./email-threads";
 import { EmailThrottle } from "./email-throttle";
 import { EmailWatcher } from "./email-watcher";
@@ -156,6 +167,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     cipher: options.cipher,
   });
   const preferences = new EmailPreferenceStore(join(options.directory, "email-preferences.json"));
+  const templateStore = new EmailTemplateStore({ directory: options.directory });
   const snapshotFile = new EmailSnapshotFile({
     path: join(options.directory, "email-cache.bin"),
     cipher: options.cipher,
@@ -221,7 +233,10 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   const load = loading.withPermit(
     Effect.suspend(() => {
       if (loaded) return Effect.void;
-      return Effect.all([accounts.load(), preferences.load()], { concurrency: "unbounded", discard: true }).pipe(
+      return Effect.all([accounts.load(), preferences.load(), templateStore.load()], {
+        concurrency: "unbounded",
+        discard: true,
+      }).pipe(
         Effect.andThen(restoreSnapshot),
         Effect.tap(() =>
           Effect.sync(() => {
@@ -356,6 +371,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   }
 
   const changed = Effect.sync(() => options.onChanged());
+  const templatesChanged = Effect.sync(() => options.onTemplatesChanged());
 
   const detectAliases = Effect.fn("EmailService.detectAliases")(function* (accountId: string) {
     const entry = accounts.get(accountId);
@@ -537,8 +553,10 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
       order: { ...current.order, folders: current.order.folders.filter((entry) => entry.accountId !== ref.accountId) },
     }));
+    yield* templateStore.forgetAccount(ref.accountId);
     yield* restartWatcher();
     yield* changed;
+    yield* templatesChanged;
     return { ok: true, id: null, refs: [] } satisfies EmailApplyResult;
   });
 
@@ -880,7 +898,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
             Effect.catch(() => Effect.succeed(null)),
           )
         : null;
-    const message = yield* composeMessage(access.account, input, reply, files);
+    const message = yield* composeMessage(access.account, input, reply, files, (id) => templateStore.readPicture(id));
     yield* track(accountId, smtp.send(access, message));
     if (access.account.savesSent && !replyTo && !draft) return;
     const followUp = withSession(accountId, (session) =>
@@ -915,6 +933,66 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const sentPath = rolePath(input.accountId, ["sent"]);
     yield* touched(input.accountId, sentPath === null ? [] : [sentPath], []);
     return { ok: true } satisfies EmailSendResult;
+  });
+
+  const templates = Effect.fn("EmailService.templates")(function* () {
+    yield* load;
+    return templateStore.library();
+  });
+
+  const saveTemplate = Effect.fn("EmailService.saveTemplate")(function* (input: EmailTemplateInput) {
+    yield* load;
+    const saved = yield* templateStore.save(input, Date.now());
+    if (!saved) return { ok: false, error: "missing" } satisfies EmailTemplateResult;
+    yield* templatesChanged;
+    return { ok: true, template: saved } satisfies EmailTemplateResult;
+  });
+
+  const removeTemplate = Effect.fn("EmailService.removeTemplate")(function* (ref: EmailTemplateRef) {
+    yield* load;
+    const removed = yield* templateStore.remove(ref.id, Date.now());
+    if (!removed) return { ok: false, error: "missing" } satisfies EmailSaveResult;
+    yield* templatesChanged;
+    return { ok: true } satisfies EmailSaveResult;
+  });
+
+  const saveSignature = Effect.fn("EmailService.saveSignature")(function* (input: EmailSignatureInput) {
+    yield* load;
+    const saved = yield* templateStore.saveSignature(input, Date.now());
+    if (!saved) return { ok: false, error: "missing" } satisfies EmailSignatureResult;
+    yield* templatesChanged;
+    return { ok: true, signature: saved } satisfies EmailSignatureResult;
+  });
+
+  const removeSignature = Effect.fn("EmailService.removeSignature")(function* (ref: EmailTemplateRef) {
+    yield* load;
+    const removed = yield* templateStore.removeSignature(ref.id);
+    if (!removed) return { ok: false, error: "missing" } satisfies EmailSaveResult;
+    yield* templatesChanged;
+    return { ok: true } satisfies EmailSaveResult;
+  });
+
+  const setDefaultSignature = Effect.fn("EmailService.setDefaultSignature")(function* (input: EmailSignatureDefault) {
+    yield* load;
+    if (!accounts.get(input.accountId)) return { ok: false, error: "missing" } satisfies EmailSaveResult;
+    const set = yield* templateStore.setDefaultSignature(input);
+    if (!set) return { ok: false, error: "missing" } satisfies EmailSaveResult;
+    yield* templatesChanged;
+    return { ok: true } satisfies EmailSaveResult;
+  });
+
+  const addPicture = Effect.fn("EmailService.addPicture")(function* (upload: EmailPictureUpload) {
+    yield* load;
+    const picture = yield* templateStore.addPicture(upload, Date.now());
+    if (!picture) return { ok: false, error: EMAIL_PICTURE_ERROR } satisfies EmailPictureResult;
+    return { ok: true, picture } satisfies EmailPictureResult;
+  });
+
+  const picture = Effect.fn("EmailService.picture")(function* (ref: EmailTemplateRef) {
+    yield* load;
+    const stored = yield* templateStore.readPicture(ref.id);
+    if (!stored) return { ok: false, error: "missing" } satisfies EmailPictureData;
+    return { ok: true, type: stored.type, data: stored.bytes.toString("base64") } satisfies EmailPictureData;
   });
 
   const suggest = Effect.fn("EmailService.suggest")(function* (input: EmailSuggestInput) {
@@ -998,6 +1076,14 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     saveDraft: gated(saveDraft),
     deleteDraft: gated(deleteDraft),
     enhance: gated((input: EmailEnhanceInput) => enhanceDictation(options.generateText, input)),
+    templates: gated(templates),
+    saveTemplate: gated(saveTemplate),
+    removeTemplate: gated(removeTemplate),
+    saveSignature: gated(saveSignature),
+    removeSignature: gated(removeSignature),
+    setDefaultSignature: gated(setDefaultSignature),
+    addPicture: gated(addPicture),
+    picture: gated(picture),
     suggest: gated(suggest),
     attachment: gated(attachment),
     start: () => {

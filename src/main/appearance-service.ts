@@ -69,6 +69,10 @@ export const readSavedTransparentWindow = Effect.fn("AppearancePreference.readTr
   return (yield* readAppearancePreference(path)).transparentWindow;
 });
 
+export const readSavedAppearance = Effect.fn("AppearancePreference.readAppearance")(function* (path: string) {
+  return (yield* readAppearancePreference(path)).appearance;
+});
+
 const writeAppearancePreference = Effect.fn("AppearancePreference.write")(function* (
   path: string,
   preference: StoredAppearancePreference,

@@ -5,6 +5,7 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import type { EmailFeatures } from "./email-port";
@@ -15,6 +16,10 @@ export function serverHasEmail(server: ServerSummary | undefined): server is Ser
 
 export function serverManagesEmail(server: ServerSummary | undefined): boolean {
   return serverHasEmail(server) && serverRoleCanAdminister(server);
+}
+
+export function serverHasEmailTemplates(server: ServerSummary | undefined): boolean {
+  return serverHasEmail(server) && serverSupportsCapability(server, EMAIL_TEMPLATES_CAPABILITY);
 }
 
 export function serverEmailFeatures(server: ServerSummary | undefined): EmailFeatures {
