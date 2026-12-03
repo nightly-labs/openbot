@@ -20,5 +20,7 @@ export const messages = {
   "attachment.error.fileFallback": "File",
   "attachment.error.fileNotFound":
     "«{name}» non è stato trovato in questo percorso. Potrebbe essere stato spostato o eliminato.",
+  "attachment.error.linkBesideOriginal":
+    "Questo link è relativo al file originale e un allegato non conserva la sua cartella. Chiedi all’agente di inviare anche il file collegato, oppure apri il file originale dalla cartella dell’agente.",
   "attachment.error.previewFile": "Impossibile mostrare l'anteprima di «{name}». Riprova.",
 } as const satisfies PartialTranslation<typeof source>;
