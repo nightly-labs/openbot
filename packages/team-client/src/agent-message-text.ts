@@ -5,8 +5,11 @@ const FILE_CITATION_OR_CODE =
   /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(?<![:\\]):codex-file-citation\{(?:(\s*(?:[A-Za-z_][\w-]*=(?:"[^"<>\r\n]*"|[^\s"<>{}]+)(?:\s+[A-Za-z_][\w-]*=(?:"[^"<>\r\n]*"|[^\s"<>{}]+))*\s*)?)\}|[^}\r\n]{0,4096}$)/gu;
 const FILE_CITATION_ATTRIBUTE = /([A-Za-z_][\w-]*)=(?:"([^"]*)"|(\S+))/gu;
 const LABEL_MARKDOWN = /[\\`*_[\]<>~$&|]/gu;
+const MEMORY_CITATION_OR_CODE =
+  /(```[\s\S]*?(?:```|$)|`[^`\r\n]*`)|(?<!\s)\s*<oai-mem-(?:citation\s*>[\s\S]*?(?:<\/oai-mem-citation\s*>|$)|(?:c(?:i(?:t(?:a(?:t(?:i(?:o(?:n\s*)?)?)?)?)?)?)?)?$)/gu;
 
-export function cleanAgentMessageText(text: string): string {
+export function cleanAgentMessageText(message: string): string {
+  const text = withoutMemoryCitations(message);
   if (!text.includes("\u{e200}") && !text.includes(":codex-file-citation{")) return text;
   const cleaned = text.replace(COMPLETE_INTERNAL_CITATION, "").replace(STREAMING_INTERNAL_CITATION, "");
   if (!cleaned.includes(":codex-file-citation{")) return cleaned;
@@ -14,6 +17,11 @@ export function cleanAgentMessageText(text: string): string {
     if (code !== undefined) return match;
     return attributes === undefined ? "" : (fileCitationLink(attributes) ?? match);
   });
+}
+
+function withoutMemoryCitations(text: string): string {
+  if (!text.includes("<oai-mem-")) return text;
+  return text.replace(MEMORY_CITATION_OR_CODE, (match, code: string | undefined) => (code === undefined ? "" : match));
 }
 
 function fileCitationLink(attributes: string): string | null {
