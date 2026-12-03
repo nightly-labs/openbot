@@ -49,7 +49,7 @@ export type HostedBillingBindings = HostedServerBindings &
 
 export function createHostedBilling(
   bindings: HostedBillingBindings,
-  options: Pick<HostedServerServiceOptions, "removeHost" | "developerKey"> & {
+  options: Pick<HostedServerServiceOptions, "removeHost" | "developerKey" | "flushSessionRevocations"> & {
     planChanged: (hostId: string) => Effect.Effect<void, RemoteFailure>;
     licenseChanged: (userId: string) => Effect.Effect<void, RemoteFailure>;
     schedule: (work: Effect.Effect<void>) => void;
@@ -133,6 +133,7 @@ export function createHostedBilling(
     analytics,
     schedule: options.schedule,
     sessionTruth: sessionTruth(bindings, options.schedule),
+    ...(options.flushSessionRevocations ? { flushSessionRevocations: options.flushSessionRevocations } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   return { billing, hosting };
