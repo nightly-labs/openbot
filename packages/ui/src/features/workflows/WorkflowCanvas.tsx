@@ -489,9 +489,15 @@ const ITEM_FIELD = ".wfn-note-input, .wfn-shape-input, .wfn-text-input, .wfn-ste
 
 const READ_ONLY = '[readonly], [aria-readonly="true"]';
 
-const HELD_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock"]);
+const HELD_KEYS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"]);
 
 type TypingField = { field: HTMLElement; place: () => void };
+const typesText = (event: KeyboardEvent) =>
+  event.key === "Dead" ||
+  (event.key.length === 1 &&
+    event.key !== " " &&
+    !event.metaKey &&
+    (!event.ctrlKey || event.getModifierState("AltGraph")));
 
 function caretAt(field: HTMLElement, x: number, y: number): () => void {
   const position = document.caretPositionFromPoint?.(x, y);
@@ -3184,7 +3190,6 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (open instanceof HTMLElement && area.contains(open) && isEditable(open)) open.blur();
     };
     const onDown = (event: PointerEvent) => {
-      typeInto = undefined;
       if (event.target instanceof Element && event.target.closest(":popover-open")) return;
       if ((event.button !== 0 && event.button !== 1) || !(event.target instanceof Element)) return;
       stopGlide();
@@ -3510,11 +3515,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       if (!HELD_KEYS.has(event.key)) typeInto = undefined;
       if (
         into?.field.isConnected &&
-        event.key.length === 1 &&
-        event.key !== " " &&
-        !mod &&
-        !event.altKey &&
+        typesText(event) &&
         !editing &&
+        !takesKeys(active) &&
         !inMenu &&
         !editsBlocked() &&
         ids.length === 1 &&
@@ -3576,6 +3579,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     let pointed = false;
     const onPoint = () => {
       pointed = true;
+      typeInto = undefined;
     };
     const clickedButton = (element: Element | null) =>
       pointed &&

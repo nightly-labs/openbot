@@ -108,6 +108,16 @@ async function pressTargets(page: Page, id: string): Promise<boolean[]> {
   );
 }
 
+async function cornerTargets(page: Page, id: string): Promise<boolean[]> {
+  return page.evaluate((id) => {
+    const grips = [...document.querySelectorAll<HTMLElement>(`[data-wfn-resize="${id}"]:not([data-side])`)];
+    return grips.map((grip) => {
+      const box = grip.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === grip;
+    });
+  }, id);
+}
+
 async function tool(page: Page): Promise<string | null> {
   return page.getByRole("main", { name: /^Workflow canvas: / }).getAttribute("data-tool");
 }
@@ -187,6 +197,7 @@ try {
   const before = (await savedGraph(session.page, workflowId)).nodes;
   const typedTargets = await pressTargets(session.page, TYPED_ID);
   const draggedTargets = await pressTargets(session.page, DRAGGED_ID);
+  const corners = await cornerTargets(session.page, DRAGGED_ID);
   const typing = await typeIntoUnselectedName(session.page);
   await dragByName(session.page);
   const shortcut = await shortcutStillWorks(session.page);
@@ -199,6 +210,7 @@ try {
     workflowId,
     typedTargets,
     draggedTargets,
+    corners,
     typing,
     shortcut,
     strokes: saved.strokes,
@@ -212,6 +224,7 @@ try {
   logger.info(`wrote ${report}`);
   assert.deepEqual(typedTargets, [true, true, true], "A press on the step name reached another element.");
   assert.deepEqual(draggedTargets, [true, true, true], "A press on the step name reached another element.");
+  assert.ok(corners.length > 0 && corners.every(Boolean), "A resize corner lost its press area.");
   assert.equal(typing.toolAfterTyping, "select", "Typing into a step name changed the canvas tool.");
   assert.equal(typing.fieldValue, TYPED, "The step name did not get the typed text.");
   assert.equal(result.savedName, TYPED, "The typed step name was not saved.");
@@ -223,6 +236,9 @@ try {
   assert.equal(result.strokes, 0, "The canvas saved an ink stroke.");
   assert.deepEqual(shortcut, { pen: "draw", back: "select" }, "The tool shortcuts stopped working.");
 } finally {
-  if (workflowId) await session.page.evaluate((id) => window.openbot.workflows.delete(id), workflowId);
-  await session.close();
+  try {
+    if (workflowId) await session.page.evaluate((id) => window.openbot.workflows.delete(id), workflowId);
+  } finally {
+    await session.close();
+  }
 }
