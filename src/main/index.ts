@@ -1347,7 +1347,7 @@ function forwardCentralAuth(state: CentralAuthState): void {
                 ),
               );
             yield* services.host.applySignedInAccount(null);
-            yield* services.remoteServers.forgetSavedPictures();
+            yield* services.remoteServers.forgetSavedServerFiles();
           }
           return;
         }
@@ -1652,7 +1652,7 @@ if (!hasSingleInstanceLock) {
       activeRemotePrincipalId = centralAuthPrincipalId(appliedAccount);
       const currentAccount = built.centralAuth.getState();
       if (currentAccount.status === "signed_out" && !localServerChild)
-        void runCauseEffect(built.remoteServers.forgetSavedPictures());
+        void runCauseEffect(built.remoteServers.forgetSavedServerFiles());
       if (
         currentAccount.status !== appliedAccount.status ||
         centralAuthPrincipalId(currentAccount) !== centralAuthPrincipalId(appliedAccount)

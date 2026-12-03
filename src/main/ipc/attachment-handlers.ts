@@ -43,6 +43,7 @@ import { Effect, Schema } from "effect";
 import { app, type BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
 import { type Zippable, zip } from "fflate";
 import type { AgentService } from "../../backend/agent-service";
+import { publishWorkingCopy } from "../../backend/attachment-files";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import { openWithXdg } from "../external-link-opener";
@@ -83,12 +84,13 @@ export interface AttachmentIpcDependencies {
     | "resolveLocalWorkspaceFile"
     | "listLocalWorkspaceDirectory"
   >;
-  mailbox: Pick<MailboxStore, "resolveAttachment">;
+  mailbox: Pick<MailboxStore, "resolveAttachment" | "openableAttachment">;
   remoteServers: Pick<
     RemoteServerManager,
     | "supportsCapability"
     | "request"
     | "downloadAttachment"
+    | "attachmentCopyDirectory"
     | "stopAttachmentDownload"
     | "downloadSharedFile"
     | "downloadWorkspaceFile"
@@ -328,8 +330,8 @@ export function attachmentIpcHandlers({
 }
 
 export type OpenAttachmentDependencies = Pick<AttachmentIpcDependencies, "getMainWindow" | "translate"> & {
-  mailbox: Pick<MailboxStore, "resolveAttachment">;
-  remoteServers: Pick<RemoteServerManager, "downloadAttachment">;
+  mailbox: Pick<MailboxStore, "resolveAttachment" | "openableAttachment">;
+  remoteServers: Pick<RemoteServerManager, "downloadAttachment" | "attachmentCopyDirectory">;
 };
 
 export function openAttachmentForServer(
@@ -339,7 +341,10 @@ export function openAttachmentForServer(
 ): Promise<void> {
   return routeToServer<void>(serverId, {
     local: async () => {
-      const attachment = await runCauseEffect(mailbox.resolveAttachment(input.attachmentId));
+      const copiesOriginal = input.action === "save" || input.action === "download";
+      const attachment = await runCauseEffect(
+        copiesOriginal ? mailbox.resolveAttachment(input.attachmentId) : mailbox.openableAttachment(input.attachmentId),
+      );
       if (!attachment) throw new Error(sourceText("error.attachment.unavailable"));
       if (input.action === "save") {
         await saveInDownloads(attachment.name, (path) => copyFile(attachment.path, path, constants.COPYFILE_EXCL));
@@ -378,10 +383,13 @@ export function openAttachmentForServer(
         await writeFile(filePath, downloaded.bytes, { mode: 0o600 });
         return;
       }
-      const cached = await cacheRemoteFile("remote-attachments", `${target}:${input.attachmentId}`, {
-        name: suggestedName,
-        bytes: downloaded.bytes,
-      });
+      const cached = await runCauseEffect(
+        publishWorkingCopy(
+          remoteServers.attachmentCopyDirectory(target, input.attachmentId),
+          safeFileName(suggestedName) || "file",
+          (path) => writeFile(path, downloaded.bytes, { mode: 0o600 }),
+        ),
+      );
       if (input.action === "reveal") shell.showItemInFolder(cached);
       else await openOrRevealPath(cached);
     },
