@@ -93,8 +93,8 @@
   white-space: nowrap;
 }
 
-.marketplace-suggestion-button[data-state="connected"] [data-layer="start"],
-.marketplace-suggestion-button:not([data-state="connected"]) [data-layer="done"] {
+.marketplace-suggestion-button:is([data-state="connected"], [data-state="starting"]) [data-layer="start"],
+.marketplace-suggestion-button:not([data-state="connected"], [data-state="starting"]) [data-layer="done"] {
   opacity: 0;
 }
 
@@ -149,11 +149,11 @@
       transform var(--openbot-duration-slow) var(--openbot-ease-out);
   }
 
-  .marketplace-suggestion-button[data-state="connected"] [data-layer="start"] {
+  .marketplace-suggestion-button:is([data-state="connected"], [data-state="starting"]) [data-layer="start"] {
     transform: translateY(-40%);
   }
 
-  .marketplace-suggestion-button:not([data-state="connected"]) [data-layer="done"] {
+  .marketplace-suggestion-button:not([data-state="connected"], [data-state="starting"]) [data-layer="done"] {
     transform: translateY(40%);
   }
 

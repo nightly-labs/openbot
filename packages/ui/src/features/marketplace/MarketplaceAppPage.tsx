@@ -67,6 +67,7 @@ const STATUS_LABEL = {
   connected: "marketplace.app.connected",
   attention: "marketplace.app.attention",
   connecting: "connector.github.statusConnecting",
+  starting: "marketplace.app.connecting",
   idle: "marketplace.app.notConnected",
 } as const satisfies Record<MarketplaceAppStatus, string>;
 
@@ -107,7 +108,7 @@ function PluginAppPage(props: { scope: MarketplaceScope; app: PluginApp }) {
       class="marketplace-plugin-page"
       logo={<AppMark app={props.app} />}
       name={props.app.name}
-      status={props.app.status}
+      status={props.app.status === "starting" ? "connecting" : props.app.status}
       statusLabel={t(paused() ? "marketplace.app.paused" : STATUS_LABEL[props.app.status])}
       subtitle={props.app.tagline}
       actions={

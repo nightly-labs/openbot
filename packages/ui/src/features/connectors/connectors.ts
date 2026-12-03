@@ -24,6 +24,11 @@ export const CONNECTORS: Readonly<Record<ConnectorId, ConnectorDefinition>> = {
 };
 
 const CONNECTOR_ID_SET = new Set<string>(CONNECTOR_IDS);
+const CHAT_APP_CONNECTORS = new Set<ConnectorId>(["slack", "discord", "telegram", "whatsapp"]);
+
+export function isChatAppConnector(id: ConnectorId): boolean {
+  return CHAT_APP_CONNECTORS.has(id);
+}
 
 export function isConnectorId(value: string): value is ConnectorId {
   return CONNECTOR_ID_SET.has(value);
