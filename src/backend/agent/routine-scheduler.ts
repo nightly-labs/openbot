@@ -1209,8 +1209,11 @@ export class RoutineScheduler implements RoutineDueSource {
         replyToMessageId: null,
         idempotencyKey: waitWakeKey(runDeliveryId, taskId),
       });
-      return receipt.deliveries[0]?.id ?? runDeliveryId;
+      const deliveryId = receipt.deliveries[0]?.id;
+      if (!deliveryId) return runDeliveryId;
+      return this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued" ? deliveryId : null;
     }).pipe(Effect.catch(keepInRun));
+    if (wokenIn === null) return;
     yield* routineStep(() => {
       this.#waits.markWoken(agentId, waitIds, wokenIn);
       if (wokenIn === runDeliveryId) return;
@@ -1223,6 +1226,55 @@ export class RoutineScheduler implements RoutineDueSource {
       this.#hooks.scheduleDrain(agentId);
     }).pipe(Effect.catch(keepInRun));
   });
+
+  readonly continueNewWaitsInQueuedRuns = Effect.fn("RoutineScheduler.continueNewWaitsInQueuedRuns")(function* (
+    this: RoutineScheduler,
+    agentId: string,
+    turnId: string,
+  ) {
+    yield* Effect.gen({ self: this }, function* () {
+      const agent = this.#hooks.listAgents().find((candidate) => candidate.id === agentId);
+      if (!agent) return;
+      const newWaits = yield* routineStep(() => {
+        const turnDeliveryIds = new Set(
+          this.#mailbox.findDeliveriesByTurn(agentId, turnId).map((context) => context.delivery.id),
+        );
+        return this.#waits
+          .list(agentId)
+          .waits.filter((wait) => !wait.wokenAt && turnDeliveryIds.has(wait.requestMessageId));
+      });
+      for (const wait of newWaits) {
+        const run = yield* routineStep(() => this.#firstUnstartedRun(agentId, wait.routineId));
+        if (!run?.deliveryId) continue;
+        const runDeliveryId = run.deliveryId;
+        const inRequestChats = yield* routineStep(() =>
+          this.#waits.wakeForRun(run, runDeliveryId, wait.id, this.#mailbox.taskIdForDelivery(runDeliveryId)),
+        );
+        for (const [taskId, waitIds] of inRequestChats)
+          yield* this.#wakeInRequestChat(run, agent, taskId, waitIds, runDeliveryId);
+      }
+    }).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("Could not continue new waits in a queued routine run.", { agentId, error: failure.cause }),
+        ),
+      ),
+    );
+  });
+
+  #firstUnstartedRun(agentId: string, routineId: string | null): RoutineRun | null {
+    const routineIds = routineId ? [routineId] : this.#routines.listRecords(agentId).map((routine) => routine.id);
+    const unstarted = routineIds
+      .flatMap((id) => this.#routines.activeRuns(agentId, id))
+      .filter(
+        (run) =>
+          run.status === "queued" &&
+          run.source !== "script" &&
+          run.deliveryId !== null &&
+          this.#mailbox.getDelivery(run.deliveryId)?.delivery.status === "queued",
+      );
+    return unstarted.sort((left, right) => left.createdAt.localeCompare(right.createdAt))[0] ?? null;
+  }
 
   #runsToCancelOnDeletion(agentId: string, routineId: string, interruptedRuns: RoutineRun[]): RoutineRun[] {
     const current = new Map(this.#routines.activeRuns(agentId, routineId).map((run) => [run.id, run]));

@@ -324,6 +324,51 @@ try {
     return { runDelivery: run.deliveryId, sideDelivery: wakeDeliveryId, handoff };
   });
 
+  await step("A wait that opens after a test run is queued continues in that run", async () => {
+    for (const wait of waits.list(agent.id).waits) waits.cancel(agent.id, wait.id);
+    const run = await runCauseEffect(scheduler.test({ agentId: agent.id, routineId: routine.id }));
+    assert.equal(waits.wokenBy(run.deliveryId ?? "").length, 0, "No wait is open when the run is queued.");
+    const olderTurn = await requestInTurn(agent.id, "Tell me when the old export ends.");
+    const older = String(awaitEvent(agent.id, agent.threadId ?? "", olderTurn, "Old export runs").value.waitId);
+    const chatTurn = await requestInTurn(agent.id, "Run the build check and tell me the result.");
+    const opened = awaitEvent(agent.id, agent.threadId ?? "", chatTurn, "Build check runs");
+    const waitId = String(opened.value.waitId);
+    await runCauseEffect(scheduler.continueNewWaitsInQueuedRuns(agent.id, chatTurn));
+    assert.deepEqual(
+      scheduler.wokenWaits(run.deliveryId ?? "").map((wait) => wait.id),
+      [waitId],
+      "The queued run continues only the wait of this turn.",
+    );
+    assert.ok(promptText(agent.id, run.deliveryId ?? "").includes(waitId), "The run's turn names the wait.");
+    assert.equal(waits.list(agent.id).waits.find((wait) => wait.id === older)?.wokenAt, null);
+    const later = await runCauseEffect(
+      scheduler.runWithPayload({ agentId: agent.id, routineId: routine.id, payload: "exit 0", source: "script" }),
+    );
+    assert.deepEqual(
+      waits.wokenBy(later.deliveryId ?? "").map((wait) => wait.id),
+      [older],
+      "A later run takes the older wait, not the one that is pending.",
+    );
+    waits.cancel(agent.id, waitId);
+    waits.cancel(agent.id, older);
+    await finish(agent.id, [run.deliveryId, later.deliveryId]);
+    return { runDelivery: run.deliveryId, waitId };
+  });
+
+  await step("A wait does not continue in a run that has already started", async () => {
+    const chatTurn = await requestInTurn(agent.id, "Check the deploy once more.");
+    const run = await runCauseEffect(scheduler.test({ agentId: agent.id, routineId: routine.id }));
+    await runCauseEffect(mailbox.markStarting(run.deliveryId ?? ""));
+    const opened = awaitEvent(agent.id, agent.threadId ?? "", chatTurn, "Deploy check runs");
+    const waitId = String(opened.value.waitId);
+    await runCauseEffect(scheduler.continueNewWaitsInQueuedRuns(agent.id, chatTurn));
+    assert.deepEqual(scheduler.wokenWaits(run.deliveryId ?? ""), [], "The started run does not take the wait.");
+    assert.equal(waits.list(agent.id).waits.find((wait) => wait.id === waitId)?.wokenAt, null);
+    waits.cancel(agent.id, waitId);
+    await runCauseEffect(mailbox.markTerminal(run.deliveryId ?? "", "completed"));
+    return { runDelivery: run.deliveryId, waitId };
+  });
+
   await step("A thread that the agent started is not a side thread for waits", async () => {
     const delegated = tasks.create(agent.id, "Check the logs", "agent");
     assert.equal(tasks.isSideThread(agent.id, delegated.taskId), false);
