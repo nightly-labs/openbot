@@ -1,5 +1,11 @@
-import { type EmailAccount, type EmailFolder, type EmailTag, emailDraftsFolder } from "@openbot/contracts/ipc";
-import { createEffect, createMemo, createStore } from "solid-js";
+import {
+  type DraftAttachment,
+  type EmailAccount,
+  type EmailFolder,
+  type EmailTag,
+  emailDraftsFolder,
+} from "@openbot/contracts/ipc";
+import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
 import type { SendShortcut } from "../conversation/send-shortcut";
@@ -41,8 +47,10 @@ export interface EmailComposeDraft {
   accountId: string;
   from: string;
   to: string[];
+  cc: string[];
   subject: string;
   text: string;
+  attachments: DraftAttachment[];
 }
 
 export interface EmailSender {
@@ -66,6 +74,8 @@ interface EmailViewStore {
   orderTarget: string | null;
   orderNote: { text: string } | null;
   replies: Record<string, string>;
+  replyFiles: Record<string, DraftAttachment[]>;
+  replyCc: Record<string, string[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -118,6 +128,8 @@ export function createEmailView(
     orderTarget: null,
     orderNote: null,
     replies: {},
+    replyFiles: {},
+    replyCc: {},
   });
 
   const data = model.data;
@@ -269,9 +281,25 @@ export function createEmailView(
     setState((draft) => {
       draft.replies[key] = text;
     });
+  const setReplyFiles = (key: string, files: readonly DraftAttachment[]) =>
+    setState((draft) => {
+      if (files.length === 0) delete draft.replyFiles[key];
+      else draft.replyFiles[key] = [...files];
+    });
+  const setReplyCc = (key: string, cc: readonly string[]) =>
+    setState((draft) => {
+      if (cc.length === 0) delete draft.replyCc[key];
+      else draft.replyCc[key] = [...cc];
+    });
+  onCleanup(() => {
+    const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
+    if (ids.length > 0) model.discardFiles(ids);
+  });
   const clearReply = (key: string) =>
     setState((draft) => {
       delete draft.replies[key];
+      delete draft.replyFiles[key];
+      delete draft.replyCc[key];
     });
   const toggleCollapsedId = (id: string) =>
     setState((draft) => {
@@ -547,6 +575,8 @@ export function createEmailView(
     setComposing,
     openDraft,
     setReply,
+    setReplyFiles,
+    setReplyCc,
     clearReply,
     toggleCollapsed,
     isCollapsed,
