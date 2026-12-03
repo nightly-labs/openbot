@@ -525,8 +525,9 @@ changed, on this computer and on a joined host.
   on Workflows (`workflow-access.ts`, the same rules as `workflows-v1`): a change or a delete needs the
   manage level for each step agent, before and after the change, a run needs the chat level, and only
   an owner or admin can add or change an output to a messaging place or a step that needs an admin.
-  Only an owner or admin reads a webhook URL. A non-admin member does not see a workflow that names a
-  deleted agent.
+  Only an owner or admin reads a webhook URL. A member does not see a workflow that names an agent
+  that the member cannot access, or that this app cannot read; a non-admin member also does not see
+  one that names a deleted agent. Run steps of an agent that the member cannot access are left out.
 - `delete_workflow` also waits for the person's approval card (`awaitToolApproval` with `alwaysAsk`),
   also for an agent with Full access: a delete loses the runs and versions. A decline is a tool
   failure that tells the agent not to try again. The guidance tells the agent not to ask in chat

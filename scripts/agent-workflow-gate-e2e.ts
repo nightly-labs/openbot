@@ -431,9 +431,9 @@ try {
     chatOnlyEdit.text,
   );
 
-  memberLevel = "none";
-  const noAccessRun = await callFromChat(
-    "run from a member without access",
+  memberLevel = "view";
+  const viewOnlyRun = await callFromChat(
+    "run from a member who only views",
     agent.id,
     "run_workflow",
     { workflowId: memberFlowId },
@@ -441,8 +441,26 @@ try {
   );
   pass(
     "A member who cannot chat with the step agent cannot run the workflow",
-    !noAccessRun.success && noAccessRun.text.includes("cannot run it"),
-    noAccessRun.text,
+    !viewOnlyRun.success && viewOnlyRun.text.includes("cannot run it"),
+    viewOnlyRun.text,
+  );
+
+  memberLevel = "none";
+  const noAccessList = await callFromChat("list from a member without access", agent.id, "list_workflows", {}, MEMBER);
+  const noAccessRead = await callFromChat(
+    "read from a member without access",
+    agent.id,
+    "read_workflow",
+    { workflowId: memberFlowId },
+    MEMBER,
+  );
+  pass(
+    "A member without access to the step agent does not see the workflow",
+    noAccessList.success &&
+      !noAccessList.text.includes(memberFlowId) &&
+      !noAccessRead.success &&
+      noAccessRead.text.includes(`No workflow ${memberFlowId}`),
+    `${noAccessList.text} ${noAccessRead.text}`,
   );
 
   memberLevel = "manage";

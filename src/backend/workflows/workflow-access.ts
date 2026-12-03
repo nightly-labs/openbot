@@ -54,7 +54,9 @@ export function memberSeesWorkflow(
   graph: WorkflowGraph,
   known: ReadonlySet<string>,
 ): boolean {
-  return access.admin || graphAgentIds(graph).every((agentId) => known.has(agentId));
+  return graphAgentIds(graph).every(
+    (agentId) => access.agentLevel(agentId) !== "none" && (access.admin || known.has(agentId)),
+  );
 }
 
 export function memberCanUseWorkflow(

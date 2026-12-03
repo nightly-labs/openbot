@@ -785,7 +785,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
 
   const seen = Effect.fn("WorkflowTools.seen")(function* (workflowId: string) {
     const detail = yield* workflows.get(workflowId);
-    if (member && !memberSeesWorkflow(member, detail.graph, agentIds))
+    if (member && (detail.needsNewerApp || !memberSeesWorkflow(member, detail.graph, agentIds)))
       return yield* toolStep(() => refuse(`No workflow ${workflowId}.`));
     return detail;
   });
@@ -901,6 +901,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
       const detail = yield* usable(input.workflowId, "manage");
       if (!(yield* confirmDelete(detail.summary.title)))
         return openBotToolFailure("The user declined the delete. Do not try again unless they ask.");
+      yield* usable(input.workflowId, "manage");
       yield* workflows.remove(input.workflowId);
       return openBotToolResult({ removed: input.workflowId });
     }
@@ -936,17 +937,23 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
     }
     const input = yield* toolStep(() => runsSchema.parse(args));
     const nodes = new Map((yield* seen(input.workflowId)).graph.nodes.map((node) => [node.id, node]));
+    const memberSees = (step: WorkflowStep) =>
+      !member || step.agentId === null || member.agentLevel(step.agentId) !== "none";
     const settingsOf = (steps: readonly WorkflowStep[]) =>
       Effect.forEach(steps, (step) =>
         Effect.map(workflows.stepSettings(step.id), (saved) => [step.id, saved] as const),
       ).pipe(Effect.map((entries): SavedSettings => new Map(entries)));
     if (input.runId !== undefined) {
-      const detail = yield* workflows.run(input.runId);
-      if (detail.run.workflowId !== input.workflowId)
-        return openBotToolFailure(`No run ${input.runId} in this workflow.`);
+      const run = yield* workflows.run(input.runId);
+      if (run.run.workflowId !== input.workflowId) return openBotToolFailure(`No run ${input.runId} in this workflow.`);
+      const detail = { ...run, steps: run.steps.filter(memberSees) };
       return openBotToolResult(compactRun(detail, nodes, yield* settingsOf(detail.steps)));
     }
-    const page = yield* workflows.runs({ workflowId: input.workflowId, limit: input.limit ?? 1 });
+    const all = yield* workflows.runs({ workflowId: input.workflowId, limit: input.limit ?? 1 });
+    const page = {
+      runs: all.runs.map((detail) => ({ ...detail, steps: detail.steps.filter(memberSees) })),
+      soloSteps: all.soloSteps.filter(memberSees),
+    };
     const saved = yield* settingsOf([...page.runs.flatMap((detail) => detail.steps), ...page.soloSteps]);
     return openBotToolResult({
       runs: page.runs.map((detail) => compactRun(detail, nodes, saved)),
