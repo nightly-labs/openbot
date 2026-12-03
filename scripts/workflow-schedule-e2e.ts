@@ -400,14 +400,11 @@ try {
     "the list shows the paused workflow",
     (await runCauseEffect(app.workflows.list())).some((entry) => entry.id === held.summary.id && entry.paused === true),
   );
-  check("a paused schedule keeps its plan", (await app.nextDueAt(held.summary.id)) === "2026-10-24T12:45:00.000Z");
+  check("a paused schedule shows no next run", (await app.nextDueAt(held.summary.id)) === null);
   clock = new Date("2026-10-24T12:45:00.000Z");
   await app.fire();
   check("a paused schedule starts no run", (await app.runsOf(held.summary.id)).length === 0);
-  check(
-    "a paused schedule moves past the skipped occurrence",
-    (await app.nextDueAt(held.summary.id)) === "2026-10-24T13:00:00.000Z",
-  );
+  check("a paused schedule still shows no next run", (await app.nextDueAt(held.summary.id)) === null);
   const heldManual = await runCauseEffect(
     app.workflows.startRun({ workflowId: held.summary.id, requestId: "manual-paused" }),
   );
@@ -418,6 +415,10 @@ try {
   );
   const resumed = await runCauseEffect(app.workflows.setPaused({ workflowId: held.summary.id, paused: false }));
   check("resume clears the paused state", resumed.paused === undefined, resumed);
+  check(
+    "resume plans the next occurrence from the resume time",
+    (await app.nextDueAt(held.summary.id)) === "2026-10-24T13:00:00.000Z",
+  );
   clock = new Date("2026-10-24T13:00:00.000Z");
   await app.fire();
   const heldRuns = await app.runsOf(held.summary.id);
