@@ -364,6 +364,8 @@ export const messages = {
   "chat.actions.reply": "ตอบกลับข้อความของ {name}",
   "chat.actions.branch": "แยกไปยังเธรดใหม่",
   "chat.actions.readAloud": "อ่านออกเสียง",
+  "chat.actions.readAloudVoiceMissing": "หากต้องการฟังคำตอบออกเสียง ให้ตั้งค่าเสียงใน การตั้งค่า > เสียง",
+  "chat.actions.readAloudSetUp": "ตั้งค่าเสียง",
   "chat.actions.stopReading": "หยุดอ่าน",
   "chat.actions.more": "การทำงานเพิ่มเติม",
   "chat.menu.reply": "ตอบกลับ",

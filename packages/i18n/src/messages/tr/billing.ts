@@ -258,6 +258,8 @@ export const messages = {
   "billing.details.vatId": "AB KDV numarası (isteğe bağlı)",
   "billing.details.vatIdInvalid": "Bu, seçilen ülkenin KDV numarası değil.",
   "billing.details.companyName": "Şirket adı",
+  "billing.details.vatIdAdd": "KDV numarası ekle",
+  "billing.details.companyTitle": "Şirket bilgileri",
   "billing.details.addressLine1": "Adres",
   "billing.details.addressLine2": "Adres satırı 2 (isteğe bağlı)",
   "billing.details.postalCode": "Posta kodu",

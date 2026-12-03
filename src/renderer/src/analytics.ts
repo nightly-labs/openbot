@@ -17,6 +17,7 @@ import {
   type AppInfo,
   type CentralAuthUser,
   isAgentModel,
+  type ServerConnectionState,
   SPEECH_VOICES,
   type SpeechVoice,
   WORKFLOW_NODE_KINDS,
@@ -136,6 +137,13 @@ interface DesktopAnalyticsEvents {
     duration_ms: number;
     result: AnalyticsResult;
     failure_code?: string;
+  };
+  server_opened: {
+    server_kind: ServerKind;
+    connection_state: ServerConnectionState;
+    result: Exclude<AnalyticsOutcome, "failed">;
+    duration_ms: number;
+    saved_ms?: number;
   };
   team_action: {
     action:
@@ -419,6 +427,7 @@ const EVENT_PROPERTY_ALLOWLIST = {
   routine_action: ["action", "trigger_type", "duration_ms", "result", "failure_code"],
   workflow_action: ["action", "node_kind", "duration_ms", "result", "failure_code"],
   team_action: ["action", "result", "server_kind", "role", "email_bound", "entry_point", "failure_code"],
+  server_opened: ["server_kind", "connection_state", "result", "duration_ms", "saved_ms"],
   browser_action: ["action", "result", "failure_code"],
   search_action: ["scope", "result", "result_count", "failure_code"],
   remote_desktop_action: ["action", "result", "transport", "failure_code"],
@@ -667,6 +676,7 @@ const EVENT_ENUMS: Partial<Record<AnalyticsEventName, Readonly<Record<string, re
   agent_input_action: { kind: ["prompt", "approval"] },
   search_action: { scope: ["global", "agent"] },
   team_action: { entry_point: ["in_app", "invite_deep_link"] },
+  server_opened: { connection_state: ["online", "connecting", "offline", "error", "incompatible"] },
   hosted_site_action: { entry_point: ["agent", "settings"] },
   hosted_server_upsell: { entry_point: ["routine_created", "routines_list", "server_offline"] },
   speech_model_action: { entry_point: ["settings", "voice_conversation"] },
@@ -808,7 +818,7 @@ function sanitizeDesktopProperty(
   if (key === "result_count") return safeInteger(value, 0, 1_000_000);
   if (key === "turn_count") return safeInteger(value, 0, 100_000);
   if (key === "first_audio_ms") return safeNumber(value, 0, 10 * 60 * 1_000);
-  if (key === "duration_ms") return safeNumber(value, 0, 7 * 24 * 60 * 60 * 1_000);
+  if (key === "duration_ms" || key === "saved_ms") return safeNumber(value, 0, 7 * 24 * 60 * 60 * 1_000);
   if (key === "audio_duration_seconds") return safeNumber(value, 0, 24 * 60 * 60);
   if (key === "enabled") return value === false ? value : undefined;
   if (

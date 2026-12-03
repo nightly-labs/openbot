@@ -13,11 +13,19 @@ import {
   type EmailOverview,
   type EmailOwner,
   type EmailPerson,
+  type EmailPictureType,
   type EmailRule,
   type EmailSendInput,
+  type EmailSignature,
+  type EmailSignatureInput,
   type EmailSuggestedReply,
   type EmailSuggestInput,
   type EmailTag,
+  type EmailTemplate,
+  type EmailTemplateInput,
+  type EmailTemplateLibrary,
+  type EmailTemplatePicture,
+  type EmailTemplateStyle,
   type EmailThreadSummary,
   emailDraftsFolder,
   isEmailAddress,
@@ -77,6 +85,15 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly templates: boolean;
+  readonly templateLibrary: EmailTemplateLibrary;
+  saveTemplate(input: EmailTemplateInput): Promise<EmailTemplate | null>;
+  removeTemplate(id: string): void;
+  saveSignature(input: EmailSignatureInput): Promise<EmailSignature | null>;
+  removeSignature(id: string): void;
+  setDefaultSignature(accountId: string, signatureId: string | null): Promise<boolean>;
+  addPicture(type: EmailPictureType, data: string): Promise<EmailTemplatePicture | null>;
+  pictureUrl(id: string): string | null;
   readonly canSuggest: boolean;
   readonly canUseFiles: boolean;
   readonly canReorder: boolean;
@@ -257,6 +274,10 @@ export function isAddressList(text: string): boolean {
   return parts.length > 0 && parts.every((part) => isEmailAddress(part));
 }
 
+export function recipientCount(lists: readonly (readonly string[])[]): number {
+  return new Set(lists.flat().map((address) => address.trim().toLowerCase())).size;
+}
+
 export function sameName(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
@@ -425,6 +446,17 @@ export function folderTree(overview: EmailOverview | null, accountId: string, wi
   return list;
 }
 
+export function folderDelimiter(overview: EmailOverview | null, accountId: string): string {
+  for (const folder of overview?.folders ?? []) {
+    const parent = folder.parentPath;
+    if (folder.accountId !== accountId || parent === null) continue;
+    if (!folder.path.startsWith(parent) || !folder.path.endsWith(folder.name)) continue;
+    const between = folder.path.slice(parent.length, folder.path.length - folder.name.length);
+    if (between.length === 1) return between;
+  }
+  return "";
+}
+
 export function folderLabel(overview: EmailOverview | null, accountId: string, path: string): string {
   const folders = overview?.folders ?? [];
   const names: string[] = [];
@@ -452,6 +484,44 @@ export const EMAIL_PROVIDER_NAMES: Readonly<Record<string, string>> = {
 };
 
 const REPLY_PREFIX = /^re:\s/iu;
+
+export function defaultSignatureId(library: EmailTemplateLibrary, accountId: string): string | null {
+  const id = library.defaults.find((entry) => entry.accountId === accountId)?.signatureId ?? null;
+  return library.signatures.some((signature) => signature.id === id) ? id : null;
+}
+
+export function signatureText(library: EmailTemplateLibrary, id: string | null): string {
+  return library.signatures.find((signature) => signature.id === id)?.text ?? "";
+}
+
+export function withSignature(text: string, signature: string): string {
+  const trimmed = signature.trim();
+  return trimmed === "" ? text : `${text}\n\n-- \n${trimmed}`;
+}
+
+export function resignedText(text: string, before: string, after: string, blank: boolean): string | null {
+  if (before.trim() === "") return blank ? withSignature(text, after) : null;
+  const tail = withSignature("", before);
+  return text.endsWith(tail) ? withSignature(text.slice(0, -tail.length), after) : null;
+}
+
+export function withoutSignature(text: string, signature: string): string {
+  const tail = withSignature("", signature);
+  return signature.trim() !== "" && text.endsWith(tail) ? text.slice(0, -tail.length) : text;
+}
+
+const SIGNATURE_LINE = /^--[ \t]*$/u;
+
+export function bodyBeforeSignature(text: string): string {
+  const lines = text.split("\n");
+  const delimiter = lines.findLastIndex((line) => SIGNATURE_LINE.test(line));
+  return delimiter === -1 ? text : lines.slice(0, delimiter).join("\n");
+}
+
+export interface EmailChosenTemplate {
+  key: string;
+  style: EmailTemplateStyle;
+}
 
 export function replySubject(subject: string): string {
   return REPLY_PREFIX.test(subject) ? subject : `Re: ${subject}`;
