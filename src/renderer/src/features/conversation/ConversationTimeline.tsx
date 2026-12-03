@@ -3,6 +3,7 @@ import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   type AgentApproval,
   type ConversationMessageSender,
+  canPreviewAttachment,
   LOCAL_SERVER_ID,
   type MessageReaction,
 } from "@openbot/contracts/ipc";
@@ -120,8 +121,8 @@ function frozenUiBlock(message: AgentMessage | undefined): ConversationUiBlock |
 }
 
 function linkedFileName(path: string): string {
-  const name = decodedPath(path).split(/[/\\]/u).pop() ?? "";
-  return name.replace(/#.*$/u, "").replace(/:\d+(?::\d+)?$/u, "");
+  const name = decodedPath(path.replace(/#.*$/u, "")).split(/[/\\]/u).pop() ?? "";
+  return name.replace(/:\d+(?::\d+)?$/u, "");
 }
 
 function rowDrawsTime(message: AgentMessage): boolean {
@@ -1049,7 +1050,10 @@ export function ConversationTimeline() {
                 };
                 const attachedCopy = (path: string) => {
                   const attachment = linkedAttachment(path);
-                  return attachment ? () => attachmentAction(attachment, "open") : undefined;
+                  if (!attachment) return undefined;
+                  return canPreviewAttachment(attachment)
+                    ? () => void previewAttachment(attachment)
+                    : () => attachmentAction(attachment, "open");
                 };
                 const imageScope = () => ({
                   serverId: props.server?.id ?? "local",
@@ -1060,11 +1064,17 @@ export function ConversationTimeline() {
                   turnAttachmentsNamed(decodedPath(file.path)).length > 0
                     ? Promise.resolve(null)
                     : (messageImageFiles?.load(file, imageScope()) ?? Promise.resolve(null));
-                const writtenFile = (asWritten: string | undefined) => {
+                const writtenFile = (asWritten: string | undefined, path: string) => {
                   const agentId = workspaceAgentId();
-                  return asWritten && agentId
-                    ? () => openWorkspaceFile(asWritten, undefined, agentId, "tab", linkedAttachment(asWritten))
-                    : undefined;
+                  if (!asWritten || !agentId) return undefined;
+                  return () =>
+                    openWorkspaceFile(
+                      asWritten,
+                      undefined,
+                      agentId,
+                      "tab",
+                      linkedAttachment(asWritten) ?? linkedAttachment(path),
+                    );
                 };
                 const hostless = createMemo(() => message()?.id.startsWith(PENDING_SEND_ID_PREFIX) === true);
                 const turnStep = createMemo(() => message()?.itemType === "commentary");
@@ -1690,7 +1700,7 @@ export function ConversationTimeline() {
                             onPreview={(attachment) => void previewAttachment(attachment)}
                             onAttachmentAction={attachmentAction}
                             onOpenSharedFile={(path, asWritten) =>
-                              openSharedFile(path, "tab", writtenFile(asWritten) ?? attachedCopy(path))
+                              openSharedFile(path, "tab", writtenFile(asWritten, path) ?? attachedCopy(path))
                             }
                             onOpenWorkspaceFile={
                               workspaceAgentId()
@@ -1701,7 +1711,7 @@ export function ConversationTimeline() {
                                       workspaceAgentId(),
                                       "tab",
                                       linkedAttachment(path),
-                                      writtenFile(asWritten),
+                                      writtenFile(asWritten, path),
                                     )
                                 : undefined
                             }
