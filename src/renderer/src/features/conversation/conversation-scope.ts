@@ -500,9 +500,6 @@ export function createConversationViewScope(props: ConversationProps) {
     }
     return ids;
   });
-  const sendStarting = createMemo(() =>
-    currentPendingSends().some((send) => send.state === "sending" || send.starting),
-  );
   const queue = createQueueStore({ props, hiddenAwaitingReplyIds, startingDeliveryIds });
   const {
     activeDeliveries,
@@ -2968,7 +2965,6 @@ export function createConversationViewScope(props: ConversationProps) {
     editingDeliveryId: currentEditingDeliveryId,
     cancelQueuedMessageEdit,
     editingPendingSave,
-    sendStarting,
     expandedEmojiMessageId,
     scrollFades,
     filesOpen,

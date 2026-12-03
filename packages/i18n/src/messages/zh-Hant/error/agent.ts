@@ -51,6 +51,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "助手建立失敗，且無法移除不完整的助手。",
   "error.agent.modelUnavailable": "所選的助手模型不可用。",
   "error.agent.modelProviderNotConnected": "所選的助手模型「{model}」不可用：{provider} 未連線。",
+  "error.agent.modelProviderFailed": "所選的助手模型「{model}」不可用。{provider} 出現錯誤：{detail}",
+  "error.agent.modelProviderFailedCheck":
+    "所選的助手模型「{model}」不可用。請在「伺服器設定 > 供應商」中檢查 {provider}，然後重試。上次錯誤：{detail}",
   "error.agent.modelProviderSignInRequired":
     "所選的助手模型「{model}」不可用：{provider} 需要登入。請登入 {provider} 後重試。",
   "error.agent.modelProviderNotInstalled": "所選的助手模型「{model}」不可用：{provider} 未安裝。",

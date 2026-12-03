@@ -576,11 +576,41 @@ export function withQuestionContext(
         : undefined;
     return context ? [context, message] : [message];
   });
-  const waiting = contextOf(waitingTurnId);
-  if (!waiting) return rows;
-  const turnEnd = rows.findLastIndex((message) => message.turnId === waitingTurnId) + 1;
-  const at = turnEnd > 0 ? turnEnd : rows.length;
-  return [...rows.slice(0, at), waiting, ...rows.slice(at)];
+  const waitingThinking = waitingTurnId ? thinkingByTurn.get(waitingTurnId) : undefined;
+  if (!waitingTurnId || !waitingThinking) return rows;
+  const turnText = narration(waitingThinking);
+  const since = questionContextStart(messages, waitingTurnId);
+  const recent = turnText.filter((row) => !since || !row.createdAt || row.createdAt > since);
+  const context = (recent.length > 0 ? recent : turnText.slice(-1)).filter(
+    (row, index, all) => !placed.has(row.id) && (index === all.length - 1 || !row.streaming),
+  );
+  return context.reduce((placedRows, row) => placeInTurn(placedRows, row, waitingTurnId), rows);
+}
+
+function questionContextStart(messages: readonly AgentMessage[], turnId: string): string | undefined {
+  let start: string | undefined;
+  for (const message of messages) {
+    const boundary = message.author === "you" || Boolean(message.questionPrompt?.resolution);
+    if (message.turnId === turnId && boundary && message.createdAt && (!start || message.createdAt > start))
+      start = message.createdAt;
+  }
+  return start;
+}
+
+function placeInTurn(rows: AgentMessage[], row: AgentMessage, turnId: string): AgentMessage[] {
+  const writtenAt = row.createdAt;
+  const later = writtenAt
+    ? rows.findIndex(
+        (message) =>
+          message.turnId === turnId &&
+          message.kind !== "thinking" &&
+          message.createdAt !== undefined &&
+          message.createdAt > writtenAt,
+      )
+    : -1;
+  const turnEnd = rows.findLastIndex((message) => message.turnId === turnId) + 1;
+  const at = later >= 0 ? later : turnEnd > 0 ? turnEnd : rows.length;
+  return [...rows.slice(0, at), row, ...rows.slice(at)];
 }
 
 function placePendingByArrival(

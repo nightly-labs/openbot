@@ -27,6 +27,7 @@ const MINIMUM_CLAUDE_VERSION = [2, 1, 232] as const;
 const MINIMUM_GROK_VERSION = [1, 0, 5] as const;
 const MINIMUM_CLINE_VERSION = [3, 0, 68] as const;
 const MINIMUM_KIMI_VERSION = [1, 52, 0] as const;
+const OLDEST_CURSOR_ACP_BUILD = "2026.09.28-64d2043";
 
 interface ResolvedCli {
   executable: string;
@@ -394,7 +395,6 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
-      found = true;
       const attempt = yield* Effect.result(
         Effect.gen(function* () {
           const { stdout, launch } = yield* readCliVersion(candidate, "cursor", input.launchProcess);
@@ -402,7 +402,11 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
           return { executable: candidate.executable, version, source: candidate.source, ...launch };
         }).pipe(Effect.catchDefect((cause) => Effect.fail(providerFailure(cause)))),
       );
-      if (Result.isSuccess(attempt)) return attempt.success;
+      if (Result.isSuccess(attempt)) {
+        if (olderVersion(attempt.success.version, OLDEST_CURSOR_ACP_BUILD)) continue;
+        return attempt.success;
+      }
+      found = true;
       const error = attempt.failure.cause;
 
       if (isCliTimeout(error)) throw error;

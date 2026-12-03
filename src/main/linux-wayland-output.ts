@@ -281,21 +281,34 @@ export const restartOnXWaylandForSoftwareRendering = Effect.fn("restartOnXWaylan
   );
 });
 
+function readWaylandGlobals(socketPath: string, warning: string): Effect.Effect<Option.Option<ReadonlySet<string>>> {
+  return listWaylandGlobals(socketPath).pipe(
+    Effect.timeoutOption(PROBE_TIMEOUT),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.warn(warning, toLogValue(error.cause));
+        return Option.none<ReadonlySet<string>>();
+      }),
+    ),
+  );
+}
+
+export const waylandLayerShellAvailable = Effect.fn("waylandLayerShellAvailable")(function* (
+  environment: NodeJS.ProcessEnv,
+) {
+  const socketPath = waylandSocketPath(environment);
+  if (process.platform !== "linux" || !socketPath) return false;
+  const globals = yield* readWaylandGlobals(socketPath, "Could not read the Wayland compositor features:");
+  return Option.isSome(globals) && globals.value.has("zwlr_layer_shell_v1");
+});
+
 export const restartOnXWaylandWithoutMonitor = Effect.fn("restartOnXWaylandWithoutMonitor")(function* (
   environment: NodeJS.ProcessEnv,
 ) {
   if (process.platform !== "linux" || !chromiumChoosesWayland()) return false;
   const socketPath = waylandSocketPath(environment);
   if (!socketPath) return false;
-  const globals = yield* listWaylandGlobals(socketPath).pipe(
-    Effect.timeoutOption(PROBE_TIMEOUT),
-    Effect.catch((error) =>
-      Effect.sync(() => {
-        logger.warn("Could not read the Wayland displays:", toLogValue(error.cause));
-        return Option.none<ReadonlySet<string>>();
-      }),
-    ),
-  );
+  const globals = yield* readWaylandGlobals(socketPath, "Could not read the Wayland displays:");
   if (Option.isNone(globals) || globals.value.has("wl_output")) return false;
   if (!environment.DISPLAY) {
     logger.warn("The Wayland session has no monitor and no XWayland. OpenBot starts when a monitor is on.");

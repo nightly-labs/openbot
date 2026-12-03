@@ -1639,6 +1639,8 @@ export const messages = {
   "mobile.server.mcp.testDescription": "เชื่อมต่อหนึ่งครั้งด้วยการตั้งค่าเหล่านี้และแสดงจำนวนเครื่องมือ ไม่มีการบันทึกใดๆ",
   "mobile.server.mcp.testFailed": "เซิร์ฟเวอร์ MCP ไม่ตอบกลับ",
   "mobile.server.mcp.connected": { other: "เชื่อมต่อแล้ว · {count} เครื่องมือ" },
+  "mobile.server.mcp.noTools":
+    "เชื่อมต่อแล้ว แต่เซิร์ฟเวอร์ไม่มีเครื่องมือ ตรวจสอบว่าเปิดเครื่องมือใดไว้ในการตั้งค่าของบริการนั้น แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signInOnComputer": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ ลงชื่อเข้าใช้จาก OpenBot บนคอมพิวเตอร์ แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signIn": "ลงชื่อเข้าใช้",
   "mobile.server.mcp.signInHere": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ แตะลงชื่อเข้าใช้ แล้วทดสอบอีกครั้ง",

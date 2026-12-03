@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { HookCallbackMatcher, Options, SdkPluginConfig, Settings } from "@anthropic-ai/claude-agent-sdk";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result } from "effect";
-import { sandboxWritePaths, workspaceTemporaryPaths } from "./agent/workspace-sandbox";
+import { linkSafeRealPaths, sandboxWritePaths, workspaceTemporaryPaths } from "./agent/workspace-sandbox";
 import { runCauseEffect } from "./effect-boundary";
 import { isMissingFileError } from "./file-errors";
 import { listHomeSkills, skillFolderNames } from "./home-skills";
@@ -148,7 +148,18 @@ export const claudeWriteOutsideRoots = Effect.fn("ClaudeWorkspace.writeOutsideRo
   return yield* Effect.gen(function* () {
     const target = yield* resolveExisting(resolve(cwd, path));
     if (isClaudeSettingsFile(target)) return path;
-    const allowed = yield* sandboxWritePaths(writableRoots(roots), writeAreas);
+    const given = writableRoots(roots);
+    const linkSafe = yield* linkSafeRealPaths(given, writeAreas);
+    const canonical = yield* Effect.forEach(
+      linkSafe,
+      (root) =>
+        resolveExisting(root).pipe(
+          Effect.map((real) => (sameLetters(real, root) ? real : root)),
+          Effect.orElseSucceed(() => root),
+        ),
+      { concurrency: "unbounded" },
+    );
+    const allowed = [...given, ...linkSafe, ...canonical];
     return allowed.some((root) => isPathInside(root, target)) ? null : path;
   }).pipe(Effect.catch(() => Effect.succeed(path)));
 });
@@ -177,6 +188,10 @@ export const claudeWriteInExcluded = Effect.fn("ClaudeWorkspace.writeInExcluded"
 
 function writableRoots(roots: readonly string[]): string[] {
   return [...roots, ...workspaceTemporaryPaths()];
+}
+
+function sameLetters(path: string, other: string): boolean {
+  return path.toLowerCase() === other.toLowerCase();
 }
 
 function writePath(value: unknown): string | null {

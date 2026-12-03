@@ -1,10 +1,13 @@
 export const PATH_WATCH_INTERVAL_MS = 5_000;
+export const TRANSPORT_PROGRESS_MIN_BYTES = 1_000;
+export const REMOTE_REQUEST_MAX_WAIT_MILLISECONDS = 5 * 60_000;
 const PATH_SILENCE_MS = 12_000;
 const RELAY_UPGRADE_DELAYS_MS = [60_000, 180_000, 540_000] as const;
 
 export interface PathReading {
   pairId: string;
   received: number;
+  bytesReceived: number;
   relayed: boolean;
 }
 

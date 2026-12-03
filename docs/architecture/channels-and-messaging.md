@@ -814,8 +814,12 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   (`telegram_chat_routes`, `telegram_link_codes`: hashes only, no chat name), routes the chat to that
   host's socket at once, and passes the update on with `linked: true`; the host makes the
   connection only on that flag, because anyone in a routed chat can send a `/start` with any code.
-  The open code holds the host's socket until the link or its expiry, as no connection may hold it. When
-  the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
+  The open code holds the host's socket until the link or its expiry, as no connection may hold it. In a
+  direct chat only its Telegram user can send the code, so a valid code of another account moves the
+  chat to that account; the Worker sends `telegram-route-revoked` for the old route, and the old host
+  shows the chat as not linked. A stale claim, for example after a Disconnect that could not reach the
+  Worker, then cannot block the user. When
+  the Worker refuses the link (`telegram_chat_taken` for a group of another account, `telegram_chat_limit`,
   `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
   update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
   each chat and reason: a generic text in a group (the try-again text when the Worker did not answer),

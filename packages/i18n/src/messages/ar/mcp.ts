@@ -37,6 +37,8 @@ export const messages = {
     many: "متصل · {count} أداة",
     other: "متصل · {count} أداة",
   },
+  "mcp.test.noTools":
+    "متصل، لكن الخادم لا يعرض أي أدوات. تحقّق من الأدوات المفعّلة في إعدادات الخدمة نفسها، ثم اختبر مجددًا.",
   "mcp.status.testing": "جارٍ الاختبار…",
   "mcp.status.failed": "فشل",
   "mcp.status.enabled": "مفعّل",

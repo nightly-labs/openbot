@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "Si vous vous connectez sur un autre appareil, copiez l’adresse que son navigateur affiche à la fin et collez-la ici.",
   "mcp.test.connected": { one: "Connecté · {count} outil", other: "Connecté · {count} outils" },
+  "mcp.test.noTools":
+    "Connecté, mais le serveur ne propose aucun outil. Vérifiez quels outils sont activés dans les réglages du service, puis testez à nouveau.",
   "mcp.status.testing": "Test…",
   "mcp.status.failed": "Échec",
   "mcp.status.enabled": "Activé",

@@ -32,6 +32,8 @@ export const messages = defineMessages("mcp", {
   "mcp.signIn.pasteHint":
     "If you sign in on another device, copy the address that its browser shows at the end and paste it here.",
   "mcp.test.connected": { one: "Connected · {count} tool", other: "Connected · {count} tools" },
+  "mcp.test.noTools":
+    "Connected, but the server lists no tools. Check which tools are turned on in the service's own settings, then test again.",
   "mcp.status.testing": "Testing…",
   "mcp.status.failed": "Failed",
   "mcp.status.enabled": "Enabled",

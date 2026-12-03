@@ -354,6 +354,8 @@ export const messages = {
   "chat.message.attachment": "ไฟล์แนบ",
   "chat.message.showFull": "แสดงข้อความทั้งหมด",
   "chat.message.showLess": "แสดงน้อยลง",
+  "chat.message.stoppedBeforeText": "เอเจนต์หยุดก่อนที่จะเขียนคำตอบ ส่งข้อความเพื่อทำต่อ",
+  "chat.message.failedBeforeText": "คำตอบล้มเหลวก่อนที่เอเจนต์จะเขียนข้อความใดๆ ส่งข้อความเพื่อลองใหม่",
   "chat.actions.userLabel": "การทำงานของข้อความผู้ใช้",
   "chat.actions.label": "การทำงานของข้อความ {name}",
   "chat.actions.addReaction": "เพิ่มรีแอคชัน",

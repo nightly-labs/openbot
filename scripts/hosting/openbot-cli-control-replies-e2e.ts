@@ -159,6 +159,21 @@ async function runRootCasesInNamespace(): Promise<RootResult[]> {
       stderr: [],
       absent: [],
     });
+    const fakeSs = join(bin, "ss");
+    const realSs = Bun.which("ss");
+    assert.ok(realSs, "The root cases need ss from iproute2.");
+    writeFileSync(fakeSs, `#!/bin/bash\nPROC_NET_UNIX=/proc/net/unix exec ${realSs} "$@"\n`, { mode: 0o755 });
+    await check({
+      name: "root: without unix_diag, ss shows no socket owner, so the command stops and names the service user command",
+      exitCode: 3,
+      stdout: [],
+      stderr: [
+        "This computer cannot show which program holds the OpenBot control socket",
+        "sudo -u openbot -H openbot status",
+      ],
+      absent: ["Real server", "Memory:", "OpenBot does not answer"],
+    });
+    rmSync(fakeSs);
     const helper = await start(app, ["-e", IDLE_APP]);
     await check({
       name: "root: a younger OpenBot process that does not listen changes nothing",
