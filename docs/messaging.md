@@ -29,8 +29,9 @@ created later. Slack shows "joined #channel" in each one. A private channel need
 `/invite @OpenBot`.
 
 A workspace answers to one OpenBot server. Another account cannot connect a workspace that your
-server answers until you disconnect it. **Disconnect** revokes the token, removes it from this
-computer and unlinks the workspace. When it is the last workspace, it also deletes the Slack
+server answers until you disconnect it. **Disconnect** removes the token from this computer and
+unlinks the workspace. It does not remove the OpenBot app from Slack, so another of your servers in
+the same workspace keeps working. A Slack admin can remove the app in Slack. When it is the last workspace, it also deletes the Slack
 Orchestrator with its conversations, and the **Integrations** section when no agent is left in it. While the orchestrator works on a turn,
 Disconnect stops with an error and changes nothing: stop the agent first.
 
@@ -254,7 +255,7 @@ The workspace row says what is wrong.
 
 | Problem | Cause | Action |
 | --- | --- | --- |
-| Token not accepted | Slack refused the token, or OpenBot was uninstalled from the workspace. | **Connect Slack** again. |
+| Token not accepted | Slack refused the token, or OpenBot was uninstalled from the workspace. | **Reconnect**, then select **Allow** on the Slack page that opens. |
 | Missing permissions | The install has fewer scopes than OpenBot asks for. | **Disconnect**, then **Connect Slack** again. |
 | Waiting for Slack | Slack rate-limited OpenBot. | Nothing. The host tries again at the time shown. |
 | Tokens unreadable | The host cannot decrypt the stored token. | **Disconnect**, then **Connect Slack** again. |
