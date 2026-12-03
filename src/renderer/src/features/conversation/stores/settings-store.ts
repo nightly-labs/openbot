@@ -6,6 +6,7 @@ import type {
   AgentRuntimeSettingsPatch,
 } from "@openbot/ui/features/conversation/AgentSettingsPanel";
 import { currentText } from "@openbot/ui/text";
+import { createSignal } from "solid-js";
 import { agentConversationKey } from "../conversation-keys";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 
@@ -45,12 +46,24 @@ export interface SettingsStoreDeps {
   saveAgentPatch: (updates: Omit<UpdateAgentInput, "agentId">, targetAgentId?: string) => Promise<boolean>;
 }
 
+interface AccountPick {
+  key: string;
+  accountId: string | null;
+}
+
 interface RuntimeSettingsSave {
   saved: boolean;
   refusal?: { error: unknown } | undefined;
 }
 
 export function createSettingsStore(deps: SettingsStoreDeps) {
+  const [accountPick, setAccountPick] = createSignal<AccountPick>();
+
+  function pendingAccountPick(serverId: string, agentId: string): AccountPick | undefined {
+    const pick = accountPick();
+    return pick?.key === agentConversationKey(serverId, agentId) ? pick : undefined;
+  }
+
   async function saveRuntimeSettings(
     settings: AgentRuntimeSettings,
     updates: AgentRuntimeSettingsPatch,
@@ -65,6 +78,11 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
     const previousAttempt = deps.runtimeSettingsAttempts.get(settingsKey);
     const generation = (previousAttempt?.generation ?? 0) + 1;
     deps.runtimeSettingsAttempts.set(settingsKey, { generation, pending: true, settings });
+    const pick =
+      "providerAccountId" in updates && updates.providerAccountId !== undefined
+        ? { key: settingsKey, accountId: updates.providerAccountId }
+        : undefined;
+    if (pick) setAccountPick(pick);
     if (errorMessage) deps.setComposerError(null, target);
 
     const previousSave = deps.runtimeSettingsSaveTails.get(settingsKey);
@@ -90,6 +108,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
       }
       if (completePatch) baseValid = saved;
     } finally {
+      if (pick && accountPick() === pick) setAccountPick(undefined);
       releaseSave(baseValid);
       if (deps.runtimeSettingsSaveTails.get(settingsKey) === saveTail) {
         deps.runtimeSettingsSaveTails.delete(settingsKey);
@@ -198,6 +217,7 @@ export function createSettingsStore(deps: SettingsStoreDeps) {
   }
 
   return {
+    pendingAccountPick,
     saveRuntimeSettings,
     updateRuntimeSettings,
     selectModel,

@@ -36,6 +36,7 @@ export function ConversationHeader() {
     fastMode,
     ultrafast,
     fastModeChange,
+    pendingAccountPick,
     props,
     runningTurnRuntime,
     selectAndConfirmModel,
@@ -86,6 +87,19 @@ export function ConversationHeader() {
     };
   };
   const working = () => agentActivity() === "Working";
+  const accountPick = () => {
+    const agent = props.agent;
+    if (!agent) return undefined;
+    const pick = pendingAccountPick(props.server?.id ?? "local", agent.id);
+    const saved = agentNextProviderAccountId(agent) ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+    return pick && (pick.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) !== saved ? pick : undefined;
+  };
+  const pickerAccountId = () => {
+    const agent = props.agent;
+    if (!agent) return undefined;
+    const pick = accountPick();
+    return pick ? (pick.accountId ?? undefined) : agentNextProviderAccountId(agent);
+  };
   const providerName = (provider: AgentProviderRef) =>
     isKnownAgentProvider(provider) ? providerDisplayName(provider) : String(provider);
   const accountId = (runtime: BadgeRuntime) => runtime.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
@@ -132,7 +146,8 @@ export function ConversationHeader() {
       onOpenSettings={() => setActiveRightPanel("settings")}
       onOpenChat={openMainChat()}
       titleSelected={titleSelected()}
-      pendingModel={pendingModel()}
+      pendingModel={accountPick() ? undefined : pendingModel()}
+      switchingModel={accountPick() !== undefined}
       modelPicker={{
         provider: settingsProvider(),
         foreignProvider: props.agent ? foreignProvider(props.agent.provider) : undefined,
@@ -150,7 +165,7 @@ export function ConversationHeader() {
         onManageProviders: props.onManageProviders,
         disabledReason: t("conversation.header.modelsUnavailable"),
         accountChoice: true,
-        providerAccountId: props.agent ? agentNextProviderAccountId(props.agent) : undefined,
+        providerAccountId: pickerAccountId(),
         workspaceOnly: props.agent ? workspaceAccessEnforced(props.agent) : false,
         accountUsage: props.accountUsage,
         onChange: (model, provider, accountId, effort) =>
