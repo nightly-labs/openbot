@@ -1054,7 +1054,7 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
-    const file = this.#instructionsFileInTurns(client) ? (yield* this.#instructionsFile(agent, client)).file : null;
+    const file = this.#claudeTurnContext(client) ? (yield* this.#instructionsFile(agent, client)).file : null;
     return JSON.stringify([
       this.#sectionTeammates(agent.id),
       this.#passwordVaultConnected(),
@@ -1062,11 +1062,7 @@ export class ThreadLifecycle {
     ]);
   }).bind(this);
 
-  #instructionsFileInTurns(client: AgentClient): boolean {
-    return client.provider === "claude" && client.turnContext === true;
-  }
-
-  #agentContextInTurns(client: AgentClient): boolean {
+  #claudeTurnContext(client: AgentClient): boolean {
     return client.provider === "claude" && client.turnContext === true;
   }
 
@@ -1266,8 +1262,8 @@ export class ThreadLifecycle {
       memoriesInTurns: memoryEnabled && client.turnContext === true,
       teammatesInTurns: client.turnContext === true,
       savedLoginsInTurns: client.turnContext === true,
-      instructionsFileInTurns: this.#instructionsFileInTurns(client),
-      agentContextInTurns: this.#agentContextInTurns(client),
+      instructionsFileInTurns: this.#claudeTurnContext(client),
+      agentContextInTurns: this.#claudeTurnContext(client),
       sectionTeammates: section,
       homeSkills,
       workspaceSkills,
