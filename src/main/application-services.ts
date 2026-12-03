@@ -2084,10 +2084,12 @@ export async function createApplicationServices({
   const agentsShareDisplay = !hasSeparateAgentDisplay(process.platform);
   const drawsComputerUseHighlight = agentsShareDisplay && (process.platform !== "linux" || x11OverlaysShow());
   const cuaDriverDrawsCursor =
-    agentsShareDisplay && !drawsComputerUseHighlight && cuaDriverDrivesWayland(process.platform);
-  const computerUseCursorShows =
-    drawsComputerUseHighlight ||
-    (cuaDriverDrawsCursor && (await Effect.runPromise(waylandLayerShellAvailable(process.env))));
+    agentsShareDisplay &&
+    !drawsComputerUseHighlight &&
+    cuaDriverDrivesWayland(process.platform) &&
+    isSupportedCuaDriverTarget(process.platform, process.arch) &&
+    (await Effect.runPromise(waylandLayerShellAvailable(process.env)));
+  const computerUseCursorShows = drawsComputerUseHighlight || cuaDriverDrawsCursor;
   const cuaDriver = new CuaDriverRuntime({
     actionTap: new CuaDriverActionTap(Date.now, undefined, compactScreenshot, computerUseForegroundInput),
     executable: await Effect.runPromise(resolveCuaDriverExecutable()),

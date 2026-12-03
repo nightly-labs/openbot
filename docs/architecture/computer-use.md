@@ -74,17 +74,18 @@ and `get_agent_cursor_state`) from the tool list: with `--no-overlay` they chang
 screen, and on macOS they refuse. `move_cursor` stays, because OpenBot draws its cursor at the
 point of that call.
 
-When OpenBot runs as a native Wayland app (`--ozone-platform=wayland`), it draws no overlay:
-Wayland does not let an app keep a window above other apps or out of the dock (#9655). There, and
-only when the driver uses its native Wayland routes and agents share the user's display, the runtime
-starts `serve` without `--no-overlay` and the driver draws the cursor (#20933). The driver draws it
-on a `zwlr_layer_shell_v1` surface on each output (Hyprland, Sway, labwc, KWin), or through its
-GNOME Shell helper when that is installed; it never starts its X11 overlay while `WAYLAND_DISPLAY`
-is set. This cursor has the driver's look, and no rim marks the window. The compositor draws it into
-the outputs, so desktop captures show it. The cursor tools stay hidden: the cursor shows without
-them. At startup OpenBot asks the compositor for `zwlr_layer_shell_v1`. Without it, as on GNOME,
-the agent instructions say that no cursor shows, so that the agent tells the user in one plain
-sentence. A `click` or a `scroll` aimed at a window names a pixel of that window's last
+OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
+Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
+(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
+Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
+compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
+starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
+marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor
+tools stay hidden: the cursor shows without them. When the compositor does not have it, as on GNOME,
+or the request fails, `serve` keeps `--no-overlay`, and the agent instructions say that no cursor
+shows, so that the agent tells the user in one plain sentence. The driver's GNOME Shell helper is
+not used, so the instructions always match the screen. A `click` or a `scroll` aimed at a window names a pixel of that window's last
 `get_window_state` screenshot, not a desktop point. The tap keeps the `screenshot_width` of each
 window from that answer and saves it with the point when the click passes. The cursor goes to the
 window's top-left corner plus the point times the window width divided by that screenshot width,
