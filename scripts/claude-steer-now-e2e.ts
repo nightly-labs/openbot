@@ -15,8 +15,10 @@ import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 
 const HELD_TAKEOVER = process.argv.includes("--held=takeover");
+const HELD_CARD = process.argv.includes("--held=ask_ui");
+const HELD_PERSON = HELD_TAKEOVER || HELD_CARD;
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-steer-now-e2e");
-const REPORT = join(OUT, HELD_TAKEOVER ? "report-takeover.json" : "report.json");
+const REPORT = join(OUT, HELD_TAKEOVER ? "report-takeover.json" : HELD_CARD ? "report-ask-ui.json" : "report.json");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-steer-now-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -31,11 +33,23 @@ const STEERED_ANSWER = "Answer of the steered message.";
 const STEERED_MESSAGE = "Steered message.";
 const HELD_TOOL_ID = "toolu_held_command";
 const heldToolEvents: Array<{ method: string; turnId: string | null; status: string | null }> = [];
-const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : "list_agents";
+const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : HELD_CARD ? "ask_ui" : "list_agents";
 const HELD_HOST_ARGUMENTS = HELD_TAKEOVER
   ? { name: "openbot_browser.request_takeover", arguments: { tabId: "tab-1", reason: "sign-in-blocked" } }
-  : {};
+  : HELD_CARD
+    ? {
+        block: {
+          type: "confirm",
+          title: "Send the letter?",
+          actions: [
+            { id: "send", label: "Send", style: "primary", confirm: true },
+            { id: "keep", label: "Keep" },
+          ],
+        },
+      }
+    : {};
 const heldHostToolCalls: Array<{ signal: AbortSignal; answer: (result: unknown) => void }> = [];
+let personWaitsInTurn: (turnId: string) => boolean = () => false;
 
 function recordHeldTool(notification: AppServerNotification): void {
   const params = notification.params;
@@ -169,6 +183,7 @@ process.stdin.on("end", () => process.exit(0));
 function isHeldHostToolCall(request: AppServerRequest): boolean {
   const params = request.params;
   return (
+    !HELD_CARD &&
     request.method === "item/tool/call" &&
     typeof params === "object" &&
     params !== null &&
@@ -192,7 +207,23 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
   constructor(cli: ClaudeCliInfo) {
     super();
-    this.#real = new ClaudeAgentClient(cli);
+    this.#real = new ClaudeAgentClient(
+      cli,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (_threadId, turnId) => personWaitsInTurn(turnId),
+    );
     this.readHistory = this.#real.readHistory;
     this.#real.on("notification", (notification) => {
       recordHeldTool(notification);
@@ -269,6 +300,7 @@ const report: {
   shown?: string[];
   heldToolEvents?: typeof heldToolEvents;
   heldHostToolCallAborted?: boolean;
+  card?: { status: string; outcome: string | null } | null;
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -333,6 +365,12 @@ function startService() {
       .readConversationPage(agentId, threadId, { type: "latest" }, 100)
       .messages.map((message) => message.text)
       .filter((text) => [WORKING_TEXT, STEERED_MESSAGE, STEERED_ANSWER].includes(text));
+  const card = (agentId: string, threadId: string) => {
+    const block = database
+      .readConversationPage(agentId, threadId, { type: "latest" }, 100)
+      .messages.find((message) => message.uiBlock)?.uiBlock;
+    return block ? { status: block.state.status, outcome: block.state.outcome ?? null } : null;
+  };
   const deliveries = (agentId: string) =>
     agents.listQueue(agentId).deliveries.map((delivery) => ({ id: delivery.id, status: delivery.status }));
   const idle = (agentId: string) =>
@@ -342,11 +380,13 @@ function startService() {
     connection?.close();
     database.close();
   };
-  return { store, agents, turns, shown, deliveries, idle, stop };
+  return { store, agents, turns, shown, card, deliveries, idle, stop };
 }
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 const service = startService();
+personWaitsInTurn = (turnId) =>
+  service.agents.pendingPrompts().some((prompt) => prompt.turnId === turnId && !prompt.detached);
 try {
   await runCauseEffect(service.agents.initialize());
   const agent = await runCauseEffect(
@@ -364,7 +404,8 @@ try {
   const threadId = service.store.list().find((item) => item.id === agent.id)?.threadId;
   assert.ok(threadId, "The agent has a chat thread.");
   await waitFor("the held tool call to start", () => heldToolEvents.length > 0);
-  await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
+  if (HELD_CARD) await waitFor("the card to wait for the person", () => service.agents.pendingPrompts().length > 0);
+  else await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
   const receipt = await runCauseEffect(service.agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
   const steerDeliveryId = receipt.deliveries[0]?.id;
   assert.ok(steerDeliveryId, "The steered message has a delivery.");
@@ -390,12 +431,13 @@ try {
   report.shown = service.shown(agent.id, threadId);
   report.heldToolEvents = heldToolEvents;
   report.heldHostToolCallAborted = heldHostToolCalls.every((call) => call.signal.aborted);
+  report.card = service.card(agent.id, threadId);
   assert.equal(report.priorities.length, 2, "Claude gets the first message and the steer.");
   assert.equal(report.priorities[0]?.priority, null, "The first message has no priority.");
   assert.equal(
     report.priorities[1]?.priority,
-    HELD_TAKEOVER ? null : "now",
-    HELD_TAKEOVER ? "The steer waits for the sign-in card." : "The steer stops the running tool call.",
+    HELD_PERSON ? null : "now",
+    HELD_PERSON ? "The steer waits for the card that waits for the person." : "The steer stops the running tool call.",
   );
   assert.ok(
     report.turns.every((turn) => turn.status === "completed"),
@@ -420,14 +462,23 @@ try {
     report.heldToolEvents[0]?.turnId,
     "The stopped tool call ends in the turn that started it.",
   );
-  assert.equal(heldHostToolCalls.length, 1, "The stand-in makes one host tool call.");
-  assert.equal(
-    report.heldHostToolCallAborted,
-    !HELD_TAKEOVER,
-    HELD_TAKEOVER
-      ? "The sign-in card stays until the person answers it."
-      : "The host stops the tool call that Claude dropped, so its approval card goes away.",
-  );
+  if (HELD_CARD) {
+    assert.deepEqual(
+      report.card,
+      { status: "closed", outcome: "Closed by a new message" },
+      "The person's message closes the card as closed by that message, not as expired.",
+    );
+    assert.equal(service.agents.pendingPrompts().length, 0, "No card waits after the person's message.");
+  } else {
+    assert.equal(heldHostToolCalls.length, 1, "The stand-in makes one host tool call.");
+    assert.equal(
+      report.heldHostToolCallAborted,
+      !HELD_TAKEOVER,
+      HELD_TAKEOVER
+        ? "The sign-in card stays until the person answers it."
+        : "The host stops the tool call that Claude dropped, so its approval card goes away.",
+    );
+  }
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
