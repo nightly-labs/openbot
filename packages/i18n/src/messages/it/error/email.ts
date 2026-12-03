@@ -18,6 +18,9 @@ export const messages = {
   "error.email.keywords": "Questo server di posta non può salvare i tag sui messaggi.",
   "error.email.duplicate": "Esiste già.",
   "error.email.missing": "Non esiste più. Ricarica la posta.",
+  "error.email.tooLarge": "I file sono troppo grandi. Invia meno file o file più piccoli.",
+  "error.email.filesGone": "I file allegati non sono più sul server. Rimuovili e allegali di nuovo.",
   "error.email.secretStorage": "OpenBot non può salvare la password della posta su questo computer.",
   "error.email.saveFailed": "OpenBot non può salvare le impostazioni email su questo computer.",
+  "error.email.noReply": "Il modello non ha scritto una risposta. Riprova.",
 } as const satisfies PartialTranslation<typeof source>;
