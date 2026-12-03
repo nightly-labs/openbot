@@ -9,7 +9,7 @@ export interface MobileBrowserTab {
   popupFailure?: MobileBrowserPopupFailure;
 }
 
-export interface MobileBrowserPopupFailure {
+interface MobileBrowserPopupFailure {
   id: string;
   message: string;
 }
