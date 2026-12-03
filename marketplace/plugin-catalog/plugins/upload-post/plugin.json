@@ -1,0 +1,64 @@
+{
+  "slug": "upload-post",
+  "name": "Upload-Post",
+  "tagline": "Social media publishing",
+  "description": "Upload-Post lets agents publish and schedule videos, photos, text and documents to TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Reddit, Bluesky and Google Business, manage the posting queue, and read analytics and comments. Sign in to your Upload-Post account through the browser, or paste the API key from API Keys in Upload-Post. The Free plan includes API access. Agents can publish a post immediately, so review each post before you approve it.",
+  "category": "automation",
+  "creatorName": "Upload-Post",
+  "iconUrl": "https://www.upload-post.com/favicon.ico",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-accounts",
+      "text": "Which social media accounts are connected to Upload-Post?"
+    },
+    {
+      "id": "prompt-scheduled",
+      "text": "Which posts are scheduled for next week?"
+    },
+    {
+      "id": "prompt-analytics",
+      "text": "How did my posts perform on Instagram and TikTok in the last 30 days?"
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-upload-post-mcp",
+      "name": "Upload-Post",
+      "description": "Uploads, scheduled posts, queue, analytics and comments, over Upload-Post's MCP server with browser sign-in or an API key.",
+      "iconUrl": "https://www.upload-post.com/favicon.ico",
+      "server": {
+        "name": "upload-post",
+        "transport": "http",
+        "url": "https://mcp.upload-post.com/mcp",
+        "auth": [
+          {
+            "id": "upload-post-oauth",
+            "kind": "link",
+            "label": "Sign in"
+          },
+          {
+            "id": "upload-post-key",
+            "kind": "key",
+            "label": "API key",
+            "fields": [
+              {
+                "id": "api-key",
+                "label": "API key",
+                "header": "Authorization",
+                "prefix": "ApiKey ",
+                "hint": "Upload-Post › API Keys"
+              }
+            ],
+            "docsUrl": "https://docs.upload-post.com/guides/mcp-server-integration",
+            "docsLabel": "Get a key"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://www.upload-post.com",
+  "privacyPolicyUrl": "https://www.upload-post.com/privacy",
+  "termsUrl": "https://www.upload-post.com/terms"
+}
