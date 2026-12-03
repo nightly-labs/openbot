@@ -148,8 +148,8 @@
 }
 
 .settings-mobile-connect-success-mark > svg path {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
+  stroke-dasharray: 15;
+  stroke-dashoffset: 15;
   animation: settings-mobile-connect-check-draw 360ms var(--openbot-duration-fast) var(--openbot-ease-out) forwards;
 }
 
