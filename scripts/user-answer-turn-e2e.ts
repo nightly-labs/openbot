@@ -144,7 +144,40 @@ async function checkCoordinatorAnswer(mailbox: MailboxStore): Promise<void> {
     null,
     "The worker's turn does not answer the person.",
   );
+  assert.equal(mailbox.awaitsTeammate(coordinator, null, null), false, "The coordinator waits for no teammate.");
   report.checks.push("Coordinator: the turn that a teammate's answer starts answers the person's request");
+}
+
+async function checkOpenRequest(mailbox: MailboxStore): Promise<void> {
+  const coordinator = "coordinator-two";
+  const asked = await send(
+    mailbox,
+    { sender: { kind: "user" }, recipientAgentIds: [coordinator], text: "Ask two" },
+    coordinator,
+  );
+  await runTurn(mailbox, asked.deliveryId, "coordinator-two-turn-1");
+  const first = await request(mailbox, coordinator, "coordinator-two-turn-1", "worker-first");
+  await send(
+    mailbox,
+    {
+      sender: { kind: "agent", agentId: coordinator },
+      recipientAgentIds: ["worker-second"],
+      text: "Please do this too",
+      idempotencyKey: `${coordinator}:coordinator-two-turn-1:second-request`,
+    },
+    "worker-second",
+  );
+  await endTurn(mailbox, asked.deliveryId);
+  await runTurn(mailbox, first.deliveryId, "worker-first-turn-1");
+  const result = await answer(mailbox, "worker-first", first.messageId, coordinator);
+  await endTurn(mailbox, first.deliveryId);
+  assert.ok(mailbox.userRequestOfReply(coordinator, result.messageId), "The first answer leads to the person.");
+  assert.equal(
+    mailbox.awaitsTeammate(coordinator, null, null),
+    true,
+    "The coordinator still waits for the second teammate, so its turn is not the final answer.",
+  );
+  report.checks.push("A coordinator that still waits for a teammate does not give its final answer yet");
 }
 
 async function checkThreeLevels(mailbox: MailboxStore): Promise<void> {
@@ -409,6 +442,7 @@ try {
   const mailbox = new MailboxStore(path, join(root, "shared"), database);
   await runCauseEffect(mailbox.initialize());
   await checkCoordinatorAnswer(mailbox);
+  await checkOpenRequest(mailbox);
   await checkThreeLevels(mailbox);
   await checkUnaskedMessage(mailbox);
   checkWire();

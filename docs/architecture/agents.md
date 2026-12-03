@@ -152,7 +152,9 @@ for the phone push.
 
 One such turn notifies: the turn that answers a person. When a teammate's answer starts the turn,
 and the answer leads back through the agent's own requests to a person's message in its chat
-(`MailboxStore.userRequestOfReply`), the host sets `answersUser` on `turn-completed`. A coordinator
+(`MailboxStore.userRequestOfReply`), the host sets `answersUser` on `turn-completed`. It sets it only
+in the agent's main chat, only on a turn that is not quiet and does not continue, and only when the
+agent waits for no other teammate (`MailboxStore.awaitsTeammate`). A coordinator
 that delegates and ends its turn writes the final answer in such a turn. A lead that works for a
 manager does not: its request chain starts at the manager's request, not at a person. The host sends
 the mark to a joined client as `user-answer-turn-completed` when the client has
