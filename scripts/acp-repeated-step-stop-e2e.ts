@@ -33,6 +33,7 @@ const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0",
 const models = { availableModels: [{ modelId: "gemini-flash", name: "gemini-flash" }], currentModelId: "gemini-flash" };
 const THOUGHT = "I need to find the correct tool name for listing local skills by searching for tools.";
 const NOTE = "Let me read the next page of the notes to continue the review.";
+const POLL_NOTE = "The build is still running, so I will check the output folder again.";
 const cancelled = new Set();
 let sessions = 0;
 let calls = 0;
@@ -66,6 +67,7 @@ async function prompt(message) {
     if (cancelled.has(sessionId)) break;
     if (mode === "LOOP-TEXT") update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: THOUGHT } });
     if (mode === "SAME-NOTE") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: NOTE } });
+    if (mode === "POLL") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: POLL_NOTE } });
     const call = step(mode, index);
     const toolCallId = "call-" + ++calls;
     update({ sessionUpdate: "tool_call", toolCallId, title: call.title, kind: "other", status: "pending", rawInput: call.rawInput });

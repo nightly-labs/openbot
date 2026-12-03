@@ -4233,6 +4233,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (turn.unprompted || turn.recentSteps.some((recent) => recent.id === id)) return;
     if (!failed && waitsOrPolls(step)) {
       turn.recentSteps = [];
+      turn.repeatedTexts.clear();
       return;
     }
     const output = JSON.stringify(step.error ?? step.result ?? content ?? null);
