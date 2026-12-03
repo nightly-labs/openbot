@@ -86,11 +86,17 @@ foreign_listener() {
 }
 
 owner_check_unavailable() {
-  local user
+  local user line
   user=$(service_user)
+  line=$(
+    LC_ALL=C.UTF-8
+    for argument in "${ARGUMENTS[@]}"; do
+      if [[ $argument =~ ^[A-Za-z0-9@%+=:,./_-]+$ ]]; then printf ' %s' "$argument"; else printf ' %s' "${argument@Q}"; fi
+    done
+  )
   [ "$command" = uninstall ] ||
     echo "This computer cannot show which program holds the OpenBot control socket, so the command stops when it runs with sudo. Run it as the user $user:
-  sudo -u $user -H openbot$(printf ' %q' "${ARGUMENTS[@]}")" >&2
+  sudo -u $user -H openbot$line" >&2
   exit 3
 }
 
