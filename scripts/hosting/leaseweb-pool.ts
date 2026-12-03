@@ -18,6 +18,7 @@ import { cloudflareAccessHeaders } from "../cloudflare-access-headers";
 import {
   CONTABO_LOCATION_OF_REGION,
   CONTABO_PERIOD_MONTHS,
+  CONTABO_POOL_NAME,
   CONTABO_PRODUCT_OF_PLAN,
   CONTABO_REGION,
   CONTABO_SECRET_VALUE_MAX,
@@ -25,6 +26,7 @@ import {
   type ContaboInstance,
   contaboAddress,
   contaboCredentials,
+  contaboPoolName,
 } from "./contabo-api";
 import {
   ARCHIVE_REGION,
@@ -54,7 +56,7 @@ const POOL_REFERENCE = "pool";
 const LEGACY_POOL_REFERENCE = "pool-free";
 const TEST_MACHINE_REFERENCE = /^pool-test-\d{2}$/u;
 const isPoolReference = (reference: string | null) =>
-  reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE;
+  reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE || CONTABO_POOL_NAME.test(reference ?? "");
 const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
   return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
@@ -678,7 +680,8 @@ class Pool {
   async #setReference(machine: Vps, reference: string) {
     if (this.#testMachine(machine.reference)) return;
     if (machine.provider === "contabo") {
-      await this.#contaboApi().setDisplayName(machine.id, reference);
+      if (reference === POOL_REFERENCE && CONTABO_POOL_NAME.test(machine.reference ?? "")) return;
+      await this.#contaboApi().setDisplayName(machine.id, reference === POOL_REFERENCE ? contaboPoolName() : reference);
       return;
     }
     const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
@@ -854,7 +857,7 @@ class Pool {
       if (!this.#apply) continue;
       if (machine.reference === null) {
         await this.#setReference(machine, POOL_REFERENCE);
-        if ((await this.#machine(id)).reference !== POOL_REFERENCE) {
+        if (!isPoolReference((await this.#machine(id)).reference)) {
           logger.warn(`Another operator took ${id}. It stays out of the pool.`);
           continue;
         }
@@ -873,7 +876,7 @@ class Pool {
     const tier = PRODUCT_OF_PLAN[plan];
     const location = CONTABO_LOCATION_OF_REGION[CONTABO_REGION] ?? CONTABO_REGION;
     logger.info(
-      `Buy ${count} Contabo ${product} in ${CONTABO_REGION} for ${CONTABO_PERIOD_MONTHS} months, each with the reference ${POOL_REFERENCE}, and add each to the pool as ${location} ${tier} (${plan}).`,
+      `Buy ${count} Contabo ${product} in ${CONTABO_REGION} for ${CONTABO_PERIOD_MONTHS} months, each with a reference pool-<12 hex>, and add each to the pool as ${location} ${tier} (${plan}).`,
     );
     if (!this.#apply) {
       logger.info("Nothing changed. Run again with --apply.");
@@ -882,14 +885,14 @@ class Pool {
     const api = this.#contaboApi();
     const notStored = await this.#contaboPoolNotStored();
     if (notStored.length > 0) {
-      throw new Error(`${notStored.join(", ")} have the reference ${POOL_REFERENCE} and are not in D1. Run add first.`);
+      throw new Error(`${notStored.join(", ")} have a pool reference and are not in D1. Run add first.`);
     }
     const image = await api.ubuntuImage();
     const keys = await this.#contaboKeys();
     for (let bought = 0; bought < count; bought += 1) {
       let id: string;
       try {
-        id = await api.create(product, image.imageId, keys, POOL_REFERENCE);
+        id = await api.create(product, image.imageId, keys, contaboPoolName());
       } catch (error) {
         const sold = await this.#contaboPoolNotStored().catch(() => []);
         throw new Error(
@@ -1025,7 +1028,14 @@ class Pool {
     for (const { host_id: id } of free) {
       const reference = references.get(id);
       if (reference === undefined) logger.warn(`No API key in the environment shows ${id}.`);
-      if (reference === undefined || reference === POOL_REFERENCE || this.#testMachine(reference)) continue;
+      if (
+        reference === undefined ||
+        reference === POOL_REFERENCE ||
+        CONTABO_POOL_NAME.test(reference) ||
+        this.#testMachine(reference)
+      ) {
+        continue;
+      }
       if (reference !== LEGACY_POOL_REFERENCE && !isOwnerReference(reference)) {
         logger.warn(`Free ${id} has a reference that is not of the pool. Examine it by hand.`);
         continue;
