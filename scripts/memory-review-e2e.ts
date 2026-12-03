@@ -806,8 +806,9 @@ try {
 
   await check("after a restart, a side thread review still sees the question that the main chat asked", async () => {
     await restart();
-    const count = reviews().length;
     control({ operations: [] });
+    await send(learner.id, "Back after the restart.");
+    const count = reviews().length;
     const task = await startTask(learner.id, "Deploy the Worker again.");
     await runCauseEffect(service.closeTask({ agentId: learner.id, taskId: task.id }));
     await reviewed(count + 1);
@@ -830,7 +831,7 @@ try {
     await waitFor("the skill question", () => suggestionLines(forgetful.id)[0]);
     control({ operations: [] });
     const stored = () => readFileSync(join(userData, "memory-review-skill-questions.json"), "utf8");
-    assert.ok(stored().includes(asked), "The host keeps the question.");
+    await waitFor("the question in the host file", () => stored().includes(asked));
     await runCauseEffect(service.deleteAgentHistory(forgetful.id));
     assert.ok(!stored().includes(asked), "The host deleted the question with the history.");
     assert.ok(stored().includes(question), "The questions of other agents stay.");
