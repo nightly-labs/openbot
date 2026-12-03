@@ -131,6 +131,7 @@ export const CODEX_FEATURES_CONFIG = {
   "features.goals": false,
   "features.request_permissions_tool": false,
   "features.multi_agent_v2_dynamic_tools": true,
+  "features.mcp_tool_list_changed": true,
 } as const;
 
 function codexFeaturesConfig(cliVersion: string | undefined) {
@@ -734,9 +735,6 @@ export class ThreadLifecycle {
     const { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params } =
       yield* this.#startParams(owner, client, publicThreadId);
     const mcpSet = this.#mcpSetFingerprint(mcpServers, toolRuntimes);
-    const response = yield* client
-      .request("thread/start", { ...params, ephemeral: false }, decodeThreadResponse)
-      .pipe(toThreadOperationFailed);
     const sessions = this.#store.database.listProviderSessions(publicThreadId);
     const previousSession = sessions.at(-1);
     const startReason =
@@ -748,6 +746,14 @@ export class ThreadLifecycle {
         : "new-session");
     const replaced =
       startReason === "missing-session" ? undefined : sessions.findLast((one) => one.provider === client.provider);
+    const projectId = replaced ? yield* this.#sessionProjectId(client, replaced.externalSessionId) : null;
+    const response = yield* client
+      .request(
+        "thread/start",
+        { ...params, ephemeral: false, ...(projectId ? { projectId } : {}) },
+        decodeThreadResponse,
+      )
+      .pipe(toThreadOperationFailed);
     const key = `${client.provider}:${startReason}`;
     const count = (this.#sessionStarts.get(key) ?? 0) + 1;
     this.#sessionStarts.set(key, count);
@@ -838,6 +844,25 @@ export class ThreadLifecycle {
         ),
       );
   }, Effect.uninterruptible);
+
+  readonly #sessionProjectId = Effect.fn("ThreadLifecycle.sessionProjectId")(function* (
+    this: ThreadLifecycle,
+    client: AgentClient,
+    externalThreadId: string,
+  ) {
+    if (!client.threadProjectId) return null;
+    return yield* client.threadProjectId(externalThreadId).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Could not read the project of a replaced provider session.", {
+            provider: client.provider,
+            error: failure.cause,
+          });
+          return null;
+        }),
+      ),
+    );
+  });
 
   private handoffPath(sessionId: string): string {
     return join(
