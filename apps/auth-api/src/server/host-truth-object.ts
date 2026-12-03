@@ -75,7 +75,7 @@ export const HOST_TRUTH_TABLES = [
 
 const HOST_TRUTH_ENDING_MS = 5 * 60_000;
 
-export const HOST_TRUTH_MARK_SLACK_MS = 2_000;
+const HOST_TRUTH_MARK_SLACK_MS = 2_000;
 
 const HOST_FIELDS = [
   "owner_user_id",

@@ -130,6 +130,7 @@ const TICKET_TTL_SECONDS = 180;
 const LEGACY_SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/u;
 const AUTH_EVENT_RETRY_MS = 60_000;
 const AUTH_EVENT_SEND_CONCURRENCY = 6;
+const truthCopiedHosts = new WeakSet<RemoteHostRow>();
 const AUTH_EVENT_CLAIM_MS = 2 * 60_000;
 const HOST_STATE_RETRY_TARGETS = JSON.stringify(["host-state:"]);
 const ACCOUNT_LIVE_TARGET = "account-live:";
@@ -3709,14 +3710,15 @@ export class RemoteControlPlane {
     ) {
       const dependencies = yield* RemoteDependencies;
       const host = yield* this.authenticateHost(hostId, machineToken);
-      yield* this.#compareHostTruth(hostId, "host-ticket", {
-        host: {
-          owner_user_id: host.owner_user_id,
-          auth_epoch: host.auth_epoch,
-          machine_token_hash: host.machine_token_hash,
-          device_public_key: host.device_public_key,
-        },
-      });
+      if (!truthCopiedHosts.has(host))
+        yield* this.#compareHostTruth(hostId, "host-ticket", {
+          host: {
+            owner_user_id: host.owner_user_id,
+            auth_epoch: host.auth_epoch,
+            machine_token_hash: host.machine_token_hash,
+            device_public_key: host.device_public_key,
+          },
+        });
       const signal = dependencies.signal;
       if (!signal) return yield* remoteSignalNotConfigured();
       if (placement.signalHome === null && host.signal_home !== null)
@@ -4883,7 +4885,10 @@ export class RemoteControlPlane {
     return new Map(
       (read.success.results ?? []).flatMap((row): [string, RemoteHostRow][] => {
         const truth = truths.get(row.host_id);
-        return truth ? [[row.host_id, { ...row, ...truth }]] : [];
+        if (!truth) return [];
+        const host = { ...row, ...truth };
+        truthCopiedHosts.add(host);
+        return [[row.host_id, host]];
       }),
     );
   });

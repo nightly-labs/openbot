@@ -44,7 +44,7 @@ export interface HostTruthBindings {
 
 export type HostTruthPlace = "start-session" | "session-ticket" | "host-ticket" | "route-host" | "host-read";
 
-export interface HostTruthLookup {
+interface HostTruthLookup {
   readonly host: HostTruthHost | null;
   readonly background: Effect.Effect<void>;
 }
@@ -388,8 +388,9 @@ const compareHost = Effect.fn("HostTruth.compare")(function* (
   const [synced] = yield* syncHosts(target, [hostId], HOST_TRUTH_BACKGROUND_CALL_LIMIT);
   const applied = synced?.applied ?? null;
   if (!applied) {
-    const unconfirmed: Record<string, number> = comparison.filled ? { "check.unconfirmed": 1 } : {};
-    return yield* queueFailed(target, [hostId], now, unconfirmed);
+    if (!comparison.filled) return yield* queueFailed(target, [hostId], now, {});
+    const marks = yield* markStale(target, [hostId]);
+    return yield* queueFailed(target, [hostId], now, { "check.unconfirmed": 1, ...marks });
   }
   if (!comparison.filled) return;
   const confirmed = applied.changes.length > 0;
