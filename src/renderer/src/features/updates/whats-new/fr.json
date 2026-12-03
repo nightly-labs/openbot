@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. Les brouillons, modèles et pièces jointes des e-mails, la voix de chaque agent, les nouveaux modèles de reconnaissance vocale d’un serveur, l’effort de raisonnement des modèles de secours et de nombreuses corrections ci-dessous ne fonctionnent sur un serveur que si celui-ci a cette version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "L’e-mail enregistre vos brouillons pendant que vous écrivez. Vous pouvez joindre des fichiers, ajouter Cc, utiliser « Répondre à tous » et rédiger avec des modèles et des signatures que vous créez dans « Gérer les modèles… » et « Gérer les signatures… ». Les e-mails HTML s’affichent avec leur mise en page, et les images distantes ne se chargent que lorsque vous sélectionnez « Afficher les images ».",
+          "Le bouton baguette d’une réponse e-mail affiche 3 suggestions de réponse tirées du fil. Quand la réponse contient déjà du texte, la baguette la rend plus courte, plus amicale ou plus formelle.",
+          "Donnez à chaque agent sa propre voix. Choisissez une voix féminine ou masculine dans les réglages de l’agent, ou utilisez « Donner une voix différente à chaque agent » dans Réglages du serveur › Agents.",
+          "Utilisez quatre nouveaux modèles de reconnaissance vocale pour la dictée : Parakeet Ultra, Qwen3-ASR, SenseVoice Small et Zipformer Thai. Choisissez vos langues dans Réglages › Voix, et les modèles qui les connaissent bien s’affichent en premier.",
+          "Commentez des éléments dans la vue complète du navigateur. Cliquez sur un élément de la page, écrivez une note à son sujet, puis envoyez vos notes à l’agent depuis la zone de message.",
+          "L’extension Chrome peut se connecter avec l’app OpenBot. Saisissez votre e-mail dans l’extension, puis appuyez sur le même numéro dans l’app de bureau, l’app web ou l’app mobile."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Réglages › Voix a un nouveau design. Deux cartes affichent le modèle de reconnaissance vocale et la voix de réponse utilisés. « Modifier » ouvre la liste de tous les modèles, avec une recherche et un filtre.",
+          "Le bouton « Démarrer une conversation vocale » reste désormais à côté du micro. Vous pouvez lancer un appel pendant que la zone de message contient du texte ou pendant que l’agent travaille.",
+          "Chaque modèle de secours d’un agent a désormais son propre effort de raisonnement. Un modèle de secours sans effort défini suit celui du modèle principal.",
+          "Sur un serveur, un membre de l’équipe peut désormais demander à un agent de créer, modifier, exécuter ou supprimer un workflow. L’agent utilise les mêmes droits que le membre a sur la page Workflows."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sous Windows, une mise à jour ferme désormais le dernier processus d’OpenBot avant de remplacer les fichiers. Si une mise à jour ne peut toujours pas remplacer la version précédente, OpenBot se rouvre sur celle-ci et affiche « Installation échouée » avec « Redémarrer ». Avant, OpenBot se fermait et ne revenait pas.",
+          "Sous Windows, OpenBot s’ouvre désormais à vitesse normale après un redémarrage ou un arrêt de l’ordinateur pendant qu’OpenBot tourne. Avant, le démarrage suivant vérifiait toute la base de données avant l’affichage de la fenêtre.",
+          "Les agents gardent désormais la langue de réponse indiquée dans leurs instructions, y compris après la demande d’un membre de l’équipe et après le résumé d’une longue discussion. Avant, leurs messages d’avancement, leurs questions et certaines réponses passaient souvent en anglais.",
+          "Une mise à jour d’un agent du Marketplace conserve désormais ses routines telles que vous les avez réglées. Avant, une routine que vous aviez activée pouvait se mettre en pause et perdre sa planification.",
+          "Sur une connexion lente à un serveur que vous avez rejoint, ouvrir plusieurs discussions en même temps ne fait plus couper et rétablir la connexion environ une fois par minute.",
+          "Un agent qui a son propre processus de fournisseur, par exemple un agent sur un second compte Gemini, ne démarre désormais qu’un seul processus quand plusieurs messages ou routines démarrent en même temps. Avant, les processus supplémentaires restaient en mémoire.",
+          "Saisir du texte dans un menu de message ouvert n’ouvre plus « Supprimer ce message ? ». Avant, un mot commençant par « s » sélectionnait Supprimer, et le texte saisi était perdu."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [
