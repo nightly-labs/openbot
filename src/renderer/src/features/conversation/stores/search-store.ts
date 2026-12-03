@@ -38,14 +38,17 @@ export function createSearchStore(deps: SearchStoreDeps) {
   const matchMessageId = (match: ChatSearchMatch | undefined) => match?.message.dataset.chatSearchMessage;
 
   function openSearchResult(messageId: string): void {
-    const drawn = deps.scrollElement()?.querySelector(`[data-chat-search-message="${CSS.escape(messageId)}"]`);
-    if (!drawn) void deps.props.onOpenSearchMessage?.(messageId);
+    const drawn = deps
+      .scrollElement()
+      ?.querySelector<HTMLElement>(`[data-chat-search-message="${CSS.escape(messageId)}"]`);
+    if (drawn) revealSearchMessage(drawn);
+    else void deps.props.onOpenSearchMessage?.(messageId);
   }
 
-  function revealSearchMatch(match: ChatSearchMatch): void {
-    revealedMessageId = matchMessageId(match);
+  function revealSearchMessage(message: HTMLElement): void {
+    revealedMessageId = message.dataset.chatSearchMessage;
     deps.revealMatch();
-    match.message.scrollIntoView({
+    message.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "center",
       inline: "nearest",
@@ -158,7 +161,7 @@ export function createSearchStore(deps: SearchStoreDeps) {
       renderChatSearchHighlights(matches, renderedIndex);
       const match = matches[renderedIndex];
       if (!match || matchMessageId(match) === revealedMessageId) return;
-      revealSearchMatch(match);
+      revealSearchMessage(match.message);
     },
   );
 
@@ -208,8 +211,8 @@ export function createSearchStore(deps: SearchStoreDeps) {
         const messageId = remoteIds[next];
         if (messageId) openSearchResult(messageId);
       }
-      const unchangedMatch = next === current ? matches[deps.props.onSearchMessages ? 0 : next] : undefined;
-      if (unchangedMatch) revealSearchMatch(unchangedMatch);
+      const unchangedLocalMatch = next === current && !deps.props.onSearchMessages ? matches[next] : undefined;
+      if (unchangedLocalMatch) revealSearchMessage(unchangedLocalMatch.message);
       return next;
     });
   }
