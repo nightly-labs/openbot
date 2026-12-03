@@ -1331,6 +1331,8 @@ export const messages = {
   "mobile.server.mcp.testDescription": "この設定で 1 回接続し、ツールの数を表示します。何も保存されません。",
   "mobile.server.mcp.testFailed": "MCP サーバーが応答しませんでした。",
   "mobile.server.mcp.connected": { other: "接続済み · ツール {count} 個" },
+  "mobile.server.mcp.noTools":
+    "接続済みですが、サーバーにツールがありません。サービス側の設定で有効になっているツールを確認して、もう一度テストしてください。",
   "mobile.server.mcp.signInOnComputer":
     "この MCP サーバーはサインインを求めています。コンピューターの OpenBot からサインインして、もう一度テストしてください。",
   "mobile.server.mcp.signIn": "サインイン",
