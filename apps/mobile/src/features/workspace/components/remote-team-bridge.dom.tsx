@@ -35,7 +35,8 @@ export type RemoteTeamBridgeHandle = {
 interface RemoteTeamBridgeProps extends Omit<RemoteTeamPeerActions, "onTeamEvent"> {
   ref?: Ref<RemoteTeamBridgeHandle>;
   active: boolean;
-  signalHome: { hostId: string; signalUrl: string } | null;
+  signalHomeHostId: string;
+  signalHomeUrl: string | null;
   onSignalHome: (hostId: string, signalUrl: string) => Promise<void>;
   onTeamEvents: (hostId: string, events: RemoteTeamEvent[]) => Promise<void>;
   onCommandResult: (result: RemoteTeamCommandResult) => Promise<void>;
@@ -81,7 +82,8 @@ function requestError(body: unknown): string {
 export default function RemoteTeamBridge({
   ref,
   active,
-  signalHome,
+  signalHomeHostId,
+  signalHomeUrl,
   onSignalHome,
   onCommandResult,
   onReady,
@@ -92,8 +94,7 @@ export default function RemoteTeamBridge({
 }: RemoteTeamBridgeProps) {
   const teamEvents = useRef(onTeamEvents);
   teamEvents.current = onTeamEvents;
-  const knownSignalHome = useRef(signalHome);
-  knownSignalHome.current = signalHome;
+  const knownSignalHome = useRef(signalHomeUrl ? { hostId: signalHomeHostId, signalUrl: signalHomeUrl } : null);
   const signalHomeSaved = useRef(onSignalHome);
   signalHomeSaved.current = onSignalHome;
   const runtime = useRef<ReturnType<typeof createRemoteTeamPeer> | null>(null);

@@ -34,7 +34,7 @@ import { referenceFrom } from "@openbot/user-errors";
 import type { DOMProps } from "expo/dom";
 import * as Crypto from "expo-crypto";
 import { File, FileMode } from "expo-file-system";
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import type {
   BrowserViewBridgeCommand,
@@ -54,7 +54,7 @@ import {
   createRequestLimiter,
   isBackgroundRead,
 } from "@/features/workspace/model/request-lanes";
-import { rememberSignalHome, signalHomeOf } from "@/features/workspace/model/signal-homes";
+import { rememberSignalHome, signalHomeOf, signalHomesGeneration } from "@/features/workspace/model/signal-homes";
 import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
 import type { NetworkChange } from "@/shared/lib/network-change";
@@ -455,10 +455,7 @@ export const RemoteTeamTransport = memo(
       [enqueue, sendViewCommand, sendDesktopCommand, backgroundLane, newPage],
     );
 
-    const signalHome = useMemo(() => {
-      const signalUrl = signalHomeOf(props.hostId);
-      return signalUrl ? { hostId: props.hostId, signalUrl } : null;
-    }, [props.hostId]);
+    const signalHomesFrom = useRef(signalHomesGeneration());
     const pageLoads = useRef(0);
     const handleReady = useCallback(async () => {
       pageLoads.current += 1;
@@ -572,7 +569,8 @@ export const RemoteTeamTransport = memo(
         latest.current.props.onDiagnostic?.(step, detail);
       },
       onNetworkRestored: async () => latest.current.props.onNetworkRestored?.(),
-      onSignalHome: async (hostId: string, signalUrl: string) => rememberSignalHome(hostId, signalUrl),
+      onSignalHome: async (hostId: string, signalUrl: string) =>
+        rememberSignalHome(hostId, signalUrl, signalHomesFrom.current),
       onSyncEvent: async (hostId: string, value: unknown) => latest.current.props.onSyncEvent?.(hostId, value),
       onTeamEvents: async (hostId: string, events: RemoteTeamEvent[]) => {
         const { onTeamEvent } = latest.current.props;
@@ -593,7 +591,8 @@ export const RemoteTeamTransport = memo(
         key={bridgeKey}
         ref={bridge}
         active={props.active}
-        signalHome={signalHome}
+        signalHomeHostId={props.hostId}
+        signalHomeUrl={signalHomeOf(props.hostId) ?? null}
         dom={BRIDGE_DOM}
         onCommandResult={handleCommandResult}
         onReady={handleReady}

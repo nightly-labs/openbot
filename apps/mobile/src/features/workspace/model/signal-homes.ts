@@ -35,6 +35,7 @@ function read(): SignalHome[] {
 }
 
 const useSignalHomesStore = create<{ homes: readonly SignalHome[] }>(() => ({ homes: read() }));
+let generation = 0;
 
 function save(homes: readonly SignalHome[]): void {
   const kept = withinStoreLimit(homes);
@@ -47,8 +48,12 @@ export function signalHomeOf(hostId: string): string | undefined {
   return useSignalHomesStore.getState().homes.find(([id]) => id === hostId)?.[1];
 }
 
-export function rememberSignalHome(hostId: string, signalUrl: string): void {
-  if (signalHomeOf(hostId) === signalUrl || !isSignalUrl(signalUrl)) return;
+export function signalHomesGeneration() {
+  return generation;
+}
+
+export function rememberSignalHome(hostId: string, signalUrl: string, from: number): void {
+  if (from !== generation || signalHomeOf(hostId) === signalUrl || !isSignalUrl(signalUrl)) return;
   const rest = useSignalHomesStore.getState().homes.filter(([id]) => id !== hostId);
   save([...rest, [hostId, signalUrl]]);
 }
@@ -62,6 +67,7 @@ export function retainSignalHomes(serverIds: readonly string[]): void {
 }
 
 export function deleteSignalHomes(): void {
+  generation += 1;
   useSignalHomesStore.setState({ homes: [] });
   SecureStore.deleteItemAsync(key).catch(() => undefined);
 }
