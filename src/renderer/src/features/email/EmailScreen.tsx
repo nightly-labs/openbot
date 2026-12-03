@@ -5,7 +5,7 @@ import { untrack } from "solid-js";
 import type { ConversationRuntime } from "../conversation/conversation-runtime";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { createEmailController } from "./email-controller";
-import type { EmailHost } from "./email-port";
+import type { EmailFeatures, EmailHost } from "./email-port";
 import { createEmailVoice } from "./email-voice";
 import { senderPictures } from "./sender-pictures";
 
@@ -13,6 +13,7 @@ export function EmailScreen(props: {
   host: EmailHost;
   canManage: () => boolean;
   canReorder: () => boolean;
+  features: () => EmailFeatures;
   drafts: () => boolean;
   serverId: string;
   dictation: { runtime?: ConversationRuntime | undefined } | null;
@@ -32,6 +33,7 @@ export function EmailScreen(props: {
       model: createEmailController(
         host,
         { canManage: props.canManage, canReorder: props.canReorder, drafts: props.drafts },
+        props.features,
         props.serverId,
       ),
       voice: dictation
