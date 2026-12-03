@@ -39,6 +39,7 @@ import {
   RemoteControlPlane,
   type RemoteFailure,
   retryPendingHostStateInvalidations,
+  withRequestAuthEventLeases,
 } from "./remote-control-plane";
 import { SalesAnalyticsDelivery } from "./sales-analytics-delivery";
 import {
@@ -189,7 +190,9 @@ export function createWorkerHandler(
   return {
     async fetch(request: Request, workerBindings: WorkerFetchBindings, context?: WorkerExecutionContext) {
       return withStrictTransportSecurity(
-        await withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+        await withRequestAuthEventLeases(() =>
+          withD1RequestSession(request, workerBindings.DB, () => handleFetch(request, workerBindings, context)),
+        ),
       );
     },
     async scheduled(
