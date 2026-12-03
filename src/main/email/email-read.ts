@@ -251,7 +251,7 @@ export interface ThreadFolders {
   drafts: string | null;
 }
 
-export interface ReadThread {
+interface ReadThread {
   reads: ReadMessage[];
   validity: Record<string, string>;
 }
