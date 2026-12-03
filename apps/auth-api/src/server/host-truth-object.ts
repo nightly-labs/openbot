@@ -45,6 +45,7 @@ export interface HostTruthExpected {
     session_id: string;
     open: { user_id: string; membership_id: string; expires_at: number } | null;
     ended_at: number | null;
+    started_at?: number;
   };
 }
 

@@ -1,9 +1,11 @@
 import {
   type DraftAttachment,
+  EMAIL_FOLDER_NAME_WILDCARDS,
   type EmailAccount,
   type EmailFolder,
   type EmailTag,
   emailDraftsFolder,
+  emailFolderNameAllowed,
 } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -13,11 +15,13 @@ import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
   EMAIL_PLACE_NAMES,
+  type EmailChosenTemplate,
   type EmailFilter,
   type EmailListItem,
   type EmailModel,
   type EmailPlace,
   filterMatches,
+  folderDelimiter,
   folderLabel,
   folderTree,
   freeTagHue,
@@ -50,6 +54,7 @@ export interface EmailComposeDraft {
   cc: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
   attachments: DraftAttachment[];
 }
 
@@ -204,7 +209,7 @@ export function createEmailView(
     (current) => {
       if (current.loading || current.composing) return;
       if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.select(current.keys[0] ?? null);
+      model.preview(current.keys[0] ?? null);
     },
   );
 
@@ -229,7 +234,7 @@ export function createEmailView(
     return list[index + 1]?.key ?? list[index - 1]?.key ?? null;
   };
   const leaving = (key: string) => {
-    if (data.selectedKey === key) model.select(neighborOf(key));
+    if (data.selectedKey === key) model.preview(neighborOf(key));
   };
   const move = (key: string, folderPath: string) => {
     leaving(key);
@@ -338,6 +343,14 @@ export function createEmailView(
         entry.path !== except &&
         sameName(entry.name, name),
     );
+  const nameRefused = (accountId: string, name: string) => {
+    const delimiter = folderDelimiter(overview(), accountId);
+    if (emailFolderNameAllowed(name, delimiter)) return false;
+    warnTaken(
+      t("email.folders.badName", { characters: [...EMAIL_FOLDER_NAME_WILDCARDS, delimiter].filter(Boolean).join(" ") }),
+    );
+    return true;
+  };
   const commitNaming = (raw: string) => {
     const naming = state.naming;
     const name = raw.trim();
@@ -352,6 +365,7 @@ export function createEmailView(
         cancelNaming();
         return true;
       }
+      if (nameRefused(naming.accountId, name)) return false;
       if (siblingTaken(naming.accountId, current?.parentPath ?? null, name, naming.path)) {
         warnTaken(t("email.folders.taken", { name }));
         return false;
@@ -360,6 +374,7 @@ export function createEmailView(
       model.renameFolder(naming.accountId, naming.path, name);
       return true;
     }
+    if (nameRefused(naming.accountId, name)) return false;
     if (siblingTaken(naming.accountId, naming.parentPath, name)) {
       warnTaken(t("email.folders.taken", { name }));
       return false;

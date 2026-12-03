@@ -15,11 +15,13 @@ export function EmailScreen(props: {
   canReorder: () => boolean;
   features: () => EmailFeatures;
   drafts: () => boolean;
+  templates: () => boolean;
   serverId: string;
   dictation: { runtime?: ConversationRuntime | undefined } | null;
   models: () => readonly ClientAgentModelOption[];
   sendShortcut: SendShortcut;
   people: () => readonly TeamMemberSummary[];
+  onOpenWindow?: (() => void) | undefined;
 }) {
   const remoteContent = useRemoteChatContent();
   const pictures = senderPictures({
@@ -32,7 +34,7 @@ export function EmailScreen(props: {
     return {
       model: createEmailController(
         host,
-        { canManage: props.canManage, canReorder: props.canReorder, drafts: props.drafts },
+        { canManage: props.canManage, canReorder: props.canReorder, drafts: props.drafts, templates: props.templates },
         props.features,
         props.serverId,
       ),
@@ -46,7 +48,13 @@ export function EmailScreen(props: {
   });
   return (
     <div class="email-window-page">
-      <EmailView model={model} voice={voice} sendShortcut={props.sendShortcut} senderPictures={pictures} />
+      <EmailView
+        model={model}
+        voice={voice}
+        sendShortcut={props.sendShortcut}
+        senderPictures={pictures}
+        onOpenWindow={props.onOpenWindow}
+      />
     </div>
   );
 }
