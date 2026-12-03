@@ -5092,10 +5092,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     } catch (error) {
       this.#emitError("model_switch_marker_failed", error, agent.id);
     }
-    const stoppedTasks = this.#turn.takeStoppedTaskThreads(
-      agent.id,
-      (deliveryId) => this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued",
-    );
+    const stoppedTasks =
+      reason === "usage-limit" || reason === "provider-error"
+        ? this.#turn.takeStoppedTaskThreads(
+            agent.id,
+            (deliveryId) => this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued",
+          )
+        : [];
     for (const threadId of stoppedTasks)
       try {
         this.#appendSideThreadSystemMessage(agent.id, threadId, switchRow(), "thread.model-switched");
