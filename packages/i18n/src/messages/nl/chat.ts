@@ -383,6 +383,8 @@ export const messages = {
   "chat.actions.reply": "Antwoorden op bericht van {name}",
   "chat.actions.branch": "Aftakken naar nieuwe thread",
   "chat.actions.readAloud": "Voorlezen",
+  "chat.actions.readAloudVoiceMissing": "Stel een stem in via Instellingen > Spraak om antwoorden te laten voorlezen.",
+  "chat.actions.readAloudSetUp": "Stem instellen",
   "chat.actions.stopReading": "Stoppen met voorlezen",
   "chat.actions.more": "Meer acties",
   "chat.menu.reply": "Antwoorden",

@@ -483,6 +483,8 @@ export const messages = {
   "chat.actions.reply": "Odpowiedz na wiadomość: {name}",
   "chat.actions.branch": "Odgałęź w nowym wątku",
   "chat.actions.readAloud": "Przeczytaj na głos",
+  "chat.actions.readAloudVoiceMissing": "Aby słuchać odpowiedzi na głos, skonfiguruj głos w Ustawienia > Głos.",
+  "chat.actions.readAloudSetUp": "Skonfiguruj głos",
   "chat.actions.stopReading": "Zatrzymaj czytanie",
   "chat.actions.more": "Więcej akcji",
   "chat.menu.reply": "Odpowiedz",

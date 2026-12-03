@@ -17,6 +17,7 @@ export interface MessagingPromptInput {
   place: string;
   authorName: string;
   authorId: string;
+  mentioned: boolean;
   text: string;
   context: readonly MessagingContextMessage[];
   replyTo: MessagingContextMessage | null;
@@ -84,6 +85,7 @@ export function messagingPromptText(input: MessagingPromptInput): string {
       "--- the message this one replies to (context) ---",
       `[${input.replyTo.sentAt}] ${input.replyTo.authorName}: ${input.replyTo.text.slice(0, REPLY_CHARACTERS)}`,
     );
+  if (input.mentioned) lines.push(`This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`);
   lines.push("--- message ---", input.text || "(The message has no text.)");
   if (input.skippedFiles.length) lines.push(`Files that were not given to you: ${input.skippedFiles.join(", ")}.`);
   return lines.filter((line) => line !== null).join("\n");
@@ -111,7 +113,7 @@ function guidanceLines(input: MessagingPromptInput, words: (typeof PLATFORM_WORD
     );
   if (input.platform === "slack" && !input.isDirect)
     lines.push(
-      `A reply in this thread can reach you without a mention. When a message needs no answer, such as thanks or people talking to each other, answer only ${QUIET_ANSWER}: nothing is posted.`,
+      `A reply in this thread can reach you without a mention. When such a reply needs no answer, such as thanks or people talking to each other, answer only ${QUIET_ANSWER}: nothing is posted.`,
     );
   if (input.platform === "whatsapp")
     lines.push(

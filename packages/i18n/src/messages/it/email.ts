@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "Email",
+  "email.page.openWindow": "Apri in nuova finestra",
   "email.page.loadFailed": "Impossibile caricare la posta.",
   "email.page.failed": "Impossibile salvare la modifica.",
   "email.side.label": "Caselle di posta",
@@ -106,6 +107,7 @@ export const messages = {
   "email.folders.name": "Nome della cartella",
   "email.folders.children": "Cartelle in {name}",
   "email.folders.taken": "Qui c'è già una cartella di nome {name}",
+  "email.folders.badName": "Il nome di una cartella non può contenere {characters}",
 
   "email.tags.title": "Tag",
   "email.tags.new": "Nuovo tag",
@@ -188,6 +190,7 @@ export const messages = {
   "email.compose.saved": "Bozza salvata",
   "email.compose.saveFailed": "Bozza non salvata",
   "email.compose.failed": "Impossibile inviare l'email.",
+  "email.compose.tooManyRecipients": "Usa al massimo {limit} indirizzi in A e Cc.",
   "email.template.menu": "Modello",
   "email.template.trigger": "Modello: {template}. Firma: {signature}",
   "email.template.none": "Nessun modello",

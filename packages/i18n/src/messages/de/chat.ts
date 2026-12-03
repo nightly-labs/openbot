@@ -398,6 +398,9 @@ export const messages = {
   "chat.actions.reply": "Auf Nachricht von {name} antworten",
   "chat.actions.branch": "In neuem Thread abzweigen",
   "chat.actions.readAloud": "Vorlesen",
+  "chat.actions.readAloudVoiceMissing":
+    "Richte in Einstellungen > Diktat eine Stimme ein, um Antworten vorlesen zu lassen.",
+  "chat.actions.readAloudSetUp": "Stimme einrichten",
   "chat.actions.stopReading": "Vorlesen stoppen",
   "chat.actions.more": "Weitere Aktionen",
   "chat.menu.reply": "Antworten",

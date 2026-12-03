@@ -374,6 +374,8 @@ export const messages = defineMessages("chat", {
   "chat.actions.reply": "Reply to {name} message",
   "chat.actions.branch": "Branch in new thread",
   "chat.actions.readAloud": "Read aloud",
+  "chat.actions.readAloudVoiceMissing": "To hear replies read aloud, set up a voice in Settings > Voice.",
+  "chat.actions.readAloudSetUp": "Set up voice",
   "chat.actions.stopReading": "Stop reading",
   "chat.actions.more": "More actions",
   "chat.menu.reply": "Reply",

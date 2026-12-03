@@ -2160,6 +2160,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               const node = detail.graph.nodes.find((candidate) => candidate.id === input.nodeId);
               if (!node) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
               if (unsupportedNode(node)) return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));
+              if (node.kind === "approval") return yield* refuse("refused", sourceText("error.workflow.approvalAlone"));
               const settled = runs.latestSettled(input.workflowId);
               const sourceIds = [
                 ...detail.graph.edges.flatMap((edge) => (edge.to === node.id ? [edge.from] : [])),

@@ -374,6 +374,8 @@ export const messages = {
   "chat.actions.reply": "回覆 {name} 的訊息",
   "chat.actions.branch": "在新討論串中分支",
   "chat.actions.readAloud": "朗讀",
+  "chat.actions.readAloudVoiceMissing": "要朗讀回覆，請在 設定 > 語音 中設定語音。",
+  "chat.actions.readAloudSetUp": "設定語音",
   "chat.actions.stopReading": "停止朗讀",
   "chat.actions.more": "更多操作",
   "chat.menu.reply": "回覆",

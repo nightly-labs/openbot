@@ -734,6 +734,7 @@ export class MessagingThreads {
       place: prompt.place,
       authorName: origin.authorName,
       authorId: origin.authorId,
+      mentioned: origin.mentioned === true,
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,

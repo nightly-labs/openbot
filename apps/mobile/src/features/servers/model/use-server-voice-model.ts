@@ -15,14 +15,11 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 const DOWNLOAD_POLL_MS = 1_000;
 
 export function serverVoiceModels(snapshot: HostVoiceModel): LocalVoiceModelInfo[] {
-  return VOICE_MODELS.flatMap((model) =>
-    model.kind === "local" &&
-    (!model.retired ||
-      model.id === snapshot.modelId ||
-      snapshot.models.some((status) => status.modelId === model.id && status.phase !== "missing"))
-      ? [model]
-      : [],
-  );
+  return VOICE_MODELS.flatMap((model) => {
+    if (model.kind !== "local") return [];
+    const status = snapshot.models.find((entry) => entry.modelId === model.id);
+    return status && (!model.retired || model.id === snapshot.modelId || status.phase !== "missing") ? [model] : [];
+  });
 }
 
 export function useServerVoiceModel(serverId: string) {

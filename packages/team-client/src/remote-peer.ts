@@ -1816,6 +1816,7 @@ export function createRemoteTeamPeer(
                       historyExtent: true,
                       channelAttention: true,
                       agentTaskUiBlocks: true,
+                      promptMultiSelect: true,
                       channelIsolation: true,
                       channelPicture: true,
                       channelBrowser: true,
@@ -1876,7 +1877,9 @@ export function createRemoteTeamPeer(
         scheduleEventAck(state);
         return;
       }
-      const channel = yield* peerDecode(() => optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true }));
+      const channel = yield* peerDecode(() =>
+        optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true }),
+      );
       const decoded = channel
         ? { status: "known" as const, event: optionalTeamEventToCurrent(channel) }
         : yield* peerDecode(() => decodeTeamProtocolV8CurrentEvent(frame));

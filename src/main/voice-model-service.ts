@@ -7,9 +7,13 @@ import { join } from "node:path";
 import type { LocalSpeechModelId, LocalVoiceModelId, VoiceModelStatus } from "@openbot/contracts/ipc";
 import {
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_FILES,
+  QWEN3_ASR_MODEL_FILES,
+  SENSE_VOICE_MODEL_FILES,
   SUPERTONIC_MODEL_FILES,
   WHISPER_TURBO_MODEL_FILES,
+  ZIPFORMER_THAI_MODEL_FILES,
 } from "@openbot/contracts/speech-models";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -32,6 +36,10 @@ export const TRANSCRIPTION_SESSION_CONFIGS: Readonly<Record<LocalVoiceModelId, V
   "bark-3.0-plus": "no-arena.cfg",
   "whisper-turbo": "",
   "cohere-transcribe-03-2026": "",
+  "parakeet-ultra": "no-arena.cfg",
+  "qwen3-asr-0.6b": "",
+  "sense-voice-small": "no-arena.cfg",
+  "zipformer-thai": "no-arena.cfg",
 };
 export const SPEECH_SESSION_CONFIG: VoiceSessionConfig = "no-arena.cfg";
 
@@ -117,9 +125,13 @@ type DownloadedModelId = LocalVoiceModelId | LocalSpeechModelId;
 export {
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
   SUPERTONIC_MODEL_DIRECTORY,
   WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "@openbot/contracts/speech-models";
 
 const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = {
@@ -128,6 +140,10 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "bark-3.0-plus": BARK_PLUS_MODEL_FILES,
   "whisper-turbo": WHISPER_TURBO_MODEL_FILES,
   "cohere-transcribe-03-2026": COHERE_TRANSCRIBE_MODEL_FILES,
+  "parakeet-ultra": PARAKEET_ULTRA_MODEL_FILES,
+  "qwen3-asr-0.6b": QWEN3_ASR_MODEL_FILES,
+  "sense-voice-small": SENSE_VOICE_MODEL_FILES,
+  "zipformer-thai": ZIPFORMER_THAI_MODEL_FILES,
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 

@@ -95,6 +95,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "取消登录",
   "mcp.panel.useAddress": "使用此地址",
   "mcp.panel.signInTo": "登录 {name}",
+  "mcp.panel.noSignInNeeded": "{name} 无需登录，可以直接使用。",
   "mcp.panel.signInWaiting": {
     one: "请在浏览器中完成登录。OpenBot 将在 {count} 分钟后停止等待。",
     other: "请在浏览器中完成登录。OpenBot 将在 {count} 分钟后停止等待。",

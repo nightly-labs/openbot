@@ -956,6 +956,7 @@ export class TeamWebRtcHostPeer {
           sync ??
           optionalTeamEvent(event, {
             agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
+            promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
           });
         frame = encodeTeamProtocolV2Frame(
           channel

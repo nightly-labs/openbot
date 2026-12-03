@@ -367,6 +367,8 @@ export const messages = {
   "chat.actions.reply": "{name} のメッセージに返信",
   "chat.actions.branch": "新しいスレッドに分岐",
   "chat.actions.readAloud": "読み上げ",
+  "chat.actions.readAloudVoiceMissing": "返信を読み上げるには、設定 > 音声 で音声を設定してください。",
+  "chat.actions.readAloudSetUp": "音声を設定",
   "chat.actions.stopReading": "読み上げを停止",
   "chat.actions.more": "その他の操作",
   "chat.menu.reply": "返信",

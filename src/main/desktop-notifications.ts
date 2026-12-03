@@ -56,6 +56,12 @@ export function showRetainedNotification(notification: Notification): void {
   notification.show();
 }
 
+export function forgetRetainedNotifications(): boolean {
+  const anyRetained = retained.size > 0;
+  retained.clear();
+  return anyRetained;
+}
+
 export function closeRetainedNotification(notification: Notification): void {
   retained.delete(notification);
   notification.close();

@@ -103,6 +103,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "サインインをキャンセル",
   "mcp.panel.useAddress": "このアドレスを使う",
   "mcp.panel.signInTo": "{name} にサインイン",
+  "mcp.panel.noSignInNeeded": "{name} はサインイン不要です。このまま使えます。",
   "mcp.panel.signInWaiting": {
     other: "ブラウザーでサインインを完了してください。OpenBot は {count} 分後に待機をやめます。",
   },

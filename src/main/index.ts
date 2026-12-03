@@ -46,7 +46,7 @@ import { perfTime } from "../backend/perf-probe-hooks";
 import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
-import { readSavedTransparentWindow } from "./appearance-service";
+import { readSavedAppearance, readSavedTransparentWindow } from "./appearance-service";
 import {
   APPEARANCE_PREFERENCE_FILE,
   type ApplicationServices,
@@ -206,10 +206,10 @@ import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
-import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
+import { setInitialNativeFrameTheme, setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
 import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
-import { clearEarlierWindowsNotifications } from "./windows-notification-history";
+import { clearWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
 
 guardConsoleOutput([process.stdout, process.stderr], () => {
@@ -543,6 +543,7 @@ const windowHolder = createMainWindowHolder();
 
 const {
   closeChatNotifications,
+  clearShownNotifications,
   forwardAgentEvent,
   withdrawSettledNotifications,
   forwardWorkflowNotice,
@@ -576,7 +577,7 @@ const {
   forwardExtensionSignInRequestsChanged,
 } = createRendererForwarders({
   getMainWindow: () => windowHolder.current,
-  getChatWindows: () => windows.getChatWindows(),
+  getSecondaryWindows: () => windows.getSecondaryWindows(),
   chatWindowTarget: (window) => windows.chatWindowTarget(window),
   getAgentService: () => services?.service ?? null,
   getHostService: () => services?.host ?? null,
@@ -873,7 +874,8 @@ function registerIpcHandlers({
   email,
   routineResults,
 }: ApplicationServices): void {
-  const getDialogParent = () => windows.getChatWindows().find((window) => window.isFocused()) ?? windowHolder.current;
+  const getDialogParent = () =>
+    windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
   registerIpcGroups({
     ...appIpcHandlers({
@@ -910,6 +912,7 @@ function registerIpcHandlers({
         return window !== null && !window.isDestroyed() && window.webContents === sender;
       },
       openChatWindow: windows.openChatWindow,
+      openEmailWindow: windows.openEmailWindow,
       chatWindowTargets: windows.chatWindowTargets,
       trace,
       resources: resourceMonitor,
@@ -1378,7 +1381,7 @@ function forwardCentralAuth(state: CentralAuthState): void {
   ).catch((error) => {
     logger.error("Unable to synchronize the signed-in account:", toLogValue(error));
   });
-  for (const chatWindow of windows.getChatWindows()) sendToRenderer(chatWindow, IPC_ENDPOINTS.auth.event, state);
+  for (const secondary of windows.getSecondaryWindows()) sendToRenderer(secondary, IPC_ENDPOINTS.auth.event, state);
   const window = windowHolder.current;
   if (!window || window.isDestroyed()) return;
   sendToRenderer(window, IPC_ENDPOINTS.auth.event, state);
@@ -1572,7 +1575,7 @@ if (!hasSingleInstanceLock) {
         return;
       }
       if (!localServerChild && !serverMode && !hostedServer) {
-        clearEarlierWindowsNotifications(WINDOWS_APP_USER_MODEL_ID);
+        clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID);
         await presentApplication();
       }
       const recovery = await recoverFromStartLoop();
@@ -1594,6 +1597,10 @@ if (!hasSingleInstanceLock) {
       if (process.platform === "darwin" && !localServerChild)
         setInitialWindowGlass(
           await runCauseEffect(readSavedTransparentWindow(join(app.getPath("userData"), APPEARANCE_PREFERENCE_FILE))),
+        );
+      if (process.platform === "win32" && !localServerChild)
+        setInitialNativeFrameTheme(
+          await runCauseEffect(readSavedAppearance(join(app.getPath("userData"), APPEARANCE_PREFERENCE_FILE))),
         );
       const mainWindow = windows.openMainWindow();
       recovery?.close();
@@ -2028,10 +2035,12 @@ if (!hasSingleInstanceLock) {
           );
       });
       const isAppWindow = (window: BrowserWindow | null) =>
-        window !== null && (window === windowHolder.current || windows.getChatWindows().includes(window));
+        window !== null && (window === windowHolder.current || windows.getSecondaryWindows().includes(window));
       app.on("browser-window-focus", (_event, window) => {
         if (isAppWindow(window)) {
           startDirectoryWatch();
+          if (process.platform === "win32" && !localServerChild && !serverMode && !hostedServer)
+            clearShownNotifications(() => clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID));
           void Effect.runPromise(remoteServers.setAppFocused(true));
         }
       });

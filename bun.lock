@@ -102,6 +102,7 @@
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "catalog:",
+        "wrangler": "catalog:",
       },
     },
     "apps/auth-api": {

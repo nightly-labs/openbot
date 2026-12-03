@@ -534,6 +534,8 @@ export const messages = {
   "chat.actions.reply": "الرد على رسالة {name}",
   "chat.actions.branch": "التفرع في سلسلة جديدة",
   "chat.actions.readAloud": "القراءة بصوت عالٍ",
+  "chat.actions.readAloudVoiceMissing": "لسماع الردود بصوت عالٍ، أعدّ صوتًا في الإعدادات > الصوت.",
+  "chat.actions.readAloudSetUp": "إعداد الصوت",
   "chat.actions.stopReading": "إيقاف القراءة",
   "chat.actions.more": "إجراءات أخرى",
   "chat.menu.reply": "رد",

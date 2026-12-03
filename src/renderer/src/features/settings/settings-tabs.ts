@@ -119,7 +119,10 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     descriptionKey: "settings.tab.voice.description",
     icon: Mic,
     rows: [
+      { titleKey: "settings.voice.recognition.title" },
+      { titleKey: "settings.voice.replyVoice.title" },
       { titleKey: "settings.voice.dictation.section" },
+      { titleKey: "settings.voice.languages.title", descriptionKey: "settings.voice.languages.description" },
       { titleKey: "settings.voice.language.section", descriptionKey: "settings.voice.language.description" },
       { titleKey: "settings.voice.pause.title", descriptionKey: "settings.voice.pause.description" },
       {

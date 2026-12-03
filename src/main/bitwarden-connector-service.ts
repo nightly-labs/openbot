@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { access, realpath, rm } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "@openbot/contracts/ipc";
+import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
@@ -405,7 +406,14 @@ export class BitwardenConnectorService implements PasswordVault {
         });
         if (item.id !== id || !matches(item, session.folderId, origin)) return null;
         if (kind === "password") return item.login?.password ?? null;
-        return item.login?.totp ? (yield* this.#call(session, ["get", "totp", id])).trim() : null;
+        const savedKey = item.login?.totp;
+        if (!savedKey) return null;
+        const key = parseTwoStepKey(savedKey);
+        if (key) return yield* Effect.tryPromise({ try: () => twoStepCode(key, Date.now()), catch: failure });
+        return yield* this.#call(session, ["get", "totp", id]).pipe(
+          Effect.map((code) => code.trim()),
+          Effect.catch(() => Effect.succeed(null)),
+        );
       }),
     );
     if (!value) return null;

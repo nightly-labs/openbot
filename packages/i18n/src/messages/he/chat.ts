@@ -390,6 +390,8 @@ export const messages = {
   "chat.actions.reply": "מענה להודעה של {name}",
   "chat.actions.branch": "הסתעפות בשרשור חדש",
   "chat.actions.readAloud": "הקראה",
+  "chat.actions.readAloudVoiceMissing": "כדי לשמוע הקראה של תשובות, הגדירו קול בהגדרות > קול.",
+  "chat.actions.readAloudSetUp": "הגדרת קול",
   "chat.actions.stopReading": "עצירת ההקראה",
   "chat.actions.more": "פעולות נוספות",
   "chat.menu.reply": "מענה",

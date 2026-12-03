@@ -26,6 +26,7 @@ import {
   isAllowedBrowserPermission,
   normalizeBrowserUrl,
   preferredBrowserLanguageCodes,
+  withoutFragment,
 } from "../backend/browser-policy";
 
 const COOKIE_LIMIT = 150;
@@ -59,6 +60,8 @@ interface PendingSignIn extends LocalSignInTarget {
   storage: BrowserSignInStorage | null;
   storageReads: number;
   storageRead: number;
+  mainFrameRequestUrl: string | null;
+  siteAsksForSignIn: boolean;
 }
 
 function isWebUrl(value: string): boolean {
@@ -144,6 +147,8 @@ export class LocalSignInWindows {
   ): Effect.fn.Return<BrowserSignInCookie[], LocalSignInFailed> {
     const pending = this.#pending;
     if (!pending) return [];
+    if (pending.siteAsksForSignIn)
+      return yield* new LocalSignInFailed({ cause: new Error(sourceText("error.backend.browserSignInSitePrompt")) });
     const cookies = yield* Effect.tryPromise({
       try: () => pending.session.cookies.get({}),
       catch: () => new LocalSignInFailed({ cause: new Error(sourceText("error.backend.browserSignInReadFailed")) }),
@@ -192,6 +197,8 @@ export class LocalSignInWindows {
       storage: null,
       storageReads: 0,
       storageRead: 0,
+      mainFrameRequestUrl: null,
+      siteAsksForSignIn: false,
     };
     session.cookies.on("changed", (_event, cookie, _cause, removed) => {
       if (!removed && browserSignInCookieFitsHost(cookie.domain ?? "", host)) this.#scheduleStorageRead(pending);
@@ -250,6 +257,24 @@ export class LocalSignInWindows {
       Deferred.doneUnsafe(pending.ended, Exit.void);
     });
     const contents = window.webContents;
+    contents.on("did-start-navigation", (details) => {
+      if (!details.isMainFrame || details.isSameDocument) return;
+      pending.mainFrameRequestUrl = withoutFragment(details.url);
+      pending.siteAsksForSignIn = false;
+    });
+    contents.on("did-redirect-navigation", (details) => {
+      if (details.isMainFrame) pending.mainFrameRequestUrl = withoutFragment(details.url);
+    });
+    contents.on("login", (_event, details, authInfo) => {
+      const scheme = authInfo.scheme.toLowerCase();
+      if (
+        !authInfo.isProxy &&
+        (scheme === "basic" || scheme === "digest") &&
+        details.isRequestForNavigation &&
+        details.url === pending.mainFrameRequestUrl
+      )
+        pending.siteAsksForSignIn = true;
+    });
     contents.on("did-navigate", () => this.#scheduleStorageRead(pending));
     contents.on("did-navigate-in-page", (_event, _url, isMainFrame) => {
       if (isMainFrame) this.#scheduleStorageRead(pending);

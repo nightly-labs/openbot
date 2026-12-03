@@ -631,7 +631,7 @@ export class RemoteEventStream {
               this.#onSync(serverId, sync);
               return;
             }
-            const optional = optionalTeamEvent(value, { agentTaskUiBlocks: true });
+            const optional = optionalTeamEvent(value, { agentTaskUiBlocks: true, promptMultiSelect: true });
             const decoded = optional
               ? { kind: "known" as const, event: optionalTeamEventToCurrent(optional) }
               : decodeTeamProtocolV8BaseCurrentEvent(value);

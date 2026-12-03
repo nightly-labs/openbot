@@ -2273,6 +2273,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: ../../node_modules/.bin/wrangler deploy --config wrangler.email-relay.jsonc
 
+      - name: Deploy objects Worker
+        if: steps.order.outputs.deploy == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun scripts/auth-api-objects-worker.ts "${{ steps.runtime-secrets.outputs.path }}" --message "$GITHUB_SHA"
+
       - name: Deploy production Worker
         if: steps.order.outputs.deploy == 'true'
         working-directory: apps/auth-api

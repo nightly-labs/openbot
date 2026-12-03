@@ -57,7 +57,7 @@ const RECORDING: DraftAttachment = {
   previewUrl: null,
 };
 
-const SETTINGS: VoiceSettings = { modelId: "parakeet-tdt-0.6b-v3", language: "automatic" };
+const SETTINGS: VoiceSettings = { modelId: "parakeet-tdt-0.6b-v3", language: "automatic", preferredLanguages: null };
 
 function decodeNote(value: unknown): VoiceTranscriptionInput {
   return { audio: new TextEncoder().encode(String(value)) };

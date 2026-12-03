@@ -705,4 +705,15 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "Ocultos até você reativá-los.",
   "mobile.settings.profile.extensionSignIn.turnOn": "Reativar",
   "mobile.settings.profile.extensionSignIn.failed": "Não foi possível reativar os pedidos de entrada.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Só a minha voz no carro",
+  "mobile.settings.voice.carPlay.footer":
+    "As conversas por voz no {car} precisam disto. O OpenBot ouve só a sua voz pelo microfone do carro, então a voz do agente nos alto-falantes e outras pessoas no carro não entram na sua mensagem.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "As conversas por voz no {car} ficam desativadas até você gravar sua voz com o microfone do carro. Esse microfone ouve sua voz de um jeito diferente do telefone, então o OpenBot guarda uma gravação separada para o carro.",
+  "mobile.settings.voice.carPlay.connect":
+    "Conecte este telefone ao {car} para gravar com o microfone do carro. Faça isso com o carro parado.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "As conversas por voz no {car} ficam desativadas até você gravar sua voz no carro de novo.",
 } as const satisfies PartialTranslation<typeof source>;

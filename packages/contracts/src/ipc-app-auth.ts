@@ -391,6 +391,10 @@ export interface ChatWindowTarget {
   agentId: string;
 }
 
+export interface EmailWindowTarget {
+  serverId: string;
+}
+
 export interface SentMessageStats {
   firstSentAt: string | null;
   sentCount: number;

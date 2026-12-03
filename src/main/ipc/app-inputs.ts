@@ -23,6 +23,7 @@ import type {
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
+  EmailWindowTarget,
   ExternalDestination,
   ExternalLinkPreference,
   HostUpdateSettingsChange,
@@ -181,6 +182,11 @@ export function parseMemoryReviewPreference(input: unknown): MemoryReviewPrefere
 export function parseChatWindowTarget(input: unknown): ChatWindowTarget {
   if (!isDynamicRecord(input)) throw new Error("A chat is required.");
   return { serverId: requireString(input.serverId, "Server"), agentId: requireString(input.agentId, "Agent") };
+}
+
+export function parseEmailWindowTarget(input: unknown): EmailWindowTarget {
+  if (!isDynamicRecord(input)) throw new Error("A server is required.");
+  return { serverId: requireString(input.serverId, "Server") };
 }
 
 export function parseExternalLinkPreference(input: unknown): ExternalLinkPreference {

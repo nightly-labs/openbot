@@ -1081,7 +1081,7 @@ export function forgetWindowsLookups(): void {
   registryPathRead = null;
 }
 
-function windowsSystemTool(name: string): string {
+export function windowsSystemTool(name: string): string {
   return win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", name);
 }
 

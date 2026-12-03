@@ -423,7 +423,8 @@ export function createRemoteApiApp(
         const result = await runtime.runPromise(signal.deliverWebhook(routeId, { ...signed, body }), {
           signal: request.signal,
         });
-        return answer(result.status);
+        const standardSenderAccepted = signed.format === STANDARD_WEBHOOKS_FORMAT && result.status === 202;
+        return answer(standardSenderAccepted ? 200 : result.status);
       },
       { parse: "none" },
     )

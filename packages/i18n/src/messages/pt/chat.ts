@@ -381,6 +381,9 @@ export const messages = {
   "chat.actions.reply": "Responder à mensagem de {name}",
   "chat.actions.branch": "Ramificar em novo tópico",
   "chat.actions.readAloud": "Ler em voz alta",
+  "chat.actions.readAloudVoiceMissing":
+    "Para ouvir as respostas em voz alta, configure uma voz em Configurações > Voz.",
+  "chat.actions.readAloudSetUp": "Configurar voz",
   "chat.actions.stopReading": "Parar leitura",
   "chat.actions.more": "Mais ações",
   "chat.menu.reply": "Responder",

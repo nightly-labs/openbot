@@ -1,8 +1,16 @@
 import type { EmailAuthKind, EmailErrorCode } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { Cause } from "effect";
+import type { Logger as ImapLogger } from "imapflow";
 import { EmailError } from "./email-operations";
+
+const logger = createOpenBotLogger("email");
+const REPLY_LOG_LIMIT = 300;
+const loggedReplies = new WeakSet<object>();
+const countedThrottles = new WeakSet<object>();
+const LOGGED_IMAP_LEVELS: ReadonlySet<string> = new Set(["warn", "error", "fatal"]);
 
 const ERROR_KEYS = {
   auth: "error.email.auth",
@@ -21,6 +29,21 @@ const ERROR_KEYS = {
 
 export function emailError(code: EmailErrorCode): EmailError {
   return new EmailError({ code, message: sourceText(ERROR_KEYS[code]) });
+}
+
+export type RefusalReason =
+  | "folder-name"
+  | "system-folder"
+  | "tag-limit"
+  | "rule-limit"
+  | "icon-limit"
+  | "throttle-cooldown"
+  | "flags-not-changed"
+  | "move-failed";
+
+export function requestRefused(reason: RefusalReason): EmailError {
+  logger.warn("email request refused", { reason });
+  return emailError("server");
 }
 
 export function secretStorageError(): EmailError {
@@ -90,6 +113,7 @@ interface FailureRecord {
   responseCode: string;
   serverResponseCode: string;
   command: string;
+  responseStatus: string;
   authenticationFailed: boolean;
   tlsFailed: boolean;
   throttleReset: number;
@@ -109,6 +133,7 @@ function failureRecord(value: DynamicRecord): FailureRecord {
     responseCode: fieldText(value.responseCode),
     serverResponseCode: fieldText(value.serverResponseCode),
     command: fieldText(value.command),
+    responseStatus: fieldText(value.responseStatus),
     authenticationFailed: value.authenticationFailed === true,
     tlsFailed: value.tlsFailed === true,
     throttleReset:
@@ -153,13 +178,21 @@ function throttleHint(chain: readonly FailureRecord[]): number | null {
   return throttle ? throttle.throttleReset : null;
 }
 
+function countThrottle(cause: unknown, hint: number, context: MailFailureContext): void {
+  if (isDynamicRecord(cause)) {
+    if (countedThrottles.has(cause)) return;
+    countedThrottles.add(cause);
+  }
+  context.throttled?.(hint);
+}
+
 function classifyMailFailure(cause: unknown, context: MailFailureContext): EmailErrorCode {
   if (cause instanceof EmailError) return cause.code;
   if (Cause.isTimeoutError(cause)) return "timeout";
   const chain = causeChain(cause);
   const hint = throttleHint(chain);
   if (hint !== null) {
-    context.throttled?.(hint);
+    countThrottle(cause, hint, context);
     return "server";
   }
   for (const record of chain) {
@@ -187,6 +220,65 @@ function classifyMailFailure(cause: unknown, context: MailFailureContext): Email
   return "server";
 }
 
+function serverReply(record: FailureRecord): string {
+  const reply = record.responseText || record.response || record.message;
+  return redactText(reply).slice(0, REPLY_LOG_LIMIT);
+}
+
+function commandName(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const words = value.trim().split(/\s+/u).slice(1, 3);
+  const name = words[0]?.toUpperCase() === "UID" ? words.join(" ") : (words[0] ?? "");
+  return /^[A-Za-z ]{1,24}$/u.test(name) ? name.toUpperCase() : "";
+}
+
+function logServerReply(err: DynamicRecord): void {
+  const record = failureRecord(err);
+  if (!record.responseStatus || loggedReplies.has(err)) return;
+  loggedReplies.add(err);
+  logger.warn("mail server refused a command", {
+    command: commandName(err.executedCommand),
+    status: record.responseStatus,
+    code: record.serverResponseCode || record.code,
+    reply: serverReply(record),
+  });
+}
+
+export function imapReplyLogger(context: MailFailureContext): ImapLogger {
+  const report = (entry: unknown) => {
+    if (!isDynamicRecord(entry) || !isDynamicRecord(entry.err)) return;
+    logServerReply(entry.err);
+    const hint = throttleHint(causeChain(entry.err));
+    if (hint !== null) countThrottle(entry.err, hint, context);
+  };
+  const logger = {
+    debug: () => undefined,
+    info: () => undefined,
+    warn: report,
+    error: report,
+    fatal: report,
+    isLevelEnabled: (level: string) => LOGGED_IMAP_LEVELS.has(level),
+  };
+  return logger;
+}
+
+function logUnexplainedFailure(cause: unknown): void {
+  if (isDynamicRecord(cause) && loggedReplies.has(cause)) return;
+  if (isDynamicRecord(cause) && failureRecord(cause).responseStatus) {
+    logServerReply(cause);
+    return;
+  }
+  const chain = causeChain(cause);
+  const record = chain.find((entry) => entry.responseCode || entry.responseText || entry.response) ?? chain[0];
+  logger.warn("mail request failed", {
+    code: redactText(record ? record.responseCode || record.serverResponseCode || record.code || "" : ""),
+    command: redactText(record?.command ?? ""),
+    reply: record ? serverReply(record) : "",
+  });
+}
+
 export function mailFailure(cause: unknown, context: MailFailureContext): EmailError {
-  return emailError(classifyMailFailure(cause, context));
+  const code = classifyMailFailure(cause, context);
+  if (code === "server" && !(cause instanceof EmailError)) logUnexplainedFailure(cause);
+  return emailError(code);
 }

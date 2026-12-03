@@ -48,7 +48,15 @@ function joinChunks(chunks: readonly Uint8Array[]): Uint8Array {
   return joined;
 }
 
-function useVoiceRecording(onError: (message: string | null) => void) {
+async function storePhoneProfile(embedding: number[]): Promise<void> {
+  await saveVoiceProfile(embedding);
+  await saveVoiceSettings({ onlyMyVoice: true });
+}
+
+export function useVoiceRecording(
+  onError: (message: string | null) => void,
+  store: (embedding: number[]) => Promise<void>,
+) {
   const [recording, setRecording] = useState<Recording>({ phase: "idle" });
   const chunks = useRef<Uint8Array[]>([]);
   const stopper = useRef<((keep: boolean) => void) | null>(null);
@@ -71,8 +79,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
     }
     setRecording({ phase: "saving" });
     try {
-      await saveVoiceProfile(await voiceEmbedding(pcm));
-      await saveVoiceSettings({ onlyMyVoice: true });
+      await store(await voiceEmbedding(pcm));
       void haptics.notification("success");
     } catch {
       onError(t("mobile.settings.voice.profile.failed"));
@@ -138,7 +145,7 @@ function useVoiceRecording(onError: (message: string | null) => void) {
   return { recording, start, stop };
 }
 
-function ModelSection() {
+export function ModelSection() {
   const { t, format } = useText();
   const model = useSpeakerModel();
   const size = format.fileSize(speakerModel.bytes);
@@ -182,7 +189,7 @@ export function VoiceProfileScreen() {
   const profileReady = useVoiceProfile((state) => state.ready);
   const hasProfile = useVoiceProfile((state) => state.embedding !== null);
   const modelReady = useSpeakerModel((state) => state.phase === "ready");
-  const { recording, start, stop } = useVoiceRecording(setError);
+  const { recording, start, stop } = useVoiceRecording(setError, storePhoneProfile);
 
   useEffect(() => {
     void loadVoiceProfile();

@@ -374,6 +374,8 @@ export const messages = {
   "chat.actions.reply": "{name}의 메시지에 답장",
   "chat.actions.branch": "새 스레드로 분기",
   "chat.actions.readAloud": "소리 내어 읽기",
+  "chat.actions.readAloudVoiceMissing": "답장을 소리 내어 들으려면 설정 > 음성에서 음성을 설정하세요.",
+  "chat.actions.readAloudSetUp": "음성 설정",
   "chat.actions.stopReading": "읽기 중지",
   "chat.actions.more": "추가 작업",
   "chat.menu.reply": "답장",

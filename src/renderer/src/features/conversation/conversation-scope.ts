@@ -1238,7 +1238,8 @@ export function createConversationViewScope(props: ConversationProps) {
     const voice = conversationRuntime(props).voice;
     const { t, errorMessage } = currentText();
     try {
-      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE });
+      const { preferredLanguages } = await voice.getSettings();
+      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
       return;

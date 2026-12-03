@@ -1321,7 +1321,7 @@ export function MessageMenuItems(props: MessageMenuItemsProps) {
         {(onDelete) => (
           <>
             <ContextMenu.Separator />
-            <ContextMenu.Item class="ui-action-menu-danger" onSelectAfterClose={onDelete()}>
+            <ContextMenu.Item class="ui-action-menu-danger" textValue="" onSelectAfterClose={onDelete()}>
               <Trash2 aria-hidden="true" />
               <span>{t("chat.menu.delete")}</span>
             </ContextMenu.Item>
