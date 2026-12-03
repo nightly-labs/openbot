@@ -386,7 +386,7 @@ export function openAttachmentForServer(
       const cached = await runCauseEffect(
         publishWorkingCopy(
           remoteServers.attachmentCopyDirectory(target, input.attachmentId),
-          safeFileName(suggestedName) || "file",
+          workingCopyName(suggestedName),
           (path) => writeFile(path, downloaded.bytes, { mode: 0o600 }),
         ),
       );
@@ -425,6 +425,11 @@ async function openPath(path: string): Promise<void> {
 async function openOrRevealPath(path: string): Promise<void> {
   if (isOpenableAttachmentName(path)) await openPath(path);
   else shell.showItemInFolder(path);
+}
+
+function workingCopyName(name: string): string {
+  const safeName = safeFileName(name) || "file";
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(safeName) ? `_${safeName}` : safeName;
 }
 
 function safeFileName(name: string): string {
