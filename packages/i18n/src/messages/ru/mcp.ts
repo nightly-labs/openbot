@@ -105,6 +105,7 @@ export const messages = {
   "mcp.panel.notTested": "Ещё не проверялось.",
   "mcp.panel.signIn": "Войти",
   "mcp.panel.signOut": "Выйти",
+  "mcp.panel.alreadySignedIn": "OpenBot уже вошёл в {name}. Чтобы войти снова, выберите «Выйти», а затем «Войти».",
   "mcp.panel.cancelSignIn": "Отменить вход",
   "mcp.panel.useAddress": "Использовать этот адрес",
   "mcp.panel.signInTo": "Войти в {name}",

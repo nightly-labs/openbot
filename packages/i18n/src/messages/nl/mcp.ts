@@ -101,6 +101,8 @@ export const messages = {
   "mcp.panel.notTested": "Nog niet getest.",
   "mcp.panel.signIn": "Inloggen",
   "mcp.panel.signOut": "Uitloggen",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot is al ingelogd bij {name}. Kies ‘Uitloggen’ en daarna ‘Inloggen’ om opnieuw in te loggen.",
   "mcp.panel.cancelSignIn": "Inloggen annuleren",
   "mcp.panel.useAddress": "Dit adres gebruiken",
   "mcp.panel.signInTo": "Inloggen bij {name}",

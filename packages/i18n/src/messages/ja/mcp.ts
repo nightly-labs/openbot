@@ -100,6 +100,8 @@ export const messages = {
   "mcp.panel.notTested": "まだテストしていません。",
   "mcp.panel.signIn": "サインイン",
   "mcp.panel.signOut": "サインアウト",
+  "mcp.panel.alreadySignedIn":
+    "OpenBot はすでに {name} にサインインしています。もう一度サインインするには、「サインアウト」を選んでから「サインイン」を選んでください。",
   "mcp.panel.cancelSignIn": "サインインをキャンセル",
   "mcp.panel.useAddress": "このアドレスを使う",
   "mcp.panel.signInTo": "{name} にサインイン",
