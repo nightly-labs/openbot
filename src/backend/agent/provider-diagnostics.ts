@@ -304,8 +304,13 @@ export function isCodexAccountSettingsFailure(message: string): boolean {
   return /\bfailed to (?:re)?load workspace requirements\b/iu.test(message);
 }
 
+const UNREADABLE_CONTENT =
+  /\[unsupported_content_type\]|\bis not a multimodal model\b|\bmultimodal processing is not enabled\b|\bcontent part type "[^"]*" is not supported\b|\binvalid part type\b|\b(?:supports?|accepts?) (?:text[- ]only|only text)\b|\bdoes not support media type\b|\bimage_url is only supported by certain models\b|\b(?:does not|doesn['’]t|that) support image input\b|\bcontent\.type is invalid, allowed values: \[\\?['"]?text\\?['"]?\]|\bInvalid image or video input\b|\bImage content is not supported\b/iu;
+
 export function isUnreadableContentDiagnostic(message: string): boolean {
-  return /\[unsupported_content_type\]|\bis not a multimodal model\b|\bmultimodal processing is not enabled\b|\bcontent part type "[^"]*" is not supported\b|\binvalid part type\b|\b(?:supports?|accepts?) (?:text[- ]only|only text)\b|\bdoes not support media type\b|\bimage_url is only supported by certain models\b|\b(?:does not|doesn['’]t|that) support image input\b|\bcontent\.type is invalid, allowed values: \[\\?['"]?text\\?['"]?\]|\bInvalid image or video input\b/iu.test(
-    message,
-  );
+  return UNREADABLE_CONTENT.test(message);
+}
+
+export function unreadableContentDiagnostic(message: string): string | null {
+  return UNREADABLE_CONTENT.exec(message)?.[0] ?? null;
 }

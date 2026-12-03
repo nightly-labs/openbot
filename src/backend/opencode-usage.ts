@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Option, Schema } from "effect";
+import type { StoredTurnFailure } from "./acp-flavor";
 import { OPENCODE_GO_PROVIDER } from "./opencode-config";
 import { openCodeDataDirectory } from "./process-confinement";
 import {
@@ -12,6 +13,7 @@ import {
   bindingWindow,
   getRecord,
   getString,
+  isRecord,
 } from "./protocol";
 
 const OPENCODE_GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
@@ -221,11 +223,15 @@ export const hasOpenCodeMediaSignIn = Effect.fn("OpenCode.hasMediaSignIn")(funct
   return (yield* readStoredCredentialProviders(env)).some(media.paysForMedia);
 });
 
-const RefusedTurn = Schema.Struct({
-  error: Schema.Struct({ type: Schema.Literal("provider.auth"), status: Schema.Finite }),
+const FailedTurn = Schema.Struct({
+  error: Schema.Struct({
+    type: Schema.String,
+    status: Schema.optional(Schema.Finite),
+    response: Schema.optional(Schema.Unknown),
+  }),
 });
 
-export const readOpenCodeRefusalStatus = Effect.fn("OpenCode.readRefusalStatus")(function* (
+export const readOpenCodeTurnFailure = Effect.fn("OpenCode.readTurnFailure")(function* (
   sessionId: string,
   env: NodeJS.ProcessEnv,
 ) {
@@ -240,8 +246,11 @@ export const readOpenCodeRefusalStatus = Effect.fn("OpenCode.readRefusalStatus")
       ),
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
   }).pipe(Effect.orElseSucceed(() => undefined));
-  const refused = Schema.decodeUnknownOption(Schema.fromJsonString(RefusedTurn))(row?.data);
-  return Option.isSome(refused) ? refused.value.error.status : null;
+  const failed = Schema.decodeUnknownOption(Schema.fromJsonString(FailedTurn))(row?.data);
+  if (Option.isNone(failed)) return null;
+  const { type, status, response } = failed.value.error;
+  const body = isRecord(response) && typeof response.body === "string" ? response.body : null;
+  return { type, status: status ?? null, body } satisfies StoredTurnFailure;
 });
 
 interface AuthFileApiKey {
