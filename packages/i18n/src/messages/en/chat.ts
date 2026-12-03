@@ -259,6 +259,7 @@ export const messages = defineMessages("chat", {
   "chat.code.blockLabel": "{language} code block",
   "chat.code.copied": "Code copied",
   "chat.code.copy": "Copy code",
+  "chat.code.wrapLines": "Wrap long lines",
   "chat.visual.loadFailed": "Cannot load {title}",
   "chat.visual.fullScreen": "Full screen",
   "chat.visual.openInSidePanel": "Open in side panel",

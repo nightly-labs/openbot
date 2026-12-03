@@ -258,6 +258,7 @@ export const messages = {
   "chat.code.blockLabel": "{language} 代码块",
   "chat.code.copied": "代码已复制",
   "chat.code.copy": "复制代码",
+  "chat.code.wrapLines": "自动换行",
   "chat.visual.loadFailed": "无法加载 {title}",
   "chat.visual.fullScreen": "全屏",
   "chat.visual.openInSidePanel": "在侧边面板中打开",

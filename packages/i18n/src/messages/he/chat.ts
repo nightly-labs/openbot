@@ -271,6 +271,7 @@ export const messages = {
   "chat.code.blockLabel": "בלוק קוד ב-{language}",
   "chat.code.copied": "הקוד הועתק",
   "chat.code.copy": "העתקת הקוד",
+  "chat.code.wrapLines": "גלישת שורות ארוכות",
   "chat.visual.loadFailed": "לא ניתן לטעון את {title}",
   "chat.visual.fullScreen": "מסך מלא",
   "chat.visual.openInSidePanel": "פתיחה בפאנל הצד",

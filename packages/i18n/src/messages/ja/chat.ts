@@ -252,6 +252,7 @@ export const messages = {
   "chat.code.blockLabel": "{language} のコードブロック",
   "chat.code.copied": "コードをコピーしました",
   "chat.code.copy": "コードをコピー",
+  "chat.code.wrapLines": "長い行を折り返す",
   "chat.visual.loadFailed": "{title} を読み込めません",
   "chat.visual.fullScreen": "全画面表示",
   "chat.visual.openInSidePanel": "サイドパネルで開く",
