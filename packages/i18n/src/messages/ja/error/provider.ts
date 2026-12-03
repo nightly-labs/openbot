@@ -205,6 +205,8 @@ export const messages = {
     "{provider} がサービスに接続できません。インターネット接続を確認してください。OpenBot が再試行します。",
   "error.provider.serviceUnreachableRefresh":
     "{provider} がサービスに接続できません。インターネット接続を確認してから、プロバイダーを更新してください。",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} がサービスに接続できません。インターネット接続を確認してから、もう一度お試しください。",
   "error.provider.acpStartTimedOut":
     "{provider} の起動が {seconds} 秒以内に完了しませんでした。コンピューターの負荷が高い可能性があります。",
   "error.provider.acpModelsTimedOut":

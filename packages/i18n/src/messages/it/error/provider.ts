@@ -201,6 +201,8 @@ export const messages = {
     "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet. OpenBot riproverà.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet, poi aggiorna i provider.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} non riesce a connettersi al suo servizio. Controlla la connessione a internet, poi riprova.",
   "error.provider.acpStartTimedOut":
     "{provider} non ha finito di avviarsi entro {seconds} s. Il computer potrebbe essere occupato.",
   "error.provider.acpModelsTimedOut":
