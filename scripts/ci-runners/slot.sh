@@ -18,7 +18,6 @@ MIN_VM_SECONDS=20
 MAX_BACKOFF_SECONDS=300
 FAILURES=$(cat "$FAILURES_FILE" 2>/dev/null || echo 0)
 VM_RAN=0
-T_START=$(date +%s.%2N)
 
 wait_after_failures() {
   local steps=$((FAILURES > 6 ? 6 : FAILURES))
@@ -57,6 +56,7 @@ trap cleanup EXIT
 trap 'exit 143' TERM INT
 
 [ "$FAILURES" -gt 0 ] && wait_after_failures
+T_START=$(date +%s.%2N)
 
 VM_MEMORY_MB=$MEMORY_MB
 BIG_LABEL=""
