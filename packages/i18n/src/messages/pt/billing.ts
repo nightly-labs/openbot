@@ -261,6 +261,8 @@ export const messages = {
   "billing.details.vatId": "Número de IVA da UE (opcional)",
   "billing.details.vatIdInvalid": "Este não é um número de IVA do país escolhido.",
   "billing.details.companyName": "Nome da empresa",
+  "billing.details.vatIdAdd": "Adicionar número de IVA",
+  "billing.details.companyTitle": "Dados da empresa",
   "billing.details.addressLine1": "Endereço",
   "billing.details.addressLine2": "Complemento (opcional)",
   "billing.details.postalCode": "CEP",
