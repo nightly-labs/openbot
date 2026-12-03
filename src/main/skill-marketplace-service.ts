@@ -787,6 +787,7 @@ export class SkillMarketplaceService {
       if (!entry) return false;
       const agent = yield* skillSync(() => this.requireAgent(input.agentId));
       const folders = skillFolders(entry.slug, Object.fromEntries(input.files), entry.folders ?? []);
+      if ((entry.folders ?? []).some((folder) => !folders.has(folder))) return false;
       for (const folder of folders.keys()) yield* assertSkillPaths(agent.workspacePath, folder);
       const restored = yield* this.serialize(
         agent.id,

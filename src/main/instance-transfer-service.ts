@@ -1736,10 +1736,7 @@ export class InstanceTransferService {
               isDynamicRecord(lock) &&
               (yield* this.options.skills
                 .restoreInstalled({ agentId: agent.id, slug: skill.slug, source: lock.lock, files: skill.files })
-                .pipe(
-                  Effect.orElseSucceed(() => false),
-                  Effect.uninterruptible,
-                ));
+                .pipe(Effect.mapError(failure), Effect.uninterruptible));
             if (restored) continue;
             const current = (yield* library.list().pipe(Effect.mapError(failure))).find(
               (candidate) => candidate.slug === skill.slug,
