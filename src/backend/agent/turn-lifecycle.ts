@@ -110,6 +110,7 @@ import {
 import type { ProviderRuntime } from "./provider-runtime";
 import {
   answeredRequestId,
+  type FollowsUpOwnAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
   mayBecomeNoUpdateAnswer,
@@ -2414,7 +2415,7 @@ export class TurnLifecycle {
         ({ delivery }) =>
           delivery.sender.kind === "routine" ||
           quietTeammateDelivery(delivery, this.#followsUpOwnAnswer) ||
-          teammateRequest(delivery) ||
+          teammateRequest(delivery, this.#followsUpOwnAnswer) ||
           this.#continuesQuietRun(delivery),
       )
     )
@@ -2446,7 +2447,10 @@ export class TurnLifecycle {
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
       deliveries.length > 0 &&
-      deliveries.every(({ delivery }) => teammateRequest(delivery) && this.#mailbox.hasOwnReplyFrom(delivery.id))
+      deliveries.every(
+        ({ delivery }) =>
+          teammateRequest(delivery, this.#followsUpOwnAnswer) && this.#mailbox.hasOwnReplyFrom(delivery.id),
+      )
     );
   }
 
@@ -2565,7 +2569,7 @@ export class TurnLifecycle {
         (publicThreadId !== null && this.#hooks.isRoutineThread(publicThreadId))) &&
       deliveries.every(
         ({ delivery }) =>
-          (teammateRequest(delivery) && answered(delivery)) ||
+          (teammateRequest(delivery, this.#followsUpOwnAnswer) && answered(delivery)) ||
           this.#quietTeammateTurnDelivery(delivery) ||
           (delivery.sender.kind === "routine" && this.#hooks.quietRoutineDelivery(delivery.id)) ||
           (noUpdateCalled && this.#continuesQuietRun(delivery)),
@@ -2999,7 +3003,7 @@ export class TurnLifecycle {
           ? settleQuietRoutineTurn(
               snapshot,
               turnId,
-              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
+              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId, this.#followsUpOwnAnswer),
               running?.client.provider ?? this.#store.get(agentId)?.provider,
             )
           : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
@@ -4221,10 +4225,11 @@ function answeredRequestTurn(
   deliveries: readonly DeliveryContext[],
   snapshot: ConversationSnapshot,
   turnId: string,
+  followsUpOwnAnswer: FollowsUpOwnAnswer,
 ): boolean {
   return (
     deliveries.length > 0 &&
-    deliveries.every(({ delivery }) => teammateRequest(delivery)) &&
+    deliveries.every(({ delivery }) => teammateRequest(delivery, followsUpOwnAnswer)) &&
     writesNoAnswer(snapshot, turnId)
   );
 }

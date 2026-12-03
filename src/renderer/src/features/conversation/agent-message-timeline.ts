@@ -65,12 +65,7 @@ export function teammateTurnAnswers(messages: readonly AgentMessage[]): Map<stri
   const updateByTurn = new Map<string, string>();
   for (const message of messages) {
     const exchange = message.exchange;
-    if (
-      message.turnId &&
-      exchange?.direction === "incoming" &&
-      (exchange.expectsReply === false || !exchange.replyToMessageId)
-    )
-      updateByTurn.set(message.turnId, exchange.messageId);
+    if (message.turnId && exchange?.direction === "incoming") updateByTurn.set(message.turnId, exchange.messageId);
   }
   const answers = new Map<string, AgentMessage[]>();
   if (updateByTurn.size === 0) return answers;
