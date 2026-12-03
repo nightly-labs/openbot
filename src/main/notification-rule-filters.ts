@@ -1,31 +1,13 @@
 import {
   MUTE_EXEMPT_NOTIFICATION_KINDS,
-  NEEDS_ME_NOTIFICATION_KINDS,
   NOTIFICATION_AWAY_SECONDS,
   NOTIFICATION_KINDS,
   type NotificationDevice,
   type NotificationRules,
 } from "@openbot/contracts/ipc";
-import {
-  findNotificationException,
-  type NotificationTarget,
-  notificationAllowed,
-} from "@openbot/team-client/notification-rules";
+import { notificationAllowed } from "@openbot/team-client/notification-rules";
 
 export const LONGEST_AWAY_MS = Math.max(...NOTIFICATION_AWAY_SECONDS) * 1_000;
-
-export function notificationRulesAllow(
-  rules: NotificationRules,
-  target: NotificationTarget,
-  device: NotificationDevice,
-  now: number,
-  hiddenAgent = false,
-): boolean {
-  if (!notificationAllowed(rules, target, device, now)) return false;
-  if (!hiddenAgent || target.agentId === null) return true;
-  const own = findNotificationException(rules, "agent", target.agentId);
-  return (own !== undefined && own.level !== "default") || NEEDS_ME_NOTIFICATION_KINDS.includes(target.kind);
-}
 
 export function notificationRulesAllowAnything(
   rules: NotificationRules,

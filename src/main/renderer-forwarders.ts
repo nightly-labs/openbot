@@ -51,6 +51,7 @@ import {
   channelReplyNotifications,
   newChannelReplies,
 } from "@openbot/team-client/channel-notifications";
+import { notificationRulesAllow } from "@openbot/team-client/notification-rules";
 import { BrowserWindow, Notification } from "electron";
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
@@ -68,7 +69,6 @@ import {
 } from "./desktop-notifications";
 import type { HostService } from "./host-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
-import { notificationRulesAllow } from "./notification-rule-filters";
 import {
   decodeAgentSummaries,
   decodeHiddenAgentsFromHost,

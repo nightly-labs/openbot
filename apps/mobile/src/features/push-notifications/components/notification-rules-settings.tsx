@@ -10,6 +10,7 @@ import {
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import {
   defaultNotificationDefaults,
+  effectiveNotificationKinds,
   newestNotificationDefaults,
   notificationException,
   sameNotificationDefaults,
@@ -188,7 +189,11 @@ export function NotificationRulesSettings({ servers }: { servers: readonly Mobil
     const rules = byServer[serverId];
     if (!rules) return;
     void haptics.selection();
-    saveException(serverId, notificationException(scope, id, "custom", defaults.kinds));
+    const kinds = effectiveNotificationKinds(rules, {
+      agentId: scope === "agent" ? id : null,
+      channelId: scope === "channel" ? id : null,
+    });
+    saveException(serverId, notificationException(scope, id, "custom", kinds));
     router.push(exceptionEditorHref(serverId, scope, id));
   }
 

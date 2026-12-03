@@ -4,7 +4,6 @@ import {
   agentNotificationLevelMap,
   type ChannelSummary,
   type ClientAgentSummary,
-  NEEDS_ME_NOTIFICATION_KINDS,
   type NotificationRules,
   type ServerNotificationLevel,
 } from "@openbot/contracts/ipc";
@@ -19,8 +18,8 @@ import {
 } from "@openbot/team-client/agent-notifications";
 import { channelReplyNotifications } from "@openbot/team-client/channel-notifications";
 import {
-  findNotificationException,
   notificationAllowed,
+  notificationRulesAllow,
   notificationTargetForAgentEvent,
 } from "@openbot/team-client/notification-rules";
 import type { TextValue } from "@openbot/ui/text";
@@ -112,10 +111,7 @@ export function createWebNotificationRouting(options: {
     if (!target) return null;
     const threadId = agentEventRequestThread(event);
     const channelId = threadId === null ? null : (options.channelForThread(hostId, threadId)?.id ?? null);
-    if (!notificationAllowed(rules, { ...target, channelId }, "computer", Date.now())) return false;
-    if (!hidden || agentId === null) return true;
-    const own = findNotificationException(rules, "agent", agentId);
-    return (own !== undefined && own.level !== "default") || NEEDS_ME_NOTIFICATION_KINDS.includes(target.kind);
+    return notificationRulesAllow(rules, { ...target, channelId }, "computer", Date.now(), hidden);
   }
 
   async function levelsOf(hostId: string): Promise<ReadonlyMap<string, ServerNotificationLevel> | null> {

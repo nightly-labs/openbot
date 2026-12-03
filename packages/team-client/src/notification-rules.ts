@@ -127,6 +127,19 @@ export function notificationAllowed(
   return effectiveNotificationKinds(rules, target).includes(target.kind);
 }
 
+export function notificationRulesAllow(
+  rules: NotificationRules,
+  target: NotificationTarget,
+  device: NotificationDevice,
+  now: number,
+  hiddenAgent = false,
+): boolean {
+  if (!notificationAllowed(rules, target, device, now)) return false;
+  if (!hiddenAgent || target.agentId === null) return true;
+  const own = findNotificationException(rules, "agent", target.agentId);
+  return (own !== undefined && own.level !== "default") || NEEDS_ME_NOTIFICATION_KINDS.includes(target.kind);
+}
+
 function legacyLevelOf(exception: NotificationException): ServerNotificationLevel | null {
   const kinds = exceptionKinds(exception);
   return kinds ? levelForKinds(kinds) : null;

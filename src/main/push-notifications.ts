@@ -38,7 +38,7 @@ import {
   LIVE_ACTIVITY_NONCE_BYTES,
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
-import { notificationKindForAgentEvent } from "@openbot/team-client/notification-rules";
+import { notificationKindForAgentEvent, notificationRulesAllow } from "@openbot/team-client/notification-rules";
 import {
   type PushNotificationContent,
   type PushNotificationKeys,
@@ -51,7 +51,7 @@ import type { ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/p
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
-import { LONGEST_AWAY_MS, notificationRulesAllow, notificationRulesAwayAfterMs } from "./notification-rule-filters";
+import { LONGEST_AWAY_MS, notificationRulesAwayAfterMs } from "./notification-rule-filters";
 import type { PushNotificationStore, PushTarget, StoredPushRegistration } from "./push-notification-store";
 import type { TeamApiAgents } from "./team-api/dependencies";
 import { markerExclusionsForCapabilities } from "./team-api/request-helpers";
