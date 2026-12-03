@@ -9,6 +9,7 @@ import {
 import { Schema } from "effect";
 import type { UserBrowsingStep } from "../user-browsing-log";
 import type { MemoryReviewBase } from "./agent-memories";
+import { ASKED_SKILL_QUESTION_LIMIT } from "./memory-review-skill-questions";
 import { chatTranscript, promptJson } from "./side-question";
 import { workSteps } from "./skill-suggestion";
 
@@ -38,7 +39,6 @@ export type MemoryReviewOperation = typeof MemoryReviewOperationSchema.Type;
 
 const SKILL_SUGGESTION_CHARACTERS = 600;
 const SKILL_NAME_CHARACTERS = 80;
-const EARLIER_SUGGESTION_LIMIT = 5;
 
 export const SkillReviewResult = Schema.Struct({
   skill: Schema.optional(
@@ -164,7 +164,7 @@ export function memoryReviewPrompt(
           ),
           "</skills>",
           "<earlier_skill_questions>",
-          promptJson(skillInput.earlierSuggestions.slice(-EARLIER_SUGGESTION_LIMIT)),
+          promptJson(skillInput.earlierSuggestions.slice(-ASKED_SKILL_QUESTION_LIMIT)),
           "</earlier_skill_questions>",
           "<work_steps>",
           promptJson(steps),

@@ -30,6 +30,7 @@ import {
   SkillReviewResult,
   type SkillReviewSuggestion,
 } from "./memory-review-prompt";
+import type { MemoryReviewSkillQuestions } from "./memory-review-skill-questions";
 import type { ProfileClients } from "./profile-clients";
 import { type GenerationObserver, GenerationUsageLimitError, generateTextWithoutTools } from "./profile-generation";
 import type { ProviderOperationFailed } from "./provider-runtime";
@@ -73,6 +74,7 @@ export interface MemoryReviewOptions {
   idleMs?: number;
   interval?(): number;
   cursors?: MemoryReviewCursors;
+  skillQuestions?: MemoryReviewSkillQuestions;
   browsing?: Pick<UserBrowsingLog, "pending" | "reviewed" | "forgetAgent">;
 }
 
@@ -108,7 +110,7 @@ export class MemoryReview {
   ) {
     const conversation = yield* this.#conversation(agentId, threadId);
     yield* this.#stopIdle(conversation);
-    this.#flush(conversation);
+    yield* this.#flush(conversation);
     if (counts && memoryCommitted) {
       conversation.turns = 0;
       if (this.#learnsSkills()) return;
@@ -128,7 +130,7 @@ export class MemoryReview {
   readonly chatCleared = Effect.fn("MemoryReview.chatCleared")(function* (this: MemoryReview, agentId: string) {
     const conversation = yield* this.#conversation(agentId, null);
     yield* this.#stopIdle(conversation);
-    this.#flush(conversation);
+    yield* this.#flush(conversation);
     yield* this.#start(conversation);
   }).bind(this);
 
@@ -140,7 +142,7 @@ export class MemoryReview {
     const conversation = this.#conversations.get(conversationKey(agentId, threadId));
     if (!conversation) return;
     yield* this.#stopIdle(conversation);
-    this.#flush(conversation);
+    yield* this.#flush(conversation);
     if (conversation.turns > 0) yield* this.#start(conversation);
   }).bind(this);
 
@@ -167,6 +169,7 @@ export class MemoryReview {
     const running = this.#running;
     if (running?.agentId === agentId) yield* Fiber.interrupt(running.fiber);
     yield* this.#options.cursors?.forgetAgent(agentId) ?? Effect.void;
+    yield* this.#options.skillQuestions?.forgetAgent(agentId) ?? Effect.void;
     yield* this.#options.browsing?.forgetAgent(agentId) ?? Effect.void;
   }).bind(this);
 
@@ -445,7 +448,10 @@ export class MemoryReview {
         learned ?? (suggestion && skillSuggestionMessage(turnId, suggestion, options.redact)),
       ].filter((line): line is ConversationMessage => line !== null);
       if (options.turnActive(agentId, threadId)) conversation.heldLines.push(...lines);
-      else for (const line of lines) yield* Effect.try(() => options.appendSystemMessage(agentId, threadId, line));
+      else {
+        for (const line of lines) yield* Effect.try(() => options.appendSystemMessage(agentId, threadId, line));
+        yield* this.#rememberAsked(agentId, lines);
+      }
     },
     Effect.mapError((failure) => new MemoryReviewFailed({ cause: failure })),
   ).bind(this);
@@ -455,21 +461,22 @@ export class MemoryReview {
   }
 
   #skillInput(agentId: string, messages: readonly ConversationMessage[]): Effect.Effect<SkillReviewInput | null> {
-    const { skills, skillsFull, redact, skillLearner } = this.#options;
+    const { skills, skillsFull, redact, skillLearner, skillQuestions } = this.#options;
     const mode = this.#options.skillLearning?.() ?? "ask";
     if (!skills || !this.#skillLearningOn()) return Effect.succeed(null);
     const full = skillsFull
       ? Effect.suspend(() => skillsFull(agentId)).pipe(Effect.orElseSucceed(() => false))
       : Effect.succeed(false);
-    return Effect.all([Effect.suspend(() => skills(agentId)), full]).pipe(
+    const asked = skillQuestions?.list(agentId) ?? Effect.succeed([]);
+    return Effect.all([Effect.suspend(() => skills(agentId)), full, asked]).pipe(
       Effect.map(
-        ([list, atLimit]): SkillReviewInput => ({
+        ([list, atLimit, askedBefore]): SkillReviewInput => ({
           skills: list.map((skill) => ({
             skillId: skill.skillId,
             name: redact(skill.name),
             description: skill.description === undefined ? undefined : redact(skill.description),
           })),
-          earlierSuggestions: earlierSkillLines(messages).map(redact),
+          earlierSuggestions: earlierSkillLines(messages, askedBefore).map(redact),
           automatic: mode === "automatic" && skillLearner !== undefined,
           canCreate: !atLimit,
         }),
@@ -578,17 +585,25 @@ export class MemoryReview {
     if (last) conversation.cursor = last.id;
   }
 
-  #flush(conversation: ReviewedConversation): void {
+  readonly #flush = Effect.fn("MemoryReview.flush")(function* (this: MemoryReview, conversation: ReviewedConversation) {
     const lines = conversation.heldLines;
     if (lines.length === 0 || this.#options.turnActive(conversation.agentId, conversation.threadId)) return;
     conversation.heldLines = [];
+    const shown: ConversationMessage[] = [];
     for (const line of lines) {
       try {
         this.#options.appendSystemMessage(conversation.agentId, conversation.threadId, line);
+        shown.push(line);
       } catch (error) {
         logger.warn("Could not show the memory review's changes.", { error });
       }
     }
+    yield* this.#rememberAsked(conversation.agentId, shown);
+  }).bind(this);
+
+  #rememberAsked(agentId: string, shown: readonly ConversationMessage[]): Effect.Effect<void> {
+    const questions = shown.filter((line) => skillSuggestionTarget(line) !== null).map((line) => line.text);
+    return this.#options.skillQuestions?.add(agentId, questions) ?? Effect.void;
   }
 }
 
@@ -622,13 +637,13 @@ function redactedMessage(message: ConversationMessage, redact: (text: string) =>
   };
 }
 
-function earlierSkillLines(messages: readonly ConversationMessage[]): string[] {
-  const suggestions = new Set(skillSuggestionMessages(messages));
-  return messages.flatMap((message) => {
-    if (suggestions.has(message)) return [message.text];
+function earlierSkillLines(messages: readonly ConversationMessage[], askedBefore: readonly string[]): string[] {
+  const saved = messages.flatMap((message) => {
     const event = skillConversationEvent(message);
     return event && event.action !== "installed" ? [`Saved a change to the skill "${event.skillName}".`] : [];
   });
+  const asked = new Set([...askedBefore, ...skillSuggestionMessages(messages).map((message) => message.text)]);
+  return [...saved, ...asked];
 }
 
 function skillSuggestionMessage(
