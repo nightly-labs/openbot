@@ -73,6 +73,7 @@ const Agent = Schema.Struct({
   busyMessageMode: Schema.optionalKey(guarded(isBusyMessageMode)),
   taskLimit: Schema.optionalKey(guarded(isAgentTaskLimit)),
   skills: Schema.Array(text(512)).check(Schema.isMaxLength(INPUT_LIMITS.agentSkills)),
+  skillSources: Schema.optionalKey(Schema.Array(Schema.Unknown).check(Schema.isMaxLength(INPUT_LIMITS.agentSkills))),
   files: Schema.NullOr(text(512)),
   routines: Schema.Array(Routine).check(Schema.isMaxLength(INPUT_LIMITS.agentRoutines)),
   oneTimeRoutines: Schema.optionalKey(Schema.Array(Routine).check(Schema.isMaxLength(INPUT_LIMITS.agentRoutines))),
