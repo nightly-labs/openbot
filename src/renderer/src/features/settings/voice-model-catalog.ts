@@ -6,6 +6,7 @@ import {
   SPEECH_MODEL_ID,
   type SpeechModelId,
   VOICE_KEY_PROVIDER_NAMES,
+  VOICE_MODELS,
   type VoiceKeyProvider,
   type VoiceModelId,
   type VoiceModelInfo,
@@ -371,15 +372,24 @@ const SPEAK_TRAITS: Record<SpeechModelId, ListenTraits> = {
   },
 };
 
+const LISTEN_MODELS = new Map(
+  VOICE_MODELS.map((model): [VoiceModelId, CatalogModel<VoiceModelId>] => [
+    model.id,
+    {
+      id: model.id,
+      kind: "listen",
+      name: model.name,
+      place: model.kind === "cloud" ? model.provider : "local",
+      bytes: model.kind === "local" ? model.bytes : null,
+      ...LISTEN_TRAITS[model.id],
+    },
+  ]),
+);
+
 export function listenModel(model: VoiceModelInfo): CatalogModel<VoiceModelId> {
-  return {
-    id: model.id,
-    kind: "listen",
-    name: model.name,
-    place: model.kind === "cloud" ? model.provider : "local",
-    bytes: model.kind === "local" ? model.bytes : null,
-    ...LISTEN_TRAITS[model.id],
-  };
+  const entry = LISTEN_MODELS.get(model.id);
+  if (!entry) throw new Error(`Unknown voice model: ${model.id}`);
+  return entry;
 }
 
 export const SPEAK_MODELS: readonly CatalogModel<SpeechModelId>[] = [

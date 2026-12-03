@@ -8,8 +8,11 @@ import {
   ELEVENLABS_VOICE_MODEL_ID,
   isElevenLabsSpeechVoice,
   isSpeechVoice,
+  isVoiceModelId,
   isXaiSpeechVoice,
   modelLanguage,
+  SPEECH_MODEL,
+  SPEECH_MODEL_ID,
   SPEECH_SPEEDS,
   SPEECH_VOICES,
   type SpeechKeyProvider,
@@ -53,7 +56,7 @@ import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "./LiveVoiceAcc
 import type { SettingsVoiceStore } from "./settings-voice-store";
 import { VoiceLanguagesDialog } from "./VoiceLanguagesDialog";
 import { ChoiceSegments, type ModelState, VoiceModelCard, VoiceModelSheet } from "./VoiceModelPicker";
-import { VoiceKeyRow } from "./VoiceModelRow";
+import { type ModelDownload, ModelDownloadToasts, VoiceKeyRow } from "./VoiceModelRow";
 import { VoiceServerDialog } from "./VoiceServerDialog";
 import {
   type CatalogModel,
@@ -201,9 +204,34 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
     const model = activeModel();
     return model ? listenModel(model) : undefined;
   };
-  const downloadListen = (id: VoiceModelId) => {
-    if (settings()?.modelId !== id) props.store.useModel(id);
-    props.store.download(id);
+  const downloads = createMemo((): ModelDownload[] => {
+    const local: ModelDownload[] = VOICE_MODELS.flatMap((model) => {
+      const status = props.store.state.statuses[model.id];
+      return model.kind === "local" && status
+        ? [{ id: model.id, name: model.name, progress: status.progress ?? 0, ready: status.phase === "ready" }]
+        : [];
+    });
+    const status = speech().status;
+    if (status?.modelId === SPEECH_MODEL_ID)
+      local.push({
+        id: SPEECH_MODEL_ID,
+        name: SPEECH_MODEL.name,
+        progress: status.progress ?? 0,
+        ready: status.phase === "ready",
+      });
+    return local;
+  });
+  const running = createMemo(() => {
+    const ids = VOICE_MODELS.filter((model) => props.store.state.statuses[model.id]?.phase === "downloading").map(
+      (model): string => model.id,
+    );
+    const status = speech().status;
+    if (status?.modelId === SPEECH_MODEL_ID && status.phase === "downloading") ids.push(SPEECH_MODEL_ID);
+    return ids;
+  });
+  const cancelDownload = (id: string) => {
+    if (id === SPEECH_MODEL_ID) props.store.cancelSpeech();
+    else if (isVoiceModelId(id)) props.store.cancel(id);
   };
 
   const speechModel = () => speech().settings?.modelId;
@@ -692,7 +720,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             props.store.useModel(id);
             closeSheet();
           }}
-          onDownload={downloadListen}
+          onDownload={(id) => props.store.download(id)}
           onCancel={(id) => props.store.cancel(id)}
           onRemove={(id) => props.store.remove(id)}
           onEditLanguages={() =>
@@ -735,6 +763,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
           }
         />
       </Show>
+      <ModelDownloadToasts downloads={downloads()} running={running()} onCancel={cancelDownload} />
       <Show when={panel.server}>
         <VoiceServerDialog
           saved={server()}

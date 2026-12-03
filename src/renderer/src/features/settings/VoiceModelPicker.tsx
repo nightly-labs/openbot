@@ -243,7 +243,7 @@ export function VoiceModelCard(props: VoiceModelCardProps) {
                       <DownloadMeter name={name()} progress={props.state?.progress ?? null} />
                       <Button variant="ghost" size="sm" type="button" onClick={() => props.onCancel()}>
                         <Square aria-hidden="true" />
-                        {t("settings.voice.speech.voice.stop")}
+                        {t("common.cancel")}
                       </Button>
                     </>
                   }
@@ -500,6 +500,7 @@ function VoiceModelSheetRow(props: VoiceModelSheetRowProps) {
   const local = () => props.model.place === "local";
   const phase = () => props.state.phase;
   const inUse = () => props.state.chosen && isUsable(props.state);
+  const placeName = () => (props.model.place === "local" ? "" : VOICE_KEY_PROVIDER_NAMES[props.model.place]);
   const needsFile = () => local() && (phase() === "missing" || phase() === "error");
   const removable = () => local() && phase() === "ready";
   return (
@@ -572,7 +573,7 @@ function VoiceModelSheetRow(props: VoiceModelSheetRowProps) {
               fallback={
                 <Button variant="ghost" size="sm" type="button" onClick={() => props.onCancel()}>
                   <Square aria-hidden="true" />
-                  {t("settings.voice.speech.voice.stop")}
+                  {t("common.cancel")}
                 </Button>
               }
             >
@@ -588,14 +589,23 @@ function VoiceModelSheetRow(props: VoiceModelSheetRowProps) {
                 <Show
                   when={needsFile()}
                   fallback={
-                    <Button
-                      size="sm"
-                      type="button"
-                      aria-label={t("settings.voice.model.useNamed", { name: name() })}
-                      onClick={() => props.onUse()}
+                    <Show
+                      when={!(props.state.chosen && props.state.needsKey)}
+                      fallback={
+                        <Text variant="caption" tone="warning">
+                          {t("settings.voice.apiKey.needed", { provider: placeName() })}
+                        </Text>
+                      }
                     >
-                      {t("settings.voice.model.use")}
-                    </Button>
+                      <Button
+                        size="sm"
+                        type="button"
+                        aria-label={t("settings.voice.model.useNamed", { name: name() })}
+                        onClick={() => props.onUse()}
+                      >
+                        {t("settings.voice.model.use")}
+                      </Button>
+                    </Show>
                   }
                 >
                   <Button
