@@ -71,6 +71,8 @@ export const messages = {
   "error.backend.browserLocationRequired": "Envie a localização do dispositivo para permitir o pedido.",
   "error.backend.browserHttpSignInInactive": "Este site não pede mais login. Recarregue a página para tentar de novo.",
   "error.backend.browserHttpSignInUnsupported": "Este host remoto não pode receber um login de site.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notas sobre elementos da página não estão disponíveis nesta aba ou neste host.",
   "error.backend.sharedDataLocalOnly":
     "Os dados compartilhados são gerenciados no computador que executa estes agentes.",
   "error.backend.browserUrlProtocol": "Somente URLs HTTP(S) são permitidas no navegador.",

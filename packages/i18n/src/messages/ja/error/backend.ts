@@ -68,6 +68,7 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "このサイトはもうサインインを求めていません。ページを再読み込みして、もう一度お試しください。",
   "error.backend.browserHttpSignInUnsupported": "このリモートホストはサイトへのサインインを受け取れません。",
+  "error.backend.browserElementNotesUnavailable": "このタブまたはホストでは、ページ要素のメモを使えません。",
   "error.backend.sharedDataLocalOnly": "共有データは、これらのエージェントを実行しているコンピューターで管理されます。",
   "error.backend.browserUrlProtocol": "HTTP(S) のブラウザー URL のみ使用できます。",
   "error.backend.sunshineNotReady": "Sunshine の準備ができませんでした。",

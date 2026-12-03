@@ -63,6 +63,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserLocationRequired": "Send the location of the device to allow the request.",
   "error.backend.browserHttpSignInInactive": "This site no longer asks for a sign-in. Reload the page to try again.",
   "error.backend.browserHttpSignInUnsupported": "This remote host cannot take a site sign-in.",
+  "error.backend.browserElementNotesUnavailable": "Notes on page elements are not available on this tab or host.",
   "error.backend.sharedDataLocalOnly": "Shared data is managed on the computer that runs these agents.",
   "error.backend.browserUrlProtocol": "Only HTTP(S) browser URLs are allowed.",
   "error.backend.sunshineNotReady": "Sunshine did not become ready.",
