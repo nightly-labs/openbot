@@ -243,7 +243,7 @@ export class McpOAuthProxy {
     const calls = method === "POST" ? jsonRpcRequests(body) : null;
     const forwarded = yield* Effect.result(this.#forward(target, request, method, body, controller));
     if (Result.isFailure(forwarded)) {
-      if (!calls || !(controller.signal.reason instanceof UpstreamTimeout) || response.destroyed)
+      if (!calls?.requests.length || !(controller.signal.reason instanceof UpstreamTimeout) || response.destroyed)
         return yield* Effect.fail(forwarded.failure);
       logger.warn("The MCP server did not start its answer to a call in time.");
       return answerRequests(response, calls, INTERNAL_ERROR_CODE, this.#noAnswerText());
@@ -291,11 +291,11 @@ export class McpOAuthProxy {
       return;
     }
     const stream = upstream.body;
-    const idleMs = calls && calls.requests.length > 0 ? this.#callIdleMs() : null;
-    const piped = yield* mcpCall(() => pipeBody(stream, response, controller.signal, idleMs));
+    const watched = calls && calls.requests.length > 0 ? calls.requests : null;
+    const piped = yield* mcpCall(() => pipeBody(stream, response, controller.signal, watched, this.#callIdleMs()));
     if (!piped.stalled || !calls) return;
     logger.warn("The MCP server stopped sending its answer to a call.");
-    answerStalledCall(response, piped.written, calls, this.#noAnswerText());
+    answerStalledCall(response, piped, calls.batch, this.#noAnswerText());
   });
 
   #callIdleMs(): number {
@@ -517,21 +517,29 @@ function discard(answer: Response): Effect.Effect<void> {
   return mcpCall(() => answer.body?.cancel()).pipe(Effect.catch(() => Effect.void));
 }
 
+interface PipedBody {
+  stalled: boolean;
+  written: number;
+  open: JsonRpcId[];
+}
+
 async function pipeBody(
   body: ReadableStream<Uint8Array>,
   response: ServerResponse,
   signal: AbortSignal,
-  idleMs: number | null,
-): Promise<{ stalled: boolean; written: number }> {
+  watched: readonly JsonRpcId[] | null,
+  idleMs: number,
+): Promise<PipedBody> {
   const reader = body.getReader();
-  const eventStream = isEventStream(response);
+  const events = isEventStream(response) ? new SseProgress(watched ?? []) : null;
   const decoder = new TextDecoder();
   let stalled = false;
   let written = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const pause = () => clearTimeout(timer);
   const watch = () => {
-    if (idleMs === null) return;
-    clearTimeout(timer);
+    pause();
+    if (watched === null || events?.settled) return;
     timer = setTimeout(() => {
       stalled = true;
       reader.cancel().catch(() => undefined);
@@ -541,17 +549,22 @@ async function pipeBody(
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done || stalled) break;
-      if (!eventStream || carriesEventData(decoder.decode(value, { stream: true }))) watch();
+      if (done) break;
+      if (!events || events.read(decoder.decode(value, { stream: true }))) watch();
       written += value.byteLength;
-      if (!response.write(value)) await once(response, "drain", { signal });
+      if (!response.write(value)) {
+        pause();
+        await once(response, "drain", { signal });
+        watch();
+      }
+      if (stalled) break;
     }
   } finally {
-    clearTimeout(timer);
+    pause();
     reader.releaseLock();
   }
   if (!stalled) response.end();
-  return { stalled, written };
+  return { stalled, written, open: events ? events.open() : [...(watched ?? [])] };
 }
 
 function isEventStream(response: ServerResponse): boolean {
@@ -560,27 +573,71 @@ function isEventStream(response: ServerResponse): boolean {
     .includes("text/event-stream");
 }
 
-function carriesEventData(text: string): boolean {
-  return text.split(/\r?\n/u).some((line) => line.length > 0 && !line.startsWith(":"));
+class SseProgress {
+  readonly #open: Set<JsonRpcId>;
+  #line = "";
+  #data: string[] = [];
+  #waitsForClient = false;
+
+  constructor(requests: readonly JsonRpcId[]) {
+    this.#open = new Set(requests);
+  }
+
+  get settled(): boolean {
+    return this.#open.size === 0 || this.#waitsForClient;
+  }
+
+  open(): JsonRpcId[] {
+    return [...this.#open];
+  }
+
+  read(text: string): boolean {
+    const lines = (this.#line + text).split(/\r?\n/u);
+    this.#line = lines.pop() ?? "";
+    let progress = this.#line.length > 0 && !this.#line.startsWith(":");
+    for (const line of lines) {
+      if (line.startsWith(":")) continue;
+      if (line === "") {
+        this.#dispatch();
+        continue;
+      }
+      progress = true;
+      if (line.startsWith("data:")) this.#data.push(line.slice("data:".length).replace(/^ /u, ""));
+    }
+    return progress;
+  }
+
+  #dispatch(): void {
+    if (this.#data.length === 0) return;
+    const text = this.#data.join("\n");
+    this.#data = [];
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return;
+    }
+    for (const item of Array.isArray(parsed) ? parsed : [parsed]) {
+      if (!isDynamicRecord(item) || !("id" in item)) continue;
+      const id = item.id;
+      if (isString(item.method)) this.#waitsForClient = true;
+      else if ((isString(id) || typeof id === "number") && ("result" in item || "error" in item)) this.#open.delete(id);
+    }
+  }
 }
 
-function answerStalledCall(
-  response: ServerResponse,
-  written: number,
-  calls: { batch: boolean; requests: JsonRpcId[] },
-  message: string,
-): void {
-  const errors = jsonRpcErrors(calls.requests, INTERNAL_ERROR_CODE, message);
+function answerStalledCall(response: ServerResponse, piped: PipedBody, batch: boolean, message: string): void {
+  const errors = jsonRpcErrors(piped.open, INTERNAL_ERROR_CODE, message);
   if (isEventStream(response)) {
-    for (const error of errors) response.write(`\nevent: message\ndata: ${JSON.stringify(error)}\n\n`);
-    response.end();
+    const events = errors.map((error) => `event: message\ndata: ${JSON.stringify(error)}\n\n`).join("");
+    response.end(errors.length > 0 ? `\n\n${events}` : undefined);
     return;
   }
-  if (written > 0) {
+  if (piped.written > 0) {
     response.destroy();
     return;
   }
-  response.end(JSON.stringify(calls.batch ? errors : errors[0]));
+  response.end(JSON.stringify(batch ? errors : errors[0]));
 }
 
 interface UpstreamRefusal {

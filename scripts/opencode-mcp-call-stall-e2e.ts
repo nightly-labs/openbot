@@ -23,7 +23,8 @@ const TOKEN = "e2e-token";
 const IDLE_MS = 3_000;
 const NO_ANSWER = `did not answer in ${IDLE_MS / 1000} seconds`;
 const SLOW_ANSWER = "slow-answer-ok";
-const TOOLS = ["silent_after_headers", "no_headers", "slow_progress"] as const;
+const OPEN_ANSWER = "open-answer-ok";
+const TOOLS = ["silent_after_headers", "no_headers", "slow_progress", "partial_event", "answered_stream_open"] as const;
 type Tool = (typeof TOOLS)[number];
 const run = promisify(execFile);
 
@@ -156,6 +157,20 @@ const upstream = createServer((request, response) => {
     response.flushHeaders();
     openStreams.add(response);
     if (tool === "silent_after_headers") {
+      const ping = setInterval(() => {
+        response.write(": pi");
+        setTimeout(() => response.write("ng\n\n"), 100);
+      }, 1_000);
+      response.once("close", () => clearInterval(ping));
+      return;
+    }
+    if (tool === "partial_event") {
+      response.write('event: message\ndata: {"jsonrpc":"2.0","method":"notifications/progress","par');
+      return;
+    }
+    if (tool === "answered_stream_open") {
+      const answer = { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: OPEN_ANSWER }] } };
+      response.write(`event: message\ndata: ${JSON.stringify(answer)}\n\n`);
       const ping = setInterval(() => response.write(": ping\n\n"), 1_000);
       response.once("close", () => clearInterval(ping));
       return;
@@ -321,10 +336,16 @@ try {
     assert.equal(result.status, "completed", `The ${result.tool} turn did not complete: ${result.turnError}`);
     assert.ok(result.seconds < 60, `The ${result.tool} turn took ${result.seconds} s.`);
   }
-  const [silent, noHeaders, slow] = report.cases;
+  const [silent, noHeaders, slow, partial, answered] = report.cases;
   assert.ok(silent?.toolResult?.includes(NO_ANSWER), `A call with only keepalives must fail: ${silent?.toolResult}`);
   assert.ok(noHeaders?.toolResult?.includes(NO_ANSWER), `A call with no headers must fail: ${noHeaders?.toolResult}`);
   assert.ok(slow?.toolResult?.includes(SLOW_ANSWER), `Progress must keep a slow call open: ${slow?.toolResult}`);
+  assert.ok(partial?.toolResult?.includes(NO_ANSWER), `A call cut in an event must fail: ${partial?.toolResult}`);
+  assert.ok(
+    answered?.toolResult?.includes(OPEN_ANSWER),
+    `An answer on an open stream must arrive: ${answered?.toolResult}`,
+  );
+  assert.ok(!answered?.toolResult?.includes(NO_ANSWER), "An answered call must not get the stall error.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
