@@ -72,6 +72,7 @@ const CODEX_STOP_GRACE_MS = 10_000;
 const ABANDONED_PROCESS_BACKGROUND_HOLD_MS = 10 * 60_000;
 const CODEX_TURN_STALL_MS = 15 * 60_000;
 const CODEX_TOOL_STALL_MS = 60 * 60_000;
+const CODEX_RETRY_STALL_MS = 25 * 60_000;
 const CODEX_STALL_CHECK_MS = 60_000;
 const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reasoning", "userMessage", "plan"]);
 
@@ -91,6 +92,7 @@ interface TurnClock {
   turnId: string;
   lastActivityAt: number;
   openItems: Set<string>;
+  retrying: boolean;
 }
 const THREAD_WORK_METHODS: ReadonlySet<string> = new Set([
   "thread/start",
@@ -846,6 +848,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         turnId,
         lastActivityAt: Date.now(),
         openItems: new Set(),
+        retrying: false,
       });
       this.#startStallCheck();
     }
@@ -855,13 +858,17 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       if (method === "item/started") clock.openItems.add(item.id);
       else if (method === "item/completed") clock.openItems.delete(item.id);
     }
-    this.#noteTurnActivity(params.threadId);
+    if (isRecord(item) && item.type === "userMessage") return;
+    this.#noteTurnActivity(params.threadId, method === "error" && params.willRetry === true);
   }
 
-  #noteTurnActivity(threadId: string): void {
+  #noteTurnActivity(threadId: string, retry = false): void {
     const now = Date.now();
-    for (const clock of this.#turnClocks.values())
-      if (this.#isSubagentOf(threadId, clock.threadId)) clock.lastActivityAt = now;
+    for (const clock of this.#turnClocks.values()) {
+      if (!this.#isSubagentOf(threadId, clock.threadId) || (retry && clock.retrying)) continue;
+      clock.retrying = retry;
+      clock.lastActivityAt = now;
+    }
   }
 
   #forgetTurnClock(turnKey: string): void {
@@ -889,7 +896,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const [key, clock] of this.#turnClocks) {
       if (asleep > CODEX_STALL_CHECK_MS) clock.lastActivityAt = Math.min(now, clock.lastActivityAt + asleep);
       const silentFor = now - clock.lastActivityAt;
-      const limit = clock.openItems.size > 0 ? CODEX_TOOL_STALL_MS : CODEX_TURN_STALL_MS;
+      const limit =
+        clock.openItems.size > 0 ? CODEX_TOOL_STALL_MS : clock.retrying ? CODEX_RETRY_STALL_MS : CODEX_TURN_STALL_MS;
       if (
         silentFor < limit ||
         this.#subagentParents.has(clock.threadId) ||
