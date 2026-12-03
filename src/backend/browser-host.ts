@@ -4256,7 +4256,7 @@ export class BrowserHost {
     const focusPersonRequestedPage = () => {
       if (!focusPageAtCommit) return false;
       focusPageAtCommit = false;
-      if (!contents.isDestroyed()) contents.focus();
+      if (!contents.isDestroyed() && this.#activeTabId === tab.id && BrowserWindow.getFocusedWindow()) contents.focus();
       return true;
     };
     contents.on("did-start-navigation", (details) => {
@@ -4268,8 +4268,8 @@ export class BrowserHost {
     contents.on("did-navigate", () => {
       if (!focusPersonRequestedPage()) restoreFocusAfterCommit();
     });
-    contents.on("did-fail-load", (_event, _code, _description, _url, isMainFrame) => {
-      if (!isMainFrame || focusPersonRequestedPage()) return;
+    contents.on("did-fail-load", (_event, code, _description, _url, isMainFrame) => {
+      if (!isMainFrame || (code !== -3 && focusPersonRequestedPage())) return;
       if (contents.isFocused()) restoreFocusAfterCommit();
     });
     contents.on("did-navigate", (_event, url) => {
