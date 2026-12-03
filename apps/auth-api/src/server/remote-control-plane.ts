@@ -119,7 +119,7 @@ import {
   hostTruthSessionEndedHosts,
   hostTruthStore,
 } from "./host-truth";
-import type { HostTruthExpected } from "./host-truth-object";
+import type { HostTruthExpected, HostTruthHost } from "./host-truth-object";
 import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { type SessionTruth, sessionTruth } from "./session-truth";
@@ -130,11 +130,13 @@ const TICKET_TTL_SECONDS = 180;
 const LEGACY_SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/u;
 const AUTH_EVENT_RETRY_MS = 60_000;
 const AUTH_EVENT_SEND_CONCURRENCY = 6;
+const truthCopiedHosts = new WeakSet<RemoteHostRow>();
 const AUTH_EVENT_CLAIM_MS = 2 * 60_000;
 const HOST_STATE_RETRY_TARGETS = JSON.stringify(["host-state:"]);
 const ACCOUNT_LIVE_TARGET = "account-live:";
 const HOST_STATE_RETRY_MS = 10_000;
 const HOST_STATE_RETRY_DELAY = "1 second";
+const HOST_TRUTH_READ_CONCURRENCY = 6;
 export const REMOTE_AUTH_EVENT_DELIVERED = Number.MAX_SAFE_INTEGER;
 export const REMOTE_AUTH_EVENT_RETENTION_MS = 24 * 60 * 60_000;
 export const REMOTE_AUTH_EVENT_PAGE_LIMIT = 500;
@@ -415,7 +417,7 @@ function readsFrom(database: D1Database, reads: RemoteReads): D1Database {
   return database;
 }
 
-function machineTokenMatches(host: RemoteHostRow, providedHash: string): boolean {
+function machineTokenMatches(host: Pick<RemoteHostRow, "machine_token_hash">, providedHash: string): boolean {
   const expected = host.machine_token_hash ?? "";
   return expected !== "" && sameHash(expected, providedHash);
 }
@@ -1403,6 +1405,7 @@ export class RemoteControlPlane {
       | "HOST_TRUTH_MODE"
       | "HOST_TRUTH_SAMPLE"
       | "HOST_TRUTH_SWEEP"
+      | "HOST_TRUTH_READ_WAIT_MS"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
       | "SIGNAL_INGRESS_HOME_MODE"
@@ -3750,14 +3753,15 @@ export class RemoteControlPlane {
     ) {
       const dependencies = yield* RemoteDependencies;
       const host = yield* this.authenticateHost(hostId, machineToken);
-      yield* this.#compareHostTruth(hostId, "host-ticket", {
-        host: {
-          owner_user_id: host.owner_user_id,
-          auth_epoch: host.auth_epoch,
-          machine_token_hash: host.machine_token_hash,
-          device_public_key: host.device_public_key,
-        },
-      });
+      if (!truthCopiedHosts.has(host))
+        yield* this.#compareHostTruth(hostId, "host-ticket", {
+          host: {
+            owner_user_id: host.owner_user_id,
+            auth_epoch: host.auth_epoch,
+            machine_token_hash: host.machine_token_hash,
+            device_public_key: host.device_public_key,
+          },
+        });
       const signal = dependencies.signal;
       if (!signal) return yield* remoteSignalNotConfigured();
       if (placement.signalHome === null && host.signal_home !== null)
@@ -4557,7 +4561,8 @@ export class RemoteControlPlane {
         Effect.mapError((error) => (error instanceof RemoteControlPlaneError ? error : new RemoteOperationError({}))),
       );
       const stored = yield* this.#storedHost(hostId, provided);
-      const host = stored ? stored.host : yield* this.#host(hostId);
+      const truth = stored ? null : yield* this.#truthHost(hostId, provided);
+      const host = stored ? stored.host : (truth ?? (yield* this.#host(hostId)));
       if (!host) yield* this.#compareHostTruth(hostId, "host-ticket", { host: null });
       if (!host || !machineTokenMatches(host, provided)) {
         return yield* new RemoteControlPlaneError(401, "host_unauthorized", "The host credential is invalid.");
@@ -4579,12 +4584,12 @@ export class RemoteControlPlane {
       );
       if (this.#hostCredentials.accepts(hostId, provided, dependencies.now())) return;
       const stored = yield* this.#storedHost(hostId, provided);
-      const replica = stored ? null : yield* this.#host(hostId, "replica");
+      const truth = stored ? null : yield* this.#truthHost(hostId, provided);
+      const replica = stored || truth ? null : yield* this.#host(hostId, "replica");
       const host = stored
         ? stored.host
-        : replica && machineTokenMatches(replica, provided)
-          ? replica
-          : yield* this.#host(hostId, "primary");
+        : (truth ??
+          (replica && machineTokenMatches(replica, provided) ? replica : yield* this.#host(hostId, "primary")));
       if (!host || !machineTokenMatches(host, provided)) {
         return yield* new RemoteControlPlaneError(401, "host_unauthorized", "The host credential is invalid.");
       }
@@ -4867,6 +4872,11 @@ export class RemoteControlPlane {
     const credential = snapshot.credential;
     const fresh = hostCopyFresh(credential, checkedAt);
     if (fresh && machineTokenMatches(credential.value, providedHash)) return { host: credential.value };
+    const truth = yield* this.#truthHost(hostId, providedHash);
+    if (truth) {
+      yield* hostState.fill(hostId, snapshot.generation, checkedAt, { credential: { value: truth, checkedAt } });
+      return { host: truth };
+    }
     const misses: HostCopyMisses = { hosts: [hostId], sessions: [], listings: [] };
     const replica =
       !fresh && snapshot.bookmark
@@ -4884,6 +4894,56 @@ export class RemoteControlPlane {
         ...bookmarkFill(newerAccountBookmark(snapshot.bookmark ?? null, read.bookmark), checkedAt),
       });
     return { host };
+  });
+
+  readonly #truthHosts = Effect.fn("RemoteControlPlane.truthHosts")(function* (
+    this: RemoteControlPlane,
+    hostIds: readonly string[],
+    accepts: (host: HostTruthHost) => boolean = () => true,
+  ): Effect.fn.Return<Map<string, RemoteHostRow>, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const hostTruth = dependencies.hostTruth;
+    if (hostTruth?.mode !== "read" || hostIds.length === 0) return new Map();
+    const now = dependencies.now();
+    const lookups = yield* Effect.forEach(
+      hostIds,
+      (hostId) => hostTruth.readHost(hostId, now).pipe(Effect.map((lookup) => ({ hostId, ...lookup }))),
+      { concurrency: HOST_TRUTH_READ_CONCURRENCY },
+    );
+    const truths = new Map<string, HostTruthHost>();
+    for (const lookup of lookups) {
+      if (dependencies.schedule) dependencies.schedule(lookup.background);
+      else yield* lookup.background;
+      if (lookup.host && accepts(lookup.host)) truths.set(lookup.hostId, lookup.host);
+    }
+    if (truths.size === 0) return new Map();
+    const read = yield* Effect.result(
+      remoteCall(() =>
+        readsFrom(dependencies.database, "replica")
+          .prepare(HOST_COPY_CREDENTIALS_SQL)
+          .bind(JSON.stringify([...truths.keys()]))
+          .all<RemoteHostRow>(),
+      ),
+    );
+    if (Result.isFailure(read)) return new Map();
+    return new Map(
+      (read.success.results ?? []).flatMap((row): [string, RemoteHostRow][] => {
+        const truth = truths.get(row.host_id);
+        if (!truth) return [];
+        const host = { ...row, ...truth };
+        truthCopiedHosts.add(host);
+        return [[row.host_id, host]];
+      }),
+    );
+  });
+
+  readonly #truthHost = Effect.fn("RemoteControlPlane.truthHost")(function* (
+    this: RemoteControlPlane,
+    hostId: string,
+    providedHash: string,
+  ): Effect.fn.Return<RemoteHostRow | null, never, RemoteDependencies> {
+    const matches = (host: HostTruthHost) => machineTokenMatches(host, providedHash);
+    return (yield* this.#truthHosts([hostId], matches)).get(hostId) ?? null;
   });
 
   readonly #hostCopies = Effect.fn("RemoteControlPlane.hostCopies")(function* (
@@ -4921,6 +4981,9 @@ export class RemoteControlPlane {
       const missed = misses.hosts.length + misses.sessions.length + misses.listings.length > missedBefore;
       if (bookmark && missed) replicaBookmark = newerAccountBookmark(replicaBookmark, bookmark);
     }
+    const truthHosts = yield* this.#truthHosts([...replicaMisses.hosts, ...primaryMisses.hosts]);
+    replicaMisses.hosts = replicaMisses.hosts.filter((hostId) => !truthHosts.has(hostId));
+    primaryMisses.hosts = primaryMisses.hosts.filter((hostId) => !truthHosts.has(hostId));
     const replica =
       replicaBookmark === null
         ? NO_HOST_COPY_ROWS
@@ -4930,7 +4993,7 @@ export class RemoteControlPlane {
       ? yield* hostCopyRows(dependencies.database, "first-primary", recheck, now)
       : NO_HOST_COPY_ROWS;
     const read = joinedHostCopyRows(replica, primary);
-    const hostRows = read.hosts;
+    const hostRows = [...truthHosts.values(), ...read.hosts];
     const listingRows = read.listings;
     const readHosts = new Map(hostRows.map((host) => [host.host_id, host]));
     const readListings = new Map<string, HostStateListing>();
@@ -5043,12 +5106,14 @@ export class RemoteControlPlane {
   readonly #hostTruthChanged = Effect.fn("RemoteControlPlane.hostTruthChanged")(function* (
     this: RemoteControlPlane,
     hostIds: readonly string[],
+    revoking = false,
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const hostTruth = dependencies.hostTruth;
     if (!hostTruth || hostIds.length === 0) return;
-    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now()));
-    if (!dependencies.schedule) return yield* sync;
+    const inline = revoking && hostTruth.mode === "read";
+    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline));
+    if (inline || !dependencies.schedule) return yield* sync;
     dependencies.schedule(sync);
   });
 
@@ -5060,7 +5125,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const hostTruth = dependencies.hostTruth;
-    if (hostTruth?.mode !== "compare") return;
+    if (!hostTruth || hostTruth.mode === "shadow") return;
     const comparison = Effect.suspend(() => hostTruth.compare(hostId, place, expected, dependencies.now()));
     if (!dependencies.schedule) return yield* comparison;
     dependencies.schedule(comparison);
@@ -5073,7 +5138,7 @@ export class RemoteControlPlane {
     scope: HostStateInvalidation = "all",
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    if (truth) yield* this.#hostTruthChanged([hostId]);
+    if (truth) yield* this.#hostTruthChanged([hostId], true);
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(
