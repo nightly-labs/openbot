@@ -88,7 +88,7 @@ export function ServerVoiceModelScreen() {
               disabled={pending}
               disclosure={false}
               supportingText={detail(model)}
-              trailing={chosen ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={chosen ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 if (!chosen) run({ action: "select", modelId: model.id });
               }}

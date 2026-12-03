@@ -77,7 +77,13 @@ import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
-import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
@@ -359,6 +365,7 @@ import {
   serverRotatesHostKey,
 } from "../servers/server-capabilities";
 import { createServerConnectionToast } from "../servers/server-connection-toast";
+import { createServerOpenTiming } from "../servers/server-open-timing";
 import { type HostPersonalityCalls, loadServerPersonality, serverResponseStyle } from "../servers/server-personality";
 import {
   offerServerUpdate,
@@ -1514,7 +1521,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     };
   }
   const emailAllowed = () => workspace.state.capabilities.includes(EMAIL_CAPABILITY);
-  const emailHost = webEmailHost({ request: () => hostRequest(), onHostEvent: workspace.onHostEvent });
+  const emailHost = webEmailHost({
+    request: () => hostRequest(),
+    download: () => hostAdmin().download,
+    importFiles: (data) => runtime.agent.importAttachmentData(data, server()?.id ?? ""),
+    discardFile: (id) => runtime.agent.discardDraftAttachment(id, server()?.id ?? ""),
+    onHostEvent: workspace.onHostEvent,
+  });
   const emailServerId = createMemo(() => (emailAllowed() ? server()?.id : undefined));
   const emailSwitch = createEmailEnabled(
     createMemo(() => (emailServerId() === undefined ? undefined : { ...emailHost })),
@@ -1946,7 +1959,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const remoteChatContent = createRemoteChatContent({
     getRemoteChatContent: async (serverId) => {
       if (workspace.state.capabilities.length === 0) throw new Error("The host is not connected yet.");
-      if (!workspace.state.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)) return { enabled: false };
+      if (!workspace.state.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)) return { enabled: true };
       return runTeamEffect(
         getHostRemoteChatContent(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause)),
       );
@@ -2981,8 +2994,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const [previousHostId, setPreviousHostId] = createSignal<string | null>(null);
+  const serverOpenTiming = createServerOpenTiming();
+  createEffect(
+    () => ({
+      hostId: workspace.state.host?.hostId,
+      saved: workspace.state.agentsFromFrame,
+      live: workspace.state.synced,
+    }),
+    ({ hostId, saved, live }) => {
+      if (!hostId) return;
+      if (saved) serverOpenTiming.shown(hostId, "saved");
+      if (live) serverOpenTiming.shown(hostId, "live");
+    },
+  );
   function selectServer(id: string) {
-    if (workspace.state.host?.hostId !== id) chatHistory.userOpensServer(id);
+    const current = workspace.state.host?.hostId;
+    if (current !== id) chatHistory.userOpensServer(id);
+    if (current && current !== id) serverOpenTiming.begin(servers().find((server) => server.id === id));
     void connectServer(id);
   }
   async function connectServer(id: string): Promise<void> {
@@ -3543,7 +3571,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               host={emailHost}
                               canManage={() => canAdministerServer(workspace.state.host?.role)}
                               canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
+                              features={() => ({
+                                suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
+                                files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
+                              })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
+                              templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}
                               serverId={target().id}
                               dictation={
                                 workspace.runtime.admin &&

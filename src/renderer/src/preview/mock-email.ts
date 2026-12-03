@@ -1,5 +1,7 @@
 import {
   canSendFromEmailAddress,
+  EMAIL_PICTURE_ERROR,
+  EMAIL_TEMPLATE_LIMITS,
   type EmailAccount,
   type EmailAccountResult,
   type EmailApplyResult,
@@ -14,10 +16,16 @@ import {
   type EmailMessageRef,
   type EmailOrder,
   type EmailPerson,
+  type EmailPictureType,
+  type EmailRewrite,
   type EmailRule,
   type EmailServer,
+  type EmailSignature,
+  type EmailSignatureDefault,
+  type EmailSuggestedReply,
   type EmailSyncStatus,
   type EmailTag,
+  type EmailTemplate,
   type EmailThreadSummary,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
@@ -38,6 +46,9 @@ export interface MockEmailSeed {
   tags?: EmailTag[];
   rules?: EmailRule[];
   messages?: MockEmailMessage[];
+  templates?: EmailTemplate[];
+  signatures?: EmailSignature[];
+  defaults?: EmailSignatureDefault[];
   sync?: EmailSyncStatus[];
 }
 
@@ -129,11 +140,12 @@ interface DemoThread {
   unread?: boolean;
   starred?: boolean;
   attachments?: EmailAttachment[];
+  cc?: EmailPerson[];
   messages: [EmailPerson, number, string][];
 }
 
 function pdf(name: string, size: number): EmailAttachment {
-  return { name, size, type: "application/pdf" };
+  return { name, size, type: "application/pdf", part: "2" };
 }
 
 const DEMO_THREADS: DemoThread[] = [
@@ -147,6 +159,7 @@ const DEMO_THREADS: DemoThread[] = [
     unread: true,
     starred: true,
     attachments: [pdf("homepage-v2-notes.pdf", 482_113)],
+    cc: [{ name: "Tom Reyes", address: "tom@lumen.design" }, ME],
     messages: [
       [
         MAYA,
@@ -416,7 +429,7 @@ function demoMessages(now: number): MockEmailMessage[] {
       ref: { folderPath, uid: nextUid(thread.accountId, folderPath) },
       from,
       to: [outgoing ? counterpart : account],
-      cc: [],
+      cc: last && !outgoing ? [...(thread.cc ?? [])] : [],
       subject: thread.subject,
       at: new Date(now - hoursAgo * 3_600_000).toISOString(),
       text,
@@ -437,7 +450,21 @@ export function mockEmailDemo(now = Date.now()): MockEmailSeed {
     tags: demoTags(),
     rules: demoRules(),
     messages: demoMessages(now),
+    signatures: [
+      { id: "signature-studio", name: "Studio", text: "Anna Kowalska\nNorthwind Studio", updatedAt: now },
+      { id: "signature-short", name: "Short", text: "Anna", updatedAt: now },
+    ],
+    defaults: [{ accountId: NORTHWIND, signatureId: "signature-studio" }],
   };
+}
+
+function pictureSize(type: EmailPictureType, data: string): Promise<{ width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
+    image.onerror = () => resolve(null);
+    image.src = `data:${type};base64,${data}`;
+  });
 }
 
 class MockEmailError extends Error {
@@ -480,7 +507,10 @@ function detect(address: string): EmailDetectResult {
   };
 }
 
-export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktopApi["email"] {
+export function mockEmail(
+  seed: MockEmailSeed,
+  emit: (type: "email-changed" | "email-templates-changed") => void,
+): OpenBotDesktopApi["email"] {
   let enabled = seed.enabled ?? false;
   let accounts: EmailAccount[] = structuredClone(seed.accounts ?? []);
   let folders: MockEmailFolder[] = structuredClone(seed.folders ?? []);
@@ -488,6 +518,10 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
   let rules: EmailRule[] = structuredClone(seed.rules ?? []);
   const order: EmailOrder = { tags: [], folders: [] };
   let messages: MockEmailMessage[] = structuredClone(seed.messages ?? []);
+  let templates: EmailTemplate[] = structuredClone(seed.templates ?? []);
+  let signatures: EmailSignature[] = structuredClone(seed.signatures ?? []);
+  let defaults: EmailSignatureDefault[] = structuredClone(seed.defaults ?? []);
+  const pictures = new Map<string, { type: EmailPictureType; data: string }>();
 
   const failure = (error: EmailErrorCode): { ok: false; error: EmailErrorCode } => ({ ok: false, error });
   const findAccount = (accountId: string) => accounts.find((account) => account.id === accountId);
@@ -519,7 +553,11 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return message.ref;
     });
   const changed = <A>(result: A): A => {
-    emit();
+    emit("email-changed");
+    return result;
+  };
+  const templatesChanged = <A>(result: A): A => {
+    emit("email-templates-changed");
     return result;
   };
   const done = (id: string | null, refs: EmailMessageRef[] = []): EmailApplyResult => changed({ ok: true, id, refs });
@@ -813,6 +851,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       folders = folders.filter((entry) => entry.accountId !== input.accountId);
       messages = messages.filter((message) => message.accountId !== input.accountId);
       rules = rules.filter((rule) => rule.accountId !== input.accountId);
+      defaults = defaults.filter((entry) => entry.accountId !== input.accountId);
       return done(null);
     },
     list: async (input) => {
@@ -933,7 +972,92 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return changed({ ok: true });
     },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
+    templates: async () => ({
+      templates: structuredClone(templates),
+      signatures: structuredClone(signatures),
+      defaults: structuredClone(defaults),
+    }),
+    saveTemplate: async (input) => {
+      const { id, ...fields } = input;
+      if (id !== null && !templates.some((template) => template.id === id)) return failure("missing");
+      if (id === null && templates.length >= EMAIL_TEMPLATE_LIMITS.templates) return failure("server");
+      const template: EmailTemplate = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
+      templates =
+        id === null ? [...templates, template] : templates.map((entry) => (entry.id === id ? template : entry));
+      return templatesChanged({ ok: true, template: structuredClone(template) });
+    },
+    removeTemplate: async (input) => {
+      if (!templates.some((template) => template.id === input.id)) return failure("missing");
+      templates = templates.filter((template) => template.id !== input.id);
+      return templatesChanged({ ok: true });
+    },
+    saveSignature: async (input) => {
+      const { id, ...fields } = input;
+      if (id !== null && !signatures.some((signature) => signature.id === id)) return failure("missing");
+      if (id === null && signatures.length >= EMAIL_TEMPLATE_LIMITS.signatures) return failure("server");
+      const signature: EmailSignature = { ...fields, id: id ?? crypto.randomUUID(), updatedAt: Date.now() };
+      signatures =
+        id === null ? [...signatures, signature] : signatures.map((entry) => (entry.id === id ? signature : entry));
+      return templatesChanged({ ok: true, signature: structuredClone(signature) });
+    },
+    removeSignature: async (input) => {
+      if (!signatures.some((signature) => signature.id === input.id)) return failure("missing");
+      signatures = signatures.filter((signature) => signature.id !== input.id);
+      defaults = defaults.filter((entry) => entry.signatureId !== input.id);
+      return templatesChanged({ ok: true });
+    },
+    setDefaultSignature: async (input) => {
+      const { signatureId } = input;
+      if (!findAccount(input.accountId)) return failure("missing");
+      if (signatureId !== null && !signatures.some((signature) => signature.id === signatureId))
+        return failure("missing");
+      const others = defaults.filter((entry) => entry.accountId !== input.accountId);
+      defaults = signatureId === null ? others : [...others, { ...input }];
+      return templatesChanged({ ok: true });
+    },
+    addPicture: async (input) => {
+      const size = await pictureSize(input.type, input.data);
+      if (!size) return { ok: false, error: EMAIL_PICTURE_ERROR };
+      const id = crypto.randomUUID().replaceAll("-", "");
+      pictures.set(id, { type: input.type, data: input.data });
+      return { ok: true, picture: { id, ...size } };
+    },
+    picture: async (input) => {
+      const stored = pictures.get(input.id);
+      return stored ? { ok: true, ...stored } : failure("missing");
+    },
+    saveAttachment: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS / 3));
+      return matching(input.accountId, [input.ref]).some((message) =>
+        message.attachments.some((attachment) => attachment.part === input.part),
+      );
+    },
+    suggest: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));
+      if (input.rewrite !== null) return { replies: [rewrittenDraft(input.rewrite, input.draft.trim())] };
+      return { replies: suggestedReplies(input.instruction.trim()) };
+    },
   };
+}
+
+const MODEL_REPLY_MS = 1_500;
+
+function suggestedReplies(instruction: string): EmailSuggestedReply[] {
+  if (instruction.length > 0)
+    return [{ label: instruction.slice(0, 40), text: `Hi,\n\n${instruction}\n\nBest regards` }];
+  return [
+    { label: "Accept", text: "Hi,\n\nThat works for me. Thank you!\n\nBest regards" },
+    { label: "Decline politely", text: "Hi,\n\nThank you for asking, but I cannot do it this time.\n\nBest regards" },
+    { label: "Ask for details", text: "Hi,\n\nCan you send me a few more details first?\n\nBest regards" },
+  ];
+}
+
+function rewrittenDraft(rewrite: EmailRewrite, draft: string): EmailSuggestedReply {
+  const body = cleanedDictation(draft);
+  if (rewrite === "shorter") return { label: "", text: body.split(/(?<=[.!?])\s+/u)[0] ?? body };
+  if (rewrite === "friendlier") return { label: "", text: `Hi!\n\n${body}\n\nThanks so much!` };
+  if (rewrite === "formal") return { label: "", text: `Dear colleague,\n\n${body}\n\nKind regards` };
+  return { label: "", text: `Hi,\n\n${body}\n\nBest regards` };
 }
 
 const FILLER_WORDS = /\b(?:um+|uh+|erm|you know|like)\b,?\s*/giu;

@@ -324,10 +324,11 @@ export function RemoteDesktopScreen() {
     else next.delete(code);
     setModifiers(next);
   };
+  const hostTypesText = viewing?.host.platform === "win32";
   const type = (before: string, after: string) => {
     const change = typedChange(before, after);
     for (let index = 0; index < change.backspaces; index += 1) call(viewerCall("key", "Backspace", "Backspace"));
-    if (change.text) call(viewerCall("type", change.text));
+    if (change.text) call(viewerCall("type", change.text, hostTypesText));
     if (change.text || change.backspaces > 0) releaseModifiers();
   };
   const toggleKeyboard = () => {
@@ -348,7 +349,7 @@ export function RemoteDesktopScreen() {
       setNotice(t("mobile.server.remoteDesktop.clipboardEmpty"));
       return;
     }
-    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH)));
+    call(viewerCall("type", text.slice(0, PASTE_MAX_LENGTH), hostTypesText));
     void haptics.notification("success");
     setNotice(t("mobile.server.remoteDesktop.pasted"));
   };
@@ -518,7 +519,7 @@ export function RemoteDesktopScreen() {
       )}
     </ChatGlassButton>
   );
-  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} strokeWidth={2} />;
+  const arrowIcon = (Icon: typeof ArrowLeft) => <Icon color={iconColor} size={18} />;
 
   return (
     <View className="flex-1 bg-background">
@@ -600,7 +601,7 @@ export function RemoteDesktopScreen() {
                   contentContainerStyle={{ gap: 8, paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }}
                 >
                   {keyButton(t("mobile.server.remoteDesktop.keyboardHide"), toggleKeyboard, {
-                    icon: <KeyboardOff color={iconColor} size={18} strokeWidth={2} />,
+                    icon: <KeyboardOff color={iconColor} size={18} />,
                   })}
                   {keyButton(t("mobile.server.remoteDesktop.keyEscape"), () => pressKey("Escape", "Escape"))}
                   {keyButton(t("mobile.server.remoteDesktop.keyTab"), () => pressKey("Tab", "Tab"))}
@@ -661,7 +662,7 @@ export function RemoteDesktopScreen() {
                         accessibilityLabel={t("mobile.server.remoteDesktop.clipboard")}
                         className="flex-1 items-center justify-center"
                       >
-                        <ClipboardList color={iconColor} size={22} strokeWidth={2} />
+                        <ClipboardList color={iconColor} size={22} />
                       </View>
                     </GlassCircle>
                   </MenuView>
@@ -672,7 +673,7 @@ export function RemoteDesktopScreen() {
                     disabled={!ready}
                     onPress={toggleKeyboard}
                   >
-                    <Keyboard color={iconColor} size={22} strokeWidth={2} />
+                    <Keyboard color={iconColor} size={22} />
                   </ChatGlassIconButton>
                 </View>
               )}
@@ -714,7 +715,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           {titleView}
           <View className="flex-1" />
@@ -724,7 +725,7 @@ export function RemoteDesktopScreen() {
             liquidGlassAvailable={liquidGlass}
             onPress={openHelp}
           >
-            <CircleQuestionMark color={iconColor} size={24} strokeWidth={2} />
+            <CircleQuestionMark color={iconColor} size={24} />
           </ChatGlassIconButton>
           <MenuView
             actions={options}
@@ -738,7 +739,7 @@ export function RemoteDesktopScreen() {
                 accessibilityLabel={t("mobile.server.remoteDesktop.options")}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+                <Ellipsis color={iconColor} size={24} />
               </View>
             </GlassCircle>
           </MenuView>

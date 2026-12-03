@@ -68,6 +68,7 @@ interface OutgoingTransfer {
   sha256: string;
   acknowledged: number;
   acknowledgementGeneration: number;
+  awaitingOpenReply: boolean;
   lastProgressAt: number;
   cancelled: Error | null;
   onProgress?: ((acknowledged: number, size: number) => void) | undefined;
@@ -326,6 +327,7 @@ export class TeamWebRtcFileTransfer {
       sha256: input.sha256,
       acknowledged: 0,
       acknowledgementGeneration: 0,
+      awaitingOpenReply: false,
       lastProgressAt: Date.now(),
       cancelled: null,
       onProgress: input.onProgress,
@@ -588,8 +590,10 @@ export class TeamWebRtcFileTransfer {
         yield* this.#startIncoming(peerId, frame);
       } else if (frame.type === "file-ack") {
         const outgoing = this.#outgoing.get(key);
-        if (!outgoing || frame.receivedThrough < outgoing.acknowledged || frame.receivedThrough > outgoing.size) return;
+        if (!outgoing || frame.receivedThrough > outgoing.size) return;
+        if (frame.receivedThrough < outgoing.acknowledged && !outgoing.awaitingOpenReply) return;
         if (frame.receivedThrough > outgoing.acknowledged) outgoing.lastProgressAt = Date.now();
+        outgoing.awaitingOpenReply = false;
         outgoing.acknowledged = frame.receivedThrough;
         outgoing.acknowledgementGeneration += 1;
         outgoing.onProgress?.(outgoing.acknowledged, outgoing.size);
@@ -817,6 +821,7 @@ export class TeamWebRtcFileTransfer {
         transfer.lastProgressAt + this.#resumeMilliseconds,
       );
       const generation = transfer.acknowledgementGeneration;
+      transfer.awaitingOpenReply = true;
       const attempt = yield* Effect.gen({ self: this }, function* () {
         yield* this.#bridge.send(
           transfer.peerId,

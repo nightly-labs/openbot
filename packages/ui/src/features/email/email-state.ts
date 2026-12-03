@@ -1,5 +1,11 @@
-import { type EmailAccount, type EmailFolder, type EmailTag, emailDraftsFolder } from "@openbot/contracts/ipc";
-import { createEffect, createMemo, createStore } from "solid-js";
+import {
+  type DraftAttachment,
+  type EmailAccount,
+  type EmailFolder,
+  type EmailTag,
+  emailDraftsFolder,
+} from "@openbot/contracts/ipc";
+import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
 import type { SendShortcut } from "../conversation/send-shortcut";
@@ -7,6 +13,7 @@ import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
   EMAIL_PLACE_NAMES,
+  type EmailChosenTemplate,
   type EmailFilter,
   type EmailListItem,
   type EmailModel,
@@ -41,8 +48,11 @@ export interface EmailComposeDraft {
   accountId: string;
   from: string;
   to: string[];
+  cc: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
+  attachments: DraftAttachment[];
 }
 
 export interface EmailSender {
@@ -66,6 +76,8 @@ interface EmailViewStore {
   orderTarget: string | null;
   orderNote: { text: string } | null;
   replies: Record<string, string>;
+  replyFiles: Record<string, DraftAttachment[]>;
+  replyCc: Record<string, string[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -118,6 +130,8 @@ export function createEmailView(
     orderTarget: null,
     orderNote: null,
     replies: {},
+    replyFiles: {},
+    replyCc: {},
   });
 
   const data = model.data;
@@ -192,7 +206,7 @@ export function createEmailView(
     (current) => {
       if (current.loading || current.composing) return;
       if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.select(current.keys[0] ?? null);
+      model.preview(current.keys[0] ?? null);
     },
   );
 
@@ -217,7 +231,7 @@ export function createEmailView(
     return list[index + 1]?.key ?? list[index - 1]?.key ?? null;
   };
   const leaving = (key: string) => {
-    if (data.selectedKey === key) model.select(neighborOf(key));
+    if (data.selectedKey === key) model.preview(neighborOf(key));
   };
   const move = (key: string, folderPath: string) => {
     leaving(key);
@@ -269,9 +283,25 @@ export function createEmailView(
     setState((draft) => {
       draft.replies[key] = text;
     });
+  const setReplyFiles = (key: string, files: readonly DraftAttachment[]) =>
+    setState((draft) => {
+      if (files.length === 0) delete draft.replyFiles[key];
+      else draft.replyFiles[key] = [...files];
+    });
+  const setReplyCc = (key: string, cc: readonly string[]) =>
+    setState((draft) => {
+      if (cc.length === 0) delete draft.replyCc[key];
+      else draft.replyCc[key] = [...cc];
+    });
+  onCleanup(() => {
+    const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
+    if (ids.length > 0) model.discardFiles(ids);
+  });
   const clearReply = (key: string) =>
     setState((draft) => {
       delete draft.replies[key];
+      delete draft.replyFiles[key];
+      delete draft.replyCc[key];
     });
   const toggleCollapsedId = (id: string) =>
     setState((draft) => {
@@ -547,6 +577,8 @@ export function createEmailView(
     setComposing,
     openDraft,
     setReply,
+    setReplyFiles,
+    setReplyCc,
     clearReply,
     toggleCollapsed,
     isCollapsed,

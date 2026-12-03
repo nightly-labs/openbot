@@ -148,7 +148,7 @@ function FolderActionsMenu({
           if (isAndroid) menu.current?.show();
         }}
       >
-        <Ellipsis size={20} color={muted} strokeWidth={1.8} />
+        <Ellipsis size={20} color={muted} />
       </Pressable>
     </MenuView>
   );
@@ -175,7 +175,6 @@ function ExpandButton({ name, expanded, onPress }: { name: string; expanded: boo
       <ChevronRight
         size={18}
         color={muted}
-        strokeWidth={1.8}
         style={[MIRROR_IN_RTL, expanded ? { transform: [{ rotate: "90deg" }] } : null]}
       />
     </Pressable>
@@ -293,7 +292,7 @@ function PlaceSheet() {
     setLibraryPlace(serverId, place);
     router.back();
   };
-  const check = (place: LibraryPlace) => (isChosen(place) ? <Check size={18} color={accent} strokeWidth={2} /> : null);
+  const check = (place: LibraryPlace) => (isChosen(place) ? <Check size={18} color={accent} /> : null);
   const countText = (count: number) => format.number(count);
 
   const folderRows = (agentId: string, agentName: string, parentId: string | undefined, depth: number): ReactNode[] =>
@@ -310,7 +309,7 @@ function PlaceSheet() {
               disclosure={false}
               leading={
                 <Glyph depth={depth}>
-                  <FolderIcon size={20} color={accent} strokeWidth={1.8} />
+                  <FolderIcon size={20} color={accent} />
                 </Glyph>
               }
               trailing={
@@ -394,7 +393,7 @@ function PlaceSheet() {
           disclosure={false}
           leading={
             <Glyph>
-              <Files size={20} color={accent} strokeWidth={1.8} />
+              <Files size={20} color={accent} />
             </Glyph>
           }
           trailing={<RowTrailing count={countText(files.length)}>{check({ kind: "all" })}</RowTrailing>}
@@ -411,7 +410,7 @@ function PlaceSheet() {
             disclosure={false}
             leading={
               <Glyph>
-                <UserX size={20} color={muted} strokeWidth={1.8} />
+                <UserX size={20} color={muted} />
               </Glyph>
             }
             trailing={<RowTrailing count={countText(removedFiles.length)}>{check({ kind: "removed" })}</RowTrailing>}
@@ -464,8 +463,7 @@ function MoveFileSheet({ fileId }: { fileId: string }) {
         alertChangeFailed(cause);
       });
   };
-  const check = (folderId: string | null) =>
-    folderId === current ? <Check size={18} color={accent} strokeWidth={2} /> : null;
+  const check = (folderId: string | null) => (folderId === current ? <Check size={18} color={accent} /> : null);
   return (
     <SettingsContent>
       <Stack.Screen options={{ title: t("mobile.server.library.folders.moveTo") }} />
@@ -477,7 +475,7 @@ function MoveFileSheet({ fileId }: { fileId: string }) {
           disclosure={false}
           leading={
             <Glyph>
-              <Files size={20} color={muted} strokeWidth={1.8} />
+              <Files size={20} color={muted} />
             </Glyph>
           }
           trailing={check(null)}
@@ -493,7 +491,7 @@ function MoveFileSheet({ fileId }: { fileId: string }) {
             disclosure={false}
             leading={
               <Glyph depth={depth}>
-                <FolderIcon size={20} color={accent} strokeWidth={1.8} />
+                <FolderIcon size={20} color={accent} />
               </Glyph>
             }
             trailing={check(folder.id)}
@@ -508,7 +506,7 @@ function MoveFileSheet({ fileId }: { fileId: string }) {
             disclosure={false}
             leading={
               <Glyph>
-                <FolderPlus size={20} color={accent} strokeWidth={1.8} />
+                <FolderPlus size={20} color={accent} />
               </Glyph>
             }
             onPress={() => openNamePage({ serverId, agentId, fileId: file.id })}

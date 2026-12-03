@@ -29,6 +29,7 @@ import kotlin.math.sqrt
 internal const val CAPTURE_SAMPLE_RATE = 16_000
 /** One frame of the level meter and of the audio sent to JavaScript: 100 ms. */
 internal const val FRAME_SAMPLES = 1_600
+private const val CAR_READ_BYTES = 512
 /** The loudness that counts as speech, as on desktop. */
 private const val SPEECH_LOUDNESS = 0.3
 /** Speech for this long starts a segment; silence for this long after it ends the segment. */
@@ -224,6 +225,7 @@ internal class SpeechCapture(
   private var headphones = false
 
   private var record: AudioRecord? = null
+  private var external: ExternalMicrophone? = null
   private var reader: Thread? = null
   private var meter = LoudnessMeter()
   private val segment = SampleBuffer()
@@ -283,6 +285,11 @@ internal class SpeechCapture(
     } else {
       MediaRecorder.AudioSource.VOICE_RECOGNITION
     }
+    val car = CarMicrophone.open()
+    if (car != null) {
+      startCar(car, interrupted, replying)
+      return
+    }
     val minimum = AudioRecord.getMinBufferSize(CAPTURE_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
     val created = AudioRecord(
       source,
@@ -323,6 +330,52 @@ internal class SpeechCapture(
         }
       }
     }, "openbot-speech-capture").apply { start() }
+  }
+
+  private fun startCar(car: ExternalMicrophone, interrupted: List<FloatArray>, replying: Boolean) {
+    try {
+      car.start()
+    } catch (error: Throwable) {
+      this.mode = null
+      throw IllegalStateException("The car microphone could not start.")
+    }
+    headphones = replying
+    detector?.reset()
+    gate.reset()
+    speaker?.reset()
+    watch = InterruptionWatch()
+    external = car
+    if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
+    val own = session
+    reader = Thread({
+      val bytes = ByteArray(CAR_READ_BYTES)
+      val frame = FloatArray(FRAME_SAMPLES)
+      var filled = 0
+      var odd: Int? = null
+      while (own == session) {
+        val count = car.read(bytes, 0, bytes.size)
+        if (count < 0) {
+          executor.execute { if (own == session) fail("interrupted") }
+          break
+        }
+        for (index in 0 until count) {
+          val value = bytes[index].toInt() and 0xff
+          val low = odd
+          if (low == null) {
+            odd = value
+            continue
+          }
+          odd = null
+          frame[filled] = ((value shl 8) or low).toShort() / 32_768f
+          filled += 1
+          if (filled == FRAME_SAMPLES) {
+            val copy = frame.copyOf()
+            filled = 0
+            executor.execute { if (own == session) handle(copy) }
+          }
+        }
+      }
+    }, "openbot-speech-car-capture").apply { start() }
   }
 
   private fun attachEffects(sessionId: Int) {
@@ -410,6 +463,15 @@ internal class SpeechCapture(
   }
 
   private fun stopRecord() {
+    val car = external
+    if (car != null) {
+      external = null
+      session += 1
+      car.stop()
+      reader?.join(500)
+      reader = null
+      return
+    }
     // The reader sees the new session, or a read error from the stopped record, and ends.
     val current = record ?: return
     record = null

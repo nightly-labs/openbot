@@ -1,8 +1,10 @@
 import {
   canSendFromEmailAddress,
+  EMAIL_LIMITS,
   type EmailAccount,
   type EmailMessage,
   type EmailMessageRef,
+  type EmailPerson,
 } from "@openbot/contracts/ipc";
 import {
   Archive,
@@ -35,24 +37,30 @@ import { Composer, composeContent, type EmailDraft, FromMenu } from "./EmailComp
 import { DictationGlow } from "./EmailDictation";
 import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
+import type { EmailReplySuggester } from "./EmailSuggestions";
+import { EmailTemplatePreview } from "./EmailTemplateMenu";
 import {
-  attachmentNames,
   EMAIL_KEYS,
   type EmailDraftContent,
   type EmailListItem,
+  type EmailThreadFile,
   editableDraft,
   newestDraft,
   paragraphsOf,
+  replyAllAddresses,
   replyFrom,
   replyTarget,
   senderName,
   sentMessages,
   snippetOf,
+  threadFiles,
   validAddresses,
 } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
-function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
+type PictureUrl = (id: string) => string | null;
+
+function MessageView(props: { message: EmailMessage; collapsed: boolean; pictureUrl: PictureUrl | null }) {
   const { t } = useText();
   const time = useEmailTime();
   const [open, setOpen] = createSignal(untrack(() => !props.collapsed));
@@ -71,7 +79,20 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
       </Button>
       <Show when={open()} fallback={<p class="email-message-snippet">{snippetOf(props.message.text)}</p>}>
         <div class="email-message-body">
-          <For each={paragraphsOf(props.message.text)}>{(paragraph) => <p>{paragraph}</p>}</For>
+          <MessagePeople message={props.message} />
+          <Show
+            when={designOf(props.message, props.pictureUrl)}
+            fallback={<For each={paragraphsOf(props.message.text)}>{(paragraph) => <p>{paragraph}</p>}</For>}
+          >
+            {(design) => (
+              <EmailTemplatePreview
+                style={design().style}
+                subject={props.message.subject}
+                text={props.message.text}
+                pictureUrl={design().pictureUrl}
+              />
+            )}
+          </Show>
           <Show when={props.message.truncated}>
             <p class="email-message-note">{t("email.thread.truncated")}</p>
           </Show>
@@ -81,10 +102,50 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean }) {
   );
 }
 
+function designOf(message: EmailMessage, pictureUrl: PictureUrl | null) {
+  const style = message.template;
+  return style && pictureUrl ? { style, pictureUrl } : null;
+}
+
+function threadPictures(view: EmailViewState): PictureUrl | null {
+  const model = view.model;
+  return model.templates ? (id) => model.pictureUrl(id) : null;
+}
+
+function PeopleLine(props: { label: string; people: readonly EmailPerson[] }) {
+  return (
+    <Show when={props.people.length > 0}>
+      <div class="email-message-people-line">
+        <dt>{props.label}</dt>
+        <dd>
+          <For each={props.people}>
+            {(person, index) => (
+              <>
+                <span title={person.address}>{senderName(person)}</span>
+                <Show when={index() < props.people.length - 1}>{", "}</Show>
+              </>
+            )}
+          </For>
+        </dd>
+      </div>
+    </Show>
+  );
+}
+
+function MessagePeople(props: { message: EmailMessage }) {
+  const { t } = useText();
+  return (
+    <dl class="email-message-people">
+      <PeopleLine label={t("email.compose.to")} people={props.message.to} />
+      <PeopleLine label={t("email.compose.cc")} people={props.message.cc} />
+    </dl>
+  );
+}
+
 const FOLD_KEEPS_FIRST = 1;
 const FOLD_KEEPS_LAST = 2;
 
-function ThreadMessages(props: { messages: EmailMessage[] }) {
+function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUrl | null }) {
   const { t } = useText();
   const [unfolded, setUnfolded] = createSignal(false);
   const hidden = () => props.messages.length - FOLD_KEEPS_FIRST - FOLD_KEEPS_LAST;
@@ -103,7 +164,11 @@ function ThreadMessages(props: { messages: EmailMessage[] }) {
               </Button>
             </Show>
             <Show when={shown(index())}>
-              <MessageView message={message} collapsed={index() < props.messages.length - 1} />
+              <MessageView
+                message={message}
+                collapsed={index() < props.messages.length - 1}
+                pictureUrl={props.pictureUrl}
+              />
             </Show>
           </>
         )}
@@ -112,18 +177,54 @@ function ThreadMessages(props: { messages: EmailMessage[] }) {
   );
 }
 
-function Attachments(props: { names: string[] }) {
+function ThreadFile(props: {
+  file: EmailThreadFile;
+  canSave: boolean;
+  onSave: (file: EmailThreadFile) => Promise<void>;
+}) {
+  const { t, format } = useText();
+  const [saving, setSaving] = createSignal(false);
+  const save = async () => {
+    if (untrack(saving)) return;
+    setSaving(true);
+    try {
+      await props.onSave(props.file);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <li>
+      <Button
+        type="button"
+        variant="ghost"
+        class="email-file"
+        aria-label={t("email.attachment.save", { name: props.file.name })}
+        aria-busy={saving() ? "true" : undefined}
+        disabled={!props.canSave || props.file.part === ""}
+        onClick={() => void save()}
+      >
+        <Show when={saving()} fallback={<File aria-hidden="true" />}>
+          <Spinner size="sm" />
+        </Show>
+        <span class="email-file-name">{props.file.name}</span>
+        <span class="email-file-size">{format.fileSize(props.file.size)}</span>
+      </Button>
+    </li>
+  );
+}
+
+function Attachments(props: {
+  files: EmailThreadFile[];
+  canSave: boolean;
+  onSave: (file: EmailThreadFile) => Promise<void>;
+}) {
   const { t } = useText();
   return (
-    <Show when={props.names.length > 0}>
+    <Show when={props.files.length > 0}>
       <ul class="email-files" aria-label={t("email.thread.attachments")}>
-        <For each={props.names}>
-          {(name) => (
-            <li class="email-file">
-              <File aria-hidden="true" />
-              {name}
-            </li>
-          )}
+        <For each={props.files} keyed={(file) => file.key}>
+          {(file) => <ThreadFile file={file()} canSave={props.canSave} onSave={props.onSave} />}
         </For>
       </ul>
     </Show>
@@ -427,42 +528,76 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
     return replyFrom(current, sent());
   };
   const initial = untrack(() => view.state.replies[key] ?? existing?.text ?? "");
+  const initialCc = untrack(() => view.state.replyCc[key] ?? validAddresses(existing?.cc ?? []));
   if (existing) view.model.adoptDraft(key, accountId, existing.ref);
   let lastText = initial;
-  const content = (text: string, sender: string): EmailDraftContent | null => {
+  let lastCc = initialCc;
+  const content = (text: string, cc: string[], sender: string): EmailDraftContent | null => {
     if (text.trim() === "") return null;
     const reply = target();
     return {
       accountId,
       from: sender,
       to: [reply.to.address],
-      cc: [],
+      cc: validAddresses(cc),
       subject: reply.subject,
       text,
       replyTo: reply.replyTo,
     };
   };
-  const save = (text: string, sender = untrack(from)) => {
+  const save = (text: string, cc: string[], sender = untrack(from)) => {
     lastText = text;
+    lastCc = cc;
     view.model.saveDraft(
       key,
-      untrack(() => content(text, sender)),
+      untrack(() => content(text, cc, sender)),
     );
   };
   const changeFrom = (address: string) => {
     setChosen(address);
-    if (lastText.trim() !== "") save(lastText, address);
+    if (lastText.trim() !== "") save(lastText, lastCc, address);
   };
   onCleanup(() => view.model.closeDraft(key));
+  const suggest: EmailReplySuggester = (request, fresh) => {
+    const model = view.voice?.cleanup?.model ?? null;
+    return view.model.suggestReplies(
+      {
+        accountId,
+        refs: props.messages.slice(-EMAIL_LIMITS.suggestThread).map((message) => message.ref),
+        from: from(),
+        instruction: request.instruction,
+        draft: request.draft,
+        rewrite: request.rewrite,
+        provider: model?.provider ?? null,
+        model: model?.id ?? null,
+      },
+      fresh,
+    );
+  };
+  const suggester = () => (props.messages.length > 0 && view.model.canSuggest ? suggest : undefined);
+  const fileHost = () => (view.model.canUseFiles ? view.model : undefined);
+  const replyAll = () => {
+    const current = account();
+    return current ? replyAllAddresses(current, props.messages, [target().to.address, from()]) : [];
+  };
   return (
     <Composer
       label={t("email.compose.replyTo", { name: senderName(target().to) })}
       initial={initial}
+      initialFiles={untrack(() => view.state.replyFiles[key] ?? [])}
+      initialCc={initialCc}
+      replyAll={replyAll()}
+      files={fileHost()}
+      onFilesChange={(files) => view.setReplyFiles(key, files)}
       onTextChange={(text) => view.setReply(key, text)}
-      onDraftChange={(draft) => save(draft.text)}
+      onCcChange={(cc) => view.setReplyCc(key, cc)}
+      onDraftChange={(draft) => save(draft.text, draft.cc)}
       draftStatus={view.model.draftStatus(key)}
       voice={view.voice}
+      suggest={suggester()}
       sendShortcut={view.sendShortcut()}
+      templateModel={view.model}
+      accountId={props.item.accountId}
       fromField={<ReplyFrom account={account()} value={from()} onChange={changeFrom} />}
       onDiscard={() => {
         lastText = "";
@@ -476,15 +611,20 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             accountId,
             from: untrack(from),
             to: [reply.to.address],
-            cc: [],
+            cc: draft.cc,
             subject: reply.subject,
             text: draft.text,
             replyTo: reply.replyTo,
+            attachments: draft.attachments.map((file) => file.id),
+            ...(draft.template ? { template: draft.template.style } : {}),
           },
           () => {
             restore();
             lastText = draft.text;
+            lastCc = draft.cc;
             view.setReply(key, draft.text);
+            view.setReplyFiles(key, draft.attachments);
+            view.setReplyCc(key, draft.cc);
             if (view.data.selectedKey !== key) view.select(key);
           },
           key,
@@ -528,13 +668,20 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
   const accountId = untrack(() => props.item.accountId);
   const account = () => view.account(accountId);
   const saved = untrack(() => plainDraft(newestDraft(props.messages) ?? props.messages.at(-1)));
-  const cc = validAddresses(saved?.cc ?? []);
   const [from, setFrom] = createSignal(untrack(() => sendableFrom(account(), saved?.from ?? "")));
   if (saved) view.model.adoptDraft(key, accountId, saved.ref);
-  let last: EmailDraft = { to: saved?.to ?? [], subject: saved?.subject ?? "", text: saved?.text ?? "" };
+  let last: EmailDraft = {
+    to: saved?.to ?? [],
+    cc: validAddresses(saved?.cc ?? []),
+    subject: saved?.subject ?? "",
+    text: saved?.text ?? "",
+    attachments: [],
+    template: null,
+  };
+  const fileHost = () => (view.model.canUseFiles ? view.model : undefined);
   const save = (draft: EmailDraft, sender = untrack(from)) => {
     last = draft;
-    view.model.saveDraft(key, composeContent({ accountId, from: sender, cc }, draft));
+    view.model.saveDraft(key, composeContent({ accountId, from: sender }, draft));
   };
   const changeFrom = (address: string) => {
     setFrom(address);
@@ -551,7 +698,11 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
       label={t("email.place.drafts")}
       initial={last.text}
       initialTo={last.to}
+      initialCc={last.cc}
       initialSubject={last.subject}
+      files={fileHost()}
+      templateModel={view.model}
+      accountId={accountId}
       fromField={
         <Show when={account()}>
           {(mailbox) => <FromMenu account={mailbox()} value={from()} onChange={changeFrom} />}
@@ -562,7 +713,17 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
       onSend={(draft) => {
         const sender = untrack(from);
         view.model.send(
-          { accountId, from: sender, to: draft.to, cc, subject: draft.subject, text: draft.text, replyTo: null },
+          {
+            accountId,
+            from: sender,
+            to: draft.to,
+            cc: draft.cc,
+            subject: draft.subject,
+            text: draft.text,
+            replyTo: null,
+            attachments: draft.attachments.map((file) => file.id),
+            ...(draft.template ? { template: draft.template.style } : {}),
+          },
           () => view.openDraft({ accountId, from: sender, ...draft, draft: key }),
           key,
         );
@@ -598,13 +759,17 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
         >
           {(list) => (
             <>
-              <Attachments names={attachmentNames(list())} />
+              <Attachments
+                files={threadFiles(list())}
+                canSave={view.model.canUseFiles}
+                onSave={(file) => view.model.saveAttachment(props.item.accountId, file.ref, file.part)}
+              />
               <Show
                 when={view.isDraft(props.item)}
                 fallback={
                   <>
                     <For each={[props.item.key]} keyed>
-                      {() => <ThreadMessages messages={sentMessages(list())} />}
+                      {() => <ThreadMessages messages={sentMessages(list())} pictureUrl={threadPictures(view)} />}
                     </For>
                     <For each={[props.item.key]} keyed>
                       {() => <ReplyBox view={view} item={props.item} messages={list()} />}
@@ -614,7 +779,7 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
               >
                 <Show
                   when={editableDraft(newestDraft(list()) ?? list().at(-1))}
-                  fallback={<ThreadMessages messages={list()} />}
+                  fallback={<ThreadMessages messages={list()} pictureUrl={threadPictures(view)} />}
                 >
                   <For each={[props.item.key]} keyed>
                     {() => <DraftEditor view={view} item={props.item} messages={list()} />}
