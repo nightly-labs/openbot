@@ -17,11 +17,17 @@ import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 export function SettingsContent({
   children,
   androidNativeHeader,
+  androidHeaderClearAtTop,
   onScroll,
-}: PropsWithChildren<{ androidNativeHeader?: boolean; onScroll?: ScrollViewProps["onScroll"] }>) {
+}: PropsWithChildren<{
+  androidNativeHeader?: boolean;
+  androidHeaderClearAtTop?: boolean;
+  onScroll?: ScrollViewProps["onScroll"];
+}>) {
   return (
     <SheetScrollView
       androidNativeHeader={androidNativeHeader}
+      androidHeaderClearAtTop={androidHeaderClearAtTop}
       onScroll={onScroll}
       scrollEdgeEffect={false}
       contentContainerClassName="gap-7 px-4 pb-safe-offset-5 pt-5"
@@ -139,8 +145,7 @@ export function SettingsRow({
   onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }>) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
-  const chevron =
-    onPress && disclosure ? <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} /> : null;
+  const chevron = onPress && disclosure ? <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} /> : null;
   const trailing = value ? (
     <View className="flex-row items-center gap-2">
       <Typography.Paragraph className="text-grouped-secondary">{value}</Typography.Paragraph>

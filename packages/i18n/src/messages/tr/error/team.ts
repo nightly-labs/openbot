@@ -84,6 +84,7 @@ export const messages = {
   "error.team.threadRequestsUnsupported": "Bu bağlantı bir yan konunun diğer ajanlara gönderdiği istekleri gösteremez.",
   "error.team.hostTurnLimitsUnsupported":
     "Bu bağlantı sunucunun mesaj dizisi sınırlarını gösteremez veya değiştiremez.",
+  "error.team.hostAgentLimitUnsupported": "Bu bağlantı sunucunun ajan sınırını gösteremez veya değiştiremez.",
   "error.team.usageLimitUnsupported": "Bu bağlantı ajanların kullanım sınırlarını gösteremez veya değiştiremez.",
   "error.team.hermesImportUnsupported": "Bu bağlantı sunucudan Hermes profillerini içe aktaramaz.",
   "error.team.providerDetectionUnsupported": "Bu bağlantı sunucunun model sunucularını ve ajanlarını bulamaz.",
@@ -210,4 +211,7 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "Bu sunucu medya onaylarında model seçimini desteklemiyor. Sunucudaki OpenBot'u güncelleyin.",
   "error.team.mediaApprovalChoiceInvalid": "Medya onayı seçimi geçerli değil.",
+  "error.team.remoteChatContentUnsupported":
+    "Bu bağlantı uzak içerik ayarını desteklemiyor. Sunucudaki OpenBot'u güncelleyin.",
+  "error.team.remoteChatContentRequired": "Uzak içerik ayarı açık veya kapalı olmalıdır.",
 } as const satisfies PartialTranslation<typeof source>;

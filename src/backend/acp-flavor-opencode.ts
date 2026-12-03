@@ -9,6 +9,7 @@ import {
   isImageCountDiagnostic,
   isImageTooLargeDiagnostic,
   isImageTooSmallDiagnostic,
+  isRequestBodyLimitDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
 } from "./agent/provider-diagnostics";
@@ -22,6 +23,19 @@ function isOpenCodeTimeoutRetry(update: SessionUpdate): boolean {
   const retry = update._meta["opencode/retry"];
   if (retry === null) return true;
   return isRecord(retry) && isRecord(retry.error) && /\btimed out\b/iu.test(String(retry.error.message ?? ""));
+}
+
+function openCodeFinishedCompaction(update: SessionUpdate): string | null {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
+  const compaction = update._meta["opencode/compaction"];
+  if (!isRecord(compaction) || compaction.status !== "completed") return null;
+  return typeof compaction.messageId === "string" && compaction.messageId ? compaction.messageId : null;
+}
+
+function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return false;
+  const retry = update._meta["opencode/retry"];
+  return isRecord(retry) && typeof retry.attempt === "number";
 }
 
 const OPENCODE_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
@@ -110,9 +124,10 @@ function openCodeAuthRequired(
   }
   const provider = model?.includes("/") ? model.slice(0, model.indexOf("/")) : "";
   if (!provider) return sourceText("error.provider.opencodeAuthRequiredUnknown");
-  return provider.toLowerCase() !== "opencode-go" && providerKeyStored(provider)
-    ? sourceText("error.provider.opencodeProviderRefused", { provider })
-    : sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (provider.toLowerCase() === "opencode-go" || !providerKeyStored(provider))
+    return sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (refusalStatus() === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
+  return sourceText("error.provider.opencodeProviderRefused", { provider });
 }
 
 const NVIDIA_MODEL_NOT_SERVED = /\bFunction '[^']*': Not found for account\b/u;
@@ -194,6 +209,7 @@ function openCodeRequestFailure(
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
   }
+  if (isRequestBodyLimitDiagnostic(reason)) return redact(reason);
   if (NVIDIA_MODEL_NOT_SERVED.test(reason)) {
     log(`The model provider does not serve this model to the account: ${reason}`);
     return sourceText("error.provider.opencodeModelNotServed");
@@ -304,11 +320,16 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   modelNotOffered: (error) => error.code === -32602 && isRecord(error.data) && typeof error.data.modelId === "string",
   streamAnswerBeforePromptReturns: true,
   thoughtsInsideAnswer: true,
+  leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
+  backgroundJobTurns: true,
   contextCompaction: "handoff",
   reopenKeepsPrompts: true,
+  keepsFailedPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,
   retryUpdate: openCodeRetryUpdate,
+  attemptRetry: isOpenCodeAttemptRetry,
+  finishedCompaction: openCodeFinishedCompaction,
   messagePerId: true,
   mcpServersPerDirectory: true,
   mcpConnectLimitMs: 30_000,

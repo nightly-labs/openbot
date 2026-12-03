@@ -84,6 +84,7 @@ import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
 import { ComposerVoiceControls, type VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { type TextValue, useText } from "@openbot/ui/text";
+import { userErrorKeepsDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
 import {
   children,
@@ -221,6 +222,7 @@ export interface AgentThreadViewProps {
   onPreview: (attachment: AttachmentSummary) => void;
   onAttachmentAction: (attachment: AttachmentSummary, action: "open" | "reveal" | "download") => void;
   macWindowControls?: boolean | undefined;
+  remoteContent?: boolean | undefined;
   approval?: AgentApproval | undefined;
   onRespondApproval: (decision: "accept" | "decline") => Promise<boolean>;
   media?: MediaApprovalControls | undefined;
@@ -551,6 +553,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
             onOpenSharedFile={sharedFileOpener(current().exchange?.senderAgentId)}
             onOpenWorkspaceFile={workspaceFileOpener(current().exchange?.senderAgentId)}
             macWindowControls={props.macWindowControls}
+            remoteContent={props.remoteContent}
           />
         )}
       </Show>
@@ -695,7 +698,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     if (!reason) return { body: t("conversation.threads.view.failedBody"), details: null };
     const fallback = t("agent.error.continueFailed");
     const body = errorMessage(props.failureText?.(reason) ?? reason, fallback);
-    return { body, details: body === fallback ? reason : null };
+    return { body, details: body === fallback || userErrorKeepsDetails(reason) ? reason : null };
   };
   const running = () =>
     props.task?.state === "running" && !props.approval && !props.waitsForAnswer ? props.task : undefined;
@@ -949,12 +952,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           downloads={props.downloads}
                           onDownload={(attachment) => props.onAttachmentAction(attachment, "download")}
                           macWindowControls={props.macWindowControls}
+                          remoteContent={props.remoteContent}
                           referencedMessage={referenced(message())}
                           onOpenReference={() => {
                             const id = message().replyToMessageId;
                             if (id) showMessage(id);
                           }}
                           actions={messageActions(message())}
+                          pinned={pinAction(message())?.pinned}
                           steps={stepsInRow() ? stepsDisclosure() : undefined}
                           actionTime={props.compactMessageActions === false}
                           actionsBeside={stepsInRow() || author(message()).kind === "you"}

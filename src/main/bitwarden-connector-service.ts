@@ -3,6 +3,7 @@ import { constants } from "node:fs";
 import { access, realpath, rm } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "@openbot/contracts/ipc";
+import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
@@ -98,7 +99,7 @@ export class BitwardenKeyIdBackfillError extends Error {}
 
 const CLI_TIMEOUT_MS = 30_000;
 
-const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, signal) => {
+export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, signal) => {
   const env: NodeJS.ProcessEnv = { BITWARDENCLI_INTERACTIVE: "false" };
   for (const name of [
     "HOME",
@@ -192,7 +193,7 @@ const findCli: BitwardenCliFinder = Effect.fn("BitwardenConnector.findCli")(func
 function serverAddress(value: string): string | null {
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
+    if (url.protocol !== "https:" || url.username || url.password || url.search) return null;
     return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
   } catch {
     return null;
@@ -405,7 +406,14 @@ export class BitwardenConnectorService implements PasswordVault {
         });
         if (item.id !== id || !matches(item, session.folderId, origin)) return null;
         if (kind === "password") return item.login?.password ?? null;
-        return item.login?.totp ? (yield* this.#call(session, ["get", "totp", id])).trim() : null;
+        const savedKey = item.login?.totp;
+        if (!savedKey) return null;
+        const key = parseTwoStepKey(savedKey);
+        if (key) return yield* Effect.tryPromise({ try: () => twoStepCode(key, Date.now()), catch: failure });
+        return yield* this.#call(session, ["get", "totp", id]).pipe(
+          Effect.map((code) => code.trim()),
+          Effect.catch(() => Effect.succeed(null)),
+        );
       }),
     );
     if (!value) return null;
@@ -610,6 +618,7 @@ function registerRecord(record: BitwardenConnectorRecord): void {
 function hostError(cause: unknown): string {
   const named = [
     sourceText("error.connector.bitwardenCliInstallFailed"),
+    sourceText("error.connector.bitwardenCliCannotStart"),
     sourceText("error.connector.bitwardenHostSignInFailed"),
     sourceText("error.connector.bitwardenHostUnlockFailed"),
     sourceText("error.connector.bitwardenFolderMissing"),

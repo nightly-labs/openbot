@@ -157,6 +157,8 @@ export const messages = {
   "chat.marker.instructionsView": "Voir",
   "chat.marker.instructionsUndo": "Annuler",
   "chat.marker.instructionsUndone": "Annulé",
+  "chat.marker.keepWorking": "Continuer le travail",
+  "chat.marker.keepWorkingMessage": "Continue à travailler sur ma demande là où tu t'es arrêté.",
   "chat.usageLimit.title": "Limite d’utilisation de {provider} atteinte",
   "chat.usageLimit.modelTitle": "Limite d’utilisation de {model} atteinte",
   "chat.usageLimit.onHold": "Message en attente",
@@ -358,6 +360,7 @@ export const messages = {
   "chat.video.wasInterrupted": "La génération de la vidéo a été interrompue.",
   "chat.video.didNotComplete": "La génération de la vidéo ne s’est pas terminée.",
   "chat.video.previewUnavailable": "La vidéo générée est indisponible.",
+  "chat.video.didNotLoad": "Cette vidéo ne s’est pas chargée.",
   "chat.video.play": "Lire la vidéo",
   "chat.video.pause": "Mettre la vidéo en pause",
   "chat.video.position": "Position dans la vidéo",
@@ -437,6 +440,7 @@ export const messages = {
   "chat.selection.showMore": "Afficher plus d’actions",
   "chat.selection.send": "Envoyer l’instruction de modification",
   "chat.row.label": "Message de {name}",
+  "chat.row.pinned": "Épinglé",
   "chat.row.openChat": "Ouvrir la discussion de {name}",
   "chat.row.reactions": "Réactions : {emoji}",
   "chat.row.agentReaction": "{name} a réagi avec {emoji}",
@@ -462,6 +466,7 @@ export const messages = {
   "chat.send.unconfirmed": "Non confirmé. Vérifiez la discussion avant de l’envoyer à nouveau.",
   "chat.send.edit": "Modifier",
   "chat.send.dismiss": "Ignorer",
+  "chat.send.waitingForFailed": "En attente du message non envoyé",
   "chat.history.olderFailed": "Les messages plus anciens n’ont pas pu être chargés.",
   "chat.messageUnavailable": "Ce message n’est plus disponible.",
   "chat.activity.workingIn": "Travaille dans {channel}",
@@ -537,4 +542,13 @@ export const messages = {
   "chat.feedbackWithdrawn.badge": "Supprimé",
   "chat.feedbackWithdrawn.body":
     "Votre rapport n’est plus sur GitHub. Pour envoyer un rapport corrigé, demandez-le à l’agent.",
+  "chat.remoteContent.pictureNotLoaded":
+    "Image de {host}. Elle n'a pas été chargée, car le contenu distant est désactivé sur ce serveur.",
+  "chat.remoteContent.loadPicture": "Charger l'image",
+  "chat.remoteContent.diagramNotDrawn":
+    "Ce diagramme peut charger une image d'un autre site. Il n'a pas été dessiné, car le contenu distant est désactivé sur ce serveur.",
+  "chat.remoteContent.loadDiagram": "Charger le diagramme",
+  "chat.remoteContent.pageStatic":
+    "Affichée sans scripts ni contenu distant, car le contenu distant est désactivé sur ce serveur.",
+  "chat.remoteContent.runPage": "Lancer la page",
 } as const satisfies PartialTranslation<typeof source>;

@@ -10,6 +10,7 @@ import { ChatChannelWorkRow } from "@/features/channels/components/chat-channel-
 import { useChannelList } from "@/features/channels/components/use-channels";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
 import { promptAskedByThisPerson } from "@/features/chat/model/location-request";
+import { dismissChatNotifications } from "@/features/push-notifications/use-notification-taps";
 import { useAgentViewOnly } from "@/features/servers/model/use-server-roles";
 import { useChatPullPreference, useChatSwipePreference } from "@/features/settings/model/chat-swipe";
 import { useAgentActivity } from "@/features/workspace/components/use-agent-activity";
@@ -85,6 +86,10 @@ export function MobileChatView({
   const respondToPrompt = useCallback(
     (agentId: string, input: RespondToPromptInput) => workspace().respondToPrompt(agentId, input),
     [workspace],
+  );
+  useEffect(
+    () => workspace().syncCollections.conversationLogs.retain(agent.serverId, agent.id),
+    [workspace, agent.serverId, agent.id],
   );
   const covered = useCoveredByScreen();
   const shownConversation = useRef<ReturnType<typeof conversationStore.get>>(undefined);
@@ -349,7 +354,8 @@ export function MobileChatView({
     if (!latestId || readHeldFor.current?.agentId === agent.id) return;
     unreadLineSettledFor.current = agent.id;
     markAgentRead(agent.id, latestId, agent.serverId);
-  }, [agent.id, agent.serverId, latestId, markAgentRead]);
+    dismissChatNotifications({ agentId: agent.id, serverId: agent.serverId, threadId });
+  }, [agent.id, agent.serverId, latestId, markAgentRead, threadId]);
   const markUnread = useCallback(
     (messageId: string) => {
       const agentId = agent.id;

@@ -17,6 +17,7 @@ import { isMcpSignInListRoute, mcpManyServersResponse, mcpManySignInsResponse } 
 import { isMcpRoute, mcpRequest, mcpResponse } from "./mcp-v1";
 import { optionalRouteCodec } from "./optional-routes";
 import { providerManyAccountsRequest, providerManyAccountsResponse } from "./provider-many-accounts-v1";
+import { providerManyAccountsV2Request, providerManyAccountsV2Response } from "./provider-many-accounts-v2";
 import { isRoutineResultsRoute, routineResultsWhatsAppResponse } from "./routine-results-whatsapp-v1";
 import { isStorageRoute, storageRequest, storageResponse } from "./storage-v1";
 import { withStorageWorkflowFiles } from "./storage-workflow-files-v1";
@@ -33,6 +34,7 @@ export interface TeamSideRouteOptions {
   channelTaskWaits?: boolean;
   mcpManyServers?: boolean;
   providerManyAccounts?: boolean;
+  providerManyAccountsV2?: boolean;
   routineResultsWhatsApp?: boolean;
   storageWorkflowFiles?: boolean;
 }
@@ -104,12 +106,22 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
   return admin
     ? {
         request: (path, value, options) => {
-          const manyAccounts = options?.providerManyAccounts ? providerManyAccountsRequest(path) : null;
+          const manyAccounts = options?.providerManyAccountsV2
+            ? providerManyAccountsV2Request(path)
+            : options?.providerManyAccounts
+              ? providerManyAccountsRequest(path)
+              : null;
           return manyAccounts ? manyAccounts(value) : admin.request(value);
         },
         response: (path, status, value, options) => {
           const manyAccounts =
-            options?.providerManyAccounts && status < 400 ? providerManyAccountsResponse(path) : null;
+            status >= 400
+              ? null
+              : options?.providerManyAccountsV2
+                ? providerManyAccountsV2Response(path)
+                : options?.providerManyAccounts
+                  ? providerManyAccountsResponse(path)
+                  : null;
           const projected = manyAccounts
             ? manyAccounts(value)
             : options?.mcpManyServers && status < 400 && isMcpSignInListRoute(path)

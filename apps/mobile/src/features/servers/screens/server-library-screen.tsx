@@ -38,7 +38,7 @@ import {
   useLibraryPlace,
 } from "@/features/servers/model/library-place";
 import { useLibrary } from "@/features/servers/model/use-library-folders";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidBlurTarget } from "@/shared/components/android-header-blur";
 import { LargeTitle, LargeTitleBar, useLargeTitleScroll } from "@/shared/components/large-title";
 import { type MenuAction, type MenuComponentRef, MenuView } from "@/shared/components/menu-view";
@@ -80,8 +80,8 @@ function isLibraryPicture(file: StoredFileRow): boolean {
 export function ServerLibraryScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const { servers, agents } = useMobileWorkspace();
-  const server = servers.find((item) => item.id === serverId);
+  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const { storage, folders, canOrganize } = useLibrary(serverId);
   const { available, query, rescan } = storage;
   const snapshot = folders.snapshot;
@@ -528,7 +528,7 @@ function FileCard({
           backgroundColor: String(iconBackground),
         }}
       >
-        <Icon color={String(iconColor)} size={large ? 24 : 18} strokeWidth={1.9} />
+        <Icon color={String(iconColor)} size={large ? 24 : 18} />
       </View>
       <View className="gap-0.5">
         <Typography.Paragraph

@@ -16,7 +16,7 @@ import type { TeamApiInstanceTransfer } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readBinary, readJson, requireAdmin, stringField } from "./request-helpers";
-import { answer } from "./route-agent-import";
+import { answer, previewForClient } from "./route-agent-import";
 import { sendFile } from "./route-files";
 
 const ROUTES: ReadonlySet<string> = new Set([
@@ -69,7 +69,11 @@ export async function routeInstanceTransfer(
             throw new HttpError(413, sourceText("error.import.transferRemoteTooLarge"));
           throw error;
         });
-      return json(200, await answer(() => runCauseEffect(instanceTransfer.stageUpload(read, member.id)), 400));
+      const preview = await answer(() => runCauseEffect(instanceTransfer.stageUpload(read, member.id)), 400);
+      return json(
+        200,
+        await previewForClient(preview, capabilities, (token) => instanceTransfer.discard(token, member.id)),
+      );
     }
     case INSTANCE_TRANSFER_ROUTES.discard:
       await Effect.runPromise(instanceTransfer.discard(stringField(await readJson(request), "token"), member.id));

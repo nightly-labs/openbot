@@ -104,7 +104,7 @@ export const messages = {
   "browser.secret.failed": "Не удалось выполнить запрос. Проверьте соединение и повторите попытку.",
   "browser.secret.ended": "Этот запрос на вход завершён. Попросите агента повторить попытку.",
   "browser.secret.vaultSkip.agentScript":
-    "OpenBot не использовал ваши сохранённые учётные данные, потому что агент запустил скрипт на этой странице. Чтобы их использовать, попросите агента перезагрузить страницу и попробовать снова.",
+    "OpenBot не использовал ваши сохранённые учётные данные, потому что агент запустил скрипт на этом сайте. Чтобы их использовать, закройте другие вкладки этого сайта, а затем попросите агента перезагрузить страницу и попробовать снова.",
   "browser.secret.vaultSkip.fieldKind":
     "OpenBot не использовал ваши сохранённые учётные данные, потому что агент выбрал не то поле на странице.",
   "browser.secret.vaultSkip.loginChoice":
@@ -179,14 +179,13 @@ export const messages = {
   "browser.signIn.description":
     "Некоторые сайты отклоняют вход с сервера. Войдите на этом компьютере, и OpenBot отправит вход в {site} на {server}. Все агенты и участники на {server} смогут использовать его в браузере.",
   "browser.signIn.windowOpen":
-    "Войдите в открывшемся окне. OpenBot отправит вход, когда он будет выполнен. Если окно останется открытым, выберите «Готово».",
+    "Войдите в открывшемся окне и пройдите все шаги, например код подтверждения. Затем выберите «Готово».",
   "browser.signIn.windowClosed":
     "Окно входа закрыто. Выберите «Готово», чтобы отправить вход, или откройте окно снова.",
   "browser.signIn.reopen": "Открыть окно входа",
   "browser.signIn.sending": "Отправка на {server}…",
-  "browser.signIn.sent": "Выполнен вход в {site} на {server}",
+  "browser.signIn.sent": "Вход в {site} отправлен на {server}",
   "browser.signIn.notFound": "OpenBot не нашёл вход в {site}. Войдите в окне, затем выберите «Готово».",
-  "browser.signIn.stillSignedOut": "{server} всё ещё показывает страницу входа в {site}. Завершите вход в окне.",
   "browser.signIn.failed": "OpenBot не удалось отправить вход.",
   "browser.httpSignIn.title": "Вход в {site}",
   "browser.httpSignIn.description": "Этот сайт запрашивает собственное имя пользователя и пароль.",
@@ -287,4 +286,25 @@ export const messages = {
   "browser.location.allowAlways": "Разрешать всегда",
   "browser.location.unavailable": "Не удалось получить местоположение этого устройства.",
   "browser.location.answerFailed": "Не удалось ответить на запрос местоположения.",
+  "browser.elementNotes.pick": "Комментировать элементы",
+  "browser.elementNotes.list": "Заметки к элементам страницы",
+  "browser.elementNotes.open": "Заметка {number}: {text}",
+  "browser.elementNotes.remove": "Удалить заметку {number}",
+  "browser.elementNotes.removeTitle": "Удалить заметку",
+  "browser.elementNotes.error": "Не удалось изменить заметки на этой странице.",
+  "browser.elementNotes.placeholder": "Что здесь нужно изменить?",
+  "browser.elementNotes.add": "Добавить",
+  "browser.elementNotes.save": "Сохранить",
+  "browser.elementNotes.close": "Закрыть",
+  "browser.elementNotes.parent": "Выбрать родительский элемент",
+  "browser.elementNotes.openNote": "Открыть заметку",
+  "browser.elementNotes.message.heading": "Заметки к элементам страницы во вкладке {tabId}:",
+  "browser.elementNotes.message.element": "Элемент",
+  "browser.elementNotes.message.page": "Страница",
+  "browser.elementNotes.message.selector": "Селектор",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "Текст",
+  "browser.elementNotes.message.source": "Источник",
+  "browser.elementNotes.message.hint":
+    "Чтобы выполнить действие с элементом, вызови openbot_browser на этой вкладке с целью css: и селектором из заметки.",
 } as const satisfies PartialTranslation<typeof source>;

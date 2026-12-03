@@ -53,7 +53,7 @@ let
       extraInstallCommands = ''
         install -Dm444 ${contents}/openbot.desktop $out/share/applications/openbot.desktop
         substituteInPlace $out/share/applications/openbot.desktop \
-          --replace-fail 'Exec=AppRun --no-sandbox %U' 'Exec=openbot %U'
+          --replace-fail 'Exec=AppRun' 'Exec=openbot'
         # The AppImage has only a 1600x1600 icon, a size that no icon theme lists.
         install -Dm444 ${contents}/openbot.png $out/share/pixmaps/openbot.png
       '';

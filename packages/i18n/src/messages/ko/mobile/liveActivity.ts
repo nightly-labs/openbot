@@ -12,6 +12,7 @@ export const messages = {
   "mobile.liveActivity.unread": { other: "읽지 않음 {count}개" },
   "mobile.liveActivity.moreRequests": { other: "요청 {count}개 더 있음" },
   "mobile.liveActivity.moreChats": { other: "{count}개 더 있음" },
+  "mobile.liveActivity.planStep": "{total}단계 중 {current}단계",
   "mobile.liveActivity.question.fallback": "{name}에게 답변이 필요해요.",
   "mobile.liveActivity.approval.fallback": "실행하기 전에 요청된 작업을 확인해 주세요.",
   "mobile.liveActivity.takeover.fallback": "에이전트가 계속할 수 있도록 브라우저 단계를 마무리해 주세요.",
@@ -45,4 +46,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "명령 검토 필요",
   "mobile.liveActivity.island.approvalFileChange": "파일 변경 검토 필요",
   "mobile.liveActivity.island.approvalPermissions": "권한 검토 필요",
+  "mobile.liveActivity.androidChannel": "실시간 업데이트",
+  "mobile.liveActivity.voiceCall.mute": "음소거",
+  "mobile.liveActivity.voiceCall.unmute": "음소거 해제",
+  "mobile.liveActivity.voiceCall.end": "종료",
 } as const satisfies PartialTranslation<typeof source>;

@@ -100,7 +100,7 @@ export const messages = {
   "browser.secret.failed": "リクエストを完了できませんでした。接続を確認して、もう一度お試しください。",
   "browser.secret.ended": "このサインインのリクエストは終了しました。エージェントにもう一度試すよう依頼してください。",
   "browser.secret.vaultSkip.agentScript":
-    "エージェントがこのページでスクリプトを実行したため、OpenBot は保存したログイン情報を使いませんでした。使うには、ページを再読み込みしてもう一度試すようにエージェントに頼んでください。",
+    "エージェントがこのサイトでスクリプトを実行したため、OpenBot は保存したログイン情報を使いませんでした。使うには、このサイトのほかのタブを閉じてから、ページを再読み込みしてもう一度試すようにエージェントに頼んでください。",
   "browser.secret.vaultSkip.fieldKind":
     "エージェントがページ上の違う欄を選んだため、OpenBot は保存したログイン情報を使いませんでした。",
   "browser.secret.vaultSkip.loginChoice":
@@ -169,16 +169,14 @@ export const messages = {
   "browser.signIn.description":
     "一部のサイトはサーバーからのサインインを拒否します。このコンピュータでサインインすると、OpenBot が {site} のサインインを {server} に送信します。{server} のすべてのエージェントとメンバーがブラウザでそれを使用できます。",
   "browser.signIn.windowOpen":
-    "開いたウィンドウでサインインしてください。サインインが完了すると、OpenBot が送信します。ウィンドウが開いたままの場合は、完了を選択してください。",
+    "開いたウィンドウでサインインし、確認コードなどのすべての手順を完了してください。その後、完了を選択してください。",
   "browser.signIn.windowClosed":
     "サインインウィンドウは閉じています。完了を選択してサインインを送信するか、ウィンドウをもう一度開いてください。",
   "browser.signIn.reopen": "サインインウィンドウを開く",
   "browser.signIn.sending": "{server} に送信中…",
-  "browser.signIn.sent": "{server} で {site} にサインインしました",
+  "browser.signIn.sent": "{site} のサインインを {server} に送信しました",
   "browser.signIn.notFound":
     "OpenBot は {site} のサインインを見つけられませんでした。ウィンドウでサインインしてから、完了を選択してください。",
-  "browser.signIn.stillSignedOut":
-    "{server} にはまだ {site} のサインインページが表示されています。ウィンドウでサインインを完了してください。",
   "browser.signIn.failed": "OpenBot はサインインを送信できませんでした。",
   "browser.httpSignIn.title": "{site} にサインイン",
   "browser.httpSignIn.description": "このサイトは独自のユーザー名とパスワードを求めています。",
@@ -258,4 +256,25 @@ export const messages = {
   "browser.location.allowAlways": "常に許可",
   "browser.location.unavailable": "このデバイスの位置情報を取得できませんでした。",
   "browser.location.answerFailed": "位置情報のリクエストに応答できませんでした。",
+  "browser.elementNotes.pick": "要素にコメント",
+  "browser.elementNotes.list": "ページ要素のメモ",
+  "browser.elementNotes.open": "メモ {number}: {text}",
+  "browser.elementNotes.remove": "メモ {number} を削除",
+  "browser.elementNotes.removeTitle": "メモを削除",
+  "browser.elementNotes.error": "このページのメモを変更できませんでした。",
+  "browser.elementNotes.placeholder": "ここで何を変更しますか？",
+  "browser.elementNotes.add": "メモを追加",
+  "browser.elementNotes.save": "保存",
+  "browser.elementNotes.close": "閉じる",
+  "browser.elementNotes.parent": "親要素を選択",
+  "browser.elementNotes.openNote": "メモを開く",
+  "browser.elementNotes.message.heading": "ブラウザータブ {tabId} のページ要素のメモ:",
+  "browser.elementNotes.message.element": "要素",
+  "browser.elementNotes.message.page": "ページ",
+  "browser.elementNotes.message.selector": "セレクター",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "テキスト",
+  "browser.elementNotes.message.source": "ソース",
+  "browser.elementNotes.message.hint":
+    "要素を操作するには、このタブで openbot_browser を呼び出し、ターゲットに css: とメモのセレクターを指定してください。",
 } as const satisfies PartialTranslation<typeof source>;

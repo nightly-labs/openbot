@@ -39,6 +39,7 @@ asarUnpack:
   - out/main/process-launcher-host.js
   - node_modules/effect/**/*
   - node_modules/@koromix/koffi-*/**/*
+  - node_modules/@lydell/node-pty*/**/*
 extraResources:
   - from: resources/managed-skills
     to: managed-skills

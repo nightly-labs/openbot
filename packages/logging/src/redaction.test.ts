@@ -44,9 +44,18 @@ describe("redactText", () => {
       `rk_test_${run(24)}`,
       `whsec_${run(32)}`,
       `whsec_${run(10)}+${run(10)}/${run(10)}=`,
+      `ya29.${run(60)}`,
+      `1//0${run(40)}`,
     ]) {
       expect(redactText(`key ${key} leaked`)).toBe("key [redacted] leaked");
     }
+  });
+
+  it("redacts an OpenBot account access token", () => {
+    const token = `oba1.${run64(48)}.${run64(43)}`;
+    expect(redactText(`access ${token} expired`)).toBe("access [redacted] expired");
+    expect(redactText(`{"accessToken":"${token}","expiresAt":1}`)).not.toContain(token);
+    expect(redactPostText(`token ${token} sent`)).toBe("token [redacted] sent");
   });
 
   it("redacts a JSON Web Token", () => {

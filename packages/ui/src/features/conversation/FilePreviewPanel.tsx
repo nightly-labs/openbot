@@ -21,6 +21,7 @@ import {
   WrapText,
   X,
 } from "@openbot/ui";
+import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { SETTINGS_PANEL_DEFAULT } from "@openbot/ui/components/SettingsPanel";
 import type { AgentProfile } from "@openbot/ui/data";
@@ -63,6 +64,7 @@ interface FilePreviewPanelProps {
   sourceUrl?: string | null;
   pageUrl?: string | null | undefined;
   pageHtml?: string | null | undefined;
+  onOpenPageFile?: ((path: string) => void) | undefined;
   selectionQuoteId?: string | undefined;
   onPageQuote?: ((text: string) => void) | undefined;
   onPageContext?: ((text: string) => void) | undefined;
@@ -70,6 +72,7 @@ interface FilePreviewPanelProps {
   isPageAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
+  remoteContent?: boolean | undefined;
   onOpenExternally: () => void;
   allowExternalOpen?: boolean;
   onDownload?: () => void;
@@ -108,6 +111,37 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
     return new TextDecoder().decode(preview.bytes);
   });
   const text = createMemo(() => ({ value: source().slice(0, TEXT_LIMIT), truncated: source().length > TEXT_LIMIT }));
+  const truncatedNoticeShown = () => {
+    if (props.directory) return props.directory.entries.length > 0 && props.directory.truncated;
+    if (!text().truncated) return false;
+    return previewKind() === "markdown" ? !rawSource() : previewKind() === "text" && showsSourceText();
+  };
+  const fades = createScrollFades();
+  let contentResize: ResizeObserver | undefined;
+  let contentChildren: MutationObserver | undefined;
+  const bindContent = (element: HTMLDivElement) => {
+    fades.bind(element);
+    const resize = new ResizeObserver(() => fades.measure());
+    for (const child of element.children) resize.observe(child);
+    contentChildren = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.removedNodes) if (node instanceof Element) resize.unobserve(node);
+        for (const node of record.addedNodes) if (node instanceof Element) resize.observe(node);
+      }
+      fades.remeasure();
+    });
+    contentChildren.observe(element, { childList: true });
+    contentResize = resize;
+  };
+  const contentFades = () => ({
+    ...fades.classes(),
+    "scroll-fade-bottom": fades.classes()["scroll-fade-bottom"] && !truncatedNoticeShown(),
+  });
+  onSettled(() => () => {
+    contentChildren?.disconnect();
+    contentResize?.disconnect();
+    fades.stop();
+  });
   const openEntry = (entry: WorkspaceDirectoryEntry) => {
     if (entry.kind === "directory") props.onOpenWorkspaceFolder?.(entry.path);
     else props.onOpenWorkspaceFile?.(entry.path);
@@ -291,7 +325,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           <X class="browser-toolbar-icon" />
         </HeaderButton>
       </header>
-      <div class="file-preview-content">
+      <div class={["file-preview-content", contentFades()]} ref={bindContent} onScroll={fades.measure}>
         <Show when={props.directory}>
           {(directory) => (
             <Show
@@ -346,6 +380,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             onOpenLink={props.onOpenLink}
             onOpenSharedFile={props.onOpenSharedFile}
             onOpenWorkspaceFile={props.onOpenWorkspaceFile}
+            remoteContent={props.remoteContent}
           />
         </Show>
         <Show when={!rawSource() && hasPage()}>
@@ -355,12 +390,14 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             html={pageHtml() ?? undefined}
             title={title()}
             onOpenLink={props.onOpenLink}
+            onOpenFile={props.onOpenPageFile}
             onQuote={props.onPageQuote}
             onContext={props.onPageContext}
             onMessage={props.onPageMessage}
             isAppShortcut={props.isPageAppShortcut}
             quoteShortcut={props.quoteShortcut}
             macWindowControls={props.macWindowControls}
+            remoteContent={props.remoteContent}
           />
         </Show>
         <Show when={showsSourceText()}>

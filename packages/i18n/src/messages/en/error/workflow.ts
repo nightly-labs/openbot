@@ -12,6 +12,7 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.serverTooOld": "This server does not support workflows. Update OpenBot on the computer that runs it.",
   "error.workflow.newerSteps": "This workflow has steps from a newer OpenBot. Update OpenBot to change it.",
   "error.workflow.nodeUnsupported": "This version of OpenBot cannot run image, file and message steps yet.",
+  "error.workflow.approvalAlone": "An approval step cannot run alone. Run the workflow, or run it from this step.",
   "error.workflow.interrupted": "OpenBot stopped while this step ran. Run it again.",
   "error.workflow.agentMissing": "Choose an agent for this step.",
   "error.workflow.handoffFailed": "OpenBot could not send this step to its agent.",
@@ -58,6 +59,8 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.mediaNotMade": "The model did not make the image or video. It said: {answer}",
   "error.workflow.pictureMissing": "The picture is no longer on the server. Send it again.",
   "error.workflow.pictureType": "Use a PNG, JPEG or WebP picture.",
+  "error.workflow.assetType":
+    "Use a PNG, JPEG or WebP picture, an MP4 or MOV video, or an MP3, M4A, WAV, AAC, OGG or FLAC audio file.",
   "error.workflow.mediaInputMissing": "A picture from a step before this one is not available. Run that step again.",
   "error.workflow.mediaEmptyRequest":
     "Write a description, or run the steps before this one so that a text or a picture comes in.",

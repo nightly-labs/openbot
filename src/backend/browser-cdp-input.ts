@@ -137,6 +137,7 @@ export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* 
           type: "rawKeyDown",
           key: modifier,
           code: `${modifier}Left`,
+          windowsVirtualKeyCode: modifierKeyCode(modifier),
           modifiers: modifierMask([...pressedModifiers, modifier]),
         },
         sessionId,
@@ -160,7 +161,13 @@ export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* 
         for (const modifier of [...pressedModifiers].reverse()) {
           yield* send(
             "Input.dispatchKeyEvent",
-            { type: "keyUp", key: modifier, code: `${modifier}Left`, modifiers: 0 },
+            {
+              type: "keyUp",
+              key: modifier,
+              code: `${modifier}Left`,
+              windowsVirtualKeyCode: modifierKeyCode(modifier),
+              modifiers: 0,
+            },
             sessionId,
           ).pipe(Effect.ignore);
         }
@@ -353,7 +360,27 @@ const KEY_ALIASES: Record<string, [string, string, number?, string?]> = {
   end: ["End", "End", 35],
   pageup: ["PageUp", "PageUp", 33],
   pagedown: ["PageDown", "PageDown", 34],
+  insert: ["Insert", "Insert", 45],
+  capslock: ["CapsLock", "CapsLock", 20],
+  numlock: ["NumLock", "NumLock", 144],
+  scrolllock: ["ScrollLock", "ScrollLock", 145],
+  printscreen: ["PrintScreen", "PrintScreen", 44],
+  pause: ["Pause", "Pause", 19],
+  shift: ["Shift", "ShiftLeft", 16],
+  control: ["Control", "ControlLeft", 17],
+  alt: ["Alt", "AltLeft", 18],
+  meta: ["Meta", "MetaLeft", 91],
+  ...Object.fromEntries(
+    Array.from({ length: 24 }, (_, index): [string, [string, string, number]] => [
+      `f${index + 1}`,
+      [`F${index + 1}`, `F${index + 1}`, 112 + index],
+    ]),
+  ),
 };
+
+function modifierKeyCode(modifier: string): number | undefined {
+  return KEY_ALIASES[modifier.toLowerCase()]?.[2];
+}
 
 function normalizeKey(key: string): {
   key: string;

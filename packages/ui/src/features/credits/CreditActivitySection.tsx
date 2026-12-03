@@ -1,4 +1,4 @@
-import type { CreditActivityEntry, CreditsState } from "@openbot/contracts/credits";
+import { type CreditActivityEntry, type CreditsState, creditModelMakerNamed } from "@openbot/contracts/credits";
 import {
   ArrowDown,
   ArrowUp,
@@ -24,7 +24,7 @@ import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { CreditIcon } from "./CreditIcon";
 import type { CreditsStore } from "./credits-store";
-import { creditModelMakerNamed, MakerLogo } from "./MakerLogo";
+import { MakerLogo } from "./MakerLogo";
 
 type ActivityFilter = "all" | "used" | "added";
 
@@ -131,9 +131,11 @@ function ActivityRow(props: { entry: CreditActivityEntry; credits: CreditsState;
       case "purchase":
         return t("billing.credits.activity.bought");
       case "free":
-        return t("billing.credits.activity.free");
+        return entry.source === "license" ? t("billing.credits.activity.license") : t("billing.credits.activity.free");
       case "expired":
-        return t("billing.credits.activity.expired");
+        return entry.source === "license"
+          ? t("billing.credits.activity.licenseExpired")
+          : t("billing.credits.activity.expired");
       case "refund":
         return t("billing.credits.activity.refund");
       case "move":

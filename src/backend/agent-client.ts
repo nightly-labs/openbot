@@ -30,11 +30,12 @@ export interface DiagnosticOrigin {
 
 export interface AgentClient {
   readonly provider: AgentProvider;
+  readonly cliVersion?: string;
   readonly contextCompaction?: "events" | "request" | "native" | "handoff" | "unsupported";
   readonly compactsOnDemand?: boolean;
   promptCacheTtlMs?(externalThreadId: string): number | null;
   contextWindow?(externalThreadId: string): number | null;
-  readonly compactsItself?: boolean;
+  readonly compactsItself?: (externalThreadId: string) => boolean;
   readonly provisionalAnswers?: boolean;
   readonly turnContext?: boolean;
   readonly userInputNote?: boolean;
@@ -44,6 +45,9 @@ export interface AgentClient {
   readonly deferredMcpTools?: (externalThreadId: string) => boolean;
   readonly mcpToolsFixedAtStart?: (externalThreadId: string) => boolean;
   readonly catalogAsMcpTools?: (model: string) => boolean;
+  readonly toolCallRunsHiddenMcpTools?: (model: string) => boolean;
+  readonly quietAnswerMarker?: (externalThreadId: string) => boolean;
+  readonly openCodeExecute?: (model: string) => boolean;
   readonly sessionMcpServerName?: (config: McpServerConfig, cwd: string) => string;
   readonly imageInput?: (externalThreadId: string) => boolean;
   readonly structuredOutput?: boolean;
@@ -68,6 +72,7 @@ export interface AgentClient {
   archiveThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   newestTurnId?(externalThreadId: string): Effect.Effect<string | null, ProviderClientOperationError>;
   nameThread?(externalThreadId: string, name: string): Effect.Effect<void, ProviderClientOperationError>;
+  threadProjectId?(externalThreadId: string): Effect.Effect<string | null, ProviderClientOperationError>;
   releaseIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
   releaseFolderProcesses?(folder: string): Effect.Effect<boolean | null>;
   releaseQuietBackgroundThreads?(): Effect.Effect<void, ProviderClientOperationError>;
@@ -102,8 +107,9 @@ export class RequestTimeoutError extends Error {
   constructor(
     readonly providerName: string,
     readonly method: string,
+    message = `${providerName} request timed out: ${method}`,
   ) {
-    super(`${providerName} request timed out: ${method}`);
+    super(message);
   }
 }
 
@@ -155,6 +161,10 @@ export class MissingClaudeSessionError extends Error {
     super(`Claude session not found: ${threadId}`);
     this.name = "MissingClaudeSessionError";
   }
+}
+
+export function reportsMissingClaudeSession(cause: unknown): boolean {
+  return /\bNo conversation found with session ID\b/.test(cause instanceof Error ? cause.message : String(cause));
 }
 
 export class MissingPiSessionError extends Error {

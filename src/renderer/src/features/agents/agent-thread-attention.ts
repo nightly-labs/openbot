@@ -1,6 +1,10 @@
-import type { AgentApproval, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
+import type { AgentApproval, AgentTask, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
+import { isAgentTaskOpen, taskApproval } from "@openbot/team-client/agent-tasks";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { SidebarApproval, SidebarAttention } from "@openbot/ui/features/sidebar/sidebar-agent-states";
+import { createEffect } from "solid-js";
+import type { AgentTasks } from "../agent-tasks/agent-tasks-state";
+import type { ThreadWaits } from "../agent-threads/conversation-threads";
 import { attentionAgentId, type PendingAttentionPrompts } from "./agent-runtime-snapshot";
 
 export interface AgentThreadAttentionInput {
@@ -9,10 +13,14 @@ export interface AgentThreadAttentionInput {
   approvals: readonly AgentApproval[];
 }
 
-export function agentThreadAttention(input: AgentThreadAttentionInput): {
+export interface AgentAttention {
   pendingPrompts: Record<string, SidebarAttention | undefined>;
   pendingApprovals: Record<string, SidebarApproval | undefined>;
-} {
+}
+
+type AgentThread = Pick<AgentProfile, "id" | "threadId">;
+
+export function agentThreadAttention(input: AgentThreadAttentionInput): AgentAttention {
   const agentThreads = new Map(input.agents.map((agent) => [agent.id, agent.threadId]));
   const inAgentThread = (agentId: string, threadId: string | undefined) =>
     threadId !== undefined && agentThreads.get(agentId) === threadId;
@@ -31,6 +39,107 @@ export function agentThreadAttention(input: AgentThreadAttentionInput): {
         .map((approval) => [approval.agentId, approval]),
     ),
   };
+}
+
+export function threadWaitsOf(prompts: PendingAttentionPrompts, approvals: readonly AgentApproval[]): ThreadWaits {
+  const events = Object.values(prompts);
+  return {
+    prompts: events.flatMap((event) => (event?.type === "prompt" ? [event] : [])),
+    takeovers: events.flatMap((event) => (event?.type === "browser-takeover-requested" ? [event.request] : [])),
+    approvals,
+  };
+}
+
+const onTaskThread = (task: AgentTask, request: { agentId: string; threadId?: string | undefined }) =>
+  request.agentId === task.agentId && request.threadId === task.threadId;
+
+function waitingTasks(tasks: AgentTasks, agentId: string, waits: ThreadWaits): AgentTask[] {
+  return (tasks.snapshot(agentId)?.tasks ?? [])
+    .filter(
+      (task) =>
+        isAgentTaskOpen(task) &&
+        (taskApproval(task, waits.approvals) !== undefined ||
+          waits.prompts.some((request) => onTaskThread(task, request)) ||
+          waits.takeovers.some((request) => onTaskThread(task, request))),
+    )
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
+
+export function withSideThreadAttention(
+  main: AgentAttention,
+  tasks: AgentTasks | undefined,
+  agentIds: readonly string[],
+  waits: ThreadWaits,
+): AgentAttention {
+  if (!tasks?.available()) return main;
+  const pendingPrompts: AgentAttention["pendingPrompts"] = {};
+  const pendingApprovals: AgentAttention["pendingApprovals"] = {};
+  for (const agentId of agentIds) {
+    if (main.pendingPrompts[agentId] || main.pendingApprovals[agentId]) continue;
+    const task = waitingTasks(tasks, agentId, waits)[0];
+    if (!task) continue;
+    const takeover = waits.takeovers.find((request) => onTaskThread(task, request));
+    pendingPrompts[agentId] =
+      waits.prompts.find((request) => onTaskThread(task, request)) ??
+      (takeover && { type: "browser-takeover-requested", request: takeover });
+    pendingApprovals[agentId] = taskApproval(task, waits.approvals);
+  }
+  return {
+    pendingPrompts: { ...pendingPrompts, ...main.pendingPrompts },
+    pendingApprovals: { ...pendingApprovals, ...main.pendingApprovals },
+  };
+}
+
+export function waitingSideThread(
+  tasks: AgentTasks | undefined,
+  agent: AgentThread | undefined,
+  waits: ThreadWaits,
+): AgentTask | undefined {
+  if (!agent || !tasks?.available()) return undefined;
+  const inMainThread = (request: { agentId: string; threadId?: string | undefined }) =>
+    request.agentId === agent.id && request.threadId === agent.threadId;
+  if (waits.prompts.some(inMainThread) || waits.takeovers.some(inMainThread) || waits.approvals.some(inMainThread))
+    return undefined;
+  return waitingTasks(tasks, agent.id, waits)[0];
+}
+
+export function createSideThreadWaitLoading(input: {
+  tasks: () => AgentTasks | undefined;
+  agents: () => readonly AgentThread[];
+  waits: () => ThreadWaits;
+}): void {
+  const requested = new Set<string>();
+  createEffect(
+    () => {
+      const tasks = input.tasks();
+      if (!tasks?.available()) return "";
+      const mainThreads = new Map(input.agents().map((agent) => [agent.id, agent.threadId]));
+      const { prompts, takeovers, approvals } = input.waits();
+      const unlisted = new Set<string>();
+      for (const request of [...prompts, ...takeovers, ...approvals]) {
+        const mainThread = mainThreads.get(request.agentId);
+        if (mainThread === undefined || request.threadId === undefined || request.threadId === mainThread) continue;
+        const listed = tasks.snapshot(request.agentId)?.tasks.some((task) => task.threadId === request.threadId);
+        if (!listed) unlisted.add(`${request.agentId}\u0000${request.threadId}`);
+      }
+      return [...unlisted].sort().join("\n");
+    },
+    (pairs) => {
+      const tasks = input.tasks();
+      if (!pairs || !tasks) return;
+      const pairsByAgent = new Map<string, string[]>();
+      for (const pair of pairs.split("\n")) {
+        if (requested.has(pair)) continue;
+        requested.add(pair);
+        const agentId = pair.slice(0, pair.indexOf("\u0000"));
+        pairsByAgent.set(agentId, [...(pairsByAgent.get(agentId) ?? []), pair]);
+      }
+      for (const [agentId, agentPairs] of pairsByAgent)
+        void tasks.loadTasks(agentId).then((loaded) => {
+          if (!loaded) for (const pair of agentPairs) requested.delete(pair);
+        });
+    },
+  );
 }
 
 export function agentTakeoverTabIds(

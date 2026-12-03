@@ -25,6 +25,7 @@ export class TurnContext {
   readonly #savedLogins = new Map<string, { current: boolean; delivered: boolean | undefined }>();
   readonly #styleReminders = new Set<string>();
   readonly #memoryOff = new Set<string>();
+  readonly #stopNotes = new Map<string, string>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -58,7 +59,14 @@ export class TurnContext {
     else this.#teammates.set(threadId, { current: section, delivered: resume ? undefined : null });
   }
 
+  noteStop(threadId: string, params: unknown): void {
+    if (isDynamicRecord(params) && isString(params.openBotStopNote))
+      this.#stopNotes.set(threadId, params.openBotStopNote);
+  }
+
   take(threadId: string, command = false): string[] {
+    const stopNote = command ? undefined : this.#stopNotes.get(threadId);
+    if (stopNote !== undefined) this.#stopNotes.delete(threadId);
     const memory = this.#memories.get(threadId);
     const teammates = this.#teammates.get(threadId);
     const file = this.#instructionsFiles.get(threadId);
@@ -66,6 +74,7 @@ export class TurnContext {
     const blocks = command
       ? []
       : [
+          stopNote ?? null,
           memory ? memoryContextUpdate(memory.delivered, memory.current) : null,
           this.#memoryOff.has(threadId) ? MEMORY_OFF_UPDATE : null,
           teammates ? sectionTeammatesUpdate(teammates.delivered, teammates.current) : null,
@@ -99,6 +108,7 @@ export class TurnContext {
     this.#savedLogins.delete(threadId);
     this.#styleReminders.delete(threadId);
     this.#memoryOff.delete(threadId);
+    this.#stopNotes.delete(threadId);
   }
 }
 

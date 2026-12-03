@@ -6,15 +6,15 @@ const MANUS_HELP = "https://help.manus.im/en/articles";
 export const MANUS_COMPARISON: Comparison = {
   rival: { name: "Manus", mark: "manus" },
   answer:
-    "Choose OpenBot if you want your agents on your own computer, with the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok: the app is free. Choose Manus if you want a general agent that works in its own cloud computer, keeps working with no computer of yours on, and chooses the model for you.",
+    "Choose OpenBot if you want your agents on your own computer, with the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok. The app is free for noncommercial use. Choose Manus if you want a general agent that works in its own cloud computer, keeps working with no computer of yours on, and chooses the model for you.",
   chooseOpenBot: [
     "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, or you run your own model.",
     "Your files and chats must stay on your own computer, not in a cloud in the US or Singapore.",
     "You want a team of coding agents that give work to each other, each with its own job.",
-    "You want a desktop app for Linux, or a free app.",
+    "You want a Linux desktop app or a free download for noncommercial use.",
   ],
   rivalPlans:
-    "Manus chooses the model for each task; you choose only between Manus 2.0 Lite, Manus 2.0 and Manus 2.0 Max. You pay Manus in credits: 300 free credits a day, or Pro plans from $20 a month.",
+    "Manus chooses models for its default modes. With Manus Flex, you can supply a supported API key and select a model. The free plan has limited credits for Lite mode, and paid plans include more usage.",
   chooseRival: [
     "You want an agent that works in a cloud computer, with no computer of yours to keep on.",
     "You want research, websites and slides from one prompt, with many agents in parallel.",
@@ -26,7 +26,7 @@ export const MANUS_COMPARISON: Comparison = {
       topic: "Models and plans",
       openbot: OPENBOT_TEXT.models,
       rival:
-        "Manus chooses the model for each task. You choose Manus 2.0 Lite, Manus 2.0 or Manus 2.0 Max. Manus states no way to use your own AI plan, API key or model.",
+        "Manus chooses models for its default modes. Manus Flex lets you use a supported provider API key and choose a model.",
       better: "openbot",
     },
     {
@@ -91,8 +91,7 @@ export const MANUS_COMPARISON: Comparison = {
     {
       icon: "lock",
       topic: "Your data",
-      openbot:
-        "Workspaces, chats and files stay in a database on your computer. The provider you choose gets the requests you send. Product analytics, with no chat content, are on by default and linked to your account when you sign in; you can turn them off.",
+      openbot: OPENBOT_TEXT.privacy,
       rival:
         "Tasks, files and the commands the agent runs are stored in Manus's cloud, in the US and Singapore. Its terms give Manus a permanent license to use your content, in aggregate, to improve the service.",
       better: "openbot",
@@ -103,7 +102,7 @@ export const MANUS_COMPARISON: Comparison = {
       openbot:
         "Free for noncommercial use; commercial use needs a license. Your agents use the plans you already pay for.",
       rival:
-        "Free with 300 credits a day. Pro plans from $20 to $200 a month, and the Team plan from $20 a seat. Needs an account, and is for people aged 18 or more.",
+        "On Free, claim up to 300 credits a day by signing in, up to 1,500 per month, for Lite mode. Pro plans start at $20 a month and Team starts at $20 a seat.",
       better: "openbot",
     },
     {
@@ -134,7 +133,7 @@ export const MANUS_COMPARISON: Comparison = {
       title: "Models and the plans you pay for",
       openbot: OPENBOT_TEXT.plansSection,
       rival:
-        "Manus says it is LLM-agnostic: it chooses the right model for each task, so you do not have to. It does not name the models. You choose only between its own tiers: the free plan gets Manus 2.0 Lite in Agent mode, and paid plans also get Manus 2.0 and Manus 2.0 Max. You pay Manus in credits, and a plan that you already pay for at another AI company does not apply.",
+        "Manus picks models for its default modes: Manus 2.0 Lite, Manus 2.0 and Manus 2.0 Max. With Manus Flex, you can add an API key from a supported provider and choose a model. The provider bills for inference. Manus credits still cover its own infrastructure and tools.",
       better: "openbot",
     },
     {
@@ -148,7 +147,7 @@ export const MANUS_COMPARISON: Comparison = {
       title: "Phones and remote access",
       openbot: OPENBOT_TEXT.phonesSection,
       rival:
-        "Manus has apps for iPhone and Android and a web app. You can also give it tasks in Telegram, WhatsApp Business, LINE or Slack, or by email; one messaging app at a time for each workspace. The work itself happens in Manus's cloud, or on your computer when you use the desktop app.",
+        "Manus has apps for iPhone and Android and a web app. Its personal agent app, Cue, can connect several messaging platforms at once, including iMessage, Telegram, LINE and Slack. The main Manus app also supports tasks by email.",
     },
     {
       title: "How agents work as a team",
@@ -158,8 +157,7 @@ export const MANUS_COMPARISON: Comparison = {
     },
     {
       title: "Data and privacy",
-      openbot:
-        "OpenBot keeps workspaces, conversations, attachments and browser data in a SQLite database on the computer that runs it. OpenBot keeps no other copy. On a hosted OpenBot server, the database is on that server in the EU. An account holds your profile, team memberships, invitations, sign-in sessions, the settings that let devices find each other, and any agent templates that you publish. Product analytics, which never include chat content, are on by default and linked to your account when you sign in; you can turn them off in Settings.",
+      openbot: OPENBOT_TEXT.privacySection,
       rival:
         "Manus stores your data in the US and Singapore. Its privacy policy says that it collects the files of each task, the shell commands the agent runs and their output, and the code. Manus says its model providers do not train on your data. For individual plans, it states no training opt-out, and its terms give Manus a permanent license to use your content, in aggregate, to improve the service. The Team plan says Manus does not train models on your data.",
       better: "openbot",
@@ -174,7 +172,7 @@ export const MANUS_COMPARISON: Comparison = {
     {
       question: "Why choose OpenBot over Manus?",
       answer:
-        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your workspaces, chats and files on your own computer, it runs a team of coding agents, and it has desktop apps for macOS, Windows and Linux. The app is free, and its source code is on GitHub. Manus is the better fit when you want an agent with no computer of yours to keep on.",
+        "Your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. OpenBot keeps your workspaces, chats and files on your own computer, it runs a team of coding agents, and it has desktop apps for macOS, Windows and Linux. The app is free for noncommercial use, and its source code is on GitHub. Manus is the better fit when you want an agent with no computer of yours to keep on.",
     },
     {
       question: "Can I use my ChatGPT, Claude or Gemini subscription with OpenBot?",
@@ -183,7 +181,7 @@ export const MANUS_COMPARISON: Comparison = {
     {
       question: "Can I use my own AI plan or model with Manus?",
       answer:
-        "Manus states no way to do this. It chooses the model for each task, and you pay Manus in credits. You can choose only between Manus 2.0 Lite, Manus 2.0 and Manus 2.0 Max.",
+        "Manus Flex lets you choose a supported model and pay for its inference with your own provider API key. Other services, such as the sandbox and tools, still use Manus credits. A separate chat subscription does not replace the API key.",
     },
     {
       question: "Is Manus owned by Meta?",
@@ -208,10 +206,11 @@ export const MANUS_COMPARISON: Comparison = {
     {
       question: "How much do OpenBot and Manus cost?",
       answer:
-        "OpenBot is free for noncommercial use, commercial use needs a separate license, and your agents use the plans you already pay for. Manus is free with 300 credits a day; Pro plans cost $20 to $200 a month and the Team plan starts at $20 a seat. Manus payments are not refundable.",
+        "OpenBot is free for noncommercial use, and commercial use needs a separate license. Manus Free lets you claim 300 credits on days you sign in, up to 1,500 a month, for Lite mode. Pro starts at $20 a month and Team starts at $20 a seat.",
     },
   ],
   sources: [
+    { label: "OpenBot hosted servers", url: OPENBOT_LINKS.hostedServers },
     { label: "Manus", url: "https://manus.im" },
     { label: "Introducing Manus 2.0", url: "https://manus.im/blog/introducing-manus-2-0" },
     { label: "Manus pricing", url: "https://manus.im/pricing" },
@@ -240,7 +239,7 @@ export const MANUS_COMPARISON: Comparison = {
     { label: "Manus Collab", url: `${MANUS_HELP}/12135428-how-can-i-use-manus-collab` },
     { label: "Manus in Telegram", url: "https://manus.im/blog/manus-agents-telegram" },
     {
-      label: "One messaging agent at a time",
+      label: "Messaging connections in Manus",
       url: `${MANUS_HELP}/14178640-can-i-connect-multiple-messaging-agents-at-once`,
     },
     { label: "Mail Manus", url: `${MANUS_HELP}/12059745-how-can-i-use-mail-manus` },
@@ -264,8 +263,12 @@ export const MANUS_COMPARISON: Comparison = {
       label: "Cue messaging apps",
       url: "https://help.manus.im/en/articles/14178640-can-i-connect-multiple-messaging-agents-at-once-in-cue",
     },
+    {
+      label: "Manus daily credit limits",
+      url: "https://help.manus.im/en/articles/11985189-what-should-i-do-if-my-daily-refresh-credits-have-not-refreshed",
+    },
     { label: "OpenBot privacy notes", url: OPENBOT_LINKS.privacy },
     { label: "OpenBot source code", url: OPENBOT_LINKS.repository },
   ],
-  checkedAt: "2026-10-02",
+  checkedAt: "2026-11-29",
 };

@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <service
+      android:name="run.openbot.watch.WatchListenerService"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+        <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:pathPrefix="/openbot/watch" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
+        <data
+          android:scheme="wear"
+          android:host="*"
+          android:path="/openbot_wear_app" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

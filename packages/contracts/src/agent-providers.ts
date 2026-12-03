@@ -195,7 +195,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     legacyModelPrefix: null,
     authKind: "antigravity",
     pickerOrder: 4,
-    localCodeSignIn: null,
+    localCodeSignIn: "paste",
     windowsCodeSignIn: "paste",
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
@@ -204,7 +204,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     workspaceEnforcement: "confined-process",
     steer: "native",
     concurrentTurns: true,
-    reportsUsage: false,
+    reportsUsage: true,
     approvalsInFullAccess: true,
     foldersInFullAccess: true,
   },
@@ -594,6 +594,12 @@ export const LOCAL_ONLY_PROVIDERS = [
 
 export function isLocalOnlyProvider(provider: AgentProviderId): boolean {
   return isOneOf(LOCAL_ONLY_PROVIDERS, provider);
+}
+
+export const UNPOOLED_ACCOUNT_PROVIDERS = ["antigravity"] as const satisfies readonly AgentProviderId[];
+
+export function poolsProviderAccounts(provider: AgentProviderRef): boolean {
+  return !isOneOf(UNPOOLED_ACCOUNT_PROVIDERS, provider);
 }
 
 export const KEY_ONLY_PROVIDERS = ["inception", "deepseek", "openrouter"] as const satisfies readonly AgentProviderId[];

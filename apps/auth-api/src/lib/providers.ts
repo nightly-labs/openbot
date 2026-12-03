@@ -38,8 +38,9 @@ export const PROVIDERS_COLLECTION: ContentCollection<"providers"> = {
       slug: "gemini",
       title: "Gemini Agent Desktop App: Run Gemini in OpenBot",
       description:
-        "Run the Gemini coding agent in OpenBot on macOS, Windows or Linux. Sign in with Google, then give it a team, shared channels and an app on your phone.",
+        "Run Gemini in OpenBot through Antigravity. Sign in with Google for interactive sessions or connect a Gemini API key for agent handoffs and routines.",
       publishedAt: "2026-10-03",
+      updatedAt: "2026-11-30",
       author: NEWS_AUTHOR,
     },
     {

@@ -26,6 +26,7 @@ import {
   isRoutineSchedule,
   isSkillCategory,
   isSkillNote,
+  type LibrarySkill,
   type MarketplaceAgentDetail,
   type MarketplaceAgentPage,
   type MarketplaceAgentSummary,
@@ -44,6 +45,7 @@ import {
   requiredNumber,
   requiredString,
 } from "@openbot/contracts/ipc-decoding";
+import { decodePluginCatalog, type PluginCatalog } from "@openbot/contracts/plugin-catalog";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { decodeAgent } from "./agent-decoding";
 
@@ -71,6 +73,10 @@ export function decodeSkillPage(value: unknown): MarketplaceSkillPage {
   const page = decodeRecord(value, "marketplace page");
   if (!Array.isArray(page.skills)) throw new Error("Invalid marketplace skills.");
   return { skills: page.skills.map(decodeSkillSummary), nextCursor: nullableString(page, "nextCursor") };
+}
+
+export function decodeNullablePluginCatalog(value: unknown): PluginCatalog | null {
+  return value === null ? null : decodePluginCatalog(value);
 }
 
 export function decodeSkillDetails(value: unknown): MarketplaceSkillDetail[] {
@@ -195,6 +201,21 @@ export function decodeGithubSkillSourceFromMain(value: unknown): GithubSkillSour
     path: requiredString(item, "path"),
     skills: item.skills.map(decodeGithubSkill),
   };
+}
+
+export function decodeLibrarySkillsFromMain(value: unknown): LibrarySkill[] {
+  if (!Array.isArray(value)) throw new Error("Invalid library skills.");
+  return value.map((entry) => {
+    const item = decodeRecord(entry, "library skill");
+    if (!isString(item.description) || !Array.isArray(item.agentIds) || !item.agentIds.every(isString))
+      throw new Error("Invalid library skill.");
+    return {
+      id: requiredString(item, "id"),
+      name: requiredString(item, "name"),
+      description: item.description,
+      agentIds: [...item.agentIds],
+    };
+  });
 }
 
 export function decodeInstalledSkillsFromMain(value: unknown): InstalledSkill[] {

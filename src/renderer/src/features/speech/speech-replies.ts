@@ -1,5 +1,6 @@
 import {
   type AgentEvent,
+  type AgentTurnCompletedEvent,
   type ChannelMessage,
   type ChannelTask,
   type ConversationMessage,
@@ -45,6 +46,12 @@ export interface ChannelReplyView {
 
 const WORKING_TASK_STATES: ReadonlySet<ChannelTask["state"]> = new Set(["queued", "running", "waiting"]);
 
+export type DictatedReplyEnd = "finished" | "failed";
+
+function turnReplyEnd(status: string): DictatedReplyEnd {
+  return status === "failed" ? "failed" : "finished";
+}
+
 interface DictatedMessage {
   dictatedAt: number;
   language: SpeechLanguage;
@@ -67,9 +74,11 @@ function agentKey(agent: SpeechAgent): string {
 }
 
 const dictated = new Map<string, DictatedMessage>();
+const followed = new Map<string, DictatedMessage>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
-const replyEndListeners = new Set<(agent: SpeechAgent) => void>();
+const replyStartListeners = new Set<(agent: SpeechAgent) => void>();
+const replyEndListeners = new Set<(agent: SpeechAgent, end: DictatedReplyEnd) => void>();
 const drops = new Map<string, number>();
 let readings: Promise<void> = Promise.resolve();
 let readingsGeneration = 0;
@@ -122,6 +131,7 @@ export function noteDictatedMessage(
   },
 ): void {
   const key = agentKey(agent);
+  followed.delete(key);
   dictated.set(key, {
     dictatedAt: Date.now(),
     language: speechLanguageOf(transcript, "en") ?? "en",
@@ -169,8 +179,8 @@ function endChannelReplyAfterLifetime(channel: SpeechAgent, message: DictatedMes
   );
 }
 
-function endAfterReadings(agent: SpeechAgent): void {
-  void afterReadings(async () => {}).finally(replyEndedUnlessDropped(agent));
+function endAfterReadings(agent: SpeechAgent, end: DictatedReplyEnd = "finished"): void {
+  void afterReadings(async () => {}).finally(replyEndedUnlessDropped(agent, end));
 }
 
 export function followDictatedChannelReply(channel: SpeechAgent, view: ChannelReplyView): void {
@@ -192,7 +202,7 @@ export function followDictatedChannelReply(channel: SpeechAgent, view: ChannelRe
   );
   dictated.delete(key);
   if (answer?.message.status === "completed") void readChannelReply(channel, answer, message);
-  else endAfterReadings(channel);
+  else endAfterReadings(channel, task.state === "failed" ? "failed" : "finished");
 }
 
 function takeDeliveryTurn(message: DictatedMessage): void {
@@ -209,6 +219,7 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   drops.set(key, (drops.get(key) ?? 0) + 1);
   releaseSpeech(agent, false);
   dictated.delete(key);
+  followed.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
   if (isSpoken(agent)) stopSpokenReply();
 }
@@ -226,20 +237,25 @@ export function stopSpokenReply(): void {
   stopSpeech();
 }
 
-export function onDictatedReplyEnd(listener: (agent: SpeechAgent) => void): () => void {
+export function onDictatedReplyStart(listener: (agent: SpeechAgent) => void): () => void {
+  replyStartListeners.add(listener);
+  return () => replyStartListeners.delete(listener);
+}
+
+export function onDictatedReplyEnd(listener: (agent: SpeechAgent, end: DictatedReplyEnd) => void): () => void {
   replyEndListeners.add(listener);
   return () => replyEndListeners.delete(listener);
 }
 
-function replyEnded(agent: SpeechAgent): void {
-  for (const listener of replyEndListeners) listener(agent);
+function replyEnded(agent: SpeechAgent, end: DictatedReplyEnd = "finished"): void {
+  for (const listener of replyEndListeners) listener(agent, end);
 }
 
-function replyEndedUnlessDropped(agent: SpeechAgent): () => void {
+function replyEndedUnlessDropped(agent: SpeechAgent, end: DictatedReplyEnd = "finished"): () => void {
   const key = agentKey(agent);
   const before = drops.get(key);
   return () => {
-    if (drops.get(key) === before) replyEnded(agent);
+    if (drops.get(key) === before) replyEnded(agent, end);
   };
 }
 
@@ -274,6 +290,10 @@ export function readDictatedReplies(
   const agent = { serverId, agentId: event.agentId };
   const key = agentKey(agent);
   if (event.type === "turn-started") {
+    if (isMainThread(event.agentId, event.threadId)) {
+      if (event.origin === "unknown") followTurn(key, event.turnId);
+      else if (event.origin === "user") followed.delete(key);
+    }
     if (event.origin === "routine" || event.origin === "agent" || event.origin === "unknown") return;
     if (isSpoken(agent) && isMainThread(event.agentId, event.threadId)) stopSpokenReply();
     const message = dictated.get(key);
@@ -284,6 +304,7 @@ export function readDictatedReplies(
     } else message.turnId = event.turnId;
     return;
   }
+  if (readFollowedTurn(agent, event)) return;
   const message = dictated.get(key);
   if (!message || message.turnId !== event.turnId) return;
   if (event.status === "completed" && event.continues) {
@@ -293,8 +314,35 @@ export function readDictatedReplies(
     return;
   }
   dictated.delete(key);
+  if (event.status === "completed" && message.always && !message.channel)
+    followed.set(key, { ...message, turnId: undefined });
   if (event.status === "completed" && !event.quiet) void readReply(agent, event.turnId, message);
-  else endAfterReadings(agent);
+  else endAfterReadings(agent, turnReplyEnd(event.status));
+}
+
+function followTurn(key: string, turnId: string): void {
+  const message = followed.get(key);
+  if (!message || message.turnId) return;
+  if (Date.now() - message.dictatedAt > DICTATION_LIFETIME_MS) followed.delete(key);
+  else message.turnId = turnId;
+}
+
+function readFollowedTurn(agent: SpeechAgent, event: AgentTurnCompletedEvent): boolean {
+  const key = agentKey(agent);
+  const message = followed.get(key);
+  if (!message?.turnId || message.turnId !== event.turnId) return false;
+  message.turnId = undefined;
+  if (event.status === "failed") {
+    followed.delete(key);
+    for (const listener of replyStartListeners) listener(agent);
+    endAfterReadings(agent, "failed");
+  } else if (event.status !== "completed") followed.delete(key);
+  else if (!event.quiet && !event.continues) {
+    followed.delete(key);
+    for (const listener of replyStartListeners) listener(agent);
+    void readReply(agent, event.turnId, message);
+  }
+  return true;
 }
 
 function readProgressUpdates(messages: readonly ConversationMessage[], agent: SpeechAgent): void {

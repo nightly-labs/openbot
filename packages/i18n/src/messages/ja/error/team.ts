@@ -83,6 +83,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "この接続ではサイドスレッドのキューを表示できません。",
   "error.team.threadRequestsUnsupported": "この接続ではサイドスレッドから他のエージェントへの依頼を表示できません。",
   "error.team.hostTurnLimitsUnsupported": "この接続ではサーバーのスレッド上限を表示または変更できません。",
+  "error.team.hostAgentLimitUnsupported": "この接続ではサーバーのエージェント上限を表示または変更できません。",
   "error.team.usageLimitUnsupported": "この接続ではエージェントの使用量の上限を表示または変更できません。",
   "error.team.hermesImportUnsupported": "この接続ではサーバーから Hermes のプロファイルを取り込めません。",
   "error.team.providerDetectionUnsupported": "この接続ではサーバーのモデルサーバーとエージェントを検出できません。",
@@ -211,4 +212,7 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "このサーバーはメディア承認でのモデル選択に対応していません。サーバーの OpenBot を更新してください。",
   "error.team.mediaApprovalChoiceInvalid": "メディア承認の選択が無効です。",
+  "error.team.remoteChatContentUnsupported":
+    "この接続はリモートコンテンツの設定に対応していません。サーバーの OpenBot を更新してください。",
+  "error.team.remoteChatContentRequired": "リモートコンテンツの設定はオンかオフである必要があります。",
 } as const satisfies PartialTranslation<typeof source>;

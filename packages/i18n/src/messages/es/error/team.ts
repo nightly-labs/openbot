@@ -88,6 +88,8 @@ export const messages = {
     "Esta conexión no puede mostrar las solicitudes de un hilo lateral a otros agentes.",
   "error.team.hostTurnLimitsUnsupported":
     "Esta conexión no puede mostrar ni cambiar los límites de hilos del servidor.",
+  "error.team.hostAgentLimitUnsupported":
+    "Esta conexión no puede mostrar ni cambiar el límite de agentes del servidor.",
   "error.team.usageLimitUnsupported": "Esta conexión no puede mostrar ni cambiar los límites de uso de los agentes.",
   "error.team.hermesImportUnsupported": "Esta conexión no puede importar perfiles de Hermes desde el servidor.",
   "error.team.providerDetectionUnsupported":
@@ -217,4 +219,7 @@ export const messages = {
   "error.team.mediaApprovalChoiceUnsupported":
     "Este servidor no admite elegir el modelo en las aprobaciones de medios. Actualiza OpenBot en el servidor.",
   "error.team.mediaApprovalChoiceInvalid": "La elección de la aprobación de medios no es válida.",
+  "error.team.remoteChatContentUnsupported":
+    "Esta conexión no admite el ajuste de contenido remoto. Actualiza OpenBot en el servidor.",
+  "error.team.remoteChatContentRequired": "El ajuste de contenido remoto debe estar activado o desactivado.",
 } as const satisfies PartialTranslation<typeof source>;
