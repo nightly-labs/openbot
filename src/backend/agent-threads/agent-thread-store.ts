@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_TASK_OUTCOMES,
+  AGENT_WELCOME_ITEM_TYPE,
   type AgentTaskOutcome,
   type AttachmentSummary,
+  CHANNEL_RESUME_ITEM_TYPE,
   type ConversationMessage,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
@@ -178,9 +180,13 @@ export class AgentThreadStore {
       databaseRows(
         this.#database.connection
           .prepare(
-            `SELECT DISTINCT thread_id FROM projection_thread_messages
-             WHERE thread_id IN (${threadIds.map(() => "?").join(", ")})
-               AND author = 'user' AND item_type IS NOT 'routine'`,
+            `SELECT thread.thread_id FROM projection_threads AS thread
+             WHERE thread.thread_id IN (${threadIds.map(() => "?").join(", ")})
+               AND EXISTS (
+                 SELECT 1 FROM projection_thread_messages AS message
+                 WHERE message.thread_id = thread.thread_id AND message.author = 'user'
+                   AND (message.item_type IS NULL
+                     OR message.item_type NOT IN ('routine', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')))`,
           )
           .all(...threadIds),
       ).map((row) => requiredStringColumn(row, "thread_id")),
