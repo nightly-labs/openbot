@@ -68,7 +68,6 @@ import {
   nativeImage,
   net,
   powerMonitor,
-  powerSaveBlocker,
   screen,
   session,
   shell,
@@ -219,7 +218,7 @@ import {
 } from "./claude-user-setup-preference-store";
 import { ClientBrowserHub } from "./client-browser-hub";
 import { createComputerIdle } from "./computer-idle";
-import { ComputerUseDisplayAwake } from "./computer-use-display-awake";
+import { ComputerUseDisplayAwake, caffeinateDisplayHold } from "./computer-use-display-awake";
 import { ComputerUseHighlightController } from "./computer-use-highlight-window";
 import { applicationBundlePath, applicationIconName } from "./computer-use-permission-app";
 import { ComputerUsePermissionHelpWindowController } from "./computer-use-permission-help-window";
@@ -735,6 +734,7 @@ export interface ApplicationServices {
   email: EmailService;
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
+  closeDatabase: () => void;
   providerCredentials: ProviderCredentialStore;
   messaging: MessagingService;
   teamWebRtcBridge: TeamWebRtcBridge;
@@ -1367,7 +1367,8 @@ export async function createApplicationServices({
   performance.mark("openbot:services.pre-store");
   await runCauseEffect(store.initialize());
   performance.mark("openbot:services.store");
-  teardown.push(TEARDOWN_ORDER.database, "the database", () => store.database.close(), { afterAbandonedSteps: true });
+  const closeDatabase = () => store.database.close();
+  teardown.push(TEARDOWN_ORDER.database, "the database", closeDatabase, { afterAbandonedSteps: true });
   const managedSkills = new ManagedSkillService(
     app.isPackaged
       ? join(process.resourcesPath, "managed-skills", "openbot-site-hosting", "SKILL.md")
@@ -2107,8 +2108,9 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use driver", () => runCauseEffect(cuaDriver.stop()));
   const computerUseDisplayAwake = new ComputerUseDisplayAwake({
     turnRunning: () => service.earliestRunningTurnStartedAt() !== null,
-    start: () => powerSaveBlocker.start("prevent-display-sleep"),
-    stop: (id) => powerSaveBlocker.stop(id),
+    hold: caffeinateDisplayHold((error) =>
+      logger.warn("The Computer Use display hold did not start.", toLogValue(error)),
+    ),
   });
   if (process.platform === "darwin") cuaDriver.onToolCall(() => computerUseDisplayAwake.noteToolCall());
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use display hold", () => computerUseDisplayAwake.release());
@@ -2308,6 +2310,7 @@ export async function createApplicationServices({
     }),
     serverClaims: {
       signedIn: () => centralAuth.getState().status === "signed_in",
+      signInFromTerminal: Boolean(serverModeEnvironment) && !hostedServer,
       create: () => hostedServers.createServerClaim().pipe(toToolOperationFailed),
     },
     marketplaceAppServer: (appId) => {
@@ -2765,12 +2768,18 @@ export async function createApplicationServices({
     directory: app.getPath("userData"),
     cipher: secretCipher,
     onChanged: () => service.notifyEmailChanged(),
+    onTemplatesChanged: () => service.notifyEmailTemplatesChanged(),
+    onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
-      service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
+      service.generateWorkflowText({ ...request, effort: null, images: [], light: true }).pipe(
         Effect.mapError((failure) => ({
           message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
         })),
       ),
+    drafts: {
+      read: (id) => mailbox.draftFile(id),
+      discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
+    },
   });
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
@@ -3409,7 +3418,7 @@ export async function createApplicationServices({
   const computerIdle = createComputerIdle(
     (contents) =>
       windows.getMainWindow()?.webContents === contents ||
-      windows.getChatWindows().some((chat) => chat.webContents === contents),
+      windows.getSecondaryWindows().some((secondary) => secondary.webContents === contents),
   );
   const localServerMembers = new LocalServerMembers(() => process.stdout.write(formatLocalServerMembersRequest()));
   const mcpAccess: McpAccessControl = {
@@ -4127,7 +4136,8 @@ export async function createApplicationServices({
               showsEvents: (server) => {
                 const window = windows.getMainWindow();
                 if (!window || window.isDestroyed()) return false;
-                if (window.isFocused() || windows.getChatWindows().some((chat) => chat.isFocused())) return true;
+                if (window.isFocused() || windows.getSecondaryWindows().some((secondary) => secondary.isFocused()))
+                  return true;
                 return (
                   Notification.isSupported() &&
                   notificationPreference.get().desktopNotifications &&
@@ -4784,6 +4794,7 @@ export async function createApplicationServices({
     email,
     routineResults: routineResultRuntime,
     providerRuntimes,
+    closeDatabase,
     providerCredentials,
     messaging,
     teamWebRtcBridge,

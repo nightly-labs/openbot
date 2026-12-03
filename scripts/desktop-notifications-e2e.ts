@@ -291,7 +291,7 @@ try {
   });
   const forwarders = createRendererForwarders({
     getMainWindow: () => mainWindow,
-    getChatWindows: () => [],
+    getSecondaryWindows: () => [],
     chatWindowTarget: () => null,
     getAgentService: () => agents ?? null,
     getHostService: () => null,
@@ -548,6 +548,38 @@ try {
     ownLevels.clear();
     return { sent: sent.length };
   });
+
+  await step(
+    "Focus clears the notifications left in the notification center, and only when there are some",
+    async () => {
+      await setLevel("all");
+      let historyClears = 0;
+      const clearHistory = () => {
+        historyClears += 1;
+      };
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "The notifications of the earlier steps were not cleared.");
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "A focus with no new notification cleared the history again.");
+
+      const clicked = shown.length;
+      desktop(prompt(20));
+      shown[clicked]?.click();
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "A clicked notification, which Windows already removed, cleared the history.");
+
+      const from = shown.length;
+      desktop(prompt(21));
+      desktop(routineFinished);
+      assert.deepEqual(shownSince(from), [english("notification.needsInput"), english("notification.finished")]);
+      for (const notification of shown.slice(from)) notification.timeOut();
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 2, "Notifications that timed out into the notification center stayed.");
+      desktop({ type: "agent-input-resolved", kind: "prompt", requestId: 21, agentId });
+      assert.equal(shown[from]?.closed, false, "The forwarder still held a notification that the clear removed.");
+      return { historyClears };
+    },
+  );
 
   report.passed = true;
 } finally {

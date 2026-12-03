@@ -35,7 +35,7 @@ export const messages = {
   "error.voice.live.connectionLost": "即時語音連線已中斷。取消麥克風靜音以重新開始。",
   "error.voice.live.startFailed": "無法啟動即時語音。請稍後重試，或在 設定 中關閉即時語音以用語音對話。原因：{reason}",
   "error.voice.live.hostFailed":
-    "伺服器上的 Codex 無法啟動即時語音。請讓所有者更新那台電腦上的 Codex 並使用 ChatGPT 登入，然後重試。",
+    "伺服器無法啟動即時語音。如果伺服器使用的是舊版 OpenBot，請讓所有者更新那台電腦上的 OpenBot，然後重試。或者在 設定 中關閉即時語音以用語音對話。",
   "error.voice.live.signIn": "請用 ChatGPT 帳號登入 Codex 以使用即時語音。",
   "error.voice.live.chooseAccount": "此 ChatGPT 帳號無法使用即時語音。請在「設定 → 語音」中選擇方案包含語音的帳號。",
   "error.voice.live.unavailable": "OpenAI 無法啟動即時語音。問題出在 OpenAI 一方。請稍後重試。",
