@@ -376,6 +376,7 @@ interface AcpThread {
   shownIds: Set<string>;
   shownTail: ShownTail;
   backgroundUntil: number;
+  backgroundSince: number;
   backgroundUpdatedAt: string | null;
   backgroundSkipUntil: number;
   promptUnconfirmed: boolean;
@@ -1059,7 +1060,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   runsBackgroundWork(): boolean {
     for (const id of this.#threads.ids()) {
       const thread = this.#threads.get(id);
-      if (thread && (thread.workHold || this.#heldByBackgroundSubagent(thread))) return true;
+      if (thread && (thread.workHold || this.#heldByBackgroundSubagent(thread) || this.#watchesBackground(thread)))
+        return true;
     }
     return false;
   }
@@ -2125,6 +2127,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               shownIds: new Set(),
               shownTail: EMPTY_SHOWN_TAIL,
               backgroundUntil: 0,
+              backgroundSince: 0,
               backgroundUpdatedAt: null,
               backgroundSkipUntil: 0,
               promptUnconfirmed: false,
@@ -4431,6 +4434,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (!this.#loadsSessions) return;
     const watching = thread.backgroundUntil > 0;
     thread.backgroundUntil = Date.now() + ACP_BACKGROUND_WATCH_MS;
+    thread.backgroundSince = Date.now();
     if (watching) return;
     this.#threads.holdForTurn(thread);
     Effect.runFork(this.#watchBackgroundTurns(thread).pipe(Effect.forkIn(this.#scope)));
@@ -4474,12 +4478,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (Date.now() - turn.lastActivityAt >= limit) yield* this.#completeTurn(thread, turn, "completed", null);
     }
     thread.backgroundUntil = 0;
+    thread.backgroundSince = 0;
     thread.backgroundUpdatedAt = null;
     if (this.#threads.get(thread.id) === thread && !thread.activeTurn) yield* this.#threads.markIdle(thread);
   });
 
   #backgroundSubagentRuns(thread: AcpThread): boolean {
     return this.#runningBackgroundSubagents(thread).length > 0;
+  }
+
+  #watchesBackground(thread: AcpThread): boolean {
+    const now = Date.now();
+    return now < thread.backgroundUntil && now - thread.backgroundSince < ACP_WORK_HOLD_MAX_MS;
   }
 
   #heldByBackgroundSubagent(thread: AcpThread): boolean {

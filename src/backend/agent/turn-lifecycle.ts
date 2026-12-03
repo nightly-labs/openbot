@@ -33,7 +33,7 @@ import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values"
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { userErrorMessage } from "@openbot/user-errors";
+import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
 import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -130,7 +130,7 @@ import {
   stopRunningSubagents,
   subagentsFromNotification,
 } from "./subagent-updates";
-import { shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
+import { fileChangePaths, shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
   isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
@@ -897,6 +897,15 @@ export class TurnLifecycle {
     );
     const first = origins[0] ?? null;
     return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
+  }
+
+  #answersUser(agentId: string, outcome: string, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      outcome === "completed" &&
+      deliveries[0]?.delivery.sender.kind === "agent" &&
+      !this.#mailbox.awaitsTeammate(agentId, null, null) &&
+      this.#userRequestOfReplies(agentId, deliveries) !== null
+    );
   }
 
   #mayContinue(
@@ -1734,7 +1743,7 @@ export class TurnLifecycle {
         this.fileHistory.record(
           agentId,
           this.#conversation.publicThreadId(agentId, threadId),
-          [...getArray(params, "filePaths"), ...shellReadPaths(item)],
+          [...getArray(params, "filePaths"), ...fileChangePaths(item), ...shellReadPaths(item)],
           [...getArray(params, "folderPaths"), ...shellWorkFolders(item)],
         );
         if (notification.method === "item/completed" && source.provider === "codex" && codexAppNeedsAutoReview(item)) {
@@ -2203,16 +2212,16 @@ export class TurnLifecycle {
           this.#holdCompactionFailure(errorTurnId, context, false, source);
           return;
         }
+        const answerCutOff = notification.method === "error" && classifyUserError(message) === "cut-off";
         if (
           notification.method === "error" &&
-          source.provider === "claude" &&
           agentId &&
           errorTurnId !== null &&
           this.#runningTurns.has(errorTurnId) &&
-          context.causeCode === "provider_exited"
+          ((source.provider === "claude" && context.causeCode === "provider_exited") || answerCutOff)
         ) {
           const held = this.#compactionFailures.get(errorTurnId);
-          const reason = held?.message ?? sourceText("error.agent.answerCutOff");
+          const reason = held?.message ?? (answerCutOff ? message : sourceText("error.agent.answerCutOff"));
           if (!held) this.#compactionFailures.set(errorTurnId, { message: reason, context, exited: true });
           this.#turnErrors.set(errorTurnId, reason);
           return;
@@ -3284,6 +3293,13 @@ export class TurnLifecycle {
           this.#mailboxSync.retryDeliveryReconciliation(agentId);
         }
       }
+      const answersUser =
+        !quiet &&
+        !continuation &&
+        !taskTurn &&
+        !channelTurn &&
+        !routineSession &&
+        this.#answersUser(agentId, outcome, deliveries);
       this.#hooks.emit({
         type: "turn-completed",
         agentId,
@@ -3293,6 +3309,7 @@ export class TurnLifecycle {
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
         ...(quiet ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
+        ...(answersUser ? { answersUser: true as const } : {}),
       });
       if (proposed?.kind === "check") this.#hooks.emitRuntimeSnapshot();
       if (!channelTurn && !routineSession) {

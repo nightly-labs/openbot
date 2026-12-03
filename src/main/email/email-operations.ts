@@ -4,6 +4,7 @@ import type {
   EmailAccountRef,
   EmailAccountResult,
   EmailApplyResult,
+  EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
@@ -18,6 +19,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSuggestInput,
+  EmailSuggestResult,
   EmailSyncStatus,
   EmailThread,
   EmailThreadInput,
@@ -47,6 +50,26 @@ export interface EmailOperations {
   saveDraft(input: EmailDraftInput): Effect.Effect<EmailDraftResult, EmailError>;
   deleteDraft(input: EmailDraftRef): Effect.Effect<EmailSendResult, EmailError>;
   enhance(input: EmailEnhanceInput): Effect.Effect<EmailEnhanceResult, EmailError>;
+  suggest(input: EmailSuggestInput): Effect.Effect<EmailSuggestResult, EmailError>;
+  attachment(input: EmailAttachmentInput): Effect.Effect<EmailFile, EmailError>;
+}
+
+export interface EmailFile {
+  name: string;
+  type: string;
+  bytes: Uint8Array;
+}
+
+interface EmailDraftFile {
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
+interface EmailDraftFiles {
+  read(id: string): Effect.Effect<EmailDraftFile | null, unknown>;
+  discard(ids: readonly string[]): Effect.Effect<void>;
 }
 
 export interface EmailServiceOptions {
@@ -55,6 +78,7 @@ export interface EmailServiceOptions {
   onChanged: () => void;
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
+  drafts: EmailDraftFiles;
 }
 
 export interface EmailService extends EmailOperations {

@@ -12,6 +12,8 @@ import {
   type EmailOverview,
   type EmailSendInput,
   type EmailSendResult,
+  type EmailSuggestedReply,
+  type EmailSuggestInput,
   type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
@@ -34,7 +36,7 @@ import {
 import { useText } from "@openbot/ui/text";
 import { createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
 import { createDraftSlots } from "./email-draft-slots";
-import type { EmailChangeCause, EmailHost } from "./email-port";
+import type { EmailChangeCause, EmailFeatures, EmailHost } from "./email-port";
 
 const CHANGE_DELAY_MS = 200;
 const SEARCH_DELAY_MS = 300;
@@ -42,6 +44,7 @@ const UNDO_SEND_MS = 5_000;
 const INBOX: EmailPlace = { kind: "inbox" };
 const PLACE_CACHE_SIZE = 30;
 const THREAD_CACHE_SIZE = 40;
+const SUGGESTION_CACHE_SIZE = 20;
 const THREAD_FRESH_MS = 30_000;
 const MEMORY_SIZE = 4;
 const PLACE_FRESH_MS = 15_000;
@@ -89,6 +92,7 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     subject: input.subject,
     text: input.text,
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
+    ...(input.attachments?.length ? { attachments: [...input.attachments] } : {}),
   };
 }
 
@@ -263,9 +267,23 @@ function restoredData(memory: EmailMemory | undefined): EmailData {
   return { ...structuredClone(memory.data), loading: false, failed: false, threadLoading: false };
 }
 
+function suggestionKey(input: EmailSuggestInput): string {
+  return JSON.stringify([
+    input.accountId,
+    input.refs.map((ref) => [ref.folderPath, ref.uid]),
+    input.from,
+    input.instruction.trim(),
+    input.draft.trim(),
+    input.rewrite,
+    input.provider,
+    input.model,
+  ]);
+}
+
 export function createEmailController(
   host: EmailHost,
   access: { canManage: () => boolean; canReorder: () => boolean; drafts: () => boolean },
+  features: () => EmailFeatures,
   serverId: string,
 ): EmailModel {
   const { t, format, errorMessage } = useText();
@@ -279,6 +297,7 @@ export function createEmailController(
   const places = memory?.places ?? new Map<string, CachedPlace>();
   const threads = memory?.threads ?? new Map<string, CachedThread>();
   const inflight = new Map<string, Promise<EmailMessage[]>>();
+  const suggestions = new Map<string, EmailSuggestedReply[]>();
   let prefetching = false;
   let warming = false;
   const warmRuns = new Map<string, Promise<void>>();
@@ -996,23 +1015,32 @@ export function createEmailController(
     });
   }
 
-  function loadThreadFor(key: string): void {
+  function markThreadRead(key: string): void {
     const target = item(key);
-    if (!target) return;
-    if (target.unread) {
-      setData((draft) => {
-        draft.keptUnread = key;
-      });
-      editItem(
-        key,
-        (entry) => {
-          entry.unread = false;
-        },
-        { kind: "flags", accountId: target.accountId, refs: [...target.refs], seen: true },
-        (overview) => countIn(overview, target.accountId, target.folderPath, -1, 0),
-      );
-    }
-    void openThread(key);
+    if (!target?.unread) return;
+    setData((draft) => {
+      draft.keptUnread = key;
+    });
+    editItem(
+      key,
+      (entry) => {
+        entry.unread = false;
+      },
+      { kind: "flags", accountId: target.accountId, refs: [...target.refs], seen: true },
+      (overview) => countIn(overview, target.accountId, target.folderPath, -1, 0),
+    );
+  }
+
+  function show(key: string | null): void {
+    if (key === data.selectedKey && (key === null || data.thread?.key === key || data.threadLoading)) return;
+    threadRun += 1;
+    setData((draft) => {
+      draft.selectedKey = key;
+      draft.threadLoading = false;
+      if (draft.thread?.key !== key) draft.thread = null;
+      if (draft.keptUnread !== key) draft.keptUnread = null;
+    });
+    if (key !== null) void openThread(key);
   }
 
   function fetchThread(key: string, target: EmailListItem, fresh: boolean): Promise<EmailMessage[]> {
@@ -1165,6 +1193,12 @@ export function createEmailController(
     get canReorder() {
       return access.canReorder();
     },
+    get canSuggest() {
+      return features().suggest;
+    },
+    get canUseFiles() {
+      return features().files;
+    },
     setPlace,
     setQuery(query) {
       if (data.query === query) return;
@@ -1180,16 +1214,11 @@ export function createEmailController(
       void loadThreads("more");
     },
     select(key) {
-      if (key === data.selectedKey && (key === null || data.thread?.key === key)) return;
-      threadRun += 1;
-      setData((draft) => {
-        draft.selectedKey = key;
-        draft.threadLoading = false;
-        if (draft.thread?.key !== key) draft.thread = null;
-        if (draft.keptUnread !== key) draft.keptUnread = null;
-      });
-      if (key !== null) loadThreadFor(key);
+      const keptUnread = key !== null && key === data.selectedKey && data.keptUnread === key;
+      show(key);
+      if (key !== null && !keptUnread) markThreadRead(key);
     },
+    preview: show,
     prefetch,
     setFlags(key, change) {
       const target = item(key);
@@ -1376,6 +1405,22 @@ export function createEmailController(
         })
         .catch(failed);
     },
+    async renameAccount(accountId, name) {
+      try {
+        const result = await host.updateAccount({ accountId, name });
+        if (disposed) return result.ok;
+        if (!result.ok) {
+          refused(result.error);
+          return false;
+        }
+        toast.success(t("email.rename.saved", { address: result.account.address }));
+        await loadOverview();
+        return true;
+      } catch (error) {
+        failed(error);
+        return false;
+      }
+    },
     async setAliases(accountId, change) {
       try {
         const result = await host.updateAccount({ accountId, aliases: [...change.aliases], catchAll: change.catchAll });
@@ -1395,6 +1440,46 @@ export function createEmailController(
     },
     send(input, restore, draft) {
       queueSend(input, restore, draft);
+    },
+    async suggestReplies(input, fresh) {
+      const key = suggestionKey(input);
+      const saved = suggestions.get(key);
+      if (saved && !fresh) return saved;
+      try {
+        const result = await host.suggest({
+          ...input,
+          refs: input.refs.map((ref) => ({ folderPath: ref.folderPath, uid: ref.uid })),
+        });
+        if (disposed) return null;
+        suggestions.delete(key);
+        suggestions.set(key, result.replies);
+        for (const old of suggestions.keys()) {
+          if (suggestions.size <= SUGGESTION_CACHE_SIZE) break;
+          suggestions.delete(old);
+        }
+        return result.replies;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    async saveAttachment(accountId, ref, part) {
+      try {
+        await host.saveAttachment({ accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
+      } catch (error) {
+        failed(error);
+      }
+    },
+    async addFiles(files) {
+      try {
+        return await host.addFiles(files);
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    discardFiles(ids) {
+      if (ids.length > 0) host.discardFiles([...ids]);
     },
     get drafts() {
       return access.drafts();

@@ -39,6 +39,7 @@ function parsedAttachments(email: Email): EmailAttachment[] {
       name: (attachment.filename ?? "").slice(0, EMAIL_LIMITS.fileName),
       size: attachmentSize(attachment),
       type: attachment.mimeType.toLowerCase().slice(0, EMAIL_LIMITS.mimeType),
+      part: "",
     }));
 }
 
@@ -89,7 +90,7 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
     outgoing: isOutgoing(own, folderPath, fromParsed.address),
     text: body.text,
     truncated: body.truncated,
-    attachments: parsedAttachments(email),
+    attachments: fetched.bodyStructure ? attachmentsOf(fetched.bodyStructure) : parsedAttachments(email),
   };
   return message;
 });
