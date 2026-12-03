@@ -41,6 +41,7 @@ import {
   StreamingTailText,
   StreamRevealProvider,
 } from "@/features/chat/components/streaming-tail-text";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useFontScale } from "@/shared/lib/font-scale";
@@ -565,9 +566,10 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     }
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
+      const text = decodeHtmlEntities(token.text);
       return (
         <Fragment key={offset}>
-          {sourceEntries(plainMentionParts(token.text, presentation.agents), (part) => part.text).map(
+          {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
             ({ value: part, offset: partOffset }) =>
               part.agent ? (
                 <AgentMention key={partOffset} agent={part.agent} presentation={presentation} />
@@ -1008,7 +1010,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
         ]}
       >
         {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : token.text}
+        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
       </Text>
     );
   }
