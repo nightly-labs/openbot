@@ -270,6 +270,7 @@ const browser: AgentBrowserHost = {
         request: { method, origin: VAULT_ORIGIN, digits: 6 },
         agentScriptedOrigin: false,
         agentScriptTabs: [],
+        pageCannotReload: false,
         vaultFillable: true,
         withCode,
         submit: (value, vault, code) =>
