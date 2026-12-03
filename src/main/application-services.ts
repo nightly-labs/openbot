@@ -735,6 +735,7 @@ export interface ApplicationServices {
   email: EmailService;
   routineResults: RoutineResultsHandle;
   providerRuntimes: ProviderRuntimeManager;
+  closeDatabase: () => void;
   providerCredentials: ProviderCredentialStore;
   messaging: MessagingService;
   teamWebRtcBridge: TeamWebRtcBridge;
@@ -1367,7 +1368,8 @@ export async function createApplicationServices({
   performance.mark("openbot:services.pre-store");
   await runCauseEffect(store.initialize());
   performance.mark("openbot:services.store");
-  teardown.push(TEARDOWN_ORDER.database, "the database", () => store.database.close(), { afterAbandonedSteps: true });
+  const closeDatabase = () => store.database.close();
+  teardown.push(TEARDOWN_ORDER.database, "the database", closeDatabase, { afterAbandonedSteps: true });
   const managedSkills = new ManagedSkillService(
     app.isPackaged
       ? join(process.resourcesPath, "managed-skills", "openbot-site-hosting", "SKILL.md")
@@ -2308,6 +2310,7 @@ export async function createApplicationServices({
     }),
     serverClaims: {
       signedIn: () => centralAuth.getState().status === "signed_in",
+      signInFromTerminal: Boolean(serverModeEnvironment) && !hostedServer,
       create: () => hostedServers.createServerClaim().pipe(toToolOperationFailed),
     },
     marketplaceAppServer: (appId) => {
@@ -2767,11 +2770,15 @@ export async function createApplicationServices({
     onChanged: () => service.notifyEmailChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
-      service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
+      service.generateWorkflowText({ ...request, effort: null, images: [], light: true }).pipe(
         Effect.mapError((failure) => ({
           message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
         })),
       ),
+    drafts: {
+      read: (id) => mailbox.draftFile(id),
+      discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
+    },
   });
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
@@ -4785,6 +4792,7 @@ export async function createApplicationServices({
     email,
     routineResults: routineResultRuntime,
     providerRuntimes,
+    closeDatabase,
     providerCredentials,
     messaging,
     teamWebRtcBridge,

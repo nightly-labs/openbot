@@ -203,6 +203,8 @@ const teamBrowser: TeamApiBrowser = {
   importSignIn: unused,
   answerPermission: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
   answerViewDialog: unused,
 };
 

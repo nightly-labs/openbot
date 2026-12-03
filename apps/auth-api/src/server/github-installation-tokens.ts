@@ -225,10 +225,12 @@ export class GitHubInstallationTokens {
         id: installation.id,
         events: installation.events ? GITHUB_ROUTE_EVENTS.every((event) => installation.events?.includes(event)) : true,
       }));
+    const reached = new Set<number>();
     for (const installation of ours) {
       if (wanted.size === 0) break;
       const result = yield* Effect.result(
         this.#eachRepository(installation.id, user, (repository) => {
+          reached.add(installation.id);
           const name = repository.full_name.toLowerCase();
           if (!wanted.delete(name)) return wanted.size > 0;
           routes.push({
@@ -242,8 +244,11 @@ export class GitHubInstallationTokens {
       );
       if (Result.isFailure(result) && result.failure.code !== "github_failed") return yield* result.failure;
     }
+    const unreached = wanted.size === 0 ? [] : ours.filter((installation) => !reached.has(installation.id));
+    const related = unreached.length === 0 ? new Set<number>() : yield* this.#relatedInstallations(unreached, user);
     for (const installation of ours) {
       if (wanted.size === 0) break;
+      if (!reached.has(installation.id) && !related.has(installation.id)) continue;
       const listed = yield* this.#publicInstallationRepositories(installation.id).pipe(Effect.orElseSucceed(() => []));
       for (const repository of listed) {
         if (!wanted.delete(repository.full_name.toLowerCase())) continue;
@@ -265,8 +270,10 @@ export class GitHubInstallationTokens {
     const appId = yield* this.#readAppId();
     const user: Credential = { kind: "user", token: userToken };
     const { installations } = yield* this.#get(`/user/installations?per_page=${PAGE_SIZE}`, user, installationsSchema);
+    const ours = installations.filter((entry) => entry.app_id === appId).slice(0, MAX_INSTALLATIONS);
+    const related = yield* this.#relatedInstallations(ours, user);
     const listed = yield* Effect.forEach(
-      installations.filter((entry) => entry.app_id === appId).slice(0, MAX_INSTALLATIONS),
+      ours.filter((installation) => related.has(installation.id)),
       (installation) =>
         this.#publicInstallationRepositories(installation.id).pipe(
           Effect.map((repositories) =>
@@ -471,6 +478,23 @@ export class GitHubInstallationTokens {
       return true;
     });
     return writable;
+  });
+
+  readonly #relatedInstallations = Effect.fn("GitHubInstallationTokens.relatedInstallations")(function* (
+    this: GitHubInstallationTokens,
+    installations: readonly { id: number }[],
+    user: Credential,
+  ): Effect.fn.Return<Set<number>, GitHubInstallationTokensError> {
+    const related = yield* Effect.forEach(
+      installations,
+      (installation) =>
+        this.#get(`/user/installations/${installation.id}/repositories?per_page=1`, user, repositoriesSchema).pipe(
+          Effect.map((answer) => answer.total_count > 0),
+          Effect.orElseSucceed(() => false),
+        ),
+      { concurrency: PUBLIC_LISTING_CONCURRENCY },
+    );
+    return new Set(installations.filter((_, index) => related[index]).map((installation) => installation.id));
   });
 
   readonly #publicInstallationRepositories = Effect.fn("GitHubInstallationTokens.publicInstallationRepositories")(

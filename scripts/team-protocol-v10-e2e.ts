@@ -356,6 +356,8 @@ try {
       answerViewDialog: unused,
       importSignIn: unused,
       answerHttpSignIn: unused,
+      changeElementNotes: unused,
+      takeElementNotes: unused,
     },
     sidebarLayout: sidebar,
     agentAccess: access,

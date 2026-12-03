@@ -270,6 +270,7 @@ import {
   decodeBrowserBounds,
   decodeBrowserControlState,
   decodeBrowserDisplayState,
+  decodeBrowserElementNotes,
   decodeBrowserLiveViewEvent,
   decodeBrowserLocalSignInResult,
   decodeBrowserPictureInPictureEvent,
@@ -338,12 +339,15 @@ import {
 import {
   decodeEmailAccountResult,
   decodeEmailApplyResult,
+  decodeEmailAttachmentSaved,
   decodeEmailDetectResult,
+  decodeEmailDraftResult,
   decodeEmailEnhanceResult,
   decodeEmailListPage,
   decodeEmailOverview,
   decodeEmailSendResult,
   decodeEmailSettings,
+  decodeEmailSuggestResult,
   decodeEmailThread,
 } from "./email-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
@@ -1014,7 +1018,11 @@ const openbotApi: OpenBotDesktopApi = {
     thread: decodeEmailThread,
     apply: decodeEmailApplyResult,
     send: decodeEmailSendResult,
+    saveDraft: decodeEmailDraftResult,
+    deleteDraft: decodeEmailSendResult,
     enhance: decodeEmailEnhanceResult,
+    suggest: decodeEmailSuggestResult,
+    saveAttachment: decodeEmailAttachmentSaved,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,
@@ -1700,6 +1708,8 @@ const openbotApi: OpenBotDesktopApi = {
       openLocalSignIn: decodeVoid,
       finishLocalSignIn: decodeBrowserLocalSignInResult,
       answerHttpSignIn: decodeVoid,
+      changeElementNotes: decodeVoid,
+      takeElementNotes: decodeBrowserElementNotes,
     }),
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),

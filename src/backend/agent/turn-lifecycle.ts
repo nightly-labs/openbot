@@ -33,7 +33,7 @@ import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values"
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { userErrorMessage } from "@openbot/user-errors";
+import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
 import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -132,6 +132,7 @@ import {
 } from "./subagent-updates";
 import { shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
+  isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
   isToolItem,
   openBotTool,
@@ -2004,7 +2005,10 @@ export class TurnLifecycle {
         const message = getString(params, "message") ?? getString(error, "message") ?? "";
         const reportedCause = isRecord(params) && isCauseCode(params.causeCode) ? params.causeCode : null;
         const causeCode = reportedCause ?? classifyFailure(error ?? message);
-        if (notification.method === "warning" && isNonActionableCodexWarning(message)) {
+        if (
+          notification.method === "warning" &&
+          (isNonActionableCodexWarning(message) || (source.provider === "codex" && isCodexLiveSearchFallback(message)))
+        ) {
           logger.info("A provider warning needs no action.", {
             provider: source.provider,
             message: this.#hooks.redactMcp(message),
@@ -2199,16 +2203,16 @@ export class TurnLifecycle {
           this.#holdCompactionFailure(errorTurnId, context, false, source);
           return;
         }
+        const answerCutOff = notification.method === "error" && classifyUserError(message) === "cut-off";
         if (
           notification.method === "error" &&
-          source.provider === "claude" &&
           agentId &&
           errorTurnId !== null &&
           this.#runningTurns.has(errorTurnId) &&
-          context.causeCode === "provider_exited"
+          ((source.provider === "claude" && context.causeCode === "provider_exited") || answerCutOff)
         ) {
           const held = this.#compactionFailures.get(errorTurnId);
-          const reason = held?.message ?? sourceText("error.agent.answerCutOff");
+          const reason = held?.message ?? (answerCutOff ? message : sourceText("error.agent.answerCutOff"));
           if (!held) this.#compactionFailures.set(errorTurnId, { message: reason, context, exited: true });
           this.#turnErrors.set(errorTurnId, reason);
           return;

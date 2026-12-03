@@ -882,9 +882,42 @@ The unit (`openbot.service`):
   before main. The processes of the Electron binary do not change: Chromium sets the values of its
   renderers and GPU process, and its zygotes keep -500, because a new renderer starts from them.
 - `OOMPolicy=continue`: one killed agent process does not stop the unit.
+- `Delegate=yes`: the unit gets its own cgroup tree. At the start, `openbot-hosted-server` moves every
+  process of the unit into the child cgroup `main` and makes an empty child cgroup `agents`. Then it
+  enables the `cpu`, `io` and `memory` controllers for the two children:
+
+  | Child | Setting |
+  | --- | --- |
+  | `main` | `cpu.weight` 100, `io.weight` 100, `memory.low` 15% of `MemoryMax` (at least 1 GiB) |
+  | `agents` | `cpu.weight` 20, `io.weight` 20, `memory.max` `MemoryMax` minus the `memory.low` of `main` (at least half of `MemoryMax`), `memory.swap.max` the swap minus the `memory.low` of `main` (at least half of the swap) |
+
+  The weights act only when the two children want more than the machine has. An idle server gives
+  a build all of the CPU. At the `memory.max` of the agents, the kernel moves memory of the agents
+  to the swap. When their swap is full too, the kernel's OOM killer stops the largest agent process,
+  and main does not change. The agents get a hard limit, not a `memory.high`: above `memory.high`,
+  the kernel only slows a job, so a job with no swap left would stay frozen with no end. When the
+  unit reaches `MemoryMax` first, its OOM killer acts as before and picks an agent process first
+  (OOM value 500). The
+  `memory.low` of `main` acts when the unit is full. When the whole machine is short of memory, it
+  does not act: the kernel limits the protection of a cgroup to that of its parents, and
+  `system.slice` has none. Main, Xvfb, D-Bus, the keyring and the Electron processes
+  stay in `main`. So jobs of agents that fill the CPU, the disk or the swap slow down, and main
+  keeps answering. Without cgroup v2, without delegation, or in a unit with another name, the
+  launcher changes nothing, and the unit works as before. The launcher sets each controller on its
+  own: when the `cpu` or the `memory` controller is missing, the log has one line, and the other
+  controllers still apply. An agent runs as the service user, so it can change these values or move
+  itself back to `main`; the split protects main from load, not from an agent that wants to escape. `io.weight` acts only with an I/O scheduler that supports it (BFQ or `io.cost`).
+  `service_openbot` in the launcher compares the unit cgroup, without `/main` or `/.control`, so
+  the watchdog and `--stop` find main in its child cgroup. `in_service_group` of the `openbot`
+  command also accepts the child cgroup `main` of the unit, so `sudo openbot status` and the
+  account commands still find the main process.
 - `ManagedOOMSwap=kill`, `ManagedOOMMemoryPressure=kill` and `ManagedOOMMemoryPressureLimit=60%`:
-  `systemd-oomd` stops the whole unit when the memory of the machine runs out, and `Restart=always`
-  starts it again 10 s later. A hosted server gets `systemd-oomd` and
+  when the memory of the machine runs out, `systemd-oomd` stops a child cgroup of the unit; only a
+  child can be its candidate. After the split of the launcher (see `Delegate=yes`), it stops the
+  child with the most swap or with the most memory pressure: `agents` when the jobs of the agents
+  fill the memory, so that main keeps running, or `main` when main or a renderer fills it. A stop
+  of `main` ends the main process of the unit, and `Restart=always` starts the unit again 10 s
+  later. Without the split (no delegation or no cgroup v2), it stops the whole unit. A hosted server gets `systemd-oomd` and
   `/etc/systemd/oomd.conf.d/50-openbot.conf` (from `openbot-oomd.conf`: `SwapUsedLimit=80%`,
   `DefaultMemoryPressureDurationSec=30s`) from `install_memory_guard` in `openbot-hosted-update`.
   `provision.sh` runs it, and each hourly `check` runs it at its end, after the start-loop recovery,
@@ -940,7 +973,12 @@ Agent processes (`AgentProcesses` in `src/main/server-memory.ts`):
   build whose parent the OOM killer stopped, leave main's tree: the kernel gives them to PID 1. The
   variable still finds them. Xvfb, D-Bus and the keyring start before main and do not have it.
 - Every 5 s, each marked process gets an `oom_score_adj` of at least 500, also after it leaves main's
-  tree, and each of its threads gets the nice value 10. Main and the Electron processes keep their
+  tree, and each of its threads gets the nice value 10. When main runs in the child cgroup `main`
+  of the unit, main also moves each new marked process that is still in `main` into `agents`, one
+  time. The programs that the process starts after that are in `agents` from their start.
+  `bun run test:server-agent-cgroup` checks the split and the move in a delegated user unit named
+  `openbot.service` (Linux, systemd user manager). `readCgroupRoot` gives the unit
+  cgroup, not `main`, so the memory guard and the machine metrics still read the limits of the unit. Main and the Electron processes keep their
   values. The Computer Use driver and remote desktop get the OOM value as children of main, but keep
   their nice value. So a full CPU slows the agents' builds and not main or the WebRTC host. Without
   this, a build with many workers took all the CPU and memory, main stopped answering, and the

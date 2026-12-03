@@ -63,6 +63,8 @@ export const messages = {
   "error.backend.browserLocationRequired": "أرسل موقع الجهاز للسماح بالطلب.",
   "error.backend.browserHttpSignInInactive": "لم يعد هذا الموقع يطلب تسجيل الدخول. أعد تحميل الصفحة للمحاولة مرة أخرى.",
   "error.backend.browserHttpSignInUnsupported": "لا يمكن لهذا المضيف البعيد استقبال تسجيل دخول إلى موقع.",
+  "error.backend.browserElementNotesUnavailable":
+    "الملاحظات على عناصر الصفحة غير متاحة في علامة التبويب هذه أو على هذا المضيف.",
   "error.backend.sharedDataLocalOnly": "تتم إدارة البيانات المشتركة على الحاسوب الذي يشغّل هؤلاء الوكلاء.",
   "error.backend.browserUrlProtocol": "يُسمح فقط بعناوين URL من نوع HTTP(S) في المتصفح.",
   "error.backend.sunshineNotReady": "لم يصبح Sunshine جاهزًا.",

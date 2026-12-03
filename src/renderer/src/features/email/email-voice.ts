@@ -24,7 +24,7 @@ import type { ComposerDraft } from "../conversation/conversation-types";
 import { createVoiceStore, VOICE_LEVEL_COUNT, type VoiceStoreDeps } from "../conversation/stores/voice-store";
 
 const VOICE_TARGET_AGENT_ID = "email";
-const CLEANUP_STORAGE_KEY = "openbot:email-dictation-cleanup";
+const CLEANUP_STORAGE_KEY = "openbot:email-dictation-cleanup:v2";
 
 interface CleanupPreference {
   enabled: boolean;

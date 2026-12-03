@@ -2,22 +2,30 @@ import {
   type EmailAccountInput,
   type EmailAccountPatch,
   type EmailAccountRef,
+  type EmailAttachmentInput,
   type EmailChange,
   type EmailDetectInput,
+  type EmailDraftInput,
+  type EmailDraftRef,
   type EmailEnhanceInput,
   type EmailListInput,
   type EmailSendInput,
   type EmailSettings,
+  type EmailSuggestInput,
   type EmailThreadInput,
   isEmailAccountInput,
   isEmailAccountPatch,
   isEmailAccountRef,
+  isEmailAttachmentInput,
   isEmailChange,
   isEmailDetectInput,
+  isEmailDraftInput,
+  isEmailDraftRef,
   isEmailEnhanceInput,
   isEmailListInput,
   isEmailSendInput,
   isEmailSettings,
+  isEmailSuggestInput,
   isEmailThreadInput,
 } from "@openbot/contracts/ipc";
 import { registerSecretValue } from "@openbot/logging";
@@ -69,7 +77,27 @@ export function parseEmailSend(value: unknown): EmailSendInput {
   return value;
 }
 
+export function parseEmailDraft(value: unknown): EmailDraftInput {
+  if (!isEmailDraftInput(value)) throw new Error("Invalid email draft.");
+  return value;
+}
+
+export function parseEmailDraftRef(value: unknown): EmailDraftRef {
+  if (!isEmailDraftRef(value)) throw new Error("Invalid email draft.");
+  return value;
+}
+
 export function parseEmailEnhance(value: unknown): EmailEnhanceInput {
   if (!isEmailEnhanceInput(value)) throw new Error("Invalid email dictation.");
+  return value;
+}
+
+export function parseEmailSuggest(value: unknown): EmailSuggestInput {
+  if (!isEmailSuggestInput(value)) throw new Error("Invalid email reply request.");
+  return value;
+}
+
+export function parseEmailAttachment(value: unknown): EmailAttachmentInput {
+  if (!isEmailAttachmentInput(value)) throw new Error("Invalid email attachment request.");
   return value;
 }

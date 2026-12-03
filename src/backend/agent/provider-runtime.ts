@@ -505,6 +505,7 @@ export class ProviderRuntime implements ProviderPort {
               [],
               undefined,
               this.#credentials.launchProcess,
+              cli.version,
             );
         this.#bindClient(client);
         return client;
@@ -4095,6 +4096,10 @@ export class ProviderRuntime implements ProviderPort {
       }
       if (client.provider === "acp" && origin?.stderr) {
         stderrLogger.warn("A custom agent logged a diagnostic.", { provider: client.provider, message });
+        return;
+      }
+      if (client.provider === "devin" && origin?.stderr) {
+        stderrLogger.warn("Devin logged a diagnostic.", { provider: client.provider, message });
         return;
       }
       if (client.provider === "mistral") {
