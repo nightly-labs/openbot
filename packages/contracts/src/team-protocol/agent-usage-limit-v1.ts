@@ -1,3 +1,4 @@
+import { isUsageLimitedModel, type UsageLimitedModel } from "../ipc-agent-runtime";
 import { type AgentModelChoice, isAgentModelChoice } from "../ipc-agents";
 import { isDynamicRecord, isString } from "../runtime-values";
 import {
@@ -83,7 +84,7 @@ export const AGENT_USAGE_LIMIT_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
 
 export interface AgentUsageLimits {
   usageLimits: Array<{ agentId: string; resetsAt: number | null }>;
-  usageLimitedModels: Array<AgentModelChoice & { resetsAt?: number | null }>;
+  usageLimitedModels: UsageLimitedModel[];
   failedModels: AgentModelChoice[];
 }
 
@@ -98,14 +99,7 @@ export function isAgentUsageLimits(value: unknown): value is AgentUsageLimits {
         (entry.resetsAt === null || (typeof entry.resetsAt === "number" && Number.isFinite(entry.resetsAt))),
     ) &&
     Array.isArray(value.usageLimitedModels) &&
-    value.usageLimitedModels.every(
-      (entry) =>
-        isAgentModelChoice(entry) &&
-        isDynamicRecord(entry) &&
-        (entry.resetsAt === undefined ||
-          entry.resetsAt === null ||
-          (typeof entry.resetsAt === "number" && Number.isFinite(entry.resetsAt))),
-    ) &&
+    value.usageLimitedModels.every(isUsageLimitedModel) &&
     Array.isArray(value.failedModels) &&
     value.failedModels.every(isAgentModelChoice)
   );
