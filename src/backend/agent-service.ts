@@ -4595,10 +4595,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const returnTo = agent?.usageLimitReturn;
     if (!returnTo) return undefined;
     const withEffort = this.#returnWithChosenEffort(returnTo, agent.reasoningEffort, effort);
-    const speedChosen =
-      fastMode !== undefined &&
-      (fastMode !== (agent.fastMode === true) || (fastMode && ultrafast === true) !== (agent.ultrafast === true));
-    if (!speedChosen) return withEffort;
+    if (fastMode === undefined) return withEffort;
     const { fastMode: _savedFastMode, ultrafast: _savedUltrafast, ...choice } = withEffort ?? returnTo;
     return {
       ...choice,
