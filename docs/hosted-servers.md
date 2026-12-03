@@ -2096,6 +2096,11 @@ complete, the server stays on the old VPS and `sync` logs a warning to examine i
 4. It erases the old VPS and gives it back to the pool, and posts a `🚚 Moved` alert.
 5. The restore report of the new VPS sets `observed_state = 'running'` and clears `move_started_at`.
 
+Before the download, `move-from-boat.sh restore` installs the newest release with `openbot-hosted-update
+stage` and `apply`, and disables OpenBot again. A ready VPS does not update itself, and the import refuses
+an archive of a newer OpenBot. On 2026-12-03 a move thus failed on a VPS with 0.81.3 for an archive of
+0.82.0, after the download of 11 GB, and the server stayed offline until an operator released it.
+
 When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS, and
 deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
