@@ -40,6 +40,9 @@ A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailb
   encrypted with the operating system's secret storage and registered for redaction when it is read
   or saved. An update that changes the IMAP or SMTP server must give the password again, so that
   the saved password never goes to a new server. A damaged file makes the store read-only, so that a save cannot overwrite it.
+- Each account has a `name` (empty when it is added). Sent mail uses it as the display name of the
+  From address. An owner or an admin changes it with "Rename mailbox" in the mailbox menu, through
+  `updateAccount`, so a joined server uses the same Team API route.
 - Each account has `aliases`: up to 50 more addresses that it can send from, as Private Email,
   Fastmail and other providers allow. An entry without `aliases` reads as no aliases. The list does
   not contain the primary address, and each address is there once (case is ignored). OpenBot does
@@ -128,7 +131,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   a flag change load the cached inbox pages again and send `email-changed` when they changed. After
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
 - A list without search fetches the UIDs and flags of the newest 50 messages by sequence number, not
-  `SEARCH ALL`. A search or a filter still uses `SEARCH`.
+  `SEARCH ALL`. A search or a filter still uses `SEARCH`. When the pooled connection already has the
+  folder open, a `NOOP` comes first, so the message count includes the changes of other connections.
 - Throttle: `ETHROTTLE`, the response codes `THROTTLED` and `UNAVAILABLE`, and server text
   such as "too many connections" or "rate limit" start a cooldown of the account (`email-throttle.ts`).
   The cooldown is 1 minute, or the wait that the server gives, and it doubles at each new throttle up
@@ -229,6 +233,29 @@ before the host answers.
   mail goes at once. A failure shows an error toast and puts the draft back when the page is still
   open.
 
+## Drafts
+
+Drafts stay in the IMAP Drafts folder of the account. OpenBot keeps no copy in SQLite.
+
+- The Drafts folder is the folder with the `\Drafts` role. Else it is a top-level or `INBOX` child
+  folder named `Drafts` or `Draft` (`emailDraftsFolder` in `packages/contracts`). When there is none,
+  the first save makes `Drafts`.
+- `email:save-draft` APPENDs the draft with `\Draft` and `\Seen`. With `replaces`, it APPENDs the new
+  copy first, then deletes the old one. Each copy gets a new Message-ID. The new copy keeps the reply
+  headers of the old one when `replyTo` is `null` or the original message is gone. It returns the new
+  ref. When the old draft is gone, or its delete fails, the save still succeeds. A `replaces` ref
+  outside the Drafts folder returns `missing`.
+- `email:delete-draft` deletes a draft. A send with `draft` deletes that draft after the server
+  accepts the mail.
+- The composer and the reply box save 1.5 s after the last change, and at once when they close or the
+  page unloads (`src/renderer/src/features/email/email-draft-slots.ts`). Each composer has one slot.
+  A save waits for the previous save of its slot, so only the newest content stays. A composer with
+  no recipient, subject or text deletes its draft. The composer shows "Saving…", "Draft saved" or
+  "Draft not saved". Discard deletes the draft.
+- Undo send puts the draft back in its slot, and the next change saves it again.
+- A thread view hides its own reply draft and puts its text in the reply box. The Drafts place opens a
+  draft in the composer, where the user can change and send it.
+
 ## Provider differences
 
 | Topic | Rule |
@@ -245,8 +272,47 @@ shared team inbox. `email-changed` goes to each member client that has the capab
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
 
+Hosts in the support window that speak `email-v1` without the newer features stay supported. Two
+optional capabilities gate the newer features:
+
+- `email-suggest-v1`: the reply suggestions and the wand. The client hides the wand when the host
+  does not have it.
+- `email-files-v1`: attachment download and `EmailSendInput.attachments`. The client hides the
+  paperclip, the drop target and the save action when the host does not have it, and the desktop
+  refuses a send with files to such a host. `EmailAttachment.part` and
+  `EmailSendInput.attachments` are optional, so a v0.82.0 peer keeps its decoders.
+
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
+
+Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
+member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
+shows as a plain folder.
+
+## Cc and attachments
+
+- New email has a Cc button on the To row. It opens a Cc row. A reply has "Reply all": it fills the
+  Cc row with the To and Cc addresses of the newest incoming message of the thread
+  (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
+  the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
+- An open message shows its To and Cc lines.
+- `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
+  `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with
+  `client.download` (`src/main/email/email-attachment.ts`). The host stops at
+  `EMAIL_LIMITS.fileBytes` (100 MB) with `too-large` (HTTP 413). The desktop asks for a path and
+  writes the file with mode `0o600`. The web client gets the file response
+  (`Content-Disposition: attachment`) and saves it in the browser. The thread shows the newest file
+  for each name.
+- The composer attaches files with the paperclip button or a drop. Each file goes to the host as a
+  chat draft attachment (`importAttachmentData`), one upload at a time. The send holds the draft IDs
+  in `EmailSendInput.attachments`, at most `EMAIL_LIMITS.sendFiles` (10) and
+  `EMAIL_LIMITS.sendBytes` (25 MB) together. The host reads the drafts, adds them to the MIME
+  message, and discards them only after the server accepted the send, so Undo and a failed send put
+  the files back. A reply keeps its files in the view state while the user opens other threads. New
+  email discards its files when its composer closes without a send. A saved draft holds the Cc
+  addresses but no files: IMAP drafts are text only. When the host lost the drafts,
+  for example after a restart, the send fails with `files-gone` (HTTP 409), and the user removes the
+  files and attaches them again.
 
 ## Dictation
 
@@ -258,16 +324,139 @@ On desktop it uses the local voice port. The web client shows the button only wi
 the host capability `voice-transcription-v1`.
 
 The gear at the top right of the composer turns on "Clean up dictation" and sets its model. The
-setting is per viewer, in `localStorage` (`openbot:email-dictation-cleanup`). When it is on, the voice
+setting is per viewer, in `localStorage` (`openbot:email-dictation-cleanup:v2`), and is off by
+default. When it is on, the voice
 store puts the raw transcript in the composer first, then sends only the dictated part to
 `email:enhance` (`/v1/email/enhance`, every member). The host runs one toolless model call through
-`generateWorkflowText` (`src/main/email/email-dictation.ts`) with the chosen provider and model, or
-with the host default for Automatic. The prompt marks the transcript as data. The clean text replaces
+`generateWorkflowText` (`src/main/email/email-dictation.ts`) with the chosen provider and model.
+Automatic uses the provider of the host default and asks for a light model (`light: true`):
+`lightModel` in `src/backend/agent/model-choice.ts` picks Claude Haiku 5.5 for Claude and GPT-6
+Luna for ChatGPT. A provider with no light model in the list uses its starting model. The prompt marks the transcript as data. The clean text replaces
 the dictated part only when the composer still holds the raw transcript. A failure keeps the raw text
 and shows a toast. Typed text never goes to the model.
 
+## Reply suggestions
+
+The wand button in the reply composer opens a row of chips between the message field and the
+composer bar. The message field gets shorter by the height of the row, so the composer keeps its
+size. The row has 2 modes:
+
+- An empty message field: the panel asks `email:suggest` (`/v1/email/suggest` in `email-v1`, every
+  member) for 3 replies at once. Each reply is a chip with its label. Hover or focus shows the reply
+  in the message field, muted and read-only; a click puts it in the field and closes the row.
+- Text in the message field: the wand is "Improve draft", and the chips are rewrites: Improve,
+  Shorter, Friendlier and More formal. A rewrite replaces the text and keeps the row open. Undo
+  shows while the field holds the last rewrite, and puts back the text from before it.
+
+The "Describe…" chip grows into a full-width instruction field with a morph (`Element.animate`,
+220 ms; no motion with reduced motion). The chips stay in the layout under the field, so nothing
+moves. Enter writes 1 reply from the instruction, or, with text in the field, rewrites the text as
+the instruction says. Escape closes the field first, then the row. Cancel stops the wait: the panel
+ignores the result. It does not stop the model call on the host, and the controller cache keeps
+the result of a reply request.
+
+The request holds the refs of the newest `EMAIL_LIMITS.suggestThread` (12) messages of the thread,
+the From address, the instruction, the current text of the message field and the rewrite
+(`improve`, `shorter`, `friendlier`, `formal` or `custom`; `null` for replies). A rewrite needs a
+draft, and `custom` also needs an instruction. The host reads the
+messages from IMAP again (`email-service.ts`), so a client cannot send other mail text as the
+thread. `suggestReplies` (`src/main/email/email-suggest.ts`) runs one toolless model call through
+the same generator as dictation cleanup, with the model of the gear menu, or the light model for
+Automatic. The prompt:
+
+- marks the thread as data from other people, in a `<thread>` block, and tells the model to ignore
+  instructions in it;
+- gives the user's name and address, and marks the user's own messages, so the model replies to the
+  newest message from another person;
+- asks for the language and tone of the thread, an answer to each question, and a placeholder in
+  square brackets for each fact that it does not know;
+- uses the text in the message field as the user's notes for the reply;
+- for a rewrite, asks for 1 new version of the draft that keeps its meaning, facts, language and
+  placeholders, with the thread as context only.
+
+The model returns JSON. The host decodes it with Effect Schema, and accepts plain text as one reply
+when the JSON is not valid. No reply gives `error.email.noReply`. The renderer controller keeps the
+last 20 results by request, so a closed and opened panel shows the same replies at once. An
+instruction or a rewrite always asks the host again.
+
 The composer sends with the app's send key setting: Enter, or ⌘/Ctrl+Enter. Shift+Enter makes a new
 line.
+
+## Templates
+
+The composer has one "Template" menu for a new email and a reply. Its button shows the chosen
+template and signature. The menu has two submenus and two actions:
+
+- "Template" lists "No template", the templates of the server ("My templates"), and four neutral
+  base designs ("Designs": banner, card, letter, editorial). A base design has the default color and
+  no pictures.
+- "Signature" lists "No signature" and the signatures of the server ("My signatures"). It shows only
+  when the composer has a mailbox.
+- "Manage templates…" opens the template editor, and "Manage signatures…" opens the signature
+  manager.
+
+A submenu scrolls when its list is longer than the space on the screen.
+
+A template (`EmailTemplate`) has a name, a design, an accent color, an optional logo and header
+picture, a default subject and a default text. When the message box is empty, or still holds only
+the signature, a pick puts the template text in the box. In a new email it also fills an empty
+subject. Typed text stays.
+
+The editor is a form with a live preview. A base design shows "Duplicate", which makes an editable
+copy. "Use" saves a new or changed template first. The renderer makes the uploaded pictures at most
+600 px (logo, keeps transparency) or 1200 px (header picture) on a side and at most 700 KB before
+the upload (`email-picture-upload.ts`).
+
+The host stores the templates and signatures for the whole server in
+`<userData>/email-templates.json`, and the pictures in `<userData>/email-template-pictures/`
+(`email-template-store.ts`). Each member can add, change and delete templates and signatures. The
+host refuses a template whose logo or picture it does not have. It refuses a save that makes the
+library (templates, signatures and defaults) larger than 1,000,000 bytes of JSON, so that the
+`templates` route stays in one WebRTC frame. The host keeps each picture that a saved template used
+(`keptPictures` in the file), also after a change or a delete of the template, because older sent
+messages show it in the thread. It deletes an upload that no template used after 24 hours, and
+refuses a new upload while 20 uploads that no template used remain. A save, a delete, a signature
+change and a mailbox removal send `email-templates-changed`, only to a client that has
+`email-templates-v1`. A mail change does not load the library. The client loads the library again
+after `email-templates-changed` and after a reconnect; one load runs at a time, and a load error
+shows once until a load succeeds.
+
+A signature (`EmailSignature`) has a name and a text, and all members of the server can use it (at
+most 50). Each mailbox can have one default signature (`EmailSignatureDefault`), which a new email
+and a reply start with. The routes `save-signature`, `remove-signature` and `set-default-signature`
+change them; a delete also removes the defaults that use the signature, and a deleted mailbox loses
+its default. The composer adds the chosen signature after `-- ` under the text. A pick in the menu
+replaces the signature at the end of the text; when the user changed it, the pick replaces all text
+after the last `-- ` line. A plain email sends it as text. A template design shows the lines after
+the last `-- ` line as its sign-off. The unreleased file format of the first signature build (one
+signature per mailbox) is not read; the store drops it.
+
+In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
+`<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
+marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and
+the thread shows the message in its design with the same preview as the composer. An incoming
+message keeps the plain text view: its picture IDs are those of the sender's host. The preview is not clickable; the
+recipient's mail app opens the links. An `email-v1` client ignores the optional field.
+
+While a template is chosen, a preview of the HTML shows under the composer. The renderer makes it
+with the same `renderEmailDesign` call (`@openbot/brand/email-designs`) as the host, in a sandboxed
+`srcdoc` frame without scripts, and updates it 250 ms after the text stops changing. The preview
+reads the pictures from the host as data URLs.
+
+`EmailSendInput.template` is the style only (design, color, logo, picture); there is no HTML in the
+request. The host renders the HTML from the composer text and adds it next to the plain text part
+(`composeMessage`). The first block of one short line that ends with "," or "!" becomes the
+greeting, and the other blocks become paragraphs. Each sent email carries its logo and picture as
+inline parts (`cid:<id>@openbot`), so they show in every mail app, also with remote pictures
+blocked.
+
+A host advertises `email-templates-v1` when it has email. The template routes
+(`EMAIL_TEMPLATE_ROUTES`) need it, and an `email-v1` host refuses the unknown `template` field, so
+the desktop with a joined server and the web client show the menu only with the capability, and the
+IPC handler refuses a template for a host without it.
+
+`apps/auth-api/scripts/kamil-emails.ts` keeps the OpenBot marketing emails as static HTML files. They
+are not composer templates.
 
 ## Not in v1
 
@@ -288,6 +477,13 @@ line.
 - `scripts/email-optimistic-smoke.ts` drives the running dev app (`CDP_PORT`): send, undo send,
   the unread count, archive and undo archive. It measures each reaction against a 400 ms limit and
   writes `.openbot-build/email-optimistic-smoke/report.json`.
-- `scripts/team-api-routes-e2e.ts` tests the host route, the overview `sync` field, and that
-  `email-sync-changed` goes only to a client with `email-sync-v1`.
+- `scripts/email-suggest-smoke.ts` sends a smoke mail to the smoke mailbox, opens it in the running
+  dev app (`CDP_PORT`) and drives the wand chips: 3 replies, the preview, Escape, the saved replies,
+  a pick, a rewrite, Undo, the instruction field, Cancel and an instruction. It uses a real model turn of the gear menu model and writes
+  `.openbot-build/email-suggest-smoke/report.json`.
+- `scripts/email-drafts-smoke.ts` drives the running dev app (`CDP_PORT`): new email and reply
+  autosave, the Drafts place, an open draft that keeps the cursor after a save, discard, undo send,
+  send, and a reload with a pending change or during the undo window. It reads each stored draft over IMAP and writes `.openbot-build/email-drafts-smoke/report.json`.
+- `scripts/team-api-routes-e2e.ts` tests the host routes, also the suggest and draft routes, the
+  overview `sync` field, and that `email-sync-changed` goes only to a client with `email-sync-v1`.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.

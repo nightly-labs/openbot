@@ -238,7 +238,7 @@ It also records the topic and result of a contact form send, and whether a retur
 completed or was cancelled, for a plan, a license or the billing portal. The contact form message,
 name and email are not sent to analytics.
 The production desktop app records application, sign-in, onboarding, agent, message, turn, prompt,
-approval, queue, routine, workflow, team, browser, search, Remote Desktop, update, marketplace, memory,
+approval, queue, routine, workflow, team, server opening time, browser, search, Remote Desktop, update, marketplace, memory,
 provider, voice transcription, voice conversation, spoken reply, voice model download, spoken reply setting,
 reaction, Hosted Site, hosted server offer, hosted server plans, plan and member limits, license,
 contact sales, provider usage limit, agent template, phone connection, connector, Computer Use
@@ -277,9 +277,11 @@ public plugin catalog (`/v1/plugins/catalog`) from the account service without a
 the Marketplace when it opens, and a host at start and then every 30 minutes. The request carries no
 user data. The phone sends no request to a plugin vendor until the user connects
 that vendor's app. A key the user types, or the grant of a browser sign-in, goes only to the user's
-own host over the encrypted Team channel.
+own host over the encrypted Team channel. The desktop and web Marketplace also read the plugin app
+icons from the account service, so a computer sends no request to a plugin vendor to show an icon.
 Mobile properties include app version/build, iOS or Android, result, timing, bounded connection stage,
-connection step times, the kind of connection path (direct or relayed, and UDP, TCP or TLS), whether
+connection step times, the time from the app start to the first connection attempt, the time a
+server takes to show after the user picks it, the kind of connection path (direct or relayed, and UDP, TCP or TLS), whether
 the phone uses a VPN or a proxy app (never its name or an address), counts, coarse attachment size buckets, and provider/model/reasoning metadata where available.
 Mobile does not read the Android install referrer from Google Play. It never sends scanned QR values,
 install-referrer URLs or route identifiers. It does not
@@ -1470,7 +1472,8 @@ Network traffic can also occur when:
   site can see that the visit came from OpenBot. It adds nothing else. It does not change a link that already has a `utm_source`,
   a link to a local or private address, or a link with sign-in or signature values such as `state`,
   `code`, `token` or `X-Amz-Signature`;
-- a chat shows content from another web site. "Load remote content in chats" is on by default. The
+- a chat shows content from another web site. "Load remote content in chats" is on by default, and
+  a server on a version before 0.81.0, which does not have the setting, counts as on. The
   server owner or an admin can turn it off for everyone on the server. When the setting is on, the
   device that shows the chat loads these pictures, the site icon of each link (`/favicon.ico` on
   the link's site), diagram pictures, and the content that pages load, from the addresses in the
@@ -2096,6 +2099,11 @@ as a shared team inbox.
   goes, after the recording stops, to the model provider that you chose there (or to the default
   provider of the computer that runs OpenBot) with a request to clean it up. Only the dictated part
   goes; typed text and the mail in the thread do not. It is off by default.
+- **Reply suggestions.** Only when you press the wand button in a reply, or ask it for a new reply,
+  the newest 12 messages of that thread, your name and address, the text in the reply field and the
+  instruction that you write go to the model provider that you chose in the composer gear menu (or to
+  the default provider of the computer that runs OpenBot), with a request to write replies. Nothing
+  goes before you press the button.
 - **Sender pictures.** When a sender's address is the email of a server member, the mail list shows
   that member's OpenBot avatar. While "Load remote content in chats" is on, the device that shows the
   list also asks the main site of a sender's domain for its icon (`/apple-touch-icon.png`, then
@@ -2104,7 +2112,7 @@ as a shared team inbox.
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
   the list shows initials only.
-- **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account
+- **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 

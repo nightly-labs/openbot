@@ -153,6 +153,7 @@ import {
   agentNewChatAllowed,
   agentTaskLimit,
   type BusyMessageMode,
+  browserElementNotes,
   browserHttpSignInPrompts,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
@@ -280,6 +281,7 @@ import { MessagePins } from "./agent/message-pins";
 import {
   creationModel,
   developmentDefaultsApply,
+  lightModel,
   type ModelChoice,
   modelUnavailableError,
   type ProviderPreference,
@@ -587,6 +589,7 @@ interface WorkflowModelInput {
   provider: AgentProvider | null;
   model: string | null;
   effort: AgentReasoningEffort | null;
+  light?: boolean;
 }
 
 export class AgentService extends EventEmitter<AgentServiceEvents> {
@@ -1390,6 +1393,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     let browserPageStates = "";
     let browserPermissions = "[]";
     let browserHttpSignIns = "";
+    let browserElementNoteTabs = "[]";
     this.#browser.onChanged((tabs, activeTabId) => {
       this.#attention.cancelTakeoversForMissingTabs(tabs);
       Effect.runFork(this.#browserUploads.retainTabs(tabs).pipe(Effect.forkIn(this.#scope)));
@@ -1415,6 +1419,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (httpSignInKey !== browserHttpSignIns) {
         browserHttpSignIns = httpSignInKey;
         this.#emit({ type: "browser-http-sign-in-changed", tabs: httpSignIns });
+      }
+      const elementNoteTabs = browserElementNotes(tabs);
+      const elementNotesKey = JSON.stringify(elementNoteTabs);
+      if (elementNotesKey !== browserElementNoteTabs) {
+        browserElementNoteTabs = elementNotesKey;
+        this.#emit({ type: "browser-element-notes-changed", tabs: elementNoteTabs });
       }
       const held = tabs.filter((tab) => tab.userControl).map((tab) => tab.id);
       if (held.join("\n") === userControlTabIds) return;
@@ -1894,18 +1904,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           Effect.sync(() => {
             for (const agentId of agentIds) this.#drain.scheduleDrain(agentId);
           }).pipe(
-            Effect.andThen(
-              this.#settleHeldQueues(
-                agentIds.filter(
-                  (agentId) =>
-                    !this.#usageLimitBackup(agentId, this.#queuedContinuation(agentId)) && !this.#poolBackup(agentId),
-                ),
-              ),
-            ),
+            Effect.andThen(this.#settleHeldQueues(agentIds.filter((agentId) => this.#waitsAtLimit(agentId)))),
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_hold_failed", failure.cause))),
             Effect.forkIn(this.#scope, { startImmediately: true }),
             Effect.asVoid,
           ),
+        waits: (agentId) => this.#waitsAtLimit(agentId),
         released: (limit) =>
           this.channels.wake().pipe(
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_release_failed", failure.cause))),
@@ -2121,6 +2125,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         keepChannelDelivery: (deliveryId) => this.channels.keepForRetry(deliveryId),
         quietRoutineDelivery: (deliveryId) => this.#routines.quietRunForDelivery(deliveryId),
+        routineRunEndedQuiet: (turnId) => {
+          this.#tools.endQuietRoutineRun(turnId);
+        },
         closeRoutineSession: (externalThreadId, archive) => this.#threads.closeRoutineThread(externalThreadId, archive),
         conversationTurnEnded: (agentId, sideThreadId, counts, memoryCommitted) =>
           this.#memoryReview.turnEnded(agentId, sideThreadId, counts, memoryCommitted),
@@ -3072,6 +3079,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "email-changed" });
   }
 
+  notifyEmailTemplatesChanged(): void {
+    this.#emit({ type: "email-templates-changed" });
+  }
+
   notifyEmailSyncChanged(accounts: EmailSyncStatus[]): void {
     this.#emit({ type: "email-sync-changed", accounts });
   }
@@ -3269,6 +3280,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (input.model === null
         ? undefined
         : models.find((candidate) => candidate.provider === provider && candidate.id === input.model)) ??
+      (input.light === true && input.model === null ? lightModel(provider, models) : null) ??
       startingModel(provider, models, this.#preference());
     if (!model) return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.provider.noModel")) });
     return { provider, model };
@@ -4675,6 +4687,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return !this.#mayFailOver(agentId);
   }
 
+  #waitsAtLimit(agentId: string): boolean {
+    return !this.#usageLimitBackup(agentId, this.#queuedContinuation(agentId)) && !this.#poolBackup(agentId);
+  }
+
   #poolBackup(agentId: string): boolean {
     const agent = this.#store.get(agentId);
     if (!agent || !this.#movesInPool(agent)) return false;
@@ -4840,12 +4856,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #retryHeldMoves(): void {
     for (const agent of this.#store.list())
-      if (
-        !this.#usageLimits.mayDrain(agent.id) &&
-        this.#hasWaitingWork(agent.id) &&
-        (this.#usageLimitBackup(agent.id, this.#queuedContinuation(agent.id)) !== undefined ||
-          this.#poolBackup(agent.id))
-      )
+      if (!this.#usageLimits.mayDrain(agent.id) && this.#hasWaitingWork(agent.id) && !this.#waitsAtLimit(agent.id))
         this.#drain.scheduleDrain(agent.id);
     this.#refreshHeldAgents();
   }
@@ -8143,6 +8154,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (event.type === "usage-changed") for (const provider of AGENT_PROVIDERS) this.#refreshPoolInUse(provider);
     this.#liveVoice?.observe(event);
     if (event.type === "turn-started") this.#steerAfterTurnStart(event.agentId, event.threadId);
+    if (event.type === "turn-completed") this.#sessionSettings?.turnCompleted(event.agentId);
     if (this.channels?.event(event) || this.messaging?.event(event, this.#scope) || this.#tasks?.event(event)) return;
     this.emit("event", event, memberId);
     if (event.type === "status") this.#providerStatusChanged(event.status);

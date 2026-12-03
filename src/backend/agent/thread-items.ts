@@ -59,6 +59,12 @@ export function isNonActionableCodexWarning(message: string): boolean {
   );
 }
 
+export function isCodexLiveSearchFallback(message: string): boolean {
+  return message.startsWith(
+    "Configured value for `web_search_mode` is disallowed by requirements; falling back to required value Live.",
+  );
+}
+
 export function isArchivedThreadError(error: unknown): boolean {
   return error instanceof AppServerError && /\bis archived\b/i.test(error.message);
 }
@@ -142,7 +148,7 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b/i.test(
+    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b|\bmessages\.\d+\.(?:tool|user)\.content\.str\b|\bUpstream request failed: \[?invalid_request_error\]? Input should be a valid string\b/i.test(
       message,
     )
   );

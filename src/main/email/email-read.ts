@@ -1,3 +1,4 @@
+import { readEmailDesignMarker } from "@openbot/brand/email-designs";
 import type { EmailAttachment, EmailMessage, EmailMessageRef, EmailOwner, EmailPerson } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -39,12 +40,19 @@ function parsedAttachments(email: Email): EmailAttachment[] {
       name: (attachment.filename ?? "").slice(0, EMAIL_LIMITS.fileName),
       size: attachmentSize(attachment),
       type: attachment.mimeType.toLowerCase().slice(0, EMAIL_LIMITS.mimeType),
+      part: "",
     }));
 }
 
 function bodyText(email: Email): string {
   if (email.text?.trim()) return collapseBlankLines(email.text);
   return email.html ? htmlToText(email.html) : "";
+}
+
+function templateOf(email: Email): Pick<EmailMessage, "template"> {
+  if (!email.html || !email.text?.trim()) return {};
+  const marker = readEmailDesignMarker(email.html);
+  return marker ? { template: marker } : {};
 }
 
 type ReadOwner = EmailOwner & { sentFolder: string | null };
@@ -80,16 +88,18 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
   const base = baseMessage(folderPath, fetched, own);
   const fromParsed = email.from && !email.from.group ? person(email.from) : base.from;
   const body = clip(bodyText(email), EMAIL_LIMITS.text);
+  const outgoing = isOutgoing(own, folderPath, fromParsed.address);
   const message: EmailMessage = {
     ...base,
     from: fromParsed,
     to: email.to ? people(email.to) : base.to,
     cc: email.cc ? people(email.cc) : base.cc,
     subject: (email.subject ?? base.subject).slice(0, EMAIL_LIMITS.subject),
-    outgoing: isOutgoing(own, folderPath, fromParsed.address),
+    outgoing,
     text: body.text,
     truncated: body.truncated,
-    attachments: parsedAttachments(email),
+    attachments: fetched.bodyStructure ? attachmentsOf(fetched.bodyStructure) : parsedAttachments(email),
+    ...(outgoing ? templateOf(email) : {}),
   };
   return message;
 });
@@ -215,42 +225,62 @@ const readFolder = Effect.fn("EmailRead.folder")(function* (
   );
 });
 
-const findSentReplies = Effect.fn("EmailRead.sentReplies")(function* (
+const findReplies = Effect.fn("EmailRead.replies")(function* (
   session: ImapSession,
-  sentFolder: string,
+  folderPath: string,
   ids: readonly string[],
 ) {
   const terms: SearchObject[] = ids
     .slice(0, SENT_SEARCH_IDS)
     .flatMap((id): SearchObject[] => [{ header: { "in-reply-to": id } }, { header: { references: id } }]);
   if (terms.length === 0) return [];
-  const found = yield* session.withMailbox(sentFolder, () =>
+  const found = yield* session.withMailbox(folderPath, () =>
     session.call((client) => client.search({ or: terms }, { uid: true })),
   );
   return [...(found || [])].sort((left, right) => right - left).slice(0, SENT_REPLY_LIMIT);
 });
 
+function asDraft(read: ReadMessage): ReadMessage {
+  return { ...read, message: { ...read.message, draft: true } };
+}
+
+export interface ThreadFolders {
+  sent: string | null;
+  drafts: string | null;
+}
+
 export const readThread = Effect.fn("EmailRead.thread")(function* (
   session: ImapSession,
   own: EmailOwner & { id: string },
   refs: readonly EmailMessageRef[],
-  sentFolder: string | null,
+  folders: ThreadFolders,
   cache: BoundedCache<ReadMessage>,
 ) {
+  const sentFolder = folders.sent;
+  const draftsFolder = folders.drafts;
   const scope = (folderPath: string) => ({ accountId: own.id, folderPath });
   const owner: ReadOwner = { ...own, sentFolder };
   const byFolder = new Map<string, number[]>();
   for (const ref of refs) byFolder.set(ref.folderPath, [...(byFolder.get(ref.folderPath) ?? []), ref.uid]);
   const read: ReadMessage[] = [];
-  for (const [folderPath, uids] of byFolder)
-    read.push(...(yield* readFolder(session, scope(folderPath), uids, owner, cache)));
+  for (const [folderPath, uids] of byFolder) {
+    const found = yield* readFolder(session, scope(folderPath), uids, owner, cache);
+    read.push(...(folderPath === draftsFolder ? found.map(asDraft) : found));
+  }
+  const ids = read.flatMap((item) => (item.messageId ? [item.messageId] : []));
+  const known = new Set(ids);
   if (sentFolder && !byFolder.has(sentFolder)) {
-    const ids = read.flatMap((item) => (item.messageId ? [item.messageId] : []));
-    const replies = yield* findSentReplies(session, sentFolder, ids);
+    const replies = yield* findReplies(session, sentFolder, ids);
     if (replies.length > 0) {
-      const known = new Set(ids);
       const sent = yield* readFolder(session, scope(sentFolder), replies, owner, cache);
       read.push(...sent.filter((item) => !item.messageId || !known.has(item.messageId)));
+    }
+  }
+  if (draftsFolder && !byFolder.has(draftsFolder)) {
+    const replies = yield* findReplies(session, draftsFolder, ids);
+    if (replies.length > 0) {
+      const drafts = yield* readFolder(session, scope(draftsFolder), replies, owner, cache);
+      read.push(...drafts.filter((item) => !item.messageId || !known.has(item.messageId)).map(asDraft));
     }
   }
   const ordered = read.sort((left, right) => left.at - right.at || left.message.ref.uid - right.message.ref.uid);

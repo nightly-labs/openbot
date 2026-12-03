@@ -1,11 +1,19 @@
-import type { EmailAccount, EmailFolder, EmailTag } from "@openbot/contracts/ipc";
-import { createEffect, createMemo, createStore } from "solid-js";
+import {
+  type DraftAttachment,
+  type EmailAccount,
+  type EmailFolder,
+  type EmailTag,
+  emailDraftsFolder,
+} from "@openbot/contracts/ipc";
+import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
 import type { SendShortcut } from "../conversation/send-shortcut";
 import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
+  EMAIL_PLACE_NAMES,
+  type EmailChosenTemplate,
   type EmailFilter,
   type EmailListItem,
   type EmailModel,
@@ -14,6 +22,7 @@ import {
   folderLabel,
   folderTree,
   freeTagHue,
+  isDraftsFolder,
   movedTo,
   placeSources,
   roleFolder,
@@ -35,11 +44,15 @@ export type EmailOrderItem =
   | { kind: "folder"; accountId: string; parent: string | null; path: string };
 
 export interface EmailComposeDraft {
+  draft?: string;
   accountId: string;
   from: string;
   to: string[];
+  cc: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
+  attachments: DraftAttachment[];
 }
 
 export interface EmailSender {
@@ -63,6 +76,8 @@ interface EmailViewStore {
   orderTarget: string | null;
   orderNote: { text: string } | null;
   replies: Record<string, string>;
+  replyFiles: Record<string, DraftAttachment[]>;
+  replyCc: Record<string, string[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -115,6 +130,8 @@ export function createEmailView(
     orderTarget: null,
     orderNote: null,
     replies: {},
+    replyFiles: {},
+    replyCc: {},
   });
 
   const data = model.data;
@@ -126,7 +143,7 @@ export function createEmailView(
   const account = (accountId: string) => accountById(overview(), accountId);
   const folder = (accountId: string, path: string): EmailFolder | undefined =>
     overview()?.folders.find((entry) => entry.accountId === accountId && entry.path === path);
-  const tree = (accountId: string) => folderTree(overview(), accountId);
+  const tree = (accountId: string) => folderTree(overview(), accountId, model.drafts);
   const childrenOf = (accountId: string, parent: string | null) =>
     tree(accountId).filter((entry) => entry.parent === parent);
   const pathLabel = (accountId: string, path: string) => folderLabel(overview(), accountId, path);
@@ -171,18 +188,12 @@ export function createEmailView(
   const placeName = (place: EmailPlace) => {
     if (place.kind === "folder") return folder(place.accountId, place.path)?.name ?? t("email.place.folder");
     if (place.kind === "tag") return tagById(place.tagId)?.name ?? t("email.place.tag");
-    return t(
-      (
-        {
-          inbox: "email.place.inbox",
-          unread: "email.place.unread",
-          starred: "email.place.starred",
-          sent: "email.place.sent",
-          archive: "email.place.archive",
-        } as const
-      )[place.kind],
-    );
+    return t(EMAIL_PLACE_NAMES[place.kind]);
   };
+  const draftCount = () =>
+    accounts().reduce((sum, entry) => sum + (emailDraftsFolder(overview()?.folders ?? [], entry.id)?.total ?? 0), 0);
+  const isDraft = (item: { accountId: string; folderPath: string }) =>
+    model.drafts && isDraftsFolder(overview(), item.accountId, item.folderPath);
   const isPlace = (place: EmailPlace) => data.query === "" && samePlace(data.place, place);
 
   createEffect(
@@ -195,7 +206,7 @@ export function createEmailView(
     (current) => {
       if (current.loading || current.composing) return;
       if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.select(current.keys[0] ?? null);
+      model.preview(current.keys[0] ?? null);
     },
   );
 
@@ -220,7 +231,7 @@ export function createEmailView(
     return list[index + 1]?.key ?? list[index - 1]?.key ?? null;
   };
   const leaving = (key: string) => {
-    if (data.selectedKey === key) model.select(neighborOf(key));
+    if (data.selectedKey === key) model.preview(neighborOf(key));
   };
   const move = (key: string, folderPath: string) => {
     leaving(key);
@@ -272,9 +283,25 @@ export function createEmailView(
     setState((draft) => {
       draft.replies[key] = text;
     });
+  const setReplyFiles = (key: string, files: readonly DraftAttachment[]) =>
+    setState((draft) => {
+      if (files.length === 0) delete draft.replyFiles[key];
+      else draft.replyFiles[key] = [...files];
+    });
+  const setReplyCc = (key: string, cc: readonly string[]) =>
+    setState((draft) => {
+      if (cc.length === 0) delete draft.replyCc[key];
+      else draft.replyCc[key] = [...cc];
+    });
+  onCleanup(() => {
+    const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
+    if (ids.length > 0) model.discardFiles(ids);
+  });
   const clearReply = (key: string) =>
     setState((draft) => {
       delete draft.replies[key];
+      delete draft.replyFiles[key];
+      delete draft.replyCc[key];
     });
   const toggleCollapsedId = (id: string) =>
     setState((draft) => {
@@ -531,6 +558,8 @@ export function createEmailView(
     rulesIn,
     inboxUnread,
     starredCount,
+    draftCount,
+    isDraft,
     viewedFolder,
     placeName,
     isPlace,
@@ -548,6 +577,8 @@ export function createEmailView(
     setComposing,
     openDraft,
     setReply,
+    setReplyFiles,
+    setReplyCc,
     clearReply,
     toggleCollapsed,
     isCollapsed,

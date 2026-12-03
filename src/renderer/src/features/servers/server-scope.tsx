@@ -56,6 +56,7 @@ const ServerScope = createSimpleContext({
       setPendingChannelSelection,
       pendingThreadSelection,
       setPendingThreadSelection,
+      serverOpenTiming,
     } = useServerSwitch();
     const agentThreads = useAgentThreads();
     const channels = useChannels();
@@ -133,10 +134,11 @@ const ServerScope = createSimpleContext({
       connection.recovery.phase === "online" &&
       transportReady();
     createEffect(loaded, (ready) => {
-      if (ready)
-        setConnection((draft) => {
-          draft.synced = true;
-        });
+      if (!ready) return;
+      setConnection((draft) => {
+        draft.synced = true;
+      });
+      serverOpenTiming.shown(activeServerId(), "live");
     });
     const recovery = createRemoteConnectionRecovery(
       loadWorkspace,
@@ -369,6 +371,7 @@ const ServerScope = createSimpleContext({
             draft.hasContent = true;
           });
           markRemoteSync("workspace-frame");
+          serverOpenTiming.shown(serverId, "saved");
         }),
     );
 

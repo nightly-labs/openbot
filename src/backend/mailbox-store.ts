@@ -74,6 +74,7 @@ export interface MessagingOrigin {
   authorId: string;
   authorName: string;
   platformMessageId: string;
+  mentioned?: boolean;
   replyTo?: { authorName: string; text: string; sentAt: string };
 }
 
@@ -482,6 +483,18 @@ export class MailboxStore {
     yield* this.discardDraft(id);
     return kept;
   }, Effect.uninterruptible).bind(this);
+
+  draftFile = Effect.fn("MailboxStore.draftFile")(function* (
+    this: MailboxStore,
+    id: string,
+  ): Effect.fn.Return<{ path: string; name: string; mimeType: string; size: number } | null, StoredStateFailure> {
+    const draft = this.#state.drafts.find((candidate) => candidate.id === id);
+    if (!draft) return null;
+    const source = yield* this.#files
+      .resolveDraft(draft)
+      .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    return source ? { path: source.path, name: source.name, mimeType: source.mimeType, size: draft.size } : null;
+  }).bind(this);
 
   discardDraft = Effect.fn("MailboxStore.discardDraft")(function* (
     this: MailboxStore,
@@ -4664,6 +4677,7 @@ function isMessagingOrigin(value: unknown): value is MessagingOrigin {
     isString(value.authorId) &&
     isString(value.authorName) &&
     isString(value.platformMessageId) &&
+    (value.mentioned === undefined || typeof value.mentioned === "boolean") &&
     (value.replyTo === undefined ||
       (isRecord(value.replyTo) &&
         isString(value.replyTo.authorName) &&
