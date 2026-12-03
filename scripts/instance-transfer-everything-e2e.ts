@@ -441,12 +441,38 @@ try {
     inclusion: index % 10 === 0 ? ("essential" as const) : ("searchable" as const),
     userControlled: index % 3 === 0,
   });
+  const inclusionMemories = inclusionTexts.map((text, index) => ({
+    memoryId: source.agents.createMemory({ agentId: editor.id, text }).id,
+    ...wantedInclusion(index),
+  }));
   source.agents.restoreMemorySelection(
     editor.id,
-    inclusionTexts.map((text, index) => ({
-      memoryId: source.agents.createMemory({ agentId: editor.id, text }).id,
-      ...wantedInclusion(index),
-    })),
+    inclusionMemories.filter((memory) => !memory.userControlled),
+  );
+  const sourceRevisions = new Map(
+    source.agents.getMemorySelection(editor.id).selections.map((selection) => [selection.memoryId, selection.revision]),
+  );
+  source.agents.setMemoryInclusion({
+    agentId: editor.id,
+    changes: inclusionMemories
+      .filter((memory) => memory.userControlled)
+      .map(({ memoryId, inclusion }) => ({
+        memoryId,
+        inclusion,
+        expectedRevision: sourceRevisions.get(memoryId) ?? 0,
+      })),
+  });
+  const sourceInclusions = new Map(
+    source.agents.getMemorySelection(editor.id).selections.map((selection) => [selection.memoryId, selection]),
+  );
+  pass(
+    "the source agent has the memory inclusions that the user and the agent chose",
+    inclusionMemories.every(
+      (memory) =>
+        sourceInclusions.get(memory.memoryId)?.inclusion === memory.inclusion &&
+        sourceInclusions.get(memory.memoryId)?.userControlled === memory.userControlled,
+    ),
+    JSON.stringify([...sourceInclusions.values()]),
   );
   const routine = source.agents.createRoutine({
     agentId: writer.id,
