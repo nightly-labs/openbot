@@ -91,7 +91,7 @@ const OWN_STAMP_PRECISION_MS = 1;
 const COMMIT_ATTEMPTS = 3;
 const DOWNLOAD_STALL_MS = 60_000;
 const SMALL_FILE_ATTEMPT_MS = 30_000;
-const SMALL_FILE_RETRIES = 2;
+const REQUEST_RETRIES = 2;
 const TRANSIENT_NETWORK_CODES = new Set([
   "ECONNRESET",
   "ECONNREFUSED",
@@ -1276,7 +1276,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           orElse: () => Effect.fail(new ProviderRuntimeFailure({ cause: smallFileTimeout() })),
         }),
         Effect.retry({
-          times: SMALL_FILE_RETRIES,
+          times: REQUEST_RETRIES,
           schedule: Schedule.exponential("1 second"),
           while: ({ cause }) => !this.#stopping && isTransientRequestError(cause),
         }),
@@ -1323,7 +1323,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     etag: string | null,
   ): Effect.Effect<Response, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<Response, ProviderRuntimeFailure> {
-      return yield* runtimeIO((effectSignal) =>
+      const attempt = runtimeIO((effectSignal) =>
         this.#fetch(spec.url, {
           signal: AbortSignal.any([signal, effectSignal]),
           redirect: "follow",
@@ -1333,8 +1333,23 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           },
         }),
       ).pipe(
-        Effect.mapError(({ cause }) => requestFailure(spec.url, cause)),
+        Effect.mapError((failure) =>
+          isTransientRequestError(failure.cause) ? failure : requestFailure(spec.url, failure.cause),
+        ),
         failWhenStalled,
+      );
+      return yield* Effect.raceFirst(
+        attempt.pipe(
+          Effect.retry({
+            times: REQUEST_RETRIES,
+            schedule: Schedule.exponential("1 second"),
+            while: ({ cause }) => !this.#stopping && !signal.aborted && isTransientRequestError(cause),
+          }),
+          Effect.mapError((failure) =>
+            isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure,
+          ),
+        ),
+        failOnAbort(signal),
       );
     });
   }
@@ -2055,6 +2070,15 @@ function readyStatus(version: string): ProviderRuntimeStatus {
 
 function abortError(): Error {
   return new DOMException("The operation was aborted.", "AbortError");
+}
+
+function failOnAbort(signal: AbortSignal): Effect.Effect<never, ProviderRuntimeFailure> {
+  return Effect.callback<never, ProviderRuntimeFailure>((resume) => {
+    const abort = () => resume(Effect.fail(new ProviderRuntimeFailure({ cause: abortError() })));
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
+    return Effect.sync(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 function isAbortError(error: unknown): boolean {
