@@ -44,7 +44,7 @@ function marked(name: keyof AuthRetentionResult, table: string, column: string) 
   return { name, table, where: `${column} IS NOT NULL`, parameters: [] };
 }
 
-export function remoteSessionRetentionOperations(now: number): AuthRetentionOperation[] {
+function remoteSessionRetentionOperations(now: number): AuthRetentionOperation[] {
   const remoteCutoff = now - 10 * 60_000;
   return [
     expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
