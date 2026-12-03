@@ -559,14 +559,13 @@ const statePayload = (): SignalStatePayload => {
     refusals: signal.exportRefusals(),
   };
 };
-const writeSnapshotNow = async (directory: string) => {
-  const sealed = await sealSnapshotInTurns(statePayload(), config.sessionSecret);
-  await controlPlane.runPromise(
-    writeSnapshotFile(directory, sealed).pipe(
+const writeSnapshotNow = (directory: string) =>
+  controlPlane.runPromise(
+    Effect.tryPromise(() => sealSnapshotInTurns(statePayload(), config.sessionSecret)).pipe(
+      Effect.flatMap((sealed) => writeSnapshotFile(directory, sealed)),
       Effect.catch(() => Effect.sync(() => console.error("OpenBot Signal could not write its state snapshot."))),
     ),
   );
-};
 let pendingSnapshotWrite: Promise<void> | null = null;
 const writeSnapshot = (): Promise<void> => {
   if (!stateDirectory) return Promise.resolve();

@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { type FileHandle, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 
@@ -161,6 +161,14 @@ export function openSnapshot(
   return { ok: true, payload: payload.value };
 }
 
+async function writeAll(file: FileHandle, bytes: Buffer): Promise<void> {
+  let rest = bytes;
+  while (rest.length > 0) {
+    const { bytesWritten } = await file.write(rest);
+    rest = rest.subarray(bytesWritten);
+  }
+}
+
 export const writeSnapshotFile = Effect.fn("SignalState.write")(function* (
   directory: string,
   sealed: readonly string[],
@@ -172,7 +180,7 @@ export const writeSnapshotFile = Effect.fn("SignalState.write")(function* (
       try {
         const file = await open(temporary, "w", 0o600);
         try {
-          for (const piece of sealed) await file.write(piece);
+          for (const piece of sealed) await writeAll(file, Buffer.from(piece));
         } finally {
           await file.close();
         }
