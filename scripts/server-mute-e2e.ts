@@ -301,7 +301,7 @@ try {
     turn += 1;
     createRendererForwarders({
       getMainWindow: () => mainWindow,
-      getChatWindows: () => [],
+      getSecondaryWindows: () => [],
       chatWindowTarget: () => null,
       getAgentService: () => agents ?? null,
       getHostService: () => null,

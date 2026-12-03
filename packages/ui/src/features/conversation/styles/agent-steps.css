@@ -140,6 +140,10 @@
   transition: transform var(--openbot-duration-overlay) var(--openbot-ease-out);
 }
 
+.agent-steps-viewport[data-live] .agent-steps-list {
+  transition: none;
+}
+
 .agent-step {
   display: flex;
   align-items: flex-start;

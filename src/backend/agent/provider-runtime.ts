@@ -221,6 +221,18 @@ function isCodexServiceUnreachable(error: unknown): boolean {
   return error instanceof AppServerError && CODEX_SERVICE_UNREACHABLE.has(error.message);
 }
 
+function codexServiceUnreachableFailure(failure: ProviderOperationFailed): ProviderOperationFailed {
+  logger.warn("A provider could not read its account.", {
+    provider: "codex",
+    message: failure.cause instanceof Error ? failure.cause.message : null,
+  });
+  return new ProviderOperationFailed({
+    cause: new Error(sourceText("error.provider.serviceUnreachableTryAgain", { provider: providerLabel("codex") }), {
+      cause: failure.cause,
+    }),
+  });
+}
+
 function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): ProviderOperationFailed {
   const signIn = codexWorkspaceMissing(failure.cause);
   return signIn ? new ProviderOperationFailed({ cause: signIn }) : failure;
@@ -3338,7 +3350,18 @@ export class ProviderRuntime implements ProviderPort {
             logger.info("A provider answered initialize.", { provider, durationMs: durationMs() });
             const response = yield* client
               .request("account/read", { refreshToken: false }, accountReadDecoder(provider))
-              .pipe(toProviderOperationFailed, Effect.mapError(signInForMissingCodexWorkspace));
+              .pipe(
+                Effect.retry({
+                  times: 1,
+                  while: (failure) => provider === "codex" && isCodexServiceUnreachable(failure.cause),
+                }),
+                toProviderOperationFailed,
+                Effect.mapError((failure) =>
+                  provider === "codex" && isCodexServiceUnreachable(failure.cause)
+                    ? codexServiceUnreachableFailure(failure)
+                    : signInForMissingCodexWorkspace(failure),
+                ),
+              );
             const account = response.account;
             if (!account)
               return yield* new ProviderOperationFailed({

@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { readFcmServiceAccount } from "../apps/auth-api/src/server/android-notification-relay";
+import { bindBuiltMainToObjects, builtConfigPath, deployObjectsWorker, objectSecrets } from "./auth-api-objects-worker";
 
 const logger = createOpenBotLogger("deploy-auth-api");
 
@@ -79,9 +80,24 @@ async function main(): Promise<void> {
       label: "Email relay deployment",
     });
   }
-  await run(wranglerExecutable, ["deploy", "--keep-vars", ...environmentArgs], {
-    label: "Auth API deployment",
-  });
+  await deployObjectsWorker(
+    apiRoot,
+    objectSecrets((name) => (process.env[name]?.trim() ? requiredSecret(name) : undefined)),
+    (args, label) => run(wranglerExecutable, args, { label }),
+    [],
+  );
+  await deployMainWorker();
+}
+
+async function deployMainWorker(): Promise<void> {
+  const original = bindBuiltMainToObjects(apiRoot);
+  try {
+    await run(wranglerExecutable, ["deploy", "--keep-vars", ...environmentArgs], {
+      label: "Auth API deployment",
+    });
+  } finally {
+    writeFileSync(builtConfigPath(apiRoot), original);
+  }
 }
 
 const SERVER_MODULE_BYTES_LIMIT = 57_000_000;

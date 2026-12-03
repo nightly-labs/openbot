@@ -368,13 +368,16 @@ export class RoutineScheduler implements RoutineDueSource {
 
   resumeAfterRunPause(
     pause: { agentId: string; routineId: string; updatedAt: string },
-    params: DynamicToolCallParams,
+    params: DynamicToolCallParams | null,
   ): "resumed" | "kept" | "failed" {
     const { agentId, routineId } = pause;
     const current = this.#routines.get(agentId, routineId);
     if (current === null || current.active || current.updatedAt !== pause.updatedAt) return "kept";
     try {
-      this.update({ agentId, routineId, active: true }, this.#toolMutationOptions(agentId, agentId, params));
+      this.update(
+        { agentId, routineId, active: true },
+        params === null ? { recordConversationEvent: false } : this.#toolMutationOptions(agentId, agentId, params),
+      );
       return "resumed";
     } catch (error) {
       logger.warn("A routine that a run paused could not be turned on again.", {

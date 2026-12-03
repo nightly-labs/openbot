@@ -237,6 +237,8 @@ export const messages = {
   "billing.details.vatId": "หมายเลข VAT ของ EU (ไม่บังคับ)",
   "billing.details.vatIdInvalid": "นี่ไม่ใช่หมายเลข VAT ของประเทศที่เลือก",
   "billing.details.companyName": "ชื่อบริษัท",
+  "billing.details.vatIdAdd": "เพิ่มหมายเลข VAT",
+  "billing.details.companyTitle": "ข้อมูลบริษัท",
   "billing.details.addressLine1": "ที่อยู่",
   "billing.details.addressLine2": "ที่อยู่บรรทัดที่ 2 (ไม่บังคับ)",
   "billing.details.postalCode": "รหัสไปรษณีย์",

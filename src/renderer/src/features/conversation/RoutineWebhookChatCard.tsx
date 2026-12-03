@@ -19,6 +19,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore } from "solid-js";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
 import { agentRoutinesPort } from "./routines-port";
+import { createWebhookStatusRetry } from "./webhook-status-retry";
 
 export type ChatWebhookRoutine = EventRoutine & { trigger: RoutineWebhookTrigger };
 
@@ -65,6 +66,18 @@ export function createChatWebhookRoutines(source: () => { api: EventRoutinesApi;
     load();
     return agentRoutinesPort(current.agentId).subscribe(load);
   });
+  createWebhookStatusRetry(
+    () => {
+      const current = source();
+      return current && state.connected === false && state.routines.some((routine) => routine.trigger.url)
+        ? current.api
+        : undefined;
+    },
+    (connected) =>
+      setState((draft) => {
+        draft.connected = connected;
+      }),
+  );
   return {
     state,
     setSecret(routineId: string, secret: string | null): void {

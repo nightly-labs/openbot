@@ -663,6 +663,10 @@ function errorsFor(agentId: string, since: number) {
   return events.slice(since).filter((event) => event.type === "error" && event.agentId === agentId);
 }
 
+function usageLimitNotices(agentId: string, since: number) {
+  return events.slice(since).filter((event) => event.type === "usage-limit-reached" && event.agentId === agentId);
+}
+
 async function send(agentId: string, text: string, sourcePaths?: string[]) {
   const attachments = await runCauseEffect(mailbox.prepareAttachments(sourcePaths ?? []));
   const receipt = await runCauseEffect(
@@ -821,6 +825,7 @@ try {
       backupModels: { automatic: true, order: [{ provider: "claude", model: BACKUP }] },
     }),
   );
+  await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: true }));
   failing([PRIMARY]);
 
   let providerErrorText = "";
@@ -896,6 +901,14 @@ try {
       assert.equal(agent.usageLimitReturn?.reasoningEffort, effort, "The own model goes back with the chosen effort.");
       return { effort };
     });
+    await check("a speed chosen on the backup model is the speed to go back with", async () => {
+      assert.equal(agentOf(mover.id).usageLimitReturn?.fastMode, true, "The own model was on Fast before the move.");
+      await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: false }));
+      const agent = agentOf(mover.id);
+      assert.equal(agent.fastMode, false, "The backup model takes the Standard speed.");
+      assert.equal(agent.usageLimitReturn?.fastMode, undefined, "The own model goes back at the Standard speed.");
+      return { usageLimitReturn: agent.usageLimitReturn };
+    });
     return effort;
   })();
 
@@ -917,6 +930,7 @@ try {
     const agent = agentOf(mover.id);
     assert.equal(agent.model, PRIMARY, "The agent is back on its own model.");
     assert.equal(agent.reasoningEffort, effortOnBackup, "The agent keeps the effort chosen on the backup.");
+    assert.equal(agent.fastMode, false, "The agent keeps the Standard speed chosen on the backup.");
     assert.equal(agent.usageLimitReturn, undefined, "Nothing is left to go back to.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]);
     assert.deepEqual(notes, [sourceText("status.agent.modelReturnedAfterError", { model: modelName(PRIMARY) })]);
@@ -1286,6 +1300,7 @@ try {
         "The completed tool result reaches the final provider, even without an answer bubble.",
       );
       assert.ok(last.includes(`${mode}.txt`), "The attachment reaches the final provider.");
+      assert.deepEqual(usageLimitNotices(agent.id, since), [], "No notice says that the agent waits.");
       assert.deepEqual(
         readLog<{ caseId: string; step: string }>(workLog).slice(beforeWork),
         [
@@ -1442,6 +1457,7 @@ try {
     await waitFor("the limit to hold the agent", () =>
       service.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id),
     );
+    await waitFor("the notice that the agent waits", () => usageLimitNotices(agent.id, since).length > 0);
     assert.equal(readLog<CodexTurn>(codexLog).length, beforeCodex + 1, "The held work does not run again.");
     await runCauseEffect(service.resetProviderUsage("codex", DEFAULT_PROVIDER_ACCOUNT_ID));
     const status = await waitFor("the work to continue", () => {
@@ -1563,6 +1579,7 @@ try {
     assert.equal(agentOf(agent.id).provider, "claude");
     assert.equal(agentOf(agent.id).usageLimitReturn?.provider, "codex", "The agent goes back at the reset.");
     assert.deepEqual(errorsFor(agent.id, since), []);
+    assert.deepEqual(usageLimitNotices(agent.id, since), [], "No notice says that the agent waits.");
     return { outcome, backups: backups.map((turn) => turn.model) };
   });
 
@@ -1821,8 +1838,13 @@ try {
     const before = turns().length;
     const outcome = await send(agent.id, "usage-report-read: research in the background, then report.");
     assert.equal(outcome.status, "completed", "The request that starts the subagent completes.");
-    await waitFor("the limit to hold the agent", () =>
-      events.slice(since).some((event) => event.type === "usage-limit-reached"),
+    await waitFor("the limit to reach the model", () =>
+      service.getRuntimeSnapshot().usageLimitedModels?.some((limit) => limit.model === PRIMARY),
+    );
+    assert.equal(
+      usageLimitNotices(agent.id, since).length,
+      0,
+      "No notice says that the agent waits: a ready backup takes its next message.",
     );
     assert.equal(
       mailbox.getDelivery(outcome.deliveryId)?.delivery.status,

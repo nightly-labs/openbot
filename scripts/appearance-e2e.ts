@@ -147,11 +147,20 @@ try {
     results.push({ appearance, system: null, shown });
   }
   const [light, dark] = results;
-  assert.equal(
-    light?.shown.systemLight,
-    dark?.shown.systemLight,
-    "The theme choice changed prefers-color-scheme, so visited websites change with it.",
-  );
+  const { platform } = await page.evaluate(() => window.openbot.getAppInfo());
+  if (platform === "win32") {
+    assert.deepEqual(
+      [light?.shown.systemLight, dark?.shown.systemLight],
+      [true, false],
+      "On Windows, prefers-color-scheme does not follow the theme, so the title bar does not follow it.",
+    );
+  } else {
+    assert.equal(
+      light?.shown.systemLight,
+      dark?.shown.systemLight,
+      "The theme choice changed prefers-color-scheme, so visited websites change with it.",
+    );
+  }
   await chooseAppearance(page, "system");
   for (const system of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: system });
@@ -161,7 +170,6 @@ try {
   }
   await page.emulateMedia({ colorScheme: null });
 
-  const { platform } = await page.evaluate(() => window.openbot.getAppInfo());
   if (platform === "darwin") {
     const computerLight = light?.shown.systemLight;
     for (const appearance of ["light", "dark"] as const) {

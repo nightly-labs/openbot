@@ -60,6 +60,7 @@ export function AgentStepList(props: {
       class="agent-steps-viewport"
       aria-label={t("chat.steps.list")}
       data-capped={capped() ? "" : undefined}
+      data-live={props.live ? "" : undefined}
       data-scrolls={scrolls() ? "" : undefined}
       tabindex={scrolls() ? 0 : undefined}
     >
@@ -110,11 +111,9 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
     );
   }
   if (step.kind === "thinking") {
-    const thought = () => markdownPreviewText(step.text);
     return (
-      <span class={["agent-step-text", { "agent-activity-label": newest }]} dir="auto">
-        {thought()}
-        {newest && <ActivityShine text={thought()} />}
+      <span class="agent-step-text" dir="auto">
+        {markdownPreviewText(step.text)}
       </span>
     );
   }

@@ -80,6 +80,11 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
   function emailRailAction(): ((button: HTMLElement) => void) | undefined {
     return serverHasEmail(activeServer()) && usage.emailEnabled() === true ? windowPage.openEmail : undefined;
   }
+  function emailWindowAction(): (() => void) | undefined {
+    const server = activeServer();
+    if (!server || !emailRailAction() || !platform.appInfo() || platform.secondaryWindow) return undefined;
+    return () => void appPort().openEmailWindow({ serverId: server.id });
+  }
   const creditWallet = () => {
     const menu = windowPage.creditsMenu();
     return creditsRailWallet(menu.state, activeServer() ?? null, menu.localServerId);
@@ -145,6 +150,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}
       onEmail={emailRailAction()}
+      onEmailWindow={emailWindowAction()}
       onCredits={creditsRailAction()}
       creditBalance={creditWallet()?.balance}
       creditWelcome={creditWallet()?.welcome}

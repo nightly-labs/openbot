@@ -13,6 +13,7 @@ export const messages = {
   "error.workflow.serverTooOld": "该服务器不支持工作流，请更新运行它的电脑上的 OpenBot。",
   "error.workflow.newerSteps": "该工作流包含来自更新版 OpenBot 的步骤。更新 OpenBot 后才能更改它。",
   "error.workflow.nodeUnsupported": "该版本的 OpenBot 暂时无法运行图片、文件和消息步骤。",
+  "error.workflow.approvalAlone": "审批步骤不能单独运行。请运行工作流，或从此步骤开始运行。",
   "error.workflow.interrupted": "该步骤运行时 OpenBot 停止了，请再次运行。",
   "error.workflow.agentMissing": "为该步骤选择一个助手。",
   "error.workflow.handoffFailed": "OpenBot 无法把该步骤发送给它的助手。",

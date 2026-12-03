@@ -1524,6 +1524,22 @@
   line-height: 15px;
 }
 
-.agent-settings-page [data-search-match] {
-  background: var(--openbot-bg-control-active);
+@media (prefers-reduced-motion: no-preference) {
+  .agent-settings-page [data-search-match] {
+    animation: agent-settings-reveal-flash 1.3s var(--openbot-ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-settings-page [data-search-match] {
+    animation: agent-settings-reveal-flash 1.3s steps(1, end);
+  }
+}
+
+@keyframes agent-settings-reveal-flash {
+  from,
+  45% {
+    background-color: var(--openbot-accent-soft);
+    box-shadow: inset 0 0 0 2px var(--openbot-accent);
+  }
 }

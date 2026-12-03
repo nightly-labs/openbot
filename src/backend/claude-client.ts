@@ -418,6 +418,7 @@ interface ActiveTurn {
   personRequests: number;
   stopRequested: boolean;
   refusedPrompt: string | null;
+  clearedConversation: boolean;
 }
 
 const ClaudeTurnDrop = Schema.Struct({ resumeSessionAt: Schema.String, resumeDropsTurn: Schema.String });
@@ -671,6 +672,8 @@ interface ClaudeStreamMessage {
   fast_mode_disabled_reason?: unknown;
   mcp_servers?: unknown;
   refused_user_message_uuid?: unknown;
+  trigger?: unknown;
+  local_command?: unknown;
 }
 
 interface ClaudeQuery extends AsyncIterable<ClaudeStreamMessage> {
@@ -2323,6 +2326,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       personRequests: 0,
       stopRequested: false,
       refusedPrompt: null,
+      clearedConversation: false,
     };
     const continues =
       unprompted && !runtime.endedTaskTurns.includes(null) ? runtime.endedTaskTurns.filter(isString) : [];
@@ -2643,6 +2647,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       this.#emitSubagents(runtime, foldClaudeTaskMessage(runtime.subagents, message, new Date().toISOString()));
       return;
     }
+    if (message.type === "conversation_reset") {
+      this.#turnContext.resend(runtime.id);
+      const turn = runtime.activeTurn;
+      if (turn && message.trigger === "clear" && clearsOwnPrompt(turn, message)) turn.clearedConversation = true;
+      return;
+    }
     if (message.type === "system" && message.subtype === "compact_boundary") {
       runtime.compacting = false;
       this.#turnContext.resend(runtime.id);
@@ -2908,6 +2918,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       return;
     }
     if (turn) for (const uuid of takenMessageIds(message)) turn.untakenSteerIds.delete(uuid);
+    if (turn && message.subtype === "success" && message.local_command === "clear" && clearsOwnPrompt(turn, message))
+      turn.clearedConversation = true;
     if (turn && interrupted && !turn.stopRequested && turn.untakenSteerIds.size > 0) {
       for (const [toolCallId, { name }] of turn.toolCalls) {
         this.#emitToolCall(runtime, toolCallId, name, true);
@@ -3334,7 +3346,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       method: "turn/completed",
       params: {
         threadId: runtime.id,
-        turn: { id: turn.id, status, ...this.#unreadSteersOf(runtime, turn, processEnds) },
+        turn: {
+          id: turn.id,
+          status,
+          ...(status === "completed" && turn.clearedConversation ? { handledCommand: true } : {}),
+          ...this.#unreadSteersOf(runtime, turn, processEnds),
+        },
       },
     });
     runtime.activeTurn = null;
@@ -4283,6 +4300,10 @@ function claudeReplyMessageId(message: ClaudeStreamMessage): string | null {
 function takenMessageIds(message: ClaudeStreamMessage): string[] {
   const listed = Array.isArray(message.user_message_uuids) ? message.user_message_uuids.filter(isString) : [];
   return listed.length > 0 ? listed : message.user_message_uuid ? [message.user_message_uuid] : [];
+}
+
+function clearsOwnPrompt(turn: ActiveTurn, message: ClaudeStreamMessage): boolean {
+  return turn.prompt !== null && message.user_message_uuid === turn.prompt.message.uuid;
 }
 
 function isOtherTurnResult(message: ClaudeStreamMessage, messageIds: ReadonlySet<string>): boolean {

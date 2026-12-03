@@ -237,6 +237,8 @@ export const messages = {
   "billing.details.vatId": "欧盟增值税号（可选）",
   "billing.details.vatIdInvalid": "这不是所选国家/地区的增值税号。",
   "billing.details.companyName": "公司名称",
+  "billing.details.vatIdAdd": "添加增值税号",
+  "billing.details.companyTitle": "公司信息",
   "billing.details.addressLine1": "地址",
   "billing.details.addressLine2": "地址第 2 行（可选）",
   "billing.details.postalCode": "邮政编码",

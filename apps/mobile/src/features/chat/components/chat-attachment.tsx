@@ -223,7 +223,13 @@ function ChatFileAttachment({
   const tooLarge = download === "desktop";
   const ask = download === "ask";
   const image = showsAsImage(attachment) && download === "download";
-  const { pending, localUri, uri, dimensions, query, sharing, share } = useAttachmentFile(serverId, attachment, image);
+  const { pending, localUri, uri, dimensions, query, sharing, share } = useAttachmentFile(
+    serverId,
+    attachment,
+    image,
+    !image,
+    true,
+  );
   const viewable = image && !attachment.id.startsWith("mobile-draft-attachment-");
   const source = useChatImageSource(viewable ? attachment.id : null, FRAME_RADIUS);
   const maxWidth = Math.min(MAX_FRAME_WIDTH, width - 80);

@@ -348,6 +348,7 @@
       ],
       "./plugins/with-shortcuts",
       "./plugins/with-watch-targets",
+      "./plugins/with-car-play",
       "./plugins/with-xcode-warning-fixes"
     ],
     "experiments": {

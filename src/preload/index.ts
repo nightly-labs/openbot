@@ -345,9 +345,15 @@ import {
   decodeEmailEnhanceResult,
   decodeEmailListPage,
   decodeEmailOverview,
+  decodeEmailPictureData,
+  decodeEmailPictureResult,
+  decodeEmailSaveResult,
   decodeEmailSendResult,
   decodeEmailSettings,
+  decodeEmailSignatureResult,
   decodeEmailSuggestResult,
+  decodeEmailTemplateLibrary,
+  decodeEmailTemplateResult,
   decodeEmailThread,
 } from "./email-decoding";
 import { decodeHostReleaseStatusFromMain } from "./host-release-decoding";
@@ -447,11 +453,12 @@ import {
 } from "./workflow-decoding";
 
 const attachmentImportListeners = new Set<(event: AttachmentImportEvent) => void>();
-const chatWindowServerId = (() => {
+const secondaryWindowServerId = (() => {
   const query = new URLSearchParams(window.location.search);
-  return query.get("window") === "chat" ? query.get("server") : null;
+  const kind = query.get("window");
+  return kind === "chat" || kind === "email" ? query.get("server") : null;
 })();
-let selectedServerId: string = chatWindowServerId ?? LOCAL_SERVER_ID;
+let selectedServerId: string = secondaryWindowServerId ?? LOCAL_SERVER_ID;
 
 function invokeAgentForServer<Input, Result>(
   serverId: string,
@@ -531,7 +538,7 @@ function scopedRequest(scope: ServerScope, args: readonly unknown[]): AgentIpcRe
 }
 
 function rememberActiveServer(servers: ServerSummary[]): ServerSummary[] {
-  const pinned = chatWindowServerId;
+  const pinned = secondaryWindowServerId;
   if (pinned !== null && servers.some((server) => server.id === pinned)) {
     selectedServerId = pinned;
     return servers.map((server) => ({ ...server, active: server.id === pinned }));
@@ -858,6 +865,7 @@ const openbotApi: OpenBotDesktopApi = {
     openChatWindow: decodeVoid,
     getChatWindows: decodeChatWindowTargets,
     chatWindows: decodeChatWindowTargets,
+    openEmailWindow: decodeVoid,
     quitShortcutHint: decodeQuitShortcutHint,
   }),
   ...bridgeGroup(IPC_ENDPOINTS.providers, {
@@ -1021,6 +1029,14 @@ const openbotApi: OpenBotDesktopApi = {
     saveDraft: decodeEmailDraftResult,
     deleteDraft: decodeEmailSendResult,
     enhance: decodeEmailEnhanceResult,
+    templates: decodeEmailTemplateLibrary,
+    saveTemplate: decodeEmailTemplateResult,
+    removeTemplate: decodeEmailSaveResult,
+    saveSignature: decodeEmailSignatureResult,
+    removeSignature: decodeEmailSaveResult,
+    setDefaultSignature: decodeEmailSaveResult,
+    addPicture: decodeEmailPictureResult,
+    picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
     saveAttachment: decodeEmailAttachmentSaved,
   }),

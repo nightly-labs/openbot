@@ -1,5 +1,15 @@
 import type { EmailPerson, EmailTag } from "@openbot/contracts/ipc";
-import { Check, Folder, FolderOpen, LabelTooltip, LabelTooltipTrigger } from "@openbot/ui";
+import {
+  buttonVariants,
+  Check,
+  ContextMenu,
+  DropdownMenu,
+  Ellipsis,
+  Folder,
+  FolderOpen,
+  LabelTooltip,
+  LabelTooltipTrigger,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createContext, createSignal, For, Show, untrack, useContext } from "solid-js";
@@ -102,6 +112,37 @@ export function MenuMark(props: { on: boolean }) {
         <Check />
       </Show>
     </span>
+  );
+}
+
+export function SideMenu(props: { label: string; menu: JSX.Element; children: JSX.Element; menuClass?: string }) {
+  return (
+    <ContextMenu.Root modal={false}>
+      <ContextMenu.Trigger as="div" class="email-side-menu">
+        {props.children}
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content class={props.menuClass} aria-label={props.label}>
+          {props.menu}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
+export function MoreMenu(props: { label: string; menu: JSX.Element; menuClass?: string }) {
+  return (
+    <DropdownMenu.Root placement="bottom-end" gutter={4}>
+      <DropdownMenu.Trigger
+        class={`${buttonVariants({ variant: "ghost", size: "icon-xs" })} email-folder-action`}
+        aria-label={props.label}
+      >
+        <Ellipsis aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class={props.menuClass}>{props.menu}</DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 

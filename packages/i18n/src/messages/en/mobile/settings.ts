@@ -796,4 +796,15 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.profile.extensionSignIn.snoozedOff": "Hidden until you turn them back on.",
   "mobile.settings.profile.extensionSignIn.turnOn": "Turn back on",
   "mobile.settings.profile.extensionSignIn.failed": "Could not turn sign-in requests back on.",
+  "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
+  "mobile.settings.voice.carPlay.toggle": "Only my voice in the car",
+  "mobile.settings.voice.carPlay.footer":
+    "Voice conversations in {car} need this. OpenBot listens only to your voice from the car microphone, so the agent's voice from the car speakers and other people in the car do not go into your message.",
+  "mobile.settings.voice.carPlay.needsProfile":
+    "Voice conversations in {car} stay off until you record your voice with the car microphone. The car microphone hears your voice differently from the phone, so OpenBot keeps a separate recording for the car.",
+  "mobile.settings.voice.carPlay.connect":
+    "Connect this phone to {car} to record with the car microphone. Do it while the car is parked.",
+  "mobile.settings.voice.carPlay.deleteBody":
+    "Voice conversations in {car} stay off until you record your voice in the car again.",
 });

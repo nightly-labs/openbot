@@ -124,9 +124,10 @@ function openCodeAuthRequired(
   }
   const provider = model?.includes("/") ? model.slice(0, model.indexOf("/")) : "";
   if (!provider) return sourceText("error.provider.opencodeAuthRequiredUnknown");
-  return provider.toLowerCase() !== "opencode-go" && providerKeyStored(provider)
-    ? sourceText("error.provider.opencodeProviderRefused", { provider })
-    : sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (provider.toLowerCase() === "opencode-go" || !providerKeyStored(provider))
+    return sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (refusalStatus() === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
+  return sourceText("error.provider.opencodeProviderRefused", { provider });
 }
 
 const NVIDIA_MODEL_NOT_SERVED = /\bFunction '[^']*': Not found for account\b/u;
@@ -321,6 +322,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   thoughtsInsideAnswer: true,
   leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
+  backgroundJobTurns: true,
   contextCompaction: "handoff",
   reopenKeepsPrompts: true,
   keepsFailedPrompts: true,

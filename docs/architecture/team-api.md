@@ -86,7 +86,10 @@ retries stop, and each attempt waits 15 s, then two times longer, up to 5 minute
 app keeps this wait, but tries again no later than 15 s after the last attempt; a refresh and a
 network change try at once. A new connection to a known host opens its Signal socket while the ticket request runs,
 and, with ICE servers less than 30 minutes old, gathers candidates before `ready`; its first offer
-holds the candidates gathered so far. A server that was
+holds the candidates gathered so far. The phone also keeps the Signal home URL of each server from
+its last `ready` (`apps/mobile/src/features/workspace/model/signal-homes.ts`, no token), so the first
+connection after an app start opens its socket early too. When the ticket names a different home,
+the early socket closes. Sign-out, session expiry and server removal delete the URLs. A server that was
 Online when the app left keeps its Online look during the first attempt after the return, for up to
 5 s (`QUIET_RESUME_MS` in `server-connection.tsx`): the server is `resuming`, `showsOnline` is
 true, and no reconnect status, faded avatars or faded chat show. A workspace request to a resuming

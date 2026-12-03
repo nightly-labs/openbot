@@ -574,11 +574,11 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly listMobileConnectedDevices = Effect.fn("CentralAuth.listMobileConnectedDevices")(
     function* (
       this: CentralAuthManager,
-      host: MobileConnectHostBinding | null,
+      hostId: string | null,
     ): Effect.fn.Return<MobileConnectedDevice[], CentralAuthOperationError, CentralAuthTransport> {
-      if (!host) return [];
+      if (!hostId) return [];
       const result = yield* this.#authorizedRequestEffect(
-        `/v1/mobile-auth/devices?host=${encodeURIComponent(host.hostId)}`,
+        `/v1/mobile-auth/devices?host=${encodeURIComponent(hostId)}`,
         { method: "GET" },
         decodeMobileConnectedDevices,
       );

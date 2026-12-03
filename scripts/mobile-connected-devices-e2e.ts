@@ -126,7 +126,9 @@ try {
     if (!isString(phoneSessionId)) throw new Error("The phone session is missing in the database.");
 
     const ids = async (host: MobileConnectHostBinding | null) =>
-      (await runCauseEffect(desktop.listMobileConnectedDevices(host))).map((device) => device.sessionId);
+      (await runCauseEffect(desktop.listMobileConnectedDevices(host?.hostId ?? null))).map(
+        (device) => device.sessionId,
+      );
     const accountToken = async () => {
       const stored = Buffer.from(await readFile(join(root, "session.bin"), "utf8"), "base64").toString();
       return stringField(JSON.parse(stored), "sessionToken");

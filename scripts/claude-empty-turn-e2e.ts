@@ -98,6 +98,15 @@ const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
+  if (message.message.content === "/clear") {
+    write(frame({ type: "conversation_reset", new_conversation_id: randomUUID(), uuid: randomUUID(), trigger: "clear",
+      user_message_uuid: message.uuid, timestamp: new Date().toISOString() }));
+    write(frame({ type: "result", subtype: "success", is_error: false, result: "", uuid: randomUUID(),
+      user_message_uuid: message.uuid, user_message_uuids: [message.uuid], local_command: "clear", duration_ms: 1,
+      duration_api_ms: 0, num_turns: 0, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 },
+      permission_denials: [] }));
+    return;
+  }
   if (text.includes("EMPTY-TURN")) {
     result(message, "");
     return;
@@ -376,6 +385,8 @@ try {
 
   expect("an answer", await runCase("PLAIN"), "completed", [], "Done.");
   expect("an empty turn", await runCase("EMPTY-TURN"), "failed", [NO_ANSWER]);
+  expect("a /clear", await runCase("/clear"), "completed", []);
+  expect("a message after /clear", await runCase("AFTER-CLEAR"), "completed", [], "Done.");
   expect("a step and no answer", await runCase("STEP-THEN-EMPTY"), "completed", [NO_ANSWER_AFTER_STEPS]);
   expect("background work and no answer", await runCase("BACKGROUND-THEN-EMPTY"), "completed", []);
   expect(

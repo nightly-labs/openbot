@@ -1071,6 +1071,60 @@ try {
     crowdedRows.length === STORAGE_LIMITS.files && crowdedRows.some((file) => file.id === noteId),
     JSON.stringify({ rows: crowdedRows.length, note: noteId }),
   );
+  const largerIds = crowded.mailbox
+    .listStoredFiles()
+    .filter((file) => file.attachment.name.startsWith("larger-"))
+    .map((file) => file.attachment.id);
+  const [archived] = await crowded.call(
+    "place 250 files in a folder on the crowded host",
+    keeper.id,
+    "organize_library",
+    {
+      action: "place",
+      to: "Archive",
+      files: largerIds.slice(0, 250),
+    },
+  );
+  const listUnfiledIds = async (label: string) => {
+    const [result] = await crowded.call(label, keeper.id, "list_library_folders", {});
+    const listing = result?.success ? listingSchema.parse(JSON.parse(result.text)) : null;
+    return { listing, ids: listing?.unfiled?.files.map((file) => file.id) ?? [] };
+  };
+  const firstBatch = await listUnfiledIds("list with more than 200 files in folders");
+  const inNoFolder = (id: string) => crowded.stored().placement[id] === undefined;
+  pass(
+    "With more than 200 files in folders, list_library_folders still gives the ids of files in no folder",
+    archived?.success === true &&
+      firstBatch.ids.length === 200 &&
+      firstBatch.ids.every(inNoFolder) &&
+      firstBatch.listing?.unfiled?.fileCount === STORAGE_LIMITS.files - 250 &&
+      firstBatch.listing.folders.some((folder) => folder.path === "Archive" && folder.fileCount === 250) &&
+      firstBatch.listing.truncated === true,
+    JSON.stringify({
+      placed: archived?.text,
+      ids: firstBatch.ids.length,
+      unfiled: firstBatch.listing?.unfiled?.fileCount,
+    }),
+  );
+  const [sorted] = await crowded.call("place the listed files on the crowded host", keeper.id, "organize_library", {
+    action: "place",
+    to: "Sorted",
+    files: firstBatch.ids,
+  });
+  const secondBatch = await listUnfiledIds("list after the listed files are placed");
+  pass(
+    "After the agent places the listed files, list_library_folders gives the next files in no folder",
+    sorted?.success === true &&
+      secondBatch.ids.length === 200 &&
+      secondBatch.ids.every(inNoFolder) &&
+      !secondBatch.ids.some((id) => firstBatch.ids.includes(id)) &&
+      secondBatch.listing?.unfiled?.fileCount === STORAGE_LIMITS.files - 450,
+    JSON.stringify({
+      placed: sorted?.text,
+      ids: secondBatch.ids.length,
+      unfiled: secondBatch.listing?.unfiled?.fileCount,
+    }),
+  );
 
   const bare = await startHost(join(root, "user-data-bare"), false);
   hosts.push(bare);
