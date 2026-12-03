@@ -839,7 +839,10 @@ it gets a model that it does not list, and refuses a model that is still missing
 error, so OpenBot sends the model and lets OpenCode decide. That refusal fails the turn with
 `ProviderModelNotOfferedError`, and so does a reply whose model list still does not have the model:
 OpenCode 1.15 sets any model with no check. Other ACP agents keep the check before the send, because Antigravity
-kept its own model and gave no error for a model that it did not list (#11797).
+kept its own model and gave no error for a model that it did not list (#11797). Antigravity 1.5 can still refuse a
+model that its session lists: the model change gets -32602 `Unknown model ID: <id>`. The Antigravity
+flavor sets `listedModelRefused` to match only that error, so the refusal also becomes
+`ProviderModelNotOfferedError`, and the agent moves to its next backup model (#20373).
 
 The CLI reports no Go quota over ACP. `readOpenCodeGoUsage` (`src/backend/opencode-usage.ts`)
 sends `opencode.ai/zen/go/v1/usage` the key the CLI uses. A saved key is the only key: the CLI
