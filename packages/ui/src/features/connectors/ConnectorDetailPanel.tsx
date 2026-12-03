@@ -140,7 +140,9 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
           summary:
             state.attention > 0
               ? t(text.attentionTitle, { count: state.attention })
-              : t(text.summaryMany, { count: connections.length }),
+              : state.missingAgent > 0
+                ? t(text.noAgentTitle, { count: state.missingAgent })
+                : t(text.summaryMany, { count: connections.length }),
           agents: orchestrators.filter(
             (agent, index) => orchestrators.findIndex((other) => other.id === agent.id) === index,
           ),

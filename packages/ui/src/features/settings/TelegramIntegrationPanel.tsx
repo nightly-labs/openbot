@@ -17,8 +17,7 @@ import {
   ChannelPage,
   type ChannelState,
   type ChannelText,
-  channelRowKind,
-  pausedChannelState,
+  messagingChannelState,
 } from "./ChannelParts";
 import { type IntegrationPageSlots, Stepper, UNKNOWN_STATUS, WizardDialog, type WizardLink } from "./IntegrationLayout";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
@@ -50,6 +49,7 @@ const TELEGRAM_TEXT = {
   connect: "connector.telegram.connect",
   attentionTitle: "connector.telegram.attentionTitle",
   attentionDescription: "connector.telegram.attentionDescription",
+  noAgentTitle: "connector.telegram.noAgentTitle",
   disconnectAllTitle: "connector.telegram.disconnectAllTitle",
   disconnect: "connector.telegram.disconnectChat",
   reconnect: "connector.telegram.reconnect",
@@ -107,16 +107,11 @@ export function telegramIntegrationState(
   agents: readonly { id: string }[],
   loadError?: string | null,
 ): ChannelState {
-  if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0 };
-  const orchestrator = telegramOrchestrator(connections, agents);
-  const attention = connections.filter(
-    (connection) => channelRowKind(connection) === "attention" || !orchestrator,
-  ).length;
-  if (attention > 0) return { status: "attention", label: "connector.telegram.statusAttention", attention };
-  if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
-  return (
-    pausedChannelState(connections) ?? { status: "connected", label: "connector.telegram.statusConnected", attention }
-  );
+  if (messagingStateUnknown({ connections, loadError })) return { ...UNKNOWN_STATUS, attention: 0, missingAgent: 0 };
+  return messagingChannelState(connections, telegramOrchestrator(connections, agents) ? 0 : connections.length, {
+    attention: "connector.telegram.statusAttention",
+    connected: "connector.telegram.statusConnected",
+  });
 }
 
 type DialogStart = "chat" | "agent";
@@ -163,6 +158,7 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
       loadError={props.loadError}
       onRetry={props.onRetry}
       onConnect={() => openDialog("chat")}
+      onAddAgent={() => openDialog("agent")}
       disconnectAllSummary={disconnectAllSummary()}
       onDisconnectAll={props.onDisconnectAll}
       tagline={props.tagline}
