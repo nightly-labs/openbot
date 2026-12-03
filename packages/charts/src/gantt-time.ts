@@ -10,8 +10,6 @@ export type GanttRange = Readonly<{ start: number; end: number }>;
 
 export const GANTT_SCALES: readonly GanttScale[] = ["day", "week", "month"];
 
-export const GANTT_TIERS: readonly GanttTier[] = ["month", "week", "day"];
-
 const SPAN_DAYS: Readonly<Record<GanttScale, number>> = { day: 7, week: 14, month: 28 };
 
 const REVEAL_DAYS: Readonly<Record<Exclude<GanttScale, "month">, number>> = { day: 3, week: 7 };
@@ -26,9 +24,9 @@ const DAY_MS = 86_400_000;
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export const GANTT_SPAN = "(var(--gantt-t1) - var(--gantt-t0))";
+const GANTT_SPAN = "(var(--gantt-t1) - var(--gantt-t0))";
 
-export function ganttScaleSpan(scale: GanttScale): number {
+function ganttScaleSpan(scale: GanttScale): number {
   return SPAN_DAYS[scale];
 }
 
@@ -40,7 +38,7 @@ export function ganttStartOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-export function ganttAddDays(date: Date, days: number): Date {
+function ganttAddDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 

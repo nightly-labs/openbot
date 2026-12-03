@@ -1,7 +1,7 @@
 import { arc } from "d3-shape";
 import { cubicBezier } from "./chart-motion";
 
-export const TAU = Math.PI * 2;
+const TAU = Math.PI * 2;
 
 const FULL_TURN_EPSILON = 1e-6;
 

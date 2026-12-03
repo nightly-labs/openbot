@@ -17,7 +17,7 @@ const Y_TICK_SPACING = 56;
 const MIN_TIME_TICKS = 4;
 const X_LABEL_SPACING = 24;
 
-export type ChartTick = Readonly<{ position: number; label: string }>;
+type ChartTick = Readonly<{ position: number; label: string }>;
 
 export type CategoryAxis = Readonly<{
   positions: readonly number[];

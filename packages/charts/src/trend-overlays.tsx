@@ -19,9 +19,9 @@ export type PlotBox = Readonly<{ left: number; right: number; top: number; botto
 
 type Edge = Readonly<{ x1: number; y1: number; x2: number; y2: number }>;
 
-export type ReferenceLineShape = Edge & Readonly<{ label: string; style: JSX.CSSProperties }>;
+type ReferenceLineShape = Edge & Readonly<{ label: string; style: JSX.CSSProperties }>;
 
-export type ReferenceAreaShape = Readonly<{
+type ReferenceAreaShape = Readonly<{
   x: number;
   y: number;
   width: number;

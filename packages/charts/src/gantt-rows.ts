@@ -30,7 +30,7 @@ export type GanttSegment = Readonly<{
   progress: number | undefined;
 }>;
 
-export type GanttDependency = Readonly<{ id: string; type: GanttLinkType }>;
+type GanttDependency = Readonly<{ id: string; type: GanttLinkType }>;
 
 export type GanttRow = Readonly<{
   id: string;

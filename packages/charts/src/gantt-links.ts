@@ -1,6 +1,6 @@
 export type GanttLinkType = "FS" | "SS" | "FF" | "SF";
 
-export type GanttPoint = readonly [number, number];
+type GanttPoint = readonly [number, number];
 
 export type GanttLinkEnds = Readonly<{ x0: number; y0: number; x1: number; y1: number; type: GanttLinkType }>;
 
@@ -25,7 +25,7 @@ function verticalRun(out: 1 | -1, into: 1 | -1, s0: number, s1: number): number 
   return s0 >= s1 ? s0 : null;
 }
 
-export function ganttLinkPoints(ends: GanttLinkEnds, rowHeight: number, dropInto: number): GanttPoint[] {
+function ganttLinkPoints(ends: GanttLinkEnds, rowHeight: number, dropInto: number): GanttPoint[] {
   const { x0, y0, x1, y1, type } = ends;
   const out = ganttExitDirection(type);
   const into = ganttEntryDirection(type);

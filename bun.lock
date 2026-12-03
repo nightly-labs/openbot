@@ -328,7 +328,6 @@
       "name": "@openbot/charts",
       "version": "0.0.0",
       "dependencies": {
-        "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
         "@openbot/ui": "workspace:*",
         "d3-array": "catalog:",

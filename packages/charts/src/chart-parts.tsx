@@ -35,7 +35,7 @@ export type TooltipState = Readonly<{
   notes?: readonly TooltipNote[];
 }>;
 
-export type LegendKey = Readonly<{ key: string; label: string; color: string }>;
+type LegendKey = Readonly<{ key: string; label: string; color: string }>;
 
 export type LegendKeys = Readonly<{
   items: readonly LegendKey[];
