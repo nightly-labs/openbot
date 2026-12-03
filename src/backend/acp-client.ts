@@ -320,6 +320,7 @@ interface AcpTurn {
   abandoned: boolean;
   stallCancel: "waiting" | "answered" | null;
   reportedCost: number | null;
+  usageReported: boolean;
   unprompted: boolean;
   textMessageId: string | null;
   textMessageStart: number;
@@ -502,6 +503,11 @@ export interface AcpSavedSignInCheck {
   refusedAtStart(): Effect.Effect<boolean>;
 }
 
+export interface AcpStoredTurnUsage {
+  readonly usage: DynamicRecord;
+  readonly sessionCost: number | null;
+}
+
 export interface AcpProviderOptions {
   provider: AgentProvider;
   history?: AcpHistoryPersistence | undefined;
@@ -517,6 +523,7 @@ export interface AcpProviderOptions {
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
   providerRefusalStatus?: (sessionId: string) => number | null;
+  storedTurnUsage?: (sessionId: string, startedAtMs: number) => AcpStoredTurnUsage | null;
   savedKeyShadowed?: () => boolean;
   redactValues?: () => readonly string[];
   profileGeneration?: boolean;
@@ -2778,6 +2785,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       abandoned: false,
       stallCancel: null,
       reportedCost: null,
+      usageReported: false,
       unprompted,
       textMessageId: null,
       textMessageStart: 0,
@@ -3115,7 +3123,22 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #reportPromptUsage(thread: AcpThread, turn: AcpTurn, response: PromptResponse): void {
     const usage = this.#flavor.promptUsage ? this.#flavor.promptUsage(response) : response.usage;
-    if (!usage) return;
+    if (usage) this.#emitUsage(thread, turn, usage, turn.reportedCost);
+  }
+
+  #reportStoredTurnUsage(thread: AcpThread, turn: AcpTurn): void {
+    if (turn.usageReported) return;
+    const stored = this.options.storedTurnUsage?.(thread.id, Math.floor(turn.startedAt * 1_000));
+    if (stored) this.#emitUsage(thread, turn, stored.usage, stored.sessionCost);
+  }
+
+  #emitUsage(
+    thread: AcpThread,
+    turn: AcpTurn,
+    usage: DynamicRecord | NonNullable<PromptResponse["usage"]>,
+    cost: number | null,
+  ): void {
+    turn.usageReported = true;
     this.emit("notification", {
       method: "openbot/usage",
       params: {
@@ -3123,7 +3146,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turnId: turn.id,
         promptId: randomUUID(),
         usage,
-        ...(turn.reportedCost === null ? {} : { cost: turn.reportedCost }),
+        ...(cost === null ? {} : { cost }),
       },
     });
   }
@@ -4792,6 +4815,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const answer = turn.text;
     const failureReport = status === "failed" && this.#flavor.failureReport?.test(answer) === true;
     this.#completeMessage(thread, turn, "final_answer", failureReport);
+    if (status === "failed") this.#reportStoredTurnUsage(thread, turn);
     if (status === "failed" && error) {
       const detail = this.#redact(failureText(error));
       const verification =
