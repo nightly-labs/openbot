@@ -10,7 +10,7 @@ self-hosted runners with the label `openbot-ci`. The files are in
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `detect`, `all-checks-pass`, `mobile-runtime` and `deploy-production`. Also Changelog, and Vulnerability scan except its daily run and its `track` job |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `detect`, `all-checks-pass`, `mobile-runtime` and `deploy-production`, and except the overflow lanes when the self-hosted queue is long (see below). Also Changelog, and Vulnerability scan except its daily run and its `track` job |
 | `ubuntu-latest` (GitHub) | `detect`, `all-checks-pass` and `mobile-runtime` (each takes less than 20 s, and a self-hosted queue before the first and after the last job adds to each run), `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 
@@ -59,6 +59,15 @@ Macs.
   the fewest steps (API: shard 1, which has the Worker build for `--no-build` tests), and upload
   steps go with the test before them. The pre-commit hook runs it when `ci.yml` is staged, so a new
   test step needs no manual shard.
+- **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
+  organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
+  wait and the GitHub-hosted jobs that run or wait in the other runs (step "Choose the runner of the
+  overflow lanes", output `overflow_runner`). When 8 or more self-hosted jobs wait and the 8 jobs of
+  the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
+  `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (3 shards each, the largest small
+  lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
+  their shards. The step summary gives the counts. When the step fails, the lanes stay on
+  `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
 - **Few short jobs.** Each job costs about 35 s of runner time before its first step: the VM
   turnaround (18 s) and the job setup (17 s). Jobs of less than 2 minutes are steps of a longer job
   of the same lane: Local scripts CLI E2E is in Team API routes E2E, and Share extension page E2E and
