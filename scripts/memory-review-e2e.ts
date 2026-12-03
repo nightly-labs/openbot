@@ -804,6 +804,19 @@ try {
     return { agreedCharacters: agreed.length };
   });
 
+  await check("after a restart, a side thread review still sees the question that the main chat asked", async () => {
+    await restart();
+    const count = reviews().length;
+    control({ operations: [] });
+    const task = await startTask(learner.id, "Deploy the Worker again.");
+    await runCauseEffect(service.closeTask({ agentId: learner.id, taskId: task.id }));
+    await reviewed(count + 1);
+    const prompt = reviews().at(-1) ?? "";
+    assert.ok(prompt.includes("Deploy the Worker again."), "The review reads the side thread.");
+    assert.ok(prompt.includes(question), "The review sees the earlier question from the host.");
+    return { promptCharacters: prompt.length };
+  });
+
   await check("a suggestion that does not fit is dropped, and the memory changes apply", async () => {
     const answers = [
       {

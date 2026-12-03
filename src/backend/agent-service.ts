@@ -276,6 +276,7 @@ import { MemoryHold } from "./agent/memory-hold";
 import { MEMORY_REVIEW_MESSAGES, MemoryReview } from "./agent/memory-review";
 import { MemoryReviewCursors } from "./agent/memory-review-cursors";
 import type { ReviewSkill } from "./agent/memory-review-prompt";
+import { MemoryReviewSkillQuestions } from "./agent/memory-review-skill-questions";
 import { MessageDeletion } from "./agent/message-deletion";
 import { MessagePins } from "./agent/message-pins";
 import {
@@ -898,6 +899,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.memoryReviewIdleMs === undefined ? {} : { idleMs: options.memoryReviewIdleMs }),
       ...(options.memoryReviewInterval ? { interval: options.memoryReviewInterval } : {}),
       cursors: new MemoryReviewCursors(join(store.database.userDataPath, "memory-review-cursors.json")),
+      skillQuestions: new MemoryReviewSkillQuestions(
+        join(store.database.userDataPath, "memory-review-skill-questions.json"),
+      ),
     });
     this.#routineTimer = new RoutineTimer(
       () => [this.#routines, this.#channelRoutines, ...(options.extraRoutineSources?.() ?? [])],
