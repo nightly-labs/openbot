@@ -43,7 +43,7 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   replacedConversationPlans,
   routineConversationEvent,
-  routineQuietRunId,
+  routineQuietRuns,
   routineRunConversationEvent,
   SETTING_LINK_ITEM_TYPE_PREFIX,
 } from "@openbot/contracts/ipc";
@@ -421,15 +421,6 @@ function quietAnswersByRun(messages: readonly ConversationMessage[]): ReadonlyMa
   return answers;
 }
 
-function quietRoutineRuns(messages: readonly ConversationMessage[]): ReadonlySet<string> {
-  const runs = new Set<string>();
-  for (const message of messages) {
-    const runId = routineQuietRunId(message);
-    if (runId) runs.add(runId);
-  }
-  return runs;
-}
-
 function quietAnswersKey(answers: readonly RoutineQuietAnswer[]): string {
   return answers.map(({ id, body }) => `${id}\n${body}`).join("\u0000");
 }
@@ -560,7 +551,7 @@ export function projectChatMessages(
   const sorted = sortedConversationMessages(messages);
   const latestRuns = latestRoutineRunMessages(sorted);
   const quietAnswers = quietAnswersByRun(sorted);
-  const quietRuns = quietRoutineRuns(sorted);
+  const quietRuns = routineQuietRuns(sorted);
   const answered = progressUpdates ? answerTimes(sorted) : undefined;
   const shownNotes = turnShownNotes(sorted);
   const replacedIds = replacedConversationPlans(

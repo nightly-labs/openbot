@@ -1,4 +1,5 @@
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
+import { routineQuietRuns } from "@openbot/contracts/ipc";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@openbot/ui/features/conversation/ChatActionMarker";
@@ -36,7 +37,6 @@ import {
   expandRoutineRunGroups,
   groupRoutineRunMarkers,
   placeRoutineRunTurns,
-  quietRoutineRuns,
   quietRunStepsRow,
   type RoutineRunOpenState,
   routineRunToggleKey,
@@ -171,7 +171,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     );
   });
   const routineRunTurns = createMemo(() => routineRunTurnMessages(deps.props.messages, shownMessages()));
-  const quietRuns = createMemo(() => quietRoutineRuns(deps.props.messages));
+  const quietRuns = createMemo(() => routineQuietRuns(deps.props.messages));
   const userRowSeenAt = new Map<string, number>();
   let waitingQuestion:
     | { key: string; owner: string; turnId: string; requestId: string; at: number; closedAt: number | undefined }
