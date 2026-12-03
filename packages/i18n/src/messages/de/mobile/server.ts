@@ -1403,6 +1403,8 @@ export const messages = {
   "mobile.server.mcp.signIn": "Anmelden",
   "mobile.server.mcp.signInHere":
     "Dieser MCP-Server verlangt eine Anmeldung. Tippe auf Anmelden und teste dann erneut.",
+  "mobile.server.mcp.signInNotOffered":
+    "Dieser Server lässt keine Anmeldung durch OpenBot zu. Ein Server, der einen Schlüssel in seiner Adresse oder in den Headern annimmt, braucht keine Anmeldung: Tippe auf Verbindung testen, um zu sehen, ob er die Tools findet. Findet er keine Tools, verbinde dich auf andere Weise, zum Beispiel über einen lokalen MCP-Server.",
   "mobile.server.mcp.signedInDescription": "{server} ist bei diesem MCP-Server angemeldet.",
   "mobile.server.mcp.signOut": "Abmelden",
   "mobile.server.mcp.saveFailed": "Die Änderung konnte nicht gespeichert werden. Versuche es erneut.",

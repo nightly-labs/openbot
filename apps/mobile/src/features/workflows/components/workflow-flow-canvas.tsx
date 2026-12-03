@@ -37,7 +37,7 @@ export function FlowAddButton({ onPress }: { onPress: () => void }) {
           onPress();
         }}
       >
-        <Plus color={String(muted)} size={15} strokeWidth={2.4} />
+        <Plus color={String(muted)} size={15} />
       </Pressable>
       <FlowConnector />
     </View>
