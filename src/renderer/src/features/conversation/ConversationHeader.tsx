@@ -91,8 +91,10 @@ export function ConversationHeader() {
     const agent = props.agent;
     if (!agent) return undefined;
     const pick = pendingAccountPick(props.server?.id ?? "local", agent.id);
-    const saved = agentNextProviderAccountId(agent) ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-    return pick && (pick.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) !== saved ? pick : undefined;
+    const savedAccountId = agentNextProviderAccountId(agent);
+    if (!pick || (pick.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === (savedAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID))
+      return undefined;
+    return pick.saving || pick.shownAccountId === savedAccountId ? pick : undefined;
   };
   const pickerAccountId = () => {
     const agent = props.agent;
@@ -147,7 +149,7 @@ export function ConversationHeader() {
       onOpenChat={openMainChat()}
       titleSelected={titleSelected()}
       pendingModel={accountPick() ? undefined : pendingModel()}
-      switchingModel={accountPick() !== undefined}
+      switchingModel={accountPick()?.saving === true}
       modelPicker={{
         provider: settingsProvider(),
         foreignProvider: props.agent ? foreignProvider(props.agent.provider) : undefined,
