@@ -91,6 +91,7 @@ interface TurnClock {
   turnId: string;
   lastActivityAt: number;
   openItems: Set<string>;
+  retrying: boolean;
 }
 const THREAD_WORK_METHODS: ReadonlySet<string> = new Set([
   "thread/start",
@@ -846,6 +847,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         turnId,
         lastActivityAt: Date.now(),
         openItems: new Set(),
+        retrying: false,
       });
       this.#startStallCheck();
     }
@@ -855,13 +857,17 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       if (method === "item/started") clock.openItems.add(item.id);
       else if (method === "item/completed") clock.openItems.delete(item.id);
     }
-    this.#noteTurnActivity(params.threadId);
+    if (isRecord(item) && item.type === "userMessage") return;
+    this.#noteTurnActivity(params.threadId, method === "error" && params.willRetry === true);
   }
 
-  #noteTurnActivity(threadId: string): void {
+  #noteTurnActivity(threadId: string, retry = false): void {
     const now = Date.now();
-    for (const clock of this.#turnClocks.values())
-      if (this.#isSubagentOf(threadId, clock.threadId)) clock.lastActivityAt = now;
+    for (const clock of this.#turnClocks.values()) {
+      if (!this.#isSubagentOf(threadId, clock.threadId) || (retry && clock.retrying)) continue;
+      clock.retrying = retry;
+      clock.lastActivityAt = now;
+    }
   }
 
   #forgetTurnClock(turnKey: string): void {
