@@ -155,7 +155,7 @@ const medianRoundTrip = Effect.fnUntraced(function* (probe: () => Effect.Effect<
 
 const measureRelayLatency = Effect.fn("HostSignalHome.measureRelayLatency")(function* (signalUrl: string) {
   const resolved = yield* Effect.tryPromise({
-    try: () => lookup(new URL(signalUrl).hostname),
+    try: () => lookup(new URL(signalUrl).hostname, { family: 4 }),
     catch: (cause) => new HostSignalHomeError({ cause }),
   });
   const udp = yield* medianRoundTrip(() => stunRoundTrip(resolved.address, resolved.family));
@@ -169,6 +169,8 @@ function fastestRelayHome(
   current: string | null,
 ): string | null {
   const transport = relays.some(({ relay }) => relay?.transport === "udp") ? "udp" : "tcp";
+  const currentRelay = relays.find((entry) => entry.id === current)?.relay;
+  if (current !== null && currentRelay && currentRelay.transport !== transport) return current;
   const measured = relays
     .flatMap(({ id, relay }) => (relay?.transport === transport ? [{ id, latencyMs: relay.latencyMs }] : []))
     .sort((left, right) => left.latencyMs - right.latencyMs);
@@ -215,9 +217,8 @@ export class HostSignalHomeService {
     const homes = yield* Effect.forEach(
       listed,
       (home) =>
-        this.#relayLatency(home.url).pipe(
-          Effect.flatMap((relay) => (relay ? Effect.succeed(relay.latencyMs) : this.#latency(home.url))),
-          Effect.map((latencyMs) => ({ id: home.id, latencyMs })),
+        Effect.all([this.#relayLatency(home.url), this.#latency(home.url)], { concurrency: 2 }).pipe(
+          Effect.map(([relay, latencyMs]) => ({ id: home.id, latencyMs: relay?.latencyMs ?? latencyMs })),
         ),
       { concurrency: "unbounded" },
     );
@@ -270,12 +271,13 @@ export class HostSignalHomeService {
       (home) => this.#relayLatency(home.url).pipe(Effect.map((relay) => ({ id: home.id, relay }))),
       { concurrency: "unbounded" },
     );
-    this.#measuredAt = Date.now();
     const fastest = fastestRelayHome(relays, current);
+    if (fastest === null) return this.measured();
+    this.#measuredAt = Date.now();
     const repeated = fastest === this.#lastFastest;
     this.#lastFastest = fastest;
     const measured = this.measured();
-    const next = measured === null || fastest === null || repeated ? fastest : measured;
+    const next = measured === null || repeated ? fastest : measured;
     if (next !== measured) yield* this.#preference.update((preference) => ({ ...preference, measured: next }));
     return next;
   }).bind(this);
@@ -289,7 +291,9 @@ export class HostSignalHomeService {
   readonly set = Effect.fn("HostSignalHome.set")(function* (this: HostSignalHomeService, home: string | null) {
     if (home !== null && !(yield* this.#options.listHomes()).some((listed) => listed.id === home))
       return yield* new SignalHomeUnknownError({ cause: new Error(sourceText("error.host.signalHomeUnknown")) });
-    yield* this.#preference.update((preference) => ({ ...preference, home }));
+    yield* this.#preference.update(() => ({ home, measured: null }));
+    this.#measuredAt = 0;
+    this.#lastFastest = null;
     yield* this.#options.followHome();
     return yield* this.snapshot();
   }).bind(this);
