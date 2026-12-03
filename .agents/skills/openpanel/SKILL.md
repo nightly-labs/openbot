@@ -85,6 +85,36 @@ SQL query "SELECT properties['model'] AS model, count() AS n FROM events
 - With a tunnel that is already open, set `OPENPANEL_CLICKHOUSE_URL=http://127.0.0.1:<port>/`.
   The script reads the container IP for each run, because Docker can change it.
 
+## Erase a person's data
+
+When a person asks to remove their data, use `scripts/openpanel-erase.ts`. It finds their account
+IDs in D1 (`openbot-auth`) and their OpenPanel profiles by email. Then it deletes the profiles, the
+backup profile tables and the per-profile summary tables, and makes their events and sessions
+anonymous (`profile_id = device_id`), so counts and charts stay the same. A table with `profile_id`
+in its sorting key (an old backup) cannot be changed, so it loses these rows. It also deletes the
+Redis profile cache keys. It finds the tables from `system.tables`, so new tables are included.
+
+It runs over SSH on `sui-alexandria` as the app ClickHouse user, and needs the production env file
+for D1. Ask the developer before `--apply`: the change cannot be undone.
+
+```sh
+MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+ERASE() { ./node_modules/.bin/dotenvx run -q -f apps/auth-api/.env.production -fk "$MAIN/.env.keys" -- bun scripts/openpanel-erase.ts "$@"; }
+D="$(mktemp -d)"; pbpaste > "$D/emails.txt"   # one email in each line
+ERASE --emails-file "$D/emails.txt"           # dry run: counts per table
+ERASE --emails-file "$D/emails.txt" --apply   # change the data, wait, verify
+rm -rf "$D"
+```
+
+- The output has counts only. Keep the email file in a temporary directory and delete it after.
+- `--delete-events` deletes the events and sessions instead. `--no-d1` uses the emails only.
+- ClickHouse mutations are asynchronous. The script waits up to 180 minutes (`--timeout-minutes`).
+  When it stops before the end, the mutations continue: run it again without `--apply` to check.
+  `--apply` refuses to start while mutations of an earlier erase still run.
+- Exit code 1 after `--apply` means rows still match. Run it again without `--apply` after a few
+  minutes.
+- It cleans up past data only. It does not stop new events from the person's apps.
+
 ## Release regression report
 
 `.github/workflows/release-regression.yml` runs `scripts/release-regression-report.ts` every day.
