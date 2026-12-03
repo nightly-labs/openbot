@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getRecord, getString, isRecord } from "../src/backend/protocol";
@@ -81,7 +82,7 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      const { holdTurns, turnMs, startedFirst, clientTurnIds, refuseOnce, failTurns } = control();
+      const { holdTurns, turnMs, startedFirst, clientTurnIds, refuseOnce, refuseAfterTool, failTurns } = control();
       const turnId = clientTurnIds && params.clientUserMessageId ? params.clientUserMessageId : prefix + "turn-" + (++turns);
       if (clientTurnIds && [...running.values()].some((turn) => turn.threadId === params.threadId))
         return write({ id: message.id, error: { code: -32600, message: "The thread already has an active turn." } });
@@ -92,7 +93,12 @@ const answer = (message) => {
       if (refuseOnce && !refused.has(turnId)) {
         refused.add(turnId);
         const refuse = () => {
-          const error = { message: "Item with encrypted_content was not issued to this caller." };
+          if (refuseAfterTool) {
+            const item = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", exitCode: 0, aggregatedOutput: "" };
+            write({ method: "item/started", params: { threadId: params.threadId, turnId, item: { ...item, status: "inProgress", exitCode: null } } });
+            write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
+          }
+          const error = { message: typeof refuseOnce === "string" ? refuseOnce : "Item with encrypted_content was not issued to this caller." };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
           finish(turnId, "failed");
         };
@@ -224,7 +230,8 @@ async function control(value: {
   turnMs: number;
   startedFirst?: boolean;
   clientTurnIds?: boolean;
-  refuseOnce?: boolean;
+  refuseOnce?: boolean | string;
+  refuseAfterTool?: boolean;
   failTurns?: boolean;
 }): Promise<void> {
   await writeFile(controlPath, JSON.stringify(value));
@@ -671,6 +678,102 @@ try {
     if (row?.status !== "failed") return "The stored turn of the failed request is not closed as failed.";
     return null;
   });
+
+  const unmatchedToolOutput = "No tool call found for custom tool call output with call_id call_e2e_unmatched.";
+  const turnStartThreads = (deliveryId: string) =>
+    readFileSync(logPath, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line): unknown => JSON.parse(line))
+      .filter(
+        (entry) =>
+          isRecord(entry) &&
+          getString(entry, "method") === "turn/start" &&
+          getString(getRecord(entry, "params"), "clientUserMessageId") === deliveryId,
+      )
+      .map((entry) => getString(getRecord(entry, "params"), "threadId") ?? "missing");
+  const askTeammate = async (name: string) => {
+    await control({ holdTurns: false, turnMs: 100 });
+    const asker = await runCauseEffect(
+      second.agents.createAgent({
+        name: `${name} asker`,
+        description: "Asks a teammate whose Codex history has a tool output with no tool call.",
+        avatarSeed: `${name}-asker`.toLowerCase().replaceAll(" ", "-"),
+        avatarHue: null,
+        initialMessage: "First message.",
+      }),
+    );
+    await need("the first delivery of the asker", () => {
+      const id = second.agents.listQueue(asker.id).deliveries[0]?.id;
+      return id && isTerminal(status(mailbox, id)) ? id : null;
+    });
+    await control({ holdTurns: false, turnMs: 1_500 });
+    const teammate = await agentWithRunningTurn(second, `${name} teammate`);
+    return { askerId: asker.id, teammateId: teammate.agentId };
+  };
+  const sendRequest = async (askerId: string, teammateId: string) => {
+    const receipt = await runCauseEffect(
+      mailbox.enqueue({
+        sender: { kind: "agent", agentId: askerId },
+        recipientAgentIds: [teammateId],
+        text: "Please check this.",
+        expectsReply: true,
+      }),
+    );
+    const requestId = receipt.deliveries.find((delivery) => delivery.recipientAgentId === teammateId)?.id;
+    if (!requestId) throw new Error("The request has no delivery.");
+    return requestId;
+  };
+
+  await runCase("j: a teammate request that Codex refuses for an unmatched tool output runs again", async (details) => {
+    const { askerId, teammateId } = await askTeammate("Unmatched retry");
+    await control({ holdTurns: false, turnMs: 200, clientTurnIds: true, refuseOnce: unmatchedToolOutput });
+    const requestId = await sendRequest(askerId, teammateId);
+    await waitFor(() => isTerminal(status(mailbox, requestId)), 20_000);
+    const threads = turnStartThreads(requestId);
+    details.request = status(mailbox, requestId);
+    details.turnStartThreads = threads;
+    if (threads.length !== 2) return "The refused request did not run again.";
+    if (threads[0] === threads[1]) return "The request ran again in the refused Codex session.";
+    if (status(mailbox, requestId) !== "completed") return "The second run of the request did not complete.";
+    return null;
+  });
+
+  await runCase(
+    "k: a refusal after tool work shows a plain message and the next message gets a new session",
+    async (details) => {
+      const { askerId, teammateId } = await askTeammate("Unmatched after tool");
+      await control({
+        holdTurns: false,
+        turnMs: 200,
+        clientTurnIds: true,
+        refuseOnce: unmatchedToolOutput,
+        refuseAfterTool: true,
+      });
+      const requestId = await sendRequest(askerId, teammateId);
+      await waitFor(() => isTerminal(status(mailbox, requestId)), 20_000);
+      const error = mailbox.getDelivery(requestId)?.delivery.error ?? null;
+      details.request = status(mailbox, requestId);
+      details.error = error;
+      await control({ holdTurns: false, turnMs: 100, clientTurnIds: true });
+      const nextId = (await runCauseEffect(second.agents.sendMessage({ agentId: teammateId, text: "Try again." })))
+        .deliveries[0]?.id;
+      if (!nextId) return "The next message has no delivery.";
+      await waitFor(() => isTerminal(status(mailbox, nextId)), 20_000);
+      const failedThreads = turnStartThreads(requestId);
+      const nextThreads = turnStartThreads(nextId);
+      details.next = status(mailbox, nextId);
+      details.failedThreads = failedThreads;
+      details.nextThreads = nextThreads;
+      if (status(mailbox, requestId) !== "failed") return "The request did not fail after the tool work.";
+      if (failedThreads.length !== 1) return "The request ran again after the tool work.";
+      if (error !== sourceText("error.provider.codexHistoryStepIncomplete"))
+        return "The failed request does not have the plain message.";
+      if (status(mailbox, nextId) !== "completed") return "The next message did not complete.";
+      if (nextThreads[0] === failedThreads[0]) return "The next message used the refused Codex session.";
+      return null;
+    },
+  );
   await control({ holdTurns: false, turnMs: 100 });
 
   await runCase("h: a running turn row that no thread names is closed at restart", async (details) => {
@@ -727,7 +830,7 @@ try {
     return null;
   });
 
-  report.passed = report.cases.length === 10 && report.cases.every((entry) => entry.passed);
+  report.passed = report.cases.length === 12 && report.cases.every((entry) => entry.passed);
   if (!report.passed) process.exitCode = 1;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
