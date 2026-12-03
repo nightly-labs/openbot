@@ -196,6 +196,7 @@ import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_CAPABILITY, AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   AGENT_WAITS_CAPABILITY,
   AGENT_WAITS_REQUEST_TEXT_LIMIT,
@@ -1747,9 +1748,11 @@ const fakeAgents: TeamApiAgents = {
         record(
           input.leaveUsageLimit
             ? "updateAgentModel"
-            : input.chatColor === undefined
-              ? "updateAgentColor"
-              : "updateAgentChatColor",
+            : input.liveVoice !== undefined || input.spokenVoice !== undefined
+              ? "updateAgentVoice"
+              : input.chatColor === undefined
+                ? "updateAgentColor"
+                : "updateAgentChatColor",
           input,
         );
       const target = agents.find((item) => item.id === input.agentId);
@@ -1765,7 +1768,11 @@ const fakeAgents: TeamApiAgents = {
       else if (input.avatarColor !== undefined) target.avatarColor = input.avatarColor;
       if (input.chatColor === null) delete target.chatColor;
       else if (input.chatColor !== undefined) target.chatColor = input.chatColor;
-      if (input.chatColor !== undefined)
+      if (input.liveVoice === null) delete target.liveVoice;
+      else if (input.liveVoice !== undefined) target.liveVoice = input.liveVoice;
+      if (input.spokenVoice === null) delete target.spokenVoice;
+      else if (input.spokenVoice !== undefined) target.spokenVoice = input.spokenVoice;
+      if (input.chatColor !== undefined || input.liveVoice !== undefined || input.spokenVoice !== undefined)
         for (const listener of agentEventListeners) listener({ type: "agents-changed", agents });
       return target;
     }),
@@ -7088,6 +7095,209 @@ try {
         isDeepStrictEqual(removed.body, { agents: [] }) &&
         isDeepStrictEqual(callsOf("updateAgentColor").at(-1), [{ agentId: "agent-pi", avatarColor: null }]),
       summary(removed),
+    );
+  }
+
+  {
+    const voiceCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_VOICES_CAPABILITY];
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises agent-voices-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(AGENT_VOICES_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(AGENT_VOICES_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const writes = callsOf("updateAgentVoice").length;
+    const unsupportedRead = await call("POST", AGENT_VOICES_ROUTES.read, { token: bobToken, json: {} });
+    const unsupportedSet = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-ada", live: "cove", spoken: "M2" }] },
+    });
+    check(
+      "the voice routes without the capability get 400 agentVoicesUnsupported, and nothing is written",
+      errorIs(unsupportedRead, 400, sourceText("error.team.agentVoicesUnsupported")) &&
+        errorIs(unsupportedSet, 400, sourceText("error.team.agentVoicesUnsupported")) &&
+        callsOf("updateAgentVoice").length === writes,
+      [summary(unsupportedRead), summary(unsupportedSet)],
+    );
+    const empty = await call("POST", AGENT_VOICES_ROUTES.read, {
+      token: bobToken,
+      json: {},
+      capabilities: voiceCapabilities,
+    });
+    check(
+      "a member reads an empty list when no agent has a voice",
+      empty.status === 200 && isDeepStrictEqual(empty.body, { agents: [] }),
+      summary(empty),
+    );
+    const unknownVoice = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-ada", live: "nova", spoken: null }] },
+      capabilities: voiceCapabilities,
+    });
+    const noVoice = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-ada" }] },
+      capabilities: voiceCapabilities,
+    });
+    const extraField = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-ada", live: "cove", spoken: "M2", gender: "male" }] },
+      capabilities: voiceCapabilities,
+    });
+    const twice = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: {
+        agents: [
+          { agentId: "agent-ada", live: "cove", spoken: "M2" },
+          { agentId: "agent-ada", live: "juniper", spoken: "F1" },
+        ],
+      },
+      capabilities: voiceCapabilities,
+    });
+    const notShown = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-pi", live: "cove", spoken: "M2" }] },
+      capabilities: voiceCapabilities,
+      protocol: 6,
+    });
+    check(
+      "an unknown voice, an entry with no voice, an unknown field, an agent named twice, or an agent that the protocol does not show is refused, and nothing is written",
+      unknownVoice.status === 400 &&
+        noVoice.status === 400 &&
+        extraField.status === 400 &&
+        twice.status === 400 &&
+        errorIs(notShown, 404, sourceText("error.team.agentNotFound")) &&
+        callsOf("updateAgentVoice").length === writes,
+      [summary(unknownVoice), summary(noVoice), summary(extraField), summary(twice), summary(notShown)],
+    );
+    const set = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: {
+        agents: [
+          { agentId: "agent-pi", live: "juniper", spoken: "F3" },
+          { agentId: "agent-ada", live: null, spoken: "M2" },
+        ],
+      },
+      capabilities: voiceCapabilities,
+    });
+    const readBack = await call("POST", AGENT_VOICES_ROUTES.read, {
+      token: adaToken,
+      json: {},
+      capabilities: voiceCapabilities,
+    });
+    const readV6 = await call("POST", AGENT_VOICES_ROUTES.read, {
+      token: adaToken,
+      json: {},
+      capabilities: voiceCapabilities,
+      protocol: 6,
+    });
+    const byAgent = (value: Json | undefined) =>
+      [...list(field(value, "agents"))].sort((left, right) =>
+        String(field(left, "agentId")).localeCompare(String(field(right, "agentId"))),
+      );
+    const expected = [
+      { agentId: "agent-ada", live: null, spoken: "M2" },
+      { agentId: "agent-pi", live: "juniper", spoken: "F3" },
+    ];
+    check(
+      "a manager sets the voices of several agents in one call, and the read leaves out an agent that the protocol does not show",
+      set.status === 200 &&
+        isDeepStrictEqual(byAgent(set.body), expected) &&
+        isDeepStrictEqual(byAgent(readBack.body), expected) &&
+        isDeepStrictEqual(callsOf("updateAgentVoice").slice(writes), [
+          [{ agentId: "agent-pi", liveVoice: "juniper", spokenVoice: "F3" }],
+          [{ agentId: "agent-ada", liveVoice: null, spokenVoice: "M2" }],
+        ]) &&
+        readV6.status === 200 &&
+        isDeepStrictEqual(readV6.body, { agents: [{ agentId: "agent-ada", live: null, spoken: "M2" }] }),
+      [summary(set), summary(readBack), summary(readV6)],
+    );
+    const partialWrites = callsOf("updateAgentVoice").length;
+    const partial = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-pi", spoken: "F1" }] },
+      capabilities: voiceCapabilities,
+    });
+    const partialCalls = callsOf("updateAgentVoice").slice(partialWrites);
+    const partialInput = partialCalls[0]?.[0];
+    check(
+      "an entry with one voice changes only that voice and keeps the other",
+      partial.status === 200 &&
+        isDeepStrictEqual(byAgent(partial.body), [
+          { agentId: "agent-ada", live: null, spoken: "M2" },
+          { agentId: "agent-pi", live: "juniper", spoken: "F1" },
+        ]) &&
+        partialCalls.length === 1 &&
+        isDynamicRecord(partialInput) &&
+        partialInput.liveVoice === undefined &&
+        partialInput.spokenVoice === "F1",
+      [summary(partial), partialCalls],
+    );
+
+    const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+      TEAM_PROTOCOL_V1_WEBSOCKET,
+      `openbot-token.${bobToken}`,
+    ]);
+    const events: unknown[] = [];
+    const waiters = new Set<() => void>();
+    socket.addEventListener("message", (message) => {
+      const value = JSON.parse(String(message.data));
+      if (isDynamicRecord(value) && value.type === "agent-voices-changed") {
+        events.push(value);
+        for (const wake of waiters) wake();
+      }
+    });
+    await new Promise<void>((resolveOpen, reject) => {
+      socket.addEventListener("open", () => resolveOpen(), { once: true });
+      socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+    });
+    const received = (count: number) =>
+      new Promise<boolean>((resolveReceived) => {
+        if (events.length >= count) return resolveReceived(true);
+        const timer = setTimeout(() => {
+          waiters.delete(wake);
+          resolveReceived(false);
+        }, 5_000);
+        const wake = () => {
+          if (events.length < count) return;
+          clearTimeout(timer);
+          waiters.delete(wake);
+          resolveReceived(true);
+        };
+        waiters.add(wake);
+      });
+    socket.send(
+      JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities: voiceCapabilities }),
+    );
+    const declared = await received(1);
+    const cleared = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: {
+        agents: [
+          { agentId: "agent-ada", live: null, spoken: null },
+          { agentId: "agent-pi", live: null, spoken: null },
+        ],
+      },
+      capabilities: voiceCapabilities,
+    });
+    const changed = await received(2);
+    socket.close();
+    const lastEvent = events.at(-1);
+    check(
+      "a socket gets the voices that it can see when it declares agent-voices-v1, and the new list after a change; null voices clear them",
+      declared &&
+        changed &&
+        isDeepStrictEqual(events[0], {
+          type: "agent-voices-changed",
+          agents: [{ agentId: "agent-ada", live: null, spoken: "M2" }],
+        }) &&
+        isDeepStrictEqual(lastEvent, { type: "agent-voices-changed", agents: [] }) &&
+        cleared.status === 200 &&
+        isDeepStrictEqual(cleared.body, { agents: [] }),
+      [events, summary(cleared)],
     );
   }
 
