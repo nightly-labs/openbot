@@ -22,6 +22,7 @@ import { runCauseEffect } from "../backend/effect-boundary";
 import { recordRestartActivity } from "../backend/restart-activity";
 import { readBodyWithin } from "./http-body";
 import { listenLoopback } from "./listen-loopback";
+import { macScreenStaysLocked } from "./mac-screen-wake";
 import { RemoteDesktopOperationError } from "./remote-desktop-effects";
 import { remoteDesktopKeyboardScript } from "./remote-desktop-keyboard";
 import { remoteDesktopPasteScript } from "./remote-desktop-paste";
@@ -46,8 +47,6 @@ import { rawDataSize, rawDataText } from "./ws-raw-data";
 const GRANT_TTL_MS = 60_000;
 const VIEWER_RECONNECT_GRACE_MS = 60_000;
 const REMOTE_DESKTOP_MAX_SESSIONS = 4;
-const MAC_SCREEN_WAKE_TIMEOUT_MS = 2_000;
-const MAC_SCREEN_WAKE_POLL_MS = 100;
 const VIEWER_COOKIE = "openbotRemoteViewer";
 const MAX_PENDING_STREAM_FRAMES = 32;
 const MAX_PENDING_STREAM_BYTES = 1_048_576;
@@ -532,12 +531,7 @@ export class RemoteScreenGateway {
     const { screenLocked, wakeScreen } = this.#options;
     if (!screenLocked?.()) return false;
     if (!wakeScreen) return true;
-    wakeScreen();
-    for (let waitedMs = 0; waitedMs < MAC_SCREEN_WAKE_TIMEOUT_MS; waitedMs += MAC_SCREEN_WAKE_POLL_MS) {
-      yield* Effect.sleep(MAC_SCREEN_WAKE_POLL_MS);
-      if (!screenLocked()) return false;
-    }
-    return true;
+    return yield* macScreenStaysLocked({ locked: screenLocked, wake: wakeScreen });
   }).bind(this);
 
   readonly #createSession = Effect.fn("RemoteScreenGateway.createSession")(function* (
