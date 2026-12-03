@@ -24,6 +24,8 @@ import {
   type AppServerNotification,
   type AppServerRequest,
   decodeRecordResponse,
+  getRecord,
+  getString,
   isRecord,
   type RequestId,
   type ResponseDecoder,
@@ -347,6 +349,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (!this.running) return;
     yield* this.request("thread/name/set", { threadId, name }, decodeRecordResponse);
+  });
+
+  readonly threadProjectId = Effect.fn("CodexAppServer.threadProjectId")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (!this.running) return null;
+    const read = yield* this.request("thread/read", { threadId, includeTurns: false }, decodeRecordResponse);
+    return getString(getRecord(read, "thread"), "projectId") || null;
   });
 
   readonly readHistory = Effect.fn("CodexAppServer.readHistory")(function* (
