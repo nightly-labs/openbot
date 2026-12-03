@@ -29,6 +29,7 @@ const RADAR_LEVELS = 5;
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
 const PREFIX_SYMBOL = /^[$€£¥]$/u;
+const PERCENT_UNIT = /^(%|percent|pct)$/iu;
 const MONTH_ONLY = /^\d{4}-\d{2}$/u;
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
 
@@ -37,10 +38,16 @@ const columnKey = (index: number) => `c${index}`;
 function unitFormat(unit: string): ChartValueFormat {
   if (unit === "") return defaultFormatValue;
   if (CURRENCY_CODES.has(unit)) {
-    const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: unit, maximumFractionDigits: 2 });
-    return (value) => currency.format(value);
+    const whole = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: unit,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+    const cents = new Intl.NumberFormat(undefined, { style: "currency", currency: unit, maximumFractionDigits: 2 });
+    return (value) => (Number.isInteger(value) ? whole : cents).format(value);
   }
-  if (unit === "%") return (value) => `${defaultFormatValue(value)}%`;
+  if (PERCENT_UNIT.test(unit)) return (value) => `${defaultFormatValue(value)}%`;
   if (PREFIX_SYMBOL.test(unit)) return (value) => `${unit}${defaultFormatValue(value)}`;
   return (value) => `${defaultFormatValue(value)} ${unit}`;
 }
