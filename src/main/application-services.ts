@@ -2310,6 +2310,7 @@ export async function createApplicationServices({
     }),
     serverClaims: {
       signedIn: () => centralAuth.getState().status === "signed_in",
+      signInFromTerminal: Boolean(serverModeEnvironment) && !hostedServer,
       create: () => hostedServers.createServerClaim().pipe(toToolOperationFailed),
     },
     marketplaceAppServer: (appId) => {
@@ -2769,11 +2770,15 @@ export async function createApplicationServices({
     onChanged: () => service.notifyEmailChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
-      service.generateWorkflowText({ ...request, effort: null, images: [] }).pipe(
+      service.generateWorkflowText({ ...request, effort: null, images: [], light: true }).pipe(
         Effect.mapError((failure) => ({
           message: failure.cause instanceof Error ? failure.cause.message : sourceText("error.workflow.modelFailed"),
         })),
       ),
+    drafts: {
+      read: (id) => mailbox.draftFile(id),
+      discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
+    },
   });
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(

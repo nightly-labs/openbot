@@ -19,6 +19,9 @@ export const messages = {
   "error.email.keywords": "Ce serveur de messagerie ne peut pas conserver d’étiquettes sur les messages.",
   "error.email.duplicate": "Cet élément existe déjà.",
   "error.email.missing": "Cet élément n’existe plus. Rechargez les e-mails.",
+  "error.email.tooLarge": "Les fichiers sont trop volumineux. Envoyez moins de fichiers ou des fichiers plus petits.",
+  "error.email.filesGone": "Les fichiers joints ne sont plus sur le serveur. Retirez-les, puis joignez-les à nouveau.",
   "error.email.secretStorage": "OpenBot ne peut pas enregistrer le mot de passe de messagerie sur cet ordinateur.",
   "error.email.saveFailed": "OpenBot ne peut pas enregistrer les réglages e-mail sur cet ordinateur.",
+  "error.email.noReply": "Le modèle n’a pas rédigé de réponse. Réessayez.",
 } as const satisfies PartialTranslation<typeof source>;

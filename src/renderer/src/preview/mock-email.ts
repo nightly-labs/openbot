@@ -6,6 +6,7 @@ import {
   type EmailAttachment,
   type EmailChange,
   type EmailDetectResult,
+  type EmailDraftResult,
   type EmailErrorCode,
   type EmailFolder,
   type EmailFolderRole,
@@ -13,8 +14,10 @@ import {
   type EmailMessageRef,
   type EmailOrder,
   type EmailPerson,
+  type EmailRewrite,
   type EmailRule,
   type EmailServer,
+  type EmailSuggestedReply,
   type EmailSyncStatus,
   type EmailTag,
   type EmailThreadSummary,
@@ -90,6 +93,7 @@ function folder(
 function demoFolders(): MockEmailFolder[] {
   return [
     folder(NORTHWIND, "INBOX", "inbox"),
+    folder(NORTHWIND, "Drafts", "drafts"),
     folder(NORTHWIND, "Sent", "sent"),
     folder(NORTHWIND, "Archive", "archive"),
     folder(NORTHWIND, "Trash", "trash"),
@@ -127,11 +131,12 @@ interface DemoThread {
   unread?: boolean;
   starred?: boolean;
   attachments?: EmailAttachment[];
+  cc?: EmailPerson[];
   messages: [EmailPerson, number, string][];
 }
 
 function pdf(name: string, size: number): EmailAttachment {
-  return { name, size, type: "application/pdf" };
+  return { name, size, type: "application/pdf", part: "2" };
 }
 
 const DEMO_THREADS: DemoThread[] = [
@@ -145,6 +150,7 @@ const DEMO_THREADS: DemoThread[] = [
     unread: true,
     starred: true,
     attachments: [pdf("homepage-v2-notes.pdf", 482_113)],
+    cc: [{ name: "Tom Reyes", address: "tom@lumen.design" }, ME],
     messages: [
       [
         MAYA,
@@ -414,7 +420,7 @@ function demoMessages(now: number): MockEmailMessage[] {
       ref: { folderPath, uid: nextUid(thread.accountId, folderPath) },
       from,
       to: [outgoing ? counterpart : account],
-      cc: [],
+      cc: last && !outgoing ? [...(thread.cc ?? [])] : [],
       subject: thread.subject,
       at: new Date(now - hoursAgo * 3_600_000).toISOString(),
       text,
@@ -494,6 +500,12 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
     folders.find((entry) => entry.accountId === accountId && entry.path === path);
   const roleFolder = (accountId: string, ...roles: EmailFolderRole[]) =>
     roles.map((role) => accountFolders(accountId).find((entry) => entry.role === role)).find(Boolean);
+  const addFolder = (entry: MockEmailFolder) => {
+    folders.push(entry);
+    return entry;
+  };
+  const findDraft = (accountId: string, ref: EmailMessageRef) =>
+    messages.find((message) => message.accountId === accountId && message.draft === true && sameRef(message.ref, ref));
   const nextUid = (accountId: string, path: string) =>
     messages
       .filter((message) => message.accountId === accountId && message.ref.folderPath === path)
@@ -775,6 +787,7 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       accounts.push(account);
       folders.push(
         folder(account.id, "INBOX", "inbox"),
+        folder(account.id, "Drafts", "drafts"),
         folder(account.id, "Sent", "sent"),
         folder(account.id, "Archive", "archive"),
         folder(account.id, "Trash", "trash"),
@@ -836,7 +849,9 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       return { threads: page, next: threads.length > PAGE_SIZE && uids.length > 0 ? Math.min(...uids) : null };
     },
     thread: async (input) => {
-      const selected = matching(input.accountId, input.refs);
+      const selected = matching(input.accountId, input.refs).filter(
+        (message) => input.drafts === true || message.draft !== true,
+      );
       if (selected.length === 0) throw new MockEmailError();
       return {
         messages: selected
@@ -859,10 +874,12 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
           ? undefined
           : messages.find((message) => message.accountId === account.id && sameRef(message.ref, replyTo));
       if (replyTo !== null && !original) return failure("missing");
+      const draft = input.draft ? findDraft(account.id, input.draft) : undefined;
+      if (draft) messages = messages.filter((message) => message !== draft);
       const person = (address: string): EmailPerson => ({ name: "", address });
       messages.push({
         accountId: account.id,
-        threadId: original?.threadId ?? crypto.randomUUID(),
+        threadId: original?.threadId ?? draft?.threadId ?? crypto.randomUUID(),
         tagIds: [],
         ref: { folderPath: sent.path, uid: nextUid(account.id, sent.path) },
         from: { name: account.name, address: from },
@@ -879,8 +896,79 @@ export function mockEmail(seed: MockEmailSeed, emit: () => void): OpenBotDesktop
       });
       return changed({ ok: true });
     },
+    saveDraft: async (input): Promise<EmailDraftResult> => {
+      const account = findAccount(input.accountId);
+      if (!account || !canSendFromEmailAddress(account, input.from)) return failure("missing");
+      const drafts = roleFolder(account.id, "drafts") ?? addFolder(folder(account.id, "Drafts", "drafts"));
+      const replaced = input.replaces ? findDraft(account.id, input.replaces) : undefined;
+      if (input.replaces && !replaced) return failure("missing");
+      const replyTo = input.replyTo;
+      const original =
+        replyTo === null
+          ? undefined
+          : messages.find((message) => message.accountId === account.id && sameRef(message.ref, replyTo));
+      if (replaced) messages = messages.filter((message) => message !== replaced);
+      const ref = { folderPath: drafts.path, uid: nextUid(account.id, drafts.path) };
+      const person = (address: string): EmailPerson => ({ name: "", address });
+      messages.push({
+        accountId: account.id,
+        threadId: replaced?.threadId ?? original?.threadId ?? crypto.randomUUID(),
+        tagIds: [],
+        ref,
+        from: { name: account.name, address: input.from.trim() },
+        to: input.to.map(person),
+        cc: input.cc.map(person),
+        subject: input.subject,
+        at: new Date().toISOString(),
+        text: input.text,
+        truncated: false,
+        unread: false,
+        starred: false,
+        outgoing: true,
+        draft: true,
+        attachments: [],
+      });
+      return changed({ ok: true, ref });
+    },
+    deleteDraft: async (input) => {
+      const draft = findDraft(input.accountId, input.ref);
+      if (!draft) return failure("missing");
+      messages = messages.filter((message) => message !== draft);
+      return changed({ ok: true });
+    },
     enhance: async (input) => ({ text: cleanedDictation(input.text) }),
+    saveAttachment: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS / 3));
+      return matching(input.accountId, [input.ref]).some((message) =>
+        message.attachments.some((attachment) => attachment.part === input.part),
+      );
+    },
+    suggest: async (input) => {
+      await new Promise((resolve) => setTimeout(resolve, MODEL_REPLY_MS));
+      if (input.rewrite !== null) return { replies: [rewrittenDraft(input.rewrite, input.draft.trim())] };
+      return { replies: suggestedReplies(input.instruction.trim()) };
+    },
   };
+}
+
+const MODEL_REPLY_MS = 1_500;
+
+function suggestedReplies(instruction: string): EmailSuggestedReply[] {
+  if (instruction.length > 0)
+    return [{ label: instruction.slice(0, 40), text: `Hi,\n\n${instruction}\n\nBest regards` }];
+  return [
+    { label: "Accept", text: "Hi,\n\nThat works for me. Thank you!\n\nBest regards" },
+    { label: "Decline politely", text: "Hi,\n\nThank you for asking, but I cannot do it this time.\n\nBest regards" },
+    { label: "Ask for details", text: "Hi,\n\nCan you send me a few more details first?\n\nBest regards" },
+  ];
+}
+
+function rewrittenDraft(rewrite: EmailRewrite, draft: string): EmailSuggestedReply {
+  const body = cleanedDictation(draft);
+  if (rewrite === "shorter") return { label: "", text: body.split(/(?<=[.!?])\s+/u)[0] ?? body };
+  if (rewrite === "friendlier") return { label: "", text: `Hi!\n\n${body}\n\nThanks so much!` };
+  if (rewrite === "formal") return { label: "", text: `Dear colleague,\n\n${body}\n\nKind regards` };
+  return { label: "", text: `Hi,\n\n${body}\n\nBest regards` };
 }
 
 const FILLER_WORDS = /\b(?:um+|uh+|erm|you know|like)\b,?\s*/giu;

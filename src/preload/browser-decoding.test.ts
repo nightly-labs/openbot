@@ -47,6 +47,21 @@ const fullTab = {
   canGoBack: true,
   canGoForward: false,
   httpSignIn: { origin: "https://files.example.com", refused: true },
+  elementNotes: {
+    picking: true,
+    notes: [
+      {
+        id: "note-1",
+        text: "Make this button bigger",
+        url: "https://example.test/pricing",
+        label: "PricingCard › button.cta",
+        selector: "#buy",
+        html: '<button id="buy" class="cta">',
+        elementText: "Buy now",
+        source: "src/pricing.tsx:12",
+      },
+    ],
+  },
 } satisfies BrowserTab;
 
 const bounds = { x: 10, y: 20, width: 480, height: 270 } satisfies BrowserBounds;
@@ -215,6 +230,24 @@ describe("browser decoders", () => {
       "browser tab with a false site sign-in refusal",
       decodeBrowserTab,
       { ...tab, httpSignIn: { origin: "https://files.example.com", refused: false } },
+    ],
+    [
+      "browser tab with an element note without a selector",
+      decodeBrowserTab,
+      { ...tab, elementNotes: { picking: false, notes: [{ ...fullTab.elementNotes.notes[0], selector: undefined }] } },
+    ],
+    [
+      "browser tab with an element note that is too long",
+      decodeBrowserTab,
+      {
+        ...tab,
+        elementNotes: { picking: false, notes: [{ ...fullTab.elementNotes.notes[0], text: "x".repeat(2_001) }] },
+      },
+    ],
+    [
+      "browser tab with element notes without a picking flag",
+      decodeBrowserTab,
+      { ...tab, elementNotes: { notes: [] } },
     ],
     ["browser tab list that is not an array", decodeBrowserTabs, tab],
     ["browser display state without tabs", decodeBrowserDisplayState, { activeTabId: null }],

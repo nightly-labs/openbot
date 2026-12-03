@@ -1,5 +1,5 @@
-import type { LocalBrowserSecretResponse, QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
-import { ArrowUp, Button, ChevronDown, ChevronUp } from "@openbot/ui";
+import type { BrowserDockNote, LocalBrowserSecretResponse, QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
+import { ArrowUp, Button, ChevronDown, ChevronUp, X } from "@openbot/ui";
 import type { ComposerAgent, ComposerMcpServer, ComposerSkill } from "@openbot/ui/data";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import type { BrowserSecretVault } from "@openbot/ui/features/conversation/BrowserSecretCard";
@@ -10,7 +10,7 @@ import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortc
 import { EASE_OUT, ISLAND_CLOSE, ISLAND_OPEN, type Spring, springKeyframes } from "@openbot/ui/spring-motion";
 import { useText } from "@openbot/ui/text";
 import { mix, prefersReducedMotion } from "@openbot/ui/utils";
-import { createEffect, createSignal, flush, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createSignal, For, flush, onSettled, Show, untrack } from "solid-js";
 import type { MediaApprovalControls } from "../conversation/MediaApprovalCard";
 import { type BrowserIslandContent, BrowserIslandFace, browserIslandKey } from "./BrowserIsland";
 import {
@@ -90,6 +90,49 @@ export interface BrowserDockProps {
   onOpenChat?: (() => void) | undefined;
   onSelectAgent: (agentId: string) => void;
   onOpenLink: (url: string) => void;
+  notes?: readonly BrowserDockNote[] | undefined;
+  onOpenNote?: ((id: string) => void) | undefined;
+  onRemoveNote?: ((id: string) => void) | undefined;
+}
+
+function BrowserDockNotes(props: {
+  notes: readonly BrowserDockNote[];
+  onOpen: ((id: string) => void) | undefined;
+  onRemove: ((id: string) => void) | undefined;
+}) {
+  const { t } = useText();
+  return (
+    <ul class="browser-dock-notes" aria-label={t("browser.elementNotes.list")}>
+      <For each={props.notes}>
+        {(note, index) => (
+          <li class="browser-dock-note">
+            <Button
+              type="button"
+              variant="ghost"
+              class="browser-dock-note-open"
+              title={note.text}
+              aria-label={t("browser.elementNotes.open", { number: index() + 1, text: note.text })}
+              onClick={() => props.onOpen?.(note.id)}
+            >
+              <span class="browser-dock-note-number">{index() + 1}</span>
+              <span class="browser-dock-note-text">{note.text}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              class="browser-dock-note-remove"
+              aria-label={t("browser.elementNotes.remove", { number: index() + 1 })}
+              title={t("browser.elementNotes.removeTitle")}
+              onClick={() => props.onRemove?.(note.id)}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
 }
 
 interface PendingSend {
@@ -446,9 +489,10 @@ export function BrowserDock(props: BrowserDockProps) {
     () => closeLater(Boolean(island?.matches(":hover, :focus-within"))),
   );
 
+  const hasNotes = () => !editing() && (props.notes?.length ?? 0) > 0;
   const send = () => {
     const text = props.value.trim();
-    if (!text) return;
+    if (!text && !hasNotes()) return;
     if (editing()) {
       press(form);
       props.onSend(text);
@@ -456,7 +500,7 @@ export function BrowserDock(props: BrowserDockProps) {
     }
     const field = fieldText();
     const stack = form?.closest<HTMLElement>(".browser-dock-stack");
-    if (field && form) {
+    if (field && form && text) {
       pending = {
         text,
         source: morphSource(form, field, true, textRect(field)),
@@ -642,6 +686,9 @@ export function BrowserDock(props: BrowserDockProps) {
             props.onCancelEdit();
           }}
         >
+          <Show when={hasNotes()}>
+            <BrowserDockNotes notes={props.notes ?? []} onOpen={props.onOpenNote} onRemove={props.onRemoveNote} />
+          </Show>
           <AgentAvatar agent={props.agent} class="browser-dock-avatar" />
           <div class="browser-dock-editor">
             <ComposerEditor
@@ -672,7 +719,7 @@ export function BrowserDock(props: BrowserDockProps) {
             <ChevronDown aria-hidden="true" />
           </Button>
           <Show
-            when={props.working && !editing() && !props.value.trim()}
+            when={props.working && !editing() && !props.value.trim() && !hasNotes()}
             fallback={
               <Button
                 type="submit"

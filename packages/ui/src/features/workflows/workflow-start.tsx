@@ -178,6 +178,9 @@ export function templateAvailable(template: WorkflowTemplate, host: TemplateHost
   });
 }
 
+export const templateStartsByItself = (template: WorkflowTemplate) =>
+  template.steps.some((step) => step.kind === "trigger");
+
 export function templateClip(template: WorkflowTemplate, host: TemplateHost): Clip {
   return {
     nodes: template.steps.map((step) => ({

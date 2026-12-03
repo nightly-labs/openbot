@@ -70,6 +70,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Este sitio ya no pide iniciar sesión. Vuelve a cargar la página para intentarlo de nuevo.",
   "error.backend.browserHttpSignInUnsupported": "Este host remoto no puede recibir un inicio de sesión en un sitio.",
+  "error.backend.browserElementNotesUnavailable":
+    "Las notas sobre elementos de la página no están disponibles en esta pestaña o este host.",
   "error.backend.sharedDataLocalOnly": "Los datos compartidos se gestionan en el equipo que ejecuta estos agentes.",
   "error.backend.browserUrlProtocol": "Solo se permiten URL HTTP(S) en el navegador.",
   "error.backend.sunshineNotReady": "Sunshine no llegó a estar listo.",

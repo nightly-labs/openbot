@@ -117,6 +117,8 @@ async function runHost(root: string, configure: boolean): Promise<void> {
     answerViewDialog: unused,
     importSignIn: unused,
     answerHttpSignIn: unused,
+    changeElementNotes: unused,
+    takeElementNotes: unused,
   };
   const send = (message: HostMessage) => process.stdout.write(`${HOST_LINE}${JSON.stringify(message)}\n`);
 

@@ -70,6 +70,8 @@ export const messages = {
     "Diese Website fragt nicht mehr nach einer Anmeldung. Lade die Seite neu, um es noch einmal zu versuchen.",
   "error.backend.browserHttpSignInUnsupported":
     "Dieser entfernte Host kann keine Anmeldung bei einer Website übernehmen.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notizen zu Seitenelementen sind auf diesem Tab oder Host nicht verfügbar.",
   "error.backend.sharedDataLocalOnly":
     "Geteilte Daten werden auf dem Computer verwaltet, auf dem diese Agenten laufen.",
   "error.backend.browserUrlProtocol": "Im Browser sind nur HTTP(S)-URLs erlaubt.",

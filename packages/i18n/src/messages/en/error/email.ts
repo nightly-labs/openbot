@@ -17,6 +17,9 @@ export const messages = defineMessages("error.email", {
   "error.email.keywords": "This mail server cannot keep tags on messages.",
   "error.email.duplicate": "This already exists.",
   "error.email.missing": "This no longer exists. Load the mail again.",
+  "error.email.tooLarge": "The files are too large. Send fewer files or smaller files.",
+  "error.email.filesGone": "The attached files are no longer on the server. Remove them and attach them again.",
   "error.email.secretStorage": "OpenBot cannot save the mail password on this computer.",
   "error.email.saveFailed": "OpenBot cannot save the email settings on this computer.",
+  "error.email.noReply": "The model did not write a reply. Try again.",
 });

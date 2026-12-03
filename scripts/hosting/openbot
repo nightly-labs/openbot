@@ -106,7 +106,7 @@ still_holds() {
 
 in_service_group() {
   [ -n "$2" ] && awk -F: -v group="$2" '
-    ($1 == "0" && $2 == "" && $3 == group) || ($2 == "name=systemd" && $3 == group) { found = 1 }
+    ($1 == "0" && $2 == "" && ($3 == group || $3 == group "/main")) || ($2 == "name=systemd" && $3 == group) { found = 1 }
     END { exit !found }' "/proc/$1/cgroup" 2>/dev/null
 }
 

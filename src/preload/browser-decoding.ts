@@ -7,6 +7,8 @@ import {
   type BrowserControlSession,
   type BrowserControlState,
   type BrowserDisplayState,
+  type BrowserElementNote,
+  type BrowserElementNotes,
   type BrowserEnvironment,
   type BrowserHttpSignIn,
   type BrowserLiveViewEvent,
@@ -24,6 +26,7 @@ import {
   type BrowserWindowModel,
   type BrowserWindowTabDetails,
   isAvatarColor,
+  isBrowserElementNote,
 } from "@openbot/contracts/ipc";
 import {
   decodeList,
@@ -273,6 +276,7 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     canGoBack,
     canGoForward,
     httpSignIn,
+    elementNotes,
   } = tab;
   if (recording !== undefined && !isBoolean(recording)) throw new Error("Invalid recording.");
   if (canGoBack !== undefined && !isBoolean(canGoBack)) throw new Error("Invalid canGoBack.");
@@ -298,6 +302,7 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     ...(canGoBack === undefined ? {} : { canGoBack }),
     ...(canGoForward === undefined ? {} : { canGoForward }),
     ...(httpSignIn === undefined ? {} : { httpSignIn: httpSignInOf(httpSignIn) }),
+    ...(elementNotes === undefined ? {} : { elementNotes: elementNotesOf(elementNotes) }),
   };
 }
 
@@ -323,6 +328,27 @@ function browserViewport(value: unknown): BrowserViewport {
     deviceScaleFactor: requiredNumber(viewport, "deviceScaleFactor"),
     preset,
   };
+}
+
+function elementNotesOf(value: unknown): BrowserElementNotes {
+  const notes = decodeRecord(value, "browser element notes");
+  return { picking: requiredBoolean(notes, "picking"), notes: decodeBrowserElementNotes(notes.notes) };
+}
+
+export function decodeBrowserElementNotes(value: unknown): BrowserElementNote[] {
+  return decodeList(value, "browser element notes", (entry) => {
+    if (!isBrowserElementNote(entry)) throw new Error("Invalid browser element note.");
+    return {
+      id: entry.id,
+      text: entry.text,
+      url: entry.url,
+      label: entry.label,
+      selector: entry.selector,
+      html: entry.html,
+      elementText: entry.elementText,
+      source: entry.source,
+    };
+  });
 }
 
 function httpSignInOf(value: unknown): BrowserHttpSignIn {

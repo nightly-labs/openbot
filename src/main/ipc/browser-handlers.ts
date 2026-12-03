@@ -6,6 +6,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+  decodeBrowserElementNotesChange,
+  decodeBrowserElementNotesSnapshot,
+  decodeBrowserElementNotesTake,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
+import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
   decodeBrowserHttpSignInSnapshot,
@@ -125,6 +132,8 @@ export interface BrowserIpcDependencies {
     | "capturePreview"
     | "setVisible"
     | "answerHttpSignIn"
+    | "changeElementNotes"
+    | "takeElementNotes"
   >;
   remoteServers: Pick<RemoteServerManager, "activeServerId" | "supportsCapability" | "request">;
   browserView: Pick<BrowserViewClient, "start" | "stop" | "sendInput">;
@@ -206,12 +215,27 @@ export function browserIpcHandlers({
         : tab;
     };
   };
+  const elementNotesUpdate = async (serverId: string): Promise<TabUpdate> => {
+    if (!remoteServers.supportsCapability(serverId, BROWSER_ELEMENT_NOTES_CAPABILITY)) return keepTab;
+    const snapshot = await runCauseEffect(
+      remoteServers.request(serverId, BROWSER_ELEMENT_NOTES_ROUTES.state, decodeBrowserElementNotesSnapshot, {
+        method: "POST",
+        body: {},
+      }),
+    );
+    const notes = new Map(snapshot.tabs.map((entry) => [entry.tabId, entry]));
+    return (tab) => {
+      const entry = notes.get(tab.id);
+      return entry ? { ...tab, elementNotes: { picking: entry.picking, notes: entry.notes } } : tab;
+    };
+  };
   const withTabState = async (serverId: string, tabs: BrowserTab[]): Promise<BrowserTab[]> => {
     const updates = await Promise.all([
       userControlUpdate(serverId),
       pageStateUpdate(serverId),
       permissionsUpdate(serverId),
       httpSignInUpdate(serverId),
+      elementNotesUpdate(serverId),
     ]);
     return tabs.map((tab) => updates.reduce((updated, update) => update(updated), tab));
   };
@@ -368,6 +392,36 @@ export function browserIpcHandlers({
               remoteServers.request(serverId, BROWSER_HTTP_SIGN_IN_ROUTES.answer, decodeBrowserHttpSignInSnapshot, {
                 method: "POST",
                 body: answer,
+              }),
+            );
+          },
+        }),
+      ),
+      changeElementNotes: payloadHandler(decodeBrowserElementNotesChange, (change) =>
+        routeToServer(remoteServers.activeServerId, {
+          local: () => runCauseEffect(browser.changeElementNotes(change)),
+          remote: async (serverId) => {
+            if (!remoteServers.supportsCapability(serverId, BROWSER_ELEMENT_NOTES_CAPABILITY))
+              throw new Error(sourceText("error.backend.browserElementNotesUnavailable"));
+            await runCauseEffect(
+              remoteServers.request(serverId, BROWSER_ELEMENT_NOTES_ROUTES.change, decodeBrowserElementNotesSnapshot, {
+                method: "POST",
+                body: change,
+              }),
+            );
+          },
+        }),
+      ),
+      takeElementNotes: payloadHandler(stringPayload("tabId"), (tabId) =>
+        routeToServer(remoteServers.activeServerId, {
+          local: () => runCauseEffect(browser.takeElementNotes(tabId)),
+          remote: (serverId) => {
+            if (!remoteServers.supportsCapability(serverId, BROWSER_ELEMENT_NOTES_CAPABILITY))
+              throw new Error(sourceText("error.backend.browserElementNotesUnavailable"));
+            return runCauseEffect(
+              remoteServers.request(serverId, BROWSER_ELEMENT_NOTES_ROUTES.take, decodeBrowserElementNotesTake, {
+                method: "POST",
+                body: { tabId },
               }),
             );
           },

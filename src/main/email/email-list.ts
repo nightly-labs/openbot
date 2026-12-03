@@ -165,9 +165,14 @@ function newestRange(exists: number): number {
   return Math.max(1, exists - LIST_PAGE_SIZE + 1);
 }
 
-const newestUids = Effect.fn("EmailList.newest")(function* (session: ImapSession, mailbox: MailboxObject) {
+const newestUids = Effect.fn("EmailList.newest")(function* (
+  session: ImapSession,
+  mailbox: MailboxObject,
+  alreadyOpen: boolean,
+) {
   const fetchFrom = (first: number) =>
     session.call((client) => client.fetchAll(`${first}:*`, { uid: true, flags: true }));
+  if (alreadyOpen) yield* session.call((client) => client.noop());
   const counted = mailbox.exists;
   if (counted === 0) return { uids: [], more: false, flags: null } satisfies PageUids;
   let first = newestRange(counted);
@@ -202,10 +207,13 @@ export const listMessages = Effect.fn("EmailList.messages")(function* (
   cache: BoundedCache<CachedListing>,
 ) {
   if (search.before !== undefined && search.before <= 1) return { messages: [], next: null } satisfies ListedPage;
+  const openBefore = session.client.mailbox ? session.client.mailbox.path : null;
   return yield* session.withMailbox(scope.folderPath, (mailbox) =>
     Effect.gen(function* () {
       const criteria = searchCriteria(search.query, search.before, search.tagId, search.flag);
-      const listed = criteria ? yield* searchedUids(session, criteria) : yield* newestUids(session, mailbox);
+      const listed = criteria
+        ? yield* searchedUids(session, criteria)
+        : yield* newestUids(session, mailbox, openBefore === mailbox.path);
       const page = listed.uids;
       if (page.length === 0) return { messages: [], next: null } satisfies ListedPage;
       const box = mailboxKey(scope, mailbox);

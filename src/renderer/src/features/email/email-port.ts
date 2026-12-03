@@ -1,12 +1,18 @@
 import type {
+  AttachmentDataInput,
+  DraftAttachment,
   EmailAccountInput,
   EmailAccountPatch,
   EmailAccountRef,
   EmailAccountResult,
   EmailApplyResult,
+  EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
+  EmailDraftInput,
+  EmailDraftRef,
+  EmailDraftResult,
   EmailEnhanceInput,
   EmailEnhanceResult,
   EmailListInput,
@@ -15,6 +21,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSuggestInput,
+  EmailSuggestResult,
   EmailSyncStatus,
   EmailThread,
   EmailThreadInput,
@@ -22,6 +30,11 @@ import type {
 import { appPort } from "../../app-port";
 
 export type EmailChangeCause = "change" | "resync";
+
+export interface EmailFeatures {
+  suggest: boolean;
+  files: boolean;
+}
 
 export interface EmailHost {
   settings(): Promise<EmailSettings>;
@@ -35,7 +48,13 @@ export interface EmailHost {
   thread(input: EmailThreadInput): Promise<EmailThread>;
   apply(change: EmailChange): Promise<EmailApplyResult>;
   send(input: EmailSendInput): Promise<EmailSendResult>;
+  saveDraft(input: EmailDraftInput): Promise<EmailDraftResult>;
+  deleteDraft(input: EmailDraftRef): Promise<EmailSendResult>;
   enhance(input: EmailEnhanceInput): Promise<EmailEnhanceResult>;
+  suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
+  saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
+  addFiles(files: readonly File[]): Promise<DraftAttachment[]>;
+  discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
   onChanged(listener: (cause: EmailChangeCause) => void): () => void;
   onSync(listener: (accounts: EmailSyncStatus[]) => void): () => void;
@@ -55,7 +74,16 @@ export function desktopEmailHost(serverId: string): EmailHost {
     thread: (input) => api().thread(input, serverId),
     apply: (change) => api().apply(change, serverId),
     send: (input) => api().send(input, serverId),
+    saveDraft: (input) => api().saveDraft(input, serverId),
+    deleteDraft: (input) => api().deleteDraft(input, serverId),
     enhance: (input) => api().enhance(input, serverId),
+    suggest: (input) => api().suggest(input, serverId),
+    saveAttachment: (input) => api().saveAttachment(input, serverId),
+    addFiles: async (files) =>
+      window.openbot.agent.importAttachmentData(await Promise.all(files.map(fileData)), serverId),
+    discardFiles(ids) {
+      for (const id of ids) void window.openbot.agent.discardDraftAttachment(id, serverId).catch(() => undefined);
+    },
     openUrl: (url) => void appPort().openUrl(url),
     onChanged(listener) {
       const events = window.openbot.agent.onScopedEvent((scoped) => {
@@ -77,4 +105,8 @@ export function desktopEmailHost(serverId: string): EmailHost {
         if (scoped.serverId === serverId && scoped.event.type === "email-sync-changed") listener(scoped.event.accounts);
       }),
   };
+}
+
+export async function fileData(file: File): Promise<AttachmentDataInput> {
+  return { name: file.name, mimeType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) };
 }

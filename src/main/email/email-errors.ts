@@ -15,6 +15,8 @@ const ERROR_KEYS = {
   keywords: "error.email.keywords",
   duplicate: "error.email.duplicate",
   missing: "error.email.missing",
+  "too-large": "error.email.tooLarge",
+  "files-gone": "error.email.filesGone",
 } as const satisfies Record<EmailErrorCode, string>;
 
 export function emailError(code: EmailErrorCode): EmailError {

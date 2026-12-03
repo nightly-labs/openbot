@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { BrowserDockPresentation } from "@openbot/contracts/ipc";
+import { BROWSER_ELEMENT_NOTE_LIMITS, type BrowserDockPresentation } from "@openbot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
   decodeBrowserDockAction,
@@ -37,6 +37,7 @@ const PRESENTATION: BrowserDockPresentation = {
   island: { kind: "activity", control: "agent", label: "Reading the page" },
   handoffPending: false,
   canHandoff: true,
+  notes: [{ id: "note-1", text: "Make this button larger" }],
 };
 
 const QUESTION = {
@@ -102,6 +103,15 @@ describe("browser dock decoding", () => {
     expect(() =>
       decodeBrowserDockPresentation({ ...PRESENTATION, draft: { text: "x".repeat(1_000_000), revision: 0 } }),
     ).toThrow("Invalid browser dock presentation.");
+    expect(() => decodeBrowserDockPresentation({ ...PRESENTATION, notes: [{ id: "note-1" }] })).toThrow(
+      "Invalid browser dock presentation.",
+    );
+    expect(() =>
+      decodeBrowserDockPresentation({
+        ...PRESENTATION,
+        notes: [{ id: "note-1", text: "x".repeat(BROWSER_ELEMENT_NOTE_LIMITS.text + 1) }],
+      }),
+    ).toThrow("Invalid browser dock presentation.");
   });
 
   it("accepts the known actions and rejects the others", () => {
@@ -113,6 +123,12 @@ describe("browser dock decoding", () => {
     expect(() => decodeBrowserDockAction({ type: "eval", code: "1" })).toThrow("Invalid browser dock action.");
     expect(() => decodeBrowserDockAction({ type: "send" })).toThrow("Invalid browser dock action.");
     expect(() => decodeBrowserDockAction({ type: "open-link", url: "" })).toThrow("Invalid browser dock action.");
+    expect(decodeBrowserDockAction({ type: "open-note", id: "note-1" })).toEqual({ type: "open-note", id: "note-1" });
+    expect(decodeBrowserDockAction({ type: "remove-note", id: "note-1" })).toEqual({
+      type: "remove-note",
+      id: "note-1",
+    });
+    expect(() => decodeBrowserDockAction({ type: "remove-note", id: "" })).toThrow("Invalid browser dock action.");
   });
 
   it("accepts the answers of a card within their limits", () => {
