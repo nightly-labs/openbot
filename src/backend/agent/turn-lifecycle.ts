@@ -459,6 +459,7 @@ export class TurnLifecycle {
   readonly #turnCauses = new Map<string, CauseCode>();
   readonly #freshSessionTurns = new Set<string>();
   readonly #turnRetries = new Map<string, number>();
+  readonly #retriedAnswers = new Map<string, Set<string>>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
   readonly #runningTurns = new Map<string, RunningTurn>();
@@ -673,6 +674,7 @@ export class TurnLifecycle {
     this.#turnCauses.clear();
     this.#freshSessionTurns.clear();
     this.#turnRetries.clear();
+    this.#retriedAnswers.clear();
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
     this.#limitedTurns.clear();
@@ -734,6 +736,7 @@ export class TurnLifecycle {
       if (turn.client !== client) continue;
       this.#runningTurns.delete(turnId);
       this.#turnRetries.delete(turnId);
+      this.#retriedAnswers.delete(turnId);
       this.#capacityNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
       const compactionFailure = this.#compactionFailures.get(turnId);
@@ -2017,6 +2020,8 @@ export class TurnLifecycle {
         }
         if (isRecord(params) && params.willRetry === true) {
           const retriedTurnId = getString(params, "turnId");
+          if (agentId && threadId && retriedTurnId && source.provider === "codex")
+            this.#noteRetriedAnswers(agentId, threadId, retriedTurnId);
           if (
             agentId &&
             threadId &&
@@ -2271,6 +2276,30 @@ export class TurnLifecycle {
       }
     }
   }).bind(this);
+
+  #turnAnswers(snapshot: ConversationSnapshot, turnId: string): ConversationMessage[] {
+    const held = [...(this.#heldQuietAnswers.get(turnId)?.values() ?? [])].map(({ message }) => message);
+    return [...snapshot.messages.filter((message) => message.turnId === turnId), ...held];
+  }
+
+  #noteRetriedAnswers(agentId: string, threadId: string, turnId: string): void {
+    if (!this.#runningTurns.has(turnId)) return;
+    const snapshot = this.#conversation.ensureSnapshot(agentId, this.#conversation.publicThreadId(agentId, threadId));
+    const answers = this.#turnAnswers(snapshot, turnId).filter(isReplyAnswer);
+    if (answers.length === 0) return;
+    const retried = this.#retriedAnswers.get(turnId) ?? new Set<string>();
+    for (const answer of answers) retried.add(answer.id);
+    this.#retriedAnswers.set(turnId, retried);
+  }
+
+  #demoteRetriedAnswers(snapshot: ConversationSnapshot, turnId: string, replacementId: string): void {
+    const retried = this.#retriedAnswers.get(turnId);
+    if (!retried || (retried.size === 1 && retried.has(replacementId))) return;
+    for (const answer of this.#turnAnswers(snapshot, turnId))
+      if (answer.id !== replacementId && retried.has(answer.id) && isReplyAnswer(answer))
+        answer.itemType = "commentary";
+    this.#retriedAnswers.delete(turnId);
+  }
 
   #providerRetried(
     agentId: string | null | undefined,
@@ -2662,6 +2691,7 @@ export class TurnLifecycle {
       this.#turnCauses.delete(turnId);
       const needsFreshSession = this.#freshSessionTurns.delete(turnId);
       this.#turnRetries.delete(turnId);
+      this.#retriedAnswers.delete(turnId);
       this.#capacityNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
       const imageLimitChat = this.#imageLimitChat(agentId, threadId, turnId);
@@ -3350,6 +3380,7 @@ export class TurnLifecycle {
     this.#showKeptSafetyBlock(agentId, turnId);
     this.#runningTurns.delete(turnId);
     this.#turnRetries.delete(turnId);
+    this.#retriedAnswers.delete(turnId);
     this.#capacityNotices.delete(turnId);
     this.#retryNotices.delete(turnId);
     this.#reportedFailures.delete(turnId);
@@ -3958,6 +3989,7 @@ export class TurnLifecycle {
     if (isString(item.phase)) message.itemType = item.phase;
     message.status = completed ? "completed" : "streaming";
     this.#itemTurns.set(item.id, turnId);
+    if (completed && isReplyAnswer(message)) this.#demoteRetriedAnswers(snapshot, turnId, item.id);
     if (this.#holdsQuietAnswer(agentId, threadId, threadId, turnId, snapshot, message, fresh)) return;
     this.#conversation.emitConversation(snapshot);
   });
@@ -4415,6 +4447,15 @@ function runsCommand(item: DynamicRecord): boolean {
 
 function isEmptyAnswer(item: { type?: unknown; phase?: unknown; text?: unknown }): boolean {
   return item.type === "agentMessage" && item.phase !== "commentary" && !hasText(item);
+}
+
+function isReplyAnswer(message: ConversationMessage): boolean {
+  return (
+    message.author === "assistant" &&
+    message.itemType === "final_answer" &&
+    message.status === "completed" &&
+    message.text.trim() !== ""
+  );
 }
 
 function hasText(item: { text?: unknown }): boolean {
