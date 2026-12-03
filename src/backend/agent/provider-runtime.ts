@@ -4038,6 +4038,10 @@ export class ProviderRuntime implements ProviderPort {
     this.#hooks.bindClient(client);
     const readAcpRequestEcho = createAcpRequestEchoReader();
     client.on("diagnostic", (raw, origin) => {
+      if (origin?.shown) {
+        this.#emitProviderError(client.provider, "diagnostic", shortenDiagnostic(this.#redactMcp(raw)));
+        return;
+      }
       const echo = readAcpRequestEcho(raw);
       if (echo !== undefined) {
         if (echo !== null) {

@@ -478,6 +478,8 @@ export const messages = {
   "chat.actions.reply": "Ответить на сообщение: {name}",
   "chat.actions.branch": "Ответвить в новую ветку",
   "chat.actions.readAloud": "Прочитать вслух",
+  "chat.actions.readAloudVoiceMissing": "Чтобы слушать ответы вслух, настройте голос в Настройки > Голос.",
+  "chat.actions.readAloudSetUp": "Настроить голос",
   "chat.actions.stopReading": "Остановить чтение",
   "chat.actions.more": "Другие действия",
   "chat.menu.reply": "Ответить",

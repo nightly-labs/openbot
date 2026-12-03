@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type ClientSideConnection, type InitializeResponse, RequestError } from "@agentclientprotocol/sdk";
@@ -25,6 +26,7 @@ import {
   DEVIN_ACP_FLAVOR,
   HERMES_ACP_FLAVOR,
   KIMI_ACP_FLAVOR,
+  KIMI_CLI_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "./acp-flavor";
 import {
@@ -92,6 +94,7 @@ import type {
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
 import { MuseAgentClient } from "./muse-client";
+import { isPublicAddress } from "./network-address";
 import { openCodeAgentDefaultsEnv, openCodeUserConfigHasMediaSetup } from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
@@ -635,6 +638,16 @@ function openCodeEndpoints(context: ProviderClientContext): CustomProviderSource
   return customProvidersOn(context.customProviders, "opencode");
 }
 
+const OPENCODE_LOCAL_SERVER_MODEL = /^(?:lmstudio|ollama)\//u;
+const LOCAL_HOST_SUFFIX = /\.(?:local|lan|internal|home\.arpa)$/u;
+
+function isLocalModelServer(baseUrl: string): boolean {
+  const host = URL.parse(baseUrl)?.hostname.toLowerCase() ?? "";
+  if (!host) return false;
+  if (isIP(host.replace(/^\[|\]$/gu, ""))) return !isPublicAddress(host);
+  return host === "localhost" || !host.includes(".") || LOCAL_HOST_SUFFIX.test(host);
+}
+
 function openCodeEndpointSecrets(context: ProviderClientContext): () => readonly string[] {
   const endpoints = openCodeEndpoints(context);
   return () => customProviderSecretValues(endpoints());
@@ -950,6 +963,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
               }
             : null;
         },
+        localModel: (modelId) => {
+          const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
+          return endpoint ? isLocalModelServer(endpoint.baseUrl) : OPENCODE_LOCAL_SERVER_MODEL.test(modelId ?? "");
+        },
         savedKey: (modelId) =>
           Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
         providerKeyStored: (provider) =>
@@ -1209,7 +1226,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
         provider: "kimi",
-        flavor: KIMI_ACP_FLAVOR,
+        flavor: isPythonKimiCli(cli) ? KIMI_CLI_ACP_FLAVOR : KIMI_ACP_FLAVOR,
         argv: ["acp"],
         env: { ...KIMI_ENV },
         ...(confinement

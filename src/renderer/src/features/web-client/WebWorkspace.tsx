@@ -365,6 +365,7 @@ import {
   serverRotatesHostKey,
 } from "../servers/server-capabilities";
 import { createServerConnectionToast } from "../servers/server-connection-toast";
+import { createServerOpenTiming } from "../servers/server-open-timing";
 import { type HostPersonalityCalls, loadServerPersonality, serverResponseStyle } from "../servers/server-personality";
 import {
   offerServerUpdate,
@@ -1741,7 +1742,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const saveFile = createWebFileSaver();
   const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   const storageCalls: FilesPort = {
-    agent: { listAgents: () => workspace.runtime.listAgents() },
+    agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
     onLibraryFoldersChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
@@ -1811,13 +1812,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const agentImportCalls = createWebAgentImportCalls({
     request: hostRequest,
     sendsParts: () => workspace.state.capabilities.includes(AGENT_IMPORT_V2_CAPABILITY),
-    listAgents: () => workspace.runtime.listAgents(),
+    listAgents: () => workspace.listShownAgents(),
     saveFile,
   });
   const instanceTransferCalls = createWebInstanceTransferCalls({
     request: hostRequest,
     download: (serverId) => hostAdmin(serverId).download,
-    listAgents: () => workspace.runtime.listAgents(),
+    listAgents: () => workspace.listShownAgents(),
     saveFile,
     fullCopy: () => instanceTransferFullCopy(),
     sendsParts: () => workspace.state.capabilities.includes(INSTANCE_TRANSFER_CHUNKS_CAPABILITY),
@@ -2993,8 +2994,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const [previousHostId, setPreviousHostId] = createSignal<string | null>(null);
+  const serverOpenTiming = createServerOpenTiming();
+  createEffect(
+    () => ({
+      hostId: workspace.state.host?.hostId,
+      saved: workspace.state.agentsFromFrame,
+      live: workspace.state.synced,
+    }),
+    ({ hostId, saved, live }) => {
+      if (!hostId) return;
+      if (saved) serverOpenTiming.shown(hostId, "saved");
+      if (live) serverOpenTiming.shown(hostId, "live");
+    },
+  );
   function selectServer(id: string) {
-    if (workspace.state.host?.hostId !== id) chatHistory.userOpensServer(id);
+    const current = workspace.state.host?.hostId;
+    if (current !== id) chatHistory.userOpensServer(id);
+    if (current && current !== id) serverOpenTiming.begin(servers().find((server) => server.id === id));
     void connectServer(id);
   }
   async function connectServer(id: string): Promise<void> {
@@ -3985,11 +4001,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
-                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.runtime.listAgents() }}
-                        serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.runtime.listAgents() }}
+                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
-                          listAgents: () => workspace.runtime.listAgents(),
+                          listAgents: () => workspace.listShownAgents(),
                           onAgentsChanged: (listener) =>
                             workspace.onHostEvent((event) => {
                               if (event.type === "agents-changed") listener(workspace.state.host?.hostId ?? "");
