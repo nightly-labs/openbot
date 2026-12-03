@@ -16,4 +16,6 @@ export const messages = {
   "messaging.discordHelp.relay_unavailable":
     "OpenBot לא יכול לקבל אירועי Discord במחשב הזה. יש להתחבר, לתת למחשב הזה שם בהגדרות השרת ולהשאיר את OpenBot פתוח.",
   "messaging.discordHelp.not_linked": 'שרת ה-Discord הזה לא מקושר לשרת ה-OpenBot הזה. בחרו "חיבור מחדש" כדי לקשר אותו.',
+  "messaging.help.connecting": "OpenBot מתחבר אל Slack. עד שזה יסתיים, OpenBot לא עונה להודעות ב-Slack.",
+  "messaging.discordHelp.connecting": "OpenBot מתחבר אל Discord. עד שזה יסתיים, OpenBot לא עונה להודעות ב-Discord.",
 } as const satisfies PartialTranslation<typeof source>;

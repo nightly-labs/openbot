@@ -66,6 +66,7 @@ export const messages = defineMessages("connector", {
   "connector.dangerZone": "Danger zone",
   "connector.statusUnknown": "Unknown",
   "connector.readFailed": "OpenBot could not read the state of this connection.",
+  "connector.messagingConnecting": "Connecting to {name}",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":

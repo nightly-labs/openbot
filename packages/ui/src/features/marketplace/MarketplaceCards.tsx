@@ -90,6 +90,7 @@ export function AppAction(props: {
           class={list() ? "marketplace-app-action" : undefined}
           data-status={props.app.status}
           loading={model().appBusy(props.app.id) || props.app.status === "connecting" || checking()}
+          loadingLabel={props.app.status === "connecting" ? t("marketplace.app.connecting") : undefined}
           aria-label={label()}
           onClick={connect}
         >

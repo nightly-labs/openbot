@@ -140,7 +140,9 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
           summary:
             state.attention > 0
               ? t(text.attentionTitle, { count: state.attention })
-              : t(text.summaryMany, { count: connections.length }),
+              : state.status === "connecting"
+                ? t("connector.messagingConnecting", { name: t(text.title) })
+                : t(text.summaryMany, { count: connections.length }),
           agents: orchestrators.filter(
             (agent, index) => orchestrators.findIndex((other) => other.id === agent.id) === index,
           ),
@@ -157,9 +159,11 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
             ? t(text.attentionTitle, { count: state.attention })
             : workspace === undefined
               ? t(text.description)
-              : orchestrator
-                ? t(text.summaryConnected, { workspace })
-                : t(text.summaryNoAgent, { workspace }),
+              : state.status === "connecting"
+                ? t("connector.messagingConnecting", { name: t(text.title) })
+                : orchestrator
+                  ? t(text.summaryConnected, { workspace })
+                  : t(text.summaryNoAgent, { workspace }),
         agents: orchestrator ? [orchestrator] : [],
       };
     }
@@ -177,9 +181,11 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
             ? t("connector.telegram.attentionTitle", { count: state.attention })
             : count === 0
               ? t("connector.telegram.description")
-              : orchestrator
-                ? t("connector.telegram.summaryConnected", { count })
-                : t("connector.telegram.summaryNoAgent", { count }),
+              : state.status === "connecting"
+                ? t("connector.messagingConnecting", { name: t("connector.telegram.title") })
+                : orchestrator
+                  ? t("connector.telegram.summaryConnected", { count })
+                  : t("connector.telegram.summaryNoAgent", { count }),
         agents: orchestrator ? [orchestrator] : [],
       };
     }
@@ -197,9 +203,11 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
             ? t("connector.whatsapp.attentionTitle", { count: state.attention })
             : count === 0
               ? t("connector.whatsapp.description")
-              : orchestrator
-                ? t("connector.whatsapp.summaryConnected", { count })
-                : t("connector.whatsapp.summaryNoAgent", { count }),
+              : state.status === "connecting"
+                ? t("connector.messagingConnecting", { name: t("connector.whatsapp.title") })
+                : orchestrator
+                  ? t("connector.whatsapp.summaryConnected", { count })
+                  : t("connector.whatsapp.summaryNoAgent", { count }),
         agents: orchestrator ? [orchestrator] : [],
       };
     }

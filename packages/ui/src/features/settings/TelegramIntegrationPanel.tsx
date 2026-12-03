@@ -19,6 +19,7 @@ import {
   type ChannelText,
   channelRowKind,
   pausedChannelState,
+  startingChannelState,
 } from "./ChannelParts";
 import { type IntegrationPageSlots, Stepper, UNKNOWN_STATUS, WizardDialog, type WizardLink } from "./IntegrationLayout";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
@@ -115,7 +116,8 @@ export function telegramIntegrationState(
   if (attention > 0) return { status: "attention", label: "connector.telegram.statusAttention", attention };
   if (connections.length === 0) return { status: "idle", label: "marketplace.app.notConnected", attention };
   return (
-    pausedChannelState(connections) ?? { status: "connected", label: "connector.telegram.statusConnected", attention }
+    pausedChannelState(connections) ??
+    startingChannelState(connections) ?? { status: "connected", label: "connector.telegram.statusConnected", attention }
   );
 }
 

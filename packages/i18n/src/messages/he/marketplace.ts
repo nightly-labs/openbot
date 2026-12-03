@@ -113,6 +113,7 @@ export const messages = {
   "marketplace.app.connectNamed": "חיבור {name}",
   "marketplace.app.reconnectNamed": "חיבור מחדש של {name}",
   "marketplace.app.connected": "מחובר",
+  "marketplace.app.connecting": "מתחבר",
   "marketplace.app.attention": "דורש תשומת לב",
   "marketplace.app.partialTitle": "{name} אינו שלם",
   "marketplace.app.partialDescription": "חלק מהאפליקציות או המיומנויות שלו לא הותקנו. חיבור מחדש יתקין אותן.",

@@ -16,4 +16,7 @@ export const messages = {
   "messaging.discordHelp.relay_unavailable":
     "يتعذّر على OpenBot تلقي أحداث Discord على هذا الحاسوب. سجّل الدخول، وامنح هذا الحاسوب اسمًا في إعدادات الخادم، وأبقِ OpenBot مفتوحًا.",
   "messaging.discordHelp.not_linked": 'خادم Discord هذا غير مرتبط بخادم OpenBot هذا. اختر "إعادة الربط" لربطه.',
+  "messaging.help.connecting": "يتصل OpenBot بـ Slack. لن يرد OpenBot على الرسائل في Slack حتى ينتهي الاتصال.",
+  "messaging.discordHelp.connecting":
+    "يتصل OpenBot بـ Discord. لن يرد OpenBot على الرسائل في Discord حتى ينتهي الاتصال.",
 } as const satisfies PartialTranslation<typeof source>;

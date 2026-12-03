@@ -74,6 +74,7 @@ export const messages = {
   "connector.dangerZone": "Tehlikeli bölge",
   "connector.statusUnknown": "Bilinmiyor",
   "connector.readFailed": "OpenBot bu bağlantının durumunu okuyamadı.",
+  "connector.messagingConnecting": "{name} ile bağlanıyor",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":

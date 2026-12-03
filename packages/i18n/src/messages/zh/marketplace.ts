@@ -85,6 +85,7 @@ export const messages = {
   "marketplace.app.connectNamed": "连接 {name}",
   "marketplace.app.reconnectNamed": "重新连接 {name}",
   "marketplace.app.connected": "已连接",
+  "marketplace.app.connecting": "正在连接",
   "marketplace.app.attention": "需要关注",
   "marketplace.app.partialTitle": "{name} 未完成安装",
   "marketplace.app.partialDescription": "部分应用或技能尚未安装。重新连接即可安装。",

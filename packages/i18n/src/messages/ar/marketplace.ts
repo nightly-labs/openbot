@@ -120,6 +120,7 @@ export const messages = {
   "marketplace.app.connectNamed": "ربط {name}",
   "marketplace.app.reconnectNamed": "إعادة ربط {name}",
   "marketplace.app.connected": "متصل",
+  "marketplace.app.connecting": "جارٍ الاتصال",
   "marketplace.app.attention": "يحتاج إلى انتباه",
   "marketplace.app.partialTitle": "{name} غير مكتمل",
   "marketplace.app.partialDescription": "بعض تطبيقاته أو مهاراته غير مثبّتة. تثبّتها إعادة الربط.",

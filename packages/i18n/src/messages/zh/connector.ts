@@ -66,6 +66,7 @@ export const messages = {
 
   "connector.statusUnknown": "未知",
   "connector.readFailed": "OpenBot 无法读取该连接的状态。",
+  "connector.messagingConnecting": "正在连接 {name}",
   "connector.slack.title": "Slack",
   "connector.slack.description": "人们在 Slack 中提及 @OpenBot 或给它发私信，Slack 调度助手会找到合适的助手来回答。",
   "connector.slack.statusConnected": "已连接",

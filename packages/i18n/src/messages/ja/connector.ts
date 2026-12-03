@@ -70,6 +70,7 @@ export const messages = {
   "connector.dangerZone": "危険な操作",
   "connector.statusUnknown": "不明",
   "connector.readFailed": "OpenBot はこの接続の状態を読み取れませんでした。",
+  "connector.messagingConnecting": "{name} に接続中",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":

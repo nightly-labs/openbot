@@ -61,6 +61,7 @@ export const messages = {
   "connector.dangerZone": "โซนอันตราย",
   "connector.statusUnknown": "ไม่ทราบ",
   "connector.readFailed": "OpenBot อ่านสถานะของการเชื่อมต่อนี้ไม่สำเร็จ",
+  "connector.messagingConnecting": "กำลังเชื่อมต่อกับ {name}",
   "connector.slack.title": "Slack",
   "connector.slack.description":
     "ผู้คนเมนชัน @OpenBot ใน Slack หรือส่งข้อความส่วนตัวถึง ผู้ประสานงาน Slack จะถามเอเจนต์ที่เหมาะสมแล้วตอบกลับ",

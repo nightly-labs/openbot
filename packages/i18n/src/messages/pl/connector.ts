@@ -81,6 +81,7 @@ export const messages = {
   "connector.dangerZone": "Strefa zagrożenia",
   "connector.statusUnknown": "Nieznany",
   "connector.readFailed": "Nie udało się odczytać stanu tego połączenia.",
+  "connector.messagingConnecting": "Łączenie z {name}",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":

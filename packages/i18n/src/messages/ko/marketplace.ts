@@ -79,6 +79,7 @@ export const messages = {
   "marketplace.app.connectNamed": "{name} 연결",
   "marketplace.app.reconnectNamed": "{name} 다시 연결",
   "marketplace.app.connected": "연결됨",
+  "marketplace.app.connecting": "연결 중",
   "marketplace.app.attention": "확인 필요",
   "marketplace.app.partialTitle": "{name}이(가) 완료되지 않았어요",
   "marketplace.app.partialDescription": "일부 앱 또는 스킬이 설치되지 않았어요. 다시 연결하면 설치돼요.",
