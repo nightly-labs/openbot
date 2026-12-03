@@ -628,6 +628,7 @@ import { fixedContextCompaction } from "../src/backend/agent-client";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { AgentThreadLimitError } from "../src/backend/agent-tasks/agent-tasks";
 import { AgentWaitError } from "../src/backend/agent-waits/agent-wait-store";
+import { browserFailure, pageLoadFailure } from "../src/backend/browser-effects";
 import { BrowserProfileStore } from "../src/backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../src/backend/browser-profiles/browser-proxy-store";
 import type { BrowserTabSession } from "../src/backend/browser-state";
@@ -2353,7 +2354,16 @@ let userControlHolds: [string, Parameters<Parameters<TeamApiBrowser["releaseUser
 const browser: TeamApiBrowser = {
   listTabs: () => browserTabs,
   getControlState: unused("getControlState"),
-  open: unused("open"),
+  open: (url) =>
+    Effect.fail(
+      pageLoadFailure(
+        browserFailure(
+          new Error(
+            sourceText("error.backend.browserOpenFailed", { url, reason: "Error: ERR_CONNECTION_REFUSED (-102)" }),
+          ),
+        ),
+      ),
+    ),
   activate: unused("activate"),
   navigate: unused("navigate"),
   reload: unused("reload"),
@@ -2387,7 +2397,8 @@ const browser: TeamApiBrowser = {
   capturePreview: unused("capturePreview"),
   setVisible: unused("setVisible"),
   getDisplayState: () => ({ tabs: browserTabs, activeTabId: null }),
-  loadUrl: unused("loadUrl"),
+  loadUrl: () =>
+    Effect.fail(pageLoadFailure(browserFailure(new Error(sourceText("error.backend.browserSystemProxyOrSiteClosed"))))),
   isPrivate: (tabId) => tabId === "tab-private",
   startView: unused("startView"),
   dispatchViewInput: unused("dispatchViewInput"),
@@ -9324,6 +9335,41 @@ try {
         callsOf("startTeach").length === teachesBefore &&
         isDeepStrictEqual(ids(reopened), ["tab-ada", "tab-oc"]),
       [summary(memberTabs), summary(adminTabs), summary(teach), summary(open), summary(reopened)],
+    );
+  }
+
+  {
+    browserTabs = [
+      {
+        id: "tab-page",
+        title: "tab-page",
+        url: "about:blank",
+        loading: false,
+        ownerThreadId: null,
+        ownerAgentId: "agent-oc",
+      },
+    ];
+    const opened = await call("POST", TEAM_API_ROUTES.browser.open, {
+      token: adaToken,
+      json: { url: "http://localhost:4173/?token=private", ownerThreadId: null, ownerAgentId: "agent-oc" },
+    });
+    const loaded = await call("POST", TEAM_API_ROUTES.browser.load, {
+      token: adaToken,
+      json: { tabId: "tab-page", url: "http://localhost:4173/" },
+    });
+    const reloaded = await call("POST", TEAM_API_ROUTES.browser.reload, {
+      token: adaToken,
+      json: { tabId: "tab-page" },
+    });
+    browserTabs = [];
+    check(
+      "a page that the host browser cannot open is a refusal with plain text and no address; a fixed proxy text stays; other browser faults stay 500",
+      errorIs(opened, 409, sourceText("error.team.browserPageNotOpened")) &&
+        !opened.text.includes("localhost") &&
+        !opened.text.includes("ERR_") &&
+        errorIs(loaded, 409, sourceText("error.backend.browserSystemProxyOrSiteClosed")) &&
+        errorIs(reloaded, 500, sourceText("error.team.requestFailed")),
+      [summary(opened), summary(loaded), summary(reloaded)],
     );
   }
 

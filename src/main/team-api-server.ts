@@ -422,6 +422,7 @@ import { AgentDuplicationFailed, duplicateAgentIntoLayout } from "../backend/age
 import { AgentMemorySelectionError } from "../backend/agent-memory-store";
 import { AgentHostLimitError } from "../backend/agent-store";
 import { AgentThreadLimitError } from "../backend/agent-tasks/agent-tasks";
+import { BrowserPageLoadFailure } from "../backend/browser-effects";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { McpServerError } from "../backend/mcp-server-store";
 import { perfCount } from "../backend/perf-probe-hooks";
@@ -1740,6 +1741,16 @@ export class TeamApiServer {
 
       return this.#json(response, 404, { error: sourceText("error.team.routeNotFound") });
     } catch (error) {
+      if (error instanceof BrowserPageLoadFailure) {
+        (this.#options.logger ?? logger).warn("Team API browser page did not open:", toLogValue(error));
+        if (response.headersSent) {
+          response.destroy();
+          return;
+        }
+        return this.#json(response, 409, {
+          error: isFixedSourceText(error.message) ? error.message : sourceText("error.team.browserPageNotOpened"),
+        });
+      }
       const expected =
         error instanceof HttpError ||
         error instanceof RemoteScreenError ||

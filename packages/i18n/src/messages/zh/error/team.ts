@@ -48,6 +48,7 @@ export const messages = {
   "error.team.agentNotFound": "未找到该助手。",
   "error.team.routeNotFound": "未找到该路由。",
   "error.team.requestFailed": "请求失败。",
+  "error.team.browserPageNotOpened": "服务器上的浏览器无法打开此页面。请确认该地址在服务器上可用。",
   "error.team.tooManySignInAttempts": "登录尝试次数过多，请稍后再试。",
   "error.team.clientUpdateRequired": "连接该主机前请先更新该 OpenBot 客户端。",
   "error.team.hostUpdateRequired": "连接前请先更新主机上的 OpenBot。",
