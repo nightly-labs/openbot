@@ -96,6 +96,7 @@ try {
 } catch {}
 if (window.__openbotRemote) return;
 const KEYS = ${JSON.stringify(usKeyboard())};
+const KEY_ONLY = [" ", "\\n", "\\t"];
 const STATS_PATH = ${JSON.stringify(VIEWER_STATS_FILE)};
 let statsTimer = null;
 const FLAGS = { ShiftLeft: "shiftKey", ControlLeft: "ctrlKey", AltLeft: "altKey", MetaLeft: "metaKey" };
@@ -150,15 +151,16 @@ window.__openbotRemote = {
     if (down) { held.add(code); press("keydown", code, code.replace(/Left$/, ""), false); }
     else { held.delete(code); press("keyup", code, code.replace(/Left$/, ""), false); }
   },
-  type(value) {
+  type(value, layoutFreeText) {
     let text = "";
     const flush = () => {
       const target = input();
       if (target && text) target.sendText(text);
       text = "";
     };
+    const asText = Boolean(layoutFreeText) && held.size === 0;
     for (const character of Array.from(String(value))) {
-      const known = KEYS[character];
+      const known = asText && !KEY_ONLY.includes(character) ? null : KEYS[character];
       if (known) { flush(); tap(known[0], character, known[1]); }
       else if (character.length === 1) { text += character; if (text.length >= 64) flush(); }
     }
