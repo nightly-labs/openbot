@@ -304,7 +304,9 @@ for (const entry of await readdir(projects).catch(() => [])) {
 }
 report.teammatesBlockSent = transcripts.includes("<openbot_section_teammates>") && transcripts.includes("Cleo");
 report.agentContextBlockSent =
-  transcripts.includes("<openbot_agent_context>") && transcripts.includes("/projects/notes");
+  transcripts.split("<openbot_agent_context>").length - 1 >= AGENT_CONTEXT_CHANGES.length + 1 &&
+  transcripts.includes("Editor") &&
+  transcripts.includes("/projects/notes");
 report.agentContextCacheKept = !agentContextCacheMissed;
 await rm(root, { recursive: true, force: true });
 
