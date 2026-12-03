@@ -466,7 +466,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code utilise une clé API Anthropic non valide à la place de votre forfait Claude. Retirez la clé des paramètres de Claude Code ou des variables d'environnement, puis redémarrez OpenBot.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude a refusé le jeton de connexion de la variable d’environnement CLAUDE_CODE_OAUTH_TOKEN. Une nouvelle connexion dans OpenBot ne remplace pas ce jeton. Supprimez la variable de l’environnement de l’ordinateur qui exécute OpenBot, ou remplacez-la par un jeton valide. Puis redémarrez OpenBot.",
+    "Claude a refusé le jeton de connexion de la variable d’environnement CLAUDE_CODE_OAUTH_TOKEN. Une nouvelle connexion dans OpenBot ne remplace pas ce jeton. Supprimez la variable des variables d’environnement ou des réglages de Claude Code de l’ordinateur qui exécute OpenBot, ou remplacez-la par un jeton valide. Puis redémarrez OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude a refusé le jeton de connexion de CLAUDE_CODE_OAUTH_TOKEN, dans la section Environnement des réglages de Claude. Une nouvelle connexion dans OpenBot ne remplace pas ce jeton. Supprimez la variable à cet endroit, ou remplacez-la par un jeton valide. Puis renvoyez votre message.",
   "error.provider.claudeCustomEndpointBilling":

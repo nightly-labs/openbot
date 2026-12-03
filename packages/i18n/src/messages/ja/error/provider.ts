@@ -462,7 +462,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code は Claude プランの代わりに、無効な Anthropic API キーを使っています。Claude Code の設定または環境変数からキーを削除し、OpenBot を再起動してください。",
   "error.provider.claudeEnvTokenRefused":
-    "Claude は環境変数 CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。OpenBot で新しくサインインしても、このトークンは置き換わりません。OpenBot を実行しているコンピューターの環境から変数を削除するか、有効なトークンに置き換えてください。その後、OpenBot を再起動してください。",
+    "Claude は環境変数 CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。OpenBot で新しくサインインしても、このトークンは置き換わりません。OpenBot を実行しているコンピューターの環境変数または Claude Code の設定から変数を削除するか、有効なトークンに置き換えてください。その後、OpenBot を再起動してください。",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude は、Claude 設定の「環境」セクションにある CLAUDE_CODE_OAUTH_TOKEN のサインイントークンを拒否しました。OpenBot で新しくサインインしても、このトークンは置き換わりません。そこで変数を削除するか、有効なトークンに置き換えてください。その後、メッセージをもう一度送信してください。",
   "error.provider.claudeCustomEndpointBilling":

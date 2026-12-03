@@ -433,7 +433,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code uses an Anthropic API key that is not valid, in place of your Claude plan. Remove the key from the Claude Code settings or the environment variables, then restart OpenBot.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude refused the sign-in token in the CLAUDE_CODE_OAUTH_TOKEN environment variable. A new sign-in in OpenBot does not replace this token. Remove the variable from the environment of the computer that runs OpenBot, or replace it with a valid token. Then restart OpenBot.",
+    "Claude refused the sign-in token in the CLAUDE_CODE_OAUTH_TOKEN environment variable. A new sign-in in OpenBot does not replace this token. Remove the variable from the environment variables or the Claude Code settings of the computer that runs OpenBot, or replace it with a valid token. Then restart OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude refused the sign-in token in CLAUDE_CODE_OAUTH_TOKEN, in the Environment section of the Claude settings. A new sign-in in OpenBot does not replace this token. Remove the variable there, or replace it with a valid token. Then send your message again.",
   "error.provider.claudeCustomEndpointBilling":

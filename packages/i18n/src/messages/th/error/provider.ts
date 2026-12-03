@@ -397,7 +397,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code ใช้คีย์ API ของ Anthropic ที่ไม่ถูกต้องแทนแพ็กเกจ Claude ของคุณ ลบคีย์นี้ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
   "error.provider.claudeEnvTokenRefused":
-    "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้จากตัวแปรสภาพแวดล้อม CLAUDE_CODE_OAUTH_TOKEN การลงชื่อเข้าใช้ใหม่ใน OpenBot จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกจากสภาพแวดล้อมของคอมพิวเตอร์ที่เรียกใช้ OpenBot หรือแทนที่ด้วยโทเค็นที่ใช้ได้ จากนั้นรีสตาร์ท OpenBot",
+    "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้จากตัวแปรสภาพแวดล้อม CLAUDE_CODE_OAUTH_TOKEN การลงชื่อเข้าใช้ใหม่ใน OpenBot จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกจากตัวแปรสภาพแวดล้อมหรือการตั้งค่า Claude Code ของคอมพิวเตอร์ที่เรียกใช้ OpenBot หรือแทนที่ด้วยโทเค็นที่ใช้ได้ จากนั้นรีสตาร์ท OpenBot",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude ปฏิเสธโทเค็นลงชื่อเข้าใช้ใน CLAUDE_CODE_OAUTH_TOKEN ในส่วนสภาพแวดล้อมของการตั้งค่า Claude การลงชื่อเข้าใช้ใหม่ใน OpenBot จะไม่แทนที่โทเค็นนี้ นำตัวแปรออกจากที่นั่น หรือแทนที่ด้วยโทเค็นที่ใช้ได้ จากนั้นส่งข้อความอีกครั้ง",
   "error.provider.claudeCustomEndpointBilling":

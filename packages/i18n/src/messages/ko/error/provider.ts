@@ -443,7 +443,7 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code가 Claude 플랜 대신 유효하지 않은 Anthropic API 키를 사용하고 있습니다. Claude Code 설정 또는 환경 변수에서 키를 제거한 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude가 환경 변수 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. OpenBot에서 새로 로그인해도 이 토큰은 바뀌지 않습니다. OpenBot을 실행하는 컴퓨터의 환경에서 변수를 제거하거나 유효한 토큰으로 바꾸세요. 그런 다음 OpenBot을 다시 시작하세요.",
+    "Claude가 환경 변수 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. OpenBot에서 새로 로그인해도 이 토큰은 바뀌지 않습니다. OpenBot을 실행하는 컴퓨터의 환경 변수 또는 Claude Code 설정에서 변수를 제거하거나 유효한 토큰으로 바꾸세요. 그런 다음 OpenBot을 다시 시작하세요.",
   "error.provider.claudeEnvTokenRefusedSetting":
     "Claude가 Claude 설정의 환경 섹션에 있는 CLAUDE_CODE_OAUTH_TOKEN의 로그인 토큰을 거부했습니다. OpenBot에서 새로 로그인해도 이 토큰은 바뀌지 않습니다. 그곳에서 변수를 제거하거나 유효한 토큰으로 바꾸세요. 그런 다음 메시지를 다시 보내세요.",
   "error.provider.claudeCustomEndpointBilling":
