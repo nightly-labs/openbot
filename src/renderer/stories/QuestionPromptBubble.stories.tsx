@@ -1,5 +1,6 @@
 import type { AgentPromptQuestion } from "@openbot/contracts/ipc";
-import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubble";
+import { QuestionPromptBubble, type QuestionPromptComposerAnswer } from "@openbot/ui/components/QuestionPromptBubble";
+import { createSignal } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { StoryConversation } from "./conversation-story-support";
@@ -163,6 +164,36 @@ export const AnswersSent: Story = {
 
 export const CustomAnswer: Story = {
   args: { questions: customQuestion },
+};
+
+export const ComposerAnswer: Story = {
+  args: { questions: multipleQuestions, onSubmit: fn(async () => true) },
+  render: (args) => {
+    let composer: QuestionPromptComposerAnswer | undefined;
+    const [draft, setDraft] = createSignal("");
+    return (
+      <>
+        <QuestionPromptBubble
+          {...args}
+          registerComposerAnswer={(next) => {
+            composer = next;
+            return () => {
+              composer = undefined;
+            };
+          }}
+        />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (composer?.available() && composer.answer(draft())) setDraft("");
+          }}
+        >
+          <input aria-label="Message" value={draft()} onInput={(event) => setDraft(event.currentTarget.value)} />
+          <button type="submit">Send</button>
+        </form>
+      </>
+    );
+  },
 };
 
 export const MultiSelect: Story = {
