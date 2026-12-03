@@ -2019,7 +2019,9 @@ export class MessagingService {
     yield* this.#deliverFinal(live, key, ended);
     if (activity.type === "finished" && activity.status === "completed" && activity.files.length) {
       const { adapter } = live;
-      const { skipped } = yield* adapter.upload(target, activity.files).pipe(toMessagingOperationFailed);
+      const { skipped, firstId } = yield* adapter.upload(target, activity.files).pipe(toMessagingOperationFailed);
+      const sentFiles = activity.files.map((file) => file.name).filter((name) => !skipped.includes(name));
+      if (firstId && sentFiles.length) adapter.rememberPost?.(target, firstId, `Files: ${sentFiles.join(", ")}`);
       if (skipped.length)
         yield* adapter
           .post(target, {
@@ -2045,9 +2047,12 @@ export class MessagingService {
         yield* this.#react(live, post.target, platformMessageId, "received", false);
         yield* this.#react(live, post.target, platformMessageId, final.reaction, true);
       }
-      if (final.answer)
-        yield* adapter.postAnswer(post.target, final.text, placeholder).pipe(toMessagingOperationFailed);
-      else if (final.text) yield* this.#say(adapter, post.target, placeholder, final.text);
+      if (final.answer) {
+        const messageId = yield* adapter
+          .postAnswer(post.target, final.text, placeholder)
+          .pipe(toMessagingOperationFailed);
+        if (messageId) adapter.rememberPost?.(post.target, messageId, final.text);
+      } else if (final.text) yield* this.#say(adapter, post.target, placeholder, final.text);
       else if (placeholder && adapter.remove)
         yield* adapter.remove(post.target, placeholder).pipe(toMessagingOperationFailed);
       else if (placeholder)

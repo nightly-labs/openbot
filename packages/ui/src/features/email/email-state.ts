@@ -15,6 +15,7 @@ import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
   EMAIL_PLACE_NAMES,
+  type EmailChosenTemplate,
   type EmailFilter,
   type EmailListItem,
   type EmailModel,
@@ -53,6 +54,7 @@ export interface EmailComposeDraft {
   cc: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
   attachments: DraftAttachment[];
 }
 

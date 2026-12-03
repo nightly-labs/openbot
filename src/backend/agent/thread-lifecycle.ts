@@ -142,13 +142,11 @@ function codexFeaturesConfig(cliVersion: string | undefined) {
   return knownFeatures;
 }
 
-const CODEX_COMPUTER_USE_PLUGINS_OFF = {
+const CODEX_UNFIT_PLUGINS_OFF = {
   "plugins.computer-use@openai-bundled.enabled": false,
   "plugins.unified-computer-use@openai-bundled.enabled": false,
-} as const;
-
-const CODEX_BROWSER_PLUGINS_OFF = {
   "plugins.browser@openai-bundled.enabled": false,
+  "plugins.browser@openai-curated-remote.enabled": false,
   "plugins.chrome@openai-bundled.enabled": false,
   "plugins.chrome-dev@openai-bundled.enabled": false,
   "plugins.chrome-internal@openai-bundled.enabled": false,
@@ -937,8 +935,7 @@ export class ThreadLifecycle {
         [variable: `shell_environment_policy.set.${string}`]: string;
       } & ReturnType<typeof codexFeaturesConfig> &
         CodexPromptSettings &
-        typeof CODEX_BROWSER_PLUGINS_OFF &
-        Partial<typeof CODEX_COMPUTER_USE_PLUGINS_OFF> &
+        typeof CODEX_UNFIT_PLUGINS_OFF &
         Partial<typeof CODEX_HOSTED_WEB_SEARCH_OFF> &
         CodexSandboxConfig;
     },
@@ -958,8 +955,7 @@ export class ThreadLifecycle {
         model_reasoning_effort: agent.reasoningEffort,
         ...codexFeaturesConfig(client.cliVersion),
         ...codexPromptSettings(own.read),
-        ...CODEX_BROWSER_PLUGINS_OFF,
-        ...(agentComputerUseEnabled(agent) ? {} : CODEX_COMPUTER_USE_PLUGINS_OFF),
+        ...CODEX_UNFIT_PLUGINS_OFF,
         ...((yield* codexKeepsHostedWebSearch(client)) ? {} : CODEX_HOSTED_WEB_SEARCH_OFF),
         project_doc_max_bytes: AGENT_INSTRUCTIONS_FILE_BYTES,
         mcp_optional_startup_grace_ms: CODEX_MCP_STARTUP_GRACE_MS,
@@ -1060,7 +1056,7 @@ export class ThreadLifecycle {
           ...(instructionsFile.fileName === "AGENTS.md" ? [] : [["instructions-file", instructionsFile.fileName]]),
           ...(instructionsFile.found?.text ? [["instructions", instructionsFile.found.text]] : []),
           ...(catalogCommands.length > 0 ? [["catalog-commands", ...catalogCommands]] : []),
-          ...(agentComputerUseEnabled(agent) ? [] : ["codex-computer-use-off"]),
+          "codex-computer-use-off",
           ...(agentMemoryEnabled(agent) ? [] : ["memory-off"]),
         ]),
       )
@@ -1366,7 +1362,8 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
-    if (client.provider !== "codex") return [];
+    const named = client.provider === "codex" || agentProviderDescriptor(client.provider).homeSkills === "instructions";
+    if (!named) return [];
     return yield* userSkillFolderNames(join(agent.workspacePath, ".agents", "skills"));
   });
 

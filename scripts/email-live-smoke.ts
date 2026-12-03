@@ -116,6 +116,7 @@ async function main(): Promise<void> {
       directory,
       cipher,
       onChanged: () => {},
+      onTemplatesChanged: () => {},
       onSyncChanged: (accounts) => {
         syncEvents.push(accounts);
         for (const wake of syncWaiters) wake();
