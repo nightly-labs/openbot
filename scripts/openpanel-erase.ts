@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { text as readText } from "node:stream/consumers";
@@ -96,6 +96,12 @@ function literal(value: string): string {
 
 function arrayLiteral(values: readonly string[]): string {
   return `[${values.map(literal).join(", ")}]`;
+}
+
+const EMAIL_HASH_SQL = "hex(SHA256(lowerUTF8(email)))";
+
+function emailHashes(emails: readonly string[]): string {
+  return arrayLiteral(emails.map((email) => createHash("sha256").update(email).digest("hex").toUpperCase()));
 }
 
 function identifier(name: string): string {
@@ -212,7 +218,7 @@ async function d1AccountIds(emails: readonly string[]): Promise<string[]> {
 async function profileIdsByEmail(emails: readonly string[], subjects: Subjects): Promise<string[]> {
   const rows = await clickHouseRows(
     IdRow,
-    `SELECT DISTINCT id FROM ${DATABASE}.profiles WHERE project_id = ${literal(PROJECT_ID)} AND lower(email) IN ${arrayLiteral(emails)}`,
+    `SELECT DISTINCT id FROM ${DATABASE}.profiles WHERE project_id = ${literal(PROJECT_ID)} AND ${EMAIL_HASH_SQL} IN ${emailHashes(emails)}`,
     subjects,
   );
   return rows.map((row) => row.id);
@@ -243,7 +249,7 @@ async function planTables(
     columnTypes.set(table, types);
   }
   const ids = arrayLiteral(subjects.ids);
-  const emails = arrayLiteral(subjects.emails);
+  const hashes = emailHashes(subjects.emails);
   const plans: TablePlan[] = [];
   const skipped: string[] = [];
   for (const row of tables) {
@@ -254,7 +260,12 @@ async function planTables(
     const project = types.has("project_id") ? `project_id = ${literal(PROJECT_ID)} AND ` : "";
     if (isString("id") && isString("email")) {
       const byId = subjects.ids.length > 0 ? `id IN ${ids} OR ` : "";
-      plans.push({ table, label, action: "delete-profiles", where: `${project}(${byId}lower(email) IN ${emails})` });
+      plans.push({
+        table,
+        label,
+        action: "delete-profiles",
+        where: `${project}(${byId}${EMAIL_HASH_SQL} IN ${hashes})`,
+      });
       continue;
     }
     if (types.has("email")) skipped.push(`${label} (email ${types.get("email")})`);
