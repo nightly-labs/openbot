@@ -74,6 +74,7 @@ const WIPE_BATCH = 1_000;
 const MAX_CHANGE_SPAN = 250_000;
 const ROWS_CHUNK_BYTES = 500_000;
 const COMPARE_BATCH = 25;
+const COMPARE_ROUNDS = 5;
 const COMPARE_ATTEMPTS = 5;
 const KEPT_DIFFERENCES = 100;
 
@@ -376,7 +377,6 @@ class BillingD1Copy {
           .bind(pending.tables),
       ]),
     );
-    if (Number(waiting?.results[0]?.waiting ?? 0) > 0) return null;
     const billing = yield* d1Call("compare", () =>
       this.#billing
         .prepare(pending.sql)
@@ -385,8 +385,10 @@ class BillingD1Copy {
     );
     const mainRows = main?.results ?? [];
     const billingRows = billing.results;
-    const outcome: CompareOutcome = canonicalRows(mainRows) === canonicalRows(billingRows) ? "same" : "different";
-    return { outcome, mainRows: mainRows.length, billingRows: billingRows.length };
+    if (canonicalRows(mainRows) === canonicalRows(billingRows))
+      return { outcome: "same", mainRows: mainRows.length, billingRows: billingRows.length };
+    if (Number(waiting?.results[0]?.waiting ?? 0) > 0) return null;
+    return { outcome: "different", mainRows: mainRows.length, billingRows: billingRows.length };
   }).bind(this);
 
   readonly #compareOne = Effect.fn("BillingD1Copy.compareOne")(function* (
@@ -412,6 +414,7 @@ class BillingD1Copy {
     );
     const day = utcDay(this.#now);
     const writes: D1PreparedStatement[] = [];
+    const read = pending.results.length;
     let compared = 0;
     for (const row of pending.results) {
       const result = yield* this.#compareOne(row);
@@ -449,7 +452,7 @@ class BillingD1Copy {
         this.#billing.prepare("DELETE FROM billing_d1_compare_pending WHERE query_key = ?1").bind(row.query_key),
       );
     }
-    if (writes.length === 0) return 0;
+    if (writes.length === 0) return { read, compared };
     writes.push(
       this.#billing
         .prepare(
@@ -459,7 +462,7 @@ class BillingD1Copy {
         .bind(KEPT_DIFFERENCES),
     );
     yield* d1Call("compare", () => this.#billing.batch(writes));
-    return compared;
+    return { read, compared };
   }).bind(this);
 
   readonly #underLease = Effect.fn("BillingD1Copy.underLease")(function* (
@@ -477,7 +480,12 @@ class BillingD1Copy {
       backfill.size === BILLING_D1_TABLES.length && [...backfill.values()].every((row) => row.phase === "done");
     let compared = 0;
     if (mode === "compare" && backfillDone) {
-      compared = yield* this.#compareStep();
+      for (let round = 0; round < COMPARE_ROUNDS; round += 1) {
+        if (round > 0) drained += yield* this.#drain(backfill);
+        const step = yield* this.#compareStep();
+        compared += step.compared;
+        if (step.read < COMPARE_BATCH) break;
+      }
     } else if (!backfillDone) {
       yield* d1Call("compare", () => this.#billing.prepare("DELETE FROM billing_d1_compare_pending").run());
     }
