@@ -663,7 +663,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       if (own !== generation || disposed) return;
       if (silent)
         setState((draft) => {
-          draft.error = silentMicrophoneText(microphoneName(turn?.stream));
+          draft.error = silentMicrophoneText(microphoneName(current.recorder.stream));
         });
       if (held) await resumeReply();
       else resumeListening();
