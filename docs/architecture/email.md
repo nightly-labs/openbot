@@ -317,6 +317,12 @@ shows as a plain folder.
   Cc row with the To and Cc addresses of the newest incoming message of the thread
   (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
   the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
+- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To and Cc
+  together; a reply counts its recipient too. With more, it marks the fields, shows
+  `email.compose.tooManyRecipients` and turns off Send. Private Email and other hosted mail servers
+  refuse a message with more recipients. "Reply all" fills at most 49 addresses. The host send route
+  keeps the `EMAIL_LIMITS.recipients` decoder limit and has no own check: a new error code would
+  break clients in the support window, and the mail server refusal shows as before.
 - An open message shows its To and Cc lines.
 - `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
   `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with

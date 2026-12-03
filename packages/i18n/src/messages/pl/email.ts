@@ -201,6 +201,7 @@ export const messages = {
   "email.compose.saved": "Zapisano wersję roboczą",
   "email.compose.saveFailed": "Nie zapisano wersji roboczej",
   "email.compose.failed": "Nie udało się wysłać e-maila.",
+  "email.compose.tooManyRecipients": "Użyj najwyżej {limit} adresów w polach Do i DW.",
   "email.template.menu": "Szablon",
   "email.template.trigger": "Szablon: {template}. Podpis: {signature}",
   "email.template.none": "Bez szablonu",

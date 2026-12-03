@@ -188,6 +188,7 @@ export const messages = {
   "email.compose.saved": "下書きを保存しました",
   "email.compose.saveFailed": "下書きを保存できませんでした",
   "email.compose.failed": "メールを送信できませんでした。",
+  "email.compose.tooManyRecipients": "宛先と CC のアドレスは合わせて {limit} 件以下にしてください。",
   "email.template.menu": "テンプレート",
   "email.template.trigger": "テンプレート: {template}。署名: {signature}",
   "email.template.none": "テンプレートなし",

@@ -189,6 +189,7 @@ export const messages = {
   "email.compose.saved": "Concept opgeslagen",
   "email.compose.saveFailed": "Concept niet opgeslagen",
   "email.compose.failed": "Kan de e-mail niet versturen.",
+  "email.compose.tooManyRecipients": "Gebruik maximaal {limit} adressen in Aan en Cc.",
   "email.template.menu": "Sjabloon",
   "email.template.trigger": "Sjabloon: {template}. Handtekening: {signature}",
   "email.template.none": "Geen sjabloon",

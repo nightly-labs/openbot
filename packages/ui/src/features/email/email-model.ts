@@ -274,6 +274,10 @@ export function isAddressList(text: string): boolean {
   return parts.length > 0 && parts.every((part) => isEmailAddress(part));
 }
 
+export function recipientCount(lists: readonly (readonly string[])[]): number {
+  return new Set(lists.flat().map((address) => address.trim().toLowerCase())).size;
+}
+
 export function sameName(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
@@ -538,7 +542,7 @@ export function replyAllAddresses(
     seen.add(key);
     addresses.push(person.address.trim());
   }
-  return addresses.slice(0, EMAIL_LIMITS.recipients);
+  return addresses.slice(0, EMAIL_LIMITS.sendRecipients - 1);
 }
 
 export interface EmailThreadFile {

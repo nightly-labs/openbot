@@ -188,6 +188,7 @@ export const messages = defineMessages("email", {
   "email.compose.saved": "Draft saved",
   "email.compose.saveFailed": "Draft not saved",
   "email.compose.failed": "The email could not be sent.",
+  "email.compose.tooManyRecipients": "Use {limit} addresses or fewer in To and Cc.",
   "email.template.menu": "Template",
   "email.template.trigger": "Template: {template}. Signature: {signature}",
   "email.template.none": "No template",

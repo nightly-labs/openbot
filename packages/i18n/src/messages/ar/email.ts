@@ -207,6 +207,7 @@ export const messages = {
   "email.compose.saved": "تم حفظ المسودة",
   "email.compose.saveFailed": "لم تُحفظ المسودة",
   "email.compose.failed": "تعذّر إرسال الرسالة.",
+  "email.compose.tooManyRecipients": "استخدم {limit} عنوانًا أو أقل في «إلى» و«نسخة».",
   "email.template.menu": "قالب",
   "email.template.trigger": "القالب: {template}. التوقيع: {signature}",
   "email.template.none": "بلا قالب",

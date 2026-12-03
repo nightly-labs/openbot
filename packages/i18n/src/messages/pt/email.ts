@@ -189,6 +189,7 @@ export const messages = {
   "email.compose.saved": "Rascunho salvo",
   "email.compose.saveFailed": "Rascunho não salvo",
   "email.compose.failed": "Não foi possível enviar o e-mail.",
+  "email.compose.tooManyRecipients": "Use no máximo {limit} endereços em Para e Cc.",
   "email.template.menu": "Modelo",
   "email.template.trigger": "Modelo: {template}. Assinatura: {signature}",
   "email.template.none": "Sem modelo",

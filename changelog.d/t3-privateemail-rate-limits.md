@@ -4,6 +4,9 @@
   inbox, now opens at once, also after a restart. OpenBot keeps an encrypted copy of them and checks
   them against the mail server in the background. Read and star changes show at once.
 - Email: the next page of a mail list loads in the background, so "load more" shows it at once.
+- Email: you can send an email to at most 50 addresses in To and Cc together. With more, the
+  composer shows "Use 50 addresses or fewer in To and Cc." and does not send. Before, Private Email
+  and other mail servers refused the email after you sent it. "Reply all" adds at most 49 addresses.
 
 ### Fixed
 

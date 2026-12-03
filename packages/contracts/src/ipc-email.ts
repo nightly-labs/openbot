@@ -25,6 +25,7 @@ export const EMAIL_LIMITS = {
   page: 100,
   threadMessages: 100,
   recipients: 100,
+  sendRecipients: 50,
   attachments: 100,
   sendFiles: 10,
   sendBytes: 25 * 1024 * 1024,

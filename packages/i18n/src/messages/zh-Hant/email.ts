@@ -189,6 +189,7 @@ export const messages = {
   "email.compose.saved": "草稿已儲存",
   "email.compose.saveFailed": "草稿未儲存",
   "email.compose.failed": "無法傳送郵件。",
+  "email.compose.tooManyRecipients": "收件人和抄送中最多使用 {limit} 個地址。",
   "email.template.menu": "範本",
   "email.template.trigger": "範本：{template}。簽名：{signature}",
   "email.template.none": "不使用範本",

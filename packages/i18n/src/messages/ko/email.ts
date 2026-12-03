@@ -188,6 +188,7 @@ export const messages = {
   "email.compose.saved": "임시저장됨",
   "email.compose.saveFailed": "임시저장 실패",
   "email.compose.failed": "이메일을 보낼 수 없어요.",
+  "email.compose.tooManyRecipients": "받는 사람과 참조에 주소를 {limit}개 이하로 입력하세요.",
   "email.template.menu": "템플릿",
   "email.template.trigger": "템플릿: {template}. 서명: {signature}",
   "email.template.none": "템플릿 없음",

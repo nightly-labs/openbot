@@ -185,6 +185,7 @@ export const messages = {
   "email.compose.saved": "บันทึกฉบับร่างแล้ว",
   "email.compose.saveFailed": "บันทึกฉบับร่างไม่สำเร็จ",
   "email.compose.failed": "ส่งอีเมลไม่สำเร็จ",
+  "email.compose.tooManyRecipients": "ใช้ที่อยู่ไม่เกิน {limit} รายการในช่องถึงและสำเนา",
   "email.template.menu": "เทมเพลต",
   "email.template.trigger": "เทมเพลต: {template} ลายเซ็น: {signature}",
   "email.template.none": "ไม่ใช้เทมเพลต",

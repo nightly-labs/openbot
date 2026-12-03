@@ -201,6 +201,7 @@ export const messages = {
   "email.compose.saved": "Черновик сохранён",
   "email.compose.saveFailed": "Черновик не сохранён",
   "email.compose.failed": "Не удалось отправить письмо.",
+  "email.compose.tooManyRecipients": "Укажите не более {limit} адресов в полях «Кому» и «Копия».",
   "email.template.menu": "Шаблон",
   "email.template.trigger": "Шаблон: {template}. Подпись: {signature}",
   "email.template.none": "Без шаблона",

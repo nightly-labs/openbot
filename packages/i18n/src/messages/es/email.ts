@@ -189,6 +189,7 @@ export const messages = {
   "email.compose.saved": "Borrador guardado",
   "email.compose.saveFailed": "Borrador no guardado",
   "email.compose.failed": "No se pudo enviar el correo.",
+  "email.compose.tooManyRecipients": "Usa {limit} direcciones como máximo en Para y Cc.",
   "email.template.menu": "Plantilla",
   "email.template.trigger": "Plantilla: {template}. Firma: {signature}",
   "email.template.none": "Sin plantilla",

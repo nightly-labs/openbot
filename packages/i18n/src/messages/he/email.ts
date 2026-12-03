@@ -190,6 +190,7 @@ export const messages = {
   "email.compose.saved": "הטיוטה נשמרה",
   "email.compose.saveFailed": "הטיוטה לא נשמרה",
   "email.compose.failed": "לא ניתן היה לשלוח את האימייל.",
+  "email.compose.tooManyRecipients": "השתמשו בעד {limit} כתובות בשדות „אל” ו„עותק”.",
   "email.template.menu": "תבנית",
   "email.template.trigger": "תבנית: {template}. חתימה: {signature}",
   "email.template.none": "ללא תבנית",
