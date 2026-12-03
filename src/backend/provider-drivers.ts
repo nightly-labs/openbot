@@ -114,6 +114,7 @@ import {
   readOpenCodeMediaProviders,
   readOpenCodeRefusalStatus,
   readOpenCodeStoredKey,
+  readOpenCodeTurnUsage,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
 import { PiAgentClient } from "./pi-client";
@@ -956,6 +957,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
         providerRefusalStatus: (sessionId) =>
           Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
+        storedTurnUsage: (sessionId, startedAtMs) =>
+          Effect.runSync(
+            readOpenCodeTurnUsage(sessionId, startedAtMs, { ...process.env, ...context.agentEnvironment?.() }),
+          ),
         savedKeyShadowed: () => {
           const ownKey = Effect.runSync(
             readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),
