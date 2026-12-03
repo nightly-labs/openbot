@@ -6,6 +6,7 @@ import { z } from "zod";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/wechat-link-lifecycle-e2e");
 const STORY_TITLE = "App/WeChatLinkLifecycle";
+const STORY_READY_TIMEOUT_MS = 120_000;
 
 function option(name: string): string | undefined {
   return process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -62,7 +63,7 @@ async function storyId(name: string): Promise<string> {
 
 async function openStory(page: Page, id: string): Promise<void> {
   await page.goto(`${storybook}/iframe.html?id=${id}&viewMode=story`);
-  await page.locator("#storybook-root").waitFor();
+  await page.locator("#storybook-root").waitFor({ state: "visible", timeout: STORY_READY_TIMEOUT_MS });
 }
 
 async function openWeChatPage(page: Page): Promise<void> {
