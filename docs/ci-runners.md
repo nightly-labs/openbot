@@ -249,9 +249,11 @@ scripts/ci-runners/ci-host.sh check <ssh-host>
 
 `install` stops when the host has no `/dev/kvm`. It copies `scripts/ci-runners/`, runs `install.sh`,
 allows only key login over SSH, copies the App key and its IDs from `KEY_FROM` (default
-`openbot-ci-2`), writes the config, builds the image, and starts the slots only when the isolation
-probe passes. It can run again on a host with running slots: it then keeps the image and skips
-the probe. `check` lists what a working host needs (KVM, key-only SSH, config, App key and token,
+`openbot-ci-2`; an empty copy never replaces the key), writes the config, runs `net.sh` (taps and
+slice limit for the new `SLOTS`), and builds the image. It then starts slot 1, waits until the host
+reaches its VM, and runs the isolation probe; it starts the other slots only when GitHub and npm are
+`OPEN`, the `CONTROL` line says that the host reaches slot 1, and every other line is `BLOCKED`. It
+can run again on a host with running slots: it then keeps the image and skips the probe. `check` lists what a working host needs (KVM, key-only SSH, config, App key and token,
 image, network, timer, all slots active, slice limit) and exits with 1 when a line fails.
 On 2026-12-03, `openbot-ci` still allowed SSH password login; it also runs the IOTA node, so
 change it only with whoever runs that node.

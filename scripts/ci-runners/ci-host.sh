@@ -49,7 +49,9 @@ install() {
   scp -q "$HERE"/* "$HOST:/root/openbot-ci-src/"
   remote 'cloud-init status --wait >/dev/null 2>&1 || true; while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 5; done; cd /root/openbot-ci-src && DEBIAN_FRONTEND=noninteractive ./install.sh'
   remote 'printf "PasswordAuthentication no\nPermitRootLogin prohibit-password\nKbdInteractiveAuthentication no\n" > /etc/ssh/sshd_config.d/10-openbot-ci.conf && sshd -t && systemctl reload ssh'
-  ssh -o BatchMode=yes "$key_from" 'cat /etc/openbot-ci/github-app.pem' | remote 'install -m 600 /dev/stdin /etc/openbot-ci/github-app.pem'
+  ssh -o BatchMode=yes "$key_from" 'cat /etc/openbot-ci/github-app.pem' |
+    remote 'umask 077; cat > /etc/openbot-ci/github-app.pem.new && test -s /etc/openbot-ci/github-app.pem.new && mv /etc/openbot-ci/github-app.pem.new /etc/openbot-ci/github-app.pem || { rm -f /etc/openbot-ci/github-app.pem.new; false; }' ||
+    { echo "Could not copy the App key from $key_from." >&2; exit 1; }
   local app_id installation
   app_id=$(ssh -o BatchMode=yes "$key_from" '. /etc/openbot-ci/config; echo "$APP_ID"')
   installation=$(ssh -o BatchMode=yes "$key_from" '. /etc/openbot-ci/config; echo "$APP_INSTALLATION_ID"')
@@ -60,15 +62,16 @@ install() {
   if [ -n "$mirror" ]; then
     remote "sed -i -e 's|^APT_MIRROR=.*|APT_MIRROR=$mirror|' -e 's|^APT_SECURITY_MIRROR=.*|APT_SECURITY_MIRROR=$security|' /etc/openbot-ci/config"
   fi
-  remote 'systemctl enable --now openbot-ci-net.service'
+  remote 'systemctl enable --now openbot-ci-net.service && /opt/openbot-ci/net.sh'
   if remote 'systemctl is-active -q "openbot-ci-runner@1"'; then
     echo "Slots already run: the image build and the isolation probe are skipped."
   else
     local probe
-    probe=$(remote 'systemctl start openbot-ci-image.service && /opt/openbot-ci/probe.sh')
+    probe=$(remote '. /etc/openbot-ci/config; systemctl start openbot-ci-image.service && systemctl start openbot-ci-runner@1 &&
+      for _ in $(seq 1 60); do ping -c1 -W1 "${GATEWAY%.*}.11" >/dev/null 2>&1 && break; sleep 2; done && /opt/openbot-ci/probe.sh')
     echo "$probe"
     if ! grep -qx 'PROBE github-https OPEN' <<< "$probe" || ! grep -qx 'PROBE npm-registry OPEN' <<< "$probe" \
-      || ! grep -qx 'PROBE other-vm BLOCKED' <<< "$probe" \
+      || ! grep -qx 'PROBE other-vm BLOCKED' <<< "$probe" || ! grep -q '^CONTROL host reaches' <<< "$probe" \
       || grep -E '^PROBE .* OPEN$' <<< "$probe" | grep -vqxE 'PROBE (github-https|npm-registry) OPEN'; then
       echo "The isolation probe did not pass. No slot is started." >&2
       exit 1
