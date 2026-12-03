@@ -99,6 +99,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "ביטול התחברות",
   "mcp.panel.useAddress": "שימוש בכתובת הזו",
   "mcp.panel.signInTo": "התחברות ל-{name}",
+  "mcp.panel.noSignInNeeded": "{name} לא צריך התחברות. הוא כבר עובד.",
   "mcp.panel.signInWaiting": {
     one: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי דקה.",
     two: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי שתי דקות.",
