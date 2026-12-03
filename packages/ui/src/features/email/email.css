@@ -1186,6 +1186,12 @@
   white-space: pre-line;
 }
 
+.email-message-body > p a {
+  color: var(--openbot-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .email-message-note {
   margin: 0;
   color: var(--openbot-text-muted);
@@ -1437,6 +1443,23 @@
   border-radius: var(--openbot-radius-lg);
   background: var(--openbot-email-canvas);
   pointer-events: none;
+}
+
+.email-html {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--openbot-space-2);
+  margin-block-end: var(--openbot-space-2);
+}
+
+.email-html-frame {
+  display: block;
+  width: 100%;
+  height: calc(var(--email-html-height, 160px) + 2px);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-email-canvas);
 }
 
 .email-message-body > .email-template-preview {

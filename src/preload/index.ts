@@ -343,6 +343,7 @@ import {
   decodeEmailDetectResult,
   decodeEmailDraftResult,
   decodeEmailEnhanceResult,
+  decodeEmailInlinePicture,
   decodeEmailListPage,
   decodeEmailOverview,
   decodeEmailPictureData,
@@ -1037,6 +1038,7 @@ const openbotApi: OpenBotDesktopApi = {
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
     saveAttachment: decodeEmailAttachmentSaved,
+    inlinePicture: decodeEmailInlinePicture,
   }),
   routineResults: bridgeGroup(IPC_ENDPOINTS.routineResults, {
     options: decodeRoutineResultOptions,
