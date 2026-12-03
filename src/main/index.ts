@@ -209,7 +209,7 @@ import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialNativeFrameTheme, setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
 import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
-import { clearEarlierWindowsNotifications } from "./windows-notification-history";
+import { clearWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
 
 guardConsoleOutput([process.stdout, process.stderr], () => {
@@ -543,6 +543,7 @@ const windowHolder = createMainWindowHolder();
 
 const {
   closeChatNotifications,
+  clearShownNotifications,
   forwardAgentEvent,
   withdrawSettledNotifications,
   forwardWorkflowNotice,
@@ -1572,7 +1573,7 @@ if (!hasSingleInstanceLock) {
         return;
       }
       if (!localServerChild && !serverMode && !hostedServer) {
-        clearEarlierWindowsNotifications(WINDOWS_APP_USER_MODEL_ID);
+        clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID);
         await presentApplication();
       }
       const recovery = await recoverFromStartLoop();
@@ -2036,6 +2037,8 @@ if (!hasSingleInstanceLock) {
       app.on("browser-window-focus", (_event, window) => {
         if (isAppWindow(window)) {
           startDirectoryWatch();
+          if (process.platform === "win32" && !localServerChild && !serverMode && !hostedServer)
+            clearShownNotifications(() => clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID));
           void Effect.runPromise(remoteServers.setAppFocused(true));
         }
       });
