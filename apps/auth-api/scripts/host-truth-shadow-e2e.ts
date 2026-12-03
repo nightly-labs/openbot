@@ -17,6 +17,10 @@ const FAR_FUTURE = 4_102_444_800_000;
 const RETRY_WAIT_MS = 31_000;
 const BACKOFF_WAIT_MS = 2 * 60_000;
 const SWEEP_LIMIT = 3;
+const READ_OPTIONS = { sample: "1000000" };
+const MARK_CLEAR_DEADLINE_MS = 20_000;
+const MARK_POLL_MS = 250;
+const REPAIR_GAP_MS = 61_000;
 
 interface D1Call {
   session: string;
@@ -31,10 +35,18 @@ interface ProbeResult {
   sessionId?: string;
   hostId?: string | null;
   equal?: boolean;
-  source?: { memberships: { membership_id: string; user_id: string }[] };
+  authEpoch?: number | null;
+  source?: {
+    host: { auth_epoch: number; machine_token_hash: string | null } | null;
+    memberships: { membership_id: string; user_id: string }[];
+  };
   copy?: unknown;
   applied?: { applied: boolean; refused?: string[] };
-  raw?: { host: { deleted: number } | null; differences: Record<string, number> };
+  raw?: {
+    host: { deleted: number; machine_token_hash: string | null } | null;
+    differences: Record<string, number>;
+    stale_at: number | null;
+  };
   rows?: Record<string, number>;
   counts?: Record<string, number>;
   days?: string[];
@@ -133,9 +145,21 @@ async function startProbe(vars: Record<string, string>) {
         bindings: [
           { name: "HOST_STATE", class_name: "MeasuredHostState" },
           { name: "BROKEN_HOST_STATE", class_name: "BrokenTruthHostState" },
+          { name: "SLOW_TRUTH_HOST_STATE", class_name: "SlowTruthHostState" },
+          { name: "STALE_TRUTH_HOST_STATE", class_name: "StaleTruthHostState" },
         ],
       },
-      migrations: [{ tag: "host-truth-v1", new_sqlite_classes: ["MeasuredHostState", "BrokenTruthHostState"] }],
+      migrations: [
+        {
+          tag: "host-truth-v1",
+          new_sqlite_classes: [
+            "MeasuredHostState",
+            "BrokenTruthHostState",
+            "SlowTruthHostState",
+            "StaleTruthHostState",
+          ],
+        },
+      ],
       vars,
     }),
   );
@@ -184,6 +208,25 @@ const truthWrites = (result: ProbeResult) =>
   (result.d1Calls ?? []).filter(
     (call) => call.sql.includes("host_truth_") || call.sql.includes("'host-truth-sync'") || call.sql.includes("<<"),
   );
+const PRIMARY_SESSIONS = ["primary", "first-primary"];
+const primaryHostReads = (result: ProbeResult) =>
+  (result.d1Calls ?? []).filter(
+    (call) => PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql),
+  );
+const primaryCalls = (result: ProbeResult) =>
+  (result.d1Calls ?? []).filter((call) => PRIMARY_SESSIONS.includes(call.session));
+const replicaHostReads = (result: ProbeResult) =>
+  (result.d1Calls ?? []).filter(
+    (call) => !PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql),
+  );
+const d1Summary = (result: ProbeResult) => ({
+  ok: result.ok,
+  code: result.code,
+  primary: primaryCalls(result).length,
+  primaryHostReads: primaryHostReads(result).length,
+  replicaHostReads: replicaHostReads(result).length,
+  total: (result.d1Calls ?? []).length,
+});
 const differenceKinds = (counts: Record<string, number> = {}) =>
   Object.keys(counts).filter(
     (kind) => kind.startsWith("compare.") || kind.startsWith("stale.") || kind.startsWith("check."),
@@ -204,15 +247,21 @@ const budget: {
 const report: {
   outbox?: { queueD1Writes: number; retryAttemptsBeforeRepair: number | null };
   budget?: typeof budget;
+  read?: {
+    d1PerHostTicket: { compare: ReturnType<typeof d1Summary>; read: ReturnType<typeof d1Summary> };
+    rows: Record<string, number>;
+    counts: Record<string, number>;
+    markClearedAfterMs: number | null;
+  };
 } = {};
 
-async function rows(hostId: string): Promise<number> {
-  const result = await call("off", { op: "writes", hostIds: [hostId] });
+async function rows(hostId: string, object: ProbeOptions["object"] = "healthy"): Promise<number> {
+  const result = await call("off", { op: "writes", hostIds: [hostId] }, { object });
   return result.rows?.[hostId] ?? -1;
 }
 
-async function truth(hostId: string) {
-  return call("off", { op: "truth", hostId });
+async function truth(hostId: string, object: ProbeOptions["object"] = "healthy") {
+  return call("off", { op: "truth", hostId }, { object });
 }
 
 async function measured(action: string, expected: number, hostId: string, mode: string, request: ProbeRequest) {
@@ -677,6 +726,295 @@ try {
     { budget },
   );
   report.budget = budget;
+
+  const seedHost = async (hostId: string) => {
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (?, 'owner', ?, ?, ?, 1, 1, 1)",
+      binds: [hostId, hostId, tokenHash(hostToken(hostId)), `key-${hostId}`],
+    });
+    for (const member of [
+      { userId: "owner", role: "owner" },
+      { userId: "member", role: "member" },
+    ]) {
+      await call("off", {
+        op: "inject",
+        sql: "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', 1, 1)",
+        binds: [`${hostId}:${member.userId}`, hostId, member.userId, member.role],
+      });
+    }
+  };
+  const readCall = (request: ProbeRequest, extra: Partial<Omit<ProbeOptions, "mode" | "clock">> = {}) =>
+    call("read", request, { ...READ_OPTIONS, ...extra });
+  const readRows: Record<string, number> = {};
+  const readMeasured = async (
+    action: string,
+    hostId: string,
+    request: ProbeRequest,
+    extra: Partial<Omit<ProbeOptions, "mode" | "clock">> = {},
+  ) => {
+    const before = await rows(hostId, extra.object);
+    const result = await readCall(request, extra);
+    readRows[action] = (await rows(hostId, extra.object)) - before;
+    return result;
+  };
+  for (const hostId of ["h-read", "h-read-stale", "h-read-slow", "h-read-delete"]) await seedHost(hostId);
+  await call("read", { op: "retry" });
+  const flushed = async () => {
+    await call("read", { op: "retry" });
+    return (await call("read", { op: "counters" })).counts ?? {};
+  };
+  const baseCounts = await flushed();
+  const countDelta = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts)
+        .map(([kind, count]): [string, number] => [kind, count - (baseCounts[kind] ?? 0)])
+        .filter(([, count]) => count > 0),
+    );
+
+  const readToken = hostToken("h-read");
+  const unsynced = await readMeasured("unsynced read falls back and repairs", "h-read", {
+    op: "ticket",
+    hostId: "h-read",
+    token: readToken,
+  });
+  const unsyncedCopy = await truth("h-read");
+  check(
+    "flag read: an empty copy answers unsynced, the check falls back to the D1 primary, and the copy is filled in the background",
+    unsynced.ok && primaryHostReads(unsynced).length > 0 && unsyncedCopy.equal === true,
+    { unsynced: d1Summary(unsynced), copy: unsyncedCopy.equal },
+  );
+
+  const compareTicket = await call(
+    "compare",
+    { op: "ticket", hostId: "h-read", token: readToken },
+    { sample: READ_OPTIONS.sample },
+  );
+  const validTicket = await readMeasured("valid read (host ticket)", "h-read", {
+    op: "ticket",
+    hostId: "h-read",
+    token: readToken,
+  });
+  const validAssert = await readMeasured("valid read (credential check)", "h-read", {
+    op: "assert",
+    hostId: "h-read",
+    token: readToken,
+  });
+  const wrongToken = await readCall({ op: "ticket", hostId: "h-read", token: "wrong" });
+  check(
+    "flag read: a synced copy answers the host check with no D1 primary host read and no object write, and a wrong token goes to D1 with no replica read",
+    compareTicket.ok &&
+      validTicket.ok &&
+      validAssert.ok &&
+      primaryHostReads(compareTicket).length === 1 &&
+      primaryHostReads(validTicket).length === 0 &&
+      primaryHostReads(validAssert).length === 0 &&
+      replicaHostReads(validTicket).length === 1 &&
+      readRows["valid read (host ticket)"] === 0 &&
+      readRows["valid read (credential check)"] === 0 &&
+      wrongToken.code === "host_unauthorized" &&
+      primaryHostReads(wrongToken).length > 0 &&
+      replicaHostReads(wrongToken).length === 0,
+    {
+      compare: d1Summary(compareTicket),
+      read: d1Summary(validTicket),
+      assert: d1Summary(validAssert),
+      wrongToken: d1Summary(wrongToken),
+    },
+  );
+
+  const verified = await readMeasured(
+    "valid read with a verify sample",
+    "h-read",
+    {
+      op: "ticket",
+      hostId: "h-read",
+      token: readToken,
+    },
+    { sample: "1" },
+  );
+  check(
+    "flag read: a sampled valid answer is verified against the D1 primary in the background with no difference",
+    verified.ok &&
+      (verified.d1Calls ?? []).some(
+        (call) => call.session === "first-primary" && call.sql.startsWith("SELECT owner_user_id, auth_epoch"),
+      ) &&
+      readRows["valid read with a verify sample"] === 0,
+    { verified: d1Summary(verified) },
+  );
+
+  const slowOptions = { object: "slow" as const, readWaitMs: "150" };
+  const slow = await readCall({ op: "ticket", hostId: "h-read-slow", token: hostToken("h-read-slow") }, slowOptions);
+  readRows["slow read falls back"] = await rows("h-read-slow", "slow");
+  check(
+    "flag read: a slow object answer falls back to the D1 primary after the read wait",
+    slow.ok && primaryHostReads(slow).length > 0 && readRows["slow read falls back"] === 0,
+    { slow: d1Summary(slow) },
+  );
+
+  const stale = { object: "stale" as const };
+  const staleFirst = await readCall({ op: "ticket", hostId: "h-read-stale", token: hostToken("h-read-stale") }, stale);
+  const staleFilled = await truth("h-read-stale", "stale");
+  const staleRotation = await readMeasured(
+    "failed sync marks the copy stale",
+    "h-read-stale",
+    {
+      op: "rotate",
+      hostId: "h-read-stale",
+      token: hostToken("h-read-stale"),
+      user: OWNER,
+      ownerMembershipId: "h-read-stale:owner",
+    },
+    stale,
+  );
+  const staleToken = staleRotation.machineToken ?? "";
+  const staleCopy = await truth("h-read-stale", "stale");
+  const staleOld = await readCall({ op: "ticket", hostId: "h-read-stale", token: hostToken("h-read-stale") }, stale);
+  const staleNew = await readCall({ op: "ticket", hostId: "h-read-stale", token: staleToken }, stale);
+  check(
+    "flag read: a failed sync marks the copy stale, the old token is refused and the new token is accepted from D1",
+    staleFirst.ok &&
+      staleFilled.equal === true &&
+      staleRotation.ok &&
+      staleCopy.equal === false &&
+      typeof staleCopy.raw?.stale_at === "number" &&
+      staleOld.code === "host_unauthorized" &&
+      staleNew.ok &&
+      primaryHostReads(staleNew).length > 0,
+    { staleCopy: staleCopy.raw, old: d1Summary(staleOld), new: d1Summary(staleNew) },
+  );
+
+  const markStarted = Date.now();
+  let markClearedAfterMs: number | null = null;
+  let staleRepairs = 0;
+  while (Date.now() - markStarted < MARK_CLEAR_DEADLINE_MS) {
+    clock.now += REPAIR_GAP_MS;
+    await readCall({ op: "ticket", hostId: "h-read-stale", token: staleToken }, stale);
+    staleRepairs += 1;
+    const copy = await truth("h-read-stale", "stale");
+    if (copy.raw?.stale_at === null && copy.equal === true) {
+      markClearedAfterMs = Date.now() - markStarted;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, MARK_POLL_MS));
+  }
+  const clearedRead = await readCall({ op: "ticket", hostId: "h-read-stale", token: staleToken }, stale);
+  check(
+    "flag read: a later repair that read D1 more than the slack after the mark clears it, and the copy answers again",
+    markClearedAfterMs !== null && clearedRead.ok && primaryHostReads(clearedRead).length === 0,
+    { markClearedAfterMs, staleRepairs, cleared: d1Summary(clearedRead) },
+  );
+
+  const rotated = await call(
+    "read",
+    { op: "rotate", hostId: "h-read", token: readToken, user: OWNER, ownerMembershipId: "h-read:owner" },
+    READ_OPTIONS,
+  );
+  const rotatedToken = rotated.machineToken ?? "";
+  const oldAfterRotation = await readCall({ op: "ticket", hostId: "h-read", token: readToken });
+  const newAfterRotation = await readCall({ op: "ticket", hostId: "h-read", token: rotatedToken });
+
+  const ownerSession = await readCall({
+    op: "session-start",
+    userId: "owner",
+    hostId: "h-read",
+    authSessionHash: tokenHash(signInToken("owner")),
+  });
+  await readCall({ op: "end-session", userId: "owner", sessionId: ownerSession.sessionId ?? "" });
+  const endedTicket = await readCall({
+    op: "session-ticket",
+    sessionId: ownerSession.sessionId ?? "",
+    signedInTokenHash: tokenHash(signInToken("owner")),
+  });
+
+  const epochBefore = (await truth("h-read")).source?.host?.auth_epoch ?? null;
+  await readCall({ op: "revoke-member", hostId: "h-read", actorUserId: "owner", membershipId: "h-read:member" });
+  const epochAfter = (await truth("h-read")).source?.host?.auth_epoch ?? null;
+  const epochTicket = await readCall({ op: "ticket", hostId: "h-read", token: rotatedToken });
+  const revokedStart = await readCall({
+    op: "session-start",
+    userId: "member",
+    hostId: "h-read",
+    authSessionHash: tokenHash(signInToken("member")),
+  });
+  const membershipRevocation = {
+    epochBefore,
+    epochAfter,
+    ticketEpoch: epochTicket.authEpoch,
+    ticket: d1Summary(epochTicket),
+    sessionStart: d1Summary(revokedStart),
+  };
+
+  const revokedCredential = await readCall({
+    op: "revoke-credential",
+    hostId: "h-read",
+    token: rotatedToken,
+    user: OWNER,
+  });
+  const afterCredential = await readCall({ op: "ticket", hostId: "h-read", token: rotatedToken });
+
+  await readCall({ op: "ticket", hostId: "h-read-delete", token: hostToken("h-read-delete") });
+  const deletedHost = await readCall({ op: "delete-host", ownerUserId: "owner", hostId: "h-read-delete" });
+  const afterDelete = await readCall({ op: "ticket", hostId: "h-read-delete", token: hostToken("h-read-delete") });
+  const deletedCopy = await truth("h-read-delete");
+  check(
+    "flag read: each revocation is refused on the next request, with no retry or event delivery between",
+    rotated.ok &&
+      oldAfterRotation.code === "host_unauthorized" &&
+      newAfterRotation.ok &&
+      primaryHostReads(newAfterRotation).length === 0 &&
+      ownerSession.ok &&
+      !endedTicket.ok &&
+      epochBefore !== null &&
+      epochAfter === epochBefore + 1 &&
+      epochTicket.ok &&
+      epochTicket.authEpoch === epochAfter &&
+      primaryHostReads(epochTicket).length === 0 &&
+      !revokedStart.ok &&
+      revokedCredential.ok &&
+      afterCredential.code === "host_unauthorized" &&
+      deletedHost.ok &&
+      afterDelete.code === "host_unauthorized" &&
+      deletedCopy.raw?.host?.deleted === 1,
+    {
+      rotation: { old: d1Summary(oldAfterRotation), new: d1Summary(newAfterRotation) },
+      sessionEnd: d1Summary(endedTicket),
+      membership: membershipRevocation,
+      credential: { revoke: d1Summary(revokedCredential), ticket: d1Summary(afterCredential) },
+      hostDelete: { delete: d1Summary(deletedHost), ticket: d1Summary(afterDelete), raw: deletedCopy.raw },
+    },
+  );
+
+  const readCounts = countDelta(await flushed());
+  check(
+    "flag read: the read counters are written once per flush and name each answer",
+    (readCounts["read.valid"] ?? 0) >= 4 &&
+      (readCounts["read.fallback.unsynced"] ?? 0) >= 1 &&
+      (readCounts["read.fallback.stale"] ?? 0) >= 2 &&
+      (readCounts["read.fallback.deleted"] ?? 0) >= 1 &&
+      readCounts["read.slow"] === 1 &&
+      readCounts["read.fallback.slow"] === 1 &&
+      readCounts["read.verified"] === 1 &&
+      readCounts["mark.set"] === 1 &&
+      readCounts["sync.failed"] === 1 &&
+      differenceKinds(readCounts).length === 0,
+    { counts: readCounts },
+  );
+  check(
+    "flag read: a stale mark writes 3 object rows (lazy table 2, mark 1), and reads write none",
+    readRows["failed sync marks the copy stale"] === 3 &&
+      readRows["valid read (host ticket)"] === 0 &&
+      readRows["valid read (credential check)"] === 0 &&
+      readRows["valid read with a verify sample"] === 0 &&
+      readRows["slow read falls back"] === 0,
+    { rows: readRows },
+  );
+  report.read = {
+    d1PerHostTicket: { compare: d1Summary(compareTicket), read: d1Summary(validTicket) },
+    rows: readRows,
+    counts: readCounts,
+    markClearedAfterMs,
+  };
 } finally {
   await worker.stop();
 }
