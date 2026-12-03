@@ -183,6 +183,16 @@ async function run(): Promise<void> {
     const upgraded = await chat("upgraded", "first start after the update, with an old copy", true);
     assert.equal(upgraded.rows.filter((row) => row.text === NARRATION_TEXT).length, 1, "the narration shows once");
     assert.equal(upgraded.rows.length, upgraded.live.length, "the import adds no row next to an old copy");
+    assert.equal(
+      upgraded.rows.filter((row) => row.text === FINAL_TEXT).length,
+      2,
+      "the live answer and the old copy stay, and no third copy is added",
+    );
+    assert.equal(
+      upgraded.rows.find((row) => row.id === FINAL)?.turnId,
+      SKILL_TEXT,
+      "the old copy keeps its turn and does not move next to the live answer",
+    );
     report.passed = true;
   } finally {
     database.close();
