@@ -1196,6 +1196,7 @@ export class HostedServerService {
       restoreVersion: unknown = undefined,
       restored: unknown = undefined,
       failed: unknown = undefined,
+      machineFault: unknown = undefined,
     ): Effect.fn.Return<HostedPoolAssignment, HostedFailure, HostedServerDependencies> {
       const dependencies = yield* HostedServerDependencies;
       if (!isString(hostId) || !POOL_HOST_PATTERN.test(hostId)) return yield* invalidPoolToken();
@@ -1229,7 +1230,7 @@ export class HostedServerService {
         );
       }
       if (restored !== undefined) return yield* this.#reportRestored(hostId, restored);
-      if (failed !== undefined) return yield* this.#reportRestoreFailed(hostId, failed);
+      if (failed !== undefined) return yield* this.#reportRestoreFailed(hostId, failed, machineFault === true);
       const claimedServer = (database: D1Database) =>
         hostedCall(() =>
           database
@@ -1342,6 +1343,7 @@ export class HostedServerService {
     this: HostedServerService,
     hostId: string,
     serverId: unknown,
+    machineFault: boolean,
   ): Effect.fn.Return<HostedPoolAssignment, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
     if (!isString(serverId) || !SERVER_ID_PATTERN.test(serverId)) return yield* invalidPoolToken();
@@ -1355,11 +1357,12 @@ export class HostedServerService {
         .first<HostedServerRow>(),
     );
     if (!row) return yield* invalidPoolToken();
-    const failures = row.restore_failures + 1;
     const released = yield* this.#releaseRestore(
       row,
-      `the restore failed (${failures} of ${POOL_RESTORE_MAX_FAILURES}) · it can have customer data · install it again`,
-      true,
+      machineFault
+        ? "the machine failed before the download · prepare it again"
+        : `the restore failed (${row.restore_failures + 1} of ${POOL_RESTORE_MAX_FAILURES}) · it can have customer data · install it again`,
+      !machineFault,
     );
     return released ? { state: "released" } : yield* invalidPoolToken();
   });
@@ -1578,7 +1581,7 @@ export class HostedServerService {
           .all<HostedServerRow>(),
       );
       yield* run(lostRestores.results, (row) =>
-        this.#releaseRestore(row, "no restore report in 3 h · it can have customer data · install it again"),
+        this.#releaseRestore(row, "no restore report in 3 h · it can have customer data · install it again", true),
       );
       yield* hostedCall(() =>
         dependencies.database

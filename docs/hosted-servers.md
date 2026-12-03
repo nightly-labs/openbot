@@ -2103,12 +2103,17 @@ an archive of a newer OpenBot. On 2026-12-03 a move thus failed on a VPS with 0.
 
 A waiting machine also installs a release that `openbot-hosted-update` staged (`move-from-boat.sh update`,
 at most 6 hours after the release), so the restore and a new server usually start on the newest release.
+`update` stops at once when the updater runs, and the machine tries again 10 minutes later. When `apply`
+fails, `update` disables OpenBot again.
 
 When the restore fails, `openbot-pool-wait` deletes the offer token of the machine and sends
-`{"failed": <server ID>}` with the token. The Worker then releases the server at once, as after 3 hours
-with no report: it sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`, clears the
-token of the machine, adds 1 to `restore_failures` (migration 0100) and posts a `🛠️ Pool restore lost`
-alert. The next cron gives the restore to the next ready machine. The machine leaves the pool, because it
+`{"failed": <server ID>, "machineFault": <true | false>}` with the token. `machineFault` is true when
+`move-from-boat.sh restore` stopped before the download with status 3: no `age`, no prepared install,
+OpenBot enabled, or no update to the newest release. The Worker then releases the server at once, as after
+3 hours with no report: it sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`, clears
+the token of the machine, and posts a `🛠️ Pool restore lost` alert. It adds 1 to `restore_failures`
+(migration 0100) for a failure that is not a fault of the machine, and for a restore with no report in 3
+hours. The next cron gives the restore to the next ready machine. The machine leaves the pool, because it
 can have a part of the data. A Worker from before this change answers the report as a poll; the machine
 then stops as before, and the Worker releases the server after 3 hours.
 

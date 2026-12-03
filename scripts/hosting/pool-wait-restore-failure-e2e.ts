@@ -21,6 +21,7 @@ interface PoolRequest {
   restoreVersion: unknown;
   restored: unknown;
   failed: unknown;
+  machineFault: unknown;
 }
 
 function poolRequest(line: string): PoolRequest {
@@ -33,6 +34,7 @@ function poolRequest(line: string): PoolRequest {
     restoreVersion: value.restoreVersion,
     restored: value.restored,
     failed: value.failed,
+    machineFault: value.machineFault,
   };
 }
 
@@ -74,7 +76,7 @@ server.serve_forever()
 const FAKE_MOVE = `#!/bin/bash
 echo "$1" >>/e2e/move.log
 case $1 in
-  restore) cat >/dev/null; exit 1 ;;
+  restore) cat >/dev/null; exit "$(cat /e2e/restore-exit)" ;;
   update) rm -f /opt/OpenBot/staged.ready; exit 0 ;;
 esac
 exit 2
@@ -119,10 +121,11 @@ function must(result: { status: number | null; stderr: string }, what: string) {
   if (result.status !== 0) throw new Error(`${what} failed: ${result.stderr}`);
 }
 
-function runCase(mode: "new" | "old" | "401", staged: boolean) {
+function runCase(mode: "new" | "old" | "401", staged: boolean, restoreExit = 1) {
   must(
     exec(`set -e
 printf '%s\\n' ${mode} >/e2e/mode
+printf '%s\\n' ${restoreExit} >/e2e/restore-exit
 : >/e2e/requests.jsonl; : >/e2e/move.log; : >/e2e/stubs.log
 install -d -m 0700 /etc/openbot-pool
 printf 'leaseweb:1\\n' >/etc/openbot-pool/host
@@ -131,7 +134,8 @@ ${staged ? "printf '9.9.9\\n' >/opt/OpenBot/staged.ready" : "rm -f /opt/OpenBot/
     "case setup",
   );
   const run = exec(`PATH=/e2e/bin:$PATH RUNTIME_DIRECTORY=/run/pool-e2e timeout 120 ${POOL}/openbot-pool-wait`);
-  const state = exec(`echo "token=$([ -e /etc/openbot-pool/token ] && echo yes || echo no)"
+  const state =
+    exec(`echo "token=$([ -e /etc/openbot-pool/token ] && echo yes || echo no) key=$(grep -rl AGE-SECRET-KEY /run/pool-e2e 2>/dev/null | wc -l)"
 echo "move=$(paste -sd, /e2e/move.log)"
 cat /e2e/requests.jsonl`);
   const lines = state.stdout.trim().split("\n");
@@ -139,7 +143,8 @@ cat /e2e/requests.jsonl`);
   return {
     status: run.status,
     stderr: run.stderr.trim(),
-    token: lines[0]?.slice("token=".length),
+    token: lines[0]?.split(" ")[0]?.slice("token=".length),
+    keyFiles: lines[0]?.split(" ")[1]?.slice("key=".length),
     move: lines[1]?.slice("move=".length),
     requests,
   };
@@ -187,6 +192,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
       report.token === TOKEN &&
       report.hostId === "leaseweb:1" &&
       report.restoreVersion === 1 &&
+      report.machineFault === false &&
       report.restored === undefined,
     released.requests,
   );
@@ -198,9 +204,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 
   const unknown = runCase("401", false);
   check(
-    "a 401 answer to the report also means that the server left this machine",
+    "a 401 answer to the report means that the server left this machine, with no claim of a new machine",
     unknown.status === 1 &&
-      unknown.stderr.includes("gives it to another machine") &&
+      unknown.stderr.includes("has no restore of it on this machine now") &&
       unknown.token === "no" &&
       unknown.move === "restore",
     unknown,
@@ -214,6 +220,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
       old.stderr.includes("after 3 hours") &&
       old.token === "no",
     old,
+  );
+  check(
+    "the answer of an old account service, which has the age key, is not left in the work folder",
+    old.keyFiles === "0",
+    old.keyFiles,
+  );
+
+  const machine = runCase("new", false, 3);
+  check(
+    "a failure before the download (exit 3) is reported as a fault of the machine",
+    machine.status === 1 &&
+      machine.requests.at(-1)?.machineFault === true &&
+      machine.requests.at(-1)?.failed === SERVER_ID &&
+      machine.token === "no",
+    machine.requests,
   );
 
   const restart =

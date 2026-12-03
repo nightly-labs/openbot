@@ -12,6 +12,8 @@ IMPORT_STATE=/var/lib/openbot-move-import
 OFFER=/etc/openbot-pool
 OFFER_INSTALL=/usr/local/lib/openbot-pool
 UPDATER=/opt/OpenBot/hosted/openbot-hosted-update
+UPDATER_LOCK=/run/openbot-update.lock
+MACHINE_FAULT_STATUS=3
 DATABASE=$USER_HOME/.config/OpenBot/openbot.db
 CHECKED=(
   "$DATABASE"
@@ -85,6 +87,11 @@ MOVED_CRONTAB=$KEYRING_HOME/move-crontab
 fail() {
   echo "$*" >&2
   exit 1
+}
+
+fail_on_machine() {
+  echo "$*" >&2
+  exit "$MACHINE_FAULT_STATUS"
 }
 
 checksums() {
@@ -949,7 +956,10 @@ install_staged_release() {
   local before
   [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater."
   before=$(installed_version)
-  "$UPDATER" apply || fail "The staged OpenBot release was not installed."
+  if ! "$UPDATER" apply; then
+    systemctl disable --quiet openbot.service || true
+    fail "The staged OpenBot release was not installed."
+  fi
   systemctl disable --quiet openbot.service
   openbot_is_off || fail "OpenBot is enabled or runs on this machine after its update."
   if [ "$(installed_version)" != "$before" ]; then echo "Installed OpenBot $(installed_version) over $before."; fi
@@ -967,6 +977,7 @@ update() {
   openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a free pool machine."
   [ ! -e "$USER_HOME/.config/OpenBot" ] && [ ! -e "$KEYRING_HOME/keyrings" ] && [ ! -e "$KEYRING_BACKUP" ] &&
     [ ! -e "$IMPORT_STATE" ] || fail "This machine has the data of a server. Do not update it here."
+  flock -n "$UPDATER_LOCK" true || fail "The OpenBot updater runs. Try again later."
   install_staged_release
 }
 
@@ -978,10 +989,10 @@ restore() {
   IFS= read -r url || true
   [[ $identity =~ ^AGE-SECRET-KEY-1[0-9A-Z]{58}$ ]] || fail "Standard input has no age key."
   [[ $url =~ ^https://[A-Za-z0-9.-]+/[^[:space:]]+$ ]] || fail "Standard input has no archive URL."
-  command -v age >/dev/null || fail "This machine has no age. Run leaseweb-bootstrap.sh again."
-  is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
-  openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
-  install_newest_release
+  command -v age >/dev/null || fail_on_machine "This machine has no age. Run leaseweb-bootstrap.sh again."
+  is_hosted_install || fail_on_machine "This machine is not prepared. Run \"$0 prepare\" first."
+  openbot_is_off || fail_on_machine "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
+  (install_newest_release) || exit "$MACHINE_FAULT_STATUS"
   dir=$(mktemp -d /var/tmp/openbot-restore.XXXXXX)
   key=$(mktemp /run/openbot-restore-key.XXXXXX)
   trap "rm -rf '$dir' '$key'" EXIT

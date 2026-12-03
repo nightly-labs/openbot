@@ -18,6 +18,7 @@ export const Route = createFileRoute("/v2/hosting/pool/assignment")({
                 body.restoreVersion,
                 body.restored,
                 body.failed,
+                body.machineFault,
               ),
             );
           }),

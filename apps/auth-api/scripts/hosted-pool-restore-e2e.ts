@@ -240,8 +240,10 @@ function world(options: { archiveKeys?: boolean } = {}) {
     Effect.runPromise(service.poolAssignment(hostId, tokens.get(hostId), restoreVersion, restored));
   const pollFailure = (hostId: string, restoreVersion?: number, restored?: string) =>
     failure(service.poolAssignment(hostId, tokens.get(hostId), restoreVersion, restored));
-  const reportFailed = (hostId: string, serverId: string) =>
-    Effect.runPromise(service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, serverId));
+  const reportFailed = (hostId: string, serverId: string, machineFault = false) =>
+    Effect.runPromise(
+      service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, serverId, machineFault),
+    );
   const reportFailedFailure = (hostId: string, serverId: string) =>
     failure(service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, serverId));
   const restoreFailures = (serverId: string) =>
@@ -537,8 +539,9 @@ async function restoreWaitsAndOldMachinesStepAside() {
   await w.tick(assignedAt + 3 * HOUR + MINUTE);
   const lost = w.row(waiting.serverId);
   check(
-    "a restore with no report in 3 hours leaves its machine, which loses its offer, and the operator gets an alert",
+    "a restore with no report in 3 hours leaves its machine, which loses its offer, counts as a failed restore, and the operator gets an alert",
     lost?.operator_host !== fresh &&
+      w.restoreFailures(waiting.serverId) === 1 &&
       w.machineToken(fresh) === null &&
       w.archiveRow(waiting.serverId)?.restored_at === null &&
       w.alerts.some(
@@ -663,6 +666,34 @@ async function failedRestoreGoesToTheNextMachineAtOnce() {
       w.row(serverId)?.operator_host === third &&
       w.row(serverId)?.observed_state === "running" &&
       w.restoreFailures(serverId) === 0,
+    w.row(serverId),
+  );
+}
+
+async function machineFaultIsNotCounted() {
+  const w = world();
+  const { serverId } = w.archived(w.t0 - DAY);
+  const broken = await w.machine(5001);
+  const good = await w.machine(5002);
+  await w.subscription(serverId, "active");
+  await w.poll(broken, POOL_RESTORE_VERSION);
+  const report = await w.reportFailed(broken, serverId, true);
+  check(
+    "a failure of the machine before the download releases the server and takes the machine out, with no count",
+    report.state === "released" &&
+      w.row(serverId)?.operator_host === null &&
+      w.machineToken(broken) === null &&
+      w.restoreFailures(serverId) === 0 &&
+      w.alerts.at(-1) ===
+        `🛠️ **Pool restore lost** · standard server · ${serverId.slice(0, 8)} · machine ${broken} · the machine failed before the download · prepare it again`,
+    { report, row: w.row(serverId), alerts: w.alerts },
+  );
+  w.clock.now += 3 * MINUTE;
+  await w.poll(good, POOL_RESTORE_VERSION);
+  await w.tick(w.clock.now);
+  check(
+    "the next tick gives the restore to the next ready machine",
+    w.row(serverId)?.operator_host === good,
     w.row(serverId),
   );
 }
@@ -861,6 +892,7 @@ try {
   await renewRestoresFromThePool();
   await restoreWaitsAndOldMachinesStepAside();
   await failedRestoreGoesToTheNextMachineAtOnce();
+  await machineFaultIsNotCounted();
   await restoreWaitEndsWithThePlan();
   await planMoveRestoresOnTheNewPlan();
   noStripeCalls();
