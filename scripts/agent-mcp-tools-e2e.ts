@@ -269,10 +269,10 @@ try {
     calls.push(entry);
     return entry;
   };
-  const appStatus = async (name: string, appId: string, app: MarketplaceAppServer) => {
+  const appStatus = async (name: string, appId: string, app: MarketplaceAppServer, using = tools) => {
     const signInCards: string[] = [];
     const response = await runCauseEffect(
-      marketplaceAppStatus(tools, app, (config) =>
+      marketplaceAppStatus(using, app, "agent-a", (config) =>
         Effect.sync(() => {
           signInCards.push(config.id);
         }),
@@ -501,6 +501,51 @@ try {
   assert.equal(ready.result.status, "ready");
   assert.deepEqual(ready.result.tools, ["search", "read_page", "create_page"]);
   assert.equal(ready.result.setupSteps, undefined);
+  assert.doesNotMatch(ready.result.next ?? "", /signed in to/u);
+
+  const signedInWhileWorking = {
+    ...tools,
+    signIns: () => [{ mcpServerId: readyApp.id, signedIn: true }],
+    signInAwaitsNextTurn: (mcpServerId: string, agentId: string) =>
+      mcpServerId === readyApp.id && agentId === "agent-a",
+  };
+  const nextTurn =
+    /signed in to wiki while you worked.*send the request again.*Do not save, remove or add the server again/u;
+  const testedAfterSignIn = await call(
+    "a sign-in while the agent works reaches its tools next turn",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    signedInWhileWorking,
+  );
+  assert.equal(testedAfterSignIn.result.status, "ready");
+  assert.match(testedAfterSignIn.result.next ?? "", nextTurn);
+  const listedAfterSignIn = await call(
+    "list names a sign-in that reaches the agent next turn",
+    "list_mcp_servers",
+    {},
+    true,
+    signedInWhileWorking,
+  );
+  assert.match(listedAfterSignIn.result.next ?? "", nextTurn);
+  const appAfterSignIn = await appStatus(
+    "an app signed in while the agent works",
+    "linear",
+    { config: readyApp, setupSteps },
+    signedInWhileWorking,
+  );
+  assert.match(appAfterSignIn.result.next ?? "", nextTurn);
+  const otherAgent = { ...signedInWhileWorking, signInAwaitsNextTurn: () => false };
+  const testedLater = await call(
+    "a sign-in the agent already has",
+    "test_mcp_server",
+    { name: "wiki" },
+    true,
+    otherAgent,
+  );
+  assert.equal(testedLater.result.next, undefined);
+  const listedLater = await call("list after the agent has the sign-in", "list_mcp_servers", {}, true, otherAgent);
+  assert.equal(listedLater.result.next, undefined);
 
   const unknown = await call("an unknown name", "test_mcp_server", { name: "nothing" });
   assert.equal(unknown.success, false);
