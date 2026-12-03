@@ -61,7 +61,7 @@ Macs.
   test step needs no manual shard.
 - **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
   organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
-  wait and the GitHub-hosted jobs that run or wait in the other runs (step "Choose the runner of the
+  wait and the GitHub-hosted jobs (every job without an `openbot-ci`, `openbot-ci-big` or `self-hosted` label, such as release builds on macOS or Windows) that run or wait in the other runs of all workflows (step "Choose the runner of the
   overflow lanes", output `overflow_runner`). When 8 or more self-hosted jobs wait and the 8 jobs of
   the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
   `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (3 shards each, the largest small
