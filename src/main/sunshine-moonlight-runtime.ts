@@ -4,8 +4,9 @@ import { createSocket } from "node:dgram";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from "node:http";
 import https from "node:https";
-import { createServer as createTcpServer } from "node:net";
-import { dirname, join } from "node:path";
+import { createConnection, createServer as createTcpServer } from "node:net";
+import { endianness } from "node:os";
+import { dirname, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { PeerCertificate } from "node:tls";
 import type {
@@ -17,7 +18,7 @@ import type {
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 import { runCauseEffect } from "../backend/effect-boundary";
-import { agentDisplayEnvironment } from "./agent-display";
+import { agentDisplayEnvironment, hasSeparateAgentDisplay } from "./agent-display";
 import { LifecycleGate } from "./lifecycle-gate";
 import { listenLoopback } from "./listen-loopback";
 import { desktopCall, desktopFailure, desktopSync, type RemoteDesktopOperationError } from "./remote-desktop-effects";
@@ -452,8 +453,25 @@ export class SunshineMoonlightRuntime {
     if (this.#state) this.#state = { ...this.#state, selectedDisplayId: displayId };
   }).bind(this);
 
+  #linuxHardwareEncoderAvailable(): boolean {
+    return (
+      this.#options.platform === "linux" &&
+      Boolean(this.#options.paths.supportsHardwareEncoder) &&
+      !hasSeparateAgentDisplay(this.#options.platform)
+    );
+  }
+
+  #usesWaylandCapture(): boolean {
+    return (
+      this.#options.platform === "linux" &&
+      Boolean(this.#options.paths.supportsWayland) &&
+      !hasSeparateAgentDisplay(this.#options.platform) &&
+      (Boolean(process.env.WAYLAND_DISPLAY) || process.env.XDG_SESSION_TYPE === "wayland")
+    );
+  }
+
   canSwitchToSoftwareEncoder(): boolean {
-    return this.#options.platform === "win32" && !this.#softwareEncoder;
+    return (this.#options.platform === "win32" || this.#linuxHardwareEncoderAvailable()) && !this.#softwareEncoder;
   }
 
   readonly noPictureReceived = Effect.fn("SunshineMoonlightRuntime.noPictureReceived")(function* (
@@ -649,7 +667,19 @@ export class SunshineMoonlightRuntime {
     const basePort = this.#sunshineBasePort;
     if (basePort === null) return yield* desktopFailure(new Error("Sunshine ports have not been allocated yet."));
     const directory = windowsShortPath(this.#options.stateDirectory);
-    this.#softwareEncoder = this.#options.platform === "win32" && (yield* this.#softwareEncoderActiveEffect());
+    this.#softwareEncoder =
+      (this.#options.platform === "win32" || this.#linuxHardwareEncoderAvailable()) &&
+      (yield* this.#softwareEncoderActiveEffect());
+    const usesWayland = this.#usesWaylandCapture();
+    const waylandCapture = usesWayland
+      ? (yield* waylandSupportsWlrScreencopyEffect(process.env))
+        ? ["capture = wlr"]
+        : []
+      : ["capture = x11"];
+    const linuxOptions =
+      this.#options.platform === "linux"
+        ? [...waylandCapture, ...(this.#linuxHardwareEncoderAvailable() ? [] : ["encoder = software"])]
+        : [];
     const values = [
       "sunshine_name = OpenBot Remote Desktop",
       `port = ${basePort}`,
@@ -665,7 +695,7 @@ export class SunshineMoonlightRuntime {
       `cert = ${join(directory, "sunshine-cert.pem")}`,
       `log_path = ${join(directory, "sunshine.log")}`,
       ...(this.#selectedDisplayId ? [`output_name = ${this.#selectedDisplayId}`] : []),
-      ...(this.#options.platform === "linux" ? ["capture = x11", "encoder = software"] : []),
+      ...linuxOptions,
       ...(this.#options.platform === "darwin" ? ["system_tray = disabled"] : []),
       ...(this.#softwareEncoder ? ["encoder = software"] : []),
     ];
@@ -743,7 +773,7 @@ export class SunshineMoonlightRuntime {
     const contents =
       this.#options.platform === "win32"
         ? "@powershell.exe -NoProfile -NonInteractive -Command \"(Invoke-WebRequest -UseBasicParsing -Headers @{Authorization=('Bearer ' + $env:OPENBOT_ICE_HELPER_TOKEN)} -Uri $env:OPENBOT_ICE_HELPER_URL).Content\"\r\n"
-        : `#!/bin/sh\nprintf 'header = "Authorization: Bearer %s"\\nurl = "%s"\\n' "$OPENBOT_ICE_HELPER_TOKEN" "$OPENBOT_ICE_HELPER_URL" | /usr/bin/curl --fail --silent --show-error --config -\n`;
+        : `#!/bin/sh\ncurl_bin="$(command -v curl || echo /usr/bin/curl)"\nprintf 'header = "Authorization: Bearer %s"\\nurl = "%s"\\n' "$OPENBOT_ICE_HELPER_TOKEN" "$OPENBOT_ICE_HELPER_URL" | "$curl_bin" --fail --silent --show-error --config -\n`;
     yield* desktopCall(() => writeFile(path, contents, { mode: 0o700 }));
     if (this.#options.platform !== "win32") yield* desktopCall(() => chmod(path, 0o700));
   });
@@ -792,10 +822,16 @@ export class SunshineMoonlightRuntime {
     this.#screenCaptureDenied = false;
     this.#windowsCaptureDenied = false;
     const executable = windowsShortPath(this.#options.paths.sunshine);
+    const environment: NodeJS.ProcessEnv = {
+      ...process.env,
+      ...agentDisplayEnvironment(this.#options.platform),
+      OPENBOT_REMOTE_SETUP: "1",
+    };
+    if (hasSeparateAgentDisplay(this.#options.platform)) delete environment.WAYLAND_DISPLAY;
     this.#sunshine = yield* desktopSync(() =>
       this.#spawn(executable, [join(windowsShortPath(this.#options.stateDirectory), "sunshine.conf")], {
         cwd: dirname(executable),
-        env: { ...process.env, ...agentDisplayEnvironment(this.#options.platform), OPENBOT_REMOTE_SETUP: "1" },
+        env: environment,
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
       }),
@@ -1451,3 +1487,87 @@ function sunshinePasswordHash(password: string, salt: string): string {
     .toString("hex")
     .toUpperCase();
 }
+
+const WAYLAND_LITTLE_ENDIAN = endianness() === "LE";
+
+function readWaylandUInt32(buffer: Buffer, offset: number): number {
+  return WAYLAND_LITTLE_ENDIAN ? buffer.readUInt32LE(offset) : buffer.readUInt32BE(offset);
+}
+
+function writeWaylandUInt32(buffer: Buffer, value: number, offset: number): void {
+  if (WAYLAND_LITTLE_ENDIAN) buffer.writeUInt32LE(value, offset);
+  else buffer.writeUInt32BE(value, offset);
+}
+
+function waylandMessage(id: number, opcode: number, newId: number): Buffer {
+  const bytes = Buffer.alloc(12);
+  writeWaylandUInt32(bytes, id, 0);
+  writeWaylandUInt32(bytes, (12 << 16) | opcode, 4);
+  writeWaylandUInt32(bytes, newId, 8);
+  return bytes;
+}
+
+function resolveWaylandSocketPath(environment: NodeJS.ProcessEnv): string | null {
+  const display =
+    environment.WAYLAND_DISPLAY?.trim() || (environment.XDG_SESSION_TYPE === "wayland" ? "wayland-0" : "");
+  if (!display) return null;
+  if (isAbsolute(display)) return display;
+  const runtimeDirectory = environment.XDG_RUNTIME_DIR?.trim() ?? "";
+  return isAbsolute(runtimeDirectory) ? join(runtimeDirectory, display) : null;
+}
+
+const waylandSupportsWlrScreencopyEffect = Effect.fn("RemoteDesktop.waylandSupportsWlrScreencopy")(
+  (environment: NodeJS.ProcessEnv) =>
+    Effect.callback<boolean>((resume) => {
+      const socketPath = resolveWaylandSocketPath(environment);
+      if (!socketPath) {
+        resume(Effect.succeed(false));
+        return;
+      }
+      let pending = Buffer.alloc(0);
+      let found = false;
+      let finished = false;
+      const timer = setTimeout(() => finish(false), 1_500);
+      const finish = (value: boolean) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        socket.destroy();
+        resume(Effect.succeed(value));
+      };
+      const socket = createConnection(socketPath, () => {
+        socket.write(Buffer.concat([waylandMessage(1, 1, 2), waylandMessage(1, 0, 3)]));
+      });
+      socket.on("error", () => finish(false));
+      socket.on("close", () => finish(found));
+      socket.on("data", (chunk: Buffer) => {
+        pending = Buffer.concat([pending, chunk]);
+        while (pending.length >= 8) {
+          const id = readWaylandUInt32(pending, 0);
+          const word = readWaylandUInt32(pending, 4);
+          const size = word >>> 16;
+          const opcode = word & 0xffff;
+          if (size < 8) return finish(false);
+          if (pending.length < size) return;
+          const body = pending.subarray(8, size);
+          pending = pending.subarray(size);
+          if (id === 2 && opcode === 0 && body.length >= 8) {
+            const length = readWaylandUInt32(body, 4);
+            if (length > 0 && body.length >= 8 + length) {
+              const name = body.subarray(8, 8 + length - 1).toString("utf8");
+              if (name === "zwlr_screencopy_manager_v1") found = true;
+            }
+          } else if (id === 3 && opcode === 0) {
+            return finish(found);
+          } else if (id === 1 && opcode === 0) {
+            return finish(false);
+          }
+        }
+      });
+      return Effect.sync(() => {
+        finished = true;
+        clearTimeout(timer);
+        socket.destroy();
+      });
+    }),
+);
