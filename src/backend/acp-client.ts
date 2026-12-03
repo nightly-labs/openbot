@@ -3095,6 +3095,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           yield* this.#completeTurn(thread, turn, "completed", null);
           return;
         }
+        if (turn.receivedOutput) {
+          yield* this.#completeTurn(thread, turn, turn.providerError ? "failed" : "completed", turn.providerError);
+          return;
+        }
         turn.failureCause = "empty_answer";
         yield* this.#completeTurn(
           thread,
