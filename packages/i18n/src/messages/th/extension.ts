@@ -3,7 +3,6 @@ import type { messages as source } from "../en/extension";
 
 export const messages = {
   "extension.signIn.title": "ลงชื่อเข้าใช้ OpenBot",
-  "extension.signIn.description": "ลงชื่อเข้าใช้ที่ openbot.run แล้วอนุญาตให้ส่วนขยายใช้บัญชีของคุณ",
   "extension.signIn.withWeb": "ลงชื่อเข้าใช้ด้วย openbot.run",
   "extension.signIn.waiting": "ทำให้เสร็จในหน้าต่าง openbot.run…",
   "extension.signIn.withCode": "ใช้รหัสทางอีเมลแทน",
@@ -124,4 +123,17 @@ export const messages = {
   "extension.microphone.allowed": "อนุญาตไมโครโฟนแล้ว กลับไปที่แผงด้านข้าง",
   "extension.microphone.blocked": "ไมโครโฟนถูกบล็อก อนุญาตในการตั้งค่าเว็บไซต์ของเบราว์เซอร์ แล้วลองอีกครั้ง",
   "extension.microphone.retry": "ลองอีกครั้ง",
+  "extension.signIn.withApp": "ส่งไปยังแอป OpenBot ของฉัน",
+  "extension.signIn.appDescription": "เราจะส่งคำขอลงชื่อเข้าใช้ไปยัง OpenBot บนคอมพิวเตอร์และโทรศัพท์ของคุณ",
+  "extension.signIn.email": "อีเมล",
+  "extension.signIn.approveTitle": "อนุมัติบนอุปกรณ์ของคุณ",
+  "extension.signIn.approveBody": "เปิด OpenBot บนอุปกรณ์เครื่องใดเครื่องหนึ่งของคุณ แล้วเลือกหมายเลขนี้",
+  "extension.signIn.number": "หมายเลข {value}",
+  "extension.signIn.deniedTitle": "คำขอถูกปฏิเสธ",
+  "extension.signIn.deniedBody": "มีคนปฏิเสธในแอป OpenBot ไม่มีใครลงชื่อเข้าใช้",
+  "extension.signIn.blockedTitle": "หมายเลขไม่ถูกต้อง",
+  "extension.signIn.blockedBody": "มีคนเลือกหมายเลขอื่นในแอป OpenBot ไม่มีใครลงชื่อเข้าใช้",
+  "extension.signIn.expiredTitle": "คำขอหมดอายุ",
+  "extension.signIn.expiredBody": "ไม่มีใครตอบภายใน 5 นาที ไม่มีใครลงชื่อเข้าใช้",
+  "extension.signIn.rateLimited": "คำขอลงชื่อเข้าใช้มากเกินไป ลองอีกครั้งใน {minutes} นาที",
 } as const satisfies PartialTranslation<typeof source>;

@@ -40,6 +40,7 @@ import { createCreditsStore } from "@openbot/ui/features/credits/credits-store";
 import { ReferralPanel } from "@openbot/ui/features/referral/ReferralPanel";
 import { createReferralStore } from "@openbot/ui/features/referral/referral-store";
 import type { GeneralSettingsValue } from "@openbot/ui/features/settings/app-settings";
+import type { ExtensionSignInSnoozeCalls } from "@openbot/ui/features/settings/ExtensionSignInSnoozeRow";
 import {
   SettingsDialogShell,
   SettingsNavGroupLabel,
@@ -108,6 +109,8 @@ export interface SettingsModalProps {
   onListAccountSessions?: () => Promise<AccountSession[]>;
   onRevokeAccountSession?: (sessionId: string) => Promise<void>;
   onSignOut?: (() => Promise<void>) | undefined;
+  extensionSignIn?: ExtensionSignInSnoozeCalls | undefined;
+  extensionSignInReloadKey?: unknown;
   processAvatarFile?: (file: File) => Promise<AvatarImageInput>;
   billingApi?: BillingDesktopApi;
   referralApi?: ReferralDesktopApi | undefined;
@@ -421,6 +424,8 @@ export function SettingsModal(props: SettingsModalProps) {
             canListSessions={Boolean(props.onListAccountSessions)}
             canRevokeSession={Boolean(props.onRevokeAccountSession)}
             onSignOut={props.onSignOut}
+            extensionSignIn={props.extensionSignIn}
+            extensionSignInReloadKey={props.extensionSignInReloadKey}
           />
         </Tabs.Content>
 

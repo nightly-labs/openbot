@@ -62,7 +62,9 @@ each call, in a light query with no JSON subqueries.
 ## Fill and invalidation
 
 - Each change path writes D1 first, then calls `invalidate()`. Invalidation adds 1 to the generation
-  and deletes all copies.
+  and deletes all copies. A session end and a `signal_home` change call `invalidate("access")`: it
+  deletes the credential, the session copies and the bookmark, and keeps `v1:listing`, because these
+  changes do not change a column of the listing.
 - A read that finds no copy, or a copy of 10 min or more, reads D1. Then it calls
   `fill(generation, now, entries)` with the copies and the newest D1 bookmark of the read. The object
   refuses the fill when the generation changed after the read, so a slow reader cannot put back an
