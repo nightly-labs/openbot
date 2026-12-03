@@ -113,6 +113,13 @@ export const messages = {
   "settings.quitGuard.working": "Als agents werken",
   "settings.quitGuard.always": "Altijd",
   "settings.quitGuard.never": "Nooit",
+  "settings.useGpu.title": "Grafische kaart gebruiken",
+  "settings.useGpu.description":
+    "Zet dit uit als de Dynamic Island of het agentdock zwarte vlekken toont. Animaties lopen dan minder soepel.",
+  "settings.useGpu.restartTitle": "Opnieuw starten nodig",
+  "settings.useGpu.restartDescription":
+    "OpenBot gebruikt deze keuze na een herstart. Het start opnieuw als de agents niets doen.",
+  "settings.useGpu.restart": "OpenBot opnieuw starten",
   "settings.externalLinks.title": "Open externe links in",
   "settings.externalLinks.description":
     "Links in chats, inlogpagina’s en betaalpagina’s openen hier. Met OpenBot openen alleen links in chats van het hoofdvenster met agents op deze computer in OpenBot. Andere links openen in de standaardbrowser.",

@@ -525,6 +525,8 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
     keepAwake: nullableBoolean(preference, "keepAwake"),
     keepAwakeOnBattery: nullableBoolean(preference, "keepAwakeOnBattery"),
     quitGuard: decodeQuitGuard(preference.quitGuard),
+    useGpu: nullableBoolean(preference, "useGpu"),
+    gpuInUse: nullableBoolean(preference, "gpuInUse"),
   };
 }
 

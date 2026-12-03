@@ -110,6 +110,13 @@ export const messages = {
   "settings.quitGuard.working": "에이전트 작업 중",
   "settings.quitGuard.always": "항상",
   "settings.quitGuard.never": "안 함",
+  "settings.useGpu.title": "그래픽 카드 사용",
+  "settings.useGpu.description":
+    "Dynamic Island나 에이전트 독에 검은 얼룩이 보이면 꺼 주세요. 끄면 애니메이션이 덜 부드러워요.",
+  "settings.useGpu.restartTitle": "다시 시작해야 해요",
+  "settings.useGpu.restartDescription":
+    "OpenBot은 다시 시작한 뒤에 이 설정을 사용해요. 에이전트가 쉬고 있을 때 다시 시작해요.",
+  "settings.useGpu.restart": "OpenBot 다시 시작",
   "settings.externalLinks.title": "외부 링크 열기",
   "settings.externalLinks.description":
     "채팅, 로그인 페이지, 결제 페이지의 링크가 여기에서 열려요. OpenBot을 선택하면 메인 창에서 이 컴퓨터의 에이전트와 나눈 채팅 링크만 OpenBot에서 열려요. 다른 링크는 기본 브라우저에서 열려요.",

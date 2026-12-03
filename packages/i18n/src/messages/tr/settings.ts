@@ -112,6 +112,13 @@ export const messages = {
   "settings.quitGuard.working": "Ajanlar çalışırken",
   "settings.quitGuard.always": "Her zaman",
   "settings.quitGuard.never": "Asla",
+  "settings.useGpu.title": "Ekran kartını kullan",
+  "settings.useGpu.description":
+    "Dynamic Island veya ajan yuvasında siyah lekeler görünürse kapatın. Kapalıyken animasyonlar daha az akıcıdır.",
+  "settings.useGpu.restartTitle": "Yeniden başlatma gerekli",
+  "settings.useGpu.restartDescription":
+    "OpenBot bu seçimi yeniden başladıktan sonra kullanır. Ajanlar boştayken yeniden başlar.",
+  "settings.useGpu.restart": "OpenBot'u yeniden başlat",
   "settings.externalLinks.title": "Harici bağlantıları şurada aç",
   "settings.externalLinks.description":
     "Sohbetlerdeki, oturum açma ve faturalandırma sayfalarındaki bağlantılar burada açılır. OpenBot seçiliyken yalnızca ana pencerede bu bilgisayardaki ajanlarla yapılan sohbetlerin bağlantıları OpenBot'ta açılır. Diğer bağlantılar varsayılan tarayıcıda açılır.",

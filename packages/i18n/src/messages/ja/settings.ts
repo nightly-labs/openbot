@@ -112,6 +112,13 @@ export const messages = {
   "settings.quitGuard.working": "エージェントの作業中",
   "settings.quitGuard.always": "常に",
   "settings.quitGuard.never": "しない",
+  "settings.useGpu.title": "グラフィックカードを使う",
+  "settings.useGpu.description":
+    "Dynamic Island やエージェントドックに黒い点が出る場合はオフにします。オフにするとアニメーションが少し滑らかでなくなります。",
+  "settings.useGpu.restartTitle": "再起動が必要です",
+  "settings.useGpu.restartDescription":
+    "OpenBot は再起動後にこの設定を使います。エージェントが待機中になると再起動します。",
+  "settings.useGpu.restart": "OpenBot を再起動",
   "settings.externalLinks.title": "外部リンクの開き方",
   "settings.externalLinks.description":
     "チャット、サインインページ、請求ページのリンクをここで開きます。OpenBot を選ぶと、OpenBot で開くのはメインウィンドウで、このコンピューターのエージェントとのチャットにあるリンクだけです。その他のリンクは既定のブラウザーで開きます。",
