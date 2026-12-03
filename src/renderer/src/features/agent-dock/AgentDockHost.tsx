@@ -87,7 +87,7 @@ import {
   questionContextRows,
 } from "../conversation/narration-rows";
 import { withQuestionContext } from "../conversation/stores/scroll-store";
-import { createTurnStreamHold } from "../conversation/turn-stream-hold";
+import { createTurnStreamHold, heldWhileWritten } from "../conversation/turn-stream-hold";
 import { usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { createServerResponseStyle } from "../servers/server-personality";
@@ -437,8 +437,15 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     const messages = (thread ? threadMessages(agentId, thread) : (conversations[agentId]?.messages ?? [])).map(asOwn);
     const provider = agentList().find((agent) => agent.id === agentId)?.provider;
     const asking = promptOf({ kind: "agent", id: agentId })?.turnId;
-    if (responseStyle() === "natural") return naturalDockRows(messages, provider, streamHeld, asking);
     const running = runningTurn(agentId);
+    if (responseStyle() === "natural") {
+      const held =
+        agentId === openAgentId()
+          ? streamHeld
+          : (message: AgentMessage) =>
+              heldWhileWritten(message) && message.turnId !== undefined && message.turnId === running;
+      return naturalDockRows(messages, provider, held, asking);
+    }
     return withStepAnswers(messages, new Set(running && running !== asking ? [running] : []), () => provider);
   };
   const openAgentRows = createMemo(() => {
@@ -1271,11 +1278,12 @@ function naturalDockRows(
   const rows = withQuestionContext(naturalThreadRows(messages, provider, held), messages, askingTurnId, (thinking) =>
     questionContextRows(thinking, provider),
   );
-  return withRoomForReplies(rows, new Set(messages));
+  return withRoomForReplies(rows, messages);
 }
 
-function withRoomForReplies(rows: AgentMessage[], source: ReadonlySet<AgentMessage>): AgentMessage[] {
-  const latestTurnId = rows.findLast((row) => row.turnId !== undefined)?.turnId;
+function withRoomForReplies(rows: AgentMessage[], messages: readonly AgentMessage[]): AgentMessage[] {
+  const source = new Set(messages);
+  const latestTurnId = messages.findLast((message) => message.kind === "thinking")?.turnId;
   const olderNote = (row: AgentMessage) => !source.has(row) && row.turnId !== latestTurnId && isDockMessage(row);
   let room = AGENT_DOCK_LIMITS.messages - rows.filter((row) => isDockMessage(row) && !olderNote(row)).length;
   const kept = new Set<AgentMessage>();
