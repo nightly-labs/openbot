@@ -1783,22 +1783,27 @@ export class InstanceTransferService {
           const memoryLimit = this.options.agents.memoryLimit();
           if (source.memories.length > memoryLimit)
             warnings.push(sourceText("error.import.memoryLimit", { name: source.name, limit: memoryLimit }));
-          const restored = yield* archiveSync(() =>
-            source.memories.slice(0, memoryLimit).flatMap((memory) => {
-              const created = this.options.agents.createMemory({ agentId: agent.id, text: memory.text });
-              if (memory.inclusion)
-                return [{ memoryId: created.id, inclusion: memory.inclusion, userControlled: true }];
-              if (memory.agentInclusion)
-                return [{ memoryId: created.id, inclusion: memory.agentInclusion, userControlled: false }];
-              return [];
-            }),
-          );
-          yield* archiveSync(() => this.options.agents.restoreMemorySelection(agent.id, restored)).pipe(
+          const restored = new Map<string, Omit<AgentMemorySelection, "revision">>();
+          yield* archiveSync(() => {
+            for (const memory of source.memories.slice(0, memoryLimit)) {
+              const { id } = this.options.agents.createMemory({ agentId: agent.id, text: memory.text });
+              const selection = memory.inclusion
+                ? { memoryId: id, inclusion: memory.inclusion, userControlled: true }
+                : memory.agentInclusion
+                  ? { memoryId: id, inclusion: memory.agentInclusion, userControlled: false }
+                  : null;
+              if (selection && !restored.get(id)?.userControlled) restored.set(id, selection);
+            }
+          });
+          const restoreMemorySelection = (selections: Omit<AgentMemorySelection, "revision">[]) =>
+            archiveSync(() => this.options.agents.restoreMemorySelection(agent.id, selections));
+          yield* restoreMemorySelection([...restored.values()]).pipe(
             Effect.catch((error) => {
               logger.warn("Imported memory choices could not be restored.", toLogValue(error.cause));
               warnings.push(sourceText("error.import.memoryInclusionReset", { name: source.name }));
-              return archiveSync(() => this.options.agents.initializeMemorySelection(agent.id));
+              return restoreMemorySelection([...restored.values()].filter((selection) => selection.userControlled));
             }),
+            Effect.catch(() => archiveSync(() => this.options.agents.initializeMemorySelection(agent.id))),
           );
 
           const avatar = staged.avatars.get(source.key);
