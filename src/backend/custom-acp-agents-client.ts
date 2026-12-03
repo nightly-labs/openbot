@@ -324,6 +324,9 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly catalogAsMcpTools = (model: string): boolean =>
     this.#flavorOf(customAgentIdOfModel(model))?.catalogAsMcpTools === true;
 
+  readonly toolCallRunsHiddenMcpTools = (model: string): boolean =>
+    this.#flavorOf(customAgentIdOfModel(model))?.toolCallRunsHiddenMcpTools === true;
+
   readonly openCodeExecute = (model: string): boolean =>
     this.#flavorOf(customAgentIdOfModel(model))?.openCodeExecute === true;
 

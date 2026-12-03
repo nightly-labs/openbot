@@ -36,6 +36,7 @@ const ServerSelection = createSimpleContext({
       setPendingChannelSelection,
       setPendingThreadSelection,
       setPreviousServerId,
+      serverOpenTiming,
     } = useServerSwitch();
     const { agentList, agentSetupOpen, creatingAgent } = useAgents();
     const { stopComposerTyping } = useConversationController();
@@ -55,6 +56,11 @@ const ServerSelection = createSimpleContext({
       const previousServerId = servers().find((server) => server.active)?.id;
       const switchingServers = Boolean(previousServerId && previousServerId !== serverId);
       if (switchingServers) setBrowserVisibilitySuspended(true);
+      if (switchingServers && recoverAuthoritativeServer) {
+        serverOpenTiming.begin(servers().find((server) => server.id === serverId));
+      } else if (!switchingServers) {
+        serverOpenTiming.cancelOtherThan(serverId);
+      }
       try {
         if (switchingServers) {
           stopComposerTyping();
@@ -72,6 +78,7 @@ const ServerSelection = createSimpleContext({
           if (!selectionIsCurrent()) return false;
           const authoritativeServerId = nextServers.find((server) => server.active)?.id;
           if (authoritativeServerId !== serverId) {
+            serverOpenTiming.drop(serverId);
             if (authoritativeServerId) await selectServer(authoritativeServerId, false, false);
             return false;
           }
@@ -83,6 +90,7 @@ const ServerSelection = createSimpleContext({
             });
           }
         } catch (error) {
+          serverOpenTiming.drop(serverId);
           if (!selectionIsCurrent()) return false;
           if (trackSelection) {
             analytics.track("team_action", {
