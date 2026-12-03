@@ -825,6 +825,7 @@ try {
       backupModels: { automatic: true, order: [{ provider: "claude", model: BACKUP }] },
     }),
   );
+  await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: true }));
   failing([PRIMARY]);
 
   let providerErrorText = "";
@@ -900,6 +901,14 @@ try {
       assert.equal(agent.usageLimitReturn?.reasoningEffort, effort, "The own model goes back with the chosen effort.");
       return { effort };
     });
+    await check("a speed chosen on the backup model is the speed to go back with", async () => {
+      assert.equal(agentOf(mover.id).usageLimitReturn?.fastMode, true, "The own model was on Fast before the move.");
+      await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: false }));
+      const agent = agentOf(mover.id);
+      assert.equal(agent.fastMode, false, "The backup model takes the Standard speed.");
+      assert.equal(agent.usageLimitReturn?.fastMode, undefined, "The own model goes back at the Standard speed.");
+      return { usageLimitReturn: agent.usageLimitReturn };
+    });
     return effort;
   })();
 
@@ -921,6 +930,7 @@ try {
     const agent = agentOf(mover.id);
     assert.equal(agent.model, PRIMARY, "The agent is back on its own model.");
     assert.equal(agent.reasoningEffort, effortOnBackup, "The agent keeps the effort chosen on the backup.");
+    assert.equal(agent.fastMode, false, "The agent keeps the Standard speed chosen on the backup.");
     assert.equal(agent.usageLimitReturn, undefined, "Nothing is left to go back to.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]);
     assert.deepEqual(notes, [sourceText("status.agent.modelReturnedAfterError", { model: modelName(PRIMARY) })]);
