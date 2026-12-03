@@ -300,7 +300,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
       groups: groups
         .map((group) => ({ id: group.id, name: (group.subject?.trim() || group.id).slice(0, MESSAGING_LIMITS.name) }))
         .sort((left, right) => left.name.localeCompare(right.name))
-        .slice(0, MESSAGING_LIMITS.groups),
+        .slice(0, MESSAGING_LIMITS.allGroups),
     };
     return list;
   });

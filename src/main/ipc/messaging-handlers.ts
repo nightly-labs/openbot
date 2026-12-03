@@ -13,6 +13,7 @@ import {
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
+  MESSAGING_LIMITS,
   messagingPage,
   type WhatsAppGroupList,
   type WhatsAppReadOnlyList,
@@ -27,6 +28,10 @@ import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/tea
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY, DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
+import {
+  WHATSAPP_ALL_GROUPS_CAPABILITY,
+  WHATSAPP_ALL_GROUPS_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-all-groups-v1";
 import {
   WHATSAPP_CONNECTOR_CAPABILITY,
   WHATSAPP_CONNECTOR_ROUTES,
@@ -156,10 +161,12 @@ const decodeWhatsAppStatusReactions = (value: unknown): WhatsAppStatusReactionsL
   if (!isWhatsAppStatusReactionsList(value)) throw new Error("Invalid WhatsApp status reactions response.");
   return value;
 };
-const decodeWhatsAppGroups = (value: unknown): WhatsAppGroupList => {
-  if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
-  return value;
-};
+const decodeWhatsAppGroups =
+  (limit: number) =>
+  (value: unknown): WhatsAppGroupList => {
+    if (!isWhatsAppGroupList(value, limit)) throw new Error("Invalid WhatsApp groups response.");
+    return value;
+  };
 
 export function messagingIpcHandlers({
   messaging,
@@ -445,7 +452,16 @@ export function messagingIpcHandlers({
       hostListWhatsAppGroups: scopedHandler(parseMessagingWorkspaceInput, {
         local: ({ workspaceId }) => runCauseEffect(messaging.listWhatsAppGroups(workspaceId)),
         remote: ({ workspaceId }, serverId) =>
-          postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.groups, decodeWhatsAppGroups, { workspaceId }),
+          remoteServers.supportsCapability(serverId, WHATSAPP_ALL_GROUPS_CAPABILITY)
+            ? postWhatsApp(
+                serverId,
+                WHATSAPP_ALL_GROUPS_ROUTES.list,
+                decodeWhatsAppGroups(MESSAGING_LIMITS.allGroups),
+                { workspaceId },
+              )
+            : postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.groups, decodeWhatsAppGroups(MESSAGING_LIMITS.groups), {
+                workspaceId,
+              }),
       }),
       hostAddWhatsAppSender: scopedHandler(parseWhatsAppSenderInput, {
         local: ({ workspaceId, sender }) => runCauseEffect(messaging.addWhatsAppSender(workspaceId, sender)),
