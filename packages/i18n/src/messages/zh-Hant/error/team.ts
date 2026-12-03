@@ -49,6 +49,7 @@ export const messages = {
   "error.team.agentNotFound": "未找到該助手。",
   "error.team.routeNotFound": "未找到該路由。",
   "error.team.requestFailed": "請求失敗。",
+  "error.team.browserPageNotOpened": "伺服器上的瀏覽器無法開啟此頁面。請確認該地址在伺服器上可用。",
   "error.team.tooManySignInAttempts": "登入嘗試次數過多，請稍後再試。",
   "error.team.clientUpdateRequired": "連線該主機前請先更新該 OpenBot 用戶端。",
   "error.team.hostUpdateRequired": "連線前請先更新主機上的 OpenBot。",

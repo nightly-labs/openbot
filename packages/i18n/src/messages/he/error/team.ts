@@ -49,6 +49,7 @@ export const messages = {
   "error.team.agentNotFound": "הסוכן לא נמצא.",
   "error.team.routeNotFound": "הנתיב לא נמצא.",
   "error.team.requestFailed": "הבקשה נכשלה.",
+  "error.team.browserPageNotOpened": "הדפדפן בשרת לא הצליח לפתוח את הדף הזה. ודאו שהכתובת עובדת בשרת.",
   "error.team.tooManySignInAttempts": "יותר מדי ניסיונות התחברות. אפשר לנסות שוב מאוחר יותר.",
   "error.team.clientUpdateRequired": "יש לעדכן את לקוח OpenBot הזה לפני ההתחברות למארח הזה.",
   "error.team.hostUpdateRequired": "יש לעדכן את OpenBot במארח לפני ההתחברות.",
