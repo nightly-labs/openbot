@@ -18,6 +18,7 @@ import {
   OPEN_X_CHAT_MESSAGE,
   OUTBOX_FLUSH_MESSAGE,
   PANEL_PORT,
+  PANEL_WINDOW_MESSAGE,
   type StorageRequest,
   X_MESSAGE,
   X_OFFSCREEN_MESSAGE,
@@ -95,13 +96,20 @@ function fromExtensionPage(sender: chrome.runtime.MessageSender): boolean {
 
 const X_SENT_NOTIFICATION = "openbot-x-sent-";
 const panels = new Set<chrome.runtime.Port>();
+const panelWindows = new Map<chrome.runtime.Port, number>();
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== PANEL_PORT || !port.sender?.url?.startsWith(chrome.runtime.getURL(PANEL_PAGE))) return;
   panels.add(port);
   void chrome.offscreen.closeDocument().catch(() => undefined);
+  port.onMessage.addListener((message) => {
+    if (!isString(message) || !message.startsWith(PANEL_WINDOW_MESSAGE)) return;
+    const windowId = Number(message.slice(PANEL_WINDOW_MESSAGE.length));
+    if (Number.isSafeInteger(windowId)) panelWindows.set(port, windowId);
+  });
   port.onDisconnect.addListener(() => {
     panels.delete(port);
+    panelWindows.delete(port);
     clientBrowser.panelClosed();
   });
 });
@@ -119,6 +127,7 @@ async function closeOffscreenIfIdle(): Promise<void> {
 
 const clientBrowser = startClientBrowser({
   panelOpen: () => panels.size > 0,
+  panelWindows: () => [...panelWindows.values()],
   ensureOffscreen,
   closeOffscreenIfIdle,
 });
