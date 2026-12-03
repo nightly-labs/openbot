@@ -398,6 +398,7 @@ export const messages = {
   "chat.code.blockLabel": "كتلة تعليمات برمجية {language}",
   "chat.code.copied": "تم نسخ التعليمات البرمجية",
   "chat.code.copy": "نسخ التعليمات البرمجية",
+  "chat.code.wrapLines": "التفاف الأسطر الطويلة",
   "chat.visual.loadFailed": "تعذّر تحميل {title}",
   "chat.visual.fullScreen": "ملء الشاشة",
   "chat.visual.openInSidePanel": "فتح في اللوحة الجانبية",
