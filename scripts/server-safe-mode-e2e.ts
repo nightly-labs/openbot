@@ -48,7 +48,7 @@ import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-p
 import { decodeTeamProtocolSupportV10, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { sourceText } from "@openbot/i18n/source";
-import { plugin } from "bun";
+import { gc, plugin } from "bun";
 import { Effect, Exit } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -415,6 +415,7 @@ try {
   await runCauseEffect(database.initialize());
   const databaseFile = relative(userData, database.path);
   database.close();
+  gc(true);
   const setup = new TeamStore(join(userData, TEAM_STORE_FILE));
   await runCauseEffect(setup.initialize());
   const identity = await runCauseEffect(setup.configure("E2E Host", OWNER.username, OWNER.password));

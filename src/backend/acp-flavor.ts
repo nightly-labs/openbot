@@ -180,6 +180,7 @@ export interface AcpFlavor {
   mcpToolCallLimitMs?: number;
   mcpToolsFixedAtStart?: true;
   catalogAsMcpTools?: true;
+  quietAnswerMarker?: true;
   openCodeExecute?: true;
   contextCompaction?: "handoff";
   compactsItself?: true;
@@ -200,6 +201,7 @@ export interface AcpFlavor {
   promptRun?(response: PromptResponse): string | undefined;
   userQuestions?: AcpUserRequest;
   planApproval?: AcpUserRequest;
+  mcpElicitationMethod?: string;
 }
 
 interface AcpUserRequest {
@@ -300,6 +302,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
         : { outcome: "cancelled" };
     },
   },
+  mcpElicitationMethod: "x.ai/mcp/elicit",
   planApproval: {
     method: "x.ai/exit_plan_mode",
     questions: (params) => [planApprovalQuestion(params.planContent)],
@@ -492,6 +495,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
   catalogAsMcpTools: true,
+  quietAnswerMarker: true,
 };
 
 const CURSOR_STREAM_FAILURE = /\bRetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] /u;
@@ -555,6 +559,7 @@ export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
     error.code === -32016 ? isRecord(error.data) && error.data["cognition.ai/errorKind"] === "session_not_found" : null,
   steerByPromptCapability: "cognition.ai/midTurnPrompts",
+  mcpToolCallLimitMs: 120_000,
   emptyAnswerError: /\bThe model ended its turn without a response\b/u,
   promptRun: (response) => {
     const run = isRecord(response._meta) ? response._meta["cognition.ai/userMessageId"] : undefined;
@@ -667,6 +672,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
     catalogAsMcpTools: true,
+    quietAnswerMarker: true,
   },
   kimi: {
     ...CUSTOM_ACP_FLAVOR,

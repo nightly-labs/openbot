@@ -12,6 +12,7 @@ import {
   type WAMessage,
 } from "@openbot/whatsapp/baileys";
 import type { InboundAction, InboundFile, InboundMessage, MessageTarget } from "../messaging-types";
+import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
 import type { WhatsAppChatState } from "./whatsapp-chats";
 import { isOtherOpenBotPost } from "./whatsapp-loop-guard";
 import { type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
@@ -82,7 +83,8 @@ export async function whatsAppInbound(
   if (message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT) return null;
   if (isJidStatusBroadcast(rawChat) || isJidNewsletter(rawChat) || isJidBroadcast(rawChat)) return null;
   if (key.fromMe && context.isOwnPost(id)) return null;
-  if (context.now - sentAt(message) > MESSAGE_MAX_AGE_MS) return null;
+  const age = context.now - sentAt(message);
+  if (age > WHATSAPP_HISTORY_KEEP_MS) return null;
   const content = normalizeMessageContent(message.message);
   if (!content || content.reactionMessage) return null;
   const protocol = content.protocolMessage;
@@ -113,7 +115,7 @@ export async function whatsAppInbound(
     fromMe: Boolean(key.fromMe),
   });
   if (decision.type === "ignore") return null;
-  const historyOnly = decision.type === "save" || context.historyOnly === true;
+  const historyOnly = decision.type === "save" || context.historyOnly === true || age > MESSAGE_MAX_AGE_MS;
   const authorId = authorNumber ?? userOf(authorJid) ?? context.me.number;
   if (protocol) {
     applyChange(protocol, chatJid, authorId, context.chats);

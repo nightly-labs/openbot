@@ -19,6 +19,7 @@ import {
 } from "@openbot/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
+import { type ExtensionSignInSnoozeCalls, ExtensionSignInSnoozeRow } from "./ExtensionSignInSnoozeRow";
 import { ProfileActivity, type ProfileActivityPhase } from "./ProfileActivity";
 import { ProfileEditDialog } from "./ProfileEditDialog";
 import { ProfileShareDialog } from "./ProfileShareDialog";
@@ -40,6 +41,8 @@ interface SettingsProfileTabProps {
   canRevokeSession: boolean;
   onSignOut?: (() => Promise<void>) | undefined;
   activity?: ProfileActivityState | undefined;
+  extensionSignIn?: ExtensionSignInSnoozeCalls | undefined;
+  extensionSignInReloadKey?: unknown;
 }
 
 const SESSION_TIME_FORMAT: Intl.DateTimeFormatOptions = {
@@ -151,6 +154,9 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
             </ItemActions>
           </Item>
         </ItemGroup>
+        <Show when={props.extensionSignIn}>
+          {(calls) => <ExtensionSignInSnoozeRow calls={calls()} reloadKey={props.extensionSignInReloadKey} />}
+        </Show>
       </SettingsSection>
       <Show when={props.canListSessions}>
         <SettingsSection

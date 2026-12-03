@@ -670,6 +670,26 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limite de habilidades atingido",
   "marketplace.skills.dialog.unread": "Habilidades não lidas",
   "marketplace.skills.local.gone": "Nenhum agente tem esta habilidade agora.",
+  "marketplace.skills.library.deleteTitle": "Excluir da biblioteca",
+  "marketplace.skills.library.deleteDescription":
+    "Exclui esta habilidade da biblioteca de habilidades. Os agentes que a têm também a perdem.",
+  "marketplace.skills.library.confirmTitle": 'Excluir "{name}"?',
+  "marketplace.skills.library.confirmDescription":
+    "Isto exclui a habilidade da biblioteca de habilidades. Não é possível desfazer.",
+  "marketplace.skills.library.confirm": "Excluir habilidade",
+  "marketplace.skills.library.removedFrom": { one: "Removida de {count} agente", other: "Removida de {count} agentes" },
+  "marketplace.skills.library.unused": "Em nenhum agente",
+  "marketplace.skills.library.selectAll": "Selecionar tudo",
+  "marketplace.skills.library.deleteCount": { one: "Excluir {count}", other: "Excluir {count}" },
+  "marketplace.skills.library.select": "Selecionar {name}",
+  "marketplace.skills.library.toDelete": "Habilidades a excluir",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Excluir {count} habilidade?",
+    other: "Excluir {count} habilidades?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Nenhum agente tem estas habilidades. Isto as exclui da biblioteca de habilidades. Não é possível desfazer.",
+  "marketplace.skills.library.confirmMany": { one: "Excluir {count} habilidade", other: "Excluir {count} habilidades" },
   "marketplace.notice.agentAdded": "{name} adicionado.",
   "marketplace.notice.agentUpdated": "{name} atualizado.",
   "marketplace.notice.appConnected": "{name} conectado.",
