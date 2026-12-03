@@ -3,7 +3,7 @@ import { chatHtmlPreviewDocument, mermaidMayLoadRemoteContent } from "@openbot/c
 import { Button, Dialog, Maximize2, SlidingTabs } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { Dynamic, type JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, Errored, Match, onSettled, Show, Switch } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
 import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
@@ -91,7 +91,21 @@ export function CodePreview(props: {
   const content = (fill: boolean) => (
     <Switch>
       <Match when={props.kind === "chart" && chartView}>
-        {(view) => <Show when={chart()}>{(spec) => <Dynamic component={view()} spec={spec()} title={title()} />}</Show>}
+        {(view) => (
+          <Show when={chart()}>
+            {(spec) => (
+              <Errored
+                fallback={
+                  <p class="message-preview-status" role="status">
+                    {t("chat.preview.chartInvalid")}
+                  </p>
+                }
+              >
+                <Dynamic component={view()} spec={spec()} title={title()} />
+              </Errored>
+            )}
+          </Show>
+        )}
       </Match>
       <Match when={props.kind === "html"}>
         <HtmlPreviewFrame html={props.block.code} title={title()} fill={fill} onOpenLink={props.onOpenLink} />

@@ -2,7 +2,7 @@ import {
   type ChatChartCell,
   type ChatChartRow,
   type ChatChartSpec,
-  isChatChartDate,
+  normalizeChatChartDate,
 } from "@openbot/contracts/chat-chart";
 import { createMemo, Match, Switch } from "solid-js";
 import { AreaChart } from "./AreaChart";
@@ -27,7 +27,7 @@ export type ChatChartProps = Readonly<{ spec: ChatChartSpec; title: string }>;
 const DAY_MS = 86_400_000;
 const RADAR_LEVELS = 5;
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
-const CURRENCY_CODE = /^[A-Z]{3}$/u;
+const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
 const PREFIX_SYMBOL = /^[$€£¥]$/u;
 const MONTH_ONLY = /^\d{4}-\d{2}$/u;
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
@@ -36,7 +36,7 @@ const columnKey = (index: number) => `c${index}`;
 
 function unitFormat(unit: string): ChartValueFormat {
   if (unit === "") return defaultFormatValue;
-  if (CURRENCY_CODE.test(unit)) {
+  if (CURRENCY_CODES.has(unit)) {
     const currency = new Intl.NumberFormat(undefined, { style: "currency", currency: unit, maximumFractionDigits: 2 });
     return (value) => currency.format(value);
   }
@@ -48,11 +48,12 @@ function unitFormat(unit: string): ChartValueFormat {
 function isDateColumn(rows: readonly ChatChartRow[], index: number): boolean {
   return rows.every((row) => {
     const cell = row[index];
-    return typeof cell === "string" && isChatChartDate(cell);
+    return typeof cell === "string" && normalizeChatChartDate(cell) !== undefined;
   });
 }
 
-function chartDate(value: string): Date {
+function chartDate(text: string): Date {
+  const value = normalizeChatChartDate(text) ?? text;
   if (MONTH_ONLY.test(value)) return new Date(`${value}-01T00:00`);
   if (DAY_ONLY.test(value)) return new Date(`${value}T00:00`);
   return new Date(value);

@@ -75,7 +75,6 @@ const SAMPLES: Readonly<Record<ChatChartType, readonly string[]>> = {
   scatter: [
     "type: scatter",
     "title: Duration and tokens",
-    "unit: ms",
     "Duration,Tokens,Agent",
     "120,3400,Scout",
     "340,9100,Coder",
@@ -188,6 +187,24 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
     "a chart block with a word in a number column does not parse",
     parseChatChart(INVALID_SAMPLE.join("\n")) === null,
     null,
+  );
+  const edges = {
+    groupedThousands: parseChatChart('type: pie\nagent,Tokens\nScout,"1,200"')?.rows[0]?.[1] ?? null,
+    decimalComma: parseChatChart('type: pie\nagent,Tokens\nScout,"1,5"'),
+    symbolOnly: parseChatChart("type: pie\nagent,Tokens\nScout,$"),
+    missingValue: parseChatChart("type: line\nday,Runs\n2026-11-01,3\n2026-11-02,n/a")?.rows[1]?.[1],
+    spaceDate: parseChatChart("type: heatmap\nday,Runs\n2026-11-01 10:00,3")?.rows[0]?.[0] ?? null,
+    wideHeatmap: parseChatChart("type: heatmap\nday,Runs\n0024-01-01,1\n2024-01-01,5"),
+  };
+  check(
+    "number, missing value, date and date span edges parse safely",
+    edges.groupedThousands === 1200 &&
+      edges.decimalComma === null &&
+      edges.symbolOnly === null &&
+      edges.missingValue === null &&
+      edges.spaceDate === "2026-11-01T10:00" &&
+      edges.wideHeatmap === null,
+    edges,
   );
 }
 

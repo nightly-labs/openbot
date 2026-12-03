@@ -34,6 +34,7 @@ export type ChatChartSpec = Readonly<{
 export const CHAT_CHART_MAX_SOURCE = 200_000;
 export const CHAT_CHART_MAX_ROWS = 5_000;
 export const CHAT_CHART_MAX_SERIES = 8;
+export const CHAT_CHART_MAX_DAYS = 3_660;
 
 type ColumnKind = "label" | "number" | "optionalNumber" | "date";
 
@@ -58,10 +59,19 @@ const COLUMN_RULES: Readonly<Record<ChatChartType, ColumnRule>> = {
 
 const MIN_ROWS: Readonly<Partial<Record<ChatChartType, number>>> = { radar: 3 };
 
+const DATE_COLUMNS: Readonly<Partial<Record<ChatChartType, readonly number[]>>> = { heatmap: [0], gantt: [1, 2] };
+
+const DAY_MS = 86_400_000;
+
 const OPTION_LINE = /^(type|title|unit|stacked|horizontal)\s*:\s*(.*)$/iu;
 const TRUE_VALUE = /^(true|yes|1)$/iu;
-const DATE_TEXT = /^\d{4}-\d{2}(-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?)?$/u;
-const NUMBER_DECORATION = /^[$€£¥]|[%]$|[\s,_]/gu;
+const DATE_TEXT = /^\d{4}-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?$/u;
+const DATE_TIME_SPACE = /^(\d{4}-\d{2}-\d{2}) (?=\d)/u;
+const NUMBER_SPACING = /[\s_]/gu;
+const CURRENCY_PREFIX = /^([-+]?)[$€£¥]/u;
+const PERCENT_SUFFIX = /%$/u;
+const GROUPED_NUMBER = /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/u;
+const MISSING_VALUE = /^(-|—|n\/?a|null|none)$/iu;
 
 function isChatChartType(value: string): value is ChatChartType {
   return CHAT_CHART_TYPES.some((type) => type === value);
@@ -71,7 +81,7 @@ export function isChatChartLanguage(language: string | undefined): boolean {
   return language?.trim().split(/\s+/u)[0]?.toLowerCase() === CHAT_CHART_LANGUAGE;
 }
 
-export function isChatChartDate(value: string): boolean {
+function isChatChartDate(value: string): boolean {
   return DATE_TEXT.test(value) && Number.isFinite(Date.parse(value));
 }
 
@@ -110,10 +120,28 @@ function splitCsvLine(line: string): string[] | null {
   return cells;
 }
 
+export function normalizeChatChartDate(text: string): string | undefined {
+  const date = text.replace(DATE_TIME_SPACE, "$1T");
+  return isChatChartDate(date) ? date : undefined;
+}
+
+function numberText(text: string): string | undefined {
+  const plain = text.replace(NUMBER_SPACING, "").replace(CURRENCY_PREFIX, "$1").replace(PERCENT_SUFFIX, "");
+  if (!plain.includes(",")) return plain;
+  return GROUPED_NUMBER.test(plain) ? plain.replaceAll(",", "") : undefined;
+}
+
 function parseNumber(text: string): number | null | undefined {
-  if (text === "") return null;
-  const value = Number(text.replace(NUMBER_DECORATION, ""));
+  if (text === "" || MISSING_VALUE.test(text)) return null;
+  const plain = numberText(text);
+  if (plain === undefined || plain === "") return undefined;
+  const value = Number(plain);
   return Number.isFinite(value) ? value : undefined;
+}
+
+function daySpan(rows: readonly ChatChartRow[], columns: readonly number[]): number {
+  const times = rows.flatMap((row) => columns.map((index) => Date.parse(String(row[index]))));
+  return (Math.max(...times) - Math.min(...times)) / DAY_MS;
 }
 
 function columnKinds(rule: ColumnRule, count: number): ColumnKind[] | null {
@@ -133,7 +161,7 @@ function parseCell(text: string, kind: ColumnKind): ChatChartCell | undefined {
     case "label":
       return text === "" ? undefined : text;
     case "date":
-      return isChatChartDate(text) ? text : undefined;
+      return normalizeChatChartDate(text);
     case "number": {
       const value = parseNumber(text);
       return value === null ? undefined : value;
@@ -189,6 +217,8 @@ export function parseChatChart(source: string): ChatChartSpec | null {
     }
     rows.push(row);
   }
+  const dateColumns = DATE_COLUMNS[type];
+  if (dateColumns && daySpan(rows, dateColumns) > CHAT_CHART_MAX_DAYS) return null;
   return {
     type,
     title: options.title,
