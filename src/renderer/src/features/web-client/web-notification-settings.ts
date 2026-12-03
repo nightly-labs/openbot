@@ -49,16 +49,13 @@ export function createWebNotificationSettings(options: {
   const rules = createNotificationRulesModel({
     visible: options.visible,
     servers: () =>
-      options
-        .servers()
-        .filter((server) => server.state === "online")
-        .map((server) => ({
-          id: server.id,
-          name: server.name,
-          logoUrl: server.logoUrl,
-          appearance: server.appearance ?? null,
-          offline: false,
-        })),
+      options.servers().map((server) => ({
+        id: server.id,
+        name: server.name,
+        logoUrl: server.logoUrl,
+        appearance: server.appearance ?? null,
+        offline: server.state !== "online",
+      })),
     io: {
       read: async (hostId) => {
         const read = options.runtime.notificationRulesSettings;

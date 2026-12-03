@@ -48,12 +48,15 @@ export async function routeNotificationRules(
     requireVisibleTarget(exception.scope, exception.id, agents, hiddenAgentIds, visibleChannelIds);
     return json(200, visible(await runCauseEffect(rules.setException(member.id, exception))));
   }
-  const input = parseRemoveNotificationExceptionInput(body);
-  if (input.scope === "agent" && hiddenAgentIds.has(input.id))
-    throw new HttpError(404, sourceText("error.team.agentNotFound"));
-  if (input.scope === "channel" && !visibleChannelIds().has(input.id))
-    throw new HttpError(404, sourceText("error.backend.channelNotFound"));
-  return json(200, visible(await runCauseEffect(rules.removeException(member.id, input))));
+  if (url.pathname === NOTIFICATION_RULES_ROUTES.removeException) {
+    const input = parseRemoveNotificationExceptionInput(body);
+    if (input.scope === "agent" && hiddenAgentIds.has(input.id))
+      throw new HttpError(404, sourceText("error.team.agentNotFound"));
+    if (input.scope === "channel" && !visibleChannelIds().has(input.id))
+      throw new HttpError(404, sourceText("error.backend.channelNotFound"));
+    return json(200, visible(await runCauseEffect(rules.removeException(member.id, input))));
+  }
+  return "unmatched";
 }
 
 function requireVisibleTarget(

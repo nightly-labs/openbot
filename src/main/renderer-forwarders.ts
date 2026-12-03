@@ -575,7 +575,11 @@ export function createRendererForwarders({
   function forwardWorkflowNotice(notice: WorkflowNotice): void {
     if (!desktopNotificationsEnabled()) return;
     const rules = ownNotificationRules();
-    const target = { kind: "workflow" as const, agentId: null, channelId: null };
+    const target = {
+      kind: notice.kind === "approval" ? ("approval" as const) : ("workflow" as const),
+      agentId: null,
+      channelId: null,
+    };
     if (rules && !notificationRulesAllow(rules, target, "computer", Date.now())) return;
     const translate = getTranslate();
     const preview = notificationPreviewEnabled() ? redactText(notice.text).trim() : "";

@@ -340,6 +340,7 @@ export class PushNotificationService {
         hostEvent: desktopNotifies ? event : received,
         now,
         only,
+        sideThread: thread !== null && !thread.routine,
       });
     });
     if (!targets.length) return;
@@ -487,7 +488,11 @@ export class PushNotificationService {
       const rules = this.#options.memberRules?.(memberId) ?? null;
       const level = this.#options.memberLevels?.(memberId).server ?? value.level;
       if (rules) {
-        const target = { kind: "workflow" as const, agentId: null, channelId: null };
+        const target = {
+          kind: approval ? ("approval" as const) : ("workflow" as const),
+          agentId: null,
+          channelId: null,
+        };
         if (!notificationRulesAllow(rules, target, "phone", now)) continue;
       } else if (approval ? level === "nothing" : level !== "all") continue;
       const translate = translateFor(resolveLocale("system", value.locale));
@@ -514,6 +519,7 @@ export class PushNotificationService {
       now: number;
       only: Registration | undefined;
       sendWhileOpen?: boolean;
+      sideThread?: boolean;
     },
   ): boolean {
     const { value, memberId, protocol, sessionId } = registration.stored;
@@ -534,7 +540,8 @@ export class PushNotificationService {
     const rules = this.#options.memberRules?.(memberId) ?? null;
     const awayAfterMs = rules ? notificationRulesAwayAfterMs(rules) : this.#awayAfterMs;
     if (awayAfterMs === null) return true;
-    const used = delivery.desktopNotifies
+    const desktopNotifies = delivery.desktopNotifies || (rules !== null && delivery.sideThread === true);
+    const used = desktopNotifies
       ? this.#lastUseElsewhere(memberId, sessionId)
       : this.#options.lastUseElsewhere(memberId, sessionId);
     return !(

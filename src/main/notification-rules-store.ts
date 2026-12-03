@@ -133,7 +133,7 @@ export class NotificationRulesStore {
       );
       if (!written) return this.rules(key);
       const rules: NotificationRules = { saved: true, ...written };
-      yield* this.#levels.replace(key, legacyLevelsFromNotificationRules(rules));
+      yield* this.#levels.replace(key, legacyLevelsFromNotificationRules(this.rules(key)));
       for (const listener of this.#listeners) listener(key);
       return rules;
     });

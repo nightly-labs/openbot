@@ -237,7 +237,8 @@ export function createNotificationRulesModel(options: {
   }
 
   async function setDefaults(next: NotificationDefaults): Promise<void> {
-    const wanted = { ...plainNotificationDefaults(next), updatedAt: Date.now() };
+    const newest = defaults()?.updatedAt ?? 0;
+    const wanted = { ...plainNotificationDefaults(next), updatedAt: Math.max(Date.now(), newest + 1) };
     const failures: unknown[] = [];
     await Promise.all(
       writableServerIds().map((serverId) =>

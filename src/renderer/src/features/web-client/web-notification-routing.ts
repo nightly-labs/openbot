@@ -18,7 +18,11 @@ import {
   teammateTurnCompleted,
 } from "@openbot/team-client/agent-notifications";
 import { channelReplyNotifications } from "@openbot/team-client/channel-notifications";
-import { notificationAllowed, notificationTargetForAgentEvent } from "@openbot/team-client/notification-rules";
+import {
+  findNotificationException,
+  notificationAllowed,
+  notificationTargetForAgentEvent,
+} from "@openbot/team-client/notification-rules";
 import type { TextValue } from "@openbot/ui/text";
 import { createSignal, onCleanup, untrack } from "solid-js";
 import { startActionSounds } from "../../action-sounds";
@@ -35,6 +39,8 @@ import {
   withdrawSettledWebAgentNotifications,
   withdrawWebAgentNotification,
 } from "./web-notifications";
+
+const RULES_CACHE_MS = 30_000;
 
 export function createWebNotificationRouting(options: {
   workspace: Pick<WebWorkspace, "state" | "onHostEvent" | "onHostNotice">;
@@ -72,24 +78,30 @@ export function createWebNotificationRouting(options: {
   const waitingRequests = new Set<string>();
   const savedRules = new Map<string, NotificationRules>();
   const rulesApplied = new Map<string, number>();
+  const rulesReadAt = new Map<string, number>();
 
   function applyRules(hostId: string, rules: NotificationRules | null): void {
     rulesApplied.set(hostId, (rulesApplied.get(hostId) ?? 0) + 1);
     if (rules?.saved) savedRules.set(hostId, rules);
     else savedRules.delete(hostId);
   }
-  async function rulesOf(hostId: string): Promise<NotificationRules | undefined> {
+  async function rulesOf(hostId: string, fresh = false): Promise<NotificationRules | undefined> {
     const read = options.readRules;
-    if (read) {
+    const readAt = rulesReadAt.get(hostId);
+    if (read && (fresh || readAt === undefined || Date.now() - readAt > RULES_CACHE_MS)) {
+      rulesReadAt.set(hostId, Date.now());
       const before = rulesApplied.get(hostId) ?? 0;
       try {
         const rules = await read(hostId);
         if ((rulesApplied.get(hostId) ?? 0) === before) applyRules(hostId, rules);
-      } catch {}
+      } catch {
+        rulesReadAt.delete(hostId);
+      }
     }
     return savedRules.get(hostId);
   }
   function rulesDecision(
+    hostId: string,
     rules: NotificationRules | undefined,
     event: AgentEvent,
     agentId: string | null,
@@ -98,8 +110,12 @@ export function createWebNotificationRouting(options: {
     if (!rules) return null;
     const target = notificationTargetForAgentEvent(event, agentId);
     if (!target) return null;
-    if (hidden && !NEEDS_ME_NOTIFICATION_KINDS.includes(target.kind)) return false;
-    return notificationAllowed(rules, target, "computer", Date.now());
+    const threadId = agentEventRequestThread(event);
+    const channelId = threadId === null ? null : (options.channelForThread(hostId, threadId)?.id ?? null);
+    if (!notificationAllowed(rules, { ...target, channelId }, "computer", Date.now())) return false;
+    if (!hidden || agentId === null) return true;
+    const own = findNotificationException(rules, "agent", agentId);
+    return (own !== undefined && own.level !== "default") || NEEDS_ME_NOTIFICATION_KINDS.includes(target.kind);
   }
 
   async function levelsOf(hostId: string): Promise<ReadonlyMap<string, ServerNotificationLevel> | null> {
@@ -116,7 +132,7 @@ export function createWebNotificationRouting(options: {
   }
   function refreshLevels(hostId: string): void {
     void levelsOf(hostId);
-    void rulesOf(hostId);
+    void rulesOf(hostId, true);
   }
   function notify(hostId: string, event: AgentEvent, agents: ClientAgentSummary[]): void {
     if (event.type === "runtime-snapshot") {
@@ -135,7 +151,7 @@ export function createWebNotificationRouting(options: {
     if (muted) return;
     const agentId = agentEventAgentId(event);
     if (agentId === null) {
-      const allowed = rulesDecision(savedRules.get(hostId), event, null, false);
+      const allowed = rulesDecision(hostId, savedRules.get(hostId), event, null, false);
       if (allowed === null) show(hostId, event, agents, level);
       else if (allowed) show(hostId, event, agents, "all");
       return;
@@ -146,7 +162,7 @@ export function createWebNotificationRouting(options: {
       const current = untrack(() => notifications.state(hostId));
       if (current.muted) return;
       const hidden = untrack(() => options.hiddenAgentIds(hostId)).has(agentId);
-      const allowed = rulesDecision(rules, event, agentId, hidden);
+      const allowed = rulesDecision(hostId, rules, event, agentId, hidden);
       if (allowed === null) show(hostId, event, agents, agentNotificationLevel(current.level, levels, agentId, hidden));
       else if (allowed) show(hostId, event, agents, "all");
     });
@@ -181,7 +197,7 @@ export function createWebNotificationRouting(options: {
         !rules ||
         notificationAllowed(
           rules,
-          { kind: "channel", agentId: null, channelId: reply.channelId },
+          { kind: "channel", agentId: reply.agentId, channelId: reply.channelId },
           "computer",
           Date.now(),
         ),

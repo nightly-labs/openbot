@@ -3792,12 +3792,18 @@ export async function createApplicationServices({
       if (!event || !Notification.isSupported()) return false;
       const local = remoteServers.list().find((server) => server.id === LOCAL_SERVER_ID);
       const rules = notificationRules.savedRules(OWNER_NOTIFICATION_KEY);
-      if (rules)
+      if (rules) {
+        const thread = event.type === "thread-turn-completed" ? event : null;
         return (
-          desktopRulesAgentEventLevel(event, local, notificationPreference.get().desktopNotifications, rules, {
-            now: Date.now(),
-          }) !== null
+          desktopRulesAgentEventLevel(
+            thread ? thread.turn : event,
+            local,
+            notificationPreference.get().desktopNotifications,
+            rules,
+            { now: Date.now(), sideThread: thread !== null && !thread.routine },
+          ) !== null
         );
+      }
       return desktopShowsAgentEvent(
         event,
         local,

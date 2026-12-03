@@ -644,8 +644,20 @@ try {
     forwarders.forwardWorkflowNotice(notice);
     ownRules = savedRules();
     forwarders.forwardWorkflowNotice(notice);
+    const approval = { ...notice, kind: "approval" as const };
+    const quiet = putNotificationException(savedRules(withoutKind("workflow")), {
+      ...notificationException("server", "server", "needs-me"),
+      mute: { until: null },
+    });
+    ownRules = quiet;
+    forwarders.forwardWorkflowNotice(notice);
+    forwarders.forwardWorkflowNotice(approval);
     ownRules = null;
-    assert.deepEqual(shownSince(from), [english("notification.workflowOutput")]);
+    assert.deepEqual(
+      shownSince(from),
+      [english("notification.workflowOutput"), english("notification.workflowApproval")],
+      "A workflow approval did not show with Needs me, a mute and Routine results off.",
+    );
     return { shown: shownSince(from) };
   });
 

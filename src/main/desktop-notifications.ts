@@ -9,7 +9,7 @@ import { notificationKindForAgentEvent } from "@openbot/team-client/notification
 import { Effect } from "effect";
 import type { Notification } from "electron";
 import type { NotificationPreferenceStore } from "./notification-preference-store";
-import { notificationRulesAllow, notificationRulesAllowAnything } from "./notification-rule-filters";
+import { notificationRulesAllow, notificationRulesAllowMutableKind } from "./notification-rule-filters";
 
 export function desktopShowsAgentEvent(
   event: AgentEvent,
@@ -52,7 +52,7 @@ export function desktopRulesAgentEventLevel(
 ): "all" | null {
   if (!enabled || !server || server.notificationsMuted) return null;
   if (event.type === "usage-limit-reached")
-    return notificationRulesAllowAnything(rules, null, "computer", now) ? "all" : null;
+    return notificationRulesAllowMutableKind(rules, null, "computer", now) ? "all" : null;
   if (!agentEventCanNotify(event) && event.type !== "subagent-failed") return null;
   const kind = notificationKindForAgentEvent(event, { sideThread });
   if (!kind) return null;
