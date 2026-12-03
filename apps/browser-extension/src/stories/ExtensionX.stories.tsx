@@ -10,14 +10,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function ReplyArea(props: { state?: "armed" | "leaving"; text: string; label: string }) {
+function ReplyArea(props: { state?: "armed" | "leaving" | "blocked"; text: string; label: string }) {
   return (
     <section class="ext-story-x" aria-label={props.label}>
       <style>{xContentCss}</style>
       <span class="ext-story-x-label">{props.label}</span>
       <div class="ext-story-x-row">
         <div class="ext-story-x-box">{props.text}</div>
-        <button type="button" class="ext-story-x-button" data-openbot-x={props.state}>
+        <button type="button" class="ext-story-x-button" data-openbot-x-reply={props.state}>
           Reply
         </button>
       </div>
@@ -31,6 +31,12 @@ export const ReplyButton: Story = {
 
 export const ReplyButtonOpenBot: Story = {
   render: () => <ReplyArea state="armed" text="@OpenBot_ is the claim in this thread true?" label="With @OpenBot_" />,
+};
+
+export const ReplyButtonNotReady: Story = {
+  render: () => (
+    <ReplyArea state="blocked" text="@OpenBot_ is the claim in this thread true?" label="Extension not ready" />
+  ),
 };
 
 export const ReplyButtonLeaving: Story = {

@@ -23,6 +23,7 @@ import {
   X_MESSAGE,
   X_OFFSCREEN_MESSAGE,
   X_PANEL_MESSAGE,
+  X_PING_MESSAGE,
   type XLabels,
   type XRequest,
 } from "./x-messages";
@@ -264,13 +265,31 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === OUTBOX_ALARM) void flushOutbox();
 });
 chrome.runtime.onStartup.addListener(() => void flushOutbox(true));
+async function loadPageScriptsInOpenTabs(): Promise<void> {
+  for (const script of chrome.runtime.getManifest().content_scripts ?? []) {
+    for (const tab of await chrome.tabs.query({ url: script.matches }).catch(() => [])) {
+      if (tab.id === undefined || tab.discarded) continue;
+      const target = { tabId: tab.id };
+      const running = await chrome.tabs.sendMessage(tab.id, { kind: X_PING_MESSAGE }).then(
+        () => true,
+        () => false,
+      );
+      if (running) continue;
+      if (script.css?.length) await chrome.scripting.insertCSS({ target, files: script.css }).catch(() => undefined);
+      if (script.js?.length) await chrome.scripting.executeScript({ target, files: script.js }).catch(() => undefined);
+    }
+  }
+}
+
 chrome.runtime.onInstalled.addListener((details) => {
   void flushOutbox(true);
-  if (details.reason === "install" || details.reason === "update")
+  if (details.reason === "install" || details.reason === "update") {
+    void loadPageScriptsInOpenTabs();
     void track("extension_installed", {
       reason: details.reason,
       ...(details.previousVersion ? { from_version: details.previousVersion } : {}),
     });
+  }
 });
 void flushOutbox();
 chrome.notifications.onClicked.addListener((id) => {
