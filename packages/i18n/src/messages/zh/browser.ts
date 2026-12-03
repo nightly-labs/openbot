@@ -244,7 +244,11 @@ export const messages = {
   "browser.location.block": "阻止",
   "browser.location.allow": "允许",
   "browser.location.allowAlways": "始终允许",
-  "browser.location.unavailable": "无法获取此设备的位置。",
+  "browser.location.retry": "无法获取此设备的位置。点按“允许”重试，或点按“阻止”。",
+  "browser.location.denied":
+    "此设备未共享其位置。请在此设备或浏览器的设置中为 OpenBot 打开位置，然后再次点按“允许”。要停止此请求，请点按“阻止”。",
+  "browser.location.deniedMac":
+    "此 Mac 未共享其位置。请打开“系统设置”>“隐私与安全性”>“定位服务”，打开定位服务和 OpenBot，然后再次点按“允许”。要停止此请求，请点按“阻止”。",
   "browser.location.answerFailed": "无法回应位置请求。",
   "browser.elementNotes.pick": "评论元素",
   "browser.elementNotes.list": "页面元素备注",

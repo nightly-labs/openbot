@@ -267,7 +267,12 @@ export const messages = {
   "browser.location.block": "Blokkeren",
   "browser.location.allow": "Toestaan",
   "browser.location.allowAlways": "Altijd toestaan",
-  "browser.location.unavailable": "Kan de locatie van dit apparaat niet ophalen.",
+  "browser.location.retry":
+    "Kan de locatie van dit apparaat niet ophalen. Klik op Toestaan om het opnieuw te proberen, of op Blokkeren.",
+  "browser.location.denied":
+    "Dit apparaat heeft zijn locatie niet gedeeld. Zet locatie voor OpenBot aan in de instellingen van dit apparaat of de browser en klik dan opnieuw op Toestaan. Klik op Blokkeren om het verzoek te stoppen.",
+  "browser.location.deniedMac":
+    "Deze Mac heeft zijn locatie niet gedeeld. Open Systeeminstellingen > Privacy en beveiliging > Locatievoorzieningen, zet Locatievoorzieningen en OpenBot aan en klik dan opnieuw op Toestaan. Klik op Blokkeren om het verzoek te stoppen.",
   "browser.location.answerFailed": "Kan het locatieverzoek niet beantwoorden.",
   "browser.elementNotes.pick": "Elementen becommentariëren",
   "browser.elementNotes.list": "Notities bij pagina-elementen",
