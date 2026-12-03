@@ -105,6 +105,12 @@ export const messages = defineMessages("error.backend", {
     "No member of this channel can compact on request. Members that support it compact their context automatically when it is almost full.",
   "error.backend.channelCompactProviderUnavailable":
     "The provider of the channel members does not work now. Refresh the providers, then compact the channel again.",
+  "error.backend.channelCompactSessionUnavailable":
+    "The members could not open their channel conversation to compact it. Send a message in the channel, then compact it again.",
+  "error.backend.channelCompactStartFailed":
+    "The provider of the channel members did not start the compaction. Compact the channel again later, or start a new conversation.",
+  "error.backend.channelMemberCompactNotStarted":
+    "This agent could not compact its channel conversation. The other members of the channel compacted theirs. Compact the channel again later.",
   "error.backend.channelArchived": "Restore this channel before sending messages or changing tasks.",
   "error.backend.channelArchiveRunning": "Stop the running work in this channel, then delete it.",
   "error.backend.channelReferenceUnavailable": "The referenced channel message is unavailable.",

@@ -43,6 +43,7 @@ export const messages = {
   "channel.settings.compact.title": "ย่อบริบท",
   "channel.settings.compact.description": "สมาชิกจะเก็บสรุปสั้น ๆ ของเซสชันในช่องไว้ และใช้โทเค็นน้อยลง",
   "channel.settings.compact.failed": "ย่อบริบทของช่องไม่ได้",
+  "channel.settings.compact.started": "เริ่มบีบอัดแล้ว สมาชิกจะทำให้บริบทของช่องสั้นลงในเบื้องหลัง",
   "channel.settings.deleteHistory.title": "ลบประวัติ",
   "channel.settings.deleteHistory.description": "ข้อความจะถูกลบ และสมาชิกจะลืมข้อความเหล่านั้น การตั้งค่าช่องยังคงอยู่",
   "channel.settings.deleteHistory.button": "ลบ",

@@ -207,6 +207,12 @@ request, for example when all members use Claude Code or a custom ACP agent, whi
 themselves. The desktop, the web client and mobile then hide "Compact context" in the channel
 settings. A client of a host without the capability shows the row as before. Protocol 10 only.
 
+`channel-compact-start-v1` adds no route. It tells a client that `POST /v1/channels/context/compact`
+answers 200 only when at least one member started to compact, and refuses with 409 and a reason when
+none started. The desktop and the web client then show "Compaction started" after a 200. A client of a
+host without the capability shows no text after a 200, because an older host also answers 200 when no
+member started. Protocol 10 only.
+
 ### Workspace folders
 
 `workspace-directory-v1` adds `POST /v1/workspace-directory` with `{ agentId, path }`. Any member who

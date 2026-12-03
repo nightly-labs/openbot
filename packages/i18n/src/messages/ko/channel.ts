@@ -47,6 +47,7 @@ export const messages = {
   "channel.settings.compact.title": "컨텍스트 압축",
   "channel.settings.compact.description": "멤버가 채널 세션의 짧은 요약을 유지하고 토큰을 덜 사용합니다.",
   "channel.settings.compact.failed": "채널 컨텍스트를 압축할 수 없습니다.",
+  "channel.settings.compact.started": "압축을 시작했어요. 멤버가 백그라운드에서 채널 컨텍스트를 줄여요.",
   "channel.settings.deleteHistory.title": "기록 삭제",
   "channel.settings.deleteHistory.description": "메시지가 삭제되고 멤버도 잊어요. 채널 설정은 그대로예요.",
   "channel.settings.deleteHistory.button": "삭제",

@@ -99,6 +99,12 @@ export const messages = {
     "אף חבר בערוץ הזה לא יכול לדחוס לפי בקשה. חברים שתומכים בזה דוחסים את ההקשר שלהם אוטומטית כשהוא כמעט מלא.",
   "error.backend.channelCompactProviderUnavailable":
     "הספק של חברי הערוץ לא עובד כרגע. יש לרענן את הספקים, ואז לדחוס שוב את הערוץ.",
+  "error.backend.channelCompactSessionUnavailable":
+    "החברים לא הצליחו לפתוח את שיחת הערוץ שלהם כדי לדחוס אותה. יש לשלוח הודעה בערוץ, ואז לדחוס אותו שוב.",
+  "error.backend.channelCompactStartFailed":
+    "הספק של חברי הערוץ לא התחיל את הדחיסה. יש לדחוס את הערוץ שוב מאוחר יותר, או להתחיל שיחה חדשה.",
+  "error.backend.channelMemberCompactNotStarted":
+    "הסוכן הזה לא הצליח לדחוס את שיחת הערוץ שלו. שאר חברי הערוץ דחסו את השיחות שלהם. יש לדחוס את הערוץ שוב מאוחר יותר.",
   "error.backend.channelArchived": "יש לשחזר את הערוץ הזה לפני שליחת הודעות או שינוי משימות.",
   "error.backend.channelArchiveRunning": "יש לעצור את העבודה הפעילה בערוץ הזה ואז למחוק אותו.",
   "error.backend.channelReferenceUnavailable": "הודעת הערוץ שאליה מפנים אינה זמינה.",
