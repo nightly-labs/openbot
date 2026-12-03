@@ -3428,11 +3428,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const data = event.clipboardData;
       const active = document.activeElement;
       const pictures = [...(data?.files ?? [])];
-      if (pictures.length === 0 || !allows("asset") || !props.features.uploads) return;
-      if (!inCanvas(root, active) && (!pointer || isEditable(active))) return;
+      if (pictures.length === 0 || (!inCanvas(root, active) && isEditable(active))) return;
+      event.stopPropagation();
+      if (deleted() || editsBlocked() || !allows("asset") || !props.features.uploads) return;
       if (isEditable(active) && data?.types.includes("text/plain")) return;
       event.preventDefault();
-      event.stopPropagation();
       const start = pointer ? toWorld(pointer) : undefined;
       insertFiles(pictures, start);
     };
@@ -3458,12 +3458,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const onPaste = (event: ClipboardEvent) => {
       const key = event.clipboardData?.getData(CLIP_TYPE);
-      if (deleted() || editsBlocked()) return;
       if (!key || copied()?.key !== key) {
         pastePictures(event);
         return;
       }
-      if (!inCanvas(root, document.activeElement)) return;
+      if (deleted() || editsBlocked() || !inCanvas(root, document.activeElement)) return;
       event.preventDefault();
       pasteNodes(pointer && toWorld(pointer));
     };
