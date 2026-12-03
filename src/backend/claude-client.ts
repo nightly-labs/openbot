@@ -400,6 +400,7 @@ interface ActiveTurn {
   usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
+  accessDenied: boolean;
   balanceSpent: boolean;
   billingFailed: boolean;
   modelNotFound: boolean;
@@ -2308,6 +2309,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       usageLimit: null,
       ranTools: false,
       authenticationFailed: false,
+      accessDenied: false,
       balanceSpent: false,
       billingFailed: false,
       modelNotFound: false,
@@ -2771,7 +2773,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           return;
         }
       }
-      if (message.error === "authentication_failed") turn.authenticationFailed = true;
+      if (message.error === "authentication_failed") {
+        turn.authenticationFailed = true;
+        if (CLAUDE_ACCESS_DENIED.test(text)) turn.accessDenied = true;
+        queryLogger.warn("Claude refused the sign-in of a turn.", { error: redactText(text) });
+      }
       if (message.error === "billing_error") turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
       if (message.error && message.error !== "max_output_tokens") return;
@@ -3316,6 +3322,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               apiKey,
               !apiKey && runtime.firstPartyApi && this.#onClaudeAccount(),
               Boolean(this.#environment(this.#onApiKey).ANTHROPIC_API_KEY),
+              turn.authenticationFailed && !turn.accessDenied,
             );
       const crashed = message === String(error) && claudeProcessExited(error) && classifyFailure(message) === "unknown";
       this.emit("notification", {
@@ -3793,6 +3800,7 @@ const CLAUDE_API_CREDIT_EMPTY = /\bcredit balance (?:is )?too low\b/iu;
 const CLAUDE_PAYMENT_REQUIRED = /\bAPI Error: 402\b/u;
 
 const CLAUDE_NOT_LOGGED_IN = /\bnot logged in\b\s*·\s*please run \/login\b/iu;
+const CLAUDE_ACCESS_DENIED = /\bAPI Error: 403\b/u;
 const CLAUDE_EXTERNAL_KEY_REFUSED = /\binvalid api key\b\s*·\s*fix external api key\b/iu;
 
 const CLAUDE_CLOUDFLARE_BLOCK =
@@ -3819,14 +3827,20 @@ function claudeFastModeWarning(reason: string): string | null {
   }
 }
 
-function claudeTurnError(error: unknown, apiKey: boolean, claudeAccount: boolean, openBotKey: boolean): string {
+function claudeTurnError(
+  error: unknown,
+  apiKey: boolean,
+  claudeAccount: boolean,
+  openBotKey: boolean,
+  signInRefused: boolean,
+): string {
   const text = String(error);
   if (!openBotKey && CLAUDE_EXTERNAL_KEY_REFUSED.test(text))
     return sourceText("error.provider.claudeExternalApiKeyRefused");
   if (apiKey && CLAUDE_API_CREDIT_EMPTY.test(text)) return sourceText("error.provider.claudeApiKeyNoCredit");
   if (claudeAccount && CLAUDE_API_CREDIT_EMPTY.test(text)) return sourceText("error.provider.claudeAccountNoCredit");
   if (CLAUDE_CLOUDFLARE_BLOCK.test(text)) return sourceText("error.provider.claudeServiceBlocked");
-  if (!apiKey && CLAUDE_NOT_LOGGED_IN.test(text))
+  if (!apiKey && (CLAUDE_NOT_LOGGED_IN.test(text) || (claudeAccount && signInRefused)))
     return sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") });
   return CLAUDE_SANDBOX_UNAVAILABLE.test(text) ? sourceText("error.agent.claudeNoSandbox") : text;
 }
