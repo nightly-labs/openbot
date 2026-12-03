@@ -127,9 +127,12 @@ export function WorkspaceShell(props: {
       },
     );
     createEffect(
-      () =>
-        usage.emailEnabled() === false ||
-        (serversLoaded() && !serverHasEmail(servers().find((server) => server.id === emailWindow.serverId))),
+      () => {
+        if (usage.emailEnabled() === false) return true;
+        if (!serversLoaded()) return false;
+        const server = servers().find((candidate) => candidate.id === emailWindow.serverId);
+        return server === undefined || (!!server.compatibility?.hostAppVersion && !serverHasEmail(server));
+      },
       (closed) => {
         if (closed) window.close();
       },
