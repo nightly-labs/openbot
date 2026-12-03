@@ -209,24 +209,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "إعادة محاولة حفظ إعداد التحديثات المباشرة",
   "mobile.settings.notifications.title": "الإشعارات",
   "mobile.settings.notifications.toggle": "السماح بالإشعارات",
-  "mobile.settings.notifications.footer":
-    "يُعلمك الوكلاء عندما ينتهون، أو يتوقفون بسبب خطأ، أو يحتاجون إلى إدخالك أو موافقتك أو خطوة في المتصفح. لا يصل شيء أثناء استخدام OpenBot هنا أو في تطبيق سطح المكتب. أثناء ظهور النشاط المباشر، يعرض الحدث بدلًا من ذلك.",
-  "mobile.settings.notifications.footerAndroid":
-    "يُعلمك الوكلاء عندما ينتهون، أو يتوقفون بسبب خطأ، أو يحتاجون إلى إدخالك أو موافقتك أو خطوة في المتصفح. لا يصل شيء أثناء استخدام OpenBot هنا أو في تطبيق سطح المكتب.",
   "mobile.settings.notifications.denied": "إشعارات OpenBot متوقفة في إعدادات iOS.",
   "mobile.settings.notifications.deniedAndroid": "إشعارات OpenBot متوقفة في إعدادات Android.",
   "mobile.settings.notifications.openSettings": "فتح إعدادات iOS",
   "mobile.settings.notifications.openSettingsAndroid": "فتح إعدادات Android",
   "mobile.settings.notifications.preview": "عرض معاينة الرد",
-  "mobile.settings.notifications.previewFooter":
-    "تعرض بداية الرد، أو السؤال، أو الإجراء المطلوب الموافقة عليه. لا تستطيع Apple ولا خدمة حساب OpenBot قراءتها.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "تعرض بداية الرد، أو السؤال، أو الإجراء المطلوب الموافقة عليه. لا تستطيع Google ولا خدمة حساب OpenBot قراءتها.",
   "mobile.settings.notifications.threadReplies": "ردود السلاسل",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "ردود السلاسل تُعلمك عندما ينتهي وكيل أو يتوقف بسبب خطأ في سلسلة. من دونها، تبقى السلسلة تُعلمك عندما تحتاج إلى إدخالك أو موافقتك.",
   "mobile.settings.notifications.sound": "الصوت",
   "mobile.settings.notifications.playSound": "تشغيل الصوت",
+  "mobile.settings.notifications.soundOff": "إيقاف",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "دافئ",
   "mobile.settings.notifications.sound.mech": "ميكانيكي",
@@ -234,10 +225,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "نقرات",
   "mobile.settings.notifications.sound.default": "الافتراضي في iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "الافتراضي في Android",
-  "mobile.settings.notifications.soundFooter":
-    "تشغّل الإشعارات والنشاط المباشر هذا الصوت. ويُضيء النشاط المباشر الشاشة أيضًا. صوت OpenBot هو الصوت الذي يشغّله تطبيق سطح المكتب عند انتهاء مهمة. الأصوات الأربعة التي تليه هي أصوات سمات الصوت في سطح المكتب.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "تشغّل الإشعارات هذا الصوت. صوت OpenBot هو الصوت الذي يشغّله تطبيق سطح المكتب عند انتهاء مهمة. الأصوات الأربعة التي تليه هي أصوات سمات الصوت في سطح المكتب.",
   "mobile.settings.notifications.level.all": "كل النشاط",
   "mobile.settings.notifications.level.needsMe": "فقط عندما يحتاج إليّ",
   "mobile.settings.notifications.level.nothing": "لا شيء",
@@ -298,8 +285,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "يمكن أن يكون لوكيل أو خادم أو قناة أنواعه وأجهزته وكتمه الخاص.",
   "mobile.settings.notificationRules.add": "إضافة استثناء",
+  "mobile.settings.notificationRules.agents": "الوكلاء",
   "mobile.settings.notificationRules.channels": "القنوات",
-  "mobile.settings.notificationRules.channelsOn": "القنوات على {server}",
   "mobile.settings.notificationRules.offline": "غير متصل",
   "mobile.settings.notificationRules.loadFailed": "تعذّر تحميل إعدادات الإشعارات في {server}.",
   "mobile.settings.notificationRules.retry": "إعادة المحاولة",

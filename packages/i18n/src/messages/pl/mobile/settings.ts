@@ -208,24 +208,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Ponów zapis ustawienia Aktualizacji na żywo",
   "mobile.settings.notifications.title": "Powiadomienia",
   "mobile.settings.notifications.toggle": "Zezwalaj na powiadomienia",
-  "mobile.settings.notifications.footer":
-    "Agenci powiadomią cię, gdy skończą, zatrzymają się z błędem albo będą potrzebować twojej odpowiedzi, zatwierdzenia lub kroku w przeglądarce. Nic nie przychodzi, gdy używasz OpenBot tutaj albo w aplikacji na komputer. Gdy widać Aktywność na żywo, to ona pokazuje zdarzenie.",
-  "mobile.settings.notifications.footerAndroid":
-    "Agenci powiadomią cię, gdy skończą, zatrzymają się z błędem albo będą potrzebować twojej odpowiedzi, zatwierdzenia lub kroku w przeglądarce. Nic nie przychodzi, gdy używasz OpenBot tutaj albo w aplikacji na komputer.",
   "mobile.settings.notifications.denied": "Powiadomienia OpenBot są wyłączone w Ustawieniach iOS.",
   "mobile.settings.notifications.deniedAndroid": "Powiadomienia OpenBot są wyłączone w ustawieniach Androida.",
   "mobile.settings.notifications.openSettings": "Otwórz Ustawienia iOS",
   "mobile.settings.notifications.openSettingsAndroid": "Otwórz ustawienia Androida",
   "mobile.settings.notifications.preview": "Pokazuj podgląd odpowiedzi",
-  "mobile.settings.notifications.previewFooter":
-    "Pokazuje początek odpowiedzi, pytanie albo działanie do zatwierdzenia. Apple i usługa kont OpenBot nie mogą go odczytać.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Pokazuje początek odpowiedzi, pytanie albo działanie do zatwierdzenia. Google i usługa kont OpenBot nie mogą go odczytać.",
   "mobile.settings.notifications.threadReplies": "Odpowiedzi w wątkach",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Odpowiedzi w wątkach powiadomią cię, gdy agent skończy albo zatrzyma się z błędem w wątku. Bez nich wątek nadal powiadomi cię, gdy będzie potrzebować twojej odpowiedzi lub zatwierdzenia.",
   "mobile.settings.notifications.sound": "Dźwięk",
   "mobile.settings.notifications.playSound": "Odtwarzaj dźwięk",
+  "mobile.settings.notifications.soundOff": "Wyłączony",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Ciepły",
   "mobile.settings.notifications.sound.mech": "Mechaniczny",
@@ -233,10 +224,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Klikający",
   "mobile.settings.notifications.sound.default": "Domyślny iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "Domyślny Androida",
-  "mobile.settings.notifications.soundFooter":
-    "Powiadomienia i Aktywność na żywo odtwarzają ten dźwięk. Aktywność na żywo włącza też ekran. Dźwięk OpenBot to ten sam dźwięk, który aplikacja na komputer odtwarza po ukończeniu zadania. Cztery kolejne dźwięki to dźwięki motywów dźwiękowych aplikacji na komputer.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Powiadomienia odtwarzają ten dźwięk. Dźwięk OpenBot to ten sam dźwięk, który aplikacja na komputer odtwarza po ukończeniu zadania. Cztery kolejne dźwięki to dźwięki motywów dźwiękowych aplikacji na komputer.",
   "mobile.settings.notifications.level.all": "Cała aktywność",
   "mobile.settings.notifications.level.needsMe": "Tylko gdy wymaga mojej uwagi",
   "mobile.settings.notifications.level.nothing": "Nic",
@@ -299,8 +286,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Agent, serwer lub kanał może mieć własne rodzaje, urządzenia i wyciszenie.",
   "mobile.settings.notificationRules.add": "Dodaj wyjątek",
+  "mobile.settings.notificationRules.agents": "Agenci",
   "mobile.settings.notificationRules.channels": "Kanały",
-  "mobile.settings.notificationRules.channelsOn": "Kanały na {server}",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Nie udało się wczytać ustawień powiadomień serwera {server}.",
   "mobile.settings.notificationRules.retry": "Ponów",

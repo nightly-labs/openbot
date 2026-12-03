@@ -195,24 +195,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "실시간 업데이트 설정 다시 저장",
   "mobile.settings.notifications.title": "알림",
   "mobile.settings.notifications.toggle": "알림 허용",
-  "mobile.settings.notifications.footer":
-    "에이전트가 작업을 마치거나, 오류로 멈추거나, 입력·승인·브라우저 단계가 필요할 때 알려 줘요. 여기나 데스크톱 앱에서 OpenBot을 사용 중일 때는 알림이 오지 않아요. 실시간 현황이 표시되는 동안에는 알림 대신 실시간 현황에 이벤트가 표시돼요.",
-  "mobile.settings.notifications.footerAndroid":
-    "에이전트가 작업을 마치거나, 오류로 멈추거나, 입력·승인·브라우저 단계가 필요할 때 알려 줘요. 여기나 데스크톱 앱에서 OpenBot을 사용 중일 때는 알림이 오지 않아요.",
   "mobile.settings.notifications.denied": "iOS 설정에서 OpenBot 알림이 꺼져 있어요.",
   "mobile.settings.notifications.deniedAndroid": "Android 설정에서 OpenBot 알림이 꺼져 있어요.",
   "mobile.settings.notifications.openSettings": "iOS 설정 열기",
   "mobile.settings.notifications.openSettingsAndroid": "Android 설정 열기",
   "mobile.settings.notifications.preview": "답변 미리보기 표시",
-  "mobile.settings.notifications.previewFooter":
-    "답변의 시작 부분, 질문, 승인할 작업을 표시해요. Apple과 OpenBot 계정 서비스는 이 내용을 읽을 수 없어요.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "답변의 시작 부분, 질문, 승인할 작업을 표시해요. Google과 OpenBot 계정 서비스는 이 내용을 읽을 수 없어요.",
   "mobile.settings.notifications.threadReplies": "스레드 답변",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "스레드 답변을 켜면 에이전트가 스레드에서 작업을 마치거나 오류로 멈출 때 알려 줘요. 꺼도 스레드에서 입력이나 승인이 필요할 때는 알려 줘요.",
   "mobile.settings.notifications.sound": "소리",
   "mobile.settings.notifications.playSound": "소리 재생",
+  "mobile.settings.notifications.soundOff": "끔",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "따뜻한 소리",
   "mobile.settings.notifications.sound.mech": "기계음",
@@ -220,10 +211,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "딸깍",
   "mobile.settings.notifications.sound.default": "iOS 기본값",
   "mobile.settings.notifications.sound.defaultAndroid": "Android 기본값",
-  "mobile.settings.notifications.soundFooter":
-    "알림과 실시간 현황이 이 소리를 재생해요. 실시간 현황은 화면도 켜요. OpenBot 소리는 작업이 끝났을 때 데스크톱 앱이 재생하는 소리예요. 그 뒤의 네 가지 소리는 데스크톱 소리 테마의 소리예요.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "알림이 이 소리를 재생해요. OpenBot 소리는 작업이 끝났을 때 데스크톱 앱이 재생하는 소리예요. 그 뒤의 네 가지 소리는 데스크톱 소리 테마의 소리예요.",
   "mobile.settings.notifications.level.all": "모든 활동",
   "mobile.settings.notifications.level.needsMe": "내 입력이 필요할 때만",
   "mobile.settings.notifications.level.nothing": "없음",
@@ -285,8 +272,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "에이전트, 서버, 채널마다 종류, 기기, 무음을 따로 정할 수 있어요.",
   "mobile.settings.notificationRules.add": "예외 추가",
+  "mobile.settings.notificationRules.agents": "에이전트",
   "mobile.settings.notificationRules.channels": "채널",
-  "mobile.settings.notificationRules.channelsOn": "{server}의 채널",
   "mobile.settings.notificationRules.offline": "오프라인",
   "mobile.settings.notificationRules.loadFailed": "{server}의 알림 설정을 불러오지 못했어요.",
   "mobile.settings.notificationRules.retry": "다시 시도",

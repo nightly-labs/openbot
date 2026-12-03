@@ -198,24 +198,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Opslaan van instelling voor live-updates opnieuw proberen",
   "mobile.settings.notifications.title": "Meldingen",
   "mobile.settings.notifications.toggle": "Meldingen toestaan",
-  "mobile.settings.notifications.footer":
-    "Agents laten je weten wanneer ze klaar zijn, stoppen met een fout of je invoer, een goedkeuring of een stap in de browser nodig hebben. Er komt niets binnen terwijl OpenBot hier of in de desktop-app in gebruik is. Zolang de live activiteit zichtbaar is, toont die de gebeurtenis in plaats daarvan.",
-  "mobile.settings.notifications.footerAndroid":
-    "Agents laten je weten wanneer ze klaar zijn, stoppen met een fout of je invoer, een goedkeuring of een stap in de browser nodig hebben. Er komt niets binnen terwijl OpenBot hier of in de desktop-app in gebruik is.",
   "mobile.settings.notifications.denied": "Meldingen voor OpenBot staan uit in iOS-instellingen.",
   "mobile.settings.notifications.deniedAndroid": "Meldingen voor OpenBot staan uit in Android-instellingen.",
   "mobile.settings.notifications.openSettings": "Open iOS-instellingen",
   "mobile.settings.notifications.openSettingsAndroid": "Open Android-instellingen",
   "mobile.settings.notifications.preview": "Voorvertoning van antwoord tonen",
-  "mobile.settings.notifications.previewFooter":
-    "Toont het begin van een antwoord, een vraag of de actie die je moet goedkeuren. Apple en de accountdienst van OpenBot kunnen dit niet lezen.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Toont het begin van een antwoord, een vraag of de actie die je moet goedkeuren. Google en de accountdienst van OpenBot kunnen dit niet lezen.",
   "mobile.settings.notifications.threadReplies": "Antwoorden in threads",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Antwoorden in threads laten je weten wanneer een agent in een thread klaar is of stopt met een fout. Zonder deze meldingen laat een thread je nog steeds weten wanneer je invoer of een goedkeuring nodig is.",
   "mobile.settings.notifications.sound": "Geluid",
   "mobile.settings.notifications.playSound": "Geluid afspelen",
+  "mobile.settings.notifications.soundOff": "Uit",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Warm",
   "mobile.settings.notifications.sound.mech": "Mechanisch",
@@ -223,10 +214,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Klikkend",
   "mobile.settings.notifications.sound.default": "iOS-standaard",
   "mobile.settings.notifications.sound.defaultAndroid": "Android-standaard",
-  "mobile.settings.notifications.soundFooter":
-    "Meldingen en de live activiteit spelen dit geluid af. De live activiteit laat ook het scherm oplichten. Het OpenBot-geluid is het geluid dat de desktop-app afspeelt als een taak klaar is. De vier geluiden daarna zijn de geluiden van de geluidsthema’s van de desktop-app.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Meldingen spelen dit geluid af. Het OpenBot-geluid is het geluid dat de desktop-app afspeelt als een taak klaar is. De vier geluiden daarna zijn de geluiden van de geluidsthema’s van de desktop-app.",
   "mobile.settings.notifications.level.all": "Alle activiteit",
   "mobile.settings.notifications.level.needsMe": "Alleen als het mij nodig heeft",
   "mobile.settings.notifications.level.nothing": "Niets",
@@ -288,8 +275,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Een agent, server of kanaal kan eigen soorten, apparaten en dempen hebben.",
   "mobile.settings.notificationRules.add": "Uitzondering toevoegen",
+  "mobile.settings.notificationRules.agents": "Agents",
   "mobile.settings.notificationRules.channels": "Kanalen",
-  "mobile.settings.notificationRules.channelsOn": "Kanalen op {server}",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Kan de meldingsinstellingen van {server} niet laden.",
   "mobile.settings.notificationRules.retry": "Opnieuw",

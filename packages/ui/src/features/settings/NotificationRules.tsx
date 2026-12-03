@@ -47,6 +47,7 @@ import {
   SelectValue,
   SettingsSection,
   SwitchField,
+  Trash2,
   toast,
   X,
 } from "@openbot/ui";
@@ -936,6 +937,7 @@ function ExceptionPanel(props: {
             </div>
             <footer class="notification-rules-panel-footer">
               <Button type="button" variant="destructive-ghost" disabled={!own()} onClick={() => props.onRemove()}>
+                <Trash2 aria-hidden="true" />
                 {t("settings.notificationRules.removeException")}
               </Button>
               <Button type="button" variant="outline" onClick={() => props.onClose()}>

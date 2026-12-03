@@ -51,6 +51,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
+import { agentEventRequestThread } from "@openbot/team-client/agent-notifications";
 import { installRemoteSyncProfileSink } from "@openbot/team-client/sync-profile";
 import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
 import { fileReportStorage } from "@openbot/telemetry/node";
@@ -3795,14 +3796,15 @@ export async function createApplicationServices({
       const rules = notificationRules.savedRules(OWNER_NOTIFICATION_KEY);
       if (rules) {
         const thread = event.type === "thread-turn-completed" ? event : null;
+        const shown = thread ? thread.turn : event;
+        const threadId = agentEventRequestThread(shown);
         return (
-          desktopRulesAgentEventLevel(
-            thread ? thread.turn : event,
-            local,
-            notificationPreference.get().desktopNotifications,
-            rules,
-            { now: Date.now(), sideThread: thread !== null && !thread.routine },
-          ) !== null
+          desktopRulesAgentEventLevel(shown, local, notificationPreference.get().desktopNotifications, rules, {
+            now: Date.now(),
+            sideThread: thread !== null && !thread.routine,
+            channelId: threadId === null ? null : (host.channelForThread(threadId)?.id ?? null),
+            hiddenAgentIds: new Set(service.listHiddenAgents().agents.map((agent) => agent.agentId)),
+          }) !== null
         );
       }
       return desktopShowsAgentEvent(

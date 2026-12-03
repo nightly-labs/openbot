@@ -203,25 +203,16 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Einstellung für Live-Updates erneut speichern",
   "mobile.settings.notifications.title": "Mitteilungen",
   "mobile.settings.notifications.toggle": "Mitteilungen erlauben",
-  "mobile.settings.notifications.footer":
-    "Agenten melden sich, wenn sie fertig sind, mit einem Fehler anhalten oder deine Eingabe, eine Genehmigung oder einen Schritt im Browser brauchen. Nichts kommt, während du OpenBot hier oder in der Desktop-App benutzt. Solange die Live-Aktivität angezeigt wird, zeigt sie das Ereignis stattdessen.",
-  "mobile.settings.notifications.footerAndroid":
-    "Agenten melden sich, wenn sie fertig sind, mit einem Fehler anhalten oder deine Eingabe, eine Genehmigung oder einen Schritt im Browser brauchen. Nichts kommt, während du OpenBot hier oder in der Desktop-App benutzt.",
   "mobile.settings.notifications.denied": "Mitteilungen für OpenBot sind in den iOS-Einstellungen ausgeschaltet.",
   "mobile.settings.notifications.deniedAndroid":
     "Benachrichtigungen für OpenBot sind in den Android-Einstellungen ausgeschaltet.",
   "mobile.settings.notifications.openSettings": "iOS-Einstellungen öffnen",
   "mobile.settings.notifications.openSettingsAndroid": "Android-Einstellungen öffnen",
   "mobile.settings.notifications.preview": "Vorschau der Antwort zeigen",
-  "mobile.settings.notifications.previewFooter":
-    "Zeigt den Anfang einer Antwort, eine Frage oder die zu genehmigende Aktion. Apple und der OpenBot-Kontodienst können sie nicht lesen.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Zeigt den Anfang einer Antwort, eine Frage oder die zu genehmigende Aktion. Google und der OpenBot-Kontodienst können sie nicht lesen.",
   "mobile.settings.notifications.threadReplies": "Antworten in Threads",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Antworten in Threads melden, wenn ein Agent in einem Thread fertig ist oder mit einem Fehler anhält. Ohne sie meldet sich ein Thread weiter, wenn er deine Eingabe oder eine Genehmigung braucht.",
   "mobile.settings.notifications.sound": "Ton",
   "mobile.settings.notifications.playSound": "Ton abspielen",
+  "mobile.settings.notifications.soundOff": "Aus",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Warm",
   "mobile.settings.notifications.sound.mech": "Mechanisch",
@@ -229,10 +220,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Klickend",
   "mobile.settings.notifications.sound.default": "iOS-Standard",
   "mobile.settings.notifications.sound.defaultAndroid": "Android-Standard",
-  "mobile.settings.notifications.soundFooter":
-    "Mitteilungen und die Live-Aktivität spielen diesen Ton. Die Live-Aktivität schaltet dabei auch den Bildschirm ein. Der OpenBot-Ton ist der Ton, den die Desktop-App spielt, wenn eine Aufgabe fertig ist. Die vier Töne danach sind die Töne der Klangthemen der Desktop-App.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Benachrichtigungen spielen diesen Ton. Der OpenBot-Ton ist der Ton, den die Desktop-App spielt, wenn eine Aufgabe fertig ist. Die vier Töne danach sind die Töne der Klangthemen der Desktop-App.",
   "mobile.settings.notifications.level.all": "Alle Aktivitäten",
   "mobile.settings.notifications.level.needsMe": "Nur wenn ich gebraucht werde",
   "mobile.settings.notifications.level.nothing": "Nichts",
@@ -296,8 +283,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Ein Agent, ein Server oder ein Kanal kann eigene Arten, Geräte und Stummschaltung haben.",
   "mobile.settings.notificationRules.add": "Ausnahme hinzufügen",
+  "mobile.settings.notificationRules.agents": "Agenten",
   "mobile.settings.notificationRules.channels": "Kanäle",
-  "mobile.settings.notificationRules.channelsOn": "Kanäle auf {server}",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed":
     "Die Mitteilungseinstellungen von {server} konnten nicht geladen werden.",

@@ -187,24 +187,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "重試儲存即時更新設定",
   "mobile.settings.notifications.title": "通知",
   "mobile.settings.notifications.toggle": "允許通知",
-  "mobile.settings.notifications.footer":
-    "助手完成、出錯停止，或需要你輸入、審批、在瀏覽器中操作時，會通知你。當此處或桌面版的 OpenBot 正在使用時不會有通知；即時活動顯示期間，由它來顯示事件。",
-  "mobile.settings.notifications.footerAndroid":
-    "助手完成、出錯停止，或需要你輸入、審批、在瀏覽器中操作時，會通知你。當此處或桌面版的 OpenBot 正在使用時不會有通知。",
   "mobile.settings.notifications.denied": "OpenBot 的通知已在 iOS 設定中關閉。",
   "mobile.settings.notifications.deniedAndroid": "OpenBot 的通知已在 Android 設定中關閉。",
   "mobile.settings.notifications.openSettings": "開啟 iOS 設定",
   "mobile.settings.notifications.openSettingsAndroid": "開啟 Android 設定",
   "mobile.settings.notifications.preview": "顯示回覆預覽",
-  "mobile.settings.notifications.previewFooter":
-    "顯示回覆的開頭、問題內容或待批准的操作。Apple 與 OpenBot 帳號服務都無法讀取。",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "顯示回覆的開頭、問題內容或待批准的操作。Google 與 OpenBot 帳號服務都無法讀取。",
   "mobile.settings.notifications.threadReplies": "討論串回覆",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "開啟討論串回覆後，助手在討論串中完成或出錯停止時會通知你。關閉後，討論串需要你輸入或審批時仍會通知你。",
   "mobile.settings.notifications.sound": "提示音",
   "mobile.settings.notifications.playSound": "播放提示音",
+  "mobile.settings.notifications.soundOff": "關閉",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "溫暖",
   "mobile.settings.notifications.sound.mech": "機械",
@@ -212,10 +203,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "按鍵",
   "mobile.settings.notifications.sound.default": "iOS 預設",
   "mobile.settings.notifications.sound.defaultAndroid": "Android 預設",
-  "mobile.settings.notifications.soundFooter":
-    "通知和即時活動會播放該提示音，即時活動還會點亮螢幕。OpenBot 提示音是桌面應用在任務完成時播放的聲音，其後的四種音效來自桌面版的音效主題。",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "通知會播放該提示音。OpenBot 提示音是桌面應用在任務完成時播放的聲音，其後的四種音效來自桌面版的音效主題。",
   "mobile.settings.notifications.level.all": "全部活動",
   "mobile.settings.notifications.level.needsMe": "僅在需要我時",
   "mobile.settings.notifications.level.nothing": "不通知",
@@ -273,8 +260,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsTitle": "例外",
   "mobile.settings.notificationRules.exceptionsFooter": "助手、伺服器或頻道可以有自己的型別、裝置和靜音設定。",
   "mobile.settings.notificationRules.add": "新增例外",
+  "mobile.settings.notificationRules.agents": "助手",
   "mobile.settings.notificationRules.channels": "頻道",
-  "mobile.settings.notificationRules.channelsOn": "{server} 上的頻道",
   "mobile.settings.notificationRules.offline": "離線",
   "mobile.settings.notificationRules.loadFailed": "無法載入 {server} 的通知設定。",
   "mobile.settings.notificationRules.retry": "重試",

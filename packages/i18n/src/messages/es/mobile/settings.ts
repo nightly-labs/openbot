@@ -203,25 +203,16 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Reintentar guardar el ajuste de actualizaciones en directo",
   "mobile.settings.notifications.title": "Notificaciones",
   "mobile.settings.notifications.toggle": "Permitir notificaciones",
-  "mobile.settings.notifications.footer":
-    "Los agentes te avisan cuando terminan, se detienen con un error o necesitan tu respuesta, una aprobación o un paso en el navegador. No llega nada mientras usas OpenBot aquí o en la app de escritorio. Mientras se muestra la actividad en directo, el evento aparece allí en su lugar.",
-  "mobile.settings.notifications.footerAndroid":
-    "Los agentes te avisan cuando terminan, se detienen con un error o necesitan tu respuesta, una aprobación o un paso en el navegador. No llega nada mientras usas OpenBot aquí o en la app de escritorio.",
   "mobile.settings.notifications.denied": "Las notificaciones de OpenBot están desactivadas en los Ajustes de iOS.",
   "mobile.settings.notifications.deniedAndroid":
     "Las notificaciones de OpenBot están desactivadas en los ajustes de Android.",
   "mobile.settings.notifications.openSettings": "Abrir Ajustes de iOS",
   "mobile.settings.notifications.openSettingsAndroid": "Abrir ajustes de Android",
   "mobile.settings.notifications.preview": "Mostrar vista previa de la respuesta",
-  "mobile.settings.notifications.previewFooter":
-    "Muestra el inicio de una respuesta, una pregunta o la acción que hay que aprobar. Apple y el servicio de cuentas de OpenBot no pueden leerlo.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Muestra el inicio de una respuesta, una pregunta o la acción que hay que aprobar. Google y el servicio de cuentas de OpenBot no pueden leerlo.",
   "mobile.settings.notifications.threadReplies": "Respuestas en hilos",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Las respuestas en hilos te avisan cuando un agente termina o se detiene con un error en un hilo. Sin ellas, un hilo te sigue avisando cuando necesita tu respuesta o una aprobación.",
   "mobile.settings.notifications.sound": "Sonido",
   "mobile.settings.notifications.playSound": "Reproducir sonido",
+  "mobile.settings.notifications.soundOff": "Desactivado",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Cálido",
   "mobile.settings.notifications.sound.mech": "Mecánico",
@@ -229,10 +220,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Teclas",
   "mobile.settings.notifications.sound.default": "Predeterminado de iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "Predeterminado de Android",
-  "mobile.settings.notifications.soundFooter":
-    "Las notificaciones y la actividad en directo reproducen este sonido. La actividad en directo también enciende la pantalla. El sonido de OpenBot es el que reproduce la app de escritorio cuando termina una tarea. Los cuatro sonidos siguientes son los de los temas de sonido de la app de escritorio.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Las notificaciones reproducen este sonido. El sonido de OpenBot es el que reproduce la app de escritorio cuando termina una tarea. Los cuatro sonidos siguientes son los de los temas de sonido de la app de escritorio.",
   "mobile.settings.notifications.level.all": "Toda la actividad",
   "mobile.settings.notifications.level.needsMe": "Solo cuando me necesite",
   "mobile.settings.notifications.level.nothing": "Nada",
@@ -294,8 +281,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Un agente, un servidor o un canal puede tener sus propios tipos, dispositivos y silencio.",
   "mobile.settings.notificationRules.add": "Añadir excepción",
+  "mobile.settings.notificationRules.agents": "Agentes",
   "mobile.settings.notificationRules.channels": "Canales",
-  "mobile.settings.notificationRules.channelsOn": "Canales en {server}",
   "mobile.settings.notificationRules.offline": "Sin conexión",
   "mobile.settings.notificationRules.loadFailed": "No se pudieron cargar los ajustes de notificaciones de {server}.",
   "mobile.settings.notificationRules.retry": "Reintentar",

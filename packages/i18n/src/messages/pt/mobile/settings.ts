@@ -200,25 +200,16 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Tentar salvar Atualizações ao vivo de novo",
   "mobile.settings.notifications.title": "Notificações",
   "mobile.settings.notifications.toggle": "Permitir notificações",
-  "mobile.settings.notifications.footer":
-    "Os agentes avisam quando terminam, param com um erro ou precisam da sua resposta, de uma aprovação ou de uma etapa no navegador. Nada chega enquanto você usa o OpenBot aqui ou no app para computador. Enquanto a Atividade ao Vivo aparece, ela mostra o evento no lugar.",
-  "mobile.settings.notifications.footerAndroid":
-    "Os agentes avisam quando terminam, param com um erro ou precisam da sua resposta, de uma aprovação ou de uma etapa no navegador. Nada chega enquanto você usa o OpenBot aqui ou no app para computador.",
   "mobile.settings.notifications.denied": "As notificações do OpenBot estão desativadas nos Ajustes do iOS.",
   "mobile.settings.notifications.deniedAndroid":
     "As notificações do OpenBot estão desativadas nas configurações do Android.",
   "mobile.settings.notifications.openSettings": "Abrir Ajustes do iOS",
   "mobile.settings.notifications.openSettingsAndroid": "Abrir configurações do Android",
   "mobile.settings.notifications.preview": "Mostrar prévia da resposta",
-  "mobile.settings.notifications.previewFooter":
-    "Mostra o início de uma resposta, uma pergunta ou a ação a aprovar. A Apple e o serviço de contas do OpenBot não conseguem ler.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Mostra o início de uma resposta, uma pergunta ou a ação a aprovar. O Google e o serviço de contas do OpenBot não conseguem ler.",
   "mobile.settings.notifications.threadReplies": "Respostas em tópicos",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "As respostas em tópicos avisam quando um agente termina ou para com um erro em um tópico. Sem elas, um tópico ainda avisa quando precisa da sua resposta ou de uma aprovação.",
   "mobile.settings.notifications.sound": "Som",
   "mobile.settings.notifications.playSound": "Tocar som",
+  "mobile.settings.notifications.soundOff": "Desativado",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Acolhedor",
   "mobile.settings.notifications.sound.mech": "Mecânico",
@@ -226,10 +217,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Teclado",
   "mobile.settings.notifications.sound.default": "Padrão do iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "Padrão do Android",
-  "mobile.settings.notifications.soundFooter":
-    "As notificações e a Atividade ao Vivo tocam este som. A Atividade ao Vivo também acende a tela. O som do OpenBot é o som que o app para computador toca quando uma tarefa termina. Os quatro sons seguintes são os dos temas de som do app para computador.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "As notificações tocam este som. O som do OpenBot é o som que o app para computador toca quando uma tarefa termina. Os quatro sons seguintes são os dos temas de som do app para computador.",
   "mobile.settings.notifications.level.all": "Toda atividade",
   "mobile.settings.notifications.level.needsMe": "Só quando precisar de mim",
   "mobile.settings.notifications.level.nothing": "Nada",
@@ -292,8 +279,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Um agente, servidor ou canal pode ter seus próprios tipos, dispositivos e silêncio.",
   "mobile.settings.notificationRules.add": "Adicionar exceção",
+  "mobile.settings.notificationRules.agents": "Agentes",
   "mobile.settings.notificationRules.channels": "Canais",
-  "mobile.settings.notificationRules.channelsOn": "Canais em {server}",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed":
     "Não foi possível carregar as configurações de notificação de {server}.",

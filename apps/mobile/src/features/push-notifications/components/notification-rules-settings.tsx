@@ -47,7 +47,7 @@ import {
 } from "@/features/settings/model/push-notifications";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
-import { MenuView } from "@/shared/components/menu-view";
+import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -347,63 +347,68 @@ function AddExceptionMenu({
   const label = t("mobile.settings.notificationRules.add");
   const taken = (serverId: string, scope: NotificationScope, id: string) =>
     byServer[serverId]?.exceptions.some((exception) => exception.scope === scope && exception.id === id) ?? true;
-  const serverGroups = servers.map((server) => ({
-    id: `server-group:${server.id}`,
-    title: server.name,
-    displayInline: true,
-    subactions: [
-      ...(taken(server.id, "server", NOTIFICATION_SERVER_SCOPE_ID)
-        ? []
-        : [
-            {
-              id: addActionId(server.id, "server", NOTIFICATION_SERVER_SCOPE_ID),
-              title: isAndroid ? server.name : t("mobile.settings.notifications.wholeServer"),
-            },
-          ]),
-      ...agents
-        .filter((agent) => agent.serverId === server.id && !taken(server.id, "agent", agent.id))
-        .map((agent) => ({ id: addActionId(server.id, "agent", agent.id), title: agent.name })),
-    ],
-  }));
-  const channelGroups = servers.map((server) => ({
-    id: `channel-group:${server.id}`,
-    title:
-      servers.length > 1
-        ? t("mobile.settings.notificationRules.channelsOn", { server: server.name })
-        : t("mobile.settings.notificationRules.channels"),
-    displayInline: true,
-    subactions: (channels.get(server.id) ?? [])
-      .filter((channel) => !taken(server.id, "channel", channel.id))
-      .map((channel) => ({ id: addActionId(server.id, "channel", channel.id), title: `#${channel.name}` })),
-  }));
-  const actions = [...serverGroups, ...channelGroups].filter((group) => group.subactions.length > 0);
+  const actions = servers
+    .map((server) => {
+      const agentItems = [
+        ...(taken(server.id, "server", NOTIFICATION_SERVER_SCOPE_ID)
+          ? []
+          : [
+              {
+                id: addActionId(server.id, "server", NOTIFICATION_SERVER_SCOPE_ID),
+                title: t("mobile.settings.notifications.wholeServer"),
+              },
+            ]),
+        ...agents
+          .filter((agent) => agent.serverId === server.id && !taken(server.id, "agent", agent.id))
+          .map((agent) => ({ id: addActionId(server.id, "agent", agent.id), title: agent.name })),
+      ];
+      const channelItems = (channels.get(server.id) ?? [])
+        .filter((channel) => !taken(server.id, "channel", channel.id))
+        .map((channel) => ({ id: addActionId(server.id, "channel", channel.id), title: `#${channel.name}` }));
+      const groups = [
+        {
+          id: `agents:${server.id}`,
+          title: t("mobile.settings.notificationRules.agents"),
+          displayInline: true,
+          subactions: agentItems,
+        },
+        {
+          id: `channels:${server.id}`,
+          title: t("mobile.settings.notificationRules.channels"),
+          displayInline: true,
+          subactions: channelItems,
+        },
+      ].filter((group) => group.subactions.length > 0);
+      return { id: `server:${server.id}`, title: server.name, subactions: groups };
+    })
+    .filter((server) => server.subactions.length > 0);
   const off = disabled || actions.length === 0;
+  const row = (
+    <SettingsRow
+      disabled={off}
+      disclosure={false}
+      leading={
+        <View className="py-1.5 pr-1">
+          <Plus size={22} color={accent} />
+        </View>
+      }
+    >
+      <Typography.Paragraph className="text-accent">{label}</Typography.Paragraph>
+    </SettingsRow>
+  );
+  if (off) return row;
   return (
-    <MenuView
-      actions={off ? [] : actions}
+    <CoveringMenuView
+      accessibilityLabel={label}
+      actions={actions}
       onPressAction={({ nativeEvent }) => {
         const [serverId, scope, id] = nativeEvent.event.split(ADD_SEPARATOR);
         if (!serverId || !id || (scope !== "server" && scope !== "agent" && scope !== "channel")) return;
         if (taken(serverId, scope, id)) return;
         onAdd(serverId, scope, id);
       }}
-      style={{ alignSelf: "flex-start", maxWidth: "100%" }}
     >
-      <View
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: off }}
-        className="min-h-12 min-w-0 shrink flex-row items-center gap-3 px-4 py-3"
-        style={{ opacity: off ? 0.45 : 1 }}
-      >
-        <View className="items-center justify-center" style={{ width: LEAD_SIZE, height: LEAD_SIZE }}>
-          <Plus size={20} color={accent} />
-        </View>
-        <Typography.Paragraph numberOfLines={1} className="min-w-0 shrink text-accent">
-          {label}
-        </Typography.Paragraph>
-      </View>
-    </MenuView>
+      {row}
+    </CoveringMenuView>
   );
 }

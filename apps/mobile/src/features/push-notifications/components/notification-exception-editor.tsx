@@ -21,6 +21,7 @@ import { Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Check from "lucide-react-native/icons/check";
+import Trash2 from "lucide-react-native/icons/trash";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
@@ -41,6 +42,7 @@ import {
 } from "@/features/push-notifications/use-notification-rules";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { RowIcon } from "@/features/settings/components/settings-row-icon";
 import { useNotificationRules } from "@/features/settings/model/notification-rules";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
@@ -327,6 +329,7 @@ export function NotificationExceptionEditor({
       {stored ? (
         <SettingsSection footer={t("mobile.settings.notificationRules.removeFooter", { name })}>
           <SettingsRow
+            leading={<RowIcon icon={Trash2} tone="danger" />}
             disclosure={false}
             disabled={!editable}
             onPress={() => {

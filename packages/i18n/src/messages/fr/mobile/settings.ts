@@ -200,25 +200,16 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Réessayer d’enregistrer le réglage des mises à jour en direct",
   "mobile.settings.notifications.title": "Notifications",
   "mobile.settings.notifications.toggle": "Autoriser les notifications",
-  "mobile.settings.notifications.footer":
-    "Les agents vous préviennent quand ils terminent, s’arrêtent sur une erreur ou attendent votre réponse, une approbation ou une étape dans le navigateur. Rien n’arrive pendant que vous utilisez OpenBot ici ou dans l’app de bureau. Tant que l’activité en direct s’affiche, elle montre l’événement à la place.",
-  "mobile.settings.notifications.footerAndroid":
-    "Les agents vous préviennent quand ils terminent, s’arrêtent sur une erreur ou attendent votre réponse, une approbation ou une étape dans le navigateur. Rien n’arrive pendant que vous utilisez OpenBot ici ou dans l’app de bureau.",
   "mobile.settings.notifications.denied": "Les notifications d’OpenBot sont désactivées dans les Réglages d’iOS.",
   "mobile.settings.notifications.deniedAndroid":
     "Les notifications d’OpenBot sont désactivées dans les paramètres d’Android.",
   "mobile.settings.notifications.openSettings": "Ouvrir les Réglages d’iOS",
   "mobile.settings.notifications.openSettingsAndroid": "Ouvrir les paramètres d’Android",
   "mobile.settings.notifications.preview": "Afficher l’aperçu de la réponse",
-  "mobile.settings.notifications.previewFooter":
-    "Affiche le début d’une réponse, une question ou l’action à approuver. Apple et le service de compte OpenBot ne peuvent pas le lire.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Affiche le début d’une réponse, une question ou l’action à approuver. Google et le service de compte OpenBot ne peuvent pas le lire.",
   "mobile.settings.notifications.threadReplies": "Réponses dans les fils",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Les réponses dans les fils vous préviennent quand un agent termine ou s’arrête sur une erreur dans un fil. Sans elles, un fil vous prévient toujours quand il attend votre réponse ou une approbation.",
   "mobile.settings.notifications.sound": "Son",
   "mobile.settings.notifications.playSound": "Jouer un son",
+  "mobile.settings.notifications.soundOff": "Désactivé",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Chaleureux",
   "mobile.settings.notifications.sound.mech": "Mécanique",
@@ -226,10 +217,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Clavier",
   "mobile.settings.notifications.sound.default": "Son par défaut d’iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "Son par défaut d’Android",
-  "mobile.settings.notifications.soundFooter":
-    "Les notifications et l’activité en direct jouent ce son. L’activité en direct allume aussi l’écran. Le son OpenBot est celui que l’app de bureau joue quand une tâche se termine. Les quatre sons suivants sont ceux des thèmes sonores de l’app de bureau.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Les notifications jouent ce son. Le son OpenBot est celui que l’app de bureau joue quand une tâche se termine. Les quatre sons suivants sont ceux des thèmes sonores de l’app de bureau.",
   "mobile.settings.notifications.level.all": "Toute l’activité",
   "mobile.settings.notifications.level.needsMe": "Seulement quand on a besoin de moi",
   "mobile.settings.notifications.level.nothing": "Rien",
@@ -292,8 +279,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Un agent, un serveur ou un canal peut avoir ses propres types, appareils et mise en sourdine.",
   "mobile.settings.notificationRules.add": "Ajouter une exception",
+  "mobile.settings.notificationRules.agents": "Agents",
   "mobile.settings.notificationRules.channels": "Canaux",
-  "mobile.settings.notificationRules.channelsOn": "Canaux sur {server}",
   "mobile.settings.notificationRules.offline": "Hors ligne",
   "mobile.settings.notificationRules.loadFailed": "Impossible de charger les réglages de notifications de {server}.",
   "mobile.settings.notificationRules.retry": "Réessayer",

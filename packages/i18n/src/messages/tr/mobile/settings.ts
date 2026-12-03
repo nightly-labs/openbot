@@ -198,24 +198,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Canlı güncellemeler ayarını kaydetmeyi tekrar dene",
   "mobile.settings.notifications.title": "Bildirimler",
   "mobile.settings.notifications.toggle": "Bildirimlere izin ver",
-  "mobile.settings.notifications.footer":
-    "Ajanlar işi bitirdiğinde, bir hatayla durduğunda veya girdinize, bir onaya ya da tarayıcıda bir adıma ihtiyaç duyduğunda size haber verir. OpenBot'u burada veya masaüstü uygulamasında kullanırken bildirim gelmez. Canlı Etkinlik gösterilirken olayı o gösterir.",
-  "mobile.settings.notifications.footerAndroid":
-    "Ajanlar işi bitirdiğinde, bir hatayla durduğunda veya girdinize, bir onaya ya da tarayıcıda bir adıma ihtiyaç duyduğunda size haber verir. OpenBot'u burada veya masaüstü uygulamasında kullanırken bildirim gelmez.",
   "mobile.settings.notifications.denied": "OpenBot bildirimleri iOS Ayarlar'da kapalı.",
   "mobile.settings.notifications.deniedAndroid": "OpenBot bildirimleri Android ayarlarında kapalı.",
   "mobile.settings.notifications.openSettings": "iOS Ayarlar'ı aç",
   "mobile.settings.notifications.openSettingsAndroid": "Android ayarlarını aç",
   "mobile.settings.notifications.preview": "Yanıt önizlemesini göster",
-  "mobile.settings.notifications.previewFooter":
-    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Apple ve OpenBot hesap hizmeti bunu okuyamaz.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Bir yanıtın başını, bir soruyu veya onaylanacak işlemi gösterir. Google ve OpenBot hesap hizmeti bunu okuyamaz.",
   "mobile.settings.notifications.threadReplies": "Dizi yanıtları",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Dizi yanıtları, bir ajan bir mesaj dizisinde işi bitirdiğinde veya bir hatayla durduğunda size haber verir. Kapalıyken de bir dizi, girdinize veya bir onaya ihtiyaç duyduğunda haber verir.",
   "mobile.settings.notifications.sound": "Ses",
   "mobile.settings.notifications.playSound": "Ses çal",
+  "mobile.settings.notifications.soundOff": "Kapalı",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Sıcak",
   "mobile.settings.notifications.sound.mech": "Mekanik",
@@ -223,10 +214,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Tuşlu",
   "mobile.settings.notifications.sound.default": "iOS varsayılanı",
   "mobile.settings.notifications.sound.defaultAndroid": "Android varsayılanı",
-  "mobile.settings.notifications.soundFooter":
-    "Bildirimler ve Canlı Etkinlik bu sesi çalar. Canlı Etkinlik ekranı da açar. OpenBot sesi, masaüstü uygulamasının bir görev bittiğinde çaldığı sestir. Sonraki dört ses, masaüstü uygulamasının ses temalarının sesleridir.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Bildirimler bu sesi çalar. OpenBot sesi, masaüstü uygulamasının bir görev bittiğinde çaldığı sestir. Sonraki dört ses, masaüstü uygulamasının ses temalarının sesleridir.",
   "mobile.settings.notifications.level.all": "Tüm etkinlikler",
   "mobile.settings.notifications.level.needsMe": "Yalnızca bana ihtiyaç duyduğunda",
   "mobile.settings.notifications.level.nothing": "Hiçbir şey",
@@ -288,8 +275,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "Bir ajan, sunucu veya kanalın kendi türleri, cihazları ve sessize alma ayarı olabilir.",
   "mobile.settings.notificationRules.add": "İstisna ekle",
+  "mobile.settings.notificationRules.agents": "Ajanlar",
   "mobile.settings.notificationRules.channels": "Kanallar",
-  "mobile.settings.notificationRules.channelsOn": "{server} üzerindeki kanallar",
   "mobile.settings.notificationRules.offline": "Çevrimdışı",
   "mobile.settings.notificationRules.loadFailed": "{server} bildirim ayarları yüklenemedi.",
   "mobile.settings.notificationRules.retry": "Yeniden dene",

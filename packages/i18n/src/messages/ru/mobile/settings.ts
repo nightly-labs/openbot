@@ -208,24 +208,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "Повторить сохранение настройки обновлений в реальном времени",
   "mobile.settings.notifications.title": "Уведомления",
   "mobile.settings.notifications.toggle": "Разрешить уведомления",
-  "mobile.settings.notifications.footer":
-    "Агенты сообщают, когда заканчивают работу, останавливаются с ошибкой или ждут вашего ответа, подтверждения или шага в браузере. Уведомлений нет, пока вы пользуетесь OpenBot здесь или в приложении для компьютера. Пока показана Live Activity, событие показывает она.",
-  "mobile.settings.notifications.footerAndroid":
-    "Агенты сообщают, когда заканчивают работу, останавливаются с ошибкой или ждут вашего ответа, подтверждения или шага в браузере. Уведомлений нет, пока вы пользуетесь OpenBot здесь или в приложении для компьютера.",
   "mobile.settings.notifications.denied": "Уведомления OpenBot выключены в «Настройках» iOS.",
   "mobile.settings.notifications.deniedAndroid": "Уведомления OpenBot выключены в настройках Android.",
   "mobile.settings.notifications.openSettings": "Открыть Настройки iOS",
   "mobile.settings.notifications.openSettingsAndroid": "Открыть настройки Android",
   "mobile.settings.notifications.preview": "Показывать начало ответа",
-  "mobile.settings.notifications.previewFooter":
-    "Показывает начало ответа, вопрос или действие, которое нужно подтвердить. Apple и служба аккаунтов OpenBot не могут его прочитать.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Показывает начало ответа, вопрос или действие, которое нужно подтвердить. Google и служба аккаунтов OpenBot не могут его прочитать.",
   "mobile.settings.notifications.threadReplies": "Ответы в ветках",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Ответы в ветках сообщают, когда агент заканчивает работу или останавливается с ошибкой в ветке. Без них ветка всё равно сообщает, когда ждёт вашего ответа или подтверждения.",
   "mobile.settings.notifications.sound": "Звук",
   "mobile.settings.notifications.playSound": "Воспроизводить звук",
+  "mobile.settings.notifications.soundOff": "Выкл.",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Тёплая",
   "mobile.settings.notifications.sound.mech": "Механическая",
@@ -233,10 +224,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "Щелчковая",
   "mobile.settings.notifications.sound.default": "Стандартный iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "Стандартный Android",
-  "mobile.settings.notifications.soundFooter":
-    "Уведомления и Live Activity воспроизводят этот звук. Live Activity также включает экран. Звук OpenBot — тот же звук, который играет приложение для компьютера, когда задача завершена. Следующие четыре звука — звуки звуковых тем приложения для компьютера.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Уведомления воспроизводят этот звук. Звук OpenBot — тот же звук, который играет приложение для компьютера, когда задача завершена. Следующие четыре звука — звуки звуковых тем приложения для компьютера.",
   "mobile.settings.notifications.level.all": "Вся активность",
   "mobile.settings.notifications.level.needsMe": "Только когда я нужен",
   "mobile.settings.notifications.level.nothing": "Ничего",
@@ -298,8 +285,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "У агента, сервера или канала могут быть свои типы, устройства и отключение звука.",
   "mobile.settings.notificationRules.add": "Добавить исключение",
+  "mobile.settings.notificationRules.agents": "Агенты",
   "mobile.settings.notificationRules.channels": "Каналы",
-  "mobile.settings.notificationRules.channelsOn": "Каналы на {server}",
   "mobile.settings.notificationRules.offline": "Не в сети",
   "mobile.settings.notificationRules.loadFailed": "Не удалось загрузить настройки уведомлений {server}.",
   "mobile.settings.notificationRules.retry": "Повторить",

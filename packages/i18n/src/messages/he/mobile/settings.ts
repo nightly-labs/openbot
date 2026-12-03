@@ -193,24 +193,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "ניסיון חוזר לשמירת הגדרת עדכונים חיים",
   "mobile.settings.notifications.title": "התראות",
   "mobile.settings.notifications.toggle": "אישור התראות",
-  "mobile.settings.notifications.footer":
-    "הסוכנים מודיעים כשהם מסיימים, נעצרים בשגיאה או צריכים קלט, אישור או צעד בדפדפן. לא מגיעה התראה בזמן שמשתמשים ב-OpenBot כאן או באפליקציה לשולחן העבודה. כש-Live Activity מוצגת, היא מציגה את האירוע במקום.",
-  "mobile.settings.notifications.footerAndroid":
-    "הסוכנים מודיעים כשהם מסיימים, נעצרים בשגיאה או צריכים קלט, אישור או צעד בדפדפן. לא מגיעה התראה בזמן שמשתמשים ב-OpenBot כאן או באפליקציה לשולחן העבודה.",
   "mobile.settings.notifications.denied": "ההתראות של OpenBot כבויות בהגדרות iOS.",
   "mobile.settings.notifications.deniedAndroid": "ההתראות של OpenBot כבויות בהגדרות Android.",
   "mobile.settings.notifications.openSettings": "פתיחת הגדרות iOS",
   "mobile.settings.notifications.openSettingsAndroid": "פתיחת הגדרות Android",
   "mobile.settings.notifications.preview": "הצגת תצוגה מקדימה של תשובה",
-  "mobile.settings.notifications.previewFooter":
-    "מציג את תחילת התשובה, השאלה או הפעולה לאישור. Apple ושירות החשבונות של OpenBot אינם יכולים לקרוא אותה.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "מציג את תחילת התשובה, השאלה או הפעולה לאישור. Google ושירות החשבונות של OpenBot אינם יכולים לקרוא אותה.",
   "mobile.settings.notifications.threadReplies": "תשובות בשרשורים",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "תשובות בשרשורים מודיעות כשסוכן מסיים או נעצר בשגיאה בשרשור. בלעדיהן, שרשור עדיין מודיע כשהוא צריך קלט או אישור.",
   "mobile.settings.notifications.sound": "צליל",
   "mobile.settings.notifications.playSound": "השמעת צליל",
+  "mobile.settings.notifications.soundOff": "כבוי",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "חם",
   "mobile.settings.notifications.sound.mech": "מכני",
@@ -218,10 +209,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "נקישה",
   "mobile.settings.notifications.sound.default": "ברירת המחדל של iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "ברירת המחדל של Android",
-  "mobile.settings.notifications.soundFooter":
-    "התראות ו-Live Activity משמיעות את הצליל הזה. Live Activity גם מדליקה את המסך. צליל OpenBot הוא הצליל שהאפליקציה לשולחן העבודה משמיעה כשמשימה מסתיימת. ארבעת הצלילים שאחריו הם צלילי ערכות הצלילים של שולחן העבודה.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "התראות משמיעות את הצליל הזה. צליל OpenBot הוא הצליל שהאפליקציה לשולחן העבודה משמיעה כשמשימה מסתיימת. ארבעת הצלילים שאחריו הם צלילי ערכות הצלילים של שולחן העבודה.",
   "mobile.settings.notifications.level.all": "כל הפעילות",
   "mobile.settings.notifications.level.needsMe": "רק כשצריכים אותי",
   "mobile.settings.notifications.level.nothing": "כלום",
@@ -282,8 +269,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "לסוכן, לשרת או לערוץ יכולים להיות סוגים, מכשירים והשתקה משלהם.",
   "mobile.settings.notificationRules.add": "הוספת חריג",
+  "mobile.settings.notificationRules.agents": "סוכנים",
   "mobile.settings.notificationRules.channels": "ערוצים",
-  "mobile.settings.notificationRules.channelsOn": "ערוצים ב-{server}",
   "mobile.settings.notificationRules.offline": "לא מחובר",
   "mobile.settings.notificationRules.loadFailed": "לא ניתן לטעון את הגדרות ההתראות של {server}.",
   "mobile.settings.notificationRules.retry": "נסה שוב",

@@ -294,24 +294,15 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.liveUpdates.retry": "Retry saving live updates setting",
   "mobile.settings.notifications.title": "Notifications",
   "mobile.settings.notifications.toggle": "Allow notifications",
-  "mobile.settings.notifications.footer":
-    "Agents tell you when they finish, stop with an error, or need your input, an approval, or a step in the browser. Nothing comes while OpenBot is in use here or in the desktop app. While the Live Activity shows, it shows the event instead.",
-  "mobile.settings.notifications.footerAndroid":
-    "Agents tell you when they finish, stop with an error, or need your input, an approval, or a step in the browser. Nothing comes while OpenBot is in use here or in the desktop app.",
   "mobile.settings.notifications.denied": "Notifications for OpenBot are off in iOS Settings.",
   "mobile.settings.notifications.deniedAndroid": "Notifications for OpenBot are off in Android settings.",
   "mobile.settings.notifications.openSettings": "Open iOS Settings",
   "mobile.settings.notifications.openSettingsAndroid": "Open Android settings",
   "mobile.settings.notifications.preview": "Show reply preview",
-  "mobile.settings.notifications.previewFooter":
-    "Shows the start of a reply, a question, or the action to approve. Apple and the OpenBot account service cannot read it.",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "Shows the start of a reply, a question, or the action to approve. Google and the OpenBot account service cannot read it.",
   "mobile.settings.notifications.threadReplies": "Thread replies",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "Thread replies tell you when an agent finishes or stops with an error in a thread. Without them, a thread still tells you when it needs your input or an approval.",
   "mobile.settings.notifications.sound": "Sound",
   "mobile.settings.notifications.playSound": "Play sound",
+  "mobile.settings.notifications.soundOff": "Off",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "Warm",
   "mobile.settings.notifications.sound.mech": "Mechanical",
@@ -319,10 +310,6 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.notifications.sound.press": "Clicky",
   "mobile.settings.notifications.sound.default": "iOS default",
   "mobile.settings.notifications.sound.defaultAndroid": "Android default",
-  "mobile.settings.notifications.soundFooter":
-    "Notifications and the Live Activity play this sound. The Live Activity also lights up the screen. The OpenBot sound is the sound that the desktop app plays when a task finishes. The four sounds after it are the sounds of the desktop sound themes.",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "Notifications play this sound. The OpenBot sound is the sound that the desktop app plays when a task finishes. The four sounds after it are the sounds of the desktop sound themes.",
   "mobile.settings.notifications.level.all": "All activity",
   "mobile.settings.notifications.level.needsMe": "Only when it needs me",
   "mobile.settings.notifications.level.nothing": "Nothing",
@@ -384,8 +371,8 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.notificationRules.exceptionsFooter":
     "An agent, a server or a channel can have its own kinds, devices and mute.",
   "mobile.settings.notificationRules.add": "Add exception",
+  "mobile.settings.notificationRules.agents": "Agents",
   "mobile.settings.notificationRules.channels": "Channels",
-  "mobile.settings.notificationRules.channelsOn": "Channels on {server}",
   "mobile.settings.notificationRules.offline": "Offline",
   "mobile.settings.notificationRules.loadFailed": "Could not load the notification settings of {server}.",
   "mobile.settings.notificationRules.retry": "Retry",

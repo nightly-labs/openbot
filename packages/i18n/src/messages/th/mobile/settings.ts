@@ -284,24 +284,15 @@ export const messages = {
   "mobile.settings.liveUpdates.retry": "ลองบันทึกการตั้งค่าการอัปเดตสดอีกครั้ง",
   "mobile.settings.notifications.title": "การแจ้งเตือน",
   "mobile.settings.notifications.toggle": "อนุญาตการแจ้งเตือน",
-  "mobile.settings.notifications.footer":
-    "เอเจนต์จะแจ้งคุณเมื่อทำงานเสร็จ หยุดเนื่องจากข้อผิดพลาด หรือต้องการข้อมูลจากคุณ การอนุมัติ หรือขั้นตอนในเบราว์เซอร์ จะไม่มีการแจ้งเตือนขณะที่ใช้ OpenBot อยู่ที่นี่หรือในแอปเดสก์ท็อป ขณะที่กิจกรรมสดแสดงอยู่ เหตุการณ์จะแสดงในกิจกรรมสดแทน",
-  "mobile.settings.notifications.footerAndroid":
-    "เอเจนต์จะแจ้งคุณเมื่อทำงานเสร็จ หยุดเนื่องจากข้อผิดพลาด หรือต้องการข้อมูลจากคุณ การอนุมัติ หรือขั้นตอนในเบราว์เซอร์ จะไม่มีการแจ้งเตือนขณะที่ใช้ OpenBot อยู่ที่นี่หรือในแอปเดสก์ท็อป",
   "mobile.settings.notifications.denied": "การแจ้งเตือนของ OpenBot ปิดอยู่ในการตั้งค่า iOS",
   "mobile.settings.notifications.deniedAndroid": "การแจ้งเตือนของ OpenBot ปิดอยู่ในการตั้งค่า Android",
   "mobile.settings.notifications.openSettings": "เปิดการตั้งค่า iOS",
   "mobile.settings.notifications.openSettingsAndroid": "เปิดการตั้งค่า Android",
   "mobile.settings.notifications.preview": "แสดงตัวอย่างคำตอบ",
-  "mobile.settings.notifications.previewFooter":
-    "แสดงส่วนต้นของคำตอบ คำถาม หรือการดำเนินการที่ต้องอนุมัติ Apple และบริการบัญชี OpenBot อ่านเนื้อหานี้ไม่ได้",
-  "mobile.settings.notifications.previewFooterAndroid":
-    "แสดงส่วนต้นของคำตอบ คำถาม หรือการดำเนินการที่ต้องอนุมัติ Google และบริการบัญชี OpenBot อ่านเนื้อหานี้ไม่ได้",
   "mobile.settings.notifications.threadReplies": "การตอบในเธรด",
-  "mobile.settings.notifications.threadRepliesFooter":
-    "การตอบในเธรดจะแจ้งคุณเมื่อเอเจนต์ทำงานเสร็จหรือหยุดเนื่องจากข้อผิดพลาดในเธรด หากปิด เธรดยังคงแจ้งคุณเมื่อต้องการข้อมูลจากคุณหรือการอนุมัติ",
   "mobile.settings.notifications.sound": "เสียง",
   "mobile.settings.notifications.playSound": "เล่นเสียง",
+  "mobile.settings.notifications.soundOff": "ปิด",
   "mobile.settings.notifications.sound.openbot": "OpenBot",
   "mobile.settings.notifications.sound.warm": "อบอุ่น",
   "mobile.settings.notifications.sound.mech": "กลไก",
@@ -309,10 +300,6 @@ export const messages = {
   "mobile.settings.notifications.sound.press": "คลิก",
   "mobile.settings.notifications.sound.default": "ค่าเริ่มต้นของ iOS",
   "mobile.settings.notifications.sound.defaultAndroid": "ค่าเริ่มต้นของ Android",
-  "mobile.settings.notifications.soundFooter":
-    "การแจ้งเตือนและกิจกรรมสดจะเล่นเสียงนี้ กิจกรรมสดจะทำให้หน้าจอสว่างขึ้นด้วย เสียง OpenBot คือเสียงที่แอปเดสก์ท็อปเล่นเมื่องานเสร็จ เสียงสี่เสียงถัดไปคือเสียงของธีมเสียงบนเดสก์ท็อป",
-  "mobile.settings.notifications.soundFooterAndroid":
-    "การแจ้งเตือนจะเล่นเสียงนี้ เสียง OpenBot คือเสียงที่แอปเดสก์ท็อปเล่นเมื่องานเสร็จ เสียงสี่เสียงถัดไปคือเสียงของธีมเสียงบนเดสก์ท็อป",
   "mobile.settings.notifications.level.all": "กิจกรรมทั้งหมด",
   "mobile.settings.notifications.level.needsMe": "เฉพาะเมื่อต้องการฉัน",
   "mobile.settings.notifications.level.nothing": "ไม่แจ้งเตือน",
@@ -373,8 +360,8 @@ export const messages = {
   "mobile.settings.notificationRules.exceptionsFooter":
     "เอเจนต์ เซิร์ฟเวอร์ หรือช่องสามารถมีประเภท อุปกรณ์ และการปิดเสียงของตัวเองได้",
   "mobile.settings.notificationRules.add": "เพิ่มข้อยกเว้น",
+  "mobile.settings.notificationRules.agents": "เอเจนต์",
   "mobile.settings.notificationRules.channels": "ช่อง",
-  "mobile.settings.notificationRules.channelsOn": "ช่องบน {server}",
   "mobile.settings.notificationRules.offline": "ออฟไลน์",
   "mobile.settings.notificationRules.loadFailed": "โหลดการตั้งค่าการแจ้งเตือนของ {server} ไม่ได้",
   "mobile.settings.notificationRules.retry": "ลองอีกครั้ง",
