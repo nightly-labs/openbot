@@ -1,17 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
-import {
-  type AgentEvent,
-  type AgentProviderId,
-  type AgentReasoningEffort,
-  type AgentSummary,
-  agentLiveVoice,
-  type CodexLiveVoice,
-  type ConversationMessageSender,
-  type ConversationSnapshot,
-  type VoiceLiveEvent,
-  type VoiceLiveSession,
-  type VoiceLiveStart,
+import type {
+  AgentEvent,
+  AgentProviderId,
+  AgentReasoningEffort,
+  AgentSummary,
+  CodexLiveVoice,
+  ConversationMessageSender,
+  ConversationSnapshot,
+  VoiceLiveEvent,
+  VoiceLiveSession,
+  VoiceLiveStart,
 } from "@openbot/contracts/ipc";
 import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { isFixedSourceText, matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
@@ -228,7 +227,7 @@ export class LiveVoice {
     owner: LiveVoiceOwner | null = null,
   ) {
     const agent = yield* liveStep(() => this.#hooks.agent(input.agentId));
-    const liveVoice = agentLiveVoice(agent) ?? voice;
+    const liveVoice = agent.liveVoice ?? voice;
     const name = this.#hooks
       .redact(agent.name.replace(/["\s]+/g, " ").trim())
       .slice(0, VOICE_NAME_LIMIT)

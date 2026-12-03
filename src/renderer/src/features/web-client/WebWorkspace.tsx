@@ -8,7 +8,7 @@ import {
   type AgentModelChoice,
   type AgentProviderId,
   type AgentStatus,
-  type AgentVoices,
+  type AgentVoiceChanges,
   type AgentWaitsSnapshot,
   type AppInfo,
   type AvatarColor,
@@ -2108,7 +2108,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       };
     });
   }
-  async function setWebAgentVoices(input: AgentVoices) {
+  async function setWebAgentVoices(input: AgentVoiceChanges) {
     const write = workspace.runtime.setAgentVoices;
     if (!write) throw new Error(t("error.team.agentVoicesUnsupported"));
     return write(input);

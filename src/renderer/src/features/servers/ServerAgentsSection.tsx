@@ -3,8 +3,8 @@ import {
   type AgentDefaultSetting,
   type AgentDefaultsAgentValues,
   type AgentDefaultsOverview,
-  type AgentVoiceEntry,
-  type AgentVoices,
+  type AgentVoiceChange,
+  type AgentVoiceChanges,
   agentDefaultChoiceValues,
   type OpenBotDesktopApi,
   type UpdateAgentDefaultsInput,
@@ -39,7 +39,7 @@ type VoicedAgent = RoleAgent & AgentVoiceValue;
 export interface ServerAgentDefaultsOptions {
   calls?: HostAgentDefaultsCalls;
   listAgents: () => Promise<readonly VoicedAgent[]>;
-  setAgentVoices?: (input: AgentVoices) => Promise<unknown>;
+  setAgentVoices?: (input: AgentVoiceChanges) => Promise<unknown>;
   onAgentsChanged?: (listener: (serverId: string) => void) => () => void;
 }
 
@@ -235,9 +235,9 @@ export function createServerAgentsSection(
     );
   }
 
-  function changeVoices(entries: readonly AgentVoiceEntry[]): void {
+  function changeVoices(entries: readonly AgentVoiceChange[]): void {
     const serverId = props.server.id;
-    const input: AgentVoices = { agents: [...entries] };
+    const input: AgentVoiceChanges = { agents: [...entries] };
     const send =
       props.agentDefaults?.setAgentVoices ?? ((voices) => window.openbot.agent.setAgentVoices(voices, serverId));
     writes++;
@@ -246,9 +246,9 @@ export function createServerAgentsSection(
         const profile = draft.profiles.find((item) => item.id === entry.agentId);
         if (!profile) continue;
         if (entry.live) profile.liveVoice = entry.live;
-        else delete profile.liveVoice;
+        else if (entry.live === null) delete profile.liveVoice;
         if (entry.spoken) profile.spokenVoice = entry.spoken;
-        else delete profile.spokenVoice;
+        else if (entry.spoken === null) delete profile.spokenVoice;
       }
     });
     send(input)

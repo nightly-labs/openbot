@@ -37,7 +37,7 @@ import {
   type AgentTask,
   type AgentTasksSnapshot,
   type AgentTemplatePublication,
-  type AgentVoices,
+  type AgentVoiceChanges,
   type AnalyticsPreference,
   type AppAppearancePreference,
   type AppBehaviorPreference,
@@ -2827,7 +2827,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         emitTasks(updated.id);
         return clone(updated);
       },
-      setAgentVoices: async (input: AgentVoices) => {
+      setAgentVoices: async (input: AgentVoiceChanges) => {
         const entries = new Map(input.agents.map((entry) => [entry.agentId, entry]));
         agents = agents.map((agent) => {
           const entry = entries.get(agent.id);

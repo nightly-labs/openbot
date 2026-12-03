@@ -1,5 +1,5 @@
 import {
-  type AgentVoiceEntry,
+  type AgentVoiceChange,
   CODEX_LIVE_VOICES,
   type CodexLiveVoice,
   distinctAgentVoices,
@@ -167,13 +167,9 @@ export interface AgentVoicesListAgent extends AgentVoiceValue {
   title?: string | undefined;
 }
 
-function entryOf(agent: AgentVoicesListAgent): AgentVoiceEntry {
-  return { agentId: agent.id, live: agent.liveVoice ?? null, spoken: agent.spokenVoice ?? null };
-}
-
 export function AgentVoicesList(props: {
   agents: readonly AgentVoicesListAgent[];
-  onChange: (entries: AgentVoiceEntry[]) => void;
+  onChange: (changes: AgentVoiceChange[]) => void;
   disabled?: boolean | undefined;
   menuMount?: HTMLElement | undefined;
 }) {
@@ -247,7 +243,7 @@ export function AgentVoicesList(props: {
                     value={agent().liveVoice ?? "default"}
                     name={names.live}
                     onChange={(voice) =>
-                      props.onChange([{ ...entryOf(agent()), live: voice === "default" ? null : voice }])
+                      props.onChange([{ agentId: agent().id, live: voice === "default" ? null : voice }])
                     }
                     selectClass="settings-modal-select"
                     disabled={props.disabled}
@@ -259,7 +255,7 @@ export function AgentVoicesList(props: {
                     value={agent().spokenVoice ?? "default"}
                     name={names.spoken}
                     onChange={(voice) =>
-                      props.onChange([{ ...entryOf(agent()), spoken: voice === "default" ? null : voice }])
+                      props.onChange([{ agentId: agent().id, spoken: voice === "default" ? null : voice }])
                     }
                     selectClass="settings-modal-select"
                     disabled={props.disabled}

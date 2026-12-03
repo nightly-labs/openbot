@@ -10,8 +10,7 @@ import type {
   AgentEvent,
   AgentImportPreview,
   AgentRuntimeSnapshot,
-  AgentVoiceEntry,
-  AgentVoices,
+  AgentVoiceChanges,
   AttachmentDownloadProgress,
   AttachmentImportProgress,
   AvatarImageInput,
@@ -60,6 +59,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   type AgentNotificationLevelsSnapshot,
+  agentVoiceChangeBody,
   type BrowserComputerSharing,
   type Channel,
   decodeBrowserProxyComputer,
@@ -871,10 +871,6 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#refresh.rememberAgentColors(serverId, colors);
   }).bind(this);
 
-  agentVoice(serverId: string, agentId: string): AgentVoiceEntry | undefined {
-    return this.#refresh.agentVoice(serverId, agentId);
-  }
-
   readonly readAgentVoices = Effect.fn("RemoteManager.readAgentVoices")(function* (
     this: RemoteServerManager,
     serverId: string,
@@ -890,13 +886,13 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly setAgentVoices = Effect.fn("RemoteManager.setAgentVoices")(function* (
     this: RemoteServerManager,
     serverId: string,
-    input: AgentVoices,
+    input: AgentVoiceChanges,
   ) {
     if (!this.supportsCapability(serverId, AGENT_VOICES_CAPABILITY))
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.team.agentVoicesUnsupported")) });
     const voices = yield* this.request(serverId, AGENT_VOICES_ROUTES.set, decodeRemoteAgentVoices, {
       method: "POST",
-      body: { agents: input.agents },
+      body: { agents: input.agents.map(agentVoiceChangeBody) },
     });
     this.#refresh.rememberAgentVoices(serverId, voices);
   }).bind(this);

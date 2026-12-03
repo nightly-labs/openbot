@@ -294,10 +294,6 @@ export class RemoteEventRefresh {
     if (membersChanged) this.#onMemberChatColors(serverId);
   }
 
-  agentVoice(serverId: string, agentId: string): AgentVoiceEntry | undefined {
-    return this.#agentVoices.get(serverId)?.get(agentId);
-  }
-
   rememberAgentVoices(serverId: string, voices: AgentVoices): void {
     const next = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
     const previous = this.#agentVoices.get(serverId);

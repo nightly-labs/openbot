@@ -34,11 +34,19 @@ const spokenVoice: AdminDecoder = (input) => {
   return input;
 };
 const ENTRY_KEYS = ["agentId", "live", "spoken"];
-const entry: AdminDecoder = (input) => {
-  if (!isDynamicRecord(input) || Object.keys(input).some((key) => !ENTRY_KEYS.includes(key)))
+const onlyEntryKeys =
+  (decode: AdminDecoder): AdminDecoder =>
+  (input) => {
+    if (!isDynamicRecord(input) || Object.keys(input).some((key) => !ENTRY_KEYS.includes(key)))
+      throw new Error("Invalid agent voice.");
+    return decode(input);
+  };
+const entry = onlyEntryKeys(fields({ agentId: identifier, live: nullable(liveVoice), spoken: nullable(spokenVoice) }));
+const change = onlyEntryKeys((input) => {
+  if (!isDynamicRecord(input) || (input.live === undefined && input.spoken === undefined))
     throw new Error("Invalid agent voice.");
-  return fields({ agentId: identifier, live: nullable(liveVoice), spoken: nullable(spokenVoice) })(input);
-};
+  return fields({ agentId: identifier }, { live: nullable(liveVoice), spoken: nullable(spokenVoice) })(input);
+});
 const uniqueAgents =
   (decode: AdminDecoder): AdminDecoder =>
   (input) => {
@@ -56,10 +64,11 @@ const exact =
     return decode(input);
   };
 const snapshot = uniqueAgents(fields({ agents: list(entry, AGENT_VOICES_WIRE_LIMIT) }));
+const changes = uniqueAgents(fields({ agents: list(change, AGENT_VOICES_WIRE_LIMIT) }));
 
 export const AGENT_VOICES_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [AGENT_VOICES_ROUTES.read, adminRoute(empty, snapshot)],
-  [AGENT_VOICES_ROUTES.set, adminRoute(exact(snapshot), snapshot)],
+  [AGENT_VOICES_ROUTES.set, adminRoute(exact(changes), snapshot)],
 ]);
 
 export interface AgentVoicesWireEntry {

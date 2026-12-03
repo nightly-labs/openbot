@@ -1,4 +1,10 @@
-import { type AgentSummary, type AgentVoices, agentVoiceEntryOf, parseAgentVoices } from "@openbot/contracts/ipc";
+import {
+  type AgentSummary,
+  type AgentVoiceChanges,
+  type AgentVoices,
+  agentVoiceEntryOf,
+  parseAgentVoiceChanges,
+} from "@openbot/contracts/ipc";
 import { AGENT_VOICES_CAPABILITY, AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -20,9 +26,9 @@ export async function routeAgentVoices(
   const body = await readJson(request);
   const snapshot = () => visibleAgentVoices(agentVoicesOf(agents.listAgents()), hiddenAgentIds);
   if (url.pathname === AGENT_VOICES_ROUTES.read) return json(200, snapshot());
-  let input: AgentVoices;
+  let input: AgentVoiceChanges;
   try {
-    input = parseAgentVoices(body);
+    input = parseAgentVoiceChanges(body);
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid agent voices request.");
   }

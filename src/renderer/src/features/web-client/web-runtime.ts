@@ -12,7 +12,7 @@ import type {
   AgentNotificationLevelsSnapshot,
   AgentRuntimePrompt,
   AgentStatus,
-  AgentVoiceEntry,
+  AgentVoiceChanges,
   AgentVoices,
   AgentWaitsSnapshot,
   AttachmentSummary,
@@ -37,7 +37,6 @@ import type {
   ChatColors,
   ClientAgentModelOption,
   ClientAgentSummary,
-  CodexLiveVoice,
   ConversationFileSearchPage,
   ConversationPage,
   ConversationReadState,
@@ -72,7 +71,6 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
-  SpeechVoice,
   SteerQueuedMessageInput,
   TeamInviteSummary,
   TeamMemberSummary,
@@ -489,7 +487,7 @@ export interface WebWorkspaceRuntime {
   setAgentHidden?: (input: SetAgentHiddenInput) => Promise<HiddenAgentsSnapshot>;
   listAgentColors?: () => Promise<AgentColors>;
   listAgentVoices?: () => Promise<AgentVoices>;
-  setAgentVoices?: (input: AgentVoices) => Promise<AgentVoices>;
+  setAgentVoices?: (input: AgentVoiceChanges) => Promise<AgentVoices>;
   listChatColors?: () => Promise<ChatColors>;
   sidebarPins?: {
     read: () => Promise<SidebarPinsSnapshot>;
@@ -1007,29 +1005,10 @@ export function createWebWorkspaceRuntime(
       () => agent,
     );
   }
-  async function writeAgentVoices(input: AgentVoices): Promise<AgentVoices> {
+  async function writeAgentVoices(input: AgentVoiceChanges): Promise<AgentVoices> {
     if (!capabilities.includes(AGENT_VOICES_CAPABILITY))
       throw new Error(currentText().t("error.team.agentVoicesUnsupported"));
     return runTeamEffect(setAgentVoices(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
-  }
-  async function writeAgentVoice(
-    agentId: string,
-    live: CodexLiveVoice | null | undefined,
-    spoken: SpeechVoice | null | undefined,
-  ): Promise<void> {
-    if (!capabilities.includes(AGENT_VOICES_CAPABILITY))
-      throw new Error(currentText().t("error.team.agentVoicesUnsupported"));
-    const current = await runTeamEffect(readAgentVoices(teamApi).pipe(Effect.mapError((error) => error.cause)));
-    const saved: AgentVoiceEntry | undefined = current.agents.find((entry) => entry.agentId === agentId);
-    await writeAgentVoices({
-      agents: [
-        {
-          agentId,
-          live: live === undefined ? (saved?.live ?? null) : live,
-          spoken: spoken === undefined ? (saved?.spoken ?? null) : spoken,
-        },
-      ],
-    });
   }
   async function listChatColors(): Promise<ChatColors> {
     if (!capabilities.includes(CHAT_COLORS_CAPABILITY)) return { agents: [], members: [] };
@@ -2127,7 +2106,8 @@ export function createWebWorkspaceRuntime(
           ),
         );
       const voiceRouted = liveVoice !== undefined || spokenVoice !== undefined;
-      if (voiceRouted) await writeAgentVoice(input.agentId, liveVoice, spokenVoice);
+      if (voiceRouted)
+        await writeAgentVoices({ agents: [{ agentId: input.agentId, live: liveVoice, spoken: spokenVoice }] });
       const colourRouted =
         voiceRouted || (chatColors && chatColor !== undefined) || (colors && avatarColor !== undefined);
       if (!colourRouted || Object.entries(profile).some(([key, value]) => key !== "agentId" && value !== undefined))

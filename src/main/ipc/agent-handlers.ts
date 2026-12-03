@@ -23,7 +23,7 @@ import {
   isAgentModelOption,
   LOCAL_SERVER_ID,
   parseAgentAnalyticsInput,
-  parseAgentVoices,
+  parseAgentVoiceChanges,
   parseAskSideQuestion,
   parseChannelCommand,
   parseChannelRead,
@@ -1040,20 +1040,6 @@ export function agentIpcHandlers({
           const voiceChanged = liveVoice !== undefined || spokenVoice !== undefined;
           if (voiceChanged && !remoteServers.supportsCapability(serverId, AGENT_VOICES_CAPABILITY))
             throw new Error(sourceText("error.team.agentVoicesUnsupported"));
-          if (voiceChanged) {
-            const current = remoteServers.agentVoice(serverId, input.agentId);
-            await runCauseEffect(
-              remoteServers.setAgentVoices(serverId, {
-                agents: [
-                  {
-                    agentId: input.agentId,
-                    live: liveVoice === undefined ? (current?.live ?? null) : liveVoice,
-                    spoken: spokenVoice === undefined ? (current?.spoken ?? null) : spokenVoice,
-                  },
-                ],
-              }),
-            );
-          }
           if (
             providerAccountId !== undefined &&
             !remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNTS_CAPABILITY)
@@ -1068,6 +1054,12 @@ export function agentIpcHandlers({
             )
           )
             throw new Error(sourceText("error.team.chatColorsUnsupported"));
+          if (voiceChanged)
+            await runCauseEffect(
+              remoteServers.setAgentVoices(serverId, {
+                agents: [{ agentId: input.agentId, live: liveVoice, spoken: spokenVoice }],
+              }),
+            );
           if (chatColors && chatColor !== undefined)
             await runCauseEffect(
               remoteServers.setAgentChatColor(serverId, { agentId: input.agentId, color: chatColor }),
@@ -1107,7 +1099,7 @@ export function agentIpcHandlers({
             : { ...agent, providerAccountId };
         },
       }),
-      setAgentVoices: scopedHandler(parseAgentVoices, {
+      setAgentVoices: scopedHandler(parseAgentVoiceChanges, {
         local: (input) =>
           runCauseEffect(
             Effect.forEach(

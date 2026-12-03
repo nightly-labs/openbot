@@ -23,6 +23,16 @@ export interface AgentVoices {
   agents: AgentVoiceEntry[];
 }
 
+export interface AgentVoiceChange {
+  agentId: string;
+  live?: CodexLiveVoice | null | undefined;
+  spoken?: SpeechVoice | null | undefined;
+}
+
+export interface AgentVoiceChanges {
+  agents: AgentVoiceChange[];
+}
+
 export type VoiceGender = "female" | "male";
 
 export const LIVE_VOICE_GENDERS: Partial<Record<CodexLiveVoice, VoiceGender>> = {
@@ -67,15 +77,6 @@ export function elevenLabsVoiceFor(voice: SpeechVoice): ElevenLabsSpeechVoice {
 
 export function xaiVoiceFor(voice: SpeechVoice): XaiSpeechVoice {
   return pick(XAI_VOICES_BY_GENDER[speechVoiceGender(voice)], speechVoiceNumber(voice));
-}
-
-export function agentLiveVoice(agent: {
-  liveVoice?: CodexLiveVoice | undefined;
-  spokenVoice?: SpeechVoice | undefined;
-}): CodexLiveVoice | null {
-  if (agent.liveVoice) return agent.liveVoice;
-  if (!agent.spokenVoice) return null;
-  return speechVoiceGender(agent.spokenVoice) === "female" ? "juniper" : "cove";
 }
 
 export function distinctAgentVoices(agentIds: readonly string[]): AgentVoiceEntry[] {
@@ -125,9 +126,42 @@ export function isAgentVoices(value: unknown): value is AgentVoices {
   );
 }
 
-export function parseAgentVoices(value: unknown): AgentVoices {
-  if (!isAgentVoices(value)) throw new Error("Invalid agent voices.");
+function isAgentVoiceChange(value: unknown): value is AgentVoiceChange {
+  return (
+    isDynamicRecord(value) &&
+    hasOnlyKeys(value, ["agentId", "live", "spoken"]) &&
+    isIdentifier(value.agentId) &&
+    (value.live !== undefined || value.spoken !== undefined) &&
+    (value.live === undefined || value.live === null || isCodexLiveVoice(value.live)) &&
+    (value.spoken === undefined || value.spoken === null || isSpeechVoice(value.spoken))
+  );
+}
+
+function isAgentVoiceChanges(value: unknown): value is AgentVoiceChanges {
+  return (
+    isDynamicRecord(value) &&
+    hasOnlyKeys(value, ["agents"]) &&
+    Array.isArray(value.agents) &&
+    value.agents.length <= AGENT_VOICES_LIMIT &&
+    value.agents.every(isAgentVoiceChange) &&
+    new Set(value.agents.map((entry) => entry.agentId)).size === value.agents.length
+  );
+}
+
+export function agentVoiceChangeBody(change: AgentVoiceChange): Record<string, string | null> {
+  const body: Record<string, string | null> = { agentId: change.agentId };
+  if (change.live !== undefined) body.live = change.live;
+  if (change.spoken !== undefined) body.spoken = change.spoken;
+  return body;
+}
+
+export function parseAgentVoiceChanges(value: unknown): AgentVoiceChanges {
+  if (!isAgentVoiceChanges(value)) throw new Error("Invalid agent voices.");
   return {
-    agents: value.agents.map((entry) => ({ agentId: entry.agentId, live: entry.live, spoken: entry.spoken })),
+    agents: value.agents.map((change) => ({
+      agentId: change.agentId,
+      ...(change.live === undefined ? {} : { live: change.live }),
+      ...(change.spoken === undefined ? {} : { spoken: change.spoken }),
+    })),
   };
 }

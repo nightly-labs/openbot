@@ -7102,9 +7102,9 @@ try {
       json: { agents: [{ agentId: "agent-ada", live: "nova", spoken: null }] },
       capabilities: voiceCapabilities,
     });
-    const missingField = await call("POST", AGENT_VOICES_ROUTES.set, {
+    const noVoice = await call("POST", AGENT_VOICES_ROUTES.set, {
       token: adaToken,
-      json: { agents: [{ agentId: "agent-ada", live: "cove" }] },
+      json: { agents: [{ agentId: "agent-ada" }] },
       capabilities: voiceCapabilities,
     });
     const extraField = await call("POST", AGENT_VOICES_ROUTES.set, {
@@ -7129,14 +7129,14 @@ try {
       protocol: 6,
     });
     check(
-      "an unknown voice, a missing or unknown field, an agent named twice, or an agent that the protocol does not show is refused, and nothing is written",
+      "an unknown voice, an entry with no voice, an unknown field, an agent named twice, or an agent that the protocol does not show is refused, and nothing is written",
       unknownVoice.status === 400 &&
-        missingField.status === 400 &&
+        noVoice.status === 400 &&
         extraField.status === 400 &&
         twice.status === 400 &&
         errorIs(notShown, 404, sourceText("error.team.agentNotFound")) &&
         callsOf("updateAgentVoice").length === writes,
-      [summary(unknownVoice), summary(missingField), summary(extraField), summary(twice), summary(notShown)],
+      [summary(unknownVoice), summary(noVoice), summary(extraField), summary(twice), summary(notShown)],
     );
     const set = await call("POST", AGENT_VOICES_ROUTES.set, {
       token: adaToken,
@@ -7179,6 +7179,27 @@ try {
         readV6.status === 200 &&
         isDeepStrictEqual(readV6.body, { agents: [{ agentId: "agent-ada", live: null, spoken: "M2" }] }),
       [summary(set), summary(readBack), summary(readV6)],
+    );
+    const partialWrites = callsOf("updateAgentVoice").length;
+    const partial = await call("POST", AGENT_VOICES_ROUTES.set, {
+      token: adaToken,
+      json: { agents: [{ agentId: "agent-pi", spoken: "F1" }] },
+      capabilities: voiceCapabilities,
+    });
+    const partialCalls = callsOf("updateAgentVoice").slice(partialWrites);
+    const partialInput = partialCalls[0]?.[0];
+    check(
+      "an entry with one voice changes only that voice and keeps the other",
+      partial.status === 200 &&
+        isDeepStrictEqual(byAgent(partial.body), [
+          { agentId: "agent-ada", live: null, spoken: "M2" },
+          { agentId: "agent-pi", live: "juniper", spoken: "F1" },
+        ]) &&
+        partialCalls.length === 1 &&
+        isDynamicRecord(partialInput) &&
+        partialInput.liveVoice === undefined &&
+        partialInput.spokenVoice === "F1",
+      [summary(partial), partialCalls],
     );
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
