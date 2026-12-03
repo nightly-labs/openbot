@@ -329,6 +329,7 @@ import {
   showsOnline,
 } from "@/features/workspace/model/server-status";
 import { moveSidebarChat } from "@/features/workspace/model/sidebar-layout";
+import { forgetSignalHomes, retainSignalHomes } from "@/features/workspace/model/signal-homes";
 import {
   taskThreadCheck,
   taskThreadMessages,
@@ -756,6 +757,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetDrawerSnapshots(serverIds);
       forgetAgentBackdrops(serverIds);
       forgetLocationAlwaysAllowed(serverIds);
+      forgetSignalHomes(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
       hostColors.current = withoutKeys(hostColors.current, serverIds);
@@ -793,6 +795,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         retainPushNotificationInboxServers([...available]);
         retainAgentBackdrops([...available]);
         retainLocationAlwaysAllowed([...available]);
+        retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
         keepHosts(listed);
       }
