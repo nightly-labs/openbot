@@ -36,7 +36,7 @@ export const messages = {
     "Crea un server ospitato per chattare con i tuoi agenti da questo browser. Puoi anche eseguire OpenBot sul tuo computer o unirti a un server con un invito.",
   "webClient.connect.stepInstall": "Installa e apri OpenBot sul tuo computer.",
   "webClient.connect.stepSignIn": "Accedi con la tua email.",
-  "webClient.connect.stepRemote": "Attiva l'accesso remoto.",
+  "webClient.connect.stepRemote": "In OpenBot, apri Impostazioni server > Membri e attiva Pubblica questo server.",
   "webClient.notice.download": "Scarica OpenBot",
   "webClient.notice.createServer": "Crea un server ospitato",
   "webClient.notice.join": "Unisciti con un invito",
@@ -51,6 +51,8 @@ export const messages = {
     "Il risultato non è confermato. Chiudi questo modulo e controlla il server prima di riprovare.",
   "webClient.error.usageOffline": "Connettiti al tuo server per vedere l'utilizzo.",
   "webClient.error.desktopOnly": "Questa azione è disponibile nell'app desktop.",
+  "webClient.voice.notSetUp":
+    "Il riconoscimento vocale non è configurato su questo server. Il proprietario o un amministratore può scegliere un modello in Impostazioni server → Agenti → Riconoscimento vocale.",
   "webClient.settings.preferences.title": "Preferenze",
   "webClient.settings.preferences.description": "Scegli la lingua e i suoni di OpenBot in questo browser.",
   "webClient.error.checkConversation": "Controlla la conversazione prima di inviare di nuovo.",

@@ -37,7 +37,7 @@ export const messages = {
     "Utwórz hostowany serwer, aby rozmawiać z agentami w tej przeglądarce. Możesz też uruchomić OpenBot na komputerze albo dołączyć do serwera przez zaproszenie.",
   "webClient.connect.stepInstall": "Zainstaluj i otwórz OpenBot na komputerze.",
   "webClient.connect.stepSignIn": "Zaloguj się adresem e-mail.",
-  "webClient.connect.stepRemote": "Włącz dostęp zdalny.",
+  "webClient.connect.stepRemote": "W OpenBot otwórz Ustawienia serwera > Członkowie i włącz Opublikuj ten serwer.",
   "webClient.notice.download": "Pobierz OpenBot",
   "webClient.notice.createServer": "Utwórz hostowany serwer",
   "webClient.notice.join": "Dołącz przez zaproszenie",
@@ -52,6 +52,8 @@ export const messages = {
     "Wynik nie jest potwierdzony. Zamknij ten formularz i sprawdź serwer, zanim spróbujesz ponownie.",
   "webClient.error.usageOffline": "Połącz się z serwerem, aby zobaczyć użycie.",
   "webClient.error.desktopOnly": "Ta akcja jest dostępna w aplikacji na komputer.",
+  "webClient.voice.notSetUp":
+    "Rozpoznawanie mowy nie jest skonfigurowane na tym serwerze. Właściciel lub administrator może wybrać model w Ustawienia serwera → Agenci → Rozpoznawanie mowy.",
   "webClient.settings.preferences.title": "Preferencje",
   "webClient.settings.preferences.description": "Wybierz język i dźwięki OpenBot w tej przeglądarce.",
   "webClient.error.checkConversation": "Sprawdź rozmowę, zanim wyślesz ponownie.",

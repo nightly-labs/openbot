@@ -8,12 +8,14 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { Effect, Fiber } from "effect";
 import { cliSpawnTarget } from "./cli";
+import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
   type ProviderClientOperationError,
   ProviderSignInError,
   providerFailure,
   signInReason,
 } from "./provider-client-effects";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 import { type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
 import { stopProcessTree } from "./windows-process-tree";
 
@@ -31,6 +33,8 @@ function serverText(error: unknown): string | null {
   const text = typeof details === "string" ? details : error.message;
   return typeof text === "string" ? text : null;
 }
+
+const AGY_NO_BROWSER = "No browser is available here";
 
 const NETWORK_FAILURE_TEXT =
   /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
@@ -57,6 +61,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   signOutMethod?: AcpExtensionMethod | undefined;
   openSignInPage?: { site: SignInPageSite; open: (url: string) => Promise<void> };
   privateTemp?: ProviderTempOptions | undefined;
+  launchProcess?: ProcessLaunch | undefined;
   onSignInUrl?: (url: string) => void;
 }) {
   if (options.openSignInPage?.site === "google" && process.platform === "win32")
@@ -73,24 +78,37 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
   const target = cliSpawnTarget(options.executable, acpArgv(options.argv, env));
   const child = yield* Effect.acquireRelease(
     Effect.try({
-      try: () =>
-        spawnWithProviderTemp(options.privateTemp, (tempEnv) =>
-          spawn(target.command, target.args, {
+      try: () => {
+        return spawnWithProviderTemp(options.privateTemp, (tempEnv): StreamedProcess => {
+          const childEnv = {
+            ...env,
+            ...(opener ? { PATH: [opener, env.PATH].filter(Boolean).join(delimiter) } : {}),
+            ...tempEnv,
+          };
+          if (options.launchProcess)
+            return options.launchProcess({
+              command: target.command,
+              args: target.args,
+              cwd: process.cwd(),
+              env: childEnv,
+              windowsVerbatimArguments: target.windowsVerbatimArguments,
+            });
+          const spawned = spawn(target.command, target.args, {
             cwd: process.cwd(),
-            env: {
-              ...env,
-              ...(opener ? { PATH: [opener, env.PATH].filter(Boolean).join(delimiter) } : {}),
-              ...tempEnv,
-            },
+            env: childEnv,
             windowsVerbatimArguments: target.windowsVerbatimArguments,
             stdio: ["pipe", "pipe", "pipe"],
             shell: false,
             windowsHide: process.platform === "win32",
-          }),
-        ),
+            detached: PROVIDER_PROCESS_GROUP,
+          });
+          endProcessGroupOnExit(spawned);
+          return spawned;
+        });
+      },
       catch: providerFailure,
     }),
-    (child) => stopProcessTree(child).pipe(Effect.orDie),
+    (child) => stopSignInProcess(child).pipe(Effect.orDie),
   );
   child.stderr.resume();
   const done = yield* Effect.forkScoped(
@@ -129,10 +147,12 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             const url = URL.parse(text.slice(0, end).trim());
             if (!url || !SIGN_IN_PAGES[signInPage.site](url) || url.username || url.password) return browserFailed();
             opened = true;
+            const page = SIGN_IN_PAGE_LINKS[signInPage.site](url);
             registerSecretValue(url.toString());
+            registerSecretValue(page);
             void Promise.resolve()
               .then(() => {
-                if (!settled) return signInPage.open(url.toString());
+                if (!settled) return signInPage.open(page);
               })
               .catch(browserFailed);
           },
@@ -141,7 +161,12 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
       };
       const poll = opener ? setInterval(readSignInPage, OPENER_POLL_MS) : undefined;
       poll?.unref?.();
-      const timer = setTimeout(() => signInFailed(sourceText("error.provider.acpSignInTimedOut")), options.timeoutMs);
+      let started = false;
+      const timer = setTimeout(
+        () =>
+          signInFailed(sourceText(started ? "error.provider.acpSignInTimedOut" : "error.provider.acpSignInNoStart")),
+        options.timeoutMs,
+      );
       timer.unref?.();
       const send = (message: AcpMessage) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
       const authenticate = () =>
@@ -174,6 +199,8 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
             return fail(
               new ProviderSignInError({ message: sourceText("error.provider.acpSignOutFailedReason", { reason }) }),
             );
+          if (!options.logoutOnly && text?.includes(AGY_NO_BROWSER))
+            return signInFailed(sourceText("error.provider.geminiNoBrowserUseCode"));
           if (!options.logoutOnly && text && NETWORK_FAILURE_TEXT.test(text)) {
             logger.warn("An ACP sign-in could not reach the provider's service.", { reason });
             return signInFailed(sourceText("error.provider.acpSignInNetwork"));
@@ -184,6 +211,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
               : sourceText("error.provider.acpSignInFailed"),
           );
         } else if (message.id === 1) {
+          started = true;
           const result = isDynamicRecord(message.result) ? message.result : undefined;
           const methods = result?.authMethods;
           if (
@@ -241,11 +269,15 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
         child.removeListener("exit", exited);
         child.stdin.end();
       });
-    }).pipe(Effect.ensuring(stopProcessTree(child).pipe(Effect.orDie))),
+    }).pipe(Effect.ensuring(stopSignInProcess(child).pipe(Effect.orDie))),
     { startImmediately: true },
   );
   return { child, done: Fiber.join(done) };
 });
+
+function stopSignInProcess(child: StreamedProcess) {
+  return Effect.suspend(() => (stopUnspawned(child) ? Effect.void : stopProcessTree(child)));
+}
 
 function delegatedResult(result: unknown, methodId: string): DynamicRecord | undefined {
   const meta = isDynamicRecord(result) && isDynamicRecord(result._meta) ? result._meta[methodId] : undefined;
@@ -267,6 +299,23 @@ export function devinSignInPageRelayed(): boolean {
 const SIGN_IN_PAGES: Record<SignInPageSite, (url: URL) => boolean> = {
   google: (url) => url.origin === "https://accounts.google.com" && GOOGLE_SIGN_IN_PATHS.has(url.pathname),
   devin: (url) => url.origin === "https://app.devin.ai",
+};
+
+const GOOGLE_ACCOUNT_CHOOSER = "select_account";
+
+const GOOGLE_SILENT_SIGN_IN = "none";
+
+function withGoogleAccountChooser(url: URL): string {
+  const prompts = (url.searchParams.get("prompt") ?? "").split(" ").filter(Boolean);
+  if (prompts.includes(GOOGLE_ACCOUNT_CHOOSER) || prompts.includes(GOOGLE_SILENT_SIGN_IN)) return url.toString();
+  const page = new URL(url);
+  page.searchParams.set("prompt", [...prompts, GOOGLE_ACCOUNT_CHOOSER].join(" "));
+  return page.toString();
+}
+
+const SIGN_IN_PAGE_LINKS: Record<SignInPageSite, (url: URL) => string> = {
+  google: withGoogleAccountChooser,
+  devin: (url) => url.toString(),
 };
 
 async function makeOpenerFolder(): Promise<string> {

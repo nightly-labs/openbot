@@ -44,6 +44,7 @@ import {
 import type { MobilePlugin } from "../model/plugin-catalog.generated";
 import { pluginConnectMethod, pluginServerId } from "../model/plugin-connect";
 import { useMarketplaceInstalled } from "../model/use-marketplace";
+import { useMobilePlugins } from "../model/use-mobile-plugins";
 import { usePluginConnect } from "../model/use-plugin-connect";
 import { useTryInChat } from "../model/use-try-in-chat";
 
@@ -69,7 +70,8 @@ export function MarketplaceListingScreen() {
     retry: false,
     queryFn: ({ signal }) => loadMarketplaceSkill(apiUrl ?? "", id, signal),
   });
-  const app = apiUrl && kind === "app" ? appListings(apiUrl).find((item) => item.id === id) : undefined;
+  const plugins = useMobilePlugins(serverId);
+  const app = apiUrl && kind === "app" ? appListings(apiUrl, plugins).find((item) => item.id === id) : undefined;
   const [busy, setBusy] = useState(false);
   usePreventRemove(busy, () => undefined);
   const close = () => {
@@ -240,7 +242,7 @@ function AgentPage({
         <Button
           className="bg-action"
           feedbackVariant="scale"
-          onPress={() => router.replace({ pathname: "/chat/[agentId]", params: { agentId: addedId } })}
+          onPress={() => router.replace({ pathname: "/chat/[agentId]", params: { agentId: addedId, serverId } })}
         >
           <Button.Label className="text-action-foreground">{t("mobile.marketplace.agent.openChat")}</Button.Label>
         </Button>
@@ -268,7 +270,7 @@ function AgentPage({
             {detail.routines.map((routine) => (
               <SettingsRow
                 key={routine.name}
-                leading={<CalendarClock color={String(muted)} size={20} strokeWidth={1.8} />}
+                leading={<CalendarClock color={String(muted)} size={20} />}
                 supportingText={routine.instruction}
                 trailing={
                   <Typography.Paragraph type="body-xs" className="text-grouped-secondary">
@@ -494,9 +496,7 @@ function AppPage({
                   style={{ borderCurve: "continuous" }}
                 >
                   <Typography.Paragraph className="min-w-0 flex-1">{prompt.text}</Typography.Paragraph>
-                  {connected ? (
-                    <ArrowRight color={String(muted)} size={18} strokeWidth={2} style={MIRROR_IN_RTL} />
-                  ) : null}
+                  {connected ? <ArrowRight color={String(muted)} size={18} style={MIRROR_IN_RTL} /> : null}
                 </View>
               </TryPressable>
             ))}

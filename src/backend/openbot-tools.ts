@@ -18,10 +18,12 @@ import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
 import { z } from "zod";
 import pluginCatalog from "../../resources/plugin-catalog/catalog.json";
 import { advertisedJsonSchema } from "./agent/advertised-json-schema";
+import { addAgentFoldersToolSchema } from "./agent/agent-folders-tool";
 import { interruptAgentToolSchema } from "./agent/agent-interrupt-tool";
 import { setBrowserProfileToolSchema } from "./agent/browser-profile-tool";
 import { createChannelToolSchema, listChannelsToolSchema, updateChannelToolSchema } from "./agent/channel-agent-tools";
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
+import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
@@ -82,7 +84,7 @@ import {
   webhookEventTypeZodSchema,
   webhookFiltersZodSchema,
 } from "./routine-tool-schema";
-import { WORKFLOW_TOOL_DEFINITIONS } from "./workflows/workflow-tools";
+import { WORKFLOW_ANSWER_TOOL_DEFINITION, WORKFLOW_TOOL_DEFINITIONS } from "./workflows/workflow-tools";
 
 interface OpenBotToolDefinition {
   name: string;
@@ -91,7 +93,7 @@ interface OpenBotToolDefinition {
 }
 
 const VISUAL_PAGE_RULES = [
-  "Write one self-contained HTML document with inline <style> and <script>. Remote http(s) files, such as a chart library from a CDN, load as they are; local file paths do not load.",
+  "Write one self-contained HTML document with inline <style> and <script>. With remote content off, scripts and CDN/http(s) files wait for a Run page click; local paths never load.",
   "The page runs in a sandbox: it cannot use cookies, storage or pop-up windows. A click on an http(s) link opens the link in the user's browser.",
   "The frame has no border and sits on the chat background, as wide as the reply column (about 360px on phones). Leave html and body with no background, use a fluid width and no outer card or banner title: the page is part of your reply.",
   "Give charts fixed pixel heights. Let the content set the page height; do not use 100vh or height:100% on html or body. The frame cuts what is outside the page box, so highlight a box with its border, not an outline or an outer shadow.",
@@ -241,6 +243,10 @@ export const requestApiKeyToolSchema = z.strictObject({
 
 export const removeApiKeyToolSchema = z.strictObject({ name: apiKeyNameSchema });
 
+export const requestLocationToolSchema = z.strictObject({
+  reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
+});
+
 export const saveApiKeyToolSchema = z.strictObject({
   name: apiKeyNameSchema,
   key: z.string().trim().min(1).max(VAULT_API_KEY_LIMIT).describe("The value, as you got it."),
@@ -267,7 +273,7 @@ export const serverInstallCommandToolSchema = z.strictObject({
 export const sendToChannelToolSchema = z.strictObject({
   channelId: z.string().min(1).max(INPUT_LIMITS.identifier),
   text: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
-  recipientAgentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(INPUT_LIMITS.agents).optional(),
+  recipientAgentIds: z.array(z.string().min(1).max(INPUT_LIMITS.identifier)).max(INPUT_LIMITS.hostAgents).optional(),
   paths: z.array(z.string().min(1).max(INPUT_LIMITS.path)).max(INPUT_LIMITS.attachments).optional(),
 });
 
@@ -284,7 +290,9 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   ...LOCAL_SKILL_TOOL_DEFINITIONS,
   ...ROUTINE_FLOW_TOOL_DEFINITIONS,
   ...WORKFLOW_TOOL_DEFINITIONS,
+  WORKFLOW_ANSWER_TOOL_DEFINITION,
   ...CRM_TOOL_DEFINITIONS,
+  ...CREDIT_MEDIA_TOOL_DEFINITIONS,
   ...MCP_SERVER_TOOL_DEFINITIONS,
   {
     name: "list_sites",
@@ -470,7 +478,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "create_agent",
     description:
-      "Create a persistent local OpenBot agent when the user asks for a new teammate. Choose its profile from the user's request and supply its first task. The new agent gets your provider, model, effort and account. Set provider, model, or reasoningEffort only when the user asks for different ones; call list_models first. Use update_profile for an existing agent. After it exists, add skills with install_local_skill and routines with create_routine as needed. A new agent gets your own access and Computer Use limits.",
+      "Create a persistent local OpenBot agent when the user asks for a new teammate. Choose its profile from the user's request and supply its first task. The new agent gets your provider, model, effort and account. Set provider, model, or reasoningEffort only when the user asks for different ones; call list_models first. Use update_profile for an existing agent. After it exists, add skills with install_local_skill and routines with create_routine as needed. A new agent gets your own access and Computer Use limits. Pass folders that its work needs outside its workspace.",
     shape: createAgentToolSchema.shape,
   },
   {
@@ -490,6 +498,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       "Move local agents to one browser profile when the user asks. A profile holds sign-ins and cookies, which its agents share. The owner approves each change on a card. Moved agents lose their open tabs.",
     shape: setBrowserProfileToolSchema.shape,
+  },
+  {
+    name: "add_agent_folders",
+    description:
+      "Let a local agent, or yourself, change files in more folders on the computer that runs OpenBot, when the user asks. The owner approves them on a card. For a new agent, use folders of create_agent.",
+    shape: addAgentFoldersToolSchema.shape,
   },
   {
     name: "set_commit_co_author",
@@ -609,7 +623,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: ROUTINE_NO_UPDATE_TOOL,
     description:
-      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update that wants no answer. Write no text before or with it; OpenBot sends no notification. A requested reminder or message is a report, unless the task's notification conditions say to send nothing. A manual Test run shows your answer.",
+      "Only when nothing is for the user: a scheduled, script or webhook routine run with nothing to report, or a teammate's update with nothing new. Write no text before or with it; OpenBot sends no notification. A requested reminder, message or result is a report, unless the task's notification conditions say to send nothing. A Test run shows your answer.",
     shape: {},
   },
   {
@@ -697,6 +711,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
               )
               .max(INPUT_LIMITS.promptOptions)
               .optional(),
+            multiSelect: z.boolean().optional(),
           }),
         )
         .min(1)
@@ -706,9 +721,9 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "acknowledge_request",
     description: [
-      "Before a long task, show the user a short acknowledgement and your plan in one card, and wait for the answer.",
-      "Call it first, before other tools, when the work takes more than about a minute: a fix, a build, research, or a change in many files.",
-      "Do not call it for a quick answer, a question, a small change, a routine run, or work that the user already approved in this chat.",
+      "Before a long task, show the user a short acknowledgement and your plan in one card, and wait.",
+      "Call it first, before other tools, when the work takes over a minute: a fix, a build, research, or a change in many files.",
+      "Do not call it for a quick answer, a question, a small change, a routine run, a teammate's request, or work that the user already approved in this chat.",
       "The card has your start button, an optional alternative and a cancel button. It can start by itself after a wait the user set.",
       'The result is JSON {"status":"answered","actionId":…}: "start" means do the plan; "alternative" means do only the alternative; "cancel" means do not start and ask in one sentence what the user wants;',
       '"_text" with "text" means follow the user\'s words. {"status":"skipped"} or {"status":"expired"} means do not start; answer briefly.',
@@ -737,6 +752,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "Call list_api_keys first: do not ask again for a saved key. A new answer replaces the saved key. Only the server owner or an admin can answer. Not in an external chat.",
     ].join(" "),
     shape: requestApiKeyToolSchema.shape,
+  },
+  {
+    name: "request_location",
+    description:
+      'Ask the user for their current location when the request needs where they are, such as places near them or local weather. This computer\'s location is not theirs. Result: "shared" with latitude, longitude, accuracyMeters and capturedAt, or with a typed place; "declined"; or "expired". Not in a channel or an external chat.',
+    shape: requestLocationToolSchema.shape,
   },
   {
     name: "list_api_keys",

@@ -96,6 +96,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} ist nicht vollständig",
   "marketplace.app.partialDescription":
     "Einige Apps oder Skills sind nicht installiert. „Neu verbinden“ installiert sie.",
+  "marketplace.app.pausedTitle": "{name} ist ausgeschaltet",
+  "marketplace.app.pausedDescription": "Agenten bekommen die Tools von {name} nicht. „Neu verbinden“ schaltet es ein.",
   "marketplace.app.notConnected": "Nicht verbunden",
   "marketplace.app.paused": "Pausiert",
   "marketplace.app.custom": "MCP-Server",
@@ -107,8 +109,53 @@ export const messages = {
   "marketplace.app.whatsappTagline": "Dein eigener Chat und zugelassene Personen in WhatsApp",
   "marketplace.app.bitwardenTagline": "Bei Websites mit Zugangsdaten aus einem geteilten Ordner anmelden",
   "marketplace.app.protonPassTagline": "Bei Websites mit Zugangsdaten aus einem geteilten Tresor anmelden",
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "Antworte auf X mit @openbot_ auf einen Post, und ein Agent erledigt die Arbeit",
+  "marketplace.xApp.description":
+    "X fügt diesem Server einen Agenten hinzu, der ebenfalls X heißt. Antworte auf X auf einen beliebigen Post und erwähne @openbot_ mit deinem Wunsch: zusammenfassen, übersetzen, eine Antwort entwerfen, eine Notiz speichern oder eine Erinnerung setzen. Die OpenBot-Erweiterung für Chrome liest den Post und sendet ihn an den X-Agenten, und X veröffentlicht deine Antwort wie gewohnt. Die Antwort wartet im X-Chat in OpenBot. Der X-Agent veröffentlicht nie Posts, setzt keine Likes, folgt niemandem und sendet keine Nachrichten auf X.",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "Nicht eingerichtet",
+  "marketplace.xApp.setUp": "Einrichten",
+  "marketplace.xApp.howTitle": "So funktioniert es",
+  "marketplace.xApp.howReplyTitle": "Auf X antworten.",
+  "marketplace.xApp.howReply":
+    "Antworte auf einen beliebigen Post und erwähne @openbot_ mit deinem Wunsch, zum Beispiel „@openbot_ fasse das zusammen“.",
+  "marketplace.xApp.howSendTitle": "Die Erweiterung sendet ihn.",
+  "marketplace.xApp.howSend":
+    "OpenBot für Chrome liest den Post und die Posts darüber und sendet sie an den X-Agenten. X veröffentlicht deine Antwort wie gewohnt.",
+  "marketplace.xApp.howWorkTitle": "X erledigt die Arbeit.",
+  "marketplace.xApp.howWork": "Die Antwort wartet im X-Chat in OpenBot. Auf X erscheint nichts von OpenBot.",
+  "marketplace.xApp.agentTitle": "Agent",
+  "marketplace.xApp.agentDescription": "X beantwortet jeden Post, den du von X sendest, in seinem eigenen Chat.",
+  "marketplace.xApp.extensionTitle": "In Chrome",
+  "marketplace.xApp.extensionDescription": "X funktioniert nur mit der OpenBot-Erweiterung für Chrome.",
+  "marketplace.xApp.extensionName": "OpenBot für Chrome",
+  "marketplace.xApp.extensionNote":
+    "Öffne ihre Seitenleiste und melde dich bei diesem Server an. Sie liest einen Post nur, wenn du mit @openbot_ antwortest.",
+  "marketplace.xApp.getExtension": "Erweiterung holen",
+  "marketplace.xApp.stepExtension": "Erweiterung",
+  "marketplace.xApp.stepAgent": "Agent",
+  "marketplace.xApp.next": "Weiter",
+  "marketplace.xApp.extensionStepTitle": "OpenBot zu Chrome hinzufügen",
+  "marketplace.xApp.extensionStepDescription":
+    "Die Erweiterung liest einen Post auf X, wenn du mit @openbot_ antwortest, und sendet ihn an diesen Server.",
+  "marketplace.xApp.extensionStepStore": "Öffne die OpenBot-Seite im Chrome Web Store",
+  "marketplace.xApp.extensionStepAdd": "Klicke auf „Zu Chrome hinzufügen“",
+  "marketplace.xApp.extensionStepSignIn": "Öffne die OpenBot-Seitenleiste und melde dich bei diesem Server an",
+  "marketplace.xApp.agentStepTitle": "X-Agenten hinzufügen",
+  "marketplace.xApp.agentStepDescription":
+    "X erhält die Posts, die du von X sendest. OpenBot fügt ihn diesem Server hinzu.",
+  "marketplace.xApp.agentDoesReceive": "Erhält jeden Post, den du auf X mit @openbot_ beantwortest",
+  "marketplace.xApp.agentDoesWork":
+    "Fasst zusammen, übersetzt, entwirft Antworten, speichert Notizen und setzt Erinnerungen",
+  "marketplace.xApp.agentDoesNoPost": "Postet nie auf X: Die Antwort wartet in seinem Chat",
+  "marketplace.xApp.addAgent": "Agenten hinzufügen",
+  "marketplace.xApp.doneTitle": "X ist bereit",
+  "marketplace.xApp.doneDescription":
+    "Antworte auf X auf einen Post und erwähne @openbot_. Die Antwort wartet im X-Chat.",
   "marketplace.app.onePasswordCategory": "Verwaltung von Anmeldungen und Zugangsdaten",
   "marketplace.app.yourApps": "Deine Apps",
+  "marketplace.app.off": "Aus",
   "marketplace.app.addCustom": "Eigene hinzufügen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Befehl",
@@ -467,7 +514,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Poste eine Zusammenfassung dieses Pull Requests in unseren Teamkanal.",
   "marketplace.plugin.composio.prompt.apps": "Welche Apps und Aktionen kannst du über Composio nutzen?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Du findest ihn in deinem Composio-Konto unter Settings > Sessions & API Key.",
+    "Verwende den Composio-Connect-Schlüssel, der mit ck_ beginnt. Du findest ihn in deinem Composio-Konto unter Settings > Sessions & API Key. Ein Projektschlüssel, der mit ak_ beginnt, funktioniert hier nicht, weil er eine eigene Sitzungsadresse braucht.",
   "marketplace.plugin.neon.tagline": "Postgres-Projekte, Branches und Migrationen",
   "marketplace.plugin.neon.description":
     "Mit Neon listen Agenten Projekte und Branches auf, führen SQL aus, lesen Tabellenschemas, testen Schemaänderungen in einem temporären Branch, finden langsame Abfragen und durchsuchen die Neon-Dokumentation. Jeder Nutzer meldet sich im Browser bei seinem eigenen Neon-Konto an und kann bei der Autorisierung Lesezugriff wählen. Mit vollem Zugriff können Agenten SQL ausführen, das Daten ändert oder löscht, und Branches, Datenbanken und Projekte erstellen, zurücksetzen oder löschen. Neon empfiehlt seinen MCP-Server für Entwicklung und Tests, nicht für Produktionsdatenbanken.",
@@ -662,6 +709,29 @@ export const messages = {
   "marketplace.skills.dialog.full": "Fähigkeitenlimit erreicht",
   "marketplace.skills.dialog.unread": "Fähigkeiten nicht gelesen",
   "marketplace.skills.local.gone": "Kein Agent hat diese Fähigkeit mehr.",
+  "marketplace.skills.library.deleteTitle": "Aus Bibliothek löschen",
+  "marketplace.skills.library.deleteDescription":
+    "Löscht diese Fähigkeit aus der Fähigkeiten-Bibliothek. Agenten, die sie haben, verlieren sie auch.",
+  "marketplace.skills.library.confirmTitle": "„{name}“ löschen?",
+  "marketplace.skills.library.confirmDescription":
+    "Die Fähigkeit wird aus der Fähigkeiten-Bibliothek gelöscht. Das lässt sich nicht rückgängig machen.",
+  "marketplace.skills.library.confirm": "Fähigkeit löschen",
+  "marketplace.skills.library.removedFrom": {
+    one: "Von {count} Agent entfernt",
+    other: "Von {count} Agenten entfernt",
+  },
+  "marketplace.skills.library.unused": "Bei keinem Agenten",
+  "marketplace.skills.library.selectAll": "Alle auswählen",
+  "marketplace.skills.library.deleteCount": { one: "{count} löschen", other: "{count} löschen" },
+  "marketplace.skills.library.select": "{name} auswählen",
+  "marketplace.skills.library.toDelete": "Zu löschende Fähigkeiten",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} Fähigkeit löschen?",
+    other: "{count} Fähigkeiten löschen?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Kein Agent hat diese Fähigkeiten. Sie werden aus der Fähigkeiten-Bibliothek gelöscht. Das lässt sich nicht rückgängig machen.",
+  "marketplace.skills.library.confirmMany": { one: "{count} Fähigkeit löschen", other: "{count} Fähigkeiten löschen" },
   "marketplace.notice.agentAdded": "{name} hinzugefügt.",
   "marketplace.notice.agentUpdated": "{name} aktualisiert.",
   "marketplace.notice.appConnected": "{name} verbunden.",
@@ -686,6 +756,7 @@ export const messages = {
   "marketplace.error.installOnHost":
     "Installiere {name} auf dem Computer, auf dem diese Agenten laufen: Die App erfordert eine Anmeldung im Browser.",
   "marketplace.error.appInvalid": "{name} kann nicht hinzugefügt werden: {reason}",
+  "marketplace.error.appNotConnected": "{name} konnte nicht verbunden werden: {reason}",
   "marketplace.error.uninstallNoServer": "Wähle einen lokalen Server, um ein Plugin zu deinstallieren.",
   "marketplace.error.uninstallPartial": "Teile von {name} konnten nicht entfernt werden. {failures}",
   "marketplace.error.actionFailed": "Die Marketplace-Aktion konnte nicht abgeschlossen werden. Versuche es erneut.",

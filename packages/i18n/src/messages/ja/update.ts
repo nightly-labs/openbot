@@ -19,7 +19,7 @@ export const messages = {
   "update.provider.updating": "{name} をアップデートしています",
   "update.provider.downloading": "{name} をダウンロードしています",
   "update.provider.downloaded": "{name} をダウンロードしました",
-  "update.provider.downloadFailed": "{name} のダウンロードに失敗しました",
+  "update.provider.setupFailed": "{name} のセットアップに失敗しました",
   "update.provider.downloadFailedRetry": "ダウンロードに失敗しました。もう一度お試しください。",
   "update.provider.waiting": "{name} のアップデートを待機中",
   "update.provider.failed": "{name} のアップデートに失敗しました",
@@ -43,6 +43,7 @@ export const messages = {
   "update.idleRestart.description": "新しいルーティンの実行は再起動まで待機します。",
   "update.idleRestart.waitingFor": "{reasons} を待っています。",
   "update.idleRestart.cancel": "再起動をキャンセル",
+  "update.idleRestart.openSettings": "アップデート設定を開く",
   "update.idleRestart.restartNow": "今すぐ再起動",
   "update.idleRestart.restartNowTitle": "今すぐ OpenBot を再起動しますか？",
   "update.idleRestart.restartNowDescription":

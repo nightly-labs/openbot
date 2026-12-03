@@ -8,16 +8,31 @@ const TAB_CLOSED = "Browser tab was closed during navigation.";
 const ERR_ABORTED = -3;
 const SUCCESSOR_TIMEOUT_MS = 10_000;
 
+class NavigationTimeoutError extends Error {
+  constructor(readonly committed: boolean) {
+    super(NAVIGATION_TIMED_OUT);
+  }
+}
+
+export function isCommittedNavigationTimeout(failure: BrowserOperationError): boolean {
+  return failure.cause instanceof NavigationTimeoutError && failure.cause.committed;
+}
+
+export type CommittedPageAtDeadline = "stop" | "keep";
+
 export function navigateAndWait(
   contents: WebContents,
   initiate: () => boolean | Promise<unknown>,
   timeoutMs: number | null = 10_000,
+  committedPage: CommittedPageAtDeadline = "stop",
 ): Effect.Effect<void, BrowserOperationError> {
-  return watchNavigation(contents, initiate, timeoutMs);
+  return watchNavigation(contents, initiate, timeoutMs, committedPage);
 }
 
 export function waitForLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
-  return Effect.suspend(() => (contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs) : Effect.void));
+  return Effect.suspend(() =>
+    contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs, "stop") : Effect.void,
+  );
 }
 
 export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((contents: WebContents) => {
@@ -55,7 +70,12 @@ export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((conte
 });
 
 const watchNavigation = Effect.fn("Browser.watchNavigation")(
-  (contents: WebContents, initiate: (() => boolean | Promise<unknown>) | undefined, timeoutMs: number | null) => {
+  (
+    contents: WebContents,
+    initiate: (() => boolean | Promise<unknown>) | undefined,
+    timeoutMs: number | null,
+    committedPage: CommittedPageAtDeadline,
+  ) => {
     return Effect.callback<void, BrowserOperationError>((resume) => {
       let started = initiate === undefined;
       let inPlace = false;
@@ -84,7 +104,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         else resume(Effect.void);
       };
       const complete = () => {
-        finish(timedOut ? new Error(NAVIGATION_TIMED_OUT) : undefined);
+        finish(timedOut ? new NavigationTimeoutError(committed) : undefined);
       };
       const supersededBy = (code: unknown) => {
         if (code !== ERR_ABORTED || timedOut || !successorStarted || !contents.isLoading()) return false;
@@ -116,7 +136,9 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
           return;
         }
         if (supersededBy(code)) return;
-        finish(new Error(timedOut ? NAVIGATION_TIMED_OUT : `Navigation failed (${code}): ${description}`));
+        finish(
+          timedOut ? new NavigationTimeoutError(committed) : new Error(`Navigation failed (${code}): ${description}`),
+        );
       };
       const destroyed = () => {
         finish(new Error(TAB_CLOSED));
@@ -130,6 +152,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
       const startDeadline = (ms: number) => {
         timer = setTimeout(() => {
           timedOut = true;
+          if (committedPage === "keep" && committed && !documentPending) return complete();
           try {
             const navigationWasActive = started || contents.isLoading();
             contents.stop();
@@ -163,7 +186,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
                   if (!contents.isLoading()) complete();
                   return;
                 }
-                finish(timedOut ? new Error(NAVIGATION_TIMED_OUT) : error);
+                finish(timedOut ? new NavigationTimeoutError(committed) : error);
               }),
           );
         }

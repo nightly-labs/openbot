@@ -31,6 +31,7 @@ const BOT = "UBOT";
 const CHANNEL = "C-design";
 const PINGED = "UANNA";
 const OTHER = "UTOM";
+const MENTIONER = "UMIA";
 
 interface Step {
   name: string;
@@ -128,7 +129,11 @@ const adapter: MessagingAdapter = {
       missingScopes: [],
     }),
   post: (_target, body) => Effect.sync(() => posted("post", body.text)),
-  edit: (_target, _id, body) => Effect.sync(() => void calls.push({ method: "edit", text: body.text })),
+  edit: (_target, id, body) =>
+    Effect.sync(() => {
+      calls.push({ method: "edit", text: body.text });
+      return id;
+    }),
   remove: () => Effect.sync(() => void calls.push({ method: "remove" })),
   postPrivate: unused,
   react: () => Effect.sync(() => void calls.push({ method: "react" })),
@@ -343,6 +348,29 @@ try {
     assert.ok(event("message", PINGED, thread, `Also ask <@${OTHER}> about it.`), "A later mention dropped a reply.");
     assert.ok(event("message", PINGED, thread, "<!here> also make it bigger"), "A room mention dropped a reply.");
     return { leadingMention: null, laterMention: "kept", roomMention: "kept" };
+  });
+
+  await step("a thread mention tells the agent that the message mentions it (#20995)", async () => {
+    const MENTION_LINE = "This message mentions you: answer it. Do not answer NO_REPLY.";
+    const mention = deliver(event("app_mention", MENTIONER, thread, `<@${BOT}> <@${PINGED}> what do you think?`));
+    const mentioned = await waitFor("the delivery of a mention that also names a person", () => delivery(mention));
+    assert.equal(mailbox.messagingOrigin(mentioned.delivery.id)?.mentioned, true, "The mention was not stored.");
+    const mentionPrompt = await runCauseEffect(agents.messaging.prepare(mentioned));
+    assert.ok(mentionPrompt?.text.includes(MENTION_LINE), "The agent is not told that the message mentions it.");
+    const link = agents.messaging.store.linkByKey(record.connectionId, CHANNEL, thread);
+    assert.ok(link, "The thread has no link.");
+    const replied = mailbox
+      .unresolvedMessagingDeliveries(link.linkId)
+      .find((context) => mailbox.messagingOrigin(context.delivery.id)?.authorId === PINGED);
+    assert.ok(replied, "No reply without a mention waits in the thread.");
+    assert.equal(mailbox.messagingOrigin(replied.delivery.id)?.mentioned, undefined);
+    const replyPrompt = await runCauseEffect(agents.messaging.prepare(replied));
+    assert.ok(replyPrompt, "The reply without a mention has no prompt.");
+    assert.ok(
+      !replyPrompt.text.includes(MENTION_LINE),
+      "A reply without a mention is told that it mentions the agent.",
+    );
+    return { mention: "told", reply: "not told" };
   });
 
   report.passed = true;

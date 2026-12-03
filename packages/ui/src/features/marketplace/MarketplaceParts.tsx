@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Button,
   Check,
+  Circle,
   ErrorReference,
   IconButton,
   Link2,
@@ -19,6 +20,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { CONNECTOR_LISTINGS } from "../connectors/connector-catalog";
+import { XTile } from "../settings/brand-marks";
 import { LogoTile } from "../settings/IntegrationLayout";
 import type { MarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceApp, MarketplaceModel } from "./marketplace-model";
@@ -74,10 +76,12 @@ export function MissingNotice(props: { children: string }) {
   );
 }
 
-export function Done(props: { children: JSX.Element }) {
+export function Done(props: { children: JSX.Element; off?: boolean }) {
   return (
-    <span class="marketplace-done">
-      <Check aria-hidden="true" />
+    <span class="marketplace-done" data-off={props.off ? "" : undefined}>
+      <Show when={props.off} fallback={<Check aria-hidden="true" />}>
+        <Circle aria-hidden="true" />
+      </Show>
       {props.children}
     </span>
   );
@@ -139,6 +143,9 @@ export function AppMark(props: { app: MarketplaceApp }) {
       </Match>
       <Match when={props.app.kind === "custom"}>
         <Plug aria-hidden="true" />
+      </Match>
+      <Match when={props.app.kind === "x"}>
+        <XTile />
       </Match>
     </Switch>
   );

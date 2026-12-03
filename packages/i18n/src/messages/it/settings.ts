@@ -115,7 +115,8 @@ export const messages = {
   "settings.quitGuard.always": "Sempre",
   "settings.quitGuard.never": "Mai",
   "settings.externalLinks.title": "Apri i link esterni in",
-  "settings.externalLinks.description": "I link nelle chat, nelle pagine di accesso e di fatturazione si aprono qui.",
+  "settings.externalLinks.description":
+    "I link nelle chat, nelle pagine di accesso e di fatturazione si aprono qui. Con OpenBot, solo i link nelle chat della finestra principale con agenti su questo computer si aprono in OpenBot. Gli altri link si aprono nel browser predefinito.",
   "settings.externalLinks.defaultBrowser": "Browser predefinito",
   "settings.externalLinks.openbot": "OpenBot",
   "settings.externalLinks.defaultBrowserNamed": "Browser predefinito ({name})",
@@ -250,7 +251,7 @@ export const messages = {
   "settings.notch.xwayland.description":
     "Su Wayland, OpenBot deve usare XWayland per mostrare la Dynamic Island sopra le altre app. Fino ad allora, l’isola non appare.",
   "settings.notch.xwayland.unsupported":
-    "Su Wayland senza XWayland, la Dynamic Island non può apparire sopra le altre app.",
+    "Su questo desktop Wayland, la Dynamic Island non può apparire sopra le altre app.",
   "settings.notch.xwayland.restart": "Riavvia",
   "settings.notch.idle.title": "Mostra l'isola a riposo",
   "settings.notch.idle.description": "Mostra il logo di OpenBot e il saluto quando non c'è nessuno stato attivo.",
@@ -281,8 +282,11 @@ export const messages = {
   "settings.agentDock.xwayland.description":
     "Su Wayland, OpenBot deve usare XWayland per mostrare il dock sopra le altre app. Fino ad allora, il dock appare nella finestra di OpenBot.",
   "settings.agentDock.xwayland.unsupported":
-    "Su Wayland senza XWayland, il dock non può apparire sopra le altre app. Appare nella finestra di OpenBot.",
+    "Su questo desktop Wayland, il dock non può apparire sopra le altre app. Appare nella finestra di OpenBot.",
   "settings.agentDock.xwayland.restart": "Riavvia",
+  "settings.agentDock.noCompositor.title": "Nella finestra di OpenBot",
+  "settings.agentDock.noCompositor.description":
+    "Il tuo desktop non può mostrare finestre trasparenti, quindi il dock appare nella finestra di OpenBot. Per mostrarlo sopra le altre app, attiva gli effetti del desktop (un compositor) nelle impostazioni di sistema, poi riavvia OpenBot.",
   "settings.agentDock.display.title": "Schermo",
   "settings.agentDock.display.description":
     "Se quello schermo non è collegato, il dock passa allo schermo della finestra di OpenBot.",
@@ -613,6 +617,7 @@ export const messages = {
   "settings.hostedServers.state.creating": "Creazione",
   "settings.hostedServers.state.starting": "Avvio",
   "settings.hostedServers.state.restoring": "Ripristino dei dati",
+  "settings.hostedServers.state.moving": "Spostamento su {plan}",
   "settings.hostedServers.state.running": "In esecuzione",
   "settings.hostedServers.state.stopping": "Arresto",
   "settings.hostedServers.state.stopped": "Fermo",
@@ -769,6 +774,60 @@ export const messages = {
   "settings.voice.live.accountAutomatic": "Automatico",
   "settings.voice.live.accountDescription":
     "L'account ChatGPT che usa la voce dal vivo. Scegli un account il cui piano include la voce.",
+  "settings.voice.recognition.title": "Riconoscimento vocale",
+  "settings.voice.recognition.changeLabel": "Cambia il modello di riconoscimento vocale",
+  "settings.voice.replyVoice.title": "Voce delle risposte",
+  "settings.voice.replyVoice.changeLabel": "Cambia il modello della voce delle risposte",
+  "settings.voice.model.change": "Cambia",
+  "settings.voice.model.badge.recommended": "Consigliato",
+  "settings.voice.model.badge.fastest": "Più veloce",
+  "settings.voice.model.badge.accurate": "Più preciso",
+  "settings.voice.model.badge.new": "Nuovo",
+  "settings.voice.model.speed": "Velocità",
+  "settings.voice.model.speedLabel": "Velocità: {speed}",
+  "settings.voice.model.speed.slow": "Lenta",
+  "settings.voice.model.speed.medium": "Media",
+  "settings.voice.model.speed.fast": "Veloce",
+  "settings.voice.model.speed.fastest": "La più veloce",
+  "settings.voice.model.gradeLabel": "{language}: {grade}",
+  "settings.voice.model.notSupported": "non supportata",
+  "settings.voice.model.allLanguages": "Tutte",
+  "settings.voice.model.inUse": "In uso",
+  "settings.voice.model.useNamed": "Usa {name}",
+  "settings.voice.model.search": "Cerca modelli",
+  "settings.voice.model.filter": "Mostra",
+  "settings.voice.model.filter.all": "Tutti",
+  "settings.voice.model.filter.local": "Questo computer",
+  "settings.voice.model.filter.cloud": "Cloud",
+  "settings.voice.model.suggested": "Suggeriti per {languages}",
+  "settings.voice.model.changeLanguages": "Cambia lingue",
+  "settings.voice.model.other": "Altri modelli",
+  "settings.voice.model.results": "Risultati",
+  "settings.voice.model.noMatches": "Nessun modello corrisponde alla ricerca.",
+  "settings.voice.model.noSuggested": "Nessun modello qui conosce bene tutte le tue lingue.",
+  "settings.voice.model.gradeHelp":
+    "I voti sono la stima di OpenBot di quanto bene un modello conosce ciascuna delle tue lingue, da A (il migliore) a C. Con 3 o più lingue, la riga mostra il voto più basso. Un trattino significa che il modello non supporta la lingua.",
+  "settings.voice.model.parakeetUltra.description":
+    "Meno errori di Parakeet TDT, nelle stesse 25 lingue europee. Riconosce da solo la lingua parlata.",
+  "settings.voice.model.qwen.description":
+    "Più lento. 30 lingue, anche cinese misto a inglese. Riconosce da solo la lingua parlata.",
+  "settings.voice.model.senseVoice.description": "Veloce. Cinese, cantonese, giapponese, coreano e inglese.",
+  "settings.voice.model.zipformerThai.description": "Veloce. Solo tailandese. Download leggero.",
+  "settings.voice.language.findsItself":
+    "Questo modello riconosce da solo la lingua parlata. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.thaiOnly":
+    "Zipformer Thai riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.languages.title": "Lingue preferite",
+  "settings.voice.languages.description":
+    "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti.",
+  "settings.voice.languages.edit": "Modifica lingue preferite",
+  "settings.voice.languages.dialogDescription":
+    "OpenBot suggerisce i modelli vocali che conoscono meglio queste lingue.",
+  "settings.voice.languages.search": "Cerca lingue",
+  "settings.voice.languages.chosen": "Le tue lingue",
+  "settings.voice.languages.all": "Tutte le lingue",
+  "settings.voice.languages.noMatches": "Nessuna lingua corrisponde alla ricerca.",
+  "settings.voice.languages.limit": "Puoi scegliere fino a {limit} lingue.",
   "settings.transfer.title": "Sposta questo server su un altro computer",
   "settings.transfer.lede": "I tuoi agenti, le loro skill, routine, memorie e file vanno in un unico file.",
   "settings.transfer.flow.label": "Come funziona un trasferimento",
@@ -883,4 +942,9 @@ export const messages = {
   "settings.transfer.copy.open": "Apri {server}",
   "settings.transfer.copy.loadFailed": "Impossibile leggere gli agenti",
   "settings.transfer.copy.failed": "La copia non è terminata",
+  "settings.profile.extensionSignIn.title": "Richieste di accesso dell’estensione",
+  "settings.profile.extensionSignIn.snoozed": "Nascoste fino a {time}.",
+  "settings.profile.extensionSignIn.snoozedOff": "Nascoste finché non le riattivi.",
+  "settings.profile.extensionSignIn.turnOn": "Riattiva",
+  "settings.profile.extensionSignIn.failed": "Impossibile riattivare le richieste di accesso.",
 } as const satisfies PartialTranslation<typeof source>;

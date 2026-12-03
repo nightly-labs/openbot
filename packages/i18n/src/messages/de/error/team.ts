@@ -79,6 +79,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "Diese Verbindung unterstützt das Hinzufügen von Agenten nicht.",
   "error.team.agentHideUnsupported": "Diese Verbindung unterstützt das Ausblenden von Agenten nicht.",
   "error.team.agentColorsUnsupported": "Diese Verbindung unterstützt keine Agentenfarben.",
+  "error.team.agentVoicesUnsupported": "Diese Verbindung unterstützt keine Agentenstimmen.",
   "error.team.chatColorsUnsupported": "Diese Verbindung unterstützt keine Chatfarben.",
   "error.team.routineRunPlaceUnsupported": "Diese Verbindung kann nicht ändern, wo eine Routine läuft.",
   "error.team.routinePauseReasonsUnsupported": "Diese Verbindung kann nicht zeigen, warum eine Routine pausiert ist.",
@@ -90,6 +91,8 @@ export const messages = {
     "Diese Verbindung kann die Anfragen eines Nebenthreads an andere Agenten nicht anzeigen.",
   "error.team.hostTurnLimitsUnsupported":
     "Diese Verbindung kann die Thread-Limits des Servers nicht anzeigen oder ändern.",
+  "error.team.hostAgentLimitUnsupported":
+    "Diese Verbindung kann das Agentenlimit des Servers nicht anzeigen oder ändern.",
   "error.team.usageLimitUnsupported":
     "Diese Verbindung kann die Nutzungslimits von Agenten nicht anzeigen oder ändern.",
   "error.team.hermesImportUnsupported": "Diese Verbindung kann keine Hermes-Profile vom Server importieren.",
@@ -134,6 +137,9 @@ export const messages = {
   "error.team.hostIdentityUnsupported": "Diese Verbindung unterstützt keine Änderungen der Serveridentität.",
   "error.team.hostUpdateUnsupported": "Diese Verbindung unterstützt keine Host-Aktualisierungen.",
   "error.team.hostTimezoneUnsupported": "Diese Verbindung unterstützt die Zeitzone des Servers nicht.",
+  "error.team.hostSignalHomeUnsupported": "Diese Verbindung unterstützt die Wahl des Signal-Servers nicht.",
+  "error.team.hostVoiceModelUnsupported":
+    "Das Spracherkennungsmodell des Servers wird von dieser Verbindung nicht unterstützt.",
   "error.team.hostRestartUnsupported": "Diese Verbindung unterstützt keinen Neustart des Servers.",
   "error.team.ownerTransferUnsupported": "Die Übertragung des Eigentums wird von diesem Server nicht unterstützt.",
   "error.team.hostKeyRotationUnsupported": "Diese Verbindung unterstützt keine Änderung des Serverschlüssels.",
@@ -141,6 +147,7 @@ export const messages = {
   "error.team.routineResultsUnsupported": "Diese Verbindung unterstützt keine Ziele für Routinen.",
   "error.team.agentMemoryLimitUnsupported": "Diese Verbindung unterstützt das Erinnerungslimit der Agenten nicht.",
   "error.team.agentFoldersUnsupported": "Diese Verbindung unterstützt die Ordner der Agenten nicht.",
+  "error.team.channelFoldersUnsupported": "Diese Verbindung unterstützt die Ordner von Kanälen nicht.",
   "error.team.folderUnavailable": "Dieser Ordner ist auf dem Host-Computer nicht verfügbar.",
   "error.team.memoryReviewUnsupported": "Diese Verbindung unterstützt die Erinnerungsprüfung nicht.",
   "error.team.skillLearningUnsupported": "„Fähigkeiten lernen“ wird von dieser Verbindung nicht unterstützt.",
@@ -149,6 +156,10 @@ export const messages = {
   "error.team.claudeUserSetupUnsupported":
     "Diese Verbindung unterstützt den Schalter für die Claude-Code-Einrichtung nicht.",
   "error.team.claudeCompactWindowUnsupported": "Diese Verbindung unterstützt die Claude-Komprimierungsgröße nicht.",
+  "error.team.cacheExpiryCompactionUnsupported":
+    "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
+  "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",
+  "error.team.mediaApprovalCreditsInvalid": "Gib eine ganze Zahl an Credits von 0 bis 100.000 ein.",
   "error.team.providerEnvironmentUnsupported": "Diese Verbindung unterstützt keine Anbietervariablen.",
   "error.team.modelVisibilityUnsupported": "Diese Verbindung unterstützt die Modellliste nicht.",
   "error.team.providerDefaultUnsupported": "Diese Verbindung unterstützt den Standardanbieter nicht.",
@@ -217,4 +228,10 @@ export const messages = {
   "error.team.providerUseUnsupported":
     "Das Ein- und Ausschalten von Anbietern wird von dieser Verbindung nicht unterstützt.",
   "error.team.providerUseInvalid": "Dieser Anbieter hat keinen Ein-/Aus-Schalter.",
+  "error.team.mediaApprovalChoiceUnsupported":
+    "Dieser Server unterstützt keine Modellwahl bei Medienfreigaben. Aktualisiere OpenBot auf dem Server.",
+  "error.team.mediaApprovalChoiceInvalid": "Die Auswahl für die Medienfreigabe ist ungültig.",
+  "error.team.remoteChatContentUnsupported":
+    "Diese Verbindung unterstützt die Einstellung für externe Inhalte nicht. Aktualisiere OpenBot auf dem Server.",
+  "error.team.remoteChatContentRequired": "Die Einstellung für externe Inhalte muss an oder aus sein.",
 } as const satisfies PartialTranslation<typeof source>;

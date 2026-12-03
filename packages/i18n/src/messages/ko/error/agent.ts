@@ -20,6 +20,8 @@ export const messages = {
     "도구가 실행되지 않았어요. tool_call이 이 이름의 도구를 찾지 못했어요. tool_search가 알려 주는 정확한 전체 이름(예: openbot_browser.snapshot)을 사용하세요.",
   "error.agent.toolCallUnknownToolSuggest":
     "도구가 실행되지 않았어요. tool_call이 이 이름의 도구를 찾지 못했어요. 전체 이름은 {name}일 수 있어요. 맞다면 그 이름으로 다시 호출하세요.",
+  "error.agent.toolCallNullValue":
+    "도구가 실행되지 않았어요. {name}에는 {paths}에 객체나 목록이 필요하지만 이 목록 항목들이 모두 null로 도착했어요. 다시 호출하고 각 항목을 그 JSON을 담은 문자열로 보내세요.",
   "error.agent.toolDescribeUnknownNames":
     "tool_describe가 {names} 이름의 OpenBot 도구를 찾지 못했습니다. openbot.tool_search가 나열하는 OpenBot 및 브라우저 도구만 설명하며 MCP 도구는 설명하지 않습니다.",
   "error.agent.toolDescribeDiscoveryNames":
@@ -52,6 +54,10 @@ export const messages = {
   "error.agent.modelUnavailable": "선택한 에이전트 모델을 사용할 수 없어요.",
   "error.agent.modelProviderNotConnected":
     '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요: {provider}에 연결되어 있지 않아요.',
+  "error.agent.modelProviderFailed":
+    '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요. {provider}에 오류가 있어요: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요. 서버 설정 > 제공자에서 {provider}을(를) 확인한 다음 다시 시도하세요. 마지막 오류: {detail}',
   "error.agent.modelProviderSignInRequired":
     '선택한 에이전트 모델 "{model}"을(를) 사용할 수 없어요: {provider}에 로그인해야 해요. {provider}에 로그인한 후 다시 시도하세요.',
   "error.agent.modelProviderNotInstalled":
@@ -70,6 +76,9 @@ export const messages = {
   "error.agent.modelNotListed": '모델 "{model}"을(를) 사용할 수 없어요. 사용 가능한 모델: {models}.',
   "error.agent.providerNotListed":
     "지금 사용할 수 있는 {provider} 모델이 없어요. list_models를 호출해 사용 가능한 모델을 확인하세요.",
+  "error.agent.providerNotReady":
+    "{provider}을(를) 지금 실행할 수 없습니다: {reason} 사용자가 {settings}에서 해결합니다.",
+  "error.agent.providerOff": "{provider}이(가) 꺼져 있습니다. 사용자가 {settings}에서 켭니다.",
   "error.agent.creatorModelNotListed":
     '내 모델 "{model}"이(가) 지금 모델 목록에 없어서 새 에이전트를 이 모델로 시작할 수 없어요. 몇 초 후에 다시 시도하거나, list_models에 표시되는 모델을 provider와 model에 지정하세요.',
   "error.agent.reasoningEffortUnsupported":
@@ -102,6 +111,8 @@ export const messages = {
   "error.agent.endpointRemoved": "이 에이전트가 사용하던 엔드포인트가 제거되었어요. 다른 모델을 선택해 주세요.",
   "error.agent.turnStalled":
     "{provider}이(가) 응답하지 않아 OpenBot이 이 턴을 종료했어요. 메시지를 다시 보내거나 다른 모델을 선택해 주세요.",
+  "error.agent.stepStalled":
+    '단계 "{detail}"이(가) 오랫동안 진행되지 않아 OpenBot이 이 턴을 종료했어요. 메시지를 다시 보내 주세요.',
   "error.agent.promptCancelled": "{provider}이(가) 시작 전에 이 메시지를 취소했어요. 메시지를 다시 보내 주세요.",
   "error.agent.toolLoopStopped":
     "{provider}이(가) 실패한 단계를 여러 번 반복해서 OpenBot이 이 턴을 중지했습니다. 메시지를 다시 보내거나 다른 모델을 선택하세요.",
@@ -112,6 +123,8 @@ export const messages = {
     "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겨 작업이 멈췄어요. 인터넷 연결을 확인해 주세요. {provider} 설정의 변수에 있는 {variable}가 모델 서비스의 API 주소(보통 /v1로 끝남)인지도 확인해 주세요. 그런 다음 메시지를 보내 주세요.",
   "error.agent.compactionLoopStopped":
     "{provider}이(가) 컨텍스트를 계속 압축했지만 매번 너무 가득 차 있어 계속할 수 없어서 OpenBot이 이 턴을 중지했습니다. 이 에이전트에 필요 없는 MCP 서버나 컴퓨터 사용을 끈 다음 메시지를 보내세요. 사용자나 에이전트가 {provider}의 압축 시점을 바꿨다면 그 변경을 되돌리세요.",
+  "error.agent.compactionRepeatStopped":
+    "파일 또는 도구 결과가 모델의 컨텍스트 창에 들어가지 않아 {provider}이(가) 한 턴에서 이 채팅을 계속 줄여야 했습니다. OpenBot이 이 턴을 중지했습니다. 에이전트에게 파일의 더 작은 부분을 읽도록 요청하거나, 컨텍스트 창이 더 큰 모델을 선택하세요.",
   "error.agent.selectedGone": "선택한 에이전트가 더 이상 없어요.",
   "error.agent.profileEndpointsChanged": "생성하는 동안 사용자 지정 엔드포인트가 변경되었어요. 다시 시도해 주세요.",
   "error.agent.profileInvalid": "제공자가 올바르지 않은 프로필을 반환했어요. 프롬프트를 수정해 보세요.",
@@ -129,6 +142,8 @@ export const messages = {
     "다른 에이전트의 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나거나 OpenBot을 다시 시작한 뒤에 다시 삭제해 주세요.",
   "error.agent.deleteFolderLocked":
     "다른 프로그램(예: 에이전트가 시작한 프로그램)이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 프로그램을 닫거나 이 에이전트가 실행되는 컴퓨터를 다시 시작한 뒤에 에이전트를 다시 삭제해 주세요.",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot에 이 에이전트 폴더의 일부 파일을 삭제할 권한이 없어요. 이 에이전트가 실행되는 컴퓨터의 관리자에게 그 파일을 삭제해 달라고 요청한 뒤에 에이전트를 다시 삭제해 주세요.",
   "error.agent.deleteWhenFolderFree":
     "다른 에이전트의 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나면 OpenBot이 이 에이전트를 삭제해요.",
   "error.agent.duplicationBusy": "이 에이전트를 이미 복제하는 중이에요.",
@@ -153,6 +168,8 @@ export const messages = {
   "error.agent.busyMessageModeLocalOnly":
     "에이전트가 작업 중일 때 메시지를 처리하는 방식은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.backupModelsLocalOnly": "백업 모델은 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
+  "error.agent.backupModelsAtLimit":
+    "지금은 대신 이어받을 백업 모델이 없어요. 각 백업 모델이 사용 한도에 도달했거나 조금 전에 실패했어요. 한 계정의 모델들은 한도를 함께 쓸 수 있어요. 지금 계속하려면 다른 제공업체나 다른 계정의 백업 모델을 추가하거나, 한도가 초기화될 때까지 기다리세요.",
   "error.agent.taskLimitLocalOnly": "작업 한도는 에이전트를 실행하는 컴퓨터에서만 설정할 수 있어요.",
   "error.agent.localScriptsOff": "이 에이전트는 로컬 스크립트를 허용하지 않아요.",
   "error.agent.localScriptsRateLimited":
@@ -171,6 +188,8 @@ export const messages = {
     "워크스페이스 전용 모드에는 {tool}이(가) 필요한데 OpenBot이 찾지 못했어요. 설치하거나 에이전트 설정에서 전체 접근 권한을 선택하세요.",
   "error.agent.codexSandboxUnavailable":
     "워크스페이스 전용 모드에는 Codex 샌드박스가 필요하지만 이 컴퓨터에서는 Codex가 샌드박스를 시작할 수 없어서 에이전트의 명령이 실패해요. 에이전트 설정에서 먼저 묻기나 전체 접근을 선택하세요.",
+  "error.agent.codexSandboxLinkRefused":
+    "이 에이전트의 폴더 하나는 경로가 '워크스페이스만' 에이전트가 바꿀 수 있는 링크를 거치므로 '워크스페이스만'에서 사용할 수 없습니다. 그 링크를 제거하거나 에이전트 설정에서 '먼저 묻기' 또는 '전체 접근'를 선택하세요.",
   "error.agent.claudeSandboxUnavailable":
     "워크스페이스 전용 모드에는 Claude 샌드박스가 필요하지만 이 컴퓨터에서는 Claude가 샌드박스를 시작할 수 없어요: {reason}. 에이전트 설정에서 전체 접근 권한이나 다른 제공자를 선택하세요.",
   "error.agent.claudeNoSandbox":
@@ -183,6 +202,8 @@ export const messages = {
   "error.agent.screenCaptureShared":
     "Slack, Discord, Telegram 대화에서는 다른 사람도 파일을 받으므로 화면 캡처를 사용할 수 없어요.",
   "error.agent.screenCaptureDeclined": "사용자가 이 화면 캡처를 허용하지 않았어요. 캡처된 내용은 없어요.",
+  "error.agent.creditMediaDeclined": "사용자가 이 생성을 허용하지 않았습니다. 크레딧은 사용되지 않았습니다.",
+  "error.agent.creditMediaNotSaved": "파일은 만들어졌지만 OpenBot이 채팅에 저장하지 못했습니다.",
   "error.agent.mcpServerDeclined": "사용자가 이 MCP 서버 변경을 허용하지 않았어요. 변경된 내용은 없어요.",
   "error.agent.mcpToolDeclined": "사용자가 이 MCP 도구 호출을 허용하지 않았어요. 도구는 실행되지 않았어요.",
   "error.agent.mcpServerNotSaved": "MCP 서버가 응답하지 않아 저장하지 않았어요. {error}",
@@ -208,4 +229,6 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows가 빈 이미지를 반환했어요. 사용자에게 컴퓨터 잠금을 해제하고 보호된 콘텐츠를 닫도록 요청하세요. 조직의 정책이 화면 캡처를 막을 수도 있어요.",
   "error.agent.screenCaptureFailed": "화면 캡처에 실패했어요. 다시 시도해 주세요.",
+  "error.agent.terminalNoAgent": "이 에이전트의 폴더가 이 컴퓨터에 없습니다.",
+  "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
 } as const satisfies PartialTranslation<typeof source>;

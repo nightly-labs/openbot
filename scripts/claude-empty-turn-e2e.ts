@@ -3,7 +3,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, agentProviderDescriptor, defaultProviderModel } from "@openbot/contracts/ipc";
+import {
+  AGENT_PROVIDERS,
+  agentProviderDescriptor,
+  defaultProviderModel,
+  isNoAnswerNotice,
+} from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -31,7 +36,7 @@ const logPath = join(root, "stand-in.jsonl");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: CLAUDE });
-const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.noAnswerAfterSteps", { provider: CLAUDE });
+const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: CLAUDE });
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -89,10 +94,37 @@ const result = (message, text) =>
     user_message_uuid: message.uuid, user_message_uuids: [message.uuid], terminal_reason: "completed",
     duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 },
     permission_denials: [] }));
+const ADVISOR_END = "[ede_diagnostic] result_type=assistant last_content_type=advisor_tool_result stop_reason=end_turn";
+const advisorStep = (message) =>
+  assistant(message, [
+    { type: "server_tool_use", id: "srvtoolu_advisor", name: "advisor", input: {} },
+    { type: "advisor_tool_result", tool_use_id: "srvtoolu_advisor", content: { type: "advisor_result", text: "Looks good." } },
+  ]);
+const errorResult = (message, errors) =>
+  write(frame({ type: "result", subtype: "error_during_execution", is_error: true, errors, uuid: randomUUID(),
+    user_message_uuid: message.uuid, user_message_uuids: [message.uuid], terminal_reason: "completed",
+    duration_ms: 1, duration_api_ms: 1, num_turns: 1, total_cost_usd: 0, usage: { input_tokens: 1, output_tokens: 1 },
+    permission_denials: [] }));
 const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
+  if (text.includes("ADVISOR-")) {
+    if (text.includes("ADVISOR-AFTER-TEXT")) assistant(message, [{ type: "text", text: "Pushed." }]);
+    else toolStep(message, "toolu_bash_push", "Bash", { command: "git push" });
+    advisorStep(message);
+    errorResult(message, text.includes("ADVISOR-OTHER-ERROR") ? [ADVISOR_END, "Tool execution failed: EACCES"] : [ADVISOR_END]);
+    return;
+  }
+  if (message.message.content === "/clear") {
+    write(frame({ type: "conversation_reset", new_conversation_id: randomUUID(), uuid: randomUUID(), trigger: "clear",
+      user_message_uuid: message.uuid, timestamp: new Date().toISOString() }));
+    write(frame({ type: "result", subtype: "success", is_error: false, result: "", uuid: randomUUID(),
+      user_message_uuid: message.uuid, user_message_uuids: [message.uuid], local_command: "clear", duration_ms: 1,
+      duration_api_ms: 0, num_turns: 0, total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 },
+      permission_denials: [] }));
+    return;
+  }
   if (text.includes("EMPTY-TURN")) {
     result(message, "");
     return;
@@ -226,6 +258,7 @@ interface CaseResult {
   runs: number;
   turns: number;
   errors: string[];
+  notices: string[];
   lastAnswer: string | null;
 }
 
@@ -338,6 +371,10 @@ try {
         .slice(errorsBefore)
         .filter((error) => error.agentId === agent.id)
         .map((error) => error.message),
+      notices: shown
+        .slice(turnStart + 1)
+        .filter(isNoAnswerNotice)
+        .map((message) => message.text),
       lastAnswer: answer?.text ?? null,
     };
     report.cases[text] = result;
@@ -355,12 +392,19 @@ try {
     if (result.runs !== 1) report.failures.push(`${label}: the message ran ${result.runs} times, not once.`);
     if (JSON.stringify(result.errors) !== JSON.stringify(expectedErrors))
       report.failures.push(`${label}: errors ${JSON.stringify(result.errors)}, not ${JSON.stringify(expectedErrors)}.`);
+    const expectedNotices = expectedErrors.filter((error) => error === NO_ANSWER_AFTER_STEPS);
+    if (JSON.stringify(result.notices) !== JSON.stringify(expectedNotices))
+      report.failures.push(
+        `${label}: the chat keeps the notes ${JSON.stringify(result.notices)}, not ${JSON.stringify(expectedNotices)}.`,
+      );
     if (result.lastAnswer !== lastAnswer)
       report.failures.push(`${label}: the last answer is ${JSON.stringify(result.lastAnswer)}.`);
   };
 
   expect("an answer", await runCase("PLAIN"), "completed", [], "Done.");
   expect("an empty turn", await runCase("EMPTY-TURN"), "failed", [NO_ANSWER]);
+  expect("a /clear", await runCase("/clear"), "completed", []);
+  expect("a message after /clear", await runCase("AFTER-CLEAR"), "completed", [], "Done.");
   expect("a step and no answer", await runCase("STEP-THEN-EMPTY"), "completed", [NO_ANSWER_AFTER_STEPS]);
   expect("background work and no answer", await runCase("BACKGROUND-THEN-EMPTY"), "completed", []);
   expect(
@@ -375,6 +419,15 @@ try {
     "completed",
     [],
   );
+  expect("a step and an end on an advisor result", await runCase("ADVISOR-THEN-END"), "completed", [
+    NO_ANSWER_AFTER_STEPS,
+  ]);
+  expect("an answer and an end on an advisor result", await runCase("ADVISOR-AFTER-TEXT"), "completed", [], "Pushed.");
+  const otherError = await runCase("ADVISOR-OTHER-ERROR");
+  if (otherError.status !== "failed" || otherError.errors.length === 0)
+    report.failures.push(
+      `an advisor end with another error: the message ended as ${otherError.status} with ${otherError.errors.length} errors; it must fail.`,
+    );
   const startedWork = await runCase("BACKGROUND-NEXT-STEP");
   if (startedWork.turns !== 1)
     report.failures.push(`a next step after the turn starts background work: ${startedWork.turns} turns ran, not 1.`);

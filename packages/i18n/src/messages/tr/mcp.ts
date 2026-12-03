@@ -30,7 +30,11 @@ export const messages = {
   "mcp.signIn.pageDescription": "Bu sayfa {host} üzerindeki tarayıcıda açık. Burada oturum açın.",
   "mcp.signIn.copyHint": "Sayfa yüklenmezse bağlantıyı kopyalayıp başka bir tarayıcıda aç.",
   "mcp.signIn.copyLink": "Bağlantıyı kopyala",
+  "mcp.signIn.pasteHint":
+    "Başka bir cihazda oturum açarsan, sonunda o tarayıcının gösterdiği adresi kopyalayıp buraya yapıştır.",
   "mcp.test.connected": { one: "Bağlandı · {count} araç", other: "Bağlandı · {count} araç" },
+  "mcp.test.noTools":
+    "Bağlandı ama sunucu hiç araç sunmuyor. Hizmetin kendi ayarlarında hangi araçların açık olduğunu kontrol edin, sonra yeniden test edin.",
   "mcp.status.testing": "Test ediliyor…",
   "mcp.status.failed": "Başarısız",
   "mcp.status.enabled": "Etkin",
@@ -38,6 +42,7 @@ export const messages = {
   "mcp.status.signedIn": "Oturum açık",
   "mcp.status.signingIn": "Oturum açılıyor…",
   "mcp.status.signInNeeded": "Oturum açılmalı",
+  "mcp.status.signInAppNeeded": "Oturum açma uygulaması gerekli",
   "mcp.status.refused": "Reddedildi",
   "mcp.status.checkUrl": "URL'yi kontrol edin",
   "mcp.status.noAnswer": "Yanıt yok",
@@ -99,7 +104,9 @@ export const messages = {
   "mcp.panel.signIn": "Oturum aç",
   "mcp.panel.signOut": "Oturumu kapat",
   "mcp.panel.cancelSignIn": "Oturum açmayı iptal et",
+  "mcp.panel.useAddress": "Bu adresi kullan",
   "mcp.panel.signInTo": "Oturum aç: {name}",
+  "mcp.panel.noSignInNeeded": "{name} oturum açma gerektirmiyor. Zaten çalışıyor.",
   "mcp.panel.signInWaiting": {
     one: "Oturum açmayı tarayıcınızda tamamlayın. OpenBot {count} dakika sonra beklemeyi bırakır.",
     other: "Oturum açmayı tarayıcınızda tamamlayın. OpenBot {count} dakika sonra beklemeyi bırakır.",

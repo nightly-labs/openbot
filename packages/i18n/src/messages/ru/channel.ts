@@ -15,6 +15,8 @@ export const messages = {
     "Участники передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
   "channel.conversation.noMembers": "Добавьте агентов в настройках канала, чтобы начать работу.",
   "channel.conversation.waitFull": "Ожидание — {name} начнёт, когда завершится одна из текущих задач",
+  "channel.conversation.waitHere": "Ожидание — {name} сначала завершит другую задачу",
+  "channel.conversation.askSomeoneElse": "Спросить другого",
   "channel.conversation.archivedNotice": "Канал удалён. Только просмотр.",
   "channel.composer.label": "Сообщение в канал",
   "channel.composer.placeholder": "Сообщение: {name}",
@@ -22,6 +24,11 @@ export const messages = {
   "channel.panel.close": "Закрыть панель канала",
   "channel.settings.title": "Настройки канала",
   "channel.settings.memories": "Память",
+  "channel.settings.folders.title": "Папки",
+  "channel.settings.folders.description":
+    "Все участники канала {channel} могут изменять файлы и выполнять команды в этих папках.",
+  "channel.settings.folders.toastAdded": "Участники канала {channel} теперь могут изменять файлы в {folder}",
+  "channel.settings.folders.toastRemoved": "Участники канала {channel} больше не могут изменять файлы в {folder}",
   "channel.settings.isolated": "Хранить память в этом канале",
   "channel.settings.isolatedDescription":
     "Агенты сохраняют то, что узнали здесь, как память канала. Их другие чаты её не видят.",

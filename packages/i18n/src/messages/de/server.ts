@@ -7,12 +7,16 @@ export const messages = {
   "server.connection.startTimeout": "{name} wurde nicht rechtzeitig gestartet",
   "server.connection.sleeping": "{name} ruht",
   "server.connection.waking": "{name} wird gestartet",
+  "server.connection.moving": "{name} wird auf {plan} umgezogen",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "Der Cloud-Anbieter begrenzt gerade neue Starts. OpenBot versucht es bald erneut.",
   "server.connection.updating": "{name} wird aktualisiert",
   "server.connection.loading": "{name} wird geladen",
   "server.connection.connecting": "Verbindung mit {name} wird hergestellt",
   "server.connection.reconnecting": "Verbindung mit {name} wird wiederhergestellt",
+  "server.connection.unreachable": "{name} ist nicht erreichbar",
+  "server.connection.unreachableHint":
+    "Prüfe, ob sein Computer eingeschaltet und OpenBot geöffnet ist. Wenn ja, versuche ein anderes Netzwerk.",
   "server.connection.blocked": "{name} erfordert deine Aufmerksamkeit",
   "server.connection.nextRetry": "Nächster Versuch in {seconds} Sekunden.",
   "server.connection.wakeHint": "Verwende diesen Arbeitsbereich oder wähle „Wiederholen“, um den Server zu starten.",
@@ -20,6 +24,8 @@ export const messages = {
   "server.connection.loadingHint": "Du kannst einen anderen Server auswählen, während dieser geladen wird.",
   "server.connection.cachedHint":
     "Geladene Inhalte und Entwürfe bleiben erhalten. Serveraktionen werden nach dem erneuten Verbinden fortgesetzt.",
+  "server.connection.computerOffline":
+    "{name} ist offline. Prüfe, ob sein Computer eingeschaltet und OpenBot geöffnet ist und Server veröffentlichen unter Servereinstellungen > Mitglieder aktiviert ist.",
   "server.connection.conversationFailed": "Die Unterhaltung konnte nicht geladen werden. Versuche es erneut.",
   "server.connection.panelsFailed":
     "Einige Bereiche des Arbeitsbereichs konnten nicht geladen werden. Versuche es erneut.",
@@ -171,6 +177,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Einmaliger Anmeldeschlüssel wird hinzugefügt",
   "server.hosted.detail.start.boot": "Maschine wird eingeschaltet",
   "server.hosted.detail.start.restore": "Daten werden wiederhergestellt",
+  "server.hosted.detail.start.moveSave": "Deine Daten werden gesichert",
+  "server.hosted.detail.start.moveCopy": "Daten werden auf die neue Maschine kopiert",
   "server.hosted.detail.start.app": "OpenBot wird gestartet",
   "server.hosted.detail.start.wait": "Warten auf eine Antwort von OpenBot",
   "server.hosted.detail.connect.signIn": "Anmeldung mit deinem Konto läuft",
@@ -230,6 +238,9 @@ export const messages = {
   "server.rail.delete": "Server löschen",
   "server.rail.hide": "Server ausblenden",
   "server.rail.showLocal": "{name} anzeigen",
+  "server.rail.hiddenServers": "Ausgeblendete Server",
+  "server.rail.hideFailed": "{name} konnte nicht ausgeblendet werden",
+  "server.rail.showFailed": "{name} konnte nicht eingeblendet werden",
   "server.plan.daysLeft": {
     one: "{count} Tag",
     other: "{count} Tage",
@@ -355,8 +366,12 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Die CRM-Seite für Eigentümer und Admins zeigen, Agenten das CRM lesen lassen und Stripe synchronisieren. Beim Ausschalten bleiben die Daten erhalten.",
+  "server.settings.experimentalEmail": "E-Mail",
+  "server.settings.experimentalEmailDescription":
+    "Die E-Mail-Seite allen Mitgliedern zeigen und die Postfächer auf neue Mails prüfen. Beim Ausschalten bleiben die Konten erhalten.",
   "server.settings.agentDefaultsTitle": "Standardwerte für Agenten",
   "server.settings.threadsCard": "Threads und Zeitzone",
+  "server.settings.creditsCard": "Credits",
   "server.settings.memoryTitle": "Gedächtnis",
   "server.settings.memoryDescription": "Lege fest, was sich Agenten auf diesem Server merken und was sie lernen.",
   "server.settings.memoriesCard": "Erinnerungen",
@@ -396,6 +411,31 @@ export const messages = {
     "Neue Routinen verwenden diese Zeitzone, wenn die Nachricht die Zeitzone des Absenders nicht angibt. Auf einem Server verwendet auch der Browser sie nach dem nächsten Neustart.",
   "server.settings.timezoneAutomatic": "Automatisch ({zone})",
   "server.settings.timezoneLoadFailed": "Die Zeitzone des Servers konnte nicht geladen werden.",
+  "server.settings.connectionTitle": "Verbindung",
+  "server.settings.signalHome": "Signal-Server",
+  "server.settings.signalHomeDescription":
+    "Mitglieder verbinden sich über diesen Signal-Server mit diesem Server. Ein Signal-Server mit geringerer Latenz ergibt schnellere Verbindungen.",
+  "server.settings.signalHomeFallback":
+    "{chosen} antwortet nicht. Der Server nutzt {name}, bis {chosen} wieder antwortet.",
+  "server.settings.signalHomeMoving":
+    "Der Server wechselt zu {name}. Mitglieder verbinden sich in wenigen Sekunden neu.",
+  "server.settings.signalHomeLoadFailed": "Die Signal-Server konnten nicht geladen werden.",
+  "server.settings.signalHomeAutomatic": "Automatisch (nächster)",
+  "server.settings.signalHomeAutomaticUsing": "Automatisch ({name})",
+  "server.settings.signalHomeOption": "{name} · {latency}",
+  "server.settings.signalHomeLatency": "{latency} ms",
+  "server.settings.signalHomeNoAnswer": "Keine Antwort",
+  "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
+  "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
+  "server.settings.signalHomePlaceSanJose": "San José",
+  "server.settings.signalHomePlaceSydney": "Sydney",
+  "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.voiceModel.section": "Spracherkennung",
+  "server.settings.voiceModel.description":
+    "Agenten auf diesem Server verwenden dieses Modell, um den Ton von Videos ohne Untertitel zu transkribieren.",
+  "server.settings.voiceModel.loadFailed": "Das Spracherkennungsmodell des Servers konnte nicht geladen werden.",
+  "server.settings.voiceModel.group": "Auf diesem Server",
+  "server.settings.voiceModel.removeLabel": "{name} von diesem Server entfernen",
   "server.settings.turnLimit": "Threads gleichzeitig",
   "server.settings.turnLimitDescription":
     "Wie viele Agent-Threads auf diesem Server gleichzeitig laufen können. Mehr Threads brauchen mehr Arbeitsspeicher.",
@@ -407,6 +447,21 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Wie viele Threads jeder Agent gleichzeitig ausführen kann, wenn er kein eigenes Limit hat.",
   "server.settings.agentTaskLimitDefault": "Standard ({count})",
+  "server.settings.agentLimit": "Agenten auf diesem Server",
+  "server.settings.agentLimitDescription": {
+    one: "Wie viele Agenten dieser Server haben kann. Er hat jetzt {count} Agent.",
+    other: "Wie viele Agenten dieser Server haben kann. Er hat jetzt {count} Agenten.",
+  },
+  "server.settings.agentLimitDefault": "Standard ({count})",
+  "server.settings.agentLimitOldApps":
+    "Wenn dieser Server mehr als {count} Agenten hat, können sich nicht aktuelle OpenBot-Apps erst nach einem Update mit ihm verbinden.",
+  "server.settings.agentLimitLoadFailed": "Das Agentenlimit dieses Servers konnte nicht geladen werden.",
+  "server.settings.mediaApprovalCredits": "Fragen bei mehr als",
+  "server.settings.mediaApprovalCreditsUnit": "Credits",
+  "server.settings.mediaApprovalCreditsLoadFailed":
+    "Die Credit-Freigabegrenze dieses Servers konnte nicht geladen werden.",
+  "server.settings.mediaApprovalAgents": "Agenten dürfen Credits verwenden",
+  "server.settings.mediaApprovalAsk": "Fragen, wenn Credits nötig sind",
   "server.settings.memoryLimit": "Erinnerungen pro Agent",
   "server.settings.memoryLimitDescription": "Wie viele Erinnerungen jeder Agent auf diesem Server behalten kann.",
   "server.settings.memoryLimitLoadFailed": "Das Erinnerungslimit dieses Servers konnte nicht geladen werden.",
@@ -559,6 +614,7 @@ export const messages = {
     "Es gibt kein separates Passwort für den Remotedesktop. Die Einstellungen unten legen fest, wer diesen Computer steuern darf.",
   "server.desktop.componentInstalled": "Host-Komponente installiert",
   "server.desktop.componentNotInstalled": "Host-Komponente nicht installiert",
+  "server.desktop.needsX11Session": "X11-Sitzung nötig",
   "server.desktop.sessions": "Unbeaufsichtigt: {unattended} · Aktive Sitzungen: {active}/{max}",
   "server.desktop.unattendedEnabled": "aktiviert",
   "server.desktop.unattendedUnavailable": "nicht verfügbar",
@@ -642,7 +698,7 @@ export const messages = {
   "server.update.waitingFor": "Warten auf {reasons}.",
   "server.update.disabledTitle": "Remote-Updates sind deaktiviert",
   "server.update.disabledDescription":
-    "Der Benutzer von {name} hat Updates durch Servermitglieder deaktiviert. Bitte ihn, OpenBot zu aktualisieren oder die Einstellung zu aktivieren.",
+    "Der Benutzer von {name} hat Updates durch Servermitglieder deaktiviert. Bitte ihn, OpenBot zu aktualisieren oder auf seinem Computer Einstellungen > Updates zu öffnen und „Updates durch Servermitglieder erlauben“ zu aktivieren.",
   "server.update.managedTitle": "Ein Host Manager steuert Updates",
   "server.update.managedDescription": "OpenBot Host Manager aktualisiert {name}. Kontaktiere den Host-Administrator.",
   "server.update.unsupportedTitle": "{name} kann sich nicht selbst aktualisieren",
@@ -703,6 +759,7 @@ export const messages = {
   "server.update.reason.browserControl": "Browsersteuerung durch einen Agenten",
   "server.update.reason.updateOperation": "einen weiteren Update-Schritt",
   "server.update.reason.initialization": "den Start von OpenBot",
+  "server.update.reason.openQuestion": "eine Antwort auf die Frage eines Agenten",
   "server.update.reason.other": "andere Aufgaben",
   "server.restartNotice.waitingTitle": "{name} startet neu, um ein Update zu installieren",
   "server.restartNotice.waitingVersionTitle": "{name} startet neu, um OpenBot {version} zu installieren",
@@ -754,4 +811,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Du bist jetzt Eigentümer von {server}",
   "server.ownerTransfer.acceptFailed": "Die Übertragung konnte nicht angenommen werden.",
   "server.ownerTransfer.declineFailed": "Die Übertragung konnte nicht abgelehnt werden.",
+  "server.settings.privacyTitle": "Datenschutz",
+  "server.settings.remoteChatContent": "Externe Inhalte in Chats laden",
+  "server.settings.remoteChatContentDescription":
+    "Bilder, Website-Symbole, Diagramme und Seiten in Chats zeigen, die Inhalte von anderen Websites laden. Wenn das aus ist, werden diese Inhalte erst nach einem Klick geladen, sodass andere Websites nicht erfahren, wann ein Chat geöffnet wird. Das gilt für alle auf diesem Server.",
 } as const satisfies PartialTranslation<typeof source>;

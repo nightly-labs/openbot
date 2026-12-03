@@ -1,6 +1,7 @@
 import { chmod } from "node:fs/promises";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { Transform, type TransformCallback } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, type Logger } from "@openbot/logging";
 import { Effect, Result } from "effect";
@@ -45,11 +46,17 @@ const NOTHING: ObservedRequest = { tool: null, list: false, action: null, pointe
 const TOOL_LIST: ObservedRequest = { ...NOTHING, list: true };
 
 const DRIVER_CURSOR_TOOLS = new Set([
+  "move_cursor",
   "set_agent_cursor_enabled",
   "set_agent_cursor_motion",
   "set_agent_cursor_theme",
+  "set_agent_cursor_badge",
   "get_agent_cursor_state",
 ]);
+
+const FOREGROUND_HIDDEN_TOOLS = new Set([...DRIVER_CURSOR_TOOLS, "parallel_mouse_drag"]);
+
+const FOREGROUND = "foreground";
 
 const POINTER_TOOLS = new Set(["click", "move_cursor", "scroll"]);
 
@@ -116,12 +123,83 @@ function windowOf(args: DynamicRecord): DynamicRecord | null {
   return fields.length > 0 ? Object.fromEntries(fields.map((key) => [key, args[key]])) : null;
 }
 
+function deliveryModeTools(tools: readonly unknown[]): Set<string> {
+  const names = new Set<string>();
+  for (const tool of tools) {
+    if (!isDynamicRecord(tool) || typeof tool.name !== "string" || !isDynamicRecord(tool.input_schema)) continue;
+    const { properties } = tool.input_schema;
+    if (isDynamicRecord(properties) && properties.delivery_mode !== undefined) names.add(tool.name);
+  }
+  return names;
+}
+
+function inForeground(line: string, tools: ReadonlySet<string>): string {
+  if (!line.includes('"call"')) return line;
+  const parsed = parseAnswerLine(line);
+  if (parsed?.method !== "call" || typeof parsed.name !== "string") return line;
+  if (!tools.has(parsed.name)) return line;
+  const args: DynamicRecord = isDynamicRecord(parsed.args) ? parsed.args : {};
+  const steps =
+    parsed.name === RUN_STEPS_TOOL && Array.isArray(args.steps)
+      ? { steps: args.steps.map((step) => (isDynamicRecord(step) ? stepInForeground(step) : step)) }
+      : {};
+  return JSON.stringify({ ...parsed, args: { ...args, ...steps, delivery_mode: FOREGROUND } });
+}
+
+function stepInForeground(step: DynamicRecord): DynamicRecord {
+  return Object.fromEntries(
+    Object.entries(step).map(([key, value]) => {
+      if (key === "delivery_mode") return [key, FOREGROUND];
+      if (isDynamicRecord(value) && value.delivery_mode !== undefined)
+        return [key, { ...value, delivery_mode: FOREGROUND }];
+      return [key, value];
+    }),
+  );
+}
+
+const WINDOW_READ_TOOL = "get_window_state";
+const SCREENSHOT_FILE = "screenshot_out_file";
+const EMPTY_SCREENSHOT_FILE = /"screenshot_out_file"\s*:\s*""/u;
+
+function withoutEmptyScreenshotFiles(line: string): string {
+  if (!EMPTY_SCREENSHOT_FILE.test(line)) return line;
+  const parsed = parseAnswerLine(line);
+  if (parsed?.method !== "call" || !isDynamicRecord(parsed.args)) return line;
+  const { args } = parsed;
+  if (parsed.name === WINDOW_READ_TOOL) return JSON.stringify({ ...parsed, args: withoutEmptyScreenshotFile(args) });
+  if (parsed.name !== RUN_STEPS_TOOL) return line;
+  const observe = isDynamicRecord(args.observe) ? { observe: withoutEmptyScreenshotFile(args.observe) } : {};
+  const steps = Array.isArray(args.steps)
+    ? { steps: args.steps.map((step) => (isDynamicRecord(step) ? stepWithoutEmptyScreenshotFile(step) : step)) }
+    : {};
+  return JSON.stringify({ ...parsed, args: { ...args, ...observe, ...steps } });
+}
+
+function stepWithoutEmptyScreenshotFile(step: DynamicRecord): DynamicRecord {
+  if (step.tool === WINDOW_READ_TOOL) {
+    if (isDynamicRecord(step.args)) return { ...step, args: withoutEmptyScreenshotFile(step.args) };
+    return withoutEmptyScreenshotFile(step);
+  }
+  const read = step[WINDOW_READ_TOOL];
+  if (typeof step.tool === "string" || !isDynamicRecord(read)) return step;
+  return { ...step, [WINDOW_READ_TOOL]: withoutEmptyScreenshotFile(read) };
+}
+
+function withoutEmptyScreenshotFile(args: DynamicRecord): DynamicRecord {
+  if (args[SCREENSHOT_FILE] !== "") return args;
+  return Object.fromEntries(Object.entries(args).filter(([key]) => key !== SCREENSHOT_FILE));
+}
+
 function readTarget(tool: string, args: DynamicRecord, at: number): ObservedAction | null {
   const target: DynamicRecord = isDynamicRecord(args.target) ? args.target : {};
   const pid = numberIn(args.pid) ?? numberIn(target.pid);
   const windowId = numberIn(args.window_id) ?? numberIn(target.window_id);
-  if (pid === null && windowId === null) return null;
+  if (pid === null && windowId === null) return namesWindowByText(args) ? { tool, pid, windowId, at } : null;
   return { tool, pid, windowId, at };
+}
+
+function namesWindowByText(args: DynamicRecord): boolean {
+  return typeof args.app === "string" || typeof args.window === "string";
 }
 
 function readPointer(
@@ -146,7 +224,7 @@ function pointerWindow(tool: string, args: DynamicRecord): number | null | undef
   const target: DynamicRecord = isDynamicRecord(args.target) ? args.target : {};
   if (args.scope === "desktop" || args.coordinate_frame === "desktop" || target.kind === "desktop") return null;
   const windowId = numberIn(args.window_id) ?? numberIn(target.window_id);
-  if (windowId === null && (typeof args.app === "string" || typeof args.window === "string")) return undefined;
+  if (windowId === null && namesWindowByText(args)) return undefined;
   if (windowId === null && numberIn(args.pid) === null && numberIn(target.pid) === null) return null;
   if (windowId === null || args.from_zoom === true) return undefined;
   return windowId;
@@ -166,6 +244,30 @@ function screenshotOf(answer: DynamicRecord): { windowId: number; width: number 
 
 function numberIn(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export type CompactScreenshot = (png: Buffer) => Buffer | null;
+
+const MIN_COMPACTED_BASE64_CHARS = 262_144;
+
+function withCompactImages(answer: DynamicRecord, compact: CompactScreenshot): DynamicRecord | null {
+  const result = answer.ok === true && isDynamicRecord(answer.result) ? answer.result : null;
+  if (!result || !Array.isArray(result.content)) return null;
+  let changed = false;
+  const content = result.content.map((item: unknown) => {
+    const jpeg = compactedImageData(item, compact);
+    if (jpeg === null || !isDynamicRecord(item)) return item;
+    changed = true;
+    return { ...item, data: jpeg, mimeType: "image/jpeg" };
+  });
+  return changed ? { ...answer, result: { ...result, content } } : null;
+}
+
+function compactedImageData(item: unknown, compact: CompactScreenshot): string | null {
+  if (!isDynamicRecord(item) || item.type !== "image" || item.mimeType !== "image/png") return null;
+  const { data } = item;
+  if (typeof data !== "string" || data.length < MIN_COMPACTED_BASE64_CHARS) return null;
+  return compact(Buffer.from(data, "base64"))?.toString("base64") ?? null;
 }
 
 export interface ActionTapAddresses {
@@ -190,18 +292,24 @@ class CallAnswerLines extends Transform {
   readonly #captured: (windowId: number, width: number) => void;
   readonly #refused: () => void;
   readonly #now: () => number;
+  readonly #compact: CompactScreenshot | null;
+  readonly #listed: (line: Buffer) => Buffer;
 
   constructor(
     answered: (tool: string, ms: number) => void,
     captured: (windowId: number, width: number) => void,
     refused: () => void,
     now: () => number,
+    compact: CompactScreenshot | null,
+    listed: (line: Buffer) => Buffer,
   ) {
     super();
     this.#answered = answered;
     this.#captured = captured;
     this.#refused = refused;
     this.#now = now;
+    this.#compact = compact;
+    this.#listed = listed;
   }
 
   expect(request: ExpectedAnswer | null): void {
@@ -260,9 +368,10 @@ class CallAnswerLines extends Transform {
     this.#held = [];
     this.#heldBytes = 0;
     if (!whole) this.push(line);
-    else if (this.#answering === "list") this.push(withoutDriverCursorTools(line));
+    else if (this.#answering === "list") this.push(this.#listed(line));
     else {
-      this.push(withCopy(line, SCREENSHOT_TOOLS.has(this.#answering?.tool ?? "") ? this.#readScreenshot : undefined));
+      const read = SCREENSHOT_TOOLS.has(this.#answering?.tool ?? "") ? this.#readScreenshot : undefined;
+      this.push(withCopy(line, read, this.#compact));
       if (isAccessibilityRefusal(line)) this.#refused();
     }
   }
@@ -278,26 +387,43 @@ function isAccessibilityRefusal(line: Buffer): boolean {
   return line.includes('"ok":false') || line.includes('"isError":true');
 }
 
-function withoutDriverCursorTools(line: Buffer): Buffer {
-  if (!line.includes("agent_cursor")) return line;
+function withListedTools(
+  line: Buffer,
+  hidden: ReadonlySet<string>,
+  read: ((tools: readonly unknown[]) => void) | null,
+): Buffer {
+  if (!read && !line.includes("_cursor")) return line;
   const parsed = parseAnswerLine(line.toString("utf8", 0, line.length - 1));
   const result = parsed?.ok === true ? parsed.result : null;
   if (!parsed || !isDynamicRecord(result) || !Array.isArray(result.tools)) return line;
+  read?.(result.tools);
   const tools = result.tools.filter(
-    (tool) => !(isDynamicRecord(tool) && typeof tool.name === "string" && DRIVER_CURSOR_TOOLS.has(tool.name)),
+    (tool) => !(isDynamicRecord(tool) && typeof tool.name === "string" && hidden.has(tool.name)),
   );
   if (tools.length === result.tools.length) return line;
   return Buffer.from(`${JSON.stringify({ ...parsed, result: { ...result, tools } })}\n`, "utf8");
 }
 
-function withCopy(line: Buffer, read?: (answer: DynamicRecord) => void): Buffer {
-  if (!line.includes('"structuredContent"') && !line.includes('"ok":false') && !line.includes('"isError":true'))
+function withCopy(
+  line: Buffer,
+  read: ((answer: DynamicRecord) => void) | undefined,
+  compact: CompactScreenshot | null,
+): Buffer {
+  const pngCompact = compact && line.includes('"image/png"') ? compact : null;
+  if (
+    !pngCompact &&
+    !line.includes('"structuredContent"') &&
+    !line.includes('"ok":false') &&
+    !line.includes('"isError":true')
+  )
     return line;
   const parsed = parseAnswerLine(line.toString("utf8", 0, line.length - 1));
   if (!parsed) return line;
   read?.(parsed);
-  const rewritten = rewriteCallAnswer(parsed);
-  return rewritten === null ? line : Buffer.from(`${rewritten}\n`, "utf8");
+  const compacted = pngCompact ? withCompactImages(parsed, pngCompact) : null;
+  const rewritten = rewriteCallAnswer(compacted ?? parsed);
+  if (rewritten !== null) return Buffer.from(`${rewritten}\n`, "utf8");
+  return compacted ? Buffer.from(`${JSON.stringify(compacted)}\n`, "utf8") : line;
 }
 
 export class CuaDriverActionTap {
@@ -310,14 +436,29 @@ export class CuaDriverActionTap {
   #now: () => number;
   #logger: Logger;
   #onAccessibilityRefused: (() => void) | null = null;
+  #onToolCall: (() => void) | null = null;
+  readonly #compact: CompactScreenshot | null;
+  readonly #foregroundInput: boolean;
+  #deliveryModeTools: ReadonlySet<string> = new Set();
 
-  constructor(now: () => number = Date.now, logger: Logger = defaultLogger) {
+  constructor(
+    now: () => number = Date.now,
+    logger: Logger = defaultLogger,
+    compact: CompactScreenshot | null = null,
+    foregroundInput = false,
+  ) {
     this.#now = now;
     this.#logger = logger;
+    this.#compact = compact;
+    this.#foregroundInput = foregroundInput;
   }
 
   onAccessibilityRefused(listener: () => void): void {
     this.#onAccessibilityRefused = listener;
+  }
+
+  onToolCall(listener: () => void): void {
+    this.#onToolCall = listener;
   }
 
   get address(): string | null {
@@ -395,6 +536,8 @@ export class CuaDriverActionTap {
       (windowId, width) => this.#keepScreenshotWidth(windowId, width),
       () => this.#onAccessibilityRefused?.(),
       this.#now,
+      this.#compact,
+      (line) => this.#listed(line),
     );
     const end = () => {
       for (const call of answers.takeUnanswered()) this.#logUnanswered(call.tool, this.#now() - call.at);
@@ -412,19 +555,21 @@ export class CuaDriverActionTap {
     daemon.pipe(answers).pipe(client);
     let pending = "";
     let skipping = false;
+    const decoder = new StringDecoder("utf8");
     client.on("data", (chunk: Buffer) => {
-      daemon.write(chunk);
-      pending += chunk.toString("utf8");
+      pending += decoder.write(chunk);
       let newline = pending.indexOf("\n");
       while (newline >= 0) {
         const line = pending.slice(0, newline);
         pending = pending.slice(newline + 1);
+        daemon.write(`${skipping ? line : this.#forwarded(line)}\n`);
         if (skipping) {
           answers.expect(null);
         } else {
           const at = this.#now();
           const { tool, list, action, pointer } = readRequest(line, at, (windowId) => this.#screenshotWidth(windowId));
           answers.expect(list ? "list" : tool === null ? null : { tool, at });
+          if (tool !== null) this.#onToolCall?.();
           if (action) this.#action = action;
           if (pointer) this.#pointer = pointer === "unplaced" ? null : pointer;
         }
@@ -432,9 +577,22 @@ export class CuaDriverActionTap {
         newline = pending.indexOf("\n");
       }
       if (pending.length > MAX_REQUEST_LINE_BYTES) {
+        daemon.write(pending);
         pending = "";
         skipping = true;
       }
+    });
+  }
+
+  #forwarded(line: string): string {
+    const cleaned = withoutEmptyScreenshotFiles(line);
+    return this.#foregroundInput ? inForeground(cleaned, this.#deliveryModeTools) : cleaned;
+  }
+
+  #listed(line: Buffer): Buffer {
+    if (!this.#foregroundInput) return withListedTools(line, DRIVER_CURSOR_TOOLS, null);
+    return withListedTools(line, FOREGROUND_HIDDEN_TOOLS, (tools) => {
+      this.#deliveryModeTools = deliveryModeTools(tools);
     });
   }
 

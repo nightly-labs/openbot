@@ -6,11 +6,21 @@ import {
   type ConversationMessage,
   LOCAL_SERVER_ID,
 } from "@openbot/contracts/ipc";
+import {
+  AGENTS_SYNC_COLLECTION,
+  CONVERSATION_READS_SYNC_COLLECTION,
+  HIDDEN_AGENTS_SYNC_COLLECTION,
+  NOTIFICATION_LEVELS_SYNC_COLLECTION,
+  ROUTINES_SYNC_COLLECTION,
+  SIDEBAR_LAYOUT_SYNC_COLLECTION,
+  SIDEBAR_PINS_SYNC_COLLECTION,
+} from "@openbot/contracts/team-protocol/sync-collections";
+import { parseSyncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { agentNotificationLevel } from "@openbot/team-client/agent-notifications";
 import { reconcileQueuesWithRuntimeWork } from "@openbot/team-client/dynamic-island-coordinator";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
-import { classifyFailure } from "@openbot/telemetry";
+import { classifyFailure, type NotificationMetadata } from "@openbot/telemetry";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { classifyUserError } from "@openbot/user-errors";
@@ -39,15 +49,17 @@ import { serverCanManageMcp } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
-import { readDictatedReplies } from "../speech/speech-replies";
+import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
 import {
   agentErrorDetails,
   claimErrorToast,
-  createRetryNotices,
+  createTurnErrorBanners,
+  isRetryNotice,
   providerErrorTitle,
   readableAgentError,
+  remoteAgentError,
 } from "./agent-error-text";
 import { createAgentEventSounds } from "./agent-event-sounds";
 import {
@@ -64,6 +76,8 @@ import {
 } from "./agent-runtime-snapshot";
 import { useAgents } from "./agents-context";
 import { agentsPort } from "./agents-port";
+import { showMcpStartFailureToast } from "./mcp-start-failure-toast";
+import { showModelSwitchErrorToast } from "./model-switch-error-toast";
 
 const agentBackdropPage = {
   title: (message: ConversationMessage) => message.text,
@@ -158,7 +172,9 @@ export function AgentEventBridge() {
     (agentId) =>
       soundLevel(agentId) !== "nothing" && agentList().some((agent) => agent.id === agentId && agent.notifications),
   );
-  const retryNotices = createRetryNotices();
+  const errorBanners = createTurnErrorBanners();
+  const isMainThread = (agentId: string, threadId: string) =>
+    agentList().some((agent) => agent.id === agentId && agent.threadId === threadId);
   let readRefresh = 0;
   let snapshotReceived = false;
   let promptListRead: "idle" | "reading" | "again" = "idle";
@@ -257,6 +273,12 @@ export function AgentEventBridge() {
         return;
       case "conversation-delta":
         applyConversationDelta(event);
+        if (isMainThread(event.agentId, event.threadId))
+          errorBanners.clearAfterOutput(
+            composerDraftKey({ agentId: event.agentId, serverId: activeServerId() }),
+            setConversationErrors,
+            setConversationErrorRuns,
+          );
         return;
       case "turn-progress": {
         const detail = cleanAgentMessageText(event.detail);
@@ -314,6 +336,8 @@ export function AgentEventBridge() {
         return;
       case "turn-started":
         completedTurnByAgent.delete(event.agentId);
+        if (isMainThread(event.agentId, event.threadId))
+          errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId: activeServerId() }));
         setTurnProgress((current) => {
           delete current[event.agentId];
         });
@@ -322,13 +346,18 @@ export function AgentEventBridge() {
         setActiveTurns((current) =>
           current[event.agentId] === event.turnId ? current : { ...current, [event.agentId]: event.turnId },
         );
-        if (soundLevel(event.agentId) === "all" && !platform.chatWindow) prepareCompletionSound();
+        if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow) prepareCompletionSound();
         return;
       case "turn-completed": {
         completedTurnByAgent.set(event.agentId, event.turnId);
         if (promptListRead !== "idle") endedDuringPromptListRead.add(`turn:${event.turnId}`);
         const bannerKey = composerDraftKey({ agentId: event.agentId, serverId: activeServerId() });
-        retryNotices.clearAtTurnEnd(bannerKey, setConversationErrors, setConversationErrorRuns);
+        errorBanners.clearAtTurnEnd(
+          bannerKey,
+          event.status === "completed" && !event.quiet && isMainThread(event.agentId, event.threadId),
+          setConversationErrors,
+          setConversationErrorRuns,
+        );
         setTurnProgress((current) => {
           if (current[event.agentId]?.turnId === event.turnId) delete current[event.agentId];
         });
@@ -378,14 +407,14 @@ export function AgentEventBridge() {
         );
         if (event.status === "completed") {
           markReplyCompleted(event.agentId);
-          if (soundLevel(event.agentId) === "all" && !platform.chatWindow)
+          if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow)
             playCompletionSoundForAgentEvent(event, agentList());
-          if (!platform.chatWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
+          if (!platform.secondaryWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
         }
         return;
       }
       case "thread-turn-completed":
-        if (event.routine && soundLevel(event.turn.agentId) === "all" && !platform.chatWindow)
+        if (event.routine && soundLevel(event.turn.agentId) === "all" && !platform.secondaryWindow)
           playCompletionSoundForAgentEvent(event.turn, agentList());
         return;
       case "prompt":
@@ -429,13 +458,24 @@ export function AgentEventBridge() {
         return;
       case "subagent-failed": {
         const agent = agentList().find((candidate) => candidate.id === event.agentId);
-        if (!agent?.notifications || soundLevel(event.agentId) !== "all" || platform.chatWindow) return;
+        if (!agent?.notifications || soundLevel(event.agentId) !== "all" || platform.secondaryWindow) return;
         if (!platform.appFocused() || isAgentChatOpen(event.agentId)) return;
         const { t } = currentText();
         toast.error(agent.name, {
           description: event.title
             ? t("notification.subagentFailedFor", { task: event.title })
             : t("notification.subagentFailed"),
+        });
+        return;
+      }
+      case "model-switch-error": {
+        const agent = agentList().find((candidate) => candidate.id === event.agentId);
+        if (!agent || platform.secondaryWindow) return;
+        showModelSwitchErrorToast({
+          key: `${activeServerId()}:${event.agentId}`,
+          agentName: agent.name,
+          model: event.model,
+          reason: event.reason,
         });
         return;
       }
@@ -458,24 +498,33 @@ export function AgentEventBridge() {
         );
         return;
       case "error": {
+        const server = activeServer();
+        const shownError = !server || server.kind === "local" ? event.message : remoteAgentError(event.message);
         const authFailure = classifyUserError(event.message) === "auth";
         if (authFailure) void refreshAgentProviders({ automatic: true }).catch(() => undefined);
         const agentId = event.agentId;
         if (agentId) {
           const key = composerDraftKey({ agentId, serverId: activeServerId() });
-          const message = readableAgentError(event.message);
-          retryNotices.noteError(key, event.message, message);
+          const message = readableAgentError(shownError);
+          errorBanners.noteError(key, event.message, message);
           setConversationErrors((current) => ({ ...current, [key]: message }));
           const provider = event.provider ? providerDisplayName(event.provider) : null;
           const run =
             provider && event.model ? currentText().t("agent.error.run", { provider, model: event.model }) : provider;
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
+          const notice = isRetryNotice(event.message);
           setConversationErrorRuns((current) => {
-            if (run || link || details)
+            if (run || link || details || notice)
               return {
                 ...current,
-                [key]: { message, run, ...(link ? { link } : {}), ...(details ? { details } : {}) },
+                [key]: {
+                  message,
+                  run,
+                  ...(link ? { link } : {}),
+                  ...(details ? { details } : {}),
+                  ...(notice ? { notice } : {}),
+                },
               };
             if (!(key in current)) return current;
             const { [key]: _replaced, ...next } = current;
@@ -483,23 +532,28 @@ export function AgentEventBridge() {
           });
           return;
         }
-        const toastKey = readableAgentError(event.message);
-        if (claimErrorToast(toastKey)) {
-          const { t } = currentText();
-          const mcp = event.code === "mcp_server_not_started";
-          toast.error(mcp ? t("agent.error.mcpNotStarted") : providerErrorTitle(event.code), {
-            ...{ description: toastKey },
-            ...(mcp && serverCanManageMcp(activeServer())
+        const toastKey = readableAgentError(shownError);
+        if (!claimErrorToast(toastKey)) return;
+        const report: NotificationMetadata = {
+          operation: "provider",
+          source: "provider",
+          cause_code: classifyFailure(event.message),
+        };
+        if (event.code === "mcp_server_not_started") {
+          showMcpStartFailureToast(activeServerId(), toastKey, {
+            ...(serverCanManageMcp(activeServer())
               ? {
                   action: {
-                    label: t("agent.error.openMarketplace"),
+                    label: currentText().t("agent.error.openMarketplace"),
                     onClick: () => setSkillsMarketplaceOpen(true),
                   },
                 }
               : {}),
-            report: { operation: "provider", source: "provider", cause_code: classifyFailure(event.message) },
+            report,
           });
+          return;
         }
+        toast.error(providerErrorTitle(event.code), { description: toastKey, report });
       }
     }
   }
@@ -598,8 +652,40 @@ export function AgentEventBridge() {
     applyRuntimeMessages(snapshot.latestMessages);
   }
 
+  function applySynced<Value>(serverId: string, read: Promise<Value>, apply: (value: Value) => void): void {
+    void read
+      .then((value) => {
+        if (serverId === activeServerId()) flush(() => apply(value));
+      })
+      .catch(() => undefined);
+  }
+
+  function reloadSyncedCollection(serverId: string, name: string): void {
+    const agent = agentsPort().agent;
+    const synced = parseSyncName(name);
+    if (synced?.base === ROUTINES_SYNC_COLLECTION.name && synced.param !== null)
+      refreshRoutineIds(synced.param, serverId);
+    else if (name === AGENTS_SYNC_COLLECTION.name) applySynced(serverId, agent.listAgents(serverId), applyStoredAgents);
+    else if (name === CONVERSATION_READS_SYNC_COLLECTION.name) {
+      const request = ++readRefresh;
+      applySynced(serverId, agent.listConversationReads(serverId), (reads) => {
+        if (request === readRefresh) applyConversationReads(reads);
+      });
+    } else if (name === SIDEBAR_LAYOUT_SYNC_COLLECTION.name)
+      applySynced(serverId, agent.getSidebarLayout(serverId), setSidebarLayout);
+    else if (name === SIDEBAR_PINS_SYNC_COLLECTION.name)
+      applySynced(serverId, agent.getSidebarPins(serverId), (pins) => receiveServerPins(serverId, pins));
+    else if (name === HIDDEN_AGENTS_SYNC_COLLECTION.name)
+      applySynced(serverId, agent.listHiddenAgents(serverId), (hidden) => applyUserHiddenAgents(hidden.agents));
+    else if (name === NOTIFICATION_LEVELS_SYNC_COLLECTION.name)
+      applySynced(serverId, agent.listAgentNotificationLevels(serverId), applyOwnAgentLevels);
+  }
+
   onSettled(() => {
-    if (soundLevel(null) === "all" && !platform.chatWindow) prepareCompletionSound();
+    if (soundLevel(null) === "all" && !platform.secondaryWindow) prepareCompletionSound();
+    setAgentSpeechVoices((serverId, agentId) =>
+      serverId === activeServerId() ? agentList().find((agent) => agent.id === agentId)?.spokenVoice : undefined,
+    );
     const unsubscribe = agentsPort().agent.onEvent((event) => {
       rendererPerfCount(`agent.event ${event.type}`);
       if (event.type === "channels-changed") {
@@ -608,9 +694,12 @@ export function AgentEventBridge() {
       }
       flush(() => handleAgentEvent(event));
       if (event.type === "runtime-snapshot") snapshotReceived = true;
-      if (platform.chatWindow) return;
+      readDictatedReplies(event, activeServerId(), isMainThread);
+      if (platform.secondaryWindow) return;
       playAgentEventSound(event);
-      readDictatedReplies(event, activeServerId());
+    });
+    const stopSync = agentsPort().agent.onSyncChanged((change) => {
+      if (change.serverId === activeServerId()) reloadSyncedCollection(change.serverId, change.name);
     });
     void agentsPort()
       .agent.getRuntimeSnapshot()
@@ -622,6 +711,8 @@ export function AgentEventBridge() {
       readRefresh += 1;
       promptListScope += 1;
       unsubscribe();
+      stopSync();
+      setAgentSpeechVoices(undefined);
       completedTurnByAgent.clear();
     };
   });

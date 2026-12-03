@@ -33,6 +33,7 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database-rows";
+import { withTransaction } from "./sqlite-transaction";
 
 export interface ConversationQueriesOptions {
   core: DatabaseCore;
@@ -54,6 +55,9 @@ const ARCHIVED_SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
 
 export class ConversationQueries {
   readonly #core: DatabaseCore;
+  #searchStateLoaded = false;
+  #messageSearchBackfilled = false;
+  #backfillAfterRowid = 0;
   readonly #latestReplies = new Map<
     string,
     { agentId: string; revision: number; message: ConversationMessage | null }
@@ -63,8 +67,151 @@ export class ConversationQueries {
     this.#core = options.core;
   }
 
+  #ensureSearchStateLoaded(): void {
+    if (this.#searchStateLoaded) return;
+    const row = databaseRow(
+      this.#core.connection
+        .prepare("SELECT backfilled, after_rowid FROM thread_message_search_state WHERE id = 1")
+        .get(),
+    );
+    if (row) {
+      this.#messageSearchBackfilled = requiredNumberColumn(row, "backfilled") === 1;
+      this.#backfillAfterRowid = requiredNumberColumn(row, "after_rowid");
+    }
+    this.#searchStateLoaded = true;
+  }
+
+  #saveSearchState(backfilled: boolean, afterRowid: number): void {
+    this.#core.connection
+      .prepare(
+        `INSERT INTO thread_message_search_state (id, backfilled, after_rowid)
+         VALUES (1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET backfilled = excluded.backfilled, after_rowid = excluded.after_rowid`,
+      )
+      .run(backfilled ? 1 : 0, afterRowid);
+    this.#messageSearchBackfilled = backfilled;
+    this.#backfillAfterRowid = afterRowid;
+    this.#searchStateLoaded = true;
+  }
+
+  isMessageSearchReady(): boolean {
+    this.#ensureSearchStateLoaded();
+    if (this.#messageSearchBackfilled) return true;
+    const missing = this.#core.connection
+      .prepare(
+        `SELECT 1 FROM projection_thread_messages message
+         WHERE message.rowid > ?
+           AND NOT EXISTS (
+             SELECT 1 FROM thread_message_search_map fts_map
+             WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+           )
+         LIMIT 1`,
+      )
+      .get(this.#backfillAfterRowid);
+    if (!missing) {
+      this.#saveSearchState(true, this.#backfillAfterRowid);
+      return true;
+    }
+    return false;
+  }
+
+  backfillMessageSearchBatch(batchSize = 500): number {
+    this.#ensureSearchStateLoaded();
+    if (this.#messageSearchBackfilled) return 0;
+    const limit = Math.max(1, Math.floor(batchSize));
+    return withTransaction(this.#core.connection, () => {
+      const db = this.#core.connection;
+      const batch = databaseRows(
+        db
+          .prepare(
+            `SELECT message.rowid AS message_rowid, message.thread_id, message.message_id
+             FROM projection_thread_messages message
+             WHERE message.rowid > ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM thread_message_search_map fts_map
+                 WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+               )
+             ORDER BY message.rowid ASC
+             LIMIT ?`,
+          )
+          .all(this.#backfillAfterRowid, limit),
+      );
+      if (batch.length === 0) {
+        this.#saveSearchState(true, this.#backfillAfterRowid);
+        return 0;
+      }
+      const beforeRow = databaseRow(
+        db.prepare("SELECT COALESCE(MAX(search_rowid), 0) AS max_rowid FROM thread_message_search_map").get(),
+      );
+      const beforeMax = beforeRow ? requiredNumberColumn(beforeRow, "max_rowid") : 0;
+      const insertMap = db.prepare(
+        "INSERT OR IGNORE INTO thread_message_search_map(thread_id, message_id) VALUES (?, ?)",
+      );
+      let inserted = 0;
+      let lastRowid = this.#backfillAfterRowid;
+      for (const row of batch) {
+        lastRowid = requiredNumberColumn(row, "message_rowid");
+        inserted += Number(
+          insertMap.run(requiredStringColumn(row, "thread_id"), requiredStringColumn(row, "message_id")).changes,
+        );
+      }
+      if (inserted > 0) {
+        db.prepare(
+          `INSERT INTO thread_message_search(rowid, text)
+           SELECT fts_map.search_rowid, COALESCE(json_extract(message.message_json, '$.text'), '')
+           FROM thread_message_search_map fts_map
+           JOIN projection_thread_messages message
+             ON message.thread_id = fts_map.thread_id AND message.message_id = fts_map.message_id
+           WHERE fts_map.search_rowid > ?`,
+        ).run(beforeMax);
+      }
+      this.#saveSearchState(batch.length < limit, lastRowid);
+      return inserted;
+    });
+  }
+
   readConversation(agentId: string, threadId: string | null): ConversationSnapshot {
     if (!threadId) return { agentId, threadId: null, activeTurnId: null, revision: 0, messages: [] };
+    return this.#snapshot(agentId, threadId, () =>
+      databaseRows(
+        this.#core.connection
+          .prepare(
+            `SELECT message_json FROM projection_thread_messages
+               WHERE thread_id = ? ORDER BY created_at, ordinal, message_id`,
+          )
+          .all(threadId),
+      ),
+    );
+  }
+
+  readTurnConversation(agentId: string, threadId: string, turnId: string): ConversationSnapshot {
+    return this.#snapshot(agentId, threadId, () =>
+      databaseRows(
+        this.#core.connection
+          .prepare(
+            `SELECT message_json FROM projection_thread_messages
+               WHERE thread_id = ? AND turn_id = ? ORDER BY created_at, ordinal, message_id`,
+          )
+          .all(threadId, turnId),
+      ),
+    );
+  }
+
+  readLatestTurnId(turnIds: string[]): string | null {
+    if (turnIds.length === 0) return null;
+    const row = databaseRow(
+      this.#core.connection
+        .prepare(
+          `SELECT turn_id FROM projection_turns
+           WHERE turn_id IN (SELECT value FROM json_each(?))
+           ORDER BY started_at DESC, last_event_sequence DESC LIMIT 1`,
+        )
+        .get(JSON.stringify(turnIds)),
+    );
+    return row ? requiredStringColumn(row, "turn_id") : null;
+  }
+
+  #snapshot(agentId: string, threadId: string, readRows: () => DynamicRecord[]): ConversationSnapshot {
     const thread = decodeConversationThreadRow(
       this.#core.connection
         .prepare(
@@ -73,20 +220,14 @@ export class ConversationQueries {
         )
         .get(threadId, agentId),
     );
-    const rows = databaseRows(
-      this.#core.connection
-        .prepare(
-          `SELECT message_json FROM projection_thread_messages
-           WHERE thread_id = ? ORDER BY created_at, ordinal, message_id`,
-        )
-        .all(threadId),
-    );
     return {
       agentId,
       threadId,
       activeTurnId: thread?.active_turn_id ?? null,
       revision: thread?.last_event_sequence ?? 0,
-      messages: sortConversationMessages(rows.map((row) => JSON.parse(requiredStringColumn(row, "message_json")))),
+      messages: thread
+        ? sortConversationMessages(readRows().map((row) => JSON.parse(requiredStringColumn(row, "message_json"))))
+        : [],
     };
   }
 
@@ -213,7 +354,7 @@ export class ConversationQueries {
         .prepare(
           `SELECT message_json FROM projection_thread_messages
            WHERE thread_id = ? AND message_id IN (${placeholders})
-           AND thread_id IN (SELECT thread_id FROM projection_threads WHERE agent_id = ?)
+           AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
            ORDER BY created_at, ordinal, message_id`,
         )
         .all(threadId, ...messageIds, agentId),
@@ -226,7 +367,7 @@ export class ConversationQueries {
         .prepare(
           `SELECT message_json FROM projection_thread_messages
            WHERE thread_id = ? AND item_type = ?
-           AND thread_id IN (SELECT thread_id FROM projection_threads WHERE agent_id = ?)
+           AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
            ORDER BY created_at, ordinal, message_id`,
         )
         .all(threadId, itemType, agentId),
@@ -244,11 +385,12 @@ export class ConversationQueries {
         .prepare(
           `SELECT message_json FROM projection_thread_messages
            WHERE thread_id = ?
-             AND thread_id IN (SELECT thread_id FROM projection_threads WHERE agent_id = ?)
+             AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
              AND (
                (? IS NOT NULL AND turn_id = ? AND status = 'streaming')
                OR json_type(message_json, '$.questionPrompt.resolution') = 'null'
                   AND json_type(message_json, '$.questionPrompt') = 'object'
+               OR json_extract(message_json, '$.nearPayment.state') = 'sending'
                OR json_extract(message_json, '$.itemType') = 'subagents'
                   AND EXISTS (
                     SELECT 1 FROM json_each(message_json, '$.subagents')
@@ -269,17 +411,16 @@ export class ConversationQueries {
     requestedLimit = 50,
     options: ConversationMarkerExclusions = {},
   ): ConversationPage {
-    if (!threadId) {
-      return {
-        agentId,
-        threadId: null,
-        activeTurnId: null,
-        revision: 0,
-        messages: [],
-        references: {},
-        pageInfo: { hasOlder: false, olderCursor: null },
-      };
-    }
+    const emptyPage = {
+      agentId,
+      threadId,
+      activeTurnId: null,
+      revision: 0,
+      messages: [],
+      references: {},
+      pageInfo: { hasOlder: false, olderCursor: null },
+    };
+    if (!threadId) return emptyPage;
     const limit = pageLimit(requestedLimit);
     const thread = decodeConversationThreadRow(
       this.#core.connection
@@ -289,6 +430,7 @@ export class ConversationQueries {
         )
         .get(threadId, agentId),
     );
+    if (!thread) return emptyPage;
     const rows = this.#conversationPageRows(threadId, anchor, limit, options);
     const messages = rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
     const messageIds = new Set(messages.map((message) => message.id));
@@ -411,6 +553,7 @@ export class ConversationQueries {
     cursor?: string,
     requestedLimit = 100,
     includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
   ): ConversationSearchPage {
     const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     if (!normalized) return { results: [], total: 0, nextCursor: null };
@@ -421,19 +564,33 @@ export class ConversationQueries {
     const textMatch = `LOWER(${storedText}) LIKE ? ESCAPE '\\'`;
     const terms = normalized.split(" ");
     const longestTerm = terms.reduce((longest, term) => (term.length > longest.length ? term : longest));
+    const useFts = [...longestTerm].length >= 3 && this.isMessageSearchReady();
+    const ftsPhrase = useFts ? `"${longestTerm.replaceAll('"', '""')}"` : null;
+    const ftsJoin = useFts
+      ? `JOIN thread_message_search_map fts_map
+           ON fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+         JOIN thread_message_search
+           ON thread_message_search.rowid = fts_map.search_rowid`
+      : "";
+    const ftsFilter = useFts ? "thread_message_search.text MATCH ? AND " : "";
     const textFilter =
       terms.length > 1
-        ? `${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
-        : textMatch;
-    const textParameters = terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern];
-    const filter = agentId ? "AND thread.agent_id = ?" : "";
-    const parameters = agentId ? [...textParameters, agentId] : textParameters;
+        ? `${ftsFilter}${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
+        : `${ftsFilter}${textMatch}`;
+    const textParameters = [
+      ...(ftsPhrase === null ? [] : [ftsPhrase]),
+      ...(terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern]),
+    ];
+    const exclusion = agentExclusion(excludedAgentIds);
+    const filter = `${agentId ? "AND thread.agent_id = ?" : ""} ${exclusion.sql}`;
+    const parameters = [...textParameters, ...(agentId ? [agentId] : []), ...exclusion.parameters];
     const rows = databaseRows(
       this.#core.connection
         .prepare(
           `WITH matches AS MATERIALIZED (
              SELECT message.rowid AS message_rowid, thread.agent_id, message.created_at, message.ordinal, message.message_id
              FROM projection_thread_messages message
+             ${ftsJoin}
              JOIN projection_threads thread ON thread.thread_id = message.thread_id
              WHERE ${textFilter}
                AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')
@@ -482,7 +639,12 @@ export class ConversationQueries {
     };
   }
 
-  searchConversationFiles(query: string, cursor?: string, requestedLimit = 50): ConversationFileSearchPage {
+  searchConversationFiles(
+    query: string,
+    cursor?: string,
+    requestedLimit = 50,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): ConversationFileSearchPage {
     const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     const limit = pageLimit(requestedLimit);
     const offset = cursor ? decodeSearchCursor(cursor) : 0;
@@ -491,7 +653,8 @@ export class ConversationQueries {
     const nameFilter = normalized
       ? `AND ${LOWERCASE_FUNCTION}(${COLLAPSE_WHITESPACE_FUNCTION}(attachment.name)) LIKE ? ESCAPE '\\'`
       : "";
-    const parameters = normalized ? [`%${escapeLike(normalized)}%`] : [];
+    const exclusion = agentExclusion(excludedAgentIds);
+    const parameters = [...(normalized ? [`%${escapeLike(normalized)}%`] : []), ...exclusion.parameters];
     const rows = databaseRows(
       this.#core.connection
         .prepare(
@@ -504,6 +667,7 @@ export class ConversationQueries {
              AND instr(attachment.owner_id, ':') > 1
              AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')
              ${nameFilter}
+             ${exclusion.sql}
              ${SIDE_THREAD_EXCLUSION}
            ORDER BY attachment.created_at DESC, attachment.attachment_id DESC
            LIMIT ? OFFSET ?`,
@@ -748,7 +912,7 @@ function pageKeyValues(cursor: ConversationPageCursor): [string, number, string,
   ];
 }
 
-function conversationMarkerSqlFilter(exclusions: ConversationMarkerExclusions): string {
+export function conversationMarkerSqlFilter(exclusions: ConversationMarkerExclusions): string {
   return [
     `AND COALESCE(item_type, '') NOT IN ('${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')`,
     exclusions.excludeRoutineEvents
@@ -833,4 +997,12 @@ function decodeSearchCursor(value: string): number {
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+function agentExclusion(excludedAgentIds: ReadonlySet<string>): { sql: string; parameters: string[] } {
+  if (excludedAgentIds.size === 0) return { sql: "", parameters: [] };
+  return {
+    sql: "AND thread.agent_id NOT IN (SELECT value FROM json_each(?))",
+    parameters: [JSON.stringify([...excludedAgentIds])],
+  };
 }

@@ -20,6 +20,7 @@ import { causeHelpers } from "../backend/effect-boundary";
 import type { CriticalAction } from "./dynamic-island-actions";
 import { readDynamicIslandPreference, writeDynamicIslandPreference } from "./dynamic-island-preference-store";
 import { forceActivateX11Window } from "./linux-x11-activation";
+import { keepPanelStationary } from "./mac-panel-activation";
 import { letPointerThrough, type PointerForwardingGate } from "./pointer-forwarding-gate";
 import { sendToRenderer } from "./renderer-ipc";
 import type { WindowsTopmostKeeper } from "./windows-topmost-keeper";
@@ -232,11 +233,6 @@ export class DynamicIslandWindowController {
 
   #applyShape(displayId: number, window: BrowserWindow): void {
     const scaleFactor = this.#options.getDisplays().find((candidate) => candidate.id === displayId)?.scaleFactor;
-    if (this.#interactiveDisplays.has(displayId) || this.#collapseTimers.has(displayId)) {
-      const { width, height } = window.getBounds();
-      this.#setShape(window, [{ x: 0, y: 0, width, height }], scaleFactor);
-      return;
-    }
     this.#setShape(window, this.#inputRegions.get(displayId) ?? [], scaleFactor);
   }
 
@@ -422,6 +418,7 @@ export class DynamicIslandWindowController {
         skipTransformProcessType: true,
       });
       window.setHiddenInMissionControl(true);
+      keepPanelStationary(window);
     }
     if (this.#options.windowKind === "x11") {
       this.#setShape(window, [], display.scaleFactor);

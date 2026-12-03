@@ -36,7 +36,8 @@ export const messages = {
     "Bu tarayıcıdan ajanlarınızla sohbet etmek için barındırılan bir sunucu oluşturun. OpenBot'u bilgisayarınızda da çalıştırabilir veya bir davetle bir sunucuya katılabilirsiniz.",
   "webClient.connect.stepInstall": "Bilgisayarınıza OpenBot'u yükleyin ve açın.",
   "webClient.connect.stepSignIn": "E-posta adresinizle oturum açın.",
-  "webClient.connect.stepRemote": "Uzaktan erişimi açın.",
+  "webClient.connect.stepRemote":
+    "OpenBot'ta Sunucu ayarları > Üyeler bölümünü açın ve Bu sunucuyu yayımla seçeneğini etkinleştirin.",
   "webClient.notice.download": "OpenBot'u indir",
   "webClient.notice.createServer": "Barındırılan sunucu oluştur",
   "webClient.notice.join": "Davet ile katıl",
@@ -50,6 +51,8 @@ export const messages = {
   "webClient.agent.unconfirmed": "Sonuç doğrulanmadı. Bu formu kapatın ve tekrar denemeden önce sunucuyu kontrol edin.",
   "webClient.error.usageOffline": "Kullanımı görüntülemek için sunucunuza bağlanın.",
   "webClient.error.desktopOnly": "Bu eylem masaüstü uygulamasında kullanılabilir.",
+  "webClient.voice.notSetUp":
+    "Bu sunucuda konuşma tanıma ayarlanmamış. Sahibi veya bir yönetici, Sunucu ayarları → Ajanlar → Konuşma tanıma bölümünden bir model seçebilir.",
   "webClient.settings.preferences.title": "Tercihler",
   "webClient.settings.preferences.description": "Bu tarayıcıda OpenBot'un dilini ve seslerini seçin.",
   "webClient.error.checkConversation": "Tekrar göndermeden önce konuşmayı kontrol edin.",

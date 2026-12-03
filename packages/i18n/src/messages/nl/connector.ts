@@ -266,7 +266,7 @@ export const messages = {
   "connector.telegram.groupDescription": "Mensen noemen de bot of antwoorden op zijn berichten.",
   "connector.telegram.directDescription": "Elk bericht in deze chat gaat naar de Telegram Orchestrator.",
   "connector.telegram.helpRemoved":
-    "De OpenBot-bot zit niet meer in deze chat. Koppel de chat los en voeg de bot daarna opnieuw toe.",
+    "De bot is verwijderd, of de groep is een supergroep geworden. Koppel hem opnieuw met “Koppel een chat”.",
   "connector.telegram.helpRelayUnavailable":
     "OpenBot kan op deze computer geen Telegram-berichten ontvangen. Log in, geef deze computer een naam in Serverinstellingen en houd OpenBot open.",
   "connector.telegram.helpRelayUnavailableHost":
@@ -351,7 +351,7 @@ export const messages = {
   "connector.whatsapp.linkNumber": "Koppel een nummer",
   "connector.whatsapp.ownNumberNote": "Je chat “Bericht aan jezelf” en de mensen die je toestaat bereiken OpenBot.",
   "connector.whatsapp.dedicatedNote":
-    "De mensen die je toestaat bereiken OpenBot. Anderen krijgen een code om aan jou te geven.",
+    "Je chat “Bericht aan jezelf” en de mensen die je toestaat bereiken OpenBot. Anderen krijgen een code om aan jou te geven.",
   "connector.whatsapp.helpLoggedOut":
     "WhatsApp heeft deze computer uit de gekoppelde apparaten verwijderd. Koppel het nummer opnieuw.",
   "connector.whatsapp.helpLoggedOutHost":
@@ -377,7 +377,7 @@ export const messages = {
     "Alleen je chat “Bericht aan jezelf” en de mensen die je toestaat kunnen schrijven. Andere mensen krijgen geen antwoord. Als dit uit staat, antwoordt OpenBot onbekende mensen met een code.",
   "connector.whatsapp.workingMessage": "Bericht “Mee bezig…”",
   "connector.whatsapp.workingMessageDescription":
-    "OpenBot stuurt het terwijl de agent werkt en vervangt het daarna door het antwoord. Een verzoek dat op een eerder verzoek wacht, krijgt ook een wachtbericht. Zet dit uit om alleen het antwoord te sturen.",
+    "OpenBot stuurt het terwijl de agent werkt en vervangt het daarna door het antwoord. Een verzoek dat op een eerder verzoek wacht, krijgt ook een wachtbericht. Bij een persoonlijk nummer krijgt alleen je chat “Bericht aan jezelf” deze berichten. Zet dit uit om alleen het antwoord te sturen.",
   "connector.whatsapp.statusReactions": "Statusreacties",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reageert met 👀 als er een bericht binnenkomt en met ✅ als het antwoord klaar is. Zet dit uit om geen reacties te sturen.",
@@ -457,6 +457,9 @@ export const messages = {
   "connector.whatsapp.sendersLimit": "Een nummer kan maximaal {count} contacten en groepen toestaan.",
   "connector.whatsapp.senderGroup": "Groep",
   "connector.whatsapp.removeSender": "Verwijderen",
+  "connector.whatsapp.senderAccess": "Toegang voor {name}",
+  "connector.whatsapp.senderReplies": "Kan taken geven",
+  "connector.whatsapp.senderReadOnly": "Alleen lezen",
   "connector.whatsapp.addContact": "Contact toevoegen",
   "connector.whatsapp.addGroup": "Groep toevoegen",
   "connector.whatsapp.contactTitle": "Voeg een contact toe",

@@ -5,7 +5,9 @@ export const messages = {
   "error.mcp.redirectByName": "Этот адрес недоступен по имени.",
   "error.mcp.redirectNotSignIn": "Этот адрес не относится ко входу.",
   "error.mcp.redirectRefused": "Вход отклонён. Вернитесь в OpenBot и повторите попытку.",
-  "error.mcp.redirectNoSignIn": "Нет входа, который ждал бы этого. Возможно, он уже завершён.",
+  "error.mcp.redirectNoSignIn": "Этот вход больше не активен. Вернитесь в OpenBot и начните вход заново.",
+  "error.mcp.redirectNotWaiting":
+    "OpenBot на этом компьютере не ждёт этот вход. Если вы начали его в веб-приложении OpenBot, в приложении на телефоне или на другом компьютере, скопируйте полный адрес этой страницы из адресной строки и вставьте его там в окне входа. Если вы начали его на этом компьютере, вернитесь в OpenBot и начните вход заново.",
   "error.mcp.redirectSignedIn": "OpenBot выполнил вход. Это окно можно закрыть.",
   "error.mcp.redirectNotSaved": "Вход не завершён. Вернитесь в OpenBot, чтобы узнать причину.",
   "error.mcp.signInFileUnreadable": "Файл входа MCP не читается.",

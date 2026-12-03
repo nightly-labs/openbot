@@ -16,6 +16,7 @@ export const messages = defineMessages("status.provider", {
   "status.provider.modelRetryOutOfMemory":
     "The model server ran out of memory for this chat. {provider} tries again: attempt {attempt}. A new chat needs less memory.",
   "status.provider.modelRetryRecovered": "The model provider answers again.",
+  "status.provider.modelAttemptRetried": "The model stopped before it finished. {provider} tried again.",
   "status.provider.retryRecovered": "{provider} gets answers from its server again.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude answered at the standard speed. Fast mode with a Claude subscription uses usage credits. Turn them on in your Claude account.",
@@ -31,4 +32,6 @@ export const messages = defineMessages("status.provider", {
     "Claude answered at the standard speed. Claude Code could not use fast mode for this turn.",
   "status.provider.claudeOwnApiKey":
     "Claude Code is set to use an Anthropic API key. Anthropic bills each request to the key's API credit, not to your Claude plan. To use your plan, remove the key from the Claude Code settings or the environment variables, then restart OpenBot.",
+  "status.provider.accountRemovesAfterTurn":
+    "OpenBot removes this account when the running turns end. Its agents then use other accounts.",
 });

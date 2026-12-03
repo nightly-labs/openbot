@@ -36,7 +36,7 @@ export const messages = {
     "创建云服务器，即可在这个浏览器中与你的助手对话。你也可以在自己的电脑上运行 OpenBot，或通过邀请加入服务器。",
   "webClient.connect.stepInstall": "在你的电脑上安装并打开 OpenBot。",
   "webClient.connect.stepSignIn": "用邮箱登录。",
-  "webClient.connect.stepRemote": "开启远程访问。",
+  "webClient.connect.stepRemote": "在 OpenBot 中打开服务器设置 > 成员，然后打开发布该服务器。",
   "webClient.notice.download": "下载 OpenBot",
   "webClient.notice.createServer": "创建云服务器",
   "webClient.notice.join": "用邀请加入",
@@ -49,6 +49,8 @@ export const messages = {
   "webClient.agent.unconfirmed": "结果未确认。请关闭该表单并检查服务器，然后重试。",
   "webClient.error.usageOffline": "请连接服务器以查看用量。",
   "webClient.error.desktopOnly": "该操作仅在桌面应用中可用。",
+  "webClient.voice.notSetUp":
+    "此服务器尚未设置语音识别。服务器所有者或管理员可以在 服务器设置 → 助手 → 语音识别 中选择模型。",
   "webClient.settings.preferences.title": "偏好设置",
   "webClient.settings.preferences.description": "选择该浏览器中 OpenBot 的语言和音效。",
   "webClient.error.checkConversation": "重新发送前请先检查对话。",

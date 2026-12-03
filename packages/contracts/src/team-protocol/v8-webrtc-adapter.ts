@@ -53,6 +53,7 @@ export function encodeTeamProtocolV8WebRtcHttpResponse(
     videoGeneration?: boolean;
     usageTertiary?: boolean;
     usageGroups?: boolean;
+    usageReadFailed?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
     queueHold?: boolean;
@@ -84,12 +85,15 @@ export function createTeamProtocolV8Event(
     videoGeneration?: boolean;
     contextUsage?: boolean;
     backgroundWork?: boolean;
+    planSteps?: boolean;
     usageTertiary?: boolean;
     usageGroups?: boolean;
+    usageReadFailed?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    errorLink?: boolean;
   } = {},
 ): TeamProtocolV2EventFrame {
   const decoded = decodeTeamProtocolV8BaseCurrentEvent(value);

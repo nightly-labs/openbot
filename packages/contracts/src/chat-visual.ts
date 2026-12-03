@@ -1,3 +1,4 @@
+import { CHAT_HTML_PREVIEW_POLICY } from "./chat-preview";
 import { INPUT_LIMITS } from "./input-limits";
 import { type AvatarColor, isAvatarColor } from "./ipc-agent-identity";
 import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
@@ -13,12 +14,14 @@ export const CHAT_VISUAL_THEME_FRAGMENT = "openbot-theme=";
 export const CHAT_VISUAL_SIZE_CHANGED = "ui/notifications/size-changed";
 export const CHAT_VISUAL_HOST_CONTEXT_CHANGED = "ui/notifications/host-context-changed";
 export const CHAT_VISUAL_OPEN_LINK = "ui/open-link";
+export const CHAT_VISUAL_OPEN_FILE = "openbot/open-file";
 export const CHAT_VISUAL_REQUEST_DISPLAY_MODE = "ui/request-display-mode";
 export const CHAT_VISUAL_MESSAGE = "ui/message";
 export const CHAT_VISUAL_UPDATE_MODEL_CONTEXT = "ui/update-model-context";
 export const CHAT_VISUAL_OPEN_IMAGE = "openbot/notifications/open-image";
 export const CHAT_VISUAL_KEY_DOWN = "openbot/notifications/keydown";
 export const CHAT_VISUAL_SELECTION_CHANGED = "openbot/notifications/selection-changed";
+export const CHAT_VISUAL_FOCUSED = "openbot/notifications/focused";
 
 export type ChatVisualDisplayMode = "inline" | "fullscreen";
 const DISPLAY_MODES: readonly ChatVisualDisplayMode[] = ["inline", "fullscreen"];
@@ -28,6 +31,8 @@ const IMAGE_SOURCE_LIMIT = 8 * 1_024 * 1_024;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml)[;,]/iu;
 const KEY_LIMIT = 32;
 const CONTENT_BLOCK_LIMIT = 32;
+const NOT_FILE_LINK = /^(?:[a-z][a-z\d+.-]*:|[/\\?#~]|$)|[\0\r\n]/iu;
+const LINK_SPACE = /[\t\n\r]/gu;
 
 export const CHAT_VISUAL_ITEM_TYPE_PREFIX = "visual-reply:";
 export const CHAT_VISUAL_HTML_LIMIT = 512_000;
@@ -194,13 +199,15 @@ export interface ChatVisualRect {
 export type ChatVisualMessage =
   | { type: "size"; height: number }
   | { type: "open-link"; id: number | string; url: string }
+  | { type: "open-file"; id: number | string; path: string }
   | { type: "display-mode"; id: number | string; mode: ChatVisualDisplayMode }
   | { type: "message"; id: number | string; text: string }
   | { type: "context"; id: number | string; text: string }
   | { type: "refused"; id: number | string }
   | { type: "open-image"; src: string; name: string }
   | { type: "key"; key: ChatVisualKey }
-  | { type: "selection"; text: string; rect: ChatVisualRect };
+  | { type: "selection"; text: string; rect: ChatVisualRect }
+  | { type: "focused" };
 
 export function chatVisualFrameHeight(reported?: number, requested?: number): number {
   const limit = requested !== undefined && Number.isFinite(requested) ? clampHeight(requested) : undefined;
@@ -257,6 +264,11 @@ export function parseChatVisualMessage(data: unknown): ChatVisualMessage | null 
       const url = isBoundedString(params.url, INPUT_LIMITS.browserUrl) ? webUrl(params.url) : null;
       return url && id !== null ? { type: "open-link", id, url } : refused(id);
     }
+    case CHAT_VISUAL_OPEN_FILE: {
+      const id = requestId(data.id);
+      const path = isBoundedString(params.path, INPUT_LIMITS.path) ? params.path : "";
+      return id !== null && !NOT_FILE_LINK.test(path) ? { type: "open-file", id, path } : refused(id);
+    }
     case CHAT_VISUAL_REQUEST_DISPLAY_MODE: {
       const id = requestId(data.id);
       return id !== null && isOneOf(DISPLAY_MODES, params.mode)
@@ -285,6 +297,8 @@ export function parseChatVisualMessage(data: unknown): ChatVisualMessage | null 
       if (!metaKey && !ctrlKey && key !== "Escape") return null;
       return { type: "key", key: { key, code, metaKey, ctrlKey, shiftKey, altKey } };
     }
+    case CHAT_VISUAL_FOCUSED:
+      return { type: "focused" };
     case CHAT_VISUAL_SELECTION_CHANGED: {
       const { text, top, left, bottom, right } = params;
       if (!isBoundedString(text, CHAT_VISUAL_CONTEXT_LIMIT)) return null;
@@ -347,9 +361,44 @@ const BASE_STYLE = [
   "img:not(a img,button img,label img){cursor:zoom-in}",
 ].join("");
 
+const STORAGE_STAND_IN_QUOTA = 5 * 1_024 * 1_024;
 const BOOTSTRAP = `(()=>{
+for(const name of ["localStorage","sessionStorage"]){
+try{window[name];continue;}catch{}
+const items=new Map();
+let used=0;
+const write=(key,value)=>{
+key=String(key);value=String(value);
+const next=used-(items.has(key)?key.length+items.get(key).length:0)+key.length+value.length;
+if(next>${STORAGE_STAND_IN_QUOTA})throw new DOMException("The quota has been exceeded.","QuotaExceededError");
+used=next;items.set(key,value);
+};
+const forget=(key)=>{key=String(key);if(!items.has(key))return;used-=key.length+items.get(key).length;items.delete(key);};
+const methods=Object.create(typeof Storage==="function"?Storage.prototype:Object.prototype,{
+getItem:{value:(key)=>{key=String(key);return items.has(key)?items.get(key):null;}},
+setItem:{value:write},
+removeItem:{value:forget},
+clear:{value:()=>{items.clear();used=0;}},
+key:{value:(index)=>{const keys=[...items.keys()];index=Math.trunc(Number(index))||0;return index>=0&&index<keys.length?keys[index]:null;}},
+length:{get:()=>items.size}
+});
+const own=(key)=>typeof key==="string"&&!(key in methods);
+const storage=new Proxy(Object.create(methods),{
+get:(target,key)=>own(key)?items.get(key):Reflect.get(target,key),
+set:(target,key,value)=>{if(typeof key!=="string")return Reflect.set(target,key,value);write(key,value);return true;},
+defineProperty:(target,key,descriptor)=>{if(typeof key!=="string")return Reflect.defineProperty(target,key,descriptor);write(key,descriptor.value);return true;},
+has:(target,key)=>(own(key)&&items.has(key))||key in target,
+deleteProperty:(target,key)=>{if(own(key))forget(key);return true;},
+ownKeys:()=>[...items.keys()],
+getOwnPropertyDescriptor:(target,key)=>own(key)&&items.has(key)?{value:items.get(key),writable:true,enumerable:true,configurable:true}:undefined
+});
+try{Object.defineProperty(window,name,{configurable:true,enumerable:true,get:()=>storage});}catch{}
+}
 const parentWindow=window.parent,root=document.documentElement,marker="#${CHAT_VISUAL_THEME_FRAGMENT}";
-const apply=(theme)=>{if(!theme||typeof theme!=="object")return;for(const [name,value] of Object.entries(theme)){if(name.startsWith("--")&&typeof value==="string")root.style.setProperty(name,value);}};
+const baseSheet=document.getElementById("openbot-visual-base")?.sheet;
+let themeRule;
+const themeDeclarations=()=>{if(!themeRule&&baseSheet){try{themeRule=baseSheet.cssRules[baseSheet.insertRule(":root{}",baseSheet.cssRules.length)];}catch{}}return themeRule&&themeRule.style;};
+const apply=(theme)=>{if(!theme||typeof theme!=="object")return;const declarations=themeDeclarations();if(!declarations)return;for(const [name,value] of Object.entries(theme)){if(name.startsWith("--")&&typeof value==="string")declarations.setProperty(name,value);}};
 if(location.hash.startsWith(marker)){
 try{apply(JSON.parse(decodeURIComponent(location.hash.slice(marker.length))));}catch{}
 try{history.replaceState(null,"",location.href.split("#")[0]);}catch{}
@@ -385,6 +434,7 @@ const report=()=>{const height=Math.ceil(root.getBoundingClientRect().height);if
 new ResizeObserver(report).observe(root);
 addEventListener("DOMContentLoaded",report);
 addEventListener("load",report);
+addEventListener("focus",(event)=>{if(event.isTrusted)send({method:"${CHAT_VISUAL_FOCUSED}",params:{}});});
 const fields=new Set(["INPUT","TEXTAREA","SELECT"]);
 addEventListener("keydown",(event)=>{
 if(!event.isTrusted||event.isComposing)return;
@@ -409,27 +459,35 @@ const src=image.currentSrc||image.src;
 if(!event.defaultPrevented&&src)send({method:"${CHAT_VISUAL_OPEN_IMAGE}",params:{src,name:image.alt||image.title||""}});
 });
 });
+const jump=(fragment)=>{
+const target=document.getElementById(decodeURIComponent(fragment.slice(1)));
+if(target)target.scrollIntoView();
+else if(fragment.length>1)location.replace(location.href.split("#")[0]+fragment);
+};
 document.addEventListener("click",(event)=>{
 if(event.button!==0||!(event.target instanceof Element))return;
 const link=event.target.closest("a[href],area[href]");
 if(!link)return;
-const href=link.getAttribute("href")||"";
+const href=(link.getAttribute("href")||"").replace(${LINK_SPACE},"").trim();
 if(href.startsWith("#")){
 event.preventDefault();
-const target=document.getElementById(decodeURIComponent(href.slice(1)));
-if(target)target.scrollIntoView();
+jump(href);
 return;
 }
 if(!event.isTrusted)return;
-let url;
-try{url=new URL(link.getAttribute("href"),document.baseURI);}catch{return;}
-if(url.hash&&url.href.split("#")[0]===location.href.split("#")[0]){
+let url=null;
+try{url=new URL(href,document.baseURI);}catch{}
+if(url&&url.hash&&url.href.split("#")[0]===location.href.split("#")[0]){
 event.preventDefault();
-const target=document.getElementById(decodeURIComponent(url.hash.slice(1)));
-if(target)target.scrollIntoView();
+jump(url.hash);
 return;
 }
-if(url.protocol!=="http:"&&url.protocol!=="https:")return;
+if(!url||(url.protocol!=="http:"&&url.protocol!=="https:")){
+if(${NOT_FILE_LINK}.test(href))return;
+event.preventDefault();
+send({id:nextId++,method:"${CHAT_VISUAL_OPEN_FILE}",params:{path:href}});
+return;
+}
 event.preventDefault();
 send({id:nextId++,method:"${CHAT_VISUAL_OPEN_LINK}",params:{url:url.href}});
 },true);
@@ -514,4 +572,28 @@ export function chatVisualDocument(html: string, options: ChatVisualDocumentOpti
     }
   }
   return `<!doctype html><html><head>${head}</head><body>${html}</body></html>`;
+}
+
+export const CHAT_VISUAL_STATIC_SANDBOX = "";
+
+export const CHAT_VISUAL_STATIC_PARAMETER = "static";
+
+export const CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER = "appearance";
+
+export function chatVisualStaticFrameUrl(src: string, appearance: ChatVisualAppearance): string {
+  const base = src.split("#", 1)[0] ?? src;
+  return `${base}${base.includes("?") ? "&" : "?"}${CHAT_VISUAL_STATIC_PARAMETER}=1&${CHAT_VISUAL_STATIC_APPEARANCE_PARAMETER}=${appearance}`;
+}
+
+const RESOURCE_HINT =
+  /<link\b[^>]*\brel\s*=\s*["']?[^"'>]*\b(?:dns-prefetch|preconnect|prefetch|prerender|preload|modulepreload)\b[^>]*>/giu;
+
+export const CHAT_VISUAL_NO_DNS_PREFETCH = '<meta http-equiv="x-dns-prefetch-control" content="off">';
+
+export function withoutResourceHints(html: string): string {
+  return html.replace(RESOURCE_HINT, "");
+}
+
+export function chatVisualStaticDocument(html: string, options: ChatVisualDocumentOptions = {}): string {
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${CHAT_HTML_PREVIEW_POLICY}">${CHAT_VISUAL_NO_DNS_PREFETCH}${chatVisualDocument(withoutResourceHints(html), { ...options, bootstrap: false })}`;
 }

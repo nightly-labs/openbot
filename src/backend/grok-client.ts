@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ClientSideConnection, ContentBlock, InitializeResponse } from "@agentclientprotocol/sdk";
@@ -9,11 +9,19 @@ import { Effect } from "effect";
 import { parse as parseToml } from "smol-toml";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import { GROK_ACP_FLAVOR } from "./acp-flavor";
+import type { ImageFitter } from "./agent/image-reader";
 import type { GrokCliInfo } from "./cli";
 import { isMissingFileError } from "./file-errors";
 import { MCP_STDIO_PROBE_TIMEOUT_MS } from "./mcp-probe";
 import type { McpDropReporter, McpEndpointSource, McpServerSource, McpToolRuntimeSource } from "./mcp-provider-shapes";
-import { confineSpawnTarget, grokHomeDirectory, grokStatePaths, type ProcessConfinement } from "./process-confinement";
+import {
+  confineSpawnTarget,
+  grokHomeDirectory,
+  grokSignInFile,
+  grokStatePaths,
+  type ProcessConfinement,
+} from "./process-confinement";
+import type { ProcessLaunch } from "./process-launch";
 import { type AccountRateLimitsReadResult, getRecord, getString, isRecord } from "./protocol";
 import { providerCall } from "./provider-client-effects";
 
@@ -29,10 +37,34 @@ export class GrokAgentClient extends AcpAgentClient {
     confinement?: ProcessConfinement,
     agentEnvironment?: () => Readonly<Record<string, string>>,
     history?: AcpHistoryPersistence,
+    fitImage?: ImageFitter | null,
+    discoveryFolder?: () => string,
+    launchProcess?: ProcessLaunch,
   ) {
+    let usedDiscoveryCwd: string | null = null;
+    const discoveryCwd =
+      discoveryFolder &&
+      (() => {
+        const cwd = realpathSync(discoveryFolder());
+        usedDiscoveryCwd = cwd;
+        return cwd;
+      });
     super(cli, requestTimeoutMs, {
       provider: "grok",
-      flavor: GROK_ACP_FLAVOR,
+      flavor: discoveryCwd
+        ? {
+            ...GROK_ACP_FLAVOR,
+            sessionFiles: (_argv, sessionId) =>
+              usedDiscoveryCwd
+                ? grokDiscoverySessionFiles(
+                    grokHomeDirectory({ ...process.env, ...agentEnvironment?.() }),
+                    usedDiscoveryCwd,
+                    sessionId,
+                  )
+                : [],
+          }
+        : GROK_ACP_FLAVOR,
+      ...(discoveryCwd ? { discoveryCwd } : {}),
       ...(confinement
         ? {
             confine: (target) =>
@@ -42,9 +74,11 @@ export class GrokAgentClient extends AcpAgentClient {
       profileGeneration: profileGeneration !== false,
       mediaGeneration: profileGeneration === "media",
       mcpServers: profileGeneration !== false ? () => [] : mcpServers,
+      launchProcess,
       reportMcpDrops,
       mcpToolRuntimes,
       mcpEndpoint,
+      fitImage,
       argv: [
         "--no-auto-update",
         ...(profileGeneration === "media"
@@ -70,7 +104,7 @@ export class GrokAgentClient extends AcpAgentClient {
       },
       history,
       signInMessage: sourceText("error.provider.grokSignIn"),
-      authenticate,
+      authenticate: grokAuthenticate(() => ({ ...process.env, ...agentEnvironment?.() })),
       readAccount: (connection) =>
         providerCall(() => connection.extMethod("_x.ai/auth/info", {})).pipe(Effect.map(grokAccount)),
       readRateLimits: (connection) =>
@@ -78,6 +112,13 @@ export class GrokAgentClient extends AcpAgentClient {
       steer,
     });
   }
+}
+
+const GROK_SESSION_ID = /^[\w-]+$/u;
+
+function grokDiscoverySessionFiles(grokHome: string, cwd: string, sessionId: string): string[] {
+  if (!GROK_SESSION_ID.test(sessionId)) return [];
+  return [join(grokHome, "sessions", encodeURIComponent(cwd), sessionId)];
 }
 
 const GROK_NON_MEDIA_TOOLS = [
@@ -160,16 +201,24 @@ function hasConfigKey(layer: DynamicRecord, key: string): boolean {
   return isRecord(value) && hasConfigKey(value, rest.join("."));
 }
 
-const authenticate = Effect.fn("Grok.authenticate")(function* (
-  connection: ClientSideConnection,
-  initialization: InitializeResponse,
-) {
-  const authMethod = process.env.XAI_API_KEY?.trim() ? "xai.api_key" : "cached_token";
-  const advertised = initialization.authMethods ?? [];
-  const selected =
-    advertised.find((method) => method.id === authMethod) ?? advertised.find((method) => method.id === "cached_token");
-  if (selected) yield* providerCall(() => connection.authenticate({ methodId: selected.id }));
-});
+function grokAuthenticate(environment: () => NodeJS.ProcessEnv) {
+  return Effect.fn("Grok.authenticate")(function* (
+    connection: ClientSideConnection,
+    initialization: InitializeResponse,
+  ) {
+    const authMethod = grokAuthMethod(environment());
+    const advertised = initialization.authMethods ?? [];
+    const selected =
+      advertised.find((method) => method.id === authMethod) ??
+      advertised.find((method) => method.id === "cached_token");
+    if (selected) yield* providerCall(() => connection.authenticate({ methodId: selected.id }));
+  });
+}
+
+function grokAuthMethod(env: NodeJS.ProcessEnv): "xai.api_key" | "cached_token" {
+  if (!env.XAI_API_KEY?.trim() || existsSync(grokSignInFile(env))) return "cached_token";
+  return "xai.api_key";
+}
 
 const steer = Effect.fn("Grok.steer")(function* (
   connection: ClientSideConnection,

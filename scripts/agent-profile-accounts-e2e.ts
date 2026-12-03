@@ -28,6 +28,7 @@ const home = join(root, "home");
 const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const releaseFile = join(root, "release-held-turn");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -43,6 +44,7 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { NO_PROVIDER_CREDENTIALS } = await import("../src/backend/provider-drivers");
 
 const CALL_MARK = "PROFILE-CALL";
+const HOLD_MARK = "PROFILE-HOLD";
 const MODEL = "gpt-6-luna";
 const OTHER_MODEL = "gpt-6-sol";
 const ACCOUNT_MODEL = "gpt-6.1-sol";
@@ -64,7 +66,7 @@ const ENDPOINT = {
 } as const;
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+const { appendFileSync, existsSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
@@ -108,6 +110,14 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const match = text.includes(${JSON.stringify(CALL_MARK)}) ? /<<ARGS([\\s\\S]*?)ARGS>>/.exec(text) : null;
+      if (text.includes(${JSON.stringify(HOLD_MARK)})) {
+        const held = setInterval(() => {
+          if (!existsSync(${JSON.stringify(releaseFile)})) return;
+          clearInterval(held);
+          finish(params.threadId, turnId);
+        }, 20);
+        return;
+      }
       if (!match) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
       waiting.set(id, { threadId: params.threadId, turnId });
@@ -191,6 +201,13 @@ const report: {
   stored?: Pick<AgentSummary, "providerAccountId" | "backupModels">;
   deletedAgent?: { ownProcessStopped: boolean; workspaceRemoved: boolean };
   pool?: { second: string | null; default: string | null; null: string | null };
+  poolModels?: {
+    statusMarked: boolean;
+    agentChoice: { model: string; account: string | null; pin: string | null };
+    personChoice: { model: string; account: string | null; pin: string | null };
+    pinnedBefore: string | null;
+    created: { model: string; account: string | null; pin: string | null };
+  };
   liveVoice?: { saved: string | null; afterRemove: string | null; automatic: string | null };
   checks: { name: string; passed: boolean }[];
   passed: boolean;
@@ -237,6 +254,7 @@ function toolLogs(): ToolLog[] {
     return [];
   }
   return text
+    .slice(0, text.lastIndexOf("\n") + 1)
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line));
@@ -506,7 +524,7 @@ try {
     agentId: worker.id,
     fallbackModels: [MODEL],
   });
-  const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId.";
+  const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId, reasoningEffort.";
   pass(
     "A field that update_profile does not take is refused with the fields that its object takes",
     refused(
@@ -655,6 +673,74 @@ try {
     pooledAgain.success && afterNull.providerAccountId === undefined && afterNull.pinnedAccountId === undefined,
     pooledAgain.text,
   );
+  const choiceOf = (agentId: string) => {
+    const agent = storedAgent(agentId);
+    return { model: agent.model, account: agent.providerAccountId ?? null, pin: agent.pinnedAccountId ?? null };
+  };
+  const statusMarked =
+    agents.getStatus().providers?.find((row) => row.id === "codex")?.accountPool?.accountModels === true;
+  await callTool("pin the own sign-in again", coordinator.id, "update_profile", {
+    agentId: pooled.id,
+    providerAccountId: "default",
+  });
+  const pinnedBefore = storedAgent(pooled.id).pinnedAccountId ?? null;
+  const agentChose = await callTool("choose a model of one pool account", coordinator.id, "update_profile", {
+    agentId: pooled.id,
+    model: ACCOUNT_MODEL,
+  });
+  const agentChoice = choiceOf(pooled.id);
+  await runCauseEffect(agents.updateAgent({ agentId: pooled.id, model: MODEL, providerAccountId: null }));
+  const nullChose = await callTool("give a model of one pool account to the pool", coordinator.id, "update_profile", {
+    agentId: pooled.id,
+    model: ACCOUNT_MODEL,
+    providerAccountId: null,
+  });
+  const nullChoice = choiceOf(pooled.id);
+  await runCauseEffect(agents.updateAgent({ agentId: pooled.id, model: MODEL, providerAccountId: null }));
+  await runCauseEffect(agents.updateAgent({ agentId: pooled.id, model: ACCOUNT_MODEL }));
+  const personChoice = choiceOf(pooled.id);
+  const createdAgent = await runCauseEffect(
+    agents.createAgent({
+      name: "Pool model",
+      description: "Pool model",
+      avatarSeed: "pool-model",
+      avatarHue: null,
+      initialMessage: "Hello.",
+      provider: "codex",
+      model: ACCOUNT_MODEL,
+    }),
+  );
+  await waitFor("the new pool agent's first turn to end", () => idle(createdAgent.id));
+  const createdChoice = choiceOf(createdAgent.id);
+  report.poolModels = { statusMarked, agentChoice, personChoice, pinnedBefore, created: createdChoice };
+  pass("The local status marks the pool as one that lists the models of each account", statusMarked);
+  pass(
+    "With Pool accounts on, an agent that selects a model of one account moves to that account and stays in the pool",
+    pinnedBefore === "default" &&
+      agentChose.success &&
+      agentChoice.model === ACCOUNT_MODEL &&
+      agentChoice.account === second.id &&
+      agentChoice.pin === null,
+    agentChose.text,
+  );
+  pass(
+    "With Pool accounts on, a new agent with a model of one account starts on that account",
+    createdChoice.model === ACCOUNT_MODEL && createdChoice.account === second.id && createdChoice.pin === null,
+    JSON.stringify(createdChoice),
+  );
+  pass(
+    "With Pool accounts on, an agent that selects a model of one account with a null account moves to that account",
+    nullChose.success &&
+      nullChoice.model === ACCOUNT_MODEL &&
+      nullChoice.account === second.id &&
+      nullChoice.pin === null,
+    nullChose.text,
+  );
+  pass(
+    "With Pool accounts on, a person who selects a model of one account moves the agent to that account in the pool",
+    personChoice.model === ACCOUNT_MODEL && personChoice.account === second.id && personChoice.pin === null,
+    JSON.stringify(personChoice),
+  );
   await runCauseEffect(accounts.setPool("codex", null));
 
   await runCauseEffect(accounts.setLiveVoiceAccount(second.id));
@@ -706,6 +792,59 @@ try {
     "update_profile with avatarSeed removes the photo and its file",
     face.success && storedAgent(coordinator.id).avatarUrl === null && !existsSync(photoFile),
     face.text,
+  );
+  const busy = await create("Busy");
+  await waitFor("the busy agent's first turn to end", () => idle(busy.id));
+  await callTool("busy agent backups", coordinator.id, "update_profile", {
+    agentId: busy.id,
+    backupModels: { automatic: true, order: [{ provider: "codex", model: OTHER_MODEL }] },
+  });
+  await runCauseEffect(agents.sendMessage({ agentId: busy.id, text: `${HOLD_MARK} Work on this.` }));
+  await waitFor("the busy agent to work", () => !idle(busy.id));
+  const queuedAccount = await callTool("queue an account change", coordinator.id, "update_profile", {
+    agentId: busy.id,
+    providerAccountId: second.id,
+  });
+  pass(
+    "An account change for a working agent waits for its next turn",
+    queuedAccount.success && storedAgent(busy.id).pendingRuntime?.providerAccountId === second.id,
+    queuedAccount.text,
+  );
+  const keptOutgoing = await callTool("backups with the outgoing model", coordinator.id, "update_profile", {
+    agentId: busy.id,
+    backupModels: {
+      automatic: true,
+      order: [
+        { provider: "codex", model: MODEL, providerAccountId: "default" },
+        { provider: "codex", model: OTHER_MODEL, providerAccountId: second.id },
+      ],
+    },
+  });
+  const outgoingKept = JSON.stringify({
+    automatic: true,
+    order: [
+      { provider: "codex", model: MODEL },
+      { provider: "codex", model: OTHER_MODEL, providerAccountId: second.id },
+    ],
+  });
+  pass(
+    "update_profile keeps the model that a working agent leaves at its next turn in the backup models",
+    keptOutgoing.success &&
+      JSON.stringify(storedAgent(busy.id).backupModels) === outgoingKept &&
+      keptOutgoing.body?.backupModels?.order
+        .map((choice) => `${choice.model}@${choice.providerAccountId}`)
+        .join(",") === `${MODEL}@default,${OTHER_MODEL}@${second.id}`,
+    keptOutgoing.text,
+  );
+  writeFileSync(releaseFile, "");
+  await waitFor(
+    "the queued account change",
+    () => storedAgent(busy.id).providerAccountId === second.id && !storedAgent(busy.id).pendingRuntime,
+  );
+  pass(
+    "The backup models stay after the queued account change",
+    JSON.stringify(storedAgent(busy.id).backupModels) === outgoingKept,
+    JSON.stringify(storedAgent(busy.id).backupModels),
   );
   report.passed = true;
 } catch (error) {

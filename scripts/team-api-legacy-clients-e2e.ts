@@ -45,10 +45,13 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { AGENT_BACKGROUND_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/agent-background-work-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { AGENT_PLAN_STEPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-steps-v1";
 import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/capability-limits";
 import {
+  AGENT_ERROR_LINK_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
+  TEAM_USAGE_READ_FAILED_CAPABILITY,
   TEAM_USAGE_TERTIARY_CAPABILITY,
   TEAM_WEB_CLIENT_PROTOCOL,
   TEAM_WEBRTC_CLIENT_PROTOCOL,
@@ -61,7 +64,10 @@ import {
 import { TEAM_PI_MUSE_CAPABILITY } from "@openbot/contracts/team-protocol/v7";
 import { decodeTeamProtocolV8CurrentHttpResponse } from "@openbot/contracts/team-protocol/v8-adapter";
 import { decodeTeamProtocolSupportV8Base } from "@openbot/contracts/team-protocol/v8-base";
-import { decodeTeamProtocolV8BaseCurrentEvent } from "@openbot/contracts/team-protocol/v8-base-adapter";
+import {
+  decodeTeamProtocolV8BaseCurrentEvent,
+  encodeTeamProtocolV8BaseCurrentEvent,
+} from "@openbot/contracts/team-protocol/v8-base-adapter";
 import {
   decodeTeamProtocolSupportV9,
   TEAM_LONG_CAPABILITY_LISTS_CAPABILITY,
@@ -211,6 +217,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -226,7 +233,11 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 interface WireResponse {
@@ -734,6 +745,7 @@ try {
   const hostAgents = agents;
   const runtimeSnapshot = hostAgents.getRuntimeSnapshot.bind(hostAgents);
   const sourceBackgroundWork = { agentId: source.id, taskId: null, since: 1_700_000_000_000 };
+  const sourcePlanStep = { agentId: source.id, turnId: "turn-source", current: 2, total: 4 };
   hostAgents.getRuntimeSnapshot = () => ({
     ...runtimeSnapshot(),
     contextStates: [sourceContext, contextState(duplicate.copyId, "thread-copy")],
@@ -742,6 +754,7 @@ try {
       sourceBackgroundWork,
       { agentId: duplicate.copyId, taskId: "thread-copy", since: 1_700_000_000_000 },
     ],
+    planSteps: [sourcePlanStep, { agentId: duplicate.copyId, turnId: "turn-copy", current: 1, total: 3 }],
   });
 
   async function currentRuntimeSnapshot(capabilities: readonly string[]): Promise<JsonObject> {
@@ -877,6 +890,48 @@ try {
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };
   });
+
+  await step("agent-plan-steps-v1: a v10 client gets the plan step of each agent that it can see", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_PLAN_STEPS_CAPABILITY), "A v10 client does not ask for it.");
+    assert.ok(
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9).includes(AGENT_PLAN_STEPS_CAPABILITY),
+      "A protocol 9 client asks for agent-plan-steps-v1.",
+    );
+    await setCopyAccess("none");
+    try {
+      const wire = await currentRuntimeSnapshot(capabilities);
+      const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+      assert.ok(
+        decoded.kind === "known" && decoded.event.type === "runtime-snapshot",
+        `The v10 snapshot did not decode: ${JSON.stringify(wire)}.`,
+      );
+      assert.deepEqual(decoded.event.snapshot.planSteps, [sourcePlanStep], "Not the visible agent only.");
+      const without = await currentRuntimeSnapshot(
+        capabilities.filter((capability) => capability !== AGENT_PLAN_STEPS_CAPABILITY),
+      );
+      assert.ok(!Object.hasOwn(record(without.snapshot, "snapshot"), "planSteps"), "A client without it got it.");
+      return { planSteps: decoded.event.snapshot.planSteps, without: "released" };
+    } finally {
+      await setCopyAccess("manage");
+    }
+  });
+
+  await step("agent-plan-steps-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+    const wire = await currentRuntimeSnapshot(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+    const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { planSteps: true }));
+    assert.ok(relayed.status === "known" && relayed.event.type === "runtime-snapshot");
+    assert.ok(relayed.event.snapshot.planSteps?.some((step) => step.agentId === source.id && step.current === 2));
+    const without = createTeamProtocolV8Event(2, wire, {});
+    assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("planSteps"));
+    const snapshot = record(wire.snapshot, "snapshot");
+    const malformed = {
+      ...wire,
+      snapshot: { ...snapshot, planSteps: [{ botId: source.id, turnId: "turn-source", current: 5, total: 4 }] },
+    };
+    assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
+    return { relayed: relayed.status, malformed: "invalid" };
+  });
   hostAgents.getRuntimeSnapshot = runtimeSnapshot;
 
   const wideModel: AgentModelOption = {
@@ -1002,7 +1057,11 @@ try {
   const withoutTertiary = (protocol: number) =>
     teamCapabilitiesForProtocol(protocol).filter((capability) => capability !== TEAM_USAGE_TERTIARY_CAPABILITY);
 
-  async function currentUsageEvent(capabilities: readonly string[], sent: AccountUsage = reading): Promise<JsonObject> {
+  async function currentUsageEvent(
+    capabilities: readonly string[],
+    sent: AccountUsage = reading,
+    before?: AccountUsage,
+  ): Promise<JsonObject> {
     const opened = new WebSocket(`ws://127.0.0.1:${port}/v1/events`, [
       TEAM_PROTOCOL_V1_WEBSOCKET,
       `openbot-token.${member.token}`,
@@ -1024,6 +1083,7 @@ try {
     try {
       await scoped;
       const usage = nextMessage(opened, (value) => (isRecord(value) && value.type === "usage-changed" ? value : null));
+      if (before) hostAgents.emit("event", { type: "usage-changed", usage: before });
       hostAgents.emit("event", { type: "usage-changed", usage: sent });
       return await usage;
     } finally {
@@ -1140,6 +1200,73 @@ try {
       assert.throws(() => decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents/usage", 200, malformed.usage));
       return { relayed: relayed.status, malformed: "invalid" };
     });
+
+    const failedRead = { id: "grok", primary: null, secondary: null, readFailed: true } as const;
+    const withFailedRead: AccountUsage = { limits: [...reading.limits, failedRead] };
+    const failedReadOnly: AccountUsage = { limits: [failedRead] };
+    const withoutReadFailed = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+      (capability) => capability !== TEAM_USAGE_READ_FAILED_CAPABILITY,
+    );
+
+    await step("usage-read-failed-v1: an older client reads the usage route without the failed read", async () => {
+      Object.defineProperty(hostAgents, "getUsage", {
+        value: () => Effect.succeed(withFailedRead),
+        configurable: true,
+      });
+      try {
+        const results: { protocol: number; limits: number }[] = [];
+        for (const protocol of [TEAM_PROTOCOL_V9, 8, TEAM_PROTOCOL_V7]) {
+          const without = await current(protocol, teamCapabilitiesForProtocol(protocol), "/v1/agents/usage");
+          assert.equal(without.status, 200, `Protocol ${protocol}: ${JSON.stringify(without.body)}.`);
+          const limits = record(without.body, "usage").limits;
+          assert.ok(Array.isArray(limits) && limits.length === 2, `Protocol ${protocol} got the failed read.`);
+          assert.ok(!JSON.stringify(without.body).includes("readFailed"), `Protocol ${protocol} got readFailed.`);
+          results.push({ protocol, limits: limits.length });
+        }
+        return results;
+      } finally {
+        Object.defineProperty(hostAgents, "getUsage", { value: () => Effect.succeed(reading), configurable: true });
+      }
+    });
+
+    await step(
+      "usage-read-failed-v1: the usage-changed event follows the capability; an older client gets no empty event",
+      async () => {
+        const wire = await currentUsageEvent(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10), withFailedRead);
+        const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+        assert.ok(decoded.kind === "known" && decoded.event.type === "usage-changed", JSON.stringify(wire));
+        assert.deepEqual(decoded.event.usage.limits[2], failedRead);
+        const without = await currentUsageEvent(withoutReadFailed, withFailedRead);
+        assert.ok(!JSON.stringify(without).includes("readFailed"), "A client without the capability got readFailed.");
+        const usage = record(without.usage, "usage");
+        assert.ok(Array.isArray(usage.limits) && usage.limits.length === 2, JSON.stringify(usage));
+        const next = await currentUsageEvent(withoutReadFailed, reading, failedReadOnly);
+        const nextUsage = record(next.usage, "usage");
+        assert.ok(Array.isArray(nextUsage.limits) && nextUsage.limits.length === 2, JSON.stringify(nextUsage));
+        return { withCapability: "readFailed", without: "released", failedReadOnly: "not sent" };
+      },
+    );
+
+    await step("usage-read-failed-v1: a WebRTC event follows the capability; a bad value fails closed", async () => {
+      const wire = await currentUsageEvent(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10), withFailedRead);
+      const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { usageReadFailed: true }));
+      assert.ok(relayed.status === "known" && relayed.event.type === "usage-changed");
+      assert.deepEqual(relayed.event.usage.limits[2], failedRead);
+      const without = createTeamProtocolV8Event(2, wire, {});
+      assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("readFailed"));
+      const usage = record(wire.usage, "usage");
+      assert.ok(Array.isArray(usage.limits));
+      const opencode = record(usage.limits[0], "opencode");
+      for (const bad of [
+        { ...failedRead, readFailed: "yes" },
+        { ...opencode, readFailed: true },
+      ]) {
+        const malformed = { ...wire, usage: { ...usage, limits: [bad] } };
+        assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid", JSON.stringify(bad));
+        assert.throws(() => decodeTeamProtocolV8CurrentHttpResponse("GET", "/v1/agents/usage", 200, malformed.usage));
+      }
+      return { relayed: relayed.status, malformed: "invalid" };
+    });
   } finally {
     Object.defineProperty(hostAgents, "getUsage", { value: getUsage, configurable: true });
   }
@@ -1224,6 +1351,92 @@ try {
     assert.equal(decodeTeamProtocolV8BaseCurrentEvent(malformed).kind, "invalid");
     return { relayed: relayed.status, malformed: "invalid" };
   });
+
+  const verificationLink = "https://accounts.google.com/v3/signin/continue?sarp=1&scc=1&plt=team-api-e2e";
+  const accountError = {
+    type: "error",
+    agentId: source.id,
+    code: "agent_error",
+    message: "Google must verify your account before Gemini can answer.",
+    provider: "antigravity",
+    link: verificationLink,
+  } as const;
+  const withoutErrorLink = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).filter(
+    (capability) => capability !== AGENT_ERROR_LINK_CAPABILITY,
+  );
+
+  async function currentErrorEvent(capabilities: readonly string[]): Promise<JsonObject> {
+    const opened = new WebSocket(`ws://127.0.0.1:${port}/v1/events`, [
+      TEAM_PROTOCOL_V1_WEBSOCKET,
+      `openbot-token.${member.token}`,
+    ]);
+    await new Promise<void>((resolveOpen, reject) => {
+      opened.addEventListener("open", () => resolveOpen(), { once: true });
+      opened.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+    });
+    const scoped = nextMessage(opened, (value) =>
+      isRecord(value) && value.type === "runtime-snapshot" ? value : null,
+    );
+    opened.send(
+      encodeTeamProtocolV1CurrentClientEvent({
+        type: "agent-event-scope",
+        includeConversations: false,
+        capabilities: [...capabilities],
+      }),
+    );
+    try {
+      await scoped;
+      const failed = nextMessage(opened, (value) => (isRecord(value) && value.type === "error" ? value : null));
+      hostAgents.emit("event", accountError);
+      return await failed;
+    } finally {
+      opened.close();
+    }
+  }
+
+  await step("agent-error-link-v1: a client that asks for it gets the verification link of an error", async () => {
+    const capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    assert.ok(capabilities.includes(AGENT_ERROR_LINK_CAPABILITY), "A protocol 10 client does not ask for it.");
+    const wire = await currentErrorEvent(capabilities);
+    assert.equal(wire.link, verificationLink, JSON.stringify(wire));
+    const decoded = decodeTeamProtocolV8BaseCurrentEvent(wire);
+    assert.ok(decoded.kind === "known" && decoded.event.type === "error", JSON.stringify(wire));
+    assert.equal(decoded.event.link, verificationLink);
+    assert.equal(decoded.event.message, accountError.message);
+    return { error: Object.keys(wire).sort() };
+  });
+
+  await step("agent-error-link-v1: a client without it, and a protocol 9 client, get the released error", async () => {
+    const results: { capabilities: string; error: string[] }[] = [];
+    for (const [name, capabilities] of [
+      ["protocol 10 without the capability", withoutErrorLink],
+      ["protocol 9", teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)],
+    ] as const) {
+      const wire = await currentErrorEvent(capabilities);
+      assert.ok(!Object.hasOwn(wire, "link"), `${name} got the link: ${JSON.stringify(wire)}.`);
+      assert.equal(wire.message, accountError.message);
+      results.push({ capabilities: name, error: Object.keys(wire).sort() });
+    }
+    return results;
+  });
+
+  await step(
+    "agent-error-link-v1: a WebRTC event follows the capability; a link that is not https fails closed",
+    async () => {
+      const wire = await currentErrorEvent(teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10));
+      const relayed = decodeTeamProtocolV8CurrentEvent(createTeamProtocolV8Event(1, wire, { errorLink: true }));
+      assert.ok(relayed.status === "known" && relayed.event.type === "error");
+      assert.equal(relayed.event.link, verificationLink);
+      const without = createTeamProtocolV8Event(2, wire, {});
+      assert.ok(without.type === "event" && !JSON.stringify(without.payload).includes("link"));
+      for (const link of ["javascript:alert(1)", "http://accounts.google.com/signin/continue", 7]) {
+        assert.equal(decodeTeamProtocolV8BaseCurrentEvent({ ...wire, link }).kind, "invalid", String(link));
+        const sent = encodeTeamProtocolV8BaseCurrentEvent({ ...accountError, link: String(link) }, { errorLink: true });
+        assert.ok(sent !== null && !sent.includes('"link"'), `The host sent ${String(link)}.`);
+      }
+      return { relayed: relayed.status, malformed: "invalid" };
+    },
+  );
 
   const clientKeys = generateKeyPairSync("ed25519", {
     publicKeyEncoding: { type: "spki", format: "pem" },
@@ -1661,6 +1874,7 @@ try {
       sourceText("error.backend.authRequestInactive"),
       `The answer did not reach the agent service: ${JSON.stringify(frame)}.`,
     );
+    assert.equal(error?.status, 409, `A closed secure authentication request was not a 409: ${JSON.stringify(frame)}.`);
     return { status: error?.status };
   });
 

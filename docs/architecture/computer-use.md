@@ -69,10 +69,12 @@ OpenBot draws the agent cursor in its own per-display overlays for every display
 runtime starts `serve` with `--no-overlay`. The driver's overlay covers only the main display and
 cannot follow a display connected after startup. Keeping cursor ownership in OpenBot lets the
 highlight controller add, resize, and remove display overlays without restarting the daemon or
-changing provider sessions. The tap removes the driver's own cursor tools (`set_agent_cursor_*`
-and `get_agent_cursor_state`) from the tool list: with `--no-overlay` they change nothing on the
-screen, and on macOS they refuse. `move_cursor` stays, because OpenBot draws its cursor at the
-point of that call. A `click` or a `scroll` aimed at a window names a pixel of that window's last
+changing provider sessions. The tap removes the driver's own cursor tools (`move_cursor`,
+`set_agent_cursor_*` and `get_agent_cursor_state`) from the tool list: with `--no-overlay` they
+change nothing on the screen, and on macOS they refuse. `move_cursor` also offers several driver
+cursors (`cursor_id`), which OpenBot does not draw, and a desktop scope that moves the user's real
+pointer. An agent that the user asked to show more cursors used both and took the user's pointer
+(#19198). OpenBot draws its one cursor at each `click` and `scroll`. A `click` or a `scroll` aimed at a window names a pixel of that window's last
 `get_window_state` screenshot, not a desktop point. The tap keeps the `screenshot_width` of each
 window from that answer and saves it with the point when the click passes. The cursor goes to the
 window's top-left corner plus the point times the window width divided by that screenshot width,
@@ -85,6 +87,78 @@ window of the batch or of the last step that named one, as in the driver. A step
 window only by `app` or `window` title removes the cursor, because only the driver resolves it.
 The driver skips the reads between the steps of a batch and does one read at the end. The tap keeps
 the `screenshot_width` of that end read (`observation.state` in the answer) as of a direct read.
+
+OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
+Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
+(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
+Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
+compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
+starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
+marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor
+tools, `move_cursor` included, stay hidden: the driver draws the cursor at each `click` and
+`scroll`. When the compositor does not have it, as on GNOME, or the request fails, `serve` keeps
+`--no-overlay`, and the agent instructions say that no cursor shows, so that the agent tells the
+user in one plain sentence. The driver's GNOME Shell helper is not used, so the instructions always
+match the screen.
+
+The rim (`chooseTarget` in `computer-use-target-window.ts`) marks only a window that the agent
+named in the past 60 s: the `window_id` of its last call, or the top window under its last desktop
+point (a desktop-scope click), which is the window that the driver clicks. When
+that window is too small to mark, such as a menu, or the call named only a `pid`, the rim marks the
+only window of that app, or the window that it marked before when the app has more windows. A
+desktop point over no window, or over an OpenBot window, takes the rim down, as does a call that
+names its window only by `app` or `window` title, because only the driver resolves it. When the agent names
+nothing, as with the driver's `browser_*`
+tools, which name only a tab, the rim stays on the window that it marked before, while the driver
+session is live. When the agent has named no window yet, no rim shows. OpenBot never marks the
+front window as a guess: on a shared desktop that is often the user's own window, also on another
+display (#17288).
+
+On macOS, drivers 0.52.9 and 0.69.1 keep no screenshot frame after a read that ends in
+`ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
+Pro. Every pixel action on that window is then refused as `window_never_read`, also in the
+foreground, and a new full read does the same again (#14480, upstream trycua/cua#6755). A
+screenshot-only read (`include_accessibility_tree: false`, `include_screenshot: true`) has no
+accessibility result to fail, so the driver keeps its frame. The agent instructions name that read
+on macOS. When a driver release with trycua/cua#8117 is pinned, the rule can go.
+
+Drivers 0.52.9 and 0.69.1 read an empty `screenshot_out_file` as a file path: `get_window_state` then takes a
+screenshot also with `include_screenshot: false`, fails to write the PNG to `""`, and fails the
+whole read, accessibility tree included (#18369). Some models send `""` for each optional string. So
+the tap reads every request line on every platform and removes `screenshot_out_file` when it is
+exactly `""`, from a direct `get_window_state` call, from each `get_window_state` step of a
+`run_steps` call, and from its `observe`. A line without that empty field goes to the driver as it
+is. When a driver release reads an empty path as no path, the rewrite can go.
+
+On a Linux desktop where the driver uses its X11 routes (an X11 session, or XWayland without
+`CUA_DRIVER_RS_ENABLE_WAYLAND`) and no separate agent display is set, the tap sends every input
+call in the foreground. Background input on X11 adds an XInput2 master pointer and keyboard that
+drivers 0.52.9 and 0.69.1 keep until the X server exits, and while it exists Chromium and Electron windows,
+OpenBot included, get no keys from the user's keyboard (#15359, upstream trycua/cua#7930). The tap
+reads which tools take `delivery_mode` from the tool list, sets `delivery_mode: "foreground"` on
+calls to those tools and on each `run_steps` step that names a mode, and leaves a request line that
+it cannot parse, or that is too long, unchanged. It also removes `parallel_mouse_drag` from the
+tool list, because that tool has no foreground route on X11. The agent instructions on that desktop
+say that the app comes to the front for each action. `scripts/cua-driver-foreground-input-e2e.ts`
+runs the real driver behind the tap on Xvfb and checks that typed text reaches an Electron window
+and that no extra master device appears. When a driver release fixes trycua/cua#7930, the rewrite
+can go.
+
+iPhone Mirroring (`com.apple.ScreenContinuity`) drops the window routes of drivers 0.52.9 and 0.69.1 on macOS 26,
+and the driver answers `unverifiable` (#14837). A background click stamps the screen point, which
+the mirror does not map to the phone (upstream trycua/cua#4920; #5492 changes this only on macOS 27).
+A foreground window click is posted to the pid, and the mirror takes no pid-posted tap. Only the
+desktop scope reaches it: a click and a scroll at a `get_desktop_state` point go through the global
+HID queue, and a scroll first posts real `MouseMoved` events at the point. So the macOS agent
+instructions name the desktop scope for iPhone Mirroring, with `bring_to_front` before each click
+or scroll, because desktop input goes to the window in front. `get_desktop_state` captures only the
+main display, so the agent first moves a mirror on another display there. The mirror samples
+HID report state and misses a press shorter than one report, so the daemon gets
+`CUA_DRIVER_CLICK_GAP_MS=60` on macOS, in place of the driver's 28 ms. oh-my-pi holds 60 ms and
+mirroir-mcp 50 ms for the same reason. A longer hold also suits an `NSButton` tracking loop, which
+the driver's own note says can miss a shorter one. When a driver release fixes the window routes,
+the rule can go.
 
 ### Agent display on a server
 
@@ -141,6 +215,24 @@ Because the driver draws no cursor, its motion styles do not apply. The renderer
 min-jerk glide, or a wide swoop for a move over 900 points. The tap does not delay a request, so the
 cursor shows where an action went, from 180 ms to about 1.1 s after the driver acts.
 
+On macOS the daemon gets `CUA_DRIVER_KEEP_DISPLAY_AWAKE=0`, and OpenBot keeps the display awake
+itself. The tap starts before the daemon, and the daemon gets the variable only when the tap listens:
+without the tap, provider calls go to the daemon directly and OpenBot cannot see them, so the
+driver's guard stays on. The driver's own guard holds `PreventUserIdleDisplaySleep` until 600 s after the last tool
+call, and `end_session` counts as a call, so the display stayed on for up to 10 minutes after the
+agent stopped, against the user's display sleep setting. The tap reports each provider tool call.
+`ComputerUseDisplayAwake` (`computer-use-display-awake.ts`) then runs `/usr/bin/caffeinate -d -w
+<OpenBot pid>`, the same assertion, from each call. It does not use Electron's `powerSaveBlocker`:
+Electron keeps one blocker type for the app, and `prevent-display-sleep` replaces the
+`prevent-app-suspension` blocker of Keep this computer awake. With only the display assertion and
+the display already off, macOS can idle-sleep and drop remote connections (#20518). `-w` ends the
+child when OpenBot exits. When the child ends early, the next call starts a new one. A `turn-completed` event
+without `continues` releases it when no turn runs, so the hold stays between the turns of one task, and it is always released 600 s after the last call, as the driver's
+guard was. A call outside a turn, such as background provider work, thus keeps the driver's hold
+time, and the display never stays on longer than before. The guard exists because display sleep locks the
+session, and a locked session gives Computer Use no windows and no input. OpenBot's own
+`list_windows` reads for the highlight go to the daemon socket, not to the tap, so they take no hold.
+
 Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 `CUA_DRIVER_RS_UPDATE_CHECK=0`. OpenBot ships the driver, so its vendor analytics are not something
 a user chose, and OpenBot pins the version, so a release check could only offer an update OpenBot
@@ -192,7 +284,18 @@ quiet, so that text stays and the quality does not change. In the desktop app an
 stall also sets Moonlight's `bitrate` and `fps` to the phone app's Data saver values (3 Mbit/s,
 30 fps) for the streams of that server in the next 24 hours, so Retry shows a picture. The key holds
 the server ID, because one viewer origin shows all joined servers. The phone app keeps the quality
-from its menu. The host serves this script also when it has no clipboard writer, but then without
+from its menu. A Windows host lets Sunshine pick a hardware encoder, and some hardware encoders
+(AMD AMF on some drivers) pass Sunshine's start probe but never send a frame that the viewer can
+decode (#14210). When no frame came before the stall, the viewer is the only session of a Windows
+host, and that host does not use the software encoder yet, the text says that the next connection
+uses a different video setting, and the script sends `noPicture` with the `error` report. The host
+then writes the `sunshine-software-encoder` marker, with an expiry 7 days later, in the runtime
+state folder. Retry closes the only session, so the runtime stops, and the next Sunshine start
+writes `encoder = software`. The expiry lets a host go back to the hardware encoder after a false
+alarm, such as a slow link, or after a driver update. With more than one session, the host does not
+change the encoder: another member may see a picture, and Sunshine does not restart for them.
+`scripts/remote-desktop-no-picture-e2e.ts` checks this through the real gateway in a browser. The
+host serves this script also when it has no clipboard writer, but then without
 the paste part.
 
 The same script also keeps keys from staying down on the host when the viewer runs on a Mac or an
@@ -230,8 +333,9 @@ localized message and no code: every released protocol rejects an error code it 
 
 The gateway's audit events show the sign: a notification at the first stream of a remote session,
 and the tray item with the member's name and **Stop all remote control** while the session exists.
-A session that a client leaves without a close stays until it is closed, revoked, or its team
-session ends. A local test session does not count.
+A session with no viewer stream for 60 s ends, so a client that leaves without a close does not
+keep its slot. The 60 s start again at each viewer request, so a slow first load, a display switch
+or a short reconnect keeps the session. A local test session does not count.
 
 An extra server on the same computer (`local-server-child.ts`) runs its own gateway with its own
 policy file and no question, tray or notification. Its members are not covered by the desktop's
@@ -311,14 +415,24 @@ entry disabled. A registration failure stops the thread with steps to repair the
 turn off Computer Use. The application-access questions from the driver still use their existing
 approval flow.
 
-### Codex's own Computer Use
+### Codex's own Computer Use and browser plugins
 
 Codex loads its bundled Computer Use plugins by default (`computer-use@openai-bundled`, which starts
-`node_repl` and `cua_node`, and `unified-computer-use@openai-bundled`). A session without Computer
-Use sets `plugins.<id>.enabled = false` for both in the thread configuration: an agent with the
-setting off, or a task thread beside the agent's own chat. Routine and channel threads keep the
-agent's setting. The thread value wins over the
-user's own Codex file. Codex (0.160 to 0.170) does not read `features.computer_use`, so OpenBot does not use it.
-A loaded session keeps the plugins of its start, so the session fingerprint has a value for a
-session without Computer Use. The next turn replaces a session from before, and a session whose
-setting changed, with the usual handoff.
+`node_repl` and `cua_node`, and `unified-computer-use@openai-bundled`, which gives `cua_repl`). It also
+loads browser plugins: `browser`, `chrome`, `chrome-dev` and `chrome-internal` (all `@openai-bundled`),
+and `browser@openai-curated-remote` (the Browser connector `connector_openai_browser`, Codex 0.172).
+
+Every Codex session sets `plugins.<id>.enabled = false` for all of them in the thread configuration,
+also for an agent with Computer Use on. The browser part of these plugins needs a browser access host
+that only the ChatGPT desktop app gives to the sessions that it starts. In an OpenBot session, each
+browser call fails with "The browser access host is unavailable" (openai/codex#57641), also through
+`cua_repl`. Their skills can also tell the model to write a `::browser-complete{title="…"}` line, which
+only the Codex apps read. Agents use the OpenBot browser, the user's Chrome through the OpenBot
+extension, and OpenBot Computer Use (`computer_use`), which stays for an agent with the setting on.
+The thread value wins over the user's own Codex file. Codex (0.160 to 0.170) does not read
+`features.computer_use`, so OpenBot does not use it.
+
+A loaded session keeps the plugins of its start, so the session fingerprint has the value
+`codex-computer-use-off`. A session that started with Codex's own Computer Use on is replaced once at
+the next turn, with the usual handoff. Other sessions keep their fingerprint: a resumed session gets
+the new browser value, and is not replaced.

@@ -19,7 +19,7 @@ export const messages = {
   "update.provider.updating": "Обновление {name}",
   "update.provider.downloading": "Загрузка {name}",
   "update.provider.downloaded": "{name}: загрузка завершена",
-  "update.provider.downloadFailed": "Не удалось загрузить {name}",
+  "update.provider.setupFailed": "Не удалось настроить {name}",
   "update.provider.downloadFailedRetry": "Не удалось загрузить. Повторите попытку.",
   "update.provider.waiting": "Обновление {name} ожидает",
   "update.provider.failed": "Не удалось обновить {name}",
@@ -45,6 +45,7 @@ export const messages = {
   "update.idleRestart.description": "Новые запуски регулярных задач ждут перезапуска.",
   "update.idleRestart.waitingFor": "Ожидание: {reasons}.",
   "update.idleRestart.cancel": "Отменить перезапуск",
+  "update.idleRestart.openSettings": "Настройки обновлений",
   "update.idleRestart.restartNow": "Перезапустить сейчас",
   "update.idleRestart.restartNowTitle": "Перезапустить OpenBot сейчас?",
   "update.idleRestart.restartNowDescription":

@@ -18,6 +18,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Dem Modellserver ist für diesen Chat der Speicher ausgegangen. {provider} versucht es erneut: Versuch {attempt}. Ein neuer Chat braucht weniger Speicher.",
   "status.provider.modelRetryRecovered": "Der Modellanbieter antwortet wieder.",
+  "status.provider.modelAttemptRetried": "Das Modell hat vor dem Ende angehalten. {provider} hat es erneut versucht.",
   "status.provider.retryRecovered": "{provider} erhält wieder Antworten von seinem Server.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude hat mit normaler Geschwindigkeit geantwortet. Der Schnellmodus nutzt mit einem Claude-Abo Nutzungsguthaben. Schalte es in deinem Claude-Konto ein.",
@@ -33,4 +34,6 @@ export const messages = {
     "Claude hat mit normaler Geschwindigkeit geantwortet. Claude Code konnte den Schnellmodus für diesen Turn nicht nutzen.",
   "status.provider.claudeOwnApiKey":
     "Claude Code ist so eingestellt, dass es einen Anthropic-API-Schlüssel nutzt. Anthropic rechnet jede Anfrage über das API-Guthaben des Schlüssels ab, nicht über deinen Claude-Plan. Um deinen Plan zu nutzen, entferne den Schlüssel aus den Claude Code-Einstellungen oder den Umgebungsvariablen und starte OpenBot dann neu.",
+  "status.provider.accountRemovesAfterTurn":
+    "OpenBot entfernt dieses Konto, wenn die laufenden Turns enden. Seine Agenten nutzen dann andere Konten.",
 } as const satisfies PartialTranslation<typeof source>;

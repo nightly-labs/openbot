@@ -1,5 +1,6 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import type { RemoteServerConnectionStatus } from "./remote-server-connection-status";
 import type { StoredRemoteServerView } from "./remote-server-store";
 import { remoteServerLogoUrl } from "./remote-server-urls";
@@ -8,7 +9,7 @@ export function remoteServerSummaries(
   servers: readonly StoredRemoteServerView[],
   activeServerId: string,
   statusFor: (serverId: string) => RemoteServerConnectionStatus,
-  localMemberLimit: number | null = null,
+  localMemberLimit: Pick<ServerSummary, "memberLimit" | "licenseRaisesMemberLimit"> = {},
   isThisComputer: (serverId: string) => boolean = () => false,
   keyChangedAt: (serverId: string) => number | undefined = () => undefined,
 ): ServerSummary[] {
@@ -27,7 +28,7 @@ export function remoteServerSummaries(
       logoUrl: null,
       role: null,
       active: activeServerId === LOCAL_SERVER_ID,
-      ...(localMemberLimit === null ? {} : { memberLimit: localMemberLimit }),
+      ...localMemberLimit,
       ...(localKeyChangedAt === undefined ? {} : { keyChangedAt: localKeyChangedAt }),
       compatibility: null,
       issue: null,
@@ -48,8 +49,12 @@ export function remoteServerSummaries(
         logoUrl: server.logoVersion ? remoteServerLogoUrl(server.id, server.logoVersion) : null,
         ...(server.appearance === undefined ? {} : { appearance: server.appearance }),
         role: server.role,
+        ...(server.username === undefined ? {} : { username: server.username }),
         active: activeServerId === server.id,
         ...(server.memberLimit === undefined ? {} : { memberLimit: server.memberLimit }),
+        ...(server.licenseRaisesMemberLimit === undefined
+          ? {}
+          : { licenseRaisesMemberLimit: server.licenseRaisesMemberLimit }),
         ...(server.hosted === undefined ? {} : { hosted: server.hosted }),
         ...(server.restartAvailable === undefined ? {} : { restartAvailable: server.restartAvailable }),
         ...(server.storageGb === undefined ? {} : { storageGb: server.storageGb }),
@@ -68,4 +73,13 @@ export function remoteServerSummaries(
       };
     }),
   ];
+}
+
+export function predatesRemoteChatContent(server: ServerSummary | undefined): boolean {
+  return (
+    server?.state === "online" &&
+    !server.capabilitiesPending &&
+    server.compatibility?.negotiatedProtocol != null &&
+    !server.compatibility.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)
+  );
 }

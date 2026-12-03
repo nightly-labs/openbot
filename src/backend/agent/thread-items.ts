@@ -17,6 +17,7 @@ import {
   MissingClaudeSessionError,
   MissingPiSessionError,
   RequestTimeoutError,
+  reportsMissingClaudeSession,
 } from "../agent-client";
 import { AppServerError } from "../app-server-client";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
@@ -27,11 +28,13 @@ import {
   getRecord,
   getString,
   isRecord,
+  qualifiedToolName,
   reasoningText,
   type ThreadItem,
 } from "../protocol";
 import {
   GEMINI_INVALID_ARGUMENT,
+  GEMINI_UNREADABLE_HISTORY,
   isImageCountDiagnostic,
   isImageTooLargeDiagnostic,
   isImageTooSmallDiagnostic,
@@ -46,6 +49,7 @@ export function isNonActionableCodexWarning(message: string): boolean {
   return (
     message.startsWith("Skill descriptions were shortened to fit") ||
     message.startsWith("Exceeded skills context budget") ||
+    message.startsWith("Combined user instructions use ") ||
     message.startsWith("Falling back from WebSockets to HTTPS transport.") ||
     message.startsWith("Under-development features enabled:") ||
     message.startsWith("Configured service tier ") ||
@@ -55,13 +59,21 @@ export function isNonActionableCodexWarning(message: string): boolean {
   );
 }
 
+export function isCodexLiveSearchFallback(message: string): boolean {
+  return message.startsWith(
+    "Configured value for `web_search_mode` is disallowed by requirements; falling back to required value Live.",
+  );
+}
+
 export function isArchivedThreadError(error: unknown): boolean {
   return error instanceof AppServerError && /\bis archived\b/i.test(error.message);
 }
 
+const CODEX_MISSING_SOURCE_ROLLOUT = /^invalid paginated history lineage for \S+: missing source rollout$/;
+
 export function isCodexMissingRollout(error: unknown): boolean {
   if (!(error instanceof AppServerError)) return false;
-  if (/^invalid paginated history lineage for \S+: missing source rollout$/.test(error.message)) return true;
+  if (CODEX_MISSING_SOURCE_ROLLOUT.test(error.message)) return true;
   return error.code === -32600 && error.message.startsWith("thread not loaded:");
 }
 
@@ -77,7 +89,17 @@ export function isCodexRolloutPending(error: unknown): boolean {
 function isCodexMissingThreadError(error: unknown): boolean {
   return (
     error instanceof AppServerError &&
-    (/thread not found:/i.test(error.message) || /\bno rollout found\b/i.test(error.message))
+    (/thread not found:/i.test(error.message) ||
+      /\bno rollout found\b/i.test(error.message) ||
+      CODEX_MISSING_SOURCE_ROLLOUT.test(error.message) ||
+      isCodexUnconfiguredThreadProvider(error))
+  );
+}
+
+function isCodexUnconfiguredThreadProvider(error: AppServerError): boolean {
+  return (
+    getString(error.data, "type") === "modelProviderNotConfigured" ||
+    /^This chat uses model provider .+, which is no longer configured\./.test(error.message)
   );
 }
 
@@ -96,7 +118,12 @@ export function isCodexThreadInUse(error: unknown): boolean {
 }
 
 function isForeignReasoningError(message: string): boolean {
-  return /\bencrypted_content\b.*\bnot issued to this caller\b/i.test(message);
+  return (
+    /\bencrypted_content\b.*\bnot issued to this caller\b/i.test(message) ||
+    /\binvalid_encrypted_content\b/.test(message) ||
+    /\bencrypted[ _]content\b.*\bcould not be (?:verified|decrypted)\b/i.test(message) ||
+    /\bcould not decrypt the provided encrypted_content\b/i.test(message)
+  );
 }
 
 function isBlankHistoryText(message: string): boolean {
@@ -121,8 +148,14 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b/i.test(message)
+    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b|\bmessages\.\d+\.(?:tool|user)\.content\.str\b|\bUpstream request failed: \[?invalid_request_error\]? Input should be a valid string\b/i.test(
+      message,
+    )
   );
+}
+
+function isRefusedOpenCodeInput(provider: AgentProvider, message: string): boolean {
+  return provider === "opencode" && /\bInternal error: Invalid input\s*$/.test(message);
 }
 
 function isRejectedAntigravityRequest(provider: AgentProvider, message: string): boolean {
@@ -135,8 +168,17 @@ function isClearedAntigravityHistory(provider: AgentProvider, message: string): 
   );
 }
 
-function isUnencodableAntigravityHistory(provider: AgentProvider, message: string): boolean {
-  return provider === "antigravity" && /\bcontains invalid UTF-8\b/.test(message);
+function isUnreadableAntigravityHistory(provider: AgentProvider, message: string): boolean {
+  return provider === "antigravity" && GEMINI_UNREADABLE_HISTORY.test(message);
+}
+
+function isUnsignedAntigravityThinking(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "antigravity" &&
+    /\bmessages\.\d+\.content\.\d+(?:\.thinking\.signature: Field required|: Invalid `signature` in `thinking` block|: [^\n]*\bthinking\b[^\n]*\bcannot be modified\b)/u.test(
+      message,
+    )
+  );
 }
 
 function isStuckAcpTurn(provider: AgentProvider, message: string): boolean {
@@ -155,7 +197,9 @@ function isFailedOpenCodeCompaction(provider: AgentProvider, message: string): b
 function isUnsendableOpenCodeMedia(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bMedia strings must be base64\b|\bLocal file references must be read with Media\.file\b/i.test(message)
+    /\bMedia strings must be base64\b|\bLocal file references must be read with Media\.file\b|\bImage could not be decoded\b/i.test(
+      message,
+    )
   );
 }
 
@@ -164,7 +208,15 @@ function isMuseMcpStartupFault(provider: AgentProvider, message: string): boolea
 }
 
 function isMissingClaudeSession(provider: AgentProvider, message: string): boolean {
-  return provider === "claude" && /\bNo conversation found with session ID\b/.test(message);
+  return provider === "claude" && reportsMissingClaudeSession(message);
+}
+
+function isMissingOpenCodeSession(provider: AgentProvider, message: string): boolean {
+  return provider === "opencode" && /\bInvalid params: session not found: \S/.test(message);
+}
+
+function reachedSessionTurnLimit(message: string): boolean {
+  return /\bsession_turn_limit_exceeded\b/.test(message);
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
@@ -172,10 +224,41 @@ function isClaudeContextOverflow(provider: AgentProvider, message: string): bool
 }
 
 function isPiContextOverflow(provider: AgentProvider, message: string): boolean {
-  return (provider === "pi" || isKeyOnlyProvider(provider)) && classifyFailure(message) === "context_too_long";
+  return (
+    (provider === "pi" || isKeyOnlyProvider(provider)) &&
+    (classifyFailure(message) === "context_too_long" || isUnreadRequestBody(message))
+  );
 }
 
-export function refusedSessionFailure(provider: AgentProvider, message: string): string | null {
+function isUnreadRequestBody(message: string): boolean {
+  return /\bfailed to read request body\b/iu.test(message) && /\b400\b/u.test(message);
+}
+
+const SMALL_CONTEXT_WINDOW = 64_000;
+
+interface ModelWindow {
+  readonly contextWindow: number | null;
+  readonly localServer: boolean;
+}
+
+const UNKNOWN_MODEL_WINDOW: ModelWindow = { contextWindow: null, localServer: false };
+
+function mayNotFitWindow({ contextWindow, localServer }: ModelWindow): boolean {
+  return contextWindow === null ? localServer : contextWindow < SMALL_CONTEXT_WINDOW;
+}
+
+function openCodeCompactionFailure(modelWindow: ModelWindow): string {
+  return mayNotFitWindow(modelWindow)
+    ? sourceText("error.provider.opencodeContextTooSmall")
+    : sourceText("error.provider.opencodeCompactionFailed");
+}
+
+export function refusedSessionFailure(
+  provider: AgentProvider,
+  message: string,
+  modelWindow: ModelWindow = UNKNOWN_MODEL_WINDOW,
+  imageLimitRepeated = false,
+): string | null {
   if (isForeignReasoningError(message))
     return sourceText("error.provider.foreignReasoning", { provider: providerLabel(provider) });
   if (isBlankHistoryText(message))
@@ -189,22 +272,32 @@ export function refusedSessionFailure(provider: AgentProvider, message: string):
   if (isImageTooLargeDiagnostic(message))
     return sourceText("error.provider.imageTooLarge", { provider: providerLabel(provider) });
   if (isImageCountDiagnostic(message))
-    return sourceText("error.provider.imageCountLimit", { provider: providerLabel(provider) });
+    return imageLimitRepeated
+      ? sourceText("error.provider.imageCountLimitRepeated")
+      : sourceText("error.provider.imageCountLimit", { provider: providerLabel(provider) });
   if (isImageUnreadableDiagnostic(message) || isUnsendableOpenCodeMedia(provider, message))
     return sourceText("error.provider.imageUnreadable", { provider: providerLabel(provider) });
   if (isRequestBodyLimitDiagnostic(message))
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
   if (provider === "opencode" && isUnreadableContentDiagnostic(message))
     return sourceText("error.provider.opencodeUnreadableContent");
+  if (reachedSessionTurnLimit(message))
+    return sourceText("error.provider.sessionTurnLimit", { provider: providerLabel(provider) });
   if (isRejectedOpenCodeRequest(provider, message)) return sourceText("error.provider.opencodeSessionRejected");
+  if (isRefusedOpenCodeInput(provider, message)) return sourceText("error.provider.opencodeInputRefused");
   if (isRejectedAntigravityRequest(provider, message)) return sourceText("error.provider.antigravitySessionRejected");
-  if (isClearedAntigravityHistory(provider, message) || isUnencodableAntigravityHistory(provider, message))
+  if (
+    isClearedAntigravityHistory(provider, message) ||
+    isUnreadableAntigravityHistory(provider, message) ||
+    isUnsignedAntigravityThinking(provider, message)
+  )
     return sourceText("error.provider.antigravityHistoryUnreadable");
   if (isStuckAcpTurn(provider, message))
     return sourceText("error.provider.acpTurnStuck", { provider: providerLabel(provider) });
-  if (isFailedOpenCodeCompaction(provider, message)) return sourceText("error.provider.opencodeCompactionFailed");
+  if (isFailedOpenCodeCompaction(provider, message)) return openCodeCompactionFailure(modelWindow);
   if (isMuseMcpStartupFault(provider, message)) return sourceText("error.provider.museMcpStartupFault");
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
+  if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
   if (isPiContextOverflow(provider, message))
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
@@ -364,9 +457,29 @@ export function toolUsage(item: ThreadItem): ToolUsage | null {
   return { kind: "mcp", server: mcp[1], tool: mcp[2], failed };
 }
 
+const ACP_MCP_TITLE = /^Run mcp_(.+?)\??$/u;
+
+function acpBridgedTool(item: ThreadItem) {
+  if (item.type !== "toolCall" || getString(item, "toolKind") === null) return undefined;
+  const args = getRecord(item, "arguments");
+  const server = getString(args, "ServerName");
+  const tool = getString(args, "ToolName");
+  const title = ACP_MCP_TITLE.exec(getString(item, "name") ?? "")?.[1];
+  const named = server && tool ? `${server}_${tool}` : title;
+  if (!named) return undefined;
+  if (named === "openbot_tool_call") {
+    const input = server && tool ? getRecord(args, "Arguments") : args;
+    const called = getString(input, "name") ?? getString(input, "tool");
+    return called ? BUILTIN_TOOL_CATALOG.find((entry) => entry.name === qualifiedToolName(called)) : undefined;
+  }
+  return server && tool
+    ? BUILTIN_TOOL_CATALOG.find((entry) => entry.namespace === server && entry.tool === tool)
+    : BUILTIN_TOOL_CATALOG.find((entry) => `${entry.namespace}_${entry.tool}` === named);
+}
+
 function bridgedTool(item: ThreadItem) {
   const name = bridgedToolName(item);
-  return name ? BUILTIN_TOOL_CATALOG.find((entry) => entry.name === name) : undefined;
+  return name ? BUILTIN_TOOL_CATALOG.find((entry) => entry.name === name) : acpBridgedTool(item);
 }
 
 const TOOL_RESULT_PROGRESS = sourceText("status.agent.toolResultReviewing");
@@ -374,6 +487,8 @@ const TOOL_RESULT_PROGRESS = sourceText("status.agent.toolResultReviewing");
 export function openBotTool(item: ThreadItem): string | null {
   const bridged = bridgedToolName(item);
   if (bridged) return bridged.startsWith("openbot.") ? bridged.slice("openbot.".length) : null;
+  const acp = acpBridgedTool(item);
+  if (acp) return acp.namespace === "openbot" ? acp.tool : null;
   if (item.type === "toolCall") return /^mcp__openbot__(.+)$/u.exec(getString(item, "name") ?? "")?.[1] ?? null;
   if (item.type === "mcpToolCall" && getString(item, "server") !== "openbot") return null;
   return item.type === "dynamicToolCall" || item.type === "mcpToolCall" ? getString(item, "tool") : null;
@@ -406,6 +521,8 @@ function browserProgressText(tool: string): string {
     case "fill_fields":
     case "press":
       return sourceText("status.agent.browserTyping");
+    case "request_near_payment":
+      return sourceText("status.agent.browserPaying");
     default:
       return sourceText("status.agent.browserActing");
   }
@@ -450,19 +567,28 @@ const RESULT_TEXT_KEYS = [
   "result",
 ] as const;
 
-function resultText(value: unknown, depth = 0): string | null {
-  if (depth > 4) return null;
-  if (isString(value)) return value.trim() || null;
-  if (Array.isArray(value)) {
-    const parts = value.map((entry) => resultText(entry, depth + 1)).filter(isString);
-    return parts.length > 0 ? parts.join("\n") : null;
+function resultParts(value: unknown, depth = 0): string[] {
+  if (depth > 4) return [];
+  if (isString(value)) {
+    const text = value.trim();
+    return text ? [text] : [];
   }
-  if (!isRecord(value)) return null;
+  if (Array.isArray(value)) return value.flatMap((entry) => resultParts(entry, depth + 1));
+  if (!isRecord(value)) return [];
   for (const key of RESULT_TEXT_KEYS) {
-    const text = resultText(value[key], depth + 1);
-    if (text) return text;
+    const parts = resultParts(value[key], depth + 1);
+    if (parts.length > 0) return parts;
   }
-  return null;
+  return [];
+}
+
+function reportedError(part: string): string {
+  if (part.length <= CONVERSATION_TRACE_TEXT_LIMIT || !part.startsWith("{")) return part;
+  try {
+    return getString(JSON.parse(part), "error")?.trim() || part;
+  } catch {
+    return part;
+  }
 }
 
 const FAILURE_WINDOW = CONVERSATION_TRACE_TEXT_LIMIT * 16;
@@ -473,11 +599,13 @@ function isShellCommand(item: ThreadItem): boolean {
 }
 
 export function toolFailureText(item: ThreadItem, redact: (text: string) => string): string | null {
-  return getString(item, "status") === "failed" ? boundedResultText(item, redact) : null;
+  if (getString(item, "status") !== "failed") return null;
+  const parts = resultParts(item);
+  return boundedResultText(item, isShellCommand(item) ? parts : parts.map(reportedError), redact);
 }
 
 export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
-  return toolFailed(item) ? null : boundedResultText(item, redact);
+  return toolFailed(item) ? null : boundedResultText(item, resultParts(item), redact);
 }
 
 export function toolCallName(item: ThreadItem): string | null {
@@ -488,8 +616,12 @@ export function toolCallName(item: ThreadItem): string | null {
   return getString(item, "tool") ?? getString(item, "name");
 }
 
-function boundedResultText(item: ThreadItem, redact: (text: string) => string): string | null {
-  const raw = resultText(item);
+function boundedResultText(
+  item: ThreadItem,
+  parts: readonly string[],
+  redact: (text: string) => string,
+): string | null {
+  const raw = parts.join("\n");
   if (!raw) return null;
   const tail = isShellCommand(item);
   const window = raw.length <= FAILURE_WINDOW ? raw : tail ? raw.slice(-FAILURE_WINDOW) : raw.slice(0, FAILURE_WINDOW);

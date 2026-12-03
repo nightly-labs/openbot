@@ -7,6 +7,15 @@ export const messages = {
   "composer.feedbackFix.body":
     "Poprawiasz zgłoszenie #{number}. Wyślij prośbę albo anuluj, aby zostawić zgłoszenie bez zmian.",
   "composer.feedbackFix.cancel": "Anuluj",
+  "composer.browserTab.opened": "{name} otworzył(a) {title} w przeglądarce.",
+  "composer.browserTab.openedMany": {
+    one: "{name} otworzył(a) {count} stronę w przeglądarce.",
+    few: "{name} otworzył(a) {count} strony w przeglądarce.",
+    many: "{name} otworzył(a) {count} stron w przeglądarce.",
+    other: "{name} otworzył(a) {count} strony w przeglądarce.",
+  },
+  "composer.browserTab.open": "Otwórz stronę",
+  "composer.browserTab.hide": "Ukryj",
   "composer.providerWait.offlineTitle": "Brak połączenia z internetem",
   "composer.providerWait.offline": "{provider} nie może odpowiedzieć, dopóki ten komputer nie wróci do sieci.",
   "composer.providerWait.silent": "Czas bez aktualizacji od {provider}: {duration}.",
@@ -27,6 +36,12 @@ export const messages = {
   "composer.imageInput.label": "Włącz obrazy dla {model}",
   "composer.imageInput.pending": "Włączanie…",
   "composer.imageInput.action": "Włącz obrazy",
+  "composer.imageModel.body":
+    "{model} otrzymuje tylko tekst, więc nie widzi załączonych obrazów. {target} potrafi czytać obrazy.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} otrzymuje tylko tekst, więc nie widzi załączonych obrazów. Wybierz model, który potrafi czytać obrazy.",
+  "composer.imageModel.pending": "Przełączanie…",
+  "composer.imageModel.action": "Użyj {target}",
   "composer.usageLimit.credits": "Wykorzystano cały limit planu {provider}. Agenci używają teraz Twoich kredytów.",
   "composer.usageLimit.creditsResets":
     "Wykorzystano cały limit planu {provider}. Agenci używają Twoich kredytów do odnowienia: {reset}.",
@@ -64,6 +79,7 @@ export const messages = {
   "composer.voice.stop": "Zatrzymaj nagrywanie głosu",
   "composer.voice.cancel": "Anuluj nagrywanie głosu",
   "composer.voice.preparing": "Pobieranie modelu głosowego",
+  "composer.voice.starting": "Uruchamianie nagrywania głosu",
   "composer.voice.requesting": "Prośba o dostęp do mikrofonu",
   "composer.voice.transcribing": "Transkrypcja promptu głosowego",
   "composer.voice.start": "Utwórz prompt głosem",
@@ -103,6 +119,11 @@ export const messages = {
   "composer.voice.limitSoon": "Nagrywanie zatrzyma się za {seconds} sekund.",
   "composer.voice.limitReached":
     "Nagrywanie zatrzymało się po osiągnięciu limitu 10 minut. Nagrana treść jest w wiadomości.",
+  "composer.voice.microphoneStopped":
+    "Mikrofon przestał działać. To, co zostało powiedziane do tej chwili, jest w wiadomości.",
+  "composer.voice.languageNotice":
+    "Dyktowanie zna 25 języków europejskich, na przykład angielski. Inne języki wymagają większego modelu ({size}), a tekst pojawia się po zatrzymaniu.",
+  "composer.voice.languageNotice.action": "Mówię w innym języku",
   "composer.send.saveQueued": "Zapisz wiadomość z kolejki",
   "composer.send.voice": "Wyślij wiadomość głosową",
   "composer.send.message": "Wyślij wiadomość",
@@ -144,9 +165,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude odpowiada szybciej, ale każdy token kosztuje więcej. Z subskrypcją Claude tryb szybki zawsze korzysta ze środków na użycie, także gdy w planie zostało jeszcze użycie.",
   "composer.fastMode.confirm": "Włącz",
+  "composer.unsavedKey.title": "Najpierw zapisać klucz?",
+  "composer.unsavedKey.description":
+    "Wpisano klucz w formularzu, ale go nie zapisano. Jeśli wyślesz wiadomość teraz, formularz się zamknie, a klucz zostanie utracony.",
+  "composer.unsavedKey.save": "Zapisz i wyślij",
+  "composer.unsavedKey.send": "Wyślij bez klucza",
   "composer.context.label": "Kontekst zapełniony w {percent}",
   "composer.context.labelEstimated": "Kontekst zapełniony w około {percent}",
   "composer.context.labelCompacting": "Kompaktowanie kontekstu",
+  "composer.context.labelUnknown": "Rozmiar kontekstu jeszcze nieznany",
+  "composer.context.unknown": "Rozmiar kontekstu pojawi się po następnej odpowiedzi.",
   "composer.context.title": "Kontekst",
   "composer.context.percent": "Zapełniono {percent}",
   "composer.context.tokens": "{used} z {total} tokenów",

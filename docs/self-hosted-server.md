@@ -93,12 +93,18 @@ An operator who sets up a server for somebody else can sign it in with no code. 
 one-time claim for the owner's email, and the server redeems it. The owner does nothing: when they
 sign in to OpenBot with that email, the server is in their server list.
 
-```sh
+The operator makes the claim on their own computer, after a Cloudflare Access sign-in with MFA
+(`cloudflared access login https://api.openbot.run/v2/admin/`), and sends only the claim to the
+server over SSH. The Access token never goes to the server. In bash:
+
+```bash
+access=$(cloudflared access token -app=https://api.openbot.run/v2/admin/) && [ -n "$access" ] &&
 printf '{"email":"%s"}' owner@example.com |
   curl --fail -sS -X POST https://api.openbot.run/v2/admin/server-claims \
-    -H @server-claims.header -H 'content-type: application/json' --data-binary @- |
+    -H @server-claims.header -H @<(printf 'cf-access-token: %s\n' "$access") \
+    -H 'content-type: application/json' --data-binary @- |
   sed -n 's/.*"claim":"\([A-Za-z0-9_-]*\)".*/\1/p' |
-  sudo openbot login --claim --name <name>
+  ssh root@<server> 'openbot login --claim --name <name>'
 ```
 
 `server-claims.header` holds one line, `Authorization: Bearer <token>`, so the token is in no process
@@ -107,6 +113,13 @@ in a terminal, for the same reason.
 
 - `POST /v2/admin/server-claims` needs the `SERVER_CLAIMS_ADMIN_TOKEN` of the account service. It
   makes the account of the email when there is none, and answers `{"claim", "expiresAt"}`.
+- When the account service has Cloudflare Access on its admin routes, the request also needs the
+  line `cf-access-token: <token>`. An operator gets the token on their own computer, after a sign-in
+  with MFA: `cloudflared access login https://api.openbot.run/v2/admin/`, then
+  `cloudflared access token -app=https://api.openbot.run/v2/admin/`. It expires after 24 hours, so do
+  not store it in `server-claims.header`. Without it Access sends the request to its sign-in page
+  (302). The
+  [account service setup](../apps/auth-api/README.md) tells how Access protects the admin routes.
 - The claim works once, for 15 minutes. The account service keeps only its hash.
 - The server sends it to `POST /v2/server-claims/redeem` and gets a session of the owner. The owner
   is then the only owner of the server. The operator does not need the owner's email or password.
@@ -172,6 +185,9 @@ again when memory is available. A message from a person starts first. The browse
 and unloads idle pages sooner. By default, a fixed number of turns run at the same time: 2 up to
 5 GiB of memory, 8 up to 10 GiB, and 16 above. An owner or admin can choose another number, 1 to 128, or
 Unlimited, in Server Settings > Agent defaults > Threads at the same time. Low memory still holds a new turn.
+A server has at most 100 agents by default. An owner or admin can choose 1 to 500 in Server Settings >
+Agent defaults > Agents on this server. While a server has more than 100 agents, OpenBot apps of an
+older version cannot connect to it until they update.
 
 The memory ceiling is the smaller of the machine memory and the limit of `openbot.service`
 (`MemoryMax=90%`). To give OpenBot less memory, lower the limit with
@@ -189,7 +205,13 @@ one warning.
 
 Agent processes run at nice 10 with an OOM value of 500, also a job that an agent detaches. At the
 `critical` level, OpenBot stops leftover agent processes first. Node programs of agents see the CPU
-limit of the unit in `os.cpus()`. See [agent processes](hosted-servers.md#memory).
+limit of the unit in `os.cpus()`. With cgroup v2, agent processes also run in their own child cgroup
+of the unit, with a lower CPU and disk share and a memory limit below the one of the unit, so jobs
+of agents that fill the server do not stop OpenBot. See [agent processes](hosted-servers.md#memory).
+
+`openbot.service` asks `systemd-oomd` to stop and restart OpenBot when the machine runs out of
+memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
+when the computer already runs it, as Ubuntu desktop does.
 
 ## Display size
 
@@ -253,7 +275,7 @@ An image costs `⌈width / 28⌉ × ⌈height / 28⌉` visual tokens on Claude. 
 
 ### Screenshots and clicks
 
-The computer use driver (cua-driver, `cua-driver-rs-v0.52.9`) has two screenshots on Linux:
+The computer use driver (cua-driver, `cua-driver-rs-v0.69.1`) has two screenshots on Linux:
 
 - **One window** (`get_window_state`). The driver makes the image 1.15 megapixels or less, with a long
   edge of 1568 px or less, and changes the x and y of each click back to screen pixels. A 1260x780
@@ -276,8 +298,9 @@ A 1280x800 screenshot is not made smaller by any Claude or Codex model.
 
 ## Phone app
 
-The phone app has no email sign-in. It signs in with a Mobile Connect code. A server has no screen
-for the code, so `openbot mobile-connect` shows it in the terminal:
+In the phone app, select **Continue with email** and use the email of the account of the server. The
+phone then shows all servers of the account. To sign in with a Mobile Connect code instead: a server
+has no screen for the code, so `openbot mobile-connect` shows it in the terminal:
 
 1. Sign in the server with `openbot login`.
 2. Run `openbot mobile-connect`. In a container, run `docker exec -it <container> openbot mobile-connect`.
@@ -297,11 +320,14 @@ already in its server list. Remove a phone from the account in the desktop app, 
 `sudo openbot uninstall` signs out, then removes the service, the units, the AppArmor profile, the
 `openbot` command and the server files in `/opt/OpenBot`. It keeps the home folder of the service user
 and the keyring in `/srv/openbot-hosted`. The keyring has the key of the encrypted data in that home
-folder, so keep or delete the two together. An install with the same `--user` uses them again. To
-delete the data too:
+folder, so keep or delete the two together. `/srv/openbot-keyring` has a copy of the keyring that only
+root can read: the server restores it when an agent damages the keyring (see
+[Keyring guard](hosted-servers.md#keyring-guard)). An install with the same `--user` uses them again.
+Before you put the data of another server on this computer, delete `/srv/openbot-keyring`. To delete
+the data too:
 
 ```sh
-sudo userdel --remove openbot && sudo rm -rf /srv/openbot-hosted
+sudo userdel --remove openbot && sudo rm -rf /srv/openbot-hosted /srv/openbot-keyring
 ```
 
 The server stays in the server list of the account, offline. Remove it there.
@@ -315,9 +341,20 @@ install steps always match the build that they install. A release before this fe
 file, and the install stops with a message.
 
 `openbot-server-setup` uses the install steps of a hosted server (`openbot-hosted-update`): it
-installs the packages in `packages.txt`, copies the release to `/opt/OpenBot/app`, and installs the
-scripts, the AppArmor profile and the units. It writes `self` to `/opt/OpenBot/hosted/mode` and
-links `/usr/local/bin/openbot`.
+installs the packages in `packages.txt` and `optional-packages.txt`, copies the release to
+`/opt/OpenBot/app`, and installs the scripts, the AppArmor profile and the units. It writes `self`
+to `/opt/OpenBot/hosted/mode` and links `/usr/local/bin/openbot`.
+
+apt never removes a package of the computer for OpenBot (`--no-remove`). When a package in
+`packages.txt` needs a removal, the install stops. A package in `optional-packages.txt` is skipped
+when a command with its name already exists, or when it needs a removal. For example, on Raspberry
+Pi OS `pcmanfm-pi` gives the `pcmanfm` command, and the `pcmanfm` package would remove the desktop
+of the Pi.
+
+The AppArmor profile (`/etc/apparmor.d/openbot-hosted`) needs AppArmor 4 (`abi <abi/4.0>` and the
+`userns` rule). When `/etc/apparmor.d/abi/4.0` does not exist and `apparmor_parser` cannot read the
+profile, for example on Debian 12 with AppArmor 3.0, the install does not write the profile and
+removes an old copy. These systems do not restrict user namespaces by default, so OpenBot does not need it.
 
 When Ubuntu's `bwrap-userns-restrict` profile is loaded (the default on Ubuntu 26.04), the install
 and each start of OpenBot add one rule to `/etc/apparmor.d/local/bwrap-userns-restrict`:
@@ -329,7 +366,9 @@ the computer. `sudo openbot uninstall` removes the rule.
 With `mode` set to `self`, `openbot-hosted-server` does not wait for a claim or for a boat desktop.
 It starts a D-Bus session with an unlocked keyring, as on a hosted server, and runs OpenBot under
 Xvfb with `OPENBOT_SERVER=1`. Main (`src/main/server-mode.ts`) then opens the control socket
-`/run/openbot/control.sock` and publishes the host after each sign-in.
+`/run/openbot/control.sock` and publishes the host after each sign-in. The
+[watchdog](hosted-servers.md#watchdog) also runs: when main stops updating its heartbeat file for 10
+minutes, the watchdog stops OpenBot and systemd starts it again.
 
 The server has two Xvfb displays, one in each of two nested `xvfb-run` commands that share one
 authority file. The outer one starts the agent display, at the [display size](#display-size), and
@@ -362,6 +401,33 @@ Threat model:
   never removes a file at the socket path that is not a socket.
 - Only the service user and root can connect. Agents run as the service user and already have full
   access to its files, its keyring and the OpenBot database, so the socket gives them nothing new.
+- When root runs `openbot` on a systemd host, the command checks the program that holds the socket
+  before it sends a request. It hard links the socket into a new root-only folder in `/run`, so that
+  the file cannot change during the request. Then it finds the processes that hold that socket with
+  `ss -xlHe src <path>` and `/proc/*/fd`, and it does not read process names. The oldest holder must
+  run `/opt/OpenBot/app/openbot`, be in the cgroup of `openbot.service`, and no other process of
+  that binary in that cgroup can have started before it. Each other holder must be a child of it
+  that runs the same binary: the app holds that state for a short time when it starts a process.
+  Otherwise the command stops with "A program that is not OpenBot holds the control socket".
+  `sudo openbot restart` starts all processes of the service again. The check needs `ss` from
+  `iproute2`, which is in the package list.
+- The check also needs the `unix_diag` kernel feature. Without it (for example, the Raspberry Pi
+  OS kernel), `ss` reads `/proc/net/unix`, which does not show the file of the socket. Then root
+  cannot check the program, so the command stops with exit code 3 and gives the same command for
+  the service user (`sudo -u <service user> -H openbot <command>`). The install script then sends the claim
+  and its status requests as the service user. `sudo openbot uninstall` cannot sign out first, so it
+  tells the user to remove the server in the app.
+- In a container, root does not get this check: the root file system can be read-only, and root
+  has no `CAP_SYS_PTRACE` to read the files of the app process in `/proc`. The documented commands
+  run as the user `openbot`.
+- The socket is not a systemd socket unit. Electron 45 does not mark a socket that it gets from
+  systemd as close-on-exec, so each process that the app starts would get a copy of it. The
+  `runAsNode` fuse is off, so no Node helper can give the app a close-on-exec copy.
+- The command does arithmetic only on values that are 1 to 18 digits. It replaces control characters
+  in the text of an answer with `?`, and it refuses a Mobile Connect code with control characters
+  other than the colors of the QR code renderer.
+- Limit: when `kernel.yama.ptrace_scope` is 0, a process can trace the other processes of its user,
+  also the app process. The check does not cover that case.
 - The socket answers a closed list of requests. It never sends the session token, the sign-in
   code or the claim back, and a value cannot add a line to an answer. A body is at most 4 KiB.
 - Server mode starts only in a packaged Linux build with `OPENBOT_SERVER=1`, and never on a hosted

@@ -24,11 +24,13 @@ import { useDirectMessages } from "./features/conversation/direct-messages-conte
 import { WorkspaceConversation } from "./features/conversation/WorkspaceConversation";
 import { WorkspaceDirectConversation } from "./features/conversation/WorkspaceDirectConversation";
 import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agent-usage-polling";
+import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
 import { createHostedUpsellOffline } from "./features/servers/hosted-server-upsell-controller";
+import { useRemoteChatContent } from "./features/servers/remote-chat-content";
 import { createRemoteSyncMarks } from "./features/servers/remote-sync-marks";
 import { renewServerPlan } from "./features/servers/server-actions";
 import { serverCanAdminister } from "./features/servers/server-capabilities";
@@ -62,6 +64,8 @@ export function WorkspaceShell(props: {
 }) {
   const platform = usePlatform();
   const chatWindow = platform.chatWindow !== null;
+  const emailWindow = platform.emailWindow;
+  const secondaryWindow = platform.secondaryWindow;
   const { sourceText, t, errorMessage } = useText();
   const scope = useServerScope();
   const settings = useSettings();
@@ -83,6 +87,7 @@ export function WorkspaceShell(props: {
     refreshHostedServersAvailable,
     planDeletesAt,
   } = useServers();
+  const remoteChatContent = useRemoteChatContent();
   const { remoteDesktopWorkspaceVisible } = useRemoteDesktop();
   const agentDockPlacement = useAgentDockPlacement();
   const windowAgentDock = () => agentDockPlacement() === "window" && activeServer() !== undefined;
@@ -114,6 +119,25 @@ export function WorkspaceShell(props: {
       },
     );
   }
+  if (emailWindow) {
+    createEffect(
+      () => t("email.page.title"),
+      (title) => {
+        document.title = title;
+      },
+    );
+    createEffect(
+      () => {
+        if (usage.emailEnabled() === false) return true;
+        if (!serversLoaded()) return false;
+        const server = servers().find((candidate) => candidate.id === emailWindow.serverId);
+        return server === undefined || (!!server.compatibility?.hostAppVersion && !serverHasEmail(server));
+      },
+      (closed) => {
+        if (closed) window.close();
+      },
+    );
+  }
   const tasksSupported = () => activeServerSupportsCapability(AGENT_TASKS_CAPABILITY);
   createEffect(
     () => {
@@ -140,6 +164,17 @@ export function WorkspaceShell(props: {
       if (usage.state.serverId === null || usage.state.view !== "crm") return false;
       if (usage.crmEnabled() === false) return true;
       return !!server?.compatibility?.hostAppVersion && !serverCanAdminister(server, CRM_CAPABILITY);
+    },
+    (unsupported) => {
+      if (unsupported) usage.closeUsage();
+    },
+  );
+  createEffect(
+    () => {
+      const server = activeServer();
+      if (usage.state.serverId === null || usage.state.view !== "email") return false;
+      if (usage.emailEnabled() === false) return true;
+      return !!server?.compatibility?.hostAppVersion && !serverHasEmail(server);
     },
     (unsupported) => {
       if (unsupported) usage.closeUsage();
@@ -178,12 +213,16 @@ export function WorkspaceShell(props: {
     "workspace-ready": () => remote() && scope.loaded(),
     "conversation-ready": () => remote() && activeConversation()?.loaded === true,
   });
-  const offlineUpsell = createHostedUpsellOffline(
-    () => remote() && activeServer()?.issue?.reference === "signal/host_unavailable",
-  );
+  const hostUnavailable = () => remote() && activeServer()?.issue?.reference === "signal/host_unavailable";
+  const offlineUpsell = createHostedUpsellOffline(hostUnavailable);
   const connectionFailure = () => {
     if (activeServer()?.hostRestart?.state === "restarting") return null;
     const issue = activeServer()?.issue;
+    if (issue && hostUnavailable() && activeServer()?.hosted !== true)
+      return {
+        message: t("server.connection.computerOffline", { name: activeServer()?.name ?? "" }),
+        reference: issue.reference ?? null,
+      };
     if (issue) return { message: sourceText(issue.message), reference: issue.reference ?? null };
     return scope.connection.failed ? scope.connection.failure : null;
   };
@@ -207,7 +246,7 @@ export function WorkspaceShell(props: {
       scope.retry();
     } else void retryServerConnection(server.id);
   };
-  if (!chatWindow)
+  if (!secondaryWindow)
     createServerConnectionToast(() => {
       const server = activeServer();
       return server?.kind === "remote"
@@ -220,8 +259,6 @@ export function WorkspaceShell(props: {
         : null;
     });
 
-  const connectionShown = () =>
-    (!serversLoaded() || !scope.connection.synced || (remote() && !scope.loaded())) && !blockedRemoteServer();
   const connectionPhase = () =>
     serverWorkspacePhase({
       hostedSleep: activeServer()?.hostedSleep,
@@ -231,6 +268,12 @@ export function WorkspaceShell(props: {
       loading: activeServer()?.state === "online",
       hasContent: scope.connection.synced,
     });
+  const savedWorkspaceShown = () =>
+    remote() && !scope.connection.synced && scope.connection.hasContent && connectionPhase() === "loading";
+  const connectionShown = () =>
+    (!serversLoaded() || !scope.connection.synced || (remote() && !scope.loaded())) &&
+    !blockedRemoteServer() &&
+    !savedWorkspaceShown();
   const fullWindowLoading = () =>
     connectionShown() &&
     !scope.connection.synced &&
@@ -324,7 +367,7 @@ export function WorkspaceShell(props: {
           ]
         : [],
     );
-  if (!chatWindow) {
+  if (!secondaryWindow) {
     useWorkspaceShortcuts({
       newAgent: () => {
         if (!activeServer() || platform.landingPreview) return false;
@@ -346,15 +389,21 @@ export function WorkspaceShell(props: {
     createRoutineTimezonePrompt(() => desktopRoutineZoneTargets(servers()));
   }
 
+  const frameClass = () => {
+    if (chatWindow) return "app-frame-chat-window";
+    if (emailWindow) return "app-frame-email-window";
+    return windowAgentDock() ? "app-frame-agent-dock" : undefined;
+  };
+
   return (
     <ConnectorsProvider>
-      <WindowBackdrop />
+      <WindowBackdrop remoteContent={servers().every((server) => remoteChatContent.enabled(server.id))} />
       <div class="app-window">
-        <WorkspacePageRail hidden={chatWindow || remoteDesktopWorkspaceVisible()} />
+        <WorkspacePageRail hidden={secondaryWindow || remoteDesktopWorkspaceVisible()} />
         <WorkspaceFrame
-          class={chatWindow ? "app-frame-chat-window" : windowAgentDock() ? "app-frame-agent-dock" : undefined}
+          class={frameClass()}
           compact={layout.leftPanelCompact()}
-          initialLoading={!serversLoaded() || !scope.connection.synced}
+          initialLoading={!serversLoaded() || (!scope.connection.synced && !savedWorkspaceShown())}
           connection={
             <>
               <Show when={connectionShown() && !fullWindowLoading()}>{connectionNotice()}</Show>
@@ -385,7 +434,7 @@ export function WorkspaceShell(props: {
           onRenewPlan={renewServerPlan}
           windowPage={windowPage.page()}
           left={
-            <Show when={!chatWindow}>
+            <Show when={!secondaryWindow}>
               <WorkspaceServerRail />
               <Show when={!fullScreenServer()}>
                 <WorkspaceSidebar peopleEnabled={activePeopleEnabled()} />
@@ -396,7 +445,7 @@ export function WorkspaceShell(props: {
           after={
             <>
               <WorkspaceOverlays account={props.account} />
-              <Show when={!chatWindow}>
+              <Show when={!secondaryWindow}>
                 <ServerUpdateDialogHost hosts={remoteHosts()} />
                 <AgentDockHost />
               </Show>

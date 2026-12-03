@@ -9,9 +9,11 @@ import {
   type ProviderHostSignInStatus,
   type ProviderRelaySignInStatus,
 } from "@openbot/contracts/ipc";
+import { matchingSourceKeys } from "@openbot/i18n";
 import type { ProviderCodeLoginState } from "@openbot/ui/components/ProviderCodeLoginDialog";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import { currentText } from "@openbot/ui/text";
+import { normalizeMessage } from "@openbot/user-errors/reference";
 import { createEffect, createSignal, flush, onCleanup } from "solid-js";
 import { actionToast } from "../../action-toast";
 import type {
@@ -30,11 +32,13 @@ interface ProviderCodeLoginTarget {
   start: (provider: AgentProviderId) => Promise<ProviderCodeLoginStart>;
   submit?: (provider: AgentProviderId, code: string) => Promise<AgentStatus>;
   cancel: (provider: AgentProviderId) => Promise<AgentStatus>;
+  pasteAddress?: (provider: AgentProviderId, address: string) => Promise<void>;
   hostSignIn?: ProviderHostSignInTarget;
   relay?: ProviderRelayTarget;
   accountSignIn?: ProviderAccountSignInTarget;
   accountRelay?: ProviderAccountRelayTarget;
   accountCode?: ProviderAccountCodeTarget;
+  download?: (provider: AgentProviderId) => Promise<void>;
 }
 
 interface ProviderAccountCodeTarget {
@@ -69,6 +73,21 @@ interface ProviderAccountSignInTarget extends Omit<ProviderHostSignInTarget, "st
 interface ProviderAccountRelayTarget extends Omit<ProviderRelayTarget, "start"> {
   providers: readonly AgentProviderId[];
   start: (provider: AgentProviderId, accountId: string | null) => Promise<void>;
+}
+
+const NOT_DOWNLOADED_KEYS: ReadonlySet<string> = new Set([
+  "error.provider.codexMissing",
+  "error.provider.claudeMissing",
+  "error.provider.grokMissing",
+  "error.provider.opencodeMissing",
+  "error.provider.antigravityMissing",
+  "error.provider.cursorMissing",
+  "error.provider.clineMissing",
+  "error.provider.kimiMissing",
+]);
+
+function notDownloaded(message: string): boolean {
+  return matchingSourceKeys(message).some((key) => NOT_DOWNLOADED_KEYS.has(key));
 }
 
 const HOST_SIGN_IN_POLL_MS = 1_000;
@@ -119,14 +138,38 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
   ): Promise<void> {
     if (method === "browser") return options.connectInBrowser?.(provider) ?? Promise.resolve();
     if (method === "use-app") setUseApp({ provider, opener });
+    else if (method === "address") openAddressPaste(provider, opener);
     else if (method === "relay" || method === "host-page" || method === "code")
       void startProviderCodeLogin(provider, method, opener);
     return Promise.resolve();
   }
 
+  function openAddressPaste(provider: AgentProviderId, opener: ProviderCodeLoginOpener | null): void {
+    if (!signingIn(provider)) return;
+    codeLoginGeneration++;
+    clearCodeLoginExpiry();
+    codeLoginStarted = false;
+    codeLoginTarget = options.target();
+    codeLoginMethod = "address";
+    codeLoginAccount = undefined;
+    codeLoginAccountId = undefined;
+    setCodeLoginOpener(opener);
+    setCodeLoginProvider(provider);
+    setCodeLoginState({ phase: "address" });
+  }
+
+  async function pasteBrowserAddress(provider: AgentProviderId, address: string): Promise<void> {
+    const paste = codeLoginTarget?.pasteAddress;
+    if (!paste) throw new Error(currentText().t("error.mcp.relayEnded"));
+    const generation = codeLoginGeneration;
+    await paste(provider, address);
+    if (generation === codeLoginGeneration && codeLoginState().phase === "address")
+      setCodeLoginState({ phase: "verifying" });
+  }
+
   async function startProviderCodeLogin(
     provider: AgentProviderId,
-    method: ProviderCodeLoginMethod,
+    method: Exclude<ProviderCodeLoginMethod, "address">,
     opener: ProviderCodeLoginOpener | null,
     accountId?: string | null,
   ): Promise<void> {
@@ -187,7 +230,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
           await followAccountCodeSignIn(provider, accountCode, account.accountId, generation);
           return;
         }
-        showCode(account.start);
+        showCode(provider, account.start);
         codeLoginExpiry = window.setTimeout(
           () => {
             if (generation !== codeLoginGeneration) return;
@@ -208,7 +251,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
         endProviderCodeLogin(provider, { kind: "connected", accountLabel: row?.email ?? null });
         return;
       }
-      showCode(started);
+      showCode(provider, started);
       codeLoginExpiry = window.setTimeout(
         () => {
           if (generation !== codeLoginGeneration) return;
@@ -223,29 +266,35 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       endProviderCodeLogin(provider, {
         kind: "failed",
         message:
-          error instanceof Error && error.message
-            ? error.message
-            : currentText().t("app.provider.connectFailedRetry", {
-                name: agentProviderDescriptor(provider).displayName,
-              }),
+          normalizeMessage(error) ||
+          currentText().t("app.provider.connectFailedRetry", {
+            name: agentProviderDescriptor(provider).displayName,
+          }),
       });
     }
   }
 
-  function showCode(started: Exclude<ProviderCodeLoginStart, { kind: "connected" }>): void {
+  function showCode(provider: AgentProviderId, started: Exclude<ProviderCodeLoginStart, { kind: "connected" }>): void {
     flush(() =>
       setCodeLoginState(
-        started.kind === "paste" || started.kind === "link"
-          ? { phase: started.kind, verificationUrl: started.verificationUrl, expiresAt: started.expiresAt }
-          : {
-              phase: "waiting",
-              userCode: started.userCode,
+        started.kind === "link"
+          ? {
+              phase: "link",
               verificationUrl: started.verificationUrl,
-              ...(started.verificationUrlComplete === undefined
-                ? {}
-                : { verificationUrlComplete: started.verificationUrlComplete }),
               expiresAt: started.expiresAt,
-            },
+              ...(agentProviderDescriptor(provider).windowsCodeSignIn === "link" ? { onThisComputer: true } : {}),
+            }
+          : started.kind === "paste"
+            ? { phase: "paste", verificationUrl: started.verificationUrl, expiresAt: started.expiresAt }
+            : {
+                phase: "waiting",
+                userCode: started.userCode,
+                verificationUrl: started.verificationUrl,
+                ...(started.verificationUrlComplete === undefined
+                  ? {}
+                  : { verificationUrlComplete: started.verificationUrlComplete }),
+                expiresAt: started.expiresAt,
+              },
       ),
     );
   }
@@ -419,7 +468,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     clearCodeLoginExpiry();
     setCodeLoginProvider(null);
     const target = codeLoginTarget;
-    if (!provider || !target) return;
+    if (!provider || !target || codeLoginMethod === "address") return;
     options.analytics?.drop(provider);
     if (codeLoginMethod === "code" && codeLoginAccount !== undefined) {
       const accountId = codeLoginAccountId;
@@ -454,26 +503,27 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     const opener = codeLoginOpener();
     const method = codeLoginMethod;
     const accountId = codeLoginAccount;
+    const download = codeLoginTarget?.download;
     const name = agentProviderDescriptor(provider).displayName;
     const { t, sourceText } = currentText();
     if (outcome.kind === "connected") {
       const description = outcome.accountLabel
         ? t("app.provider.signedInAs", { account: outcome.accountLabel })
-        : accountId === undefined
+        : accountId === undefined && method !== "address"
           ? t("app.provider.signedInElsewhere")
           : undefined;
       actionToast.success(t("app.provider.connected", { name }), description ? { description } : {});
       return;
     }
-    const retry = {
-      label: t("app.provider.newCode"),
-      onClick: () => void startProviderCodeLogin(provider, method, opener, accountId),
-    };
+    const retry = (label: string) =>
+      method === "address"
+        ? {}
+        : { action: { label, onClick: () => void startProviderCodeLogin(provider, method, opener, accountId) } };
     if (outcome.kind === "expired") {
       actionToast.warning(t("app.provider.codeExpired", { name }), {
         ...{
           description: t("app.provider.codeExpiredDescription"),
-          action: retry,
+          ...retry(t("app.provider.newCode")),
         },
         report: { operation: "provider", source: "action", cause_code: "unknown" },
       });
@@ -482,7 +532,9 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     actionToast.error(t("app.provider.connectFailed", { name }), {
       ...{
         description: sourceText(outcome.message),
-        action: { ...retry, label: t("common.tryAgain") },
+        ...(download && notDownloaded(outcome.message)
+          ? { action: { label: t("common.download"), onClick: () => void download(provider).catch(() => undefined) } }
+          : retry(t("common.tryAgain"))),
       },
       report: { operation: "provider", source: "action", cause_code: "unknown" },
     });
@@ -529,6 +581,14 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
   });
 
   const route = (provider: AgentProviderId) => providerConnectRoute(provider, options.place());
+  const signingIn = (provider: AgentProviderId) =>
+    options.agentStatus().providers?.find((row) => row.id === provider)?.connectionState === "connecting";
+  const codeLoginRuns = (provider: AgentProviderId) =>
+    codeLoginProvider() === provider && codeLoginMethod !== "address";
+  const alternativeMethod = (provider: AgentProviderId): ProviderSignInMethod | null => {
+    const { alternative, addressWhileSigningIn } = route(provider);
+    return addressWhileSigningIn && signingIn(provider) && !codeLoginRuns(provider) ? "address" : alternative;
+  };
 
   return {
     connectKind: (provider) => {
@@ -537,8 +597,9 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       return connect === null ? null : "dialog";
     },
     alternativeKind: (provider) => {
-      const alternative = route(provider).alternative;
-      return alternative === "code" ? "code" : alternative === "relay" ? "address" : null;
+      const alternative = alternativeMethod(provider);
+      if (alternative === "code") return "code";
+      return alternative === "address" || alternative === "relay" ? "address" : null;
     },
     provider: codeLoginProvider,
     state: codeLoginState,
@@ -549,7 +610,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       void startProviderCodeLogin(provider, relay ? "relay" : "host-page", null, accountId);
     },
     connectAccountWithCode: (provider, accountId) => void startProviderCodeLogin(provider, "code", null, accountId),
-    alternative: (provider, opener) => run(provider, route(provider).alternative, opener ?? null),
+    alternative: (provider, opener) => run(provider, alternativeMethod(provider), opener ?? null),
     mainlandChinaSite: (provider) =>
       route(provider).connect === "browser" && options.connectInMainlandChina
         ? (agentProviderDescriptor(provider).mainlandChinaSignInSite ?? null)
@@ -566,6 +627,8 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       return open ? open.relay.open(open.provider) : Promise.reject(new Error(currentText().t("error.mcp.relayEnded")));
     },
     pasteRelayAddress: (address) => {
+      const provider = codeLoginProvider();
+      if (provider && codeLoginState().phase === "address") return pasteBrowserAddress(provider, address);
       const open = openRelay();
       return open
         ? open.relay.paste(open.provider, address)
@@ -581,6 +644,7 @@ function isWaitingPhase(state: ProviderCodeLoginState): boolean {
     state.phase === "link" ||
     state.phase === "page" ||
     state.phase === "relay" ||
+    state.phase === "address" ||
     state.phase === "verifying"
   );
 }

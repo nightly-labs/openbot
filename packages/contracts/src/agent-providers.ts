@@ -72,6 +72,7 @@ export interface AgentProviderDescriptor {
   readonly authKind: AgentAuthState["kind"];
   readonly pickerOrder: number;
   readonly localCodeSignIn: "device" | "paste" | null;
+  readonly windowsCodeSignIn?: "paste" | "link";
   readonly accountSignIn?: "key";
   readonly accountCodeSignIn?: "device" | "paste";
   readonly signInPageEnd: "callback" | "page";
@@ -124,6 +125,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     authKind: "claude",
     pickerOrder: 0,
     localCodeSignIn: "paste",
+    windowsCodeSignIn: "link",
     accountCodeSignIn: "paste",
     signInPageEnd: "callback",
     skillFolders: [".claude/skills"],
@@ -177,7 +179,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     homeSkills: "native",
     workspaceInstructionFiles: ["AGENTS.md"],
     workspaceEnforcement: "confined-process",
-    steer: "native",
+    steer: "reported",
     concurrentTurns: true,
     reportsUsage: true,
     approvalsInFullAccess: true,
@@ -194,7 +196,8 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     legacyModelPrefix: null,
     authKind: "antigravity",
     pickerOrder: 4,
-    localCodeSignIn: null,
+    localCodeSignIn: "paste",
+    windowsCodeSignIn: "paste",
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
     homeSkills: "instructions",
@@ -550,6 +553,8 @@ export function agentSteersTurns(
 ): boolean {
   if (!isKnownAgentProvider(runtime.provider) || agentProviderDescriptor(runtime.provider).steer !== "reported")
     return providerSteersTurns(runtime.provider);
+  if (runtime.provider !== "acp")
+    return models.some((model) => model.provider === runtime.provider && model.steersTurns === true);
   const agentId = customAgentIdOfModel(runtime.model);
   return models.some(
     (model) =>
@@ -616,6 +621,12 @@ export function isLocalOnlyProvider(provider: AgentProviderId): boolean {
   return isOneOf(LOCAL_ONLY_PROVIDERS, provider);
 }
 
+export const UNPOOLED_ACCOUNT_PROVIDERS = ["antigravity"] as const satisfies readonly AgentProviderId[];
+
+export function poolsProviderAccounts(provider: AgentProviderRef): boolean {
+  return !isOneOf(UNPOOLED_ACCOUNT_PROVIDERS, provider);
+}
+
 export const KEY_ONLY_PROVIDERS = [
   "inception",
   "deepseek",
@@ -630,6 +641,10 @@ export function isKeyOnlyProvider(provider: AgentProviderRef): provider is KeyOn
 
 export function pasteCodeSignInSupported(platform: string): boolean {
   return platform === "linux";
+}
+
+export function browserAddressPasteSupported(provider: AgentProviderId, platform: string): boolean {
+  return provider === "antigravity" && platform !== "win32";
 }
 
 export const CUSTOM_AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;

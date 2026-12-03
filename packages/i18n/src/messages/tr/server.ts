@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} zamanında başlamadı",
   "server.connection.sleeping": "{name} uyku modunda",
   "server.connection.waking": "{name} başlatılıyor",
+  "server.connection.moving": "{name}, {plan} planına taşınıyor",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Bulut sağlayıcısı şu anda yeni başlatmaları sınırlıyor. OpenBot kısa süre içinde yeniden deneyecek.",
@@ -14,6 +15,9 @@ export const messages = {
   "server.connection.loading": "{name} yükleniyor",
   "server.connection.connecting": "{name} sunucusuna bağlanılıyor",
   "server.connection.reconnecting": "{name} sunucusuna yeniden bağlanılıyor",
+  "server.connection.unreachable": "{name} sunucusuna ulaşılamıyor",
+  "server.connection.unreachableHint":
+    "Bilgisayarının açık olduğundan ve OpenBot'un açık olduğundan emin olun. Öyleyse başka bir ağ deneyin.",
   "server.connection.blocked": "{name} için işleminiz gerekiyor",
   "server.connection.nextRetry": "Sonraki deneme {seconds} saniye içinde.",
   "server.connection.wakeHint": "Sunucuyu başlatmak için bu çalışma alanını kullanın veya Tekrar dene'yi seçin.",
@@ -21,6 +25,8 @@ export const messages = {
   "server.connection.loadingHint": "Bu sunucu yüklenirken başka bir sunucu seçebilirsiniz.",
   "server.connection.cachedHint":
     "Yüklenen içerik ve taslaklar korunur. Sunucu işlemleri yeniden bağlandıktan sonra devam eder.",
+  "server.connection.computerOffline":
+    "{name} çevrimdışı. Bilgisayarının açık olduğundan, OpenBot'un açık olduğundan ve Sunucu ayarları > Üyeler bölümünde Bu sunucuyu yayımla seçeneğinin etkin olduğundan emin olun.",
   "server.connection.conversationFailed": "Konuşma yüklenemedi. Tekrar deneyin.",
   "server.connection.panelsFailed": "Bazı çalışma alanı panelleri yüklenemedi. Tekrar deneyin.",
   "server.connection.retry": "Tekrar dene",
@@ -170,6 +176,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Tek seferlik oturum açma anahtarı ekleniyor",
   "server.hosted.detail.start.boot": "Makine açılıyor",
   "server.hosted.detail.start.restore": "Veriler geri yükleniyor",
+  "server.hosted.detail.start.moveSave": "Verileriniz kaydediliyor",
+  "server.hosted.detail.start.moveCopy": "Veriler yeni makineye kopyalanıyor",
   "server.hosted.detail.start.app": "OpenBot başlatılıyor",
   "server.hosted.detail.start.wait": "OpenBot'un yanıt vermesi bekleniyor",
   "server.hosted.detail.connect.signIn": "Sizin adınıza oturum açılıyor",
@@ -227,6 +235,9 @@ export const messages = {
   "server.rail.delete": "Sunucuyu sil",
   "server.rail.hide": "Sunucuyu gizle",
   "server.rail.showLocal": "{name} sunucusunu göster",
+  "server.rail.hiddenServers": "Gizli sunucular",
+  "server.rail.hideFailed": "{name} gizlenemedi",
+  "server.rail.showFailed": "{name} gösterilemedi",
   "server.plan.daysLeft": {
     one: "{count} gün",
     other: "{count} gün",
@@ -347,8 +358,12 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "CRM sayfasını sahiplere ve yöneticilere gösterin, ajanların CRM'i okumasına izin verin ve Stripe'ı eşitleyin. Kapattığınızda veriler kalır.",
+  "server.settings.experimentalEmail": "E-posta",
+  "server.settings.experimentalEmailDescription":
+    "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
   "server.settings.agentDefaultsTitle": "Ajan varsayılanları",
   "server.settings.threadsCard": "Mesaj dizileri ve saat dilimi",
+  "server.settings.creditsCard": "Krediler",
   "server.settings.memoryTitle": "Bellek",
   "server.settings.memoryDescription": "Bu sunucudaki ajanların neyi hatırlayıp öğreneceğini seçin.",
   "server.settings.memoriesCard": "Anılar",
@@ -388,6 +403,30 @@ export const messages = {
     "Mesaj gönderenin saat dilimini belirtmediğinde yeni rutinler bu saat dilimini kullanır. Bir sunucuda tarayıcı da bir sonraki yeniden başlatmadan sonra bunu kullanır.",
   "server.settings.timezoneAutomatic": "Otomatik ({zone})",
   "server.settings.timezoneLoadFailed": "Sunucunun saat dilimi yüklenemedi.",
+  "server.settings.connectionTitle": "Bağlantı",
+  "server.settings.signalHome": "Signal sunucusu",
+  "server.settings.signalHomeDescription":
+    "Üyeler bu sunucuya bu Signal sunucusu üzerinden bağlanır. Gecikmesi daha düşük bir Signal sunucusu daha hızlı bağlantı sağlar.",
+  "server.settings.signalHomeFallback":
+    "{chosen} yanıt vermiyor. Sunucu, {chosen} yeniden yanıt verene kadar {name} kullanır.",
+  "server.settings.signalHomeMoving": "Sunucu {name} sunucusuna geçiyor. Üyeler birkaç saniye içinde yeniden bağlanır.",
+  "server.settings.signalHomeLoadFailed": "Signal sunucuları yüklenemedi.",
+  "server.settings.signalHomeAutomatic": "Otomatik (en yakın)",
+  "server.settings.signalHomeAutomaticUsing": "Otomatik ({name})",
+  "server.settings.signalHomeOption": "{name} · {latency}",
+  "server.settings.signalHomeLatency": "{latency} ms",
+  "server.settings.signalHomeNoAnswer": "Yanıt yok",
+  "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
+  "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
+  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSydney": "Sidney",
+  "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.voiceModel.section": "Konuşma tanıma",
+  "server.settings.voiceModel.description":
+    "Bu sunucudaki ajanlar, altyazısı olmayan videoların sesini yazıya dökmek için bu modeli kullanır.",
+  "server.settings.voiceModel.loadFailed": "Sunucunun konuşma tanıma modeli yüklenemedi.",
+  "server.settings.voiceModel.group": "Bu sunucuda",
+  "server.settings.voiceModel.removeLabel": "{name} modelini bu sunucudan kaldır",
   "server.settings.turnLimit": "Aynı anda mesaj dizileri",
   "server.settings.turnLimitDescription":
     "Bu sunucuda aynı anda kaç ajan mesaj dizisinin çalışabileceği. Daha fazla dizi daha fazla bellek kullanır.",
@@ -399,6 +438,20 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Kendi sınırı olmayan her ajanın aynı anda kaç mesaj dizisi çalıştırabileceği.",
   "server.settings.agentTaskLimitDefault": "Varsayılan ({count})",
+  "server.settings.agentLimit": "Bu sunucudaki ajanlar",
+  "server.settings.agentLimitDescription": {
+    one: "Bu sunucuda kaç ajan olabileceği. Şu anda {count} ajan var.",
+    other: "Bu sunucuda kaç ajan olabileceği. Şu anda {count} ajan var.",
+  },
+  "server.settings.agentLimitDefault": "Varsayılan ({count})",
+  "server.settings.agentLimitOldApps":
+    "Bu sunucuda {count} ajandan fazlası olduğunda, güncel olmayan OpenBot uygulamaları güncellenene kadar sunucuya bağlanamaz.",
+  "server.settings.agentLimitLoadFailed": "Bu sunucunun ajan sınırı yüklenemedi.",
+  "server.settings.mediaApprovalCredits": "Şu miktarı aşınca sor",
+  "server.settings.mediaApprovalCreditsUnit": "kredi",
+  "server.settings.mediaApprovalCreditsLoadFailed": "Bu sunucunun kredi onay sınırı yüklenemedi.",
+  "server.settings.mediaApprovalAgents": "Ajanlar kredi kullanabilir",
+  "server.settings.mediaApprovalAsk": "Kredi gerektiğinde sor",
   "server.settings.memoryLimit": "Ajan başına bellek",
   "server.settings.memoryLimitDescription": "Bu sunucudaki her ajanın tutabileceği bellek sayısı.",
   "server.settings.memoryLimitLoadFailed": "Bu sunucunun bellek sınırı yüklenemedi.",
@@ -550,6 +603,7 @@ export const messages = {
     "Uzak masaüstü için ayrı bir parola yok. Bu bilgisayarı kimin kontrol edebileceğini aşağıdaki ayarlar belirler.",
   "server.desktop.componentInstalled": "Ana makine bileşeni yüklendi",
   "server.desktop.componentNotInstalled": "Ana makine bileşeni yüklenmedi",
+  "server.desktop.needsX11Session": "X11 oturumu gerekli",
   "server.desktop.sessions": "Katılımsız: {unattended} · Etkin oturumlar: {active}/{max}",
   "server.desktop.unattendedEnabled": "etkin",
   "server.desktop.unattendedUnavailable": "kullanılamıyor",
@@ -632,7 +686,7 @@ export const messages = {
   "server.update.waitingFor": "{reasons} bekleniyor.",
   "server.update.disabledTitle": "Uzaktan güncellemeler kapalı",
   "server.update.disabledDescription":
-    "{name} kullanıcısı sunucu üyelerinin güncelleme yapmasını kapattı. OpenBot uygulamasını güncellemesini veya ayarı açmasını isteyin.",
+    "{name} kullanıcısı sunucu üyelerinin güncelleme yapmasını kapattı. OpenBot uygulamasını güncellemesini veya o bilgisayarda Ayarlar > Güncellemeler bölümünü açıp “Sunucu üyelerinin güncelleme yapmasına izin ver” seçeneğini açmasını isteyin.",
   "server.update.managedTitle": "Güncellemeleri OpenBot Host Manager yönetiyor",
   "server.update.managedDescription":
     "OpenBot Host Manager, {name} sunucusunu günceller. Ana makine yöneticisiyle iletişime geçin.",
@@ -695,6 +749,7 @@ export const messages = {
   "server.update.reason.browserControl": "bir ajan tarafından tarayıcı kontrolü",
   "server.update.reason.updateOperation": "başka bir güncelleme adımı",
   "server.update.reason.initialization": "OpenBot'un başlatılması",
+  "server.update.reason.openQuestion": "bir ajanın sorusuna yanıt",
   "server.update.reason.other": "diğer çalışmalar",
   "server.restartNotice.waitingTitle": "{name}, bir güncellemeyi yüklemek için yeniden başlatılacak",
   "server.restartNotice.waitingVersionTitle": "{name}, OpenBot {version} sürümünü yüklemek için yeniden başlatılacak",
@@ -744,4 +799,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Artık {server} sunucusunun sahibisiniz",
   "server.ownerTransfer.acceptFailed": "Devir kabul edilemedi.",
   "server.ownerTransfer.declineFailed": "Devir reddedilemedi.",
+  "server.settings.privacyTitle": "Gizlilik",
+  "server.settings.remoteChatContent": "Sohbetlerde uzak içeriği yükle",
+  "server.settings.remoteChatContentDescription":
+    "Sohbetlerde başka sitelerden içerik yükleyen görselleri, site simgelerini, diyagramları ve sayfaları göster. Kapalıyken bu içerik yalnızca bir tıklamadan sonra yüklenir, böylece diğer siteler bir sohbetin ne zaman açıldığını öğrenmez. Bu, bu sunucudaki herkes için geçerlidir.",
 } as const satisfies PartialTranslation<typeof source>;

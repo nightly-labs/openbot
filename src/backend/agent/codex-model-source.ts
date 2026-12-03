@@ -50,6 +50,69 @@ function codexStartSettings(config: unknown, timeoutMs: number) {
   );
 }
 
+const OPENAI_HOSTS: ReadonlySet<string> = new Set(["api.openai.com", "chatgpt.com"]);
+
+function codexRouteBaseUrl(config: unknown): string | null | undefined {
+  const providerId = getString(config, "model_provider")?.trim() || OPENAI_PROVIDER_ID;
+  if (providerId === OPENAI_PROVIDER_ID) return getString(config, "openai_base_url")?.trim() || null;
+  const provider = getRecord(getRecord(config, "model_providers"), providerId);
+  return provider ? getString(provider, "base_url")?.trim() || null : undefined;
+}
+
+function codexRoutesToOpenai(config: unknown): boolean {
+  const baseUrl = codexRouteBaseUrl(config);
+  if (baseUrl === undefined) return false;
+  if (baseUrl === null) return true;
+  const url = URL.parse(baseUrl);
+  return url?.protocol === "https:" && OPENAI_HOSTS.has(url.hostname);
+}
+
+export const readCodexRoutesToOpenai = Effect.fn("Agent.readCodexRoutesToOpenai")(function* (
+  client: AgentClient,
+  timeoutMs: number,
+) {
+  const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse, timeoutMs);
+  return codexRoutesToOpenai(getRecord(response, "config"));
+});
+
+const AZURE_ROUTE_MARKERS = [
+  "openai.azure.",
+  "cognitiveservices.azure.",
+  "aoai.azure.",
+  "azure-api.",
+  "azurefd.",
+  "windows.net/openai",
+] as const;
+
+function codexRoutesToAzure(config: unknown): boolean {
+  const providerId = getString(config, "model_provider")?.trim() ?? "";
+  const name = getString(getRecord(getRecord(config, "model_providers"), providerId), "name")?.trim() ?? "";
+  if (name.toLowerCase() === "azure") return true;
+  const baseUrl = codexRouteBaseUrl(config)?.toLowerCase();
+  return baseUrl !== undefined && baseUrl !== null && AZURE_ROUTE_MARKERS.some((marker) => baseUrl.includes(marker));
+}
+
+const WEB_SEARCH_FEATURES = ["web_search_request", "web_search_cached"] as const;
+
+function codexWebSearchChosen(config: unknown): boolean {
+  const features = getRecord(config, "features");
+  return (
+    getString(config, "web_search") !== null || WEB_SEARCH_FEATURES.some((feature) => features?.[feature] === true)
+  );
+}
+
+function codexKeepsHostedWebSearch(config: unknown): boolean {
+  return codexWebSearchChosen(config) || codexRoutesToOpenai(config) || codexRoutesToAzure(config);
+}
+
+export const readCodexKeepsHostedWebSearch = Effect.fn("Agent.readCodexKeepsHostedWebSearch")(function* (
+  client: AgentClient,
+  timeoutMs: number,
+) {
+  const response = yield* client.request("config/read", { includeLayers: false }, decodeRecordResponse, timeoutMs);
+  return codexKeepsHostedWebSearch(getRecord(response, "config"));
+});
+
 export const readCodexModelSource = Effect.fn("Agent.readCodexModelSource")(function* (
   client: AgentClient,
   timeoutMs: number,

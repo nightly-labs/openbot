@@ -13,6 +13,8 @@ import {
   type AgentTaskHold,
   type AgentTasksSnapshot,
   type AgentTurnCompletedEvent,
+  type ArchivedAgentTasksCursor,
+  type ArchivedAgentTasksPage,
   type AttachmentSummary,
   agentTaskLimit,
   type BranchAgentTaskInput,
@@ -44,8 +46,6 @@ const logger = createOpenBotLogger("agent-tasks");
 const PROGRESS_PUBLISH_MS = 150;
 
 const AGENT_STARTED_UNFINISHED_TASKS = 8;
-
-const AGENT_STARTED_FINISHED_KEPT = 8;
 
 export const START_TASK_TOOL = "start_task";
 
@@ -179,6 +179,15 @@ export class AgentTasks implements TaskLanes {
       agentId,
       tasks: tasks.map((task) => this.#publicTask(task, work, awaited)),
       limit: this.limit(agentId),
+    };
+  }
+
+  archivedPage(agentId: string, before: ArchivedAgentTasksCursor | null): ArchivedAgentTasksPage {
+    const rows = this.#store.archivedPage(agentId, before, INPUT_LIMITS.agentTasks + 1);
+    const awaited = this.#mailbox.awaitedThreadRequests();
+    return {
+      tasks: rows.slice(0, INPUT_LIMITS.agentTasks).map((task) => this.#publicTask(task, new Map(), awaited)),
+      hasMore: rows.length > INPUT_LIMITS.agentTasks,
     };
   }
 
@@ -484,6 +493,11 @@ export class AgentTasks implements TaskLanes {
     return thread?.agentId === agentId && thread.origin === "user" && thread.routineId === null;
   }
 
+  isStartedTaskThread(agentId: string, threadId: string): boolean {
+    const task = this.#store.taskForThread(threadId);
+    return Boolean(task && task.agentId === agentId && isStartedTask(task));
+  }
+
   isBranchThread(threadId: string): boolean {
     return Boolean(this.#store.taskForThread(threadId)?.branch);
   }
@@ -624,17 +638,11 @@ export class AgentTasks implements TaskLanes {
     const startedTask = startedTaskId ? this.#store.task(startedTaskId) : null;
     if (startedTask) return this.#startedResult(startedTask);
     const open = this.#store.openTaskIds(caller.agentId).flatMap((taskId) => this.#store.task(taskId) ?? []);
-    const finished = open.filter((task) => this.#finished(task));
     if (this.#unfinishedTasks(caller.agentId) >= AGENT_STARTED_UNFINISHED_TASKS)
       return openBotToolFailure(
         sourceText("error.backend.taskUnfinishedLimit", { count: AGENT_STARTED_UNFINISHED_TASKS }),
       );
-    const finishedByAgent = finished
-      .filter(isStartedTask)
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-    const others = open.length - finishedByAgent.length;
-    const kept = Math.max(0, Math.min(AGENT_STARTED_FINISHED_KEPT, INPUT_LIMITS.agentTasks - 1 - others));
-    const archived = finishedByAgent.slice(kept);
+    const archived = this.#archivedToKeepAFreePlace(open);
     if (open.length - archived.length >= INPUT_LIMITS.agentTasks)
       return openBotToolFailure(sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentTasks }));
     for (const task of archived) this.#closeQuietly(task);
@@ -670,6 +678,23 @@ export class AgentTasks implements TaskLanes {
     this.#hooks.queued(caller.agentId);
     return this.#startedResult(task);
   });
+
+  #archivedToKeepAFreePlace(open: readonly AgentThreadRecord[]): AgentThreadRecord[] {
+    const openAfterStartWithAFreePlace = INPUT_LIMITS.agentTasks - 1;
+    const placesToFree = open.length + 1 - openAfterStartWithAFreePlace;
+    if (placesToFree <= 0) return [];
+    const idleStartedTasks = open.filter(
+      (task) =>
+        isStartedTask(task) &&
+        this.#finished(task) &&
+        this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
+    );
+    const userWrittenThreadIds = this.#store.threadIdsWithUserMessages(idleStartedTasks.map((task) => task.threadId));
+    return idleStartedTasks
+      .filter((task) => !userWrittenThreadIds.has(task.threadId))
+      .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
+      .slice(0, placesToFree);
+  }
 
   #startedResult(task: AgentThreadRecord): OpenBotToolResponse {
     const waiting = [
@@ -1116,6 +1141,7 @@ function publicHold(reason: string | null): AgentTaskHold | null {
       return "task-limit";
     case "agent-client-changing":
     case "provider-cli-replaced":
+    case "endpoint-reload":
       return "agent-restarting";
     case "usage-limit":
       return "usage-limit";

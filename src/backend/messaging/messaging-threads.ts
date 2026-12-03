@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import type {
@@ -11,6 +12,7 @@ import {
   CONVERSATION_PLAN_ITEM_TYPE,
   CONVERSATION_SUBAGENTS_ITEM_TYPE,
   MESSAGING_LIMITS,
+  NO_ANSWER_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
@@ -112,7 +114,15 @@ interface MessagingPostPing {
   threadKey?: string;
 }
 
+export type MessagingStopReason =
+  | { kind: "keys" }
+  | { kind: "access" }
+  | { kind: "removed" }
+  | { kind: "moved"; relinkedAs: string | null };
+
 export interface MessagingOutbound {
+  keysUnreadable(connectionId: string): boolean;
+  stopped(connectionId: string): MessagingStopReason | null;
   places(connectionId: string): Effect.Effect<{ places: MessagingPlace[]; note?: string } | { error: string }>;
   history(
     connectionId: string,
@@ -208,13 +218,20 @@ export interface MessagingDiscordMention {
 
 export type MessagingMentionResult = "none" | "started" | "skipped";
 
+export interface TeammateRequest {
+  agentId: string;
+  behindOtherWork: boolean;
+}
+
 export interface MessagingThreadsHooks {
   schedule(agentId: string): void;
   queueChanged(agentId: string): void;
   busy(agentId: string, linkId: string): boolean;
+  laneBusy(agentId: string, lane: string | null): boolean;
   interrupt(agentId: string, turnId: string, threadId: string): Effect.Effect<void, MessagingThreadFailed>;
   forgetThread(threadId: string): Effect.Effect<void, MessagingThreadFailed>;
   ownChat(threadId: string): boolean;
+  appendSystemMessage(agentId: string, sideThreadId: string | null, message: ConversationMessage): void;
   contextSession(agentId: string, threadId: string): string | null;
   progressUpdates(agentId: string): AgentProviderRef | null;
 }
@@ -236,6 +253,22 @@ function historyResult(history: MessagingHistory, scope: "channel" | "conversati
 }
 const FINISHED_TURN_LIMIT = 256;
 export const MESSAGING_NOT_RUNNING = "This connection does not run now.";
+export const TELEGRAM_LINKED_CHATS =
+  "Each Telegram connection is one chat that the user linked in OpenBot. A group where somebody added the bot in Telegram is not linked, and a mention or /start there does not link it. For a Telegram chat that is not here, tell the user to open Marketplace > Apps > Telegram, select Link a chat, then Add to a group or Open a direct chat, and select the chat in Telegram. It then shows as a new connection.";
+
+function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingStopReason): string {
+  const name = PLATFORM_NAMES[platform];
+  const apps = `Marketplace > Apps > ${name}`;
+  if (reason.kind === "keys")
+    return `This connection does not run: OpenBot cannot read its saved keys. Tell the user to connect ${name} again in ${apps}.`;
+  if (reason.kind === "access")
+    return `This connection does not run: ${name} no longer accepts OpenBot here, because the app or bot was removed or its access ended. Tell the user to connect it again in ${apps}.`;
+  if (reason.kind === "moved" && reason.relinkedAs)
+    return `This Telegram group became a supergroup and got a new id, so this link does not run. The group is linked again as connection ${reason.relinkedAs}: use that connection.`;
+  if (reason.kind === "moved")
+    return `This Telegram group became a supergroup and got a new id, so this link does not run. The bot is still in the group. Tell the user to link the group again in ${apps} > Link a chat.`;
+  return `This Telegram chat link does not run: the bot was removed from the chat, or the group became a supergroup and got a new id. Tell the user to check that the bot is in the chat, then link the chat again in ${apps} > Link a chat.`;
+}
 export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   slack: "Slack",
   discord: "Discord",
@@ -331,6 +364,10 @@ export class MessagingThreads {
     this.#outbound = outbound;
   }
 
+  keysUnreadable(connectionId: string): boolean {
+    return this.#outbound?.keysUnreadable(connectionId) === true;
+  }
+
   setMentionHandler(
     handler: ((mention: MessagingDiscordMention) => Effect.Effect<MessagingMentionResult>) | null,
   ): void {
@@ -405,29 +442,36 @@ export class MessagingThreads {
     args: unknown,
     openFiles: (paths: string[]) => Effect.Effect<MessagingAnswerFile[], AttachmentOperationError>,
   ): Effect.fn.Return<OpenBotToolResponse, AttachmentOperationError> {
-    const call = parseMessagingOutboundTool(tool, args);
-    if ("error" in call) return openBotToolFailure(call.error);
     if (
-      call.tool === "messaging_history" &&
+      tool === "messaging_history" &&
       (this.store.linkForThread(turn.threadId) || this.#mailbox.turnServesExternalChat(agentId, turn.turnId))
     )
       return openBotToolFailure(
         "A turn that works for an external chat cannot read a place by name. In the turn that answers the chat, call messaging_history without connection and place.",
       );
+    const call = parseMessagingOutboundTool(tool, args);
+    if ("error" in call) return openBotToolFailure(call.error);
     const enabled = this.store.connections().filter((record) => record.enabled);
     if (call.tool === "messaging_list_places" && !call.connection)
       return openBotToolResult({
-        connections: enabled.map((record) => ({
-          connection: record.connectionId,
-          platform: PLATFORM_NAMES[record.platform],
-          name: record.workspaceName,
-        })),
+        connections: enabled.map((record) => {
+          const reason = this.#outbound?.stopped(record.connectionId);
+          return {
+            connection: record.connectionId,
+            platform: PLATFORM_NAMES[record.platform],
+            name: record.workspaceName,
+            ...(reason ? { stopped: stoppedConnectionText(record.platform, reason) } : {}),
+          };
+        }),
+        ...(enabled.some((record) => record.platform === "telegram") ? { note: TELEGRAM_LINKED_CHATS } : {}),
       });
     const record = enabled.find((candidate) => candidate.connectionId === call.connection);
     if (!record)
       return openBotToolFailure("No enabled connection has that id. Call openbot.messaging_list_places for the ids.");
     const outbound = this.#outbound;
     if (!outbound) return openBotToolFailure(MESSAGING_NOT_RUNNING);
+    const reason = outbound.stopped(record.connectionId);
+    if (reason) return openBotToolFailure(stoppedConnectionText(record.platform, reason));
     if (call.tool === "messaging_history") {
       const read = yield* outbound.history(record.connectionId, call.place, call.limit, call.filter).pipe(
         Effect.timeout(HISTORY_TIMEOUT_MS),
@@ -690,6 +734,7 @@ export class MessagingThreads {
       place: prompt.place,
       authorName: origin.authorName,
       authorId: origin.authorId,
+      mentioned: origin.mentioned === true,
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,
@@ -774,7 +819,8 @@ export class MessagingThreads {
           followUp = origin !== null;
         }
         const deliveryIds = active.map((context) => context.delivery.id);
-        const teammateRequest = active.length > 0 && active.every(({ delivery }) => isTeammateMessage(delivery));
+        const teammateRequest =
+          active.length > 0 && active.every(({ delivery }) => isTeammateMessage(delivery, this.#mailbox));
         this.#turnOrigins.set(event.turnId, { deliveryIds, origin, followUp, teammateRequest });
         this.#publish({ type: "started", link, turnId: event.turnId, origin, followUp, teammateRequest });
         let stopped = false;
@@ -831,6 +877,20 @@ export class MessagingThreads {
       default:
         return false;
     }
+  }
+
+  noteUndelivered(linkId: string, text: string): void {
+    const link = this.store.link(linkId);
+    if (!link) return;
+    this.#hooks.appendSystemMessage(link.agentId, this.#hooks.ownChat(link.threadId) ? null : link.threadId, {
+      id: randomUUID(),
+      author: "system",
+      source: "system",
+      status: "completed",
+      createdAt: new Date().toISOString(),
+      itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+      text,
+    });
   }
 
   #takes(threadId: string): boolean {
@@ -901,7 +961,7 @@ export class MessagingThreads {
       status,
       origin,
       followUp: delivery?.sender.kind === "agent",
-      teammateRequest: delivery !== undefined && isTeammateMessage(delivery),
+      teammateRequest: delivery !== undefined && isTeammateMessage(delivery, this.#mailbox),
       answer,
       files: [],
       reason,
@@ -965,8 +1025,13 @@ export class MessagingThreads {
     return stopped;
   });
 
-  awaitsTeammate(linkId: string): boolean {
-    return this.#mailbox.pendingMessagingReturns(linkId) > 0;
+  teammateRequests(linkId: string, platformMessageId: string | null): TeammateRequest[] {
+    return this.#mailbox
+      .pendingMessagingReturns(linkId, platformMessageId)
+      .map(({ agentId, lane, started, behindOtherWork }) => ({
+        agentId,
+        behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),
+      }));
   }
 
   readonly deleteForAgent = Effect.fn("MessagingThreads.deleteForAgent")(function* (
@@ -1026,11 +1091,11 @@ export class MessagingThreads {
   }
 }
 
-function isTeammateMessage(delivery: DeliveryContext["delivery"]): boolean {
+function isTeammateMessage(delivery: DeliveryContext["delivery"], mailbox: MailboxStore): boolean {
   return (
     delivery.sender.kind === "agent" &&
     delivery.sender.agentId !== delivery.recipientAgentId &&
-    !delivery.replyToMessageId
+    (!delivery.replyToMessageId || mailbox.followsUpOwnAnswer(delivery))
   );
 }
 

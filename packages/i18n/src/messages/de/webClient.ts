@@ -37,7 +37,8 @@ export const messages = {
     "Erstelle einen gehosteten Server, um über diesen Browser mit deinen Agenten zu chatten. Du kannst OpenBot auch auf deinem Computer starten oder mit einer Einladung einem Server beitreten.",
   "webClient.connect.stepInstall": "Installiere und öffne OpenBot auf deinem Computer.",
   "webClient.connect.stepSignIn": "Melde dich mit deiner E-Mail-Adresse an.",
-  "webClient.connect.stepRemote": "Aktiviere den Fernzugriff.",
+  "webClient.connect.stepRemote":
+    "Öffne in OpenBot Servereinstellungen > Mitglieder und aktiviere Server veröffentlichen.",
   "webClient.notice.download": "OpenBot herunterladen",
   "webClient.notice.createServer": "Gehosteten Server erstellen",
   "webClient.notice.join": "Mit Einladung beitreten",
@@ -52,6 +53,8 @@ export const messages = {
     "Das Ergebnis ist nicht bestätigt. Schließe dieses Formular und prüfe den Server, bevor du es erneut versuchst.",
   "webClient.error.usageOffline": "Verbinde dich mit deinem Server, um die Nutzung anzuzeigen.",
   "webClient.error.desktopOnly": "Diese Aktion ist in der Desktop-App verfügbar.",
+  "webClient.voice.notSetUp":
+    "Die Spracherkennung ist auf diesem Server nicht eingerichtet. Der Eigentümer oder ein Admin kann unter Servereinstellungen → Agenten → Spracherkennung ein Modell auswählen.",
   "webClient.settings.preferences.title": "Einstellungen",
   "webClient.settings.preferences.description": "Wähle die Sprache und Töne von OpenBot in diesem Browser.",
   "webClient.error.checkConversation": "Prüfe die Unterhaltung, bevor du erneut sendest.",

@@ -11,8 +11,10 @@ import {
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
 import { AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import type { AgentProfile } from "@openbot/ui/data";
+import type { CreationPreference, DevelopmentCreation } from "@openbot/ui/features/agents/agent-creation-model";
 import { createFirstAgentDraft, type FirstAgentDraft } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
@@ -28,7 +30,6 @@ import { useDirectMessages } from "../conversation/direct-messages-context";
 import { remoteAdminServer } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { useWindowPage } from "../window/window-page-context";
-import type { CreationPreference, DevelopmentCreation } from "./agent-creation-model";
 import { AGENT_SELECTION_STORAGE_KEY, readAgentSelection, writeAgentSelection } from "./agent-selection";
 import { agentsPort } from "./agents-port";
 import {
@@ -58,6 +59,7 @@ const Agents = createSimpleContext({
     const [agentChatOpenRevision, setAgentChatOpenRevision] = createSignal(0);
     const [agentSetupOpen, setAgentSetupOpen] = createSignal(false);
     const [agentSetupDraft, setAgentSetupDraft] = createSignal<FirstAgentDraft>(createFirstAgentDraft());
+    const [agentSetupModelTouched, setAgentSetupModelTouched] = createSignal(false);
     const [agentSetupError, setAgentSetupError] = createSignal<string | null>(null);
     const [creatingAgent, setCreatingAgent] = createSignal(false);
     const [serverSetupChoice, setServerSetupChoice] = createSignal<CreationPreference | null>(null);
@@ -92,7 +94,13 @@ const Agents = createSimpleContext({
         }
       },
     });
-    const agentStatus = createMemo(() => withHostAccounts(providerStatus(), hostAccounts.host()));
+    const agentStatus = createMemo(() =>
+      withHostAccounts(
+        providerStatus(),
+        hostAccounts.host(),
+        activeServerSupportsCapability(PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY),
+      ),
+    );
     const platform = usePlatform();
     const developmentCreation = createMemo((): DevelopmentCreation | null => {
       if (activeServer()?.kind !== "local" || platform.appInfo()?.variant !== "dev") return null;
@@ -188,7 +196,7 @@ const Agents = createSimpleContext({
         return (profiles.find((agent) => !hidden.has(agent.id)) ?? profiles[0])?.id ?? "";
       });
       if (profiles.length === 0 && !agentSetupOpen()) {
-        setAgentSetupDraft(createFirstAgentDraft());
+        resetAgentSetupDraft();
         setAgentSetupError(null);
         setAgentSetupOpen(true);
       }
@@ -225,11 +233,16 @@ const Agents = createSimpleContext({
       hiddenAgentIds.delete(agentId);
     }
 
+    function resetAgentSetupDraft(): void {
+      setAgentSetupDraft(createFirstAgentDraft());
+      setAgentSetupModelTouched(false);
+    }
+
     function openAgentSetup(): void {
       windowPage.showAgents();
       if (agentSetupOpen()) return;
       setDirectTyping(false);
-      setAgentSetupDraft(createFirstAgentDraft());
+      resetAgentSetupDraft();
       setAgentSetupError(null);
       openedAgentChatId = null;
       setAgentSetupOpen(true);
@@ -239,7 +252,7 @@ const Agents = createSimpleContext({
       if (creatingAgent() || agentList().length === 0) return;
       setAgentSetupOpen(false);
       setAgentSetupError(null);
-      setAgentSetupDraft(createFirstAgentDraft());
+      resetAgentSetupDraft();
     }
 
     async function updateAgent(agentId: string, updates: Omit<UpdateAgentInput, "agentId">): Promise<void> {
@@ -333,6 +346,8 @@ const Agents = createSimpleContext({
       setAgentSetupOpen,
       agentSetupDraft,
       setAgentSetupDraft,
+      agentSetupModelTouched,
+      setAgentSetupModelTouched,
       agentSetupError,
       setAgentSetupError,
       creatingAgent,

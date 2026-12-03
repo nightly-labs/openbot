@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} が時間内に起動しませんでした",
   "server.connection.sleeping": "{name} はスリープ中です",
   "server.connection.waking": "{name} を起動しています",
+  "server.connection.moving": "{name} を {plan} に移行中",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "クラウドプロバイダーが現在新しい起動を制限しています。OpenBot はまもなく再試行します。",
@@ -14,6 +15,9 @@ export const messages = {
   "server.connection.loading": "{name} を読み込んでいます",
   "server.connection.connecting": "{name} に接続しています",
   "server.connection.reconnecting": "{name} に再接続しています",
+  "server.connection.unreachable": "{name} に接続できません",
+  "server.connection.unreachableHint":
+    "そのコンピューターの電源が入っていて OpenBot が開いていることを確認してください。問題がなければ、別のネットワークを試してください。",
   "server.connection.blocked": "{name} で対応が必要です",
   "server.connection.nextRetry": "{seconds} 秒後に再試行します。",
   "server.connection.wakeHint": "このワークスペースを使用するか、「再試行」を選択してサーバーを起動してください。",
@@ -21,6 +25,8 @@ export const messages = {
   "server.connection.loadingHint": "このサーバーの読み込み中に、別のサーバーを選択できます。",
   "server.connection.cachedHint":
     "読み込み済みのコンテンツと下書きは保持されます。再接続後にサーバーの操作が再開されます。",
+  "server.connection.computerOffline":
+    "{name} はオフラインです。そのコンピューターの電源が入っていて OpenBot が開いていること、また「サーバーの設定」>「メンバー」で「このサーバーを公開」がオンになっていることを確認してください。",
   "server.connection.conversationFailed": "会話を読み込めませんでした。もう一度お試しください。",
   "server.connection.panelsFailed": "一部のワークスペースパネルを読み込めませんでした。もう一度お試しください。",
   "server.connection.retry": "再試行",
@@ -166,6 +172,8 @@ export const messages = {
   "server.hosted.detail.create.key": "一度だけ使えるサインインキーを追加しています",
   "server.hosted.detail.start.boot": "マシンの電源を入れています",
   "server.hosted.detail.start.restore": "データを復元中",
+  "server.hosted.detail.start.moveSave": "データを保存中",
+  "server.hosted.detail.start.moveCopy": "新しいマシンにデータをコピー中",
   "server.hosted.detail.start.app": "OpenBot を起動しています",
   "server.hosted.detail.start.wait": "OpenBot の応答を待っています",
   "server.hosted.detail.connect.signIn": "あなたのアカウントでサインインしています",
@@ -222,6 +230,9 @@ export const messages = {
   "server.rail.delete": "サーバーを削除",
   "server.rail.hide": "サーバーを非表示",
   "server.rail.showLocal": "{name} を表示",
+  "server.rail.hiddenServers": "非表示のサーバー",
+  "server.rail.hideFailed": "{name} を非表示にできませんでした",
+  "server.rail.showFailed": "{name} を表示できませんでした",
   "server.plan.daysLeft": {
     other: "{count}日",
   },
@@ -342,8 +353,12 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "オーナーと管理者に CRM ページを表示し、エージェントが CRM を読めるようにして、Stripe と同期します。オフにしてもデータは残ります。",
+  "server.settings.experimentalEmail": "メール",
+  "server.settings.experimentalEmailDescription":
+    "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",
+  "server.settings.creditsCard": "クレジット",
   "server.settings.memoryTitle": "メモリー",
   "server.settings.memoryDescription": "このサーバーのエージェントが覚えることと学ぶことを設定します。",
   "server.settings.memoriesCard": "メモリー",
@@ -383,6 +398,30 @@ export const messages = {
     "メッセージに送信者のタイムゾーンがない場合、新しいルーティンはこのタイムゾーンを使います。サーバーでは、次の再起動後にブラウザーもこのタイムゾーンを使います。",
   "server.settings.timezoneAutomatic": "自動 ({zone})",
   "server.settings.timezoneLoadFailed": "サーバーのタイムゾーンを読み込めませんでした。",
+  "server.settings.connectionTitle": "接続",
+  "server.settings.signalHome": "Signal サーバー",
+  "server.settings.signalHomeDescription":
+    "メンバーはこの Signal サーバーを通じてこのサーバーに接続します。レイテンシの低い Signal サーバーほど接続が速くなります。",
+  "server.settings.signalHomeFallback":
+    "{chosen} が応答しません。{chosen} が再び応答するまで、サーバーは {name} を使います。",
+  "server.settings.signalHomeMoving": "サーバーは {name} に移動します。メンバーは数秒後に再接続します。",
+  "server.settings.signalHomeLoadFailed": "Signal サーバーを読み込めませんでした。",
+  "server.settings.signalHomeAutomatic": "自動 (最寄り)",
+  "server.settings.signalHomeAutomaticUsing": "自動 ({name})",
+  "server.settings.signalHomeOption": "{name} · {latency}",
+  "server.settings.signalHomeLatency": "{latency} ms",
+  "server.settings.signalHomeNoAnswer": "応答なし",
+  "server.settings.signalHomePlaceHelsinki1": "ヘルシンキ 1",
+  "server.settings.signalHomePlaceHelsinki2": "ヘルシンキ 2",
+  "server.settings.signalHomePlaceSanJose": "サンノゼ",
+  "server.settings.signalHomePlaceSydney": "シドニー",
+  "server.settings.signalHomePlaceSingapore": "シンガポール",
+  "server.settings.voiceModel.section": "音声認識",
+  "server.settings.voiceModel.description":
+    "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",
+  "server.settings.voiceModel.loadFailed": "サーバーの音声認識モデルを読み込めませんでした。",
+  "server.settings.voiceModel.group": "このサーバー",
+  "server.settings.voiceModel.removeLabel": "このサーバーから {name} を削除",
   "server.settings.turnLimit": "同時に実行するスレッド",
   "server.settings.turnLimitDescription":
     "このサーバーで同時に実行できるエージェントのスレッド数です。スレッドが多いほどメモリーを多く使います。",
@@ -393,6 +432,19 @@ export const messages = {
   "server.settings.agentTaskLimit": "エージェントごとの並列スレッド",
   "server.settings.agentTaskLimitDescription": "独自の上限がない各エージェントが同時に実行できるスレッド数です。",
   "server.settings.agentTaskLimitDefault": "デフォルト ({count})",
+  "server.settings.agentLimit": "このサーバーのエージェント",
+  "server.settings.agentLimitDescription": {
+    other: "このサーバーに置けるエージェントの数です。現在は {count} 個あります。",
+  },
+  "server.settings.agentLimitDefault": "デフォルト ({count})",
+  "server.settings.agentLimitOldApps":
+    "このサーバーのエージェントが {count} 個を超えると、最新ではない OpenBot アプリは更新するまでこのサーバーに接続できません。",
+  "server.settings.agentLimitLoadFailed": "このサーバーのエージェント上限を読み込めませんでした。",
+  "server.settings.mediaApprovalCredits": "次の値を超えたら確認",
+  "server.settings.mediaApprovalCreditsUnit": "クレジット",
+  "server.settings.mediaApprovalCreditsLoadFailed": "このサーバーのクレジット確認の上限を読み込めませんでした。",
+  "server.settings.mediaApprovalAgents": "エージェントのクレジット使用を許可",
+  "server.settings.mediaApprovalAsk": "クレジットが必要なときに確認する",
   "server.settings.memoryLimit": "エージェントごとのメモリー数",
   "server.settings.memoryLimitDescription": "このサーバーの各エージェントが保持できるメモリーの数です。",
   "server.settings.memoryLimitLoadFailed": "このサーバーのメモリー上限を読み込めませんでした。",
@@ -532,6 +584,7 @@ export const messages = {
     "リモートデスクトップ用の別のパスワードはありません。このコンピューターを操作できるユーザーは下の設定で選びます。",
   "server.desktop.componentInstalled": "ホストコンポーネント導入済み",
   "server.desktop.componentNotInstalled": "ホストコンポーネント未導入",
+  "server.desktop.needsX11Session": "X11 セッションが必要",
   "server.desktop.sessions": "無人アクセス: {unattended} · アクティブなセッション: {active}/{max}",
   "server.desktop.unattendedEnabled": "有効",
   "server.desktop.unattendedUnavailable": "利用不可",
@@ -615,7 +668,7 @@ export const messages = {
   "server.update.waitingFor": "{reasons} を待っています。",
   "server.update.disabledTitle": "リモートアップデートはオフです",
   "server.update.disabledDescription":
-    "{name} のユーザーが、サーバーメンバーからのアップデートをオフにしました。OpenBot をアップデートするか、設定をオンにするよう依頼してください。",
+    "{name} のユーザーが、サーバーメンバーからのアップデートをオフにしました。OpenBot をアップデートするか、そのコンピューターで「設定」>「アップデート」を開いて「サーバーのメンバーからのアップデートを許可する」をオンにするよう依頼してください。",
   "server.update.managedTitle": "アップデートは Host Manager が管理しています",
   "server.update.managedDescription":
     "OpenBot Host Manager が {name} をアップデートします。ホストの管理者に連絡してください。",
@@ -679,6 +732,7 @@ export const messages = {
   "server.update.reason.browserControl": "エージェントによるブラウザー操作",
   "server.update.reason.updateOperation": "別のアップデート手順",
   "server.update.reason.initialization": "OpenBot の起動",
+  "server.update.reason.openQuestion": "エージェントの質問への回答",
   "server.update.reason.other": "その他の作業",
   "server.restartNotice.waitingTitle": "{name} はアップデートをインストールするため再起動します",
   "server.restartNotice.waitingVersionTitle": "{name} は OpenBot {version} をインストールするため再起動します",
@@ -729,4 +783,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "{server} の所有者になりました",
   "server.ownerTransfer.acceptFailed": "所有権の移転を承認できませんでした。",
   "server.ownerTransfer.declineFailed": "所有権の移転を拒否できませんでした。",
+  "server.settings.privacyTitle": "プライバシー",
+  "server.settings.remoteChatContent": "チャットでリモートコンテンツを読み込む",
+  "server.settings.remoteChatContentDescription":
+    "チャットで、別のサイトからコンテンツを読み込む画像、サイトアイコン、図、ページを表示します。オフのときは、クリックした後にだけ読み込むため、ほかのサイトはチャットが開かれたことを知りません。このサーバーの全員に適用されます。",
 } as const satisfies PartialTranslation<typeof source>;

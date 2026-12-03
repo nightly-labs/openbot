@@ -20,6 +20,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
+import { useFullScreenCameraPreference } from "@/features/settings/model/camera-mode";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
@@ -28,6 +29,7 @@ import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 import { ChatCameraContent } from "./chat-camera-panel";
 import { type ComposerContextMeter, ComposerContextRing } from "./composer-context-ring";
+import { FullScreenCameraTip } from "./full-screen-camera-tip";
 import type { ChatAttachmentAnchor, ChatAttachments } from "./use-chat-attachments";
 
 const OPTION_ROW = 48;
@@ -117,7 +119,7 @@ function AttachmentOption({
           onPressOut={() => setPressed(false)}
           onPress={onPress}
         >
-          {glyph ?? (Icon ? <Icon color={String(foreground)} size={ROW_ICON} strokeWidth={1.9} /> : null)}
+          {glyph ?? (Icon ? <Icon color={String(foreground)} size={ROW_ICON} /> : null)}
           <Typography.Paragraph className="min-w-0 shrink">{label}</Typography.Paragraph>
           {value ? (
             <Typography.Paragraph className="ms-auto text-muted" style={{ fontVariant: ["tabular-nums"] }}>
@@ -168,6 +170,7 @@ export function ChatAttachmentPanel({
   const busyRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const [glassLit, setGlassLit] = useState(true);
+  const [cameraFailed, setCameraFailed] = useState(false);
   const captured = useRef<string | null>(null);
   const morph = useSharedValue(0);
   const cameraWidth = Math.min(440, safeWidth - BAR_INSET * 2);
@@ -190,7 +193,9 @@ export function ChatAttachmentPanel({
     Math.min(cameraWidth, startInset + safeWidth - anchor.barStart - OPTIONS_EDGE_GAP),
   );
   const contextValue =
-    context && !context.compacting ? format.percent(context.share, { maximumFractionDigits: 0 }) : undefined;
+    context && !context.compacting && !context.sizeUnknown
+      ? format.percent(context.share, { maximumFractionDigits: 0 })
+      : undefined;
   const labels = {
     useSkill: t("mobile.chat.attachment.useSkill"),
     files: t("mobile.chat.attachment.files"),
@@ -266,6 +271,10 @@ export function ChatAttachmentPanel({
   }
 
   async function chooseCamera() {
+    if (useFullScreenCameraPreference.getState().fullScreen) {
+      choose(attachments.takePhoto);
+      return;
+    }
     if (!(await attachments.requestCamera())) {
       dismiss();
       return;
@@ -424,10 +433,18 @@ export function ChatAttachmentPanel({
                   busyRef.current = busy;
                 }}
                 onCancel={showOptions}
+                onFailedChange={setCameraFailed}
                 onCaptured={(uri) => {
                   captured.current = uri;
                   dismiss();
                 }}
+              />
+            ) : null}
+            {mode === "camera" && !closing && appActive && !cameraFailed ? (
+              <FullScreenCameraTip
+                outerRadius={SURFACE_RADIUS}
+                canSwitch={() => !busyRef.current && !closingRef.current}
+                onUseFullScreen={() => choose(attachments.takePhoto)}
               />
             ) : null}
           </Animated.View>

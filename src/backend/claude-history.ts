@@ -135,6 +135,28 @@ export function claudeHistoryReader(options: ClaudeHistoryOptions = {}): ReadPro
     });
 }
 
+export function claudeTranscriptParent(
+  threadId: string,
+  cwd: string | undefined,
+  uuid: string,
+  options: ClaudeHistoryOptions = {},
+) {
+  return Effect.tryPromise({
+    try: async (signal) => {
+      const transcript = await findTranscript(threadId, cwd, options.configDirectory, options.projectDirectoryName);
+      if (!transcript) return null;
+      const { size } = await stat(transcript);
+      for await (const record of readTranscriptLines(transcript, signal, 0, size)) {
+        if (!record.complete || !record.line.includes(uuid)) continue;
+        const parsed = parseRecord(record.line.trim());
+        if (parsed?.uuid === uuid) return stringOrNull(parsed.parentUuid);
+      }
+      return null;
+    },
+    catch: providerFailure,
+  });
+}
+
 export const CLAUDE_NO_RESPONSE_TEXT = "No response requested.";
 
 export function isClaudeNoResponsePlaceholder(message: unknown): boolean {
@@ -144,7 +166,15 @@ export function isClaudeNoResponsePlaceholder(message: unknown): boolean {
 }
 
 export function claudeTaskTurnId(sessionId: string, taskId: string, runId: string): string {
-  const hex = createHash("sha256").update(`claude-task-turn\n${sessionId}\n${taskId}\n${runId}`).digest("hex");
+  return claudeDerivedTurnId(`claude-task-turn\n${sessionId}\n${taskId}\n${runId}`);
+}
+
+export function claudeWakeTurnId(sessionId: string, apiMessageId: string): string {
+  return claudeDerivedTurnId(`claude-wake-turn\n${sessionId}\n${apiMessageId}`);
+}
+
+function claudeDerivedTurnId(seed: string): string {
+  const hex = createHash("sha256").update(seed).digest("hex");
   const variant = ((Number.parseInt(hex.slice(16, 17), 16) & 0x3) | 0x8).toString(16);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -705,6 +735,7 @@ async function emitTurnFragments(
   let itemOffset = 0;
   let stopped = false;
   let liveTurnId: string | null = null;
+  let wakeWithoutRun = false;
   const flush = async (complete: boolean): Promise<boolean> => {
     if (signal.aborted) throw signal.reason;
     const count = items.length;
@@ -760,7 +791,10 @@ async function emitTurnFragments(
           if (stopped) break;
           continue;
         }
-        if (row.seq === turn.startSeq && isClaudeTaskNotification(text)) liveTurnId = taskNotificationTurnId(message);
+        if (row.seq === turn.startSeq && isClaudeTaskNotification(text)) {
+          liveTurnId = taskNotificationTurnId(message);
+          wakeWithoutRun = liveTurnId === null && text.startsWith("<task-notification>");
+        }
         if (
           row.seq !== turn.startSeq ||
           !text ||
@@ -781,6 +815,11 @@ async function emitTurnFragments(
         continue;
       }
       if (message.type !== "assistant" || isClaudeNoResponsePlaceholder(message.message)) continue;
+      const apiMessageId = getString(message.message, "id");
+      if (wakeWithoutRun && apiMessageId && message.session_id) {
+        wakeWithoutRun = false;
+        liveTurnId = claudeWakeTurnId(message.session_id, apiMessageId);
+      }
       const thinking = messageThinking(message.message);
       const endsStep = messageToolCalls(message.message).length > 0;
       if (!thinking && !text && !endsStep) continue;

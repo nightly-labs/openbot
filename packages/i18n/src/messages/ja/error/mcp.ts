@@ -5,7 +5,10 @@ export const messages = {
   "error.mcp.redirectByName": "このアドレスには名前でアクセスできません。",
   "error.mcp.redirectNotSignIn": "このアドレスはサインインの一部ではありません。",
   "error.mcp.redirectRefused": "サインインが拒否されました。OpenBot に戻って、もう一度お試しください。",
-  "error.mcp.redirectNoSignIn": "これを待っているサインインはありません。すでに終了した可能性があります。",
+  "error.mcp.redirectNoSignIn":
+    "このサインインは有効ではなくなりました。OpenBot に戻って、もう一度サインインを開始してください。",
+  "error.mcp.redirectNotWaiting":
+    "このコンピューターの OpenBot は、このサインインを待っていません。OpenBot の Web アプリ、スマートフォンのアプリ、または別のコンピューターで開始した場合は、アドレスバーからこのページの完全なアドレスをコピーし、そちらのサインイン画面に貼り付けてください。このコンピューターで開始した場合は、OpenBot に戻って、もう一度サインインを開始してください。",
   "error.mcp.redirectSignedIn": "OpenBot にサインインしました。このウィンドウは閉じてもかまいません。",
   "error.mcp.redirectNotSaved": "サインインは完了しませんでした。OpenBot に戻って理由を確認してください。",
   "error.mcp.signInFileUnreadable": "MCP のサインインファイルを読み取れません。",

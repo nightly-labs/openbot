@@ -10,6 +10,7 @@ import type {
   UpdateTeamMemberInput,
 } from "@openbot/contracts/ipc";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
+import { EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
 import type { AppTextKey } from "@openbot/i18n";
 import { classifyFailure } from "@openbot/telemetry";
 import {
@@ -48,6 +49,7 @@ import type { LicenseCalls } from "@openbot/ui/features/billing/license-store";
 import type { ProviderSettingsDetail } from "@openbot/ui/features/settings/ProviderSettingsPage";
 import {
   SaveBarDock,
+  type SettingsCrumb,
   SettingsDialogShell,
   SettingsNavGroupLabel,
   type SettingsPagePlacement,
@@ -62,6 +64,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack }
 import { actionToast } from "../../action-toast";
 import { type ServerBrowserProfilesOptions, ServerBrowserProfilesPanel } from "../browser/ServerBrowserProfilesPanel";
 import type { CrmHost } from "../crm/crm-port";
+import type { EmailHost } from "../email/email-port";
 import { type ServerStorageOptions, ServerStoragePanel } from "../files/ServerStoragePanel";
 import { hostedPlanStorageGb } from "../files/storage-usage";
 import { type HostProviderSettings, HostProviderSettingsPanel } from "../settings/ProviderSettingsSection";
@@ -75,12 +78,14 @@ import type { HostDefaultProviderOptions, HostDefaultProviderSource } from "../s
 import type { HostModelVisibilityOptions, ProviderModelVisibilitySource } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlOptions, ProviderPromptCacheSource } from "../settings/provider-prompt-cache";
 import { type ServerVaultOptions, ServerVaultPanel } from "../vault/ServerVaultPanel";
+import type { ServerAgentLimitOptions } from "./ServerAgentLimitSetting";
 import { createServerAgentsSection, type ServerAgentDefaultsOptions } from "./ServerAgentsSection";
 import { createServerAuditSection, type ServerAuditOptions } from "./ServerAuditSection";
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
 import { ServerCrmSetting } from "./ServerCrmSetting";
 import { ServerDesktopPanel } from "./ServerDesktopPanel";
+import { ServerEmailSetting } from "./ServerEmailSetting";
 import { createServerGeneralSection } from "./ServerGeneralSection";
 import {
   type HermesFolderPlace,
@@ -88,6 +93,7 @@ import {
   type ServerImportOptions,
   ServerImportPanel,
 } from "./ServerImportPanel";
+import type { ServerMediaApprovalOptions } from "./ServerMediaApprovalSetting";
 import { createServerMembersSection } from "./ServerMembersSection";
 import type { ServerMemoryLimitOptions } from "./ServerMemoryLimitSetting";
 import type { ServerMemoryReviewOptions } from "./ServerMemoryReviewSetting";
@@ -96,12 +102,14 @@ import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./Ser
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
+import type { ServerSignalHomeOptions } from "./ServerSignalHomeSetting";
 import type { ServerSkillLearningOptions } from "./ServerSkillLearningSetting";
 import type { ServerTimezoneOptions } from "./ServerTimezoneSetting";
 import { type ServerTransferOptions, ServerTransferPanel } from "./ServerTransferPanel";
 import type { ServerTurnLimitsOptions } from "./ServerTurnLimitsSetting";
 import { type ServerUpdateOptions, ServerUpdatePanel } from "./ServerUpdatePanel";
-import { serverCanAdminister, serverRoleCanAdminister } from "./server-capabilities";
+import type { ServerVoiceModelOptions } from "./ServerVoiceModelSetting";
+import { PROVIDER_SEARCH_NAMES, serverCanAdminister, serverRoleCanAdminister } from "./server-capabilities";
 import type { ServerSettingsSectionHost } from "./server-settings-section";
 
 export interface ServerSettingsModalProps {
@@ -141,7 +149,11 @@ export interface ServerSettingsModalProps {
   instanceTransfer?: ServerTransferOptions | undefined;
   hostUpdate?: ServerUpdateOptions | undefined;
   hostTimezone?: ServerTimezoneOptions | undefined;
+  hostVoiceModel?: ServerVoiceModelOptions | undefined;
+  hostSignalHome?: ServerSignalHomeOptions | undefined;
   hostTurnLimits?: ServerTurnLimitsOptions | undefined;
+  hostAgentLimit?: ServerAgentLimitOptions | undefined;
+  mediaApprovalCredits?: ServerMediaApprovalOptions | undefined;
   hostPersonality?: ServerPersonalityOptions | undefined;
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
   memoryReview?: ServerMemoryReviewOptions | undefined;
@@ -160,6 +172,7 @@ export interface ServerSettingsModalProps {
   browserProfiles?: ServerBrowserProfilesOptions | undefined;
   vault?: ServerVaultOptions | undefined;
   crm?: CrmHost | undefined;
+  email?: EmailHost | undefined;
   initialSection?: ServerSettingsSection | null;
   initialSectionRequest?: number | undefined;
   onSectionChange?: ((section: ServerSettingsSection) => void) | undefined;
@@ -226,6 +239,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   general: [
     "server.settings.name",
     "server.settings.logo",
+    "server.settings.remoteChatContent",
     "server.settings.hostKeyTitle",
     "server.settings.leaveTitle",
     "server.settings.removeTitle",
@@ -233,7 +247,10 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
   agents: [
     "server.settings.timezone",
     "server.settings.turnLimit",
+    "server.settings.voiceModel.section",
     "server.settings.agentTaskLimit",
+    "server.settings.mediaApprovalAgents",
+    "server.settings.mediaApprovalCredits",
     "agentSettings.automation.title",
     "agentSettings.agentNewChat.title",
     "agentSettings.quickAcknowledgement.title",
@@ -253,8 +270,9 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
     "server.companySignIn.scim",
     "server.ownerTransfer.title",
   ],
+  providers: ["provider.settings.accounts", "provider.account.add"],
   storage: ["settings.backgroundProcesses.title"],
-  experimental: ["server.settings.experimentalCrm"],
+  experimental: ["server.settings.experimentalCrm", "server.settings.experimentalEmail"],
 };
 
 const NAV_SECTIONS: ReadonlyArray<{ value: Section; icon: typeof Settings; group?: AppTextKey }> = [
@@ -289,7 +307,9 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   );
   const [providerDetail, setProviderDetail] = createSignal<ProviderSettingsDetail | null>(null);
   const [importDetail, setImportDetail] = createSignal<ServerImportDetail | null>(null);
+  const [vaultDetail, setVaultDetail] = createSignal<SettingsCrumb | null>(null);
   const crumbDetail = () => {
+    if (section() === "vault") return vaultDetail();
     if (section() === "import") return importDetail();
     if (section() === "roles") return roles.crumb();
     if (section() === "agents") return agents.crumb();
@@ -312,7 +332,12 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
   function promptCacheSource(): ProviderPromptCacheSource | undefined {
     const options = props.hostPromptCacheTtl;
     if (!options || !actionsAvailable() || !serverCanAdminister(props.server, "prompt-cache-ttl-v1")) return undefined;
-    return { ...options, serverId: props.server.id };
+    return {
+      ...options,
+      serverId: props.server.id,
+      appliesToPi: local() || serverCanAdminister(props.server, "prompt-cache-ttl-pi-v1"),
+      compaction: local() || serverCanAdminister(props.server, "cache-expiry-compaction-v1"),
+    };
   }
   function claudeUserSetupSource(): ProviderClaudeUserSetupSource | undefined {
     const options = props.claudeUserSetup;
@@ -351,6 +376,11 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
     if (!props.crm || !actionsAvailable() || !serverCanAdminister(props.server, CRM_CAPABILITY)) return undefined;
     return props.crm;
   }
+  function emailHost(): EmailHost | undefined {
+    if (!props.email || !actionsAvailable() || !serverCanAdminister(props.server, EMAIL_CAPABILITY)) return undefined;
+    return props.email;
+  }
+  const experimentalAvailable = () => Boolean(crmHost() || emailHost());
   const availableInitialSection = (): Section | null =>
     props.initialSection === "updates" && !props.hostUpdate ? null : (props.initialSection ?? null);
   const published = () => (local() ? props.hostStatus?.phase === "online" : props.server.state === "online");
@@ -432,15 +462,16 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
       case "browser-profiles":
         return Boolean(props.browserProfiles);
       case "experimental":
-        return Boolean(crmHost());
+        return experimentalAvailable();
     }
   };
   const sectionMatches = (value: Section): boolean => {
     const needle = props.sectionQuery?.trim().toLocaleLowerCase();
     if (!needle) return true;
     const { title, description } = sections[value];
-    return [title, description, ...(SECTION_ROWS[value] ?? [])].some((key) =>
-      t(key).toLocaleLowerCase().includes(needle),
+    const names = value === "providers" ? PROVIDER_SEARCH_NAMES : [];
+    return [...[title, description, ...(SECTION_ROWS[value] ?? [])].map((key) => t(key)), ...names].some((words) =>
+      words.toLocaleLowerCase().includes(needle),
     );
   };
   const matchingSections = createMemo(() =>
@@ -794,7 +825,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
         <Show when={props.vault}>
           {(vault) => (
             <Tabs.Content value="vault" class="settings-modal-tab-panel server-settings-panel" data-tab="vault">
-              <ServerVaultPanel {...vault()} menuMount={modalElement()} />
+              <ServerVaultPanel {...vault()} menuMount={modalElement()} onDetailChange={setVaultDetail} />
             </Tabs.Content>
           )}
         </Show>
@@ -950,20 +981,23 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
             </Tabs.Content>
           )}
         </Show>
-        <Show when={crmHost()}>
-          {(crm) => (
-            <Tabs.Content
-              value="experimental"
-              class="settings-modal-tab-panel server-settings-panel"
-              data-tab="experimental"
-            >
-              <SettingsSection title={t("server.settings.experimentalFeatures")}>
-                <ItemGroup class="settings-modal-card">
-                  <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />
-                </ItemGroup>
-              </SettingsSection>
-            </Tabs.Content>
-          )}
+        <Show when={experimentalAvailable()}>
+          <Tabs.Content
+            value="experimental"
+            class="settings-modal-tab-panel server-settings-panel"
+            data-tab="experimental"
+          >
+            <SettingsSection title={t("server.settings.experimentalFeatures")}>
+              <ItemGroup class="settings-modal-card">
+                <Show when={crmHost()}>
+                  {(crm) => <ServerCrmSetting host={crm()} disabled={Boolean(busy())} run={run} />}
+                </Show>
+                <Show when={emailHost()}>
+                  {(email) => <ServerEmailSetting host={email()} disabled={Boolean(busy())} run={run} />}
+                </Show>
+              </ItemGroup>
+            </SettingsSection>
+          </Tabs.Content>
         </Show>
       </SettingsDialogShell>
 

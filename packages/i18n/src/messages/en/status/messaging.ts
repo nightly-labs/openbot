@@ -8,6 +8,11 @@ export const messages = defineMessages("status.messaging", {
   "status.messaging.noAnswer": "OpenBot finished without a written answer.",
   "status.messaging.noAgent": "No agent can answer here yet. Add the Slack Orchestrator in OpenBot.",
   "status.messaging.delegated": "A teammate is working on it. The answer comes here.",
+  "status.messaging.delegatedBehindOtherWork":
+    "A teammate starts on it after it finishes its current work. The answer comes here.",
+  "status.messaging.delegatedTo": "Teammate {agent} is working on it. The answer comes here.",
+  "status.messaging.delegatedToBusy":
+    "Teammate {agent} starts on it after it finishes its current work. The answer comes here.",
   "status.messaging.stopped": "Stopped.",
   "status.messaging.stop": "Stop",
   "status.messaging.approvalTitle": "OpenBot asks for approval to continue.",
@@ -36,6 +41,18 @@ export const messages = defineMessages("status.messaging", {
     "No agent can answer here yet. In OpenBot, open Marketplace > Apps > Telegram and click Add agent.",
   "status.messaging.telegramLinked":
     "OpenBot is connected to this chat. Mention {bot} or reply to a message of OpenBot to ask the agents.",
+  "status.messaging.telegramNotLinked":
+    "OpenBot is not connected to this chat. To connect it, open the OpenBot app, go to Marketplace → Apps → Telegram, and select Add to a group or Open a direct chat.",
+  "status.messaging.telegramLinkTaken":
+    "Another OpenBot account is connected to this chat. To connect it to your OpenBot, first disconnect it in the other account: Marketplace → Apps → Telegram → Disconnect.",
+  "status.messaging.telegramLinkLimit":
+    "This OpenBot server has the maximum number of Telegram chats. To connect this chat, disconnect a different chat in OpenBot: Marketplace → Apps → Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "This link expired or was already used. In OpenBot, go to Marketplace → Apps → Telegram and select Open a direct chat or Add to a group again.",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot could not connect this chat. Wait a few minutes. Then, in OpenBot, go to Marketplace → Apps → Telegram and select Add to a group or Open a direct chat again.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot could not connect this group. Possible causes: the link expired, the OpenBot server has the maximum number of chats, or a different OpenBot account is connected to this group. In OpenBot, go to Marketplace → Apps → Telegram and select Add to a group again.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Answers in Telegram and asks the team",
   "status.messaging.whatsappNoAgent": "No agent can answer here yet. Add the WhatsApp Orchestrator in OpenBot.",
@@ -53,6 +70,9 @@ export const messages = defineMessages("status.messaging", {
     "Another OpenBot is linked to this WhatsApp number, so you can get two answers. To fix this, open Linked devices in WhatsApp on your phone and log out the OpenBot that you do not use.",
   "status.messaging.whatsappPaused":
     "OpenBot stopped answering here for 10 minutes: too many messages came in a short time. If another OpenBot is linked to this number, open Linked devices in WhatsApp on your phone and log out the OpenBot that you do not use.",
+  "status.messaging.whatsappNotDelivered": "WhatsApp did not accept this answer, so the person did not get it.",
+  "status.messaging.whatsappPartlyDelivered":
+    "WhatsApp did not accept all of this answer, so the person got only a part of it.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "Answers in WhatsApp and asks the team",
 });

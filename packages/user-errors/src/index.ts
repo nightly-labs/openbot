@@ -21,7 +21,9 @@ export type UserErrorKind =
   | "read-only"
   | "conflict"
   | "service"
+  | "clock"
   | "interrupted"
+  | "cut-off"
   | "unknown";
 
 const USER_ERROR_COPY = {
@@ -36,7 +38,9 @@ const USER_ERROR_COPY = {
   permission: "error.kind.permission",
   "rate-limit": "error.kind.rateLimit",
   service: "error.kind.service",
+  clock: "error.kind.clock",
   interrupted: "error.kind.interrupted",
+  "cut-off": "error.agent.answerCutOff",
 } as const satisfies Record<Exclude<UserErrorKind, "unknown">, keyof SourceMessages>;
 
 const NETWORK_CODES = [
@@ -53,8 +57,11 @@ const AUTH_SIGNALS =
 
 const RATE_LIMIT_SIGNALS = /\b429\s+too many requests\b|\blast status:\s*429\b|"status"\s*:\s*429\b/iu;
 
+const CLOCK_SIGNALS = /\bCERT_NOT_YET_VALID\b|\bcertificate is not yet valid\b/iu;
+
 const INTERRUPTED_ANSWER = /\bstream disconnected before completion\b/iu;
 const CONTENT_FILTER_STOP = /\bcontent_filter\b/u;
+const CUT_OFF_ANSWER = /\bIncomplete response returned, reason: (?!content_filter\b)/u;
 
 const TECHNICAL_OUTPUT =
   /(?:\bSQLITE_\w+|\bERR_\w+|^E[A-Z_]+:|^Command failed|^spawn |\n\s*at |\[object Object\]|^\s*[<{[]|\/(?:Users|home|tmp|private|var|etc|usr)\/|[A-Za-z]:\\)/u;
@@ -67,7 +74,8 @@ export function classifyUserError(error: unknown): UserErrorKind {
   if (
     code === "ETIMEDOUT" ||
     code === "ERR_CONNECTION_TIMED_OUT" ||
-    (error instanceof Error && error.name === "TimeoutError")
+    (error instanceof Error && error.name === "TimeoutError") ||
+    errorReference(error) === "error/TimeoutError"
   ) {
     return "timeout";
   }
@@ -81,7 +89,9 @@ export function classifyUserError(error: unknown): UserErrorKind {
   if (/^(?:HTTP )?429(?:\b|:)/u.test(message)) return "rate-limit";
   if (/^(?:HTTP )?5\d\d(?:\b|:)/u.test(message)) return "service";
   if (RATE_LIMIT_SIGNALS.test(message)) return "rate-limit";
+  if (CLOCK_SIGNALS.test(message)) return "clock";
   if (AUTH_SIGNALS.test(message)) return "auth";
+  if (CUT_OFF_ANSWER.test(message)) return "cut-off";
   if (INTERRUPTED_ANSWER.test(message) && !CONTENT_FILTER_STOP.test(message)) return "interrupted";
   return "unknown";
 }
@@ -104,6 +114,10 @@ export function userErrorMessage(error: unknown, fallback: string, locale: Trans
     return fallback;
   }
   return redactText(localizeSourceText(message, locale));
+}
+
+export function userErrorKeepsDetails(error: unknown): boolean {
+  return classifyUserError(error) === "cut-off";
 }
 
 export interface UserErrorDetails {

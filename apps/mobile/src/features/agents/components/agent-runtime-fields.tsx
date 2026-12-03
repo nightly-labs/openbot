@@ -74,12 +74,17 @@ export function useProviderAccounts(agent: MobileAgent, enabled: boolean) {
 
 export function useProviderAccountName() {
   const { t } = useText();
-  return (account: ProviderAccountStatus, index: number) =>
+  return (account: ProviderAccountStatus, index: number, accounts: readonly ProviderAccountStatus[]) =>
     account.label ||
-    account.email ||
-    (account.id === CLAUDE_API_KEY_ACCOUNT_ID
+    (accounts.some((other) => other !== account && sameEmail(other, account)) ? null : account.email) ||
+    (account.usesApiKey || account.id === CLAUDE_API_KEY_ACCOUNT_ID
       ? t("mobile.agent.runtime.accountApiKey")
       : t("mobile.agent.runtime.accountNumbered", { number: index + 1 }));
+}
+
+function sameEmail(first: ProviderAccountStatus, second: ProviderAccountStatus): boolean {
+  const email = first.email?.trim().toLowerCase();
+  return Boolean(email) && email === second.email?.trim().toLowerCase();
 }
 
 export function AgentRuntimeFields({
@@ -94,6 +99,7 @@ export function AgentRuntimeFields({
   title,
   accounts = [],
   accountId = "",
+  poolModels = [],
   onChange,
   onAccountChange,
   fastMode,
@@ -112,6 +118,7 @@ export function AgentRuntimeFields({
   title?: string;
   accounts?: readonly ProviderAccountStatus[];
   accountId?: string;
+  poolModels?: readonly AgentModelOption[];
   onChange: (value: Pick<UpdateAgentInput, "provider" | "model" | "reasoningEffort">) => void;
   onAccountChange?: (accountId: string) => void;
   fastMode?: AgentHostFieldsProps;
@@ -128,7 +135,8 @@ export function AgentRuntimeFields({
     enabled: available,
     retry: false,
   });
-  const accountModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const ownModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const accountModels = poolModels.length ? [...ownModels, ...poolModels] : ownModels;
   const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
   const selected = options.find((option) => option.id === model);
   const enabled = available && !saving && options.length > 0;
@@ -187,7 +195,7 @@ export function AgentRuntimeFields({
                   onChange({ provider: undefined, model: undefined, reasoningEffort: undefined });
                   return;
                 }
-                const next = models.data?.find((option) => option.provider === value);
+                const next = models.data?.find((option) => option.provider === value && option.listing !== "kept");
                 if (next)
                   onChange({ provider: next.provider, model: next.id, reasoningEffort: next.defaultReasoningEffort });
               }}
@@ -207,7 +215,7 @@ export function AgentRuntimeFields({
                     : []),
                   ...accounts.map((account, index) => ({
                     value: account.id,
-                    label: pickerLabel(accountName(account, index), account.id === accountId),
+                    label: pickerLabel(accountName(account, index, accounts), account.id === accountId),
                   })),
                 ]}
                 enabled={available && !saving}

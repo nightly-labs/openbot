@@ -1,7 +1,11 @@
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession, MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Duration, Effect, Fiber, Layer, Option, Schema } from "effect";
 import { sha256 } from "./crypto";
+import { primaryD1, replicaD1 } from "./observed-d1";
+import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
+import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
+import type { SessionTruth, SessionTruthValid } from "./session-truth";
 import type {
   AuthRepository,
   AuthUser,
@@ -11,6 +15,7 @@ import type {
   MobileAuthDevice,
   MobileAuthDeviceIdentity,
   MobileAuthSessionResult,
+  SessionReads,
 } from "./types";
 
 interface UserRow {
@@ -22,8 +27,66 @@ interface UserRow {
   chat_color: string | null;
 }
 
-interface AuthenticatedUserRow extends UserRow {
+interface SessionUserRow extends UserRow {
+  session_id: string;
+  expires_at: number;
   last_used_at: number;
+  mobile: number;
+}
+
+type SessionLocator = { tokenHash: string } | { sessionId: string };
+
+function sessionUserSql(locator: SessionLocator): string {
+  const match = "tokenHash" in locator ? "auth_sessions.token_hash = ?" : "auth_sessions.id = ?";
+  return `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color,
+       auth_sessions.id AS session_id, auth_sessions.expires_at, auth_sessions.last_used_at,
+       EXISTS (
+         SELECT 1 FROM mobile_auth_sessions WHERE mobile_auth_sessions.session_id = auth_sessions.id
+       ) AS mobile
+     FROM auth_sessions
+     JOIN users ON users.id = auth_sessions.user_id
+     WHERE ${match}
+       AND auth_sessions.revoked_at IS NULL
+       AND auth_sessions.expires_at > ?
+       AND auth_sessions.last_used_at > ?`;
+}
+
+function sessionCacheKey(locator: SessionLocator): SessionCacheKey {
+  return "tokenHash" in locator ? `token:${locator.tokenHash}` : `session:${locator.sessionId}`;
+}
+
+function cachedSession(row: SessionUserRow): CachedSession {
+  return { sessionId: row.session_id, user: mapUser(row), expiresAt: row.expires_at, mobile: row.mobile === 1 };
+}
+
+type PickedSession<R> = { readonly truth: SessionTruthValid } | { readonly truth: null; readonly row: R };
+
+const pickSession = Effect.fn("D1AuthRepository.pickSession")(function* <R, E, D>(
+  truth: Effect.Effect<SessionTruthValid | null>,
+  select: Effect.Effect<R, E, D>,
+  waitMs: number,
+  slow: () => void,
+): Effect.fn.Return<PickedSession<R>, E, D> {
+  const truthFiber = yield* Effect.forkChild(truth);
+  const early = yield* Fiber.join(truthFiber).pipe(Effect.timeoutOption(Duration.millis(waitMs)));
+  if (Option.isSome(early)) {
+    if (early.value) return { truth: early.value };
+    return { truth: null, row: yield* select };
+  }
+  slow();
+  const selectFiber = yield* Effect.forkChild(select);
+  const first = yield* Effect.raceFirst(Fiber.join(truthFiber), Fiber.await(selectFiber).pipe(Effect.as(null)));
+  if (first) {
+    yield* Fiber.interrupt(selectFiber);
+    return { truth: first };
+  }
+  yield* Fiber.interrupt(truthFiber);
+  return { truth: null, row: yield* Fiber.join(selectFiber) };
+});
+
+export interface D1AuthRepositoryOptions {
+  sessionCache?: SessionCache;
+  sessionTruth?: SessionTruth | null;
 }
 
 interface ChallengeRow {
@@ -36,10 +99,6 @@ interface ChallengeRow {
   delivery_state: EmailChallengeDeliveryState;
 }
 
-interface MobileSessionUserRow extends UserRow {
-  last_used_at: number;
-}
-
 interface HostBindingRow {
   host_id: string | null;
   host_fingerprint: string | null;
@@ -48,7 +107,9 @@ interface HostBindingRow {
   user_id: string;
 }
 
-const SESSION_ACTIVITY_UPDATE_INTERVAL_MS = 15 * 60_000;
+const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
+const sessionActivityWrites = new WeakMap<D1Database, Map<string, number>>();
+export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days WHERE account_id = ?";
 
 class AuthDatabase extends Context.Service<AuthDatabase, D1Database>()("auth-api/D1AuthRepository/Database") {}
 export class AuthStoreError extends Schema.TaggedError<AuthStoreError>()("AuthStoreError", {
@@ -60,11 +121,191 @@ function storeCall<A>(operation: () => Promise<A>): Effect.Effect<A, AuthStoreEr
     catch: () => new AuthStoreError({ message: "Account store operation failed." }),
   });
 }
+
+const selectSessionRow = Effect.fn("D1AuthRepository.selectSessionRow")(function* <T>(
+  database: D1Database,
+  sql: string,
+  tokenHash: string,
+  now: number,
+  reads: SessionReads,
+): Effect.fn.Return<T | null, AuthStoreError> {
+  if (reads === "replica") {
+    const row = yield* storeCall(() =>
+      replicaD1(database)
+        .prepare(sql)
+        .bind(tokenHash, now, now - SESSION_IDLE_TIMEOUT_MS)
+        .first<T>(),
+    );
+    if (row) return row;
+    return yield* storeCall(() =>
+      primaryD1(database)
+        .prepare(sql)
+        .bind(tokenHash, now, now - SESSION_IDLE_TIMEOUT_MS)
+        .first<T>(),
+    );
+  }
+  return yield* storeCall(() =>
+    primaryD1(database)
+      .prepare(sql)
+      .bind(tokenHash, now, now - SESSION_IDLE_TIMEOUT_MS)
+      .first<T>(),
+  );
+});
+function activityWritesOf(database: D1Database): Map<string, number> {
+  const known = sessionActivityWrites.get(database);
+  if (known) return known;
+  const writes = new Map<string, number>();
+  sessionActivityWrites.set(database, writes);
+  return writes;
+}
+
+function claimSessionActivityWrite(
+  writes: Map<string, number>,
+  key: string,
+  lastUsedAt: number,
+  activityCutoff: number,
+  now: number,
+): boolean {
+  if (lastUsedAt > activityCutoff) return false;
+  const writtenAt = writes.get(key);
+  if (writtenAt !== undefined && writtenAt > activityCutoff) return false;
+  if (writes.size >= SESSION_ACTIVITY_WRITES_KEPT) writes.clear();
+  writes.set(key, now);
+  return true;
+}
+
+function writeSessionActivity(
+  database: D1Database,
+  key: string,
+  lastUsedAt: number,
+  now: number,
+  write: (activityCutoff: number) => Promise<unknown>,
+): Effect.Effect<void, AuthStoreError> {
+  const activityCutoff = now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS;
+  const writes = activityWritesOf(database);
+  if (!claimSessionActivityWrite(writes, key, lastUsedAt, activityCutoff, now)) return Effect.void;
+  return storeCall(() => write(activityCutoff)).pipe(
+    Effect.asVoid,
+    Effect.tapError(() => Effect.sync(() => writes.delete(key))),
+  );
+}
+
+export const updateSessionActivity = Effect.fn("D1AuthRepository.updateSessionActivity")(function* (
+  database: D1Database,
+  tokenHash: string,
+  lastUsedAt: number,
+  now: number,
+): Effect.fn.Return<void, AuthStoreError> {
+  yield* writeSessionActivity(database, `token:${tokenHash}`, lastUsedAt, now, (activityCutoff) =>
+    database
+      .prepare("UPDATE auth_sessions SET last_used_at = ? WHERE token_hash = ? AND last_used_at <= ?")
+      .bind(now, tokenHash, activityCutoff)
+      .run(),
+  );
+});
+
 export class D1AuthRepository implements AuthRepository {
   readonly #layer: Layer.Layer<AuthDatabase>;
-  constructor(database: D1Database) {
+  readonly #sessionCache: SessionCache | null;
+  readonly #sessionTruth: SessionTruth | null;
+  constructor(database: D1Database, options: D1AuthRepositoryOptions = {}) {
     this.#layer = Layer.succeed(AuthDatabase, database);
+    this.#sessionCache = options.sessionCache ?? null;
+    this.#sessionTruth = options.sessionTruth ?? null;
   }
+
+  readonly #readSession = Effect.fn("D1AuthRepository.readSession")(function* (
+    this: D1AuthRepository,
+    locator: SessionLocator,
+    now: number,
+    reads: SessionReads,
+    userId?: string,
+  ): Effect.fn.Return<CachedSession | null, AuthStoreError, AuthDatabase> {
+    const database = yield* AuthDatabase;
+    const value = "tokenHash" in locator ? locator.tokenHash : locator.sessionId;
+    const sql = sessionUserSql(locator);
+    const cache = reads === "strict" ? null : this.#sessionCache;
+    const lookup = cache ? yield* cache.lookup(sessionCacheKey(locator), now) : null;
+    if (lookup?.cached) return lookup.cached;
+    const mark = lookup?.mark ?? null;
+    const select = Effect.gen(function* () {
+      const first = yield* selectSessionRow<SessionUserRow>(
+        database,
+        sql,
+        value,
+        now,
+        reads === "strict" ? "primary" : reads,
+      );
+      if (
+        first &&
+        cache &&
+        mark !== null &&
+        reads === "replica" &&
+        cache.recentlyChanged(first.session_id, first.id, now)
+      ) {
+        return yield* selectSessionRow<SessionUserRow>(database, sql, value, now, "primary");
+      }
+      return first;
+    });
+    const truth = this.#sessionTruth;
+    let row: SessionUserRow | null;
+    if (truth?.read && userId && "sessionId" in locator && cache && mark !== null) {
+      const sessionId = locator.sessionId;
+      const picked = yield* pickSession(
+        truth.read({
+          userId,
+          sessionId,
+          now,
+          changedSince: (at) => cache.changedAfter(sessionId, userId, at),
+        }),
+        select,
+        truth.readWaitMs,
+        () => truth.count("read.slow", now),
+      );
+      if (picked.truth) {
+        const valid = picked.truth;
+        if (laterUtcDay(valid.usedAt, now)) yield* this.#updateSessionActivityEffect(sessionId, valid.usedAt, now);
+        truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
+        truth.verifyRead({ sessionId, now, session: valid });
+        const session: CachedSession = {
+          sessionId,
+          user: mapUser(valid.user),
+          expiresAt: valid.expiresAt,
+          mobile: valid.mobile,
+        };
+        yield* cache.store(sessionCacheKey(locator), session, mark, now);
+        return session;
+      }
+      row = picked.row;
+    } else {
+      row = yield* select;
+    }
+    if (!row) {
+      this.#sessionTruth?.compareAuth({ locator, now, found: null });
+      return null;
+    }
+    yield* this.#updateSessionActivityEffect(row.session_id, row.last_used_at, now);
+    this.#sessionTruth?.touched({ userId: row.id, sessionId: row.session_id, lastUsedAt: row.last_used_at, now });
+    this.#sessionTruth?.compareAuth({
+      locator,
+      now,
+      found: { userId: row.id, sessionId: row.session_id, mobile: row.mobile === 1 },
+    });
+    const session = cachedSession(row);
+    if (cache && lookup?.mark != null) yield* cache.store(sessionCacheKey(locator), session, lookup.mark, now);
+    return session;
+  });
+
+  readonly #sessionsChanged = Effect.fn("D1AuthRepository.sessionsChanged")(function* (
+    this: D1AuthRepository,
+    changed: { keys?: readonly SessionCacheKey[]; subjects: readonly SessionCacheSubject[] },
+    now: number,
+  ): Effect.fn.Return<void> {
+    this.#sessionTruth?.changed(
+      changed.subjects.flatMap((subject) => (subject.startsWith("user:") ? [subject.slice("user:".length)] : [])),
+    );
+    if (this.#sessionCache) yield* this.#sessionCache.forget(changed, now);
+  });
 
   readonly latestEmailChallengeAt = Effect.fn("D1AuthRepository.latestEmailChallengeAt")(
     function* (this: D1AuthRepository, email: string): Effect.fn.Return<number | null, AuthStoreError, AuthDatabase> {
@@ -269,6 +510,7 @@ export class D1AuthRepository implements AuthRepository {
       } else {
         yield* storeCall(() => insertSession.run());
       }
+      this.#sessionTruth?.changed([user.id]);
       return {
         status: "verified",
         session: { sessionToken: input.session.token, user },
@@ -307,27 +549,11 @@ export class D1AuthRepository implements AuthRepository {
       this: D1AuthRepository,
       sessionToken: string,
       now: number,
+      reads: SessionReads = "primary",
     ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      const tokenHash = yield* sha256(sessionToken).pipe(
-        Effect.mapError(() => new AuthStoreError({ message: "Account store operation failed." })),
-      );
-      const row = yield* storeCall(() =>
-        database
-          .prepare(
-            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, auth_sessions.last_used_at
-         FROM auth_sessions
-         JOIN users ON users.id = auth_sessions.user_id
-         WHERE auth_sessions.token_hash = ?
-           AND auth_sessions.revoked_at IS NULL
-           AND auth_sessions.expires_at > ?`,
-          )
-          .bind(tokenHash, now)
-          .first<AuthenticatedUserRow>(),
-      );
-      if (!row) return null;
-      yield* this.#updateSessionActivityEffect(tokenHash, row.last_used_at, now);
-      return mapUser(row);
+      const tokenHash = yield* storeHash(sessionToken);
+      const session = yield* this.#readSession({ tokenHash }, now, reads);
+      return session?.user ?? null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -337,31 +563,62 @@ export class D1AuthRepository implements AuthRepository {
       this: D1AuthRepository,
       sessionToken: string,
       now: number,
+      reads: SessionReads = "primary",
     ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
+      const tokenHash = yield* storeHash(sessionToken);
+      const session = yield* this.#readSession({ tokenHash }, now, reads);
+      return session && !session.mobile ? session.user : null;
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly authenticateSessionId = Effect.fn("D1AuthRepository.authenticateSessionId")(
+    function* (
+      this: D1AuthRepository,
+      sessionId: string,
+      userId: string,
+      now: number,
+      reads: SessionReads = "primary",
+    ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
+      const session = yield* this.#readSession({ sessionId }, now, reads, userId);
+      return session && session.user.id === userId ? session.user : null;
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly sessionForToken = Effect.fn("D1AuthRepository.sessionForToken")(
+    function* (
+      this: D1AuthRepository,
+      sessionToken: string,
+      now: number,
+    ): Effect.fn.Return<CachedSession | null, AuthStoreError, AuthDatabase> {
+      const tokenHash = yield* storeHash(sessionToken);
+      return yield* this.#readSession({ tokenHash }, now, "replica");
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly forgetSessionToken = Effect.fn("D1AuthRepository.forgetSessionToken")(
+    function* (
+      this: D1AuthRepository,
+      sessionToken: string,
+      now: number,
+    ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      const tokenHash = yield* sha256(sessionToken).pipe(
-        Effect.mapError(() => new AuthStoreError({ message: "Account store operation failed." })),
+      const tokenHash = yield* storeHash(sessionToken);
+      const session = yield* storeCall(() =>
+        primaryD1(database)
+          .prepare("SELECT id FROM auth_sessions WHERE token_hash = ?")
+          .bind(tokenHash)
+          .first<{ id: string }>(),
       );
-      const row = yield* storeCall(() =>
-        database
-          .prepare(
-            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, auth_sessions.last_used_at
-         FROM auth_sessions
-         JOIN users ON users.id = auth_sessions.user_id
-         WHERE auth_sessions.token_hash = ?
-           AND auth_sessions.revoked_at IS NULL
-           AND auth_sessions.expires_at > ?
-           AND NOT EXISTS (
-             SELECT 1 FROM mobile_auth_sessions
-             WHERE mobile_auth_sessions.session_id = auth_sessions.id
-           )`,
-          )
-          .bind(tokenHash, now)
-          .first<AuthenticatedUserRow>(),
+      yield* this.#sessionsChanged(
+        {
+          keys: session ? [`token:${tokenHash}`, `session:${session.id}`] : [`token:${tokenHash}`],
+          subjects: session ? [`session:${session.id}`] : [],
+        },
+        now,
       );
-      if (!row) return null;
-      yield* this.#updateSessionActivityEffect(tokenHash, row.last_used_at, now);
-      return mapUser(row);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -376,8 +633,19 @@ export class D1AuthRepository implements AuthRepository {
       const tokenHash = yield* sha256(sessionToken).pipe(
         Effect.mapError(() => new AuthStoreError({ message: "Account store operation failed." })),
       );
-      yield* storeCall(() =>
-        database.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ?").bind(now, tokenHash).run(),
+      const revoked = yield* storeCall(() =>
+        database
+          .prepare("UPDATE auth_sessions SET revoked_at = ? WHERE token_hash = ? RETURNING id, user_id")
+          .bind(now, tokenHash)
+          .all<{ id: string; user_id: string }>(),
+      );
+      this.#sessionTruth?.changed(revoked.results.map((row) => row.user_id));
+      yield* this.#sessionsChanged(
+        {
+          keys: [`token:${tokenHash}`, ...revoked.results.map((row): SessionCacheKey => `session:${row.id}`)],
+          subjects: revoked.results.map((row): SessionCacheSubject => `session:${row.id}`),
+        },
+        now,
       );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -399,11 +667,14 @@ export class D1AuthRepository implements AuthRepository {
             `UPDATE auth_sessions SET revoked_at = ?
          WHERE token_hash = ? AND revoked_at IS NULL
            AND id IN (SELECT session_id FROM mobile_auth_sessions)
-         RETURNING id`,
+         RETURNING id, user_id`,
           )
           .bind(now, tokenHash)
-          .first<{ id: string }>(),
+          .first<{ id: string; user_id: string }>(),
       );
+      this.#sessionTruth?.changed([result?.user_id]);
+      if (result)
+        yield* this.#sessionsChanged({ keys: [`token:${tokenHash}`], subjects: [`session:${result.id}`] }, now);
       return result !== null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -427,6 +698,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(name, now, userId)
           .first<UserRow>(),
       );
+      yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       if (!row) return yield* new AuthStoreError({ message: "User not found." });
       return mapUser(row);
     },
@@ -451,6 +723,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(enabled ? 1 : 0, answeredAt, now, userId, answeredAt)
           .run(),
       );
+      yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       const row = yield* storeCall(() =>
         database
           .prepare("SELECT id, email, name, avatar_url, analytics_enabled, chat_color FROM users WHERE id = ?")
@@ -458,6 +731,9 @@ export class D1AuthRepository implements AuthRepository {
           .first<UserRow>(),
       );
       if (!row) return yield* new AuthStoreError({ message: "User not found." });
+      if (row.analytics_enabled === 0) {
+        yield* storeCall(() => database.prepare(DELETE_ACCOUNT_ACTIVE_DAYS_SQL).bind(userId).run());
+      }
       return mapUser(row);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -481,6 +757,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(chatColor, now, userId)
           .first<UserRow>(),
       );
+      yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       if (!row) return yield* new AuthStoreError({ message: "User not found." });
       return mapUser(row);
     },
@@ -506,6 +783,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(avatarUrl, now, userId, expectedAvatarUrl)
           .first<UserRow>(),
       );
+      if (row) yield* this.#sessionsChanged({ subjects: [`user:${userId}`] }, now);
       return row ? mapUser(row) : null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -689,6 +967,7 @@ export class D1AuthRepository implements AuthRepository {
             .bind(input.now, input.ticketHash, input.serverId, input.now),
         ]),
       );
+      this.#sessionTruth?.changed([binding.user_id]);
       if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || consumed?.meta.changes !== 1) return null;
       return yield* this.#mobileSessionResult(input, binding);
     },
@@ -767,15 +1046,16 @@ export class D1AuthRepository implements AuthRepository {
       input: { userId: string; hostId: string; now: number },
     ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      yield* storeCall(() =>
-        database.batch([
+      const [revoked] = yield* storeCall(() =>
+        database.batch<{ id: string }>([
           database
             .prepare(
               `UPDATE auth_sessions SET revoked_at = ?
            WHERE user_id = ? AND revoked_at IS NULL
              AND id IN (
                SELECT session_id FROM mobile_auth_sessions WHERE user_id = ? AND connect_link_host_id = ?
-             )`,
+             )
+           RETURNING id`,
             )
             .bind(input.now, input.userId, input.userId, input.hostId),
           database
@@ -784,6 +1064,11 @@ export class D1AuthRepository implements AuthRepository {
             )
             .bind(input.now, input.userId, input.hostId),
         ]),
+      );
+      if ((revoked?.results.length ?? 0) > 0) this.#sessionTruth?.changed([input.userId]);
+      yield* this.#sessionsChanged(
+        { subjects: (revoked?.results ?? []).map((row): SessionCacheSubject => `session:${row.id}`) },
+        input.now,
       );
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -808,9 +1093,9 @@ export class D1AuthRepository implements AuthRepository {
        JOIN auth_sessions d ON d.id = l.desktop_session_id
        JOIN remote_hosts h ON h.host_id = l.host_id
        WHERE l.link_hash = ? AND l.revoked_at IS NULL
-         AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ?`,
+         AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ? AND d.last_used_at > ?`,
           )
-          .bind(input.linkHash, input.now)
+          .bind(input.linkHash, input.now, input.now - SESSION_IDLE_TIMEOUT_MS)
           .first<HostBindingRow>(),
       );
       if (!binding || !(yield* hostBindingMatches(binding))) return null;
@@ -825,7 +1110,7 @@ export class D1AuthRepository implements AuthRepository {
            JOIN auth_sessions d ON d.id = l.desktop_session_id
            JOIN remote_hosts h ON h.host_id = l.host_id
            WHERE l.link_hash = ? AND l.revoked_at IS NULL
-             AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ?
+             AND d.user_id = l.user_id AND d.revoked_at IS NULL AND d.expires_at > ? AND d.last_used_at > ?
              AND h.owner_user_id = l.user_id AND h.device_public_key = ?`,
             )
             .bind(
@@ -836,6 +1121,7 @@ export class D1AuthRepository implements AuthRepository {
               input.now,
               input.linkHash,
               input.now,
+              input.now - SESSION_IDLE_TIMEOUT_MS,
               binding.device_public_key,
             ),
           ...mobileSessionStatements(database, input, binding.host_id),
@@ -847,6 +1133,7 @@ export class D1AuthRepository implements AuthRepository {
             .bind(input.now, input.linkHash, input.session.id),
         ]),
       );
+      this.#sessionTruth?.changed([binding.user_id]);
       if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || used?.meta.changes !== 1) return null;
       return yield* this.#mobileSessionResult(input, binding);
     },
@@ -874,28 +1161,11 @@ export class D1AuthRepository implements AuthRepository {
       this: D1AuthRepository,
       sessionToken: string,
       now: number,
+      reads: SessionReads = "primary",
     ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      const tokenHash = yield* sha256(sessionToken).pipe(
-        Effect.mapError(() => new AuthStoreError({ message: "Account store operation failed." })),
-      );
-      const row = yield* storeCall(() =>
-        database
-          .prepare(
-            `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, auth_sessions.last_used_at
-         FROM auth_sessions
-         JOIN mobile_auth_sessions ON mobile_auth_sessions.session_id = auth_sessions.id
-         JOIN users ON users.id = auth_sessions.user_id
-         WHERE auth_sessions.token_hash = ?
-           AND auth_sessions.revoked_at IS NULL
-           AND auth_sessions.expires_at > ?`,
-          )
-          .bind(tokenHash, now)
-          .first<MobileSessionUserRow>(),
-      );
-      if (!row) return null;
-      yield* this.#updateSessionActivityEffect(tokenHash, row.last_used_at, now);
-      return mapUser(row);
+      const tokenHash = yield* storeHash(sessionToken);
+      const session = yield* this.#readSession({ tokenHash }, now, reads);
+      return session?.mobile ? session.user : null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -919,6 +1189,7 @@ export class D1AuthRepository implements AuthRepository {
          WHERE mobile_auth_sessions.user_id = ?
            AND auth_sessions.revoked_at IS NULL
            AND auth_sessions.expires_at > ?
+           AND auth_sessions.last_used_at > ?
            AND (? IS NULL OR EXISTS (
              SELECT 1 FROM remote_memberships m
              JOIN remote_hosts h ON h.host_id = m.host_id
@@ -927,7 +1198,7 @@ export class D1AuthRepository implements AuthRepository {
            ))
          ORDER BY auth_sessions.last_used_at DESC, auth_sessions.created_at DESC`,
           )
-          .bind(userId, now, hostId, hostId)
+          .bind(userId, now, now - SESSION_IDLE_TIMEOUT_MS, hostId, hostId)
           .all<{
             session_id: string;
             device_name: string;
@@ -937,6 +1208,14 @@ export class D1AuthRepository implements AuthRepository {
             via_link: number;
           }>(),
       );
+      if (hostId === null) {
+        this.#sessionTruth?.compareList({
+          userId,
+          scope: "mobile",
+          now,
+          sessions: result.results.map((row) => ({ id: row.session_id, mobile: true })),
+        });
+      }
       return result.results.map((row) => ({
         sessionId: row.session_id,
         name: row.device_name,
@@ -970,12 +1249,18 @@ export class D1AuthRepository implements AuthRepository {
       FROM auth_sessions a LEFT JOIN mobile_auth_sessions m ON m.session_id = a.id
       LEFT JOIN hosted_servers h
         ON h.owner_user_id = a.user_id AND h.auth_session_id = a.id AND h.desired_state != 'deleted'
-      WHERE a.user_id = ? AND a.revoked_at IS NULL AND a.expires_at > ?
+      WHERE a.user_id = ? AND a.revoked_at IS NULL AND a.expires_at > ? AND a.last_used_at > ?
       ORDER BY a.last_used_at DESC, a.created_at DESC
     `)
-          .bind(tokenHash, userId, now)
+          .bind(tokenHash, userId, now, now - SESSION_IDLE_TIMEOUT_MS)
           .all<Omit<AccountSession, "current" | "hostedServer"> & { is_current: number; is_hosted_server: number }>(),
       );
+      this.#sessionTruth?.compareList({
+        userId,
+        scope: "all",
+        now,
+        sessions: result.results.map((session) => ({ id: session.sessionId, mobile: session.kind === "mobile" })),
+      });
       return result.results.map(({ is_current, is_hosted_server, ...session }) => ({
         ...session,
         current: is_current === 1,
@@ -1001,6 +1286,10 @@ export class D1AuthRepository implements AuthRepository {
           .bind(now, sessionId, userId)
           .first<{ id: string }>(),
       );
+      if (result) {
+        this.#sessionTruth?.changed([userId]);
+        yield* this.#sessionsChanged({ subjects: [`session:${result.id}`] }, now);
+      }
       return result !== null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1025,6 +1314,10 @@ export class D1AuthRepository implements AuthRepository {
           .bind(now, sessionId, userId)
           .first<{ id: string }>(),
       );
+      if (result) {
+        this.#sessionTruth?.changed([userId]);
+        yield* this.#sessionsChanged({ subjects: [`session:${result.id}`] }, now);
+      }
       return result !== null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1115,6 +1408,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(input.session.id)
           .first<UserRow>(),
       );
+      this.#sessionTruth?.changed([row?.id]);
       return row ? { sessionToken: input.session.token, user: mapUser(row) } : null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1122,17 +1416,15 @@ export class D1AuthRepository implements AuthRepository {
 
   readonly #updateSessionActivityEffect = Effect.fn("D1AuthRepository.updateSessionActivity")(function* (
     this: D1AuthRepository,
-    tokenHash: string,
+    sessionId: string,
     lastUsedAt: number,
     now: number,
   ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
     const database = yield* AuthDatabase;
-    const activityCutoff = now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS;
-    if (lastUsedAt > activityCutoff) return;
-    yield* storeCall(() =>
+    yield* writeSessionActivity(database, `session:${sessionId}`, lastUsedAt, now, (activityCutoff) =>
       database
-        .prepare("UPDATE auth_sessions SET last_used_at = ? WHERE token_hash = ? AND last_used_at <= ?")
-        .bind(now, tokenHash, activityCutoff)
+        .prepare("UPDATE auth_sessions SET last_used_at = ? WHERE id = ? AND last_used_at <= ?")
+        .bind(now, sessionId, activityCutoff)
         .run(),
     );
   });

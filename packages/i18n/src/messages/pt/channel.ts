@@ -15,6 +15,8 @@ export const messages = {
     "Os membros passaram esta tarefa entre si vezes demais. Ela parou para evitar um loop.",
   "channel.conversation.noMembers": "Adicione agentes nas configurações do canal para começar o trabalho.",
   "channel.conversation.waitFull": "Aguardando - {name} começa quando uma tarefa em andamento terminar",
+  "channel.conversation.waitHere": "Aguardando - {name} termina outra tarefa primeiro",
+  "channel.conversation.askSomeoneElse": "Perguntar a outro",
   "channel.conversation.archivedNotice": "Canal excluído. Somente visualização.",
   "channel.composer.label": "Mensagem para o canal",
   "channel.composer.placeholder": "Mensagem para {name}",
@@ -22,6 +24,11 @@ export const messages = {
   "channel.panel.close": "Fechar painel do canal",
   "channel.settings.title": "Configurações do canal",
   "channel.settings.memories": "Memórias",
+  "channel.settings.folders.title": "Pastas",
+  "channel.settings.folders.description":
+    "Todos os membros de {channel} podem alterar arquivos e executar comandos nestas pastas.",
+  "channel.settings.folders.toastAdded": "Os membros de {channel} agora podem alterar arquivos em {folder}",
+  "channel.settings.folders.toastRemoved": "Os membros de {channel} não podem mais alterar arquivos em {folder}",
   "channel.settings.isolated": "Manter as memórias neste canal",
   "channel.settings.isolatedDescription":
     "Os agentes guardam o que aprendem aqui como memórias do canal. As outras conversas deles não as veem.",

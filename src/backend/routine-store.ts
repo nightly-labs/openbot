@@ -39,9 +39,16 @@ import {
   requiredNumberColumn,
   requiredStringColumn,
 } from "./database/database-rows";
+import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 import { hasWebhookReceipt, insertWebhookReceipt, revokeRoutineWebhooks } from "./webhook-route-store";
-import { parseEventFilters, validateWebhookTrigger, webhookMismatch, webhookRunInstruction } from "./webhook-trigger";
+import {
+  parseEventFilters,
+  validateWebhookTrigger,
+  type WebhookEventFile,
+  webhookMismatch,
+  webhookRunInstruction,
+} from "./webhook-trigger";
 
 export interface RoutineTables {
   ownerKind: EventRoutineOwner["kind"];
@@ -146,9 +153,11 @@ export interface RoutineRecordInput {
 export interface ReceivedWebhookEvent {
   deliveryId: string;
   eventType: string;
+  alternateEventType?: string | undefined;
   data: EventJsonValue;
   occurredAt: string;
   receivedAt: string;
+  dataFile?: WebhookEventFile;
 }
 
 export type WebhookReceiveResult<Run = OwnedRoutineRun> =
@@ -504,22 +513,30 @@ export class RoutineStore {
     };
     if (hasWebhookReceipt(db, receipt)) return { kind: "duplicate" };
     const reason = routine.active
-      ? webhookMismatch(routine.trigger, { type: event.eventType, data: event.data })
+      ? webhookMismatch(routine.trigger, {
+          type: event.eventType,
+          alternateType: event.alternateEventType,
+          data: event.data,
+        })
       : "inactive";
     if (reason) {
       insertWebhookReceipt(db, { ...receipt, status: "ignored", reason, runId: null });
       return { kind: "ignored", reason };
     }
     const runId = randomUUID();
-    const instruction = webhookRunInstruction(routine.instruction, {
-      version: 1,
-      id: event.deliveryId,
-      routineId,
-      type: event.eventType,
-      occurredAt: event.occurredAt,
-      receivedAt: event.receivedAt,
-      data: event.data,
-    });
+    const instruction = webhookRunInstruction(
+      routine.instruction,
+      {
+        version: 1,
+        id: event.deliveryId,
+        routineId,
+        type: event.eventType,
+        occurredAt: event.occurredAt,
+        receivedAt: event.receivedAt,
+        data: event.data,
+      },
+      event.dataFile ?? null,
+    );
     if (instruction.length > INPUT_LIMITS.messageText) return { kind: "too-large" };
     const { commandPrefix, eventPrefix, runAggregate } = this.tables;
     return this.database.dispatch(
@@ -1117,9 +1134,10 @@ export class RoutineStore {
   }
 
   protected runForHandleRow(handleId: string): OwnedRoutineRun | null {
-    const row = this.database.connection
-      .prepare(`SELECT ${this.runColumns} FROM ${this.tables.runTable} WHERE ${this.tables.handleColumn} = ?`)
-      .get(handleId);
+    const row = cachedStatement(
+      this.database.connection,
+      `SELECT ${this.runColumns} FROM ${this.tables.runTable} WHERE ${this.tables.handleColumn} = ?`,
+    ).get(handleId);
     return isDynamicRecord(row) ? this.#run(row) : null;
   }
 
@@ -1270,9 +1288,10 @@ export class RoutineStore {
   }
 
   protected runRow(runId: string): OwnedRoutineRun | null {
-    const row = this.database.connection
-      .prepare(`SELECT ${this.runColumns} FROM ${this.tables.runTable} WHERE run_id = ?`)
-      .get(runId);
+    const row = cachedStatement(
+      this.database.connection,
+      `SELECT ${this.runColumns} FROM ${this.tables.runTable} WHERE run_id = ?`,
+    ).get(runId);
     return isDynamicRecord(row) ? this.#run(row) : null;
   }
 

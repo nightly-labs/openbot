@@ -30,6 +30,7 @@ export interface UiBlockPromptProps {
   onAnswer?: ((answers: Record<string, string[]>, options?: PromptAnswerOptions) => Promise<boolean>) | undefined;
   canEditPreview?: boolean | undefined;
   onUnsentPreviewChange?: ((text: string | undefined) => void) | undefined;
+  onUnsavedKeyChange?: ((save: (() => Promise<boolean>) | undefined) => void) | undefined;
   onAnswered?: (() => void) | undefined;
   elementRef?: ((element: HTMLElement | undefined) => void) | undefined;
 }
@@ -59,6 +60,7 @@ interface ApiKeyRequest {
   keyFieldId: string;
   name: string;
   placeholder: string | undefined;
+  submit: string | undefined;
   scope: VaultRequestScope;
 }
 
@@ -74,6 +76,7 @@ function apiKeyRequestOf(block: ConversationUiBlock): ApiKeyRequest | undefined 
     keyFieldId: key.id,
     name: key.label ?? key.id,
     placeholder: "placeholder" in key ? key.placeholder : undefined,
+    submit: spec.submit,
     scope: { label: scope.label ?? scope.id, options: scope.options, value: scope.value ?? first },
   };
 }
@@ -206,6 +209,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
           prefill={prefill()}
           scope={apiKeyRequest()?.scope}
           keyPlaceholder={apiKeyRequest()?.placeholder}
+          submitLabel={apiKeyRequest()?.submit}
           status={state().status}
           closedOutcome={state().outcome}
           saved={props.block.vault?.saved}
@@ -214,6 +218,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
           busy={busy()}
           onSave={props.onAnswer ? saveVaultItem : undefined}
           onSkip={props.onAnswer ? skip : undefined}
+          onUnsavedKeyChange={props.onUnsavedKeyChange}
           elementRef={(element) => props.elementRef?.(element)}
         />
       )}

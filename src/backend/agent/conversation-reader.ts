@@ -93,12 +93,25 @@ export class ConversationReader {
     cursor?: string,
     limit = 100,
     includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
   ): ConversationSearchPage {
-    return this.#store.database.searchConversationMessages(query, agentId, cursor, limit, includeSideThreads);
+    return this.#store.database.searchConversationMessages(
+      query,
+      agentId,
+      cursor,
+      limit,
+      includeSideThreads,
+      excludedAgentIds,
+    );
   }
 
-  searchFiles(query: string, cursor?: string, limit = 50): ConversationFileSearchPage {
-    return this.#store.database.searchConversationFiles(query, cursor, limit);
+  searchFiles(
+    query: string,
+    cursor?: string,
+    limit = 50,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): ConversationFileSearchPage {
+    return this.#store.database.searchConversationFiles(query, cursor, limit, excludedAgentIds);
   }
 
   listReads(memberId: string, options: ConversationMarkerExclusions = {}): Record<string, ConversationReadState> {

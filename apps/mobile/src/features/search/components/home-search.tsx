@@ -82,9 +82,10 @@ import { fieldDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
 import { useLiquidGlass } from "@/shared/lib/use-liquid-glass";
 
-function openSearchedChat(pane: ReturnType<typeof useChatListPane>, agentId: string): void {
-  const open = () => router.push({ pathname: "/chat/[agentId]", params: { agentId } });
-  if (pane) openChatFromPane(pane, agentId, open);
+function openSearchedChat(pane: ReturnType<typeof useChatListPane>, agent: MobileAgent): void {
+  const open = () =>
+    router.push({ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } });
+  if (pane) openChatFromPane(pane, agent.id, open);
   else open();
 }
 
@@ -654,7 +655,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                     transitionTimingFunction: CSS_EASE_SMOOTH,
                   }}
                 >
-                  <ChevronDown color={String(foreground)} size={22} strokeWidth={2.2} />
+                  <ChevronDown color={String(foreground)} size={22} />
                 </Animated.View>
               </Pressable>
             </GlassCapsule>
@@ -693,7 +694,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                   <TargetChip agent={target} onPress={search.clearTarget} />
                 </Animated.View>
               ) : (
-                <Search color={String(muted)} size={18} strokeWidth={2} />
+                <Search color={String(muted)} size={18} />
               )}
               <TextInput
                 ref={search.input}
@@ -735,7 +736,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                       search.setQuery("");
                     }}
                   >
-                    <CircleX color={String(background)} fill={String(muted)} size={20} strokeWidth={2} />
+                    <CircleX color={String(background)} fill={String(muted)} size={20} />
                   </Pressable>
                 </Animated.View>
               ) : null}
@@ -758,7 +759,7 @@ export function HomeSearchBar({ search }: { search: HomeSearch }) {
                   {search.sending ? (
                     <Spinner size="sm" color={String(background)} />
                   ) : (
-                    <ArrowUp color={String(background)} size={18} strokeWidth={2.2} />
+                    <ArrowUp color={String(background)} size={18} />
                   )}
                 </Pressable>
               ) : null}
@@ -838,7 +839,7 @@ function TaskResultContent({
         {label}
       </Typography.Paragraph>
       {ok ? (
-        <Check color={color} size={18} strokeWidth={2.4} />
+        <Check color={color} size={18} />
       ) : (
         <Typography.Paragraph className="font-medium" style={[typeScale.caption, { color, opacity: 0.8 }]}>
           {t("mobile.search.thread.tryAgain")}
@@ -948,7 +949,7 @@ function HomeSearchIdle({ onLeave, canUseTasks }: { onLeave: () => void; canUseT
   const openChat = useCallback(
     (agent: MobileAgent) => {
       onLeave();
-      openSearchedChat(pane, agent.id);
+      openSearchedChat(pane, agent);
     },
     [onLeave, pane],
   );
@@ -1004,7 +1005,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
   const [before = "", after = ""] = t("mobile.search.thread.newFor", { name: NAME_MARK }).split(NAME_MARK);
   const message = () => {
     search.leave();
-    openSearchedChat(pane, agent.id);
+    openSearchedChat(pane, agent);
   };
   return (
     <View className="pb-2">
@@ -1034,7 +1035,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
         </View>
         <View className="flex-row items-start gap-2">
           <View className="pt-0.5">
-            <ListChecks color={muted} size={16} strokeWidth={1.8} />
+            <ListChecks color={muted} size={16} />
           </View>
           <Typography.Paragraph className="min-w-0 flex-1 text-muted" style={typeScale.caption}>
             {t("mobile.search.thread.how", { name: agent.name })}{" "}
@@ -1061,7 +1062,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
               style={({ pressed }) => ({ opacity: pressed ? 0.58 : 1 })}
               onPress={() => search.fillTask(idea)}
             >
-              <ListRestart color={muted} size={18} strokeWidth={1.8} />
+              <ListRestart color={muted} size={18} />
               <Typography.Paragraph className="min-w-0 flex-1" numberOfLines={1} style={typeScale.body}>
                 {idea}
               </Typography.Paragraph>
@@ -1152,7 +1153,7 @@ function ShortcutChip({ shortcut, onPress }: { shortcut: Shortcut; onPress: () =
           className="h-9 flex-row items-center gap-1.5 rounded-full bg-control px-3.5"
           style={[{ transform: [{ scale: pressed ? 0.97 : 1 }] }, PRESS_SCALE]}
         >
-          <Icon color={secondary} size={16} strokeWidth={1.9} />
+          <Icon color={secondary} size={16} />
           <Typography.Paragraph className="font-medium" style={typeScale.preview}>
             {shortcut.label}
           </Typography.Paragraph>

@@ -1372,6 +1372,59 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "openpanel",
+    name: "OpenPanel",
+    tagline: "Open-source web and product analytics",
+    description:
+      "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+    category: "data-analytics",
+    creatorName: "OpenPanel",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-overview",
+        text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+      },
+      { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+      { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+    ],
+    websiteUrl: "https://openpanel.dev",
+    privacyPolicyUrl: "https://openpanel.dev/privacy",
+    termsUrl: "https://openpanel.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-openpanel-mcp",
+        name: "OpenPanel",
+        description:
+          "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+        server: {
+          name: "openpanel",
+          transport: "http",
+          url: "https://api.openpanel.dev/mcp",
+          auth: [
+            {
+              id: "openpanel-key",
+              kind: "key",
+              label: "MCP token",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+                },
+              ],
+              docsUrl: "https://openpanel.dev/docs/mcp",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "airtable",
     name: "Airtable",
     tagline: "Bases and records",
@@ -1690,6 +1743,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "bulkpublish",
+    name: "BulkPublish",
+    tagline: "Social media scheduling",
+    description:
+      "BulkPublish lets agents list your connected social media channels, upload images and video, and draft, schedule or publish posts on 15 networks, such as Instagram, TikTok, YouTube, LinkedIn, X and Pinterest. Agents can also read post analytics, and read and answer comments, direct messages and reviews in the Inbox. Sign in to your BulkPublish account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "BulkPublish",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to BulkPublish?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    websiteUrl: "https://www.bulkpublish.com",
+    privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
+    termsUrl: "https://www.bulkpublish.com/terms/",
+    featured: false,
+    apps: [
+      {
+        id: "app-bulkpublish-mcp",
+        name: "BulkPublish",
+        description:
+          "Channels, posts, media, analytics and the Inbox, over BulkPublish's MCP server with browser sign-in.",
+        server: {
+          name: "bulkpublish",
+          transport: "http",
+          url: "https://mcp.bulkpublish.com/mcp",
+          auth: [{ id: "bulkpublish-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "composio",
     name: "Composio",
     tagline: "Gmail, Slack, GitHub and 1,000+ more apps",
@@ -1697,7 +1783,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       "Composio connects your agents to Gmail, Slack, GitHub and more than 1,000 other apps through one MCP server. Sign in with your Composio account. When an agent needs an app, it asks you to connect that app.",
     category: "automation",
     creatorName: "Composio",
-    version: "1.2.0",
+    version: "1.2.1",
     prompts: [
       { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
       { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -1730,7 +1816,7 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
                   label: "API key",
                   header: "x-consumer-api-key",
                   placeholder: "ck_…",
-                  hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                  hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
                 },
               ],
             },
@@ -3253,6 +3339,62 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "coinmarketcap",
+    name: "CoinMarketCap",
+    tagline: "Crypto market data and news",
+    description:
+      "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
+    category: "data-analytics",
+    creatorName: "CoinMarketCap",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-price",
+        text: "What are the current prices of Bitcoin and Ethereum, and how did they change in the last 7 days?",
+      },
+      {
+        id: "prompt-market",
+        text: "Give me a market overview: total market cap, Bitcoin dominance, and the Fear and Greed index.",
+      },
+      { id: "prompt-rsi", text: "Show the 14-day RSI and MACD for Solana, and tell me what they suggest." },
+    ],
+    websiteUrl: "https://coinmarketcap.com",
+    privacyPolicyUrl: "https://coinmarketcap.com/privacy",
+    termsUrl: "https://coinmarketcap.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-coinmarketcap-mcp",
+        name: "CoinMarketCap",
+        description:
+          "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
+        server: {
+          name: "coinmarketcap",
+          transport: "http",
+          url: "https://mcp.coinmarketcap.com/mcp",
+          auth: [
+            { id: "coinmarketcap-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "coinmarketcap-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "X-CMC-MCP-API-KEY",
+                  hint: "In CoinMarketCap, open API > Dashboard > API Keys and copy your key.",
+                },
+              ],
+              docsUrl: "https://coinmarketcap.com/api/dashboard/api-keys/",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "convex",
     name: "Convex",
     tagline: "Convex app setup guidance",
@@ -3440,6 +3582,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
           transport: "http",
           url: "https://mcp.datadoghq.com/v1/mcp",
           auth: [{ id: "datadog-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
+    slug: "datadog-eu",
+    name: "Datadog EU",
+    tagline: "Monitoring, logs and traces",
+    description:
+      "Datadog EU lets agents search logs, metrics, traces, monitors, dashboards and incidents in the organization of the signed-in account. Each user signs in to their own Datadog account on the EU site (datadoghq.eu) through the browser.",
+    category: "coding",
+    creatorName: "Datadog",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-errors", text: "Which services had the most errors in the last hour?" },
+      { id: "prompt-monitor", text: "Why is the checkout latency monitor alerting?" },
+      { id: "prompt-incident", text: "Summarize the open incidents and their status." },
+    ],
+    websiteUrl: "https://www.datadoghq.com",
+    privacyPolicyUrl: "https://www.datadoghq.com/legal/privacy/",
+    termsUrl: "https://www.datadoghq.com/legal/terms/",
+    featured: false,
+    apps: [
+      {
+        id: "app-datadog-eu-mcp",
+        name: "Datadog EU",
+        description:
+          "Logs, metrics, traces, monitors, and incidents, over Datadog's EU MCP server with browser sign-in.",
+        server: {
+          name: "datadog-eu",
+          transport: "http",
+          url: "https://mcp.datadoghq.eu/v1/mcp",
+          auth: [{ id: "datadog-eu-oauth", kind: "link", label: "Sign in" }],
         },
       },
     ],

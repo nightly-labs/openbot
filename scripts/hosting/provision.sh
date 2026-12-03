@@ -21,7 +21,8 @@ source "$SOURCE/openbot-hosted-update"
 exec 9>"$LOCK"
 flock 9
 install_packages "$SOURCE/packages.txt"
-if modprobe zram 2>/dev/null && apt-get -o DPkg::Lock::Timeout=600 update &&
+install_optional_packages "$SOURCE/optional-packages.txt"
+if modprobe zram 2>/dev/null && apt-get -o DPkg::Lock::Timeout=600 -o Acquire::AllowReleaseInfoChange::Label=true update &&
   apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends systemd-zram-generator; then
   printf '[zram0]\nzram-size = ram / 2\n' >/etc/systemd/zram-generator.conf
   chmod 0644 /etc/systemd/zram-generator.conf
@@ -47,6 +48,7 @@ printf '%s\n' "$SERVICE_USER" >"$INSTALL/hosted/service-user"
 chmod 0644 "$INSTALL/hosted/service-user"
 install_hosting "$SOURCE"
 finish_swap
+install_memory_guard "$SOURCE" || echo "The memory guard is not installed." >&2
 
 install -d -o "$SERVICE_USER" -g "$(id -gn "$SERVICE_USER")" -m 0700 /srv/openbot-hosted
 printf 'OPENBOT_AUTH_API_URL=%s\n' "${AUTH_API_URL%/}" >"$INSTALL/hosted/openbot.env"

@@ -38,6 +38,11 @@ const scriptSchema = z.object({
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
+  if (url.pathname === "/stalled-image" || url.pathname === "/never-commit") return;
+  if (url.pathname === "/slow-instances") {
+    setTimeout(() => response.end("Instances: vm-1, vm-2"), 2_500);
+    return;
+  }
   if (url.pathname === "/list") response.end(listPage(Number(url.searchParams.get("page") ?? "1")));
   else if (url.pathname in PAGES) response.end(PAGES[url.pathname]);
   else response.end(formPage());
@@ -669,7 +674,68 @@ async function main(): Promise<void> {
     measurements.crashedScriptMs = Date.now() - crashStarted;
     assert(measurements.crashedScriptMs < 15_000, "A crashed script waited for its deadline.");
     recordCases("crashed-script-stops");
+
+    const toolCrashStarted = Date.now();
+    const pendingEvaluate = call("evaluate", {
+      tabId: crashing.tab.id,
+      expression: "new Promise((resolve) => { window.fixtureEvaluate = resolve; })",
+      awaitPromise: true,
+    });
+    await crashing.contents.executeJavaScript(
+      "new Promise((resolve) => { const ready = () => (window.fixtureEvaluate ? resolve() : requestAnimationFrame(ready)); ready(); })",
+    );
+    crashing.contents.forcefullyCrashRenderer();
+    const crashedEvaluate = await pendingEvaluate;
+    measurements.crashedToolMs = Date.now() - toolCrashStarted;
+    assert.equal(crashedEvaluate.success, false, "A tool call on a crashed page did not fail.");
+    assert(text(crashedEvaluate).includes("The page crashed"), text(crashedEvaluate));
+    assert(measurements.crashedToolMs < 15_000, "A tool call on a crashed page waited for its deadline.");
+    recordCases("crashed-tool-call-stops");
     await close(crashing.tab.id);
+
+    phase("busy-page-after-navigation");
+    const busy = await open("/form");
+    const busyStarted = Date.now();
+    const busyNavigate = await call("navigate", {
+      tabId: busy.tab.id,
+      url: `${origin}/busy-on-load`,
+      timeoutMs: 3_000,
+    });
+    measurements.busyNavigateMs = Date.now() - busyStarted;
+    assert.equal(busyNavigate.success, false, "A navigation to a page that never answers did not fail.");
+    assert(text(busyNavigate).includes("OpenBot stopped the page"), text(busyNavigate));
+    assert(busy.contents.isCrashed(), "The page that never answers kept its renderer.");
+    assert(measurements.busyNavigateMs < 30_000, "Stopping the page that never answers took too long.");
+    const afterBusy = await readPage("navigate", { tabId: busy.tab.id, url: `${origin}/form` });
+    assert(names(afterBusy.page).includes("Search"), "The tab did not load a page after the stopped page.");
+    recordCases("navigation-timeout-stops-busy-page", "tab-loads-after-busy-page-stops");
+    await close(busy.tab.id);
+
+    phase("slow-committed-page");
+    const slow = await open("/form");
+    const slowNavigate = await call("navigate", {
+      tabId: slow.tab.id,
+      url: `${origin}/slow-console`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(slowNavigate.success, true, text(slowNavigate));
+    const slowPage = z
+      .object({ url: z.string(), loading: z.boolean() })
+      .parse(parseBrowserToolText(text(slowNavigate)));
+    assert.equal(slowPage.url, `${origin}/slow-console`);
+    assert.equal(slowPage.loading, true, "A committed page that still loads did not report loading.");
+    const listed = await call("wait_for", { tabId: slow.tab.id, text: "Instances: vm-1", timeoutMs: 10_000 });
+    assert.equal(listed.success, true, text(listed));
+    recordCases("navigate-keeps-committed-page-loading", "committed-page-finishes-its-requests");
+    const neverCommits = await call("navigate", {
+      tabId: slow.tab.id,
+      url: `${origin}/never-commit`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(neverCommits.success, false, "A navigation that never committed did not fail.");
+    assert.equal(slow.contents.isLoading(), false, "A navigation that never committed kept loading.");
+    recordCases("navigate-stops-uncommitted-page");
+    await close(slow.tab.id);
 
     phase("tab-sleep");
     await runCauseEffect(host.destroy());
@@ -683,6 +749,7 @@ async function main(): Promise<void> {
         : new Promise<void>((resolve) => contents.once("destroyed", () => resolve()));
     const loaded: Electron.WebContents[] = [];
     let firstTabId: string | undefined;
+    await runCauseEffect(sleepy.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
     for (const index of [1, 2, 3, 4, 5]) {
       const url = `${origin}/form?tab=${index}`;
       const tab = await runCauseEffect(sleepy.open(url, "fixture-thread", "fixture-agent"));
@@ -691,7 +758,6 @@ async function main(): Promise<void> {
       assert(contents, `Missing contents of sleep tab ${index}.`);
       loaded.push(contents);
     }
-    await runCauseEffect(sleepy.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
     const [first, second, ...newest] = loaded;
     assert(first && second, "Missing sleep tabs.");
     await unloaded(first);
@@ -736,6 +802,7 @@ async function main(): Promise<void> {
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   } catch (error) {
+    process.stderr.write(`Browser steps fixture failed in ${currentPhase}: ${redactText(String(error))}\n`);
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(
       reportPath,
@@ -765,12 +832,22 @@ function recordCases(...names: string[]): void {
 }
 
 const PAGES: Record<string, string> = {
+  "/busy-on-load": `<!doctype html><meta charset="utf-8"><title>Busy</title><script>for (;;) {}</script>`,
   "/skeleton": `<!doctype html><meta charset="utf-8"><title>Skeleton</title>
     <main><div class="skeleton" aria-busy="true" style="width:240px;height:40px;background:#ddd"></div></main>
     <script>
       setTimeout(() => {
         document.querySelector("main").innerHTML = "<button type='button'>Loaded</button>";
       }, 1200);
+    </script>`,
+  "/slow-console": `<!doctype html><meta charset="utf-8"><title>Console</title>
+    <header>Console header</header><main id="list">Loading instances</main>
+    <img src="/stalled-image" alt="">
+    <script>
+      fetch("/slow-instances")
+        .then((response) => response.text())
+        .then((list) => (document.querySelector("#list").textContent = list))
+        .catch(() => (document.querySelector("#list").textContent = "Instances failed"));
     </script>`,
   "/stuck-skeleton": `<!doctype html><meta charset="utf-8"><title>Stuck</title>
     <div class="skeleton" style="width:240px;height:40px;background:#ddd"></div><button type="button">Stay</button>`,

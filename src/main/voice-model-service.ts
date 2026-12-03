@@ -7,8 +7,13 @@ import { join } from "node:path";
 import type { LocalSpeechModelId, LocalVoiceModelId, VoiceModelStatus } from "@openbot/contracts/ipc";
 import {
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_FILES,
+  QWEN3_ASR_MODEL_FILES,
+  SENSE_VOICE_MODEL_FILES,
   SUPERTONIC_MODEL_FILES,
+  WHISPER_TURBO_MODEL_FILES,
+  ZIPFORMER_THAI_MODEL_FILES,
 } from "@openbot/contracts/speech-models";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -18,6 +23,7 @@ import { causeHelpers } from "../backend/effect-boundary";
 const logger = createOpenBotLogger("voice-model-service");
 
 export const VOICE_RUNTIME_ADDON = "sherpa-onnx.node";
+export const VOICE_SPEECH_DETECTOR = "silero_vad_v5.onnx";
 
 export const VOICE_SESSION_CONFIGS = {
   "no-arena.cfg": "EnableCpuMemArena=0\n",
@@ -30,6 +36,10 @@ export const TRANSCRIPTION_SESSION_CONFIGS: Readonly<Record<LocalVoiceModelId, V
   "bark-3.0-plus": "no-arena.cfg",
   "whisper-turbo": "",
   "cohere-transcribe-03-2026": "",
+  "parakeet-ultra": "no-arena.cfg",
+  "qwen3-asr-0.6b": "",
+  "sense-voice-small": "no-arena.cfg",
+  "zipformer-thai": "no-arena.cfg",
 };
 export const SPEECH_SESSION_CONFIG: VoiceSessionConfig = "no-arena.cfg";
 
@@ -78,32 +88,6 @@ const BARK_PLUS_MODEL_FILES: readonly VoiceModelFile[] = [
   },
 ];
 
-const WHISPER_TURBO_MODEL_REVISION = "2ca6ff69fc878651b770880507669577ac41c2ff";
-const WHISPER_TURBO_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/${WHISPER_TURBO_MODEL_REVISION}`;
-
-export const WHISPER_TURBO_MODEL_DIRECTORY = "whisper-turbo-int8";
-
-const WHISPER_TURBO_MODEL_FILES: readonly VoiceModelFile[] = [
-  {
-    name: "turbo-encoder.int8.onnx",
-    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-encoder.int8.onnx`,
-    bytes: 674_716_297,
-    sha256: "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
-  },
-  {
-    name: "turbo-decoder.onnx",
-    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-decoder.onnx`,
-    bytes: 636_209_532,
-    sha256: "b24db5d90fa230c5eaa6b823d74862ced9e0d1dc3e01ec46601968e8db0e09ec",
-  },
-  {
-    name: "turbo-tokens.txt",
-    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-tokens.txt`,
-    bytes: 816_730,
-    sha256: "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
-  },
-];
-
 const COHERE_TRANSCRIBE_MODEL_REVISION = "156a470cf08eefe706a0004f3c52d9ee567ca7a0";
 const COHERE_TRANSCRIBE_MODEL_BASE_URL = `https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/${COHERE_TRANSCRIBE_MODEL_REVISION}`;
 
@@ -141,8 +125,13 @@ type DownloadedModelId = LocalVoiceModelId | LocalSpeechModelId;
 export {
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_DIRECTORY,
   SUPERTONIC_MODEL_DIRECTORY,
+  WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "@openbot/contracts/speech-models";
 
 const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = {
@@ -151,6 +140,10 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "bark-3.0-plus": BARK_PLUS_MODEL_FILES,
   "whisper-turbo": WHISPER_TURBO_MODEL_FILES,
   "cohere-transcribe-03-2026": COHERE_TRANSCRIBE_MODEL_FILES,
+  "parakeet-ultra": PARAKEET_ULTRA_MODEL_FILES,
+  "qwen3-asr-0.6b": QWEN3_ASR_MODEL_FILES,
+  "sense-voice-small": SENSE_VOICE_MODEL_FILES,
+  "zipformer-thai": ZIPFORMER_THAI_MODEL_FILES,
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 
@@ -336,9 +329,14 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
   ): Effect.Effect<void, VoiceOperationError> {
     const partialPath = `${path}.part`;
     let committed = false;
+    let stall: StallDeadline | undefined;
     return Effect.gen({ self: this }, function* () {
       yield* voiceIO(() => rm(partialPath, { force: true }));
-      const response = yield* voiceIO(() => this.#fetch(file.url, { signal }));
+      const deadline = startStallDeadline();
+      stall = deadline;
+      const response = yield* voiceIO(() =>
+        deadline.race(this.#fetch(file.url, { signal: AbortSignal.any([signal, deadline.signal]) })),
+      );
       if (!response.ok || !response.body)
         return yield* new VoiceOperationError({ cause: new Error(`download-status-${response.status}`) });
       const body = response.body;
@@ -353,8 +351,9 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
             (reader) =>
               Effect.gen({ self: this }, function* () {
                 while (true) {
-                  const { done, value } = yield* voiceIO(() => reader.read());
+                  const { done, value } = yield* voiceIO(() => deadline.race(reader.read()));
                   if (done) break;
+                  deadline.extend();
                   receivedBytes += value.byteLength;
                   if (receivedBytes > file.bytes)
                     return yield* new VoiceOperationError({ cause: new Error("download-too-large") });
@@ -366,6 +365,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
                     );
                     writtenBytes += result.bytesWritten;
                   }
+                  deadline.extend();
                   const progress = Math.min(
                     100,
                     Math.floor(((completedBytes + receivedBytes) / this.#totalBytes) * 100),
@@ -377,7 +377,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
                 }
               }),
             (reader) =>
-              voiceIO(() => reader.cancel()).pipe(
+              voiceIO(() => deadline.race(reader.cancel())).pipe(
                 Effect.catch(() => Effect.void),
                 Effect.ensuring(Effect.sync(() => reader.releaseLock())),
               ),
@@ -391,6 +391,7 @@ export class VoiceModelService<Id extends DownloadedModelId> extends EventEmitte
       const { size, mtimeMs } = yield* voiceIO(() => stat(path));
       this.#verified.set(file.name, { size, mtimeMs });
     }).pipe(
+      Effect.ensuring(Effect.sync(() => stall?.clear())),
       Effect.ensuring(
         Effect.suspend(() =>
           committed ? Effect.void : voiceIO(() => rm(partialPath, { force: true })).pipe(Effect.orDie),
@@ -459,6 +460,40 @@ export class VoiceOperationError extends Schema.TaggedError<VoiceOperationError>
 }) {}
 
 const { io: voiceIO } = causeHelpers(VoiceOperationError);
+
+const DOWNLOAD_STALL_MS = 60_000;
+
+interface StallDeadline {
+  readonly signal: AbortSignal;
+  readonly extend: () => void;
+  readonly clear: () => void;
+  readonly race: <T>(work: Promise<T>) => Promise<T>;
+}
+
+function startStallDeadline(): StallDeadline {
+  const controller = new AbortController();
+  const stalled = new Error("download-stalled");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const extend = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controller.abort(stalled), DOWNLOAD_STALL_MS);
+  };
+  extend();
+  return {
+    signal: controller.signal,
+    extend,
+    clear: () => clearTimeout(timer),
+    race: <T>(work: Promise<T>) =>
+      new Promise<T>((resolve, reject) => {
+        const stop = () => reject(stalled);
+        work
+          .then(resolve, (error: unknown) => reject(controller.signal.aborted ? stalled : error))
+          .finally(() => controller.signal.removeEventListener("abort", stop));
+        if (controller.signal.aborted) stop();
+        else controller.signal.addEventListener("abort", stop, { once: true });
+      }),
+  };
+}
 
 function downloadFailureReason(cause: unknown): string {
   if (!(cause instanceof Error)) return "unknown";

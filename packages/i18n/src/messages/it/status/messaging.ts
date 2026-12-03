@@ -10,6 +10,11 @@ export const messages = {
   "status.messaging.noAnswer": "OpenBot ha finito senza una risposta scritta.",
   "status.messaging.noAgent": "Nessun agente può ancora rispondere qui. Aggiungi lo Slack Orchestrator in OpenBot.",
   "status.messaging.delegated": "Un collega ci sta lavorando. La risposta arriva qui.",
+  "status.messaging.delegatedBehindOtherWork":
+    "Un collega inizierà appena finisce il lavoro in corso. La risposta arriva qui.",
+  "status.messaging.delegatedTo": "Il collega {agent} ci sta lavorando. La risposta arriva qui.",
+  "status.messaging.delegatedToBusy":
+    "Il collega {agent} inizierà appena finisce il lavoro in corso. La risposta arriva qui.",
   "status.messaging.stopped": "Interrotto.",
   "status.messaging.stop": "Interrompi",
   "status.messaging.approvalTitle": "OpenBot chiede l'approvazione per continuare.",
@@ -39,6 +44,18 @@ export const messages = {
     "Nessun agente può ancora rispondere qui. In OpenBot, apri Marketplace > App > Telegram e fai clic su Aggiungi agente.",
   "status.messaging.telegramLinked":
     "OpenBot è collegato a questa chat. Menziona {bot} o rispondi a un messaggio di OpenBot per interpellare gli agenti.",
+  "status.messaging.telegramNotLinked":
+    "OpenBot non è collegato a questa chat. Per collegarlo, apri l’app OpenBot, vai su Marketplace → App → Telegram e seleziona «Aggiungi a un gruppo» o «Apri una chat diretta».",
+  "status.messaging.telegramLinkTaken":
+    "Un altro account OpenBot è collegato a questa chat. Per collegarla al tuo OpenBot, prima scollegala nell’altro account: Marketplace → App → Telegram → «Disconnetti».",
+  "status.messaging.telegramLinkLimit":
+    "Questo server OpenBot ha il numero massimo di chat Telegram. Per collegare questa chat, scollega un’altra chat in OpenBot: Marketplace → App → Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "Questo link è scaduto o è già stato usato. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Apri una chat diretta» o «Aggiungi a un gruppo».",
+  "status.messaging.telegramLinkFailed":
+    "OpenBot non è riuscito a collegare questa chat. Attendi qualche minuto. Poi, in OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo» o «Apri una chat diretta».",
+  "status.messaging.telegramLinkRefusedGroup":
+    "OpenBot non è riuscito a collegare questo gruppo. Cause possibili: il link è scaduto, il server OpenBot ha il numero massimo di chat oppure un altro account OpenBot è collegato a questo gruppo. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo».",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Risponde su Telegram e consulta il team",
   "status.messaging.whatsappNoAgent":
@@ -57,6 +74,10 @@ export const messages = {
     "Un altro OpenBot è collegato a questo numero WhatsApp, quindi puoi ricevere due risposte. Per risolvere, apri Dispositivi collegati in WhatsApp sul telefono ed esci dall’OpenBot che non usi.",
   "status.messaging.whatsappPaused":
     "OpenBot non risponde qui per 10 minuti: sono arrivati troppi messaggi in poco tempo. Se un altro OpenBot è collegato a questo numero, apri Dispositivi collegati in WhatsApp sul telefono ed esci dall’OpenBot che non usi.",
+  "status.messaging.whatsappNotDelivered":
+    "WhatsApp non ha accettato questa risposta, quindi la persona non l’ha ricevuta.",
+  "status.messaging.whatsappPartlyDelivered":
+    "WhatsApp non ha accettato tutta questa risposta, quindi la persona ne ha ricevuto solo una parte.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "Risponde su WhatsApp e consulta il team",
 } as const satisfies PartialTranslation<typeof source>;

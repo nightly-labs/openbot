@@ -96,6 +96,7 @@ async function runHost(root: string, configure: boolean): Promise<void> {
     navigate: unused,
     reload: unused,
     stop: unused,
+    answerPermission: unused,
     takeUserControl: unused,
     startTeach: unused,
     stopTeach: () => [],
@@ -113,7 +114,11 @@ async function runHost(root: string, configure: boolean): Promise<void> {
     startView: unused,
     dispatchViewInput: unused,
     copyViewSelection: unused,
+    answerViewDialog: unused,
     importSignIn: unused,
+    answerHttpSignIn: unused,
+    changeElementNotes: unused,
+    takeElementNotes: unused,
   };
   const send = (message: HostMessage) => process.stdout.write(`${HOST_LINE}${JSON.stringify(message)}\n`);
 

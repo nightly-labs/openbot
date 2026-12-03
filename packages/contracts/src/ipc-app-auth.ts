@@ -391,6 +391,10 @@ export interface ChatWindowTarget {
   agentId: string;
 }
 
+export interface EmailWindowTarget {
+  serverId: string;
+}
+
 export interface SentMessageStats {
   firstSentAt: string | null;
   sentCount: number;
@@ -426,4 +430,5 @@ export type ExternalDestination =
   | "grok-bot-export"
   | "hosted-server-contact"
   | "download"
+  | "chrome-extension"
   | "mac-screen-recording";

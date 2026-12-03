@@ -8,7 +8,7 @@ import type { DynamicToolNamespace } from "../local-mcp-bridge";
 import { OPENBOT_DYNAMIC_TOOLS, OPENBOT_TOOL_DEFINITIONS } from "../openbot-tools";
 import { type DynamicToolCallParams, isRecord, qualifiedToolName } from "../protocol";
 import { advertisedJsonSchema } from "./advertised-json-schema";
-import { withSchemaTypes } from "./schema-typed-arguments";
+import { nullStructuredItemPaths, withSchemaTypes } from "./schema-typed-arguments";
 import { toolGuidance } from "./tool-guidance";
 
 export const BUILTIN_TOOL_CATALOG = [OPENBOT_DYNAMIC_TOOLS, ...BROWSER_DYNAMIC_TOOLS].flatMap((namespace) =>
@@ -38,6 +38,8 @@ const DIRECT_NAMES = new Set([
   "react_to_user_message",
   "request_api_key",
   "suggest_marketplace_app",
+  "generate_image",
+  "generate_video",
 ]);
 
 const BROWSER_SCRIPT_TOOL = requireTool(`${OPENBOT_BROWSER_NAMESPACE}.run_script`);
@@ -110,13 +112,15 @@ const kimiCallShape = {
   arguments: callShape.arguments.meta({ additionalProperties: KIMI_ARGUMENT_VALUE }),
 };
 
+const TOOL_SEARCH_DESCRIPTION =
+  "Find built-in tools by keywords or qualified name: queries (array) or query. Returns short descriptions, default 5, max 10; the best matches also give inputSchema and guidance. Run found tools with tool_call, not directly. Describe others before use.";
+
 function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
-  const names = catalogNames(catalog);
   return [
     ...OPENBOT_TOOL_DEFINITIONS.filter((tool) => DIRECT_NAMES.has(tool.name)),
     {
       name: "tool_search",
-      description: `Find built-in tools by keywords or qualified name: queries (array) or query. Returns short descriptions, default 5, max 10; the best matches also give inputSchema and guidance. Run found tools with tool_call, not directly. Describe others before use. Catalog: ${names}`,
+      description: `${TOOL_SEARCH_DESCRIPTION} Catalog: ${catalogNames(catalog)}`,
       shape: searchShape,
     },
     {
@@ -159,6 +163,52 @@ const KIMI_DYNAMIC_TOOLS = dynamicTools(
     definition.name === "tool_call" ? { ...definition, shape: kimiCallShape } : definition,
   ),
 );
+const ANTIGRAVITY_DISCOVERY_TOOLS: DynamicToolNamespace["tools"] = [
+  {
+    type: "function",
+    name: "tool_search",
+    description: "Find catalog tools by keywords.",
+    inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+  },
+  {
+    type: "function",
+    name: "tool_describe",
+    description: "Get catalog tool schemas.",
+    inputSchema: {
+      type: "object",
+      properties: { names: { type: "array", items: { type: "string" } } },
+      required: ["names"],
+    },
+  },
+  {
+    type: "function",
+    name: "tool_call",
+    description: "Run a catalog tool.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        arguments: { anyOf: [{ type: "object", properties: {}, additionalProperties: {} }, { type: "string" }] },
+      },
+      required: ["name"],
+    },
+  },
+];
+
+const ANTIGRAVITY_DYNAMIC_TOOLS = dynamicTools(toolDefinitions(catalogFor("antigravity"))).map((namespace) =>
+  namespace.name === OPENBOT_DYNAMIC_TOOLS.name
+    ? {
+        ...namespace,
+        tools: namespace.tools.map(
+          (tool) => ANTIGRAVITY_DISCOVERY_TOOLS.find((compact) => compact.name === tool.name) ?? tool,
+        ),
+      }
+    : namespace,
+);
+
+export function toolCatalogNames(provider: AgentProviderId): string {
+  return catalogNames(catalogFor(provider));
+}
 
 export function visibleToolDefinitions(provider: AgentProviderId) {
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_TOOL_DEFINITIONS : ALL_TOOL_DEFINITIONS;
@@ -166,6 +216,7 @@ export function visibleToolDefinitions(provider: AgentProviderId) {
 
 export function visibleDynamicTools(provider: AgentProviderId) {
   if (provider === "kimi") return KIMI_DYNAMIC_TOOLS;
+  if (provider === "antigravity") return ANTIGRAVITY_DYNAMIC_TOOLS;
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_DYNAMIC_TOOLS : ALL_DYNAMIC_TOOLS;
 }
 
@@ -253,7 +304,7 @@ export const OPENCODE_DEFERRED_MCP_NOTE =
   "The tools of your MCP servers are not in this catalog. They are in execute: when one is not listed there, find it with search(...) inside execute and call the path that it returns.";
 
 export const ANTIGRAVITY_DEFERRED_MCP_NOTE =
-  'The tools of your MCP servers are not in this catalog. When one is not in your tool list, read its schema in <appDataDir>/mcp/<server>/<tool>.json and run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}.';
+  'The tools of your MCP servers are not in this catalog. When one is not in your tool list, read its schema in <appDataDir>/mcp/<server>/<tool>.json and run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}. When a key in arguments has a space, colon or parenthesis, send arguments as a JSON string.';
 
 function words(text: string): string[] {
   return text
@@ -361,14 +412,26 @@ function decodeArgumentsText(text: string): DynamicRecord | null {
   return null;
 }
 
+function callArguments(sent: unknown): DynamicRecord | null {
+  if (sent === undefined || sent === null || (typeof sent === "string" && /^(?:null)?$/.test(sent.trim()))) return {};
+  if (typeof sent === "string") return decodeArgumentsText(sent);
+  return isRecord(sent) ? sent : null;
+}
+
+function withoutRepeatedEnvelope(envelope: DynamicRecord, sent: DynamicRecord | null): DynamicRecord | null {
+  if (sent === null) return null;
+  const keys = Object.keys(sent);
+  const outer = bridgedName(envelope);
+  const inner = bridgedName(sent);
+  const repeated = outer !== null && inner !== null && qualifiedToolName(inner) === qualifiedToolName(outer);
+  return repeated && keys.length === 2 && keys.includes("arguments") ? callArguments(sent.arguments) : sent;
+}
+
 function parseCall(params: DynamicToolCallParams) {
   const envelope = params.arguments;
   if (!isRecord(envelope)) return callSchema.safeParse(envelope);
-  const sent = envelope.arguments;
-  if (sent === undefined || sent === null || (typeof sent === "string" && /^(?:null)?$/.test(sent.trim())))
-    return callSchema.safeParse({ ...envelope, arguments: {} });
-  if (typeof sent !== "string") return callSchema.safeParse(envelope);
-  return callSchema.safeParse({ ...envelope, arguments: decodeArgumentsText(sent) });
+  const sent = callArguments(envelope.arguments);
+  return callSchema.safeParse({ ...envelope, arguments: withoutRepeatedEnvelope(envelope, sent) });
 }
 
 function catalogEntry(catalog: typeof BUILTIN_TOOL_CATALOG, name: string) {
@@ -429,6 +492,14 @@ export function resolveDeferredTool(
   if (!entry) return null;
   const args = withSchemaTypes(parsed.data.arguments, entry.inputSchema);
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };
+}
+
+export function deferredNullValueError(resolved: DynamicToolCallParams, provider: AgentProviderId): string | null {
+  const name = `${resolved.namespace}.${resolved.tool}`;
+  const entry = catalogEntry(catalogFor(provider), name);
+  if (!entry || !isRecord(resolved.arguments)) return null;
+  const paths = nullStructuredItemPaths(resolved.arguments, entry.inputSchema);
+  return paths.length === 0 ? null : sourceText("error.agent.toolCallNullValue", { name, paths: paths.join(", ") });
 }
 
 export function deferredCall(

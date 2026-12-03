@@ -2,6 +2,7 @@ import type { McpSignInPageSource, McpSignInRelaySource } from "@openbot/ui/feat
 import { useText } from "@openbot/ui/text";
 import type { McpPanelSignInApp } from "./McpSignInAppSection";
 import {
+  isMcpKeyOnly,
   isMcpSignInCancelled,
   isMcpSignInOnHost,
   type McpServerConfig,
@@ -9,6 +10,7 @@ import {
   type McpTestResult,
   type McpTestState,
   mcpFailureKind,
+  mcpSignInAddress,
   mcpTestMessage,
 } from "./mcp-servers";
 
@@ -28,6 +30,8 @@ export interface McpServerSignIn {
   start: (config: McpServerConfig) => Promise<McpTestResult>;
   cancel: (url: string) => Promise<void>;
   signOut: (id: string) => Promise<void>;
+  copyLink?: (() => Promise<void>) | undefined;
+  pasteAddress?: ((address: string) => Promise<void>) | undefined;
   relay?: McpServerRelay | undefined;
   hostTab?: McpServerHostTab | undefined;
   app?: McpPanelSignInApp | undefined;
@@ -55,7 +59,16 @@ export function useMcpRuns(tools: () => McpServerTools) {
   }
 
   function settled(result: McpTestResult): SettledTest {
-    if (result.error) return { status: "failed", error: failureText(result.error), kind: mcpFailureKind(result.error) };
+    if (result.error) {
+      const address = mcpSignInAddress(result.error);
+      return {
+        status: "failed",
+        error: failureText(result.error),
+        kind: mcpFailureKind(result.error),
+        ...(address ? { address } : {}),
+        ...(isMcpKeyOnly(result.error) ? { keyOnly: true as const } : {}),
+      };
+    }
     return { status: "passed", toolCount: result.toolCount };
   }
 
@@ -101,4 +114,12 @@ export function mcpTestTone(test: McpTestState): "danger" | "success" | "muted" 
 
 export function asksForSignIn(test: McpTestState): boolean {
   return test.status === "failed" && test.kind === "sign-in";
+}
+
+export function asksForSignInApp(test: McpTestState | null | undefined): boolean {
+  return test?.status === "failed" && test.kind === "sign-in-app";
+}
+
+export function takesKeyOnly(test: McpTestState | null | undefined): boolean {
+  return test?.status === "failed" && test.keyOnly === true;
 }

@@ -1,18 +1,26 @@
-import { isAgentModel } from "@openbot/contracts/ipc";
+import { encodedModelId, isAgentModel } from "@openbot/contracts/ipc";
+
+export { encodedModelId };
 
 const ENCODED_MODEL = "b64:";
-
-export function encodedModelId(prefix: string, value: string): string {
-  const plain = `${prefix}${value}`;
-  return isAgentModel(plain) && !value.startsWith(ENCODED_MODEL)
-    ? plain
-    : `${prefix}${ENCODED_MODEL}${Buffer.from(value, "utf8").toString("base64url")}`;
-}
 
 export function providerModelValue(model: string): string {
   return model.startsWith(ENCODED_MODEL)
     ? Buffer.from(model.slice(ENCODED_MODEL.length), "base64url").toString("utf8")
     : model;
+}
+
+export function encodedAfterProvider(id: string): string {
+  if (id.startsWith(ENCODED_MODEL)) return encodedModelId("", id);
+  const start = id.indexOf("/") + 1;
+  const encoded = encodedModelId(id.slice(0, start), id.slice(start));
+  return isAgentModel(encoded) ? encoded : encodedModelId("", id);
+}
+
+export function providerModelValueAfterProvider(model: string): string {
+  if (model.startsWith(ENCODED_MODEL)) return providerModelValue(model);
+  const start = model.indexOf("/") + 1;
+  return `${model.slice(0, start)}${providerModelValue(model.slice(start))}`;
 }
 
 export function isEncodedModelOf(id: string, value: string): boolean {

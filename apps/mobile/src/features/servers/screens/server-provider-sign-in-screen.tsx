@@ -6,10 +6,12 @@ import ExternalLink from "lucide-react-native/icons/external-link";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import X from "lucide-react-native/icons/x";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import { Linking } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { PasteButton } from "@/features/servers/components/paste-button";
+import { SignInSteps } from "@/features/servers/components/sign-in-steps";
 import { type ProviderAdmin, relayPage } from "@/features/servers/model/provider-admin";
+import { useRelayStatusRetry } from "@/features/servers/model/use-relay-status-retry";
 import { useRefreshProviderAccounts, useServerProviders } from "@/features/servers/model/use-server-providers";
 import {
   SettingsContent,
@@ -52,6 +54,7 @@ export function ServerProviderSignInScreen() {
   });
   const { available, admin, status, rows, applyStatus, refreshStatus } = providers;
   const refreshAccounts = useRefreshProviderAccounts(serverId);
+  const retry = useRelayStatusRetry();
   const row = rows.find((candidate) => candidate.id === provider);
   const locked = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -134,10 +137,12 @@ export function ServerProviderSignInScreen() {
   useEffect(() => {
     if (!admin || !relayFlow) return;
     let current = true;
+    retry.reset();
     const timer = setInterval(() => {
       admin.relayStatus(relayFlow).then(
         (relay) => {
           if (!current) return;
+          retry.reset();
           if (relay.result) {
             if (!relay.result.error) {
               finish();
@@ -165,6 +170,7 @@ export function ServerProviderSignInScreen() {
         },
         (cause: unknown) => {
           if (!current) return;
+          if (!retry.failedTooLong()) return;
           setSignIn(null);
           setAddress("");
           setError(currentText().errorMessage(cause, currentText().t("mobile.server.providers.actionFailed")));
@@ -176,7 +182,7 @@ export function ServerProviderSignInScreen() {
       current = false;
       clearInterval(timer);
     };
-  }, [admin, relayFlow, relayReady, sourceText, applyStatus, refreshStatus, refreshAccounts, finish]);
+  }, [admin, relayFlow, relayReady, sourceText, applyStatus, refreshStatus, refreshAccounts, finish, retry]);
 
   const accountCode = admin?.accounts?.code ?? null;
   const accountCodeId = signIn && signIn.kind !== "relay" ? (signIn.accountId ?? null) : null;
@@ -516,21 +522,6 @@ function SignInSection({
         </SettingsSection>
       )}
     </>
-  );
-}
-
-function SignInSteps({ steps }: { steps: readonly string[] }) {
-  return (
-    <View className="gap-3 px-4 py-3">
-      {steps.map((step, index) => (
-        <View key={step} className="flex-row gap-3">
-          <View className="size-6 items-center justify-center rounded-full bg-control">
-            <Typography.Paragraph type="body-xs">{index + 1}</Typography.Paragraph>
-          </View>
-          <Typography.Paragraph className="min-w-0 flex-1">{step}</Typography.Paragraph>
-        </View>
-      ))}
-    </View>
   );
 }
 

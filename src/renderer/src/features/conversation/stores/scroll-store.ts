@@ -1,3 +1,4 @@
+import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@openbot/ui/features/conversation/ChatActionMarker";
@@ -21,11 +22,16 @@ import {
 import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
-import { formatMessageTime } from "../../../app-message-projection";
 import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } from "../agent-message-timeline";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
-import { narrationRows, placeTurnRowsByTime, placeUpdatesAfterSteers } from "../narration-rows";
+import {
+  narrationRows,
+  placeTurnRowsByTime,
+  placeUpdatesAfterSteers,
+  questionContextRows,
+  turnAnswerTexts,
+} from "../narration-rows";
 import {
   expandRoutineRunGroups,
   groupRoutineRunMarkers,
@@ -38,6 +44,7 @@ import {
 } from "../routine-run-timeline";
 import { groupSkillInstallMarkers } from "../skill-install-timeline";
 import { isTurnAnswer } from "../turn-steps";
+import { createTurnStreamHold, heldWhileWritten } from "../turn-stream-hold";
 import { conversationOwnerId } from "./composer-store";
 
 const PROMPT_SEND_HOLD_MS = 2000;
@@ -62,11 +69,15 @@ export interface ScrollStoreDeps {
   setMarkingRead: (reading: boolean) => void;
   setComposerError: (error: string | null, targetOverride?: ConversationTarget) => void;
   pendingMessages: () => AgentMessage[];
+  arrivalPlacedSendIds: () => ReadonlySet<string>;
+  ownSendTimes: () => ReadonlyMap<string, number>;
   handedOverRowKeys: () => ReadonlyMap<string, string>;
   elements: ScrollElements;
   sticky: ScrollStickyState;
   drawLatestFirst: () => boolean;
 }
+
+const ROW_ARRIVALS_SLACK = 200;
 
 export function createScrollStore(deps: ScrollStoreDeps) {
   const scrollFades = createScrollFades();
@@ -75,6 +86,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const [atHistoryBoundary, setAtHistoryBoundary] = createSignal(false);
   const [unreadDividerVisible, setUnreadDividerVisible] = createSignal(false);
   const [newMessageCount, setNewMessageCount] = createSignal(0);
+  const [usedPageIds, setUsedPageIds] = createSignal<ReadonlySet<string>>(new Set());
   let unreadVisibilityFrame: number | undefined;
   let firstRenderedIndex = 0;
   let newMessages: NewMessageTally = { count: 0, anchorId: undefined };
@@ -109,42 +121,25 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         times.set(message.turnId, message.createdAt);
     return times;
   });
+  const answerTexts = createMemo(() => turnAnswerTexts(deps.props.messages));
   const progressRows = (thinking: AgentMessage): AgentMessage[] => {
     const channel = deps.props.channel;
-    if (!channel) return narrationRows(thinking, deps.props.agent?.provider);
+    if (!channel) return narrationRows(thinking, deps.props.agent?.provider, isProgressBubbleItemId, answerTexts());
     const answeredAt = thinking.turnId ? channelAnswerTimes().get(thinking.turnId) : undefined;
-    return narrationRows(thinking, channel.author(thinking).agent?.provider).filter(
-      (row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt,
-    );
+    return turnNarration(thinking).filter((row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt);
   };
+  const turnProvider = (thinking: AgentMessage) =>
+    deps.props.channel ? deps.props.channel.author(thinking).agent?.provider : deps.props.agent?.provider;
+  const turnNarration = (thinking: AgentMessage): AgentMessage[] =>
+    narrationRows(thinking, turnProvider(thinking), isProgressBubbleItemId, answerTexts());
+  const turnQuestionContext = (thinking: AgentMessage): AgentMessage[] =>
+    questionContextRows(thinking, turnProvider(thinking));
   const channelWriters = createMemo(() => new Set(deps.props.channel?.workers().map((worker) => worker.id) ?? []));
-  const [endingTurnIds, setEndingTurnIds] = createSignal<ReadonlySet<string>>(new Set<string>());
-  const endingTimers = new Set<ReturnType<typeof setTimeout>>();
-  let lastTurnId = untrack(() => deps.props.activeTurnId) ?? undefined;
-  createEffect(
-    () => deps.props.activeTurnId,
-    (turnId) => {
-      const ended = lastTurnId;
-      lastTurnId = turnId ?? undefined;
-      if (!ended || ended === turnId) return;
-      setEndingTurnIds((ids) => new Set(ids).add(ended));
-      const timer = setTimeout(() => {
-        endingTimers.delete(timer);
-        setEndingTurnIds((ids) => new Set([...ids].filter((id) => id !== ended)));
-      }, STALE_STREAM_MS);
-      endingTimers.add(timer);
-    },
-  );
-  onCleanup(() => {
-    for (const timer of endingTimers) clearTimeout(timer);
-  });
+  const turnHeld = createTurnStreamHold(() => deps.props.activeTurnId);
   const held = (message: AgentMessage): boolean =>
-    heldWhileWritten(message) &&
-    (deps.props.channel
-      ? message.senderAgentId !== undefined && channelWriters().has(message.senderAgentId)
-      : message.turnId === undefined
-        ? Boolean(deps.props.activeTurnId) || endingTurnIds().size > 0
-        : message.turnId === deps.props.activeTurnId || endingTurnIds().has(message.turnId));
+    deps.props.channel
+      ? heldWhileWritten(message) && message.senderAgentId !== undefined && channelWriters().has(message.senderAgentId)
+      : turnHeld(message);
   const updateAnswers = createMemo(() => teammateTurnAnswers(deps.props.messages));
   const foldedAnswerIds = createMemo(
     () => new Set([...updateAnswers().values()].flatMap((answers) => answers.map((answer) => answer.id))),
@@ -170,8 +165,9 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       ? placeTurnRowsByTime(listed, turnRowsList)
       : placeUpdatesAfterSteers(listed, turnRowsList);
     const complete = progressUpdates ? shown.filter((message) => !held(message)) : shown;
-    const questionTurnId = deps.props.channel ? undefined : deps.props.prompt?.turnId;
-    return summarizeHostedSiteMessages(withQuestionContext(complete, deps.props.messages, questionTurnId));
+    return summarizeHostedSiteMessages(
+      withQuestionContext(complete, deps.props.messages, deps.props.prompt?.turnId, turnQuestionContext),
+    );
   });
   const routineRunTurns = createMemo(() => routineRunTurnMessages(deps.props.messages, shownMessages()));
   const userRowSeenAt = new Map<string, number>();
@@ -237,11 +233,40 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       return () => clearTimeout(timer);
     },
   );
+  const rowArrivals = new Map<string, number>();
+  let rowArrivalOwner: string | undefined;
+  let rowArrivalsLoaded = false;
   const drawnMessages = createMemo(() => {
     const { held } = promptHold();
+    const rows = placeRoutineRunTurns(
+      summarizeRoutineRunMessages(shownMessages()),
+      routineRunTurns(),
+      openRoutineRuns(),
+    );
+    const pending = deps.pendingMessages();
+    const owner = `${deps.props.server?.id ?? "local"}:${conversationOwnerId(deps.props) ?? ""}`;
+    if (owner !== rowArrivalOwner) {
+      rowArrivalOwner = owner;
+      rowArrivals.clear();
+      rowArrivalsLoaded = false;
+    }
+    const known = rows.some((row) => rowArrivals.has(row.id));
+    const lastEarlier = rows.findLastIndex((row) => rowArrivals.get(row.id) === 0);
+    const appends = rowArrivalsLoaded && pending.length > 0 && (known || rowArrivals.size === 0);
+    const now = Date.now();
+    rows.forEach((row, index) => {
+      if (!rowArrivals.has(row.id)) rowArrivals.set(row.id, appends && index > lastEarlier ? now : 0);
+    });
+    if (rowArrivals.size > rows.length + ROW_ARRIVALS_SLACK) {
+      const shown = new Set(rows.map((row) => row.id));
+      for (const id of rowArrivals.keys()) if (!shown.has(id)) rowArrivals.delete(id);
+    }
+    if (deps.props.loaded) rowArrivalsLoaded = true;
+    const placedIds = deps.arrivalPlacedSendIds();
+    const placed = pending.filter((message) => placedIds.has(message.id));
     const drawn = [
-      ...placeRoutineRunTurns(summarizeRoutineRunMessages(shownMessages()), routineRunTurns(), openRoutineRuns()),
-      ...deps.pendingMessages(),
+      ...placePendingByArrival(rows, placed, rowArrivals, deps.ownSendTimes()),
+      ...pending.filter((message) => !placedIds.has(message.id)),
     ];
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
   });
@@ -326,6 +351,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
         talliedConversationIdentity = identity;
         newMessages = anchorNewMessages(rows);
         setNewMessageCount(0);
+        setUsedPageIds(new Set<string>());
         return;
       }
       newMessages = tallyNewMessages(newMessages, rows, deps.sticky.getStickToLatest());
@@ -347,6 +373,18 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     },
   );
 
+  function keepPageDrawn(messageId: string): void {
+    if (untrack(usedPageIds).has(messageId)) return;
+    setUsedPageIds((ids) => new Set([...ids, messageId]));
+  }
+  const usedPageIndexes = createMemo(
+    () => {
+      const indexes = timelineIndexById();
+      return [...usedPageIds()].flatMap((id) => indexes.get(id) ?? []);
+    },
+    { equals: (left, right) => left.length === right.length && left.every((index, at) => index === right[at]) },
+  );
+
   const rowEstimate = untrack(() => deps.props.channel) ? 84 : 128;
   const messageVirtualizer = createChatVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: () => timelineMessages().length,
@@ -356,13 +394,8 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       const message = timelineMessages()[index];
       return message ? rowKey(message) : index;
     },
-    keyVersion: () => {
-      const messages = timelineMessages();
-      const first = messages[0];
-      const last = messages.at(-1);
-      return `${first ? rowKey(first) : ""}:${last ? rowKey(last) : ""}`;
-    },
     scrollMargin: virtualScrollMargin,
+    keptIndexes: usedPageIndexes,
     stickToLatest: deps.sticky.getStickToLatest,
     followLatest: deps.sticky.followLatest,
     drawLatestFirst: deps.drawLatestFirst,
@@ -503,6 +536,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     toggleAgentMessage,
     updateAnswers,
     timelineIndexById,
+    keepPageDrawn,
     unreadBoundaryMessageId,
     updateScrollFade,
     updateVirtualScrollMargin,
@@ -514,51 +548,92 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   };
 }
 
-const STALE_STREAM_MS = 3_000;
-
-function heldWhileWritten(message: AgentMessage): boolean {
-  return (
-    message.author === "agent" &&
-    message.streaming === true &&
-    message.kind === "text" &&
-    !message.imageGeneration &&
-    !message.videoGeneration
-  );
-}
-
-const THINKING_ITEM_ID = /:(?:reasoning|thought(?::\d+)?)$/u;
-
 export function withQuestionContext(
   shown: AgentMessage[],
   messages: readonly AgentMessage[],
-  turnId: string | undefined,
+  waitingTurnId: string | undefined,
+  narration: (thinking: AgentMessage) => AgentMessage[],
 ): AgentMessage[] {
-  if (!turnId) return shown;
-  const thinking = messages.find((message) => message.kind === "thinking" && message.turnId === turnId);
-  const context = thinking ? lastNarration(thinking) : null;
-  if (!context || shown.some((message) => message.id === context.id)) return shown;
-  const turnEnd = shown.findLastIndex((message) => message.turnId === turnId) + 1;
-  const at = turnEnd > 0 ? turnEnd : shown.length;
-  return [...shown.slice(0, at), context, ...shown.slice(at)];
+  const thinkingByTurn = new Map(
+    messages.flatMap((message) =>
+      message.kind === "thinking" && message.turnId ? [[message.turnId, message] as const] : [],
+    ),
+  );
+  const placed = new Set(shown.map((message) => message.id));
+  const contextOf = (turnId: string | undefined, askedAt?: string): AgentMessage | undefined => {
+    const thinking = turnId ? thinkingByTurn.get(turnId) : undefined;
+    const rows = thinking ? narration(thinking) : [];
+    const context =
+      askedAt === undefined ? rows.at(-1) : rows.findLast((row) => row.createdAt && row.createdAt <= askedAt);
+    if (!context || placed.has(context.id)) return undefined;
+    placed.add(context.id);
+    return context;
+  };
+  const rows = shown.flatMap((message) => {
+    const context =
+      message.questionPrompt?.resolution && message.createdAt
+        ? contextOf(message.turnId, message.createdAt)
+        : undefined;
+    return context ? [context, message] : [message];
+  });
+  const waitingThinking = waitingTurnId ? thinkingByTurn.get(waitingTurnId) : undefined;
+  if (!waitingTurnId || !waitingThinking) return rows;
+  const turnText = narration(waitingThinking);
+  const since = questionContextStart(messages, waitingTurnId);
+  const recent = turnText.filter((row) => !since || !row.createdAt || row.createdAt > since);
+  const context = (recent.length > 0 ? recent : turnText.slice(-1)).filter(
+    (row, index, all) => !placed.has(row.id) && (index === all.length - 1 || !row.streaming),
+  );
+  return context.reduce((placedRows, row) => placeInTurn(placedRows, row, waitingTurnId), rows);
 }
 
-function lastNarration(thinking: AgentMessage): AgentMessage | null {
-  const items = thinking.items ?? [];
-  for (let index = items.length - 1; index >= 0; index -= 1) {
-    const id = thinking.itemIds?.[index];
-    const body = items[index] ?? "";
-    if (!id || !body.trim() || THINKING_ITEM_ID.test(id)) continue;
-    const createdAt = thinking.itemCreatedAt?.[index];
-    return {
-      id,
-      ...(thinking.turnId === undefined ? {} : { turnId: thinking.turnId }),
-      author: "agent",
-      body,
-      time: createdAt ? formatMessageTime(createdAt) : thinking.time,
-      ...(createdAt ? { createdAt } : {}),
-      itemType: "commentary",
-      kind: "text",
-    };
+function questionContextStart(messages: readonly AgentMessage[], turnId: string): string | undefined {
+  let start: string | undefined;
+  for (const message of messages) {
+    const boundary = message.author === "you" || Boolean(message.questionPrompt?.resolution);
+    if (message.turnId === turnId && boundary && message.createdAt && (!start || message.createdAt > start))
+      start = message.createdAt;
   }
-  return null;
+  return start;
+}
+
+function placeInTurn(rows: AgentMessage[], row: AgentMessage, turnId: string): AgentMessage[] {
+  const writtenAt = row.createdAt;
+  const later = writtenAt
+    ? rows.findIndex(
+        (message) =>
+          message.turnId === turnId &&
+          message.kind !== "thinking" &&
+          message.createdAt !== undefined &&
+          message.createdAt > writtenAt,
+      )
+    : -1;
+  const turnEnd = rows.findLastIndex((message) => message.turnId === turnId) + 1;
+  const at = later >= 0 ? later : turnEnd > 0 ? turnEnd : rows.length;
+  return [...rows.slice(0, at), row, ...rows.slice(at)];
+}
+
+function placePendingByArrival(
+  rows: AgentMessage[],
+  pending: readonly AgentMessage[],
+  arrivals: ReadonlyMap<string, number>,
+  ownSendTimes: ReadonlyMap<string, number>,
+): AgentMessage[] {
+  const firstPending = pending[0];
+  if (!firstPending) return rows;
+  const sentAt = (message: AgentMessage) => Date.parse(message.createdAt ?? "");
+  const arrivedAt = (row: AgentMessage) => ownSendTimes.get(row.id) ?? arrivals.get(row.id) ?? 0;
+  const firstSentAt = sentAt(firstPending);
+  const later = rows.findLastIndex((row) => !(arrivedAt(row) >= firstSentAt)) + 1;
+  const laterRows = rows.slice(later);
+  const slots = pending.map((message) => {
+    const slot = laterRows.findIndex((row) => arrivedAt(row) >= sentAt(message));
+    return slot < 0 ? laterRows.length : slot;
+  });
+  const pendingAt = (slot: number) => pending.filter((_, index) => slots[index] === slot);
+  return [
+    ...rows.slice(0, later),
+    ...laterRows.flatMap((row, slot) => [...pendingAt(slot), row]),
+    ...pendingAt(laterRows.length),
+  ];
 }

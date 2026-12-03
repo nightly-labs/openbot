@@ -43,7 +43,9 @@ export function AgentModelPickerScreen() {
   }, [request]);
   const words = search.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const options = withAccountModels(
-    models.data?.filter((option) => option.provider === request?.provider) ?? [],
+    models.data?.filter(
+      (option) => option.provider === request?.provider && (option.listing !== "kept" || option.id === request?.model),
+    ) ?? [],
     request?.accountModels ?? [],
   );
   const matches = options.filter((option) => {
@@ -110,7 +112,7 @@ export function AgentModelPickerScreen() {
                 checked={on}
                 disclosure={false}
                 supportingText={option.name === option.id ? undefined : option.id}
-                trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+                trailing={on ? <Check size={18} color={accent} /> : null}
                 onPress={() => {
                   void haptics.selection();
                   request.choose(option);

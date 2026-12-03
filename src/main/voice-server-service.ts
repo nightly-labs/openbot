@@ -18,10 +18,13 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   decodeVoiceServerWav,
   OPENAI_VOICES,
+  shortVoiceServerModel,
+  transcriptWithoutPromptEcho,
   VOICE_SERVER_VOICE_PATHS,
   voiceServerHost,
   voiceServerModelLists,
   voiceServerVoiceNames,
+  voiceTranscriptionPrompt,
 } from "@openbot/contracts/voice-server";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
@@ -150,7 +153,16 @@ export class VoiceServerService extends EventEmitter<VoiceServerEvents> {
       model,
       wav,
       language,
-      { label: "Voice server" },
+      {
+        label: "Voice server",
+        refused: (status) =>
+          status === 404
+            ? sourceText("error.voice.server.modelUnsupported", {
+                host: voiceServerHost(server.address),
+                model: shortVoiceServerModel(model),
+              })
+            : null,
+      },
     );
   }).bind(this);
 
@@ -214,7 +226,10 @@ export function transcribeRecording(
   form.set("file", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "audio.wav");
   form.set("model", model);
   form.set("response_format", "json");
-  if (language !== AUTOMATIC_VOICE_LANGUAGE) form.set("language", language);
+  const hint = language === AUTOMATIC_VOICE_LANGUAGE ? null : language;
+  if (hint) form.set("language", hint);
+  const prompt = voiceTranscriptionPrompt(model, hint);
+  if (prompt) form.set("prompt", prompt);
   const startedAt = Date.now();
   return exchange(
     fetcher,
@@ -230,7 +245,9 @@ export function transcribeRecording(
   ).pipe(
     Effect.flatMap((body) =>
       isDynamicRecord(body) && isString(body.text)
-        ? Effect.succeed({ text: body.text.trim() } satisfies VoiceTranscriptionResult)
+        ? Effect.succeed({
+            text: transcriptWithoutPromptEcho(body.text.trim(), prompt),
+          } satisfies VoiceTranscriptionResult)
         : Effect.fail(invalidAnswer(target.address)),
     ),
     Effect.mapError((failure) => {

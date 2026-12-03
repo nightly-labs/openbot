@@ -13,11 +13,13 @@ import {
   vaultExpiryText,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { decodeSharedLocationAnswer } from "@openbot/contracts/team-protocol/ui-block-location-v1";
 import {
   normalizeUiBlockSpec,
   UI_API_KEY_SCOPE_FIELD_ID,
   UI_CONFIRM_ACTION_QUESTION_ID,
   UI_CONFIRM_EDIT_ACTION_ID,
+  UI_LOCATION_FIELD_ID,
   UI_VAULT_REQUEST_FIELDS,
   UI_VAULT_SECRET_FIELDS,
   type UiBlockResponse,
@@ -253,6 +255,20 @@ export function declinedMcpElicitationText(params: unknown): string {
   });
 }
 
+export function codexAppNeedsAutoReview(item: unknown): boolean {
+  if (getString(item, "type") !== "mcpToolCall" || getString(item, "server") !== CODEX_APPS_MCP_SERVER_NAME)
+    return false;
+  if (getString(item, "status") !== "failed") return false;
+  const texts = [
+    getString(getRecord(item, "error"), "message"),
+    ...getArray(getRecord(item, "result"), "content").map((part) => getString(part, "text")),
+  ];
+  return texts.some((text) => {
+    const lower = text?.toLowerCase() ?? "";
+    return lower.includes("automatic approval review") && lower.includes("full access");
+  });
+}
+
 const CODEX_MCP_TOOL_CALL_APPROVAL_KIND = "mcp_tool_call";
 
 export const MCP_TOOL_CONSENT_ALLOW_ONCE: Record<string, string[]> = {
@@ -380,10 +396,18 @@ export function promptResolution(
   };
 }
 
-export function dynamicPromptResult(answers: Record<string, string[]>): DynamicToolResult {
+export function dynamicPromptResult(
+  questions: AgentPromptQuestion[],
+  answers: Record<string, string[]>,
+): DynamicToolResult {
+  const responses = questions.map((question) => {
+    const values = answers[question.id] ?? [];
+    const asked = { id: question.id, question: question.question };
+    return values.length > 0 ? { ...asked, status: "answered", answer: values } : { ...asked, status: "skipped" };
+  });
   return {
     success: true,
-    contentItems: [{ type: "inputText", text: JSON.stringify(answers) }],
+    contentItems: [{ type: "inputText", text: JSON.stringify({ responses }) }],
   };
 }
 
@@ -547,6 +571,42 @@ export function apiKeyPromptResult(blockId: string, saved: SavedApiKey | null): 
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
+export function locationFormSpec(reason: string): UiBlockSpec | null {
+  return normalizeUiBlockSpec({
+    type: "form",
+    title: reason,
+    fields: [
+      {
+        id: UI_LOCATION_FIELD_ID,
+        kind: "text",
+        label: sourceText("status.agent.location.field"),
+        placeholder: sourceText("status.agent.location.placeholder"),
+        secret: true,
+      },
+    ],
+    submit: sourceText("status.agent.location.submit"),
+  });
+}
+
+const LOCATION_USE =
+  "Use it only for this request. Do not repeat the coordinates unless the user asks, and do not save them to memory, files, or messages.";
+
+export function locationPromptResult(blockId: string, response: UiBlockResponse | null): DynamicToolResult {
+  const answer = response?.values?.[UI_LOCATION_FIELD_ID];
+  const text = typeof answer === "string" ? answer.trim() : "";
+  const location = text ? decodeSharedLocationAnswer(text) : null;
+  const value = location
+    ? { status: "shared", blockId, ...location, next: LOCATION_USE }
+    : text
+      ? { status: "shared", blockId, place: text, next: LOCATION_USE }
+      : {
+          status: "declined",
+          blockId,
+          next: "Do not ask again in this turn. Ask the user for a place if you still need one.",
+        };
+  return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+}
+
 type VaultRequestArguments = BrowserToolArguments<"request_vault_item">;
 
 const VAULT_REQUEST_PREFILL: Record<VaultRequestArguments["kind"], readonly string[]> = {
@@ -625,16 +685,24 @@ export function vaultPromptResult(
 const TAKEOVER_SIGN_IN_MISSING_NEXT =
   "No sign-in came from the user's own device. Take a fresh snapshot. If the page still asks for a sign-in, tell the user in one short sentence that this site accepts only a sign-in from the OpenBot desktop app on their computer, then call request_takeover with reason sign-in-blocked once more so that they can answer the card there. If this result comes again, do not ask again: tell the user and end your turn.";
 
+const TAKEOVER_SIGN_IN_UNCHECKED_NEXT =
+  "OpenBot cannot tell if the site accepted this sign-in. Take a fresh snapshot. If the page still asks for a sign-in, tell the user in one short sentence that the site did not accept the sign-in, and wait for the user. Otherwise continue the task.";
+
 const TAKEOVER_USER_CANCELLED_NEXT =
   "The user selected Cancel. Do not call submit_secret or request_takeover again for this step, and do not try to get the same result another way. Say in your reply that the user cancelled it, and wait for the user before you try again.";
+
+const TAKEOVER_PAGE_RELOADED =
+  "The page did not answer because a script on it kept running, so OpenBot reloaded it before the user took over. Values that were on the page before the reload are gone.";
 
 function browserTakeoverNotes(
   vault: string | undefined,
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
+  pageReloaded: boolean,
 ) {
   return {
+    ...(pageReloaded ? { page: TAKEOVER_PAGE_RELOADED } : {}),
     ...(vault ? { vault } : {}),
     ...(vaultSkipped ? { vaultSkipped } : {}),
     ...(signInMissing ? { signIn: "not-received" } : {}),
@@ -651,10 +719,18 @@ export function browserTakeoverLateNotes(
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
+  pageReloaded: boolean,
+  signInUnchecked = false,
 ): string {
-  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed);
-  if (Object.keys(notes).length === 0) return "";
-  return JSON.stringify(signInMissing ? { ...notes, next: TAKEOVER_SIGN_IN_MISSING_NEXT } : notes);
+  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
+  const next = signInMissing || signInUnchecked ? completedTakeoverNext(signInMissing, signInUnchecked) : undefined;
+  if (Object.keys(notes).length === 0 && next === undefined) return "";
+  return JSON.stringify(next === undefined ? notes : { ...notes, next });
+}
+
+function completedTakeoverNext(signInMissing: boolean, signInUnchecked: boolean) {
+  if (signInMissing) return TAKEOVER_SIGN_IN_MISSING_NEXT;
+  return signInUnchecked ? TAKEOVER_SIGN_IN_UNCHECKED_NEXT : "Take a fresh snapshot and continue the task.";
 }
 
 export function browserTakeoverResult(
@@ -664,6 +740,8 @@ export function browserTakeoverResult(
   signInMissing = false,
   userCancelled = false,
   secureInputFailed?: string,
+  pageReloaded = false,
+  signInUnchecked = false,
 ): DynamicToolResult {
   return {
     success: true,
@@ -672,9 +750,9 @@ export function browserTakeoverResult(
         type: "inputText",
         text: JSON.stringify({
           status: decision === "complete" ? "completed" : "cancelled",
-          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed),
+          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
           ...(decision === "complete"
-            ? { next: signInMissing ? TAKEOVER_SIGN_IN_MISSING_NEXT : "Take a fresh snapshot and continue the task." }
+            ? { next: completedTakeoverNext(signInMissing, signInUnchecked) }
             : userCancelled
               ? { next: TAKEOVER_USER_CANCELLED_NEXT }
               : {}),
@@ -683,6 +761,9 @@ export function browserTakeoverResult(
     ],
   };
 }
+
+export const BROWSER_TAKEOVER_BLOCKS_TOOLS =
+  "Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. Do not call browser tools again until the user answers the card.";
 
 export function browserTakeoverWaitingResult(tool: string, tabId: string): DynamicToolResult {
   const value = {

@@ -15,6 +15,8 @@ export const messages = {
     "Üyeler bu görevi birbirine çok fazla kez aktardı. Döngüyü önlemek için durduruldu.",
   "channel.conversation.noMembers": "Çalışmayı başlatmak için kanal ayarlarından ajan ekleyin.",
   "channel.conversation.waitFull": "Bekliyor - {name}, devam eden bir görev bitince başlayacak",
+  "channel.conversation.waitHere": "Bekliyor - {name} önce başka bir görevi bitiriyor",
+  "channel.conversation.askSomeoneElse": "Başkasına sor",
   "channel.conversation.archivedNotice": "Silinmiş kanal. Yalnızca önizleme.",
   "channel.composer.label": "Kanala mesaj",
   "channel.composer.placeholder": "{name} kanalına mesaj gönder",
@@ -22,6 +24,11 @@ export const messages = {
   "channel.panel.close": "Kanal panelini kapat",
   "channel.settings.title": "Kanal ayarları",
   "channel.settings.memories": "Bellekler",
+  "channel.settings.folders.title": "Klasörler",
+  "channel.settings.folders.description":
+    "{channel} kanalının tüm üyeleri bu klasörlerde dosyaları değiştirebilir ve komut çalıştırabilir.",
+  "channel.settings.folders.toastAdded": "{channel} üyeleri artık {folder} içindeki dosyaları değiştirebilir",
+  "channel.settings.folders.toastRemoved": "{channel} üyeleri artık {folder} içindeki dosyaları değiştiremez",
   "channel.settings.isolated": "Bellekleri bu kanalda tut",
   "channel.settings.isolatedDescription":
     "Ajanlar burada öğrendiklerini kanal belleği olarak kaydeder. Diğer sohbetleri bunları görmez.",

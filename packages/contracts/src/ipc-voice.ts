@@ -1,5 +1,5 @@
 import { isBoundedString } from "./ipc-bounded-values";
-import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
+import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export const VOICE_AUDIO_LIMITS = {
   sampleRate: 16_000,
@@ -24,6 +24,10 @@ export const LOCAL_VOICE_MODEL_IDS = [
   "bark-3.0-plus",
   "whisper-turbo",
   "cohere-transcribe-03-2026",
+  "parakeet-ultra",
+  "qwen3-asr-0.6b",
+  "sense-voice-small",
+  "zipformer-thai",
 ] as const;
 export type LocalVoiceModelId = (typeof LOCAL_VOICE_MODEL_IDS)[number];
 
@@ -119,6 +123,38 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     supportsLanguage: true,
     languages: COHERE_TRANSCRIBE_LANGUAGES,
     livePreview: false,
+  },
+  {
+    kind: "local",
+    id: "parakeet-ultra",
+    name: "Parakeet Ultra",
+    bytes: 670_576_838,
+    supportsLanguage: false,
+    livePreview: true,
+  },
+  {
+    kind: "local",
+    id: "qwen3-asr-0.6b",
+    name: "Qwen3-ASR",
+    bytes: 987_015_347,
+    supportsLanguage: false,
+    livePreview: false,
+  },
+  {
+    kind: "local",
+    id: "sense-voice-small",
+    name: "SenseVoice Small",
+    bytes: 239_549_735,
+    supportsLanguage: false,
+    livePreview: true,
+  },
+  {
+    kind: "local",
+    id: "zipformer-thai",
+    name: "Zipformer Thai",
+    bytes: 160_908_963,
+    supportsLanguage: false,
+    livePreview: true,
   },
   {
     kind: "cloud",
@@ -227,14 +263,22 @@ export const WHISPER_LANGUAGES = [
 export type WhisperLanguage = (typeof WHISPER_LANGUAGES)[number];
 export type VoiceLanguage = typeof AUTOMATIC_VOICE_LANGUAGE | WhisperLanguage;
 
+export const PREFERRED_VOICE_LANGUAGES_LIMIT = 8;
+
 export interface VoiceSettings {
   modelId: VoiceModelId;
   language: VoiceLanguage;
+  preferredLanguages: readonly WhisperLanguage[] | null;
+}
+
+export interface VoiceSettingsState extends VoiceSettings {
+  saved: boolean;
 }
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   modelId: DEFAULT_VOICE_MODEL_ID,
   language: AUTOMATIC_VOICE_LANGUAGE,
+  preferredLanguages: null,
 };
 
 const PARAKEET_TDT_LANGUAGES = [
@@ -271,7 +315,7 @@ export function defaultVoiceSettings(locale: string): VoiceSettings {
   const code = locale.toLowerCase().split(/[-_]/u)[0] ?? "";
   const language = WHISPER_LANGUAGE_ALIASES[code] ?? code;
   if (!isOneOf(WHISPER_LANGUAGES, language) || isOneOf(PARAKEET_TDT_LANGUAGES, language)) return DEFAULT_VOICE_SETTINGS;
-  return { modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE };
+  return { modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages: null };
 }
 
 export type VoiceModelPhase = "missing" | "downloading" | "ready" | "error";
@@ -322,12 +366,67 @@ export function isGroqVoiceModelId(value: unknown): value is GroqVoiceModelId {
   return isOneOf(GROQ_VOICE_MODEL_IDS, value);
 }
 
+export const HOST_VOICE_MODEL_ACTIONS = ["select", "download", "cancel", "remove"] as const;
+export type HostVoiceModelAction = (typeof HOST_VOICE_MODEL_ACTIONS)[number];
+
+export interface HostVoiceModelChange {
+  action: HostVoiceModelAction;
+  modelId: LocalVoiceModelId;
+}
+
+export interface HostVoiceModel {
+  modelId: VoiceModelId | null;
+  models: VoiceModelStatus[];
+}
+
+const VOICE_MODEL_PHASES = ["missing", "downloading", "ready", "error"] as const;
+
+export function parseHostVoiceModelChange(value: unknown): HostVoiceModelChange {
+  if (
+    !isDynamicRecord(value) ||
+    !isOneOf(HOST_VOICE_MODEL_ACTIONS, value.action) ||
+    !isLocalVoiceModelId(value.modelId)
+  )
+    throw new Error("Invalid server voice model change.");
+  return { action: value.action, modelId: value.modelId };
+}
+
+function hostVoiceModelStatus(value: unknown): VoiceModelStatus | null {
+  if (!isDynamicRecord(value)) throw new Error("Invalid server voice model.");
+  const { modelId, phase, progress, message } = value;
+  if (
+    !isOneOf(VOICE_MODEL_PHASES, phase) ||
+    (progress !== null && !isNumber(progress)) ||
+    (message !== null && !isString(message))
+  )
+    throw new Error("Invalid server voice model.");
+  return isVoiceModelId(modelId) ? { modelId, phase, progress, message } : null;
+}
+
+export function decodeHostVoiceModel(value: unknown): HostVoiceModel {
+  if (!isDynamicRecord(value) || !Array.isArray(value.models)) throw new Error("Invalid server voice model.");
+  return {
+    modelId: isVoiceModelId(value.modelId) ? value.modelId : null,
+    models: value.models.map(hostVoiceModelStatus).filter((status) => status !== null),
+  };
+}
+
 export function isDictationKeyProvider(value: unknown): value is DictationKeyProvider {
   return isOneOf(DICTATION_KEY_PROVIDERS, value);
 }
 
 export function isVoiceLanguage(value: unknown): value is VoiceLanguage {
   return value === AUTOMATIC_VOICE_LANGUAGE || isOneOf(WHISPER_LANGUAGES, value);
+}
+
+export function isPreferredVoiceLanguages(value: unknown): value is readonly WhisperLanguage[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= PREFERRED_VOICE_LANGUAGES_LIMIT &&
+    value.every((language) => isOneOf(WHISPER_LANGUAGES, language)) &&
+    new Set(value).size === value.length
+  );
 }
 
 export function modelLanguage(model: VoiceModelInfo, language: VoiceLanguage): VoiceLanguage {
@@ -541,7 +640,8 @@ export const SPEECH_LIMITS = {
 
 export interface SpeechInput {
   text: string;
-  language: SpeechLanguage;
+  language: SpeechLanguage | null;
+  voice?: SpeechVoice;
 }
 
 export interface SpeechAudio {

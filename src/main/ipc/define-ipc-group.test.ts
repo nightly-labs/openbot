@@ -57,7 +57,7 @@ const RECORDING: DraftAttachment = {
   previewUrl: null,
 };
 
-const SETTINGS: VoiceSettings = { modelId: "parakeet-tdt-0.6b-v3", language: "automatic" };
+const SETTINGS: VoiceSettings = { modelId: "parakeet-tdt-0.6b-v3", language: "automatic", preferredLanguages: null };
 
 function decodeNote(value: unknown): VoiceTranscriptionInput {
   return { audio: new TextEncoder().encode(String(value)) };
@@ -74,7 +74,7 @@ function registerVoice(
     downloadModel: payloadHandler(parseVoiceModelRequest, () => READY),
     cancelModelDownload: payloadHandler(parseVoiceModelRequest, () => READY),
     removeModel: payloadHandler(parseVoiceModelRequest, () => READY),
-    getSettings: handler(() => SETTINGS),
+    getSettings: handler(() => ({ ...SETTINGS, saved: true })),
     setSettings: payloadHandler(parseVoiceSettings, (settings) => settings),
     transcribe: withEvent
       ? eventPayloadHandler(decodeNote, (event, input) => transcribe(input, event))

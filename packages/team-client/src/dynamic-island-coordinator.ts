@@ -1,6 +1,7 @@
 import { CHAT_VISUAL_ITEM_TYPE_PREFIX } from "@openbot/contracts/chat-visual";
 import type {
   AgentEvent,
+  AgentRuntimePlanStep,
   AgentRuntimeWorkItem,
   DynamicIslandAction,
   DynamicIslandPresentation,
@@ -28,6 +29,7 @@ type ServerRuntime = DynamicIslandPresentationInput & {
   dismissedFailures: Map<string, string>;
   rawMessageBodies: Map<string, string>;
   receivedRuntimeSnapshot: boolean;
+  planSteps: AgentRuntimePlanStep[];
 };
 
 export class DynamicIslandCoordinator {
@@ -123,6 +125,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures,
       rawMessageBodies,
       receivedRuntimeSnapshot: previous?.receivedRuntimeSnapshot ?? false,
+      planSteps: previous?.planSteps ?? [],
     });
   }
 
@@ -154,6 +157,7 @@ export class DynamicIslandCoordinator {
         this.#retainAgentMessages(runtime, new Set(event.agents.map((agent) => agent.id)));
         return;
       case "runtime-snapshot":
+        runtime.planSteps = event.snapshot.planSteps ?? [];
         this.#replaceRuntimeSnapshot(serverId, runtime, event.snapshot, serverId !== activeServerId);
         return;
       case "conversation": {
@@ -320,6 +324,13 @@ export class DynamicIslandCoordinator {
     return null;
   }
 
+  planStep(serverId: string, agentId: string, turnId: string): { current: number; total: number } | null {
+    const step = this.#servers
+      .get(serverId)
+      ?.planSteps.find((candidate) => candidate.agentId === agentId && candidate.turnId === turnId);
+    return step ? { current: step.current, total: step.total } : null;
+  }
+
   workingTurn(presentation: DynamicIslandPresentation): { agentId: string; turnId: string } | null {
     if (presentation.mode !== "working") return null;
     const agentId = presentation.working[0]?.agent.id;
@@ -369,6 +380,7 @@ export class DynamicIslandCoordinator {
       dismissedFailures: new Map(),
       rawMessageBodies: new Map(),
       receivedRuntimeSnapshot: false,
+      planSteps: [],
     };
     this.#servers.set(serverId, runtime);
     return runtime;
@@ -467,9 +479,13 @@ export class DynamicIslandCoordinator {
     for (const request of snapshot.pendingBrowserTakeovers) {
       pendingPrompts[request.agentId] = { type: "browser-takeover-requested", request };
     }
+    const knownColors = new Map(runtime.agents.map((agent) => [agent.id, agent.avatarColor] as const));
     this.replaceServer({
       serverId,
-      agents: snapshot.agents,
+      agents: snapshot.agents.map((agent) => {
+        const avatarColor = knownColors.get(agent.id);
+        return avatarColor ? { ...agent, avatarColor } : agent;
+      }),
       activeTurns: Object.fromEntries(snapshot.activeTurns.map((turn) => [turn.agentId, turn.turnId])),
       queues: queueSnapshotsFromRuntimeWork(snapshot.work),
       unreadReplies: { ...runtime.unreadReplies },

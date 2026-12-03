@@ -1,7 +1,12 @@
 import type { ChannelMessage, ChannelTask, ChannelTaskState } from "@openbot/contracts/ipc";
 import { Cause, Effect } from "effect";
 import { isTaskAnswer } from "./channel-history";
-import { type ChannelService, channelHandoffSenderAgentId, channelResultId } from "./channel-service";
+import {
+  type ChannelService,
+  channelHandoffSenderAgentId,
+  channelHandoffSenderTaskId,
+  channelResultId,
+} from "./channel-service";
 import type { MailboxStore } from "./mailbox-store";
 
 const RETURN_KEY_PREFIX = "channel-request-result:";
@@ -9,9 +14,11 @@ const RECENT_MESSAGES = 400;
 const ERROR_CHARACTERS = 2_000;
 const ANSWER_CHARACTERS = 90_000;
 const RETURNED_STATES: ReadonlySet<ChannelTaskState> = new Set(["completed", "failed", "cancelled", "paused"]);
+const OPEN_STATES: readonly ChannelTaskState[] = ["queued", "running", "waiting"];
 
 export interface ChannelRequestReturnHooks {
   agentExists(agentId: string): boolean;
+  taskOpen(taskId: string): boolean;
   delivered(recipientAgentId: string, deliveryIds: readonly string[]): Effect.Effect<void>;
   error(error: unknown): void;
 }
@@ -45,6 +52,23 @@ export class ChannelRequestReturns {
           this.#noted.add(task.id);
         }
     this.#restored = true;
+  }
+
+  awaitsResult(agentId: string, taskId: string | null): boolean {
+    return this.#channels.store.ids().some((channelId) =>
+      this.#channels.store.tasksInStates(channelId, OPEN_STATES).some((task) => {
+        if (task.parentTaskId !== null) return false;
+        const request = this.#handoffRequest(channelId, task);
+        return (
+          request !== null && channelHandoffSenderAgentId(request) === agentId && this.#returnTaskId(request) === taskId
+        );
+      }),
+    );
+  }
+
+  #returnTaskId(request: ChannelMessage): string | null {
+    const requesterTaskId = channelHandoffSenderTaskId(request);
+    return requesterTaskId && this.#hooks.taskOpen(requesterTaskId) ? requesterTaskId : null;
   }
 
   readonly reconcile = Effect.fn("ChannelRequestReturns.reconcile")(function* (
@@ -103,21 +127,17 @@ export class ChannelRequestReturns {
     recent: readonly ChannelMessage[],
   ) {
     const senderAgentId = task.ownerAgentId ?? leadAgentId;
-    if (
-      !senderAgentId ||
-      senderAgentId === requesterId ||
-      !this.#hooks.agentExists(senderAgentId) ||
-      !this.#hooks.agentExists(requesterId)
-    )
-      return;
+    if (!senderAgentId || !this.#hooks.agentExists(senderAgentId) || !this.#hooks.agentExists(requesterId)) return;
     const answer = task.state === "completed" ? this.#answer(channelId, task, request, recent) : null;
     const sourcePaths = answer ? yield* this.#attachmentPaths(answer) : [];
+    const taskId = this.#returnTaskId(request);
     const receipt = yield* this.#mailbox.enqueue({
       sender: { kind: "agent", agentId: senderAgentId },
       recipientAgentIds: [requesterId],
       text: returnText(task, channelId, channelName, answer),
       sourcePaths,
       replyToMessageId: request.id,
+      ...(taskId ? { taskId } : {}),
       expectsReply: false,
       idempotencyKey: key,
     });

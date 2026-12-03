@@ -35,6 +35,7 @@ interface RecordedNotification {
   body: string;
   closed: boolean;
   click: () => void;
+  timeOut: () => void;
 }
 
 const shown: RecordedNotification[] = [];
@@ -46,20 +47,22 @@ plugin({
     class Inert {}
     class RecordingNotification {
       readonly #record: RecordedNotification;
-      readonly #listeners = new Map<string, (() => void)[]>();
+      readonly #listeners = new Map<string, ((details: { reason?: string }) => void)[]>();
       constructor(options: { title: string; body: string }) {
         this.#record = {
           ...options,
           closed: false,
-          click: () => {
-            for (const listener of this.#listeners.get("click") ?? []) listener();
-          },
+          click: () => this.#emit("click", {}),
+          timeOut: () => this.#emit("close", { reason: "timedOut" }),
         };
+      }
+      #emit(event: string, details: { reason?: string }) {
+        for (const listener of this.#listeners.get(event) ?? []) listener(details);
       }
       static isSupported() {
         return true;
       }
-      on(event: string, listener: () => void) {
+      on(event: string, listener: (details: { reason?: string }) => void) {
         this.#listeners.set(event, [...(this.#listeners.get(event) ?? []), listener]);
         return this;
       }
@@ -68,7 +71,7 @@ plugin({
       }
       close() {
         this.#record.closed = true;
-        for (const listener of this.#listeners.get("close") ?? []) listener();
+        this.#emit("close", {});
       }
     }
     build.module("electron", () => ({
@@ -210,6 +213,7 @@ const phone = new PushNotificationService({
     getRuntimeSnapshot: () => {
       throw new Error("Not used by this check.");
     },
+    listTaskReads: () => [],
     listConversationReads: () => {
       throw new Error("Not used by this check.");
     },
@@ -287,7 +291,7 @@ try {
   });
   const forwarders = createRendererForwarders({
     getMainWindow: () => mainWindow,
-    getChatWindows: () => [],
+    getSecondaryWindows: () => [],
     chatWindowTarget: () => null,
     getAgentService: () => agents ?? null,
     getHostService: () => null,
@@ -404,6 +408,22 @@ try {
     assert.equal(shown[from + 1]?.closed, false);
     return { replaced: shown[from]?.closed };
   });
+
+  await step(
+    "A question whose banner timed out into the notification center still leaves when it is answered",
+    async () => {
+      const from = shown.length;
+      desktop(prompt(5));
+      const question = shown[from];
+      assert.ok(question);
+      assert.equal(question.body, english("notification.needsInput"));
+      question.timeOut();
+      assert.equal(question.closed, false);
+      desktop({ type: "agent-input-resolved", kind: "prompt", requestId: 5, agentId });
+      assert.equal(question.closed, true, "The answered question stayed in the notification center.");
+      return { closed: question.closed };
+    },
+  );
 
   await step("Muted or Nothing: no desktop notification", async () => {
     const from = shown.length;
@@ -528,6 +548,38 @@ try {
     ownLevels.clear();
     return { sent: sent.length };
   });
+
+  await step(
+    "Focus clears the notifications left in the notification center, and only when there are some",
+    async () => {
+      await setLevel("all");
+      let historyClears = 0;
+      const clearHistory = () => {
+        historyClears += 1;
+      };
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "The notifications of the earlier steps were not cleared.");
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "A focus with no new notification cleared the history again.");
+
+      const clicked = shown.length;
+      desktop(prompt(20));
+      shown[clicked]?.click();
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 1, "A clicked notification, which Windows already removed, cleared the history.");
+
+      const from = shown.length;
+      desktop(prompt(21));
+      desktop(routineFinished);
+      assert.deepEqual(shownSince(from), [english("notification.needsInput"), english("notification.finished")]);
+      for (const notification of shown.slice(from)) notification.timeOut();
+      forwarders.clearShownNotifications(clearHistory);
+      assert.equal(historyClears, 2, "Notifications that timed out into the notification center stayed.");
+      desktop({ type: "agent-input-resolved", kind: "prompt", requestId: 21, agentId });
+      assert.equal(shown[from]?.closed, false, "The forwarder still held a notification that the clear removed.");
+      return { historyClears };
+    },
+  );
 
   report.passed = true;
 } finally {

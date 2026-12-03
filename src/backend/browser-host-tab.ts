@@ -1,4 +1,12 @@
-import type { BrowserEnvironment, BrowserPreview, BrowserTab } from "@openbot/contracts/ipc";
+import type {
+  BrowserElementNote,
+  BrowserElementNotes,
+  BrowserElementPickerLabels,
+  BrowserEnvironment,
+  BrowserPermissionRequest,
+  BrowserPreview,
+  BrowserTab,
+} from "@openbot/contracts/ipc";
 import type { BrowserViewContextMenu } from "@openbot/contracts/team-protocol/browser-view-v1";
 import type { Deferred, Effect, Scope } from "effect";
 import { BrowserWindow, type Session, type WebContents, type WebContentsView, webContents } from "electron";
@@ -6,6 +14,13 @@ import type { BrowserCdpEngine } from "./browser-cdp";
 import type { BrowserDiagnostics } from "./browser-diagnostics";
 import type { BrowserOperationError } from "./browser-effects";
 import { type BrowserTabSession, isPersistableBrowserUrl } from "./browser-state";
+
+export interface BrowserHostElementNotes {
+  picking: boolean;
+  labels: BrowserElementPickerLabels | null;
+  notes: BrowserElementNote[];
+  generation: number;
+}
 
 export interface BrowserPreviewPage {
   url: string;
@@ -29,6 +44,7 @@ export interface BrowserHostTab {
   tabSession?: BrowserTabSession;
   popup: boolean;
   popupFailure?: BrowserTab["popupFailure"];
+  permissionRequest?: BrowserPermissionRequest | undefined;
   closing?: boolean;
   ownerThreadId: string | null;
   ownerAgentId: string | null;
@@ -41,6 +57,7 @@ export interface BrowserHostTab {
   pendingOperations: number;
   opening?: boolean;
   crashes?: number;
+  endingSilentPage?: boolean;
   documents: number;
   challengeWait?: { document: number; waitedMs: number };
   challengeClick?: { document: number; waited: boolean };
@@ -69,6 +86,19 @@ export interface BrowserHostTab {
   viewContextMenu: { deliver: (menu: BrowserViewContextMenu) => void; until: number } | null;
   visitedHost?: string | undefined;
   secret?: { origin: string; submitted: boolean; replaced: boolean; running: boolean } | undefined;
+  httpSignIn?: BrowserHttpSignInPrompt | undefined;
+  mainFrameRequestUrl?: string | undefined;
+  httpSignInAnswer?: (BrowserHttpSignInRealm & { username: string; password: string }) | undefined;
+  elementNotes?: BrowserHostElementNotes | undefined;
+}
+
+interface BrowserHttpSignInRealm {
+  origin: string;
+  realm: string;
+}
+
+interface BrowserHttpSignInPrompt extends BrowserHttpSignInRealm {
+  refused: boolean;
 }
 
 export type KeepQueueBlocked = (work: Effect.Effect<unknown, BrowserOperationError>) => void;
@@ -116,7 +146,17 @@ export function toPublicTab(tab: BrowserHostTab): BrowserTab {
     canGoForward: hasHistoryEntry(tab.contents, 1),
     ...(tab.openerTabId ? { openerTabId: tab.openerTabId } : {}),
     ...(tab.popupFailure ? { popupFailure: tab.popupFailure } : {}),
+    ...(tab.permissionRequest ? { permissionRequest: tab.permissionRequest } : {}),
+    ...(tab.httpSignIn && !tab.secret
+      ? { httpSignIn: { origin: tab.httpSignIn.origin, ...(tab.httpSignIn.refused ? { refused: true as const } : {}) } }
+      : {}),
+    ...elementNotesField(tab),
   };
+}
+
+function elementNotesField(tab: BrowserHostTab): Pick<BrowserTab, "elementNotes"> {
+  const elementNotes = publicElementNotes(tab);
+  return elementNotes ? { elementNotes } : {};
 }
 
 function restoredTabTitle(tab: BrowserHostTab): string | null {
@@ -127,6 +167,12 @@ function restoredTabTitle(tab: BrowserHostTab): string | null {
   } catch {
     return null;
   }
+}
+
+function publicElementNotes(tab: BrowserHostTab): BrowserElementNotes | undefined {
+  const state = tab.elementNotes;
+  if (!state || tab.secret || (!state.picking && !state.notes.length)) return undefined;
+  return { picking: state.picking, notes: state.notes.map((note) => ({ ...note })) };
 }
 
 export function currentTabUrl(tab: BrowserHostTab): string {

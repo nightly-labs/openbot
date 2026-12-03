@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentEvent, MODEL_SWITCH_ITEM_TYPES } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -30,6 +31,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { providerResetDelayMs } = await import("../src/backend/agent/provider-diagnostics");
 
 const FAKE_AGY = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -40,7 +42,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-credits-a", "gemini-credits-b", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -64,16 +66,40 @@ function handle(message) {
     const rate = model.startsWith("gemini-rate") && text.includes("RATE-NOW");
     const net = model === "gemini-net" && text.includes("NET-NOW");
     const gone = model.startsWith("gemini-gone") && text.includes("GONE-NOW");
+    const license = model === "gemini-license" && text.includes("LICENSE-NOW");
+    const licenseLong = model === "gemini-license-long" && text.includes("LICENSE-NOW");
     const credits = model.startsWith("gemini-credits-") && text.includes("CREDITS-NOW");
-    log({ model, quota: quota || credits, rate: rate || net || gone, text });
+    const lost = model === "gemini-lost" && text.includes("LOST-NOW");
+    const reset = model === "gemini-reset" && text.includes("RESET-NOW");
+    const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
+    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost, text });
+    if (licenseLong)
+      return write({ id: message.id, error: { code: -32603, message: "Internal error: " + JSON.stringify({ request: "x".repeat(260), error: { code: 403, message: "You do not have a valid license of this product.", status: "PERMISSION_DENIED" } }) } });
+    if (lost || reset) {
+      if (text.includes("ACT-FIRST"))
+        update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
+      const failure = lost
+        ? "\u26A0 Agent execution error: agent executor error: Error 404, Message: Requested entity was not found., Status: NOT_FOUND, Details: []"
+        : "\u26A0 Agent execution error: agent executor error: Error 429, Message: Quota exhausted for this model., Status: RESOURCE_EXHAUSTED, Details: [map[@type:type.googleapis.com/google.rpc.RetryInfo retryDelay:42s] map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:cloudcode-pa.googleapis.com metadata:map[model:gemini-reset quotaResetDelay:1h0m0s] reason:QUOTA_EXHAUSTED]]";
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + failure } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
+    if (locked) {
+      const lock = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 89h21m";
+      const failure = model === "gemini-locked-a" ? "\u26A0 Usage Limit Reached" + NL + NL + lock : "\u26A0 Agent execution error: " + lock;
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + failure } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
     if (credits) {
       if (text.includes("ACT-FIRST"))
         update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Your AI credits balance is too low to continue." } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
     }
-    if (net || gone) {
-      const failure = net
+    if (net || gone || license) {
+      const failure = license
+        ? "\u26A0 Agent execution error: agent executor error: Error 403, Message: You do not have a valid license of this product., Status: PERMISSION_DENIED, Details: []"
+        : net
         ? "\u26A0 Agent execution terminated due to error: Post https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent: read tcp 192.0.2.5:5555->198.51.100.1:443: read: connection reset by peer"
         : model === "gemini-gone"
           ? "\u26A0 Unknown model ID: " + model
@@ -90,6 +116,17 @@ function handle(message) {
         update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + Date.now(), title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Agent execution error: request failed with code 429" } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
+    const gate = model === "gemini-parallel" ? /GATE-[A-Z]+/.exec(text)?.[0] : undefined;
+    if (gate) {
+      update(params.sessionId, { sessionUpdate: "tool_call", toolCallId: "read-" + gate, title: "Read notes.txt", kind: "read", status: "completed", rawInput: { path: "notes.txt" } });
+      const timer = setInterval(() => {
+        if (!fs.existsSync(process.env.FAKE_AGY_LOG + "." + gate)) return;
+        clearInterval(timer);
+        update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Usage Limit Reached" + NL + NL + "You have reached your current quota for this period. Your limit will reset in 6 days, 22 hours." } });
+        write({ id: message.id, result: { stopReason: "end_turn" } });
+      }, 25);
+      return;
     }
     if (quota) {
       if (text.includes("ACT-FIRST") && model !== "gemini-spent")
@@ -331,6 +368,124 @@ try {
   );
   rateAfter.passed = true;
 
+  const lostAfter = await runCase("404 after work", "gemini-lost", true, "ACT-FIRST LOST-NOW");
+  assert.deepEqual(
+    lostAfter.prompts.map((prompt) => [prompt.model, prompt.continuation, prompt.workSteps]),
+    [
+      ["gemini-lost", false, false],
+      [BACKUP, true, true],
+    ],
+    "The backup continues the work that a 404 after the first answer stopped.",
+  );
+  lostAfter.passed = true;
+
+  {
+    const name = "quota with a Google reset delay, no backup";
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks a Google reset delay.",
+        avatarSeed: "gemini-reset",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-reset",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "RESET-NOW" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${name}: the message has a delivery`);
+    const error = await waitFor(`${name}: the error`, () => mailbox.getDelivery(deliveryId)?.delivery.error);
+    const resetDelayMs = providerResetDelayMs(error);
+    report.cases.push({
+      name,
+      status: mailbox.getDelivery(deliveryId)?.delivery.status ?? "unknown",
+      model: "gemini-reset",
+      prompts: [],
+      errors: 0,
+      passed: resetDelayMs === 3_600_000,
+    });
+    assert.ok(error.includes("quotaResetDelay:1h0m0s"), `${name}: the error keeps Google's reset delay: ${error}`);
+    assert.equal(resetDelayMs, 3_600_000, `${name}: the hold uses quotaResetDelay, not retryDelay`);
+  }
+
+  const locked = await runCase(
+    "Google plan lock before work, switch without asking",
+    "gemini-locked-a",
+    true,
+    "LOCK-NOW",
+  );
+  assert.deepEqual(
+    locked.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-locked-a", false],
+      [BACKUP, false],
+    ],
+    "The message runs again on the backup after Google locks the plan.",
+  );
+  locked.passed = true;
+
+  {
+    const name = "Google plan lock, no backup";
+    const lockMs = (89 * 60 + 21) * 60_000;
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks a Google plan lock.",
+        avatarSeed: "gemini-locked-b",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-locked-b",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    const since = events.length;
+    const before = prompts().length;
+    const sentAt = Date.now();
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "LOCK-NOW" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${name}: the message has a delivery`);
+    const limit = await waitFor(
+      `${name}: the limit to hold the message`,
+      () =>
+        mailbox.getDelivery(deliveryId)?.delivery.status === "queued" &&
+        prompts().length > before &&
+        agents.getRuntimeSnapshot().usageLimits?.find((entry) => entry.agentId === agent.id),
+    );
+    const result: CaseReport = {
+      name,
+      status: "queued",
+      model: store.list().find((candidate) => candidate.id === agent.id)?.model,
+      prompts: prompts()
+        .slice(before)
+        .map((prompt) => ({
+          model: prompt.model,
+          quota: prompt.quota,
+          rate: prompt.rate,
+          continuation: prompt.text.includes(CONTINUATION),
+          workSteps: prompt.text.includes("Read notes.txt"),
+        })),
+      errors: events.slice(since).filter((event) => event.type === "error" && event.agentId === agent.id).length,
+      passed: false,
+    };
+    report.cases.push(result);
+    assert.deepEqual(
+      result.prompts.map((prompt) => prompt.model),
+      ["gemini-locked-b"],
+      `${name}: the message runs once`,
+    );
+    assert.ok(limit.resetsAt !== null, `${name}: the limit has a reset time`);
+    assert.ok(
+      Math.abs(limit.resetsAt * 1_000 - sentAt - lockMs) < 120_000,
+      `${name}: the limit resets in 89 h 21 min, not in ${limit.resetsAt * 1_000 - sentAt} ms`,
+    );
+    assert.equal(result.errors, 0, `${name}: work that waits for the reset shows no error`);
+    await runCauseEffect(agents.cancelQueuedMessage(agent.id, deliveryId));
+    result.passed = true;
+  }
+
   for (const [name, model, text] of [
     ["dropped connection before work", "gemini-net", "NET-NOW"],
     ["unknown model before work", "gemini-gone", "GONE-NOW"],
@@ -349,6 +504,77 @@ try {
     );
     moved.passed = true;
   }
+
+  const license = await runCase("license refusal before work", "gemini-license", true, "LICENSE-NOW");
+  assert.deepEqual(
+    license.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-license", false],
+      [BACKUP, false],
+    ],
+    "license refusal before work: the message runs again on the backup.",
+  );
+  const unlicensed = store.list().find((candidate) => candidate.name === license.name);
+  assert.ok(unlicensed, "license refusal before work: the agent exists");
+  assert.equal(
+    unlicensed.usageLimitReturn ?? null,
+    null,
+    "license refusal before work: the agent does not go back by itself to a model that Google does not license.",
+  );
+  const modelName = (model: string) =>
+    agents.listModels().find((option) => option.provider === "antigravity" && option.id === model)?.name ?? model;
+  const licenseNotes = (await runCauseEffect(agents.readConversation(unlicensed.id))).messages
+    .filter((message) => message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"])
+    .map((message) => message.text);
+  assert.deepEqual(
+    licenseNotes,
+    [
+      sourceText("status.agent.modelSwitchedForNoLicense", {
+        previous: modelName("gemini-license"),
+        model: modelName(BACKUP),
+      }),
+    ],
+    "license refusal before work: the note names the refused model, the backup, and what to do.",
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: unlicensed.id, model: "gemini-license" }));
+  const beforeRetry = prompts().length;
+  const retry = await runCauseEffect(agents.sendMessage({ agentId: unlicensed.id, text: "LICENSE-NOW" }));
+  const retryId = retry.deliveries[0]?.id;
+  assert.ok(retryId, "license refusal, chosen again: the message has a delivery");
+  const retryStatus = await waitFor("license refusal, chosen again: the message to end", () => {
+    const value = mailbox.getDelivery(retryId)?.delivery.status;
+    return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+  });
+  assert.equal(retryStatus, "completed", "license refusal, chosen again: the backup completes the message");
+  assert.equal(
+    store.list().find((candidate) => candidate.id === unlicensed.id)?.model,
+    BACKUP,
+    "license refusal, chosen again: the agent is on the backup model",
+  );
+  assert.deepEqual(
+    prompts()
+      .slice(beforeRetry)
+      .map((prompt) => prompt.model),
+    ["gemini-license", BACKUP],
+    "license refusal, chosen again: the agent tries the chosen model once, then moves to the backup.",
+  );
+  license.passed = true;
+
+  const longLicense = await runCase("long license refusal before work", "gemini-license-long", true, "LICENSE-NOW");
+  assert.deepEqual(
+    longLicense.prompts.map((prompt) => [prompt.model, prompt.continuation]),
+    [
+      ["gemini-license-long", false],
+      [BACKUP, false],
+    ],
+    "long license refusal before work: the message runs again on the backup.",
+  );
+  assert.equal(
+    store.list().find((candidate) => candidate.name === longLicense.name)?.usageLimitReturn ?? null,
+    null,
+    "long license refusal before work: a refusal after a long error text also keeps the agent on the backup.",
+  );
+  longLicense.passed = true;
 
   for (const [name, model, automatic, text, continuation] of [
     ["spent credits balance before work", "gemini-credits-a", true, "CREDITS-NOW", false],
@@ -461,6 +687,89 @@ try {
   assert.equal(channelCase.status, "completed", `${channelCase.name}: the next channel task completes`);
   assert.equal(channelCase.model, BACKUP, `${channelCase.name}: the agent is on the backup model`);
   channelCase.passed = true;
+
+  const parallelCase: CaseReport = {
+    name: "quota on two chats at once, switch without asking",
+    status: "",
+    model: undefined,
+    prompts: [],
+    errors: 0,
+    passed: false,
+  };
+  report.cases.push(parallelCase);
+  const parallel = await runCauseEffect(
+    agents.createAgent({
+      name: parallelCase.name,
+      description: "Checks a spent Gemini quota in two chats at once.",
+      avatarSeed: "gemini-parallel",
+      avatarHue: null,
+      provider: "antigravity",
+      model: "gemini-parallel",
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor(`${parallelCase.name}: the first turn`, () => idle(parallel.id));
+  await runCauseEffect(
+    agents.updateAgent({
+      agentId: parallel.id,
+      backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP }] },
+    }),
+  );
+  const parallelSince = events.length;
+  const parallelBefore = prompts().length;
+  const googlePrompts = () =>
+    prompts()
+      .slice(parallelBefore)
+      .filter((prompt) => prompt.model === "gemini-parallel").length;
+  const mainReceipt = await runCauseEffect(
+    agents.sendMessage({ agentId: parallel.id, text: "QUOTA-NOW GATE-MAIN main chat work" }),
+  );
+  const mainDeliveryId = mainReceipt.deliveries[0]?.id;
+  assert.ok(mainDeliveryId, `${parallelCase.name}: the main chat message has a delivery`);
+  const parallelTask = await runCauseEffect(
+    agents.startTask({ agentId: parallel.id, text: "QUOTA-NOW GATE-TASK task work" }),
+  );
+  await waitFor(`${parallelCase.name}: both chats run on Google`, () => googlePrompts() >= 2);
+  writeFileSync(`${logPath}.GATE-MAIN`, "");
+  await waitFor(
+    `${parallelCase.name}: the main chat stops while the task runs`,
+    () => mailbox.getDelivery(mainDeliveryId)?.delivery.status === "queued" || googlePrompts() > 2,
+  );
+  writeFileSync(`${logPath}.GATE-TASK`, "");
+  const mainStatus = await waitFor(`${parallelCase.name}: the main chat message to end`, () => {
+    const value = mailbox.getDelivery(mainDeliveryId)?.delivery.status;
+    return value === "completed" || value === "failed" ? value : null;
+  });
+  const taskOutcome = await waitFor(`${parallelCase.name}: the task to end`, () => {
+    const task = agents.listTasks(parallel.id).tasks.find((candidate) => candidate.id === parallelTask.id);
+    return task?.activeTurnId === null && task.outcome !== "interrupted" ? task.outcome : null;
+  });
+  parallelCase.status = `${mainStatus}, task ${taskOutcome}`;
+  parallelCase.model = store.list().find((candidate) => candidate.id === parallel.id)?.model;
+  parallelCase.errors = events
+    .slice(parallelSince)
+    .filter((event) => event.type === "error" && event.agentId === parallel.id).length;
+  parallelCase.prompts = prompts()
+    .slice(parallelBefore)
+    .map((prompt) => ({
+      model: prompt.model,
+      quota: prompt.quota,
+      rate: prompt.rate,
+      continuation: prompt.text.includes(CONTINUATION),
+      workSteps: prompt.text.includes("Read notes.txt"),
+    }));
+  assert.equal(googlePrompts(), 2, "Each chat runs once on the spent model and does not run there again.");
+  assert.equal(mainStatus, "completed", `${parallelCase.name}: the main chat message completes`);
+  assert.equal(taskOutcome, "completed", `${parallelCase.name}: the task completes`);
+  assert.equal(parallelCase.model, BACKUP, `${parallelCase.name}: the agent is on the backup model`);
+  assert.equal(parallelCase.errors, 0, `${parallelCase.name}: no error shows`);
+  assert.ok(
+    parallelCase.prompts
+      .filter((prompt) => prompt.model === BACKUP)
+      .every((prompt) => prompt.continuation && prompt.workSteps),
+    "The backup continues the work that each chat started.",
+  );
+  parallelCase.passed = true;
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

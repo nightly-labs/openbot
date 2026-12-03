@@ -14,35 +14,56 @@ import {
   Switch,
   Text,
 } from "@openbot/ui";
+import { McpSignInLinkCopy } from "@openbot/ui/features/settings/McpSignInDialog";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore, Show } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
-import { asksForSignIn, type McpServerTools, type SettledTest, useMcpRuns } from "./mcp-server-tools";
+import { McpSignInAppSection } from "./McpSignInAppSection";
 import {
+  asksForSignIn,
+  asksForSignInApp,
+  type McpServerTools,
+  type SettledTest,
+  takesKeyOnly,
+  useMcpRuns,
+} from "./mcp-server-tools";
+import {
+  listsNoTools,
   type McpServerConfig,
   type McpTestState,
   mcpConfigChanged,
   mcpProviderLimitNote,
   mcpStatusLabel,
   mcpStatusVariant,
+  mcpUrlAtAddress,
   normalizeMcpConfig,
 } from "./mcp-servers";
 
 interface ControlsState {
   busy: string | null;
   error: string;
-  test: { test: McpTestState; config: McpServerConfig } | null;
+  test: { test: McpTestState; config: McpServerConfig; noSignIn?: boolean } | null;
+  signInAppShown: boolean;
+  signInAppSaved: boolean;
 }
 
 export function McpServerControls(props: { tools: McpServerTools; id: string }) {
   const { t, errorMessage } = useText();
   const runs = useMcpRuns(() => props.tools);
-  const [state, setState] = createStore<ControlsState>({ busy: null, error: "", test: null });
+  const [state, setState] = createStore<ControlsState>({
+    busy: null,
+    error: "",
+    test: null,
+    signInAppShown: false,
+    signInAppSaved: false,
+  });
   let run = 0;
   let testButton: HTMLButtonElement | undefined;
 
   const config = createMemo(() => props.tools.servers().find((candidate) => candidate.id === props.id));
   const signedIn = () => Boolean(props.tools.signIns()[props.id]?.signedIn);
+  const transport = createMemo(() => config()?.transport);
+  const signInApp = createMemo(() => (transport() === "http" ? props.tools.signIn()?.app : undefined));
 
   const test = createMemo((): McpTestState | undefined => {
     const current = config();
@@ -54,6 +75,26 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     return undefined;
   });
   const waiting = () => (test()?.status === "signing-in" ? state.test?.config : undefined);
+  const unsigned = () => {
+    const current = props.tools.signIns()[props.id];
+    return current !== undefined && !current.signedIn && !current.needsSignIn;
+  };
+  const noSignInNeeded = () => {
+    const entry = state.test;
+    const current = config();
+    return (
+      entry?.noSignIn === true &&
+      current !== undefined &&
+      !mcpConfigChanged({ ...current, enabled: entry.config.enabled }, entry.config) &&
+      unsigned()
+    );
+  };
+  const needsSignInApp = () => signInApp() !== undefined && !state.signInAppSaved && asksForSignInApp(test());
+  const otherAddress = () => {
+    const current = test();
+    const row = config();
+    return current?.status === "failed" && row ? mcpUrlAtAddress(row.url, current.address) : undefined;
+  };
 
   async function latch(key: string, action: () => Promise<void>): Promise<void> {
     if (state.busy !== null) return;
@@ -82,13 +123,16 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     if (!current) return;
     const mine = ++run;
     const tested = normalizeMcpConfig(current);
+    const knewNoSignIn = noSignInNeeded();
     setState((draft) => {
-      draft.test = { test: { status: pending }, config: tested };
+      draft.test = { test: { status: pending }, config: tested, ...(knewNoSignIn ? { noSignIn: true } : {}) };
     });
     const result = await answer(tested);
     if (mine !== run) return;
+    const noSignIn = result?.status === "passed" && (pending === "signing-in" || knewNoSignIn) && unsigned();
     setState((draft) => {
-      draft.test = result ? { test: result, config: tested } : null;
+      draft.test = result ? { test: result, config: tested, ...(noSignIn ? { noSignIn } : {}) } : null;
+      if (result?.status === "failed" && result.kind === "sign-in-app") draft.signInAppShown = true;
     });
   }
 
@@ -106,6 +150,17 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
       });
   }
 
+  async function switchAddress(url: string): Promise<void> {
+    const current = config();
+    if (!current) return;
+    let saved = false;
+    await latch("address", async () => {
+      await props.tools.save({ ...current, url });
+      saved = true;
+    });
+    if (saved) void signIn();
+  }
+
   function signOut(): void {
     const tools = props.tools.signIn();
     if (!tools) return;
@@ -119,6 +174,22 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
   }
 
   createEffect(
+    () => ({ api: signInApp(), mcpServerId: props.id }),
+    ({ api, mcpServerId }) => {
+      if (!api) return;
+      api
+        .load(mcpServerId)
+        .then((stored) => {
+          setState((current) => {
+            current.signInAppSaved = stored.app !== null;
+            if (stored.app) current.signInAppShown = true;
+          });
+        })
+        .catch(() => undefined);
+    },
+  );
+
+  createEffect(
     () => {
       const current = config();
       return current && props.tools.signInRequest() === props.id ? current : undefined;
@@ -126,11 +197,11 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     (current) => {
       if (!current) return;
       props.tools.endSignInRequest();
-      if (runs.canSignIn(current)) void signIn();
+      if (runs.canSignIn(current) && !needsSignInApp()) void signIn();
     },
   );
 
-  return (
+  const connection = (
     <Show when={config()}>
       {(server) => (
         <SettingsSection
@@ -148,7 +219,13 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                     <Badge variant="outline">{t("mcp.status.signedIn")}</Badge>
                   </Show>
                 </div>
-                <Show when={test()?.status === "failed" || test()?.status === "signing-in" ? test() : undefined}>
+                <Show
+                  when={
+                    test()?.status === "failed" || test()?.status === "signing-in" || listsNoTools(test())
+                      ? test()
+                      : undefined
+                  }
+                >
                   {(answer) => (
                     <ItemDescription class="server-mcp-row-text" role="status">
                       {runs.testMessage(answer())}
@@ -164,6 +241,27 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                 >
                   {(note) => <ItemDescription class="server-mcp-row-text">{note()}</ItemDescription>}
                 </Show>
+                <Show when={noSignInNeeded()}>
+                  <ItemDescription class="server-mcp-row-text" role="status">
+                    {t("mcp.panel.noSignInNeeded", { name: server().name })}
+                  </ItemDescription>
+                </Show>
+                <Show when={otherAddress()}>
+                  {(address) => (
+                    <div class="server-mcp-row-next">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={state.busy !== null}
+                        loading={state.busy === "address"}
+                        onClick={() => void switchAddress(address())}
+                      >
+                        {t("mcp.panel.useAddress")}
+                      </Button>
+                    </div>
+                  )}
+                </Show>
                 <Show when={waiting()}>
                   {(pending) => (
                     <div class="server-mcp-row-next">
@@ -175,7 +273,14 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                 </Show>
               </ItemContent>
               <ItemActions>
-                <Show when={runs.canSignIn(server()) && !waiting()}>
+                <Show
+                  when={
+                    runs.canSignIn(server()) &&
+                    !waiting() &&
+                    !noSignInNeeded() &&
+                    (signedIn() || (!needsSignInApp() && !takesKeyOnly(test())))
+                  }
+                >
                   <Show
                     when={signedIn() && !asksForSignIn(test() ?? { status: "testing" })}
                     fallback={
@@ -228,6 +333,19 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                 />
               </ItemActions>
             </Item>
+            <Show when={waiting() ? props.tools.signIn()?.copyLink : undefined}>
+              {(copy) => (
+                <Item class="settings-modal-row">
+                  <ItemContent class="server-mcp-sign-in-link">
+                    <McpSignInLinkCopy
+                      onCopy={copy()}
+                      onPaste={props.tools.signIn()?.pasteAddress}
+                      waitingNote={false}
+                    />
+                  </ItemContent>
+                </Item>
+              )}
+            </Show>
           </ItemGroup>
           <Show when={state.error}>
             <Text class="server-mcp-runtime-note" variant="caption" tone="danger" role="alert">
@@ -251,5 +369,27 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
         </SettingsSection>
       )}
     </Show>
+  );
+  return (
+    <>
+      {connection}
+      <Show when={state.signInAppShown ? signInApp() : undefined}>
+        {(api) => (
+          <McpSignInAppSection
+            api={api()}
+            mcpServerId={props.id}
+            urlChanged={false}
+            hostName={props.tools.signIn()?.relay?.hostName}
+            relayed={props.tools.signIn()?.relay !== undefined}
+            disabled={state.busy !== null}
+            onStored={(stored) =>
+              setState((current) => {
+                current.signInAppSaved = stored.app !== null;
+              })
+            }
+          />
+        )}
+      </Show>
+    </>
   );
 }

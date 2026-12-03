@@ -5,7 +5,9 @@ export const messages = {
   "error.mcp.redirectByName": "Este endereço não pode ser acessado pelo nome.",
   "error.mcp.redirectNotSignIn": "Este endereço não faz parte de um login.",
   "error.mcp.redirectRefused": "O login foi recusado. Volte ao OpenBot e tente novamente.",
-  "error.mcp.redirectNoSignIn": "Nenhum login está aguardando isto. Ele pode ter terminado.",
+  "error.mcp.redirectNoSignIn": "Este login não está mais ativo. Volte ao OpenBot e inicie o login novamente.",
+  "error.mcp.redirectNotWaiting":
+    "O OpenBot neste computador não está aguardando este login. Se você o iniciou no app web do OpenBot, no app do celular ou em outro computador, copie o endereço completo desta página na barra de endereços e cole-o na janela de login de lá. Se você o iniciou neste computador, volte ao OpenBot e inicie o login novamente.",
   "error.mcp.redirectSignedIn": "O OpenBot está conectado. Você pode fechar esta janela.",
   "error.mcp.redirectNotSaved": "O login não foi concluído. Volte ao OpenBot para ver o motivo.",
   "error.mcp.signInFileUnreadable": "O arquivo de login MCP não pode ser lido.",

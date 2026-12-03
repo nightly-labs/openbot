@@ -1,4 +1,5 @@
 import type {
+  AvatarColor,
   AvatarHue,
   DynamicIslandAction,
   DynamicIslandAgentIdentity,
@@ -71,12 +72,13 @@ export type LiveActivityMood = "working" | "responded" | "failed" | "idle" | "wa
 
 export interface LiveActivityViewInput {
   t: MobileTranslate;
-  agentColor(seed: string, hue: AvatarHue | null): string;
+  agentColor(agent: DynamicIslandAgentIdentity): string;
   avatar(serverId: string, agent: DynamicIslandAgentIdentity, mood: LiveActivityMood): string;
   unreadAgents: readonly LiveActivityUnreadAgent[];
   actionKey: Uint8Array;
   threadId?: string | null;
   redact: (text: string) => string;
+  planStep?: (agentId: string, turnId: string) => { current: number; total: number } | null;
 }
 
 export const LIVE_ACTIVITY_URL = "openbot://live-activity";
@@ -95,7 +97,7 @@ const APPROVAL_COMMAND_LIMIT = 140;
 
 type LiveActivityExtras = Pick<AgentLiveActivityProps, "avatar" | "tapUrl" | "buttons" | "agents" | "agentCount">;
 type LiveActivityTexts = "listUrl" | "moreLabel" | "appName" | "staleLabel" | "staleDetail";
-type LiveActivityText = Pick<LiveActivityViewInput, "t" | "agentColor" | "redact">;
+type LiveActivityText = Pick<LiveActivityViewInput, "t" | "agentColor" | "redact" | "planStep">;
 const SEVERAL_AGENTS_TINT = "#FFFFFF";
 const AGENT_LIST_LINES = 3;
 export const UNREAD_AGENT_ROWS = 4;
@@ -166,7 +168,7 @@ export function liveActivityProps(
 
 function liveActivityContent(
   presentation: DynamicIslandPresentation,
-  { t, agentColor, redact }: LiveActivityText,
+  { t, agentColor, redact, planStep }: LiveActivityText,
 ): Omit<AgentLiveActivityProps, keyof LiveActivityExtras | LiveActivityTexts> | null {
   const agentText = (source: string, lead: number, max: number) =>
     liveActivityMarkdown(messageSummary(redact(source), lead), max);
@@ -180,11 +182,13 @@ function liveActivityContent(
         text: agentText(item.task, ROW_LEAD, ROW_TEXT_LIMIT),
       }));
       const first = presentation.working[0];
+      const step =
+        presentation.working.length === 1 && first?.turnId ? (planStep?.(first.agent.id, first.turnId) ?? null) : null;
       return {
         mode: "working",
         label: t("mobile.liveActivity.badge.working"),
         symbol: "sparkles",
-        tint: first ? agentColor(first.agent.avatarSeed, first.agent.avatarHue) : "#8E8E93",
+        tint: first ? agentColor(first.agent) : "#8E8E93",
         title: first ? limit(first.agent.name, TITLE_LIMIT) : t("mobile.liveActivity.appName"),
         detail: first ? agentText(first.task, DETAIL_LEAD, DETAIL_LIMIT) : "",
         compact:
@@ -192,12 +196,8 @@ function liveActivityContent(
             ? String(presentation.working.length)
             : t("mobile.liveActivity.badge.working"),
         compactTint:
-          presentation.working.length > 1
-            ? SEVERAL_AGENTS_TINT
-            : first
-              ? agentColor(first.agent.avatarSeed, first.agent.avatarHue)
-              : "#8E8E93",
-        footer: "",
+          presentation.working.length > 1 ? SEVERAL_AGENTS_TINT : first ? agentColor(first.agent) : "#8E8E93",
+        footer: step ? t("mobile.liveActivity.planStep", step) : "",
         detailLines: 2,
         detailMarkdown: true,
         rows,
@@ -212,7 +212,7 @@ function liveActivityContent(
         title: limit(presentation.message.agent.name, TITLE_LIMIT),
         detail: agentText(presentation.message.text, DETAIL_LEAD, DETAIL_LIMIT),
         compact: String(presentation.unreadCount),
-        compactTint: agentColor(presentation.message.agent.avatarSeed, presentation.message.agent.avatarHue),
+        compactTint: agentColor(presentation.message.agent),
         footer: t("mobile.liveActivity.unread", { count: presentation.unreadCount }),
         detailLines: 2,
         detailMarkdown: true,
@@ -232,7 +232,7 @@ function liveActivityContent(
           DETAIL_LIMIT,
         ),
         compact: limit(presentation.item.agent.name, ROW_NAME_LIMIT),
-        compactTint: agentColor(presentation.item.agent.avatarSeed, presentation.item.agent.avatarHue),
+        compactTint: agentColor(presentation.item.agent),
         footer: remaining(presentation.remainingCount, t),
         detailLines: 2,
         detailMarkdown: true,
@@ -254,7 +254,7 @@ function liveActivityContent(
               DETAIL_LIMIT,
             ),
         compact: limit(presentation.item.agent.name, ROW_NAME_LIMIT),
-        compactTint: agentColor(presentation.item.agent.avatarSeed, presentation.item.agent.avatarHue),
+        compactTint: agentColor(presentation.item.agent),
         footer: remaining(presentation.remainingCount, t),
         detailLines: command ? 4 : 2,
         detailMarkdown: !command,
@@ -274,7 +274,7 @@ function liveActivityContent(
           DETAIL_LIMIT,
         ),
         compact: limit(presentation.item.agent.name, ROW_NAME_LIMIT),
-        compactTint: agentColor(presentation.item.agent.avatarSeed, presentation.item.agent.avatarHue),
+        compactTint: agentColor(presentation.item.agent),
         footer: "",
         detailLines: 2,
         detailMarkdown: true,
@@ -334,7 +334,15 @@ export function liveActivityButtons(
     const { item } = presentation;
     const [question, ...others] = item.questions;
     const options = question?.options ?? [];
-    if (!question || others.length > 0 || question.isSecret || options.length === 0 || options.length > 3) return [];
+    if (
+      !question ||
+      others.length > 0 ||
+      question.isSecret ||
+      question.multiSelect ||
+      options.length === 0 ||
+      options.length > 3
+    )
+      return [];
     return options.map((option, index) => ({
       label: limit(option.label, BUTTON_LIMIT),
       prominent: index === 0,
@@ -425,8 +433,22 @@ export function liveActivityAgent(presentation: DynamicIslandPresentation): Dyna
   }
 }
 
-export function liveActivityBloubFile(seed: string, hue: AvatarHue | null, mood: LiveActivityMood): string {
-  return `avatar-${liveActivityFileName(["bloub", seed, String(hue ?? ""), mood])}.png`;
+export function liveActivityBloubName(
+  seed: string,
+  hue: AvatarHue | null,
+  mood: LiveActivityMood,
+  color: AvatarColor | null = null,
+): string {
+  return liveActivityFileName(["bloub", seed, String(hue ?? ""), mood, ...(color ? [color] : [])]);
+}
+
+export function liveActivityBloubFile(
+  seed: string,
+  hue: AvatarHue | null,
+  mood: LiveActivityMood,
+  color: AvatarColor | null = null,
+): string {
+  return `avatar-${liveActivityBloubName(seed, hue, mood, color)}.png`;
 }
 
 export function liveActivityFileName(parts: readonly string[]): string {

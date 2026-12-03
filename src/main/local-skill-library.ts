@@ -68,11 +68,11 @@ export class LocalSkillLibrary {
   }
 
   private directory(id: string): string {
-    if (!/^local-skill-[\da-f-]{36}$/u.test(id)) throw new Error("Invalid local skill ID.");
+    if (!isLocalSkillId(id)) throw new Error("Invalid local skill ID.");
     return join(this.root, id);
   }
 
-  private revision(id: string, requested?: number): Effect.Effect<number, LocalSkillFailure> {
+  revision(id: string, requested?: number): Effect.Effect<number, LocalSkillFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<number, LocalSkillFailure> {
       if (requested !== undefined && (!Number.isSafeInteger(requested) || requested < 1))
         return yield* new LocalSkillFailure({ cause: new Error("Invalid skill revision.") });
@@ -232,6 +232,17 @@ export class LocalSkillLibrary {
     });
   }
 
+  delete(id: string): Effect.Effect<void, LocalSkillFailure> {
+    return this.serialize(
+      Effect.gen({ self: this }, function* () {
+        const directory = yield* localSync(() => this.directory(id));
+        if (!(yield* localIO(() => pathExists(directory)))) return;
+        yield* rejectLinks(this.root, directory);
+        yield* localIO(() => rm(directory, { recursive: true, force: true }));
+      }),
+    );
+  }
+
   withdraw(id: string, revision: number): Effect.Effect<void, LocalSkillFailure> {
     return this.serialize(
       Effect.gen({ self: this }, function* () {
@@ -320,6 +331,10 @@ function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
   return quoted ? zipSync(skillZippable({ ...files, "SKILL.md": quoted }, executable), { level: 6 }) : bytes;
 }
 
+export function isLocalSkillId(id: string): boolean {
+  return /^local-skill-[\da-f-]{36}$/u.test(id);
+}
+
 export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(skillFile);
   const match = SKILL_FRONTMATTER.exec(text);
@@ -340,10 +355,18 @@ export function quotedSkillMarkdown(skillFile: Uint8Array): Uint8Array | null {
   return new TextEncoder().encode(`${head}${text.slice(match[0].length)}`);
 }
 
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if (isDynamicRecord(error) && error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
 const rejectLinks = Effect.fn("LocalSkill.rejectLinks")(function* (root: string, path: string) {
   let current = root;
-  if ((yield* localIO(() => lstat(root))).isSymbolicLink())
-    return yield* new LocalSkillFailure({ cause: new Error(sourceText("error.skill.pathSymlink")) });
   for (const part of relative(root, path).split(sep).filter(Boolean)) {
     current = join(current, part);
     if ((yield* localIO(() => lstat(current))).isSymbolicLink())

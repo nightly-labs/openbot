@@ -3,9 +3,11 @@ import { Button } from "@openbot/ui";
 import type { AvatarMood } from "@openbot/ui/bloub-avatar";
 import type { ThreadItem } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
+import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/SidebarChromeExtensionCard";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarMachineCard } from "@openbot/ui/features/sidebar/SidebarMachineCard";
 import { SidebarMobileAppCard } from "@openbot/ui/features/sidebar/SidebarMobileAppCard";
+import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
 import { SidebarStorageCard } from "@openbot/ui/features/sidebar/SidebarStorageCard";
 import { normalizeSidebarPinnedItems, type SidebarPinnedItem } from "@openbot/ui/features/sidebar/sidebar-pins";
 import {
@@ -165,6 +167,7 @@ const args: Parameters<typeof Sidebar>[0] = {
   onOpenSearch: fn(),
   onOpenMarketplace: fn(),
   onChatOrderChange: fn(),
+  onTabIdsChange: fn(),
 };
 
 function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
@@ -174,6 +177,7 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
   const [collapsedSectionIds, setCollapsedSectionIds] = createSignal(untrack(() => props.collapsedSectionIds));
   const [hiddenAgents, setHiddenAgents] = createSignal(untrack(() => props.userHiddenAgents ?? []));
   const [chatOrder, setChatOrder] = createSignal(untrack(() => props.chatOrder));
+  const [tabIds, setTabIds] = createSignal(untrack(() => props.tabIds));
   const [activeAgentId, setActiveAgentId] = createSignal(untrack(() => props.activeAgentId));
   const [readAgentIds, setReadAgentIds] = createSignal<ReadonlySet<string>>(new Set());
   const [mutedAgentIds, setMutedAgentIds] = createSignal<ReadonlySet<string>>(new Set());
@@ -185,7 +189,8 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
       activeAgentId={activeAgentId()}
       agentStates={Object.fromEntries(
         Object.entries(props.agentStates).filter(
-          ([agentId, state]) => state.kind !== "unread" || !readAgentIds().has(agentId),
+          ([agentId, state]) =>
+            state.kind !== "unread" || (!readAgentIds().has(agentId) && !mutedAgentIds().has(agentId)),
         ),
       )}
       onSelectAgent={(agentId) => {
@@ -222,6 +227,11 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
       onChatOrderChange={(order) => {
         setChatOrder(order);
         props.onChatOrderChange?.(order);
+      }}
+      tabIds={tabIds()}
+      onTabIdsChange={(next) => {
+        setTabIds(next);
+        props.onTabIdsChange?.(next);
       }}
       collapsedSectionIds={collapsedSectionIds()}
       pinnedItems={pinnedItems()}
@@ -317,6 +327,33 @@ export const MobileAppCard: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const ChromeExtensionCard: Story = {
+  args: { footer: <SidebarChromeExtensionCard agents={STORY_AGENTS} onAdd={fn()} onDismiss={fn()} /> },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const PromoDeck: Story = {
+  args: {
+    footer: (
+      <SidebarPromoDeck
+        cards={[
+          {
+            id: "chrome-extension",
+            label: "Your agents, in Chrome",
+            content: () => <SidebarChromeExtensionCard agents={STORY_AGENTS} onAdd={fn()} onDismiss={fn()} />,
+          },
+          {
+            id: "mobile-app",
+            label: "Your agents, in your pocket",
+            content: () => <SidebarMobileAppCard agents={STORY_AGENTS} onInstall={fn()} onDismiss={fn()} />,
+          },
+        ]}
+      />
+    ),
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const CommunityCard: Story = {
   args: { footer: <SidebarCommunityCard onJoinDiscord={fn()} onFollowX={fn()} onDismiss={fn()} /> },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
@@ -332,6 +369,7 @@ export const StorageLow: Story = {
         serverName="Acme HQ"
         freeBytes={1.1 * GB}
         totalBytes={12 * GB}
+        hostedPlan
         onFreeUpSpace={fn()}
         onDismiss={fn()}
       />
@@ -348,6 +386,24 @@ export const StorageFull: Story = {
         serverName="Acme HQ"
         freeBytes={0.14 * GB}
         totalBytes={12 * GB}
+        hostedPlan
+        onFreeUpSpace={fn()}
+        onDismiss={fn()}
+      />
+    ),
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const StorageThisComputer: Story = {
+  args: {
+    footer: (
+      <SidebarStorageCard
+        level="low"
+        serverName="OpenBot"
+        freeBytes={5_100_000_000}
+        totalBytes={245_000_000_000}
+        thisComputer
         onFreeUpSpace={fn()}
         onDismiss={fn()}
       />
@@ -482,9 +538,9 @@ const storyThreads: Record<string, ThreadItem[]> = {
   ],
 };
 
-function storyAgentThreads(): SidebarAgentThreads {
+function storyAgentThreads(threadsByAgent: Record<string, ThreadItem[]> = storyThreads): SidebarAgentThreads {
   return {
-    threads: (agentId) => storyThreads[agentId] ?? [],
+    threads: (agentId) => threadsByAgent[agentId] ?? [],
     openId: (agentId) => (agentId === "chief" ? "chief-board" : undefined),
     load: fn(),
     onOpen: fn(),
@@ -494,6 +550,24 @@ function storyAgentThreads(): SidebarAgentThreads {
 
 export const AgentThreads: Story = {
   args: { agentThreads: storyAgentThreads(), pinnedItems: pinnedOne },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+const manyResearchThreads: ThreadItem[] = Array.from({ length: 30 }, (_, index) =>
+  storyThread(
+    `research-many-${index}`,
+    `Discount offer ${index + 1} for the dealer CRM`,
+    index * 90,
+    { kind: "idle" },
+    index % 3,
+  ),
+);
+
+export const AgentThreadsMany: Story = {
+  args: {
+    agentThreads: storyAgentThreads({ research: manyResearchThreads }),
+    pinnedItems: pinnedOne,
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
@@ -630,6 +704,17 @@ export const FoldersClosed: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const FolderTabs: Story = {
+  args: {
+    agents: folderAgents,
+    layout: folderLayout,
+    pinnedItems: [],
+    foldersSupported: true,
+    tabIds: ["unread", `folder:${folderIds.clients}`, `folder:${folderIds.internal}`, `folder:${folderIds.archive}`],
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const DragStress: Story = {
   args: { agents: stressAgents, layout: stressLayout, pinnedItems: pinnedSix },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
@@ -642,6 +727,21 @@ export const SectionsCollapsed: Story = {
 
 export const HiddenAgents: Story = {
   args: { layout: sectionedLayout, pinnedItems: [], userHiddenAgents, onHideAgent: fn(), onRestoreAgent: fn() },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const AllAgentActions: Story = {
+  args: {
+    layout: sectionedLayout,
+    pinnedItems: [],
+    onNewAgentThread: fn(),
+    onOpenAgentWindow: fn(),
+    onMarkAgentRead: fn(),
+    onMarkAgentUnread: fn(),
+    onDuplicateAgent: fn(async () => undefined),
+    onHideAgent: fn(),
+    onRestoreAgent: fn(),
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 

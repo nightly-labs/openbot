@@ -18,7 +18,7 @@ export const messages = {
   "update.provider.updating": "Actualizando {name}",
   "update.provider.downloading": "Descargando {name}",
   "update.provider.downloaded": "{name} se ha descargado",
-  "update.provider.downloadFailed": "La descarga de {name} falló",
+  "update.provider.setupFailed": "La configuración de {name} falló",
   "update.provider.downloadFailedRetry": "La descarga falló. Vuelve a intentarlo.",
   "update.provider.waiting": "Actualización de {name} en espera",
   "update.provider.failed": "La actualización de {name} falló",
@@ -43,6 +43,7 @@ export const messages = {
   "update.idleRestart.description": "Las nuevas ejecuciones de rutinas esperan hasta el reinicio.",
   "update.idleRestart.waitingFor": "Esperando: {reasons}.",
   "update.idleRestart.cancel": "Cancelar reinicio",
+  "update.idleRestart.openSettings": "Ajustes de actualización",
   "update.idleRestart.restartNow": "Reiniciar ahora",
   "update.idleRestart.restartNowTitle": "¿Reiniciar OpenBot ahora?",
   "update.idleRestart.restartNowDescription":

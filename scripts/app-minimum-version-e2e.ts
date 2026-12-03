@@ -128,11 +128,13 @@ class FakeUpdater extends EventEmitter {
   };
   checkForUpdates = () => Effect.sync(() => this.#set({ phase: "available", availableVersion: "0.99.0" }));
   downloadUpdate = () => Effect.sync(() => this.#set({ phase: "ready" }));
+  stageUpdate = () => Effect.void;
   installUpdate = () =>
     Effect.sync(() => {
       this.installs += 1;
       this.#set({ phase: "installing" });
     });
+  assertUnattendedInstall = () => Effect.void;
   setScheduledRestart = (restart: ScheduledUpdateRestart | null) => {
     if (restart) this.#set({ scheduledRestart: restart });
     else {
@@ -254,6 +256,7 @@ try {
     log: () => undefined,
     pollMs: 20,
     graceMs: 0,
+    automaticSpreadMs: 0,
   });
   const hostCheck = requiredUpdate(host, origin, (r) => requested.setRequired(r), answer({ minimumVersion: MINIMUM }));
   assert.equal(await run(hostCheck), "required");

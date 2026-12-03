@@ -19,7 +19,7 @@ import { agentConversationKey } from "../conversation-keys";
 import type { ConversationProps } from "../conversation-types";
 
 const PROVIDER_SILENT_AFTER_MS = 60_000;
-const OFFLINE_SILENT_AFTER_MS = 5_000;
+const OFFLINE_SILENT_AFTER_MS = 30_000;
 
 export interface RenderedAgentActivity {
   activityId: string;
@@ -274,10 +274,20 @@ export function createActivityStore(deps: ActivityStoreDeps) {
       !deps.props.approval &&
       !deps.props.browserTakeover,
   );
+  const compactionRunning = () => {
+    const state = deps.props.contextState;
+    const agent = deps.props.agent;
+    return state?.compaction?.status === "running" && state.agentId === agent?.id && state.threadId === agent?.threadId;
+  };
   const turnUpdate = () => {
     const turnId = deps.props.activeTurnId;
     if (!turnId) return null;
-    const parts: unknown[] = [turnId, deps.props.activityDetail, deps.props.turnStepLines?.[turnId]?.at(-1)?.id];
+    const parts: unknown[] = [
+      turnId,
+      deps.props.activityDetail,
+      deps.props.turnStepLines?.[turnId]?.at(-1)?.id,
+      compactionRunning(),
+    ];
     for (let index = deps.props.messages.length - 1; index >= 0; index -= 1) {
       const message = deps.props.messages[index];
       if (message?.author !== "agent") continue;
@@ -301,18 +311,20 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     const timer = window.setInterval(() => setClock(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   });
-  const [online, setOnline] = createSignal(navigator.onLine);
-  const updateOnline = () => setOnline(navigator.onLine);
+  const [offlineSince, setOfflineSince] = createSignal<number | null>(navigator.onLine ? null : Date.now());
+  const updateOnline = () => setOfflineSince((since) => (navigator.onLine ? null : (since ?? Date.now())));
   window.addEventListener("online", updateOnline);
   window.addEventListener("offline", updateOnline);
   const providerSilentMinutes = createMemo(() => {
-    if (!waitsForProvider() || deps.props.activityRunning) return null;
+    if (!waitsForProvider() || deps.props.activityRunning || compactionRunning()) return null;
     const minutes = Math.floor((clock() - lastTurnUpdateAt()) / PROVIDER_SILENT_AFTER_MS);
     return minutes >= 1 ? minutes : null;
   });
-  const providerOffline = createMemo(
-    () => waitsForProvider() && !online() && clock() - lastTurnUpdateAt() >= OFFLINE_SILENT_AFTER_MS,
-  );
+  const providerOffline = createMemo(() => {
+    const since = offlineSince();
+    if (!waitsForProvider() || since === null) return false;
+    return clock() - Math.max(since, lastTurnUpdateAt()) >= OFFLINE_SILENT_AFTER_MS;
+  });
   onCleanup(() => {
     clearAgentActivityShowTimer();
     clearAgentActivityExitDelayTimer();

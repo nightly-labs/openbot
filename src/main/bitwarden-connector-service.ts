@@ -3,10 +3,11 @@ import { constants } from "node:fs";
 import { access, realpath, rm } from "node:fs/promises";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { BitwardenConnectorStatus, BitwardenHostConnectInput } from "@openbot/contracts/ipc";
+import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
-import { cliPathEnvironment, cliSpawnTarget, loginSearchPath } from "../backend/cli";
+import { cliPathEnvironment, cliSpawnTarget, loginSearchPath, windowsRegistryPathFolders } from "../backend/cli";
 import { causeHelpers } from "../backend/effect-boundary";
 import {
   type PasswordVault,
@@ -85,6 +86,11 @@ export interface BitwardenHostOptions {
 function failure(): PasswordVaultError {
   return new PasswordVaultError({ cause: new Error(sourceText("error.connector.bitwardenFailed")) });
 }
+function stepFailure(
+  key: "error.connector.bitwardenHostSignInFailed" | "error.connector.bitwardenHostUnlockFailed",
+): PasswordVaultError {
+  return new PasswordVaultError({ cause: new Error(sourceText(key)) });
+}
 function cliMissing(): PasswordVaultError {
   return new PasswordVaultError({ cause: new Error(sourceText("error.connector.bitwardenCliMissing")) });
 }
@@ -93,7 +99,7 @@ export class BitwardenKeyIdBackfillError extends Error {}
 
 const CLI_TIMEOUT_MS = 30_000;
 
-const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, signal) => {
+export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, signal) => {
   const env: NodeJS.ProcessEnv = { BITWARDENCLI_INTERACTIVE: "false" };
   for (const name of [
     "HOME",
@@ -159,30 +165,12 @@ async function firstCli(
   return null;
 }
 
-const WINDOWS_PATH_KEYS = [
-  "HKCU\\Environment",
-  "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
-];
-
-async function currentWindowsPathFolders(): Promise<string[]> {
-  const reg = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
-  const values = await Promise.all(
-    WINDOWS_PATH_KEYS.map(
-      (key) =>
-        new Promise<string>((resolve) => {
-          execFile(reg, ["query", key, "/v", "Path"], { timeout: 5_000, windowsHide: true }, (error, stdout) => {
-            resolve(error ? "" : (/^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/imu.exec(stdout)?.[1] ?? ""));
-          });
-        }),
-    ),
-  );
-  const folders = values
-    .flatMap((value) => value.split(";"))
-    .map((folder) => folder.trim().replace(/%([^%]+)%/gu, (text, name: string) => process.env[name] ?? text));
+function wingetLinkFolders(): string[] {
   const { LOCALAPPDATA, ProgramFiles } = process.env;
-  if (LOCALAPPDATA) folders.push(join(LOCALAPPDATA, "Microsoft", "WinGet", "Links"));
-  if (ProgramFiles) folders.push(join(ProgramFiles, "WinGet", "Links"));
-  return folders;
+  return [
+    ...(LOCALAPPDATA ? [join(LOCALAPPDATA, "Microsoft", "WinGet", "Links")] : []),
+    ...(ProgramFiles ? [join(ProgramFiles, "WinGet", "Links")] : []),
+  ];
 }
 
 const findCli: BitwardenCliFinder = Effect.fn("BitwardenConnector.findCli")(function* ({ searchLoginShell }) {
@@ -191,7 +179,8 @@ const findCli: BitwardenCliFinder = Effect.fn("BitwardenConnector.findCli")(func
   const found = yield* Effect.promise(() => firstCli(names, directories));
   if (found) return { executable: found };
   if (process.platform === "win32") {
-    const registered = yield* Effect.promise(async () => firstCli(names, await currentWindowsPathFolders()));
+    const folders = [...(yield* windowsRegistryPathFolders()), ...wingetLinkFolders()];
+    const registered = yield* Effect.promise(() => firstCli(names, folders));
     if (registered) return { executable: registered };
   } else if (searchLoginShell) {
     const folders = (yield* loginSearchPath()).filter(isAbsolute);
@@ -204,7 +193,7 @@ const findCli: BitwardenCliFinder = Effect.fn("BitwardenConnector.findCli")(func
 function serverAddress(value: string): string | null {
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) return null;
+    if (url.protocol !== "https:" || url.username || url.password || url.search) return null;
     return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
   } catch {
     return null;
@@ -417,7 +406,14 @@ export class BitwardenConnectorService implements PasswordVault {
         });
         if (item.id !== id || !matches(item, session.folderId, origin)) return null;
         if (kind === "password") return item.login?.password ?? null;
-        return item.login?.totp ? (yield* this.#call(session, ["get", "totp", id])).trim() : null;
+        const savedKey = item.login?.totp;
+        if (!savedKey) return null;
+        const key = parseTwoStepKey(savedKey);
+        if (key) return yield* Effect.tryPromise({ try: () => twoStepCode(key, Date.now()), catch: failure });
+        return yield* this.#call(session, ["get", "totp", id]).pipe(
+          Effect.map((code) => code.trim()),
+          Effect.catch(() => Effect.succeed(null)),
+        );
       }),
     );
     if (!value) return null;
@@ -486,7 +482,7 @@ export class BitwardenConnectorService implements PasswordVault {
         yield* this.#call(session, ["login", "--apikey"], {
           BW_CLIENTID: record.clientId,
           BW_CLIENTSECRET: record.clientSecret,
-        });
+        }).pipe(Effect.mapError(() => stepFailure("error.connector.bitwardenHostSignInFailed")));
       }
       const unlock = this.#call(session, ["unlock", "--passwordenv", "BW_PASSWORD", "--raw"], {
         BW_PASSWORD: record.masterPassword,
@@ -499,8 +495,9 @@ export class BitwardenConnectorService implements PasswordVault {
             return unlock;
           },
         ),
+        Effect.mapError(() => stepFailure("error.connector.bitwardenHostUnlockFailed")),
       )).trim();
-      if (!key) return yield* failure();
+      if (!key) return yield* stepFailure("error.connector.bitwardenHostUnlockFailed");
       registerSecretValue(key);
       session.env = { ...env, BW_SESSION: key };
       yield* this.#openFolder(session);
@@ -619,8 +616,13 @@ function registerRecord(record: BitwardenConnectorRecord): void {
 }
 
 function hostError(cause: unknown): string {
-  const install = sourceText("error.connector.bitwardenCliInstallFailed");
-  return cause instanceof Error && cause.message === install
-    ? install
-    : sourceText("error.connector.bitwardenHostFailed");
+  const named = [
+    sourceText("error.connector.bitwardenCliInstallFailed"),
+    sourceText("error.connector.bitwardenCliCannotStart"),
+    sourceText("error.connector.bitwardenHostSignInFailed"),
+    sourceText("error.connector.bitwardenHostUnlockFailed"),
+    sourceText("error.connector.bitwardenFolderMissing"),
+  ];
+  const message = cause instanceof Error ? cause.message : null;
+  return named.find((text) => text === message) ?? sourceText("error.connector.bitwardenHostFailed");
 }

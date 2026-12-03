@@ -5,6 +5,7 @@ import type {
   DynamicIslandPresentation,
 } from "@openbot/contracts/ipc";
 import { DEFAULT_DYNAMIC_ISLAND_PREFERENCE, IDLE_DYNAMIC_ISLAND_PRESENTATION } from "@openbot/contracts/ipc";
+import { presentationPriority } from "@openbot/team-client/dynamic-island-presentation";
 import type { DynamicIslandNotchSize, DynamicIslandStateChangeReason, DynamicIslandViewState } from "@openbot/ui";
 import { OpenBotDynamicIsland } from "@openbot/ui/features/dynamic-island/OpenBotDynamicIsland";
 import { useText } from "@openbot/ui/text";
@@ -35,6 +36,7 @@ export function DynamicIslandSurface() {
   const { t } = useText();
   const query = new URLSearchParams(window.location.search);
   const displayMode = query.get("display") === "island" ? "island" : "notch";
+  const builtInDisplay = query.get("built-in") === "true";
   const variant = readAppVariant(query.get("variant"));
   const queryNotchWidth = query.get("notch-width");
   const initialNotchSize: DynamicIslandNotchSize | undefined =
@@ -127,6 +129,7 @@ export function DynamicIslandSurface() {
       queuedPresentation = next;
       return;
     }
+    queuedPresentation = undefined;
     commitPresentation(next);
   }
 
@@ -312,6 +315,7 @@ export function DynamicIslandSurface() {
             presentation={presentation()}
             state={viewState()}
             displayMode={displayMode}
+            builtInDisplay={builtInDisplay}
             variant={variant}
             notchSize={displayMode === "notch" ? notchSize() : undefined}
             widthPercent={preference().widthPercent}
@@ -350,7 +354,12 @@ function interactionLocksPresentation(
   typing: boolean,
 ): boolean {
   if (!interacting || !(typing || isCriticalPresentation(current))) return false;
+  if (isCriticalPresentation(current) && heldRequestEnded(current, next)) return false;
   return presentationIdentity(current) !== presentationIdentity(next);
+}
+
+function heldRequestEnded(current: DynamicIslandPresentation, next: DynamicIslandPresentation): boolean {
+  return presentationPriority(next.mode) > presentationPriority(current.mode);
 }
 
 function isCriticalPresentation(presentation: DynamicIslandPresentation): boolean {

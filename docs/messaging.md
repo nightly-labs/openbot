@@ -136,6 +136,10 @@ this computer never has it.
    every Telegram chat. It goes in the **Integrations** section of the sidebar.
 4. In the group, mention the bot (`@<bot> …`), or reply to one of its messages.
 
+A group that adds the bot in Telegram itself, without the link from OpenBot, is not linked. When a
+person mentions the bot there, or writes to it in a direct chat, the bot answers once a day that the
+chat is not linked and how to link it.
+
 A chat answers to one OpenBot server. Another account cannot link a chat that your server answers
 until you disconnect it. **Disconnect** makes the bot leave the chat and unlinks it. When it is the
 last linked chat, it also deletes the Telegram Orchestrator with its conversations, as for Slack.
@@ -201,7 +205,8 @@ the WhatsApp Orchestrator is deleted with its conversations, as for Slack.
 - Short messages that one person sends within 1.5 seconds become one request.
 - Files up to 64 MB go both ways. A voice message arrives as an audio file.
 - A message that arrives while OpenBot is off waits on WhatsApp's servers and arrives when the number
-  connects again. OpenBot answers messages up to one day old.
+  connects again. OpenBot answers messages up to one day old. It saves an older message and its
+  files in the chat history, but does not answer it.
 
 ## Test Telegram locally
 
@@ -283,7 +288,10 @@ OpenBot user. Slack can limit it to one read a minute; it
 then fails at once, and the agent can try again. Discord gives the text only of messages that
 mention OpenBot, and of bot posts. Discord messages name their files. Telegram gives what this
 computer saw since it started. WhatsApp keeps the messages of the allowed chats for 90 days, also
-after a restart and also those that do not mention the number. It downloads their files when they
+after a restart and also those that do not mention the number. It also keeps the messages that the
+user sends to an allowed chat from the phone or another linked device. Each WhatsApp message has a
+`direction`: `outgoing` when it is from the linked number (the user or OpenBot), `incoming` when it is
+from another person. The number's own "Message yourself" chat has none. It downloads their files when they
 arrive, and the agent gets the path of each copy. The copies of one number use at most 2 GB: the
 oldest go first, and their messages keep only the file names. A message that its author deletes for
 everyone goes, and a changed message keeps the new text. `query` keeps the messages whose text or author has
@@ -344,6 +352,10 @@ while this computer has no Signal connection is lost, except for a hosted server
   server starts (a few minutes). A restart of Signal in that time loses it. After a restart of
   Signal, a Telegram or Discord message to a sleeping server starts it but is lost; send it again
   when the server is on. Slack sends its message again by itself.
+- A Slack event can be at most 512 KiB. A host older than this limit takes at most 64 KiB: Signal
+  answers 413 for a larger event, and Slack sends it again, then drops it. Signal does not keep an
+  event larger than 64 KiB for a sleeping server. It starts the server, and the server gets the event
+  when Slack sends it again.
 - When an agent asks another OpenBot agent for something in a Slack conversation, the reply comes
   back to that conversation. The agent then posts its answer in the same thread, and the original
   message keeps its reactions.
@@ -353,8 +365,10 @@ while this computer has no Signal connection is lost, except for a hosted server
   press, and gets it when it connects.
 - In a basic Telegram group (not a supergroup), OpenBot finds the reply chain in memory. After a
   restart, a reply to an older message starts a new conversation.
-- When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed:
-  disconnect it, and add the bot again.
+- When a Telegram group becomes a supergroup, it gets a new ID. OpenBot shows the chat as removed.
+  Link the group again with "Link a chat". The old chat keeps its saved history until you disconnect
+  it. Agents see a chat that does not run in `messaging_list_places` with a `stopped` text that says
+  why and what the user must do.
 - Telegram has no history API. The agent sees as context only the messages that this computer saw
   since it started, and the message that a request answers.
 - WhatsApp is an unofficial client. WhatsApp can restrict or block a number that it sees as automated,
@@ -363,7 +377,7 @@ while this computer has no Signal connection is lost, except for a hosted server
 - WhatsApp removes a linked device after about 14 days without a connection. Link the number again.
 - WhatsApp gives a new linked device no history, so the agent sees only what this computer saw after
   the link, for 90 days. Disconnect deletes the saved messages and their files. A hosted server does not start for a WhatsApp message: WhatsApp keeps it until the
-  server connects. A message older than one day gets no answer.
+  server connects. A message older than one day gets no answer, but it goes into the saved history.
 - WhatsApp has one session per linked device. A second OpenBot profile that opens the same store
   stops with "locked"; link it as its own device.
 - An owner or admin of a joined server links and manages the host's numbers from their own computer

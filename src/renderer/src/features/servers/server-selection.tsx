@@ -18,6 +18,7 @@ import { useSetup } from "../onboarding/onboarding-context";
 import { useRemoteDesktop } from "../remote-desktop/remote-desktop-context";
 import { useSettings } from "../settings/settings-context";
 import { useWindowPage } from "../window/window-page-context";
+import { watchAgentWorkflows } from "../workflows/agent-workflow-toast";
 import { useServerSwitch } from "./server-switch";
 import { useServers } from "./servers-context";
 import { activeServerId, serversPort } from "./servers-port";
@@ -35,11 +36,12 @@ const ServerSelection = createSimpleContext({
       setPendingChannelSelection,
       setPendingThreadSelection,
       setPreviousServerId,
+      serverOpenTiming,
     } = useServerSwitch();
-    const { agentSetupOpen, creatingAgent } = useAgents();
+    const { agentList, agentSetupOpen, creatingAgent } = useAgents();
     const { stopComposerTyping } = useConversationController();
     const { setDirectTyping } = useDirectMessages();
-    const { chatWindow } = usePlatform();
+    const { secondaryWindow } = usePlatform();
     const windowPage = useWindowPage();
 
     async function selectServer(
@@ -48,12 +50,17 @@ const ServerSelection = createSimpleContext({
       recoverAuthoritativeServer = true,
     ): Promise<boolean> {
       if (agentSetupOpen() && creatingAgent()) return false;
-      if (chatWindow) return false;
+      if (secondaryWindow) return false;
       const selectionIsCurrent = beginServerSelection();
       const analytics = desktopAnalytics.scope();
       const previousServerId = servers().find((server) => server.active)?.id;
       const switchingServers = Boolean(previousServerId && previousServerId !== serverId);
       if (switchingServers) setBrowserVisibilitySuspended(true);
+      if (switchingServers && recoverAuthoritativeServer) {
+        serverOpenTiming.begin(servers().find((server) => server.id === serverId));
+      } else if (!switchingServers) {
+        serverOpenTiming.cancelOtherThan(serverId);
+      }
       try {
         if (switchingServers) {
           stopComposerTyping();
@@ -71,6 +78,7 @@ const ServerSelection = createSimpleContext({
           if (!selectionIsCurrent()) return false;
           const authoritativeServerId = nextServers.find((server) => server.active)?.id;
           if (authoritativeServerId !== serverId) {
+            serverOpenTiming.drop(serverId);
             if (authoritativeServerId) await selectServer(authoritativeServerId, false, false);
             return false;
           }
@@ -82,6 +90,7 @@ const ServerSelection = createSimpleContext({
             });
           }
         } catch (error) {
+          serverOpenTiming.drop(serverId);
           if (!selectionIsCurrent()) return false;
           if (trackSelection) {
             analytics.track("team_action", {
@@ -151,6 +160,14 @@ const ServerSelection = createSimpleContext({
         void openNotifiedWorkflow(event).catch(() => undefined);
       }),
     );
+
+    if (!secondaryWindow)
+      watchAgentWorkflows({
+        activeServer: () => servers().find((server) => server.active),
+        workflowsOnScreen: () => windowPage.page() === "workflows",
+        agentName: (agentId) => agentList().find((agent) => agent.id === agentId)?.name,
+        open: (workflow) => void openNotifiedWorkflow(workflow).catch(() => undefined),
+      });
 
     async function joinServer(input: { inviteUrl: string }): Promise<void> {
       const analytics = desktopAnalytics.scope();

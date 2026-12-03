@@ -1,11 +1,14 @@
+import type { BillingPlanId } from "./billing";
 import type { CustomServerPlan } from "./custom-server-plans";
 import { type AvatarColor, isAvatarColor } from "./ipc-agent-identity";
 import type { AvatarImageInput } from "./ipc-agents";
 import type { IceServer } from "./signal-protocol/messages";
+import type { ClientBrowserCommandEvent } from "./team-protocol/client-browser-v1";
 import type { HostAppearanceEvent, ServerAppearance } from "./team-protocol/host-appearance-v1";
 import type { HostRestartEvent, HostRestartState } from "./team-protocol/host-update-v1";
 import type { LiveVoiceEvent } from "./team-protocol/live-voice-v1";
 import type { MachineAlertEvent } from "./team-protocol/machine-resources-v1";
+import type { RemoteChatContentEvent } from "./team-protocol/remote-chat-content-v1";
 
 export type { HostAppearanceEvent, ServerAppearance, ServerAppearanceShape } from "./team-protocol/host-appearance-v1";
 
@@ -61,6 +64,11 @@ export interface SetServerMutedInput {
   durationMs?: number;
 }
 
+export interface SetServerHiddenInput {
+  serverId: string;
+  hidden: boolean;
+}
+
 export interface SetServerNotificationLevelInput {
   serverId: string;
   level: ServerNotificationLevel;
@@ -79,8 +87,10 @@ export interface ServerSummary {
   logoUrl: string | null;
   appearance?: ServerAppearance | null;
   role: TeamRole | null;
+  username?: string;
   active: boolean;
   memberLimit?: number;
+  licenseRaisesMemberLimit?: boolean;
   hosted?: boolean;
   restartAvailable?: boolean;
   storageGb?: number;
@@ -88,6 +98,7 @@ export interface ServerSummary {
   customPlan?: CustomServerPlan;
   keyChangedAt?: number;
   thisComputer?: true;
+  hidden?: boolean;
   compatibility?: ServerCompatibility | null;
   issue?: ServerConnectionIssue | null;
   connectionSequence?: number;
@@ -100,11 +111,21 @@ export interface ServerSummary {
 
 export type HostedServerIssue = "plan_ended" | "wake_failed" | "start_timeout";
 
-export type HostedServerStartStep = "machine" | "restore" | "openbot" | "provider_limit";
+export const HOSTED_SERVER_START_STEPS = [
+  "machine",
+  "restore",
+  "move_save",
+  "move_copy",
+  "openbot",
+  "provider_limit",
+] as const;
+
+export type HostedServerStartStep = (typeof HOSTED_SERVER_START_STEPS)[number];
 
 export interface HostedServerStart {
   step: HostedServerStartStep;
   startedAt: number;
+  movingTo?: BillingPlanId;
 }
 
 export type HostedServerSleep = "sleeping" | "waking";
@@ -145,6 +166,7 @@ export interface HostStatus {
   apiOnline: boolean;
   remoteDesktopReady: boolean;
   remoteDesktopScreenRecordingDenied: boolean;
+  remoteDesktopNeedsX11Session: boolean;
   remoteDesktopUnattended: boolean;
   remoteDesktopActiveSessions: number;
   remoteDesktopMaxSessions: number;
@@ -292,8 +314,10 @@ export type TeamRealtimeEvent =
     }
   | HostRestartEvent
   | HostAppearanceEvent
+  | RemoteChatContentEvent
   | LiveVoiceEvent
-  | MachineAlertEvent;
+  | MachineAlertEvent
+  | ClientBrowserCommandEvent;
 
 export type DirectMessageRealtimeEvent = Extract<TeamRealtimeEvent, { type: "team-direct-message" }>;
 

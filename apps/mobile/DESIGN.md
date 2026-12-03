@@ -92,6 +92,24 @@ reduced motion), a close button comes in beside the field, and the drawer pan st
 Back, or a result closes them in 160 ms. With no query the results show shortcuts and the agents of
 the server; a query shows the same sections as before, with `BlurSwap` between states.
 
+### Home chat rows
+
+Agent and channel rows on Home use `ChatRowHeading` (`features/agents/components/chat-row.tsx`):
+
+- The avatar is 60 pt (`CHAT_ROW_AVATAR_SIZE`) and a row is at least 68 pt high. A row has two lines: the name (17.5 pt semibold) and
+  the title (15.5 pt, muted) on the first line, the last message (15.5 pt) on the second.
+- The title gets the room that the name does not use. When less than 64 pt (scaled with the text
+  size) is left, the title goes to a hidden second line, so the name never gets shorter for it.
+- A pinned avatar is 70 pt (`PINNED_AVATAR_SIZE`) with the name below it and no title.
+- A section title has 30 pt above it and none below it, so it stays with its own rows. The first
+  section title has no space above it.
+- The unread badge does not grow above the size of a 54 pt avatar. Its edge is 1 pt inside the
+  avatar edge, and the gap ring around it is 3 pt.
+- On a pinned avatar, the ring around a badge or the unread dot is a hole cut out of the avatar
+  (`AvatarCutout`), so the backdrop shows through it. A row paints the ring with the row color,
+  because a row is opaque.
+- Home shows no server name. The drawer shows the servers.
+
 ### Marketplace search
 
 The Marketplace page (drawer → Marketplace) has the same bottom field as home, for the same reason:
@@ -118,17 +136,21 @@ sign-in opens its connect page; each page has its own `SheetSaveAction`. The arr
 (a skill keeps its `@[name](skill:id)` marker) in an agent's message field and the chat replaces the
 sheet, as Agent info > Skills does for a new skill. Several agents that can use it are a native menu.
 
-## Wide windows and iPhone Duo
+## Wide windows and foldables
 
-The app supports iPad and iPhone Duo. Apple and Expo ask for one design that widens, not a design
-for each device or pose: a folded iPhone Duo is a compact window, and an open one is a wide window.
+The app supports iPad, Android tablets, iPhone Duo and Android foldables. Apple, Google and Expo ask
+for one design that widens, not a design for each device or pose: a folded iPhone Duo or Android
+foldable is a compact window, and an open one is a wide window. An Android tablet gets the same
+layout as an iPad.
 
 - `AdaptiveSplit` (`src/shared/components/adaptive-split.tsx`) decides the layout from the window.
-  A window 700 pt or wider (iPad in both orientations, the open iPhone Duo, an open Android foldable)
-  shows the chat list as a pane beside the stack. Narrower windows (phones, the folded iPhone Duo, a
+  A window 700 pt or wider (iPad and Android tablet in both orientations, the open iPhone Duo, an
+  open Android foldable) shows the chat list as a pane beside the stack. Narrower windows (phones, the folded iPhone Duo, a
   half of Split View) show the stack alone, as before.
 - A vertical fold, from `react-native-reserved-regions`, ends the pane, so neither column lies across
-  it. Without a fold the pane takes about a third of the window, from 320 to 400 pt.
+  it. Without a fold the pane takes about a third of the window, from 320 to 400 pt. An Android
+  foldable reports its fold only when it separates the display (book posture, half open); flat open,
+  it is one wide window. A horizontal fold (tabletop posture) does not change the layout.
 - The pane has two modes, kept across starts (`split-pane-preference.ts`): the full list, or a rail
   of avatars (`ChatListRail`, 76 pt and the side inset). Only a drag on the divider changes it, with
   no button: it resizes the list (320 pt to 520 pt, and the detail keeps 380 pt), and a drag or
@@ -146,6 +168,22 @@ for each device or pose: a folded iPhone Duo is a compact window, and an open on
   up with the composer beside them. The phone keeps the large field. Use the hook for a new one.
 - The stack stays mounted when the layout changes. A chat that is open when the device folds stays
   open, with its state. Home then shows the list again under it.
+- When the device folds or unfolds, a chat keeps the message at the top of the screen in its place,
+  or stays at the latest message (`useFoldScrollAnchor`). On iPhone a change of the window width is a
+  fold. On Android a fold changes the display size, so a split-screen resize or a rotation, which
+  change only the window, do not move the chat.
+- On Android the window gets its new size some frames before the JavaScript layout. Until then the
+  row keeps the detail at the end edge: a split detail stays at least 380 pt wide (the pane moves off
+  the start edge), and a stack alone keeps its old width. So a fold does not press the chat into a
+  narrow column, and an unfold does not lay out the chat at the full width before the pane comes. The
+  pane keeps its last width while the window is compact, so it comes back at that width. On every
+  platform, the pane content skips its entering animations when the pane mounts, so the list comes in
+  one step.
+- A workspace page (Schedule, Threads, Workflows, Marketplace, Usage, Library, Control computer, the
+  agent browser and their pages, `WORKSPACE_PAGES` in `src/app/(app)/_layout.tsx`) shows the pane as the rail while it
+  is the top page under the sheets, and the list comes back with a chat or home. This does not change
+  the saved mode, and a drag opens the list again until the next workspace page. Beside the pane,
+  chats and workspace pages open with a fade, not a push.
 - On a wide window, `connected` shows the empty detail, the pane draws its own bar (the native bar
   belongs to the stack), a chat opens in place of the chat before it, and a chat beside the pane has
   no Back and no edge swipe (`useSplitDetailRoot`).
@@ -157,6 +195,11 @@ for each device or pose: a folded iPhone Duo is a compact window, and an open on
   scroll view with `contentInsetAdjustmentBehavior="always"` (a margin on the scroll view), because
   iOS would also inset its content by them.
 - Native headers, toolbars and sheets place themselves, rail included. Do not move them by hand.
+- The safe area does not include the window controls of iPadOS windowed mode. A bar that a column
+  draws itself goes in `CornerSafeArea` (`src/shared/components/corner-safe-area.tsx`), which
+  measures the corner-adapted insets at the bar on iPad: `horizontal` moves a wide bar to the right
+  of the controls, and `vertical` moves the narrow rail button below them. iPhone and Android keep
+  the regular insets.
 - While iOS shows the vertical bar (`useVerticalBarShown`), it moves native bar buttons (Back, icon
   buttons, menus) into it; custom views (`Stack.Toolbar.View`) stay at the top. A JS header cannot
   move, so `ChatHeader` then shows the native bar with its Back, browser and actions as toolbar items
@@ -165,8 +208,13 @@ for each device or pose: a folded iPhone Duo is a compact window, and an open on
   stack reports. The bars start at `useBarTop()` (at least 20 pt from the top edge), and the
   large-title screens pad their content themselves (`scroll.ownsInset`, as on Android), so the
   caption stays below the scroll edge effect. Without the vertical bar nothing changes.
-- Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad in both
-  orientations, and a standard iPhone, which must not change.
+- Phones stay in portrait. A display with a smallest width of 600 dp or more rotates: the iPad by its
+  Info.plist, an Android tablet or an open foldable by `plugins/with-android-large-screen-rotation.js`.
+  The plugin removes the portrait lock of `MainActivity` and locks portrait again while the display
+  (not the window) is narrower than 600 dp, also after a fold or unfold.
+- Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad, an Android
+  foldable and an Android tablet in both orientations, and a standard iPhone and Android phone,
+  which must not change.
 
 ## Sheets
 

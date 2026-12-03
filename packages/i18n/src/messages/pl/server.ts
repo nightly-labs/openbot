@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} nie uruchomił się na czas",
   "server.connection.sleeping": "{name} jest uśpiony",
   "server.connection.waking": "Uruchamianie: {name}",
+  "server.connection.moving": "Przenoszenie {name} na {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Dostawca chmury ogranicza teraz nowe uruchomienia. OpenBot wkrótce spróbuje ponownie.",
@@ -14,6 +15,9 @@ export const messages = {
   "server.connection.loading": "Wczytywanie: {name}",
   "server.connection.connecting": "Łączenie z: {name}",
   "server.connection.reconnecting": "Ponowne łączenie z: {name}",
+  "server.connection.unreachable": "Nie można połączyć się z: {name}",
+  "server.connection.unreachableHint":
+    "Sprawdź, czy jego komputer jest włączony, a OpenBot otwarty. Jeśli tak, spróbuj innej sieci.",
   "server.connection.blocked": "{name} wymaga twojej uwagi",
   "server.connection.nextRetry": "Następna próba za {seconds} s.",
   "server.connection.wakeHint": "Użyj tego obszaru roboczego lub wybierz „Ponów”, aby uruchomić serwer.",
@@ -21,6 +25,8 @@ export const messages = {
   "server.connection.loadingHint": "Możesz wybrać inny serwer, gdy ten się wczytuje.",
   "server.connection.cachedHint":
     "Wczytana zawartość i wersje robocze są zachowane. Działania serwera wznowią się po ponownym połączeniu.",
+  "server.connection.computerOffline":
+    "{name} jest offline. Sprawdź, czy jego komputer jest włączony, OpenBot jest otwarty, a opcja Opublikuj ten serwer jest włączona w Ustawienia serwera > Członkowie.",
   "server.connection.conversationFailed": "Nie udało się wczytać rozmowy. Spróbuj ponownie.",
   "server.connection.panelsFailed": "Nie udało się wczytać niektórych paneli obszaru roboczego. Spróbuj ponownie.",
   "server.connection.retry": "Ponów",
@@ -174,6 +180,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Dodawanie jednorazowego klucza logowania",
   "server.hosted.detail.start.boot": "Włączanie maszyny",
   "server.hosted.detail.start.restore": "Przywracanie danych",
+  "server.hosted.detail.start.moveSave": "Zapisywanie danych",
+  "server.hosted.detail.start.moveCopy": "Kopiowanie danych na nową maszynę",
   "server.hosted.detail.start.app": "Uruchamianie OpenBot",
   "server.hosted.detail.start.wait": "Oczekiwanie na odpowiedź OpenBot",
   "server.hosted.detail.connect.signIn": "Logowanie na twoje konto",
@@ -232,6 +240,9 @@ export const messages = {
   "server.rail.delete": "Skasuj serwer",
   "server.rail.hide": "Ukryj serwer",
   "server.rail.showLocal": "Pokaż {name}",
+  "server.rail.hiddenServers": "Ukryte serwery",
+  "server.rail.hideFailed": "Nie udało się ukryć {name}",
+  "server.rail.showFailed": "Nie udało się pokazać {name}",
   "server.plan.daysLeft": {
     one: "{count} dzień",
     few: "{count} dni",
@@ -359,8 +370,12 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Pokaż stronę CRM właścicielom i administratorom, pozwól agentom czytać CRM i synchronizuj Stripe. Po wyłączeniu dane zostają.",
+  "server.settings.experimentalEmail": "Poczta",
+  "server.settings.experimentalEmailDescription":
+    "Pokaż stronę Poczta wszystkim członkom i sprawdzaj nowe wiadomości w skrzynkach. Po wyłączeniu konta zostają.",
   "server.settings.agentDefaultsTitle": "Ustawienia domyślne agentów",
   "server.settings.threadsCard": "Wątki i strefa czasowa",
+  "server.settings.creditsCard": "Kredyty",
   "server.settings.memoryTitle": "Pamięć",
   "server.settings.memoryDescription": "Określ, co agenci na tym serwerze zapamiętują i czego się uczą.",
   "server.settings.memoriesCard": "Wspomnienia",
@@ -400,6 +415,30 @@ export const messages = {
     "Nowe rutyny używają tej strefy czasowej, gdy wiadomość nie podaje strefy czasowej nadawcy. Na serwerze przeglądarka też używa jej po następnym ponownym uruchomieniu.",
   "server.settings.timezoneAutomatic": "Automatycznie ({zone})",
   "server.settings.timezoneLoadFailed": "Nie udało się wczytać strefy czasowej serwera.",
+  "server.settings.connectionTitle": "Połączenie",
+  "server.settings.signalHome": "Serwer Signal",
+  "server.settings.signalHomeDescription":
+    "Członkowie łączą się z tym serwerem przez ten serwer Signal. Serwer Signal z mniejszym opóźnieniem daje szybsze połączenia.",
+  "server.settings.signalHomeFallback":
+    "{chosen} nie odpowiada. Serwer używa {name}, dopóki {chosen} znowu nie odpowie.",
+  "server.settings.signalHomeMoving": "Serwer przechodzi na {name}. Członkowie połączą się ponownie za kilka sekund.",
+  "server.settings.signalHomeLoadFailed": "Nie udało się wczytać serwerów Signal.",
+  "server.settings.signalHomeAutomatic": "Automatycznie (najbliższy)",
+  "server.settings.signalHomeAutomaticUsing": "Automatycznie ({name})",
+  "server.settings.signalHomeOption": "{name} · {latency}",
+  "server.settings.signalHomeLatency": "{latency} ms",
+  "server.settings.signalHomeNoAnswer": "Brak odpowiedzi",
+  "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
+  "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
+  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSydney": "Sydney",
+  "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.voiceModel.section": "Rozpoznawanie mowy",
+  "server.settings.voiceModel.description":
+    "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
+  "server.settings.voiceModel.loadFailed": "Nie udało się wczytać modelu rozpoznawania mowy serwera.",
+  "server.settings.voiceModel.group": "Na tym serwerze",
+  "server.settings.voiceModel.removeLabel": "Usuń {name} z tego serwera",
   "server.settings.turnLimit": "Wątki jednocześnie",
   "server.settings.turnLimitDescription":
     "Ile wątków agentów może działać jednocześnie na tym serwerze. Więcej wątków zużywa więcej pamięci.",
@@ -411,6 +450,22 @@ export const messages = {
   "server.settings.agentTaskLimitDescription":
     "Ile wątków może jednocześnie prowadzić każdy agent, który nie ma własnego limitu.",
   "server.settings.agentTaskLimitDefault": "Domyślnie ({count})",
+  "server.settings.agentLimit": "Agenci na tym serwerze",
+  "server.settings.agentLimitDescription": {
+    one: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+    few: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    many: "Ile agentów może mieć ten serwer. Ma teraz {count} agentów.",
+    other: "Ile agentów może mieć ten serwer. Ma teraz {count} agenta.",
+  },
+  "server.settings.agentLimitDefault": "Domyślnie ({count})",
+  "server.settings.agentLimitOldApps":
+    "Gdy ten serwer ma więcej niż {count} agentów, nieaktualne aplikacje OpenBot nie mogą się z nim połączyć, dopóki nie zostaną zaktualizowane.",
+  "server.settings.agentLimitLoadFailed": "Nie udało się wczytać limitu agentów tego serwera.",
+  "server.settings.mediaApprovalCredits": "Pytaj przed wydaniem ponad",
+  "server.settings.mediaApprovalCreditsUnit": "kredytów",
+  "server.settings.mediaApprovalCreditsLoadFailed": "Nie udało się wczytać progu zatwierdzania kredytów tego serwera.",
+  "server.settings.mediaApprovalAgents": "Agenci mogą używać kredytów",
+  "server.settings.mediaApprovalAsk": "Pytaj, gdy potrzebne są kredyty",
   "server.settings.memoryLimit": "Wspomnienia na agenta",
   "server.settings.memoryLimitDescription": "Ile wspomnień może przechowywać każdy agent na tym serwerze.",
   "server.settings.memoryLimitLoadFailed": "Nie udało się wczytać limitu wspomnień tego serwera.",
@@ -609,6 +664,7 @@ export const messages = {
     "Nie ma osobnego hasła do pulpitu zdalnego. Ustawienia poniżej określają, kto może sterować tym komputerem.",
   "server.desktop.componentInstalled": "Komponent hosta zainstalowany",
   "server.desktop.componentNotInstalled": "Komponent hosta niezainstalowany",
+  "server.desktop.needsX11Session": "Wymaga sesji X11",
   "server.desktop.sessions": "Tryb bez nadzoru: {unattended} · Aktywne sesje: {active}/{max}",
   "server.desktop.unattendedEnabled": "włączony",
   "server.desktop.unattendedUnavailable": "niedostępny",
@@ -691,7 +747,7 @@ export const messages = {
   "server.update.waitingFor": "Oczekiwanie na: {reasons}.",
   "server.update.disabledTitle": "Zdalne aktualizacje są wyłączone",
   "server.update.disabledDescription":
-    "Użytkownik serwera {name} wyłączył aktualizacje od członków serwera. Poproś go o zaktualizowanie OpenBot lub włączenie tego ustawienia.",
+    "Użytkownik serwera {name} wyłączył aktualizacje od członków serwera. Poproś go o zaktualizowanie OpenBot lub o otwarcie sekcji Ustawienia > Aktualizacje na jego komputerze i włączenie „Zezwalaj członkom serwera na aktualizacje”.",
   "server.update.managedTitle": "Aktualizacjami zarządza Host Manager",
   "server.update.managedDescription":
     "OpenBot Host Manager aktualizuje serwer {name}. Skontaktuj się z administratorem hosta.",
@@ -753,6 +809,7 @@ export const messages = {
   "server.update.reason.browserControl": "sterowanie przeglądarką przez agenta",
   "server.update.reason.updateOperation": "inny krok aktualizacji",
   "server.update.reason.initialization": "uruchomienie OpenBot",
+  "server.update.reason.openQuestion": "odpowiedź na pytanie agenta",
   "server.update.reason.other": "inną pracę",
   "server.restartNotice.waitingTitle": "{name} uruchomi się ponownie, aby zainstalować aktualizację",
   "server.restartNotice.waitingVersionTitle": "{name} uruchomi się ponownie, aby zainstalować OpenBot {version}",
@@ -802,4 +859,8 @@ export const messages = {
   "server.ownerTransfer.accepted": "Jesteś teraz właścicielem serwera {server}",
   "server.ownerTransfer.acceptFailed": "Nie udało się zaakceptować przekazania.",
   "server.ownerTransfer.declineFailed": "Nie udało się odrzucić przekazania.",
+  "server.settings.privacyTitle": "Prywatność",
+  "server.settings.remoteChatContent": "Wczytuj treści zdalne w czatach",
+  "server.settings.remoteChatContentDescription":
+    "Pokazuj w czatach obrazy, ikony witryn, diagramy i strony, które wczytują treści z innych witryn. Gdy to jest wyłączone, te treści wczytują się dopiero po kliknięciu, więc inne witryny nie wiedzą, kiedy otwiera się czat. Dotyczy to wszystkich na tym serwerze.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -9,6 +9,7 @@ import { messages as attachment } from "./attachment";
 import { messages as billing } from "./billing";
 import { messages as browser } from "./browser";
 import { messages as channel } from "./channel";
+import { messages as chart } from "./chart";
 import { messages as chat } from "./chat";
 import { messages as composer } from "./composer";
 import { messages as computerUse } from "./computerUse";
@@ -17,6 +18,8 @@ import { messages as conversation } from "./conversation";
 import { messages as crm } from "./crm";
 import { messages as customProvider } from "./customProvider";
 import { messages as dialog } from "./dialog";
+import { messages as email } from "./email";
+import { messages as extension } from "./extension";
 import { messages as files } from "./files";
 import { messages as importAgent } from "./import";
 import { messages as island } from "./island";
@@ -87,11 +90,13 @@ export const tr = {
   ...mcp,
   ...messaging,
   ...webClient,
+  ...extension,
   ...account,
   ...onboarding,
   ...usage,
   ...sidebar,
   ...channel,
+  ...chart,
   ...workflow,
   ...agent,
   ...agentTemplate,
@@ -104,4 +109,5 @@ export const tr = {
   ...uiBlock,
   ...sitePage,
   ...crm,
+  ...email,
 } as const satisfies PartialTranslation<AppMessages>;

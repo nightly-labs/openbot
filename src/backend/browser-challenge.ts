@@ -37,9 +37,10 @@ const CHALLENGE_SCRIPT = String.raw`(() => {
   const text = raw.length < 8000 && body ? (body.innerText || "").replace(/\s+/g, " ").trim() : "";
   const short = raw.length < 8000 && text.length < 1500;
   const has = (selector) => document.querySelector(selector) !== null;
+  const shown = (element) => element.checkVisibility({ visibilityProperty: true });
   const visible = (element) => {
     const rect = element.getBoundingClientRect();
-    return rect.width > 20 && rect.height > 20;
+    return rect.width > 20 && rect.height > 20 && shown(element);
   };
   const frame = (pattern) =>
     [...document.querySelectorAll("iframe")].some((element) => {
@@ -59,6 +60,7 @@ const CHALLENGE_SCRIPT = String.raw`(() => {
     if (puzzle) return null;
     const widgets = [...document.querySelectorAll("iframe")].filter((element) => {
       const source = element.src || "";
+      if (!shown(element)) return false;
       return (
         (!turnstilePassed && /challenges\.cloudflare\.com/.test(source)) ||
         (!recaptchaPassed && /\/recaptcha\/(api2|enterprise)\/anchor/.test(source) && !/size=invisible/.test(source)) ||
@@ -210,6 +212,13 @@ export const detectChallenge = Effect.fn("Browser.detectChallenge")(function* (
 
 const NEEDS_USER_NEXT =
   "A person must pass this security check. Do not reload, click, or try to solve it. Call request_takeover so the user solves it; in a routine run, report it.";
+
+const HTTP_SIGN_IN_NEXT =
+  "The site asks for a username and password in its own sign-in prompt, not in the page, so the page has no fields to fill. Call request_takeover: the user types them in the sign-in box of the browser. Never ask for them in chat. In a routine run, report the sign-in requirement.";
+
+export function httpSignInChallenge(): BrowserChallenge {
+  return { vendor: "http-sign-in", status: "needs-user", waitedMs: 0, next: HTTP_SIGN_IN_NEXT };
+}
 
 export function describeChallenge(
   detected: DetectedChallenge | null,

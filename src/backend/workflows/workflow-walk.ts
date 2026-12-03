@@ -2,6 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
   isWorkflowStepKind,
+  WORKFLOW_ANSWER_FIELD,
   WORKFLOW_VIDEO_VOICES,
   type WorkflowEdge,
   type WorkflowFields,
@@ -23,6 +24,24 @@ export function unsupportedNode(node: WorkflowNode): boolean {
   if (node.kind === "trigger") return node.fields.trigger === "message";
   if (node.kind === "output") return node.fields.target === "file";
   return false;
+}
+
+export function walksAlike(left: WorkflowGraph, right: WorkflowGraph, fromNodeId: string): boolean {
+  const start = { triggerNodeId: null, fromNodeId };
+  const reached = new Set([...runScope(left, start, new Set()).nodes, ...runScope(right, start, new Set()).nodes]);
+  return walkKey(left, reached) === walkKey(right, reached);
+}
+
+function walkKey(graph: WorkflowGraph, reached: ReadonlySet<string>): string {
+  const nodes = graph.nodes
+    .filter((node) => isWorkflowStepKind(node.kind) && reached.has(node.id))
+    .map((node) => [node.id, node.kind, node.fields[WORKFLOW_ANSWER_FIELD] ?? ""].join("\u0000"))
+    .sort();
+  const edges = graph.edges
+    .filter((edge) => reached.has(edge.from) || reached.has(edge.to))
+    .map((edge) => [edge.from, edge.to, edge.type, edge.branch ?? ""].join("\u0000"))
+    .sort();
+  return JSON.stringify([nodes, edges]);
 }
 
 export interface RunStart {
@@ -108,6 +127,7 @@ export function nextActions(
   const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
   const reasons = { before, loops, latest };
   const due = new Set<string>();
+  const thisRound = new Set<string>();
   const actions: WalkAction[] = [];
   for (const nodeId of graphOrder(graph.nodes, forward, scope)) {
     const current = latest.get(nodeId);
@@ -119,18 +139,18 @@ export function nextActions(
       const source = latest.get(edge.from);
       return source !== undefined && (current === undefined || source.sequence > current.sequence);
     };
-    const nextPass = back.some((edge) => {
+    const fresh = (edge: WorkflowEdge) => {
       const source = latest.get(edge.from);
       return source !== undefined && edgeActive(edge, source) && newer(edge);
-    });
-    if (current && !nextPass && !ahead.some(newer)) continue;
+    };
+    const nextPass = back.some(fresh);
+    const inputChanges = ahead.some((edge) => newer(edge) || thisRound.has(edge.from));
+    if (current && !nextPass && !inputChanges) continue;
     due.add(nodeId);
+    if (!current || inputChanges) thisRound.add(nodeId);
     if (ahead.some((edge) => due.has(edge.from) || isWaiting(latest.get(edge.from)))) continue;
     const outside = (before.get(nodeId) ?? []).length > edges.length;
-    const answered = edges.some((edge) => {
-      const source = latest.get(edge.from);
-      return source !== undefined && edgeActive(edge, source);
-    });
+    const answered = edges.some(fresh);
     if (!answered && (ahead.length > 0 || outside)) {
       actions.push({ nodeId, action: "skip" });
       continue;
@@ -155,6 +175,29 @@ export function soloInputs(
     loops,
     latest: answered,
   });
+}
+
+const TEXT_READER_KINDS: ReadonlySet<WorkflowNode["kind"]> = new Set<WorkflowNode["kind"]>(["agent", "llm", "image"]);
+const PASS_THROUGH_KINDS: ReadonlySet<WorkflowNode["kind"]> = new Set<WorkflowNode["kind"]>(["condition", "approval"]);
+
+export function feedsWorkingStep(graph: WorkflowGraph, nodeId: string): boolean {
+  const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+  const next = outgoing(graph.edges.filter((edge) => edge.type === "text"));
+  const seen = new Set([nodeId]);
+  const pending = [nodeId];
+  while (pending.length > 0) {
+    const id = pending.pop();
+    if (id === undefined) break;
+    for (const edge of next.get(id) ?? []) {
+      const reader = kinds.get(edge.to);
+      if (reader === undefined || seen.has(edge.to)) continue;
+      if (TEXT_READER_KINDS.has(reader)) return true;
+      if (!PASS_THROUGH_KINDS.has(reader)) continue;
+      seen.add(edge.to);
+      pending.push(edge.to);
+    }
+  }
+  return false;
 }
 
 function textEdges(
@@ -300,6 +343,17 @@ function edgeInputs(join: boolean, edges: readonly WorkflowEdge[], reasons: Reas
   });
 }
 
+export function endedWithoutAnswer(
+  graph: WorkflowGraph,
+  nodeId: string,
+  latest: ReadonlyMap<string, StoredWorkflowStep>,
+): boolean {
+  const source = latest.get(nodeId);
+  if (!source) return false;
+  const reasons = { before: incoming(graph.edges), loops: workflowLoopEdges(graph.nodes, graph.edges), latest };
+  return missingAnswer(source, reasons, new Set()) !== null;
+}
+
 function missingAnswer(source: StoredWorkflowStep, reasons: Reasons, seen: Set<string>): string | null {
   if (source.status === "failed") return withError("No answer: this step failed.", source.error);
   if (source.status === "stopped") return withError("No answer: this step was stopped.", source.error);
@@ -427,7 +481,7 @@ export function modelStepPrompt(system: string, prompt: string, input: string): 
 const TRANSPARENT_ASK = {
   codex: "Give it a transparent background: a cut-out PNG with clear pixels around the subject.",
   grok: "Put the subject on one flat, solid background colour, with no shadow, floor, gradient or texture, and keep a margin around the subject. Use pure green #00FF00, or pure magenta #FF00FF when the subject is green. Do not use that colour in the subject.",
-} as const satisfies Record<Exclude<WorkflowMediaProvider, "sunra" | "higgsfield">, string>;
+} as const satisfies Record<Exclude<WorkflowMediaProvider, "sunra" | "higgsfield" | "openbot">, string>;
 
 export function mediaStepPrompt(
   fields: WorkflowFields,
@@ -437,7 +491,7 @@ export function mediaStepPrompt(
   provider: WorkflowMediaProvider,
 ): string {
   const ask =
-    provider === "sunra" || provider === "higgsfield"
+    provider === "sunra" || provider === "higgsfield" || provider === "openbot"
       ? ""
       : kind === "video"
         ? `Make one video of ${specs.duration} seconds at ${specs.resolution ?? "720p"}, aspect ratio ${specs.aspect}.`

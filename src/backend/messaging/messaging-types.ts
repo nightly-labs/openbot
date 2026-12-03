@@ -7,7 +7,7 @@ import type {
   TelegramCallResult,
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
-import { type Effect, Schema } from "effect";
+import { Context, type Effect, Schema } from "effect";
 import type { MessagingOperationFailed } from "./messaging-service";
 import type { MessagingAnswerFile } from "./messaging-threads";
 
@@ -20,6 +20,7 @@ export interface MessagingPlace {
   id: string;
   name: string;
   kind: "channel" | "private" | "thread" | "chat";
+  readOnly?: true;
 }
 
 export interface MessagingPlaces {
@@ -55,6 +56,7 @@ export interface InboundMessage {
   platformMessageId: string;
   isDirect: boolean;
   requiresLink: boolean;
+  mentioned?: boolean;
   authorId: string;
   text: string;
   mentionedUserIds: string[];
@@ -113,6 +115,7 @@ export interface ContextEntry {
   text: string;
   sentAt: string;
   files?: InboundFile[];
+  direction?: "incoming" | "outgoing";
 }
 
 export interface HistoryFilter {
@@ -140,7 +143,7 @@ export interface MessagingAdapter {
   readonly searchesHistory?: boolean;
   identify(): Effect.Effect<ConnectionIdentity, MessagingAdapterError>;
   post(target: MessageTarget, body: MessageBody): Effect.Effect<string, MessagingAdapterError>;
-  edit(target: MessageTarget, messageId: string, body: MessageBody): Effect.Effect<void, MessagingAdapterError>;
+  edit(target: MessageTarget, messageId: string, body: MessageBody): Effect.Effect<string, MessagingAdapterError>;
   remove?(target: MessageTarget, messageId: string): Effect.Effect<void, MessagingAdapterError>;
   postPrivate(
     target: MessageTarget,
@@ -200,7 +203,7 @@ export interface MessagingAdapter {
 }
 
 export interface TransportSink {
-  state(state: MessagingConnectionState, detail?: { retryAt?: string }): void;
+  state(state: MessagingConnectionState, detail?: { retryAt?: string; migratedTo?: string }): void;
   message(message: InboundMessage): void;
   action(action: InboundAction): void;
   placeCreated?(platformChannelId: string): void;
@@ -229,6 +232,8 @@ export interface IngressAnswer {
 }
 
 export type IngressState = "online" | "connecting" | "signed_out" | "no_host" | "unavailable";
+
+export type IngressFailure = "refused" | "certificate";
 
 export type IngressHandler = (
   workspaceId: string,
@@ -259,6 +264,19 @@ export class TelegramCallError extends Error {
   }
 }
 
+export const WhatsAppPostNeedsConfirmation = Context.Reference<boolean>("openbot/WhatsAppPostNeedsConfirmation", {
+  defaultValue: () => false,
+});
+
+export class WhatsAppPostUnconfirmed extends Error {
+  readonly messageId: string;
+  constructor(messageId: string) {
+    super("not_confirmed");
+    this.name = "WhatsAppPostUnconfirmed";
+    this.messageId = messageId;
+  }
+}
+
 export class WhatsAppRefusedError extends Error {
   readonly code: string;
   constructor(errorCode: string) {
@@ -278,6 +296,7 @@ export class WhatsAppAnswerPartlySent extends Error {
 export interface MessagingIngress {
   acquire(platform: MessagingPlatform): () => void;
   state(): IngressState;
+  failure?(): IngressFailure | null;
   onState(listener: (state: IngressState) => void): () => void;
   handle(handler: IngressHandler | null): void;
   readonly telegram: TelegramGateway;

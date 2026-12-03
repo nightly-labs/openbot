@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, LIBRARY_FOLDER_LIMITS, libraryFolderPath } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, LIBRARY_FOLDER_LIMITS, libraryFolderPath, STORAGE_LIMITS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -282,6 +282,7 @@ async function startHost(directory: string, withFolders: boolean) {
     mailbox,
     agents: () => agents.listAgents(),
     workflowFiles: () => workflowOwners,
+    libraryFiles: () => new Set(libraryFolders ? Object.keys(libraryFolders.getSnapshot().placement) : []),
   };
   const storage = new StorageUsageService(new StorageUsageScanner(storageSources), storageSources);
   const foldersService = libraryFolders
@@ -312,6 +313,7 @@ async function startHost(directory: string, withFolders: boolean) {
   return {
     agents,
     mailbox,
+    storage,
     libraryFolders,
     workflowOwners,
     folderChanges: () => folderChanges,
@@ -1016,6 +1018,112 @@ try {
       host.stored().placement[madeShotId] === undefined &&
       workflowGroup(afterUnpick.listing)?.files.some((file) => file.id === madeShotId) === true,
     unpicked.text,
+  );
+
+  const crowded = await startHost(join(root, "user-data-crowded"), true);
+  hosts.push(crowded);
+  const keeper = await crowded.create("Keeper");
+  const largerBytes = new TextEncoder().encode("a larger stored file\n".repeat(8));
+  for (let index = 0; index < STORAGE_LIMITS.files; index += 1)
+    await runCauseEffect(
+      crowded.mailbox.storeGeneratedAttachment({
+        bytes: largerBytes,
+        name: `larger-${index}.txt`,
+        mimeType: "text/plain",
+        ownerAgentId: keeper.id,
+      }),
+    );
+  const notePath = join(keeper.workspacePath, "note.md");
+  await writeFile(notePath, "n\n");
+  const [noteResult] = await crowded.call(
+    "attach a small file on a host with more files than the storage list shows",
+    keeper.id,
+    "attach_files_to_response",
+    { paths: [notePath] },
+    { direct: true },
+  );
+  const noteId = noteResult?.success
+    ? (attachedSchema.parse(JSON.parse(noteResult.text)).attachments[0]?.id ?? "")
+    : "";
+  const [crowdedList] = await crowded.call("list on the crowded host", keeper.id, "list_library_folders", {});
+  const crowdedListing = crowdedList?.success ? listingSchema.parse(JSON.parse(crowdedList.text)) : null;
+  pass(
+    "On a host with more stored files than the storage list shows, list_library_folders counts a small new file",
+    noteId !== "" && crowdedListing?.unfiled?.fileCount === STORAGE_LIMITS.files + 1,
+    crowdedList?.text.slice(0, 400),
+  );
+  const [notePlaced] = await crowded.call("place the small file on the crowded host", keeper.id, "organize_library", {
+    action: "place",
+    to: "Notes",
+    files: [noteId],
+  });
+  const notesFolder = crowded
+    .stored()
+    .folders.find((folder) => folder.agentId === keeper.id && folder.name === "Notes");
+  pass(
+    "organize_library place puts a small new file in a folder on a host with more stored files than the storage list shows",
+    notePlaced?.success === true && notesFolder !== undefined && crowded.stored().placement[noteId] === notesFolder.id,
+    notePlaced?.text,
+  );
+  const crowdedRows = (await runCauseEffect(crowded.storage.usage({ scope: "host" }))).files;
+  pass(
+    "Right after the place, the cached host storage rows have the small file in a folder and stay at most the row limit",
+    crowdedRows.length === STORAGE_LIMITS.files && crowdedRows.some((file) => file.id === noteId),
+    JSON.stringify({ rows: crowdedRows.length, note: noteId }),
+  );
+  const largerIds = crowded.mailbox
+    .listStoredFiles()
+    .filter((file) => file.attachment.name.startsWith("larger-"))
+    .map((file) => file.attachment.id);
+  const [archived] = await crowded.call(
+    "place 250 files in a folder on the crowded host",
+    keeper.id,
+    "organize_library",
+    {
+      action: "place",
+      to: "Archive",
+      files: largerIds.slice(0, 250),
+    },
+  );
+  const listUnfiledIds = async (label: string) => {
+    const [result] = await crowded.call(label, keeper.id, "list_library_folders", {});
+    const listing = result?.success ? listingSchema.parse(JSON.parse(result.text)) : null;
+    return { listing, ids: listing?.unfiled?.files.map((file) => file.id) ?? [] };
+  };
+  const firstBatch = await listUnfiledIds("list with more than 200 files in folders");
+  const inNoFolder = (id: string) => crowded.stored().placement[id] === undefined;
+  pass(
+    "With more than 200 files in folders, list_library_folders still gives the ids of files in no folder",
+    archived?.success === true &&
+      firstBatch.ids.length === 200 &&
+      firstBatch.ids.every(inNoFolder) &&
+      firstBatch.listing?.unfiled?.fileCount === STORAGE_LIMITS.files - 250 &&
+      firstBatch.listing.folders.some((folder) => folder.path === "Archive" && folder.fileCount === 250) &&
+      firstBatch.listing.truncated === true,
+    JSON.stringify({
+      placed: archived?.text,
+      ids: firstBatch.ids.length,
+      unfiled: firstBatch.listing?.unfiled?.fileCount,
+    }),
+  );
+  const [sorted] = await crowded.call("place the listed files on the crowded host", keeper.id, "organize_library", {
+    action: "place",
+    to: "Sorted",
+    files: firstBatch.ids,
+  });
+  const secondBatch = await listUnfiledIds("list after the listed files are placed");
+  pass(
+    "After the agent places the listed files, list_library_folders gives the next files in no folder",
+    sorted?.success === true &&
+      secondBatch.ids.length === 200 &&
+      secondBatch.ids.every(inNoFolder) &&
+      !secondBatch.ids.some((id) => firstBatch.ids.includes(id)) &&
+      secondBatch.listing?.unfiled?.fileCount === STORAGE_LIMITS.files - 450,
+    JSON.stringify({
+      placed: sorted?.text,
+      ids: secondBatch.ids.length,
+      unfiled: secondBatch.listing?.unfiled?.fileCount,
+    }),
   );
 
   const bare = await startHost(join(root, "user-data-bare"), false);

@@ -53,12 +53,13 @@ export function WorkflowRow({
   const menu = useRef<MenuComponentRef | null>(null);
   const [width, setWidth] = useState<number>();
   const last = workflow.lastRun;
-  const status = last
+  const lastRunText = last
     ? t("mobile.workflow.list.lastRun", {
         status: t(RUN_STATUS_LABEL[last.status]),
         time: formatUpdatedAt(last.at, format),
       })
     : t("mobile.workflow.list.neverRun");
+  const status = workflow.paused ? t("mobile.workflow.list.paused") : lastRunText;
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <MenuView
@@ -107,20 +108,24 @@ export function WorkflowRow({
             className="items-center justify-center"
             style={{ width: 32, height: 32, borderRadius: 9, backgroundColor: String(iconBackground) }}
           >
-            <Waypoints color={String(iconColor)} size={18} strokeWidth={1.9} />
+            <Waypoints color={String(iconColor)} size={18} />
           </View>
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center gap-1.5">
-              {pinned ? <Pin color={String(muted)} size={13} strokeWidth={2.2} /> : null}
+              {pinned ? <Pin color={String(muted)} size={13} /> : null}
               <Typography.Paragraph className="min-w-0 shrink" numberOfLines={1} style={typeScale.rowTitle}>
                 {workflow.title}
               </Typography.Paragraph>
             </View>
-            <Typography.Paragraph className={runStatusClass(last)} numberOfLines={1} style={typeScale.caption}>
+            <Typography.Paragraph
+              className={workflow.paused ? "text-text-secondary" : runStatusClass(last)}
+              numberOfLines={1}
+              style={typeScale.caption}
+            >
               {status}
             </Typography.Paragraph>
           </View>
-          <ChevronRight color={String(muted)} size={18} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+          <ChevronRight color={String(muted)} size={18} style={MIRROR_IN_RTL} />
         </Pressable>
       </MenuView>
     </View>

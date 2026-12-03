@@ -29,7 +29,11 @@ export const messages = defineMessages("mcp", {
   "mcp.signIn.pageDescription": "This page is open in the browser on {host}. Sign in here.",
   "mcp.signIn.copyHint": "If the page does not load, copy the link and open it in another browser.",
   "mcp.signIn.copyLink": "Copy link",
+  "mcp.signIn.pasteHint":
+    "If you sign in on another device, copy the address that its browser shows at the end and paste it here.",
   "mcp.test.connected": { one: "Connected · {count} tool", other: "Connected · {count} tools" },
+  "mcp.test.noTools":
+    "Connected, but the server lists no tools. Check which tools are turned on in the service's own settings, then test again.",
   "mcp.status.testing": "Testing…",
   "mcp.status.failed": "Failed",
   "mcp.status.enabled": "Enabled",
@@ -37,6 +41,7 @@ export const messages = defineMessages("mcp", {
   "mcp.status.signedIn": "Signed in",
   "mcp.status.signingIn": "Signing in…",
   "mcp.status.signInNeeded": "Sign-in needed",
+  "mcp.status.signInAppNeeded": "Sign-in app needed",
   "mcp.status.refused": "Refused",
   "mcp.status.checkUrl": "Check the URL",
   "mcp.status.noAnswer": "No answer",
@@ -98,7 +103,9 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.signIn": "Sign in",
   "mcp.panel.signOut": "Sign out",
   "mcp.panel.cancelSignIn": "Cancel sign-in",
+  "mcp.panel.useAddress": "Use this address",
   "mcp.panel.signInTo": "Sign in to {name}",
+  "mcp.panel.noSignInNeeded": "{name} does not need a sign-in. It works as it is.",
   "mcp.panel.signInWaiting": {
     one: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minute.",
     other: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minutes.",

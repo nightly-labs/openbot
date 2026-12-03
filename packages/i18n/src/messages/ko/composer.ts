@@ -7,6 +7,10 @@ export const messages = {
   "composer.feedbackFix.body":
     "보고서 #{number}을(를) 수정하는 중입니다. 요청을 보내거나, 취소해서 보고서를 그대로 두세요.",
   "composer.feedbackFix.cancel": "취소",
+  "composer.browserTab.opened": "{name}이(가) 브라우저에서 {title} 페이지를 열었어요.",
+  "composer.browserTab.openedMany": { other: "{name}이(가) 브라우저에서 페이지 {count}개를 열었어요." },
+  "composer.browserTab.open": "페이지 열기",
+  "composer.browserTab.hide": "숨기기",
   "composer.providerWait.offlineTitle": "인터넷에 연결되어 있지 않아요",
   "composer.providerWait.offline": "이 컴퓨터가 다시 온라인이 될 때까지 {provider}이(가) 답할 수 없어요.",
   "composer.providerWait.silent": "{provider}에서 {duration} 동안 업데이트가 없어요.",
@@ -27,6 +31,12 @@ export const messages = {
   "composer.imageInput.label": "{model}의 이미지 켜기",
   "composer.imageInput.pending": "켜는 중…",
   "composer.imageInput.action": "이미지 켜기",
+  "composer.imageModel.body":
+    "{model}은(는) 텍스트만 받으므로 첨부한 이미지를 볼 수 없습니다. {target}은(는) 이미지를 읽을 수 있습니다.",
+  "composer.imageModel.bodyNoTarget":
+    "{model}은(는) 텍스트만 받으므로 첨부한 이미지를 볼 수 없습니다. 이미지를 읽을 수 있는 모델을 선택하세요.",
+  "composer.imageModel.pending": "전환 중…",
+  "composer.imageModel.action": "{target} 사용",
   "composer.usageLimit.credits": "{provider} 플랜 한도를 모두 사용했어요. 이제 에이전트가 크레딧을 사용해요.",
   "composer.usageLimit.creditsResets":
     "{provider} 플랜 한도를 모두 사용했어요. {reset}에 초기화될 때까지 에이전트가 크레딧을 사용해요.",
@@ -64,6 +74,7 @@ export const messages = {
   "composer.voice.stop": "음성 녹음 중지",
   "composer.voice.cancel": "음성 녹음 취소",
   "composer.voice.preparing": "음성 모델 다운로드 중",
+  "composer.voice.starting": "음성 녹음 시작 중",
   "composer.voice.requesting": "마이크 접근 권한 요청 중",
   "composer.voice.transcribing": "음성 프롬프트 받아쓰는 중",
   "composer.voice.start": "음성으로 프롬프트 만들기",
@@ -100,6 +111,10 @@ export const messages = {
   "composer.voice.recording": "음성 녹음",
   "composer.voice.limitSoon": "{seconds}초 후 녹음이 중지돼요.",
   "composer.voice.limitReached": "10분 제한에 도달해 녹음이 중지되었어요. 말한 내용은 메시지에 들어 있어요.",
+  "composer.voice.microphoneStopped": "마이크가 멈췄어요. 그때까지 말한 내용은 메시지에 들어 있어요.",
+  "composer.voice.languageNotice":
+    "받아쓰기는 영어 등 25개 유럽 언어를 알아들어요. 다른 언어는 더 큰 모델({size})이 필요하고, 텍스트는 멈춘 뒤에 나타나요.",
+  "composer.voice.languageNotice.action": "다른 언어로 말해요",
   "composer.send.saveQueued": "대기열 메시지 저장",
   "composer.send.voice": "음성 메시지 보내기",
   "composer.send.message": "메시지 보내기",
@@ -139,9 +154,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude가 더 빠르게 답하지만 토큰당 비용이 더 높아요. Claude 구독에서는 요금제 사용량이 남아 있어도 빠른 모드가 항상 사용 크레딧을 써요.",
   "composer.fastMode.confirm": "켜기",
+  "composer.unsavedKey.title": "키를 먼저 저장할까요?",
+  "composer.unsavedKey.description":
+    "양식에 키를 입력했지만 저장하지 않았습니다. 지금 메시지를 보내면 양식이 닫히고 키가 사라집니다.",
+  "composer.unsavedKey.save": "저장 후 보내기",
+  "composer.unsavedKey.send": "키 없이 보내기",
   "composer.context.label": "컨텍스트 {percent} 사용",
   "composer.context.labelEstimated": "컨텍스트 약 {percent} 사용",
   "composer.context.labelCompacting": "컨텍스트 압축 중",
+  "composer.context.labelUnknown": "컨텍스트 크기를 아직 알 수 없음",
+  "composer.context.unknown": "컨텍스트 크기는 다음 답장 후에 표시됩니다.",
   "composer.context.title": "컨텍스트",
   "composer.context.percent": "{percent} 사용",
   "composer.context.tokens": "토큰 {used} / {total}",

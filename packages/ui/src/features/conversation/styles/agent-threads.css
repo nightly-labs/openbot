@@ -44,7 +44,8 @@
   margin-inline-start: 1px;
 }
 
-.conversation-heading-group:has(.agent-threads-header:not([data-mode="tabs"])) .conversation-agent-title-room {
+.conversation-heading-group:has(.agent-threads-tabs, .agent-threads-header:not([data-mode="tabs"]))
+  .conversation-agent-title-room {
   display: none;
 }
 
@@ -679,13 +680,6 @@
   overflow: hidden;
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agent-thread-composer .composer-editor-placeholder {
-  inset-inline-end: 0;
-  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

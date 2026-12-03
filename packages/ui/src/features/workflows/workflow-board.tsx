@@ -2,11 +2,18 @@ import {
   type AgentStepActivity,
   type RoutineSchedule,
   type StoredFileRow,
+  WORKFLOW_TRIGGER_FIELDS_FORMAT,
   type WorkflowAnswerProblem,
+  type WorkflowAnswerScope,
+  type WorkflowAnswerSource,
   type WorkflowGraph,
   workflowAnswerProblems,
+  workflowAnswerSources,
+  workflowAssetClipMedia,
+  workflowAssetType,
   workflowInputAnswerFields,
 } from "@openbot/contracts/ipc";
+import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
 import { Button, Kbd, LabelTooltip, Repeat, X } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
@@ -54,6 +61,37 @@ export interface WfnPoint {
   y: number;
 }
 
+const STILL_PICTURE = /^image\/(?:png|jpeg|webp|avif|bmp)$/;
+
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function pictureCopy(file: File): Promise<string | undefined> {
+  if (!STILL_PICTURE.test(file.type)) return undefined;
+  const bitmap = await createImageBitmap(file).catch(() => undefined);
+  if (!bitmap) return undefined;
+  try {
+    const scale = Math.min(1, ATTACHMENT_PREVIEW_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = new OffscreenCanvas(
+      Math.max(1, Math.round(bitmap.width * scale)),
+      Math.max(1, Math.round(bitmap.height * scale)),
+    );
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const small = await canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
+    return await readAsDataUrl(small);
+  } catch {
+    return undefined;
+  } finally {
+    bitmap.close();
+  }
+}
+
 function edgePath(from: WfnPoint, to: WfnPoint): string {
   const bend = Math.max(48, Math.abs(to.x - from.x) / 2);
   return `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`;
@@ -91,6 +129,11 @@ export interface WfnResult {
   value: string;
   failed?: boolean;
   branch?: string;
+}
+
+export interface WfnPending {
+  id: string;
+  at: string;
 }
 
 export const resultValue = (result: WfnResult | undefined) => (result?.failed ? undefined : result?.value);
@@ -195,13 +238,16 @@ export interface WfnBoard {
   setFields: (id: string, values: WfnFields) => void;
   githubTriggers: (id: string) => string[];
   answerNames: (id: string) => readonly string[];
+  answerSources: (id: string) => readonly WorkflowAnswerSource[];
   answerProblems: (id: string) => readonly WorkflowAnswerProblem[];
   inputs: (id: string, type: WfnPortType) => string[];
   duplicate?: ((id: string) => void) | undefined;
   status: (id: string) => WfnRunStatus | undefined;
+  waiting: (id: string) => boolean;
   progress: (id: string) => WorkflowAgentProgress | undefined;
   error: (id: string) => string | undefined;
   retry?: ((id: string) => void) | undefined;
+  retryResult?: ((id: string, result: string) => void) | undefined;
   catalogs: () => WorkflowCatalogs;
   features: () => WorkflowFeatures | undefined;
   github: () => WorkflowGitHubCanvas | undefined;
@@ -218,13 +264,20 @@ export interface WfnBoard {
   step: (id: string) => string | undefined;
   uploads: () => readonly StoredFileRow[];
   upload: (file: File) => Promise<StoredFileRow>;
+  localCopy: (file: File) => Promise<string | undefined>;
+  localCopyOf: (fileId: string) => string | undefined;
   dropFiles?: ((id: string, files: readonly File[]) => void) | undefined;
   resizable: boolean;
   size: (id: string) => WfnSize | undefined;
   stretch: (id: string) => WfnStretch;
   resetSize?: ((id: string) => void) | undefined;
   results: (id: string) => readonly WfnResult[];
+  pending: (id: string) => readonly WfnPending[];
+  creditsShort: (id: string) => boolean;
+  markCreditsShort: (id: string, short: boolean) => void;
   shown: (id: string) => WfnResult | undefined;
+  newest: (id: string) => WfnResult | undefined;
+  picked: (id: string) => string | undefined;
   pick: (id: string, result: string) => void;
   record: (id: string, value: string, run?: number) => void;
   recordFailure: (id: string, message: string, run?: number) => void;
@@ -267,9 +320,11 @@ export interface BoardOptions {
   hides?: (edge: WfnEdge) => boolean;
   dropFiles?: (id: string, files: readonly File[]) => void;
   status?: (id: string) => WfnRunStatus | undefined;
+  waiting?: (id: string) => boolean;
   progress?: (id: string) => WorkflowAgentProgress | undefined;
   error?: (id: string) => string | undefined;
   retry?: (id: string) => void;
+  retryResult?: (result: string) => void;
   runFrom?: (id: string) => void;
   schedule?: (id: string) => RoutineSchedule | undefined;
   setSchedule?: (id: string, schedule: RoutineSchedule) => void;
@@ -289,6 +344,7 @@ export interface BoardOptions {
   focus?: () => string | null;
   results?: Record<string, readonly WfnResult[]> | undefined;
   resultsOf?: (id: string) => readonly WfnResult[];
+  pendingOf?: (id: string) => readonly WfnPending[];
   fields?: Record<string, WfnFields> | undefined;
   features?: () => WorkflowFeatures | undefined;
   github?: () => WorkflowGitHubCanvas | undefined;
@@ -395,7 +451,10 @@ function copyFields(fields: Record<string, WfnFields>): Record<string, WfnFields
 
 export function isEditable(element: Element | null): boolean {
   return (
-    element instanceof HTMLElement && (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName))
+    element instanceof HTMLElement &&
+    (element.isContentEditable ||
+      element.classList.contains("wfn-name-field") ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName))
   );
 }
 
@@ -424,9 +483,33 @@ export function inCanvas(root: Element | undefined, element: Element | null): bo
 
 const NO_ANSWER_PROBLEMS: readonly WorkflowAnswerProblem[] = [];
 
+const NO_PENDING: readonly WfnPending[] = [];
+
+export const showsStrip = (board: WfnBoard, id: string) => board.results(id).length + board.pending(id).length > 1;
+
+export const makingTake = (board: WfnBoard, id: string): WfnPending | undefined => {
+  const takes = board.pending(id);
+  const [first] = takes;
+  if (first === undefined) return undefined;
+  const picked = board.picked(id);
+  if (picked !== undefined) return takes.find((take) => take.id === picked);
+  const shown = board.shown(id);
+  return shown === undefined || (shown.id === board.newest(id)?.id && shown.at < first.at) ? first : undefined;
+};
+
 export function createBoard(options: BoardOptions) {
   const { t } = useText();
   const nameOf = (element: Element | null | undefined) => nodeName(element, t("workflow.board.stepFallback"));
+  const [creditsShort, setCreditsShort] = createSignal<ReadonlySet<string>>(new Set());
+  const markCreditsShort = (id: string, short: boolean) => {
+    setCreditsShort((current) => {
+      if (current.has(id) === short) return current;
+      const next = new Set(current);
+      if (short) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
   const [state, setState] = createStore<BoardState>({
     selection: untrack(() => (options.selected ? [options.selected] : [])),
     removed: [],
@@ -626,11 +709,14 @@ export function createBoard(options: BoardOptions) {
     });
   };
 
+  const answerScope = (): WorkflowAnswerScope => ({
+    triggerFields: (options.features?.()?.format ?? 1) >= WORKFLOW_TRIGGER_FIELDS_FORMAT,
+  });
   const answerProblemsByNode = createMemo(
     () => {
       const graph = options.graph?.();
       const byNode = new Map<string, WorkflowAnswerProblem[]>();
-      for (const problem of graph ? workflowAnswerProblems(graph) : [])
+      for (const problem of graph ? workflowAnswerProblems(graph, answerScope()) : [])
         byNode.set(problem.nodeId, [...(byNode.get(problem.nodeId) ?? []), problem]);
       return byNode;
     },
@@ -753,6 +839,15 @@ export function createBoard(options: BoardOptions) {
     });
   };
 
+  const unpick = (id: string) =>
+    setState((draft) => {
+      delete draft.picked[id];
+    });
+  const retryResultOf = (retry: (result: string) => void) => (id: string, result: string) => {
+    unpick(id);
+    retry(result);
+  };
+
   const add = (id: string, value: string, run: number | undefined, failed: boolean) => {
     const result: WfnResult = { id: crypto.randomUUID(), at: new Date().toISOString(), value };
     if (run !== undefined) result.run = run;
@@ -764,9 +859,62 @@ export function createBoard(options: BoardOptions) {
   };
 
   const [uploads, setUploads] = createSignal<readonly StoredFileRow[]>([]);
+  const copies = new Map<File, Promise<string | undefined>>();
+  const clipCopies = new Set<string>();
+  const readyCopies = new Map<File, string>();
+  const [keptCopies, setKeptCopies] = createSignal<ReadonlyMap<string, string>>(new Map());
+  const localCopy = (file: File) => {
+    const known = copies.get(file);
+    if (known) return known;
+    if (isVideo(file)) {
+      const url = clipCopy(file);
+      const ready = Promise.resolve(url);
+      copies.set(file, ready);
+      readyCopies.set(file, url);
+      return ready;
+    }
+    const made = options.catalogs().previewWhileUploading ? pictureCopy(file) : Promise.resolve(undefined);
+    copies.set(file, made);
+    void made.then((url) => {
+      if (url && copies.get(file) === made) readyCopies.set(file, url);
+    });
+    return made;
+  };
+  const isVideo = (file: File) => workflowAssetClipMedia(workflowAssetType(file, true) ?? "") === "video";
+  const clipCopy = (file: File) => {
+    const url = URL.createObjectURL(file);
+    clipCopies.add(url);
+    return url;
+  };
+  const dropCopy = (file: File) => {
+    const made = copies.get(file);
+    if (!made) return;
+    copies.delete(file);
+    readyCopies.delete(file);
+    void made.then((url) => {
+      if (!url || !clipCopies.delete(url)) return;
+      URL.revokeObjectURL(url);
+    });
+  };
+  const keepCopy = (file: File, id: string, fallback: string | undefined) => {
+    const url = readyCopies.get(file) ?? fallback;
+    copies.delete(file);
+    readyCopies.delete(file);
+    if (url) setKeptCopies((kept) => new Map(kept).set(id, url));
+  };
   const upload = async (file: File): Promise<StoredFileRow> => {
     const host = options.catalogs().upload;
-    if (host) return host(file);
+    if (host) {
+      void localCopy(file);
+      const row = await host(file).catch((error: unknown) => {
+        dropCopy(file);
+        throw error;
+      });
+      const original =
+        options.catalogs().previewWhileUploading || row.previewKind !== "image" ? undefined : row.previewUrl;
+      keepCopy(file, row.id, original ?? undefined);
+      return row;
+    }
     const image = file.type.startsWith("image/");
     const row: StoredFileRow = {
       id: crypto.randomUUID(),
@@ -784,6 +932,7 @@ export function createBoard(options: BoardOptions) {
       status: "available",
       deletable: false,
     };
+    keepCopy(file, row.id, undefined);
     setUploads((list) => [row, ...list]);
     return row;
   };
@@ -830,7 +979,11 @@ export function createBoard(options: BoardOptions) {
     },
     answerNames: (id) => {
       const graph = options.graph?.();
-      return graph ? [...workflowInputAnswerFields(graph, id).keys()] : [];
+      return graph ? [...workflowInputAnswerFields(graph, id, answerScope()).keys()] : [];
+    },
+    answerSources: (id) => {
+      const graph = options.graph?.();
+      return graph ? workflowAnswerSources(graph, id, graph.edges, answerScope()) : [];
     },
     answerProblems: (id) => answerProblemsByNode().get(id) ?? NO_ANSWER_PROBLEMS,
     inputs: (id, type) =>
@@ -860,15 +1013,20 @@ export function createBoard(options: BoardOptions) {
     features: () => options.features?.(),
     github: () => options.github?.(),
     status: (id) => options.status?.(id),
+    waiting: (id) => options.waiting?.(id) ?? false,
     progress: (id) => options.progress?.(id),
     error: (id) => options.error?.(id),
     retry: options.retry,
+    retryResult: options.retryResult && retryResultOf(options.retryResult),
     runFrom: options.runFrom,
     schedule: (id) => options.schedule?.(id),
     setSchedule: (id, schedule) => options.setSchedule?.(id, schedule),
     endScheduleEdit: () => options.endScheduleEdit?.(),
     rotateWebhookSecret: options.rotateWebhookSecret,
-    runStep: (id) => options.runStep?.(id),
+    runStep: (id) => {
+      unpick(id);
+      options.runStep?.(id);
+    },
     stopStep: options.stopStep,
     running: () => options.running?.() ?? false,
     toolbarBelow: (id, bar) => options.toolbarBelow?.(id, bar) ?? false,
@@ -876,18 +1034,28 @@ export function createBoard(options: BoardOptions) {
     step: (id) => options.step?.(id),
     uploads,
     upload,
+    localCopy,
+    localCopyOf: (fileId) => keptCopies().get(fileId),
     dropFiles: options.dropFiles,
     resizable: options.size !== undefined,
     size: (id) => options.size?.(id),
     stretch: (id) => options.stretch?.(id) ?? "x",
     resetSize: options.resetSize,
     results: (id) => resultsOf(id),
+    pending: (id) => options.pendingOf?.(id) ?? NO_PENDING,
+    creditsShort: (id) => creditsShort().has(id),
+    markCreditsShort,
     shown: (id) => {
       const latest = latestOf(id);
       const picked = state.picked[id];
       const stillNewest = picked !== undefined && latest?.id === picked.newest;
       if (!stillNewest) return latest;
       return resultsOf(id).find((result) => result.id === picked.result) ?? latest;
+    },
+    newest: latestOf,
+    picked: (id) => {
+      const picked = state.picked[id];
+      return picked !== undefined && latestOf(id)?.id === picked.newest ? picked.result : undefined;
     },
     pick: (id, result) => {
       const newest = latestOf(id)?.id;
@@ -939,8 +1107,10 @@ export function createBoard(options: BoardOptions) {
       ports.set(key, entry);
       const nodeElement = entry.element.closest("[data-node-id]");
       if (nodeElement) resize.observe(nodeElement);
+      resize.observe(entry.element);
       schedule();
       return () => {
+        resize.unobserve(entry.element);
         if (ports.get(key) === entry) ports.delete(key);
         if (nodeElement && ![...ports.values()].some((other) => other.node === entry.node))
           resize.unobserve(nodeElement);
@@ -1161,6 +1331,10 @@ export function createBoard(options: BoardOptions) {
       resize.disconnect();
       cancelAnimationFrame(frame);
       for (const row of untrack(uploads)) if (row.previewUrl) URL.revokeObjectURL(row.previewUrl);
+      for (const url of clipCopies) URL.revokeObjectURL(url);
+      clipCopies.clear();
+      readyCopies.clear();
+      copies.clear();
     };
   });
 

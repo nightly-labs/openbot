@@ -31,7 +31,9 @@ export const messages = {
   "mobile.auth.signIn.helpTitle": "Где QR-код?",
   "mobile.auth.signIn.helpStep1": "1. Откройте OpenBot на компьютере.",
   "mobile.auth.signIn.helpStep2": "2. Перейдите в «Настройки» → «Mobile Connect».",
-  "mobile.auth.signIn.helpStep3": "3. Нажмите «Создать QR-код» и отсканируйте его здесь.",
+  "mobile.auth.signIn.helpStep3": "3. Нажмите «Добавить телефон» → «Да, войти» и отсканируйте код здесь.",
+  "mobile.auth.signIn.helpEmail":
+    "Если вы используете OpenBot в браузере или на сервере, нажмите «Продолжить с эл. почтой». Укажите почту своего аккаунта OpenBot.",
   "mobile.auth.signIn.emailButton": "Продолжить с эл. почтой",
   "mobile.auth.done.title": "Подключено",
   "mobile.auth.done.body": "Вы вошли в аккаунт.",
@@ -93,4 +95,33 @@ export const messages = {
   "mobile.auth.error.photoConflict": "Фото изменено на другом устройстве. Повторите попытку.",
   "mobile.auth.error.profileSaveFailed": "Не удалось сохранить профиль. Проверьте подключение и повторите попытку.",
   "mobile.auth.error.signOutUnconfirmed": "Не удалось подтвердить выход. Проверьте подключение и повторите попытку.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Вход в расширение",
+  "mobile.auth.extensionSignIn.pendingTitle": "Войти в расширение Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome на {platform} просит войти как {email}. Нажмите число, которое показывает расширение.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome просит войти как {email}. Нажмите число, которое показывает расширение.",
+  "mobile.auth.extensionSignIn.number": "Число {value}",
+  "mobile.auth.extensionSignIn.deny": "Отклонить",
+  "mobile.auth.extensionSignIn.snooze": "Отложить",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Скрыть новые запросы на вход",
+  "mobile.auth.extensionSignIn.snooze1h": "На 1 час",
+  "mobile.auth.extensionSignIn.snooze8h": "На 8 часов",
+  "mobile.auth.extensionSignIn.snooze24h": "На 24 часа",
+  "mobile.auth.extensionSignIn.snoozeOff": "Пока я не включу снова",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Запросы на вход отложены",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot отклонил этот запрос. Новые запросы на вход от расширения скрыты до {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot отклонил этот запрос. Новые запросы на вход от расширения скрыты, пока вы не включите их снова в разделе Настройки > Профиль.",
+  "mobile.auth.extensionSignIn.undo": "Отменить",
+  "mobile.auth.extensionSignIn.approvedTitle": "Вход в расширение выполнен",
+  "mobile.auth.extensionSignIn.approvedBody": "Теперь расширение использует {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Вход заблокирован",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Число не совпало, поэтому никто не вошёл. Если вы этого не запрашивали, просто проигнорируйте.",
+  "mobile.auth.extensionSignIn.failedTitle": "Не удалось ответить",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot не смог связаться с сервисом аккаунтов. Расширение всё ещё ждёт.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Срок запроса истёк",
+  "mobile.auth.extensionSignIn.expiredBody": "Расширение перестало ждать. Начните заново в расширении.",
 } as const satisfies PartialTranslation<typeof source>;

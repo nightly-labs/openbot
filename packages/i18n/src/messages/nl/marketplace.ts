@@ -84,6 +84,8 @@ export const messages = {
   "marketplace.app.partialTitle": "{name} is niet compleet",
   "marketplace.app.partialDescription":
     "Sommige apps of vaardigheden ervan zijn niet geïnstalleerd. “Opnieuw koppelen” installeert ze.",
+  "marketplace.app.pausedTitle": "{name} staat uit",
+  "marketplace.app.pausedDescription": "Agents krijgen de tools van {name} niet. “Opnieuw koppelen” zet het aan.",
   "marketplace.app.notConnected": "Niet gekoppeld",
   "marketplace.app.paused": "Gepauzeerd",
   "marketplace.app.custom": "MCP-server",
@@ -95,8 +97,52 @@ export const messages = {
   "marketplace.app.whatsappTagline": "Je eigen chat en de mensen die je toestaat in WhatsApp",
   "marketplace.app.bitwardenTagline": "Log in op sites met logins uit een gedeelde map",
   "marketplace.app.protonPassTagline": "Log in op sites met logins uit een gedeelde kluis",
+  "marketplace.xApp.title": "X",
+  "marketplace.xApp.tagline": "Reageer op een post op X met @openbot_ en een agent doet het werk",
+  "marketplace.xApp.description":
+    "X voegt één agent toe aan deze server, die ook X heet. Reageer op X op een willekeurige post en noem @openbot_ met wat je wilt: samenvatten, vertalen, een reactie opstellen, een notitie opslaan of een herinnering instellen. De OpenBot-extensie voor Chrome leest de post en stuurt hem naar de X-agent, en X plaatst je reactie zoals gewoonlijk. Het antwoord wacht in de X-chat in OpenBot. De X-agent plaatst nooit iets, liket niets, volgt niemand en stuurt geen berichten op X.",
+  "marketplace.xApp.developer": "OpenBot",
+  "marketplace.xApp.notSetUp": "Niet ingesteld",
+  "marketplace.xApp.setUp": "Instellen",
+  "marketplace.xApp.howTitle": "Zo werkt het",
+  "marketplace.xApp.howReplyTitle": "Reageer op X.",
+  "marketplace.xApp.howReply":
+    "Reageer op een willekeurige post en noem @openbot_ met wat je wilt, bijvoorbeeld “@openbot_ vat dit samen”.",
+  "marketplace.xApp.howSendTitle": "De extensie stuurt het door.",
+  "marketplace.xApp.howSend":
+    "OpenBot voor Chrome leest de post en de posts erboven en stuurt ze naar de X-agent. X plaatst je reactie zoals gewoonlijk.",
+  "marketplace.xApp.howWorkTitle": "X doet het werk.",
+  "marketplace.xApp.howWork": "Het antwoord wacht in de X-chat in OpenBot. Niets van OpenBot verschijnt op X.",
+  "marketplace.xApp.agentTitle": "Agent",
+  "marketplace.xApp.agentDescription": "X beantwoordt elke post die je vanaf X stuurt in een eigen chat.",
+  "marketplace.xApp.extensionTitle": "In Chrome",
+  "marketplace.xApp.extensionDescription": "X werkt alleen via de OpenBot-extensie voor Chrome.",
+  "marketplace.xApp.extensionName": "OpenBot voor Chrome",
+  "marketplace.xApp.extensionNote":
+    "Open het zijpaneel en log in op deze server. De extensie leest een post alleen als je reageert met @openbot_.",
+  "marketplace.xApp.getExtension": "Extensie ophalen",
+  "marketplace.xApp.stepExtension": "Extensie",
+  "marketplace.xApp.stepAgent": "Agent",
+  "marketplace.xApp.next": "Volgende",
+  "marketplace.xApp.extensionStepTitle": "OpenBot toevoegen aan Chrome",
+  "marketplace.xApp.extensionStepDescription":
+    "De extensie leest een post op X als je reageert met @openbot_ en stuurt hem naar deze server.",
+  "marketplace.xApp.extensionStepStore": "Open de OpenBot-pagina in de Chrome Web Store",
+  "marketplace.xApp.extensionStepAdd": "Klik op “Toevoegen aan Chrome”",
+  "marketplace.xApp.extensionStepSignIn": "Open het OpenBot-zijpaneel en log in op deze server",
+  "marketplace.xApp.agentStepTitle": "De X-agent toevoegen",
+  "marketplace.xApp.agentStepDescription":
+    "X krijgt de posts die je vanaf X stuurt. OpenBot voegt hem toe aan deze server.",
+  "marketplace.xApp.agentDoesReceive": "Krijgt elke post waarop je op X reageert met @openbot_",
+  "marketplace.xApp.agentDoesWork":
+    "Vat samen, vertaalt, stelt reacties op, slaat notities op en stelt herinneringen in",
+  "marketplace.xApp.agentDoesNoPost": "Plaatst nooit iets op X: het antwoord wacht in zijn chat",
+  "marketplace.xApp.addAgent": "Agent toevoegen",
+  "marketplace.xApp.doneTitle": "X is klaar",
+  "marketplace.xApp.doneDescription": "Reageer op een post op X en noem @openbot_. Het antwoord wacht in de X-chat.",
   "marketplace.app.onePasswordCategory": "Beheer van logins en inloggegevens",
   "marketplace.app.yourApps": "Jouw apps",
+  "marketplace.app.off": "Uit",
   "marketplace.app.addCustom": "Eigen toevoegen",
   "marketplace.app.server": "Server",
   "marketplace.app.command": "Opdracht",
@@ -440,7 +486,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Plaats een samenvatting van deze pull request in ons teamkanaal.",
   "marketplace.plugin.composio.prompt.apps": "Welke apps en acties kun je via Composio gebruiken?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Je vindt deze in je Composio-account, onder Settings > Sessions & API Key.",
+    "Gebruik de Composio Connect-sleutel die met ck_ begint. Je vindt deze in je Composio-account, onder Settings > Sessions & API Key. Een projectsleutel die met ak_ begint, werkt hier niet, omdat die een eigen sessieadres nodig heeft.",
   "marketplace.plugin.neon.tagline": "Postgres-projecten, branches en migraties",
   "marketplace.plugin.neon.description":
     "Met Neon kunnen agents projecten en branches tonen, SQL uitvoeren, tabelschema’s lezen, schemawijzigingen testen op een tijdelijke branch, trage query’s vinden en de Neon-documentatie doorzoeken. Elke gebruiker logt via de browser in met een eigen Neon-account en kan bij het autoriseren alleen-lezentoegang kiezen. Met volledige toegang kunnen agents SQL uitvoeren die data wijzigt of verwijdert, en branches, databases en projecten maken, resetten of verwijderen. Neon raadt de MCP-server aan voor ontwikkeling en testen, niet voor productiedatabases.",
@@ -629,6 +675,32 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limiet voor vaardigheden bereikt",
   "marketplace.skills.dialog.unread": "Vaardigheden niet gelezen",
   "marketplace.skills.local.gone": "Geen agent heeft deze vaardigheid nu.",
+  "marketplace.skills.library.deleteTitle": "Uit bibliotheek verwijderen",
+  "marketplace.skills.library.deleteDescription":
+    "Verwijdert deze vaardigheid uit de vaardighedenbibliotheek. Agents die haar hebben, verliezen haar ook.",
+  "marketplace.skills.library.confirmTitle": '"{name}" verwijderen?',
+  "marketplace.skills.library.confirmDescription":
+    "De vaardigheid wordt uit de vaardighedenbibliotheek verwijderd. Dit kun je niet ongedaan maken.",
+  "marketplace.skills.library.confirm": "Vaardigheid verwijderen",
+  "marketplace.skills.library.removedFrom": {
+    one: "Verwijderd bij {count} agent",
+    other: "Verwijderd bij {count} agents",
+  },
+  "marketplace.skills.library.unused": "Bij geen enkele agent",
+  "marketplace.skills.library.selectAll": "Alles selecteren",
+  "marketplace.skills.library.deleteCount": { one: "{count} verwijderen", other: "{count} verwijderen" },
+  "marketplace.skills.library.select": "{name} selecteren",
+  "marketplace.skills.library.toDelete": "Te verwijderen vaardigheden",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} vaardigheid verwijderen?",
+    other: "{count} vaardigheden verwijderen?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Geen agent heeft deze vaardigheden. Ze worden uit de vaardighedenbibliotheek verwijderd. Dit kun je niet ongedaan maken.",
+  "marketplace.skills.library.confirmMany": {
+    one: "{count} vaardigheid verwijderen",
+    other: "{count} vaardigheden verwijderen",
+  },
   "marketplace.notice.agentAdded": "{name} toegevoegd.",
   "marketplace.notice.agentUpdated": "{name} bijgewerkt.",
   "marketplace.notice.appConnected": "{name} gekoppeld.",
@@ -653,6 +725,7 @@ export const messages = {
   "marketplace.error.installOnHost":
     "Installeer {name} op de computer waarop deze agents draaien: de app ervan vereist inloggen in de browser.",
   "marketplace.error.appInvalid": "{name} kan niet worden toegevoegd: {reason}",
+  "marketplace.error.appNotConnected": "{name} kan niet worden gekoppeld: {reason}",
   "marketplace.error.uninstallNoServer": "Kies een lokale server om een plug-in te verwijderen.",
   "marketplace.error.uninstallPartial": "Een deel van {name} kon niet worden verwijderd. {failures}",
   "marketplace.error.actionFailed": "Kan de marktplaatsactie niet voltooien. Probeer het opnieuw.",

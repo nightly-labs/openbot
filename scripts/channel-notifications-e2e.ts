@@ -248,6 +248,7 @@ const teamBrowser: TeamApiBrowser = {
   navigate: unused,
   reload: unused,
   stop: unused,
+  answerPermission: unused,
   takeUserControl: unused,
   startTeach: unused,
   stopTeach: () => [],
@@ -263,7 +264,11 @@ const teamBrowser: TeamApiBrowser = {
   startView: unused,
   dispatchViewInput: unused,
   copyViewSelection: unused,
+  answerViewDialog: unused,
   importSignIn: unused,
+  answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -441,7 +446,7 @@ try {
   assert.ok(channels);
   const forwarders = createRendererForwarders({
     getMainWindow: () => mainWindow,
-    getChatWindows: () => [],
+    getSecondaryWindows: () => [],
     chatWindowTarget: () => null,
     getAgentService: () => agents ?? null,
     getHostService: () => host,
@@ -1085,6 +1090,7 @@ try {
       decodeChannelPage(codec.response(CHANNEL_ROUTES.read, 200, body, options)).waits ?? null;
     const released = V9_PEER_CAPABILITIES.filter((item) => item !== CHANNEL_TASK_WAITS_CAPABILITY);
 
+    await runCauseEffect(agentStore.updateAgent({ agentId: agent.id, taskLimit: 1 }));
     const busyTask = queued(agent.id);
     const otherTask: ChannelTask = { ...queued(agent.id, other.id), state: "running", assignmentCount: 1 };
     const otherWork = running(otherTask);
@@ -1094,11 +1100,25 @@ try {
     channelResponse(CHANNEL_ROUTES.read, 200, releasedBody);
     const busy = { released: waitsOf(releasedBody), current: waitsOf(await read(V9_PEER_CAPABILITIES)) };
     const local = channels.page(channel.id).waits ?? null;
+    await runCauseEffect(agentStore.updateAgent({ agentId: agent.id, taskLimit: null }));
     channels.store.update(channels.store.get(other.id), {
       tasks: [{ ...otherTask, state: "completed" }],
       assignments: [{ ...otherWork, state: "completed" }],
     });
     channels.store.update(channels.store.get(channel.id), { tasks: [{ ...busyTask, state: "cancelled" }] });
+
+    const hereTask = queued(agent.id);
+    const hereWorkTask: ChannelTask = { ...queued(agent.id), state: "running", assignmentCount: 1 };
+    const hereWork = running(hereWorkTask);
+    channels.store.update(channels.store.get(channel.id), { tasks: [hereTask, hereWorkTask], assignments: [hereWork] });
+    const here = waitsOf(await read(V9_PEER_CAPABILITIES));
+    channels.store.update(channels.store.get(channel.id), {
+      tasks: [
+        { ...hereTask, state: "cancelled" },
+        { ...hereWorkTask, state: "completed" },
+      ],
+      assignments: [{ ...hereWork, state: "completed" }],
+    });
 
     const fullTask = queued(helper.id);
     const runningTasks = [1, 2].map((): ChannelTask => ({ ...queued(agent.id), state: "running", assignmentCount: 1 }));
@@ -1122,16 +1142,25 @@ try {
       channelName: "Release check",
     };
     assert.deepEqual(
-      { ...busy, local, full, after },
+      { ...busy, local, here, full, after },
       {
         released: null,
         current: [busyWait],
         local: [busyWait],
+        here: [
+          {
+            taskId: hereTask.id,
+            agentId: agent.id,
+            reason: "agent-busy",
+            channelId: channel.id,
+            channelName: "Launch room",
+          },
+        ],
         full: [{ taskId: fullTask.id, agentId: helper.id, reason: "channel-full" }],
         after: null,
       },
     );
-    return { ...busy, full, after };
+    return { ...busy, here, full, after };
   });
 
   const withoutChannelFiles = V9_PEER_CAPABILITIES.filter((capability) => capability !== STORAGE_CHANNEL_CAPABILITY);

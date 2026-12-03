@@ -5,26 +5,52 @@ import { type AgentNotificationLevelsEvent, agentNotificationLevelsEvent } from 
 import { type AgentSessionSettingsEvent, agentSessionSettingsEvent } from "./agent-session-settings-v1";
 import { withAgentTaskEventUiBlocks } from "./agent-task-ui-blocks-v1";
 import { type AgentTasksEvent, agentTasksEvent } from "./agent-tasks-v1";
+import { type AgentVoicesEvent, agentVoicesEvent } from "./agent-voices-v1";
+import { type BrowserElementNotesEvent, browserElementNotesEvent } from "./browser-element-notes-v1";
+import { type BrowserHttpSignInEvent, browserHttpSignInEvent } from "./browser-http-sign-in-v1";
 import { type BrowserPageStateEvent, browserPageStateEvent } from "./browser-page-state-v1";
+import { type BrowserPermissionsEvent, browserPermissionsEvent } from "./browser-permissions-v1";
 import { type BrowserProfilesEvent, browserProfilesEvent } from "./browser-profiles-events-v1";
 import { type BrowserUserControlEvent, browserUserControlEvent } from "./browser-user-control-v1";
 import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
+import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import {
+  type EmailEvent,
+  type EmailSyncEvent,
+  type EmailTemplatesEvent,
+  emailEvent,
+  emailSyncEvent,
+  emailTemplatesEvent,
+} from "./email-v1";
 import { type HostAppearanceEvent, hostAppearanceEvent } from "./host-appearance-v1";
+import { type HostTurnLimitsEvent, hostTurnLimitsEvent } from "./host-turn-limits-events-v1";
 import { type HostRestartEvent, hostRestartEvent } from "./host-update-v1";
 import { type LibraryFoldersEvent, libraryFoldersEvent } from "./library-folders-events-v1";
 import { type LiveVoiceEvent, liveVoiceEvent } from "./live-voice-v1";
 import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v1";
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
+import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
+import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
+import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
+import { withAgentTaskEventPromptMultiSelect } from "./prompt-multi-select-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
+import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
+import {
+  type RoutineThreadTurnCompletedEvent,
+  routineThreadTurnEvent,
+  routineThreadTurnToCurrent,
+} from "./routine-thread-turn-v1";
 import { type SidebarFoldersEvent, sidebarFoldersEvent } from "./sidebar-folders-v1";
 import { type SidebarPinsEvent, sidebarPinsEvent } from "./sidebar-pins-v1";
 import { type SkillsEvent, skillsEvent } from "./skills-events-v1";
 import { type UsageCreditsEvent, usageCreditsEvent } from "./usage-credits-v1";
+import { type UserAnswerTurnCompletedEvent, userAnswerTurnEvent, userAnswerTurnToCurrent } from "./user-answer-turn-v1";
 import { type VaultEvent, vaultEvent } from "./vault-v1";
 import { type WorkflowFoldersEvent, workflowFoldersEvent } from "./workflow-folders-v1";
+import { type WorkflowSpotEvent, workflowSpotEvent } from "./workflow-presence-v1";
 import { type WorkflowsEvent, workflowsEvent } from "./workflows-v1";
 
 export type OptionalTeamEvent =
@@ -33,31 +59,48 @@ export type OptionalTeamEvent =
   | AgentHiddenEvent
   | AgentNotificationLevelsEvent
   | AgentSessionSettingsEvent
+  | AgentVoicesEvent
   | ChatColorsEvent
+  | ClientBrowserCommandEvent
+  | BrowserElementNotesEvent
+  | BrowserHttpSignInEvent
   | BrowserPageStateEvent
+  | BrowserPermissionsEvent
   | BrowserProfilesEvent
   | BrowserUserControlEvent
   | AgentTasksEvent
   | ChannelEvent
   | HostAppearanceEvent
+  | RemoteChatContentEvent
   | HostRestartEvent
+  | HostTurnLimitsEvent
   | LibraryFoldersEvent
   | LiveVoiceEvent
   | MachineAlertEvent
   | MessagePinsEvent
+  | ModelSwitchErrorEvent
+  | OpenBotCreditsEvent
   | SidebarPinsEvent
   | SidebarFoldersEvent
   | SkillsEvent
   | QuietTurnCompletedEvent
+  | UserAnswerTurnCompletedEvent
+  | RoutineThreadTurnCompletedEvent
   | RoutineFlowsEvent
   | UsageCreditsEvent
   | VaultEvent
+  | NearWalletEvent
   | WorkflowsEvent
   | WorkflowFoldersEvent
-  | CrmEvent;
+  | WorkflowSpotEvent
+  | CrmEvent
+  | EmailEvent
+  | EmailSyncEvent
+  | EmailTemplatesEvent;
 
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
+  promptMultiSelect?: boolean;
 }
 
 export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOptions): OptionalTeamEvent | null {
@@ -67,34 +110,53 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentHiddenEvent(value) ??
     agentNotificationLevelsEvent(value) ??
     agentSessionSettingsEvent(value) ??
+    agentVoicesEvent(value) ??
     chatColorsEvent(value) ??
+    clientBrowserCommandEvent(value) ??
+    browserElementNotesEvent(value) ??
+    browserHttpSignInEvent(value) ??
     browserPageStateEvent(value) ??
+    browserPermissionsEvent(value) ??
     browserProfilesEvent(value) ??
     browserUserControlEvent(value) ??
     agentTasksEvent(value) ??
     channelEvent(value) ??
     hostAppearanceEvent(value) ??
+    remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??
+    hostTurnLimitsEvent(value) ??
     libraryFoldersEvent(value) ??
     liveVoiceEvent(value) ??
     machineAlertEvent(value) ??
     messagePinsEvent(value) ??
+    modelSwitchErrorEvent(value) ??
+    openBotCreditsEvent(value) ??
     sidebarPinsEvent(value) ??
     sidebarFoldersEvent(value) ??
     skillsEvent(value) ??
     quietTurnEvent(value) ??
+    userAnswerTurnEvent(value) ??
+    routineThreadTurnEvent(value) ??
     routineFlowsEvent(value) ??
     usageCreditsEvent(value) ??
     vaultEvent(value) ??
+    nearWalletEvent(value) ??
     workflowsEvent(value) ??
     workflowFoldersEvent(value) ??
-    crmEvent(value);
-  return event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
+    workflowSpotEvent(value) ??
+    crmEvent(value) ??
+    emailEvent(value) ??
+    emailSyncEvent(value) ??
+    emailTemplatesEvent(value);
+  const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
+  return withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
 }
 
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {
   if (event.type === "sidebar-folders-changed")
     return { type: "sidebar-layout-changed" as const, layout: event.layout };
+  if (event.type === "routine-thread-turn-completed") return routineThreadTurnToCurrent(event);
+  if (event.type === "user-answer-turn-completed") return userAnswerTurnToCurrent(event);
   return event.type === "quiet-turn-completed"
     ? { ...event, type: "turn-completed" as const, quiet: true as const }
     : event;

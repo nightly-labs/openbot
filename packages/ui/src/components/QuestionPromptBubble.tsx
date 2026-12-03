@@ -49,8 +49,11 @@ function acceptsComposerAnswer(question: AgentPromptQuestion): boolean {
 
 const optionLetter = (index: number) => String.fromCharCode(65 + index);
 
-function answerLetter(question: AgentPromptQuestion, answer: string): string {
+const hasOptions = (question: AgentPromptQuestion) => (question.options?.length ?? 0) > 0;
+
+function answerLetter(question: AgentPromptQuestion, answer: string): string | null {
   const options = question.options ?? [];
+  if (options.length === 0) return null;
   const index = options.findIndex((option) => option.label === answer);
   return optionLetter(index === -1 ? options.length : index);
 }
@@ -320,7 +323,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     if (option) {
       event.preventDefault();
       choose(question, page, option.label);
-    } else if (optionIndex === options.length) {
+    } else if (options.length > 0 && optionIndex === options.length) {
       event.preventDefault();
       event.currentTarget instanceof HTMLElement &&
         event.currentTarget.querySelector<HTMLInputElement>(".question-prompt-custom-input")?.focus();
@@ -347,6 +350,11 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
 
   function QuestionPage(pageProps: { question: AgentPromptQuestion; page: number }) {
     const question = () => pageProps.question;
+    const choices = () => hasOptions(question());
+    const placeholder = () => {
+      if (question().isSecret) return t("prompt.question.privatePlaceholder");
+      return choices() ? t("prompt.question.somethingElse") : t("prompt.question.typeAnswer");
+    };
     return (
       <section
         class="question-prompt-page"
@@ -366,8 +374,8 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
         </header>
         <Questionnaire.Choices
           class="question-prompt-options"
-          role={question().multiSelect ? "group" : "radiogroup"}
-          aria-label={markdownPlainText(question().question)}
+          role={choices() ? (question().multiSelect ? "group" : "radiogroup") : undefined}
+          aria-label={choices() ? markdownPlainText(question().question) : undefined}
         >
           <For each={question().options ?? []}>
             {(option, optionIndex) => (
@@ -393,19 +401,19 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
             )}
           </For>
           <label
-            class="question-prompt-option question-prompt-custom"
-            data-checked={state.drafts[question().id]?.trim() ? "" : undefined}
+            class={choices() ? "question-prompt-option question-prompt-custom" : "question-prompt-open"}
+            data-checked={choices() && state.drafts[question().id]?.trim() ? "" : undefined}
           >
-            <Kbd class="question-prompt-letter" aria-hidden="true">
-              {optionLetter(question().options?.length ?? 0)}
-            </Kbd>
+            <Show when={choices()}>
+              <Kbd class="question-prompt-letter" aria-hidden="true">
+                {optionLetter(question().options?.length ?? 0)}
+              </Kbd>
+            </Show>
             <Questionnaire.Input
-              class="question-prompt-custom-input"
+              class={choices() ? "question-prompt-custom-input" : undefined}
               type={question().isSecret ? "password" : "text"}
               value={state.drafts[question().id] ?? ""}
-              placeholder={
-                question().isSecret ? t("prompt.question.privatePlaceholder") : t("prompt.question.somethingElse")
-              }
+              placeholder={placeholder()}
               aria-label={t("prompt.question.customAnswerFor", { question: markdownPlainText(question().question) })}
               aria-keyshortcuts={sendShortcutAriaKey(props.sendShortcut ?? "enter")}
               maxlength={INPUT_LIMITS.promptAnswerText}
@@ -419,12 +427,12 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     );
   }
 
-  function summaryRows(question: AgentPromptQuestion): Array<{ letter: string; text: string }> | null {
+  function summaryRows(question: AgentPromptQuestion): Array<{ letter: string | null; text: string }> | null {
     const current = resolution();
     if (current?.status !== "answered") return null;
     const response = current.responses[question.id];
     if (!response || response.status === "skipped") return null;
-    const custom = optionLetter(question.options?.length ?? 0);
+    const custom = hasOptions(question) ? optionLetter(question.options?.length ?? 0) : null;
     if (question.isSecret || !response.answers) return [{ letter: custom, text: t("prompt.question.privateAnswer") }];
     if (response.answers.length === 0) return null;
     return response.answers.map((answer) => ({ letter: answerLetter(question, answer), text: answer }));
@@ -436,6 +444,25 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
     if (status === "expired") return t("prompt.question.expired");
     return t("prompt.question.answersSent");
   };
+
+  function ClosedOptions(optionsProps: { question: AgentPromptQuestion }) {
+    return (
+      <Show when={optionsProps.question.options?.length}>
+        <ul class="question-prompt-answers">
+          <For each={optionsProps.question.options}>
+            {(option, optionIndex) => (
+              <li class="question-prompt-answer question-prompt-answer-closed">
+                <Kbd class="question-prompt-letter" aria-hidden="true">
+                  {optionLetter(optionIndex())}
+                </Kbd>
+                {option.label}
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    );
+  }
 
   function Summary() {
     return (
@@ -458,12 +485,14 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
             <p class="sr-only" role="status">
               {statusTitle()}
             </p>
-            <For each={props.questions}>
-              {(question) => (
-                <section class="question-prompt-section" aria-label={markdownPlainText(question.question)}>
-                  <h2 class="question-prompt-title">
-                    <QuestionText question={question.question} onOpenLink={props.onOpenLink} />
-                  </h2>
+          </Show>
+          <For each={props.questions}>
+            {(question) => (
+              <section class="question-prompt-section" aria-label={markdownPlainText(question.question)}>
+                <h2 class="question-prompt-title">
+                  <QuestionText question={question.question} onOpenLink={props.onOpenLink} />
+                </h2>
+                <Show when={resolution()?.status === "answered"} fallback={<ClosedOptions question={question} />}>
                   <Show
                     when={summaryRows(question)}
                     fallback={
@@ -479,10 +508,14 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                       <ul class="question-prompt-answers">
                         <For each={rows()}>
                           {(row) => (
-                            <li class="question-prompt-answer">
-                              <Kbd class="question-prompt-letter" data-answered="" aria-hidden="true">
-                                {row.letter}
-                              </Kbd>
+                            <li class="question-prompt-answer" data-plain={row.letter ? undefined : ""}>
+                              <Show when={row.letter}>
+                                {(letter) => (
+                                  <Kbd class="question-prompt-letter" data-answered="" aria-hidden="true">
+                                    {letter()}
+                                  </Kbd>
+                                )}
+                              </Show>
                               {row.text}
                             </li>
                           )}
@@ -490,10 +523,10 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
                       </ul>
                     )}
                   </Show>
-                </section>
-              )}
-            </For>
-          </Show>
+                </Show>
+              </section>
+            )}
+          </For>
         </Show>
       </section>
     );

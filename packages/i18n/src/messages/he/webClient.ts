@@ -36,7 +36,7 @@ export const messages = {
     "אפשר ליצור שרת מתארח כדי לשוחח עם הסוכנים שלך מהדפדפן הזה. אפשר גם להפעיל את OpenBot במחשב או להצטרף לשרת באמצעות הזמנה.",
   "webClient.connect.stepInstall": "יש להתקין ולפתוח את OpenBot במחשב.",
   "webClient.connect.stepSignIn": "יש להתחבר באמצעות האימייל.",
-  "webClient.connect.stepRemote": "יש להפעיל גישה מרחוק.",
+  "webClient.connect.stepRemote": "ב-OpenBot יש לפתוח את הגדרות השרת > חברים ולהפעיל את פרסום השרת הזה.",
   "webClient.notice.download": "הורדת OpenBot",
   "webClient.notice.createServer": "יצירת שרת מתארח",
   "webClient.notice.join": "הצטרפות באמצעות הזמנה",
@@ -49,6 +49,8 @@ export const messages = {
   "webClient.agent.unconfirmed": "התוצאה לא אושרה. יש לסגור את הטופס ולבדוק את השרת לפני ניסיון נוסף.",
   "webClient.error.usageOffline": "יש להתחבר לשרת כדי להציג את השימוש.",
   "webClient.error.desktopOnly": "הפעולה זמינה באפליקציית שולחן העבודה.",
+  "webClient.voice.notSetUp":
+    "זיהוי דיבור לא הוגדר בשרת הזה. הבעלים או מנהל יכולים לבחור מודל בהגדרות השרת ← סוכנים ← זיהוי דיבור.",
   "webClient.settings.preferences.title": "העדפות",
   "webClient.settings.preferences.description": "אפשר לבחור את השפה והצלילים של OpenBot בדפדפן הזה.",
   "webClient.error.checkConversation": "יש לבדוק את השיחה לפני שליחה נוספת.",

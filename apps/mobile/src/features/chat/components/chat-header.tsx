@@ -9,7 +9,6 @@ import { memo, useMemo } from "react";
 import { Pressable, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
-import { AgentPinAvatar } from "@/features/agents/components/agent-pin-avatar";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
@@ -129,16 +128,14 @@ export const ChatHeader = memo(function ChatHeader({
         disconnected={disconnected}
       />
     ) : (
-      <AgentPinAvatar agentId={target.id} location="chat" size={32}>
-        <BloubAvatar
-          agentId={target.id}
-          serverId={target.serverId}
-          hue={target.avatarHue}
-          color={target.avatarColor}
-          seed={target.avatarSeed}
-          size={32}
-        />
-      </AgentPinAvatar>
+      <BloubAvatar
+        agentId={target.id}
+        serverId={target.serverId}
+        hue={target.avatarHue}
+        color={target.avatarColor}
+        seed={target.avatarSeed}
+        size={32}
+      />
     );
   const identity =
     threadSubtitle === null ? (
@@ -256,7 +253,7 @@ export const ChatHeader = memo(function ChatHeader({
           opacity: moreHidden ? 0 : 1,
         }}
       >
-        <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+        <Ellipsis color={iconColor} size={24} />
         {attention ? (
           <View className="absolute top-2 right-2 size-2 rounded-full" style={{ backgroundColor: String(warning) }} />
         ) : null}
@@ -339,7 +336,7 @@ export const ChatHeader = memo(function ChatHeader({
       liquidGlassAvailable={liquidGlassAvailable}
       onPress={deleteAction.onPress}
     >
-      <Trash color={iconColor} size={22} strokeWidth={2} />
+      <Trash color={iconColor} size={22} />
     </ChatGlassIconButton>
   ) : null;
   const trailingButtons =
@@ -364,7 +361,7 @@ export const ChatHeader = memo(function ChatHeader({
             backgroundColor: liquidGlassAvailable ? "transparent" : fallbackBackground,
           }}
         >
-          <Ellipsis color={iconColor} size={24} strokeWidth={2} />
+          <Ellipsis color={iconColor} size={24} />
         </GlassView>
       </MenuView>
     ) : (
@@ -459,7 +456,7 @@ export const ChatHeader = memo(function ChatHeader({
             liquidGlassAvailable={liquidGlassAvailable}
             onPress={goBack}
           >
-            <ArrowLeft color={iconColor} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={iconColor} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
         )}
         <View
