@@ -18,6 +18,9 @@ export const messages = {
   "error.email.keywords": "Ten serwer poczty nie może przechowywać tagów wiadomości.",
   "error.email.duplicate": "To już istnieje.",
   "error.email.missing": "To już nie istnieje. Wczytaj pocztę ponownie.",
+  "error.email.tooLarge": "Pliki są za duże. Wyślij mniej plików lub mniejsze pliki.",
+  "error.email.filesGone": "Załączonych plików nie ma już na serwerze. Usuń je i załącz ponownie.",
   "error.email.secretStorage": "OpenBot nie może zapisać hasła poczty na tym komputerze.",
   "error.email.saveFailed": "OpenBot nie może zapisać ustawień poczty na tym komputerze.",
+  "error.email.noReply": "Model nie napisał odpowiedzi. Spróbuj ponownie.",
 } as const satisfies PartialTranslation<typeof source>;

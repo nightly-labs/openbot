@@ -351,6 +351,7 @@ export const messages = {
   "chat.video.wasInterrupted": "影片生成已中斷。",
   "chat.video.didNotComplete": "影片生成未完成。",
   "chat.video.previewUnavailable": "生成的影片不可用。",
+  "chat.video.didNotLoad": "此影片未能載入。",
   "chat.video.play": "播放影片",
   "chat.video.pause": "暫停影片",
   "chat.video.position": "影片位置",
