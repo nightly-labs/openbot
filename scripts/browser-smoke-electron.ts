@@ -2538,12 +2538,13 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   });
   if (!hiddenNavigation.success) throw new Error(`The hidden tab navigation failed: ${toolError(hiddenNavigation)}`);
   window.webContents.off("blur", countAppWindowBlur);
-  let addressFocusedTab = false;
+  let hiddenAddressKeptAppFocus = false;
   sameWindowContents.once("did-navigate", () => {
-    addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
+    hiddenAddressKeptAppFocus = webContents.getFocusedWebContents() === window.webContents;
   });
   await runCauseEffect(browser.loadUrl(sameWindowTab.id, `${origin}/`));
   await runCauseEffect(browser.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+  const addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
   await runCauseEffect(browser.loadUrl(sameWindowTab.id, `${origin}/#fragment`));
   window.webContents.focus();
   await waitFor(
@@ -2572,14 +2573,21 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   await mkdir(".openbot-build", { recursive: true });
   await writeFile(
     ".openbot-build/browser-focus-same-window.json",
-    JSON.stringify({ sameWindowFocus, appWindowBlurs, addressFocusedTab, openedFocusedTab }, null, 2),
+    JSON.stringify(
+      { sameWindowFocus, appWindowBlurs, hiddenAddressKeptAppFocus, addressFocusedTab, openedFocusedTab },
+      null,
+      2,
+    ),
   );
   const lost = Object.entries(sameWindowFocus).filter(([, kept]) => !kept);
   if (lost.length > 0)
     throw new Error(`Agent navigation took focus from the app window: ${lost.map(([name]) => name).join(", ")}.`);
   if (appWindowBlurs > 0)
     throw new Error(`Agent navigation took focus from the app window ${appWindowBlurs} times before it came back.`);
-  if (!addressFocusedTab) throw new Error("An address that the person entered did not focus the page.");
+  if (!hiddenAddressKeptAppFocus)
+    throw new Error("A page that loaded in a hidden view took focus from the app window.");
+  if (!addressFocusedTab)
+    throw new Error("An address that the person entered did not focus the page when it was shown.");
   if (!openedFocusedTab) throw new Error("A tab that the person opened did not have focus when its page committed.");
 
   const focusSentinel = new BrowserWindow({

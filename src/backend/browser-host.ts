@@ -4256,7 +4256,9 @@ export class BrowserHost {
     const focusPersonRequestedPage = () => {
       if (!focusPageAtCommit) return false;
       focusPageAtCommit = false;
-      if (!contents.isDestroyed() && this.#activeTabId === tab.id && BrowserWindow.getFocusedWindow()) contents.focus();
+      if (this.#activeTabId !== tab.id || contents.isDestroyed()) return true;
+      if (!this.#viewShown(tab.view)) tab.focusOnVisible = true;
+      else if (BrowserWindow.getFocusedWindow()) this.#focusTab(tab);
       return true;
     };
     contents.on("did-start-navigation", (details) => {
