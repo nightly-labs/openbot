@@ -453,6 +453,18 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   } else if (
     delivery.sender.kind === "agent" &&
     delivery.sender.agentId === delivery.recipientAgentId &&
+    context.subagentReport
+  ) {
+    text = [
+      `Subagent report from OpenBot: subagents that you started in an earlier turn of this chat ended after that turn. Their final answers are below, so do not wait for them. An answer that ends with "${TASK_REPORT_CUT_MARK}" is cut: wait_agent gives the whole answer.`,
+      "Give the user the result now and continue the task. When you already gave these results to the user, do not repeat them.",
+      USER_LANGUAGE_LINE,
+      COLLABORATOR_SEPARATOR,
+      displayText,
+    ].join("\n");
+  } else if (
+    delivery.sender.kind === "agent" &&
+    delivery.sender.agentId === delivery.recipientAgentId &&
     delivery.replyToMessageId
   ) {
     text = [
