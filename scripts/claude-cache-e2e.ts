@@ -49,16 +49,16 @@ const AGENT_OPTIONS: DeveloperInstructionOptions = {
 };
 
 const AGENT_CONTEXT_CHANGES: Array<{ name: string; agent: AgentSummary; options: DeveloperInstructionOptions }> = [
-  { name: "profile title", agent: { ...AGENT, title: "Editor" }, options: AGENT_OPTIONS },
-  { name: "MCP apps", agent: { ...AGENT, title: "Editor" }, options: { ...AGENT_OPTIONS, mcpApps: false } },
+  { name: "profile title", agent: { ...AGENT, title: "Proofreader" }, options: AGENT_OPTIONS },
+  { name: "MCP apps", agent: { ...AGENT, title: "Proofreader" }, options: { ...AGENT_OPTIONS, mcpApps: false } },
   {
     name: "Vault items",
-    agent: { ...AGENT, title: "Editor" },
+    agent: { ...AGENT, title: "Proofreader" },
     options: { ...AGENT_OPTIONS, mcpApps: false, vaultItems: undefined },
   },
   {
     name: "folders",
-    agent: { ...AGENT, title: "Editor" },
+    agent: { ...AGENT, title: "Proofreader" },
     options: { ...AGENT_OPTIONS, mcpApps: false, vaultItems: undefined, folders: ["/projects/notes"] },
   },
 ];
@@ -296,17 +296,27 @@ for (const variant of variants) {
 const projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
 const runName = basename(root);
 let transcripts = "";
+const variantTranscripts = new Map<string, string>();
 for (const entry of await readdir(projects).catch(() => [])) {
   if (!entry.includes(runName)) continue;
-  for (const file of await readdir(join(projects, entry)).catch(() => []))
-    if (file.endsWith(".jsonl")) transcripts += await readFile(join(projects, entry, file), "utf8");
+  const variant = variants.find((candidate) => entry.endsWith(`-${candidate.name}`));
+  for (const file of await readdir(join(projects, entry)).catch(() => [])) {
+    if (!file.endsWith(".jsonl")) continue;
+    const text = await readFile(join(projects, entry, file), "utf8");
+    transcripts += text;
+    if (variant) variantTranscripts.set(variant.name, (variantTranscripts.get(variant.name) ?? "") + text);
+  }
   await rm(join(projects, entry), { recursive: true, force: true });
 }
 report.teammatesBlockSent = transcripts.includes("<openbot_section_teammates>") && transcripts.includes("Cleo");
-report.agentContextBlockSent =
-  transcripts.split("<openbot_agent_context>").length - 1 >= AGENT_CONTEXT_CHANGES.length + 1 &&
-  transcripts.includes("Editor") &&
-  transcripts.includes("/projects/notes");
+report.agentContextBlockSent = variants.every((variant) => {
+  const text = variantTranscripts.get(variant.name) ?? "";
+  return (
+    text.split("<openbot_agent_context>").length - 1 >= AGENT_CONTEXT_CHANGES.length + 1 &&
+    text.includes("Proofreader") &&
+    text.includes("/projects/notes")
+  );
+});
 report.agentContextCacheKept = !agentContextCacheMissed;
 await rm(root, { recursive: true, force: true });
 
