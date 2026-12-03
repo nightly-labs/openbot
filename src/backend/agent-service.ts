@@ -19,6 +19,7 @@ import type {
   AgentApproval,
   AgentEvent,
   AgentMemory,
+  AgentMemorySelection,
   AgentMemorySelectionState,
   AgentModelId,
   AgentModelOption,
@@ -2674,6 +2675,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   initializeMemorySelection(agentId: string): void {
     this.#memories.initializeSelection(agentId);
+  }
+
+  restoreMemorySelection(agentId: string, selections: readonly Omit<AgentMemorySelection, "revision">[]): void {
+    this.#memories.restoreSelection(agentId, selections);
   }
 
   memoryLimit(): number {

@@ -3,6 +3,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentEvent,
   AgentMemory,
+  AgentMemorySelection,
   AgentMemorySelectionState,
   ConversationMemoryChange,
   CreateAgentMemoryInput,
@@ -136,6 +137,12 @@ export class AgentMemories {
   initializeSelection(agentId: string): void {
     this.#conversation.requireKnownAgent(agentId);
     this.#memories.initializeSelection(agentId);
+    this.stateChanged(agentId);
+  }
+
+  restoreSelection(agentId: string, selections: readonly Omit<AgentMemorySelection, "revision">[]): void {
+    this.#conversation.requireKnownAgent(agentId);
+    this.#memories.restoreSelection(agentId, selections);
     this.stateChanged(agentId);
   }
 

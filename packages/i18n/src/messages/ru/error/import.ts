@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: записей памяти пропущено — {skipped}, потому что они пусты или длиннее {limit} символов.",
   "error.import.memoryLimit": "{name}: импортированы только первые {limit} записей памяти.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot не смог восстановить, какие воспоминания используются в каждом чате, и выбрал их заново.",
   "error.import.manifestMissing": "Экспорт должен содержать {manifest}.",
   "error.import.skillFolderMissing": "{name}: в папке навыка {skill} нет SKILL.md.",
   "error.import.avatarSkipped": "{name}: аватар пропущен, потому что это не PNG, JPEG или WebP размером до 512 КБ.",

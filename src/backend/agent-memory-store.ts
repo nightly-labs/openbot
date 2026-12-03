@@ -257,6 +257,24 @@ export class AgentMemoryStore extends MemoryStore {
     });
   }
 
+  restoreSelection(agentId: string, selections: readonly Omit<AgentMemorySelection, "revision">[]): void {
+    this.withMemoryTransaction(() => {
+      const restore = this.database.connection.prepare(
+        `INSERT INTO agent_memory_selections(memory_id, inclusion, user_controlled) VALUES (?, ?, ?)
+         ON CONFLICT(memory_id) DO UPDATE SET inclusion = excluded.inclusion,
+           user_controlled = excluded.user_controlled, revision = revision + 1`,
+      );
+      for (const selection of selections)
+        restore.run(selection.memoryId, selection.inclusion, Number(selection.userControlled));
+      initializeAgentMemorySelection(
+        this.database.connection,
+        agentId,
+        new Set(selections.map((selection) => selection.memoryId)),
+      );
+      this.#assertBudget(agentId);
+    });
+  }
+
   search(agentId: string, query: string, limit = 5): AgentMemorySearchResult {
     const terms = query.match(/[\p{L}\p{N}\p{M}]+/gu) ?? [];
     if (query.length > 256 || terms.length === 0 || !Number.isInteger(limit) || limit < 1 || limit > 10) {

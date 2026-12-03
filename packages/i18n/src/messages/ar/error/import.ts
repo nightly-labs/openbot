@@ -15,6 +15,8 @@ export const messages = {
   "error.import.routineInvalid": "{name}: تُتخطى المهمة الدورية «{routine}» لأن اسمها أو نصها أو جدولها غير صالح.",
   "error.import.memoriesSkipped": "{name}: تُتخطى {skipped} من الذكريات لأنها فارغة أو أطول من {limit} حرف.",
   "error.import.memoryLimit": "{name}: تُستورد أول {limit} من الذكريات فقط.",
+  "error.import.memoryInclusionReset":
+    "{name}: تعذّر على OpenBot استعادة الذكريات المستخدمة في كل محادثة، لذلك اختارها من جديد.",
   "error.import.manifestMissing": "يجب أن يحتوي التصدير على {manifest}.",
   "error.import.skillFolderMissing": "{name}: لا يحتوي مجلد المهارة {skill} على SKILL.md.",
   "error.import.avatarSkipped": "{name}: تُتخطى الصورة الرمزية لأنها ليست PNG أو JPEG أو WebP بحجم أقل من 512 KB.",

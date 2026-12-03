@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: {skipped} herinneringen zijn overgeslagen, omdat ze leeg zijn of langer dan {limit} tekens.",
   "error.import.memoryLimit": "{name}: alleen de eerste {limit} herinneringen zijn geïmporteerd.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot kon niet herstellen welke herinneringen in elke chat worden gebruikt en heeft ze opnieuw gekozen.",
   "error.import.manifestMissing": "De export moet {manifest} bevatten.",
   "error.import.skillFolderMissing": "{name}: de vaardigheidsmap {skill} heeft geen SKILL.md.",
   "error.import.avatarSkipped":
