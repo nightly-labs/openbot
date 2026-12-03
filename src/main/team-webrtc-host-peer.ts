@@ -426,7 +426,13 @@ export class TeamWebRtcHostPeer {
     if (authFrame?.type === "auth-init") {
       this.#dispatch(
         this.#handleAuthentication(peerId, authFrame).pipe(
-          Effect.catchCause((cause) => this.#rejectAuthentication(peerId, authFrame.type, cause)),
+          Effect.catchCause((cause) =>
+            this.#closeAfterFailure(
+              peerId,
+              cause,
+              (reason) => `A remote client did not pass the ${authFrame.type} sign-in step (${reason}).`,
+            ),
+          ),
         ),
       );
       return;
@@ -434,7 +440,13 @@ export class TeamWebRtcHostPeer {
     if (authFrame?.type === "auth-complete") {
       this.#dispatch(
         this.#completeAuthentication(peerId, authFrame).pipe(
-          Effect.catchCause((cause) => this.#rejectAuthentication(peerId, authFrame.type, cause)),
+          Effect.catchCause((cause) =>
+            this.#closeAfterFailure(
+              peerId,
+              cause,
+              (reason) => `A remote client did not pass the ${authFrame.type} sign-in step (${reason}).`,
+            ),
+          ),
         ),
       );
       return;
@@ -461,21 +473,13 @@ export class TeamWebRtcHostPeer {
       );
   };
 
-  readonly #failFrame = Effect.fn("TeamHostPeer.failFrame")(function* (
-    this: TeamWebRtcHostPeer,
-    peerId: string,
-    channel: "rpc" | "events",
-    cause: Cause.Cause<RemoteWorkflowError>,
-  ) {
-    if (peerId !== this.#peerId) return;
-    if (!Cause.hasInterruptsOnly(cause))
-      yield* reportOriginalFailure(cause, (failure) =>
-        logger.warn(
-          `A remote client frame on the ${channel} channel failed (${authenticationFailureReason(failure)}). The server closed the connection.`,
-        ),
-      );
-    yield* this.#failProtocol(peerId);
-  });
+  #failFrame(peerId: string, channel: "rpc" | "events", cause: Cause.Cause<RemoteWorkflowError>) {
+    return this.#closeAfterFailure(
+      peerId,
+      cause,
+      (reason) => `A remote client frame on the ${channel} channel failed (${reason}).`,
+    );
+  }
 
   readonly #onDisconnected = (peerId: string): void => {
     if (peerId === this.#peerId) {
@@ -1145,18 +1149,16 @@ export class TeamWebRtcHostPeer {
     if (this.#eventSender === sessionId) this.#eventSender = null;
   });
 
-  readonly #rejectAuthentication = Effect.fn("TeamHostPeer.rejectAuthentication")(function* (
+  readonly #closeAfterFailure = Effect.fn("TeamHostPeer.closeAfterFailure")(function* (
     this: TeamWebRtcHostPeer,
     peerId: string,
-    step: TeamProtocolV2AuthFrame["type"],
     cause: Cause.Cause<RemoteWorkflowError>,
+    describe: (reason: string) => string,
   ) {
     if (peerId !== this.#peerId) return;
     if (!Cause.hasInterruptsOnly(cause))
       yield* reportOriginalFailure(cause, (failure) =>
-        logger.warn(
-          `A remote client did not pass the ${step} sign-in step (${authenticationFailureReason(failure)}). The server closed the connection.`,
-        ),
+        logger.warn(`${describe(authenticationFailureReason(failure))} The server closed the connection.`),
       );
     yield* this.#failProtocol(peerId);
   });
