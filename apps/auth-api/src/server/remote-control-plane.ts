@@ -92,7 +92,7 @@ import {
   serverMemberLimitValueSql,
 } from "./billing-entitlement";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
-import { decodeBase64Url, hmacSha256, importHmacSha256Key, randomToken, sha256 } from "./crypto";
+import { decodeBase64Url, hmacSha256, randomToken, sha256, sharedHmacSha256Key } from "./crypto";
 import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPayment } from "./custom-server-offers";
 import { updateSessionActivity } from "./d1-auth-repository";
 import type { GitHubInstallationTokensError, GitHubRepositoryRoute } from "./github-installation-tokens";
@@ -5824,7 +5824,7 @@ export const verifyRemoteServiceSignature = Effect.fn("RemoteControlPlane.verify
   if (!Number.isSafeInteger(timestampSeconds) || Math.abs(now - timestampSeconds * 1_000) > 5 * 60_000) return false;
   const result = yield* Effect.result(
     Effect.gen(function* () {
-      const key = yield* remoteCall(() => importHmacSha256Key(secret, "verify"));
+      const key = yield* remoteCall(() => sharedHmacSha256Key(secret, "verify"));
       const signatureBytes = yield* remoteValidate(() => decodeBase64Url(signature));
       return yield* remoteCall(() =>
         crypto.subtle.verify("HMAC", key, signatureBytes, new TextEncoder().encode(`${timestamp}.${body}`)),
