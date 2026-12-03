@@ -4,7 +4,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createContext, createSignal, For, Show, untrack, useContext } from "solid-js";
 import { hueOf, initials, senderName } from "./email-model";
-import type { EmailViewState } from "./email-state";
+import { type EmailOrderItem, type EmailViewState, orderTarget } from "./email-state";
 
 export type SenderPictures = (address: string) => readonly string[];
 
@@ -105,10 +105,18 @@ export function MenuMark(props: { on: boolean }) {
   );
 }
 
-function dropHandlers(view: EmailViewState, target: string) {
+function rowHandlers(view: EmailViewState, target: string | undefined, order: () => EmailOrderItem | undefined) {
   return {
     onDragOver(event: DragEvent) {
-      if (!view.canDrop(target)) return;
+      const item = order();
+      if (item && view.state.ordering) {
+        if (!view.canOrderDrop(item)) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        view.setOrderTarget(orderTarget(item));
+        return;
+      }
+      if (target === undefined || !view.canDrop(target)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
       view.setDropTarget(target);
@@ -116,13 +124,39 @@ function dropHandlers(view: EmailViewState, target: string) {
     onDragLeave(event: DragEvent) {
       const area = event.currentTarget;
       if (area instanceof Node && event.relatedTarget instanceof Node && area.contains(event.relatedTarget)) return;
-      if (view.state.dropTarget === target) view.setDropTarget(null);
+      if (target !== undefined && view.state.dropTarget === target) view.setDropTarget(null);
+      const item = order();
+      if (item && view.state.orderTarget === orderTarget(item)) view.setOrderTarget(null);
     },
     onDrop(event: DragEvent) {
+      const item = order();
+      if (item && view.state.ordering) {
+        if (view.canOrderDrop(item)) event.preventDefault();
+        view.dropOrder(item);
+        return;
+      }
+      if (target === undefined) return;
       if (view.canDrop(target)) event.preventDefault();
       view.drop(target);
     },
+    onDragStart(event: DragEvent) {
+      const item = order();
+      if (!item || !view.canReorder()) return;
+      if (event.dataTransfer) {
+        event.dataTransfer.setData("application/x-openbot-email-order", orderTarget(item));
+        event.dataTransfer.effectAllowed = "move";
+      }
+      view.startOrder(item);
+    },
+    onDragEnd() {
+      if (view.state.ordering) view.endOrder();
+    },
   };
+}
+
+function isOrdering(view: EmailViewState, item: EmailOrderItem | undefined) {
+  const source = view.state.ordering;
+  return item !== undefined && source !== null && orderTarget(source) === orderTarget(item);
 }
 
 function dropMark(view: EmailViewState, target: string | undefined) {
@@ -136,12 +170,15 @@ export function SideRow(props: {
   count?: number | undefined;
   current: boolean;
   dropTarget?: string | undefined;
+  order?: EmailOrderItem | undefined;
   tooltip?: string | undefined;
   onClick: () => void;
 }) {
   const dropTarget = untrack(() => props.dropTarget);
-  const handlers = dropTarget === undefined ? {} : dropHandlers(props.view, dropTarget);
+  const handlers = rowHandlers(props.view, dropTarget, () => props.order);
   const currentPage = () => (props.current ? "page" : undefined);
+  const draggable = () => (props.order !== undefined && props.view.canReorder() ? "true" : undefined);
+  const orderMark = () => (props.order === undefined ? undefined : props.view.orderMark(props.order));
   return (
     <LabelTooltip content={props.tooltip ?? props.name} placement="right" disabled={props.tooltip === undefined}>
       <LabelTooltipTrigger
@@ -150,6 +187,9 @@ export function SideRow(props: {
         class="email-side-row"
         aria-current={currentPage()}
         data-drop={dropMark(props.view, dropTarget)}
+        data-order-drop={orderMark()}
+        data-ordering={isOrdering(props.view, props.order) ? "" : undefined}
+        draggable={draggable()}
         onClick={() => props.onClick()}
         {...handlers}
       >

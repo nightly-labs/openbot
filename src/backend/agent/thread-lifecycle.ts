@@ -24,6 +24,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
 import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
+import { codexTakesDynamicSubagentTools } from "../cli";
 import type { ProviderSession } from "../database/provider-sessions";
 import { causeHelpers } from "../effect-boundary";
 import { type HomeSkill, listHomeSkills, skillFolderNames, userSkillFolderNames } from "../home-skills";
@@ -131,7 +132,14 @@ export const CODEX_FEATURES_CONFIG = {
   "features.goals": false,
   "features.request_permissions_tool": false,
   "features.multi_agent_v2_dynamic_tools": true,
+  "features.mcp_tool_list_changed": true,
 } as const;
+
+function codexFeaturesConfig(cliVersion: string | undefined) {
+  if (cliVersion === undefined || codexTakesDynamicSubagentTools(cliVersion)) return CODEX_FEATURES_CONFIG;
+  const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = CODEX_FEATURES_CONFIG;
+  return knownFeatures;
+}
 
 const CODEX_COMPUTER_USE_PLUGINS_OFF = {
   "plugins.computer-use@openai-bundled.enabled": false,
@@ -732,9 +740,6 @@ export class ThreadLifecycle {
     const { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params } =
       yield* this.#startParams(owner, client, publicThreadId);
     const mcpSet = this.#mcpSetFingerprint(mcpServers, toolRuntimes);
-    const response = yield* client
-      .request("thread/start", { ...params, ephemeral: false }, decodeThreadResponse)
-      .pipe(toThreadOperationFailed);
     const sessions = this.#store.database.listProviderSessions(publicThreadId);
     const previousSession = sessions.at(-1);
     const startReason =
@@ -746,6 +751,14 @@ export class ThreadLifecycle {
         : "new-session");
     const replaced =
       startReason === "missing-session" ? undefined : sessions.findLast((one) => one.provider === client.provider);
+    const projectId = replaced ? yield* this.#sessionProjectId(client, replaced.externalSessionId) : null;
+    const response = yield* client
+      .request(
+        "thread/start",
+        { ...params, ephemeral: false, ...(projectId ? { projectId } : {}) },
+        decodeThreadResponse,
+      )
+      .pipe(toThreadOperationFailed);
     const key = `${client.provider}:${startReason}`;
     const count = (this.#sessionStarts.get(key) ?? 0) + 1;
     this.#sessionStarts.set(key, count);
@@ -837,6 +850,25 @@ export class ThreadLifecycle {
       );
   }, Effect.uninterruptible);
 
+  readonly #sessionProjectId = Effect.fn("ThreadLifecycle.sessionProjectId")(function* (
+    this: ThreadLifecycle,
+    client: AgentClient,
+    externalThreadId: string,
+  ) {
+    if (!client.threadProjectId) return null;
+    return yield* client.threadProjectId(externalThreadId).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Could not read the project of a replaced provider session.", {
+            provider: client.provider,
+            error: failure.cause,
+          });
+          return null;
+        }),
+      ),
+    );
+  });
+
   private handoffPath(sessionId: string): string {
     return join(
       this.#store.database.userDataPath,
@@ -889,7 +921,7 @@ export class ThreadLifecycle {
         mcp_optional_startup_grace_ms: number;
         "features.code_mode.direct_only_tool_namespaces": string[];
         [variable: `shell_environment_policy.set.${string}`]: string;
-      } & typeof CODEX_FEATURES_CONFIG &
+      } & ReturnType<typeof codexFeaturesConfig> &
         CodexPromptSettings &
         typeof CODEX_BROWSER_PLUGINS_OFF &
         Partial<typeof CODEX_COMPUTER_USE_PLUGINS_OFF> &
@@ -909,7 +941,7 @@ export class ThreadLifecycle {
         ...(Object.keys(mcpServers).length > 0 ? { mcp_servers: mcpServers } : {}),
         tools: CODEX_TOOLS_CONFIG,
         model_reasoning_effort: agent.reasoningEffort,
-        ...CODEX_FEATURES_CONFIG,
+        ...codexFeaturesConfig(client.cliVersion),
         ...codexPromptSettings(own.read),
         ...CODEX_BROWSER_PLUGINS_OFF,
         ...(agentComputerUseEnabled(agent) ? {} : CODEX_COMPUTER_USE_PLUGINS_OFF),
