@@ -4,7 +4,7 @@ import { type GanttRange, ganttDate, ganttDayValue, ganttIsDateOnly } from "./ga
 
 export type GanttDependencyInput = string | Readonly<{ id: string; type?: GanttLinkType }>;
 
-export type GanttSegmentInput = Readonly<{ start: ChartX; end?: ChartX; group?: string }>;
+export type GanttSegmentInput = Readonly<{ start: ChartX; end?: ChartX | undefined; group?: string | undefined }>;
 
 export type GanttTask = Readonly<{
   id: string;

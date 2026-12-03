@@ -345,9 +345,9 @@ export function TrendMarks(props: {
 }
 
 export function OverlayList(props: {
-  markers?: readonly ChartMarker[];
-  lines?: readonly ChartReferenceLine[];
-  areas?: readonly ChartReferenceArea[];
+  markers?: readonly ChartMarker[] | undefined;
+  lines?: readonly ChartReferenceLine[] | undefined;
+  areas?: readonly ChartReferenceArea[] | undefined;
   formatValue: (value: number) => string;
   formatX: (value: ChartX) => string;
 }) {

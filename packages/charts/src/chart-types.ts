@@ -7,7 +7,7 @@ export type ChartRow = Readonly<Record<string, ChartCell>>;
 export type ChartSeries = Readonly<{
   key: string;
   label: string;
-  color?: string;
+  color?: string | undefined;
 }>;
 
 export type ChartValueFormat = (value: number) => string;
@@ -23,18 +23,18 @@ export type ChartMargin = Readonly<{ top: number; right: number; bottom: number;
 export type ChartFrameProps = Readonly<{
   data: readonly ChartRow[];
   x: string;
-  xLabel?: string;
+  xLabel?: string | undefined;
   series: readonly ChartSeries[];
   title: string;
-  height?: number;
-  aspectRatio?: string;
-  legend?: boolean;
-  animate?: boolean;
-  loading?: boolean;
-  valueAxis?: boolean;
-  syncId?: string;
-  formatValue?: ChartValueFormat;
-  formatX?: ChartXFormat;
+  height?: number | undefined;
+  aspectRatio?: string | undefined;
+  legend?: boolean | undefined;
+  animate?: boolean | undefined;
+  loading?: boolean | undefined;
+  valueAxis?: boolean | undefined;
+  syncId?: string | undefined;
+  formatValue?: ChartValueFormat | undefined;
+  formatX?: ChartXFormat | undefined;
 }>;
 
 export type ChartEndMarker = "dot" | "value";
@@ -49,7 +49,7 @@ export type ChartReferenceArea =
   | Readonly<{ axis: "value"; from: number; to: number; label?: string }>
   | Readonly<{ axis: "x"; from: ChartX; to: ChartX; label?: string }>;
 
-export type ChartMarker = Readonly<{ x: ChartX; label: string; detail?: string }>;
+export type ChartMarker = Readonly<{ x: ChartX; label: string; detail?: string | undefined }>;
 
 export type ChartForecast = Readonly<{ from: ChartX; label?: string }>;
 

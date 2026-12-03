@@ -15,7 +15,11 @@ export type SparklineLayout = Readonly<{
   band: number;
 }>;
 
-export type SparklineDomainOptions = Readonly<{ min?: number; max?: number; includeZero: boolean }>;
+export type SparklineDomainOptions = Readonly<{
+  min?: number | undefined;
+  max?: number | undefined;
+  includeZero: boolean;
+}>;
 
 const CURVES: Record<ChartCurve, CurveFactory> = {
   monotone: curveMonotoneX,

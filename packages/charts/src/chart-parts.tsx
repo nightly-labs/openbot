@@ -22,7 +22,7 @@ export type TooltipRow = Readonly<{ key: string; label: string; color?: string; 
 
 export type TooltipPlacement = "right" | "left" | "above" | "below";
 
-export type TooltipNote = Readonly<{ key: string; label: string; detail?: string }>;
+export type TooltipNote = Readonly<{ key: string; label: string; detail?: string | undefined }>;
 
 export type TooltipState = Readonly<{
   visible: boolean;
@@ -79,7 +79,7 @@ export function ChartHeader(props: {
   series: SeriesState;
   zoomed?: boolean;
   onResetZoom?: () => void;
-  keys?: LegendKeys;
+  keys?: LegendKeys | undefined;
 }) {
   const { t } = useText();
   return (
