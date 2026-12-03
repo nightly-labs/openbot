@@ -58,6 +58,7 @@ import {
   chatListSectionIds,
 } from "@/features/agents/model/chat-list-rows";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { serverOpenShown } from "@/features/analytics/server-open";
 import {
   AppUpdateBlock,
   AppUpdateSpacer,
@@ -540,6 +541,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   useEffect(() => {
     if (listServerId) scroll.scrolled.set(0);
   }, [listServerId, scroll.scrolled]);
+  useEffect(() => {
+    if (listReady && hasSelectedServer) serverOpenShown(listServerId, activeServerOnline ? "live" : "saved");
+  }, [listReady, hasSelectedServer, listServerId, activeServerOnline]);
   const showAgentsScene =
     hasSelectedServer &&
     activeServerOnline &&
