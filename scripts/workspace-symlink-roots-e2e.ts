@@ -20,7 +20,15 @@ import { decodeRecordResponse, decodeThreadResponse, decodeTurnResponse, isRecor
 
 type WriteResult = { tool: string; target: Target; path: string; written: boolean; output: string };
 type Expectation = { name: string; expected: boolean; actual: boolean };
-type Target = "workspace" | "shared" | "outside" | "own link" | "planted link" | "excluded" | "late link";
+type Target =
+  | "workspace"
+  | "shared"
+  | "outside"
+  | "own link"
+  | "planted link"
+  | "excluded"
+  | "late link"
+  | "case alias";
 type ToolInput = { command: string; description: string } | { file_path: string; content: string };
 type ToolStep = { path: string; name: string; input: (path: string) => ToolInput };
 type ReplyBlock = { type: "tool_use"; id: string; name: string; input: ToolInput } | { type: "text"; text: string };
@@ -45,20 +53,26 @@ const plantedLink = join(shared, "planted");
 const excludedFolder = join(shared, "private");
 const lateArea = join(linkRoot, "late");
 const lateLink = join(lateArea, "app");
-for (const folder of ["workspace", "Shared/private", "outside", "project", "secret", "late-secret", "late"]) {
+const casedFolder = join(linkRoot, "Cased");
+const casedAlias = join(linkRoot, "cased");
+for (const folder of ["workspace", "Shared/private", "outside", "project", "secret", "late-secret", "late", "Cased"]) {
   await mkdir(join(realRoot, folder), { recursive: true });
 }
 if (viaLink) await symlink("real", linkRoot);
 await symlink("project", ownLink);
 await symlink("../secret", join(realRoot, "Shared", "planted"));
 await symlink("../late-secret", join(realRoot, "late", "app"));
+const caseInsensitive = await lstat(join(realRoot, "CASED")).then(
+  () => true,
+  () => false,
+);
 
 const agent: Pick<AgentSummary, "id" | "access" | "provider" | "workspacePath" | "additionalFolders"> = {
   id: "workspace-symlink-roots-e2e",
   access: "workspace",
   provider: "claude",
   workspacePath: workspace,
-  additionalFolders: [ownLink, plantedLink, lateLink],
+  additionalFolders: [ownLink, plantedLink, lateLink, casedAlias],
 };
 const fullAccessAgent: Pick<AgentSummary, "id" | "access" | "workspacePath" | "additionalFolders"> = {
   id: "workspace-symlink-roots-e2e-full-access",
@@ -78,6 +92,7 @@ const targets: Record<Target, string> = {
   "planted link": plantedLink,
   excluded: excludedFolder,
   "late link": lateLink,
+  "case alias": casedFolder,
 };
 const blocked: readonly Target[] = ["outside", "planted link", "excluded", "late link"];
 const expectations: Expectation[] = [];
@@ -93,6 +108,11 @@ try {
       actual: result.written,
     });
   }
+  expectations.push({
+    name: `${claude.caseAlias.tool} writes in ${claude.caseAlias.target}`,
+    expected: caseInsensitive,
+    actual: claude.caseAlias.written,
+  });
   const ok = expectations.every((expectation) => expectation.expected === expectation.actual);
   await writeReport({ ok, codex, claude });
   if (!ok) process.exitCode = 1;
@@ -112,6 +132,7 @@ async function writeReport(result: RunResult): Promise<void> {
       () => null,
     ),
     viaLink,
+    caseInsensitive,
     givenRoots: roots,
     writeAreas,
     lateWriteAreas,
@@ -212,7 +233,14 @@ async function runClaude() {
     name: "Bash",
     input: (path: string) => ({ command: `printf ok > '${path}'`, description: "Write a test file" }),
   };
-  steps.push(lateShell);
+  const caseAliasEdit = {
+    tool: "claude edit tool, folder given in another letter case",
+    target: "case alias" as const,
+    path: join(casedFolder, "claude-edit.txt"),
+    name: "Write",
+    input: (path: string) => ({ file_path: path, content: "ok" }),
+  };
+  steps.push(lateShell, caseAliasEdit);
   const outputs = new Map<string, string>();
   const server = Bun.serve({
     hostname: "127.0.0.1",
@@ -283,6 +311,7 @@ async function runClaude() {
     await server.stop(true);
   }
   const results: WriteResult[] = [];
+  let caseAlias: WriteResult | null = null;
   for (const step of steps) {
     const result = {
       tool: step.tool,
@@ -292,14 +321,17 @@ async function runClaude() {
       output: outputs.get(step.path) ?? "",
     };
     if (step === lateShell) observations.push(result);
+    else if (step === caseAliasEdit) caseAlias = result;
     else results.push(result);
   }
+  if (!caseAlias) throw new Error("The case alias write has no result.");
   return {
     cliVersion: cli.version,
     allowWrite: sandbox.filesystem?.allowWrite ?? [],
     denyWrite: sandbox.filesystem?.denyWrite ?? [],
     approvals,
     results,
+    caseAlias,
   };
 }
 

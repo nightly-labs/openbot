@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "דואר",
+  "email.page.openWindow": "פתיחה בחלון חדש",
   "email.page.loadFailed": "לא ניתן היה לטעון את הדואר.",
   "email.page.failed": "לא ניתן היה לשמור את השינוי.",
   "email.side.label": "תיבות דואר",
@@ -106,6 +107,7 @@ export const messages = {
   "email.folders.name": "שם התיקייה",
   "email.folders.children": "תיקיות בתוך {name}",
   "email.folders.taken": "כבר יש כאן תיקייה בשם {name}",
+  "email.folders.badName": "שם תיקייה לא יכול להכיל {characters}",
 
   "email.tags.title": "תגיות",
   "email.tags.new": "תגית חדשה",
@@ -189,6 +191,7 @@ export const messages = {
   "email.compose.saved": "הטיוטה נשמרה",
   "email.compose.saveFailed": "הטיוטה לא נשמרה",
   "email.compose.failed": "לא ניתן היה לשלוח את האימייל.",
+  "email.compose.tooManyRecipients": "השתמשו בעד {limit} כתובות בשדות „אל” ו„עותק”.",
   "email.template.menu": "תבנית",
   "email.template.trigger": "תבנית: {template}. חתימה: {signature}",
   "email.template.none": "ללא תבנית",
