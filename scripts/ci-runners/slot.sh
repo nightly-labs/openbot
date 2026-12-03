@@ -11,7 +11,7 @@ OVERLAY="$VMS/slot$SLOT.qcow2"
 ENVFILE="$VMS/slot$SLOT.env"
 RESULT_FILE="$VMS/slot$SLOT.result"
 NAME="$RUNNER_PREFIX-s$SLOT-$(date -u +%Y%m%d%H%M%S)"
-TOKEN=$(/opt/openbot-ci/github-token.sh)
+TOKEN=""
 mkdir -p "$VMS"
 FAILURES_FILE="$VMS/slot$SLOT.failures"
 MIN_VM_SECONDS=20
@@ -57,6 +57,7 @@ trap cleanup EXIT
 trap 'exit 143' TERM INT
 
 [ "$FAILURES" -gt 0 ] && wait_after_failures
+TOKEN=$(/opt/openbot-ci/github-token.sh)
 T_START=$(date +%s.%2N)
 
 VM_MEMORY_MB=$MEMORY_MB
