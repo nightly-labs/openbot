@@ -485,3 +485,40 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Re-Hub
+
+Re-Hub (<https://re-hub-app.github.io>) is a desktop research library that stores notes,
+sources and sketches as Markdown files in a folder that the user chooses. Its one binary is
+both the app and the `researchhub` command. `researchhub mcp` is a stdio server over that
+folder, with 11 tools: `rh_stats`, `rh_search`, `rh_list`, `rh_read`, `rh_create`,
+`rh_update`, `rh_trash`, `rh_restore`, `rh_pin`, `rh_export` and `rh_refresh`. The listing
+needs no key and no network.
+
+The listing starts the bare command `researchhub`, found on the login shell's `PATH`:
+
+- Windows: the installer's "Add the researchhub command to PATH" task, on by default, puts
+  `researchhub.exe` on the user `PATH`.
+- Linux: the `.deb` installs `/usr/bin/researchhub`. The AppImage does not install a
+  command; use the `.deb`.
+- macOS: the `.dmg` installs only `Re-Hub.app`. Link the command once:
+  `sudo ln -sf /Applications/Re-Hub.app/Contents/MacOS/researchhub /usr/local/bin/researchhub`.
+
+The server uses the library folder saved in Re-Hub's settings, so open the app once and
+choose a folder first. `RH_DATA_ROOT` or `--root DIR` picks a different folder. The
+listing sets neither, because the folder is the user's own path.
+
+Write tools change the user's files. `rh_trash` moves an item to the library's `.trash`
+folder and `rh_restore` brings it back; nothing is deleted. For look-up only, add the
+server by hand in the MCP servers settings with the arguments `mcp --read-only`: it then
+exposes only `rh_stats`, `rh_search`, `rh_list`, `rh_read` and `rh_refresh`.
+
+Troubleshooting:
+
+- "Command not found: researchhub": install Re-Hub and, on a Mac, link the command as
+  above. Then run `researchhub --version` in a new terminal.
+- The tools see an empty library: no folder is saved yet, so the server uses
+  `~/Documents/ResearchHub`. Open Re-Hub, choose the library folder in Settings > Library,
+  and start a new thread.
+- A new Re-Hub version is not used: a running server keeps the old binary. Restart the server
+  in the MCP servers settings, or restart OpenBot.

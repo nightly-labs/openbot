@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "0a0b7ba4e8c994028fddcd0891cd60fab71fcb18a3f8d9c5817f58ea0b486b8f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1219,6 +1219,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "763342a154a08fea663fbc6839c4a8f8f161164330ebee5374f5d5cb335172e6",
+    },
+    {
+      slug: "re-hub",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d53415c3cecaa38baf079709e50b4cb601f8047d528e9b064306a0e2ab075001",
     },
     {
       slug: "readai",
@@ -8877,6 +8883,45 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://ramp.com",
     privacyPolicyUrl: "https://ramp.com/legal/privacy-policy",
     termsUrl: "https://ramp.com/legal/platform-agreement",
+    skills: [],
+  },
+  "re-hub": {
+    slug: "re-hub",
+    name: "Re-Hub",
+    tagline: "Local research library of Markdown notes and sources",
+    description:
+      "Re-Hub is a desktop research library that keeps notes, saved chats, web sources and sketches as Markdown files in a folder on your computer. Agents can search and read the library, save sources with their key points, write findings as linked notes, pin items, and export a linked thread. Install Re-Hub, open it once and choose a library folder; the server uses that folder. On a Mac, also put the researchhub command on your PATH, as the Re-Hub README shows. Re-Hub needs no account or key, and no data leaves your computer. Write tools change files in your library: trash moves an item to the library's .trash folder, where you can restore it.",
+    category: "research",
+    creatorName: "Re-Hub",
+    iconUrl: "https://re-hub-app.github.io/img/icon-128.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-what-do-i-know",
+        text: "Search my Re-Hub library and summarize what I have already found about this topic.",
+      },
+      {
+        id: "prompt-research-and-save",
+        text: "Research this question, save each source you use to Re-Hub, and write your findings as a linked note.",
+      },
+      {
+        id: "prompt-open-questions",
+        text: "List the open questions in my Re-Hub notes on this topic and suggest what to read next.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-re-hub-mcp",
+        name: "Re-Hub",
+        description:
+          "Searches, reads and writes the Re-Hub library on this computer, over the stdio MCP server that the researchhub command starts. Needs Re-Hub installed with a library folder chosen.",
+        iconUrl: "https://re-hub-app.github.io/img/icon-128.png",
+        server: { name: "researchhub", transport: "stdio", command: "researchhub", args: ["mcp"] },
+      },
+    ],
+    websiteUrl: "https://re-hub-app.github.io",
+    privacyPolicyUrl: null,
+    termsUrl: null,
     skills: [],
   },
   readai: {
