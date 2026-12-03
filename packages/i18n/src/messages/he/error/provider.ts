@@ -420,9 +420,9 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code משתמש במפתח API של Anthropic שאינו תקף במקום בתוכנית Claude שלך. הסר את המפתח מההגדרות של Claude Code או ממשתני הסביבה, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude דחה את אסימון ההתחברות שבמשתנה הסביבה CLAUDE_CODE_OAUTH_TOKEN. התחברות חדשה ב-OpenBot לא מחליפה את האסימון הזה. הסר את המשתנה ממשתני הסביבה או מהגדרות Claude Code של המחשב שמריץ את OpenBot, או החלף אותו באסימון תקף. לאחר מכן הפעל מחדש את OpenBot.",
+    "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN. התחברות מחדש לא מחליפה אותו. הסר או החלף את המשתנה בסביבה או בהגדרות Claude Code של המחשב שמריץ את OpenBot, ואז הפעל מחדש את OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
-    "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN, בקטע הסביבה של הגדרות Claude. התחברות חדשה ב-OpenBot לא מחליפה את האסימון הזה. הסר שם את המשתנה, או החלף אותו באסימון תקף. לאחר מכן שלח את ההודעה שוב.",
+    "Claude דחה את אסימון ההתחברות ב-CLAUDE_CODE_OAUTH_TOKEN, בקטע הסביבה של הגדרות Claude. התחברות מחדש לא מחליפה אותו. הסר או החלף שם את המשתנה, ואז שלח את ההודעה שוב.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code שולח בקשות אל {host}, לא אל Anthropic: ההגדרות של Claude Code או משתני הסביבה קובעים את כתובת ה-API הזו. {host} דחה את הבקשה בגלל יתרת החשבון, לא בגלל מינוי Claude שלך. אפשר להוסיף כסף לחשבון {host} שלך, או לבחור מודל אחר בתפריט המודל של הסוכן.\n{detail}",
   "error.provider.claudeServiceBlocked":

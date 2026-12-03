@@ -447,9 +447,9 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude heeft het aanmeldtoken uit de omgevingsvariabele CLAUDE_CODE_OAUTH_TOKEN geweigerd. Een nieuwe aanmelding in OpenBot vervangt dit token niet. Verwijder de variabele uit de omgevingsvariabelen of de Claude Code-instellingen van de computer waarop OpenBot draait, of vervang hem door een geldig token. Start OpenBot daarna opnieuw.",
+    "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele in de omgeving of de Claude Code-instellingen van de computer waarop OpenBot draait, en start OpenBot opnieuw.",
   "error.provider.claudeEnvTokenRefusedSetting":
-    "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN, in de sectie Omgeving van de Claude-instellingen, geweigerd. Een nieuwe aanmelding in OpenBot vervangt dit token niet. Verwijder de variabele daar, of vervang hem door een geldig token. Stuur je bericht daarna opnieuw.",
+    "Claude heeft het aanmeldtoken in CLAUDE_CODE_OAUTH_TOKEN, in de sectie Omgeving van de Claude-instellingen, geweigerd. Opnieuw aanmelden vervangt het niet. Verwijder of vervang de variabele daar en stuur je bericht opnieuw.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code stuurt verzoeken naar {host}, niet naar Anthropic: de Claude Code-instellingen of de omgevingsvariabelen geven dit API-adres op. {host} weigerde het verzoek vanwege het tegoed van het account, niet vanwege je Claude-abonnement. Voeg tegoed toe aan je {host}-account, of kies een ander model in het modelmenu van de agent.\n{detail}",
   "error.provider.claudeServiceBlocked":
