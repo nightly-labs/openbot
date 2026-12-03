@@ -118,6 +118,21 @@ export async function keepSavedAgentPictures(
   return deleteWhere((path) => path.startsWith(serverPrefix(accountId, serverId)) && !kept.has(path));
 }
 
+export async function readAgentPicture(
+  accountId: string,
+  serverId: string,
+  agentId: string,
+  source: string,
+  download: () => Promise<string>,
+): Promise<string> {
+  const saved = await readSavedAgentPicture(accountId, serverId, agentId, source);
+  if (saved) return saved;
+  const savedMark = agentPictureMark(accountId, serverId);
+  const url = await download();
+  void saveAgentPicture(accountId, serverId, agentId, source, url, savedMark);
+  return url;
+}
+
 export function isHostAgentPicture(url: string | null | undefined): url is string {
   return url?.startsWith(HOST_PICTURE_SCHEME) === true;
 }

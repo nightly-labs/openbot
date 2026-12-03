@@ -25,13 +25,7 @@ import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
-import {
-  agentPictureDataUrl,
-  agentPictureMark,
-  agentPicturePath,
-  readSavedAgentPicture,
-  saveAgentPicture,
-} from "./web-agent-pictures";
+import { agentPictureDataUrl, agentPicturePath, keepSavedAgentPictures, readAgentPicture } from "./web-agent-pictures";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   type acquireWebHostLock,
@@ -460,19 +454,22 @@ export function createWebHostConnections(options: {
     async notificationSettings(hostId) {
       const { entry, request } = hostRequest(hostId);
       if (entry.agents.length === 0) await readAgents(entry);
+      if (entry.agents.length > 0)
+        void keepSavedAgentPictures(
+          options.accountId,
+          hostId,
+          entry.agents.map((agent) => agent.id),
+        );
       const levels = entry.capabilities?.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY)
         ? await runTeamEffect(listAgentNotificationLevels(request).pipe(Effect.mapError((error) => error.cause)))
         : null;
       return { agents: entry.agents, levels };
     },
     async agentPicture(hostId, agentId, source) {
-      const saved = await readSavedAgentPicture(options.accountId, hostId, agentId, source);
-      if (saved) return saved;
       const { request } = hostRequest(hostId);
-      const mark = agentPictureMark(options.accountId, hostId);
-      const url = await request("GET", agentPicturePath(agentId, source), agentPictureDataUrl);
-      void saveAgentPicture(options.accountId, hostId, agentId, source, url, mark);
-      return url;
+      return readAgentPicture(options.accountId, hostId, agentId, source, () =>
+        request("GET", agentPicturePath(agentId, source), agentPictureDataUrl),
+      );
     },
     async setAgentNotificationLevel(hostId, input) {
       const { entry, request } = hostRequest(hostId);

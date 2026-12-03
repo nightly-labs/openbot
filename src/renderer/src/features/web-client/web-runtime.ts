@@ -329,7 +329,7 @@ import { toast } from "@openbot/ui/toast";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { ServerAdminPort } from "../servers/servers-port";
-import { agentPictureDataUrl, agentPicturePath } from "./web-agent-pictures";
+import { agentPictureDataUrl, agentPicturePath, readAgentPicture } from "./web-agent-pictures";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   createWebHostConnections,
@@ -1748,7 +1748,10 @@ export function createWebWorkspaceRuntime(
       return agentPictureDataUrl(await request("GET", agentPicturePath(agentId, avatarUrl)));
     },
     async hostAgentPicture(hostId, agentId, source) {
-      if (hostId === lockedHostId) return agentPictureDataUrl(await request("GET", agentPicturePath(agentId, source)));
+      if (hostId === lockedHostId)
+        return readAgentPicture(accountId, hostId, agentId, source, async () =>
+          agentPictureDataUrl(await request("GET", agentPicturePath(agentId, source))),
+        );
       if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
       return hosts.agentPicture(hostId, agentId, source);
     },
