@@ -699,6 +699,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   duplicateAgent: decodeDuplicateAgentResultFromMain,
   updateAgent: decodeAgent,
   setAvatar: decodeAgent,
+  setAgentVoices: decodeVoid,
   deleteAgent: decodeVoid,
   readConversation: decodeConversation,
   readConversationPage: decodeConversationPageFromMain,
