@@ -278,12 +278,42 @@ function hostedStorage(plan: string | null, storageTier: number | null): { stora
   return isOneOf(BILLING_PLAN_IDS, plan) ? { storageGb: storageTierGb(plan, storageTierOf(storageTier)) } : {};
 }
 
-function isListedHostRow(row: ListedHostRow | OwnerTransferRow): row is ListedHostRow {
-  return "membership_id" in row;
+interface IncomingOwnerTransfersColumn {
+  incoming_owner_transfers: string;
 }
 
-function isOwnerTransferRow(row: ListedHostRow | OwnerTransferRow): row is OwnerTransferRow {
-  return "transfer_id" in row;
+function withIncomingOwnerTransfers(hostsSql: string): string {
+  return `SELECT incoming.transfers AS incoming_owner_transfers, listed.*
+    FROM (SELECT json_group_array(json_object('transfer_id', transfer_id, 'host_id', host_id, 'host_name', host_name,
+            'from_user_id', from_user_id, 'from_email', from_email, 'from_name', from_name, 'to_email', to_email,
+            'created_at', created_at, 'expires_at', expires_at)) AS transfers
+          FROM (${INCOMING_OWNER_TRANSFERS_SQL})) incoming
+    LEFT JOIN (${hostsSql}) listed ON 1
+    ORDER BY listed.name, listed.host_id`;
+}
+
+function hostsWithIncomingTransfers<Row extends { host_id: string }>(
+  database: D1Database,
+  hostsSql: string,
+  user: AuthUser,
+  now: number,
+) {
+  return remoteCall(() =>
+    database
+      .prepare(withIncomingOwnerTransfers(hostsSql))
+      .bind(user.email.trim().toLowerCase(), now, user.id)
+      .all<(Row | { host_id: null }) & IncomingOwnerTransfersColumn>(),
+  ).pipe(
+    Effect.map((result) => {
+      const rows = result.results ?? [];
+      return {
+        hosts: rows.filter((row): row is Row & IncomingOwnerTransfersColumn => row.host_id !== null),
+        transfers: jsonRows<OwnerTransferRow>(rows[0]?.incoming_owner_transfers ?? "[]")
+          .sort((left, right) => right.created_at - left.created_at)
+          .map(ownerTransferRecord),
+      };
+    }),
+  );
 }
 
 export class RemoteControlPlaneError extends Schema.TaggedError<RemoteControlPlaneError>()("RemoteControlPlaneError", {
@@ -642,6 +672,12 @@ const LISTED_HOSTS_SQL = `SELECT ${LISTED_HOST_COLUMNS},
          ${HOST_LISTING_COLUMNS},
          ${CUSTOM_SERVER_OFFER_COLUMNS}
        ${LISTED_HOST_SOURCE}`;
+
+const COPIED_HOSTS_SQL = `SELECT ${LISTED_HOST_COLUMNS},
+         ${CUSTOM_SERVER_OFFER_COLUMNS}
+       ${LISTED_HOST_SOURCE}`;
+
+type CopiedHostRow = Omit<ListedHostRow, keyof HostStateListing>;
 
 type ListedHostRow = {
   host_id: string;
@@ -1755,38 +1791,30 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       if (dependencies.hostState?.mode === "read") {
-        const [rows, transfers] = yield* Effect.all(
-          [
-            this.#copiedHostList(user.id),
-            remoteCall(() =>
-              dependencies.database
-                .prepare(INCOMING_OWNER_TRANSFERS_SQL)
-                .bind(user.email.trim().toLowerCase(), now)
-                .all<OwnerTransferRow>(),
-            ),
-          ],
-          { concurrency: "unbounded" },
+        const copied = yield* hostsWithIncomingTransfers<CopiedHostRow>(
+          dependencies.database,
+          COPIED_HOSTS_SQL,
+          user,
+          now,
         );
         return {
-          hosts: listedHosts(rows, now),
-          pendingIncomingTransfers: (transfers.results ?? []).map(ownerTransferRecord),
+          hosts: listedHosts(yield* this.#withCopiedListings(copied.hosts), now),
+          pendingIncomingTransfers: copied.transfers,
         };
       }
-      const replicaDatabase = replicaD1(dependencies.database);
-      const [replicaHosts, transfers] = yield* remoteCall(() =>
-        replicaDatabase.batch<ListedHostRow | OwnerTransferRow>([
-          replicaDatabase.prepare(LISTED_HOSTS_SQL).bind(user.id),
-          replicaDatabase.prepare(INCOMING_OWNER_TRANSFERS_SQL).bind(user.email.trim().toLowerCase(), now),
-        ]),
+      const replica = yield* hostsWithIncomingTransfers<ListedHostRow>(
+        replicaD1(dependencies.database),
+        LISTED_HOSTS_SQL,
+        user,
+        now,
       );
-      const replica = (replicaHosts?.results ?? []).filter(isListedHostRow);
       const hosts =
-        replica.length > 0 || replicaShowsClientWrites(dependencies.database)
-          ? replica
+        replica.hosts.length > 0 || replicaShowsClientWrites(dependencies.database)
+          ? replica.hosts
           : yield* memberHostRows(primaryD1(dependencies.database), user.id);
       return {
         hosts: listedHosts(hosts, now),
-        pendingIncomingTransfers: (transfers?.results ?? []).filter(isOwnerTransferRow).map(ownerTransferRecord),
+        pendingIncomingTransfers: replica.transfers,
       };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1798,16 +1826,16 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<ListedHostRow[], RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const result = yield* remoteCall(() =>
-      dependencies.database
-        .prepare(
-          `SELECT ${LISTED_HOST_COLUMNS},
-           ${CUSTOM_SERVER_OFFER_COLUMNS}
-         ${LISTED_HOST_SOURCE}`,
-        )
-        .bind(userId)
-        .all<Omit<ListedHostRow, keyof HostStateListing>>(),
+      dependencies.database.prepare(COPIED_HOSTS_SQL).bind(userId).all<CopiedHostRow>(),
     );
-    const rows = result.results ?? [];
+    return yield* this.#withCopiedListings(result.results ?? []);
+  });
+
+  readonly #withCopiedListings = Effect.fn("RemoteControlPlane.withCopiedListings")(function* (
+    this: RemoteControlPlane,
+    rows: readonly CopiedHostRow[],
+  ): Effect.fn.Return<ListedHostRow[], RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
     if (rows.length === 0) return [];
     const now = dependencies.now();
     const requests = new Map(
@@ -3005,8 +3033,9 @@ export class RemoteControlPlane {
             .bind(now, authSessionHash, authSessionHash, userId, now, hostId, userId)
             .first<StartSessionMembershipRow>(),
         );
-      const clientReplica = clientReplicaD1(dependencies.database);
-      const copied = clientReplica ? activeStartSession(yield* readMembership(clientReplica)) : null;
+      const replica =
+        clientReplicaD1(dependencies.database) ?? observedD1Session(dependencies.database, "first-unconstrained");
+      const copied = activeStartSession(yield* readMembership(replica));
       if (copied) return { sessionId: copied.sessionId, hostId, expiresAt: copied.expiresAt };
       const row = yield* readMembership(dependencies.database);
       yield* this.#compareHostTruth(hostId, "start-session", startSessionTruth(userId, row));
