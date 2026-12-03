@@ -115,7 +115,7 @@ export function ChannelIconTile({
         opacity: disconnected ? DISCONNECTED_APPEARANCE.opacity : 1,
       }}
     >
-      <Glyph color={swatch} size={size * 0.55} strokeWidth={2} />
+      <Glyph color={swatch} size={size * 0.55} />
     </View>
   );
 }
