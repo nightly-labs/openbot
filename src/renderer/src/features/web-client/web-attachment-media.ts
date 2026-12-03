@@ -8,6 +8,7 @@ import { createDownloadLimit } from "./web-download-limit";
 import type { WebFile, WebWorkspaceRuntime } from "./web-runtime";
 
 const WEB_THUMBNAIL_BYTES = 2 * 1024 * 1024;
+const WEB_COPY_SOURCE_BYTES = 40 * 1024 * 1024;
 const WEB_GENERATED_IMAGE_BYTES = 20 * 1024 * 1024;
 const WEB_MEDIA_BYTES = MOBILE_ATTACHMENT_BYTES;
 const CACHE_BYTES = 64 * 1024 * 1024;
@@ -176,14 +177,15 @@ export function createWebAttachmentMedia(
     const type = mediaType(attachment);
     if (!type) return Promise.resolve(false);
     const limit = limitFor(type, size);
-    if (attachment.size > limit) return Promise.resolve(false);
-    const whole = () => loadOnce(key, () => download(attachment, type, limit, key));
+    const whole = () =>
+      attachment.size > limit ? Promise.resolve(false) : loadOnce(key, () => download(attachment, type, limit, key));
     if (!copied || size !== "thumbnail" || !remote.downloadPreview || !copies) return whole();
     const supported = copies();
     if (supported === undefined)
       return whenCopiesKnown().then(() => (disposed ? false : load(attachment, size, copied)));
     if (!supported) return whole();
     if (entries.has(key) || playableMediaKind(type) || type === SVG_TYPE) return whole();
+    if (attachment.size > WEB_COPY_SOURCE_BYTES) return Promise.resolve(false);
     const copy = copyKey(host, attachment.id);
     const started = generation;
     return loadOnce(copy, () => download(attachment, type, limit, copy, true)).then(
@@ -202,6 +204,9 @@ export function createWebAttachmentMedia(
     copyUrl: (id) => shownUrl(copyKey(hostId(), id)),
     withCopies: {
       ...limits,
+      get thumbnailLimit() {
+        return remote.downloadPreview && copies && copies() !== false ? WEB_COPY_SOURCE_BYTES : WEB_THUMBNAIL_BYTES;
+      },
       url: (id) => fullUrl(id) ?? shownUrl(copyKey(hostId(), id)),
       load: (attachment, size) => load(attachment, size, true),
     },
