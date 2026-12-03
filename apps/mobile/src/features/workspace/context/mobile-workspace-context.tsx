@@ -261,6 +261,7 @@ import {
   createRecoveryCountdowns,
   RecoveryCountdownContext,
 } from "@/features/workspace/context/server-recovery-countdown";
+import { useBackgroundGrace } from "@/features/workspace/context/use-background-grace";
 import { useBackgroundRefresh } from "@/features/workspace/context/use-background-refresh";
 import { useConversationReads } from "@/features/workspace/context/use-conversation-reads";
 import { useServerOrder } from "@/features/workspace/context/use-server-order";
@@ -532,6 +533,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const loadGeneration = useRef(0);
   const directoryGeneration = useRef(0);
   const foreground = useAppForeground();
+  const backgroundGrace = useBackgroundGrace(foreground);
   const watchAwake = useWatchAwake();
   const voiceCallServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
@@ -559,7 +561,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       return allSettled(cacheWrites.current);
     },
   });
-  const live = foreground || backgroundRefreshing || watchAwake || voiceCallServerId !== null;
+  const live = foreground || backgroundGrace || backgroundRefreshing || watchAwake || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [sidebarByServer, setSidebarByServer] = useState<
     Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null }>
@@ -1947,6 +1949,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     focusUse.setTarget(foreground && activeServerOnline && supported ? activeServerId : null);
   }, [focusUse, foreground, activeServerOnline, activeServerId]);
   useEffect(() => () => focusUse.dispose(), [focusUse]);
+
+  useEffect(() => {
+    if (!foreground) {
+      conversationStore.flush();
+      for (const { id } of serversRef.current) persistServer(id);
+    }
+  }, [foreground, conversationStore, persistServer]);
 
   useEffect(() => {
     if (!live) {
@@ -3450,6 +3459,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               publicKey={server.publicKey}
               active={
                 (foreground && (!othersHeld || server.id === activeServerId)) ||
+                (backgroundGrace && server.id === activeServerId) ||
                 backgroundRefreshing ||
                 watchAwake ||
                 server.id === voiceCallServerId ||
