@@ -137,10 +137,14 @@ try {
   for (const file of [GPU_CRASH_FILE, GPU_START_FILE])
     await writeExpiredRecord(join(expiredRecords, file), expiredRecord);
   launch = await start(expiredRecords, 600_000);
-  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "default" });
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "expired-failure-retry" });
   assert.equal(launch.ready.hardwareAccelerationEnabled, true);
-  await quit(launch);
   steps.push({ step: "records older than 3 days", ready: launch.ready });
+  await killTree(launch.ready.pid, launch.exited);
+  launch = await start(expiredRecords, 1_000);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "unfinished-start" });
+  steps.push({ step: "a killed start after records older than 3 days", ready: launch.ready });
+  await quit(launch);
   const contextLost = join(root, "context-lost");
   launch = await start(contextLost, 1_000, {}, ["--context-lost"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "default" });

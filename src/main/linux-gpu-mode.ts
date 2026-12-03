@@ -41,6 +41,7 @@ type LinuxGpuModeReason =
   | "gpu-process-crash"
   | "unfinished-start"
   | "unfinished-start-retry"
+  | "expired-failure-retry"
   | "default";
 
 export interface LinuxGpuMode {
@@ -74,6 +75,13 @@ function resolveLinuxGpuMode(input: LinuxGpuModeInput): LinuxGpuMode {
     }
     return { hardwareAcceleration: true, reason: "unfinished-start-retry" };
   }
+  const startFailed = input.unfinishedStart?.crashed === true || input.unfinishedStart?.retried === true;
+  if (
+    input.crash?.chromium === input.chromiumMajor ||
+    (startFailed && input.unfinishedStart?.chromium === input.chromiumMajor)
+  ) {
+    return { hardwareAcceleration: true, reason: "expired-failure-retry" };
+  }
   return { hardwareAcceleration: true, reason: "default" };
 }
 
@@ -82,7 +90,7 @@ function recentGpuFailure<Failure extends GpuFailureRecord>(
   now: number,
 ): Failure | undefined {
   if (failure?.writtenAt === undefined) return failure;
-  return now - failure.writtenAt < GPU_FAILURE_RECORD_LIFETIME_MS ? failure : undefined;
+  return Math.abs(now - failure.writtenAt) < GPU_FAILURE_RECORD_LIFETIME_MS ? failure : undefined;
 }
 
 export interface ConfigureLinuxGpuOptions {
@@ -120,7 +128,8 @@ export function configureLinuxGpu(options: ConfigureLinuxGpuOptions): LinuxGpuMo
       logger.warn(
         `Software rendering is on because the GPU failed before (${mode.reason}). ` +
           `Remove ${mode.reason === "gpu-process-crash" ? crashPath : startPath}` +
-          `${options.server ? "" : " or set OPENBOT_DISABLE_GPU=0"} to try the GPU again.`,
+          `${options.server ? "" : " or set OPENBOT_DISABLE_GPU=0"} to try the GPU again` +
+          `${options.server ? "" : ", or wait 3 days: then the GPU gets one more start"}.`,
       );
     }
     return mode;
@@ -128,10 +137,17 @@ export function configureLinuxGpu(options: ConfigureLinuxGpuOptions): LinuxGpuMo
   if (options.ownsInstance && mode.reason === "unfinished-start-retry") {
     logger.warn("The previous start stopped before it was confirmed, with no crash dump. The GPU gets one more start.");
   }
+  if (options.ownsInstance && mode.reason === "expired-failure-retry") {
+    logger.warn("The GPU failed more than 3 days ago. The GPU gets one more start.");
+  }
   if (mode.reason === "server") startGpuProcessOnSwiftShader(options.ownsInstance);
   if (!options.ownsInstance) return mode;
   if (mode.reason !== "server") {
-    writeGpuFailure(startPath, chromiumMajor, mode.reason === "unfinished-start-retry");
+    writeGpuFailure(
+      startPath,
+      chromiumMajor,
+      mode.reason === "unfinished-start-retry" || mode.reason === "expired-failure-retry",
+    );
     const confirmStart = () => removeFile(startPath);
     void app.whenReady().then(() => setTimeout(confirmStart, options.startConfirmMs ?? DEFAULT_START_CONFIRM_MS));
     app.once("before-quit", confirmStart);
