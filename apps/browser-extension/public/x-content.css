@@ -37,6 +37,8 @@ html body [data-openbot-x-reply]:not([data-openbot-x-reply="blocked"]) * {
 
 html body [data-openbot-x-reply]::before {
   content: "";
+  display: inline-block;
+  vertical-align: middle;
   width: 18px;
   height: 18px;
   flex: none;
