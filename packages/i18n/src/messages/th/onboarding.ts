@@ -44,6 +44,7 @@ export const messages = {
   "onboarding.provider.copilotAccount": "หลายโมเดลด้วยแพ็กเกจ Copilot",
   "onboarding.provider.mistralAccount": "โมเดล Mistral ด้วยบัญชี Mistral",
   "onboarding.provider.hermesNous": "แพ็กเกจ Nous Portal หรือการตั้งค่า Hermes ของคุณ",
+  "onboarding.provider.museCodePlan": "แพ็กเกจ Muse Code หรือคีย์ API ของ Meta",
   "onboarding.provider.inceptionKey": "โมเดล Mercury ด้วยคีย์ API ของ Inception",
   "onboarding.provider.deepseekKey": "โมเดล DeepSeek ด้วยคีย์ API ของ DeepSeek",
   "onboarding.provider.openrouterKey": "หลายโมเดลด้วยคีย์ API ของ OpenRouter",

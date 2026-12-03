@@ -150,7 +150,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} запускает ваши эндпоинты. Их модели — на вкладке «Свой».",
   "provider.picker.showCustomModels": "Показать модели",
   "provider.picker.museNoModels":
-    "Muse не прислал моделей для этой учётной записи. Возможно, Muse недоступен в стране, где работает этот агент. Выберите модель другого провайдера.",
+    "Muse Code не прислал моделей для этой учётной записи. Возможно, Muse Code недоступен в стране, где работает этот агент. Выберите модель другого провайдера.",
   "provider.picker.customEmpty":
     "Добавьте эндпоинт, совместимый с OpenAI: сервер моделей на этом компьютере или любой сервис с базовым URL и ключом.",
   "provider.picker.customPending":
@@ -191,8 +191,8 @@ export const messages = {
   "provider.effort.xhigh": "Очень высокое",
   "provider.effort.max": "Максимальное",
   "provider.effort.ultra": "Ультра",
-  "provider.museKey.title": "Ключ API Meta для Muse",
-  "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse.",
+  "provider.museKey.title": "Ключ API Meta для Muse Code",
+  "provider.museKey.description": "Сохраните ключ API Meta на хосте или войдите через CLI Muse Code.",
   "provider.museKey.label": "Ключ API Meta",
   "provider.geminiKey.title": "Ключ API Gemini",
   "provider.geminiKey.description":
@@ -302,7 +302,8 @@ export const messages = {
   "provider.settings.disconnectHost": "OpenBot выйдет из {provider} на сервере.",
   "provider.settings.geminiKeyReplacesAccount":
     "Вместо входа через Google используется сохранённый ключ Gemini API. Чтобы использовать тариф Google и его модели, удалите ключ.",
-  "provider.settings.museKeyInUse": "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
+  "provider.settings.museKeyInUse":
+    "Muse Code использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "provider.settings.versionInstalledByUser": "{version} · установлена вами",
   "provider.settings.versionDownloaded": "{version} · загружена OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Не используется: {version} · установлена вами",

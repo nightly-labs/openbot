@@ -137,7 +137,7 @@ export const messages = {
     "{name} exécute vos points de terminaison personnalisés. Leurs modèles sont dans l’onglet Personnalisé.",
   "provider.picker.showCustomModels": "Voir les modèles",
   "provider.picker.museNoModels":
-    "Muse n’a envoyé aucun modèle pour ce compte. Muse n’est peut-être pas disponible dans le pays où cet agent s’exécute. Choisissez un modèle d’un autre fournisseur.",
+    "Muse Code n’a envoyé aucun modèle pour ce compte. Muse Code n’est peut-être pas disponible dans le pays où cet agent s’exécute. Choisissez un modèle d’un autre fournisseur.",
   "provider.picker.customEmpty":
     "Ajoutez un point de terminaison compatible OpenAI : un serveur de modèles sur cet ordinateur, ou tout service avec une URL de base et une clé.",
   "provider.picker.customPending":
@@ -179,9 +179,9 @@ export const messages = {
   "provider.effort.max": "Max",
   "provider.effort.ultra": "Ultra",
 
-  "provider.museKey.title": "Clé d’API Meta pour Muse",
+  "provider.museKey.title": "Clé d’API Meta pour Muse Code",
   "provider.museKey.description":
-    "Enregistrez une clé d’API Meta sur l’hôte, ou utilisez la CLI Muse pour vous connecter.",
+    "Enregistrez une clé d’API Meta sur l’hôte, ou utilisez la CLI Muse Code pour vous connecter.",
   "provider.museKey.label": "Clé d’API Meta",
   "provider.geminiKey.title": "Clé d’API Gemini",
   "provider.geminiKey.description":
@@ -285,7 +285,7 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "Une clé API Gemini enregistrée est utilisée à la place d'une connexion Google. Pour utiliser un abonnement Google et ses modèles, supprimez la clé.",
   "provider.settings.museKeyInUse":
-    "Muse utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
+    "Muse Code utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
   "provider.settings.versionInstalledByUser": "{version} · installée par vous",
   "provider.settings.versionDownloaded": "{version} · téléchargée par OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Non utilisée : {version} · installée par vous",

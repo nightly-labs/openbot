@@ -169,7 +169,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#stopping = true;
     this.#running = false;
-    this.#requests.rejectAll("Muse stopped.");
+    this.#requests.rejectAll("Muse Code stopped.");
     for (const child of [...this.#children.values(), ...this.#opening]) yield* child.stop();
     this.#children.clear();
     for (const thread of this.#threads.values()) {
@@ -213,7 +213,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     const response = yield* this.#dispatch(method, params).pipe(
       Effect.timeoutOrElse({
         duration: timeoutMs ?? this.#options.requestTimeoutMs ?? 30_000,
-        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
+        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse Code", method))),
       }),
     );
     return yield* providerSync(() => decoder(response));
@@ -238,7 +238,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
           this.#reportedUnknownAuth = true;
           this.emit(
             "diagnostic",
-            "Muse authentication is not verified. The first model request will check the configured credentials.",
+            "Muse Code authentication is not verified. The first model request will check the configured credentials.",
           );
         }
         const status = Option.getOrElse(verified, () => ({ authenticated: true, email: null, planType: null }));
@@ -418,9 +418,9 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
           )
           .catch((error) => this.#fail(error));
       });
-      host.connection.onProtocolError(() => this.#fail(new Error("Muse protocol failed.")));
+      host.connection.onProtocolError(() => this.#fail(new Error("Muse Code protocol failed.")));
       void host.connection.closed.then(() => {
-        if (!this.#stopping) this.#fail(new Error("Muse connection closed."));
+        if (!this.#stopping) this.#fail(new Error("Muse Code connection closed."));
       });
       return host;
     });
@@ -448,7 +448,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #fail(_error: unknown): void {
     if (!this.#running) return;
     this.#running = false;
-    this.#requests.rejectAll("Muse connection failed.");
+    this.#requests.rejectAll("Muse Code connection failed.");
     this.emit("exit", new Error(sourceText("error.provider.museConnectionFailed")));
   }
   readonly #read = Effect.fn("MuseAgentClient.read")(function* (
@@ -460,7 +460,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     return yield* providerCall(() => host.connection.request(method, params)).pipe(
       Effect.timeoutOrElse({
         duration: this.#options.requestTimeoutMs ?? 30_000,
-        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse", method))),
+        orElse: () => Effect.fail(providerFailure(new RequestTimeoutError("Muse Code", method))),
       }),
     );
   });
@@ -802,7 +802,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         this.#approve(thread, approval, controller.signal).pipe(
           Effect.catch(() =>
             Effect.sync(() => {
-              if (!controller.signal.aborted) this.#fail(new Error("Muse approval failed."));
+              if (!controller.signal.aborted) this.#fail(new Error("Muse Code approval failed."));
             }),
           ),
         ),
@@ -830,7 +830,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         this.#answer(thread, input, controller.signal).pipe(
           Effect.catch(() =>
             Effect.sync(() => {
-              if (!controller.signal.aborted) this.#fail(new Error("Muse user input failed."));
+              if (!controller.signal.aborted) this.#fail(new Error("Muse Code user input failed."));
             }),
           ),
         ),

@@ -135,7 +135,7 @@ export const messages = {
     "{name} esegue i tuoi endpoint personalizzati. I loro modelli sono nella scheda Personalizzato.",
   "provider.picker.showCustomModels": "Mostra modelli",
   "provider.picker.museNoModels":
-    "Muse non ha inviato modelli per questo account. Muse potrebbe non essere disponibile nel paese in cui viene eseguito questo agente. Scegli un modello di un altro provider.",
+    "Muse Code non ha inviato modelli per questo account. Muse Code potrebbe non essere disponibile nel paese in cui viene eseguito questo agente. Scegli un modello di un altro provider.",
   "provider.picker.customEmpty":
     "Aggiungi un endpoint compatibile con OpenAI: un server di modelli su questo computer, o qualsiasi servizio con un URL di base e una chiave.",
   "provider.picker.customPending":
@@ -177,8 +177,8 @@ export const messages = {
   "provider.effort.max": "Massimo",
   "provider.effort.ultra": "Ultra",
 
-  "provider.museKey.title": "Chiave API Meta per Muse",
-  "provider.museKey.description": "Salva una chiave API Meta sull'host, oppure accedi con la CLI di Muse.",
+  "provider.museKey.title": "Chiave API Meta per Muse Code",
+  "provider.museKey.description": "Salva una chiave API Meta sull'host, oppure accedi con la CLI di Muse Code.",
   "provider.museKey.label": "Chiave API Meta",
   "provider.geminiKey.title": "Chiave API di Gemini",
   "provider.geminiKey.description":
@@ -283,7 +283,7 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "Una chiave API Gemini salvata viene usata al posto di un accesso con Google. Per usare un piano Google e i suoi modelli, rimuovi la chiave.",
   "provider.settings.museKeyInUse":
-    "Muse usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
+    "Muse Code usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
   "provider.settings.versionInstalledByUser": "{version} · installata da te",
   "provider.settings.versionDownloaded": "{version} · scaricata da OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Non in uso: {version} · installata da te",

@@ -48,6 +48,7 @@ export const messages = {
   "onboarding.provider.copilotAccount": "Viele Modelle mit einem Copilot-Abo",
   "onboarding.provider.mistralAccount": "Mistral-Modelle mit einem Mistral-Konto",
   "onboarding.provider.hermesNous": "Nous-Portal-Abo oder deine Hermes-Einrichtung",
+  "onboarding.provider.museCodePlan": "Muse-Code-Tarif oder Meta-API-Schlüssel",
   "onboarding.provider.inceptionKey": "Mercury-Modelle mit einem Inception-API-Schlüssel",
   "onboarding.provider.deepseekKey": "DeepSeek-Modelle mit einem DeepSeek-API-Schlüssel",
   "onboarding.provider.openrouterKey": "Viele Modelle mit einem OpenRouter-API-Schlüssel",

@@ -45,6 +45,7 @@ export const messages = {
   "onboarding.provider.copilotAccount": "מודלים רבים עם תוכנית Copilot",
   "onboarding.provider.mistralAccount": "מודלים של Mistral עם חשבון Mistral",
   "onboarding.provider.hermesNous": "תוכנית Nous Portal או ההגדרה שלך ב-Hermes",
+  "onboarding.provider.museCodePlan": "תוכנית Muse Code או מפתח Meta API",
   "onboarding.provider.inceptionKey": "מודלים של Mercury עם מפתח API של Inception",
   "onboarding.provider.deepseekKey": "מודלים של DeepSeek עם מפתח API של DeepSeek",
   "onboarding.provider.openrouterKey": "מודלים רבים עם מפתח API של OpenRouter",
