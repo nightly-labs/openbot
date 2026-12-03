@@ -196,8 +196,9 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   }
 
   async function notify(ask: BrowserAsk, labels: AskLabels): Promise<void> {
+    const notificationId = `${ASK_NOTIFICATION}${ask.id}`;
     await chrome.notifications
-      .create(`${ASK_NOTIFICATION}${ask.id}`, {
+      .create(notificationId, {
         type: "basic",
         iconUrl: chrome.runtime.getURL("icons/icon-128.png"),
         title: labels.title,
@@ -205,6 +206,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         requireInteraction: true,
       })
       .catch(() => undefined);
+    if (!waiting.has(ask.id)) await chrome.notifications.clear(notificationId).catch(() => undefined);
   }
 
   function showWaitingBadge(): void {
