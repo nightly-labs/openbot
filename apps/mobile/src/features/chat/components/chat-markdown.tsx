@@ -260,7 +260,7 @@ function LinkFileReference({
       text
     );
   }
-  const label = markdownInlinePlainText(token.text) || token.href;
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
   return (
     <FileReference
       name={fileReferenceName(messageLinkFilePath(href))}
@@ -610,7 +610,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
       const url = webLink(token.href);
       const label = tokenIs(token, "image")
-        ? token.text || presentation.t("mobile.chat.markdown.image")
+        ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
         if (isFileLink(token))
@@ -747,7 +747,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     () =>
       token.header.map((_, column) => {
         const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(row[column]?.text ?? "").length),
+          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
         );
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,

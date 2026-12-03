@@ -11,6 +11,17 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   copy: "©",
   reg: "®",
   trade: "™",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  bull: "•",
+  middot: "·",
+  times: "×",
+  larr: "←",
+  rarr: "→",
+  deg: "°",
+  euro: "€",
 };
 
 const REPLACEMENT_CHARACTER = "�";
