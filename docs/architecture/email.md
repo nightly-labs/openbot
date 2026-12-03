@@ -382,6 +382,82 @@ instruction or a rewrite always asks the host again.
 The composer sends with the app's send key setting: Enter, or ⌘/Ctrl+Enter. Shift+Enter makes a new
 line.
 
+## Templates
+
+The composer has one "Template" menu for a new email and a reply. Its button shows the chosen
+template and signature. The menu has two submenus and two actions:
+
+- "Template" lists "No template", the templates of the server ("My templates"), and four neutral
+  base designs ("Designs": banner, card, letter, editorial). A base design has the default color and
+  no pictures.
+- "Signature" lists "No signature" and the signatures of the server ("My signatures"). It shows only
+  when the composer has a mailbox.
+- "Manage templates…" opens the template editor, and "Manage signatures…" opens the signature
+  manager.
+
+A submenu scrolls when its list is longer than the space on the screen.
+
+A template (`EmailTemplate`) has a name, a design, an accent color, an optional logo and header
+picture, a default subject and a default text. When the message box is empty, or still holds only
+the signature, a pick puts the template text in the box. In a new email it also fills an empty
+subject. Typed text stays.
+
+The editor is a form with a live preview. A base design shows "Duplicate", which makes an editable
+copy. "Use" saves a new or changed template first. The renderer makes the uploaded pictures at most
+600 px (logo, keeps transparency) or 1200 px (header picture) on a side and at most 700 KB before
+the upload (`email-picture-upload.ts`).
+
+The host stores the templates and signatures for the whole server in
+`<userData>/email-templates.json`, and the pictures in `<userData>/email-template-pictures/`
+(`email-template-store.ts`). Each member can add, change and delete templates and signatures. The
+host refuses a template whose logo or picture it does not have. It refuses a save that makes the
+library (templates, signatures and defaults) larger than 1,000,000 bytes of JSON, so that the
+`templates` route stays in one WebRTC frame. The host keeps each picture that a saved template used
+(`keptPictures` in the file), also after a change or a delete of the template, because older sent
+messages show it in the thread. It deletes an upload that no template used after 24 hours, and
+refuses a new upload while 20 uploads that no template used remain. A save, a delete, a signature
+change and a mailbox removal send `email-templates-changed`, only to a client that has
+`email-templates-v1`. A mail change does not load the library. The client loads the library again
+after `email-templates-changed` and after a reconnect; one load runs at a time, and a load error
+shows once until a load succeeds.
+
+A signature (`EmailSignature`) has a name and a text, and all members of the server can use it (at
+most 50). Each mailbox can have one default signature (`EmailSignatureDefault`), which a new email
+and a reply start with. The routes `save-signature`, `remove-signature` and `set-default-signature`
+change them; a delete also removes the defaults that use the signature, and a deleted mailbox loses
+its default. The composer adds the chosen signature after `-- ` under the text. A pick in the menu
+replaces the signature at the end of the text; when the user changed it, the pick replaces all text
+after the last `-- ` line. A plain email sends it as text. A template design shows the lines after
+the last `-- ` line as its sign-off. The unreleased file format of the first signature build (one
+signature per mailbox) is not read; the store drops it.
+
+In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
+`<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
+marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and
+the thread shows the message in its design with the same preview as the composer. An incoming
+message keeps the plain text view: its picture IDs are those of the sender's host. The preview is not clickable; the
+recipient's mail app opens the links. An `email-v1` client ignores the optional field.
+
+While a template is chosen, a preview of the HTML shows under the composer. The renderer makes it
+with the same `renderEmailDesign` call (`@openbot/brand/email-designs`) as the host, in a sandboxed
+`srcdoc` frame without scripts, and updates it 250 ms after the text stops changing. The preview
+reads the pictures from the host as data URLs.
+
+`EmailSendInput.template` is the style only (design, color, logo, picture); there is no HTML in the
+request. The host renders the HTML from the composer text and adds it next to the plain text part
+(`composeMessage`). The first block of one short line that ends with "," or "!" becomes the
+greeting, and the other blocks become paragraphs. Each sent email carries its logo and picture as
+inline parts (`cid:<id>@openbot`), so they show in every mail app, also with remote pictures
+blocked.
+
+A host advertises `email-templates-v1` when it has email. The template routes
+(`EMAIL_TEMPLATE_ROUTES`) need it, and an `email-v1` host refuses the unknown `template` field, so
+the desktop with a joined server and the web client show the menu only with the capability, and the
+IPC handler refuses a template for a host without it.
+
+`apps/auth-api/scripts/kamil-emails.ts` keeps the OpenBot marketing emails as static HTML files. They
+are not composer templates.
+
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
