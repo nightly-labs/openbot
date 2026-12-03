@@ -401,6 +401,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "워크스페이스 경로가 폴더가 아니에요.",
   "error.backend.workspacePathMissing": "에이전트 워크스페이스 {root}의 {path}에 아무것도 없어요.",
   "error.backend.workspacePathMissingForMember": "에이전트 워크스페이스의 {path}에 아무것도 없어요.",
+  "error.backend.workspaceFileUnavailable":
+    "이 에이전트의 워크스페이스나 공유 폴더에 있는 파일과 폴더만 열 수 있어요. 에이전트에게 그곳에 사본을 저장해 달라고 요청하세요.",
   "error.backend.useChannelTaskControls": "이 배정에는 채널 작업 컨트롤을 사용하세요.",
   "error.backend.editFinished": "이 수정은 이미 끝났어요.",
   "error.backend.editCancelled": "이 수정이 취소되어 메시지는 원래 내용을 유지해요.",

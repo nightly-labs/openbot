@@ -409,6 +409,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "Çalışma alanı yolu bir klasör değil.",
   "error.backend.workspacePathMissing": "{root} ajan çalışma alanında {path} konumunda hiçbir şey yok.",
   "error.backend.workspacePathMissingForMember": "Ajan çalışma alanında {path} konumunda hiçbir şey yok.",
+  "error.backend.workspaceFileUnavailable":
+    "Yalnızca bu ajanın çalışma alanında veya paylaşılan klasörde bulunan dosya ve klasörleri açabilirsin. Ajandan oraya bir kopya kaydetmesini iste.",
   "error.backend.useChannelTaskControls": "Bu atama için kanal görevi kontrollerini kullanın.",
   "error.backend.editFinished": "Bu düzenleme zaten tamamlandı.",
   "error.backend.editCancelled": "Bu düzenleme iptal edildi, bu nedenle mesaj orijinal metnini korur.",

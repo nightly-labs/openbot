@@ -391,6 +391,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "مسار مساحة العمل ليس مجلدًا.",
   "error.backend.workspacePathMissing": "لا يوجد شيء في {path} داخل مساحة عمل الوكيل {root}.",
   "error.backend.workspacePathMissingForMember": "لا يوجد شيء في {path} داخل مساحة عمل الوكيل.",
+  "error.backend.workspaceFileUnavailable":
+    "يمكنك فتح الملفات والمجلدات الموجودة في مساحة عمل هذا الوكيل أو في المجلد المشترك فقط. اطلب من الوكيل حفظ نسخة هناك.",
   "error.backend.useChannelTaskControls": "استخدم عناصر التحكم في مهام القناة لهذا التعيين.",
   "error.backend.editFinished": "انتهى هذا التعديل بالفعل.",
   "error.backend.editCancelled": "تم إلغاء هذا التعديل، لذا تحتفظ الرسالة بنصها الأصلي.",

@@ -382,6 +382,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "พาธเวิร์กสเปซไม่ใช่โฟลเดอร์",
   "error.backend.workspacePathMissing": "ไม่มีสิ่งใดอยู่ที่ {path} ในเวิร์กสเปซของเอเจนต์ {root}",
   "error.backend.workspacePathMissingForMember": "ไม่มีสิ่งใดอยู่ที่ {path} ในเวิร์กสเปซของเอเจนต์",
+  "error.backend.workspaceFileUnavailable":
+    "คุณเปิดได้เฉพาะไฟล์และโฟลเดอร์ที่อยู่ในเวิร์กสเปซของเอเจนต์นี้หรือในโฟลเดอร์ที่แชร์ ขอให้เอเจนต์บันทึกสำเนาไว้ที่นั่น",
   "error.backend.useChannelTaskControls": "ใช้ตัวควบคุมงานในช่องสำหรับงานที่มอบหมายนี้",
   "error.backend.editFinished": "การแก้ไขนี้เสร็จสิ้นแล้ว",
   "error.backend.editCancelled": "การแก้ไขนี้ถูกยกเลิก ข้อความจึงยังเป็นข้อความเดิม",

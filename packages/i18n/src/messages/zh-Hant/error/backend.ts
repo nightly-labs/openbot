@@ -364,6 +364,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "工作區路徑不是資料夾。",
   "error.backend.workspacePathMissing": "助手工作區 {root} 中的 {path} 不存在。",
   "error.backend.workspacePathMissingForMember": "助手工作區中的 {path} 不存在。",
+  "error.backend.workspaceFileUnavailable":
+    "只能開啟此助手工作區或共享資料夾中存在的檔案和資料夾。請讓助手在那裡儲存一份副本。",
   "error.backend.useChannelTaskControls": "請使用頻道任務控制元件處理該派活。",
   "error.backend.editFinished": "該編輯已結束。",
   "error.backend.editCancelled": "該編輯已取消，訊息保留原有文字。",
