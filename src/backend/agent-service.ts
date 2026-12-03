@@ -384,7 +384,7 @@ import { reportOriginalFailure } from "./effect-boundary";
 import type { HostMemory } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
-import { type MailboxStore, MESSAGING_LANE } from "./mailbox-store";
+import { type MailboxStore, MESSAGING_LANE, type TeammateRequestSender } from "./mailbox-store";
 import { toMcpOperationError } from "./mcp-effects";
 import type { McpSignInAddressOutcome, McpSignInOpener } from "./mcp-oauth-provider";
 import { McpServerStore } from "./mcp-server-store";
@@ -564,6 +564,17 @@ function userSendKey(sender: ConversationMessageSender | undefined, agentId: str
   return `user-send:${createHash("sha256")
     .update(JSON.stringify([sender?.id ?? null, agentId, clientMessageId]))
     .digest("hex")}`;
+}
+
+function enqueuedSender(sender: ConversationMessageSender | TeammateRequestSender | undefined) {
+  if (sender === undefined) return { sender: { kind: "user" as const } };
+  if (!("agentId" in sender)) return { sender: { kind: "user" as const }, senderMember: sender };
+  return {
+    sender: { kind: "agent" as const, agentId: sender.agentId },
+    requesterIds: sender.requesterIds,
+    ...(sender.messagingReturn ? { messagingReturn: sender.messagingReturn } : {}),
+    ...(sender.senderTaskId ? { senderTaskId: sender.senderTaskId } : {}),
+  };
 }
 
 function agentCreateKey(sender: ConversationMessageSender | undefined, operationId: string): string {
@@ -2352,7 +2363,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             };
           }),
         preferredProvider: () => this.preferredProvider(),
-        createAgent: (input, configure) =>
+        createAgent: (input, configure, request) =>
           this.createAgent(
             input,
             configure
@@ -2368,6 +2379,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             undefined,
             false,
             true,
+            request,
           ).pipe(toToolOperationFailed),
         updateAgent: (input, initiatingAgentId) =>
           this.updateAgent(input, initiatingAgentId).pipe(toToolOperationFailed),
@@ -3714,9 +3726,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     sender?: ConversationMessageSender,
     welcome = false,
     agentSetup = false,
+    request?: TeammateRequestSender,
   ): Effect.fn.Return<AgentSummary, AgentLifecycleFailed> {
     const create = (key?: string) =>
-      this.#createAgent(input, configure, profileOperationId, sender, welcome, agentSetup, key);
+      this.#createAgent(input, configure, profileOperationId, request ?? sender, welcome, agentSetup, key);
     if (!input.operationId) return yield* create();
     const key = agentCreateKey(sender, input.operationId);
     this.#mailbox.forgetIdempotencyKeys("agent-create:", new Date(Date.now() - USER_SEND_RETRY_WINDOW_MS));
@@ -3739,7 +3752,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: CreateAgentInput,
     configure: ((agent: AgentSummary) => Effect.Effect<AgentSummary, AgentLifecycleFailed>) | undefined,
     profileOperationId: string | undefined,
-    sender: ConversationMessageSender | undefined,
+    sender: ConversationMessageSender | TeammateRequestSender | undefined,
     welcome: boolean,
     agentSetup: boolean,
     idempotencyKey: string | undefined,
@@ -7378,7 +7391,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #sendUserMessage = Effect.fn("AgentService.sendUserMessage")(function* (
     this: AgentService,
     input: SendMessageInput,
-    sender: ConversationMessageSender | undefined,
+    sender: ConversationMessageSender | TeammateRequestSender | undefined,
     timezone: string | undefined,
     idempotencyKey?: string,
     welcome = false,
@@ -7423,8 +7436,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : null;
     const receipt = yield* this.#mailbox
       .enqueue({
-        sender: { kind: "user" },
-        ...(sender ? { senderMember: sender } : {}),
+        ...enqueuedSender(sender),
         ...(task ? { taskId: task.taskId } : {}),
         recipientAgentIds: [agent.id],
         text: input.text,
