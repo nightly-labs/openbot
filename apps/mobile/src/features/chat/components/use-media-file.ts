@@ -44,6 +44,10 @@ export function mediaFile(serverId: string, attachment: AttachmentSummary) {
   return new File(mediaFolder(), segment(serverId), segment(attachment.id), name);
 }
 
+export function mediaCopyFile(serverId: string, attachment: AttachmentSummary) {
+  return new File(mediaFolder(), segment(serverId), segment(attachment.id), "copy", fileName(attachment.name));
+}
+
 export function messageFileCopy(serverId: string, key: string, name: string) {
   let hash = 0x811c9dc5;
   for (let index = 0; index < key.length; index += 1) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193);
