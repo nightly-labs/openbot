@@ -19,6 +19,7 @@ export interface PendingSend {
   error: string | null;
   errorReference: string | null;
   retrySafe: boolean;
+  unconfirmed: boolean;
   voiceRecordingDraftId: string | null;
   queued: boolean;
   late: boolean;
@@ -85,6 +86,7 @@ export function createPendingSendStore() {
         } else if ("unconfirmed" in result) {
           next.state = "failed";
           next.retrySafe = false;
+          next.unconfirmed = true;
         } else {
           next.state = "failed";
           next.error = result.error;
@@ -108,6 +110,7 @@ export function createPendingSendStore() {
       ...input,
       starting: false,
       late: false,
+      unconfirmed: false,
       clientMessageId: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       state: "waiting",
@@ -139,6 +142,18 @@ export function createPendingSendStore() {
     send.state = "waiting";
     send.error = null;
     send.errorReference = null;
+    publish(key);
+    pump(key);
+  }
+
+  function confirm(target: ConversationTarget, clientMessageId: string, messageId: string): void {
+    const key = composerDraftKey(target);
+    const send = find(key, clientMessageId);
+    if (send?.state !== "failed" || !send.unconfirmed) return;
+    deliverers.delete(clientMessageId);
+    send.state = "sent";
+    send.unconfirmed = false;
+    send.messageId = messageId;
     publish(key);
     pump(key);
   }
@@ -185,6 +200,7 @@ export function createPendingSendStore() {
     unsentTexts,
     add,
     retry,
+    confirm,
     remove,
     settle,
   };

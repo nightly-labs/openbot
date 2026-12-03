@@ -37,6 +37,7 @@ import {
   channelWorkers,
   channelWorkingTurns,
   firstUnreadChannelMessageId,
+  laterSentChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
   waitingChannelPrompt,
@@ -196,7 +197,11 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         replyToMessageId,
         attachmentDraftIds,
       });
-      const messageId = sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender);
+      const messageId =
+        sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender) ??
+        (await channels.laterSentMessage(channelId, (page) =>
+          laterSentChannelMessageId(page, sequenceBefore, body, env.isOwnSender),
+        ));
       return messageId ? { messageId } : { unconfirmed: true };
     } catch (error) {
       const details = errorDetails(error, t("chat.errorStatus.send"));

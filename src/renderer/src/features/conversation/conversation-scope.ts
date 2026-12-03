@@ -780,7 +780,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const found = new Map<string, string>();
     if (!channel) return found;
     const sends = currentPendingSends();
-    const waiting = sends.filter((send) => send.state === "sending" && !send.messageId);
+    const waiting = sends.filter((send) => (send.state === "sending" || send.unconfirmed) && !send.messageId);
     for (const id of ownMessagesBefore.keys())
       if (!waiting.some((send) => send.clientMessageId === id)) ownMessagesBefore.delete(id);
     if (waiting.length === 0) return found;
@@ -795,7 +795,7 @@ export function createConversationViewScope(props: ConversationProps) {
       const after = own.filter((message) => !before.has(message.id) && !taken.has(message.id));
       const match =
         after.find((message) => message.body.trim() === send.text.trim()) ??
-        (waiting.length === 1 ? after[0] : undefined);
+        (waiting.length === 1 && (!send.unconfirmed || after.length === 1) ? after[0] : undefined);
       if (!match) continue;
       found.set(send.clientMessageId, match.id);
       taken.add(match.id);
@@ -863,6 +863,19 @@ export function createConversationViewScope(props: ConversationProps) {
     });
     return sent.length ? new Map([...previous, ...sent]) : previous;
   });
+  createEffect(
+    () => ({
+      target: currentTarget(),
+      confirmed: currentPendingSends().flatMap((send) => {
+        const messageId = send.unconfirmed ? channelSentIds().get(send.clientMessageId) : undefined;
+        return messageId ? [{ clientMessageId: send.clientMessageId, messageId }] : [];
+      }),
+    }),
+    ({ target, confirmed }) => {
+      if (!target) return;
+      for (const send of confirmed) pendingSends.confirm(target, send.clientMessageId, send.messageId);
+    },
+  );
   createEffect(
     () => ({
       target: currentTarget(),

@@ -71,6 +71,7 @@ import {
   channelConversationRows,
   channelMessageHasContent,
   channelWorkingTurns,
+  laterSentChannelMessageId,
   sentChannelMessageId,
 } from "../channels/channel-conversation-rows";
 import { useChannels } from "../channels/channels-context";
@@ -840,7 +841,11 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         });
         if (!disposed && openChannelId() === channelId && channels.state.page?.channel.id !== channelId)
           setReadPage(after);
-        const messageId = sentChannelMessageId(after, sequenceBefore, text, isOwnSender);
+        const messageId =
+          sentChannelMessageId(after, sequenceBefore, text, isOwnSender) ??
+          (await channels.laterSentMessage(channelId, (page) =>
+            laterSentChannelMessageId(page, sequenceBefore, text, isOwnSender),
+          ));
         if (!messageId) return { error: t("channel.error.action") };
         failedSend = null;
         return { messageId };
