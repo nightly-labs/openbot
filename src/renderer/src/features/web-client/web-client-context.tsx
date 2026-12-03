@@ -36,7 +36,13 @@ import type {
   TeamPresenceSnapshot,
   TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
-import { canAdministerServer, openExchangesOutside, withModelSources } from "@openbot/contracts/ipc";
+import {
+  canAdministerServer,
+  NO_AGENT_VOICE,
+  openExchangesOutside,
+  withAgentVoiceChange,
+  withModelSources,
+} from "@openbot/contracts/ipc";
 import {
   AGENT_ACTIVE_QUEUES_CAPABILITY,
   AGENT_ACTIVE_QUEUES_LIMIT,
@@ -981,23 +987,13 @@ export function createWebWorkspace(
     const voices = new Map(state.agentVoices.map((entry) => [entry.agentId, entry]));
     const loaded = avatars();
     return state.agents.map((agent) => {
-      const {
-        avatarColor: _avatarColor,
-        chatColor: _chatColor,
-        liveVoice: _liveVoice,
-        spokenVoice: _spokenVoice,
-        ...shown
-      } = withShownPicture(agent, loaded);
+      const { avatarColor: _avatarColor, chatColor: _chatColor, ...shown } = withShownPicture(agent, loaded);
       const color = colors.get(agent.id);
       const chatColor = chatColors.get(agent.id);
-      const voice = voices.get(agent.id);
-      return {
-        ...shown,
-        ...(color ? { avatarColor: color } : {}),
-        ...(chatColor ? { chatColor } : {}),
-        ...(voice?.live ? { liveVoice: voice.live } : {}),
-        ...(voice?.spoken ? { spokenVoice: voice.spoken } : {}),
-      };
+      return withAgentVoiceChange(
+        { ...shown, ...(color ? { avatarColor: color } : {}), ...(chatColor ? { chatColor } : {}) },
+        voices.get(agent.id) ?? NO_AGENT_VOICE,
+      );
     });
   });
   const profiles = createMemo(() =>

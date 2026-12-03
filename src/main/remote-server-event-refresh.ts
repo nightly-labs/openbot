@@ -13,8 +13,10 @@ import {
   type ChatColors,
   type ClientAgentSummary,
   decodeProviderModelSources,
+  NO_AGENT_VOICE,
   type ProviderModelSourceEntry,
   type TeamMemberSummary,
+  withAgentVoiceChange,
   withModelSources,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -273,7 +275,7 @@ export class RemoteEventRefresh {
     const voices = this.#agentVoices.get(serverId);
     const colored = colors ? withAgentColor(agent, colors.get(agent.id)) : agent;
     const chatColored = chatColors ? withChatColor(colored, chatColors.get(agent.id)) : colored;
-    return voices ? withAgentVoice(chatColored, voices.get(agent.id)) : chatColored;
+    return voices ? withAgentVoiceChange(chatColored, voices.get(agent.id) ?? NO_AGENT_VOICE) : chatColored;
   }
 
   withMemberChatColors<Member extends TeamMemberSummary>(serverId: string, members: Member[]): Member[] {
@@ -590,15 +592,6 @@ function withChatColor<Item extends { chatColor?: AvatarColor }>(item: Item, col
   if (color) next.chatColor = color;
   else delete next.chatColor;
   return next;
-}
-
-function withAgentVoice(agent: ClientAgentSummary, entry: AgentVoiceEntry | undefined): ClientAgentSummary {
-  const { liveVoice: _live, spokenVoice: _spoken, ...rest } = agent;
-  return {
-    ...rest,
-    ...(entry?.live ? { liveVoice: entry.live } : {}),
-    ...(entry?.spoken ? { spokenVoice: entry.spoken } : {}),
-  };
 }
 
 function sameVoices(

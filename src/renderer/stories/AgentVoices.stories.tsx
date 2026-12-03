@@ -1,4 +1,4 @@
-import type { AgentVoiceChange } from "@openbot/contracts/ipc";
+import { type AgentVoiceChange, withAgentVoiceChange } from "@openbot/contracts/ipc";
 import { AgentVoicesList, type AgentVoicesListAgent } from "@openbot/ui/features/settings/AgentVoiceSelect";
 import { createStore } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -49,12 +49,9 @@ function VoicesStage(props: { voiced: boolean; disabled?: boolean }) {
   const change = (changes: AgentVoiceChange[]) =>
     setAgents((draft) => {
       for (const entry of changes) {
-        const agent = draft.list.find((item) => item.id === entry.agentId);
-        if (!agent) continue;
-        if (entry.live) agent.liveVoice = entry.live;
-        else if (entry.live === null) delete agent.liveVoice;
-        if (entry.spoken) agent.spokenVoice = entry.spoken;
-        else if (entry.spoken === null) delete agent.spokenVoice;
+        const index = draft.list.findIndex((item) => item.id === entry.agentId);
+        const agent = draft.list[index];
+        if (agent) draft.list[index] = withAgentVoiceChange(agent, entry);
       }
     });
   return (

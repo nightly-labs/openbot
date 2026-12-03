@@ -33,10 +33,12 @@ import {
   LEGACY_RESPONSE_STYLE,
   type McpSignInState,
   mediaApprovalDefaultModelUpdate,
+  NO_AGENT_VOICE,
   type RoutineFields,
   type ServerConnectionState,
   type ServerSummary,
   STORAGE_CAPABILITY,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import type { PricingOrder } from "@openbot/contracts/license";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
@@ -2098,15 +2100,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       workspace.runtime.listAgentVoices?.() ?? { agents: [] },
     ]);
     const byAgent = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
-    return agents.map((agent) => {
-      const { liveVoice: _liveVoice, spokenVoice: _spokenVoice, ...rest } = agent;
-      const voice = byAgent.get(agent.id);
-      return {
-        ...rest,
-        ...(voice?.live ? { liveVoice: voice.live } : {}),
-        ...(voice?.spoken ? { spokenVoice: voice.spoken } : {}),
-      };
-    });
+    return agents.map((agent) => withAgentVoiceChange(agent, byAgent.get(agent.id) ?? NO_AGENT_VOICE));
   }
   async function setWebAgentVoices(input: AgentVoiceChanges) {
     const write = workspace.runtime.setAgentVoices;

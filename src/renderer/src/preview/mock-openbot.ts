@@ -79,7 +79,6 @@ import {
   type ClientAgentSummary,
   CONTEXT_RESET_ITEM_TYPE,
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
-  type CodexLiveVoice,
   type ComputerUseState,
   type ConversationMessage,
   type ConversationReadState,
@@ -197,7 +196,6 @@ import {
   type SidebarLayoutSnapshot,
   type SidebarPinsSnapshot,
   type SkillLearningPreference,
-  type SpeechVoice,
   type SteerQueuedMessageInput,
   sameCustomProviderOrigin,
   savedCustomModelId,
@@ -208,6 +206,7 @@ import {
   type UpdateQueuedMessageInput,
   type UpdateStatus,
   type WorkspaceDirectory,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -332,19 +331,6 @@ export interface MockSentMessage {
   text: string;
   turnId: string;
   delivery: QueueDelivery;
-}
-
-function withMockAgentVoice(
-  agent: ClientAgentSummary,
-  liveVoice: CodexLiveVoice | null | undefined,
-  spokenVoice: SpeechVoice | null | undefined,
-): ClientAgentSummary {
-  const next = { ...agent };
-  if (liveVoice === null) delete next.liveVoice;
-  else if (liveVoice) next.liveVoice = liveVoice;
-  if (spokenVoice === null) delete next.spokenVoice;
-  else if (spokenVoice) next.spokenVoice = spokenVoice;
-  return next;
 }
 
 function mockTurnTrace(turnId: string, endedAt: Date): ConversationTurnTrace {
@@ -2804,7 +2790,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           spokenVoice,
           ...updates
         } = input;
-        const updated: ClientAgentSummary = withMockAgentVoice({ ...current, ...updates }, liveVoice, spokenVoice);
+        const updated: ClientAgentSummary = withAgentVoiceChange(
+          { ...current, ...updates },
+          { live: liveVoice, spoken: spokenVoice },
+        );
         const flags = { allowAutomation, allowNewChat, quickAcknowledgement };
         for (const key of AGENT_DEFAULT_KEYS) {
           const flag = flags[key];
@@ -2832,7 +2821,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const entries = new Map(input.agents.map((entry) => [entry.agentId, entry]));
         agents = agents.map((agent) => {
           const entry = entries.get(agent.id);
-          return entry ? withMockAgentVoice(agent, entry.live, entry.spoken) : agent;
+          return entry ? withAgentVoiceChange(agent, entry) : agent;
         });
         emitAgentEvent({ type: "agents-changed", agents });
       },

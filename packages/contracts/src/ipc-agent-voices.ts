@@ -1,14 +1,5 @@
 import { isIdentifier } from "./ipc-bounded-values";
-import {
-  CODEX_LIVE_VOICES,
-  type CodexLiveVoice,
-  type ElevenLabsSpeechVoice,
-  isCodexLiveVoice,
-  isSpeechVoice,
-  SPEECH_VOICES,
-  type SpeechVoice,
-  type XaiSpeechVoice,
-} from "./ipc-voice";
+import { type CodexLiveVoice, isCodexLiveVoice, isSpeechVoice, type SpeechVoice } from "./ipc-voice";
 import { type DynamicRecord, isDynamicRecord } from "./runtime-values";
 
 export const AGENT_VOICES_LIMIT = 1000;
@@ -47,50 +38,8 @@ export const LIVE_VOICE_GENDERS: Partial<Record<CodexLiveVoice, VoiceGender>> = 
   cove: "male",
 };
 
-const ELEVENLABS_VOICES_BY_GENDER = {
-  female: ["alice", "jessica", "sarah"],
-  male: ["chris", "eric", "george"],
-} as const satisfies Record<VoiceGender, readonly ElevenLabsSpeechVoice[]>;
-
-const XAI_VOICES_BY_GENDER = {
-  female: ["eve", "ara"],
-  male: ["leo", "rex"],
-} as const satisfies Record<VoiceGender, readonly XaiSpeechVoice[]>;
-
 export function speechVoiceGender(voice: SpeechVoice): VoiceGender {
   return voice.startsWith("F") ? "female" : "male";
-}
-
-function speechVoiceNumber(voice: SpeechVoice): number {
-  return Number(voice.slice(1)) - 1;
-}
-
-function pick<Voice>(voices: readonly Voice[], index: number): Voice {
-  const voice = voices[index % voices.length];
-  if (voice === undefined) throw new Error("Empty voice list.");
-  return voice;
-}
-
-export function elevenLabsVoiceFor(voice: SpeechVoice): ElevenLabsSpeechVoice {
-  return pick(ELEVENLABS_VOICES_BY_GENDER[speechVoiceGender(voice)], speechVoiceNumber(voice));
-}
-
-export function xaiVoiceFor(voice: SpeechVoice): XaiSpeechVoice {
-  return pick(XAI_VOICES_BY_GENDER[speechVoiceGender(voice)], speechVoiceNumber(voice));
-}
-
-export function distinctAgentVoices(agentIds: readonly string[]): AgentVoiceEntry[] {
-  const used: Record<VoiceGender, number> = { female: 0, male: 0 };
-  return agentIds.map((agentId, index) => {
-    const live = pick(CODEX_LIVE_VOICES, index);
-    const gender = LIVE_VOICE_GENDERS[live] ?? (index % 2 === 0 ? "female" : "male");
-    const spoken = pick(
-      SPEECH_VOICES.filter((voice) => speechVoiceGender(voice) === gender),
-      used[gender],
-    );
-    used[gender] += 1;
-    return { agentId, live, spoken };
-  });
 }
 
 export function agentVoiceEntryOf(agent: {
@@ -99,6 +48,20 @@ export function agentVoiceEntryOf(agent: {
   spokenVoice?: SpeechVoice | undefined;
 }): AgentVoiceEntry {
   return { agentId: agent.id, live: agent.liveVoice ?? null, spoken: agent.spokenVoice ?? null };
+}
+
+export const NO_AGENT_VOICE = { live: null, spoken: null } as const satisfies Omit<AgentVoiceEntry, "agentId">;
+
+export function withAgentVoiceChange<Agent extends { liveVoice?: CodexLiveVoice; spokenVoice?: SpeechVoice }>(
+  agent: Agent,
+  change: Omit<AgentVoiceChange, "agentId">,
+): Agent {
+  const next = { ...agent };
+  if (change.live === null) delete next.liveVoice;
+  else if (change.live) next.liveVoice = change.live;
+  if (change.spoken === null) delete next.spokenVoice;
+  else if (change.spoken) next.spokenVoice = change.spoken;
+  return next;
 }
 
 function hasOnlyKeys(value: DynamicRecord, keys: readonly string[]): boolean {

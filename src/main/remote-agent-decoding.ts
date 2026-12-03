@@ -24,7 +24,6 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   type AgentSessionSettings,
-  type AgentVoices,
   type ChannelFolderChange,
   decodeAgentAnalytics,
   decodeGithubSkillSource,
@@ -79,13 +78,11 @@ import { isAgentThreadBranchLinks } from "@openbot/contracts/team-protocol/agent
 import { isAgentThreadQueues } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
 import { isAgentThreadRequests } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { isAgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
-import { decodeAgentVoicesSnapshot } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { decodeProviderUseResponse } from "@openbot/contracts/team-protocol/provider-use-v1";
 
 export const decodeAgentHostSettingsFromHost = guardedDecoder(isAgentHostSettings, "agent host settings response");
 export const decodeRemoteAgentColors = guardedDecoder(isAgentColors, "agent colors response");
 export const decodeRemoteChatColors = guardedDecoder(isChatColors, "chat colors response");
-export const decodeRemoteAgentVoices = (value: unknown): AgentVoices => decodeAgentVoicesSnapshot(value);
 export const decodeHiddenAgentsFromHost = guardedDecoder(isHiddenAgentsSnapshot, "hidden agents response");
 export const decodeSidebarPinsFromHost = guardedDecoder(isSidebarPinsSnapshot, "pinned chats response");
 export const decodeAgentNotificationLevelsFromHost = guardedDecoder(

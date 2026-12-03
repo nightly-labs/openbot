@@ -1,12 +1,13 @@
 import {
   type AgentVoiceChange,
+  type AgentVoiceEntry,
   CODEX_LIVE_VOICES,
   type CodexLiveVoice,
-  distinctAgentVoices,
   LIVE_VOICE_GENDERS,
   SPEECH_VOICES,
   type SpeechVoice,
   speechVoiceGender,
+  type VoiceGender,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -59,6 +60,26 @@ const SPOKEN_GROUPS: VoiceGroup<SpokenChoice>[] = [
   { id: "female", voices: SPEECH_VOICES.filter((voice) => speechVoiceGender(voice) === "female") },
   { id: "male", voices: SPEECH_VOICES.filter((voice) => speechVoiceGender(voice) === "male") },
 ];
+
+function pick<Voice>(voices: readonly Voice[], index: number): Voice {
+  const voice = voices[index % voices.length];
+  if (voice === undefined) throw new Error("Empty voice list.");
+  return voice;
+}
+
+function distinctAgentVoices(agentIds: readonly string[]): AgentVoiceEntry[] {
+  const used: Record<VoiceGender, number> = { female: 0, male: 0 };
+  return agentIds.map((agentId, index) => {
+    const live = pick(CODEX_LIVE_VOICES, index);
+    const gender = LIVE_VOICE_GENDERS[live] ?? (index % 2 === 0 ? "female" : "male");
+    const spoken = pick(
+      SPEECH_VOICES.filter((voice) => speechVoiceGender(voice) === gender),
+      used[gender],
+    );
+    used[gender] += 1;
+    return { agentId, live, spoken };
+  });
+}
 
 function useVoiceNames() {
   const { t } = useText();

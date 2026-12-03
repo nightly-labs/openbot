@@ -8,6 +8,7 @@ import {
   agentDefaultChoiceValues,
   type OpenBotDesktopApi,
   type UpdateAgentDefaultsInput,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import { Alert, AlertContent, AlertDescription, ItemGroup, SettingsSection } from "@openbot/ui";
 import type { RoleAgent } from "@openbot/ui/features/servers/ServerRoles";
@@ -243,12 +244,9 @@ export function createServerAgentsSection(
     writes++;
     setState((draft) => {
       for (const entry of entries) {
-        const profile = draft.profiles.find((item) => item.id === entry.agentId);
-        if (!profile) continue;
-        if (entry.live) profile.liveVoice = entry.live;
-        else if (entry.live === null) delete profile.liveVoice;
-        if (entry.spoken) profile.spokenVoice = entry.spoken;
-        else if (entry.spoken === null) delete profile.spokenVoice;
+        const index = draft.profiles.findIndex((item) => item.id === entry.agentId);
+        const profile = draft.profiles[index];
+        if (profile) draft.profiles[index] = withAgentVoiceChange(profile, entry);
       }
     });
     send(input)
