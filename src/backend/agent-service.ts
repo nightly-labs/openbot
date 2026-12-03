@@ -1290,7 +1290,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           const backup = this.#readyBackup(agent);
           return backup ? this.#moveInput(agent.id, backup, backupEffort(agent, backup)) : null;
         },
-        noteModelRemoved: (agent, removed) => this.#appendModelSwitchMarker(agent, "model-removed", removed, null),
+        noteModelRemoved: (agent, removed) =>
+          this.#appendModelSwitchMarker(agent, "model-removed", removed, null, false),
         providerAvailable: (provider) => this.#providerAvailable(provider),
         preference: () => this.#preference(),
       },
@@ -4491,6 +4492,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : "usage-limit-ended",
         previousChoice,
         !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
+        leaving && failingOver,
       );
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
     const activeSession = this.#store.activeProviderSession(agent.id);
@@ -5042,6 +5044,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     reason: ModelSwitchReason,
     left: AgentModelChoice | undefined,
     held: "spent" | "unlicensed" | null,
+    failedOver: boolean,
   ): void {
     const joined = agentModelChoice(agent);
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
@@ -5059,8 +5062,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const accountName = account?.label || (email ? account?.email : null);
       return accountName ? `${accountName} · ${model}` : model;
     };
-    const failure =
-      reason === "provider-error" && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
+    const failure = failedOver && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const note = (email: boolean) => {
       const model = name(joined, email);
