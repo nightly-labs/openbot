@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "อีเมล",
+  "email.page.openWindow": "เปิดในหน้าต่างใหม่",
   "email.page.loadFailed": "โหลดอีเมลไม่สำเร็จ",
   "email.page.failed": "บันทึกการเปลี่ยนแปลงไม่สำเร็จ",
   "email.side.label": "กล่องจดหมาย",
@@ -105,6 +106,7 @@ export const messages = {
   "email.folders.name": "ชื่อโฟลเดอร์",
   "email.folders.children": "โฟลเดอร์ใน {name}",
   "email.folders.taken": "มีโฟลเดอร์ชื่อ {name} อยู่ที่นี่แล้ว",
+  "email.folders.badName": "ชื่อโฟลเดอร์ต้องไม่มี {characters}",
 
   "email.tags.title": "แท็ก",
   "email.tags.new": "แท็กใหม่",
@@ -184,6 +186,7 @@ export const messages = {
   "email.compose.saved": "บันทึกฉบับร่างแล้ว",
   "email.compose.saveFailed": "บันทึกฉบับร่างไม่สำเร็จ",
   "email.compose.failed": "ส่งอีเมลไม่สำเร็จ",
+  "email.compose.tooManyRecipients": "ใช้ที่อยู่ไม่เกิน {limit} รายการในช่องถึงและสำเนา",
   "email.template.menu": "เทมเพลต",
   "email.template.trigger": "เทมเพลต: {template} ลายเซ็น: {signature}",
   "email.template.none": "ไม่ใช้เทมเพลต",

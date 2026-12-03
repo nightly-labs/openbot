@@ -928,6 +928,15 @@
   flex: 1;
 }
 
+.ui-button.email-open-window {
+  flex: none;
+  margin-inline: auto var(--openbot-space-2);
+}
+
+.email-tools + .ui-button.email-open-window {
+  margin-inline-start: 0;
+}
+
 .email-reading-scroll {
   display: flex;
   min-height: 0;
@@ -1236,6 +1245,13 @@
 .email-composer-fields {
   display: flex;
   flex-direction: column;
+}
+
+.email-composer-error {
+  margin: 0;
+  padding: var(--openbot-space-1) 0;
+  color: var(--openbot-danger-text);
+  font-size: var(--openbot-text-sm);
 }
 
 .email-composer-field {

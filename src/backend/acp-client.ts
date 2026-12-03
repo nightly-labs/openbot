@@ -42,7 +42,14 @@ import {
   modelsFromSessionSetup,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
-import type { AcpCustomEndpoint, AcpFlavor, AcpMcpServerFailure, AcpReplyEvent, AcpRetryCause } from "./acp-flavor";
+import {
+  type AcpCustomEndpoint,
+  type AcpFlavor,
+  type AcpMcpServerFailure,
+  type AcpReplyEvent,
+  type AcpRetryCause,
+  PARTIAL_LIST_RECHECK_MS,
+} from "./acp-flavor";
 import {
   foldAcpSubagentTool,
   foldOpenCodeChildUpdate,
@@ -515,6 +522,7 @@ export interface AcpProviderOptions {
   modelName?: (id: string, name: string) => string;
   encodesModelIds?: "whole" | "afterProvider";
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
+  localModel?: (modelId: string | null) => boolean;
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
   providerRefusalStatus?: (sessionId: string) => number | null;
@@ -657,6 +665,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #initialization: InitializeResponse | null = null;
   #startTimeoutMs: number | null = null;
   #models: AcpModel[] = [];
+  #firstModelListAt: number | null = null;
+  #modelListSettled = false;
   #lastTurnStartedAt = 0;
   #signedIn = false;
   readonly #subagents = newSubagentState();
@@ -1307,13 +1317,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       case "model/list":
         yield* this.#ensureInitializedEffect();
         if (this.#signedIn && !asksForStartModels(params)) {
+          const firstRead = this.#firstModelListAt === null;
+          const listedSince = this.#firstModelListAt ?? Date.now();
+          this.#firstModelListAt = listedSince;
           try {
             const models = providerResult(yield* Effect.result(this.#discoverModels(timeoutMs)));
             if (models.length === 0 && this.#flavor.keepModelsOnRefreshFailure && !this.options.allowNoModels)
               throw new Error(sourceText("error.provider.acpNoModels"));
             this.#models = models;
+            if (Date.now() - listedSince >= PARTIAL_LIST_RECHECK_MS) this.#modelListSettled = true;
           } catch (error) {
-            if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0 || isAuthenticationError(error))
+            if (!this.#keepsModelsAfterFailedRefresh(firstRead) || isAuthenticationError(error))
               return yield* providerFailure(error);
             logger.warn("An ACP agent kept its last model list after a failed refresh.", {
               provider: this.provider,
@@ -1508,6 +1522,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #keepsModelsAfterFailedRefresh(firstRead: boolean): boolean {
+    if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0) return false;
+    return !this.#flavor.partialModelsAtStart || firstRead || this.#modelListSettled;
+  }
+
   readonly #discoverModels = Effect.fn("AcpAgentClient.discoverModels")(function* (
     this: AcpAgentClient,
     timeoutMs?: number,
@@ -1545,6 +1564,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (noModelsAfterRetry && Result.isSuccess(discovered) && discovered.success.length === 0)
         discovered = yield* Effect.result(this.#discoverModels(timeoutMs));
       this.#models = providerResult(discovered);
+      this.#firstModelListAt = null;
+      this.#modelListSettled = false;
       if (this.#models.length === 0 && this.options.noModelsWhenSignedOut) {
         this.#signedIn = false;
         return;
@@ -3736,6 +3757,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   contextWindow(externalThreadId: string): number | null {
     const thread = this.#threads.get(externalThreadId);
     return (thread && this.options.customEndpoint?.(thread.currentModelId)?.contextWindow) ?? null;
+  }
+
+  servesLocalModel(externalThreadId: string): boolean {
+    const thread = this.#threads.get(externalThreadId);
+    return thread !== undefined && this.options.localModel?.(thread.currentModelId) === true;
   }
 
   #providerName(thread: AcpThread): string {

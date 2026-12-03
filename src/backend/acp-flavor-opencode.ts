@@ -88,6 +88,15 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
   return error instanceof RequestError && error.code === -32603 && error.message === OPENCODE_INTERNAL_FAILURE;
 }
 
+function isOpenCodeEventTooLarge(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32603 &&
+    isRecord(error.data) &&
+    error.data.errorName === "SseError"
+  );
+}
+
 function isOpenCodeServerLost(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -247,6 +256,7 @@ const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {
   "provider.no-route": "model_not_found",
   "permission.rejected": "permission",
   ServiceUnavailableError: "provider_unavailable",
+  SseError: "provider_internal_error",
 };
 
 function openCodeFailureCause(error: unknown): CauseCode | null {
@@ -297,6 +307,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       return sourceText("error.provider.opencodeCredentialsRejected", {
         detail: shownFailureDetail(detail.replace(/^RequestError:\s*Internal error:\s*/u, "")),
       });
+    if (isOpenCodeEventTooLarge(error)) return sourceText("error.provider.opencodeEventTooLarge");
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
     if (endpoint && isReasoningEffortRefusal(error)) {
@@ -317,6 +328,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     return isOpenCodeServiceFailure(error) ? "list-sessions" : null;
   },
   keepModelsOnRefreshFailure: true,
+  partialModelsAtStart: true,
   modelNotOffered: (error) => error.code === -32602 && isRecord(error.data) && typeof error.data.modelId === "string",
   streamAnswerBeforePromptReturns: true,
   thoughtsInsideAnswer: true,

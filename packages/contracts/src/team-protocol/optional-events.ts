@@ -34,6 +34,7 @@ import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switc
 import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
 import { type NotificationRulesEvent, notificationRulesEvent } from "./notification-rules-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
+import { withAgentTaskEventPromptMultiSelect } from "./prompt-multi-select-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
@@ -99,6 +100,7 @@ export type OptionalTeamEvent =
 
 export interface OptionalTeamEventOptions {
   agentTaskUiBlocks?: boolean;
+  promptMultiSelect?: boolean;
 }
 
 export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOptions): OptionalTeamEvent | null {
@@ -146,7 +148,8 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     emailEvent(value) ??
     emailSyncEvent(value) ??
     emailTemplatesEvent(value);
-  return event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
+  const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
+  return withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
 }
 
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {

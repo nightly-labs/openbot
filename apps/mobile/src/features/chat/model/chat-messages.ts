@@ -1,6 +1,11 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import { isNarrationItemId, isProgressBubbleItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import {
+  isNarrationItemId,
+  isProgressBubbleItemId,
+  narrationKey,
+  showsNarration,
+} from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
@@ -258,8 +263,14 @@ function shownProgressUpdate(
   );
 }
 
-function turnShownNotes(): (turnKey: string) => Set<string> {
+function turnShownNotes(messages: Iterable<ConversationMessage>): (turnKey: string) => Set<string> {
   const byTurn = new Map<string, Set<string>>();
+  for (const message of messages) {
+    if (!message.turnId || !isAgentAnswer(message)) continue;
+    const answers = byTurn.get(message.turnId) ?? new Set<string>();
+    answers.add(narrationKey(message.text));
+    byTurn.set(message.turnId, answers);
+  }
   return (turnKey) => {
     let shown = byTurn.get(turnKey);
     if (!shown) {
@@ -536,7 +547,7 @@ export function projectChatMessages(
   const latestRuns = latestRoutineRunMessages(sorted);
   const quietAnswers = quietAnswersByRun(sorted);
   const answered = progressUpdates ? answerTimes(sorted) : undefined;
-  const shownNotes = turnShownNotes();
+  const shownNotes = turnShownNotes(sorted);
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -794,6 +805,7 @@ function standaloneBubble(message: ConversationMessage): boolean {
 function sameBubbleContext(before: ConversationMessage, after: ConversationMessage): boolean {
   return (
     sameSortFields(before, after) &&
+    before.status === after.status &&
     before.senderAgentId === after.senderAgentId &&
     isAgentAnswer(before) === isAgentAnswer(after) &&
     standaloneBubble(before) &&
@@ -1179,7 +1191,7 @@ export function projectChannelMessages(
 ): ChatMessage[] {
   const latestRuns = latestRoutineRunMessages(messages.map((entry) => entry.message));
   const answered = progressUpdates ? answerTimes(messages.map((entry) => entry.message)) : undefined;
-  const shownNotes = turnShownNotes();
+  const shownNotes = turnShownNotes(messages.map((entry) => entry.message));
   const replacedIds = replacedConversationPlans(
     messages.map((entry) => ({
       id: entry.id,

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -25,6 +25,17 @@ const ARRIVAL_TIMEOUT_MS = 120_000;
 const ARRIVAL_POLL_MS = 3_000;
 const CACHED_LIST_MS = 100;
 const FIRST_SYNC_MS = 180_000;
+const NEXT_PAGE_PREFETCH_MS = 3_000;
+const SETTLE_TRIES = 4;
+const SETTLE_WAIT_MS = 2_000;
+const THREAD_FILE = "email-threads.bin";
+
+async function fileExists(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
+}
 
 interface Step {
   name: string;
@@ -100,31 +111,33 @@ async function main(): Promise<void> {
       syncWaiters.add(check);
       check();
     });
-  const service = createEmailService({
-    directory,
-    cipher,
-    onChanged: () => {},
-    onTemplatesChanged: () => {},
-    onSyncChanged: (accounts) => {
-      syncEvents.push(accounts);
-      for (const wake of syncWaiters) wake();
-    },
-    generateText: () => Effect.succeed(""),
-    drafts: {
-      read: (id) =>
-        Effect.succeed(
-          id === draftId
-            ? {
-                path: filePath,
-                name: "smoke-file.bin",
-                mimeType: "application/octet-stream",
-                size: fileBytes.byteLength,
-              }
-            : null,
-        ),
-      discard: (ids) => Effect.sync(() => discarded.push(...ids)),
-    },
-  });
+  const makeService = () =>
+    createEmailService({
+      directory,
+      cipher,
+      onChanged: () => {},
+      onTemplatesChanged: () => {},
+      onSyncChanged: (accounts) => {
+        syncEvents.push(accounts);
+        for (const wake of syncWaiters) wake();
+      },
+      generateText: () => Effect.succeed(""),
+      drafts: {
+        read: (id) =>
+          Effect.succeed(
+            id === draftId
+              ? {
+                  path: filePath,
+                  name: "smoke-file.bin",
+                  mimeType: "application/octet-stream",
+                  size: fileBytes.byteLength,
+                }
+              : null,
+          ),
+        discard: (ids) => Effect.sync(() => discarded.push(...ids)),
+      },
+    });
+  let service = makeService();
   const steps: Step[] = [];
   const marker = `OpenBot smoke ${randomBytes(4).toString("hex")}`;
   const state: {
@@ -166,6 +179,14 @@ async function main(): Promise<void> {
   function messageRefs() {
     if (!state.found) throw new Error("the test message was not found");
     return state.found.refs;
+  }
+
+  async function timedThread() {
+    const started = performance.now();
+    const thread = await Effect.runPromise(
+      service.thread({ accountId: accountId(), refs: messageRefs(), drafts: true }),
+    );
+    return { thread, ms: Math.round(performance.now() - started), encoded: JSON.stringify(thread.messages) };
   }
 
   try {
@@ -417,6 +438,77 @@ async function main(): Promise<void> {
         });
       });
 
+      await step("thread-cache", async () => {
+        let cold = await timedThread();
+        let warm = await timedThread();
+        let tries = 1;
+        while (warm.ms > CACHED_LIST_MS && tries < SETTLE_TRIES) {
+          await new Promise((done) => setTimeout(done, SETTLE_WAIT_MS));
+          cold = warm;
+          warm = await timedThread();
+          tries += 1;
+        }
+        if (warm.ms > CACHED_LIST_MS) throw new Error(`a reopened conversation is not cached: ${warm.ms} ms`);
+        if (warm.encoded !== cold.encoded) throw new Error("the cached conversation is different");
+        const refs = messageRefs();
+        const isOwn = (ref: EmailMessageRef) =>
+          refs.some((own) => own.folderPath === ref.folderPath && own.uid === ref.uid);
+        await apply({ kind: "flags", accountId: accountId(), refs, seen: true, flagged: true });
+        const flagged = await timedThread();
+        const shown = flagged.thread.messages.filter((message) => isOwn(message.ref));
+        await apply({ kind: "flags", accountId: accountId(), refs, seen: false, flagged: false });
+        const cleared = await timedThread();
+        const back = cleared.thread.messages.filter((message) => isOwn(message.ref));
+        if (shown.length === 0 || shown.some((message) => message.unread || !message.starred))
+          throw new Error("the cached conversation does not show the read and star change");
+        if (back.some((message) => !message.unread || message.starred))
+          throw new Error("the cached conversation does not show the cleared flags");
+        if (Math.max(flagged.ms, cleared.ms) > CACHED_LIST_MS)
+          throw new Error(`a flag change made the conversation load again: ${flagged.ms}/${cleared.ms} ms`);
+        return JSON.stringify({
+          tries,
+          coldMs: cold.ms,
+          warmMs: warm.ms,
+          flaggedMs: flagged.ms,
+          clearedMs: cleared.ms,
+        });
+      });
+
+      await step("thread-cache-restart", async () => {
+        const before = await timedThread();
+        await service.dispose();
+        if (!(await fileExists(join(directory, THREAD_FILE)))) throw new Error("the conversation cache was not saved");
+        service = makeService();
+        service.start();
+        const after = await timedThread();
+        if (after.ms > CACHED_LIST_MS)
+          throw new Error(`the conversation is not cached after a restart: ${after.ms} ms`);
+        if (after.encoded !== before.encoded) throw new Error("the restored conversation is different");
+        return JSON.stringify({ restoredMs: after.ms });
+      });
+
+      await step("next-page-prefetch", async () => {
+        const nextPage = async () => {
+          const first = await Effect.runPromise(service.list({ accountId: accountId(), folderPath: state.inbox }));
+          if (first.next === null) return null;
+          await new Promise((done) => setTimeout(done, NEXT_PAGE_PREFETCH_MS));
+          const started = performance.now();
+          const next = await Effect.runPromise(
+            service.list({ accountId: accountId(), folderPath: state.inbox, before: first.next }),
+          );
+          return { ms: Math.round(performance.now() - started), threads: next.threads.length };
+        };
+        let next = await nextPage();
+        let tries = 1;
+        while (next !== null && next.ms > CACHED_LIST_MS && tries < SETTLE_TRIES) {
+          next = await nextPage();
+          tries += 1;
+        }
+        if (next === null) return "the inbox has one page only";
+        if (next.ms > CACHED_LIST_MS) throw new Error(`the next page was not loaded ahead: ${next.ms} ms`);
+        return JSON.stringify({ tries, ...next });
+      });
+
       await step("flags", async () => {
         const listed = async (flag: EmailListFlag) => {
           const found = state.found;
@@ -520,11 +612,23 @@ async function main(): Promise<void> {
         });
       });
 
+      await step("email-off-deletes-cache", async () => {
+        await timedThread();
+        await Effect.runPromise(service.setSettings({ enabled: false }));
+        const kept = await fileExists(join(directory, THREAD_FILE));
+        await Effect.runPromise(service.setSettings({ enabled: true }));
+        if (kept) throw new Error("turning Email off kept the conversation cache");
+        return "deleted";
+      });
+
       await step("cleanup", async () => {
         if (state.smokeFolder) await apply({ kind: "folder-delete", accountId: accountId(), path: state.smokeFolder });
         if (state.tagId) await apply({ kind: "tag-delete", tagId: state.tagId });
         const removed = await Effect.runPromise(service.removeAccount({ accountId: accountId() }));
         if (!removed.ok) throw new Error(`remove failed: ${removed.error}`);
+        await service.dispose();
+        if (await fileExists(join(directory, THREAD_FILE)))
+          throw new Error("removing the mailbox kept the conversation cache");
         return "folder, tag and account removed";
       });
     }

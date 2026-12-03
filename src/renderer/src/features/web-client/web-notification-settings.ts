@@ -13,6 +13,7 @@ import type {
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore } from "solid-js";
 import { createNotificationRulesModel } from "../settings/notification-rules-store";
+import { isHostAgentPicture, shownAgentPicture } from "./web-agent-pictures";
 import type { createWebServerNotifications } from "./web-notification-preferences";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
@@ -20,6 +21,7 @@ interface HostLevelsEntry {
   status: "loading" | "failed" | "ready";
   agents: ClientAgentSummary[];
   levels: AgentNotificationLevelsSnapshot | null;
+  pictures: Record<string, string>;
 }
 
 export function createWebNotificationSettings(options: {
@@ -35,6 +37,7 @@ export function createWebNotificationSettings(options: {
     | "setNotificationDefaults"
     | "setNotificationException"
     | "removeNotificationException"
+    | "hostAgentPicture"
   >;
   openHostId: () => string | null;
   notifications: ReturnType<typeof createWebServerNotifications>;
@@ -94,18 +97,41 @@ export function createWebNotificationSettings(options: {
     const generation = (generations.get(hostId) ?? 0) + 1;
     generations.set(hostId, generation);
     setEntries((draft) => {
-      draft[hostId] = { status: "loading", agents: draft[hostId]?.agents ?? [], levels: draft[hostId]?.levels ?? null };
+      draft[hostId] = {
+        status: "loading",
+        agents: draft[hostId]?.agents ?? [],
+        levels: draft[hostId]?.levels ?? null,
+        pictures: draft[hostId]?.pictures ?? {},
+      };
     });
     try {
       if (!read) return markFailed(hostId, generation);
       const { agents, levels } = await read(hostId);
       if (generations.get(hostId) !== generation) return;
       setEntries((draft) => {
-        draft[hostId] = { status: "ready", agents, levels };
+        draft[hostId] = { status: "ready", agents, levels, pictures: draft[hostId]?.pictures ?? {} };
       });
       options.notifications.setSyncedLevel(hostId, levels?.server ?? null);
+      void loadPictures(hostId, generation, agents);
     } catch {
       markFailed(hostId, generation);
+    }
+  }
+
+  async function loadPictures(hostId: string, generation: number, agents: readonly ClientAgentSummary[]) {
+    const read = options.runtime.hostAgentPicture;
+    if (!read) return;
+    for (const agent of agents) {
+      const source = agent.avatarUrl;
+      const key = `${agent.id} ${source}`;
+      if (!isHostAgentPicture(source) || entries[hostId]?.pictures[key]) continue;
+      const url = await read(hostId, agent.id, source).catch(() => null);
+      if (generations.get(hostId) !== generation) return;
+      if (!url) continue;
+      setEntries((draft) => {
+        const entry = draft[hostId];
+        if (entry) entry.pictures[key] = url;
+      });
     }
   }
 
@@ -156,7 +182,7 @@ export function createWebNotificationSettings(options: {
           detail: agent.title,
           avatarSeed: agent.avatarSeed,
           avatarHue: agent.avatarHue,
-          avatarUrl: agent.avatarUrl,
+          avatarUrl: shownAgentPicture(agent.avatarUrl, entry.pictures[`${agent.id} ${agent.avatarUrl}`]),
           level: own.get(agent.id) ?? null,
         })),
     };
