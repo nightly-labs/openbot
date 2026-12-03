@@ -194,6 +194,8 @@ export const messages = {
     "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin. OpenBot tekrar deneyecek.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin, ardından sağlayıcıları yenileyin.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} hizmetine bağlanamıyor. İnternet bağlantınızı kontrol edin, ardından tekrar deneyin.",
   "error.provider.acpStartTimedOut":
     "{provider} {seconds} sn içinde başlatmayı tamamlamadı. Bilgisayar meşgul olabilir.",
   "error.provider.acpModelsTimedOut":
@@ -240,6 +242,8 @@ export const messages = {
     "OpenCode, bu modelin sağlayıcısında oturum açmamış. Ücretsiz etiketli bir model seçin veya sağlayıcıyı bağlayın: OpenCode ayarlarına bir OpenCode Go anahtarı yapıştırın ya da bir terminalde `opencode auth login` komutunu çalıştırın. Ardından tekrar deneyin.",
   "error.provider.opencodeProviderRefused":
     "\"{provider}\" model sağlayıcısı isteği reddetti. OpenCode'un bu sağlayıcı için bir anahtarı var, bu yüzden neden ağınız olabilir: bazı sağlayıcılar VPN'leri, proxy'leri veya bazı ülkeleri engeller. VPN'i kapatın veya farklı bir ağ kullanın, ardından tekrar deneyin. Hata devam ederse anahtar yanlış olabilir: bir terminalde `opencode auth login` komutunu çalıştırın ve anahtarı yeniden girin.",
+  "error.provider.opencodeProviderKeyRefused":
+    '"{provider}" model sağlayıcısı, OpenCode\'un onun için kayıtlı API anahtarını reddetti. Bir terminalde `opencode auth login` komutunu çalıştırın ve bu sağlayıcının doğru anahtarını girin. Ardından tekrar deneyin.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode bu ücretsiz modeli reddetti. Bazı ücretsiz modeller her ülkede kullanılamaz. Ücretsiz etiketli başka bir model seçin veya OpenCode ayarlarına bir OpenCode Go anahtarı yapıştırıp bir OpenCode Go modeli seçin.",
   "error.provider.customEndpointKeyRefused":
@@ -447,6 +451,8 @@ export const messages = {
     "Anthropic API anahtarında API kredisi yok. Claude planı, API anahtarıyla yapılan istekleri ödemez. Anthropic Console'da kredi ekleyin ya da Ayarlar'da Claude'da oturum açıp ajanın model menüsünde Claude hesabını seçin.",
   "error.provider.claudeAccountNoCredit":
     "Claude hesabınızın kredi bakiyesi çok düşük. Hızlı mod gibi bazı istekler, Claude planınızda kullanım kalsa da kullanım kredisi harcar. Claude hesabınıza kullanım kredisi ekleyin ya da ajanın model menüsünde başka bir model seçin.",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code, Claude planınız yerine geçerli olmayan bir Anthropic API anahtarı kullanıyor. Anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code istekleri Anthropic'e değil, {host} adresine gönderiyor: bu API adresini Claude Code ayarları veya ortam değişkenleri belirliyor. {host}, isteği Claude planınız yüzünden değil, hesap bakiyesi yüzünden reddetti. {host} hesabınıza bakiye ekleyin ya da ajanın model menüsünde başka bir model seçin.\n{detail}",
   "error.provider.claudeServiceBlocked":

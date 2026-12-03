@@ -9,6 +9,7 @@ import {
   isImageCountDiagnostic,
   isImageTooLargeDiagnostic,
   isImageTooSmallDiagnostic,
+  isRequestBodyLimitDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
 } from "./agent/provider-diagnostics";
@@ -123,9 +124,10 @@ function openCodeAuthRequired(
   }
   const provider = model?.includes("/") ? model.slice(0, model.indexOf("/")) : "";
   if (!provider) return sourceText("error.provider.opencodeAuthRequiredUnknown");
-  return provider.toLowerCase() !== "opencode-go" && providerKeyStored(provider)
-    ? sourceText("error.provider.opencodeProviderRefused", { provider })
-    : sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (provider.toLowerCase() === "opencode-go" || !providerKeyStored(provider))
+    return sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (refusalStatus() === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
+  return sourceText("error.provider.opencodeProviderRefused", { provider });
 }
 
 const NVIDIA_MODEL_NOT_SERVED = /\bFunction '[^']*': Not found for account\b/u;
@@ -207,6 +209,7 @@ function openCodeRequestFailure(
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
   }
+  if (isRequestBodyLimitDiagnostic(reason)) return redact(reason);
   if (NVIDIA_MODEL_NOT_SERVED.test(reason)) {
     log(`The model provider does not serve this model to the account: ${reason}`);
     return sourceText("error.provider.opencodeModelNotServed");
@@ -319,6 +322,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   thoughtsInsideAnswer: true,
   leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
+  backgroundJobTurns: true,
   contextCompaction: "handoff",
   reopenKeepsPrompts: true,
   keepsFailedPrompts: true,

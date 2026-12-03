@@ -1,5 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { useCSSVariable } from "uniwind";
+import { CAR_NAME_KEY } from "@/features/car-play/car-play-native";
 import { sheetStackOptions } from "@/shared/components/sheet-page-stack";
 import { sheetBackHaptics } from "@/shared/lib/sheet-back-haptics";
 import { useText } from "@/shared/lib/text";
@@ -18,11 +19,19 @@ export default function SettingsLayout() {
       <Stack.Screen name="animations" options={{ title: t("mobile.settings.animations.title") }} />
       <Stack.Screen name="language" options={{ title: t("mobile.settings.language.title") }} />
       <Stack.Screen name="voice" options={{ title: t("mobile.settings.voice.title") }} />
+      <Stack.Screen name="voice-models" options={{ title: t("mobile.settings.voice.recognition.title") }} />
+      <Stack.Screen name="voice-languages" options={{ title: t("mobile.settings.voice.languages.title") }} />
       <Stack.Screen name="voice-choice" options={{ title: t("mobile.settings.voice.voice") }} />
+      <Stack.Screen name="elevenlabs" options={{ title: t("mobile.settings.voice.elevenLabs.title") }} />
+      <Stack.Screen name="groq" options={{ title: t("mobile.settings.voice.groq.title") }} />
+      <Stack.Screen name="voice-model-setup" options={{ title: t("mobile.settings.voice.title") }} />
+      <Stack.Screen name="voice-profile" options={{ title: t("mobile.settings.voice.profile.title") }} />
+      <Stack.Screen name="voice-carplay" options={{ title: t(CAR_NAME_KEY) }} />
       <Stack.Screen name="elevenlabs-key" options={{ title: t("mobile.settings.voice.elevenLabs.key") }} />
       <Stack.Screen name="voice-server" options={{ title: t("mobile.settings.voice.server.title") }} />
       <Stack.Screen name="quick-actions" options={{ title: t("mobile.settings.quickActions.title") }} />
       <Stack.Screen name="shortcuts" options={{ title: t("mobile.settings.shortcuts.title") }} />
+      <Stack.Screen name="shortcut-agent" options={{ title: t("mobile.settings.shortcuts.agent") }} />
       <Stack.Screen name="haptics" options={{ title: t("mobile.settings.feedback.haptics") }} />
       <Stack.Screen name="agents" options={{ title: t("mobile.settings.agents.title") }} />
       <Stack.Screen name="agent-defaults" options={{ title: t("mobile.settings.agents.title") }} />

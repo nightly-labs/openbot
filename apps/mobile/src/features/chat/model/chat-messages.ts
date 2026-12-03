@@ -1,6 +1,6 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
-import { isNarrationItemId, showsNarration } from "@openbot/contracts/conversation-narration";
+import { isNarrationItemId, isProgressBubbleItemId, showsNarration } from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import { coordinatorText } from "@openbot/contracts/coordinator-text";
@@ -252,7 +252,9 @@ function shownProgressUpdate(
   shown: Set<string>,
 ): boolean {
   return (
-    message.status !== "streaming" && isNarrationItemId(message.id, provider) && showsNarration(message.text, shown)
+    message.status !== "streaming" &&
+    isProgressBubbleItemId(message.id, provider) &&
+    showsNarration(message.text, shown)
   );
 }
 
@@ -317,6 +319,18 @@ const ROUTINE_RUN_LABELS = {
   cancelled: "mobile.chat.routine.cancelled",
 } as const satisfies Record<RoutineRunStatus, MobileTextKey>;
 
+const SETTLED_HANDOFF_EVENTS: Partial<Record<QueueDelivery["status"], RoutineRunStatus>> = {
+  completed: "succeeded",
+  failed: "failed",
+  interrupted: "interrupted",
+  cancelled: "cancelled",
+};
+
+function handoffRunEvent(message: ConversationMessage): RoutineRunStatus {
+  const status = message.delivery?.status;
+  return (status && SETTLED_HANDOFF_EVENTS[status]) ?? "queued";
+}
+
 const ROUTINE_ACTION_LABELS = {
   created: "mobile.chat.routine.created",
   updated: "mobile.chat.routine.updated",
@@ -343,14 +357,16 @@ function routineMarker(message: ConversationMessage) {
       label: ROUTINE_RUN_LABELS[run.status],
       routineName: run.routineName,
     };
-  if (message.routine)
+  if (message.routine) {
+    const event = handoffRunEvent(message);
     return {
       runId: message.routine.runId,
       routineId: message.routine.routineId,
-      event: "queued" as const,
-      label: ROUTINE_RUN_LABELS.queued,
+      event,
+      label: ROUTINE_RUN_LABELS[event],
       routineName: message.routine.name,
     };
+  }
   return null;
 }
 
