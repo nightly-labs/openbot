@@ -17,7 +17,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { finished } from "node:stream/promises";
 import { promisify } from "node:util";
 import {
@@ -623,8 +623,12 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       if (!isCatalogNpxApp(config)) return null;
       return bunx ? { command: bunx, args: ["--bun"] } : "pending";
     };
-    if (!(executable && bunx)) return { ...NO_MCP_TOOL_RUNTIMES, catalogCommand };
-    return { binDirectories: [dirname(executable)], commandAliases: { npx: bunx }, catalogCommand };
+    const managedCommand = managedBunCommand(join(this.#runtimeRoot("bun"), target), {
+      [runtimeSpec("bun", target, this.#lock).executableName]: executable,
+      [bunxExecutableName(target)]: bunx,
+    });
+    if (!(executable && bunx)) return { ...NO_MCP_TOOL_RUNTIMES, catalogCommand, managedCommand };
+    return { binDirectories: [dirname(executable)], commandAliases: { npx: bunx }, catalogCommand, managedCommand };
   }
 
   setCatalogNpxApps(isCatalogNpxApp: (config: McpServerConfig) => boolean): void {
@@ -1581,6 +1585,20 @@ export function runtimeTarget(platform: NodeJS.Platform, architecture: string): 
 
 function runtimeSpec(runtime: ManagedRuntimeId, target: RuntimeTarget, lock: AgentRuntimeLock): RuntimeSpec {
   return providerRuntimeDescriptor(runtime).spec(target, lock);
+}
+
+function managedBunCommand(
+  targetRoot: string,
+  current: Readonly<Record<string, string | null>>,
+): NonNullable<McpToolRuntimes["managedCommand"]> {
+  return (command) => {
+    const inside = relative(targetRoot, command);
+    if (isAbsolute(inside)) return null;
+    const [version, bin, name, ...rest] = inside.split(sep);
+    if (rest.length > 0 || !version || version.startsWith(".") || bin !== "bin" || !name) return null;
+    if (!Object.hasOwn(current, name)) return null;
+    return current[name] ?? "pending";
+  };
 }
 
 const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime")(function* (

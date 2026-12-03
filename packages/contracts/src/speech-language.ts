@@ -1,6 +1,26 @@
 import type { SpeechLanguage } from "./ipc-voice";
 
-const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<string>; letters?: RegExp }[] = [
+const PORTUGUESE_OWN_WORDS: ReadonlySet<string> = new Set([
+  "ao",
+  "vou",
+  "foi",
+  "tem",
+  "seu",
+  "também",
+  "agora",
+  "muito",
+  "uma",
+  "isso",
+]);
+
+const LATIN_LANGUAGES: readonly {
+  language: SpeechLanguage;
+  words: ReadonlySet<string>;
+  letters?: RegExp;
+  sharedWords?: ReadonlySet<string>;
+  ownWords?: ReadonlySet<string>;
+  ownLetters?: RegExp;
+}[] = [
   {
     language: "en",
     words: new Set([
@@ -108,12 +128,12 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
   {
     language: "pt",
     words: new Set([
+      ...PORTUGUESE_OWN_WORDS,
       "o",
       "os",
       "que",
       "não",
       "é",
-      "uma",
       "com",
       "para",
       "do",
@@ -121,10 +141,12 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "em",
       "você",
       "mas",
-      "isso",
       "está",
     ]),
     letters: /[ãõçê]|(?:^|\P{L})às(?!\p{L})/gu,
+    sharedWords: new Set(["a", "e", "um"]),
+    ownWords: PORTUGUESE_OWN_WORDS,
+    ownLetters: /[ãõ]/u,
   },
   {
     language: "nl",
@@ -263,7 +285,6 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
   {
     language: "hu",
     words: new Set([
-      "a",
       "az",
       "és",
       "hogy",
@@ -272,14 +293,21 @@ const LATIN_LANGUAGES: readonly { language: SpeechLanguage; words: ReadonlySet<s
       "is",
       "van",
       "meg",
-      "de",
       "ez",
       "csak",
       "már",
       "mint",
       "ha",
+      "még",
+      "vagy",
+      "kell",
+      "nincs",
+      "itt",
+      "kész",
+      "jó",
     ]),
     letters: /[őű]/gu,
+    sharedWords: new Set(["a", "de"]),
   },
   {
     language: "ro",
@@ -436,9 +464,13 @@ function latinLanguage(text: string, fallback: SpeechLanguage): SpeechLanguage |
   const words = lower.match(/\p{L}+/gu) ?? [];
   let best: SpeechLanguage | null = null;
   let bestScore = 0;
-  for (const { language, words: known, letters } of LATIN_LANGUAGES) {
+  for (const { language, words: known, letters, sharedWords, ownWords, ownLetters } of LATIN_LANGUAGES) {
     let score = words.filter((word) => known.has(word)).length;
     if (letters) score += 2 * count(lower, letters);
+    const anchored = ownWords
+      ? Boolean(ownLetters?.test(lower)) || words.some((word) => ownWords.has(word))
+      : score > 0;
+    if (anchored && sharedWords) score += words.filter((word) => sharedWords.has(word)).length;
     if (score > bestScore || (score > 0 && score === bestScore && language === fallback)) {
       best = language;
       bestScore = score;
