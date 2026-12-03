@@ -107,6 +107,7 @@ export const messages = {
   "email.folders.name": "שם התיקייה",
   "email.folders.children": "תיקיות בתוך {name}",
   "email.folders.taken": "כבר יש כאן תיקייה בשם {name}",
+  "email.folders.badName": "שם תיקייה לא יכול להכיל {characters}",
 
   "email.tags.title": "תגיות",
   "email.tags.new": "תגית חדשה",
@@ -190,6 +191,7 @@ export const messages = {
   "email.compose.saved": "הטיוטה נשמרה",
   "email.compose.saveFailed": "הטיוטה לא נשמרה",
   "email.compose.failed": "לא ניתן היה לשלוח את האימייל.",
+  "email.compose.tooManyRecipients": "השתמשו בעד {limit} כתובות בשדות „אל” ו„עותק”.",
   "email.template.menu": "תבנית",
   "email.template.trigger": "תבנית: {template}. חתימה: {signature}",
   "email.template.none": "ללא תבנית",
