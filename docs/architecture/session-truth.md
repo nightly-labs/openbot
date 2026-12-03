@@ -1,9 +1,9 @@
 # Session truth copy
 
-Status: shadow phase. `SESSION_TRUTH_MODE` is `shadow` in production and `off` in `env.preview`
+Status: compare phase. `SESSION_TRUTH_MODE` is `compare` in production and `off` in `env.preview`
 and `env.test`.
-D1 stays the source of truth and the answer of each request in every mode. Step 5.4 of the D1 load
-plan.
+D1 stays the source of truth in every mode. In `read` mode, the object can give the answer of the
+access-token check, and D1 gives every other answer. Step 5.4 of the D1 load plan.
 
 The account service keeps a second copy of the sessions of each user in the `AccountLive` Durable
 Object of that user. The copy has the web and desktop sessions (`auth_sessions`), the phone sessions
@@ -19,8 +19,11 @@ stop the poll.
 | `off` (default) | Nothing. No object call, no D1 row in the `session_truth_*` tables. |
 | `shadow` | Copies each committed session write to the object. Runs the outbox, the user-delete check and the backfill sweep on the crons. |
 | `compare` | `shadow`, and also compares 1 in `SESSION_TRUTH_COMPARE_SAMPLE` (default 100) D1 session reads with the object. |
+| `read` | `compare`, and the access-token check reads the session from the object first (see [Read](#read)). |
 
-`SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run. The mode needs
+`SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run.
+`SESSION_TRUTH_READ_WAIT_MS` (default 150) sets the time that a read waits for the object before it
+also starts the D1 read. The mode needs
 the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
 
 ## Parts
@@ -28,8 +31,10 @@ the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off the
 | Part | File |
 | --- | --- |
 | Worker side: snapshot, sync, outbox, sweep, user delete, compare | `apps/auth-api/src/server/session-truth.ts` |
-| Object side: `truth_sessions`, `truth_differences` | `apps/auth-api/src/server/session-truth-store.ts` |
-| RPC methods `sessionTruthSync`, `sessionTruthTouch`, `sessionTruthCheck` | `apps/auth-api/src/server/account-live-object.ts` |
+| Object side: `truth_sessions`, `truth_profile`, `truth_differences` | `apps/auth-api/src/server/session-truth-store.ts` |
+| RPC methods `sessionTruthSync`, `sessionTruthTouch`, `sessionTruthCheck`, `sessionTruthRead`, `sessionTruthStale` | `apps/auth-api/src/server/account-live-object.ts` |
+| Read with a D1 fallback | `apps/auth-api/src/server/d1-auth-repository.ts` (`#readSession`) |
+| Change guard (`changedAfter`) | `apps/auth-api/src/server/session-cache.ts` |
 | D1 tables `session_truth_outbox`, `session_truth_counters`, `session_truth_progress` | `apps/auth-api/migrations/0092_session_truth_shadow.sql` |
 | E2E | `apps/auth-api/scripts/session-truth-shadow-e2e.ts` (`bun run test:session-truth-shadow`) |
 
@@ -46,20 +51,24 @@ as an `auth` row with its device fields.
 ## Write path
 
 1. A session write commits in D1: create, refresh, revoke, expiry prune or user delete.
-2. In `waitUntil`, the Worker reads a snapshot of that user from the D1 primary: the user row, at
-   most 500 `auth_sessions` rows and at most 50 `watch_sessions` rows, revoked rows too.
+2. In `waitUntil`, the Worker reads a snapshot of that user from the D1 primary: the user row with
+   its profile fields, at most 500 `auth_sessions` rows and at most 50 `watch_sessions` rows,
+   revoked rows too.
 3. The Worker calls `sessionTruthSync(snapshot)` on the object of the user, with a 2 s limit.
 4. In one SQLite transaction, the object writes only the rows that changed. It deletes a row that
    is not in the snapshot only when the row is older than 60 s (the settle window), so that an old
    snapshot cannot delete a new session. A revoke time, once set, stays.
-5. When the user row is gone, the object deletes all its rows.
+5. The object writes the profile fields to `truth_profile` and sets `read_at` to the time of the
+   snapshot read. It ignores a snapshot that is older than the stored `read_at`.
+6. When the user row is gone, the object deletes all its rows.
 
 The sync sends the full state of the user, not one change, so the order of two syncs does not
 matter, and a repeated sync writes no row.
 
-A refresh writes one row only when the UTC day of the last use changes
-(`sessionTruthTouch`). D1 updates `last_used_at` each hour, so most reads write nothing to the
-object.
+A use writes one row only when the stored last use is from an earlier UTC day (`sessionTruthTouch`
+and `laterUtcDay` in `session-policy.ts`), as the Durable Object rule in `apps/auth-api/AGENTS.md`
+says. D1 keeps its 6-hour step for `last_used_at` (`SESSION_ACTIVITY_UPDATE_INTERVAL_MS`), so most
+reads write nothing.
 
 One change can name many users (a prune or a host removal). The Worker calls at most 6 objects at
 the same time and at most 300 directly; it puts the other users in the outbox.
@@ -76,6 +85,10 @@ a try fails, the next try waits `60 s × 2^tries`, at most 1 hour, with jitter (
 the wait). After 8 tries, the row is deleted and `outbox.dropped` counts it; the sweep repairs that
 user later. A row that changed after the read (a new failure) stays.
 
+When a direct sync or an outbox try fails, the Worker also calls `sessionTruthStale(at)` with a
+1 s limit. The object sets `stale_at` in `truth_profile`, and `sessionTruthRead` then answers
+`stale`. A later sync clears the mark only when its snapshot read is after `stale_at`.
+
 ## Backfill
 
 - Lazy: when a touch or a compare finds no table in the object, the Worker syncs that user.
@@ -91,12 +104,33 @@ retention prune, and an alarm would make a second copy of that rule. When the mo
 uses `RETURNING user_id` and syncs the users that it changed. The snapshot sync then deletes the
 rows that are not in D1.
 
-No code path deletes a user row now. When one does, the `ON DELETE CASCADE` removes its sessions,
-and the trigger adds a `user` row to `auth_session_changes`. The `*/1` cron reads at most 100 new
-change rows after its cursor (`session_truth_progress` name `users`), and moves the cursor to the
-last row that it read. It filters the `user` rows in code, because `kind` has no index. It syncs
-each of these users that has no `users` row. The object then deletes all rows. The first run only
-stores the cursor.
+The triggers of migrations 0018, 0077 and 0083 add a row to `auth_session_changes` for each
+session or user change, also for a change that a code path makes without a sync. The `*/1` cron
+reads at most 5 pages of 100 new change rows after its cursor (`session_truth_progress` name
+`users`), and moves the cursor to the last row that it read. For a `user` row, the subject is the
+user ID. For a `session` row, the cron reads `user_id` from `auth_sessions`. It syncs each user that
+it finds. When the user row is gone (`ON DELETE CASCADE`), the object deletes all rows. The first
+run only stores the cursor.
+
+## Read
+
+In `read` mode, `authenticateSessionId` (the access-token bearer check) uses the object when the
+session cache has the change list. The session-token check, the session ticket and every other read
+stay on D1.
+
+1. The Worker calls `sessionTruthRead(sessionId, now)` on the object of the user in the token.
+2. When no answer comes in `SESSION_TRUTH_READ_WAIT_MS`, the Worker also starts the D1 read and
+   uses the first usable answer (`read.slow`).
+3. The Worker uses the object answer only when the state is `valid` and the change guard is false.
+   The guard is true when the change list is not loaded, or when the list or a local write of this
+   isolate shows a change of the session or the user at or after `syncedAt - 2 s`.
+4. In every other case, the Worker reads D1 as before. For `unsynced`, `stale` and a guard hit, it
+   also syncs the user, at most once each 60 s for each user in one isolate.
+
+The object answer has the profile fields, so a valid read makes no D1 statement. When the last use
+in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
+object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
+(`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
 
 ## Compare
 
@@ -123,6 +157,13 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `sync.failed`, `sync.queued`, `sync.lost` | direct calls that failed, outbox rows, outbox writes that failed |
 | `outbox.delivered`, `outbox.retried`, `outbox.dropped`, `outbox.failed` | outbox runs |
 | `users.failed`, `sweep.failed` | cron runs that failed |
+| `read.valid` | the object answered the read |
+| `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason |
+| `read.failed.<reason>` | the object call failed; D1 answered |
+| `read.slow` | the object did not answer in the read wait |
+| `read.verified` | object answers checked against the D1 primary |
+| `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
+| `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |
 
 `diff.*` and the failure kinds are written at once. The `compare.*` counts collect in the isolate
 and are written once each minute, by the `*/1` cron or by the next compare after 60 s. Read them
@@ -138,9 +179,10 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
 
 | Action | Object rows | Extra D1 writes |
 | --- | --- | --- |
-| First session of a user (lazy `CREATE TABLE` counts as 2) | 3 | 0 |
-| Session create, revoke, phone create, phone revoke, watch create, watch revoke | 1 | 0 |
-| Refresh on a new UTC day | 1 | 0 |
+| First session of a user (2 lazy `CREATE TABLE`, 2 each, then 1 session row and 1 profile row) | 6 | 0 |
+| Session create, revoke, phone create, phone revoke, watch create, watch revoke (1 session row and 1 profile row) | 2 | 0 |
+| First use on a new UTC day | 1 | 0 |
+| First read of a user with no profile row (sync) | 1 | 0 |
 | Read, ping, reconnect | 0 | 0 |
 | Compare with no difference | 0 | 0 (the `compare.*` counts are written once a minute) |
 | First difference (lazy `CREATE TABLE` counts as 2) | 3 | 1 counter row |
@@ -150,6 +192,10 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
 
 - `updateSessionActivity` in the remote control plane updates `last_used_at` and does not touch the
   object. The object applies the 180-day idle check with a 2-day slack: a session in the slack is
-  `uncertain`, and the compare skips it. The switch must add a touch on that path.
+  `uncertain`, and the read uses D1 for it.
+- A change can be lost for a read when all of these occur: the sync fails, the stale mark also
+  fails, the change is older than the 15-minute change list, and the object answers again before the
+  outbox try. The `diff.read.*` counters show it.
+- The session ticket has no host ID in the token, so it stays on D1.
 - The triggers of migrations 0018, 0077 and 0083 and the `auth_session_changes` poll stay. They go
   with the switch after 14 days.

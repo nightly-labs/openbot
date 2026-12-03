@@ -19,12 +19,14 @@ const HOUR_MS = 60 * 60_000;
 const PROBE_SOURCE = `import worker, { AccountLive } from "./index.js";
 export * from "./index.js";
 
-const emptyCounts = () => ({ d1Reads: 0, d1Writes: 0, objectCalls: 0, objectErrors: [] });
+const emptyCounts = () => ({ d1Reads: 0, d1Writes: 0, objectCalls: 0, objectErrors: [], sql: [] });
 let counts = emptyCounts();
 const pending = new Set();
 const statements = new WeakMap();
 const cursors = new Map();
 const broken = new Set();
+const unmarkable = new Set();
+const delays = new Map();
 let depth = 0;
 let patched = false;
 const directFetch = globalThis.fetch;
@@ -44,6 +46,7 @@ function track(value) {
 
 function countStatement(statement) {
   const sql = statements.get(statement) ?? "";
+  counts.sql.push(sql.replace(/\\s+/g, " ").slice(0, 600));
   if (/^\\s*(select|with|pragma)\\b/i.test(sql) && !/\\b(insert|update|delete|replace)\\b/i.test(sql)) counts.d1Reads += 1;
   else counts.d1Writes += 1;
 }
@@ -112,12 +115,14 @@ function patch(env) {
 
 async function settle() {
   let quiet = 0;
+  const deadline = Date.now() + 6000;
   while (quiet < 3) {
-    if (pending.size > 0) {
+    if (pending.size > 0 && Date.now() < deadline) {
       quiet = 0;
-      await Promise.all([...pending]);
+      await Promise.race([Promise.all([...pending]), new Promise((done) => setTimeout(done, 100))]);
       continue;
     }
+    pending.clear();
     quiet += 1;
     await new Promise((done) => setTimeout(done, 0));
   }
@@ -145,6 +150,17 @@ export class ProbeAccountLive extends AccountLive {
     return super.sessionTruthSync(snapshot);
   }
 
+  sessionTruthStale(at) {
+    if (unmarkable.has(this.probeKey)) throw new Error("The probe breaks the stale mark.");
+    return super.sessionTruthStale(at);
+  }
+
+  sessionTruthRead(sessionId, now) {
+    const delay = delays.get(this.probeKey) ?? 0;
+    if (delay === 0) return super.sessionTruthRead(sessionId, now);
+    return new Promise((done) => setTimeout(() => done(super.sessionTruthRead(sessionId, now)), delay));
+  }
+
   probeState() {
     const tables = this.probeExec(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('truth_sessions', 'truth_differences') ORDER BY name",
@@ -158,12 +174,27 @@ export class ProbeAccountLive extends AccountLive {
       ? this.probeExec("SELECT kind, count FROM truth_differences ORDER BY kind").toArray()
       : [];
     const rowsWritten = (cursors.get(this.probeKey) ?? []).reduce((sum, cursor) => sum + cursor.rowsWritten, 0);
-    return { tables, sessions, differences, rowsWritten };
+    const profiles = this.probeExec(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_profile'",
+    ).toArray().length > 0
+      ? this.probeExec("SELECT name, read_at, stale_at FROM truth_profile").toArray()
+      : [];
+    return { tables, sessions, differences, rowsWritten, profile: profiles[0] ?? null };
   }
 
   probeBreak(on) {
     if (on) broken.add(this.probeKey);
     else broken.delete(this.probeKey);
+  }
+
+  probeUnmarkable(on) {
+    if (on) unmarkable.add(this.probeKey);
+    else unmarkable.delete(this.probeKey);
+  }
+
+  probeDelay(ms) {
+    if (ms > 0) delays.set(this.probeKey, ms);
+    else delays.delete(this.probeKey);
   }
 
   probeInject(query, values) {
@@ -190,6 +221,8 @@ export default {
       const body = await request.json();
       const object = objectOf(env, body.userId);
       if (body.op === "break") await object.probeBreak(body.on);
+      if (body.op === "unmarkable") await object.probeUnmarkable(body.on);
+      if (body.op === "delay") await object.probeDelay(body.ms);
       if (body.op === "inject") await object.probeInject(body.query, body.values);
       return Response.json(await object.probeState());
     }
@@ -211,7 +244,7 @@ export default {
 };
 `;
 
-type Mode = "off" | "shadow" | "compare";
+type Mode = "off" | "shadow" | "compare" | "read";
 
 interface Worker {
   process: ChildProcess;
@@ -228,6 +261,7 @@ const SettleSchema = Schema.Struct({
   d1Writes: Schema.Number,
   objectCalls: Schema.Number,
   objectErrors: Schema.Array(Schema.String),
+  sql: Schema.Array(Schema.String),
 });
 type Settle = typeof SettleSchema.Type;
 const TruthRowSchema = Schema.Struct({
@@ -245,6 +279,13 @@ const ObjectStateSchema = Schema.Struct({
   sessions: Schema.Array(TruthRowSchema),
   differences: Schema.Array(Schema.Struct({ kind: Schema.String, count: Schema.Number })),
   rowsWritten: Schema.Number,
+  profile: Schema.NullOr(
+    Schema.Struct({
+      name: Schema.NullOr(Schema.String),
+      read_at: Schema.Number,
+      stale_at: Schema.NullOr(Schema.Number),
+    }),
+  ),
 });
 type ObjectState = typeof ObjectStateSchema.Type;
 const decodeSettle = Schema.decodeUnknownSync(Schema.fromJsonString(SettleSchema));
@@ -254,6 +295,7 @@ const decodeEmailStarted = Schema.decodeUnknownSync(
 );
 const decodeSessionToken = Schema.decodeUnknownSync(Schema.Struct({ sessionToken: Schema.NonEmptyString }));
 const decodeMe = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.NonEmptyString }));
+const decodeAccessToken = Schema.decodeUnknownSync(Schema.Struct({ accessToken: Schema.NonEmptyString }));
 const decodeWatch = Schema.decodeUnknownSync(
   Schema.Struct({ watchSessionId: Schema.NonEmptyString, token: Schema.NonEmptyString }),
 );
@@ -476,7 +518,13 @@ async function settle(worker: Worker): Promise<Settle> {
 async function objectState(
   worker: Worker,
   userId: string,
-  extra: { op?: "break" | "inject"; on?: boolean; query?: string; values?: Json[] } = {},
+  extra: {
+    op?: "break" | "inject" | "unmarkable" | "delay";
+    on?: boolean;
+    ms?: number;
+    query?: string;
+    values?: Json[];
+  } = {},
 ): Promise<ObjectState> {
   const response = await fetch(`${worker.origin}${PROBE_PREFIX}/object`, {
     method: "POST",
@@ -583,6 +631,11 @@ async function sessionIds(worker: Worker, userId: string, mobile: boolean): Prom
   return decodeIds(rows).map((row) => row.id);
 }
 
+async function flushedCounters(worker: Worker): Promise<Record<string, number>> {
+  await scheduled(worker, MINUTE_CRON);
+  return await counters(worker);
+}
+
 async function counters(worker: Worker): Promise<Record<string, number>> {
   const rows = decodeCounters(await d1(worker, "SELECT kind, count FROM session_truth_counters ORDER BY kind"));
   return Object.fromEntries(rows.map((row) => [row.kind, row.count]));
@@ -624,11 +677,11 @@ async function measure<A>(
   action: string,
   userIds: readonly string[],
   work: () => Promise<A>,
-): Promise<{ value: A; action: Action }> {
+): Promise<{ value: A; action: Action; sql: readonly string[] }> {
   await settle(worker);
   const before = await Promise.all(userIds.map((userId) => objectState(worker, userId)));
   const value = await work();
-  const counts = await settle(worker);
+  const { sql, ...counts } = await settle(worker);
   const after = await Promise.all(userIds.map((userId) => objectState(worker, userId)));
   const objectRowsWritten = after.reduce(
     (sum, state, index) => sum + state.rowsWritten - (before[index]?.rowsWritten ?? 0),
@@ -636,7 +689,7 @@ async function measure<A>(
   );
   const entry: Action = { mode: worker.mode, action, objectRowsWritten, ...counts };
   actions.push(entry);
-  return { value, action: entry };
+  return { value, action: entry, sql };
 }
 
 async function phaseOff(worker: Worker) {
@@ -791,14 +844,14 @@ async function phaseShadow(worker: Worker, users: Users) {
   const bWeb = await sessionIds(worker, b.value.userId, false);
   b.action.objectRowsWritten = bState.rowsWritten;
   check(
-    "web create: a new user gets its session (lazy CREATE TABLE = 2 rows + 1 session row)",
-    bWeb.every((id) => truthRow(bState, "auth", id) !== undefined) && bState.rowsWritten === 3,
+    "web create: a new user gets its session (2 lazy CREATE TABLE = 4 rows + 1 session row + 1 profile row)",
+    bWeb.every((id) => truthRow(bState, "auth", id) !== undefined) && bState.rowsWritten === 6,
     { rowsWritten: bState.rowsWritten, rows: rowsJson(bState) },
   );
   const second = await measure(worker, "web sign-in (second session)", [b.value.userId], () =>
     signIn(worker, "truth-b@example.test"),
   );
-  check("web create: a second session writes 1 object row", second.action.objectRowsWritten === 1, {
+  check("web create: a second session writes 1 session row and 1 profile row", second.action.objectRowsWritten === 2, {
     ...second.action,
   });
   const ping = await measure(worker, "read /v1/me", [b.value.userId], () =>
@@ -812,10 +865,10 @@ async function phaseShadow(worker: Worker, users: Users) {
   const secondId = await sessionIdOf(worker, second.value.token);
   const afterLogout = await objectState(worker, b.value.userId);
   check(
-    "web revoke: sign-out copies revoked_at and writes 1 object row",
+    "web revoke: sign-out copies revoked_at and writes 1 session row and 1 profile row",
     logout.value.status === 204 &&
       truthRow(afterLogout, "auth", secondId)?.revoked_at !== null &&
-      logout.action.objectRowsWritten === 1,
+      logout.action.objectRowsWritten === 2,
     { action: { ...logout.action }, row: { ...truthRow(afterLogout, "auth", secondId) } },
   );
 
@@ -825,10 +878,10 @@ async function phaseShadow(worker: Worker, users: Users) {
   const bPhone = await sessionIds(worker, b.value.userId, true);
   const afterMobile = await objectState(worker, b.value.userId);
   check(
-    "mobile create: the phone session is copied with its device and writes 1 object row",
+    "mobile create: the phone session is copied with its device and writes 1 session row and 1 profile row",
     bPhone.length === 1 &&
       truthRow(afterMobile, "auth", bPhone[0] ?? "")?.device_id !== null &&
-      mobile.action.objectRowsWritten === 1,
+      mobile.action.objectRowsWritten === 2,
     { action: { ...mobile.action }, rows: rowsJson(afterMobile) },
   );
 
@@ -836,9 +889,9 @@ async function phaseShadow(worker: Worker, users: Users) {
   const watch = await measure(worker, "watch pairing", [b.value.userId], () => pairWatch(worker, mobile.value, key));
   const afterWatch = await objectState(worker, b.value.userId);
   check(
-    "watch create: the watch session is copied and writes 1 object row",
+    "watch create: the watch session is copied and writes 1 session row and 1 profile row",
     truthRow(afterWatch, "watch", watch.value.watchSessionId)?.revoked_at === null &&
-      watch.action.objectRowsWritten === 1,
+      watch.action.objectRowsWritten === 2,
     { action: { ...watch.action }, rows: rowsJson(afterWatch) },
   );
   const watchRevoke = await measure(worker, "watch revoke", [b.value.userId], () =>
@@ -849,10 +902,10 @@ async function phaseShadow(worker: Worker, users: Users) {
   );
   const afterWatchRevoke = await objectState(worker, b.value.userId);
   check(
-    "watch revoke: revoked_at is copied at once and writes 1 object row",
+    "watch revoke: revoked_at is copied at once and writes 1 session row and 1 profile row",
     watchRevoke.value.status === 204 &&
       truthRow(afterWatchRevoke, "watch", watch.value.watchSessionId)?.revoked_at !== null &&
-      watchRevoke.action.objectRowsWritten === 1,
+      watchRevoke.action.objectRowsWritten === 2,
     { action: { ...watchRevoke.action }, rows: rowsJson(afterWatchRevoke) },
   );
   const mobileRevoke = await measure(worker, "mobile sign-out", [b.value.userId], () =>
@@ -860,10 +913,10 @@ async function phaseShadow(worker: Worker, users: Users) {
   );
   const afterMobileRevoke = await objectState(worker, b.value.userId);
   check(
-    "mobile revoke: revoked_at is copied and writes 1 object row",
+    "mobile revoke: revoked_at is copied and writes 1 session row and 1 profile row",
     mobileRevoke.value.status === 204 &&
       truthRow(afterMobileRevoke, "auth", bPhone[0] ?? "")?.revoked_at !== null &&
-      mobileRevoke.action.objectRowsWritten === 1,
+      mobileRevoke.action.objectRowsWritten === 2,
     { action: { ...mobileRevoke.action }, rows: rowsJson(afterMobileRevoke) },
   );
 
@@ -933,7 +986,7 @@ async function phaseShadow(worker: Worker, users: Users) {
       truthRow(aRepaired, "auth", newestA) !== undefined &&
       outboxAfter.length === 0 &&
       aRepaired.sessions.length === aBroken.sessions.length + 1 - settledRemovals &&
-      repair.action.objectRowsWritten === 1 + settledRemovals &&
+      repair.action.objectRowsWritten === 2 + settledRemovals &&
       (found["sync.failed"] ?? 0) === 1 &&
       (found["sync.failed.object"] ?? 0) === 1 &&
       (found["sync.queued"] ?? 0) === 1 &&
@@ -1058,6 +1111,188 @@ async function phaseCompare(worker: Worker, users: Users) {
   return { counters: after };
 }
 
+const SESSION_ID_SELECT = "JOIN users ON users.id = auth_sessions.user_id WHERE auth_sessions.id = ?";
+const READ_CHECK = "FROM auth_sessions a JOIN users u";
+
+async function accessToken(worker: Worker, sessionToken: string): Promise<string> {
+  const response = await request(worker, "/v1/auth/access-token", { method: "POST", token: sessionToken });
+  if (response.status !== 200) throw new Error(`No access token: ${JSON.stringify(response)}`);
+  return decodeAccessToken(response.body).accessToken;
+}
+
+async function rename(worker: Worker, token: string, name: string) {
+  const response = await request(worker, "/v1/me/profile", { method: "PATCH", token, json: { name } });
+  if (response.status !== 200) throw new Error(`The rename failed: ${JSON.stringify(response)}`);
+}
+
+async function phaseRead(worker: Worker, users: Users) {
+  await scheduled(worker, MINUTE_CRON);
+  const base = await flushedCounters(worker);
+  const added = (found: Record<string, number>, kind: string) => (found[kind] ?? 0) - (base[kind] ?? 0);
+
+  const c = await signIn(worker, "truth-c@example.test");
+  const parity = await measure(
+    worker,
+    "read mode: access-token reads of 3 users",
+    [users.a.userId, users.o.userId, c.userId],
+    async () => {
+      const pairs: { truth: Json; d1: Json; status: number }[] = [];
+      for (const token of [users.a.token, users.o.token, c.token]) {
+        const access = await accessToken(worker, token);
+        const truth = await request(worker, "/v1/me", { token: access });
+        const d1Answer = await request(worker, "/v1/me", { token });
+        pairs.push({ truth: truth.body, d1: d1Answer.body, status: truth.status });
+      }
+      return pairs;
+    },
+  );
+  const afterParity = await flushedCounters(worker);
+  check(
+    "read: each access-token read answers 200 with the same user as the D1 read",
+    parity.value.every((pair) => pair.status === 200 && JSON.stringify(pair.truth) === JSON.stringify(pair.d1)),
+    parity.value.map((pair) => ({ ...pair })),
+  );
+  check(
+    "read: the object answers each access-token read, and the sampled D1 check finds no difference",
+    added(afterParity, "read.valid") === 3 &&
+      added(afterParity, "read.verified") === 3 &&
+      Object.keys(afterParity).every((kind) => !kind.startsWith("diff.read.")),
+    afterParity,
+  );
+  const sessionIdSelects = parity.sql.filter((sql) => sql.includes(SESSION_ID_SELECT)).length;
+  const readChecks = parity.sql.filter((sql) => sql.includes(READ_CHECK)).length;
+  check(
+    "read: an access-token read sends no session-ID SELECT to D1; only the sampled check reads the primary",
+    sessionIdSelects === 0 && readChecks === 3,
+    { sessionIdSelects, readChecks, statements: [...parity.sql] },
+  );
+
+  await objectState(worker, users.p.userId, { op: "inject", query: "DELETE FROM truth_profile", values: [] });
+  const pAccess = await accessToken(worker, users.p.token);
+  const unsynced = await measure(worker, "read mode: read of an object with no profile", [users.p.userId], () =>
+    request(worker, "/v1/me", { token: pAccess }),
+  );
+  const pState = await objectState(worker, users.p.userId);
+  const afterUnsynced = await flushedCounters(worker);
+  check(
+    "read: an object with no profile falls back to D1 and the repair sync fills the profile",
+    unsynced.value.status === 200 && added(afterUnsynced, "read.fallback.unsynced") === 1 && pState.profile !== null,
+    { status: unsynced.value.status, counters: afterUnsynced, profile: pState.profile ? { ...pState.profile } : null },
+  );
+
+  const oSecond = await signIn(worker, "truth-o@example.test");
+  const oSecondAccess = await accessToken(worker, oSecond.token);
+  const before = await request(worker, "/v1/me", { token: oSecondAccess });
+  const revoke = await measure(
+    worker,
+    "read mode: sign-out, then a read with the old access token",
+    [users.o.userId],
+    async () => {
+      await request(worker, "/v1/auth/logout", { method: "POST", token: oSecond.token });
+      return (await request(worker, "/v1/me", { token: oSecondAccess })).status;
+    },
+  );
+  check(
+    "read: an access token stops at once after its session signs out",
+    before.status === 200 && revoke.value === 401,
+    {
+      before: before.status,
+      after: revoke.value,
+    },
+  );
+
+  await objectState(worker, users.o.userId, { op: "break", on: true });
+  const oThird = await signIn(worker, "truth-o@example.test");
+  await objectState(worker, users.o.userId, { op: "break", on: false });
+  const oThirdAccess = await accessToken(worker, oThird.token);
+  await objectState(worker, users.o.userId, { op: "break", on: true });
+  await rename(worker, users.o.token, "Truth O stale");
+  const stale = await measure(worker, "read mode: read after a failed sync", [users.o.userId], () =>
+    request(worker, "/v1/me", { token: oThirdAccess }),
+  );
+  const oStale = await objectState(worker, users.o.userId);
+  const afterStale = await flushedCounters(worker);
+  check(
+    "read: a failed sync marks the object stale, and the read uses D1 with the new name",
+    stale.value.status === 200 &&
+      JSON.stringify(stale.value.body).includes("Truth O stale") &&
+      (oStale.profile?.stale_at ?? null) !== null &&
+      added(afterStale, "read.fallback.stale") >= 1,
+    { status: stale.value.status, profile: oStale.profile ? { ...oStale.profile } : null, counters: afterStale },
+  );
+  await objectState(worker, users.o.userId, { op: "break", on: false });
+  await d1(worker, "UPDATE session_truth_outbox SET next_attempt_at = 0");
+  await scheduled(worker, MINUTE_CRON);
+  const oRepaired = await objectState(worker, users.o.userId);
+  check(
+    "read: the next good sync clears the stale mark and stores the new name",
+    oRepaired.profile?.stale_at === null && oRepaired.profile?.name === "Truth O stale",
+    oRepaired.profile ? { ...oRepaired.profile } : null,
+  );
+
+  await objectState(worker, users.a.userId, { op: "break", on: true });
+  await objectState(worker, users.a.userId, { op: "unmarkable", on: true });
+  const aFresh = await signIn(worker, "truth-a@example.test");
+  await objectState(worker, users.a.userId, { op: "break", on: false });
+  await objectState(worker, users.a.userId, { op: "unmarkable", on: false });
+  await scheduled(worker, MINUTE_CRON);
+  const aAccess = await accessToken(worker, aFresh.token);
+  await objectState(worker, users.a.userId, { op: "break", on: true });
+  await objectState(worker, users.a.userId, { op: "unmarkable", on: true });
+  await rename(worker, users.a.token, "Truth A changed");
+  const changed = await measure(worker, "read mode: read after a change the object did not get", [users.a.userId], () =>
+    request(worker, "/v1/me", { token: aAccess }),
+  );
+  await objectState(worker, users.a.userId, { op: "break", on: false });
+  await objectState(worker, users.a.userId, { op: "unmarkable", on: false });
+  const afterChanged = await flushedCounters(worker);
+  check(
+    "read: a change after the object's sync time sends the read to D1, also when the stale mark fails",
+    changed.value.status === 200 &&
+      JSON.stringify(changed.value.body).includes("Truth A changed") &&
+      added(afterChanged, "read.fallback.changed") >= 1,
+    { status: changed.value.status, counters: afterChanged },
+  );
+
+  const cSecond = await signIn(worker, "truth-c@example.test");
+  const cAccess = await accessToken(worker, cSecond.token);
+  await objectState(worker, c.userId, { op: "delay", ms: 3_000 });
+  let slowMs = 0;
+  const slow = await measure(worker, "read mode: read with a slow object", [c.userId], async () => {
+    const started = Date.now();
+    const answer = await request(worker, "/v1/me", { token: cAccess });
+    slowMs = Date.now() - started;
+    return answer;
+  });
+  await objectState(worker, c.userId, { op: "delay", ms: 0 });
+  const afterSlow = await flushedCounters(worker);
+  check(
+    "read: a slow object does not hold the read; D1 answers after the short wait",
+    slow.value.status === 200 && slowMs < 1_500 && added(afterSlow, "read.slow") >= 1,
+    { status: slow.value.status, ms: slowMs, counters: afterSlow },
+  );
+
+  const cThird = await signIn(worker, "truth-c@example.test");
+  const cThirdId = await sessionIdOf(worker, cThird.token);
+  await scheduled(worker, MINUTE_CRON);
+  await objectState(worker, c.userId, { op: "break", on: true });
+  await d1(worker, `UPDATE auth_sessions SET revoked_at = ${Date.now()} WHERE id = '${cThirdId}'`);
+  await objectState(worker, c.userId, { op: "break", on: false });
+  await scheduled(worker, MINUTE_CRON);
+  const cState = await objectState(worker, c.userId);
+  check(
+    "read: the minute job syncs the owner of a session that changed outside this Worker",
+    (truthRow(cState, "auth", cThirdId)?.revoked_at ?? null) !== null,
+    rowsJson(cState),
+  );
+  const final = await flushedCounters(worker);
+  check(
+    "read: no read difference in the whole phase",
+    Object.keys(final).every((kind) => !kind.startsWith("diff.read.")),
+    final,
+  );
+}
+
 async function main() {
   const build = !process.argv.includes("--no-build");
   await mkdir(OUT, { recursive: true });
@@ -1096,6 +1331,7 @@ async function main() {
     await phaseLazy(await start("compare"), users);
     const shadow = await phaseShadow(await start("shadow"), users);
     const compare = await phaseCompare(await start("compare"), users);
+    await phaseRead(await start("read"), users);
     check(
       "budget: shadow adds no D1 write to sign-in, read and sign-out",
       shadow.shadowSignIn.d1Writes === users.offSignIn.d1Writes &&
@@ -1112,13 +1348,14 @@ async function main() {
     );
     summary = { counters: compare.counters };
   } catch (error) {
-    failure = error instanceof Error ? (error.stack ?? error.message) : String(error);
+    failure =
+      error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : `thrown: ${String(error)}`;
   } finally {
     if (current) await stopWorker(current);
     await rm(probe, { force: true });
     await rm(directory, { recursive: true, force: true });
   }
-  if (failure) check("the scenario ran to the end", false, failure);
+  if (failure !== null) check("the scenario ran to the end", false, failure);
   const passed = checks.every((entry) => entry.passed);
   const report = { generatedAt: new Date().toISOString(), passed, checks, actions, summary };
   const reportPath = join(OUT, "report.json");
