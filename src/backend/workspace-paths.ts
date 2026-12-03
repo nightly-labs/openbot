@@ -149,7 +149,9 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
 ) {
   const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
   const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
-  const memberMessage = sourceText("error.backend.workspaceFileUnavailable");
+  const memberMessage = options.allowOutside
+    ? sourceText("error.backend.workspacePathMissingForMember", { path: inputPath })
+    : sourceText("error.backend.workspaceFileUnavailable");
   const readAllowedRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
   const readAccessRoots = yield* Effect.cached(
     realRoots([...(options.allowedRoots ?? []), ...(options.sharedRoot ? [options.sharedRoot] : [])]),
