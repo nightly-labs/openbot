@@ -4,7 +4,7 @@ import { analyticsOnByDefault, currentAnalyticsInstallId, newAnalyticsInstallId 
 import { ASK_CHOICES, ASK_KINDS, type AskChoice, type AskKind } from "./client-browser-messages";
 import { type ExtensionSession, readSession, saveSession } from "./extension-storage";
 
-const EXTENSION_ANALYTICS_GENERATION = 1;
+const EXTENSION_ANALYTICS_GENERATION = 2;
 const ANALYTICS_URL = import.meta.env.VITE_OPENBOT_ANALYTICS_URL;
 const OPENPANEL_CLIENT_ID = "6c989975-87ef-4f0c-857e-ab449a65b5c2";
 const CHOICE_KEY = "openbot.analytics.v1";
@@ -38,7 +38,7 @@ interface ExtensionEvents {
   agent_action: { action: "create"; result: Result };
   channel_action: { action: "created"; result: Result };
   folder_action: { action: "created"; result: Result };
-  agent_input_action: { kind: "prompt"; decision: "answered"; result: Result };
+  agent_input_action: { kind: "prompt" | "approval"; decision: "answered" | "accept" | "decline"; result: Result };
   x_reply_action: { action: XReplyAction; attempts?: number; reached?: boolean };
   browser_sharing_action: { action: "site_removed" | "enabled" | "disabled" };
   browser_sharing_ask: { kind: AskKind; choice: AskChoice | "timeout" };
@@ -63,7 +63,7 @@ const EVENT_RULES: Rules = {
   agent_action: { action: ["create"], result: RESULTS },
   channel_action: { action: ["created"], result: RESULTS },
   folder_action: { action: ["created"], result: RESULTS },
-  agent_input_action: { kind: ["prompt"], decision: ["answered"], result: RESULTS },
+  agent_input_action: { kind: ["prompt", "approval"], decision: ["answered", "accept", "decline"], result: RESULTS },
   x_reply_action: { action: X_REPLY_ACTIONS, attempts: "count", reached: "boolean" },
   browser_sharing_action: { action: ["site_removed", "enabled", "disabled"] },
   browser_sharing_ask: { kind: ASK_KINDS, choice: [...ASK_CHOICES, "timeout"] },

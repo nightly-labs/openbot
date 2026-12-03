@@ -4,6 +4,7 @@ import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubbl
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { AgentActivityIndicator, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import { AttachmentCards } from "@openbot/ui/features/conversation/AttachmentCards";
+import { ApprovalCard } from "@openbot/ui/features/conversation/ConversationPrompts";
 import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { safeBrowserUrl } from "@openbot/ui/features/conversation/RichMessageText";
 import { useText } from "@openbot/ui/text";
@@ -46,6 +47,11 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
   const prompts = createMemo(() =>
     state().prompts.filter((prompt) => prompt.agentId === props.agent.id && prompt.threadId === props.chat.threadId),
   );
+  const approvals = createMemo(() =>
+    state().approvals.filter(
+      (approval) => approval.agentId === props.agent.id && approval.threadId === props.chat.threadId,
+    ),
+  );
   const [slid, setSlid] = createSignal(false);
   const shownMessages = createMemo(() => (slid() ? messages() : messages().slice(-ROWS_WHILE_SLIDING)));
   const threads = createMemo(() =>
@@ -63,6 +69,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
         ? null
         : (thread()?.title ?? null);
   const answering = () => {
+    if (approvals().length > 0) return false;
     if (props.chat.activeTurnId === null && !props.chat.sending) return false;
     const last = props.chat.messages.at(-1);
     return !(last && last.author !== "user" && last.status === "streaming");
@@ -265,6 +272,16 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
               questions={prompt().questions}
               onSubmit={(answers) => props.workspace.answerPrompt(prompt().requestId, answers)}
               onOpenLink={openLink}
+            />
+          )}
+        </For>
+        <For each={approvals()} keyed={(approval) => String(approval.requestId)}>
+          {(approval) => (
+            <ApprovalCard
+              approval={approval()}
+              agentName={props.agent.name}
+              onApprove={() => props.workspace.answerApproval({ requestId: approval().requestId, decision: "accept" })}
+              onReject={() => props.workspace.answerApproval({ requestId: approval().requestId, decision: "decline" })}
             />
           )}
         </For>
