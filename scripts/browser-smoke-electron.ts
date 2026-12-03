@@ -2518,6 +2518,11 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
     errorPage: { tool: "navigate", args: { tabId: sameWindowTab.id, url: "http://127.0.0.1:1/" } },
   };
   const sameWindowFocus: Record<string, boolean> = {};
+  let appWindowBlurs = 0;
+  const countAppWindowBlur = () => {
+    appWindowBlurs += 1;
+  };
+  window.webContents.on("blur", countAppWindowBlur);
   for (const [name, step] of Object.entries(sameWindowSteps)) {
     const result = await callBrowserTool(browser, step.tool, step.args);
     if (!result.success && name !== "errorPage")
@@ -2527,6 +2532,12 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   window.webContents.focus();
   await waitFor(async () => webContents.getFocusedWebContents() === window.webContents, "app window focus again");
   await runCauseEffect(browser.setVisible({ visible: false, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+  const hiddenNavigation = await callBrowserTool(browser, "navigate", {
+    tabId: sameWindowTab.id,
+    url: `${origin}/focus-navigation?hidden`,
+  });
+  if (!hiddenNavigation.success) throw new Error(`The hidden tab navigation failed: ${toolError(hiddenNavigation)}`);
+  window.webContents.off("blur", countAppWindowBlur);
   let addressFocusedTab = false;
   sameWindowContents.once("did-navigate", () => {
     addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
@@ -2561,11 +2572,13 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   await mkdir(".openbot-build", { recursive: true });
   await writeFile(
     ".openbot-build/browser-focus-same-window.json",
-    JSON.stringify({ sameWindowFocus, addressFocusedTab, openedFocusedTab }, null, 2),
+    JSON.stringify({ sameWindowFocus, appWindowBlurs, addressFocusedTab, openedFocusedTab }, null, 2),
   );
   const lost = Object.entries(sameWindowFocus).filter(([, kept]) => !kept);
   if (lost.length > 0)
     throw new Error(`Agent navigation took focus from the app window: ${lost.map(([name]) => name).join(", ")}.`);
+  if (appWindowBlurs > 0)
+    throw new Error(`Agent navigation took focus from the app window ${appWindowBlurs} times before it came back.`);
   if (!addressFocusedTab) throw new Error("An address that the person entered did not focus the page.");
   if (!openedFocusedTab) throw new Error("A tab that the person opened did not have focus when its page committed.");
 

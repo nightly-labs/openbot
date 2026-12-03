@@ -382,6 +382,7 @@ const BROWSER_WEB_PREFERENCES = {
   webSecurity: true,
   allowRunningInsecureContent: false,
   backgroundThrottling: false,
+  focusOnNavigation: false,
 };
 
 const USES_BACKGROUND_WINDOW =
@@ -4245,20 +4246,31 @@ export class BrowserHost {
       this.#emitChanged();
     });
     let focusedBeforeCommit: WebContents | null = null;
+    let focusPageAtCommit = false;
     const restoreFocusAfterCommit = () => {
       const previous = focusedBeforeCommit;
       focusedBeforeCommit = null;
       if (previous && contents.isFocused() && BrowserWindow.getFocusedWindow())
         restoreWebContentsFocus(previous, contents);
     };
+    const focusPersonRequestedPage = () => {
+      if (!focusPageAtCommit) return false;
+      focusPageAtCommit = false;
+      if (!contents.isDestroyed()) contents.focus();
+      return true;
+    };
     contents.on("did-start-navigation", (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
-      focusedBeforeCommit = tab.focusOnCommit ? null : this.#focusedContentsOutsideTabs();
+      focusPageAtCommit = tab.focusOnCommit === true;
+      focusedBeforeCommit = focusPageAtCommit ? null : this.#focusedContentsOutsideTabs();
       tab.focusOnCommit = false;
     });
-    contents.on("did-navigate", restoreFocusAfterCommit);
+    contents.on("did-navigate", () => {
+      if (!focusPersonRequestedPage()) restoreFocusAfterCommit();
+    });
     contents.on("did-fail-load", (_event, _code, _description, _url, isMainFrame) => {
-      if (isMainFrame && contents.isFocused()) restoreFocusAfterCommit();
+      if (!isMainFrame || focusPersonRequestedPage()) return;
+      if (contents.isFocused()) restoreFocusAfterCommit();
     });
     contents.on("did-navigate", (_event, url) => {
       if (this.#locations.navigated(tab.id, locationOrigin(url)) && this.#sharedLocations.delete(tab.id))
