@@ -1316,14 +1316,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       case "model/list":
         yield* this.#ensureInitializedEffect();
         if (this.#signedIn && !asksForStartModels(params)) {
+          const firstRead = this.#firstModelListAt === null;
+          const listedSince = this.#firstModelListAt ?? Date.now();
+          this.#firstModelListAt = listedSince;
           try {
             const models = providerResult(yield* Effect.result(this.#discoverModels(timeoutMs)));
             if (models.length === 0 && this.#flavor.keepModelsOnRefreshFailure && !this.options.allowNoModels)
               throw new Error(sourceText("error.provider.acpNoModels"));
             this.#models = models;
-            this.#noteListedModels();
+            if (Date.now() - listedSince >= PARTIAL_LIST_RECHECK_MS) this.#modelListSettled = true;
           } catch (error) {
-            if (!this.#keepsModelsAfterFailedRefresh() || isAuthenticationError(error))
+            if (!this.#keepsModelsAfterFailedRefresh(firstRead) || isAuthenticationError(error))
               return yield* providerFailure(error);
             logger.warn("An ACP agent kept its last model list after a failed refresh.", {
               provider: this.provider,
@@ -1518,15 +1521,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
-  #noteListedModels(): void {
-    const now = Date.now();
-    this.#firstModelListAt ??= now;
-    if (now - this.#firstModelListAt >= PARTIAL_LIST_RECHECK_MS) this.#modelListSettled = true;
-  }
-
-  #keepsModelsAfterFailedRefresh(): boolean {
+  #keepsModelsAfterFailedRefresh(firstRead: boolean): boolean {
     if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0) return false;
-    return !this.#flavor.partialModelsAtStart || this.#modelListSettled;
+    return !this.#flavor.partialModelsAtStart || firstRead || this.#modelListSettled;
   }
 
   readonly #discoverModels = Effect.fn("AcpAgentClient.discoverModels")(function* (
