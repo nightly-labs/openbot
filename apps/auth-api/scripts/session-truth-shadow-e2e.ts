@@ -272,17 +272,22 @@ const decodeOutbox = Schema.decodeUnknownSync(
 );
 type Json = Schema.Json;
 
-async function freePort(): Promise<number> {
-  return await new Promise((resolvePort, reject) => {
+const PORTS_BELOW_EPHEMERAL = { first: 20_000, count: 10_000, tries: 50 };
+
+async function canListen(port: number): Promise<boolean> {
+  return await new Promise((resolveFree) => {
     const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === "object" && address ? resolvePort(address.port) : reject(new Error("No port.")),
-      );
-    });
+    server.once("error", () => resolveFree(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolveFree(true)));
   });
+}
+
+async function freePort(taken: readonly number[] = []): Promise<number> {
+  for (let attempt = 0; attempt < PORTS_BELOW_EPHEMERAL.tries; attempt += 1) {
+    const port = PORTS_BELOW_EPHEMERAL.first + Math.floor(Math.random() * PORTS_BELOW_EPHEMERAL.count);
+    if (!taken.includes(port) && (await canListen(port))) return port;
+  }
+  throw new Error("No free port below the ephemeral port range.");
 }
 
 async function run(command: string, args: readonly string[], cwd: string): Promise<string> {
@@ -361,7 +366,7 @@ async function prepareConfig(app: string, directory: string, mode: Mode, vars: R
 
 async function startWorker(app: string, config: string, state: string, mode: Mode): Promise<Worker> {
   const port = await freePort();
-  const inspectorPort = await freePort();
+  const inspectorPort = await freePort([port]);
   const child = spawn(
     "bunx",
     [
@@ -706,6 +711,11 @@ async function sessionIdOf(worker: Worker, token: string): Promise<string> {
 }
 
 async function phaseLazy(worker: Worker, users: Users) {
+  const paused = Date.now();
+  await d1(
+    worker,
+    `INSERT OR REPLACE INTO session_truth_progress(name, cursor, started_at, completed_at, updated_at) VALUES ('sweep', '', ${paused}, ${paused}, ${paused})`,
+  );
   const before = await objectState(worker, users.p.userId);
   const read = await measure(worker, "first read of an old user (lazy backfill)", [users.p.userId], () =>
     request(worker, "/v1/me", { token: users.p.token }),
@@ -728,9 +738,10 @@ async function phaseLazy(worker: Worker, users: Users) {
 async function phaseShadow(worker: Worker, users: Users) {
   await scheduled(worker, MINUTE_CRON);
   const oBefore = await objectState(worker, users.o.userId);
+  await d1(worker, "DELETE FROM session_truth_progress WHERE name = 'sweep'");
   const sweepRuns: number[] = [];
   for (let run = 0; run < 6; run += 1) {
-    await scheduled(worker, FIVE_MINUTE_CRON);
+    await scheduled(worker, MINUTE_CRON);
     const [progress] = await d1(worker, "SELECT cursor, completed_at FROM session_truth_progress WHERE name = 'sweep'");
     sweepRuns.push(run);
     if (progress?.completed_at !== null && progress?.completed_at !== undefined) break;
@@ -911,6 +922,9 @@ async function phaseShadow(worker: Worker, users: Users) {
   const aRepaired = await objectState(worker, users.a.userId);
   const outboxAfter = await d1(worker, "SELECT user_id FROM session_truth_outbox");
   const found = await counters(worker);
+  const settledRemovals = aBroken.sessions.filter(
+    (row) => row.revoked_at !== null && truthRow(aRepaired, row.kind, row.id) === undefined,
+  ).length;
   check(
     "outbox: a failed object call writes 1 outbox row, and the */1 cron repairs the object",
     truthRow(aBroken, "auth", newestA) === undefined &&
@@ -918,8 +932,10 @@ async function phaseShadow(worker: Worker, users: Users) {
       outbox[0]?.user_id === users.a.userId &&
       truthRow(aRepaired, "auth", newestA) !== undefined &&
       outboxAfter.length === 0 &&
-      repair.action.objectRowsWritten === 1 &&
+      aRepaired.sessions.length === aBroken.sessions.length + 1 - settledRemovals &&
+      repair.action.objectRowsWritten === 1 + settledRemovals &&
       (found["sync.failed"] ?? 0) === 1 &&
+      (found["sync.failed.object"] ?? 0) === 1 &&
       (found["sync.queued"] ?? 0) === 1 &&
       (found["outbox.delivered"] ?? 0) === 1,
     {
@@ -927,7 +943,34 @@ async function phaseShadow(worker: Worker, users: Users) {
       repair: { ...repair.action },
       outbox: outbox.map((row) => ({ ...row })),
       counters: found,
+      settledRemovals,
+      broken: rowsJson(aBroken),
+      repaired: rowsJson(aRepaired),
     },
+  );
+
+  await objectState(worker, users.a.userId, { op: "break", on: true });
+  await signIn(worker, "truth-a@example.test");
+  await d1(
+    worker,
+    `UPDATE session_truth_outbox SET attempts = 7, next_attempt_at = 0 WHERE user_id = '${users.a.userId}'`,
+  );
+  await scheduled(worker, MINUTE_CRON);
+  const stuck = decodeOutbox(await d1(worker, "SELECT user_id, attempts FROM session_truth_outbox"));
+  const stuckCounters = await counters(worker);
+  await objectState(worker, users.a.userId, { op: "break", on: false });
+  await d1(worker, "UPDATE session_truth_outbox SET next_attempt_at = 0");
+  await scheduled(worker, MINUTE_CRON);
+  const unstuck = await d1(worker, "SELECT user_id FROM session_truth_outbox");
+  check(
+    "outbox: a row that failed 8 times stays in the outbox, and a later cron delivers it",
+    stuck.length === 1 &&
+      stuck[0]?.user_id === users.a.userId &&
+      unstuck.length === 0 &&
+      (stuckCounters["outbox.stuck"] ?? 0) === 1 &&
+      (stuckCounters["outbox.retry.object"] ?? 0) >= 1 &&
+      (stuckCounters["outbox.dropped"] ?? 0) === 0,
+    { stuck: stuck.map((row) => ({ ...row })), unstuck: unstuck.length, counters: stuckCounters },
   );
   return { shadowSignIn: b.action, shadowRead: ping.action, shadowLogout: logout.action };
 }
@@ -965,7 +1008,8 @@ async function phaseCompare(worker: Worker, users: Users) {
       compared("compare.list") >= 2 &&
       compared("compare.watch") >= 1 &&
       oObject.differences.length === 0 &&
-      (normal["compare.failed"] ?? 0) === 0,
+      (normal["compare.failed"] ?? 0) === 0 &&
+      (normal["compare.slow"] ?? 0) === 0,
     { statuses: reads.value, counters: normal, action: { ...reads.action } },
   );
   const phoneId = await sessionIdOf(worker, users.oMobile);

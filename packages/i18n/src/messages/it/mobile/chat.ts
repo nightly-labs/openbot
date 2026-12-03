@@ -708,4 +708,5 @@ export const messages = {
   "mobile.chat.context.noAuto": "Questo agente non compatta il suo contesto.",
   "mobile.chat.context.lastCompaction": "Ultima compattazione: {before} → {after} token",
   "mobile.chat.context.unavailable": "Questa chat non segnala il suo contesto ora.",
+  "mobile.chat.liveVoice.sendNow": "Invia ora",
 } as const satisfies PartialTranslation<typeof source>;

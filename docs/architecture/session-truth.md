@@ -1,6 +1,7 @@
 # Session truth copy
 
-Status: shadow phase. `SESSION_TRUTH_MODE` is `off` in production, `env.preview` and `env.test`.
+Status: shadow phase. `SESSION_TRUTH_MODE` is `shadow` in production and `off` in `env.preview`
+and `env.test`.
 D1 stays the source of truth and the answer of each request in every mode. Step 5.4 of the D1 load
 plan.
 

@@ -394,6 +394,8 @@ export const makeSocket = (config: SocketConfig) => {
 	let qrTimer: NodeJS.Timeout
 	// OPENBOT PATCH: draws the pairing code that is on screen again (see companion_reg_refresh).
 	let renderPairQR: (() => void) | undefined
+	// OPENBOT PATCH: see offline_preview.
+	let offlineTimer: NodeJS.Timeout | undefined
 	let closed = false
 
 	const socketEndHandlers: Array<(error: Error | undefined) => void | Promise<void>> = []
@@ -639,6 +641,8 @@ export const makeSocket = (config: SocketConfig) => {
 
 		clearInterval(keepAliveReq)
 		clearTimeout(qrTimer)
+		// OPENBOT PATCH: see offline_preview.
+		clearInterval(offlineTimer)
 
 		ws.removeAllListeners('close')
 		ws.removeAllListeners('open')
@@ -1031,13 +1035,59 @@ export const makeSocket = (config: SocketConfig) => {
 		void end(new Boom('Multi-device beta not joined', { statusCode: DisconnectReason.multideviceMismatch }))
 	})
 
+	// OPENBOT PATCH: WhatsApp sends the offline catch-up in batches of 100 stanzas, one batch for each
+	// 'offline_batch' request, and holds everything after it, new messages too, until the next request.
+	// Upstream asks once, so with more than 100 waiting stanzas no message arrives until the link is made
+	// again. Ask again after each 100 offline stanzas, and every 10 s, until the 'offline' node ends the
+	// catch-up (upstream #2954, PR #2926).
+	let offlineStanzas = 0
+	let offlineDone = false
+
+	const requestOfflineBatch = async (reason: string) => {
+		if (closed || offlineDone) {
+			return
+		}
+
+		offlineStanzas = 0
+		logger.debug({ reason }, 'requesting offline batch')
+		try {
+			await sendNode({
+				tag: 'ib',
+				attrs: {},
+				content: [{ tag: 'offline_batch', attrs: { count: '100' } }]
+			})
+		} catch (error) {
+			logger.warn({ error }, 'failed to request offline batch')
+		}
+	}
+
+	ws.on('frame', (frame: BinaryNode | Uint8Array) => {
+		if (offlineDone || frame instanceof Uint8Array || frame.attrs?.offline === undefined) {
+			return
+		}
+
+		offlineStanzas += 1
+		if (offlineStanzas >= 100) {
+			void requestOfflineBatch('100 offline stanzas received')
+		}
+	})
+
 	ws.on('CB:ib,,offline_preview', async (node: BinaryNode) => {
 		logger.info('offline preview received', JSON.stringify(node))
-		await sendNode({
-			tag: 'ib',
-			attrs: {},
-			content: [{ tag: 'offline_batch', attrs: { count: '100' } }]
-		})
+		await requestOfflineBatch('offline preview')
+		if (closed || offlineDone) {
+			return
+		}
+
+		clearInterval(offlineTimer)
+		offlineTimer = setInterval(() => {
+			if (closed || offlineDone) {
+				clearInterval(offlineTimer)
+				return
+			}
+
+			void requestOfflineBatch('offline catch-up not finished yet')
+		}, 10_000)
 	})
 
 	ws.on('CB:ib,,edge_routing', (node: BinaryNode) => {
@@ -1063,6 +1113,10 @@ export const makeSocket = (config: SocketConfig) => {
 
 	// called when all offline notifs are handled
 	ws.on('CB:ib,,offline', (node: BinaryNode) => {
+		// OPENBOT PATCH: see offline_preview.
+		offlineDone = true
+		clearInterval(offlineTimer)
+
 		const child = getBinaryNodeChild(node, 'offline')
 		const offlineNotifs = +(child?.attrs.count || 0)
 
