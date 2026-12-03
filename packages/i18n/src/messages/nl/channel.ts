@@ -15,6 +15,7 @@ export const messages = {
     "De leden gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
   "channel.conversation.noMembers": "Voeg agents toe in de kanaalinstellingen om te beginnen.",
   "channel.conversation.waitFull": "Wachten - {name} begint als een lopende taak klaar is",
+  "channel.conversation.waitWork": "Wachten - {name} begint als het huidige werk klaar is",
   "channel.conversation.archivedNotice": "Verwijderd kanaal. Alleen voorvertoning.",
   "channel.composer.label": "Bericht aan kanaal",
   "channel.composer.placeholder": "Bericht aan {name}",

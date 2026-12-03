@@ -48,6 +48,7 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Канал удалён. Только просмотр.",
   "mobile.channel.chat.waitBusy": "Ожидание — {name} работает в канале {channel}",
   "mobile.channel.chat.waitFull": "Ожидание — {name} начнёт, когда завершится одна из текущих задач",
+  "mobile.channel.chat.waitWork": "Ожидание — {name} начнёт, когда закончит текущую работу",
   "mobile.channel.records.connect": "Подключитесь к серверу, чтобы изменять этот канал.",
   "mobile.channel.records.loadFailed": "Не удалось загрузить настройки канала.",
   "mobile.channel.records.gone": "Этот элемент больше недоступен.",

@@ -671,6 +671,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     channelBrowser: true,
                     channelSeenSubtasks: true,
                     channelTaskWaits: true,
+                    channelTaskStarts: true,
                     mcpManyServers: true,
                     providerManyAccounts: true,
                     providerManyAccountsV2: true,

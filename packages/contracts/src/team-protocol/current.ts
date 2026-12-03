@@ -90,6 +90,7 @@ import { CHANNEL_ISOLATION_CAPABILITY } from "./channel-isolation-v1";
 import { CHANNEL_PAGE_TASKS_CAPABILITY } from "./channel-page-tasks-v1";
 import { CHANNEL_PICTURE_CAPABILITY } from "./channel-picture-v1";
 import { CHANNEL_SEEN_SUBTASKS_CAPABILITY } from "./channel-seen-subtasks-v1";
+import { CHANNEL_TASK_STARTS_CAPABILITY } from "./channel-task-starts-v1";
 import { CHANNEL_TASK_WAITS_CAPABILITY } from "./channel-task-waits-v1";
 import { CHAT_COLORS_CAPABILITY } from "./chat-colors-v1";
 import { CHAT_HISTORY_CAPABILITY } from "./chat-history-v1";
@@ -950,6 +951,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [BROWSER_ELEMENT_NOTES_CAPABILITY, V10],
   [EMAIL_SUGGEST_CAPABILITY, V10],
   [EMAIL_FILES_CAPABILITY, V10],
+  [CHANNEL_TASK_STARTS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

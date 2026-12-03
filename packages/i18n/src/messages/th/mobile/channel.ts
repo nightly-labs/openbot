@@ -42,6 +42,7 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "ช่องที่ลบแล้ว ดูตัวอย่างเท่านั้น",
   "mobile.channel.chat.waitBusy": "กำลังรอ - {name} กำลังทำงานใน {channel}",
   "mobile.channel.chat.waitFull": "กำลังรอ - {name} จะเริ่มเมื่องานที่กำลังทำอยู่เสร็จสิ้น",
+  "mobile.channel.chat.waitWork": "กำลังรอ - {name} จะเริ่มเมื่องานปัจจุบันเสร็จสิ้น",
   "mobile.channel.records.connect": "เชื่อมต่อกับเซิร์ฟเวอร์เพื่อแก้ไขช่องนี้",
   "mobile.channel.records.loadFailed": "โหลดการตั้งค่าช่องไม่สำเร็จ",
   "mobile.channel.records.gone": "รายการนี้ไม่มีให้ใช้แล้ว",

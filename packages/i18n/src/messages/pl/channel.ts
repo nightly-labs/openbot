@@ -15,6 +15,7 @@ export const messages = {
     "Członkowie przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
   "channel.conversation.noMembers": "Dodaj agentów w ustawieniach kanału, aby rozpocząć pracę.",
   "channel.conversation.waitFull": "Oczekiwanie – {name} zacznie, gdy skończy się trwające zadanie",
+  "channel.conversation.waitWork": "Oczekiwanie – {name} zacznie, gdy skończy bieżącą pracę",
   "channel.conversation.archivedNotice": "Usunięty kanał. Tylko podgląd.",
   "channel.composer.label": "Wiadomość do kanału",
   "channel.composer.placeholder": "Wiadomość do: {name}",

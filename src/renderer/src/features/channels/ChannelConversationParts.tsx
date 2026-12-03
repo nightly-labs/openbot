@@ -145,8 +145,9 @@ export function ChannelAboveComposer(props: { channelId: string }) {
       (current.waits ?? []).flatMap((wait) => {
         const agent = channels.agents().find((item) => item.id === wait.agentId)?.name;
         if (!agent) return [];
-        return wait.reason === "agent-busy"
-          ? [t("queue.hold.named", { name: agent, channel: wait.channelName })]
+        if (wait.reason === "agent-busy") return [t("queue.hold.named", { name: agent, channel: wait.channelName })];
+        return wait.reason === "agent-working"
+          ? [t("channel.conversation.waitWork", { name: agent })]
           : [t("channel.conversation.waitFull", { name: agent })];
       }),
     ),

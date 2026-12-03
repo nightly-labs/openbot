@@ -164,7 +164,8 @@ export interface ChannelSummary extends Channel {
 
 export type ChannelTaskWait =
   | { taskId: string; agentId: string; reason: "agent-busy"; channelId: string; channelName: string }
-  | { taskId: string; agentId: string; reason: "channel-full" };
+  | { taskId: string; agentId: string; reason: "channel-full" }
+  | { taskId: string; agentId: string; reason: "agent-working" };
 
 export interface ChannelPage {
   channel: Channel;
@@ -175,6 +176,7 @@ export interface ChannelPage {
   olderCount?: number;
   oldestAt?: string;
   waits?: ChannelTaskWait[];
+  startingTaskIds?: string[];
 }
 
 export type ChannelCommand =
@@ -436,6 +438,12 @@ export function decodeChannelPage(value: unknown): ChannelPage {
     !(
       value.waits === undefined ||
       (Array.isArray(value.waits) && value.waits.length <= value.tasks.length && value.waits.every(isChannelTaskWait))
+    ) ||
+    !(
+      value.startingTaskIds === undefined ||
+      (Array.isArray(value.startingTaskIds) &&
+        value.startingTaskIds.length <= value.tasks.length &&
+        value.startingTaskIds.every(isIdentifier))
     )
   ) {
     throw new Error("Invalid channel conversation response.");
@@ -448,12 +456,13 @@ export function decodeChannelPage(value: unknown): ChannelPage {
     throughSequence: value.throughSequence,
     ...optionalHistoryExtent(value),
     ...(value.waits === undefined ? {} : { waits: value.waits }),
+    ...(value.startingTaskIds === undefined ? {} : { startingTaskIds: value.startingTaskIds }),
   };
 }
 
 function isChannelTaskWait(value: unknown): value is ChannelTaskWait {
   if (!isDynamicRecord(value) || !isIdentifier(value.taskId) || !isIdentifier(value.agentId)) return false;
-  if (value.reason === "channel-full") return true;
+  if (value.reason === "channel-full" || value.reason === "agent-working") return true;
   return (
     value.reason === "agent-busy" &&
     isIdentifier(value.channelId) &&
