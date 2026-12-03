@@ -395,6 +395,15 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "把发布公告草稿发送到内测名单。",
   "marketplace.plugin.resend.prompt.status": "发票邮件送达客户了吗？",
   "marketplace.plugin.resend.prompt.template": "为新流程起草一封密码重置邮件。",
+  "marketplace.plugin.smsportal.tagline": "用你自己的 Android 手机发送短信",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app 让智能体使用用户自己的 Android 手机和号码发送短信、检查送达情况，并读取手机收到的回复。每位用户使用自己的 SMS Portal|app 账户登录，或输入该账户的 API 密钥。智能体可以读取短信记录；已发送的短信无法撤回，移动运营商可能会收费。",
+  "marketplace.plugin.smsportal.app":
+    "通过 SMS Portal|app 的 MCP 服务器（登录或 API 密钥）发送短信、查看记录、送达状态和手机。",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "起草一条明天的短信提醒，发送前先给我看。",
+  "marketplace.plugin.smsportal.prompt.replies": "总结今天收到的短信回复。",
+  "marketplace.plugin.smsportal.prompt.delivery": "我本周的哪些短信没有送达？",
+  "marketplace.plugin.smsportal.hint.apiKey": "在 SMS Portal|app 控制台中创建 API 密钥，然后粘贴到此处。",
   "marketplace.plugin.omnisend.tagline": "邮件和短信营销",
   "marketplace.plugin.omnisend.description":
     "Omnisend 让智能体读取活动和表单报告，查找联系人和细分，并创建和编辑活动、自动化流程、邮件模板、表单和商品。每位用户使用自己 Omnisend 账号中的 API 密钥连接。智能体可以执行该密钥允许的操作，可能包括发送活动和删除数据。",

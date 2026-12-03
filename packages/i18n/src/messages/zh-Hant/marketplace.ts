@@ -397,6 +397,15 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "把發布公告草稿傳送到內測名單。",
   "marketplace.plugin.resend.prompt.status": "發票郵件送達客戶了嗎？",
   "marketplace.plugin.resend.prompt.template": "為新流程起草一封密碼重置郵件。",
+  "marketplace.plugin.smsportal.tagline": "用你自己的 Android 手機發送簡訊",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app 讓智慧體使用使用者自己的 Android 手機和號碼傳送簡訊、檢查送達情況，並讀取手機收到的回覆。每位使用者使用自己的 SMS Portal|app 帳戶登入，或輸入該帳戶的 API 金鑰。智慧體可以讀取簡訊記錄；已傳送的簡訊無法收回，移動運營商可能會收費。",
+  "marketplace.plugin.smsportal.app":
+    "透過 SMS Portal|app 的 MCP 伺服器（登入或 API 金鑰）傳送簡訊、檢視記錄、送達狀態和手機。",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "起草一條明天的簡訊提醒，傳送前先給我看。",
+  "marketplace.plugin.smsportal.prompt.replies": "總結今天收到的簡訊回覆。",
+  "marketplace.plugin.smsportal.prompt.delivery": "我本週的哪些簡訊沒有送達？",
+  "marketplace.plugin.smsportal.hint.apiKey": "在 SMS Portal|app 控制台中建立 API 金鑰，然後貼上到此處。",
   "marketplace.plugin.omnisend.tagline": "郵件和簡訊營銷",
   "marketplace.plugin.omnisend.description":
     "Omnisend 讓智慧體讀取活動和表單報告，查詢聯絡人和細分，並建立和編輯活動、自動化流程、郵件範本、表單和商品。每位使用者使用自己 Omnisend 帳號中的 API 金鑰連線。智慧體可以執行該金鑰允許的操作，可能包括發送活動和刪除資料。",

@@ -1311,6 +1311,12 @@
       "detailSha256": "8c8aa2a2f96c02ab6e718a0a6fd2c0ae5214c14a214d831727f52f29c4178efc"
     },
     {
+      "slug": "smsportal",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2aad83e47d42eb97c88812a2366c0d1af3d63e2377abbf17325c782ffb354d62"
+    },
+    {
       "slug": "snaptrade",
       "version": "1.0.0",
       "featured": false,

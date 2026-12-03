@@ -33,6 +33,7 @@ import { RESEND_PLUGIN_GUIDE } from "./resend";
 import { REVENUECAT_PLUGIN_GUIDE } from "./revenuecat";
 import { ROBINHOOD_PLUGIN_GUIDE } from "./robinhood";
 import { SENTRY_PLUGIN_GUIDE } from "./sentry";
+import { SMSPORTAL_PLUGIN_GUIDE } from "./smsportal";
 import { STRIPE_PLUGIN_GUIDE } from "./stripe";
 import { SUNRA_PLUGIN_GUIDE } from "./sunra";
 import { TICKTICK_PLUGIN_GUIDE } from "./ticktick";
@@ -62,6 +63,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   posthog: POSTHOG_PLUGIN_GUIDE,
   resend: RESEND_PLUGIN_GUIDE,
   omnisend: OMNISEND_PLUGIN_GUIDE,
+  smsportal: SMSPORTAL_PLUGIN_GUIDE,
   postiz: POSTIZ_PLUGIN_GUIDE,
   trypost: TRYPOST_PLUGIN_GUIDE,
   bulkpublish: BULKPUBLISH_PLUGIN_GUIDE,

@@ -149,6 +149,23 @@ Troubleshooting:
   must allow access to the MCP server for the instance. The server is GA from
   GitLab 19.5.
 
+## SMS Portal|app
+
+The listing connects to SMS Portal|app's own MCP server at `https://smsportal.app/mcp`
+(<https://smsportal.app/en/integrations/mcp>). The `link` flow is OAuth 2.1 with dynamic client
+registration and PKCE: the user signs in, picks one phone and allows the access. The `key` flow
+sends an API key from the SMS Portal|app dashboard in the `Authorization` header.
+
+With a key the server shows six tools. With a sign-in it shows five, for the picked phone only
+and with no account totals. All but one only read. `smsportal_send_sms` sends from the user's
+Android phone, and a sent SMS cannot be taken back.
+
+Troubleshooting:
+
+- The server replies 401: the key or the sign-in was revoked, or the picked phone was removed.
+  Sign in again, or create a new key in the dashboard.
+- A message stays pending: the phone is off or offline. Open the SMS Portal|app app on it.
+
 ## Omnisend
 
 The listing connects to Omnisend's own MCP server at `https://mcp.omnisend.com/mcp`
