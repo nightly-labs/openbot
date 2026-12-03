@@ -141,9 +141,10 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   document.addEventListener("visibilitychange", updatePageVisible);
   onCleanup(() => document.removeEventListener("visibilitychange", updatePageVisible));
   let pausedTabId: string | undefined;
+  const [startAttempt, setStartAttempt] = createSignal(0);
 
   createEffect(
-    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible() }),
+    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible(), attempt: startAttempt() }),
     ({ tabId, open, visible }) => {
       if (!open) pausedTabId = undefined;
       if (!open || !visible) return;
@@ -334,6 +335,11 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
             {state.message ?? (dialog() ? t("browser.liveView.dialog.waiting") : t("browser.liveView.connecting"))}
           </span>
           <ErrorReference reference={state.reference} />
+          <Show when={state.message !== null}>
+            <Button variant="secondary" size="sm" onClick={() => setStartAttempt((attempt) => attempt + 1)}>
+              {t("common.tryAgain")}
+            </Button>
+          </Show>
         </div>
       </Show>
       <AlertDialog.Root
