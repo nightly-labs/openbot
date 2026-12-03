@@ -450,9 +450,9 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code, Claude planınız yerine geçerli olmayan bir Anthropic API anahtarı kullanıyor. Anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude, CLAUDE_CODE_OAUTH_TOKEN ortam değişkenindeki oturum açma belirtecini reddetti. OpenBot'ta yeni bir oturum açmak bu belirtecin yerine geçmez. Değişkeni OpenBot'u çalıştıran bilgisayarın ortam değişkenlerinden veya Claude Code ayarlarından kaldırın ya da geçerli bir belirteçle değiştirin. Ardından OpenBot'u yeniden başlatın.",
+    "Claude, CLAUDE_CODE_OAUTH_TOKEN içindeki oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni OpenBot'u çalıştıran bilgisayarın ortamında veya Claude Code ayarlarında kaldırın ya da değiştirin, sonra OpenBot'u yeniden başlatın.",
   "error.provider.claudeEnvTokenRefusedSetting":
-    "Claude, Claude ayarlarının Ortam bölümündeki CLAUDE_CODE_OAUTH_TOKEN oturum açma belirtecini reddetti. OpenBot'ta yeni bir oturum açmak bu belirtecin yerine geçmez. Değişkeni oradan kaldırın veya geçerli bir belirteçle değiştirin. Ardından mesajınızı yeniden gönderin.",
+    "Claude, Claude ayarlarının Ortam bölümündeki CLAUDE_CODE_OAUTH_TOKEN oturum açma belirtecini reddetti. Yeniden oturum açmak onun yerine geçmez. Değişkeni orada kaldırın ya da değiştirin, sonra mesajınızı yeniden gönderin.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code istekleri Anthropic'e değil, {host} adresine gönderiyor: bu API adresini Claude Code ayarları veya ortam değişkenleri belirliyor. {host}, isteği Claude planınız yüzünden değil, hesap bakiyesi yüzünden reddetti. {host} hesabınıza bakiye ekleyin ya da ajanın model menüsünde başka bir model seçin.\n{detail}",
   "error.provider.claudeServiceBlocked":

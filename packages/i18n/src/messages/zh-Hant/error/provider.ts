@@ -394,9 +394,9 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code 正在使用一個無效的 Anthropic API 金鑰，而不是你的 Claude 方案。請從 Claude Code 設定或環境變數中移除該金鑰，然後重新啟動 OpenBot。",
   "error.provider.claudeEnvTokenRefused":
-    "Claude 拒絕了環境變數 CLAUDE_CODE_OAUTH_TOKEN 中的登入令牌。在 OpenBot 中重新登入不會替換此令牌。請從執行 OpenBot 的電腦的環境變數或 Claude Code 設定中刪除該變數，或將其替換為有效的令牌。然後重新啟動 OpenBot。",
+    "Claude 拒絕了 CLAUDE_CODE_OAUTH_TOKEN 中的登入令牌。重新登入不會替換它。請在執行 OpenBot 的電腦的環境或 Claude Code 設定中刪除或替換該變數，然後重新啟動 OpenBot。",
   "error.provider.claudeEnvTokenRefusedSetting":
-    "Claude 拒絕了 Claude 設定「環境」部分中 CLAUDE_CODE_OAUTH_TOKEN 的登入令牌。在 OpenBot 中重新登入不會替換此令牌。請在那裡刪除該變數，或將其替換為有效的令牌。然後重新發送訊息。",
+    "Claude 拒絕了 Claude 設定「環境」部分中 CLAUDE_CODE_OAUTH_TOKEN 的登入令牌。重新登入不會替換它。請在那裡刪除或替換該變數，然後重新發送訊息。",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 將請求傳送到 {host}，而不是 Anthropic：Claude Code 設定或環境變數中指定了這個 API 地址。{host} 因帳戶餘額拒絕了請求，不是你的 Claude 方案的問題。請為你的 {host} 帳戶儲值，或在智慧體的模型選單中選擇其他模型。\n{detail}",
   "error.provider.claudeServiceBlocked":

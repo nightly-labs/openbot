@@ -452,9 +452,9 @@ export const messages = {
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code usa una chiave API di Anthropic non valida al posto del tuo piano Claude. Rimuovi la chiave dalle impostazioni di Claude Code o dalle variabili d'ambiente, poi riavvia OpenBot.",
   "error.provider.claudeEnvTokenRefused":
-    "Claude ha rifiutato il token di accesso della variabile d’ambiente CLAUDE_CODE_OAUTH_TOKEN. Un nuovo accesso in OpenBot non sostituisce questo token. Rimuovi la variabile dalle variabili d’ambiente o dalle impostazioni di Claude Code del computer che esegue OpenBot, oppure sostituiscila con un token valido. Poi riavvia OpenBot.",
+    "Claude ha rifiutato il token di accesso in CLAUDE_CODE_OAUTH_TOKEN. Un nuovo accesso non lo sostituisce. Rimuovi o sostituisci la variabile nell’ambiente o nelle impostazioni di Claude Code del computer che esegue OpenBot, poi riavvia OpenBot.",
   "error.provider.claudeEnvTokenRefusedSetting":
-    "Claude ha rifiutato il token di accesso in CLAUDE_CODE_OAUTH_TOKEN, nella sezione Ambiente delle impostazioni di Claude. Un nuovo accesso in OpenBot non sostituisce questo token. Rimuovi lì la variabile, oppure sostituiscila con un token valido. Poi invia di nuovo il messaggio.",
+    "Claude ha rifiutato il token di accesso in CLAUDE_CODE_OAUTH_TOKEN, nella sezione Ambiente delle impostazioni di Claude. Un nuovo accesso non lo sostituisce. Rimuovi o sostituisci lì la variabile, poi invia di nuovo il messaggio.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code invia le richieste a {host}, non ad Anthropic: le impostazioni di Claude Code o le variabili d'ambiente definiscono questo indirizzo API. {host} ha rifiutato la richiesta per il saldo dell'account, non per il tuo piano Claude. Aggiungi fondi al tuo account {host}, oppure scegli un altro modello nel menu dei modelli dell'agente.\n{detail}",
   "error.provider.claudeServiceBlocked":
