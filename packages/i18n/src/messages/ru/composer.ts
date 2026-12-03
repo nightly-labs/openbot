@@ -152,6 +152,14 @@ export const messages = {
   "composer.voice.prepareFailed": "Не удалось подготовить голосовую модель. Повторите попытку.",
   "composer.voice.noSpeechRecorded": "Речь не записана.",
   "composer.voice.noSpeechDetected": "Речь не обнаружена.",
+  "composer.voice.silentMicrophone": "Микрофон «{microphone}» не передал звук.",
+  "composer.voice.silentMicrophoneUnnamed": "Микрофон не передал звук.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Откройте Системные настройки → Звук и выберите микрофон в разделе «Вход». Также проверьте, что микрофон разрешён в Системные настройки → Конфиденциальность и безопасность → Микрофон.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Откройте Параметры → Система → Звук и выберите микрофон в разделе «Ввод».",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Откройте настройки звука компьютера и выберите микрофон как устройство ввода.",
   "composer.voice.readFailed": "Не удалось прочитать ответ вслух.",
   "composer.voice.languageUnsupported": "Не удалось прочитать ответ вслух. Этот язык пока недоступен.",
   "composer.error.saveEditTryAgain": "Не удалось сохранить это изменение на этом компьютере. Повторите попытку.",
