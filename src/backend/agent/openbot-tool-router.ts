@@ -1398,6 +1398,12 @@ export class OpenBotToolRouter {
       refuse("This chat cannot show the plan card. Do not call it here; start the work.");
       return;
     }
+    if (this.#requestedOnlyByTeammates(agent.id, params.turnId)) {
+      refuse(
+        "A teammate sent this work, so no plan card shows. Do not call it for a teammate's request; start the work.",
+      );
+      return;
+    }
     const parsed = acknowledgeRequestToolSchema.safeParse(params.arguments);
     if (!parsed.success) {
       refuse(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
@@ -3371,6 +3377,14 @@ export class OpenBotToolRouter {
       deliveries > 0 &&
       !this.#channels.store.channelForThread(executionThreadId) &&
       this.#mailbox.openTeammateRequestIds(agentId, turnId).length === deliveries
+    );
+  }
+
+  #requestedOnlyByTeammates(agentId: string, turnId: string): boolean {
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId !== agentId)
     );
   }
 
