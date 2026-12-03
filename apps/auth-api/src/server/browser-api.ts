@@ -44,6 +44,7 @@ import { CompanySignInError, type CompanySignInService, WEB_RETURN_PATH } from "
 import { randomToken, sha256 } from "./crypto";
 import type { CustomServerOffers } from "./custom-server-offers";
 import { runApiResponse } from "./effect-runtime";
+import { ExtensionSignInError, type ExtensionSignInService, extensionSignInSnooze } from "./extension-sign-in";
 import type { readHostLogo } from "./host-logo";
 import type { HostedServerService } from "./hosted-server-service";
 import { HostedSiteInputError, requireIdempotencyKey } from "./hosted-site-contract";
@@ -103,6 +104,7 @@ export interface BrowserApiServices {
     | "declineOwnerTransfer"
   >;
   companySignIn: () => CompanySignInService;
+  extensionSignIn: () => ExtensionSignInService;
   hostLogo: (hostId: string, version: string) => ReturnType<typeof readHostLogo>;
   hosting: () => Pick<
     HostedServerService,
@@ -364,6 +366,33 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       .companySignIn()
       .issueBrowserExtensionCode(user.id, { extensionId, clientChallenge })
       .pipe(Effect.map(json), refuseWith(CompanySignInError));
+  }
+  if (path === "extension-sign-in/requests" && request.method === "GET") {
+    return yield* services.extensionSignIn().list(user.id).pipe(Effect.map(json), refuseWith(ExtensionSignInError));
+  }
+  const [, answeredId, answer] = /^extension-sign-in\/requests\/([^/]+)\/(answer|deny)$/u.exec(path) ?? [];
+  if (answeredId !== undefined && request.method === "POST") {
+    const body = yield* readJsonObject(request);
+    const id = decodeURIComponent(answeredId);
+    if (answer === "answer") {
+      if (!isNumber(body.number)) return failure(400, "invalid_extension_sign_in", "The answer is invalid.");
+      return yield* services
+        .extensionSignIn()
+        .answer(user.id, { id, number: body.number })
+        .pipe(Effect.map(json), refuseWith(ExtensionSignInError));
+    }
+    const snooze = extensionSignInSnooze(body.snooze);
+    if (snooze === undefined) return failure(400, "invalid_extension_sign_in", "The answer is invalid.");
+    return yield* services
+      .extensionSignIn()
+      .deny(user.id, { id, snooze })
+      .pipe(Effect.map(json), refuseWith(ExtensionSignInError));
+  }
+  if (path === "extension-sign-in/snooze" && request.method === "DELETE") {
+    return yield* services
+      .extensionSignIn()
+      .unsnooze(user.id)
+      .pipe(Effect.as(new Response(null, { status: 204 })), refuseWith(ExtensionSignInError));
   }
   if (path === "v2/remote/hosts" && request.method === "GET")
     return json(yield* services.remote.listHostsWithTransfers(user));

@@ -141,6 +141,13 @@ import {
   WORKFLOW_TOOL_NAMES,
   type WorkflowTools,
 } from "../workflows/workflow-tools";
+import {
+  type AgentFolderGrants,
+  type AgentFolderToolRequest,
+  grantAgentFolders,
+  handleAddAgentFoldersTool,
+  planAgentFolderGrant,
+} from "./agent-folders-tool";
 import { AgentInterruptTool } from "./agent-interrupt-tool";
 import type { AgentMemories } from "./agent-memories";
 import { AgentSettingsRefused } from "./agent-settings-refused";
@@ -384,6 +391,7 @@ export interface McpServerOwnerHooks {
 
 export interface AgentServerClaims {
   signedIn(): boolean;
+  signInFromTerminal: boolean;
   create(): Effect.Effect<ServerClaim, ToolOperationFailed>;
 }
 
@@ -531,6 +539,7 @@ export interface OpenBotToolRouterOptions {
   feedbackWithdrawal?: FeedbackWithdrawal | undefined;
   serverClaims?: AgentServerClaims | null | undefined;
   browserProfiles?: (() => AgentBrowserProfiles | null) | undefined;
+  agentFolders?: (() => AgentFolderGrants | null) | undefined;
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
@@ -593,6 +602,7 @@ export class OpenBotToolRouter {
   readonly #routineRunTurns = new Map<string, RoutineRunTurn>();
   readonly #serverClaims: AgentServerClaims | null;
   readonly #browserProfiles: () => AgentBrowserProfiles | null;
+  readonly #agentFolders: () => AgentFolderGrants | null;
   readonly #crm: () => CrmHandle | null;
   readonly #crmAgentVisibleToMembers: (agentId: string) => boolean;
   readonly #personCanAdminister: (personId: string) => boolean;
@@ -663,6 +673,7 @@ export class OpenBotToolRouter {
     this.#feedbackWithdrawal = options.feedbackWithdrawal ?? null;
     this.#serverClaims = options.serverClaims ?? null;
     this.#browserProfiles = options.browserProfiles ?? (() => null);
+    this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
@@ -1707,6 +1718,20 @@ export class OpenBotToolRouter {
     return lines.slice(-FEEDBACK_ERRORS).join("\n").slice(0, FEEDBACK_LIMITS.errors);
   }
 
+  #folderToolRequest(
+    client: AgentClient,
+    request: AppServerRequest,
+    params: DynamicToolCallParams,
+    senderAgentId: string,
+  ): AgentFolderToolRequest {
+    return {
+      folders: this.#agentFolders(),
+      requestedByPerson: this.#requestedByAdministrator(senderAgentId, params.turnId, params.threadId),
+      requestersCanAdminister: this.#requestersCanAdminister(senderAgentId, params.turnId),
+      approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
+    };
+  }
+
   #ownerApproval(
     client: AgentClient,
     request: AppServerRequest,
@@ -1748,13 +1773,15 @@ export class OpenBotToolRouter {
       return openBotToolFailure(
         "This OpenBot cannot make install commands. Tell the user to open Add a server, Other options, in OpenBot on their computer.",
       );
+    if (!claims.signedIn())
+      return openBotToolFailure(
+        claims.signInFromTerminal
+          ? "This server is signed out of its OpenBot account, so OpenBot made no install command. Nobody can open this server in the app until it is signed in again. Tell the user this in plain words, with no error text. Then give them one way to sign it in again: the setup page of the server when it has one, or `sudo openbot login` on the server over SSH (`docker exec -it openbot openbot login` in Docker). Do not run an install command or `openbot logout` on this server."
+          : "OpenBot is signed out, so it made no install command. Tell the user this in plain words, with no error text: sign in to OpenBot again on the sign-in screen, then ask again.",
+      );
     if (!this.#requestedByPerson(senderAgentId, params.turnId, params.threadId))
       return openBotToolFailure(
         "Only a person's message, in your OpenBot chat or a thread they opened, can ask for an install command.",
-      );
-    if (!claims.signedIn())
-      return openBotToolFailure(
-        "The user is not signed in to OpenBot, so OpenBot cannot make a command. Ask them to sign in, then try again.",
       );
     const threadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
     const decision = yield* this.#attention.awaitToolApproval(
@@ -1808,7 +1835,7 @@ export class OpenBotToolRouter {
     return openBotToolResult({
       command: installServerCommand(claim.claim, name),
       expiresAt: new Date(claim.expiresAt).toISOString(),
-      next: 'Run the command on the server over SSH, as one command, and wait for it to end. Send it to the shell of the server on standard input (for example `ssh <user@host> bash -s` with the command as input), not as an argument of ssh: other users of the server can see arguments. Do not show the command to the user or save it: it works once and signs a computer in to the user\'s account. When it ends with "OpenBot is connected to your account.", tell the user in one short sentence that the server is installed; the card in the chat shows when it connects. When it fails, show the user the last lines of the output without the command. A new command needs this tool again.',
+      next: 'Run the command on the server over SSH, as one command, and wait for it to end. Send it to the shell of the server on standard input (for example `ssh <user@host> bash -s` with the command as input), not as an argument of ssh: other users of the server can see arguments. Do not show the command to the user or save it: it works once and signs a computer in to the user\'s account. When it ends with "OpenBot is connected to your account.", tell the user in one short sentence that the server is installed; the card in the chat shows when it connects. When it fails, show the user the last lines of the output without the command. When it says that the server is signed in to an account, do not run `openbot logout`: ask the user. The computer that you run on is already connected, and `openbot logout` there stops this OpenBot. A new command needs this tool again.',
     });
   });
 
@@ -2246,7 +2273,10 @@ export class OpenBotToolRouter {
       return { success: true, contentItems: [{ type: "inputText", text: redactText(JSON.stringify(payload)) }] };
     }
 
-    if (params.tool === "create_agent") return yield* this.#createAgent(params, senderAgentId);
+    if (params.tool === "create_agent")
+      return yield* this.#createAgent(params, senderAgentId, () =>
+        this.#folderToolRequest(client, request, params, senderAgentId),
+      );
 
     if (params.tool === "update_profile") return yield* this.#updateProfile(params, senderAgentId);
 
@@ -2313,7 +2343,10 @@ export class OpenBotToolRouter {
         outcome === "quiet"
           ? {
               status: "quiet",
-              note: client.provider === "antigravity" && channelRun === null ? QUIET_MARKER_NOTE : QUIET_NOTE,
+              note:
+                client.quietAnswerMarker?.(params.threadId) === true && channelRun === null
+                  ? QUIET_MARKER_NOTE
+                  : QUIET_NOTE,
             }
           : { status: "shown", note: "Someone waits for this answer. Report the result as usual." },
       );
@@ -2721,6 +2754,12 @@ export class OpenBotToolRouter {
         ),
         approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
         redactMcp: (text) => this.#hooks.redactMcp(text),
+      });
+
+    if (params.tool === "add_agent_folders")
+      return yield* handleAddAgentFoldersTool(params, senderAgentId, {
+        listAgents: () => this.#hooks.listAgents(),
+        ...this.#folderToolRequest(client, request, params, senderAgentId),
       });
 
     if (params.tool === "set_commit_co_author") {
@@ -3336,11 +3375,28 @@ export class OpenBotToolRouter {
   }
 
   #requestedByPerson(agentId: string, turnId: string, threadId: string): boolean {
+    return (
+      this.#requestedInPersonChat(agentId, turnId, threadId) &&
+      this.#mailbox
+        .findDeliveriesByTurn(agentId, turnId)
+        .every(({ delivery }) => !this.#remoteMember(delivery.messageId))
+    );
+  }
+
+  #requestedByAdministrator(agentId: string, turnId: string, threadId: string): boolean {
+    return this.#requestedInPersonChat(agentId, turnId, threadId) && this.#requestersCanAdminister(agentId, turnId);
+  }
+
+  #requestersCanAdminister(agentId: string, turnId: string): boolean {
+    return this.#turnRequesters(agentId, turnId).every((personId) => this.#personCanAdminister(personId));
+  }
+
+  #requestedInPersonChat(agentId: string, turnId: string, threadId: string): boolean {
     const executionThreadId = this.#conversation.publicThreadId(agentId, threadId);
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     return (
       deliveries.length > 0 &&
-      deliveries.every(({ delivery }) => delivery.sender.kind === "user" && !this.#remoteMember(delivery.messageId)) &&
+      deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
       (!this.#conversation.isExecutionThread(executionThreadId) ||
         (this.#tasks.isPersonThread(agentId, executionThreadId) &&
           !this.#messaging.store.linkForThread(executionThreadId) &&
@@ -3543,6 +3599,7 @@ export class OpenBotToolRouter {
       this: OpenBotToolRouter,
       params: DynamicToolCallParams,
       senderAgentId: string,
+      folderRequest: () => AgentFolderToolRequest,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = createAgentToolSchema.parse(params.arguments, { reportInput: true });
       const hue = args.avatarHue ?? null;
@@ -3562,6 +3619,20 @@ export class OpenBotToolRouter {
         throw new AgentSettingsRefused(sourceText("error.agent.creatorModelNotListed", { model: caller.model }));
       }
       if (inherited && args.reasoningEffort !== undefined) requireReasoningEffort(inherited, args.reasoningEffort);
+      const folderPlan =
+        args.folders === undefined
+          ? null
+          : yield* Effect.interruptible(
+              planAgentFolderGrant(
+                null,
+                args.folders,
+                (folders) => sourceText("status.agent.newAgentFolders", { agent: args.name, folders }),
+                folderRequest(),
+              ),
+            );
+      if (folderPlan?.kind === "answer") return folderPlan.response;
+      let folderNotes = folderPlan?.notes ?? [];
+      let foldersAdded: string[] = [];
       const requested = named ?? inherited;
       const reasoningEffort = args.reasoningEffort ?? (inherited ? caller.reasoningEffort : undefined);
       const lateEffort = requested === null ? args.reasoningEffort : undefined;
@@ -3609,8 +3680,14 @@ export class OpenBotToolRouter {
                 }
                 requireReasoningEffort(model, lateEffort);
               }
+              if (folderPlan && folderPlan.paths.length > 0) {
+                const granted = yield* grantAgentFolders(folderPlan.folders, agent.id, folderPlan.paths);
+                foldersAdded = granted.added;
+                folderNotes = [...folderNotes, ...granted.notes];
+              }
+              const configured = this.#store.get(agent.id) ?? agent;
               if (args.title === undefined && lateEffort === undefined && Object.keys(limits).length === 0)
-                return agent;
+                return configured;
               return yield* this.#store
                 .updateAgent({
                   agentId: agent.id,
@@ -3626,7 +3703,25 @@ export class OpenBotToolRouter {
         sidebar && sectionId !== null
           ? yield* sidebar.withProfileAssignment(sectionId, create).pipe(toToolOperationFailed)
           : yield* create().pipe(toToolOperationFailed);
-      return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(created) }] };
+      return {
+        success: true,
+        contentItems: [
+          {
+            type: "inputText",
+            text: JSON.stringify({
+              ...created,
+              ...(foldersAdded.length > 0
+                ? {
+                    foldersAdded,
+                    foldersNext:
+                      "The user approved these folders on the card. The new agent can already change files in them.",
+                  }
+                : {}),
+              ...(folderNotes.length > 0 ? { foldersNotAdded: folderNotes } : {}),
+            }),
+          },
+        ],
+      };
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,

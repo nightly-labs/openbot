@@ -1590,10 +1590,11 @@ export function createHostRequestActions({
       requireCapability(capabilities, serverId, AGENT_BACKUP_MODELS_CAPABILITY, "mobile.agent.host.unsupported");
       const backupModels = input.backupModels && {
         automatic: input.backupModels.automatic,
-        order: input.backupModels.order.map(({ provider, model, providerAccountId }) => ({
+        order: input.backupModels.order.map(({ provider, model, providerAccountId, reasoningEffort }) => ({
           provider,
           model,
           ...(providerAccountId === undefined ? {} : { providerAccountId }),
+          ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
         })),
       };
       return request(
