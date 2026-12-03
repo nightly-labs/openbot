@@ -400,23 +400,27 @@ const compareWith = Effect.fn("SessionTruth.compare")(function* (
 ) {
   const database = bindings.DB;
   const queued = Date.now();
-  if (queued - now > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.wait.slow");
   const settling = yield* settlingIds(database, userId, now);
   const started = Date.now();
-  if (started - queued > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.settle.slow");
   const stub = truthObject(namespace, userId);
   const result = yield* objectCall(
     async () => await stub.sessionTruthCheck({ check, now, settling }),
     SESSION_TRUTH_CRON_CALL_LIMIT,
   );
   const took = Date.now() - started;
+  const pinged = Date.now();
+  const ping =
+    took > SESSION_TRUTH_SLOW_CALL_MS
+      ? yield* Effect.result(objectCall(async () => await stub.sessionTruthPing()))
+      : null;
+  const pingTook = Date.now() - pinged;
+  if (queued - now > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.wait.slow");
+  if (started - queued > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.settle.slow");
   yield* countLater(database, now, `compare.ms.${latencyBucket(took)}`);
-  if (took > SESSION_TRUTH_SLOW_CALL_MS) {
+  if (ping) {
     yield* countLater(database, now, "compare.slow");
     yield* countLater(database, now, result.cold ? "compare.slow.cold" : "compare.slow.warm");
-    const pinged = Date.now();
-    const ping = yield* Effect.result(objectCall(async () => await stub.sessionTruthPing()));
-    const pingBucket = Result.isSuccess(ping) ? latencyBucket(Date.now() - pinged) : "failed";
+    const pingBucket = Result.isSuccess(ping) ? latencyBucket(pingTook) : "failed";
     yield* countLater(database, now, `compare.slow.ping.${pingBucket}`);
   }
   yield* recordCheck(bindings, userId, check.kind, result, now);
