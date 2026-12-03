@@ -281,6 +281,8 @@ export const messages = defineMessages("chat", {
   "chat.preview.drawing": "Drawing diagram…",
   "chat.preview.diagramUnavailable": "Cannot load the diagram tool.",
   "chat.preview.diagramInvalid": "Cannot draw the diagram.",
+  "chat.preview.chartTitle": "Chart",
+  "chat.preview.chartInvalid": "Cannot draw the chart.",
   "chat.preview.canvasLabel": "{title}. Drag to move, scroll to pan, pinch or Ctrl-scroll to zoom.",
   "chat.preview.zoomLabel": "Zoom",
   "chat.preview.zoomIn": "Zoom in",
