@@ -331,6 +331,8 @@ export const messages = {
   "error.provider.antigravityTurnStopped":
     "Gemini 因出错而停止。请重新发送你的消息。如果再次停止，请选择其他模型或提供商。",
   "error.provider.antigravityConnectionLost": "Gemini 与其代理的连接已断开，已停止。请发送一条消息以继续。",
+  "error.provider.antigravitySafetyBlocked":
+    "{provider} 因其安全规则拦截了此消息。如果 {provider} 也拦截你后续的消息，请开始新对话。",
   "error.provider.grokServiceFailure": "Grok 服务繁忙或出错。请过几分钟再试，或选择其他模型。",
   "error.provider.grokConnectionFailed": "Grok 无法连接到其服务。请检查网络连接，然后重新发送消息。",
   "error.provider.antigravityRemoteWindowsSignIn":
