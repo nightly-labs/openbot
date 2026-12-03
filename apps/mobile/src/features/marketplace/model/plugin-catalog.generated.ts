@@ -7949,6 +7949,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "timesheet",
+    name: "Timesheet",
+    tagline: "Time tracking, hours and timesheets",
+    description:
+      "Timesheet lets agents start and stop the timer, log time entries, report hours by project, export timesheets, and manage projects, todos, time off and teams. Each user signs in to their own Timesheet account through the browser; a Pro plan or above is needed. Agents get read and write access: they can change and delete time entries, projects and other items.",
+    category: "productivity",
+    creatorName: "Timesheet",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-timer", text: "Start the timer for the website project." },
+      { id: "prompt-hours", text: "How many billable hours did I track this month, by project?" },
+      { id: "prompt-export", text: "Export last month's hours as a PDF." },
+    ],
+    websiteUrl: "https://timesheet.io",
+    privacyPolicyUrl: "https://timesheet.io/en/privacy",
+    termsUrl: "https://timesheet.io/en/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-timesheet-mcp",
+        name: "Timesheet",
+        description:
+          "Timer, time entries, hours, exports, projects and time off, over Timesheet's MCP server with browser sign-in.",
+        server: {
+          name: "timesheet",
+          transport: "http",
+          url: "https://mcp.timesheet.io",
+          auth: [{ id: "timesheet-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "tinyfish",
     name: "TinyFish",
     tagline: "Web search and browsing",

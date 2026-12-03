@@ -1395,6 +1395,12 @@
       "detailSha256": "a91a28e7f52f0283d427f6891850a694a3a24881b2a25e430f778756ac30c0ab"
     },
     {
+      "slug": "timesheet",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "cf8a4adb6a773224d024a20d7d5b85ab398054e12035137069511880be525bea"
+    },
+    {
       "slug": "tinyfish",
       "version": "1.0.0",
       "featured": false,

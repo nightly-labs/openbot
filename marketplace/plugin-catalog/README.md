@@ -485,3 +485,20 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Timesheet
+
+The listing connects to Timesheet's hosted MCP server at `https://mcp.timesheet.io`
+(the root path; `/mcp` answers 404). One address serves every user.
+
+The address answers 401 with a `Bearer` challenge and protected-resource
+metadata that names `https://api.timesheet.io`, which has dynamic client
+registration with S256, so the user signs in through the browser. API access
+needs a Timesheet Pro plan or above; an account without it gets an error from
+the tools, not from the sign-in. A token has full access to the account:
+agents can change and delete time entries, projects and other items, and the
+listing text says so. Every tool carries `readOnlyHint` and `destructiveHint`.
+
+Timesheet also accepts a personal API key as `Authorization: Bearer <key>`
+(web app, Integrations > API Keys). It is not in the listing; add it in the MCP
+servers settings if a browser sign-in is not possible.
