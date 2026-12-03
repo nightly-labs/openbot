@@ -154,6 +154,8 @@ export const messages = {
     "عُثر على Claude CLI لكن تعذّر تشغيله. شغّل `claude --version` في نافذة طرفية جديدة.",
   "error.provider.claudeManagedNotStarted": "نُزّل Claude لكن تعذّر تشغيله. نزّله مرة أخرى في OpenBot.",
   "error.provider.claudeMissing": "لم يُنزَّل Claude. نزّله في OpenBot للمتابعة.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "لا يستطيع Claude Code هذا فتح الملفات التي يعطيها له OpenBot. قد يحدث هذا عندما يعمل في WSL. افتح المزوّدون واختر «استخدم إصدار OpenBot» لـ Claude. إذا لم يظهر هذا الزر، فنزّل إصدار OpenBot أولًا.",
   "error.provider.grokOutdated": "إصدار Grok CLI {version} قديم جدًا. يتطلب OpenBot الإصدار 1.0.5 أو أحدث.",
   "error.provider.grokNotStarted": "عُثر على Grok CLI لكن تعذّر تشغيله.",
   "error.provider.grokNotStartedHint": "عُثر على Grok CLI لكن تعذّر تشغيله. شغّل `grok --version` في نافذة طرفية جديدة.",
