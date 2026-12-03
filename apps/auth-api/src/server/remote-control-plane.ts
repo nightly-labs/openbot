@@ -72,7 +72,7 @@ import {
   type ServerAppearance,
   serverAppearanceOrNull,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText } from "@openbot/i18n/source-english";
 import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
