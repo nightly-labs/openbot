@@ -67,6 +67,14 @@ try {
   );
   assert.notEqual(listed.causeCode, "empty_answer", "A listed command with no answer does not start a failover.");
 
+  const reasoned = await run(client, thread, "/review reasoning only");
+  assert.equal(
+    reasoned.error,
+    sourceText("error.provider.opencodeReasoningWithoutAnswer"),
+    "A listed command whose model only reasons keeps the reasoning message.",
+  );
+  assert.equal(reasoned.causeCode, "empty_answer", "A listed command whose model only reasons keeps its failover.");
+
   const noAnswer = sourceText("error.provider.opencodeNoAnswer");
   const unlisted = await run(client, thread, "/impeccable init");
   assert.equal(unlisted.error, noAnswer, "A name that OpenCode does not list keeps the no-answer message.");

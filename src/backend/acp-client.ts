@@ -1111,6 +1111,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
     idleStoppedSessions.delete(sessionId);
+    this.#commandNames.delete(sessionId);
     const thread = this.#threads.get(sessionId);
     if (!thread) return;
     this.#threads.detach(thread);
@@ -2703,7 +2704,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #unsentCommandAnswer(thread: AcpThread, turn: AcpTurn): string | null {
     const command = turn.command;
-    if (command === null || this.#commandNames.get(thread.id)?.has(command) !== true) return null;
+    if (command === null || turn.reasoned || turn.showedPlanOrCompaction) return null;
+    if (this.#commandNames.get(thread.id)?.has(command) !== true) return null;
     return this.#flavor.unsentCommandAnswer?.(command) ?? null;
   }
 
@@ -3567,17 +3569,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #sessionUpdate(notification: SessionNotification): void {
-    if (notification.update.sessionUpdate === "available_commands_update")
-      this.#commandNames.set(
-        notification.sessionId,
-        new Set(notification.update.availableCommands.map(({ name }) => name)),
-      );
     if (notification.sessionId === this.#privateSession?.sessionId) {
       const update = notification.update;
       if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text")
         this.#privateAnswer?.push(update.content.text);
       return;
     }
+    if (notification.update.sessionUpdate === "available_commands_update")
+      this.#commandNames.set(
+        notification.sessionId,
+        new Set(notification.update.availableCommands.map(({ name }) => name)),
+      );
     const replay = this.#historyReplays.get(notification.sessionId);
     if (replay) {
       this.#historyUpdate(replay, notification);
