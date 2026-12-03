@@ -279,12 +279,11 @@ export class McpOAuthProxy {
       response.end();
       return;
     }
-    const headers: Record<string, string> = {};
     for (const name of FORWARDED_RESPONSE_HEADERS) {
       const value = upstream.headers.get(name);
-      if (value !== null) headers[name] = value;
+      if (value !== null) response.setHeader(name, value);
     }
-    response.writeHead(upstream.status, headers);
+    response.writeHead(upstream.status);
     response.flushHeaders();
     start.answered = upstream.ok;
     if (!upstream.body) {

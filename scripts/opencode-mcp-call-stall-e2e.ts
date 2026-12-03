@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createTcpServer } from "node:net";
@@ -7,11 +7,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolveOpencodeCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { McpOAuthProxy } from "../src/backend/mcp-oauth-proxy";
 import type { CustomProviderConfig } from "../src/backend/opencode-config";
 import { getArray, getRecord, getString, isRecord } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
@@ -75,7 +73,10 @@ const model = createServer((request, response) => {
       sse(response, { role: "assistant", content: "Title" }, "stop");
       return;
     }
-    const asked = /CALL_TOOL:([a-z_]+)/u.exec(JSON.stringify(last))?.[1];
+    const prompt = messages.findLast(
+      (message) => getString(message, "role") === "user" && !JSON.stringify(message).includes("<system-update>"),
+    );
+    const asked = /CALL_TOOL:([a-z_]+)/u.exec(JSON.stringify(prompt ?? ""))?.[1];
     const code = asked
       ? `return JSON.stringify(await tools[${JSON.stringify(SERVER)}][${JSON.stringify(asked)}]({}))`
       : "return 1";
@@ -193,15 +194,48 @@ async function freePort(): Promise<number> {
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-mcp-call-stall-"));
 const clients: AgentClient[] = [];
+const proxyHosts: ChildProcess[] = [];
+let cliPath: string | null = null;
+
+const PROXY_HOST = `
+import { Effect } from "effect";
+import { runCauseEffect } from ${JSON.stringify(resolve(import.meta.dirname, "../src/backend/effect-boundary.ts"))};
+import { McpOAuthProxy } from ${JSON.stringify(resolve(import.meta.dirname, "../src/backend/mcp-oauth-proxy.ts"))};
+const [url, token, idle] = process.argv.slice(2);
 const proxy = new McpOAuthProxy({
   settings: null,
-  target: () => Effect.succeed({ url: `http://127.0.0.1:${upstreamPort()}/mcp`, headers: [], token: TOKEN }),
+  target: () => Effect.succeed({ url, headers: [], token }),
   refresh: () => Effect.succeed(null),
   scopeRefused: () => Effect.void,
   signInEnded: () => false,
-  callIdleMs: IDLE_MS,
+  callIdleMs: Number(idle),
 });
-let cliPath: string | null = null;
+const route = await runCauseEffect(proxy.route("0123456789abcdef0123456789abcdef"));
+process.stdout.write("ROUTE " + JSON.stringify(route) + "\\n");
+`;
+
+async function startNodeProxy(): Promise<{ url: string; bearer: string }> {
+  const folder = join(OUT, "proxy-host");
+  await mkdir(folder, { recursive: true });
+  const entry = join(folder, "entry.ts");
+  await writeFile(entry, PROXY_HOST);
+  const built = await Bun.build({ entrypoints: [entry], outdir: folder, target: "node", format: "esm" });
+  const output = built.outputs[0]?.path;
+  if (!built.success || !output) throw new Error(`The proxy host did not build: ${built.logs.join("\n")}`);
+  const host = spawn("node", [output, `http://127.0.0.1:${upstreamPort()}/mcp`, TOKEN, String(IDLE_MS)], {
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  proxyHosts.push(host);
+  return await new Promise((started, failed) => {
+    let text = "";
+    host.stdout?.on("data", (chunk: Buffer) => {
+      text += chunk.toString("utf8");
+      const line = text.split("\n").find((entry) => entry.startsWith("ROUTE "));
+      if (line) started(JSON.parse(line.slice("ROUTE ".length)));
+    });
+    host.once("exit", (code) => failed(new Error(`The Node proxy host exited with code ${code}.`)));
+  });
+}
 function upstreamPort(): number {
   const address = upstream.address();
   if (!address || typeof address === "string") throw new Error("The fake MCP server has no port.");
@@ -232,7 +266,7 @@ try {
     headers: [],
     models: [{ id: MODEL, name: "Agent model" }],
   };
-  const route = await runCauseEffect(proxy.route("0123456789abcdef0123456789abcdef"));
+  const route = await startNodeProxy();
   const server: McpServerConfig = {
     id: "mcp-stall-e2e",
     name: SERVER,
@@ -298,7 +332,7 @@ try {
 } finally {
   await stopClients(clients);
   if (cliPath) await run(cliPath, ["service", "stop"], { env: process.env }).catch(() => undefined);
-  await runCauseEffect(proxy.close()).catch(() => undefined);
+  for (const host of proxyHosts) host.kill();
   for (const stream of openStreams) stream.destroy();
   model.close();
   upstream.close();
