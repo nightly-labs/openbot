@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "別のデバイスでサインインした場合は、最後にそのブラウザーに表示されたアドレスをコピーしてここに貼り付けてください。",
   "mcp.test.connected": { other: "接続済み · ツール {count} 個" },
+  "mcp.test.noTools":
+    "接続済みですが、サーバーにツールがありません。サービス側の設定で有効になっているツールを確認して、もう一度テストしてください。",
   "mcp.status.testing": "テスト中…",
   "mcp.status.failed": "失敗",
   "mcp.status.enabled": "有効",
