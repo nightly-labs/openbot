@@ -3034,8 +3034,11 @@ export class RemoteControlPlane {
             .first<StartSessionMembershipRow>(),
         );
       const replica =
-        clientReplicaD1(dependencies.database) ?? observedD1Session(dependencies.database, "first-unconstrained");
-      const copied = activeStartSession(yield* readMembership(replica));
+        clientReplicaD1(dependencies.database) ??
+        (dependencies.hostTruth?.mode === "compare"
+          ? null
+          : observedD1Session(dependencies.database, "first-unconstrained"));
+      const copied = replica ? activeStartSession(yield* readMembership(replica)) : null;
       if (copied) return { sessionId: copied.sessionId, hostId, expiresAt: copied.expiresAt };
       const row = yield* readMembership(dependencies.database);
       yield* this.#compareHostTruth(hostId, "start-session", startSessionTruth(userId, row));
