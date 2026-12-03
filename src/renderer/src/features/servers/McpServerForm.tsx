@@ -17,7 +17,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createStore, For, onCleanup, Show, untrack } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
-import { McpSignInAppSection } from "./McpSignInAppSection";
+import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import { type McpServerTools, mcpTestTone, type SettledTest, takesKeyOnly, useMcpRuns } from "./mcp-server-tools";
 import {
   emptyMcpConfig,
@@ -73,6 +73,8 @@ export function McpServerForm(props: McpServerFormProps) {
     testConfig: null,
   });
   let testRun = 0;
+  let saveSignInAppDraft: SaveMcpSignInAppDraft | undefined;
+  const signInAppSaved = async () => (saveSignInAppDraft ? saveSignInAppDraft() : true);
   const accountId = crypto.randomUUID();
   const submitted = (): McpServerConfig => {
     const config = normalizeMcpConfig(state.draft);
@@ -107,7 +109,7 @@ export function McpServerForm(props: McpServerFormProps) {
     setState((current) => {
       current.touched = true;
     });
-    if (!mcpConfigIsValid(state.draft)) return null;
+    if (!mcpConfigIsValid(state.draft) || !(await signInAppSaved())) return null;
     const run = ++testRun;
     const tested = submitted();
     setState((current) => {
@@ -180,7 +182,7 @@ export function McpServerForm(props: McpServerFormProps) {
     });
     let saved: McpServerConfig | null = null;
     try {
-      if (!connects || (await connectBeforeSave(tested))) {
+      if ((await signInAppSaved()) && (!connects || (await connectBeforeSave(tested)))) {
         saved = await props.tools.save(submitted());
       }
     } catch (error) {
@@ -563,6 +565,9 @@ export function McpServerForm(props: McpServerFormProps) {
                 hostName={props.tools.signIn()?.relay?.hostName}
                 relayed={props.tools.signIn()?.relay !== undefined}
                 disabled={disabled()}
+                bindSaveDraft={(save) => {
+                  saveSignInAppDraft = save;
+                }}
               />
             )}
           </Show>

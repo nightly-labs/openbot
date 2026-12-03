@@ -18,7 +18,7 @@ import { McpSignInLinkCopy } from "@openbot/ui/features/settings/McpSignInDialog
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore, Show } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
-import { McpSignInAppSection } from "./McpSignInAppSection";
+import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import { asksForSignIn, type McpServerTools, type SettledTest, takesKeyOnly, useMcpRuns } from "./mcp-server-tools";
 import {
   type McpServerConfig,
@@ -44,6 +44,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
   const [state, setState] = createStore<ControlsState>({ busy: null, error: "", test: null, signInAppShown: false });
   let run = 0;
   let testButton: HTMLButtonElement | undefined;
+  let saveSignInAppDraft: SaveMcpSignInAppDraft | undefined;
 
   const config = createMemo(() => props.tools.servers().find((candidate) => candidate.id === props.id));
   const signedIn = () => Boolean(props.tools.signIns()[props.id]?.signedIn);
@@ -90,7 +91,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     answer: (config: McpServerConfig) => Promise<SettledTest | null>,
   ): Promise<void> {
     const current = config();
-    if (!current) return;
+    if (!current || (saveSignInAppDraft && !(await saveSignInAppDraft()))) return;
     const mine = ++run;
     const tested = normalizeMcpConfig(current);
     setState((draft) => {
@@ -332,6 +333,9 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
             hostName={props.tools.signIn()?.relay?.hostName}
             relayed={props.tools.signIn()?.relay !== undefined}
             disabled={state.busy !== null}
+            bindSaveDraft={(save) => {
+              saveSignInAppDraft = save;
+            }}
           />
         )}
       </Show>

@@ -293,6 +293,8 @@ export const messages = defineMessages("error.backend", {
     "The sign-in server did not accept OpenBot when it completed the sign-in. Sign in again: OpenBot registers with the server again.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "The sign-in server needs a client secret. Enter the client secret in the sign-in app of this server, then sign in again.",
   "error.backend.mcpCommandNotFound": "Command not found: {command}",
   "error.backend.mcpProviderLimit":
     "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need.",
