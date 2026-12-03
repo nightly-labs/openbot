@@ -261,6 +261,7 @@ try {
       (offCounters.pending ?? []).length === 0,
     { offRows, results: off.map((result) => ({ ok: result.ok, code: result.code })), counters: offCounters },
   );
+  await call("shadow", { op: "deliver" });
 
   const shadowChecks: { action: string; equal: boolean }[] = [];
   const shadowEqual = async (action: string, hostId = "h-shadow") => {
