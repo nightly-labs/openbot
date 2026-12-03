@@ -3,15 +3,15 @@ import type { WatchAgent, WatchSnapshot, WatchWait } from "@openbot/contracts/wa
 import type { MobileText } from "@/shared/lib/text";
 import { widgetChatUrl, widgetHomeUrl, widgetRoutinesUrl } from "./widget-links";
 
-export type WidgetStatus = "ready" | "locked" | "signedOut";
-export type WidgetAgentState = "waiting" | "working" | "idle";
+type WidgetStatus = "ready" | "locked" | "signedOut";
+type WidgetAgentState = "waiting" | "working" | "idle";
 
-export interface WidgetNotice {
+interface WidgetNotice {
   title: string;
   detail: string;
 }
 
-export interface WidgetCommonProps {
+interface WidgetCommonProps {
   status: WidgetStatus;
   notice?: WidgetNotice;
   dir: string;
@@ -35,7 +35,7 @@ export interface WidgetAgent {
   url: string;
 }
 
-export interface NeedsYouProps extends WidgetCommonProps {
+interface NeedsYouProps extends WidgetCommonProps {
   kind: "needsYou";
   title: string;
   inline: string;
@@ -45,7 +45,7 @@ export interface NeedsYouProps extends WidgetCommonProps {
   agents: WidgetAgent[];
 }
 
-export interface FavoriteAgentsProps extends WidgetCommonProps {
+interface FavoriteAgentsProps extends WidgetCommonProps {
   kind: "favoriteAgents";
   title: string;
   empty: string;
@@ -54,7 +54,7 @@ export interface FavoriteAgentsProps extends WidgetCommonProps {
   agents: WidgetAgent[];
 }
 
-export interface RecentChatsProps extends WidgetCommonProps {
+interface RecentChatsProps extends WidgetCommonProps {
   kind: "recentChats";
   title: string;
   empty: string;
@@ -94,13 +94,13 @@ export interface WidgetPropsSet {
   routines: RoutinesProps;
 }
 
-export const WIDGET_AGENT_LIMIT = 12;
-export const WIDGET_ROUTINE_LIMIT = 6;
+const WIDGET_AGENT_LIMIT = 12;
+const WIDGET_ROUTINE_LIMIT = 6;
 const WIDGET_ATTENTION_NAMES = 3;
 const WIDGET_NEEDS_YOU_ROWS = 3;
 const WIDGET_TEXT_LIMIT = 240;
 
-export interface WidgetAvatarSource {
+interface WidgetAvatarSource {
   serverId: string;
   agentId: string;
 }
@@ -263,11 +263,17 @@ function lastFailure(input: WidgetPropsInput): { name: string; url: string } | n
   let latest: { name: string; url: string; at: number } | null = null;
   for (const server of input.routines) {
     const names = new Map(server.calendar.routines.map((routine) => [routine.id, routine.name]));
+    const newest = new Map<string, { at: number; failed: boolean }>();
     for (const run of server.calendar.runs) {
       const at = Date.parse(run.at);
-      const name = names.get(run.routineId);
-      if (run.status !== "failed" || !name || !Number.isFinite(at) || at > input.now) continue;
-      if (!latest || at > latest.at) latest = { name, url: widgetRoutinesUrl(server.serverId), at };
+      if (!Number.isFinite(at) || at > input.now) continue;
+      const known = newest.get(run.routineId);
+      if (!known || at > known.at) newest.set(run.routineId, { at, failed: run.status === "failed" });
+    }
+    for (const [routineId, run] of newest) {
+      const name = names.get(routineId);
+      if (!run.failed || !name) continue;
+      if (!latest || run.at > latest.at) latest = { name, url: widgetRoutinesUrl(server.serverId), at: run.at };
     }
   }
   return latest ? { name: latest.name, url: latest.url } : null;

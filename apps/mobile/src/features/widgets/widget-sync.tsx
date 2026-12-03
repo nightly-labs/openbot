@@ -89,7 +89,8 @@ export function resetWidgets(): void {
 
 export function WidgetSync(props: WidgetSyncProps): ReactNode {
   const kit = widgetKit();
-  return kit ? <WidgetKitSync kit={kit} {...props} /> : null;
+  const lockKnown = useAppLock((state) => state.status !== "loading");
+  return kit && lockKnown ? <WidgetKitSync kit={kit} {...props} /> : null;
 }
 
 function WidgetKitSync({
@@ -104,7 +105,7 @@ function WidgetKitSync({
   const actions = useMobileWorkspaceActions();
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
-  const locked = useAppLock((state) => appLockEnabled(state.config));
+  const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
   const serversRef = useRef(servers);
   serversRef.current = servers;
