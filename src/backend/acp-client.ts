@@ -513,6 +513,7 @@ export interface AcpProviderOptions {
   additionalModels?: () => Effect.Effect<AcpModel[]>;
   modelName?: (id: string, name: string) => string;
   encodesModelIds?: "whole" | "afterProvider";
+  agentModelIds?: { readonly fromAgent: (id: string) => string; readonly toAgent: (id: string) => string };
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
@@ -2803,13 +2804,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return turn;
   }
 
-  #listedModelId(id: string): string {
+  #listedModelId(agentId: string): string {
+    const id = this.options.agentModelIds?.fromAgent(agentId) ?? agentId;
     if (this.options.encodesModelIds === "whole") return encodedModelId("", id);
     if (this.options.encodesModelIds === "afterProvider") return encodedAfterProvider(id);
     return id;
   }
 
   #requestedModel(params: unknown): string | null {
+    const model = this.#decodedModel(params);
+    return model === null ? null : (this.options.agentModelIds?.toAgent(model) ?? model);
+  }
+
+  #decodedModel(params: unknown): string | null {
     const model = getString(params, "model");
     if (model === null) return null;
     if (this.options.encodesModelIds === "whole") return providerModelValue(model);
