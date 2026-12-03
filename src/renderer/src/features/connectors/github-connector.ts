@@ -3,6 +3,8 @@ import {
   type GitHubConnectorRepositories,
   type GitHubConnectorStatus,
 } from "@openbot/contracts/ipc";
+import { classifyFailure } from "@openbot/telemetry";
+import { toast } from "@openbot/ui";
 import type { GitHubConnectorPanelProps } from "@openbot/ui/features/settings/GitHubConnectorPanel";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createSignal, onCleanup, onSettled } from "solid-js";
@@ -13,6 +15,8 @@ import {
   NO_WATCH,
 } from "./connector-controller";
 import { type GitHubConnectorPort, githubConnectorPort } from "./github-connector-port";
+
+const REPOSITORIES_FAILED_TOAST = "github-repositories-failed";
 
 export interface GitHubConnectorController extends ConnectorController {
   readonly detail: { id: "github"; props: GitHubConnectorPanelProps };
@@ -42,7 +46,12 @@ export function createGitHubConnector(
       .catch((error: unknown) => {
         if (actions.disposed() || read !== repositoriesRead) return;
         const { t, errorMessage } = currentText();
-        setRepositoriesError(errorMessage(error, t("connector.github.repositoriesFailed")));
+        const message = errorMessage(error, t("connector.github.repositoriesFailed"));
+        setRepositoriesError(message);
+        toast.error(message, {
+          id: REPOSITORIES_FAILED_TOAST,
+          report: { operation: "other", source: "system", cause_code: classifyFailure(error) },
+        });
       });
   };
   createEffect(
