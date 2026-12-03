@@ -470,7 +470,6 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   }, [unreadAgentIds, threadUnreadCounts, mutedAgentIds]);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
-  const canMarkAllRead = (hasUnread || threadUnreadCounts.size > 0) && !markingAllRead && activeServerOnline;
   const markAllChatsRead = () => {
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
@@ -508,6 +507,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     () => splitAttentionQueue(attentionQueueEntries(attentionQueue.data, activeAgents)),
     [attentionQueue.data, activeAgents],
   );
+  const canMarkAllRead = (hasUnread || replyEntries.size > 0) && !markingAllRead && activeServerOnline;
   const queueAgentIds = useMemo<ReadonlySet<string>>(
     () => (queueEntries.length > 0 ? new Set(queueEntries.map((entry) => entry.agent.id)) : NO_WAITING_AGENT_IDS),
     [queueEntries],
