@@ -899,6 +899,14 @@ export class TurnLifecycle {
     return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
   }
 
+  #answersUser(agentId: string, outcome: string, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      outcome === "completed" &&
+      deliveries[0]?.delivery.sender.kind === "agent" &&
+      this.#userRequestOfReplies(agentId, deliveries) !== null
+    );
+  }
+
   #mayContinue(
     agentId: string,
     taskId: string | null,
@@ -3293,6 +3301,7 @@ export class TurnLifecycle {
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
         ...(quiet ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
+        ...(this.#answersUser(agentId, outcome, deliveries) ? { answersUser: true as const } : {}),
       });
       if (proposed?.kind === "check") this.#hooks.emitRuntimeSnapshot();
       if (!channelTurn && !routineSession) {
