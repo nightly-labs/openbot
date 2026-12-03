@@ -482,6 +482,7 @@ export interface MobileWorkspaceContextValue {
   setBrowsingMemory: (enabled: boolean, serverId: string) => Promise<HostBrowsingMemory>;
   canManageRemoteChatContent: (serverId: string) => boolean;
   servesRemoteChatContent: (serverId: string) => boolean;
+  predatesRemoteChatContent: (serverId: string) => boolean;
   loadRemoteChatContent: (serverId: string) => Promise<HostRemoteChatContent>;
   setRemoteChatContent: (enabled: boolean, serverId: string) => Promise<HostRemoteChatContent>;
   canManageServerPersonality: (serverId: string) => boolean;
@@ -943,6 +944,7 @@ type ServerCheckKey =
   | "canManageBrowsingMemory"
   | "canManageRemoteChatContent"
   | "servesRemoteChatContent"
+  | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
   | "canManageServerRoles"
