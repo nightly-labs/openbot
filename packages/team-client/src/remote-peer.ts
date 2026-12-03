@@ -1810,7 +1810,8 @@ export function createRemoteTeamPeer(
             status: frame.result.status,
             body: sideRoute
               ? yield* peerDecode(() =>
-                  withWireAttachmentDimensions(
+                  withWireSideRouteExtensions(
+                    state,
                     sideRoute.response(pending.path, status, body, {
                       historyExtent: true,
                       channelAttention: true,
@@ -2732,5 +2733,10 @@ function withWireBlockExtensions<T>(state: PeerState, decoded: T, wire: unknown)
     addSkillSuggestionNames(decoded, wire);
     addPromptQuestionDetails(decoded, wire);
   }
+  return withWireAttachmentDimensions(decoded, wire);
+}
+
+function withWireSideRouteExtensions<T>(state: PeerState, decoded: T, wire: unknown): T {
+  if (sendsBlockExtensions(state)) addPromptQuestionDetails(decoded, wire);
   return withWireAttachmentDimensions(decoded, wire);
 }
