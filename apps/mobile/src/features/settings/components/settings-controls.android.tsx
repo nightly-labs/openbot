@@ -41,7 +41,7 @@ export function SettingsPicker<T extends string | number>({
         <Typography.Paragraph className="min-w-0 shrink text-grouped-secondary" numberOfLines={1}>
           {selected?.label}
         </Typography.Paragraph>
-        <ChevronsUpDown color={muted} size={16} strokeWidth={1.75} />
+        <ChevronsUpDown color={muted} size={16} />
       </View>
     </MenuView>
   );

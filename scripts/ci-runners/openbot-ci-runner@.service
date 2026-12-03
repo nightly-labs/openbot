@@ -6,9 +6,7 @@ After=openbot-ci-net.service
 [Service]
 ExecStart=/opt/openbot-ci/slot.sh %i
 Restart=always
-RestartSec=10
-RestartSteps=6
-RestartMaxDelaySec=300
+RestartSec=2
 Slice=openbot-ci.slice
 RestartPreventExitStatus=64
 OOMScoreAdjust=500

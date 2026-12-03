@@ -133,7 +133,6 @@
   height: var(--openbot-icon-md);
   flex: none;
   color: var(--openbot-text-secondary);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-import-card-copy {
@@ -182,13 +181,11 @@
 .agent-import-prompt svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-import-card .ui-button svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-import-picker.ui-button {
@@ -217,7 +214,6 @@
   height: var(--openbot-icon-lg);
   flex: 0 0 auto;
   color: var(--openbot-text-secondary);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .agent-import-picker-copy {
@@ -284,7 +280,6 @@ label.agent-import-row:has(input:disabled) {
   height: 32px;
   flex: 0 0 auto;
   color: var(--openbot-success-text);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .agent-import-skipped-icon {
@@ -320,7 +315,6 @@ label.agent-import-row:has(input:disabled) {
 .agent-import-name-hint svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-import-members {
@@ -346,7 +340,6 @@ label.agent-import-row:has(input:disabled) {
   height: var(--openbot-icon-md);
   flex: none;
   color: var(--openbot-text-secondary);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-import-sources {
