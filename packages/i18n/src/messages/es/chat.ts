@@ -274,6 +274,7 @@ export const messages = {
   "chat.code.blockLabel": "Bloque de código {language}",
   "chat.code.copied": "Código copiado",
   "chat.code.copy": "Copiar código",
+  "chat.code.wrapLines": "Ajustar líneas largas",
   "chat.visual.loadFailed": "No se puede cargar {title}",
   "chat.visual.fullScreen": "Pantalla completa",
   "chat.visual.openInSidePanel": "Abrir en el panel lateral",
@@ -386,6 +387,10 @@ export const messages = {
   "chat.message.attachment": "Archivo adjunto",
   "chat.message.showFull": "Ver mensaje completo",
   "chat.message.showLess": "Ver menos",
+  "chat.message.stoppedBeforeText":
+    "El agente se detuvo antes de escribir una respuesta. Envía un mensaje para continuar.",
+  "chat.message.failedBeforeText":
+    "La respuesta falló antes de que el agente escribiera texto. Envía un mensaje para intentarlo de nuevo.",
   "chat.actions.userLabel": "Acciones del mensaje del usuario",
   "chat.actions.label": "Acciones del mensaje de {name}",
   "chat.actions.addReaction": "Añadir reacción",
@@ -396,6 +401,8 @@ export const messages = {
   "chat.actions.reply": "Responder al mensaje de {name}",
   "chat.actions.branch": "Ramificar en un hilo nuevo",
   "chat.actions.readAloud": "Leer en voz alta",
+  "chat.actions.readAloudVoiceMissing": "Para escuchar las respuestas en voz alta, configura una voz en Ajustes > Voz.",
+  "chat.actions.readAloudSetUp": "Configurar voz",
   "chat.actions.stopReading": "Dejar de leer",
   "chat.actions.more": "Más acciones",
   "chat.menu.reply": "Responder",

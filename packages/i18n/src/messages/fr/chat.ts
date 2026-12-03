@@ -267,6 +267,7 @@ export const messages = {
   "chat.code.blockLabel": "Bloc de code {language}",
   "chat.code.copied": "Code copié",
   "chat.code.copy": "Copier le code",
+  "chat.code.wrapLines": "Renvoyer les longues lignes à la ligne",
   "chat.visual.loadFailed": "Impossible de charger {title}",
   "chat.visual.fullScreen": "Plein écran",
   "chat.visual.openInSidePanel": "Ouvrir dans le panneau latéral",
@@ -373,6 +374,10 @@ export const messages = {
   "chat.message.attachment": "Pièce jointe",
   "chat.message.showFull": "Afficher tout le message",
   "chat.message.showLess": "Afficher moins",
+  "chat.message.stoppedBeforeText":
+    "L’agent s’est arrêté avant d’écrire une réponse. Envoyez un message pour continuer.",
+  "chat.message.failedBeforeText":
+    "La réponse a échoué avant que l’agent n’écrive du texte. Envoyez un message pour réessayer.",
   "chat.actions.userLabel": "Actions sur le message de l’utilisateur",
   "chat.actions.label": "Actions sur le message de {name}",
   "chat.actions.addReaction": "Ajouter une réaction",
@@ -383,6 +388,9 @@ export const messages = {
   "chat.actions.reply": "Répondre au message de {name}",
   "chat.actions.branch": "Dériver dans un nouveau fil",
   "chat.actions.readAloud": "Lire à voix haute",
+  "chat.actions.readAloudVoiceMissing":
+    "Pour écouter les réponses à voix haute, configurez une voix dans Réglages > Voix.",
+  "chat.actions.readAloudSetUp": "Configurer la voix",
   "chat.actions.stopReading": "Arrêter la lecture",
   "chat.actions.more": "Plus d’actions",
   "chat.menu.reply": "Répondre",

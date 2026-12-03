@@ -82,7 +82,7 @@ export interface AutomationServerOptions {
     waitId?: string;
   }) => Effect.Effect<Pick<RoutineRun, "id" | "deliveryId">, AgentLifecycleFailed>;
   now?: () => number;
-  sendMessage: AgentService["sendMessage"];
+  sendMessage: AgentService["sendQueuedMessage"];
   getLocalAttention: AgentService["getLocalAttention"];
   respondToLocalAttention: AgentService["respondToLocalAttention"];
   delivery: (deliveryId: string) => Pick<QueueDelivery, "recipientAgentId" | "status" | "turnId" | "error"> | null;

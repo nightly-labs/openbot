@@ -177,6 +177,7 @@ export function CodePreview(props: {
       <CodeBlock
         block={props.block}
         streaming={props.streaming}
+        canWrap={!previewable() || view() === "code"}
         actions={
           <Show when={previewable()}>
             <SlidingTabs.List class="message-preview-switch" aria-label={t("chat.preview.switchLabel")}>

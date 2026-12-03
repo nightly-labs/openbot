@@ -265,6 +265,7 @@ export const messages = {
   "chat.code.blockLabel": "Codeblok {language}",
   "chat.code.copied": "Code gekopieerd",
   "chat.code.copy": "Code kopiëren",
+  "chat.code.wrapLines": "Lange regels afbreken",
   "chat.visual.loadFailed": "Kan {title} niet laden",
   "chat.visual.fullScreen": "Volledig scherm",
   "chat.visual.openInSidePanel": "Openen in zijpaneel",
@@ -373,6 +374,10 @@ export const messages = {
   "chat.message.attachment": "Bijlage",
   "chat.message.showFull": "Hele bericht tonen",
   "chat.message.showLess": "Minder tonen",
+  "chat.message.stoppedBeforeText":
+    "De agent is gestopt voordat die een antwoord schreef. Verstuur een bericht om verder te gaan.",
+  "chat.message.failedBeforeText":
+    "Het antwoord is mislukt voordat de agent tekst schreef. Verstuur een bericht om het nog eens te proberen.",
   "chat.actions.userLabel": "Acties voor gebruikersbericht",
   "chat.actions.label": "Acties voor bericht van {name}",
   "chat.actions.addReaction": "Reactie toevoegen",
@@ -383,6 +388,8 @@ export const messages = {
   "chat.actions.reply": "Antwoorden op bericht van {name}",
   "chat.actions.branch": "Aftakken naar nieuwe thread",
   "chat.actions.readAloud": "Voorlezen",
+  "chat.actions.readAloudVoiceMissing": "Stel een stem in via Instellingen > Spraak om antwoorden te laten voorlezen.",
+  "chat.actions.readAloudSetUp": "Stem instellen",
   "chat.actions.stopReading": "Stoppen met voorlezen",
   "chat.actions.more": "Meer acties",
   "chat.menu.reply": "Antwoorden",

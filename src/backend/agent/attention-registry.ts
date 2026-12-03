@@ -1664,7 +1664,9 @@ export class AttentionRegistry {
       threadId: publicThreadId,
       turnId,
       tabId,
-      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) ? { reason } : {}),
+      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) && !tab.httpSignIn
+        ? { reason }
+        : {}),
     };
     const call = takeoverCall();
     const pending: PendingBrowserTakeover = {

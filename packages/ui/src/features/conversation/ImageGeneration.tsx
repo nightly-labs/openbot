@@ -23,6 +23,7 @@ import { rememberedMediaSize, rememberMediaSize } from "./media-size-memory";
 import { createSteadyImageUrl } from "./steady-image-url";
 
 const TILE_WIDTH = 420;
+const FITTED_TILE_MIN = 88;
 
 export type ImageGenerationStatus = MediaGenerationStatus;
 export interface ImageGenerationProps {
@@ -54,10 +55,16 @@ export function ImageGeneration(props: ImageGenerationProps) {
       );
     }),
   );
-  const copyIsSharp = () => {
+  const fittedTile = () => {
     const size = imageSize();
-    const tallness = size ? Math.max(1, size.height / size.width) : 1;
-    return TILE_WIDTH * tallness * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE;
+    if (props.presentation !== "attachment" || props.status !== "completed" || !size) return null;
+    return fitTile(size);
+  };
+  const copyIsSharp = () => {
+    const known = props.attachment ? knownImageSize(props.attachment) : null;
+    const tile = known ? fitTile(known) : null;
+    const edge = tile ? Math.max(tile.width, tile.height) : TILE_WIDTH;
+    return edge * (globalThis.devicePixelRatio || 1) <= ATTACHMENT_PREVIEW_EDGE;
   };
   const copy = () =>
     props.presentation === "attachment" && !copyFailed() && copyIsSharp() ? props.copyUrl : undefined;
@@ -129,6 +136,8 @@ export function ImageGeneration(props: ImageGenerationProps) {
     return host && imageAspectRatioOf(host) === props.aspectRatio ? host : null;
   };
   const stageRatio = () => {
+    const tile = fittedTile();
+    if (tile) return `${tile.width} / ${tile.height}`;
     const known = frameSize();
     if (hasFailure() && !isAttachment()) return FAILED_MEDIA_RATIO;
     if (props.status === "completed" && known) return `${known.width} / ${known.height}`;
@@ -138,6 +147,11 @@ export function ImageGeneration(props: ImageGenerationProps) {
     if (props.attachment) props.onPreview?.(props.attachment, event.currentTarget);
   };
   const showsMeta = () => !pending() && (!hasImage() || !isAttachment());
+  const stageStyle = () => {
+    const tile = fittedTile();
+    const ratio = `--image-generation-ratio: ${stageRatio()}`;
+    return tile ? `${ratio}; --image-generation-width: ${tile.width}px` : ratio;
+  };
 
   return (
     <section
@@ -146,13 +160,14 @@ export function ImageGeneration(props: ImageGenerationProps) {
         {
           "image-generation-ready": hasImage(),
           "image-generation-failed": hasFailure(),
+          "image-generation-fitted": fittedTile() !== null,
         },
       ]}
       data-status={props.status}
       aria-label={hasImage() ? label() : isAttachment() ? t("chat.image.attachment") : t("chat.image.generation")}
       aria-live={props.status === "generating" ? "polite" : undefined}
     >
-      <div class="image-generation-stage" style={`--image-generation-ratio: ${stageRatio()}`}>
+      <div class="image-generation-stage" style={stageStyle()}>
         <Show when={!hasImage()}>
           <div
             class="image-generation-state"
@@ -246,6 +261,14 @@ export function ImageGeneration(props: ImageGenerationProps) {
       </Show>
     </section>
   );
+}
+
+function fitTile(size: { width: number; height: number }): { width: number; height: number } {
+  const scale = Math.min(1, TILE_WIDTH / size.width, TILE_WIDTH / size.height);
+  return {
+    width: Math.max(FITTED_TILE_MIN, size.width * scale),
+    height: Math.max(FITTED_TILE_MIN, size.height * scale),
+  };
 }
 
 function copySizeKey(attachmentId: string): string {

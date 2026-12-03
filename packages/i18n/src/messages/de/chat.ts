@@ -276,6 +276,7 @@ export const messages = {
   "chat.code.blockLabel": "Codeblock in {language}",
   "chat.code.copied": "Code kopiert",
   "chat.code.copy": "Code kopieren",
+  "chat.code.wrapLines": "Lange Zeilen umbrechen",
   "chat.visual.loadFailed": "{title} kann nicht geladen werden",
   "chat.visual.fullScreen": "Vollbild",
   "chat.visual.openInSidePanel": "In Seitenleiste öffnen",
@@ -388,6 +389,10 @@ export const messages = {
   "chat.message.attachment": "Anhang",
   "chat.message.showFull": "Ganze Nachricht",
   "chat.message.showLess": "Weniger",
+  "chat.message.stoppedBeforeText":
+    "Der Agent hat gestoppt, bevor er eine Antwort geschrieben hat. Sende eine Nachricht, um weiterzumachen.",
+  "chat.message.failedBeforeText":
+    "Die Antwort ist fehlgeschlagen, bevor der Agent Text geschrieben hat. Sende eine Nachricht, um es noch einmal zu versuchen.",
   "chat.actions.userLabel": "Aktionen für die Nutzernachricht",
   "chat.actions.label": "Nachrichtenaktionen für {name}",
   "chat.actions.addReaction": "Reaktion hinzufügen",
@@ -398,6 +403,9 @@ export const messages = {
   "chat.actions.reply": "Auf Nachricht von {name} antworten",
   "chat.actions.branch": "In neuem Thread abzweigen",
   "chat.actions.readAloud": "Vorlesen",
+  "chat.actions.readAloudVoiceMissing":
+    "Richte in Einstellungen > Diktat eine Stimme ein, um Antworten vorlesen zu lassen.",
+  "chat.actions.readAloudSetUp": "Stimme einrichten",
   "chat.actions.stopReading": "Vorlesen stoppen",
   "chat.actions.more": "Weitere Aktionen",
   "chat.menu.reply": "Antworten",

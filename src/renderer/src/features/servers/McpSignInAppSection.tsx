@@ -28,6 +28,7 @@ export function McpSignInAppSection(props: {
   hostName?: string | undefined;
   relayed?: boolean | undefined;
   disabled: boolean;
+  onStored?: ((stored: McpSignInAppState) => void) | undefined;
 }) {
   const { t, errorMessage } = useText();
   const [state, setState] = createStore<AppFormState>({
@@ -52,6 +53,7 @@ export function McpSignInAppSection(props: {
       current.clearSecret = false;
       current.scope = stored.app?.scope ?? "";
     });
+    props.onStored?.(stored);
   }
 
   createEffect(
