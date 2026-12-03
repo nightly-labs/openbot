@@ -93,7 +93,8 @@ about a minute, and each other typecheck takes a few seconds. When `openbot-data
 `openbot-database-schema-history.json` is staged, the hook also runs `src/backend/openbot-database-schema-parity.test.ts`.
 
 `check:staged` lets Biome fix the working-tree copy of each staged file, and the hook then stages
-those files again. It stages again only the files that have no unstaged changes; otherwise the commit
+those files again. When `.github/workflows/ci.yml` is staged, `check:ci-shards --fix` also gives each
+new step in a sharded CI job a shard (see [CI runners](ci-runners.md#speed)). It stages again only the files that have no unstaged changes; otherwise the commit
 would also take the author's unstaged edits. When Biome changes a file that is only partly staged,
 the hook stops the commit and names the file.
 
@@ -112,8 +113,8 @@ Its main jobs are:
 | Tests (desktop 1/2, 2/2) | `ubuntu-latest` | `bun run test:desktop -- --shard=<n>/2` |
 | Signal E2E | `ubuntu-latest` | `bun run test:signal`, when `remote/` or `scripts/` changes |
 | Local scripts CLI E2E | `ubuntu-latest` | `bun run test:automation-cli` |
-| Team API routes E2E | `ubuntu-latest` | `bun run test:team-api-routes`, when desktop code changes |
-| Team API and reverse actions E2E | `ubuntu-latest` | `test:team-legacy-clients`, `test:team-session-revoke`, `test:sign-in-relay-paste`, `test:server-mute`, `test:routine-pause-resume`, `test:agent-hide-restore`, `test:messaging-pause-resume`, `test:messaging-discord-access`, `test:messaging-discord-embeds`, `test:messaging-place-history`, `test:messaging-slack-ping-reply`, `test:turn-input`, `test:provider-update-busy`, `test:provider-update-after-app-upgrade`, `test:provider-runtime-remove`, `test:provider-exit-session`, `test:acp-subagents`, `test:codex-subagent-steps`, `test:subagent-status`, `test:codex-hung-app-server`, `test:codex-missing-rollout`, `test:codex-idle-thread-release`, `test:zip-attachments`, `test:mp4-attachments`, `test:svg-attachments`, `test:any-file-attachments`, `test:channel-notifications`, `test:memory-review` and `test:skill-revision`, each with `bun run` in its own step, when the `desktop` lane runs |
+| Team API routes E2E | `ubuntu-latest` | `test:team-api-routes`, `test:watch-relay-host`, `test:crm-team-api`, `test:sync`, `test:sync-log`, `test:remote-sync`, `test:remote-sync-webrtc` and `test:account-activity-reporter`, each with `bun run` in its own step, then `bun scripts/release-version-comparator-e2e.ts`, when desktop code changes |
+| Team API and reverse actions E2E | `ubuntu-latest` | `test:team-legacy-clients`, `test:team-protocol-v10`, `test:team-webrtc-wire-parity`, `test:remote-viewer-proxy`, `test:server-safe-mode`, `test:team-session-revoke`, `test:sign-in-relay-paste`, `test:server-mute`, `test:routine-pause-resume`, `test:agent-hide-restore`, `test:messaging-pause-resume`, `test:messaging-discord-access`, `test:messaging-discord-embeds`, `test:messaging-place-history`, `test:messaging-slack-ping-reply`, `test:turn-input`, `test:provider-update-busy`, `test:provider-update-automatic`, `test:provider-runtime-remove`, `test:provider-exit-session`, `test:acp-subagents`, `test:codex-subagent-steps`, `test:subagent-status`, `test:codex-hung-app-server`, `test:codex-missing-rollout`, `test:codex-idle-thread-release`, `test:zip-attachments`, `test:mp4-attachments`, `test:svg-attachments`, `test:any-file-attachments`, `test:channel-notifications`, `test:memory-review` and `test:skill-revision`, each with `bun run` in its own step, when the `desktop` lane runs |
 | Provider fakes E2E | `ubuntu-latest` | `test:custom-agents`, `test:custom-agents:login-path`, `test:acp-directories`, `test:acp-flavors`, `test:acp-turn-stall`, `test:agent-database-host-start`, `test:acp-mcp-names`, `test:provider-conformance`, `test:opencode-expired-key`, `test:opencode-downgraded-session`, `test:cline-free-models`, `test:cline-plan-limit-failover` and `test:provider-transcript-replay`, each with `bun run` in its own step, when the `desktop` lane runs. The fake agents are in `scripts/provider-fakes/`; the replayed transcripts of released CLIs are in `scripts/provider-fakes/transcripts/`, and `bun scripts/record-provider-transcript.ts` records a new one |
 | Surfaces | `ubuntu-latest` | Parallel groups described below, then `bun run remote:check:compose` |
 | API | `ubuntu-latest` | `bun run check:api`, then, for a pull request from this repository, upload `apps/auth-api/dist` |
@@ -136,6 +137,18 @@ if a step fails. The steps have separate logs. The groups run in this order:
 The desktop test shards keep separate runners. The API checks, artifact uploads, and production
 deployment dependencies keep their existing order. Local commands do not change. Compare job
 times on GitHub before claiming a time reduction; parallel steps share the runner's resources.
+
+All CI jobs except `deploy-production`, and the Changelog and Vulnerability scan workflows, can
+run on the self-hosted `openbot-ci` runners instead of `ubuntu-latest`. The repository variable `CI_SELF_HOSTED` turns this on. Pull requests from forks
+and Dependabot always use `ubuntu-latest`. See [CI runners](ci-runners.md).
+
+The `Vulnerability scan` workflow is not a required check. On a pull request, it runs only when a
+`bun.lock`, a `package.json`, `osv-scanner.toml` or the workflow changes. It scans the pull request and its base
+branch, and fails only on a vulnerability with CVSS 7.0 or more that the pull request adds. A daily
+run and each dependency change on `main` scan all lockfiles. When they find a vulnerability with
+CVSS 7.0 or more, they open or update the issue "OSV-Scanner finds vulnerabilities on main"; the next
+run without them closes it. Fix it with a version bump, or with a reviewed exception that has an end
+date in `osv-scanner.toml`.
 
 The `Provider CLI canary` workflow is not a pull request check. It runs every six hours on the newest
 upstream provider CLIs, which reach users without an OpenBot release; see
@@ -209,8 +222,10 @@ check, the lint, the desktop typecheck, the build and `verify:preload`, followed
 smoke test. CI is
 the only caller that splits them. The smoke test starts the real Electron binary, so it runs under
 xvfb on Ubuntu rather than on a macOS runner, and reads nothing the build writes, so the order
-between the halves is free. `release.yml` keeps the whole of `check:desktop` on one macOS runner,
-where it checks the machine that builds the release.
+between the halves is free. `release.yml` keeps the whole of `check:desktop` on one macOS runner of
+the same image that builds the release. It is the `repository-check` job, which runs in parallel
+with the platform builds, so the check does not make the signed macOS build wait. The publish job
+needs it.
 
 `bun run knip:check` fails on unused files, unused exports and exported types, unused or unlisted
 dependencies, unresolved imports and unlisted binaries in every workspace. It takes about 6 seconds. `knip.config.ts` names the entry
@@ -267,7 +282,7 @@ A shared module can have many dependents. Do a list first to see the set without
 `tools/vitest/hermetic-setup.ts` is the first setup file of the `node` and `renderer` projects, so it
 runs before each test file imports anything. It deletes credential-shaped variables (`*_API_KEY`,
 `*_TOKEN`, `*_SECRET`, `*_PASSWORD`, `*_PRIVATE_KEY`, and `ANTHROPIC_*`, `OPENAI_*`, `OPENROUTER_*`,
-`XAI_*`, `GEMINI_*`, `AWS_*`), the directory overrides `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+`XAI_*`, `GEMINI_*`, `AWS_*`, `DOTENV_PRIVATE_KEY_*`), the directory overrides `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
 `XDG_STATE_HOME` and `XDG_CACHE_HOME`,
 and `ELECTRON_RUN_AS_NODE`. It sets `TZ=UTC` and `LANG=C.UTF-8`, and points `HOME`, `USERPROFILE`,
 `APPDATA` and `LOCALAPPDATA` at a temporary directory for the file, which it removes after the file. The `renderer` project runs

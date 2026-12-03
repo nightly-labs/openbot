@@ -1,12 +1,5 @@
 import { BENCHMARK_SOURCES, type MatchupComparison } from "./comparison";
 
-// Every statement about Cursor here is taken from cursor.com, the Cursor documentation
-// and help center, and Cursor's terms. Every statement about Claude Code is taken from
-// code.claude.com, claude.com and the Claude help center. Each page used is in
-// `sources`. The Artificial Analysis Coding Agent Index does not test Cursor, so this
-// page has no benchmark chart. Where the sources state nothing, the text says so.
-// Check them again, and move `checkedAt`, whenever this file changes. SpaceX acquired Cursor on 14 August 2026.
-
 const CURSOR_DOCS = "https://cursor.com/docs";
 const CLAUDE_CODE_DOCS = "https://code.claude.com/docs/en";
 
@@ -17,10 +10,10 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     { name: "Claude Code", mark: "claude-code", provider: "claude" },
   ],
   answer:
-    "Pick Cursor if you want an editor with agents built in and models from several labs on one bill. Pick Claude Code if you want Claude's agent in the terminal and editor you already use. Both start at $20 a month, and both run agents on your computer or in the cloud.",
+    "Pick Cursor if you want an editor with agents built in and a choice of model providers. Pick Claude Code if you want Claude's agent in the terminal and editor you already use. Cursor has a free plan. Claude Code starts at $20 a month with Claude Pro, or about $17 a month billed yearly.",
   chooseA: [
     "You want a full editor, built from VS Code, with agents, completions and review in one place.",
-    "Grok, Claude, GPT, Gemini and Cursor's own models on one plan sounds good.",
+    "You want Grok or Composer, or access to third-party models with a Premium plan or higher.",
     "Bugbot should review your pull requests on GitHub, GitLab, Bitbucket or Azure DevOps.",
   ],
   chooseB: [
@@ -32,7 +25,7 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     {
       icon: "cpu",
       topic: "Models",
-      a: "Cursor's own models, such as Grok 4.7 and Composer 2.5, and models from Anthropic, OpenAI, Google and Meta.",
+      a: "Grok and Composer. Premium and higher plans also offer models from Anthropic, OpenAI, Google and Meta at API prices.",
       b: "Claude models: Opus 5.5 is the default, with Sonnet, Haiku and Fable models.",
       better: "a",
     },
@@ -45,8 +38,8 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     {
       icon: "tag",
       topic: "Plans and price",
-      a: "Hobby is free. Pro $20 a month, Pro+ $60 and Ultra $200. Teams $40 or $120 a user. Use beyond the plan is billed at API prices.",
-      b: "Pro $20 a month, or $17 billed yearly. Max $100 or $200, and Team seats $25, or $20 billed yearly. The free plan does not include Claude Code.",
+      a: "Free, Plus $8 a month, Premium $30, Super $100 and Ultra $200. Teams starts at $30 a user a month.",
+      b: "Pro $20 a month, or $17 billed yearly. Max $100, Ultra $200, and Team Standard seats $25, or $20 billed yearly. The free plan does not include Claude Code.",
     },
     {
       icon: "puzzle",
@@ -71,7 +64,7 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
       icon: "folder",
       topic: "Your data",
       a: "With Privacy Mode on, Cursor does not train on your data. With it off, Cursor can use your code and prompts to train. Cursor does not state the default for personal plans.",
-      b: "On Pro and Max, Anthropic trains on your chats only when you turn the setting on. Team, Enterprise and the API: no training by default.",
+      b: "On Pro, Max and Ultra, Anthropic trains on your chats only when you turn the setting on. Team, Enterprise and the API: no training by default.",
     },
     {
       icon: "devices",
@@ -93,8 +86,8 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
   sections: [
     {
       title: "Models and the plans you pay for",
-      a: "Cursor's own pool has Grok 4.7, 4.6 and 4.5 and Composer 2.5, and Cursor calls Grok 4.7 its flagship. Claude, GPT, Gemini and Muse models are there too, at API prices. Hobby is free, Pro is $20 a month, Pro+ $60 and Ultra $200, and Teams is $40 or $120 a user. Each plan includes some usage, and anything past it is billed at API prices. Your own keys from OpenAI, Anthropic, Google, Azure OpenAI and Amazon Bedrock work for chat models. If you want to switch models freely, Cursor wins.",
-      b: "Claude Code is built for Claude's models, with Opus 5.5 as the default on paid plans. Pro is $20 a month ($17 billed yearly), Max is $100 or $200, and Team seats are $25 ($20 yearly). The free Claude plan doesn't include Claude Code. Limits reset every five hours, and paid plans have weekly caps too. It also works with an Anthropic API key, Amazon Bedrock, Google Cloud and Microsoft Foundry.",
+      a: "Cursor offers a free plan. Its Plus plan costs $8 a month for Grok in Cursor. Premium costs $30 a month and adds Composer, cloud agents and third-party models. Super costs $100 and Ultra costs $200 a month. Teams starts at $30 per user a month. Third-party models are billed at API prices from first use. Cloud agents and other features can have separate charges, so check the plan before committing.",
+      b: "Claude Code is built for Claude's models, with Opus 5.5 as the default on paid plans. Pro is $20 a month ($17 billed yearly), Max is $100 and Ultra is $200 a month. Team Standard seats are $25 a month, or $20 billed yearly. Claude Code requires a paid plan or API access. Limits depend on the plan. Verified Ultra accounts have no five-hour limit and still have a weekly limit. It also works with an Anthropic API key, Amazon Bedrock, Google Cloud and Microsoft Foundry.",
       better: "a",
     },
     {
@@ -109,8 +102,8 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     },
     {
       title: "Data and privacy",
-      a: "With Privacy Mode on, Cursor doesn't train on your data and has zero data retention deals with its model providers. With it off, Cursor can store your code and prompts and train on them. Privacy Mode is on by default for Enterprise teams. For personal plans, Cursor doesn't say. Requests go through Cursor's servers, even with your own API key. Cloud agents are the only feature that stores your code, and Cursor deletes it when the agent finishes.",
-      b: "On Free, Pro and Max, Anthropic trains on your data only if you turn the setting on. With it on, data is kept for 5 years. With it off, 30 days. Team, Enterprise and the API aren't used for training unless you opt in, and standard retention is 30 days. Here you at least know the default.",
+      a: "With Privacy Mode on, Cursor does not use customer data for training. Its zero-retention agreements with model providers have exceptions, including abuse investigations and models marked as exempt. With Privacy Mode off, Cursor can store code and prompts and use them for training. Requests go through Cursor's servers, including requests that use your own API key.",
+      b: "On personal Claude plans, Anthropic trains on your data only if you turn the setting on. With it on, data is kept for 5 years. With it off, 30 days. Team, Enterprise and API data is excluded from training by default.",
     },
   ],
   faq: [
@@ -122,7 +115,7 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     {
       question: "Is there a benchmark for Cursor and Claude Code?",
       answer:
-        "Not one that has both. The Artificial Analysis Coding Agent Index tests Claude Code, which scores up to 68 with Sonnet 5.5 at max effort, but it didn't include Cursor when we checked on 3 October 2026.",
+        "The Artificial Analysis Coding Agent Index tests Claude Code in specific model and effort settings. Its scores do not give a matched comparison with Cursor in the editor.",
     },
     {
       question: "Can I use Claude Code in Cursor?",
@@ -137,7 +130,7 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     {
       question: "How much do Cursor and Claude Code cost?",
       answer:
-        "Both start at $20 a month: Cursor Pro, and Claude Pro for Claude Code. Claude Pro drops to $17 a month if you pay yearly. Cursor also has a free Hobby plan, Pro+ at $60 and Ultra at $200. Claude Max is $100 or $200. The free Claude plan doesn't include Claude Code.",
+        "Cursor has a free plan and paid plans from $8 a month. Premium costs $30 a month and adds access to third-party models, which are billed separately at API prices. Claude Pro is $20 a month or about $17 a month billed yearly. Claude Max is $100 and Ultra is $200 a month.",
     },
     {
       question: "Who owns Cursor?",
@@ -152,6 +145,7 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
   ],
   sources: [
     { label: "Cursor pricing", url: "https://cursor.com/pricing" },
+    { label: "X Subscription pricing", url: "https://docs.x.ai/x-subscription/pricing" },
     { label: "Cursor models and pricing", url: `${CURSOR_DOCS}/account/pricing` },
     { label: "Cursor available models", url: "https://cursor.com/help/models-and-usage/available-models" },
     { label: "Cursor API keys", url: "https://cursor.com/help/models-and-usage/api-keys" },
@@ -184,5 +178,5 @@ export const CURSOR_VS_CLAUDE_CODE: MatchupComparison = {
     { label: "Claude Code license", url: "https://github.com/anthropics/claude-code/blob/main/LICENSE.md" },
     ...BENCHMARK_SOURCES,
   ],
-  checkedAt: "2026-10-03",
+  checkedAt: "2026-11-29",
 };

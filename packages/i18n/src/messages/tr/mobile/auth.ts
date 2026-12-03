@@ -30,8 +30,11 @@ export const messages = {
   "mobile.auth.signIn.subtitle": "Bilgisayarınızdaki OpenBot'a bağlanın.",
   "mobile.auth.signIn.helpTitle": "QR kodu nerede?",
   "mobile.auth.signIn.helpStep1": "1. Bilgisayarınızda OpenBot'u açın.",
-  "mobile.auth.signIn.helpStep2": "2. Ayarlar → Mobile Connect bölümüne gidin.",
-  "mobile.auth.signIn.helpStep3": "3. “QR kodu oluştur” seçeneğini seçin, ardından kodu buradan tarayın.",
+  "mobile.auth.signIn.helpStep2": "2. Ayarlar → Mobil Bağlantı bölümüne gidin.",
+  "mobile.auth.signIn.helpStep3":
+    "3. “Telefon ekle” → “Evet, oturum aç” seçeneğini seçin, ardından kodu buradan tarayın.",
+  "mobile.auth.signIn.helpEmail":
+    "OpenBot'u bir tarayıcıda veya sunucuda kullanıyorsanız E-posta ile devam et'e dokunun. OpenBot hesabınızın e-postasını kullanın.",
   "mobile.auth.signIn.emailButton": "E-posta ile devam et",
   "mobile.auth.done.title": "Bağlandı",
   "mobile.auth.done.body": "Oturum açtınız.",
@@ -94,4 +97,33 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "Profiliniz kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
   "mobile.auth.error.signOutUnconfirmed":
     "Oturumun kapatıldığı doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Uzantı oturum açma",
+  "mobile.auth.extensionSignIn.pendingTitle": "Chrome uzantısında oturum açılsın mı?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "{platform} üzerindeki Chrome, {email} olarak oturum açmak istiyor. Uzantının gösterdiği sayıya dokunun.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome, {email} olarak oturum açmak istiyor. Uzantının gösterdiği sayıya dokunun.",
+  "mobile.auth.extensionSignIn.number": "Sayı {value}",
+  "mobile.auth.extensionSignIn.deny": "Reddet",
+  "mobile.auth.extensionSignIn.snooze": "Ertele",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Yeni oturum açma isteklerini gizle",
+  "mobile.auth.extensionSignIn.snooze1h": "1 saat boyunca",
+  "mobile.auth.extensionSignIn.snooze8h": "8 saat boyunca",
+  "mobile.auth.extensionSignIn.snooze24h": "24 saat boyunca",
+  "mobile.auth.extensionSignIn.snoozeOff": "Tekrar açana kadar",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Oturum açma istekleri ertelendi",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot bu isteği reddetti. Uzantıdan gelen yeni oturum açma istekleri şu zamana kadar gizli kalır: {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot bu isteği reddetti. Uzantıdan gelen yeni oturum açma istekleri, siz Ayarlar > Profil bölümünden tekrar açana kadar gizli kalır.",
+  "mobile.auth.extensionSignIn.undo": "Geri al",
+  "mobile.auth.extensionSignIn.approvedTitle": "Uzantıda oturum açıldı",
+  "mobile.auth.extensionSignIn.approvedBody": "Uzantı artık {email} hesabını kullanıyor.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Oturum açma engellendi",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Sayı eşleşmedi, bu yüzden kimse oturum açmadı. Bunu siz istemediyseniz yok sayabilirsiniz.",
+  "mobile.auth.extensionSignIn.failedTitle": "Yanıtlanamadı",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot hesap hizmetine ulaşamadı. Uzantı hâlâ bekliyor.",
+  "mobile.auth.extensionSignIn.expiredTitle": "İsteğin süresi doldu",
+  "mobile.auth.extensionSignIn.expiredBody": "Uzantı beklemeyi bıraktı. Uzantıda yeniden başlayın.",
 } as const satisfies PartialTranslation<typeof source>;

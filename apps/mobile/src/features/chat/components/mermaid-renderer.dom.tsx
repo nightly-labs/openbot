@@ -8,32 +8,34 @@ import type { MermaidJob, MermaidResult } from "../model/mermaid-diagrams";
 interface MermaidRendererProps {
   jobs: readonly MermaidJob[];
   onResult: (result: MermaidResult) => Promise<void>;
+  strict: boolean;
   dom?: import("expo/dom").DOMProps;
 }
 
-/** The width of the chat card image, in pixels: about three times the card on a phone. */
 const RASTER_WIDTH = 1080;
 const RASTER_MAX_SCALE = 3;
-/** Large diagrams are drawn smaller, so one image never takes much memory. */
 const RASTER_MAX_PIXELS = 4_000_000;
 
-// In Expo Go on Android the first render can have no props: react-native-webview cannot pass the
-// initial props of text with escapes, and the props come again when the DOM side is ready.
 const NO_JOBS: readonly MermaidJob[] = [];
+const STRICT_POLICY = "img-src data: blob:; font-src data:; media-src 'none'; object-src 'none'; frame-src 'none'";
 
-/**
- * The one web view that runs Mermaid. It stays loaded, so only the first diagram waits for
- * Mermaid to start, and it draws each diagram once, one after another. `strict` escapes the HTML
- * in labels and turns off click handlers, and a diagram cannot change it. Labels are SVG text, not
- * HTML, so the web view can also draw the diagram to a canvas for the chat card.
- */
-export default function MermaidRenderer({ jobs = NO_JOBS, onResult }: MermaidRendererProps) {
+function applyStrictPolicy(): void {
+  if (document.getElementById("openbot-mermaid-policy")) return;
+  const policy = document.createElement("meta");
+  policy.id = "openbot-mermaid-policy";
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = STRICT_POLICY;
+  document.head.prepend(policy);
+}
+
+export default function MermaidRenderer({ jobs = NO_JOBS, onResult, strict = true }: MermaidRendererProps) {
   const started = useRef(new Set<string>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const report = useRef(onResult);
   report.current = onResult;
 
   useEffect(() => {
+    if (strict) applyStrictPolicy();
     for (const job of jobs) {
       if (started.current.has(job.id)) continue;
       started.current.add(job.id);
@@ -43,7 +45,7 @@ export default function MermaidRenderer({ jobs = NO_JOBS, onResult }: MermaidRen
     }
     const current = new Set(jobs.map((job) => job.id));
     for (const id of started.current) if (!current.has(id)) started.current.delete(id);
-  }, [jobs]);
+  }, [jobs, strict]);
 
   return null;
 }
@@ -85,7 +87,6 @@ async function raster(url: string, width: number, height: number): Promise<strin
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/png");
   } catch {
-    // A browser can refuse to read back an SVG drawing; the card then shows the code instead.
     return null;
   }
 }

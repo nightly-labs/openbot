@@ -1,8 +1,13 @@
-import { type ChatPreviewKind, chatHtmlPreviewDocument } from "@openbot/contracts/chat-preview";
+import {
+  type ChatPreviewKind,
+  chatHtmlPreviewDocument,
+  mermaidMayLoadRemoteContent,
+} from "@openbot/contracts/chat-preview";
 import { Button, Dialog, Maximize2, SlidingTabs } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import { ScrollEdges } from "../../components/ScrollEdges";
 import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
 import { CodeBlock } from "./CodeBlock";
@@ -17,19 +22,20 @@ import { safeBrowserUrl } from "./RichMessageText";
 type DiagramState = { status: "drawing" } | MermaidDiagram;
 type PreviewView = "preview" | "code";
 
-/**
- * A fenced ```html or ```mermaid block: the rendered page or diagram in the code block's frame,
- * with a switch to its code and a larger view. While the block streams, it shows the code, because
- * half a page or diagram is not worth drawing. A diagram that Mermaid cannot draw stays code, with
- * the reason above it.
- */
 export function CodePreview(props: {
   block: MessageCodeBlock;
   kind: ChatPreviewKind;
   streaming?: boolean;
   onOpenLink: (url: string) => void;
+  remoteContent?: boolean | undefined;
 }) {
   const { t } = useText();
+  const [remoteAllowed, setRemoteAllowed] = createSignal(false);
+  const remoteBlocked = () =>
+    props.kind === "mermaid" &&
+    props.remoteContent !== true &&
+    !remoteAllowed() &&
+    mermaidMayLoadRemoteContent(props.block.code);
   const [view, setView] = createSignal<PreviewView>("preview");
   const [expanded, setExpanded] = createSignal(false);
   const [diagram, setDiagram] = createSignal<DiagramState>({ status: "drawing" });
@@ -43,7 +49,7 @@ export function CodePreview(props: {
   createEffect(
     () => {
       diagramAttempt();
-      return props.kind === "mermaid" && !props.streaming
+      return props.kind === "mermaid" && !props.streaming && !remoteBlocked()
         ? { source: props.block.code, scheme: documentColorScheme() }
         : null;
     },
@@ -59,7 +65,6 @@ export function CodePreview(props: {
   onSettled(() => () => {
     diagramRun += 1;
   });
-  // The block eases to the height of the view that the switch selects.
   createSmoothHeightResize({ container: () => resize, content: () => views });
 
   const diagramFailure = () => {
@@ -81,6 +86,14 @@ export function CodePreview(props: {
       <Match when={props.kind === "html"}>
         <HtmlPreviewFrame html={props.block.code} title={title()} fill={fill} onOpenLink={props.onOpenLink} />
       </Match>
+      <Match when={remoteBlocked()}>
+        <div class="message-preview-remote">
+          <p class="message-preview-status">{t("chat.remoteContent.diagramNotDrawn")}</p>
+          <Button variant="outline" size="sm" type="button" onClick={() => setRemoteAllowed(true)}>
+            {t("chat.remoteContent.loadDiagram")}
+          </Button>
+        </div>
+      </Match>
       <Match when={diagram().status === "drawing"}>
         <p class="message-preview-status" role="status">
           {t("chat.preview.drawing")}
@@ -101,9 +114,23 @@ export function CodePreview(props: {
     <div class="message-preview-resize" ref={(element) => (resize = element)}>
       <SlidingTabs.ContentSlot class="message-preview-views" ref={(element) => (views = element)}>
         <SlidingTabs.Content value="preview" class="message-preview-view">
-          <div class="message-preview-body" data-preview-kind={props.kind}>
-            {content(false)}
-          </div>
+          <Show
+            when={props.kind === "mermaid"}
+            fallback={
+              <div class="message-preview-body" data-preview-kind={props.kind}>
+                {content(false)}
+              </div>
+            }
+          >
+            <ScrollEdges
+              axis="y"
+              label={title()}
+              class="message-preview-diagram-scroll"
+              viewClass="message-preview-body message-preview-diagram-view"
+            >
+              {content(false)}
+            </ScrollEdges>
+          </Show>
         </SlidingTabs.Content>
         <SlidingTabs.Content value="code" class="message-preview-view">
           {code}
@@ -200,11 +227,6 @@ function diagramUrl(state: DiagramState): string | undefined {
 const CONTENT_FADE_IN: KeyframeAnimationOptions = { ...IMAGE_FADE_IN, delay: 90, fill: "backwards" };
 const CONTENT_FADE_OUT: KeyframeAnimationOptions = { duration: 120, easing: "linear", fill: "forwards" };
 
-/**
- * The larger view. It grows out of the block that opened it and goes back into it when it
- * closes, as the image viewer does with a thumbnail. With reduced motion, or when the block has
- * left the list, it only fades.
- */
 function PreviewDialog(props: {
   title: string;
   kind: ChatPreviewKind;
@@ -219,7 +241,6 @@ function PreviewDialog(props: {
   let frame: number | undefined;
   let closing = false;
 
-  /** The transform that puts the dialog on the block, or undefined when it only fades. */
   const originTransform = (): string | undefined => {
     const origin = props.origin();
     if (!surface || !origin?.isConnected || prefersReducedMotion()) return undefined;
@@ -233,7 +254,6 @@ function PreviewDialog(props: {
 
   const open = () => {
     frame = undefined;
-    // The portal can attach after this component settles; the dialog stays hidden until then.
     if (!surface?.isConnected || !backdrop) {
       frame = requestAnimationFrame(open);
       return;
@@ -261,7 +281,6 @@ function PreviewDialog(props: {
     if (to) {
       animations.push(
         surface.animate([{ transform: "none" }, { transform: to }], ZOOM_OUT),
-        // The dialog fades at the end, so the block under it takes its place.
         surface.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], {
           duration: ZOOM_OUT_DURATION,
           fill: "forwards",
@@ -312,11 +331,6 @@ function PreviewDialog(props: {
   );
 }
 
-/**
- * Agent HTML in a sandboxed frame. Without `allow-scripts` nothing in the page runs, and the page
- * policy blocks every request, so the page can only draw itself. `allow-same-origin` is safe
- * without scripts, and it lets the app read the page height and open its links in the browser.
- */
 function HtmlPreviewFrame(props: { html: string; title: string; fill: boolean; onOpenLink: (url: string) => void }) {
   const [height, setHeight] = createSignal<number>();
   let frame: HTMLIFrameElement | undefined;
@@ -340,7 +354,6 @@ function HtmlPreviewFrame(props: { html: string; title: string; fill: boolean; o
     if (url) props.onOpenLink(url);
   };
   onSettled(() => {
-    // The page reflows when the message gets narrower or wider.
     const observer = new ResizeObserver(measure);
     if (frame) observer.observe(frame);
     return () => observer.disconnect();

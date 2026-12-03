@@ -1,29 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { databaseRow, optionalStringColumn, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { cachedStatement } from "./statement-cache";
-
-/**
- * The stored shown order of a thread's messages: `group_start`, `group_first`, `group_id` and
- * `turn_rank` on each row of `projection_thread_messages`. Pages, cursors and read state sort by them
- * through an index, so a read does not sort the whole thread (#2226).
- *
- * A thread's messages go in the order `sortConversationMessages` shows them. A group is a turn, or a
- * message alone, and starts at its earliest message. A message queued while a turn ran then stays
- * after that turn's answer, which an ACP agent sends only when the turn ends (#1540).
- *
- * Inside a turn, `turn_rank` puts the user's and teammates' input first, then commentary and the plan,
- * then the answer. From a steer on, every row has rank 4 and goes by time. The steer is the turn's
- * second input, or an earlier `steered` input that came after the turn's first row: a turn that the
- * agent started itself has no first input. One window runs over each turn in time order, so it counts
- * the inputs and steers up to each row and starts at the turn's first row. Two groups that start at the
- * same time go by the ordinal of their first row, as the shared order keeps the earlier of two equal
- * groups.
- *
- * The keys of a row depend only on the rows of its turn, so a write refreshes the turns it touched.
- * Every write to the table calls one of these functions in its own transaction. A change to this
- * order needs a migration that refreshes the stored keys. The `steered` rule needed none: no stored
- * row had the field before it, so every stored key stayed the same.
- */
 
 const ROLE_RANK_SQL = `CASE
       WHEN author = 'user' THEN 0
@@ -32,17 +10,16 @@ const ROLE_RANK_SQL = `CASE
       ELSE 2
     END`;
 
-/** Whether the row joined a turn that was already running (`ConversationMessage.steered`). */
 const STEERED_SQL = "json_extract(message_json, '$.steered') IS 1";
 
-/** The keys of the rows that `filter` selects. Each selected turn must be selected whole. */
 function refreshOrderSql(filter: string): string {
   return `WITH ranked AS (
   SELECT message_id, created_at, ordinal, NULLIF(turn_id, '') AS turn, ${ROLE_RANK_SQL} AS role_rank,
-    ${STEERED_SQL} AS steered
+    ${STEERED_SQL} AS steered, item_type = 'question_prompt' AS question
   FROM projection_thread_messages WHERE thread_id = $thread ${filter}
 ), steers AS (
-  SELECT *, role_rank = 0 AND steered AND created_at > MIN(created_at) OVER (PARTITION BY turn) AS late_steer
+  SELECT *, role_rank = 0 AND created_at > CASE WHEN steered THEN MIN(created_at) OVER (PARTITION BY turn)
+    ELSE MIN(CASE WHEN question THEN created_at END) OVER (PARTITION BY turn) END AS late_steer
   FROM ranked
 ), keyed AS (
   SELECT message_id,
@@ -64,19 +41,16 @@ WHERE message.thread_id = $thread AND message.message_id = keyed.message_id
     IS NOT (keyed.group_start, keyed.group_first, keyed.group_id, keyed.turn_rank)`;
 }
 
-/** Refreshes the keys of every row of a thread, after a write that can renumber or remove any of them. */
 export function refreshThreadOrder(db: DatabaseSync, threadId: string): void {
   db.prepare(refreshOrderSql("")).run({ thread: threadId });
 }
 
-/** What the keys of one row are computed from, and its turn. */
 export interface MessageOrderInputs {
   turn: string | null;
   inputs: string;
   keyed: boolean;
 }
 
-/** The order inputs of the named rows that exist. Read before a write and given to `refreshChangedOrder`. */
 export function readOrderInputs(
   db: DatabaseSync,
   threadId: string,
@@ -102,11 +76,6 @@ export function readOrderInputs(
   return result;
 }
 
-/**
- * Refreshes the keys after a write of the named rows. A row whose inputs did not change keeps its
- * keys, so a streamed flush of text does no work here. A changed, new or removed row refreshes its
- * old and its new turn, or only itself when it has no turn.
- */
 export function refreshChangedOrder(
   db: DatabaseSync,
   threadId: string,
@@ -131,5 +100,45 @@ export function refreshChangedOrder(
   if (singles.size > 0) {
     const refreshMessage = cachedStatement(db, refreshOrderSql("AND message_id = $key"));
     for (const messageId of singles) refreshMessage.run({ thread: threadId, key: messageId });
+  }
+}
+
+const NEWEST_STORED_TIME_SQL = `SELECT MAX(created_at) AS created_at FROM projection_thread_messages
+  WHERE thread_id = $thread AND group_start >= (
+    SELECT group_start FROM projection_thread_messages
+    WHERE thread_id = $thread AND group_start IS NOT NULL ORDER BY group_start DESC LIMIT 1
+  )`;
+
+export function keepNewMessagesAfterStored(
+  db: DatabaseSync,
+  threadId: string,
+  messages: readonly ConversationMessage[],
+): void {
+  const newest = databaseRow(cachedStatement(db, NEWEST_STORED_TIME_SQL).get({ thread: threadId }));
+  let floor = Date.parse((newest && optionalStringColumn(newest, "created_at")) ?? "");
+  if (!(floor > Date.now())) return;
+  const storedTime = cachedStatement(
+    db,
+    "SELECT created_at FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?",
+  );
+  const unstored: Array<{ message: ConversationMessage; createdAt: number }> = [];
+  for (const message of messages) {
+    const stored = databaseRow(storedTime.get(threadId, message.id));
+    if (stored) {
+      const storedAt = requiredStringColumn(stored, "created_at");
+      if (Date.parse(storedAt) > Date.parse(message.createdAt)) message.createdAt = storedAt;
+      continue;
+    }
+    const createdAt = Date.parse(message.createdAt);
+    if (Number.isFinite(createdAt)) unstored.push({ message, createdAt });
+  }
+  unstored.sort((left, right) => left.createdAt - right.createdAt);
+  for (const { message, createdAt } of unstored) {
+    if (createdAt > floor) {
+      floor = createdAt;
+      continue;
+    }
+    floor += 1;
+    message.createdAt = new Date(floor).toISOString();
   }
 }

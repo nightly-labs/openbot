@@ -1,16 +1,8 @@
-// Runs the real sales ledger of the account server on a migrated SQLite database, with Stripe invoices
-// and a refund of a server plan and of a license. `processPending` must send the operator one message
-// for each paid invoice line, each failed payment and each refund, with the account email, the product,
-// the amount without VAT and the period, in the form of the purchase messages. A fact that stays pending after a
-// failed FX lookup sends its message one time, in the run that ends it. A first purchase (its `New`
-// message has the same terms), an imported payment and a ledger with no alert send no message.
-//
-// Run: bun run test:billing-sale-alert
-// It writes .openbot-build/billing-sale-alert-e2e/report.json and exits non-zero on a failure.
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { LICENSE_PRODUCT_ID } from "@openbot/contracts/license";
 import { Effect } from "effect";
 import { BillingSales, type BillingSalesSynced } from "../src/server/billing-sales";
 import { createHostedPoolAlert } from "../src/server/hosted-pool-alert";
@@ -54,7 +46,6 @@ async function eachPaidInvoiceSendsOneMessage() {
       alerts.push(String(JSON.parse(String(init.body)).content));
       return new Response(null, { status: 204 });
     }
-    // The ECB rates and OpenPanel are not there in this test.
     return new Response(null, { status: 503 });
   };
   const options = { database: sqliteD1(database), clientId: "client", clientSecret: "secret", fetch, now: () => NOW };
@@ -166,7 +157,6 @@ async function eachPaidInvoiceSendsOneMessage() {
       invoice("invoice.paid", "license", {
         subscription: "sub_license",
         currency: "pln",
-        // 23% VAT on top of 480 zł. The message and the revenue count only 480 zł.
         amount_paid: 59040,
         total: 59040,
         total_excluding_tax: 48000,
@@ -204,7 +194,6 @@ async function eachPaidInvoiceSendsOneMessage() {
             id: "re_license",
             status: "succeeded",
             payment_intent: "pi_license",
-            // A quarter of the payment, VAT included.
             amount: 14760,
             currency: "pln",
           },
@@ -246,6 +235,47 @@ async function eachPaidInvoiceSendsOneMessage() {
     alerts: [...alerts],
     pending: pending(),
   });
+
+  await run(
+    sales.webhook(
+      invoice("invoice.paid", "bundle", {
+        subscription: "sub_bundle",
+        currency: "usd",
+        amount_paid: 6900,
+        billing_reason: "subscription_cycle",
+        lines: {
+          data: [
+            { amount: 2900, quantity: 1, pricing: { price_details: { product: "prod_server" } } },
+            { amount: 4000, quantity: 2, pricing: { price_details: { product: LICENSE_PRODUCT_ID } } },
+          ],
+        },
+      }),
+      server,
+    ),
+  );
+  const bundleFacts = database
+    .prepare(
+      `SELECT source_key, json_extract(attributes_json, '$.product') AS product,
+              json_extract(attributes_json, '$.amount') AS amount, json_extract(attributes_json, '$.users') AS users
+         FROM billing_sales_facts WHERE invoice_id = 'in_bundle' AND fact_type = 'payment_succeeded'
+        ORDER BY source_key`,
+    )
+    .all();
+  check(
+    "a paid invoice with a server and a license keeps one payment fact for each product",
+    JSON.stringify(bundleFacts) ===
+      JSON.stringify([
+        { source_key: "invoice:in_bundle:paid", product: "server", amount: 2900, users: null },
+        { source_key: "invoice:in_bundle:paid:license", product: "license", amount: 4000, users: 2 },
+      ]),
+    bundleFacts,
+  );
+  await run(sales.processPending());
+  check(
+    "the server and the license of one invoice each send one message",
+    alerts.length === 7 && alerts.slice(5).some((alert) => alert.includes(" license ")) && pending() === 0,
+    { alerts: alerts.slice(5), pending: pending() },
+  );
 }
 
 let passed = false;

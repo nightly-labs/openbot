@@ -1,10 +1,18 @@
 import {
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
+  PARAKEET_ULTRA_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_FILES,
   QWEN3_ASR_MODEL_DIRECTORY,
   QWEN3_ASR_MODEL_FILES,
+  SENSE_VOICE_MODEL_DIRECTORY,
+  SENSE_VOICE_MODEL_FILES,
+  WHISPER_TURBO_MODEL_DIRECTORY,
+  WHISPER_TURBO_MODEL_FILES,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_FILES,
 } from "@openbot/contracts/speech-models";
 import * as Device from "expo-device";
 import { createModelDownload, type ModelDownload } from "./model-download";
@@ -14,47 +22,70 @@ const unload = async () => {
   await speechNative?.unloadRecognizer?.();
 };
 
-/**
- * Parakeet TDT 0.6B v3, the speech recognition model of desktop. It finds the spoken language itself,
- * in 25 European languages, and runs on the phone.
- */
 const parakeetModel = createModelDownload({
   directory: PARAKEET_MODEL_DIRECTORY,
   files: PARAKEET_MODEL_FILES,
   unload,
 });
 
-/**
- * Parakeet Unified EN 0.6B, as on desktop: English only, with punctuation and fewer errors than v3.
- * It is a Parakeet transducer of the same size, so the phone loads it with the same recognizer.
- */
 const parakeetUnifiedModel = createModelDownload({
   directory: PARAKEET_UNIFIED_MODEL_DIRECTORY,
   files: PARAKEET_UNIFIED_MODEL_FILES,
   unload,
 });
 
-/**
- * Qwen3-ASR 0.6B, on the phone only. It finds the spoken language itself, in 30 languages and 22
- * Chinese dialects, also when one sentence mixes Chinese and English.
- */
 const qwenModel = createModelDownload({
   directory: QWEN3_ASR_MODEL_DIRECTORY,
   files: QWEN3_ASR_MODEL_FILES,
   unload,
 });
 
+const whisperModel = createModelDownload({
+  directory: WHISPER_TURBO_MODEL_DIRECTORY,
+  files: WHISPER_TURBO_MODEL_FILES,
+  unload,
+});
+
+const parakeetUltraModel = createModelDownload({
+  directory: PARAKEET_ULTRA_MODEL_DIRECTORY,
+  files: PARAKEET_ULTRA_MODEL_FILES,
+  unload,
+});
+
+const zipformerThaiModel = createModelDownload({
+  directory: ZIPFORMER_THAI_MODEL_DIRECTORY,
+  files: ZIPFORMER_THAI_MODEL_FILES,
+  unload,
+});
+
+const senseVoiceModel = createModelDownload({
+  directory: SENSE_VOICE_MODEL_DIRECTORY,
+  files: SENSE_VOICE_MODEL_FILES,
+  unload,
+});
+
 export const useParakeetModel = parakeetModel.useModel;
 export const useParakeetUnifiedModel = parakeetUnifiedModel.useModel;
 export const useQwenModel = qwenModel.useModel;
+export const useWhisperModel = whisperModel.useModel;
 
-/** The recognizers that run on the phone, each with a model to download. */
-export type LocalRecognition = "parakeet" | "parakeet-unified" | "qwen3-asr";
+export type LocalRecognition =
+  | "parakeet"
+  | "parakeet-unified"
+  | "qwen3-asr"
+  | "whisper-turbo"
+  | "parakeet-ultra"
+  | "zipformer-thai"
+  | "sense-voice";
 
 const MODELS: Record<LocalRecognition, ModelDownload> = {
   parakeet: parakeetModel,
   "parakeet-unified": parakeetUnifiedModel,
   "qwen3-asr": qwenModel,
+  "whisper-turbo": whisperModel,
+  "parakeet-ultra": parakeetUltraModel,
+  "zipformer-thai": zipformerThaiModel,
+  "sense-voice": senseVoiceModel,
 };
 
 export const isLocalRecognition = (engine: string): engine is LocalRecognition => Object.hasOwn(MODELS, engine);
@@ -63,33 +94,40 @@ export function localModelOf(engine: LocalRecognition): ModelDownload {
   return MODELS[engine];
 }
 
-/** Reads once whether each recognition model is on the phone. */
+export function useLocalModelReady(engine: LocalRecognition): boolean {
+  return MODELS[engine].useModel((state) => state.phase === "ready");
+}
+
 export function checkRecognitionModels(): void {
   for (const model of Object.values(MODELS)) if (model.useModel.getState().phase === "unknown") model.check();
 }
 
-/**
- * A loaded model needs about 1 GB, next to Supertonic 3 and the app. A phone with 4 GB stops the
- * app when it runs out of memory, so a model on the phone needs 6 GB; the system reports a little
- * less than the installed memory. An unknown size, as on some Android phones, is allowed. Desktop's
- * Whisper turbo (1 GB, a slow decoder) and Cohere Transcribe (2.9 GB, about 4.3 GB loaded) are too
- * heavy for a phone, so the phone does not offer them.
- */
 const LOCAL_MODEL_MINIMUM_MEMORY_BYTES = 5 * 1024 ** 3;
+const WHISPER_MINIMUM_MEMORY_BYTES = 6 * 1024 ** 3;
 
-const loaderOf = (engine: LocalRecognition) =>
-  engine === "qwen3-asr" ? speechNative?.loadQwenRecognizer : speechNative?.loadRecognizer;
-
-/** The app binary has this recognizer. An update can reach a binary from before Qwen3-ASR. */
-export const localRecognitionInBinary = (engine: LocalRecognition): boolean => typeof loaderOf(engine) === "function";
-
-/** The app binary has this recognizer, and the phone has the memory for it. */
-export function localRecognitionSupported(engine: LocalRecognition): boolean {
-  if (!localRecognitionInBinary(engine)) return false;
-  return Device.totalMemory === null || Device.totalMemory >= LOCAL_MODEL_MINIMUM_MEMORY_BYTES;
+function loaderOf(engine: LocalRecognition) {
+  switch (engine) {
+    case "qwen3-asr":
+      return speechNative?.loadQwenRecognizer;
+    case "whisper-turbo":
+      return speechNative?.loadWhisperRecognizer;
+    case "zipformer-thai":
+      return speechNative?.loadZipformerRecognizer;
+    case "sense-voice":
+      return speechNative?.loadSenseVoiceRecognizer;
+    default:
+      return speechNative?.loadRecognizer;
+  }
 }
 
-/** Loads the recognizer from its downloaded model. The same model stays loaded. */
+export const localRecognitionInBinary = (engine: LocalRecognition): boolean => typeof loaderOf(engine) === "function";
+
+export function localRecognitionSupported(engine: LocalRecognition): boolean {
+  if (!localRecognitionInBinary(engine)) return false;
+  const minimum = engine === "whisper-turbo" ? WHISPER_MINIMUM_MEMORY_BYTES : LOCAL_MODEL_MINIMUM_MEMORY_BYTES;
+  return Device.totalMemory === null || Device.totalMemory >= minimum;
+}
+
 export async function loadLocalRecognizer(engine: LocalRecognition, threads: number): Promise<void> {
   const directory = localModelOf(engine).uri();
   const load = loaderOf(engine);

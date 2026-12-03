@@ -1,8 +1,3 @@
-// Runs turns on the real OpenCode driver against a fake `opencode acp` that streams thoughts between
-// the sub-word tokens of one answer, as OpenCode does for such an endpoint (#3351). Checks that the
-// answer stays one item with whole words, and that a harness error report still ends the partial
-// answer, so the retried answer replaces it (#1471).
-// `bun run test:opencode-thought-interleave`. Writes .openbot-build/opencode-thought-interleave-e2e/report.json.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,7 +24,6 @@ const root = await mkdtemp(join(tmpdir(), "openbot-opencode-thought-interleave-e
 const report: Report = { passed: false, turns: {} };
 const clients: AgentClient[] = [];
 
-/** The completed agent items of one turn, in order. */
 async function turnItems(client: AgentClient, thread: string, text: string): Promise<CompletedItem[]> {
   const items: CompletedItem[] = [];
   const listener = (notification: { method: string; params?: unknown }) => {
@@ -79,6 +73,49 @@ try {
     harness.filter((item) => item.phase === "final_answer").map((item) => item.text),
     ["Full answer."],
     "The retried answer replaces the partial answer.",
+  );
+  const answers = async (prompt: string) => {
+    const items = await turnItems(client, thread, prompt);
+    report.turns[prompt] = items;
+    return {
+      answers: items.filter((item) => item.phase === "final_answer").map((item) => item.text),
+      thoughts: items.filter((item) => item.phase === "commentary").map((item) => item.text),
+    };
+  };
+  assert.deepEqual(
+    await answers("tagged"),
+    { answers: ["Clean answer."], thoughts: ["Plan the reply."] },
+    "A leading thinking block split across chunks moves into the thoughts.",
+  );
+  assert.deepEqual(
+    await answers("messages"),
+    { answers: ["First part.\n\nSecond part."], thoughts: ["First plan.", "Second plan."] },
+    "Each message moves its own leading thinking block.",
+  );
+  assert.deepEqual(
+    await answers("unclosed"),
+    { answers: ["<think>Never closed."], thoughts: [] },
+    "An unclosed thinking block stays in the answer.",
+  );
+  assert.deepEqual(
+    await answers("mention"),
+    { answers: ["Use the <think> tag like this. <thinker> stays."], thoughts: [] },
+    "A tag inside the answer stays in the answer.",
+  );
+  const toolFirst = await answers("tool first");
+  assert.deepEqual(toolFirst.answers, ["Answer after the tool."], "A thinking block after a tool step moves too.");
+  assert.ok(toolFirst.thoughts.includes("The file is read."), "The thinking after a tool step is a thought.");
+  const retried = await answers("retried");
+  assert.deepEqual(retried.answers, ["Full answer."], "A retried attempt drops the cut thinking block.");
+  assert.ok(
+    retried.thoughts.every((text) => !text?.includes("<think>") && !text?.includes("Partial")),
+    "The cut thinking block of a retried attempt shows nowhere.",
+  );
+  const broken = await answers("broken");
+  assert.deepEqual(broken.answers, ["Full answer."], "The retried answer has no reasoning in it.");
+  assert.ok(
+    broken.thoughts.every((text) => !text?.includes("<think>")),
+    "A thinking block that a stream error cut off shows no tags.",
   );
   report.passed = true;
 } finally {

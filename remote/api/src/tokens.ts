@@ -10,6 +10,11 @@ import {
   type GitHubRouteRepository,
 } from "@openbot/contracts/signal-protocol/github-route";
 import {
+  INGRESS_RESUME_AUDIENCE,
+  INGRESS_RESUME_TTL_SECONDS,
+  type IngressResumeRoutes,
+} from "@openbot/contracts/signal-protocol/ingress-resume";
+import {
   SLACK_ROUTE_AUDIENCE,
   SLACK_ROUTE_TEAMS_LIMIT,
   type SlackRouteTeam,
@@ -24,6 +29,11 @@ import {
   type TelegramRouteChat,
 } from "@openbot/contracts/signal-protocol/telegram-route";
 import {
+  WATCH_TICKET_AUDIENCE,
+  WATCH_TICKET_TTL_SECONDS,
+  type WatchTicketClaims,
+} from "@openbot/contracts/signal-protocol/watch-relay";
+import {
   WEBHOOK_ROUTE_AUDIENCE,
   WEBHOOK_ROUTES_LIMIT,
   type WebhookRoute,
@@ -37,6 +47,7 @@ import {
   type FetchImplementation,
   type JSONWebKeySet,
   type JWTVerifyGetKey,
+  errors as joseErrors,
   jwtVerify,
   type RemoteJWKSet,
   SignJWT,
@@ -50,13 +61,14 @@ import {
   type RemoteTicketClaims,
   SIGNAL_TURN_CREDENTIAL_TTL_SECONDS,
 } from "./protocol";
+import type { TrustedResumeTokenEntry } from "./state-snapshot";
 
-// The resume token is this service's own, minted and verified here and never seen by the account
-// API, so its audience stays local while the ticket's comes from the shared contract.
 const RESUME_AUDIENCE = "openbot-remote-resume";
 const RESUME_TTL_SECONDS = 10 * 60;
 const MAXIMUM_STALE_RESUME_SECONDS = 24 * 60 * 60;
 const MAXIMUM_TRUSTED_RESUME_TOKENS = 100_000;
+const TRUSTED_RESUME_PRUNE_SECONDS = 10;
+const FULL_TRUSTED_RESUME_PRUNE_SECONDS = 1;
 const jwksSchema = z.object({ keys: z.array(z.object({ kty: z.string() }).loose()).min(1) });
 const remoteTicketClaimsSchema = z.object({
   aud: z.literal(REMOTE_TICKET_AUDIENCE),
@@ -71,64 +83,99 @@ const remoteTicketClaimsSchema = z.object({
   protocolMaximum: z.number().int().nonnegative(),
   sessionExpiresAt: z.number().int().nonnegative(),
   clientPublicKey: z.string().min(1).max(8_192).optional(),
-  // The Signal machine of the host's room. Without it, the ticket belongs to the entry machine.
   signal: z.string().min(1).max(64).optional(),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().nonnegative(),
 });
+const watchTicketClaimsSchema = z.object({
+  aud: z.literal(WATCH_TICKET_AUDIENCE),
+  jti: z.string().min(1).max(256),
+  watchSessionId: z.string().min(1).max(256),
+  hostId: z.string().min(1).max(256),
+  userId: z.string().min(1).max(256),
+  membershipId: z.string().min(1).max(256),
+  role: z.enum(["owner", "admin", "member"]),
+  authEpoch: z.number().int().nonnegative(),
+  clientPublicKey: z.string().min(1).max(256),
+  signal: z.string().min(1).max(64).optional(),
+  iat: z.number().int().nonnegative(),
+  exp: z.number().int().nonnegative(),
+}) satisfies z.ZodType<WatchTicketClaims>;
 const identifierSchema = z
   .string()
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/u);
+const slackRouteTeamsSchema = z
+  .array(z.object({ id: identifierSchema, appId: identifierSchema, linkedAt: z.number().int().nonnegative() }))
+  .max(SLACK_ROUTE_TEAMS_LIMIT);
+const discordRouteGuildsSchema = z
+  .array(z.object({ id: z.string().regex(/^[0-9]{1,20}$/u), linkedAt: z.number().int().nonnegative() }))
+  .max(DISCORD_ROUTE_GUILDS_LIMIT);
+const webhookRoutesSchema = z
+  .array(z.object({ id: identifierSchema, linkedAt: z.number().int().nonnegative() }))
+  .max(WEBHOOK_ROUTES_LIMIT);
+const githubRouteRepositoriesSchema = z
+  .array(z.object({ id: z.int().positive(), installationId: z.int().positive() }))
+  .max(GITHUB_ROUTE_REPOSITORIES_LIMIT);
+const telegramRouteChatsSchema = z
+  .array(
+    z.object({
+      id: z.string().regex(TELEGRAM_CHAT_ID_PATTERN),
+      botId: z.string().regex(TELEGRAM_BOT_ID_PATTERN),
+      linkedAt: z.int().nonnegative(),
+    }),
+  )
+  .max(TELEGRAM_ROUTE_CHATS_LIMIT);
 const slackRouteClaimsSchema = z.object({
   hid: identifierSchema,
-  teams: z
-    .array(z.object({ id: identifierSchema, appId: identifierSchema, linkedAt: z.number().int().nonnegative() }))
-    .max(SLACK_ROUTE_TEAMS_LIMIT),
+  iat: z.number().int().nonnegative().optional(),
+  teams: slackRouteTeamsSchema,
 });
 const discordRouteClaimsSchema = z.object({
   hid: identifierSchema,
-  guilds: z
-    .array(z.object({ id: z.string().regex(/^[0-9]{1,20}$/u), linkedAt: z.number().int().nonnegative() }))
-    .max(DISCORD_ROUTE_GUILDS_LIMIT),
+  iat: z.number().int().nonnegative().optional(),
+  guilds: discordRouteGuildsSchema,
 });
 const webhookRouteClaimsSchema = z.object({
   hid: identifierSchema,
-  routes: z
-    .array(z.object({ id: identifierSchema, linkedAt: z.number().int().nonnegative() }))
-    .max(WEBHOOK_ROUTES_LIMIT),
+  iat: z.number().int().nonnegative().optional(),
+  routes: webhookRoutesSchema,
 });
 const githubRouteClaimsSchema = z.object({
   hid: identifierSchema,
-  repositories: z
-    .array(z.object({ id: z.int().positive(), installationId: z.int().positive() }))
-    .max(GITHUB_ROUTE_REPOSITORIES_LIMIT),
+  repositories: githubRouteRepositoriesSchema,
 });
 const telegramRouteClaimsSchema = z.object({
   hid: identifierSchema,
-  chats: z
-    .array(
-      z.object({
-        id: z.string().regex(TELEGRAM_CHAT_ID_PATTERN),
-        botId: z.string().regex(TELEGRAM_BOT_ID_PATTERN),
-        linkedAt: z.int().nonnegative(),
-      }),
-    )
-    .max(TELEGRAM_ROUTE_CHATS_LIMIT),
+  iat: z.number().int().nonnegative().optional(),
+  chats: telegramRouteChatsSchema,
 });
+const ingressResumeRoutesSchema = z.object({
+  slack: slackRouteTeamsSchema.optional(),
+  discord: discordRouteGuildsSchema.optional(),
+  webhook: webhookRoutesSchema.optional(),
+  github: githubRouteRepositoriesSchema.optional(),
+  telegram: telegramRouteChatsSchema.optional(),
+}) satisfies z.ZodType<IngressResumeRoutes>;
 const SLACK_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
+
+const RemoteTokenFailureReason = Schema.Literals(["expired", "inactive"]);
 
 export class RemoteTokenError extends Schema.TaggedError<RemoteTokenError>()("RemoteTokenError", {
   message: Schema.String,
+  reason: Schema.optionalKey(RemoteTokenFailureReason),
 }) {}
 
-/** The account service did not answer, so it did not say whether the session is active. */
+class RemoteSessionExpiredError extends Error {}
+
+const isExpiry = (error: unknown) =>
+  error instanceof joseErrors.JWTExpired || error instanceof RemoteSessionExpiredError;
+
 export class RemoteTokenUnavailableError extends Schema.TaggedError<RemoteTokenUnavailableError>()(
   "RemoteTokenUnavailableError",
   {
     message: Schema.String,
-    // The unchecked claims. Signal still refuses a session that it knows is revoked or ended.
     hostId: Schema.String,
     sessionId: Schema.String,
     role: Schema.String,
@@ -139,6 +186,7 @@ export class RemoteTokenUnavailableError extends Schema.TaggedError<RemoteTokenU
 const tokenError = (error: unknown) =>
   new RemoteTokenError({
     message: error instanceof Error ? error.message : "Remote token operation failed.",
+    ...(isExpiry(error) ? { reason: "expired" as const } : {}),
   });
 const tokenCall = <A>(operation: () => Promise<A>) => Effect.tryPromise({ try: operation, catch: tokenError });
 const tokenDecode = <A>(operation: () => A) => Effect.try({ try: operation, catch: tokenError });
@@ -147,10 +195,8 @@ export class RemoteTokenService {
   readonly #ticketKey: JWTVerifyGetKey;
   readonly #remoteTicketKey: RemoteJWKSet | null;
   readonly #sessionSecret: Uint8Array;
-  // `SIGNAL_ID`: a ticket or resume token whose `signal` claim names another machine is refused.
   readonly #signalId: string | null;
   readonly #turnSecret: string;
-  // The relay for a host and its clients (`TurnRelays.pick`).
   readonly #turnHost: (hostId: string) => string;
   readonly #turnPort: number;
   readonly #turnTlsPort: number;
@@ -164,7 +210,7 @@ export class RemoteTokenService {
     botId: string,
     chatId: string,
     code: string,
-  ) => Effect.Effect<TelegramChatLink | null, RemoteTokenError>;
+  ) => Effect.Effect<TelegramLinkAnswer, RemoteTokenError>;
   readonly #validateDiscordRoute: (
     hostId: string,
     guilds: DiscordRouteGuild[],
@@ -174,6 +220,9 @@ export class RemoteTokenService {
     string,
     { expiresAt: number; hostId: string; sessionId: string; authEpoch: number }
   >();
+  #trusted: ((entry: TrustedResumeTokenEntry) => void) | null = null;
+  #trustedResumeTokensPrunedAt = Number.NEGATIVE_INFINITY;
+  #trustedResumeTokenOrder: MapIterator<string> | null = null;
 
   constructor(
     config: Pick<
@@ -191,24 +240,18 @@ export class RemoteTokenService {
       Effect.succeed(false),
     options: {
       fetch?: FetchImplementation;
-      // Picks the TURN relay of a host. Without it, every host gets `TURN_HOST`.
       turnHost?: (hostId: string) => string;
-      // Asks the account service which links of a route are current. Without it, none is.
       validateSlackRoute?: (hostId: string, teams: SlackRouteTeam[]) => Effect.Effect<string[], RemoteTokenError>;
-      // Asks the account service which chats of a Telegram route are current. Without it, none is.
       validateTelegramRoute?: (
         hostId: string,
         chats: TelegramRouteChat[],
       ) => Effect.Effect<TelegramRouteChat[], RemoteTokenError>;
-      // Asks the account service to link a chat with a link code. Without it, no code links a chat.
       linkTelegramChat?: (
         botId: string,
         chatId: string,
         code: string,
-      ) => Effect.Effect<TelegramChatLink | null, RemoteTokenError>;
-      // Asks the account service which guild links of a route are current. Without it, none is.
+      ) => Effect.Effect<TelegramLinkAnswer, RemoteTokenError>;
       validateDiscordRoute?: (hostId: string, guilds: DiscordRouteGuild[]) => Effect.Effect<string[], RemoteTokenError>;
-      // Asks the account service which webhook links in a ticket are current. Without it, none is.
       validateWebhookRoute?: (hostId: string, routes: WebhookRoute[]) => Effect.Effect<string[], RemoteTokenError>;
     } = {},
   ) {
@@ -262,6 +305,29 @@ export class RemoteTokenService {
     }),
   );
 
+  readonly verifyWatchTicket = Effect.fn("RemoteTokens.verifyWatchTicket")((token: string, now = new Date()) =>
+    Effect.gen({ self: this }, function* () {
+      const { payload } = yield* tokenCall(() =>
+        jwtVerify(token, this.#ticketKey, {
+          audience: WATCH_TICKET_AUDIENCE,
+          algorithms: ["ES256"],
+          requiredClaims: ["exp", "iat", "jti"],
+          currentDate: now,
+        }),
+      );
+      const claims = yield* tokenDecode(() => watchTicketClaimsSchema.parse(payload));
+      if (this.#signalId && claims.signal !== undefined && claims.signal !== this.#signalId)
+        return yield* new RemoteTokenError({ message: "The ticket belongs to another Signal." });
+      if (
+        claims.iat > Math.floor(now.getTime() / 1_000) + 60 ||
+        claims.exp <= claims.iat ||
+        claims.exp - claims.iat > WATCH_TICKET_TTL_SECONDS
+      )
+        return yield* new RemoteTokenError({ message: "The watch ticket timestamps are invalid." });
+      return claims;
+    }),
+  );
+
   readonly verifySlackRoute = Effect.fn("RemoteTokens.verifySlackRoute")(
     (token: string, hostId: string, now = new Date()) =>
       Effect.gen({ self: this }, function* () {
@@ -276,7 +342,7 @@ export class RemoteTokenService {
         const claims = yield* tokenDecode(() => slackRouteClaimsSchema.parse(payload));
         if (claims.hid !== hostId)
           return yield* new RemoteTokenError({ message: "The Slack route belongs to another host." });
-        return { teams: claims.teams };
+        return { teams: claims.teams, issuedAt: claims.iat };
       }),
   );
 
@@ -298,7 +364,7 @@ export class RemoteTokenService {
         const claims = yield* tokenDecode(() => discordRouteClaimsSchema.parse(payload));
         if (claims.hid !== hostId)
           return yield* new RemoteTokenError({ message: "The Discord route belongs to another host." });
-        return { guilds: claims.guilds };
+        return { guilds: claims.guilds, issuedAt: claims.iat };
       }),
   );
 
@@ -320,7 +386,7 @@ export class RemoteTokenService {
         const claims = yield* tokenDecode(() => webhookRouteClaimsSchema.parse(payload));
         if (claims.hid !== hostId)
           return yield* new RemoteTokenError({ message: "The webhook route belongs to another host." });
-        return { routes: claims.routes };
+        return { routes: claims.routes, issuedAt: claims.iat };
       }),
   );
 
@@ -328,10 +394,6 @@ export class RemoteTokenService {
     (hostId: string, routes: WebhookRoute[]) => this.#validateWebhookRoute(hostId, routes),
   );
 
-  /**
-   * The account service checked the repositories with the user's GitHub sign-in when it signed the
-   * ticket, and keeps no link, so there is nothing to validate after a restart: the ticket expires.
-   */
   readonly verifyGitHubRoute = Effect.fn("RemoteTokens.verifyGitHubRoute")(
     (token: string, hostId: string, now = new Date()) =>
       Effect.gen({ self: this }, function* () {
@@ -364,7 +426,7 @@ export class RemoteTokenService {
         const claims = yield* tokenDecode(() => telegramRouteClaimsSchema.parse(payload));
         if (claims.hid !== hostId)
           return yield* new RemoteTokenError({ message: "The Telegram route belongs to another host." });
-        return { chats: claims.chats };
+        return { chats: claims.chats, issuedAt: claims.iat };
       }),
   );
 
@@ -382,7 +444,7 @@ export class RemoteTokenService {
 
   readonly verifyResumeToken = Effect.fn("RemoteTokens.verifyResumeToken")((token: string, now = new Date()) =>
     Effect.gen({ self: this }, function* () {
-      this.#pruneTrustedResumeTokens(Math.floor(now.getTime() / 1_000));
+      this.#pruneTrustedResumeTokensOnSchedule(Math.floor(now.getTime() / 1_000));
       const current = yield* Effect.gen({ self: this }, function* () {
         const { payload } = yield* tokenCall(() =>
           jwtVerify(token, this.#sessionSecret, {
@@ -396,7 +458,7 @@ export class RemoteTokenService {
         );
         if (this.#trustedResumeTokens.has(claims.jti)) return claims;
         if (!(yield* this.validateClaims(claims)))
-          return yield* new RemoteTokenError({ message: "The remote session is not active." });
+          return yield* new RemoteTokenError({ message: "The remote session is not active.", reason: "inactive" });
         this.#trustResumeToken(claims);
         return claims;
       }).pipe(Effect.result);
@@ -407,26 +469,41 @@ export class RemoteTokenService {
     }),
   );
 
+  readonly verifyContinuity = Effect.fn("RemoteTokens.verifyContinuity")(
+    (token: string, ticket: RemoteTicketClaims, now = new Date()) =>
+      Effect.gen({ self: this }, function* () {
+        const expiresAt = yield* tokenDecode(() => z.number().int().safe().parse(decodeJwt(token).exp));
+        const nowSeconds = Math.floor(now.getTime() / 1_000);
+        if (nowSeconds - expiresAt > MAXIMUM_STALE_RESUME_SECONDS) return false;
+        const { payload } = yield* tokenCall(() =>
+          jwtVerify(token, this.#sessionSecret, {
+            audience: RESUME_AUDIENCE,
+            algorithms: ["HS256"],
+            currentDate: expiresAt > nowSeconds ? now : new Date((expiresAt - 1) * 1_000),
+          }),
+        );
+        const previous = yield* tokenDecode(() =>
+          decodeTicketClaims({ ...payload, aud: REMOTE_TICKET_AUDIENCE }, now, null),
+        );
+        return (
+          previous.iat <= nowSeconds &&
+          previous.sessionId === ticket.sessionId &&
+          previous.hostId === ticket.hostId &&
+          previous.userId === ticket.userId &&
+          previous.membershipId === ticket.membershipId &&
+          previous.authEpoch === ticket.authEpoch &&
+          previous.clientPublicKey === ticket.clientPublicKey
+        );
+      }).pipe(Effect.orElseSucceed(() => false)),
+  );
+
   readonly issueResumeToken = Effect.fn("RemoteTokens.issueResumeToken")(
     (claims: RemoteTicketClaims, nowSeconds = Math.floor(Date.now() / 1_000)) =>
       Effect.gen({ self: this }, function* () {
         const jti = crypto.randomUUID();
         const expiresAt = Math.min(claims.sessionExpiresAt, nowSeconds + RESUME_TTL_SECONDS);
         const token = yield* tokenCall(() =>
-          new SignJWT({
-            sessionId: claims.sessionId,
-            hostId: claims.hostId,
-            userId: claims.userId,
-            membershipId: claims.membershipId,
-            role: claims.role,
-            authEpoch: claims.authEpoch,
-            protocolMinimum: claims.protocolMinimum,
-            protocolMaximum: claims.protocolMaximum,
-            sessionExpiresAt: claims.sessionExpiresAt,
-            ...(claims.clientPublicKey ? { clientPublicKey: claims.clientPublicKey } : {}),
-            // A resumed socket stays on the Signal machine of its ticket.
-            ...(claims.signal ? { signal: claims.signal } : {}),
-          })
+          new SignJWT(sessionClaims(claims))
             .setProtectedHeader({ alg: "HS256", typ: "JWT" })
             .setJti(jti)
             .setIssuedAt(nowSeconds)
@@ -436,6 +513,42 @@ export class RemoteTokenService {
         );
         this.#trustResumeToken({ ...claims, jti, iat: nowSeconds, exp: expiresAt });
         return token;
+      }),
+  );
+
+  readonly issueIngressResumeToken = Effect.fn("RemoteTokens.issueIngressResumeToken")(
+    (claims: RemoteTicketClaims, routes: IngressResumeRoutes, nowSeconds = Math.floor(Date.now() / 1_000)) =>
+      Effect.gen({ self: this }, function* () {
+        const expiresAt = Math.min(claims.sessionExpiresAt, nowSeconds + INGRESS_RESUME_TTL_SECONDS);
+        const token = yield* tokenCall(() =>
+          new SignJWT({ ...sessionClaims(claims), routes })
+            .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+            .setJti(crypto.randomUUID())
+            .setIssuedAt(nowSeconds)
+            .setAudience(INGRESS_RESUME_AUDIENCE)
+            .setExpirationTime(expiresAt)
+            .sign(this.#sessionSecret),
+        );
+        return { token, expiresAt };
+      }),
+  );
+
+  readonly verifyIngressResumeToken = Effect.fn("RemoteTokens.verifyIngressResumeToken")(
+    (token: string, now = new Date()) =>
+      Effect.gen({ self: this }, function* () {
+        const { payload } = yield* tokenCall(() =>
+          jwtVerify(token, this.#sessionSecret, {
+            audience: INGRESS_RESUME_AUDIENCE,
+            algorithms: ["HS256"],
+            requiredClaims: ["exp", "iat", "jti"],
+            currentDate: now,
+          }),
+        );
+        const claims = yield* tokenDecode(() =>
+          decodeTicketClaims({ ...payload, aud: REMOTE_TICKET_AUDIENCE }, now, this.#signalId),
+        );
+        const routes = yield* tokenDecode(() => ingressResumeRoutesSchema.parse(payload.routes));
+        return { claims, routes };
       }),
   );
 
@@ -451,22 +564,82 @@ export class RemoteTokenService {
     }
   }
 
+  revokeRefusedTrust(refused: (token: TrustedResumeTokenEntry[1]) => boolean): void {
+    for (const [jti, token] of this.#trustedResumeTokens) if (refused(token)) this.#trustedResumeTokens.delete(jti);
+  }
+
   #trustResumeToken(claims: RemoteTicketClaims): void {
-    this.#pruneTrustedResumeTokens();
-    while (this.#trustedResumeTokens.size >= MAXIMUM_TRUSTED_RESUME_TOKENS) {
-      const oldest = this.#trustedResumeTokens.keys().next().value;
-      if (!oldest) break;
-      this.#trustedResumeTokens.delete(oldest);
-    }
-    this.#trustedResumeTokens.set(claims.jti, {
+    const token = {
       expiresAt: claims.exp,
       hostId: claims.hostId,
       sessionId: claims.sessionId,
       authEpoch: claims.authEpoch,
-    });
+    };
+    this.#storeTrustedResumeToken(claims.jti, token);
+    this.#trusted?.([claims.jti, token]);
+  }
+
+  #storeTrustedResumeToken(jti: string, token: TrustedResumeTokenEntry[1]): void {
+    this.#pruneTrustedResumeTokensOnSchedule(Math.floor(Date.now() / 1_000));
+    this.#setTrustedResumeToken(jti, token);
+  }
+
+  #setTrustedResumeToken(jti: string, token: TrustedResumeTokenEntry[1]): void {
+    while (this.#trustedResumeTokens.size >= MAXIMUM_TRUSTED_RESUME_TOKENS) {
+      const oldest = this.#oldestTrustedResumeToken();
+      if (!oldest) break;
+      this.#trustedResumeTokens.delete(oldest);
+    }
+    this.#trustedResumeTokens.set(jti, token);
+  }
+
+  #oldestTrustedResumeToken(): string | undefined {
+    const next = this.#trustedResumeTokenOrder?.next();
+    if (next && !next.done) return next.value;
+    this.#trustedResumeTokenOrder = this.#trustedResumeTokens.keys();
+    return this.#trustedResumeTokenOrder.next().value;
+  }
+
+  exportTrustedResumeTokens(): TrustedResumeTokenEntry[] {
+    this.#pruneTrustedResumeTokens();
+    return [...this.#trustedResumeTokens];
+  }
+
+  importTrustedResumeTokens(
+    entries: readonly TrustedResumeTokenEntry[],
+    refused: (entry: TrustedResumeTokenEntry[1]) => boolean,
+  ): number {
+    const nowSeconds = Math.floor(Date.now() / 1_000);
+    this.#pruneTrustedResumeTokensOnSchedule(nowSeconds);
+    let imported = 0;
+    for (const [jti, token] of entries) {
+      if (token.expiresAt <= nowSeconds || refused(token) || this.#trustedResumeTokens.has(jti)) continue;
+      this.#setTrustedResumeToken(jti, { ...token });
+      imported += 1;
+    }
+    return imported;
+  }
+
+  forgetTrustedResumeTokens(): void {
+    this.#trustedResumeTokens.clear();
+  }
+
+  onTrustedResumeToken(listener: ((entry: TrustedResumeTokenEntry) => void) | null): void {
+    this.#trusted = listener;
+  }
+
+  #pruneTrustedResumeTokensOnSchedule(nowSeconds: number): void {
+    const interval =
+      this.#trustedResumeTokens.size >= MAXIMUM_TRUSTED_RESUME_TOKENS
+        ? FULL_TRUSTED_RESUME_PRUNE_SECONDS
+        : TRUSTED_RESUME_PRUNE_SECONDS;
+    if (nowSeconds >= this.#trustedResumeTokensPrunedAt && nowSeconds - this.#trustedResumeTokensPrunedAt < interval)
+      return;
+    this.#pruneTrustedResumeTokens(nowSeconds);
   }
 
   #pruneTrustedResumeTokens(nowSeconds = Math.floor(Date.now() / 1_000)): void {
+    this.#trustedResumeTokensPrunedAt = nowSeconds;
     for (const [jti, token] of this.#trustedResumeTokens) {
       if (token.expiresAt <= nowSeconds) this.#trustedResumeTokens.delete(jti);
     }
@@ -517,10 +690,6 @@ export class RemoteTokenService {
   }
 }
 
-/**
- * Slack's request signature: `v0=` and the hex HMAC-SHA256 of `v0:<timestamp>:<body>` with the app's
- * signing secret, for a timestamp at most five minutes old.
- */
 export function verifySlackSignature(
   body: Uint8Array,
   timestamp: string,
@@ -536,7 +705,6 @@ export function verifySlackSignature(
   return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
 }
 
-/** GitHub's webhook signature: `sha256=` and the hex HMAC-SHA256 of the body with the App's webhook secret. */
 export function verifyGitHubSignature(body: Uint8Array, signature: string, secret: string): boolean {
   const expected = `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
   const actualBytes = Buffer.from(signature.toLowerCase());
@@ -544,16 +712,17 @@ export function verifyGitHubSignature(body: Uint8Array, signature: string, secre
   return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
 }
 
-/** The host that a link code linked a chat to, and when, in milliseconds. */
-export interface TelegramChatLink {
+interface TelegramChatLink {
   hostId: string;
   linkedAt: number;
 }
 
-/**
- * The `secret_token` of one bot's webhook: Telegram sends it in `X-Telegram-Bot-Api-Secret-Token`.
- * Each bot has its own, so a secret that one bot's settings show cannot sign another bot's updates.
- */
+export const TELEGRAM_LINK_REFUSALS = ["telegram_chat_taken", "telegram_chat_limit", "telegram_link_invalid"] as const;
+
+export type TelegramLinkRefusal = (typeof TELEGRAM_LINK_REFUSALS)[number];
+
+export type TelegramLinkAnswer = TelegramChatLink | TelegramLinkRefusal | null;
+
 export function telegramWebhookSecret(webhookSecret: string, botId: string): string {
   return createHmac("sha256", webhookSecret).update(`telegram-webhook:${botId}`).digest("base64url");
 }
@@ -564,14 +733,11 @@ export function verifyTelegramWebhookSecret(actual: string, expected: string): b
   return actualBytes.length === expectedBytes.length && timingSafeEqual(actualBytes, expectedBytes);
 }
 
-/** One file of an update that a host can download from `TELEGRAM_FILES_PATH`. */
 export interface TelegramFileGrant {
   botId: string;
-  // The Bot API's `file_path`.
   filePath: string;
 }
 
-/** One document that a host can post to `TELEGRAM_UPLOADS_PATH`, into the chat it named. */
 export interface TelegramUploadGrant {
   botId: string;
   chatId: number;
@@ -597,16 +763,9 @@ const telegramUploadGrantSchema = z.object({
   nonce: z.string().min(1).max(64),
 });
 
-/**
- * The file and upload tokens: `<base64url JSON>.<base64url HMAC-SHA256>`, signed with keys derived
- * from the session secret, each with its own label. They expire after
- * `TELEGRAM_FILE_TOKEN_TTL_SECONDS`. Signal remembers each used upload token until it expires, so one
- * token posts one document.
- */
 export class TelegramFileTokens {
   readonly #fileKey: Buffer;
   readonly #uploadKey: Buffer;
-  // Upload nonce to its expiry in seconds. Tokens have one TTL, so the oldest entry is first.
   readonly #usedUploads = new Map<string, number>();
 
   constructor(sessionSecret: string) {
@@ -632,7 +791,6 @@ export class TelegramFileTokens {
     });
   }
 
-  /** Returns the grant once. A second use of the same token returns `null`. */
   consumeUpload(token: string, nowSeconds = Math.floor(Date.now() / 1_000)): TelegramUploadGrant | null {
     for (const [nonce, expiresAt] of this.#usedUploads) {
       if (expiresAt > nowSeconds) break;
@@ -693,9 +851,32 @@ function parseJwks(value: string): JSONWebKeySet {
   return jwksSchema.parse(JSON.parse(value));
 }
 
+function sessionClaims(claims: RemoteTicketClaims) {
+  return {
+    sessionId: claims.sessionId,
+    hostId: claims.hostId,
+    userId: claims.userId,
+    membershipId: claims.membershipId,
+    role: claims.role,
+    authEpoch: claims.authEpoch,
+    protocolMinimum: claims.protocolMinimum,
+    protocolMaximum: claims.protocolMaximum,
+    sessionExpiresAt: claims.sessionExpiresAt,
+    ...(claims.clientPublicKey ? { clientPublicKey: claims.clientPublicKey } : {}),
+    ...(claims.signal ? { signal: claims.signal } : {}),
+  };
+}
+
+export function isIngressResumeToken(token: string): boolean {
+  try {
+    return decodeJwt(token).aud === INGRESS_RESUME_AUDIENCE;
+  } catch {
+    return false;
+  }
+}
+
 function decodeTicketClaims(value: unknown, now: Date, signalId: string | null): RemoteTicketClaims {
   const claims = remoteTicketClaimsSchema.parse(value);
-  // The account service gave the host another Signal machine. The peer gets a new ticket for it.
   if (signalId && claims.signal !== undefined && claims.signal !== signalId)
     throw new Error("The ticket belongs to another Signal.");
   if (claims.protocolMinimum > claims.protocolMaximum) throw new Error("Invalid protocol range.");
@@ -705,7 +886,8 @@ function decodeTicketClaims(value: unknown, now: Date, signalId: string | null):
   ) {
     throw new Error("Unsupported protocol range.");
   }
-  if (claims.sessionExpiresAt <= Math.floor(now.getTime() / 1_000)) throw new Error("The remote session expired.");
+  if (claims.sessionExpiresAt <= Math.floor(now.getTime() / 1_000))
+    throw new RemoteSessionExpiredError("The remote session expired.");
   return claims;
 }
 

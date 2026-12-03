@@ -7,15 +7,12 @@ import { actionToast } from "../../action-toast";
 
 const TOAST_ID = "scheduled-app-update";
 
-/**
- * A notice on the host while a restart that a server admin asked for, or the automatic install
- * scheduled, waits. It stays until the
- * restart starts or someone cancels it, so the host user always knows why OpenBot will restart.
- */
 export function createScheduledUpdateToast(options: {
   status: Accessor<UpdateStatus>;
   cancel: () => Promise<void>;
 }): void {
+  let shownSchedule: string | null = null;
+  let closedSchedule: string | null = null;
   createEffect(
     () => {
       const restart = options.status().scheduledRestart;
@@ -25,9 +22,15 @@ export function createScheduledUpdateToast(options: {
     },
     (restart) => {
       if (!restart) {
+        shownSchedule = null;
+        closedSchedule = null;
         toast.dismiss(TOAST_ID);
         return;
       }
+      const schedule = `${restart.mode}:${restart.requestedBy ?? ""}`;
+      if (schedule === closedSchedule) return;
+      closedSchedule = null;
+      shownSchedule = schedule;
       const { t } = currentText();
       const title =
         restart.requestedBy === null
@@ -37,7 +40,9 @@ export function createScheduledUpdateToast(options: {
         id: TOAST_ID,
         description: restart.mode === "now" ? t("update.scheduled.now") : t("update.scheduled.whenIdle"),
         duration: Number.POSITIVE_INFINITY,
-        dismissible: false,
+        onDismiss: () => {
+          if (shownSchedule === schedule) closedSchedule = schedule;
+        },
         action: {
           label: t("update.scheduled.cancel"),
           onClick: () => {
@@ -52,5 +57,8 @@ export function createScheduledUpdateToast(options: {
       });
     },
   );
-  onCleanup(() => toast.dismiss(TOAST_ID));
+  onCleanup(() => {
+    shownSchedule = null;
+    toast.dismiss(TOAST_ID);
+  });
 }

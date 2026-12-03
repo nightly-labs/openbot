@@ -31,7 +31,9 @@ export const messages = {
   "mobile.auth.signIn.helpTitle": "Wo ist der QR-Code?",
   "mobile.auth.signIn.helpStep1": "1. Öffne OpenBot auf deinem Computer.",
   "mobile.auth.signIn.helpStep2": "2. Gehe zu Einstellungen → Mobilverbindung.",
-  "mobile.auth.signIn.helpStep3": "3. Wähle „QR-Code erstellen“ und scanne ihn dann hier.",
+  "mobile.auth.signIn.helpStep3": "3. Wähle „Telefon hinzufügen“ → „Ja, anmelden“ und scanne den Code dann hier.",
+  "mobile.auth.signIn.helpEmail":
+    "Nutzt du OpenBot im Browser oder auf einem Server, tippe auf „Mit E-Mail fortfahren“. Nutze die E-Mail deines OpenBot-Kontos.",
   "mobile.auth.signIn.emailButton": "Mit E-Mail fortfahren",
   "mobile.auth.done.title": "Verbunden",
   "mobile.auth.done.body": "Du bist angemeldet.",
@@ -99,4 +101,34 @@ export const messages = {
     "Dein Profil konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.",
   "mobile.auth.error.signOutUnconfirmed":
     "Die Abmeldung konnte nicht bestätigt werden. Prüfe deine Verbindung und versuche es erneut.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Anmeldung der Erweiterung",
+  "mobile.auth.extensionSignIn.pendingTitle": "Bei der Chrome-Erweiterung anmelden?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome auf {platform} möchte sich als {email} anmelden. Tippe auf die Zahl, die die Erweiterung zeigt.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome möchte sich als {email} anmelden. Tippe auf die Zahl, die die Erweiterung zeigt.",
+  "mobile.auth.extensionSignIn.number": "Zahl {value}",
+  "mobile.auth.extensionSignIn.deny": "Ablehnen",
+  "mobile.auth.extensionSignIn.snooze": "Pausieren",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Neue Anmeldeanfragen ausblenden",
+  "mobile.auth.extensionSignIn.snooze1h": "Für 1 Stunde",
+  "mobile.auth.extensionSignIn.snooze8h": "Für 8 Stunden",
+  "mobile.auth.extensionSignIn.snooze24h": "Für 24 Stunden",
+  "mobile.auth.extensionSignIn.snoozeOff": "Bis ich sie wieder einschalte",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Anmeldeanfragen pausiert",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot hat diese Anfrage abgelehnt. Neue Anmeldeanfragen der Erweiterung bleiben bis {time} ausgeblendet.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot hat diese Anfrage abgelehnt. Neue Anmeldeanfragen der Erweiterung bleiben ausgeblendet, bis du sie unter Einstellungen > Profil wieder einschaltest.",
+  "mobile.auth.extensionSignIn.undo": "Rückgängig",
+  "mobile.auth.extensionSignIn.approvedTitle": "Erweiterung angemeldet",
+  "mobile.auth.extensionSignIn.approvedBody": "Die Erweiterung nutzt jetzt {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Anmeldung blockiert",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Die Zahl stimmte nicht. Niemand wurde angemeldet. Wenn du das nicht angefragt hast, kannst du es ignorieren.",
+  "mobile.auth.extensionSignIn.failedTitle": "Antwort fehlgeschlagen",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot konnte den Kontodienst nicht erreichen. Die Erweiterung wartet noch.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Anfrage abgelaufen",
+  "mobile.auth.extensionSignIn.expiredBody": "Die Erweiterung wartet nicht mehr. Starte in der Erweiterung neu.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,0 +1,381 @@
+import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
+import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
+
+export type HostTruthHost = {
+  owner_user_id: string;
+  auth_epoch: number;
+  machine_token_hash: string | null;
+  device_public_key: string | null;
+  signal_home: string | null;
+};
+
+export type HostTruthMembership = {
+  membership_id: string;
+  user_id: string;
+  role: RemoteMemberRole;
+  status: "active" | "revoked";
+};
+
+export type HostTruthSession = {
+  session_id: string;
+  user_id: string;
+  membership_id: string;
+  auth_session_hash: string | null;
+  expires_at: number;
+};
+
+export interface HostTruthSnapshot {
+  bookmark: string;
+  host: HostTruthHost | null;
+  memberships: readonly HostTruthMembership[];
+  sessions: readonly HostTruthSession[];
+}
+
+export interface HostTruthApplied {
+  applied: boolean;
+  filled: boolean;
+  changes: readonly string[];
+  refused?: readonly string[];
+}
+
+export interface HostTruthExpected {
+  host?: Partial<HostTruthHost> | null;
+  membership?: { user_id: string; active: { membership_id: string; role: RemoteMemberRole } | null };
+  session?: {
+    session_id: string;
+    open: { user_id: string; membership_id: string; expires_at: number } | null;
+    ended_at: number | null;
+  };
+}
+
+export interface HostTruthComparison {
+  filled: boolean;
+  differences: readonly string[];
+}
+
+export interface HostTruthCopy {
+  host: (HostTruthHost & { deleted: number }) | null;
+  memberships: HostTruthMembership[];
+  sessions: HostTruthSession[];
+  differences: Record<string, number>;
+}
+
+export const HOST_TRUTH_TABLES = ["truth_host", "truth_membership", "truth_session", "truth_difference"] as const;
+
+const HOST_TRUTH_ENDING_MS = 5 * 60_000;
+
+const HOST_FIELDS = [
+  "owner_user_id",
+  "auth_epoch",
+  "machine_token_hash",
+  "device_public_key",
+  "signal_home",
+] as const satisfies readonly (keyof HostTruthHost)[];
+
+const MEMBERSHIP_FIELDS = ["user_id", "role", "status"] as const satisfies readonly (keyof HostTruthMembership)[];
+
+const SESSION_FIELDS = [
+  "user_id",
+  "membership_id",
+  "auth_session_hash",
+  "expires_at",
+] as const satisfies readonly (keyof HostTruthSession)[];
+
+const TRUTH_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS truth_host (slot INTEGER PRIMARY KEY CHECK (slot = 1), owner_user_id TEXT NOT NULL,
+    auth_epoch INTEGER NOT NULL, machine_token_hash TEXT, device_public_key TEXT, signal_home TEXT,
+    deleted INTEGER NOT NULL, bookmark TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS truth_membership (membership_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+    role TEXT NOT NULL, status TEXT NOT NULL, bookmark TEXT NOT NULL) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS truth_session (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+    membership_id TEXT NOT NULL, auth_session_hash TEXT, expires_at INTEGER NOT NULL, bookmark TEXT NOT NULL) WITHOUT ROWID`,
+];
+
+const DIFFERENCE_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS truth_difference (kind TEXT PRIMARY KEY, count INTEGER NOT NULL, last_at INTEGER NOT NULL) WITHOUT ROWID";
+
+const TRUTH_BOOKMARK = `SELECT max(bookmark) AS bookmark FROM (
+  SELECT bookmark FROM truth_host
+  UNION ALL SELECT max(bookmark) FROM truth_membership
+  UNION ALL SELECT max(bookmark) FROM truth_session
+)`;
+
+const HOST_ROW =
+  "SELECT owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home, deleted FROM truth_host WHERE slot = 1";
+
+const STORE_HOST = `INSERT INTO truth_host(slot, owner_user_id, auth_epoch, machine_token_hash, device_public_key, signal_home, deleted, bookmark)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(slot) DO UPDATE SET owner_user_id = excluded.owner_user_id, auth_epoch = excluded.auth_epoch,
+  machine_token_hash = excluded.machine_token_hash, device_public_key = excluded.device_public_key,
+  signal_home = excluded.signal_home, deleted = excluded.deleted, bookmark = excluded.bookmark`;
+
+const MEMBERSHIPS = "SELECT membership_id, user_id, role, status FROM truth_membership";
+
+const STORE_MEMBERSHIP = `INSERT INTO truth_membership(membership_id, user_id, role, status, bookmark) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(membership_id) DO UPDATE SET user_id = excluded.user_id, role = excluded.role, status = excluded.status,
+  bookmark = excluded.bookmark`;
+
+const SESSIONS = "SELECT session_id, user_id, membership_id, auth_session_hash, expires_at FROM truth_session";
+
+const STORE_SESSION = `INSERT INTO truth_session(session_id, user_id, membership_id, auth_session_hash, expires_at, bookmark)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(session_id) DO UPDATE SET user_id = excluded.user_id, membership_id = excluded.membership_id,
+  auth_session_hash = excluded.auth_session_hash, expires_at = excluded.expires_at, bookmark = excluded.bookmark`;
+
+const ACTIVE_MEMBERSHIP =
+  "SELECT membership_id, role FROM truth_membership WHERE user_id = ? AND status = 'active' LIMIT 1";
+
+const OPEN_SESSION = "SELECT user_id, membership_id, expires_at FROM truth_session WHERE session_id = ?";
+
+const COUNT_DIFFERENCES = `INSERT INTO truth_difference(kind, count, last_at)
+SELECT value, 1, ? FROM json_each(?) WHERE true
+ON CONFLICT(kind) DO UPDATE SET count = truth_difference.count + 1, last_at = excluded.last_at`;
+
+const DIFFERENCES = "SELECT kind, count FROM truth_difference";
+
+function differentFields<Row, Field extends keyof Row>(
+  current: Row,
+  next: Row,
+  fields: readonly Field[],
+  prefix: string,
+): string[] {
+  return fields.filter((field) => current[field] !== next[field]).map((field) => `${prefix}.${String(field)}`);
+}
+
+export class HostTruthTables {
+  readonly #sql: SqlStorage;
+  readonly #storage: DurableObjectStorage;
+  #schema: boolean;
+  #differenceSchema: boolean;
+  #bookmark: string | null | undefined;
+
+  constructor(storage: DurableObjectStorage, tables: ReadonlySet<string>) {
+    this.#storage = storage;
+    this.#sql = storage.sql;
+    this.#schema = tables.has("truth_host");
+    this.#differenceSchema = tables.has("truth_difference");
+  }
+
+  #appliedBookmark(): string | null {
+    if (this.#bookmark === undefined) {
+      const [row] = this.#schema ? this.#sql.exec<{ bookmark: string | null }>(TRUTH_BOOKMARK).toArray() : [];
+      this.#bookmark = row?.bookmark ?? null;
+    }
+    return this.#bookmark;
+  }
+
+  #host(): (HostTruthHost & { deleted: number }) | null {
+    if (!this.#schema) return null;
+    const [row] = this.#sql.exec<HostTruthHost & { deleted: number }>(HOST_ROW).toArray();
+    return row ?? null;
+  }
+
+  apply(snapshot: HostTruthSnapshot): HostTruthApplied {
+    const applied = this.#appliedBookmark();
+    if (
+      applied !== null &&
+      newerAccountBookmark(applied, snapshot.bookmark) === applied &&
+      applied !== snapshot.bookmark
+    ) {
+      const stored = this.#host();
+      const refused =
+        stored && stored.deleted === 0 && snapshot.host
+          ? differentFields(stored, snapshot.host, HOST_FIELDS, "host")
+          : [];
+      return { applied: false, filled: true, changes: [], refused };
+    }
+    const current = this.#host();
+    const filled = current !== null && current.deleted === 0;
+    if (!this.#schema && snapshot.host === null) return { applied: true, filled, changes: [] };
+    const changes = this.#storage.transactionSync(() => this.#write(snapshot, current));
+    this.#bookmark = newerAccountBookmark(applied, snapshot.bookmark);
+    return { applied: true, filled, changes: [...new Set(changes)].sort() };
+  }
+
+  #write(snapshot: HostTruthSnapshot, current: (HostTruthHost & { deleted: number }) | null): string[] {
+    if (!this.#schema) {
+      for (const statement of TRUTH_SCHEMA) this.#sql.exec(statement);
+      this.#schema = true;
+    }
+    const bookmark = snapshot.bookmark;
+    const changes: string[] = [];
+    const next = snapshot.host;
+    if (next === null) {
+      if (current && current.deleted === 0) {
+        this.#sql.exec(
+          STORE_HOST,
+          current.owner_user_id,
+          current.auth_epoch,
+          current.machine_token_hash,
+          current.device_public_key,
+          current.signal_home,
+          1,
+          bookmark,
+        );
+        changes.push("host.deleted");
+      }
+    } else {
+      const hostChanges = current
+        ? [...differentFields(current, next, HOST_FIELDS, "host"), ...(current.deleted === 0 ? [] : ["host.restored"])]
+        : ["host.added"];
+      if (hostChanges.length > 0) {
+        this.#sql.exec(
+          STORE_HOST,
+          next.owner_user_id,
+          next.auth_epoch,
+          next.machine_token_hash,
+          next.device_public_key,
+          next.signal_home,
+          0,
+          bookmark,
+        );
+        changes.push(...hostChanges);
+      }
+    }
+    changes.push(...this.#writeMemberships(next === null ? [] : snapshot.memberships, bookmark));
+    changes.push(...this.#writeSessions(next === null ? [] : snapshot.sessions, bookmark));
+    return changes;
+  }
+
+  #writeMemberships(memberships: readonly HostTruthMembership[], bookmark: string): string[] {
+    const current = new Map(
+      this.#sql
+        .exec<HostTruthMembership>(MEMBERSHIPS)
+        .toArray()
+        .map((row) => [row.membership_id, row]),
+    );
+    const changes: string[] = [];
+    for (const membership of memberships) {
+      const stored = current.get(membership.membership_id);
+      current.delete(membership.membership_id);
+      const changed = stored
+        ? differentFields(stored, membership, MEMBERSHIP_FIELDS, "membership")
+        : ["membership.added"];
+      if (changed.length === 0) continue;
+      this.#sql.exec(
+        STORE_MEMBERSHIP,
+        membership.membership_id,
+        membership.user_id,
+        membership.role,
+        membership.status,
+        bookmark,
+      );
+      changes.push(...changed);
+    }
+    if (current.size > 0) {
+      this.#sql.exec(
+        "DELETE FROM truth_membership WHERE membership_id IN (SELECT value FROM json_each(?))",
+        JSON.stringify([...current.keys()]),
+      );
+      changes.push("membership.removed");
+    }
+    return changes;
+  }
+
+  #writeSessions(sessions: readonly HostTruthSession[], bookmark: string): string[] {
+    const current = new Map(
+      this.#sql
+        .exec<HostTruthSession>(SESSIONS)
+        .toArray()
+        .map((row) => [row.session_id, row]),
+    );
+    const changes: string[] = [];
+    for (const session of sessions) {
+      const stored = current.get(session.session_id);
+      current.delete(session.session_id);
+      const changed = stored ? differentFields(stored, session, SESSION_FIELDS, "session") : ["session.added"];
+      if (changed.length === 0) continue;
+      this.#sql.exec(
+        STORE_SESSION,
+        session.session_id,
+        session.user_id,
+        session.membership_id,
+        session.auth_session_hash,
+        session.expires_at,
+        bookmark,
+      );
+      changes.push(...changed);
+    }
+    if (current.size > 0) {
+      this.#sql.exec(
+        "DELETE FROM truth_session WHERE session_id IN (SELECT value FROM json_each(?))",
+        JSON.stringify([...current.keys()]),
+      );
+      changes.push("session.removed");
+    }
+    return changes;
+  }
+
+  compare(expected: HostTruthExpected, now: number): HostTruthComparison {
+    const host = this.#host();
+    if (!host) return { filled: false, differences: [] };
+    const differences = this.#hostDifferences(host, expected, now);
+    if (differences.length === 0) return { filled: true, differences };
+    if (!this.#differenceSchema) {
+      this.#sql.exec(DIFFERENCE_SCHEMA);
+      this.#differenceSchema = true;
+    }
+    this.#sql.exec(COUNT_DIFFERENCES, now, JSON.stringify(differences));
+    return { filled: true, differences };
+  }
+
+  #hostDifferences(host: HostTruthHost & { deleted: number }, expected: HostTruthExpected, now: number): string[] {
+    if (expected.host === null) return host.deleted === 0 ? ["host.present"] : [];
+    return host.deleted === 0 ? this.#differences(host, expected, now) : ["host.deleted"];
+  }
+
+  #differences(host: HostTruthHost, expected: HostTruthExpected, now: number): string[] {
+    const differences: string[] = [];
+    if (expected.host) {
+      for (const field of HOST_FIELDS) {
+        if (field in expected.host && expected.host[field] !== host[field]) differences.push(`host.${field}`);
+      }
+    }
+    if (expected.membership) {
+      const [stored] = this.#sql
+        .exec<{ membership_id: string; role: string }>(ACTIVE_MEMBERSHIP, expected.membership.user_id)
+        .toArray();
+      const active = expected.membership.active;
+      if (!active && stored) differences.push("membership.active");
+      else if (active && !stored) differences.push("membership.missing");
+      else if (active && stored) {
+        if (active.membership_id !== stored.membership_id) differences.push("membership.membership_id");
+        if (active.role !== stored.role) differences.push("membership.role");
+      }
+    }
+    if (expected.session) {
+      const [stored] = this.#sql
+        .exec<{ user_id: string; membership_id: string; expires_at: number }>(OPEN_SESSION, expected.session.session_id)
+        .toArray();
+      const open = expected.session.open;
+      const endedAt = expected.session.ended_at;
+      if (!open && stored)
+        differences.push(endedAt !== null && endedAt > now - HOST_TRUTH_ENDING_MS ? "session.ending" : "session.open");
+      else if (open && !stored) differences.push("session.missing");
+      else if (open && stored) {
+        if (open.user_id !== stored.user_id) differences.push("session.user_id");
+        if (open.membership_id !== stored.membership_id) differences.push("session.membership_id");
+        if (open.expires_at !== stored.expires_at) differences.push("session.expires_at");
+      }
+    }
+    return differences;
+  }
+
+  copy(): HostTruthCopy {
+    const differences = this.#differenceSchema
+      ? Object.fromEntries(
+          this.#sql
+            .exec<{ kind: string; count: number }>(DIFFERENCES)
+            .toArray()
+            .map((row) => [row.kind, row.count]),
+        )
+      : {};
+    if (!this.#schema) return { host: null, memberships: [], sessions: [], differences };
+    return {
+      host: this.#host(),
+      memberships: this.#sql.exec<HostTruthMembership>(MEMBERSHIPS).toArray(),
+      sessions: this.#sql.exec<HostTruthSession>(SESSIONS).toArray(),
+      differences,
+    };
+  }
+}

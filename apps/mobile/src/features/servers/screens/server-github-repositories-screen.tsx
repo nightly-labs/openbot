@@ -11,10 +11,6 @@ import {
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useText } from "@/shared/lib/text";
 
-/**
- * Marketplace › Apps › GitHub › Repositories: the repositories where the host's GitHub App is
- * installed, with a filter. The host sends at most a few hundred, so `total` can be larger.
- */
 export function ServerGitHubRepositoriesScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -54,7 +50,11 @@ export function ServerGitHubRepositoriesScreen() {
         />
       ) : null}
       {list.repositories.length === 0 ? (
-        <SettingsNote>{t("mobile.server.connectors.github.noRepositories")}</SettingsNote>
+        <SettingsNote>
+          {repositories.isError
+            ? errorMessage(repositories.error, t("mobile.server.connectors.github.repositoriesFailed"))
+            : t("mobile.server.connectors.github.noRepositories")}
+        </SettingsNote>
       ) : matches.length === 0 ? (
         <SettingsNote>{t("mobile.server.connectors.github.noMatch", { query: search.trim() })}</SettingsNote>
       ) : (

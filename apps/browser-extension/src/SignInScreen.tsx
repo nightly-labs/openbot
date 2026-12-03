@@ -1,0 +1,265 @@
+import { AppLogo } from "@openbot/brand";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import type { CentralAuthState } from "@openbot/contracts/ipc";
+import { Button, Input } from "@openbot/ui";
+import { AccountLogin } from "@openbot/ui/features/account/AccountLogin";
+import { ResultWave } from "@openbot/ui/features/conversation/ResultWave";
+import { FAILED, type ResultWaveTransition, SUCCEEDED } from "@openbot/ui/features/conversation/result-waves";
+import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
+import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
+import { APP_SIGN_IN_NUMBER, AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "./AppSignInCard";
+import { endSession, SignInIssue, signInOutcome, signInWithWeb } from "./account";
+import { type SignInMethod, track } from "./analytics";
+import { startAppSignIn, waitForAppApproval } from "./app-sign-in";
+import type { ExtensionSession } from "./extension-storage";
+
+const PRODUCT_NAME = "OpenBot";
+const MINUTE_SECONDS = 60;
+
+interface SignInScreenProps {
+  login: CentralAuthState;
+  onRetry: () => Promise<void>;
+  onRequestEmailCode: (email: string) => Promise<void>;
+  onVerifyEmailCode: (challengeId: string, code: string, referralCode?: string) => Promise<void>;
+  onReset: () => Promise<void>;
+  onSignedIn: (session: ExtensionSession, method: SignInMethod) => Promise<void>;
+}
+
+type Step = "start" | "waiting" | AppSignInResult | "approved";
+
+interface SentRequest {
+  email: string;
+  number: number;
+}
+
+const variant = import.meta.env.DEV ? "dev" : "production";
+
+function panelTransition(from: Step, to: Step): ResultWaveTransition | null {
+  if (from !== "waiting") return null;
+  if (to === "approved") return { ...SUCCEEDED, source: APP_SIGN_IN_NUMBER };
+  if (to === "denied" || to === "blocked") return { ...FAILED, source: APP_SIGN_IN_NUMBER };
+  return null;
+}
+
+function failedResult(step: Step): AppSignInResult | null {
+  return step === "denied" || step === "blocked" || step === "expired" ? step : null;
+}
+
+function SignInPanel(props: { compact?: boolean; children: JSX.Element }) {
+  return (
+    <div class={["account-login-screen", { "ext-app-signin-compact": props.compact === true }]}>
+      <div class="account-login-shell">
+        <header class="account-login-brand-lockup">
+          <AppLogo variant={variant} animation="blink" interactive class="account-login-logo" />
+          <span class="account-login-wordmark">{PRODUCT_NAME}</span>
+        </header>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+export function SignInScreen(props: SignInScreenProps) {
+  const { t, sourceText } = useText();
+  const [withCode, setWithCode] = createSignal(false);
+  const [busy, setBusy] = createSignal<"web" | "app" | null>(null);
+  const [issue, setIssue] = createSignal<string | null>(null);
+  const [email, setEmail] = createSignal("");
+  const [step, setStep] = createSignal<Step>("start");
+  const [sent, setSent] = createSignal<SentRequest | null>(null);
+  let attempt: AbortController | null = null;
+  let approved: ExtensionSession | null = null;
+
+  onCleanup(() => {
+    attempt?.abort();
+    if (approved) void endSession(approved.token);
+    approved = null;
+  });
+
+  function issueText(error: unknown): string {
+    if (error instanceof SignInIssue) {
+      if (error.issue.code !== "rate_limited") return sourceText(error.issue.message);
+      const minutes = Math.max(1, Math.ceil((error.issue.retryAfterSeconds ?? 0) / MINUTE_SECONDS));
+      return t("extension.signIn.rateLimited", { minutes });
+    }
+    return error instanceof Error ? error.message : t("extension.signIn.failed");
+  }
+
+  async function signIn() {
+    setBusy("web");
+    setIssue(null);
+    try {
+      await props.onSignedIn(await signInWithWeb(), "web");
+    } catch (error) {
+      void track("account_sign_in_completed", { method: "web", ...signInOutcome(error) });
+      setIssue(issueText(error));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function sendToApps() {
+    const address = email().trim();
+    if (busy() || !address.includes("@")) return;
+    attempt?.abort();
+    const current = new AbortController();
+    attempt = current;
+    setBusy("app");
+    setIssue(null);
+    try {
+      const request = await startAppSignIn(address);
+      setBusy(null);
+      current.signal.throwIfAborted();
+      setSent({ email: address, number: request.number });
+      setStep("waiting");
+      const end = await waitForAppApproval(request, current.signal);
+      if (end.status === "approved") {
+        approved = end.session;
+        setStep("approved");
+        return;
+      }
+      void track("account_sign_in_completed", {
+        method: "app",
+        result: end.status === "blocked" ? "failed" : "cancelled",
+      });
+      setStep(end.status);
+    } catch (error) {
+      setBusy(null);
+      if (current.signal.aborted) return;
+      void track("account_sign_in_completed", { method: "app", ...signInOutcome(error) });
+      setIssue(issueText(error));
+      setStep("start");
+    }
+  }
+
+  function cancel() {
+    attempt?.abort();
+    attempt = null;
+    void track("account_sign_in_completed", { method: "app", result: "cancelled" });
+    setStep("start");
+  }
+
+  async function finish(session: ExtensionSession) {
+    try {
+      await props.onSignedIn(session, "app");
+    } catch (error) {
+      setIssue(issueText(error));
+      setStep("start");
+    }
+  }
+
+  function settled(shown: Step) {
+    if (shown !== "approved" || !approved) return;
+    const session = approved;
+    approved = null;
+    void finish(session);
+  }
+
+  const startPanel = () => (
+    <SignInPanel>
+      <section
+        class="account-login"
+        aria-labelledby="extension-sign-in-title"
+        aria-describedby="extension-sign-in-description"
+      >
+        <h1 id="extension-sign-in-title" class="account-login-title">
+          {t("extension.signIn.title")}
+        </h1>
+        <p id="extension-sign-in-description" class="account-login-description">
+          {busy() === "web" ? t("extension.signIn.waiting") : t("extension.signIn.appDescription")}
+        </p>
+        <form
+          class="account-login-form"
+          novalidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendToApps();
+          }}
+        >
+          <Show when={issue()}>
+            {(text) => (
+              <p class="account-login-error" role="alert">
+                {text()}
+              </p>
+            )}
+          </Show>
+          <label class="sr-only" for="extension-sign-in-email">
+            {t("extension.signIn.email")}
+          </label>
+          <Input
+            id="extension-sign-in-email"
+            type="email"
+            autocomplete="email"
+            autocapitalize="none"
+            inputmode="email"
+            spellcheck={false}
+            maxlength={INPUT_LIMITS.email}
+            value={email()}
+            disabled={busy() !== null}
+            onValueChange={setEmail}
+          />
+          <Button
+            variant="default"
+            type="submit"
+            class="account-login-primary"
+            disabled={busy() !== null || !email().includes("@")}
+          >
+            {t("extension.signIn.withApp")}
+          </Button>
+          <Button variant="outline" type="button" disabled={busy() !== null} onClick={() => void signIn()}>
+            {t("extension.signIn.withWeb")}
+          </Button>
+          <Button variant="ghost" type="button" disabled={busy() !== null} onClick={() => setWithCode(true)}>
+            {t("extension.signIn.withCode")}
+          </Button>
+        </form>
+      </section>
+    </SignInPanel>
+  );
+
+  const renderStep = (shown: () => Step) => (
+    <div class="ext-login">
+      <Switch>
+        <Match when={shown() === "start"}>{startPanel()}</Match>
+        <Match when={shown() === "waiting" && sent()}>
+          {(request) => (
+            <SignInPanel compact>
+              <AppSignInWaiting email={request().email} number={request().number} onCancel={cancel} />
+            </SignInPanel>
+          )}
+        </Match>
+        <Match when={failedResult(shown())}>
+          {(result) => (
+            <SignInPanel compact>
+              <AppSignInFailed result={result()} onRetry={() => setStep("start")} />
+            </SignInPanel>
+          )}
+        </Match>
+      </Switch>
+    </div>
+  );
+
+  return (
+    <Show
+      when={!withCode() && props.login.status !== "loading"}
+      fallback={
+        <div class="ext-login">
+          <AccountLogin
+            variant={variant}
+            state={props.login}
+            onRetry={props.onRetry}
+            onRequestEmailCode={props.onRequestEmailCode}
+            onVerifyEmailCode={props.onVerifyEmailCode}
+            onReset={props.onReset}
+            inviteField
+          />
+        </div>
+      }
+    >
+      <div class="ext-app-signin-wave">
+        <ResultWave step={step()} transition={panelTransition} render={renderStep} onSettle={settled} />
+      </div>
+    </Show>
+  );
+}

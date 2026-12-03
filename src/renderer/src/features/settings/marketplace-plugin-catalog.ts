@@ -9,18 +9,6 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { MarketplacePluginApp, MarketplacePluginDetail } from "@openbot/ui/features/settings/marketplace-plugins";
 
-/**
- * The configuration an app installs as. The catalog states the name and how the server is reached -
- * an address, or a command, its words and its fixed settings; the rest of the record and `enabled`
- * are made here rather than stored as catalog data that could disagree with `normalizeMcpConfig`.
- *
- * A credential is never among them. What a server asks for is declared in `server.auth`, and the
- * value is typed by the user in the connect dialog, which hands back the configuration that
- * connected.
- *
- * The id is empty, which is what the store reads as "new". An id it does not hold is an edit of a
- * row that is gone, and the save is refused.
- */
 export function createPluginAppConfig(app: MarketplacePluginApp): McpServerConfig {
   return {
     id: "",
@@ -579,6 +567,50 @@ const HINDSIGHT: MarketplacePluginDetail = {
   featured: false,
   updatedAt: "2026-11-10T00:00:00.000Z",
   shareUrl: "https://openbot.run/plugins/hindsight",
+};
+
+const MEM0: MarketplacePluginDetail = {
+  id: "plugin-mem0",
+  slug: "mem0",
+  name: "Mem0",
+  tagline: "Memory layer for AI agents",
+  description:
+    "Mem0 gives agents a long-term memory in your Mem0 account. Agents add facts and preferences, search them by meaning, and update or delete them. Other AI tools that you connect to Mem0 share the same memories. To make Mem0 the only memory of an agent, turn off OpenBot memory in the agent's settings. What agents save goes to your Mem0 account.",
+  category: "productivity",
+  creatorName: "Mem0",
+  iconUrl: "https://app.mem0.ai/apple-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-recall", text: "Search Mem0 for what you know about my current projects before we start." },
+    { id: "prompt-save", text: "Add to Mem0 that I prefer short status updates with the open questions first." },
+    {
+      id: "prompt-clean",
+      text: "List my Mem0 memories about the old office and delete the ones that are out of date.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-mem0-mcp",
+      name: "Mem0",
+      description:
+        "Add, search, update and delete memories in your Mem0 account over Mem0's MCP server with browser sign-in.",
+      iconUrl: "https://app.mem0.ai/apple-icon.png",
+      server: {
+        name: "mem0",
+        transport: "http",
+        url: "https://mcp.mem0.ai/mcp/",
+        auth: [{ id: "mem0-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://mem0.ai",
+  privacyPolicyUrl: "https://mem0.ai/privacy",
+  termsUrl: "https://mem0.ai/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/mem0",
 };
 
 const FIGMA: MarketplacePluginDetail = {
@@ -1568,6 +1600,67 @@ const POSTHOG: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/posthog",
 };
 
+const OPENPANEL: MarketplacePluginDetail = {
+  id: "plugin-openpanel",
+  slug: "openpanel",
+  name: "OpenPanel",
+  tagline: "Open-source web and product analytics",
+  description:
+    "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+  category: "data-analytics",
+  creatorName: "OpenPanel",
+  iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-overview",
+      text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+    },
+    { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+    { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+  ],
+  apps: [
+    {
+      id: "app-openpanel-mcp",
+      name: "OpenPanel",
+      description:
+        "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+      iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+      server: {
+        name: "openpanel",
+        transport: "http",
+        url: "https://api.openpanel.dev/mcp",
+        auth: [
+          {
+            id: "openpanel-key",
+            kind: "key",
+            label: "MCP token",
+            fields: [
+              {
+                id: "token",
+                label: "MCP token",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+              },
+            ],
+            docsUrl: "https://openpanel.dev/docs/mcp",
+            docsLabel: "Get a token",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://openpanel.dev",
+  privacyPolicyUrl: "https://openpanel.dev/privacy",
+  termsUrl: "https://openpanel.dev/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/openpanel",
+};
+
 const AIRTABLE: MarketplacePluginDetail = {
   id: "plugin-airtable",
   slug: "airtable",
@@ -1948,7 +2041,7 @@ const COMPOSIO: MarketplacePluginDetail = {
   category: "automation",
   creatorName: "Composio",
   iconUrl: "https://composio.dev/favicon.ico",
-  version: "1.2.0",
+  version: "1.2.1",
   prompts: [
     { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
     { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -1978,7 +2071,7 @@ const COMPOSIO: MarketplacePluginDetail = {
                 label: "API key",
                 header: "x-consumer-api-key",
                 placeholder: "ck_…",
-                hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
               },
             ],
           },
@@ -3890,6 +3983,70 @@ const COINGECKO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/coingecko",
 };
 
+const COINMARKETCAP: MarketplacePluginDetail = {
+  id: "plugin-coinmarketcap",
+  slug: "coinmarketcap",
+  name: "CoinMarketCap",
+  tagline: "Crypto market data and news",
+  description:
+    "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
+  category: "data-analytics",
+  creatorName: "CoinMarketCap",
+  iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-price",
+      text: "What are the current prices of Bitcoin and Ethereum, and how did they change in the last 7 days?",
+    },
+    {
+      id: "prompt-market",
+      text: "Give me a market overview: total market cap, Bitcoin dominance, and the Fear and Greed index.",
+    },
+    { id: "prompt-rsi", text: "Show the 14-day RSI and MACD for Solana, and tell me what they suggest." },
+  ],
+  apps: [
+    {
+      id: "app-coinmarketcap-mcp",
+      name: "CoinMarketCap",
+      description:
+        "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
+      iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+      server: {
+        name: "coinmarketcap",
+        transport: "http",
+        url: "https://mcp.coinmarketcap.com/mcp",
+        auth: [
+          { id: "coinmarketcap-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "coinmarketcap-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "X-CMC-MCP-API-KEY",
+                hint: "In CoinMarketCap, open API > Dashboard > API Keys and copy your key.",
+              },
+            ],
+            docsUrl: "https://coinmarketcap.com/api/dashboard/api-keys/",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://coinmarketcap.com",
+  privacyPolicyUrl: "https://coinmarketcap.com/privacy",
+  termsUrl: "https://coinmarketcap.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/coinmarketcap",
+};
+
 const CONVEX: MarketplacePluginDetail = {
   id: "plugin-convex",
   slug: "convex",
@@ -4125,6 +4282,46 @@ const DATADOG: MarketplacePluginDetail = {
   featured: false,
   updatedAt: "2026-11-10T00:00:00.000Z",
   shareUrl: "https://openbot.run/plugins/datadog",
+};
+
+const DATADOG_EU: MarketplacePluginDetail = {
+  id: "plugin-datadog-eu",
+  slug: "datadog-eu",
+  name: "Datadog EU",
+  tagline: "Monitoring, logs and traces",
+  description:
+    "Datadog EU lets agents search logs, metrics, traces, monitors, dashboards and incidents in the organization of the signed-in account. Each user signs in to their own Datadog account on the EU site (datadoghq.eu) through the browser.",
+  category: "coding",
+  creatorName: "Datadog",
+  iconUrl: "https://www.datadoghq.com/favicon.ico",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-errors", text: "Which services had the most errors in the last hour?" },
+    { id: "prompt-monitor", text: "Why is the checkout latency monitor alerting?" },
+    { id: "prompt-incident", text: "Summarize the open incidents and their status." },
+  ],
+  apps: [
+    {
+      id: "app-datadog-eu-mcp",
+      name: "Datadog EU",
+      description: "Logs, metrics, traces, monitors, and incidents, over Datadog's EU MCP server with browser sign-in.",
+      iconUrl: "https://www.datadoghq.com/favicon.ico",
+      server: {
+        name: "datadog-eu",
+        transport: "http",
+        url: "https://mcp.datadoghq.eu/v1/mcp",
+        auth: [{ id: "datadog-eu-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.datadoghq.com",
+  privacyPolicyUrl: "https://www.datadoghq.com/legal/privacy/",
+  termsUrl: "https://www.datadoghq.com/legal/terms/",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/datadog-eu",
 };
 
 const DATAFORSEO: MarketplacePluginDetail = {
@@ -10653,6 +10850,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   COBRAIN,
   HONCHO,
   HINDSIGHT,
+  MEM0,
   FIGMA,
   PAPER,
   HIGGSFIELD,
@@ -10676,6 +10874,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   STRIPE,
   REVENUECAT,
   POSTHOG,
+  OPENPANEL,
   AIRTABLE,
   FIRECRAWL,
   BRAVE_SEARCH,
@@ -10731,12 +10930,14 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   CLOUDINARY,
   CODA,
   COINGECKO,
+  COINMARKETCAP,
   CONVEX,
   CRAFT,
   CRUSTDATA,
   CUSTOMERIO,
   DART,
   DATADOG,
+  DATADOG_EU,
   DATAFORSEO,
   DEALROOM,
   DEEPLEDGER,

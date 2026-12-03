@@ -16,7 +16,6 @@ const delta = {
   },
 } satisfies ScopedAgentEvent;
 
-// Larger than the Team API limits: 100,000 characters for a command and 100 paths for a list.
 const largeApproval = {
   serverId: "local",
   event: {
@@ -85,7 +84,6 @@ const memoryChanges = {
   },
 } satisfies ScopedAgentEvent;
 
-/** The memory-changes event with its first change replaced by `change`. */
 function withMemoryChange(change: unknown) {
   const [message] = memoryChanges.event.snapshot.messages;
   return {
@@ -220,7 +218,7 @@ describe("decodeScopedAgentEvent", () => {
     ["a side thread context with no thread", withThreadContexts([{ ...threadContext, threadId: undefined }])],
     [
       "more side thread contexts than the agents can have threads",
-      withThreadContexts(Array(100 * 50 + 1).fill(threadContext)),
+      withThreadContexts(Array(500 * 50 + 1).fill(threadContext)),
     ],
     ["a value that is not a record", "event"],
   ])("rejects %s", (_name, value) => {

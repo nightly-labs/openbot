@@ -1,17 +1,6 @@
-// The versioned JSON stores keep a file that a newer release wrote. Drives the real stores over real
-// files, for each store:
-// - each released version loads, and a change writes the current version to the store's path;
-// - a file of a newer version (99) stays byte for byte the same: the store starts from its defaults,
-//   a change goes to `<path>.v<current>`, and a restart reads that change again;
-// - a file that no released version can read (not JSON, not an object, no version, an unknown older
-//   version) goes to `<path>.corrupt-<time>` with its bytes, the store starts empty, and a change
-//   writes to the path again, so a later release reads it.
-// The browser state is read with `readBrowserState`: its writer is the Electron `BrowserHost`, which
-// writes to the `writePath` that this read returns.
-// `bun run test:versioned-json-stores`. Writes .openbot-build/versioned-json-stores-e2e/report.json.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { SIDEBAR_PEOPLE_SECTION_ID, SIDEBAR_UNASSIGNED_SECTION_ID } from "@openbot/contracts/ipc";
@@ -21,12 +10,11 @@ import { readBrowserState } from "../src/backend/browser-state";
 import { LibraryFoldersStore } from "../src/backend/library-folders-store";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { UserBrowsingLog } from "../src/backend/user-browsing-log";
-import { versionedJsonFallbackPath } from "../src/backend/versioned-json-store";
+import { versionedJsonFallbackPath, versionedJsonLastGoodPath } from "../src/backend/versioned-json-store";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/versioned-json-stores-e2e");
 const FUTURE_VERSION = 99;
 
-/** One open store: `marker` is what the test reads back, and `change` adds `name` to it. */
 interface OpenStore {
   marker(): readonly string[];
   change(name: string): Promise<void>;
@@ -35,6 +23,7 @@ interface OpenStore {
 interface StoreCase {
   name: string;
   current: number;
+  keepsLastGood: boolean;
   released: { version: number; file: unknown; marker: readonly string[] }[];
   open(path: string): Promise<OpenStore>;
 }
@@ -44,6 +33,8 @@ interface StoreReport {
   released: { version: number; loaded: readonly string[]; writtenVersion: number | null }[];
   future: { bytesUnchanged: boolean; fallback: string; fallbackVersion: number | null; reloaded: readonly string[] };
   damaged: { contents: string; setAside: string; bytesKept: boolean; startedEmpty: boolean }[];
+  lastGood: boolean;
+  restored: { damage: string; loaded: readonly string[]; savedTo: string }[];
 }
 
 const run = <A, E>(effect: Effect.Effect<A, E>): Promise<A> => Effect.runPromise(effect);
@@ -67,6 +58,7 @@ const STORES: StoreCase[] = [
   {
     name: "sidebar layout",
     current: 2,
+    keepsLastGood: true,
     released: [
       { version: 1, file: sidebarFile(1), marker: ["Released"] },
       { version: 2, file: sidebarFile(2), marker: ["Released"] },
@@ -85,6 +77,7 @@ const STORES: StoreCase[] = [
   {
     name: "library folders",
     current: 1,
+    keepsLastGood: false,
     released: [
       {
         version: 1,
@@ -116,6 +109,7 @@ const STORES: StoreCase[] = [
   {
     name: "user browsing log",
     current: 1,
+    keepsLastGood: false,
     released: [
       {
         version: 1,
@@ -144,6 +138,7 @@ const STORES: StoreCase[] = [
   {
     name: "memory review cursors",
     current: 1,
+    keepsLastGood: false,
     released: [
       {
         version: 1,
@@ -165,12 +160,10 @@ const STORES: StoreCase[] = [
   },
 ];
 
-/** Bytes of the file, or null when there is none. */
 async function bytes(path: string): Promise<Buffer | null> {
   return readFile(path).catch(() => null);
 }
 
-/** The `version` of the JSON file, or null when there is no file or no numeric version. */
 async function version(path: string): Promise<number | null> {
   const contents = await bytes(path);
   if (contents === null) return null;
@@ -186,6 +179,8 @@ async function caseFor(root: string, store: StoreCase): Promise<StoreReport> {
     released: [],
     future: { bytesUnchanged: false, fallback: "", fallbackVersion: null, reloaded: [] },
     damaged: [],
+    lastGood: false,
+    restored: [],
   };
 
   for (const released of store.released) {
@@ -198,6 +193,11 @@ async function caseFor(root: string, store: StoreCase): Promise<StoreReport> {
     const writtenVersion = await version(path);
     assert.equal(writtenVersion, store.current, `${store.name}: a change did not write version ${store.current}`);
     assert.equal(await bytes(versionedJsonFallbackPath(path, store.current)), null, `${store.name}: a fallback file`);
+    const copy = await bytes(versionedJsonLastGoodPath(path));
+    if (store.keepsLastGood) {
+      assert.equal(copy?.toString("utf8"), `${JSON.stringify(released.file)}\n`, `${store.name}: no last good copy`);
+    } else assert.equal(copy, null, `${store.name}: a last good copy of a store that does not keep one`);
+    report.lastGood = copy !== null;
     report.released.push({ version: released.version, loaded, writtenVersion });
   }
 
@@ -226,16 +226,63 @@ async function caseFor(root: string, store: StoreCase): Promise<StoreReport> {
     await opened.change("After damage");
     return empty;
   });
+  if (store.keepsLastGood) report.restored = await restoredCases(directory, store);
   return report;
 }
 
-/** Files that no released version can read. None of them may move the saves to a fallback file. */
+const DAMAGE: { name: string; apply(path: string): Promise<void> }[] = [
+  { name: "half written", apply: (path) => writeFile(path, '{"version": 2, "revision": 4, "sec') },
+  { name: "emptied", apply: (path) => writeFile(path, "") },
+  { name: "filled with NUL bytes", apply: (path) => writeFile(path, Buffer.alloc(64)) },
+  { name: "missing", apply: (path) => rm(path) },
+  { name: "unreadable", apply: (path) => chmod(path, 0o000) },
+];
+
+async function restoredCases(directory: string, store: StoreCase): Promise<StoreReport["restored"]> {
+  const released = store.released.at(-1);
+  assert.ok(released, `${store.name}: no released file`);
+  const results: StoreReport["restored"] = [];
+  for (const [index, damage] of DAMAGE.entries()) {
+    if (damage.name === "unreadable" && (process.platform === "win32" || process.getuid?.() === 0)) continue;
+    const path = join(directory, `restored-${index}.json`);
+    await writeFile(path, `${JSON.stringify(released.file)}\n`);
+    const first = await store.open(path);
+    await first.change("Before damage");
+    await damage.apply(path);
+    const held = damage.name === "unreadable" ? await bytes(versionedJsonFallbackPath(path, store.current)) : null;
+    const reopened = await store.open(path);
+    const loaded = [...reopened.marker()];
+    assert.deepEqual(loaded, released.marker, `${store.name} (${damage.name}): the last good copy did not load`);
+    await reopened.change("After damage");
+    const fallback = versionedJsonFallbackPath(path, store.current);
+    const savedTo = damage.name === "unreadable" ? fallback : path;
+    assert.equal(
+      await version(savedTo),
+      store.current,
+      `${store.name} (${damage.name}): no save in ${basename(savedTo)}`,
+    );
+    if (damage.name === "unreadable") {
+      assert.equal(held, null, `${store.name}: a fallback file before the read`);
+      await chmod(path, 0o600);
+      assert.ok(
+        (await bytes(path))?.toString("utf8").includes("Before damage"),
+        `${store.name}: the held file changed`,
+      );
+    } else assert.equal(await bytes(fallback), null, `${store.name} (${damage.name}): the saves went to a fallback`);
+    results.push({ damage: damage.name, loaded, savedTo: basename(savedTo) });
+  }
+
+  const both = join(directory, "restored-both-damaged.json");
+  await writeFile(both, "{");
+  await writeFile(versionedJsonLastGoodPath(both), "{");
+  const empty = await store.open(both);
+  assert.deepEqual(empty.marker(), [], `${store.name}: a damaged last good copy did not start empty`);
+  results.push({ damage: "file and last good copy damaged", loaded: [], savedTo: basename(both) });
+  return results;
+}
+
 const DAMAGED_FILES = ['{"version": 1, "cut off', "[1, 2]", '{"data": {}}', '{"version": 0}'];
 
-/**
- * `startsEmpty` opens the store and, when it can change, changes it: the change must go to the path,
- * where a later release reads it, and never to `<path>.v<current>`.
- */
 async function damagedCases(directory: string, startsEmpty: (path: string) => Promise<boolean>) {
   const results: StoreReport["damaged"] = [];
   for (const [index, contents] of DAMAGED_FILES.entries()) {
@@ -264,6 +311,8 @@ async function browserCase(root: string): Promise<StoreReport> {
     released: [],
     future: { bytesUnchanged: false, fallback: "", fallbackVersion: null, reloaded: [] },
     damaged: [],
+    lastGood: false,
+    restored: [],
   };
   for (const released of [1, 2]) {
     const path = join(directory, `released-v${released}.json`);
@@ -288,7 +337,6 @@ async function browserCase(root: string): Promise<StoreReport> {
   const fallback = versionedJsonFallbackPath(futurePath, 2);
   assert.deepEqual(future.state.tabs, [], "browser state: the newer file did not start with no tabs");
   assert.equal(future.writePath, fallback, "browser state: the saves do not go to the fallback file");
-  // What `BrowserHost` saves after a tab opens, read again at the next start.
   const saved = { version: 2, activeTabId: null, tabs: [browserTab("https://example.com/downgraded")] };
   await writeFile(future.writePath, `${JSON.stringify(saved)}\n`);
   const reread = await run(readBrowserState(futurePath));

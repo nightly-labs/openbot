@@ -1,12 +1,3 @@
-// Runs the real daily billing snapshot on a migrated SQLite database, with a Stripe API that knows a
-// fixed set of subscriptions (#2242). The snapshot must not read canceled or expired subscriptions
-// from Stripe, must read each FX rate once, must count and leave out subscriptions that stay bad, and
-// must fail without an event when Stripe has a failure that can pass or when every row is bad. A second
-// run on the same day makes no Stripe call. License subscriptions go in their own totals, and the
-// server plan totals do not include them.
-//
-// Run: bun apps/auth-api/scripts/billing-snapshot-e2e.ts
-// It writes .openbot-build/billing-snapshot-e2e/report.json and exits non-zero on a failure.
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -28,7 +19,6 @@ function check(name: string, passed: boolean, detail?: unknown) {
   checks.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
 }
 
-/** A D1 binding over node:sqlite, with the calls that the snapshot makes. Each query goes to `queries`. */
 function sqliteD1(database: DatabaseSync, queries: string[]): D1Database {
   const changes = () => Number(database.prepare("SELECT total_changes() AS changes").get()?.changes);
   const result = <T>(results: T[], changed: number): D1Result<T> => ({
@@ -77,9 +67,21 @@ function sqliteD1(database: DatabaseSync, queries: string[]): D1Database {
   const unused = () => {
     throw new Error("Unused");
   };
+  const batch = async <T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
+    database.exec("BEGIN");
+    try {
+      const results: D1Result<T>[] = [];
+      for (const item of statements) results.push(await item.run<T>());
+      database.exec("COMMIT");
+      return results;
+    } catch (error) {
+      database.exec("ROLLBACK");
+      throw error;
+    }
+  };
   return {
     prepare: (query: string) => statement(query),
-    batch: unused,
+    batch,
     exec: unused,
     withSession: unused,
     dump: unused,
@@ -141,10 +143,6 @@ function stripeSubscription(
   };
 }
 
-/**
- * The Team monthly license Price. It has graduated tiers, so Stripe sends no `unit_amount`, and its lookup key
- * and metadata name the plan (`scripts/stripe-bootstrap.ts`).
- */
 function stripeLicenseSubscription(id: string, currency: string, users: number) {
   const plan = { tier: "team", interval: "month", bundle: false } as const;
   return {
@@ -175,15 +173,17 @@ function stripeLicenseSubscription(id: string, currency: string, users: number) 
   };
 }
 
-/** A Stripe API stub. A body is a subscription; a number is an error status. Each URL goes to `calls`. */
-function stripeFetch(subscriptions: Record<string, object | number>, calls: string[]) {
+type StripeAnswer = object | number | (() => object | number);
+
+function stripeFetch(subscriptions: Record<string, StripeAnswer>, calls: string[]) {
   return async (input: string) => {
     calls.push(input);
     const url = new URL(input);
     if (url.origin !== "https://api.stripe.com") throw new Error(`Unexpected request: ${url.origin}`);
     const id = decodeURIComponent(url.pathname.replace("/v1/subscriptions/", ""));
-    const answer = subscriptions[id];
-    if (answer === undefined) throw new Error(`Unexpected Stripe subscription: ${id}`);
+    const stored = subscriptions[id];
+    if (stored === undefined) throw new Error(`Unexpected Stripe subscription: ${id}`);
+    const answer = typeof stored === "function" ? stored() : stored;
     return typeof answer === "number" ? new Response("{}", { status: answer }) : Response.json(answer);
   };
 }
@@ -203,6 +203,14 @@ const SnapshotMetrics = Schema.Struct({
   total_arr: Schema.Int,
   skipped_subscriptions: Schema.Int,
 });
+
+function progressRows(database: DatabaseSync): number {
+  return Number(database.prepare("SELECT COUNT(*) AS count FROM billing_snapshot_rows").get()?.count);
+}
+
+function readIds(calls: readonly string[]): string[] {
+  return calls.map((url) => decodeURIComponent(new URL(url).pathname.replace("/v1/subscriptions/", "")));
+}
 
 function storedEvents(database: DatabaseSync): (typeof SnapshotMetrics.Type)[] {
   return database
@@ -253,7 +261,6 @@ async function snapshotSkipsTerminalAndBadRows() {
   const fxReads = queries.filter((query) => query.includes("FROM billing_fx_rates")).length;
   check("the EUR rate is read once", fxReads === 1, { fxReads });
   const [event] = storedEvents(database);
-  // EUR: round(1000 * 1.1) + round(2000 * 1.1); USD yearly: 12000 / 12. License: 7 users = 2500 + 5 * 1500, round(10000 * 1.1).
   const expected = {
     snapshot_date: DAY,
     mrr: 1_100 + 2_200 + 1_000,
@@ -279,27 +286,142 @@ async function snapshotSkipsTerminalAndBadRows() {
   check("a second run on the same day makes no Stripe call", Exit.isSuccess(again) && calls.length === 0, {
     calls,
   });
+  check("a finished snapshot keeps no progress rows", progressRows(database) === 0, progressRows(database));
 }
 
-async function transientStripeFailureFailsTheRun() {
+async function transientStripeFailureIsRetriedThenSkipped() {
   const database = migratedDatabase([
     { id: "sub_ok", status: "active" },
+    { id: "sub_recovers", status: "active" },
     { id: "sub_unavailable", status: "active" },
   ]);
+  let recoveryCalls = 0;
+  const calls: string[] = [];
   const fetcher = stripeFetch(
-    { sub_ok: stripeSubscription("sub_ok", "active", "eur", 1_000, "month"), sub_unavailable: 503 },
-    [],
+    {
+      sub_ok: stripeSubscription("sub_ok", "active", "eur", 1_000, "month"),
+      sub_recovers: () => {
+        recoveryCalls += 1;
+        if (recoveryCalls === 1) throw new Error("Too many subrequests.");
+        return stripeSubscription("sub_recovers", "active", "eur", 2_000, "month");
+      },
+      sub_unavailable: 503,
+    },
+    calls,
   );
-  const exit = await Effect.runPromiseExit(
-    captureBillingSnapshot({ ...BINDINGS, DB: sqliteD1(database, []) }, NOW, fetcher),
+  const bindings = { ...BINDINGS, DB: sqliteD1(database, []) };
+  const ticks: { exit: string; calls: string[]; events: number }[] = [];
+  for (let tick = 0; tick < 4; tick += 1) {
+    calls.length = 0;
+    const exit = await Effect.runPromiseExit(captureBillingSnapshot(bindings, NOW + tick * 5 * 60_000, fetcher));
+    ticks.push({
+      exit: Exit.isSuccess(exit) ? "success" : JSON.stringify(exit.cause),
+      calls: readIds(calls).sort(),
+      events: storedEvents(database).length,
+    });
+  }
+  check(
+    "a transient error does not fail a tick",
+    ticks.every((tick) => tick.exit === "success"),
+    ticks,
   );
-  const code = Exit.isFailure(exit) ? JSON.stringify(exit.cause) : null;
-  check("a Stripe 503 fails the run", Exit.isFailure(exit) && code?.includes('"stripe"') === true, code);
-  check("a failed run stores no event", storedEvents(database).length === 0);
+  check(
+    "only the failed rows are read again, and the day finishes after three attempts",
+    JSON.stringify(ticks.map((tick) => [tick.calls, tick.events])) ===
+      JSON.stringify([
+        [["sub_ok", "sub_recovers", "sub_unavailable"], 0],
+        [["sub_recovers", "sub_unavailable"], 0],
+        [["sub_unavailable"], 1],
+        [[], 1],
+      ]),
+    ticks,
+  );
+  const [event] = storedEvents(database);
+  check(
+    "the row that recovers is counted and the row that does not is skipped",
+    event?.mrr === 1_100 + 2_200 && event.paying_accounts === 2 && event.skipped_subscriptions === 1,
+    event ?? null,
+  );
+}
+
+async function stripeReadsAreBoundedPerTick() {
+  const total = 400;
+  const database = migratedDatabase(
+    Array.from({ length: total }, (_, index) => ({ id: `sub_${String(index).padStart(4, "0")}`, status: "active" })),
+  );
+  const subscriptions: Record<string, StripeAnswer> = {};
+  for (let index = 0; index < total; index += 1) {
+    const id = `sub_${String(index).padStart(4, "0")}`;
+    subscriptions[id] = stripeSubscription(id, "active", "eur", 1_000, "month");
+  }
+  const calls: string[] = [];
+  const fetcher = stripeFetch(subscriptions, calls);
+  const bindings = { ...BINDINGS, DB: sqliteD1(database, []) };
+  const perTick: { calls: number; events: number }[] = [];
+  const allReads: string[] = [];
+  for (let tick = 0; tick < 4; tick += 1) {
+    calls.length = 0;
+    const exit = await Effect.runPromiseExit(captureBillingSnapshot(bindings, NOW + tick * 5 * 60_000, fetcher));
+    if (Exit.isFailure(exit)) throw new Error(`Tick ${tick} failed: ${JSON.stringify(exit.cause)}`);
+    allReads.push(...readIds(calls));
+    perTick.push({ calls: calls.length, events: storedEvents(database).length });
+  }
+  check(
+    "each tick reads at most 150 subscriptions, and the day finishes in three ticks",
+    JSON.stringify(perTick) ===
+      JSON.stringify([
+        { calls: 150, events: 0 },
+        { calls: 150, events: 0 },
+        { calls: 100, events: 1 },
+        { calls: 0, events: 1 },
+      ]),
+    perTick,
+  );
+  check("each subscription is read once", new Set(allReads).size === total && allReads.length === total, {
+    reads: allReads.length,
+    distinct: new Set(allReads).size,
+  });
+  const [event] = storedEvents(database);
+  check(
+    "the bounded snapshot has the metrics of every subscription",
+    event?.mrr === total * 1_100 && event.paying_accounts === total && event.skipped_subscriptions === 0,
+    event ?? null,
+  );
+}
+
+async function persistentStripeOutageStopsRetrying() {
+  const total = 20;
+  const rows = Array.from({ length: total }, (_, index) => ({ id: `sub_down_${index}`, status: "active" }));
+  const database = migratedDatabase(rows);
+  const calls: string[] = [];
+  const fetcher = stripeFetch(Object.fromEntries(rows.map((row) => [row.id, 503])), calls);
+  const bindings = { ...BINDINGS, DB: sqliteD1(database, []) };
+  const perTick: number[] = [];
+  let lastExit = "";
+  for (let tick = 0; tick < 20; tick += 1) {
+    calls.length = 0;
+    const exit = await Effect.runPromiseExit(captureBillingSnapshot(bindings, NOW + tick * 5 * 60_000, fetcher));
+    lastExit = Exit.isSuccess(exit) ? "success" : JSON.stringify(exit.cause);
+    perTick.push(calls.length);
+  }
+  check(
+    "a tick stops after five transient errors",
+    perTick.every((count) => count <= 5),
+    perTick,
+  );
+  check(
+    "each subscription gets at most three Stripe reads in a day",
+    perTick.reduce((sum, count) => sum + count, 0) === total * 3 && perTick.slice(-4).every((count) => count === 0),
+    perTick,
+  );
+  check(
+    "a day with every row failed stores no event and reports the Stripe error",
+    storedEvents(database).length === 0 && lastExit.includes('"stripe"'),
+    lastExit,
+  );
 }
 
 async function allRowsBadFailsTheRun() {
-  // A Stripe key of another account or mode gives a 404 for each subscription.
   const database = migratedDatabase([
     { id: "sub_other_1", status: "active" },
     { id: "sub_other_2", status: "past_due" },
@@ -321,7 +443,9 @@ async function allRowsBadFailsTheRun() {
 let passed = false;
 try {
   await snapshotSkipsTerminalAndBadRows();
-  await transientStripeFailureFailsTheRun();
+  await transientStripeFailureIsRetriedThenSkipped();
+  await stripeReadsAreBoundedPerTick();
+  await persistentStripeOutageStopsRetrying();
   await allRowsBadFailsTheRun();
   passed = checks.every((item) => item.passed);
 } finally {

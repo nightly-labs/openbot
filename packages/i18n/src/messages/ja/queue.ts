@@ -7,6 +7,8 @@ export const messages = {
   "queue.attachment": "添付ファイル",
   "queue.hold.named": "待機中 - {name} は {channel} で作業しています",
   "queue.hold.unnamed": "待機中 - このエージェントは {channel} で作業しています",
+  "queue.hold.providerRestart": "待機中 - {provider} は実行中のタスクが終わると再起動します",
+  "queue.hold.signIn": "待機中 - {provider} へのサインインが必要です",
   "queue.item.label": "キューのメッセージ {position}: {preview}",
   "queue.item.labelEditing": "キューのメッセージ {position}、編集中: {preview}",
   "queue.item.editing": "編集中",
@@ -18,8 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "エージェントを停止して、このメッセージを今すぐ送信",
   "queue.item.sendNow": "今すぐ送信",
   "queue.item.notSteered": "未修正",
-  "queue.item.steerFallback.providerUnsupported":
-    "このプロバイダーは実行中のターンの方向を修正できないため、メッセージはキューで待ちます。",
   "queue.item.steerFallback.steerFailed": "方向の修正に失敗したため、メッセージはキューで待ちます。",
   "queue.item.steerFallback.routineRun": "ルーティンを実行中のため、メッセージはキューで待ちます。",
   "queue.item.runAsTask": "新しいスレッドで実行",

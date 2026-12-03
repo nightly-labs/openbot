@@ -1,4 +1,3 @@
-/** One file of a downloaded voice model: where it comes from, and what it must hash to. */
 export interface SpeechModelFile {
   name: string;
   url: string;
@@ -9,16 +8,8 @@ export interface SpeechModelFile {
 const PARAKEET_MODEL_REVISION = "2bda32ec70b097a55adaa07d9a7173915b43cc78";
 const PARAKEET_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/${PARAKEET_MODEL_REVISION}`;
 
-/**
- * The directory name of Parakeet on desktop (`<userData>/runtimes`) and on the phone. A new pin needs
- * a new name.
- */
 export const PARAKEET_MODEL_DIRECTORY = "parakeet-tdt-0.6b-v3-int8";
 
-/**
- * NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0), int8 ONNX export for sherpa-onnx. It finds the spoken
- * language itself, in 25 European languages. Desktop and the phone download the same pinned files.
- */
 export const PARAKEET_MODEL_FILES: readonly SpeechModelFile[] = [
   {
     name: "encoder.int8.onnx",
@@ -49,17 +40,8 @@ export const PARAKEET_MODEL_FILES: readonly SpeechModelFile[] = [
 const PARAKEET_UNIFIED_MODEL_REVISION = "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7";
 const PARAKEET_UNIFIED_MODEL_BASE_URL = `https://huggingface.co/csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming/resolve/${PARAKEET_UNIFIED_MODEL_REVISION}`;
 
-/**
- * The directory name of Parakeet Unified EN on desktop (`<userData>/runtimes`) and on the phone. A new
- * pin needs a new name.
- */
 export const PARAKEET_UNIFIED_MODEL_DIRECTORY = "parakeet-unified-en-0.6b-int8";
 
-/**
- * NVIDIA Parakeet Unified EN 0.6B (NVIDIA Open Model License), int8 ONNX export of its offline
- * mode for sherpa-onnx. It has the file names of the Parakeet TDT export. It hears English only.
- * Desktop and the phone download the same pinned files.
- */
 export const PARAKEET_UNIFIED_MODEL_FILES: readonly SpeechModelFile[] = [
   {
     name: "encoder.int8.onnx",
@@ -90,15 +72,8 @@ export const PARAKEET_UNIFIED_MODEL_FILES: readonly SpeechModelFile[] = [
 const QWEN3_ASR_MODEL_REVISION = "68818b2313fe77bd06f6a7c5068ff3ef59d02b8a";
 const QWEN3_ASR_MODEL_BASE_URL = `https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25/resolve/${QWEN3_ASR_MODEL_REVISION}`;
 
-/** The directory name of Qwen3-ASR on the phone. A new pin needs a new name. */
 export const QWEN3_ASR_MODEL_DIRECTORY = "qwen3-asr-0.6b-int8-2026-03-25";
 
-/**
- * Qwen3-ASR 0.6B (Apache-2.0), int8 ONNX export for sherpa-onnx. It finds the spoken language
- * itself, in 30 languages and 22 Chinese dialects, also when one sentence mixes two of them. The
- * tokenizer files of the export's `tokenizer/` directory are kept next to the weights, so the model
- * directory is also the tokenizer directory.
- */
 export const QWEN3_ASR_MODEL_FILES: readonly SpeechModelFile[] = [
   {
     name: "conv_frontend.onnx",
@@ -138,20 +113,121 @@ export const QWEN3_ASR_MODEL_FILES: readonly SpeechModelFile[] = [
   },
 ];
 
+const WHISPER_TURBO_MODEL_REVISION = "2ca6ff69fc878651b770880507669577ac41c2ff";
+const WHISPER_TURBO_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/${WHISPER_TURBO_MODEL_REVISION}`;
+
+export const WHISPER_TURBO_MODEL_DIRECTORY = "whisper-turbo-int8";
+
+export const WHISPER_TURBO_MODEL_FILES: readonly SpeechModelFile[] = [
+  {
+    name: "turbo-encoder.int8.onnx",
+    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-encoder.int8.onnx`,
+    bytes: 674_716_297,
+    sha256: "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
+  },
+  {
+    name: "turbo-decoder.onnx",
+    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-decoder.onnx`,
+    bytes: 636_209_532,
+    sha256: "b24db5d90fa230c5eaa6b823d74862ced9e0d1dc3e01ec46601968e8db0e09ec",
+  },
+  {
+    name: "turbo-tokens.txt",
+    url: `${WHISPER_TURBO_MODEL_BASE_URL}/turbo-tokens.txt`,
+    bytes: 816_730,
+    sha256: "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+  },
+];
+
+const PARAKEET_ULTRA_MODEL_REVISION = "b86784a3a5356cbd126f710b61cd90c5fe5898f1";
+const PARAKEET_ULTRA_MODEL_BASE_URL = `https://huggingface.co/tpmaerk/parakeet-ultra-sherpa-onnx-int8/resolve/${PARAKEET_ULTRA_MODEL_REVISION}`;
+
+export const PARAKEET_ULTRA_MODEL_DIRECTORY = "parakeet-ultra-int8";
+
+export const PARAKEET_ULTRA_MODEL_FILES: readonly SpeechModelFile[] = [
+  {
+    name: "encoder.int8.onnx",
+    url: `${PARAKEET_ULTRA_MODEL_BASE_URL}/encoder.int8.onnx`,
+    bytes: 652_282_347,
+    sha256: "f4d06712d32431b1718eceba2153c314ac4425e8fe708a3534f5e56c5ad53697",
+  },
+  {
+    name: "decoder.int8.onnx",
+    url: `${PARAKEET_ULTRA_MODEL_BASE_URL}/decoder.int8.onnx`,
+    bytes: 11_845_275,
+    sha256: "94373c6405c8149d1c9d1e9862514e0e3e88dab1c7de18fac9d5df9c6ba5efdd",
+  },
+  {
+    name: "joiner.int8.onnx",
+    url: `${PARAKEET_ULTRA_MODEL_BASE_URL}/joiner.int8.onnx`,
+    bytes: 6_355_277,
+    sha256: "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2",
+  },
+  {
+    name: "tokens.txt",
+    url: `${PARAKEET_ULTRA_MODEL_BASE_URL}/tokens.txt`,
+    bytes: 93_939,
+    sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+  },
+];
+
+const ZIPFORMER_THAI_MODEL_REVISION = "e33c75c3e75fd0830acec75bc41f4e5d711bbec9";
+const ZIPFORMER_THAI_MODEL_BASE_URL = `https://huggingface.co/yfyeung/icefall-asr-gigaspeech2-th-zipformer-2024-06-20/resolve/${ZIPFORMER_THAI_MODEL_REVISION}`;
+
+export const ZIPFORMER_THAI_MODEL_DIRECTORY = "zipformer-thai-2024-06-20";
+
+export const ZIPFORMER_THAI_MODEL_FILES: readonly SpeechModelFile[] = [
+  {
+    name: "encoder.int8.onnx",
+    url: `${ZIPFORMER_THAI_MODEL_BASE_URL}/exp/encoder-epoch-12-avg-5.int8.onnx`,
+    bytes: 154_671_320,
+    sha256: "9ceb14519103b854bafb41b952ac0aaedc037825c9d5aa991a8849f93d8cfc7d",
+  },
+  {
+    name: "decoder.onnx",
+    url: `${ZIPFORMER_THAI_MODEL_BASE_URL}/exp/decoder-epoch-12-avg-5.onnx`,
+    bytes: 5_165_084,
+    sha256: "21ebb9302e1c72b352a4d14a4ae2cf0364dc741d1007dded5110e720b6e17ef4",
+  },
+  {
+    name: "joiner.int8.onnx",
+    url: `${ZIPFORMER_THAI_MODEL_BASE_URL}/exp/joiner-epoch-12-avg-5.int8.onnx`,
+    bytes: 1_033_417,
+    sha256: "6ee983924b39ed7d5a57a57963daeaaeafcfc2095f0eae5bb0446fbba34842cf",
+  },
+  {
+    name: "tokens.txt",
+    url: `${ZIPFORMER_THAI_MODEL_BASE_URL}/data/lang_bpe_2000/tokens.txt`,
+    bytes: 39_142,
+    sha256: "dd5fc99e7251a7dff28d459d812607c6dd4a3acfd248bdd8d869a5c251fc44f5",
+  },
+];
+
+const SENSE_VOICE_MODEL_REVISION = "2365baeacb507f821a0c8120fcee3d484dba7a07";
+const SENSE_VOICE_MODEL_BASE_URL = `https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/${SENSE_VOICE_MODEL_REVISION}`;
+
+export const SENSE_VOICE_MODEL_DIRECTORY = "sense-voice-small-int8-2024-07-17";
+
+export const SENSE_VOICE_MODEL_FILES: readonly SpeechModelFile[] = [
+  {
+    name: "model.int8.onnx",
+    url: `${SENSE_VOICE_MODEL_BASE_URL}/model.int8.onnx`,
+    bytes: 239_233_841,
+    sha256: "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+  },
+  {
+    name: "tokens.txt",
+    url: `${SENSE_VOICE_MODEL_BASE_URL}/tokens.txt`,
+    bytes: 315_894,
+    sha256: "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+  },
+];
+
 const SUPERTONIC_MODEL_REVISION = "cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4";
 const SUPERTONIC_MODEL_BASE_URL = `https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/${SUPERTONIC_MODEL_REVISION}`;
 
-/**
- * The directory name of Supertonic 3 on desktop (`<userData>/runtimes`) and on the phone (the app's
- * storage outside the device backup). A new pin needs a new name.
- */
 export const SUPERTONIC_MODEL_DIRECTORY = "supertonic-3-int8";
 
-/**
- * Supertone Supertonic 3 (OpenRAIL-M weights, MIT code), int8 ONNX export for sherpa-onnx. The
- * export's MIT notice is a file of the model, so it stays next to the weights. Desktop and the
- * phone download the same pinned files, so a reply sounds the same on both.
- */
 export const SUPERTONIC_MODEL_FILES: readonly SpeechModelFile[] = [
   {
     name: "duration_predictor.int8.onnx",
@@ -203,5 +279,4 @@ export const SUPERTONIC_MODEL_FILES: readonly SpeechModelFile[] = [
   },
 ];
 
-/** More denoising steps sound cleaner and take longer. Desktop and the phone use the same value. */
 export const SUPERTONIC_DENOISING_STEPS = 8;

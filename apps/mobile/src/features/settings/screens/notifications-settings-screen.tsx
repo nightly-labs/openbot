@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Linking } from "react-native";
 import { useUniwind } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { agentLiveActivity } from "@/features/live-activity/agent-live-activity";
 import { NotificationMatrix } from "@/features/push-notifications/components/notification-matrix";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -17,15 +18,6 @@ import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 
-/**
- * The one place for the notification settings. First what the user hears about from each server and
- * agent, which the host keeps for all of their devices, and the mute of this phone. Then the ways this
- * phone tells the user, with the switch for the replies of side threads, and the one sound that they
- * play. On iOS, notifications and Live Activities
- * tell the user, and the sound is there while either is on. Android has notifications only, which
- * reach the phone through Google. The server settings and the agent settings open this screen with
- * `serverId`, and the agent settings also with `agentId`, to show that server and that agent.
- */
 export function NotificationsSettingsScreen() {
   const { t } = useText();
   const { theme } = useUniwind();
@@ -120,10 +112,13 @@ export function NotificationsSettingsScreen() {
           />
         </SettingsRow>
       </SettingsSection>
-      {isAndroid ? null : (
+      {isAndroid && !agentLiveActivity() ? null : (
         <SettingsSection
-          title={t("mobile.settings.liveActivities.title")}
-          footer={liveActivitiesError ?? t("mobile.settings.liveActivities.footer")}
+          title={t(isAndroid ? "mobile.settings.liveUpdates.title" : "mobile.settings.liveActivities.title")}
+          footer={
+            liveActivitiesError ??
+            t(isAndroid ? "mobile.settings.liveUpdates.footer" : "mobile.settings.liveActivities.footer")
+          }
         >
           <SettingsRow>
             <SettingsSwitch
@@ -143,7 +138,9 @@ export function NotificationsSettingsScreen() {
               disclosure={false}
               onPress={() => saveLiveActivities(liveActivities.enabled)}
             >
-              <Typography.Paragraph>{t("mobile.settings.liveActivities.retry")}</Typography.Paragraph>
+              <Typography.Paragraph>
+                {t(isAndroid ? "mobile.settings.liveUpdates.retry" : "mobile.settings.liveActivities.retry")}
+              </Typography.Paragraph>
             </SettingsRow>
           ) : null}
         </SettingsSection>
@@ -154,7 +151,6 @@ export function NotificationsSettingsScreen() {
           isAndroid ? "mobile.settings.notifications.soundFooterAndroid" : "mobile.settings.notifications.soundFooter",
         )}
       >
-        {/* The hosts get the sound with the notification choices, also with notifications off. */}
         <SettingsRow>
           <SettingsSwitch
             value={preference.playSound}
@@ -189,7 +185,6 @@ export function NotificationsSettingsScreen() {
               onChange={(sound) => {
                 void haptics.selection();
                 save({ sound });
-                // Without notification permission the phone plays nothing, as it would for a notification.
                 void pushNotificationsNative?.previewSound(sound).catch(() => undefined);
               }}
             />

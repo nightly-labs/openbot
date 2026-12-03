@@ -1,3 +1,4 @@
+import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { computeAgentAvatarMoods } from "@openbot/ui/features/agents/agent-avatar-mood";
 import { computeSidebarAgentStates } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-types";
@@ -5,23 +6,20 @@ import { createMemo } from "solid-js";
 import { useTurns } from "../../turns";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useConversation } from "../conversation/conversation-context";
+import { useServers } from "../servers/servers-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
-import { agentThreadAttention } from "./agent-thread-attention";
+import { agentThreadAttention, threadWaitsOf, withSideThreadAttention } from "./agent-thread-attention";
 import { useAgents } from "./agents-context";
 
-/**
- * What each agent of the active server does now: its working turn, the badge state that the sidebar
- * and the agent dock show, and the face of its avatar. Both surfaces read it, so they always agree.
- */
 export function createAgentActivity() {
-  const { agentList } = useAgents();
+  const { agentList, mutedAgentIds } = useAgents();
+  const { activeServerSupportsCapability } = useServers();
   const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
     useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
+  const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
 
-  /* The turn events of a side thread reach only its thread list, so an agent that works in a side
-   * thread is found there. A subagent that runs on after its turn keeps its agent at work. */
   const workingTurns = createMemo((previous?: Record<string, string | null>) => {
     const turns = { ...activeTurns() };
     const subagents = subagentTurns();
@@ -34,9 +32,6 @@ export function createAgentActivity() {
     return keepPrevious(previous, turns);
   });
 
-  /* The agent conversation shows only the waits of the agent's own thread. A wait in a channel
-   * thread stays out of "Needs you", because selecting the row cannot answer it. A state that did not
-   * change keeps its object, so a progress event of one agent does not run the rows of all agents. */
   const agentStates = createMemo((previous?: Record<string, SidebarAgentState>) =>
     keepPrevious(
       previous,
@@ -47,15 +42,21 @@ export function createAgentActivity() {
         unreadReplies: unreadReplies(),
         unreadThreadReplies: agentTasks.unreadTotals(),
         recentReplies: recentReplies(),
-        ...agentThreadAttention({ agents: agentList(), pendingPrompts: pendingPrompts(), approvals: approvals() }),
+        ...withSideThreadAttention(
+          agentThreadAttention({ agents: agentList(), pendingPrompts: pendingPrompts(), approvals: approvals() }),
+          agentTasks,
+          agentList().map((agent) => agent.id),
+          waits(),
+        ),
         failedTurns: failedTurns(),
         usageLimits: usageLimits(),
+        mutedAgentIds: activeServerSupportsCapability(AGENT_NOTIFICATION_LEVELS_CAPABILITY)
+          ? mutedAgentIds()
+          : undefined,
       }),
     ),
   );
 
-  /* The badge says what an agent is doing; the face says how it is going. `isAgentWorking` is
-   * shared, and a routine mark only replaces the badge for that same agent. */
   const agentMoods = createMemo((previous?: ReturnType<typeof computeAgentAvatarMoods>) =>
     keepPrevious(
       previous,
@@ -74,7 +75,6 @@ export function createAgentActivity() {
   return { workingTurns, agentStates, agentMoods };
 }
 
-/** The previous record when no entry changed. The first run has none. */
 function keepPrevious<Value>(
   previous: Record<string, Value> | undefined,
   next: Record<string, Value>,

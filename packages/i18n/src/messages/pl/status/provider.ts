@@ -15,7 +15,10 @@ export const messages = {
     "{provider} nie może połączyć się z dostawcą modelu. Ponawia próbę: próba {attempt}.",
   "status.provider.modelRetryServerError":
     "Dostawca modelu jest zajęty lub zwrócił błąd. {provider} ponawia próbę: próba {attempt}.",
+  "status.provider.modelRetryOutOfMemory":
+    "Serwerowi modelu zabrakło pamięci na ten czat. {provider} ponawia próbę: próba {attempt}. Nowy czat potrzebuje mniej pamięci.",
   "status.provider.modelRetryRecovered": "Dostawca modelu znowu odpowiada.",
+  "status.provider.modelAttemptRetried": "Model zatrzymał się przed końcem. {provider} spróbował ponownie.",
   "status.provider.retryRecovered": "{provider} znów otrzymuje odpowiedzi ze swojego serwera.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude odpowiedział ze standardową szybkością. Z subskrypcją Claude tryb szybki korzysta ze środków na użycie. Włącz je na koncie Claude.",
@@ -31,4 +34,6 @@ export const messages = {
     "Claude odpowiedział ze standardową szybkością. Claude Code nie mógł użyć trybu szybkiego w tej turze.",
   "status.provider.claudeOwnApiKey":
     "Claude Code jest ustawiony tak, aby używać klucza API Anthropic. Anthropic nalicza każde żądanie z kredytu API klucza, a nie z Twojego planu Claude. Aby używać planu, usuń klucz z ustawień Claude Code lub ze zmiennych środowiskowych, a następnie uruchom ponownie OpenBot.",
+  "status.provider.accountRemovesAfterTurn":
+    "OpenBot usunie to konto, gdy skończą się trwające tury. Jego agenci użyją wtedy innych kont.",
 } as const satisfies PartialTranslation<typeof source>;

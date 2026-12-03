@@ -1,11 +1,3 @@
-// The one list of published news articles. The index page, the article pages, the
-// sitemap, the RSS feed and the build-time image generator all read it, so an
-// article is added in exactly one place and nothing can fall out of step.
-//
-// Everything that is not the list itself lives in content-collection.ts, which
-// /guides uses as well. Like that module, this one holds no JSX: article bodies
-// are in src/content/news and are wired up separately.
-
 import { type ContentCollection, publishedFirst } from "./content-collection";
 
 export const NEWS_AUTHOR = "Norbert Bodziony";
@@ -27,6 +19,14 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
   moreTitle: "More from OpenBot",
   imageEyebrow: "OPENBOT · NEWS",
   articles: publishedFirst([
+    {
+      slug: "near-intents-payments",
+      title: "NEAR Intents × OpenBot - How your agents can pay with crypto",
+      description:
+        "Set up a NEAR Intents wallet in OpenBot so your AI agents can pay with crypto. Approve payments in chat, choose which agents can pay, and set daily limits.",
+      publishedAt: "2026-12-01",
+      author: NEWS_AUTHOR,
+    },
     {
       slug: "introducing-openbot",
       title: "Introducing OpenBot: A Shared Workspace for AI Agents",
@@ -90,6 +90,14 @@ export const NEWS_COLLECTION: ContentCollection<"news"> = {
       description:
         "Secrets are stripped at every path out of the app: logs, diagnostics, crash reports and analytics. Here is why we redact at the exit, not at the call site.",
       publishedAt: "2026-06-30",
+      author: NEWS_AUTHOR,
+    },
+    {
+      slug: "openbot-referral-program",
+      title: "OpenBot Referral Program: Invite Friends and Earn Credit",
+      description:
+        "Learn how to share your OpenBot referral link, give a friend 10% off their first eligible payment, and earn credit toward your own invoices.",
+      publishedAt: "2026-12-02",
       author: NEWS_AUTHOR,
     },
   ]),

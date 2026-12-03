@@ -1,9 +1,8 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { type ReportStorage, telemetryIO } from "./queue";
 
-/** Atomic replacement; the file contains sanitized reports only. */
 export function fileReportStorage(path: string): ReportStorage {
   return {
     read: () =>
@@ -14,6 +13,11 @@ export function fileReportStorage(path: string): ReportStorage {
           if (error instanceof SyntaxError || (isDynamicRecord(error) && error.code === "ENOENT")) return null;
           throw error;
         }
+      }),
+    clear: () =>
+      telemetryIO(async () => {
+        await rm(path, { force: true });
+        await rm(`${path}.tmp`, { force: true });
       }),
     write: (value) =>
       telemetryIO(async () => {

@@ -1,11 +1,13 @@
 import { isRunningInExpoGo } from "expo";
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef } from "react";
+import { useThemeColor } from "heroui-native/hooks";
+import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { type AccessibilityActionEvent, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
   Extrapolation,
   interpolate,
+  LayoutAnimationConfig,
   ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
@@ -15,56 +17,37 @@ import Animated, {
 import { ReservedRegionsProvider, useReservedRegions } from "react-native-reserved-regions";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
+import { isAndroid } from "@/shared/lib/platform";
 import { type SplitPaneMode, setSplitPanePreference, useSplitPanePreference } from "@/shared/lib/split-pane-preference";
 import { END_X } from "@/shared/lib/text-direction";
 
-/**
- * The narrowest window that shows the pane beside the detail. iPad in portrait and landscape and the
- * open iPhone Duo are wider. A phone, the folded iPhone Duo, and each half of Split View (469 pt on
- * iPhone Duo, up to about 680 pt on iPad) keep one column.
- */
 const SPLIT_MIN_WIDTH = 700;
 const PANE_MIN_WIDTH = 320;
 const PANE_MAX_WIDTH = 400;
 const PANE_WIDTH_FRACTION = 0.36;
-/** The widest list that a drag gives, and the width that the detail always keeps. */
 const PANE_DRAG_MAX_WIDTH = 520;
 const DETAIL_MIN_WIDTH = 380;
-/** The pane with avatars only, without the side inset of the window. */
 const PANE_RAIL_WIDTH = 76;
-/** The touch area of the divider, which a drag resizes or collapses the pane with. */
 const HANDLE_WIDTH = 24;
 const RESIZE_STEP = 40;
 const PANE_EASE = Easing.bezier(0.23, 1, 0.32, 1);
 
-/** Where the pane ends and the detail starts, in window points. */
 export interface SplitLayout {
   mode: SplitPaneMode;
-  /** The width of the pane now: the list, or the rail of avatars. */
   paneWidth: number;
-  /** The width of the list when it shows. */
   listWidth: number;
-  /** The width of the fold between the two columns, or 0 when no fold divides the window. */
   foldWidth: number;
-  /** The width that the window gives the detail column. */
   detailWidth: number;
 }
 
 const SplitLayoutContext = createContext<SplitLayout | null>(null);
-/** The width of the pane as it shows on the UI thread, which follows a drag and the animations. */
 const SplitPaneMotionContext = createContext<{ shownWidth: SharedValue<number>; railWidth: number } | null>(null);
-/** The width of the column that holds a view: the pane, the detail, or the whole window. */
 const ColumnWidthContext = createContext<number | null>(null);
 
-/** The split that shows now, or null when the window has one column. */
 export function useSplitLayout(): SplitLayout | null {
   return use(SplitLayoutContext);
 }
 
-/**
- * The width of the column that holds the caller. Use it in place of the window width for a view that
- * sizes itself, as the pane is narrower than the window.
- */
 export function useColumnWidth(): number {
   const { width } = useWindowDimensions();
   return use(ColumnWidthContext) ?? width;
@@ -79,11 +62,6 @@ function listWidthLimit(width: number): number {
   return Math.max(PANE_MIN_WIDTH, Math.min(PANE_DRAG_MAX_WIDTH, width - DETAIL_MIN_WIDTH));
 }
 
-/**
- * The split for a window. A vertical fold, as on the open iPhone Duo or an Android foldable, ends the
- * list, so neither column lies across it. Without a fold, the list takes a part of the window, or the
- * width that the user dragged it to. The rail leaves the detail across the fold.
- */
 function splitFor(
   width: number,
   fold: Fold | null,
@@ -106,7 +84,6 @@ function splitFor(
   return { mode, paneWidth, listWidth, foldWidth, detailWidth: width - paneWidth - foldWidth };
 }
 
-/** The pane after a drag ends at a width: the rail of avatars, or the list. */
 function modeAt(paneWidth: number, railWidth: number): SplitPaneMode {
   "worklet";
   return paneWidth < (railWidth + PANE_MIN_WIDTH) / 2 ? "rail" : "list";
@@ -114,12 +91,12 @@ function modeAt(paneWidth: number, railWidth: number): SplitPaneMode {
 
 interface SplitColumnsProps {
   enabled: boolean;
+  compactKey: string | null;
   pane: ReactNode;
   resizeLabel: string;
   children: ReactNode;
 }
 
-/** The columns beside the vertical fold that `ReservedRegionsProvider` reports. */
 function FoldSplitColumns(props: SplitColumnsProps) {
   const division = useReservedRegions().find(
     (region) => region.kind === "division" && region.frame.height > region.frame.width,
@@ -128,12 +105,22 @@ function FoldSplitColumns(props: SplitColumnsProps) {
   return <SplitColumns {...props} fold={fold} />;
 }
 
-function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColumnsProps & { fold: Fold | null }) {
+function SplitColumns({
+  enabled,
+  compactKey,
+  pane,
+  resizeLabel,
+  children,
+  fold,
+}: SplitColumnsProps & { fold: Fold | null }) {
   const { width } = useWindowDimensions();
   const windowInsets = useSafeAreaInsets();
   const preference = useSplitPanePreference();
+  const [releasedKey, setReleasedKey] = useState<string | null>(null);
+  const compactHeld = compactKey !== null && compactKey !== releasedKey;
+  const shownMode = compactHeld ? "rail" : preference.mode;
   const railWidth = PANE_RAIL_WIDTH + windowInsets.left;
-  const split = enabled ? splitFor(width, fold, preference.mode, preference.width, windowInsets.left) : null;
+  const split = enabled ? splitFor(width, fold, shownMode, preference.width, windowInsets.left) : null;
   const splitShown = split !== null;
   const paneWidth = split?.paneWidth ?? 0;
   const listWidth = split?.listWidth ?? 0;
@@ -141,18 +128,17 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
   const mode = split?.mode ?? "list";
   const limit = listWidthLimit(width);
 
-  // The pane follows a drag on the UI thread. A change of mode or a drag that ends moves it to its
-  // place; a turn of the device or a fold puts it there at once.
   const shownWidth = useSharedValue(paneWidth);
   const dragStart = useSharedValue(0);
   const dragging = useSharedValue(false);
   const lastPreference = useRef(preference);
-  // The width that a drag already animates to on the UI thread. Its commit must not start the
-  // animation again from React.
+  const lastCompactHeld = useRef(compactHeld);
   const settledOnUI = useRef<number | null>(null);
   useEffect(() => {
-    const chosen = lastPreference.current !== preference;
+    if (!splitShown) return;
+    const chosen = lastPreference.current !== preference || lastCompactHeld.current !== compactHeld;
     lastPreference.current = preference;
+    lastCompactHeld.current = compactHeld;
     const animating = settledOnUI.current === paneWidth;
     settledOnUI.current = null;
     if (chosen && animating) return;
@@ -161,14 +147,17 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
         ? withTiming(paneWidth, { duration: 280, easing: PANE_EASE, reduceMotion: ReduceMotion.System })
         : paneWidth,
     );
-  }, [paneWidth, preference, shownWidth]);
+  }, [splitShown, paneWidth, preference, compactHeld, shownWidth]);
 
-  // Only the result of a drag goes to React, to keep it. The pane animates to its place on the UI
-  // thread from the frame the finger lifts.
+  const choose = (change: { mode?: SplitPaneMode; width?: number | null }) => {
+    if (compactHeld && change.mode === "list") setReleasedKey(compactKey);
+    setSplitPanePreference(change);
+  };
+
   const commit = (next: SplitPaneMode, nextWidth: number | null, target: number) => {
     const changed = next !== mode || nextWidth !== preference.width;
     settledOnUI.current = changed ? target : null;
-    if (changed) setSplitPanePreference({ mode: next, width: nextWidth });
+    if (changed) choose({ mode: next, width: nextWidth });
   };
 
   const foldX = fold ? fold.x : null;
@@ -182,12 +171,10 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
     })
     .onUpdate((event) => {
       "worklet";
-      // The pane is at the start: on the right in a right-to-left layout, where a drag to the left widens it.
       shownWidth.set(Math.min(limit, Math.max(railWidth, dragStart.get() + event.translationX * END_X)));
     })
     .onEnd((event) => {
       "worklet";
-      // A flick goes on a little past the finger, so a quick swipe collapses or opens the pane.
       const released = shownWidth.get() + event.velocityX * END_X * 0.08;
       const next = modeAt(released, railWidth);
       const nextWidth =
@@ -203,7 +190,7 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
   const onResizeAction = (event: AccessibilityActionEvent) => {
     const wider = event.nativeEvent.actionName === "increment";
     if (mode === "rail") {
-      if (wider) setSplitPanePreference({ mode: "list" });
+      if (wider) choose({ mode: "list" });
       return;
     }
     if (fold) {
@@ -225,15 +212,16 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
     () => (splitShown ? { mode, paneWidth, listWidth, foldWidth, detailWidth: width - paneWidth - foldWidth } : null),
     [splitShown, mode, paneWidth, listWidth, foldWidth, width],
   );
+  const detailBounds = heldDetailBounds(splitValue, width);
 
-  // The detail keeps its place among the children in all layouts, so the navigation in it stays
-  // mounted, with its screens and their state, when the device folds or the window changes size.
   return (
     <SplitLayoutContext value={splitValue}>
       {splitShown ? (
         <Animated.View key="pane" style={[styles.clip, paneStyle]}>
           <SplitPaneMotionContext value={motion}>
-            <SafeAreaProvider style={styles.column}>{pane}</SafeAreaProvider>
+            <SafeAreaProvider style={styles.column}>
+              <LayoutAnimationConfig skipEntering>{pane}</LayoutAnimationConfig>
+            </SafeAreaProvider>
           </SplitPaneMotionContext>
         </Animated.View>
       ) : null}
@@ -244,10 +232,8 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
           style={{ width: foldWidth > 0 ? foldWidth : StyleSheet.hairlineWidth }}
         />
       ) : null}
-      <View key="detail" style={styles.column}>
+      <View key="detail" style={[styles.column, detailBounds]}>
         <ColumnWidthContext value={splitValue?.detailWidth ?? null}>
-          {/* Each column has its own safe area: the rail of iPhone Duo and the side insets of
-              landscape touch only the column at that edge. */}
           <SafeAreaProvider style={styles.column}>{children}</SafeAreaProvider>
         </ColumnWidthContext>
       </View>
@@ -269,11 +255,13 @@ function SplitColumns({ enabled, pane, resizeLabel, children, fold }: SplitColum
   );
 }
 
-/**
- * The two forms of the pane: the list, and the rail of its avatars. Both stay mounted, so a drag or a
- * change of mode crosses from one to the other with the width, without a swap. The list never lays
- * out narrower than its minimum width: the pane clips it, and it fades out as the rail fades in.
- */
+function heldDetailBounds(split: SplitLayout | null, windowWidth: number) {
+  if (!isAndroid) return null;
+  if (!split) return { maxWidth: windowWidth };
+  const divider = Math.max(split.foldWidth, StyleSheet.hairlineWidth);
+  return { minWidth: Math.min(DETAIL_MIN_WIDTH, split.detailWidth) - divider };
+}
+
 export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNode }) {
   const split = useSplitLayout();
   const motion = use(SplitPaneMotionContext);
@@ -318,36 +306,33 @@ export function SplitPaneLayers({ list, rail }: { list: ReactNode; rail: ReactNo
   );
 }
 
-/**
- * A pane beside the main content on a wide window, such as a list beside the item it opened. On a
- * narrow window only the main content shows. The main content is never mounted again when the
- * layout changes. A drag on the divider resizes the pane, or collapses it to its rail of avatars.
- */
 export function AdaptiveSplit({
   enabled,
+  compactKey,
   pane,
   resizeLabel,
   children,
 }: {
   enabled: boolean;
+  compactKey: string | null;
   pane: ReactNode;
-  /** What a screen reader says for the divider, which resizes the pane. */
   resizeLabel: string;
   children: ReactNode;
 }) {
-  // Expo Go does not include the native `ReservedRegionsView`, so there the window has no fold.
+  const background = useThemeColor("background");
+  const rowStyle = isAndroid ? [styles.row, styles.heldRow, { backgroundColor: background }] : styles.row;
   if (isRunningInExpoGo()) {
     return (
-      <View style={styles.row}>
-        <SplitColumns enabled={enabled} pane={pane} resizeLabel={resizeLabel} fold={null}>
+      <View style={rowStyle}>
+        <SplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel} fold={null}>
           {children}
         </SplitColumns>
       </View>
     );
   }
   return (
-    <ReservedRegionsProvider style={styles.row}>
-      <FoldSplitColumns enabled={enabled} pane={pane} resizeLabel={resizeLabel}>
+    <ReservedRegionsProvider style={rowStyle}>
+      <FoldSplitColumns enabled={enabled} compactKey={compactKey} pane={pane} resizeLabel={resizeLabel}>
         {children}
       </FoldSplitColumns>
     </ReservedRegionsProvider>
@@ -367,5 +352,6 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   layer: { bottom: 0, left: 0, position: "absolute", top: 0 },
+  heldRow: { justifyContent: "flex-end" },
   row: { flex: 1, flexDirection: "row" },
 });

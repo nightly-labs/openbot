@@ -7,6 +7,8 @@ export const messages = {
   "queue.attachment": "Anhang",
   "queue.hold.named": "Wartet – {name} arbeitet in {channel}",
   "queue.hold.unnamed": "Wartet – dieser Agent arbeitet in {channel}",
+  "queue.hold.providerRestart": "Wartet – {provider} startet neu, sobald die laufenden Aufgaben beendet sind",
+  "queue.hold.signIn": "Wartet – {provider} muss angemeldet werden",
   "queue.item.label": "Nachricht {position} in der Warteschlange: {preview}",
   "queue.item.labelEditing": "Nachricht {position} in der Warteschlange, in Bearbeitung: {preview}",
   "queue.item.editing": "In Bearbeitung",
@@ -18,8 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "Agent stoppen und diese Nachricht jetzt senden",
   "queue.item.sendNow": "Jetzt senden",
   "queue.item.notSteered": "Nicht gesteuert",
-  "queue.item.steerFallback.providerUnsupported":
-    "Dieser Anbieter kann einen laufenden Durchlauf nicht steuern. Die Nachricht wartet daher in der Warteschlange.",
   "queue.item.steerFallback.steerFailed":
     "Die Nachricht konnte nicht gesteuert werden und wartet daher in der Warteschlange.",
   "queue.item.steerFallback.routineRun": "Gerade läuft eine Routine, daher wartet die Nachricht in der Warteschlange.",

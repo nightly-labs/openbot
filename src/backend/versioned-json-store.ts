@@ -1,83 +1,97 @@
 import { readFile } from "node:fs/promises";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Result } from "effect";
-import { isEmptyStoredFile, setAsideDamagedFile } from "./atomic-json-file";
+import {
+  HELD_TARGET_WAITS_MS,
+  isEmptyStoredFile,
+  isHeldTargetError,
+  setAsideDamagedFile,
+  writeFileAtomically,
+} from "./atomic-json-file";
 import { isMissingFileError } from "./file-errors";
 
-/**
- * How a store reads its versioned JSON file. `current` is the version that this build writes.
- * `releases` has one step for each released version, `current` included. A step changes the file of
- * its version into the value of this build, or throws when the file is not valid for its version.
- */
 export interface VersionedJsonFormat<Value> {
   readonly current: number;
   readonly releases: Readonly<Record<number, (file: DynamicRecord) => Value>>;
+  readonly keepLastGood?: boolean;
 }
 
-/**
- * What a read found at the store's path:
- * - `missing`: no file.
- * - `loaded`: a released version.
- * - `damaged`: not the file of a released version: not JSON, no version, or not valid for its version.
- *   The file is now at `<path>.corrupt-<time>`.
- * - `kept`: the file of a newer release, which has a version above `current`. It stays unchanged.
- * - `unreadable`: the read failed, for example on a permission error. It stays unchanged.
- */
-type VersionedJsonFileState = "missing" | "loaded" | "damaged" | "kept" | "unreadable";
+type VersionedJsonFileState = "missing" | "loaded" | "restored" | "damaged" | "kept" | "unreadable";
 
 interface VersionedJsonLoad<Value> {
-  /** Null when there is no file that this build can read: the store starts from its defaults. */
   readonly value: Value | null;
-  /** The file that this build writes, and deletes when the user deletes the data. */
   readonly writePath: string;
   readonly state: VersionedJsonFileState;
 }
 
-/**
- * The file that a build writes while the store's path holds JSON it cannot read, such as the file of
- * a newer release after a downgrade.
- */
 export function versionedJsonFallbackPath(path: string, version: number): string {
   return `${path}.v${version}`;
 }
 
-/**
- * Reads the versioned JSON file of a store, and never writes. A file that no released version can
- * read goes to `<path>.corrupt-<time>`, as before this module. The file of a newer release after a
- * downgrade, and a path that cannot be read, stay unchanged: this build reads and writes
- * `<path>.v<current>` in their place. Only these two states use the fallback, so a damaged file
- * cannot move the saves of every later release away from the path. Stores must write to `writePath`,
- * never to the path.
- */
+export function versionedJsonLastGoodPath(path: string): string {
+  return `${path}.last-good`;
+}
+
 export const readVersionedJsonFile = Effect.fn("VersionedJson.read")(function* <Value>(
   path: string,
   format: VersionedJsonFormat<Value>,
 ) {
   const main = yield* readOneFile(path, format);
-  if (main.state !== "kept" && main.state !== "unreadable") {
+  if (main.state === "loaded" && format.keepLastGood && main.contents !== null) {
+    yield* writeFileAtomically(versionedJsonLastGoodPath(path), main.contents).pipe(Effect.ignore);
+  }
+  if (main.state === "damaged" || main.state === "missing") {
+    const lastGood = yield* readLastGood(path, format);
+    const load: VersionedJsonLoad<Value> =
+      lastGood === null
+        ? { value: null, writePath: path, state: main.state }
+        : { value: lastGood, writePath: path, state: "restored" };
+    return load;
+  }
+  if (main.state === "loaded") {
     const load: VersionedJsonLoad<Value> = { value: main.value, writePath: path, state: main.state };
     return load;
   }
   const fallbackPath = versionedJsonFallbackPath(path, format.current);
   const fallback = yield* readOneFile(fallbackPath, format);
-  // The fallback is the file of this build. A damaged fallback is set aside, as a damaged path is.
-  const load: VersionedJsonLoad<Value> = { value: fallback.value, writePath: fallbackPath, state: main.state };
+  const value = fallback.value ?? (main.state === "unreadable" ? yield* readLastGood(path, format) : null);
+  const load: VersionedJsonLoad<Value> = { value, writePath: fallbackPath, state: main.state };
   return load;
+});
+
+const readLastGood = Effect.fn("VersionedJson.readLastGood")(function* <Value>(
+  path: string,
+  format: VersionedJsonFormat<Value>,
+) {
+  if (!format.keepLastGood) return null;
+  const lastGood = yield* readOneFile(versionedJsonLastGoodPath(path), format);
+  return lastGood.state === "loaded" ? lastGood.value : null;
 });
 
 interface OneFile<Value> {
   readonly value: Value | null;
+  readonly contents: string | null;
   readonly state: VersionedJsonFileState;
 }
+
+const readHeldFile = Effect.fn("VersionedJson.readHeld")(function* (path: string) {
+  for (let attempt = 0; ; attempt += 1) {
+    const read = yield* Effect.result(Effect.tryPromise(() => readFile(path, "utf8")));
+    const wait = HELD_TARGET_WAITS_MS[attempt];
+    if (Result.isSuccess(read) || wait === undefined || !isHeldTargetError(read.failure.cause)) return read;
+    yield* Effect.sleep(wait);
+  }
+});
 
 const readOneFile = Effect.fn("VersionedJson.readOne")(function* <Value>(
   path: string,
   format: VersionedJsonFormat<Value>,
 ) {
-  const read = yield* Effect.result(Effect.tryPromise(() => readFile(path, "utf8")));
+  const read = yield* readHeldFile(path);
   if (Result.isFailure(read)) {
     const missing: OneFile<Value> = {
       value: null,
+      contents: null,
       state: isMissingFileError(read.failure.cause) ? "missing" : "unreadable",
     };
     return missing;
@@ -86,26 +100,22 @@ const readOneFile = Effect.fn("VersionedJson.readOne")(function* <Value>(
   const file = parsed.ok && isDynamicRecord(parsed.value) ? parsed.value : null;
   const version = typeof file?.version === "number" ? file.version : null;
   if (version !== null && version > format.current) {
-    const kept: OneFile<Value> = { value: null, state: "kept" };
+    const kept: OneFile<Value> = { value: null, contents: null, state: "kept" };
     return kept;
   }
   const step = version === null ? undefined : format.releases[version];
   if (file && step) {
     const decoded = yield* Effect.result(Effect.try(() => step(file)));
     if (Result.isSuccess(decoded)) {
-      const loaded: OneFile<Value> = { value: decoded.success, state: "loaded" };
+      const loaded: OneFile<Value> = { value: decoded.success, contents: read.success, state: "loaded" };
       return loaded;
     }
   }
   yield* setAsideDamagedFile(path);
-  const damaged: OneFile<Value> = { value: null, state: "damaged" };
+  const damaged: OneFile<Value> = { value: null, contents: null, state: "damaged" };
   return damaged;
 });
 
-/**
- * An empty file, or one that a power loss filled with zeros, is not JSON. A byte order mark that an
- * editor added is ignored.
- */
 function parseJson(contents: string): { ok: true; value: unknown } | { ok: false } {
   if (isEmptyStoredFile(contents)) return { ok: false };
   try {

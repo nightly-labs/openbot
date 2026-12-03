@@ -11,6 +11,7 @@ import interMedium from "@/assets/fonts/inter/Inter-Medium.ttf";
 import interSemiBold from "@/assets/fonts/inter/Inter-SemiBold.ttf";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { ExtensionSignInSnoozeSection } from "@/features/settings/components/extension-sign-in-snooze-section";
 import { ProfileActivity } from "@/features/settings/components/profile-activity";
 import { ProfileHeaderActions } from "@/features/settings/components/profile-header-actions";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -130,7 +131,6 @@ export function ProfileSettingsScreen() {
   }
 
   function editPhoto(): void {
-    // The name field locks while the photo picker is open, so it gives up the keyboard first.
     Keyboard.dismiss();
     void haptics.impact("soft");
     if (!avatarUrl) {
@@ -204,6 +204,7 @@ export function ProfileSettingsScreen() {
           <Typography.Paragraph>{t("mobile.settings.profile.accountSessions")}</Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
+      <ExtensionSignInSnoozeSection />
     </SettingsContent>
   );
 }

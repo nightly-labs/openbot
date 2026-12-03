@@ -1,6 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
-/** A D1 binding over node:sqlite, with the calls that the service makes. */
 export function sqliteD1(database: DatabaseSync): D1Database {
   const changes = () => Number(database.prepare("SELECT total_changes() AS changes").get()?.changes);
   const result = <T>(results: T[], changed: number): D1Result<T> => ({
@@ -21,7 +20,6 @@ export function sqliteD1(database: DatabaseSync): D1Database {
     const rows = JSON.parse(JSON.stringify(database.prepare(query).all(...values)));
     return result<T>(rows, changes() - before);
   };
-  /** The query of each statement, so that a batch runs with no wait, as one unit, as in D1. */
   const queries = new WeakMap<D1PreparedStatement, { query: string; values: SQLInputValue[] }>();
   const statement = (query: string, values: SQLInputValue[] = []): D1PreparedStatement => {
     const prepared: D1PreparedStatement = {
@@ -55,26 +53,28 @@ export function sqliteD1(database: DatabaseSync): D1Database {
   const unused = () => {
     throw new Error("Unused");
   };
-  return {
-    prepare: (query: string) => statement(query),
-    batch: async <T>(statements: D1PreparedStatement[]) => {
-      database.exec("BEGIN");
-      try {
-        const results: D1Result<T>[] = [];
-        for (const prepared of statements) {
-          const entry = queries.get(prepared);
-          if (!entry) throw new Error("A batch statement is not from this database.");
-          results.push(allNow<T>(entry.query, entry.values));
-        }
-        database.exec("COMMIT");
-        return results;
-      } catch (error) {
-        database.exec("ROLLBACK");
-        throw error;
+  const batch = async <T>(statements: D1PreparedStatement[]) => {
+    database.exec("BEGIN");
+    try {
+      const results: D1Result<T>[] = [];
+      for (const prepared of statements) {
+        const entry = queries.get(prepared);
+        if (!entry) throw new Error("A batch statement is not from this database.");
+        results.push(allNow<T>(entry.query, entry.values));
       }
-    },
+      database.exec("COMMIT");
+      return results;
+    } catch (error) {
+      database.exec("ROLLBACK");
+      throw error;
+    }
+  };
+  const prepare = (query: string) => statement(query);
+  return {
+    prepare,
+    batch,
     exec: unused,
-    withSession: unused,
+    withSession: () => ({ prepare, batch, getBookmark: () => null }),
     dump: unused,
   };
 }

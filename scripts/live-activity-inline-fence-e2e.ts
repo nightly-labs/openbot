@@ -1,7 +1,3 @@
-// Runs the real Live Activity push service with synthetic unread replies and a local relay adapter.
-// Run: bun scripts/live-activity-inline-fence-e2e.ts --phase=before
-// Phase selects only the report folder. A lost inline code span always fails, including on the
-// unfixed source. A line that starts with ``` and has another backtick is text, not a code fence.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -29,10 +25,8 @@ const CASES = [
     input: "```npm install``` first.\nThen restart the app.",
     expected: "```npm install``` first. Then restart the app.",
   },
-  // The detail shows the lead of a reply, so a code block gives way to the prose after it.
   { name: "backtick-fence", input: "```js\nconst x = 1;\n```\nDone.", expected: "Done." },
   { name: "tilde-fence-info-backtick", input: "~~~ uses `tick`\nx\n~~~\nDone.", expected: "Done." },
-  // A reply with no prose shows its code.
   { name: "backtick-fence-only", input: "```js\nconst x = 1;\n```", expected: "`const x = 1;`" },
 ];
 const SOURCES = [
@@ -164,6 +158,7 @@ async function runCase(fixture: (typeof CASES)[number]): Promise<CaseResult> {
           result.cleanup.listenerRemoves += 1;
           events.off(event, listener);
         },
+        listAgents: () => [],
         getRuntimeSnapshot: () => {
           result.snapshotReads += 1;
           return runtime;
@@ -184,7 +179,6 @@ async function runCase(fixture: (typeof CASES)[number]): Promise<CaseResult> {
       memberActive: (memberId) => memberId === "fixture-member",
       randomBytes,
     });
-    // The connected registration must not send. Disconnect starts the real service update timer.
     service.register(
       "fixture-session",
       {
@@ -210,7 +204,10 @@ async function runCase(fixture: (typeof CASES)[number]): Promise<CaseResult> {
     assert.equal(result.relayPushes, 0);
     assert.equal(events.listenerCount("event"), 1);
     service.disconnected("fixture-session");
-    assert.equal(service.showsEvent("fixture-session", { agentId: "fixture-agent", kind: "reply" }, null, null), true);
+    assert.equal(
+      service.showsEvent("fixture-session", { agentId: "fixture-agent", kind: "reply" }, null, Date.now()),
+      true,
+    );
     result.stage = "relay";
     const push = await received;
     result.relay = { event: push.event, sealedLength: push.sealed?.length ?? 0, priority: push.priority };
@@ -236,21 +233,19 @@ async function runCase(fixture: (typeof CASES)[number]): Promise<CaseResult> {
     result.stage = "complete";
     result.passed = true;
   } catch {
-    // Stage and synthetic observations describe the failure without exporting errors or push data.
     result.passed = false;
   } finally {
     if (deadline !== undefined) clearTimeout(deadline);
     result.cleanup.deadlineCleared = true;
     try {
       if (service) {
-        // dispose closes the send scope and clears the registration's retry/keepalive timer.
         await Effect.runPromise(service.dispose());
         result.cleanup.disposeCompleted = true;
         result.cleanup.registrationRemoved = !service.showsEvent(
           "fixture-session",
           { agentId: "fixture-agent", kind: "reply" },
           null,
-          null,
+          Date.now(),
         );
       }
     } catch {

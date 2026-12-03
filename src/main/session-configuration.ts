@@ -1,15 +1,3 @@
-/**
- * Everything that configures the default Electron session: the renderer's Content-Security-Policy,
- * its permission handlers, and the custom protocols that serve the packaged renderer bundle,
- * attachments, visual reply pages, avatars and server logos.
- *
- * **This module body must stay side-effect free.** The main entry point imports it, and an import
- * evaluates before the entry point's own statements - which is where `app.setPath("userData", ...)`
- * and `app.enableSandbox()` run. Anything executed at this module's top level would therefore run
- * against the wrong profile and an unsandboxed default. Every function here touches
- * `session.defaultSession` only when called, and each is called from inside `app.whenReady()`.
- */
-
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
@@ -20,7 +8,13 @@ import type { AgentService } from "../backend/agent-service";
 import { runCauseEffect } from "../backend/effect-boundary";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { applicationContentType } from "./application-content-type";
-import { attachmentCorsHeaders, attachmentDocumentHeaders, chatVisualResponse } from "./chat-visual-protocol";
+import type { AttachmentPreviews } from "./attachment-previews";
+import {
+  attachmentCorsHeaders,
+  attachmentDocumentHeaders,
+  chatVisualResponse,
+  staticChatVisualOptions,
+} from "./chat-visual-protocol";
 import { inlineContentDisposition } from "./content-disposition";
 import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./content-security-policy";
 import { filePreviewPages } from "./file-preview-pages";
@@ -57,8 +51,6 @@ export function configureRendererPermissions(): void {
   session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) =>
     canCheckRendererPermission(permission, requestingOrigin, details),
   );
-  // The frame that asks decides, not its window: a visual reply frame inside the trusted window
-  // must not get the microphone or the clipboard.
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     const mediaTypes = ("mediaTypes" in details ? details.mediaTypes : undefined) ?? [];
     callback(
@@ -75,24 +67,43 @@ export interface AttachmentProtocolDependencies {
   mailbox: MailboxStore;
   agents: AgentService;
   remoteServers: RemoteServerManager;
+  attachmentPreviews: AttachmentPreviews;
 }
 
-export function configureAttachmentProtocol({ mailbox, agents, remoteServers }: AttachmentProtocolDependencies): void {
+function asksForPreview(url: URL): boolean {
+  return url.searchParams.get("preview") === "1";
+}
+
+function asksToOpen(url: URL): boolean {
+  return url.searchParams.get("open") === "1";
+}
+
+export function configureAttachmentProtocol({
+  mailbox,
+  agents,
+  remoteServers,
+  attachmentPreviews,
+}: AttachmentProtocolDependencies): void {
   const logger = createOpenBotLogger("attachment-protocol");
   session.defaultSession.protocol.handle("openbot-attachment", async (request) => {
     try {
       const url = new URL(request.url);
       const id = url.pathname.split("/").filter(Boolean).at(-1);
       const attachment = id ? await runCauseEffect(mailbox.resolveAttachment(id)) : null;
-      if (!attachment) return new Response("Not found", { status: 404 });
+      if (!id || !attachment) return new Response("Not found", { status: 404 });
+      const copy =
+        asksForPreview(url) && attachment.mimeType.startsWith("image/")
+          ? await runCauseEffect(attachmentPreviews.file(id, { path: attachment.path, mimeType: attachment.mimeType }))
+          : null;
+      const shown = copy ?? attachment;
       return await runCauseEffect(
         fileResponse(
-          attachment.path,
+          shown.path,
           {
-            "Content-Type": attachment.mimeType,
+            "Content-Type": shown.mimeType,
             "Cache-Control": "no-store",
             ...attachmentCorsHeaders(request.headers.get("Origin")),
-            ...attachmentDocumentHeaders(attachment.mimeType),
+            ...attachmentDocumentHeaders(shown.mimeType),
             "X-Content-Type-Options": "nosniff",
             "Content-Disposition": inlineContentDisposition(attachment.name),
           },
@@ -110,7 +121,15 @@ export function configureAttachmentProtocol({ mailbox, agents, remoteServers }: 
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
       if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
       const attachment = await runCauseEffect(
-        remoteServers.downloadAttachment(attachmentId, serverId, true, remoteAttachmentPreviewSize(url)),
+        asksForPreview(url)
+          ? remoteServers.downloadAttachmentPreview(attachmentId, serverId)
+          : remoteServers.downloadAttachment(
+              attachmentId,
+              serverId,
+              true,
+              remoteAttachmentPreviewSize(url),
+              !asksToOpen(url),
+            ),
       );
       return bytesResponse(
         attachment.bytes,
@@ -125,13 +144,10 @@ export function configureAttachmentProtocol({ mailbox, agents, remoteServers }: 
         canAnswerRemoteRanges(attachment) ? request.headers.get("Range") : undefined,
       );
     } catch (error) {
-      // The image shows only a download icon, so the log is the only record of why it failed.
       logger.warn("A remote attachment could not be shown.", { cause: toLogValue(error) });
       return new Response("Not found", { status: 404 });
     }
   });
-  // A visual reply page: an HTML attachment with the frame script, in a sandbox. See
-  // `chat-visual-protocol.ts`.
   session.defaultSession.protocol.handle("openbot-visual", async (request) => {
     try {
       const url = new URL(request.url);
@@ -141,7 +157,7 @@ export function configureAttachmentProtocol({ mailbox, agents, remoteServers }: 
       if (!attachment || !isChatVisualMimeType(attachment.mimeType)) return new Response("Not found", { status: 404 });
       if ((await stat(attachment.path)).size > CHAT_VISUAL_PAGE_LIMIT)
         return new Response("Not found", { status: 404 });
-      return chatVisualResponse(await readFile(attachment.path));
+      return chatVisualResponse(await readFile(attachment.path), {}, staticChatVisualOptions(url));
     } catch {
       return new Response("Not found", { status: 404 });
     }
@@ -154,7 +170,7 @@ export function configureAttachmentProtocol({ mailbox, agents, remoteServers }: 
       if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
       const attachment = await runCauseEffect(remoteServers.downloadAttachment(attachmentId, serverId));
       if (!isChatVisualMimeType(attachment.mimeType)) return new Response("Not found", { status: 404 });
-      return chatVisualResponse(attachment.bytes);
+      return chatVisualResponse(attachment.bytes, {}, staticChatVisualOptions(url));
     } catch (error) {
       logger.warn("A remote visual reply could not be shown.", { cause: toLogValue(error) });
       return new Response("Not found", { status: 404 });

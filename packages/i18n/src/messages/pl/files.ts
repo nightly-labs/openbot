@@ -96,6 +96,9 @@ export const messages = {
     other: "Wszyscy agenci ({count})",
   },
   "files.library.folders": "Foldery",
+  "files.library.loadingFolders": "Wczytywanie folderów",
+  "files.library.workflows": "Przepływy",
+  "files.library.workflowsOf": "Przepływy w {name}",
   "files.library.favorite": "Ulubiony: {name}",
   "files.folder.new": "Nowy folder",
   "files.folder.name": "Nazwa folderu",
@@ -249,6 +252,8 @@ export const messages = {
   "files.conversation.title": "Pliki",
   "files.conversation.summary": "{files} · czat {size}",
   "files.conversation.close": "Zamknij pliki",
+  "files.conversation.workspace": "Folder obszaru roboczego",
+  "files.conversation.workspaces": "Foldery obszarów roboczych",
   "files.conversation.emptyTitle": "Brak plików w tym czacie",
   "files.conversation.emptyDescription": "Tu pojawiają się pliki, które załączasz, i pliki tworzone przez agenta.",
 } as const satisfies PartialTranslation<typeof source>;

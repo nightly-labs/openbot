@@ -9,9 +9,15 @@ export const messages = {
   "status.messaging.noAnswer": "OpenBot סיים בלי תשובה כתובה.",
   "status.messaging.noAgent": "עדיין אין סוכן שיכול לענות כאן. יש להוסיף את Slack Orchestrator ב-OpenBot.",
   "status.messaging.delegated": "חבר צוות עובד על זה. התשובה תגיע לכאן.",
+  "status.messaging.delegatedBehindOtherWork":
+    "חבר צוות יתחיל לעבוד על זה אחרי שיסיים את העבודה הנוכחית. התשובה תגיע לכאן.",
+  "status.messaging.delegatedTo": "חבר הצוות {agent} עובד על זה. התשובה תגיע לכאן.",
+  "status.messaging.delegatedToBusy":
+    "חבר הצוות {agent} יתחיל לעבוד על זה אחרי שיסיים את העבודה הנוכחית. התשובה תגיע לכאן.",
   "status.messaging.stopped": "נעצר.",
   "status.messaging.stop": "עצירה",
   "status.messaging.approvalTitle": "OpenBot מבקש אישור כדי להמשיך.",
+  "status.messaging.approvalTitleTeammate": "חבר הצוות {agent} מבקש אישור כדי להמשיך.",
   "status.messaging.approvalCommand": "הרצת פקודה",
   "status.messaging.approvalFileChange": "שינוי קבצים",
   "status.messaging.approvalPermissions": "קבלת הרשאות נוספות",
@@ -32,9 +38,22 @@ export const messages = {
   "status.messaging.integrationsSection": "שילובים",
   "status.messaging.signInReceived": "OpenBot קיבל את התקנת Slack. אפשר לסגור את הלשונית הזו.",
   "status.messaging.signInUnknown": "OpenBot לא התחיל את התקנת Slack הזו. יש להתחיל אותה שוב ב-OpenBot.",
-  "status.messaging.telegramNoAgent": "עדיין אין סוכן שיכול לענות כאן. יש להוסיף את Telegram Orchestrator ב-OpenBot.",
+  "status.messaging.telegramNoAgent":
+    "עדיין אין סוכן שיכול לענות כאן. ב-OpenBot, יש לפתוח את חנות > אפליקציות > Telegram וללחוץ על הוספת סוכן.",
   "status.messaging.telegramLinked":
     "OpenBot מחובר לצ'אט הזה. אפשר לתייג את {bot} או להשיב להודעה של OpenBot כדי לשאול את הסוכנים.",
+  "status.messaging.telegramNotLinked":
+    "OpenBot לא מחובר לצ'אט הזה. כדי לחבר אותו, יש לפתוח את אפליקציית OpenBot, לעבור אל חנות ← אפליקציות ← Telegram ולבחור „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
+  "status.messaging.telegramLinkTaken":
+    "חשבון OpenBot אחר מחובר לצ'אט הזה. כדי לחבר אותו ל-OpenBot שלך, קודם יש לנתק אותו בחשבון האחר: חנות ← אפליקציות ← Telegram ← „ניתוק”.",
+  "status.messaging.telegramLinkLimit":
+    "בשרת OpenBot הזה יש את המספר המרבי של צ'אטים ב-Telegram. כדי לחבר את הצ'אט הזה, יש לנתק צ'אט אחר ב-OpenBot: חנות ← אפליקציות ← Telegram.",
+  "status.messaging.telegramLinkExpired":
+    "תוקף הקישור הזה פג או שכבר השתמשו בו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „פתיחת צ'אט ישיר” או „הוספה לקבוצה”.",
+  "status.messaging.telegramLinkFailed":
+    "ל-OpenBot לא הצליח לחבר את הצ'אט הזה. יש להמתין כמה דקות, ואז ב-OpenBot לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
+  "status.messaging.telegramLinkRefusedGroup":
+    "ל-OpenBot לא הצליח לחבר את הקבוצה הזו. סיבות אפשריות: תוקף הקישור פג, בשרת OpenBot יש את המספר המרבי של צ'אטים, או שחשבון OpenBot אחר מחובר לקבוצה הזו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „הוספה לקבוצה”.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "עונה ב-Telegram ושואל את הצוות",
   "status.messaging.whatsappNoAgent": "עדיין אין סוכן שיכול לענות כאן. יש להוסיף את WhatsApp Orchestrator ב-OpenBot.",
@@ -52,6 +71,8 @@ export const messages = {
     "OpenBot נוסף מקושר למספר הוואטסאפ הזה, ולכן ייתכן שיתקבלו שתי תשובות. כדי לתקן זאת, יש לפתוח את 'מכשירים מקושרים' בוואטסאפ בטלפון ולהתנתק מה-OpenBot שאינו בשימוש.",
   "status.messaging.whatsappPaused":
     "OpenBot הפסיק לענות כאן למשך 10 דקות: הגיעו יותר מדי הודעות בזמן קצר. אם OpenBot נוסף מקושר למספר הזה, יש לפתוח את 'מכשירים מקושרים' בוואטסאפ בטלפון ולהתנתק מה-OpenBot שאינו בשימוש.",
+  "status.messaging.whatsappNotDelivered": "וואטסאפ לא קיבל את התשובה הזו, ולכן האדם לא קיבל אותה.",
+  "status.messaging.whatsappPartlyDelivered": "וואטסאפ לא קיבל את כל התשובה הזו, ולכן האדם קיבל רק חלק ממנה.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "עונה ב-WhatsApp ושואל את הצוות",
 } as const satisfies PartialTranslation<typeof source>;

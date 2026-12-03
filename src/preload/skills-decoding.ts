@@ -1,8 +1,3 @@
-// What main answers for the skill and agent marketplaces and for installed skills.
-//
-// Each decoder checks every field the contract type requires and keeps each optional field it
-// carries, so a value the renderer reads always has the shape its type says.
-
 import {
   createAgentTemplateShareUrl,
   isAgentTemplateId,
@@ -31,6 +26,7 @@ import {
   isRoutineSchedule,
   isSkillCategory,
   isSkillNote,
+  type LibrarySkill,
   type MarketplaceAgentDetail,
   type MarketplaceAgentPage,
   type MarketplaceAgentSummary,
@@ -49,6 +45,7 @@ import {
   requiredNumber,
   requiredString,
 } from "@openbot/contracts/ipc-decoding";
+import { decodePluginCatalog, type PluginCatalog } from "@openbot/contracts/plugin-catalog";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { decodeAgent } from "./agent-decoding";
 
@@ -76,6 +73,10 @@ export function decodeSkillPage(value: unknown): MarketplaceSkillPage {
   const page = decodeRecord(value, "marketplace page");
   if (!Array.isArray(page.skills)) throw new Error("Invalid marketplace skills.");
   return { skills: page.skills.map(decodeSkillSummary), nextCursor: nullableString(page, "nextCursor") };
+}
+
+export function decodeNullablePluginCatalog(value: unknown): PluginCatalog | null {
+  return value === null ? null : decodePluginCatalog(value);
 }
 
 export function decodeSkillDetails(value: unknown): MarketplaceSkillDetail[] {
@@ -200,6 +201,21 @@ export function decodeGithubSkillSourceFromMain(value: unknown): GithubSkillSour
     path: requiredString(item, "path"),
     skills: item.skills.map(decodeGithubSkill),
   };
+}
+
+export function decodeLibrarySkillsFromMain(value: unknown): LibrarySkill[] {
+  if (!Array.isArray(value)) throw new Error("Invalid library skills.");
+  return value.map((entry) => {
+    const item = decodeRecord(entry, "library skill");
+    if (!isString(item.description) || !Array.isArray(item.agentIds) || !item.agentIds.every(isString))
+      throw new Error("Invalid library skill.");
+    return {
+      id: requiredString(item, "id"),
+      name: requiredString(item, "name"),
+      description: item.description,
+      agentIds: [...item.agentIds],
+    };
+  });
 }
 
 export function decodeInstalledSkillsFromMain(value: unknown): InstalledSkill[] {
@@ -349,8 +365,6 @@ export function decodeAgentTemplatePublication(value: unknown): AgentTemplatePub
   const item = decodeRecord(value, "agent template publication");
   const templateId = requiredString(item, "templateId");
   if (!isAgentTemplateId(templateId)) throw new Error("Invalid templateId.");
-  // Rebuilt from the id on the origin main names, which must be `openbot.run` or the local Worker, so
-  // main cannot put a foreign address behind the link the dialog copies.
   let origin: string;
   try {
     origin = new URL(requiredString(item, "shareUrl")).origin;
@@ -365,7 +379,6 @@ export function decodeAgentTemplatePublication(value: unknown): AgentTemplatePub
   };
 }
 
-/** A preview may have empty instructions: publishing refuses that, not the dialog that shows it. */
 export function decodeAgentTemplatePreview(value: unknown): AgentTemplatePreview {
   const item = decodeRecord(value, "agent template preview");
   if (

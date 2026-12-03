@@ -4,13 +4,12 @@ import { type CrmLayout, defaultCrmLayout, readCrmLayout, SOURCE_KEY_PAGE } from
 import type { CrmData, CrmDrawerData, CrmViewProps } from "@openbot/ui/features/crm/crm-state";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createStore, onCleanup, reconcile } from "solid-js";
-import type { CrmHost } from "./crm-port";
+import { applyCustomerEdit, type CrmCustomerEdit, customerEdit, rollBackCustomerEdit } from "./crm-optimistic";
+import type { CrmChangeCause, CrmHost } from "./crm-port";
 
 const LAYOUT_KEY = "openbot:crm-layout:";
-/** Agents can change many customers in a row. The page reads the CRM once after they stop. */
 const CHANGE_DELAY_MS = 200;
 
-/** The layout that this viewer keeps for the CRM of one server. Storage can be blocked, so each access has a guard. */
 function readLayout(serverId: string): CrmLayout {
   try {
     const saved = window.localStorage.getItem(LAYOUT_KEY + serverId);
@@ -23,12 +22,9 @@ function readLayout(serverId: string): CrmLayout {
 function writeLayout(serverId: string, layout: CrmLayout): void {
   try {
     window.localStorage.setItem(LAYOUT_KEY + serverId, JSON.stringify(layout));
-  } catch {
-    // The layout then stays only while the page is open.
-  }
+  } catch {}
 }
 
-/** Every page of a list. It stops when the host gives no next cursor, or the same cursor again. */
 async function allPages<Page, Item, Cursor>(
   read: (after: Cursor | undefined) => Promise<Page>,
   items: (page: Page) => readonly Item[],
@@ -47,16 +43,15 @@ async function allPages<Page, Item, Cursor>(
 
 const EMPTY: CrmData = { overview: null, customers: [], open: [], paid: [], paidLoaded: false };
 
-/**
- * The data and the actions of the CRM page of one server. It reads every customer and every open
- * payment, the paid payments when the page asks for them, and the activity of the customer in the
- * drawer. It reads again after each change and when the host says that the CRM changed.
- */
 export function createCrmController(host: CrmHost, serverId: string): Omit<CrmViewProps, "agents"> {
   const { t, errorMessage } = useText();
   const [data, setData] = createStore<{ value: CrmData }>({ value: EMPTY });
   const [drawer, setDrawer] = createStore<{ value: CrmDrawerData | null }>({ value: null });
   const [selected, setSelected] = createSignal<string | null>(null);
+  const pendingEdits = new Map<CrmCustomerEdit, number | null>();
+  let applying = 0;
+  let ownChanges = 0;
+  let heldChanges = 0;
   let paidWanted = false;
   let loadRun = 0;
   let drawerRun = 0;
@@ -85,7 +80,10 @@ export function createCrmController(host: CrmHost, serverId: string): Omit<CrmVi
         wantPaid ? payments({ state: "paid" }) : Promise.resolve(null),
       ]);
       if (disposed || run !== loadRun) return;
-      // Reconciled by id, so each row that did not change keeps its object and its open menus.
+      for (const [edit, settledRun] of pendingEdits) {
+        if (settledRun !== null && run > settledRun) pendingEdits.delete(edit);
+        else for (const customer of customers) applyCustomerEdit(customer, edit);
+      }
       setData(reconcile({ value: { overview, customers, open, paid: paid ?? [], paidLoaded: paid !== null } }, "id"));
     } catch (error) {
       if (!disposed && run === loadRun) toast.error(errorMessage(error, t("crm.page.loadFailed")));
@@ -110,17 +108,43 @@ export function createCrmController(host: CrmHost, serverId: string): Omit<CrmVi
     }
   }
 
-  /** Reads the CRM again, and the drawer when it is open. The drawer keeps its data while it loads. */
   function reload(): void {
     void load();
     const customerId = selected();
     if (customerId !== null) void loadDrawer(customerId);
   }
 
-  const stop = host.onChanged(() => {
+  function scheduleReload(): void {
     clearTimeout(timer);
     timer = setTimeout(reload, CHANGE_DELAY_MS);
-  });
+  }
+
+  function changed(cause: CrmChangeCause): void {
+    if (cause === "resync") {
+      ownChanges = 0;
+      scheduleReload();
+    } else if (ownChanges > 0) {
+      ownChanges -= 1;
+    } else if (applying > 0) {
+      heldChanges += 1;
+    } else {
+      scheduleReload();
+    }
+  }
+
+  function ownChangeDone(): void {
+    if (heldChanges > 0) heldChanges -= 1;
+    else ownChanges += 1;
+  }
+
+  function applyFinished(): void {
+    applying -= 1;
+    if (applying > 0 || heldChanges === 0) return;
+    heldChanges = 0;
+    scheduleReload();
+  }
+
+  const stop = host.onChanged(changed);
   onCleanup(() => {
     disposed = true;
     clearTimeout(timer);
@@ -128,7 +152,6 @@ export function createCrmController(host: CrmHost, serverId: string): Omit<CrmVi
   });
   void load();
 
-  /** A source action. The host checks the key, so its error text says what to fix. */
   async function sourceAction(action: () => Promise<CrmApplyResult>): Promise<boolean> {
     try {
       return (await action()).ok;
@@ -140,16 +163,63 @@ export function createCrmController(host: CrmHost, serverId: string): Omit<CrmVi
     }
   }
 
-  async function apply(change: CrmChange): Promise<CrmApplyResult | null> {
+  function showEdit(edit: CrmCustomerEdit): void {
+    pendingEdits.set(edit, null);
+    setData((draft) => {
+      const customer = draft.value.customers.find((item) => item.id === edit.customerId);
+      if (customer !== undefined) applyCustomerEdit(customer, edit);
+    });
+  }
+
+  function confirmEdit(edit: CrmCustomerEdit): void {
+    pendingEdits.set(edit, loadRun);
+    if (selected() === edit.customerId) void loadDrawer(edit.customerId);
+  }
+
+  function rollBackEdit(edit: CrmCustomerEdit): void {
+    pendingEdits.delete(edit);
+    setData((draft) => {
+      const customer = draft.value.customers.find((item) => item.id === edit.customerId);
+      if (customer !== undefined) rollBackCustomerEdit(customer, edit);
+    });
+  }
+
+  function reloadNow(): void {
+    clearTimeout(timer);
+    reload();
+  }
+
+  async function sendChange(change: CrmChange, edit: CrmCustomerEdit | null): Promise<CrmApplyResult | null> {
     try {
       const result = await host.apply(change);
-      if (!result.ok) toast.info(t("crm.page.conflict"));
+      if (disposed) return result;
+      if (!result.ok) {
+        if (edit !== null) rollBackEdit(edit);
+        toast.info(t("crm.page.conflict"));
+        reloadNow();
+        return result;
+      }
+      ownChangeDone();
+      if (edit === null) reloadNow();
+      else confirmEdit(edit);
       return result;
     } catch (error) {
+      if (disposed) return null;
+      if (edit !== null) rollBackEdit(edit);
       toast.error(errorMessage(error, t("crm.page.failed")));
+      reloadNow();
       return null;
+    }
+  }
+
+  async function apply(change: CrmChange): Promise<CrmApplyResult | null> {
+    const edit = customerEdit(change, data.value.customers);
+    if (edit !== null) showEdit(edit);
+    applying += 1;
+    try {
+      return await sendChange(change, edit);
     } finally {
-      if (!disposed) reload();
+      applyFinished();
     }
   }
 

@@ -7,6 +7,8 @@ export const messages = {
   "queue.attachment": "Załącznik",
   "queue.hold.named": "Oczekiwanie – {name} pracuje w kanale {channel}",
   "queue.hold.unnamed": "Oczekiwanie – ten agent pracuje w kanale {channel}",
+  "queue.hold.providerRestart": "Oczekiwanie – {provider} uruchomi się ponownie po zakończeniu bieżących zadań",
+  "queue.hold.signIn": "Oczekiwanie – {provider} wymaga zalogowania",
   "queue.item.label": "Wiadomość w kolejce {position}: {preview}",
   "queue.item.labelEditing": "Wiadomość w kolejce {position}, edycja: {preview}",
   "queue.item.editing": "Edycja",
@@ -18,8 +20,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "Zatrzymaj agenta i wyślij tę wiadomość teraz",
   "queue.item.sendNow": "Wyślij teraz",
   "queue.item.notSteered": "Nie pokierowano",
-  "queue.item.steerFallback.providerUnsupported":
-    "Ten dostawca nie może pokierować trwającą turą, więc wiadomość czeka w kolejce.",
   "queue.item.steerFallback.steerFailed": "Pokierowanie nie powiodło się, więc wiadomość czeka w kolejce.",
   "queue.item.steerFallback.routineRun": "Teraz działa rutyna, więc wiadomość czeka w kolejce.",
   "queue.item.runAsTask": "Uruchom w nowym wątku",

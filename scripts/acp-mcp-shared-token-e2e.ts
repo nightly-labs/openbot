@@ -1,18 +1,18 @@
-// Runs the real LocalMcpBridge with the MCP SDK client that OpenCode uses. OpenCode 2.1.4 keeps one
-// `openbot` server for a directory, so a second chat of an agent replaced the first chat's token,
-// and closing the second chat left every OpenBot tool call of the first refused with 401. Sessions in
-// one directory must get one token that lasts until the last of them closes, and a call must reach
-// the session in a turn. A session with no directory keeps a token of its own.
-// `bun run test:acp-mcp-shared-token`. Writes .openbot-build/acp-mcp-shared-token-e2e/report.json.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../src/backend/local-mcp-bridge";
+import {
+  type DynamicToolNamespace,
+  LocalMcpBridge,
+  type LocalMcpSession,
+  type LocalMcpTrace,
+} from "../src/backend/local-mcp-bridge";
 import { isRecord } from "../src/backend/protocol";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-mcp-shared-token-e2e");
@@ -21,6 +21,7 @@ interface Report {
   passed: boolean;
   calls?: string[];
   refusals?: string[];
+  trace?: LocalMcpTrace;
 }
 
 const namespace: DynamicToolNamespace = {
@@ -52,10 +53,6 @@ function authorization(session: LocalMcpSession): string {
   return header.value;
 }
 
-/**
- * The SDK transport classes declare their handlers and `sessionId` as `T | undefined`, which
- * `exactOptionalPropertyTypes` does not accept as a `Transport`. This one forwards to such a class.
- */
 function asTransport(inner: {
   start(): Promise<void>;
   send: Transport["send"];
@@ -79,10 +76,6 @@ function asTransport(inner: {
   return transport;
 }
 
-/**
- * One tool call over a new connection, as OpenCode makes after it adds the server again. OpenCode
- * 2.1.4 names the calling session in `_meta`.
- */
 async function whoami(session: LocalMcpSession, caller?: string): Promise<string> {
   const server = session.servers[0];
   assert.ok(server);
@@ -109,7 +102,6 @@ async function whoami(session: LocalMcpSession, caller?: string): Promise<string
   }
 }
 
-/** The session's server with another of its directory's tokens. */
 function withToken(session: LocalMcpSession, token: string): LocalMcpSession {
   const server = session.servers[0];
   assert.ok(server);
@@ -126,8 +118,15 @@ async function refused(session: LocalMcpSession): Promise<boolean> {
   }
 }
 
+async function untilTrue(condition: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!condition()) {
+    assert.ok(Date.now() < deadline, "The bridge did not reach the expected state.");
+    await new Promise((done) => setImmediate(done));
+  }
+}
+
 try {
-  // OpenCode's directory: the agent's first chat, then a second chat in the same folder.
   const first = await open("thread-first", "/agents/borae");
   const second = await open("thread-second", "/agents/borae");
   assert.equal(authorization(second), authorization(first), "Sessions in one directory share the token.");
@@ -138,19 +137,16 @@ try {
   turns.set("thread-second", "turn-2");
   assert.equal(await whoami(first), "thread-second", "A call follows the turn, not the token's first session.");
 
-  // Both chats in a turn at once: the session that OpenCode names gets the call.
   turns.set("thread-first", "turn-1b");
   assert.equal(await whoami(first, "thread-second"), "thread-second", "The named session gets the call.");
   assert.equal(await whoami(second, "thread-first"), "thread-first", "The named session gets the call.");
   turns.set("thread-first", null);
   turns.set("thread-second", null);
 
-  // The second chat goes idle and OpenBot releases it. OpenCode still holds the shared token.
   second.close();
   turns.set("thread-first", "turn-3");
   assert.equal(await whoami(first), "thread-first", "The first chat's tools still work after the second closes.");
 
-  // A thread id that changes after the session opens moves its calls with it.
   first.setThreadId("thread-first-renamed");
   turns.set("thread-first-renamed", "turn-4");
   assert.equal(await whoami(first), "thread-first-renamed", "A renamed thread gets its calls.");
@@ -158,12 +154,10 @@ try {
   first.close();
   assert.ok(await refused(first), "The token ends with the last session in the directory.");
 
-  // The next session in the directory gets a new token.
   const third = await open("thread-third", "/agents/borae");
   assert.notEqual(authorization(third), authorization(first), "A new session after the last close gets a new token.");
   third.close();
 
-  // An agent without the per-directory rule keeps one token for each session.
   const own = await open("thread-own");
   const other = await open("thread-other");
   assert.notEqual(authorization(own), authorization(other), "Sessions without a directory get their own tokens.");
@@ -171,15 +165,12 @@ try {
   assert.equal(await whoami(own), "thread-own", "Closing one session leaves the other's token.");
   own.close();
 
-  // Other directories do not share.
   const left = await open("thread-left", "/agents/left");
   const right = await open("thread-right", "/agents/right");
   assert.notEqual(authorization(left), authorization(right), "Each directory has its own token.");
   left.close();
   right.close();
 
-  // OpenCode 2.3.0 gave up the folder's server after 30 s, and does not connect again to the same
-  // token (#10749). A chat that joins it, or a renew, gets a new token; the earlier ones still work.
   const slow = await open("thread-slow", "/agents/slow");
   const firstToken = authorization(slow);
   assert.equal(slow.dropped(Date.now(), 30_000), false, "A session request that just left has not given up.");
@@ -203,6 +194,46 @@ try {
   joiner.close();
   for (const token of [firstToken, secondToken, thirdToken])
     assert.ok(await refused(withToken(slow, token)), "All tokens end with the last session in the directory.");
+
+  const traced = await open("thread-traced", "/agents/traced");
+  const tracedFrom = Date.now();
+  const before = traced.trace(tracedFrom);
+  turns.set("thread-traced", "turn-traced");
+  assert.equal(await whoami(traced), "thread-traced", "The traced session gets its call.");
+  turns.set("thread-traced", null);
+  const url = traced.servers[0]?.url ?? "";
+  assert.equal((await fetch(url, { method: "POST" })).status, 401, "A request without a token is refused.");
+  assert.equal(
+    (await fetch(url, { method: "POST", headers: { Authorization: "Bearer wrong" } })).status,
+    401,
+    "A request with a wrong token is refused.",
+  );
+  assert.equal(
+    (await fetch(url, { method: "POST", headers: { Authorization: "Basic wrong" } })).status,
+    401,
+    "A request without a Bearer token is refused.",
+  );
+  const silent = connect(traced.trace(0).port ?? 0, "127.0.0.1");
+  await untilTrue(() => traced.trace(tracedFrom).connectionsWithoutRequest === 1);
+  silent.destroy();
+  await untilTrue(() => traced.trace(tracedFrom).closedWithoutRequest === 1);
+  const trace = traced.trace(tracedFrom);
+  report.trace = trace;
+  assert.equal(trace.connectionsWithoutRequest, 0, "A closed silent connection is no longer open.");
+  const requests = trace.servers[0]?.requests ?? [];
+  assert.ok(traced.trace(0).connections > 0, "The trace counts connections.");
+  assert.equal(traced.trace(Date.now() + 1).connections, 0, "The trace counts no connection before its start.");
+  for (const kind of ["refusedWithoutHeader", "refusedWrongToken", "refusedNotBearer"] as const)
+    assert.equal(trace[kind] - before[kind], 1, `The trace counts one more ${kind} request.`);
+  assert.equal(trace.servers[0]?.listed, false, "The trace shows that no tool list was asked for.");
+  for (const expected of [/ POST initialize 200 in \d+ms$/, / POST tools\/call 200 in \d+ms$/])
+    assert.ok(
+      requests.some((request) => expected.test(request)),
+      `The trace has a request like ${expected}: ${requests.join("; ")}`,
+    );
+  const serialized = JSON.stringify(trace);
+  assert.ok(!serialized.includes(authorization(traced).slice(7)), "The trace does not contain the token.");
+  traced.close();
 
   report.passed = true;
 } finally {
