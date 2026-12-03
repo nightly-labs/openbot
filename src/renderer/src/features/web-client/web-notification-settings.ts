@@ -2,6 +2,7 @@ import {
   type AgentNotificationLevelsSnapshot,
   agentNotificationLevelMap,
   type ClientAgentSummary,
+  type NotificationRules,
   type ServerNotificationLevel,
   type ServerSummary,
 } from "@openbot/contracts/ipc";
@@ -9,7 +10,9 @@ import type {
   NotificationMatrixAgents,
   NotificationMatrixServer,
 } from "@openbot/ui/features/settings/NotificationMatrix";
+import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore } from "solid-js";
+import { createNotificationRulesModel } from "../settings/notification-rules-store";
 import type { createWebServerNotifications } from "./web-notification-preferences";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
@@ -24,16 +27,62 @@ export function createWebNotificationSettings(options: {
   servers: () => readonly ServerSummary[];
   runtime: Pick<
     WebWorkspaceRuntime,
-    "notificationSettings" | "setHostAgentNotificationLevel" | "setOwnServerNotificationLevel" | "updateAgent"
+    | "notificationSettings"
+    | "setHostAgentNotificationLevel"
+    | "setOwnServerNotificationLevel"
+    | "updateAgent"
+    | "notificationRulesSettings"
+    | "setNotificationDefaults"
+    | "setNotificationException"
+    | "removeNotificationException"
   >;
   openHostId: () => string | null;
   notifications: ReturnType<typeof createWebServerNotifications>;
   setLocalLevel: (hostId: string, level: ServerNotificationLevel) => void;
   setMuted: (hostId: string, muted: boolean, durationMs?: number) => void;
   onLevelsWritten: (hostId: string, levels: AgentNotificationLevelsSnapshot) => void;
+  onRulesWritten: (hostId: string, rules: NotificationRules) => void;
 }) {
   const [entries, setEntries] = createStore<Record<string, HostLevelsEntry>>({});
   const generations = new Map<string, number>();
+  const unsupported = () => new Error(currentText().t("error.team.notificationRulesUnsupported"));
+  const rules = createNotificationRulesModel({
+    visible: options.visible,
+    servers: () =>
+      options
+        .servers()
+        .filter((server) => server.state === "online")
+        .map((server) => ({
+          id: server.id,
+          name: server.name,
+          logoUrl: server.logoUrl,
+          appearance: server.appearance ?? null,
+          offline: false,
+        })),
+    io: {
+      read: async (hostId) => {
+        const read = options.runtime.notificationRulesSettings;
+        return read ? read(hostId) : { rules: null, agents: [], channels: [] };
+      },
+      setDefaults: async (hostId, defaults) => {
+        const write = options.runtime.setNotificationDefaults;
+        if (!write) throw unsupported();
+        return write(hostId, { defaults });
+      },
+      setException: async (hostId, exception) => {
+        const write = options.runtime.setNotificationException;
+        if (!write) throw unsupported();
+        return write(hostId, { exception });
+      },
+      removeException: async (hostId, scope, id) => {
+        const write = options.runtime.removeNotificationException;
+        if (!write) throw unsupported();
+        return write(hostId, { scope, id });
+      },
+    },
+    onRules: options.onRulesWritten,
+  });
+  const rulesHostIds = createMemo(() => new Set(rules.servers().map((server) => server.id)));
 
   function rememberLevels(hostId: string, levels: AgentNotificationLevelsSnapshot | null): void {
     setEntries((draft) => {
@@ -117,17 +166,20 @@ export function createWebNotificationSettings(options: {
   }
 
   const matrixServers = createMemo((): NotificationMatrixServer[] =>
-    options.servers().map((server) => ({
-      id: server.id,
-      name: server.name,
-      logoUrl: server.logoUrl,
-      level: server.notificationLevel,
-      muted: server.notificationsMuted,
-      mutedUntil: server.notificationsMutedUntil,
-      offline: server.state !== "online",
-      deviceOnly: keepsLevels(server.id) === false,
-      agents: matrixAgents(server.id),
-    })),
+    options
+      .servers()
+      .filter((server) => !rulesHostIds().has(server.id))
+      .map((server) => ({
+        id: server.id,
+        name: server.name,
+        logoUrl: server.logoUrl,
+        level: server.notificationLevel,
+        muted: server.notificationsMuted,
+        mutedUntil: server.notificationsMutedUntil,
+        offline: server.state !== "online",
+        deviceOnly: keepsLevels(server.id) === false,
+        agents: matrixAgents(server.id),
+      })),
   );
 
   async function setServerLevel(hostId: string, level: ServerNotificationLevel): Promise<void> {
@@ -168,6 +220,7 @@ export function createWebNotificationSettings(options: {
     unmute,
     retry: (hostId: string) => void load(hostId),
     applyLevels: rememberLevels,
+    rules,
   };
 }
 

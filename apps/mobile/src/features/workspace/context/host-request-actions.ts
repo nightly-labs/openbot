@@ -183,6 +183,7 @@ import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
@@ -325,8 +326,10 @@ import {
   readAgentFolders,
   readAgentSessionSettings,
   readChannelFolders,
+  readNotificationRules,
   removeAgentFolder,
   removeChannelFolder,
+  removeNotificationException as removeHostNotificationException,
   removeMcpServer,
   requestHostRestart,
   resetAgentSessionSetting,
@@ -348,6 +351,8 @@ import {
   setHostMcpAccess,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
+  setNotificationDefaults as setHostNotificationDefaults,
+  setNotificationException as setHostNotificationException,
   setHostPersonality,
   setHostRemoteChatContent,
   setHostSignalHome,
@@ -597,6 +602,10 @@ type HostRequestActions = Pick<
   | "loadAgentNotificationLevels"
   | "setAgentNotificationLevel"
   | "setOwnServerNotificationLevel"
+  | "loadNotificationRules"
+  | "setNotificationDefaults"
+  | "setNotificationException"
+  | "removeNotificationException"
   | "githubConnector"
   | "loadGitHubRepositories"
   | "loadOnePasswordConnector"
@@ -788,6 +797,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
+    canSetNotificationRules: (serverId) => has(serverId, NOTIFICATION_RULES_CAPABILITY),
     canStartNewChat: (serverId) => has(serverId, CONTEXT_RESET_CAPABILITY),
     canCompactContext: (serverId) => has(serverId, CONTEXT_COMPACT_CAPABILITY),
     canDeleteChatHistory: (serverId) => has(serverId, CHAT_HISTORY_CAPABILITY),
@@ -919,6 +929,8 @@ export function createHostRequestActions({
     capabilityApi(serverId, SERVER_AUDIT_CAPABILITY, "mobile.server.audit.unsupported");
   const notificationLevelsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY, "mobile.agent.notificationLevel.unsupported");
+  const notificationRulesApi = (serverId: string) =>
+    capabilityApi(serverId, NOTIFICATION_RULES_CAPABILITY, "mobile.settings.notificationRules.unsupported");
   const connectorsAdmin = (serverId: string) =>
     capabilityApi(serverId, CONNECTORS_CAPABILITY, "mobile.server.connectors.unsupported");
   const onePasswordAdmin = (serverId: string) =>
@@ -1019,6 +1031,13 @@ export function createHostRequestActions({
       runTeamRequest(setAgentNotificationLevel(notificationLevelsApi(serverId), input)),
     setOwnServerNotificationLevel: async (level, serverId) =>
       runTeamRequest(setOwnServerNotificationLevel(notificationLevelsApi(serverId), level)),
+    loadNotificationRules: async (serverId) => runTeamRequest(readNotificationRules(notificationRulesApi(serverId))),
+    setNotificationDefaults: async (input, serverId) =>
+      runTeamRequest(setHostNotificationDefaults(notificationRulesApi(serverId), input)),
+    setNotificationException: async (input, serverId) =>
+      runTeamRequest(setHostNotificationException(notificationRulesApi(serverId), input)),
+    removeNotificationException: async (input, serverId) =>
+      runTeamRequest(removeHostNotificationException(notificationRulesApi(serverId), input)),
     githubConnector: async (route, serverId) =>
       runTeamRequest(githubConnectorRequest(connectorsAdmin(serverId), route)),
     loadGitHubRepositories: async (serverId) => runTeamRequest(githubConnectorRepositories(connectorsAdmin(serverId))),

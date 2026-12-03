@@ -1,11 +1,13 @@
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Linking } from "react-native";
 import { useUniwind } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { agentLiveActivity } from "@/features/live-activity/agent-live-activity";
+import { NotificationExceptionEditor } from "@/features/push-notifications/components/notification-exception-editor";
 import { NotificationMatrix } from "@/features/push-notifications/components/notification-matrix";
+import { NotificationRulesSettings } from "@/features/push-notifications/components/notification-rules-settings";
 import { pushNotificationsNative } from "@/features/push-notifications/push-notifications-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
@@ -14,6 +16,7 @@ import {
   savePushNotificationPreference,
   usePushNotificationPreference,
 } from "@/features/settings/model/push-notifications";
+import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -30,6 +33,15 @@ export function NotificationsSettingsScreen() {
   const busy = !preference.ready || preference.saving;
   const denied = preference.enabled && preference.permission === "denied";
   const soundAvailable = !busy && (preference.enabled || (!isAndroid && liveActivities.enabled));
+  const { servers, canSetNotificationRules } = useMobileWorkspace();
+  const ruleServers = useMemo(
+    () => servers.filter((server) => canSetNotificationRules(server.id)),
+    [servers, canSetNotificationRules],
+  );
+  const legacyServerIds = useMemo(
+    () => servers.filter((server) => !canSetNotificationRules(server.id)).map((server) => server.id),
+    [servers, canSetNotificationRules],
+  );
 
   function save(change: Parameters<typeof savePushNotificationPreference>[0]) {
     setError(null);
@@ -59,9 +71,26 @@ export function NotificationsSettingsScreen() {
     void saveLiveActivitiesPreference(enabled).catch(() => setLiveActivitiesError(t("mobile.settings.saveFailed")));
   }
 
+  if (serverId && agentId && canSetNotificationRules(serverId))
+    return <NotificationExceptionEditor serverId={serverId} scope="agent" id={agentId} />;
+
   return (
     <SettingsContent>
-      <NotificationMatrix initialServerId={serverId} highlightAgentId={agentId} />
+      {ruleServers.length > 0 ? (
+        <>
+          <NotificationRulesSettings servers={ruleServers} />
+          {legacyServerIds.length > 0 ? (
+            <NotificationMatrix
+              initialServerId={serverId}
+              highlightAgentId={agentId}
+              serverIds={legacyServerIds}
+              title={t("mobile.settings.notificationRules.legacyTitle")}
+            />
+          ) : null}
+        </>
+      ) : (
+        <NotificationMatrix initialServerId={serverId} highlightAgentId={agentId} />
+      )}
       <SettingsSection
         title={t("mobile.settings.notifications.thisPhone")}
         footer={

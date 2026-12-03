@@ -545,6 +545,12 @@ import type {
   NearWalletStatus,
 } from "./ipc-near-wallet";
 import type {
+  NotificationRules,
+  RemoveNotificationExceptionInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
+} from "./ipc-notification-rules";
+import type {
   NotificationOpenedEvent,
   NotificationPreference,
   WorkflowNotificationOpenedEvent,
@@ -1680,6 +1686,16 @@ export const IPC_ENDPOINTS = {
     listAgentNotificationLevels: scopedQuery<AgentNotificationLevelsSnapshot>()("agent:notification-levels:list"),
     setAgentNotificationLevel: scopedRequest<SetAgentNotificationLevelInput, AgentNotificationLevelsSnapshot>()(
       "agent:notification-levels:set",
+    ),
+    getNotificationRules: scopedQuery<NotificationRules>()("agent:notification-rules:get"),
+    setNotificationDefaults: scopedRequest<SetNotificationDefaultsInput, NotificationRules>()(
+      "agent:notification-rules:set-defaults",
+    ),
+    setNotificationException: scopedRequest<SetNotificationExceptionInput, NotificationRules>()(
+      "agent:notification-rules:set-exception",
+    ),
+    removeNotificationException: scopedRequest<RemoveNotificationExceptionInput, NotificationRules>()(
+      "agent:notification-rules:remove-exception",
     ),
     generateProfile: scopedRequest<GenerateAgentProfileInput, AgentProfileDraft>()("agent:generate-profile"),
     saveProfile: scopedRequest<SaveAgentProfileInput, SaveAgentProfileResult>()("agent:save-profile"),

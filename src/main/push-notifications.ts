@@ -5,6 +5,7 @@ import {
   type AgentTurnCompletedEvent,
   type ConversationMessage,
   latestTurnAnswer,
+  type NotificationRules,
   type ServerNotificationLevel,
   type WorkflowGraph,
 } from "@openbot/contracts/ipc";
@@ -37,6 +38,7 @@ import {
   LIVE_ACTIVITY_NONCE_BYTES,
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
+import { notificationKindForAgentEvent } from "@openbot/team-client/notification-rules";
 import {
   type PushNotificationContent,
   type PushNotificationKeys,
@@ -49,6 +51,7 @@ import type { ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/p
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
+import { LONGEST_AWAY_MS, notificationRulesAllow, notificationRulesAwayAfterMs } from "./notification-rule-filters";
 import type { PushNotificationStore, PushTarget, StoredPushRegistration } from "./push-notification-store";
 import type { TeamApiAgents } from "./team-api/dependencies";
 import { markerExclusionsForCapabilities } from "./team-api/request-helpers";
@@ -105,7 +108,8 @@ interface PushNotificationOptions {
     server: ServerNotificationLevel | null;
     agents: ReadonlyMap<string, ServerNotificationLevel>;
   };
-  atHostComputer(memberId: string, event: AgentEvent | null): boolean;
+  memberRules?(memberId: string): NotificationRules | null;
+  atHostComputer(memberId: string, event: AgentEvent | null, awayAfterMs: number): boolean;
   liveActivityShows(
     sessionId: string,
     subject: PushNotificationSubject,
@@ -179,11 +183,12 @@ export class PushNotificationService {
 
   computerInput(sessionId: string, memberId: string, idleSeconds: number): boolean {
     const now = this.#now();
+    const kept = Math.max(this.#awayAfterMs, LONGEST_AWAY_MS);
     for (const [other, input] of this.#computerInput) {
-      if (now - input.at >= this.#awayAfterMs) this.#computerInput.delete(other);
+      if (now - input.at >= kept) this.#computerInput.delete(other);
     }
     const at = now - idleSeconds * 1_000;
-    if (now - at < this.#awayAfterMs) this.#computerInput.set(sessionId, { memberId, at });
+    if (now - at < kept) this.#computerInput.set(sessionId, { memberId, at });
     else this.#computerInput.delete(sessionId);
     return [...this.#registrations.values()].some((registration) => registration.stored.memberId === memberId);
   }
@@ -347,13 +352,14 @@ export class PushNotificationService {
       const { stored } = registration;
       const { value, memberId, sessionId } = stored;
       const translate = translateFor(resolveLocale("system", value.locale));
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const kind = notificationKindForAgentEvent(event, { sideThread: thread !== null && !thread.routine });
+      const target = { agentId: subject.agentId, channelId: channel?.id ?? null };
+      if (rules && (!kind || !notificationRulesAllow(rules, { kind, ...target }, "phone", now, userHidden))) continue;
       const chosen = this.#options.memberLevels?.(memberId);
-      const level = agentNotificationLevel(
-        chosen?.server ?? value.level,
-        chosen?.agents ?? null,
-        subject.agentId,
-        userHidden,
-      );
+      const level = rules
+        ? "all"
+        : agentNotificationLevel(chosen?.server ?? value.level, chosen?.agents ?? null, subject.agentId, userHidden);
       const eventChannel = registration.capabilities.has(TEAM_CHANNEL_ATTENTION_CAPABILITY) ? channel : null;
       const fixed = notificationForAgentEvent(event, agents, translate, level, null, eventChannel);
       if (!fixed) continue;
@@ -421,13 +427,13 @@ export class PushNotificationService {
       const { stored } = registration;
       const { value, memberId } = stored;
       if (stored.platform !== "android" && stored.value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const target = { kind: "sign-in" as const, agentId: notice.agentId, channelId: null };
+      if (rules && !notificationRulesAllow(rules, target, "phone", now, userHidden)) continue;
       const chosen = this.#options.memberLevels?.(memberId);
-      const level = agentNotificationLevel(
-        chosen?.server ?? value.level,
-        chosen?.agents ?? null,
-        notice.agentId,
-        userHidden,
-      );
+      const level = rules
+        ? "all"
+        : agentNotificationLevel(chosen?.server ?? value.level, chosen?.agents ?? null, notice.agentId, userHidden);
       const translate = translateFor(resolveLocale("system", value.locale));
       const content = notificationForSignInWait(notice, agents, translate, level);
       if (!content) continue;
@@ -478,8 +484,12 @@ export class PushNotificationService {
       const { stored } = registration;
       const { value, memberId } = stored;
       if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
       const level = this.#options.memberLevels?.(memberId).server ?? value.level;
-      if (approval ? level === "nothing" : level !== "all") continue;
+      if (rules) {
+        const target = { kind: "workflow" as const, agentId: null, channelId: null };
+        if (!notificationRulesAllow(rules, target, "phone", now)) continue;
+      } else if (approval ? level === "nothing" : level !== "all") continue;
       const translate = translateFor(resolveLocale("system", value.locale));
       const fallback = approval ? translate("notification.workflowApproval") : translate("notification.workflowOutput");
       const content: PushNotificationContent = {
@@ -521,12 +531,15 @@ export class PushNotificationService {
     }
     if (agentId !== null && this.#options.hiddenAgentIds(protocol, registration.capabilities, memberId).has(agentId))
       return false;
+    const rules = this.#options.memberRules?.(memberId) ?? null;
+    const awayAfterMs = rules ? notificationRulesAwayAfterMs(rules) : this.#awayAfterMs;
+    if (awayAfterMs === null) return true;
     const used = delivery.desktopNotifies
       ? this.#lastUseElsewhere(memberId, sessionId)
       : this.#options.lastUseElsewhere(memberId, sessionId);
     return !(
-      (used !== null && now - used < this.#awayAfterMs) ||
-      this.#options.atHostComputer(memberId, delivery.hostEvent)
+      (used !== null && now - used < awayAfterMs) ||
+      this.#options.atHostComputer(memberId, delivery.hostEvent, awayAfterMs)
     );
   }
 

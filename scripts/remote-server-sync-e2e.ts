@@ -677,6 +677,7 @@ try {
         desktopNotificationsEnabled: () => false,
         notificationPreviewEnabled: () => false,
         ownAgentNotificationLevels: () => new Map(),
+        ownNotificationRules: () => null,
       });
       manager.on("syncChanged", forwarders.forwardSyncChanged);
       const serverId = team.getIdentity()?.serverId;

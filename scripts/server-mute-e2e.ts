@@ -313,6 +313,7 @@ try {
       desktopNotificationsEnabled: () => true,
       notificationPreviewEnabled: () => false,
       ownAgentNotificationLevels: () => new Map(),
+      ownNotificationRules: () => null,
     }).forwardAgentEvent(LOCAL_SERVER_ID, {
       type: "turn-completed",
       agentId: setup.agentId,
