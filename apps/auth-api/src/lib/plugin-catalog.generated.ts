@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "5da5562517bb88bde396c84cf3d2473c0c07826bc351f4df34075cc876d32841",
+  catalogSha256: "d3e7f0a782b3eb6f4f8c5462a8d036ad0e83c2fd90f2c7c33aa1938196fa3083",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -343,6 +343,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "6a07f453a881cfb8ee4a4ab500ee4947f2ce84418b97bca00da2a939a5e77716",
+    },
+    {
+      slug: "agentapigate",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "280c8befdf4447e8e1fad88426dd1b5ac0e0cc72a9b92d74bab57d69e6908299",
     },
     {
       slug: "agentmail",
@@ -3727,6 +3733,68 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.affinity.co",
     privacyPolicyUrl: "https://www.affinity.co/legal/privacy-policy",
     termsUrl: "https://www.affinity.co/legal/terms-of-use",
+    skills: [],
+  },
+  agentapigate: {
+    slug: "agentapigate",
+    name: "AgentAPIGate",
+    tagline: "Live web, news, B2B, and SEC filing data",
+    description:
+      "AgentAPIGate gives agents read-only access to live Google SERP results, news, clean webpage Markdown extraction, company profiles, job postings, and SEC filings through one MCP server. Each user connects with their own AgentAPIGate API key, and requests use that account's credits.",
+    category: "research",
+    creatorName: "AgentAPIGate",
+    iconUrl: "https://agentapigate.ai/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-web-brief",
+        text: "Search the latest news on Stripe stablecoin payments and extract clean Markdown summaries from the top 3 sources.",
+      },
+      {
+        id: "prompt-company-hiring",
+        text: "Look up Anthropic's company profile and summarize its latest open engineering job postings.",
+      },
+      {
+        id: "prompt-sec-filings",
+        text: "Find NVIDIA's most recent 10-Q SEC filing and summarize data center revenue growth.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-agentapigate-mcp",
+        name: "AgentAPIGate",
+        description:
+          "Web search, news, webpage Markdown, B2B company profiles, job postings, and SEC filings over AgentAPIGate's HTTP MCP server.",
+        iconUrl: "https://agentapigate.ai/favicon.ico",
+        server: {
+          name: "agentapigate",
+          transport: "http",
+          url: "https://mcp.agentapigate.ai/v1/mcp",
+          auth: [
+            {
+              id: "agentapigate-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  placeholder: "aag_live_…",
+                  hint: "Create a key at agentapigate.ai/dashboard.",
+                },
+              ],
+              docsUrl: "https://agentapigate.ai/mcp",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://agentapigate.ai",
+    privacyPolicyUrl: "https://agentapigate.ai/privacy",
+    termsUrl: "https://agentapigate.ai/terms",
     skills: [],
   },
   agentmail: {
