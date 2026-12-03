@@ -46,7 +46,7 @@ import { TOAST_DURATION, toast } from "@openbot/ui";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import { connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-catalog";
-import { isConnectorId } from "@openbot/ui/features/connectors/connectors";
+import { isChatAppConnector, isConnectorId } from "@openbot/ui/features/connectors/connectors";
 import { safeBrowserUrl } from "@openbot/ui/features/conversation/RichMessageText";
 import type {
   AgentListingState,
@@ -951,7 +951,12 @@ export function createMarketplaceController(
           name: t(listing.title),
           tagline: t(listing.tagline),
           category: listing.category,
-          status: status === "unavailable" ? "idle" : status,
+          status:
+            status === "unavailable"
+              ? "idle"
+              : status === "connecting" && isChatAppConnector(controller.id)
+                ? "starting"
+                : status,
         };
       }),
       ...(props.xApp

@@ -15,4 +15,6 @@ export const messages = {
   "messaging.discordHelp.relay_unavailable":
     "OpenBot 無法在這台電腦上接收 Discord 事件。請登入，在伺服器設定中為這台電腦命名，並保持 OpenBot 開著。",
   "messaging.discordHelp.not_linked": "此 Discord 伺服器未關聯到此 OpenBot 伺服器。選擇「重新連線」進行關聯。",
+  "messaging.help.connecting": "OpenBot 正在連線 Slack。完成之前，OpenBot 不會回覆 Slack 中的訊息。",
+  "messaging.discordHelp.connecting": "OpenBot 正在連線 Discord。完成之前，OpenBot 不會回覆 Discord 中的訊息。",
 } as const satisfies PartialTranslation<typeof source>;

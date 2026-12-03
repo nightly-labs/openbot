@@ -18,4 +18,8 @@ export const messages = {
     "OpenBot kan geen Discord-events ontvangen op deze computer. Log in, geef deze computer een naam in de serverinstellingen en houd OpenBot open.",
   "messaging.discordHelp.not_linked":
     "Deze Discord-server is niet gekoppeld aan deze OpenBot-server. Kies Opnieuw verbinden om hem te koppelen.",
+  "messaging.help.connecting":
+    "OpenBot maakt verbinding met Slack. Tot dat klaar is, beantwoordt OpenBot geen berichten in Slack.",
+  "messaging.discordHelp.connecting":
+    "OpenBot maakt verbinding met Discord. Tot dat klaar is, beantwoordt OpenBot geen berichten in Discord.",
 } as const satisfies PartialTranslation<typeof source>;

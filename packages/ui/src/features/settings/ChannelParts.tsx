@@ -130,6 +130,12 @@ export function pausedChannelState(connections: readonly MessagingConnection[]):
   return { status: "attention", label: "marketplace.app.paused", attention: 0 };
 }
 
+export function startingChannelState(connections: readonly MessagingConnection[]): ChannelState | null {
+  return connections.some((connection) => connection.state === "connecting" || connection.state === "reconnecting")
+    ? { status: "connecting", label: "marketplace.app.connecting", attention: 0 }
+    : null;
+}
+
 export function ChannelPage(
   props: IntegrationPageSlots & {
     text: ChannelText;

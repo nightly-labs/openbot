@@ -15,4 +15,6 @@ export const messages = {
   "messaging.discordHelp.relay_unavailable":
     "OpenBot ไม่สามารถรับเหตุการณ์ของ Discord ในคอมพิวเตอร์นี้ได้ ลงชื่อเข้าใช้ ตั้งชื่อคอมพิวเตอร์นี้ในการตั้งค่าเซิร์ฟเวอร์ และเปิด OpenBot ไว้",
   "messaging.discordHelp.not_linked": "เซิร์ฟเวอร์ Discord นี้ไม่ได้ลิงก์กับเซิร์ฟเวอร์ OpenBot นี้ เลือก “เชื่อมต่อใหม่” เพื่อลิงก์",
+  "messaging.help.connecting": "OpenBot กำลังเชื่อมต่อกับ Slack จนกว่าจะเสร็จ OpenBot จะไม่ตอบข้อความใน Slack",
+  "messaging.discordHelp.connecting": "OpenBot กำลังเชื่อมต่อกับ Discord จนกว่าจะเสร็จ OpenBot จะไม่ตอบข้อความใน Discord",
 } as const satisfies PartialTranslation<typeof source>;

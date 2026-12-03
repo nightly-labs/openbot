@@ -18,4 +18,8 @@ export const messages = {
     "OpenBot はこのコンピューターで Discord のイベントを受信できません。サインインし、サーバー設定でこのコンピューターに名前を付けて、OpenBot を開いたままにしてください。",
   "messaging.discordHelp.not_linked":
     "この Discord サーバーはこの OpenBot サーバーにリンクされていません。リンクするには「再接続」を選択してください。",
+  "messaging.help.connecting":
+    "OpenBot は Slack に接続しています。完了するまで、OpenBot は Slack のメッセージに返信しません。",
+  "messaging.discordHelp.connecting":
+    "OpenBot は Discord に接続しています。完了するまで、OpenBot は Discord のメッセージに返信しません。",
 } as const satisfies PartialTranslation<typeof source>;

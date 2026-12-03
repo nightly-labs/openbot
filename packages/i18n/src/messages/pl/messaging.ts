@@ -18,4 +18,8 @@ export const messages = {
     "OpenBot nie może odbierać zdarzeń Discord na tym komputerze. Zaloguj się, nadaj temu komputerowi nazwę w ustawieniach serwera i nie zamykaj OpenBot.",
   "messaging.discordHelp.not_linked":
     "Ten serwer Discord nie jest połączony z tym serwerem OpenBot. Wybierz Połącz ponownie, aby go połączyć.",
+  "messaging.help.connecting":
+    "OpenBot łączy się ze Slackiem. Do tego czasu OpenBot nie odpowiada na wiadomości w Slacku.",
+  "messaging.discordHelp.connecting":
+    "OpenBot łączy się z Discordem. Do tego czasu OpenBot nie odpowiada na wiadomości w Discordzie.",
 } as const satisfies PartialTranslation<typeof source>;

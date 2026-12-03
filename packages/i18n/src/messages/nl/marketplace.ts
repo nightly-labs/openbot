@@ -80,6 +80,7 @@ export const messages = {
   "marketplace.app.connectNamed": "{name} koppelen",
   "marketplace.app.reconnectNamed": "{name} opnieuw koppelen",
   "marketplace.app.connected": "Gekoppeld",
+  "marketplace.app.connecting": "Verbinden",
   "marketplace.app.attention": "Actie nodig",
   "marketplace.app.partialTitle": "{name} is niet compleet",
   "marketplace.app.partialDescription":

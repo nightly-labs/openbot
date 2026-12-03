@@ -17,4 +17,7 @@ export const messages = {
     "OpenBot bu bilgisayarda Discord etkinliklerini alamıyor. Oturum açın, Sunucu ayarlarından bu bilgisayara bir ad verin ve OpenBot'u açık tutun.",
   "messaging.discordHelp.not_linked":
     "Bu Discord sunucusu bu OpenBot sunucusuna bağlı değil. Bağlamak için Yeniden bağlan'ı seçin.",
+  "messaging.help.connecting": "OpenBot Slack'e bağlanıyor. Bu bitene kadar OpenBot Slack'teki mesajları yanıtlamaz.",
+  "messaging.discordHelp.connecting":
+    "OpenBot Discord'a bağlanıyor. Bu bitene kadar OpenBot Discord'daki mesajları yanıtlamaz.",
 } as const satisfies PartialTranslation<typeof source>;

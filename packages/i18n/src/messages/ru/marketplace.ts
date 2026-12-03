@@ -111,6 +111,7 @@ export const messages = {
   "marketplace.app.connectNamed": "Подключить: {name}",
   "marketplace.app.reconnectNamed": "Переподключить: {name}",
   "marketplace.app.connected": "Подключено",
+  "marketplace.app.connecting": "Подключение",
   "marketplace.app.attention": "Требует внимания",
   "marketplace.app.partialTitle": "{name}: установка не завершена",
   "marketplace.app.partialDescription": "Часть приложений или навыков не установлена. «Переподключить» установит их.",

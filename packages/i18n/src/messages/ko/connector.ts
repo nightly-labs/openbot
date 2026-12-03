@@ -64,6 +64,7 @@ export const messages = {
   "connector.dangerZone": "위험 구역",
   "connector.statusUnknown": "알 수 없음",
   "connector.readFailed": "OpenBot이 이 연결의 상태를 읽지 못했어요.",
+  "connector.messagingConnecting": "{name}에 연결 중",
 
   "connector.slack.title": "Slack",
   "connector.slack.description":

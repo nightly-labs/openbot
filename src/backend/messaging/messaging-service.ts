@@ -59,6 +59,7 @@ import {
   type MessagingStopReason,
   type MessagingTelegramSend,
   type MessagingThreads,
+  messagingStartingText,
 } from "./messaging-threads";
 import {
   CANCEL_TEXT,
@@ -1673,12 +1674,18 @@ export class MessagingService {
     return { platform: live.record.platform, place, ...recent };
   });
 
+  #notRunning(live: LiveConnection | undefined): string {
+    return live?.state === "connecting" || live?.state === "reconnecting"
+      ? messagingStartingText(live.record.platform)
+      : MESSAGING_NOT_RUNNING;
+  }
+
   readonly #outboundPlaces = Effect.fn("MessagingService.outboundPlaces")(function* (
     this: MessagingService,
     connectionId: string,
   ) {
     const live = this.#live.get(connectionId);
-    if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
+    if (!live?.identity) return { error: this.#notRunning(live) };
     const whatsApp = live.record.platform === "whatsapp";
     return yield* live.adapter.places().pipe(
       Effect.map((list) => (whatsApp ? { ...list, note: WHATSAPP_ALLOWED_PLACES } : list)),
@@ -1694,7 +1701,7 @@ export class MessagingService {
     filter: HistoryFilter,
   ) {
     const live = this.#live.get(connectionId);
-    if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
+    if (!live?.identity) return { error: this.#notRunning(live) };
     const platform = live.record.platform;
     return yield* Effect.gen(function* () {
       const place = (yield* live.adapter.places()).places.find((candidate) => candidate.id === placeId);
@@ -1721,7 +1728,7 @@ export class MessagingService {
     embeds: DiscordEmbed[] = [],
   ) {
     const live = this.#live.get(connectionId);
-    if (!live?.identity) return { error: MESSAGING_NOT_RUNNING, failure: "not-running" as const };
+    if (!live?.identity) return { error: this.#notRunning(live), failure: "not-running" as const };
     const target = {
       ...named,
       platformChannelId: live.adapter.placeId?.(named.platformChannelId) ?? named.platformChannelId,

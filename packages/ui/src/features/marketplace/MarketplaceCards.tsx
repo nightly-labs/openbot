@@ -65,11 +65,17 @@ export function AppAction(props: {
   };
   return (
     <Show
-      when={props.app.status !== "connected"}
+      when={props.app.status !== "connected" && props.app.status !== "starting"}
       fallback={
         <Show when={list()}>
-          <Done off={customServerOff(props.app)}>
-            {t(props.app.kind === "custom" ? customServerStatus(props.app) : "marketplace.app.connected")}
+          <Done off={customServerOff(props.app) || props.app.status === "starting"}>
+            {t(
+              props.app.status === "starting"
+                ? "marketplace.app.connecting"
+                : props.app.kind === "custom"
+                  ? customServerStatus(props.app)
+                  : "marketplace.app.connected",
+            )}
           </Done>
         </Show>
       }

@@ -9,7 +9,7 @@ export type MarketplaceSuggestionKind = "app" | "skill";
 
 export type MarketplaceSuggestionSkillAction = "install" | "save" | "update";
 
-export type MarketplaceSuggestionState = "available" | "busy" | "connected" | "attention" | "unavailable";
+export type MarketplaceSuggestionState = "available" | "busy" | "connected" | "starting" | "attention" | "unavailable";
 
 export interface MarketplaceSuggestionCardProps {
   kind: MarketplaceSuggestionKind;
@@ -141,7 +141,7 @@ export function MarketplaceSuggestionCard(props: MarketplaceSuggestionCardProps)
 function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () => void }) {
   const { t } = useText();
   const app = () => props.kind === "app";
-  const done = () => props.state === "connected";
+  const done = () => props.state === "connected" || props.state === "starting";
   const busy = () => props.state === "busy";
   const startable = () => props.state === "available" || props.state === "attention";
   const shown = () => suggestionActionShown(props);
@@ -168,6 +168,7 @@ function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () 
     return props.state === "attention" ? t("marketplace.app.reconnect") : t("marketplace.app.connect");
   };
   const doneText = () => {
+    if (props.state === "starting") return t("marketplace.app.connecting");
     if (app()) return t("marketplace.app.connected");
     if (skillAction() === "save") return t("chat.suggestion.saved");
     if (skillAction() === "update") return t("chat.suggestion.updated");
@@ -231,7 +232,9 @@ function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () 
             ref={measure("done")}
             aria-hidden={done() ? undefined : "true"}
           >
-            <Check aria-hidden="true" />
+            <Show when={props.state === "connected"}>
+              <Check aria-hidden="true" />
+            </Show>
             {doneText()}
           </span>
         </span>
@@ -241,7 +244,11 @@ function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () 
 }
 
 function suggestionActionShown(props: MarketplaceSuggestionCardProps): boolean {
-  return props.state === "connected" || Boolean(props.onConnect && props.state !== "unavailable");
+  return (
+    props.state === "connected" ||
+    props.state === "starting" ||
+    Boolean(props.onConnect && props.state !== "unavailable")
+  );
 }
 
 function suggestionControlsShown(props: MarketplaceSuggestionCardProps): boolean {

@@ -2,7 +2,7 @@ import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-catalog";
-import { isConnectorId } from "@openbot/ui/features/connectors/connectors";
+import { isChatAppConnector, isConnectorId } from "@openbot/ui/features/connectors/connectors";
 import {
   MarketplaceSuggestionCard,
   type MarketplaceSuggestionState,
@@ -59,7 +59,7 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
     if (entry.controller.busy()) return "busy";
     const { status } = connectorSummary(entry.controller.detail, t);
     if (status === "connected") return "connected";
-    if (status === "connecting") return "busy";
+    if (status === "connecting") return isChatAppConnector(entry.id) ? "starting" : "busy";
     return status === "attention" ? "attention" : "available";
   };
   const name = () => {
