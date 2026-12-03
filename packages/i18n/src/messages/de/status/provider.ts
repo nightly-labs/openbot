@@ -34,6 +34,8 @@ export const messages = {
     "Claude hat mit normaler Geschwindigkeit geantwortet. Claude Code konnte den Schnellmodus für diesen Turn nicht nutzen.",
   "status.provider.claudeOwnApiKey":
     "Claude Code ist so eingestellt, dass es einen Anthropic-API-Schlüssel nutzt. Anthropic rechnet jede Anfrage über das API-Guthaben des Schlüssels ab, nicht über deinen Claude-Plan. Um deinen Plan zu nutzen, entferne den Schlüssel aus den Claude Code-Einstellungen oder den Umgebungsvariablen und starte OpenBot dann neu.",
+  "status.provider.claudeEnvToken":
+    "Claude Code nutzt das Anmelde-Token aus der Umgebungsvariable CLAUDE_CODE_OAUTH_TOKEN. Eine neue Claude-Anmeldung in OpenBot ersetzt dieses Token nicht.",
   "status.provider.accountRemovesAfterTurn":
     "OpenBot entfernt dieses Konto, wenn die laufenden Turns enden. Seine Agenten nutzen dann andere Konten.",
 } as const satisfies PartialTranslation<typeof source>;

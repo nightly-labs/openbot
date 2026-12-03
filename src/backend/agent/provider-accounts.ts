@@ -24,7 +24,7 @@ import { googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in"
 import type { AgentClient } from "./../agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./../cli";
 import type { ProcessLaunch } from "../process-launch";
-import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE } from "./../protocol";
+import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE, CLAUDE_ENV_TOKEN_ACCOUNT_TYPE } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import {
   isKeyAccountSupport,
@@ -56,8 +56,10 @@ function accountFailure(text: string): ProviderAccountFailed {
   return new ProviderAccountFailed({ cause: new Error(text) });
 }
 
-export function ownApiKeyNotice(account: AccountReadResult["account"] | undefined): string | null {
-  return account?.type === CLAUDE_CLI_API_KEY_ACCOUNT_TYPE ? sourceText("status.provider.claudeOwnApiKey") : null;
+export function claudeAccountNotice(account: AccountReadResult["account"] | undefined): string | null {
+  if (account?.type === CLAUDE_CLI_API_KEY_ACCOUNT_TYPE) return sourceText("status.provider.claudeOwnApiKey");
+  if (account?.type === CLAUDE_ENV_TOKEN_ACCOUNT_TYPE) return sourceText("status.provider.claudeEnvToken");
+  return null;
 }
 
 interface AccountLogin {
@@ -889,7 +891,12 @@ export class ProviderAccounts {
                   ),
                 )
               : null;
-          this.#setState(account.id, { state: "connected", email, organization, message: ownApiKeyNotice(signedIn) });
+          this.#setState(account.id, {
+            state: "connected",
+            email,
+            organization,
+            message: claudeAccountNotice(signedIn),
+          });
           if (limit) this.#host.usageChanged(limit);
           const models = yield* this.#host.readModels(client);
           if (models && this.#states.has(account.id)) {

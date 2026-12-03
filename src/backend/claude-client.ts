@@ -151,6 +151,7 @@ import {
   bindingWindow,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
   CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
+  CLAUDE_ENV_TOKEN_ACCOUNT_TYPE,
   getArray,
   getRecord,
   getString,
@@ -1503,7 +1504,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ? CLAUDE_API_KEY_ACCOUNT_TYPE
           : this.#cliApiKey
             ? CLAUDE_CLI_API_KEY_ACCOUNT_TYPE
-            : "claude",
+            : status.authMethod === CLAUDE_ENV_TOKEN_AUTH_METHOD
+              ? CLAUDE_ENV_TOKEN_ACCOUNT_TYPE
+              : "claude",
         email: isString(status.email) ? status.email : null,
         planType: isString(status.subscriptionType) ? status.subscriptionType : null,
         organization: isString(status.orgId) ? status.orgId : null,
@@ -1590,6 +1593,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #onClaudeAccount(): boolean {
     const last = lastAuthStatuses.get(this.#environment(false).CLAUDE_CONFIG_DIR ?? "");
     return last?.loggedIn === true && last.authMethod === "claude.ai";
+  }
+
+  #envTokenSource(): "setting" | "environment" | null {
+    const last = lastAuthStatuses.get(this.#environment(false).CLAUDE_CONFIG_DIR ?? "");
+    if (last?.loggedIn !== true || last.authMethod !== CLAUDE_ENV_TOKEN_AUTH_METHOD) return null;
+    return this.#environment(false).CLAUDE_CODE_OAUTH_TOKEN ? "setting" : "environment";
   }
 
   #environment(withApiKey: boolean): Readonly<Record<string, string>> {
@@ -3286,8 +3295,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const signInFailed = !blocked && (turn.authenticationFailed || CLAUDE_NOT_LOGGED_IN.test(String(error)));
       const billing = turn.billingFailed || (turn.balanceSpent && isBalanceDiagnostic(String(error)));
       const apiKey = this.#usesApiKey();
-      const message =
-        runtime.customApiHost && (billing || CLAUDE_PAYMENT_REQUIRED.test(String(error)))
+      const envToken = !blocked && !apiKey && turn.authenticationFailed ? this.#envTokenSource() : null;
+      const message = envToken
+        ? sourceText(
+            envToken === "setting"
+              ? "error.provider.claudeEnvTokenRefusedSetting"
+              : "error.provider.claudeEnvTokenRefused",
+          )
+        : runtime.customApiHost && (billing || CLAUDE_PAYMENT_REQUIRED.test(String(error)))
           ? sourceText("error.provider.claudeCustomEndpointBilling", {
               host: runtime.customApiHost,
               detail: String(error),
@@ -3768,6 +3783,7 @@ const CLAUDE_SANDBOX_BLOCKED =
 const CLAUDE_API_CREDIT_EMPTY = /\bcredit balance (?:is )?too low\b/iu;
 const CLAUDE_PAYMENT_REQUIRED = /\bAPI Error: 402\b/u;
 
+const CLAUDE_ENV_TOKEN_AUTH_METHOD = "oauth_token";
 const CLAUDE_NOT_LOGGED_IN = /\bnot logged in\b\s*·\s*please run \/login\b/iu;
 const CLAUDE_EXTERNAL_KEY_REFUSED = /\binvalid api key\b\s*·\s*fix external api key\b/iu;
 
