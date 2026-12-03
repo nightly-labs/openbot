@@ -69,7 +69,7 @@ export interface CarButton {
   enabled: boolean;
 }
 
-export interface CarSheetOption {
+interface CarSheetOption {
   id: string;
   title: string;
   cancel: boolean;

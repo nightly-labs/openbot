@@ -11,8 +11,8 @@ import {
 const CAR_PICTURE_FOLDER = "car-pictures";
 const CAR_PICTURE_PIXELS = 240;
 
-export const CAR_LIST_MOODS = ["idle", "waiting", "working"] as const satisfies readonly AvatarMood[];
-export const CAR_VOICE_MOODS = [
+const CAR_LIST_MOODS = ["idle", "waiting", "working"] as const satisfies readonly AvatarMood[];
+const CAR_VOICE_MOODS = [
   "idle",
   "waiting",
   "responded",

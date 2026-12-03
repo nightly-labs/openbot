@@ -6,7 +6,7 @@ import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import type { MobileText } from "@/shared/lib/text";
 import { type CarLabels, type CarRow, type CarSection, type CarSnapshot, carRowCommand } from "./car-protocol";
 
-export const CAR_ROW_LIMIT = 12;
+const CAR_ROW_LIMIT = 12;
 
 export interface CarWorkflow extends WorkflowSummary {
   serverId: string;
@@ -40,7 +40,7 @@ const WORKFLOW_STATUS_KEYS = {
   stopped: "mobile.car.workflow.stopped",
 } as const satisfies Record<WorkflowRunStatus, string>;
 
-export function carLabels(t: MobileText["t"], empty: "empty" | "signedOut"): CarLabels {
+function carLabels(t: MobileText["t"], empty: "empty" | "signedOut"): CarLabels {
   return {
     agents: t("mobile.car.tab.agents"),
     channels: t("mobile.car.tab.channels"),
@@ -159,7 +159,7 @@ function agentSections(input: CarSnapshotInput, agents: readonly WatchAgent[], r
   }));
 }
 
-export function carServerId(watch: ReadyWatchSnapshot, serverId: string): string {
+function carServerId(watch: ReadyWatchSnapshot, serverId: string): string {
   return (watch.servers.find((server) => server.id === serverId) ?? watch.servers[0])?.id ?? serverId;
 }
 

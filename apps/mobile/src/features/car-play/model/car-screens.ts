@@ -4,7 +4,7 @@ import type { LiveConversationPhase } from "@/features/chat/model/live-conversat
 import type { MobileText } from "@/shared/lib/text";
 import type { CarButton, CarButtonId, CarScreen, CarSheet, CarVoiceState } from "./car-protocol";
 
-export type CarCallStage = "starting" | "listening" | "muted" | "thinking" | "speaking" | "offline";
+type CarCallStage = "starting" | "listening" | "muted" | "thinking" | "speaking" | "offline";
 
 type CarCallState = "connecting" | "listening" | "muted" | "thinking" | "speaking";
 
@@ -134,7 +134,7 @@ function state(
   return { id, titles: stateTitles, picture, symbol: picture ? null : symbol, repeats, buttons };
 }
 
-export function callStage(call: CarCallView | null): CarCallStage {
+function callStage(call: CarCallView | null): CarCallStage {
   if (!call?.open) return "starting";
   if (call.phase === "offline") return "offline";
   if (call.phase === "speaking") return "speaking";
