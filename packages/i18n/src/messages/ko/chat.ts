@@ -258,6 +258,7 @@ export const messages = {
   "chat.code.blockLabel": "{language} 코드 블록",
   "chat.code.copied": "코드를 복사했어요",
   "chat.code.copy": "코드 복사",
+  "chat.code.wrapLines": "긴 줄 줄바꿈",
   "chat.visual.loadFailed": "{title}을(를) 불러올 수 없어요",
   "chat.visual.fullScreen": "전체 화면",
   "chat.visual.openInSidePanel": "사이드 패널에서 열기",
