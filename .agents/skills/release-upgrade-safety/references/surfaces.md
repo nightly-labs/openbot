@@ -164,6 +164,7 @@ untouched — they already spell the agent `agent` on both sides.
 | `apps/auth-api/test/*-migration.test.ts` | `email-challenge-delivery-migration`, `marketplace-migration`, `mobile-auth-migration` |
 | `.github/workflows/ci.yml` | the CI deploy path: "Apply production D1 migrations" before the Worker deploy, one job |
 | `scripts/deploy-auth-api.ts` | the manual deploy path: remote D1 migrations, build, then `wrangler deploy` |
+| `scripts/auth-api-objects-worker.ts` | the objects Worker: its config, the `transferred_classes` migration tag, the bindings of the main Worker, and its deploy before the main Worker |
 | `apps/auth-api/package.json` | `deploy` and `deploy:test` — the entrypoints into that script |
 | `apps/auth-api/wrangler.jsonc` | the D1 binding and environments both paths deploy against |
 

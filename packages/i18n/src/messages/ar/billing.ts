@@ -305,6 +305,8 @@ export const messages = {
   "billing.details.vatId": "رقم ضريبة القيمة المضافة في الاتحاد الأوروبي (اختياري)",
   "billing.details.vatIdInvalid": "هذا ليس رقم ضريبة القيمة المضافة للبلد المختار.",
   "billing.details.companyName": "اسم الشركة",
+  "billing.details.vatIdAdd": "إضافة رقم ضريبة القيمة المضافة",
+  "billing.details.companyTitle": "بيانات الشركة",
   "billing.details.addressLine1": "العنوان",
   "billing.details.addressLine2": "سطر العنوان 2 (اختياري)",
   "billing.details.postalCode": "الرمز البريدي",

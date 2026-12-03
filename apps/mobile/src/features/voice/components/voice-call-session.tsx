@@ -3,6 +3,7 @@ import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc"
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCarPlayConnected } from "@/features/car-play/car-play-native";
 import { useChannel } from "@/features/channels/components/use-channels";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
 import { useGptLiveConversation } from "@/features/chat/components/use-gpt-live-conversation";
@@ -211,7 +212,8 @@ function useCallOutbox(key: string): readonly OutboxMessage[] {
 }
 
 function useCallForeground(): boolean {
-  return useAppForeground() || voiceCallRunsInBackground;
+  const car = useCarPlayConnected();
+  return useAppForeground() || voiceCallRunsInBackground || car;
 }
 
 function useShownHere(key: string): boolean {
@@ -248,6 +250,7 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
 
 function PhoneVoiceCall({ request, online, source }: RunnerProps) {
   const foreground = useCallForeground();
+  const car = useCarPlayConnected();
   const shown = useShownHere(request.key);
   const outboxMessages = useCallOutbox(request.key);
   const live = useLiveConversation({
@@ -255,7 +258,7 @@ function PhoneVoiceCall({ request, online, source }: RunnerProps) {
     online,
     focused: true,
     foreground,
-    background: voiceCallRunsInBackground,
+    background: voiceCallRunsInBackground || car,
     endsOnBack: shown,
     conversation: source.conversation,
     provider: source.provider,

@@ -46,6 +46,7 @@ export class WorkflowStoreError extends Schema.TaggedError<WorkflowStoreError>()
 
 const NO_OPEN_RUN = `NOT EXISTS (SELECT 1 FROM workflow_runs AS r WHERE r.workflow_id = t.workflow_id
   AND r.status IN ('running', 'approval', 'stopping'))`;
+const NOT_PAUSED = `NOT EXISTS (SELECT 1 FROM workflows AS w WHERE w.workflow_id = t.workflow_id AND w.paused = 1)`;
 
 const STORED_TRIGGER_KINDS = ["manual", "schedule", "webhook"] as const;
 type StoredTriggerKind = (typeof STORED_TRIGGER_KINDS)[number];
@@ -158,11 +159,36 @@ export class WorkflowStore {
   }
 
   setPaused(workflowId: string, paused: boolean, now = new Date()): WorkflowSummary {
-    const result = this.#database.connection
-      .prepare("UPDATE workflows SET paused = ?, updated_at = ? WHERE workflow_id = ?")
-      .run(paused ? 1 : 0, now.toISOString(), workflowId);
-    if (Number(result.changes) === 0) throw missing();
-    return this.#requireDetail(workflowId).summary;
+    return this.#transaction(() => {
+      const db = this.#database.connection;
+      const before = databaseRow(db.prepare("SELECT paused FROM workflows WHERE workflow_id = ?").get(workflowId));
+      if (!before) throw missing();
+      db.prepare("UPDATE workflows SET paused = ?, updated_at = ? WHERE workflow_id = ?").run(
+        paused ? 1 : 0,
+        now.toISOString(),
+        workflowId,
+      );
+      if (!paused && requiredNumberColumn(before, "paused") === 1) this.#planSchedulesFrom(workflowId, now);
+      return this.#requireDetail(workflowId).summary;
+    });
+  }
+
+  #planSchedulesFrom(workflowId: string, now: Date): void {
+    const db = this.#database.connection;
+    const plan = db.prepare(
+      "UPDATE workflow_triggers SET next_due_at = ?, updated_at = ? WHERE workflow_id = ? AND node_id = ?",
+    );
+    for (const row of databaseRows(
+      db
+        .prepare(
+          "SELECT node_id, schedule_json, timezone FROM workflow_triggers WHERE workflow_id = ? AND kind = 'schedule'",
+        )
+        .all(workflowId),
+    )) {
+      const schedule = readJson(row.schedule_json, isRoutineSchedule);
+      const nextDueAt = schedule ? this.#nextDueAt(schedule, optionalStringColumn(row, "timezone"), now) : null;
+      plan.run(nextDueAt, now.toISOString(), workflowId, requiredStringColumn(row, "node_id"));
+    }
   }
 
   remove(workflowId: string, now = new Date()): boolean {
@@ -200,7 +226,7 @@ export class WorkflowStore {
       this.#database.connection
         .prepare(
           `SELECT MIN(t.next_due_at) AS due FROM workflow_triggers AS t
-           WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND ${NO_OPEN_RUN}`,
+           WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND ${NO_OPEN_RUN} AND ${NOT_PAUSED}`,
         )
         .get(),
     );
@@ -213,6 +239,7 @@ export class WorkflowStore {
         .prepare(
           `SELECT t.workflow_id, t.node_id, t.schedule_json, t.timezone, t.next_due_at FROM workflow_triggers AS t
            WHERE t.kind = 'schedule' AND t.next_due_at IS NOT NULL AND t.next_due_at <= ? AND ${NO_OPEN_RUN}
+             AND ${NOT_PAUSED}
            ORDER BY t.next_due_at, t.workflow_id, t.node_id`,
         )
         .all(now.toISOString()),
@@ -320,7 +347,9 @@ export class WorkflowStore {
     return databaseRows(
       this.#database.connection
         .prepare(
-          `SELECT t.node_id, t.kind, t.next_due_at, h.url FROM workflow_triggers AS t
+          `SELECT t.node_id, t.kind, CASE WHEN w.paused = 1 THEN NULL ELSE t.next_due_at END AS next_due_at, h.url
+           FROM workflow_triggers AS t
+           JOIN workflows AS w ON w.workflow_id = t.workflow_id
            LEFT JOIN workflow_trigger_webhooks AS h ON h.workflow_id = t.workflow_id AND h.node_id = t.node_id
            WHERE t.workflow_id = ? ORDER BY t.node_id`,
         )

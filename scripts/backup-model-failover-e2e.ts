@@ -690,6 +690,13 @@ async function markers(agentId: string, itemType: string) {
   return snapshot.messages.filter((message) => message.itemType === itemType).map((message) => message.text);
 }
 
+function taskMarkers(agentId: string, taskId: string, itemType: string) {
+  return service
+    .readTask(agentId, taskId)
+    .messages.filter((message) => message.itemType === itemType)
+    .map((message) => message.text);
+}
+
 let toolCalls = 0;
 async function callTool(tool: string, args: unknown) {
   const client = clients.at(-1);
@@ -825,6 +832,7 @@ try {
       backupModels: { automatic: true, order: [{ provider: "claude", model: BACKUP }] },
     }),
   );
+  await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: true }));
   failing([PRIMARY]);
 
   let providerErrorText = "";
@@ -900,6 +908,14 @@ try {
       assert.equal(agent.usageLimitReturn?.reasoningEffort, effort, "The own model goes back with the chosen effort.");
       return { effort };
     });
+    await check("a speed chosen on the backup model is the speed to go back with", async () => {
+      assert.equal(agentOf(mover.id).usageLimitReturn?.fastMode, true, "The own model was on Fast before the move.");
+      await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: false }));
+      const agent = agentOf(mover.id);
+      assert.equal(agent.fastMode, false, "The backup model takes the Standard speed.");
+      assert.equal(agent.usageLimitReturn?.fastMode, undefined, "The own model goes back at the Standard speed.");
+      return { usageLimitReturn: agent.usageLimitReturn };
+    });
     return effort;
   })();
 
@@ -921,6 +937,7 @@ try {
     const agent = agentOf(mover.id);
     assert.equal(agent.model, PRIMARY, "The agent is back on its own model.");
     assert.equal(agent.reasoningEffort, effortOnBackup, "The agent keeps the effort chosen on the backup.");
+    assert.equal(agent.fastMode, false, "The agent keeps the Standard speed chosen on the backup.");
     assert.equal(agent.usageLimitReturn, undefined, "Nothing is left to go back to.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]);
     assert.deepEqual(notes, [sourceText("status.agent.modelReturnedAfterError", { model: modelName(PRIMARY) })]);
@@ -1158,9 +1175,13 @@ try {
       .map((turn) => turn.model);
     assert.deepEqual(ran, [PRIMARY, BACKUP], "The thread ran on the own model, then on the backup.");
     assert.equal(agentOf(threader.id).model, BACKUP, "The agent is on the backup model.");
+    const switched = sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) });
+    const taskNotes = taskMarkers(threader.id, task.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.deepEqual(taskNotes, [switched], "The stopped thread shows the switch.");
+    assert.deepEqual(await markers(threader.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]), [switched]);
     failing([]);
     await restart();
-    return { taskId: task.id, ran };
+    return { taskId: task.id, ran, taskNotes };
   });
 
   await check("a WhatsApp conversation turn moves to the backup model", async () => {
@@ -1729,7 +1750,11 @@ try {
     assert.ok(turns()[before]?.input.includes("checkpoint-result=task"));
     assert.ok(turns()[before]?.input.includes("Continue the unfinished task"));
     assert.equal(service.listTasks(agent.id).tasks.length, 1);
-    return { taskId: task.id, threadId: snapshot.threadId };
+    const mainNotes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+    const taskNotes = taskMarkers(agent.id, task.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+    assert.equal(taskNotes.length, 1, "The stopped task shows the switch once.");
+    assert.equal(taskNotes[0], mainNotes.at(-1), "The task shows the same note as the main chat.");
+    return { taskId: task.id, threadId: snapshot.threadId, taskNotes };
   });
 
   for (const mode of ["unreadable", "slow-history"]) {

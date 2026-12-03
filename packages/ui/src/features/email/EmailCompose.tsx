@@ -56,6 +56,7 @@ import {
   type EmailDraftStatus,
   type EmailModel,
   isAddressList,
+  recipientCount,
   resignedText,
   signatureText,
   validAddresses,
@@ -313,7 +314,12 @@ export function Composer(props: {
   const toValid = () => !props.compose || isAddressList(to());
   const ccValid = () => !ccShown() || cc().trim().length === 0 || isAddressList(cc());
   const hasContent = () => body().trim().length > 0 || files.attached().length > 0;
-  const ready = () => hasContent() && toValid() && ccValid() && !files.busy() && !dictating() && !held();
+  const replyTarget = () => (props.compose ? 0 : 1);
+  const recipients = () =>
+    recipientCount([props.compose ? addressList(to()) : [], ccShown() ? addressList(cc()) : []]) + replyTarget();
+  const tooManyRecipients = () => recipients() > EMAIL_LIMITS.sendRecipients;
+  const ready = () =>
+    hasContent() && toValid() && ccValid() && !tooManyRecipients() && !files.busy() && !dictating() && !held();
   const replyAllVariant = () => (ccShown() ? "secondary" : "ghost");
   const showCc = () => {
     setCcShown(true);
@@ -337,7 +343,7 @@ export function Composer(props: {
         aria-label={t("email.compose.cc")}
         value={cc()}
         placeholder={t("email.compose.toPlaceholder")}
-        invalid={!ccValid()}
+        invalid={!ccValid() || tooManyRecipients()}
         onValueChange={setCc}
       />
     </label>
@@ -393,7 +399,7 @@ export function Composer(props: {
                   aria-label={t("email.compose.to")}
                   value={to()}
                   placeholder={t("email.compose.toPlaceholder")}
-                  invalid={to().trim().length > 0 && !toValid()}
+                  invalid={(to().trim().length > 0 && !toValid()) || tooManyRecipients()}
                   onValueChange={changeTo}
                 />
               </label>
@@ -418,6 +424,11 @@ export function Composer(props: {
         </Show>
         <Show when={!props.compose && ccShown()}>
           <div class="email-composer-fields">{ccRow()}</div>
+        </Show>
+        <Show when={tooManyRecipients()}>
+          <p class="email-composer-error" role="alert">
+            {t("email.compose.tooManyRecipients", { limit: EMAIL_LIMITS.sendRecipients })}
+          </p>
         </Show>
         <Textarea
           ref={textField}

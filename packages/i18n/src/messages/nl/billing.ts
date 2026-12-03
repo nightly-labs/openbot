@@ -189,6 +189,8 @@ export const messages = {
   "billing.details.vatId": "EU-btw-nummer (optioneel)",
   "billing.details.vatIdInvalid": "Dit is geen btw-nummer van het gekozen land.",
   "billing.details.companyName": "Bedrijfsnaam",
+  "billing.details.vatIdAdd": "Btw-nummer toevoegen",
+  "billing.details.companyTitle": "Bedrijfsgegevens",
   "billing.details.addressLine1": "Adres",
   "billing.details.addressLine2": "Adresregel 2 (optioneel)",
   "billing.details.postalCode": "Postcode",

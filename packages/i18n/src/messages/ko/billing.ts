@@ -248,6 +248,8 @@ export const messages = {
   "billing.details.vatId": "EU VAT ID (선택)",
   "billing.details.vatIdInvalid": "선택한 국가의 VAT ID가 아니에요.",
   "billing.details.companyName": "회사명",
+  "billing.details.vatIdAdd": "VAT ID 추가",
+  "billing.details.companyTitle": "회사 정보",
   "billing.details.addressLine1": "주소",
   "billing.details.addressLine2": "상세 주소 (선택)",
   "billing.details.postalCode": "우편번호",

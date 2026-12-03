@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { CUSTOM_AGENT_DEFAULT_MODEL, isAgentModel } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { checkAcpAgent } from "../src/backend/acp-agent-check";
+import { mcpToolCallFallback } from "../src/backend/agent/mcp-tools";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -32,12 +33,14 @@ interface Report {
   check?: { agentName: string | null; version: string | null; requests: string[]; stopped: boolean };
   checkModels?: { models: string[]; requests: string[]; stopped: boolean; signInModels: string[] };
   crashMasked?: { message: string };
+  modelsNotListed?: { message: string };
   turns?: { models: string[]; alphaThread: string; betaThread: string; alphaReply: string; betaReply: string };
   quotedModel?: { id: string; agentModel: string | null | undefined; reply: string };
   usage?: { answer: string | null; threadProcesses: number; usageProcess: number };
   restart?: { processesStopped: number; loadedSession: string | null | undefined; resumedReply: string };
   switch?: { missingSession: boolean };
   delete?: { refused: string };
+  hiddenMcpTools?: { agy: boolean; other: boolean };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-custom-agent-e2e-"));
@@ -184,6 +187,42 @@ try {
     customAgents: () => store.configs(),
   };
   const cli = await runCauseEffect(driver.resolveCli());
+  const crashingAgent = {
+    id: "gamma",
+    name: "Gamma",
+    command: executable,
+    args: [],
+    env: [
+      { name: "FAKE_LOG", value: join(root, "gamma.jsonl") },
+      { name: "FAKE_CRASH", value: "1" },
+      { name: "FAKE_TOKEN", value: SECRET },
+    ],
+    usagePrompt: null,
+  };
+  const crashingClient = driver.createClient(cli, 20_000, { ...context, customAgents: () => [crashingAgent] });
+  clients.push(crashingClient);
+  const listFailure = new Promise<{ message: string; shown: boolean }>((resolveFailure) => {
+    crashingClient.on("diagnostic", (message, origin) => {
+      if (!origin?.stderr) resolveFailure({ message, shown: origin?.shown === true });
+    });
+  });
+  crashingClient.start();
+  const crashedModels = await runCauseEffect(crashingClient.request("model/list", {}, decodeModelListResponse));
+  const { message: notListed, shown } = await Promise.race([
+    listFailure,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("The model list failure was not reported in 20 s.")), 20_000).unref();
+    }),
+  ]);
+  assert.deepEqual(crashedModels.data, [], "An agent that stops lists no models.");
+  assert.ok(shown, "The text goes to the provider status, not only to the log.");
+  assert.ok(notListed.startsWith("Gamma did not list its models. "), notListed);
+  assert.ok(notListed.includes("(exit code 3)"), notListed);
+  assert.ok(notListed.includes("fatal: token [redacted] refused"), "The text shows the agent's own error line.");
+  assert.ok(!notListed.includes(SECRET), "The text masks the agent's env value.");
+  assert.ok(!notListed.includes("AgentProcessExitError"), "The text has no class name.");
+  report.modelsNotListed = { message: notListed };
+
   const open = () => {
     const client = driver.createClient(cli, 20_000, context, undefined);
     clients.push(client);
@@ -267,6 +306,17 @@ try {
   assert.ok(deleted instanceof Error && /not saved now/.test(deleted.message), String(deleted));
   assert.match(await reply(client, alphaThread, "alpha/deep", "still here"), /still here$/);
   report.delete = { refused: deleted.message };
+
+  const agyExecutable = join(root, "bin", "agy");
+  await installFakeAgent(agyExecutable, "custom-acp");
+  await runCauseEffect(
+    store.save({ id: "gamma", name: "Gamma", command: agyExecutable, args: ["acp"], env: [], usagePrompt: null }),
+  );
+  const agy = mcpToolCallFallback(client, "gamma/default");
+  const other = mcpToolCallFallback(client, "alpha/deep");
+  assert.equal(agy, true, "A custom agent that runs agy runs hidden MCP tools through openbot.tool_call.");
+  assert.equal(other, false, "Another custom agent keeps its MCP tool guidance.");
+  report.hiddenMcpTools = { agy, other };
 
   report.passed = true;
 } finally {

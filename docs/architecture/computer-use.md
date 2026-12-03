@@ -88,6 +88,20 @@ window only by `app` or `window` title removes the cursor, because only the driv
 The driver skips the reads between the steps of a batch and does one read at the end. The tap keeps
 the `screenshot_width` of that end read (`observation.state` in the answer) as of a direct read.
 
+OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
+Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
+(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
+Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
+compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
+starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
+marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor
+tools, `move_cursor` included, stay hidden: the driver draws the cursor at each `click` and
+`scroll`. When the compositor does not have it, as on GNOME, or the request fails, `serve` keeps
+`--no-overlay`, and the agent instructions say that no cursor shows, so that the agent tells the
+user in one plain sentence. The driver's GNOME Shell helper is not used, so the instructions always
+match the screen.
+
 The rim (`chooseTarget` in `computer-use-target-window.ts`) marks only a window that the agent
 named in the past 60 s: the `window_id` of its last call, or the top window under its last desktop
 point (a desktop-scope click), which is the window that the driver clicks. When
@@ -401,22 +415,24 @@ entry disabled. A registration failure stops the thread with steps to repair the
 turn off Computer Use. The application-access questions from the driver still use their existing
 approval flow.
 
-### Codex's own Computer Use
+### Codex's own Computer Use and browser plugins
 
 Codex loads its bundled Computer Use plugins by default (`computer-use@openai-bundled`, which starts
-`node_repl` and `cua_node`, and `unified-computer-use@openai-bundled`). A session without Computer
-Use sets `plugins.<id>.enabled = false` for both in the thread configuration: an agent with the
-setting off, or a task thread beside the agent's own chat. Routine and channel threads keep the
-agent's setting. The thread value wins over the
-user's own Codex file. Codex (0.160 to 0.170) does not read `features.computer_use`, so OpenBot does not use it.
-A loaded session keeps the plugins of its start, so the session fingerprint has a value for a
-session without Computer Use. The next turn replaces a session from before, and a session whose
-setting changed, with the usual handoff.
+`node_repl` and `cua_node`, and `unified-computer-use@openai-bundled`, which gives `cua_repl`). It also
+loads browser plugins: `browser`, `chrome`, `chrome-dev` and `chrome-internal` (all `@openai-bundled`),
+and `browser@openai-curated-remote` (the Browser connector `connector_openai_browser`, Codex 0.172).
 
-Every Codex session also sets `plugins.<id>.enabled = false` for Codex's bundled browser plugins
-(`browser`, `chrome`, `chrome-dev` and `chrome-internal`, all `@openai-bundled`). These plugins need a
-browser access host that only the ChatGPT desktop app gives to the sessions that it starts. In an
-OpenBot session, each call fails with "The browser access host is unavailable" (openai/codex#57641).
-Agents use the OpenBot browser, or the user's Chrome through the OpenBot extension. The value does
-not change, so it is not in the session fingerprint: a resumed session gets it, and no session is
-replaced.
+Every Codex session sets `plugins.<id>.enabled = false` for all of them in the thread configuration,
+also for an agent with Computer Use on. The browser part of these plugins needs a browser access host
+that only the ChatGPT desktop app gives to the sessions that it starts. In an OpenBot session, each
+browser call fails with "The browser access host is unavailable" (openai/codex#57641), also through
+`cua_repl`. Their skills can also tell the model to write a `::browser-complete{title="…"}` line, which
+only the Codex apps read. Agents use the OpenBot browser, the user's Chrome through the OpenBot
+extension, and OpenBot Computer Use (`computer_use`), which stays for an agent with the setting on.
+The thread value wins over the user's own Codex file. Codex (0.160 to 0.170) does not read
+`features.computer_use`, so OpenBot does not use it.
+
+A loaded session keeps the plugins of its start, so the session fingerprint has the value
+`codex-computer-use-off`. A session that started with Codex's own Computer Use on is replaced once at
+the next turn, with the usual handoff. Other sessions keep their fingerprint: a resumed session gets
+the new browser value, and is not replaced.

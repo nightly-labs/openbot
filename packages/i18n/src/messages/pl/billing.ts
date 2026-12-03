@@ -291,6 +291,8 @@ export const messages = {
   "billing.details.vatId": "Numer VAT UE (opcjonalnie)",
   "billing.details.vatIdInvalid": "To nie jest numer VAT wybranego kraju.",
   "billing.details.companyName": "Nazwa firmy",
+  "billing.details.vatIdAdd": "Dodaj numer VAT",
+  "billing.details.companyTitle": "Dane firmy",
   "billing.details.addressLine1": "Adres",
   "billing.details.addressLine2": "Adres, wiersz 2 (opcjonalnie)",
   "billing.details.postalCode": "Kod pocztowy",

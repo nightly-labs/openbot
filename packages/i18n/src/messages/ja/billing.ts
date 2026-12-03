@@ -252,6 +252,8 @@ export const messages = {
   "billing.details.vatId": "EU VAT ID（任意）",
   "billing.details.vatIdInvalid": "選択した国の VAT ID ではありません。",
   "billing.details.companyName": "会社名",
+  "billing.details.vatIdAdd": "VAT ID を追加",
+  "billing.details.companyTitle": "会社情報",
   "billing.details.addressLine1": "住所",
   "billing.details.addressLine2": "住所 2 行目（任意）",
   "billing.details.postalCode": "郵便番号",

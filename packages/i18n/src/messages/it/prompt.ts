@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Salta",
   "prompt.question.chooseAll": "Scegli tutte le opzioni valide.",
   "prompt.question.somethingElse": "Altro",
+  "prompt.question.typeAnswer": "Scrivi la tua risposta",
   "prompt.question.emptyTitle": "Nessuna domanda in attesa.",
   "prompt.question.emptyBody": "L'agente continuerà quando avrà bisogno di un'altra decisione.",
   "prompt.approval.answerFailed": "Impossibile rispondere a questa approvazione. Riprova.",

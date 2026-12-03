@@ -476,7 +476,7 @@ try {
     const body = webhookBody("forward");
     const deliveryId = "msg_forward_b";
     const result = await post(homeB, ROUTE_FORWARD, body, standardHeaders(deliveryId, body));
-    expect(result.status === 202, `status ${result.status}`);
+    expect(result.status === 200, `status ${result.status}`);
     const delivery = ingress.deliveries.find((value) => value.deliveryId === deliveryId);
     expect(delivery !== undefined, "The host got no delivery.");
     expect(delivery.verified, "The Standard Webhooks signature did not verify on the host.");
@@ -485,7 +485,7 @@ try {
     const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
     expect(after.b.forwarded === before.b.forwarded + 1, `b forwarded ${before.b.forwarded} -> ${after.b.forwarded}`);
     expect(after.a.received === before.a.received + 1, `a received ${before.a.received} -> ${after.a.received}`);
-    return `202 from b in ${result.milliseconds} ms; host verified v1 signature; body sha256 ${sentHash.slice(0, 16)} same; b forwarded +1, a received +1`;
+    return `200 from b in ${result.milliseconds} ms; host verified v1 signature; body sha256 ${sentHash.slice(0, 16)} same; b forwarded +1, a received +1`;
   });
 
   await check("A forward with a bad HMAC or an old time is refused with 401 and reaches no host", async () => {
@@ -521,13 +521,13 @@ try {
       expect(result.status === 401, `${label}: status ${result.status}`);
       expect(result.refusedMarker === "refused", `${label}: no refused marker`);
     }
-    expect(good.status === 202, `correct forward: status ${good.status}`);
+    expect(good.status === 200, `correct forward: status ${good.status}`);
     const refusedIds = ["msg_bad_hmac", "msg_old_time", "msg_changed_body"];
     const leaked = ingress.deliveries.slice(deliveredBefore).filter((value) => refusedIds.includes(value.deliveryId));
     expect(leaked.length === 0, `refused requests reached the host: ${leaked.map((value) => value.deliveryId)}`);
     const after = await forwardCounters(homeA);
     expect(after.refused === before.refused + 3, `a refused ${before.refused} -> ${after.refused}`);
-    return "bad HMAC 401, 120 s old time 401, changed body 401, all with the refused marker; a correct forward 202; a refused +3";
+    return "bad HMAC 401, 120 s old time 401, changed body 401, all with the refused marker; a correct forward 200; a refused +3";
   });
 
   await check("A forwarded request is never forwarded again", async () => {
@@ -592,12 +592,12 @@ try {
     expect(after.forwarded === before.forwarded && after.failed === before.failed, "b tried a forward.");
     expect(ingress.deliveries.length === deliveredBefore, "The host got the request through b.");
     const direct = await post(homeA, ROUTE_NO_HOME, body, standardHeaders("msg_no_home_a", body));
-    expect(direct.status === 202, `a status ${direct.status}`);
+    expect(direct.status === 200, `a status ${direct.status}`);
     expect(
       routeWakes.some((wake) => wake.routeId === ROUTE_NO_HOME && wake.home === null),
       "Signal b did not ask the control plane.",
     );
-    return `b 503 with no forward (as before: only the entry takes webhooks), a 202 direct`;
+    return `b 503 with no forward (as before: only the entry takes webhooks), a 200 direct`;
   });
 
   await check("A home that does not answer gives 503 at once and no hang", async () => {

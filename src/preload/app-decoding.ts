@@ -104,6 +104,7 @@ import {
   isDiscoverModelsResult,
   isElevenLabsSpeechVoice,
   isPlanStartAfterMs,
+  isPreferredVoiceLanguages,
   isProviderDetectionSettings,
   isRemoteDesktopSetupStatus,
   isRemoteDesktopTestStatus,
@@ -613,9 +614,12 @@ export function decodeVoiceModelStatuses(value: unknown): VoiceModelStatus[] {
 }
 
 export function decodeVoiceSettings(value: unknown): VoiceSettings {
-  const { modelId, language } = decodeRecord(value, "voice settings");
+  const { modelId, language, preferredLanguages } = decodeRecord(value, "voice settings");
   if (!isVoiceModelId(modelId) || !isVoiceLanguage(language)) throw new Error("Invalid voice settings.");
-  return { modelId, language };
+  if (preferredLanguages === undefined || preferredLanguages === null)
+    return { modelId, language, preferredLanguages: null };
+  if (!isPreferredVoiceLanguages(preferredLanguages)) throw new Error("Invalid voice settings.");
+  return { modelId, language, preferredLanguages: [...preferredLanguages] };
 }
 
 export function decodeVoiceSettingsState(value: unknown): VoiceSettingsState {

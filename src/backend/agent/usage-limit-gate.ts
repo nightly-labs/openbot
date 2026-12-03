@@ -52,6 +52,7 @@ interface ProviderFailure extends UsageLimitKey {
   notOffered: boolean;
   unlicensed: boolean;
   reason: { agentId: string; text: string } | null;
+  usageLimit: boolean;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -172,6 +173,10 @@ export class UsageLimitGate {
     return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.unlicensed === true;
   }
 
+  isUsageLimitFailure(limit: UsageLimitKey): boolean {
+    return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.usageLimit === true;
+  }
+
   backupWaitEnd(backups: readonly UsageLimitKey[]): number | null {
     const now = Date.now();
     const ends = backups.flatMap((limit) => {
@@ -197,6 +202,7 @@ export class UsageLimitGate {
     notOffered = false,
     reason: string | null = null,
     unlicensed = false,
+    usageLimit = false,
   ): void {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -226,6 +232,7 @@ export class UsageLimitGate {
       notOffered: notOffered || previous?.notOffered === true,
       unlicensed: unlicensed || previous?.unlicensed === true,
       reason: reason ? { agentId, text: reason } : null,
+      usageLimit,
       timer: this.#armFailure(key, endsAt),
     });
     if (dropped) this.#wakeReturning(provider, turnModel);

@@ -53,6 +53,7 @@ export const messages = {
   "error.backend.browserSignInOpenFailed": "OpenBot 无法打开登录窗口。",
   "error.backend.browserSignInLoadFailed": "OpenBot 无法在登录窗口中加载页面。请检查网络连接，然后再次打开登录窗口。",
   "error.backend.browserSignInReadFailed": "OpenBot 无法从窗口读取登录信息。",
+  "error.backend.browserSignInSitePrompt": "此网站要求输入它自己的用户名和密码。OpenBot 无法从这台电脑发送这种登录。",
   "error.backend.browserStopUnsupported": "该远程主机无法停止页面加载。",
   "error.backend.browserLocationFailed": "无法为页面设置位置。",
   "error.backend.browserPermissionsUnsupported": "此远程主机无法回应位置请求。",

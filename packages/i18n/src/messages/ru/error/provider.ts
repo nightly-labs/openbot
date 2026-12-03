@@ -257,6 +257,8 @@ export const messages = {
     "OpenCode Go отклонил запрос. Новый API-ключ это не исправит. Возможно, ваш план OpenCode Go не активен или OpenCode Go блокирует вашу сеть: некоторые сервисы блокируют VPN, прокси или некоторые страны. Проверьте в OpenCode Console, что план активен, или отключите VPN, затем повторите попытку. Также можно выбрать другую модель.",
   "error.provider.opencodeServiceFailure":
     "OpenCode не смог завершить этот ход из-за сбоя локальной службы. Повторите попытку. Если ошибка повторяется, подключите OpenCode заново в настройках.",
+  "error.provider.opencodeEventTooLarge":
+    "OpenCode остановился, потому что агент открыл слишком большой для него файл. Из-за этого работа всех агентов OpenCode остановилась одновременно. Отправьте сообщение ещё раз. Попросите агентов не открывать файлы больше примерно 7 МБ.",
   "error.provider.opencodeStillStarting": "OpenCode не успел загрузиться. OpenBot попробует снова.",
   "error.provider.opencodeRateLimited":
     "Провайдер моделей отклонил запрос из-за ограничения частоты. Подождите несколько минут или выберите другую модель и повторите попытку.\n{detail}",
@@ -564,6 +566,7 @@ export const messages = {
   "error.provider.customAgentNotSaved": "Этот свой агент не сохранён. Обновите список и повторите попытку.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. Режим «Рабочее пространство» блокирует это. Попробуйте «Полный доступ».",
+  "error.provider.customAgentModelsNotListed": "{agent} не показал список своих моделей. {reason}",
   "error.provider.customAgentTooMany": "Можно сохранить не более {count} своих агентов.",
   "error.provider.customAgentEnvValueMissing": "Введите значение для {name}.",
   "error.provider.off": "{provider} выключен в OpenBot. Сначала включите его в настройках провайдеров.",

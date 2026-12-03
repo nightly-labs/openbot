@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "E-Mail",
+  "email.page.openWindow": "In neuem Fenster öffnen",
   "email.page.loadFailed": "Die E-Mails konnten nicht geladen werden.",
   "email.page.failed": "Die Änderung konnte nicht gespeichert werden.",
   "email.side.label": "Postfächer",
@@ -106,6 +107,7 @@ export const messages = {
   "email.folders.name": "Ordnername",
   "email.folders.children": "Ordner in {name}",
   "email.folders.taken": "Hier gibt es bereits einen Ordner namens {name}",
+  "email.folders.badName": "Ein Ordnername darf {characters} nicht enthalten",
 
   "email.tags.title": "Tags",
   "email.tags.new": "Neuer Tag",
@@ -188,6 +190,7 @@ export const messages = {
   "email.compose.saved": "Entwurf gespeichert",
   "email.compose.saveFailed": "Entwurf nicht gespeichert",
   "email.compose.failed": "Die E-Mail konnte nicht gesendet werden.",
+  "email.compose.tooManyRecipients": "Verwende höchstens {limit} Adressen in „An“ und „Cc“.",
   "email.template.menu": "Vorlage",
   "email.template.trigger": "Vorlage: {template}. Signatur: {signature}",
   "email.template.none": "Keine Vorlage",

@@ -1360,6 +1360,8 @@ export const messages = {
     "Si connette una volta con queste impostazioni e mostra il numero di strumenti. Non viene salvato nulla.",
   "mobile.server.mcp.testFailed": "Il server MCP non ha risposto.",
   "mobile.server.mcp.connected": { one: "Connesso · {count} strumento", other: "Connesso · {count} strumenti" },
+  "mobile.server.mcp.noTools":
+    "Connesso, ma il server non offre tool. Controlla quali tool sono attivi nelle impostazioni del servizio, poi prova di nuovo.",
   "mobile.server.mcp.signInOnComputer":
     "Questo server MCP chiede l’accesso. Accedi da OpenBot su un computer, poi prova di nuovo.",
   "mobile.server.mcp.signIn": "Accedi",

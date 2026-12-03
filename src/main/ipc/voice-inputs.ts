@@ -2,6 +2,7 @@ import {
   isCodexLiveVoice,
   isDictationKeyProvider,
   isElevenLabsSpeechVoice,
+  isPreferredVoiceLanguages,
   isSpeechKeyProvider,
   isSpeechLanguage,
   isSpeechModelId,
@@ -92,7 +93,17 @@ export function parseVoiceSettings(input: unknown): VoiceSettings {
   if (!isObject(input) || !isVoiceModelId(input.modelId) || !isVoiceLanguage(input.language)) {
     throw new Error("Voice settings need a known model and language.");
   }
-  return { modelId: input.modelId, language: input.language };
+  return {
+    modelId: input.modelId,
+    language: input.language,
+    preferredLanguages: parsePreferredLanguages(input.preferredLanguages),
+  };
+}
+
+function parsePreferredLanguages(value: unknown): VoiceSettings["preferredLanguages"] {
+  if (value === undefined || value === null) return null;
+  if (!isPreferredVoiceLanguages(value)) throw new Error("Voice settings need known, distinct preferred languages.");
+  return [...value];
 }
 
 export function parseVoiceApiKey(input: unknown): VoiceApiKeyInput {

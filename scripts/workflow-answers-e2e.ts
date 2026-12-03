@@ -716,6 +716,44 @@ try {
   await runUntil(workflows, noInputRun.runId, ended);
   check("run_workflow with no input still starts a run", noInput.ok, noInput.text);
 
+  const untyped = await tool("edit_workflow", {
+    title: "No typed step",
+    ops: [
+      { op: "add", ref: "start", kind: "trigger", fields: { trigger: "manual" } },
+      {
+        op: "add",
+        ref: "work",
+        kind: "agent",
+        from: "start",
+        fields: { agentId: AGENT, task: "Check {{mg_token}} now." },
+      },
+    ],
+  });
+  check(
+    "edit_workflow says that an unknown {{name}} with no typed step before it stays as literal text",
+    untyped.ok &&
+      untyped.text.includes("mg_token") &&
+      untyped.text.includes("as literal text") &&
+      !untyped.text.includes("the step fails when it runs"),
+    untyped.text,
+  );
+  const untypedSaved = lastJsonObject(untyped.text);
+  assert.ok(untypedSaved && typeof untypedSaved.workflowId === "string" && isDynamicRecord(untypedSaved.ids));
+  const untypedWorkId = untypedSaved.ids.work;
+  assert.ok(typeof untypedWorkId === "string");
+  const untypedHandoffs = report.handoffs.length;
+  const untypedStarted = lastJsonObject((await tool("run_workflow", { workflowId: untypedSaved.workflowId })).text);
+  assert.ok(untypedStarted && typeof untypedStarted.runId === "string");
+  await runUntil(workflows, untypedStarted.runId, () => report.handoffs.length > untypedHandoffs);
+  const untypedHandoff = report.handoffs.at(-1);
+  check(
+    "an unknown {{name}} with no typed step before it reaches the agent as literal text, as the note says",
+    untypedHandoff?.text.includes("Check {{mg_token}} now.") === true,
+    untypedHandoff?.text,
+  );
+  complete(untypedHandoff?.deliveryId ?? "", "Done.");
+  await runUntil(workflows, untypedStarted.runId, ended);
+
   modelReplies = [
     'Here: {"count":2.5,"score":"0x10","tags":"one","Count":3,"note":"x"}',
     '{"count":"12","score":"1.5e2","tags":["a","b \\"c\\""]}',

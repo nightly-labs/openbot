@@ -814,8 +814,12 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   (`telegram_chat_routes`, `telegram_link_codes`: hashes only, no chat name), routes the chat to that
   host's socket at once, and passes the update on with `linked: true`; the host makes the
   connection only on that flag, because anyone in a routed chat can send a `/start` with any code.
-  The open code holds the host's socket until the link or its expiry, as no connection may hold it. When
-  the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
+  The open code holds the host's socket until the link or its expiry, as no connection may hold it. In a
+  direct chat only its Telegram user can send the code, so a valid code of another account moves the
+  chat to that account; the Worker sends `telegram-route-revoked` for the old route, and the old host
+  shows the chat as not linked. A stale claim, for example after a Disconnect that could not reach the
+  Worker, then cannot block the user. When
+  the Worker refuses the link (`telegram_chat_taken` for a group of another account, `telegram_chat_limit`,
   `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
   update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
   each chat and reason: a generic text in a group (the try-again text when the Worker did not answer),
@@ -1079,6 +1083,9 @@ is one linked number (`workspace_id` is the number in digits).
   and its copy, and an edit changes the text, only when the sender is the saved `author_id`: the sender
   chooses the message id. A group admin's delete of another person's message is not followed. `MessagingService` deletes the rows and copies older than 90 days at start and
   each hour, also those of a number that is off; a disconnect deletes all of them for the connection.
+  `messaging_history` gives each WhatsApp message a `direction` from the saved `author_id`: `outgoing`
+  when it is the linked number (the owner's messages from any device and OpenBot's posts), else
+  `incoming`. The number's own chat and a row with an empty `author_id` get none.
 - **Joined servers.** `connectors-v1` and `routine-results-v1` stay as released: a host leaves
   WhatsApp out of both, and the desktop IPC endpoints `messaging:*-whatsapp-*` are local only. A client
   that sends `routine-results-whatsapp-v1` also gets the WhatsApp numbers in the routine-results

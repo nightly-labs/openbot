@@ -75,17 +75,26 @@ export const MODEL_ENGINES: Record<LocalVoiceModelId, VoiceTranscriptionEngine> 
   "bark-3.0-plus": "nemo-transducer",
   "whisper-turbo": "whisper",
   "cohere-transcribe-03-2026": "cohere-transcribe",
+  "parakeet-ultra": "nemo-transducer",
+  "qwen3-asr-0.6b": "qwen3-asr",
+  "sense-voice-small": "sense-voice",
+  "zipformer-thai": "zipformer-transducer",
 };
+const LANGUAGE_ENGINES: readonly VoiceTranscriptionEngine[] = ["whisper", "cohere-transcribe"];
 const LEADING_SILENCE_SAMPLES: Record<LocalVoiceModelId, number> = {
   "parakeet-tdt-0.6b-v3": 0,
   "parakeet-unified-en-0.6b": 0,
   "bark-3.0-plus": 4_000,
   "whisper-turbo": 0,
   "cohere-transcribe-03-2026": 0,
+  "parakeet-ultra": 0,
+  "qwen3-asr-0.6b": 0,
+  "sense-voice-small": 0,
+  "zipformer-thai": 0,
 };
 
 function hostLanguage(modelId: LocalVoiceModelId, language: VoiceSettings["language"]): string {
-  if (MODEL_ENGINES[modelId] === "nemo-transducer") return "";
+  if (!LANGUAGE_ENGINES.includes(MODEL_ENGINES[modelId])) return "";
   const model = VOICE_MODELS.find((candidate) => candidate.id === modelId);
   const used = model ? modelLanguage(model, language) : language;
   return used === AUTOMATIC_VOICE_LANGUAGE ? "" : used;
@@ -180,6 +189,10 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
       "bark-3.0-plus": model("bark-3.0-plus"),
       "whisper-turbo": model("whisper-turbo"),
       "cohere-transcribe-03-2026": model("cohere-transcribe-03-2026"),
+      "parakeet-ultra": model("parakeet-ultra"),
+      "qwen3-asr-0.6b": model("qwen3-asr-0.6b"),
+      "sense-voice-small": model("sense-voice-small"),
+      "zipformer-thai": model("zipformer-thai"),
     };
   }
 

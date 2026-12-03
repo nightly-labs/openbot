@@ -74,6 +74,7 @@ interface VoiceSettings {
   interruptions: boolean;
   cues: boolean;
   onlyMyVoice: boolean;
+  carOnlyMyVoice: boolean;
   preferredLanguages: string[] | null;
   gptLive: boolean;
   gptLiveVoice: CodexLiveVoice | null;
@@ -90,6 +91,7 @@ const DEFAULT_SETTINGS: VoiceSettings = {
   interruptions: true,
   cues: true,
   onlyMyVoice: false,
+  carOnlyMyVoice: false,
   preferredLanguages: null,
   gptLive: false,
   gptLiveVoice: null,
@@ -141,6 +143,7 @@ function decodeSettings(raw: string | null): VoiceSettings {
     interruptions: value.interruptions !== false,
     cues: value.cues !== false,
     onlyMyVoice: value.onlyMyVoice === true,
+    carOnlyMyVoice: value.carOnlyMyVoice === true,
     preferredLanguages: decodeLanguages(value.preferredLanguages),
     gptLive: value.gptLive === true,
     gptLiveVoice: isCodexLiveVoice(value.gptLiveVoice) ? value.gptLiveVoice : null,
@@ -178,6 +181,7 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     interruptions,
     cues,
     onlyMyVoice,
+    carOnlyMyVoice,
     preferredLanguages,
     gptLive,
     gptLiveVoice,
@@ -196,6 +200,7 @@ export async function saveVoiceSettings(change: Partial<VoiceSettings>): Promise
     interruptions,
     cues,
     onlyMyVoice,
+    carOnlyMyVoice,
     preferredLanguages,
     gptLive,
     gptLiveVoice,

@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "Pomiń",
   "prompt.question.chooseAll": "Wybierz wszystkie pasujące.",
   "prompt.question.somethingElse": "Coś innego",
+  "prompt.question.typeAnswer": "Wpisz odpowiedź",
   "prompt.question.emptyTitle": "Brak oczekujących pytań.",
   "prompt.question.emptyBody": "Agent będzie kontynuować, gdy będzie potrzebować kolejnej decyzji.",
   "prompt.approval.answerFailed": "Nie udało się odpowiedzieć na tę prośbę o zatwierdzenie. Spróbuj ponownie.",

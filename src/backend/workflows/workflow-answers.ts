@@ -103,13 +103,19 @@ export function templateValues(
 
 export type AnswerGap = { kind: "setup" | "source"; names: string };
 
+const isTyped = (sources: readonly WorkflowAnswerSource[]) => sources.some((source) => !source.builtIn);
+
+export function hasTypedAnswerSource(graph: WorkflowGraph, nodeId: string): boolean {
+  return isTyped(workflowAnswerSources(graph, nodeId));
+}
+
 export function stepAnswerGap(
   graph: WorkflowGraph,
   node: WorkflowNode,
   endedWithoutAnswer: (nodeId: string) => boolean,
 ): AnswerGap | null {
   const sources = workflowAnswerSources(graph, node.id);
-  const typed = sources.some((source) => !source.builtIn);
+  const typed = isTyped(sources);
   const problems = nodeAnswerProblemsWithoutPaths(graph, node).filter((problem) => typed && problem.code !== "check");
   if (problems.length > 0)
     return { kind: "setup", names: [...new Set(problems.map(workflowAnswerProblemName))].join(", ") };

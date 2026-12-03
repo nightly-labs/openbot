@@ -357,6 +357,10 @@ export const messages = {
   "chat.message.attachment": "添付ファイル",
   "chat.message.showFull": "メッセージ全体を表示",
   "chat.message.showLess": "折りたたむ",
+  "chat.message.stoppedBeforeText":
+    "エージェントは返信を書く前に停止しました。続けるにはメッセージを送信してください。",
+  "chat.message.failedBeforeText":
+    "エージェントがテキストを書く前に返信が失敗しました。もう一度試すにはメッセージを送信してください。",
   "chat.actions.userLabel": "ユーザーのメッセージの操作",
   "chat.actions.label": "{name} のメッセージの操作",
   "chat.actions.addReaction": "リアクションを追加",
@@ -367,6 +371,8 @@ export const messages = {
   "chat.actions.reply": "{name} のメッセージに返信",
   "chat.actions.branch": "新しいスレッドに分岐",
   "chat.actions.readAloud": "読み上げ",
+  "chat.actions.readAloudVoiceMissing": "返信を読み上げるには、設定 > 音声 で音声を設定してください。",
+  "chat.actions.readAloudSetUp": "音声を設定",
   "chat.actions.stopReading": "読み上げを停止",
   "chat.actions.more": "その他の操作",
   "chat.menu.reply": "返信",

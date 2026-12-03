@@ -115,6 +115,7 @@ import {
   agentPictureMark,
   deleteSavedAgentPictures,
   deleteSavedServerPictures,
+  isHostAgentPicture,
   keepSavedAgentPictures,
   readSavedAgentPicture,
   saveAgentPicture,
@@ -927,7 +928,7 @@ export function createWebWorkspace(
       online: state.status === "online",
       listed: state.status === "online" && !state.agentsFromFrame && state.agents.length > 0,
       sources: state.agents.flatMap((agent) =>
-        agent.avatarUrl?.startsWith("openbot-avatar:") ? [{ id: agent.id, source: agent.avatarUrl }] : [],
+        isHostAgentPicture(agent.avatarUrl) ? [{ id: agent.id, source: agent.avatarUrl }] : [],
       ),
     }),
     ({ hostId, online, listed, sources }) => {
@@ -958,16 +959,20 @@ export function createWebWorkspace(
       );
     },
   );
+  function withShownPicture<T extends Pick<ClientAgentSummary, "id" | "avatarUrl">>(
+    agent: T,
+    loaded: ReadonlyMap<string, { source: string; url: string }>,
+  ): T {
+    if (!isHostAgentPicture(agent.avatarUrl)) return agent;
+    const avatar = loaded.get(agent.id);
+    return { ...agent, avatarUrl: avatar?.source === agent.avatarUrl ? avatar.url : null };
+  }
   const shownAgents = createMemo(() => {
     const colors = new Map(state.agentColors.map((entry) => [entry.agentId, entry.color]));
     const chatColors = new Map(state.chatColors.agents.map((entry) => [entry.agentId, entry.color]));
+    const loaded = avatars();
     return state.agents.map((agent) => {
-      const avatar = avatars().get(agent.id);
-      const {
-        avatarColor: _avatarColor,
-        chatColor: _chatColor,
-        ...shown
-      } = avatar && avatar.source === agent.avatarUrl ? { ...agent, avatarUrl: avatar.url } : agent;
+      const { avatarColor: _avatarColor, chatColor: _chatColor, ...shown } = withShownPicture(agent, loaded);
       const color = colors.get(agent.id);
       const chatColor = chatColors.get(agent.id);
       return {
@@ -2367,6 +2372,11 @@ export function createWebWorkspace(
     extensionSignInNotices,
     hostViews,
     shownAgents,
+    listShownAgents: async () => {
+      const agents = await runtime.listAgents();
+      const loaded = avatars();
+      return agents.map((agent) => withShownPicture(agent, loaded));
+    },
     profiles,
     retryPanels: loadPanels,
     selected,

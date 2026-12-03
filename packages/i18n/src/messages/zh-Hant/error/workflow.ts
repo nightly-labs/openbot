@@ -14,6 +14,7 @@ export const messages = {
   "error.workflow.serverTooOld": "該伺服器不支援工作流，請更新執行它的電腦上的 OpenBot。",
   "error.workflow.newerSteps": "該工作流包含來自更新版 OpenBot 的步驟。更新 OpenBot 後才能更改它。",
   "error.workflow.nodeUnsupported": "該版本的 OpenBot 暫時無法執行圖片、檔案和訊息步驟。",
+  "error.workflow.approvalAlone": "審批步驟不能單獨執行。請執行工作流，或從此步驟開始執行。",
   "error.workflow.interrupted": "該步驟執行時 OpenBot 停止了，請再次執行。",
   "error.workflow.agentMissing": "為該步驟選擇一個助手。",
   "error.workflow.handoffFailed": "OpenBot 無法把該步驟傳送給它的助手。",
