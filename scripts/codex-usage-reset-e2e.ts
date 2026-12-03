@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,6 +17,7 @@ const refusedLog = join(root, "refused.jsonl");
 const turnLog = join(root, "turns.jsonl");
 const modelLog = join(root, "models.jsonl");
 const switchedFlag = join(root, "switched");
+const signedOutFlag = join(root, "signed-out");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -57,7 +58,7 @@ const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
-    case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
+    case "account/read": return write({ id: message.id, result: existsSync(${JSON.stringify(signedOutFlag)}) ? { account: null, requiresOpenaiAuth: true } : { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: rateLimits() });
     case "account/rateLimitResetCredit/consume": {
       const outcome = credits === 0 ? "noCredit" : spent ? "reset" : "nothingToReset";
@@ -292,6 +293,31 @@ try {
   assert.equal(consumed().length, 2, "A credential change spends no reset credit.");
   report.cases.push({ name: "a credential change ends a hold", details: null, passed: true });
 
+  const codexState = () => agents.getStatus().providers?.find((entry) => entry.id === "codex")?.state;
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "A transient refusal before the sign-in." }));
+  await waitFor("the refusal to hold the agent before the sign-in", () =>
+    agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id),
+  );
+  writeFileSync(signedOutFlag, "");
+  await runCauseEffect(agents.refreshProviders({ automatic: false }));
+  await waitFor("Codex to ask for a sign-in", () => codexState() === "sign-in-required");
+  assert.ok(
+    agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id),
+    "A sign-out keeps the hold.",
+  );
+  rmSync(signedOutFlag);
+  await runCauseEffect(agents.refreshProviders({ automatic: false }));
+  await waitFor("Codex to be signed in again", () => codexState() === "available");
+  await waitFor(
+    "the sign-in to end the hold",
+    () => !agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id),
+  );
+  await waitFor("the message after the sign-in to run", () =>
+    agents.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+  );
+  assert.equal(consumed().length, 2, "A sign-in spends no reset credit.");
+  report.cases.push({ name: "a new sign-in of the default account ends a hold", details: null, passed: true });
+
   const notices: number[] = [];
   const onEvent = (event: AgentEvent) => {
     if (event.type === "usage-limit-reached" && event.agentId === agent.id) notices.push(event.agentCount);
@@ -301,6 +327,8 @@ try {
   const spentHold = await waitFor("the spent plan to hold the agent", () =>
     agents.getRuntimeSnapshot().usageLimits?.find((limit) => limit.agentId === agent.id && limit.resetsAt !== null),
   );
+  const heldModel = agents.getRuntimeSnapshot().usageLimitedModels?.find((limit) => limit.model === "gpt-6-luna");
+  assert.equal(heldModel?.resetsAt, spentHold.resetsAt, "The held model carries the reset time of its hold.");
   await waitFor("the first notice", () => notices.length === 1);
   const turnsBefore = turnInputs().length;
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Still spent?" }));
@@ -332,7 +360,7 @@ try {
   agents.off("event", onEvent);
   report.cases.push({
     name: "a message from the user tries one turn before the reset",
-    details: { spentHold, stillHeld, notices },
+    details: { spentHold, heldModel, stillHeld, notices },
     passed: true,
   });
 

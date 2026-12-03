@@ -35,14 +35,17 @@ export function usePlanLimitRows() {
             limit.provider === row.provider && (limit.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === account,
         )
         .map((limit) => {
-          const agent = agentList().find(
-            (candidate) =>
-              candidate.id in limits &&
-              candidate.provider === limit.provider &&
-              candidate.model === limit.model &&
-              (candidate.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === account,
-          );
-          const resetsAt = agent ? (limits[agent.id] ?? null) : null;
+          const agent =
+            limit.resetsAt === undefined
+              ? agentList().find(
+                  (candidate) =>
+                    candidate.id in limits &&
+                    candidate.provider === limit.provider &&
+                    candidate.model === limit.model &&
+                    (candidate.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === account,
+                )
+              : undefined;
+          const resetsAt = limit.resetsAt ?? (agent ? (limits[agent.id] ?? null) : null);
           return {
             label:
               modelOptions().find((option) => option.provider === limit.provider && option.id === limit.model)?.name ??
