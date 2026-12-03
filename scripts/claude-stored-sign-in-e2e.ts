@@ -17,6 +17,10 @@ process.env.FAKE_CLAUDE_LOG = logPath;
 const FAKE_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
 fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ args: process.argv.slice(2).slice(0, 3) }) + String.fromCharCode(10));
+if (process.argv.slice(2).join(" ") === "auth status --json" && process.env.CLAUDE_CODE_OAUTH_TOKEN) {
+  process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: "oauth_token", apiProvider: "firstParty" }));
+  process.exit(0);
+}
 if (process.argv.slice(2).join(" ") === "auth status --json") {
   process.stdout.write(JSON.stringify({ loggedIn: false, authMethod: "none", apiProvider: "firstParty" }));
   process.exit(1);
@@ -121,6 +125,14 @@ try {
   );
   report.cases.push(token);
   assert.equal(token.authStatusStarts, 1, "CLAUDE_CODE_OAUTH_TOKEN did not ask the CLI once");
+  assert.deepEqual(
+    token.account,
+    {
+      account: { type: "claude-env-token", email: null, planType: null, organization: null },
+      requiresOpenaiAuth: false,
+    },
+    "CLAUDE_CODE_OAUTH_TOKEN did not read as an environment token account",
+  );
 
   report.result = "pass";
 } catch (error) {

@@ -417,6 +417,10 @@ export const messages = {
     "رصيد حسابك على Claude منخفض جدًا. بعض الطلبات، مثل الوضع السريع، تستخدم أرصدة الاستخدام حتى إذا بقي استخدام في خطة Claude. أضف أرصدة استخدام في حسابك على Claude، أو اختر نموذجًا آخر في قائمة نموذج الوكيل.",
   "error.provider.claudeExternalApiKeyRefused":
     "يستخدم Claude Code مفتاح Anthropic API غير صالح بدلًا من خطة Claude الخاصة بك. أزل المفتاح من إعدادات Claude Code أو من متغيرات البيئة، ثم أعد تشغيل OpenBot.",
+  "error.provider.claudeEnvTokenRefused":
+    "رفض Claude رمز تسجيل الدخول الموجود في متغير البيئة CLAUDE_CODE_OAUTH_TOKEN. تسجيل دخول جديد في OpenBot لا يحل محل هذا الرمز. احذف المتغير من بيئة الكمبيوتر الذي يشغّل OpenBot، أو استبدله برمز صالح. ثم أعد تشغيل OpenBot.",
+  "error.provider.claudeEnvTokenRefusedSetting":
+    "رفض Claude رمز تسجيل الدخول في CLAUDE_CODE_OAUTH_TOKEN، في قسم البيئة في إعدادات Claude. تسجيل دخول جديد في OpenBot لا يحل محل هذا الرمز. احذف المتغير من هناك، أو استبدله برمز صالح. ثم أرسل رسالتك مرة أخرى.",
   "error.provider.claudeCustomEndpointBilling":
     "يرسل Claude Code الطلبات إلى {host}، لا إلى Anthropic: إعدادات Claude Code أو متغيرات البيئة تحدد عنوان API هذا. رفض {host} الطلب بسبب رصيد الحساب، لا بسبب خطة Claude. أضف رصيدًا إلى حسابك على {host}، أو اختر نموذجًا آخر في قائمة نموذج الوكيل.\n{detail}",
   "error.provider.claudeServiceBlocked":

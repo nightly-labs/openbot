@@ -77,6 +77,8 @@ export const CLAUDE_API_KEY_ACCOUNT_TYPE = "claude-api-key";
 
 export const CLAUDE_CLI_API_KEY_ACCOUNT_TYPE = "claude-cli-api-key";
 
+export const CLAUDE_ENV_TOKEN_ACCOUNT_TYPE = "claude-env-token";
+
 export const CODEX_MODEL_PROVIDER_ACCOUNT_TYPE = "codex-model-provider";
 
 export function isCodexLoginType(type: string | undefined): boolean {

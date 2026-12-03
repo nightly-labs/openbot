@@ -462,6 +462,10 @@ export const messages = {
     "Das Guthaben deines Claude-Kontos ist zu niedrig. Manche Anfragen, zum Beispiel im Schnellmodus, nutzen Nutzungsguthaben, auch wenn dein Claude-Abo noch Nutzung übrig hat. Lade Nutzungsguthaben in deinem Claude-Konto auf, oder wähle ein anderes Modell im Modellmenü des Agenten.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code nutzt statt deines Claude-Plans einen Anthropic-API-Schlüssel, der nicht gültig ist. Entferne den Schlüssel aus den Claude Code-Einstellungen oder den Umgebungsvariablen und starte OpenBot dann neu.",
+  "error.provider.claudeEnvTokenRefused":
+    "Claude hat das Anmelde-Token aus der Umgebungsvariable CLAUDE_CODE_OAUTH_TOKEN abgelehnt. Eine neue Anmeldung in OpenBot ersetzt dieses Token nicht. Entferne die Variable aus der Umgebung des Computers, auf dem OpenBot läuft, oder ersetze sie durch ein gültiges Token. Starte OpenBot dann neu.",
+  "error.provider.claudeEnvTokenRefusedSetting":
+    "Claude hat das Anmelde-Token in CLAUDE_CODE_OAUTH_TOKEN im Bereich „Umgebung“ der Claude-Einstellungen abgelehnt. Eine neue Anmeldung in OpenBot ersetzt dieses Token nicht. Entferne die Variable dort oder ersetze sie durch ein gültiges Token. Sende deine Nachricht dann erneut.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code sendet Anfragen an {host}, nicht an Anthropic: Die Claude-Code-Einstellungen oder die Umgebungsvariablen legen diese API-Adresse fest. {host} hat die Anfrage wegen des Kontoguthabens abgelehnt, nicht wegen deines Claude-Abos. Lade Guthaben in deinem {host}-Konto auf, oder wähle ein anderes Modell im Modellmenü des Agenten.\n{detail}",
   "error.provider.claudeServiceBlocked":
