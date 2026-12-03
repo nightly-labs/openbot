@@ -104,6 +104,8 @@ export const messages = {
   "email.thread.attachments": "Załączniki",
   "email.attachment.save": "Zapisz {name}",
   "email.thread.truncated": "Ta wiadomość jest za długa, aby pokazać ją w całości.",
+  "email.thread.content": "Treść wiadomości",
+  "email.thread.showPictures": "Pokaż obrazy",
   "email.thread.loading": "Wczytywanie wątku",
 
   "email.folders.title": "Foldery",
@@ -117,6 +119,7 @@ export const messages = {
   "email.folders.name": "Nazwa folderu",
   "email.folders.children": "Foldery w {name}",
   "email.folders.taken": "Folder o nazwie {name} już tu jest",
+  "email.folders.badName": "Nazwa folderu nie może zawierać {characters}",
 
   "email.tags.title": "Tagi",
   "email.tags.new": "Nowy tag",
@@ -201,6 +204,7 @@ export const messages = {
   "email.compose.saved": "Zapisano wersję roboczą",
   "email.compose.saveFailed": "Nie zapisano wersji roboczej",
   "email.compose.failed": "Nie udało się wysłać e-maila.",
+  "email.compose.tooManyRecipients": "Użyj najwyżej {limit} adresów w polach Do i DW.",
   "email.template.menu": "Szablon",
   "email.template.trigger": "Szablon: {template}. Podpis: {signature}",
   "email.template.none": "Bez szablonu",

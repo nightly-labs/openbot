@@ -93,6 +93,8 @@ export const messages = defineMessages("email", {
   "email.thread.attachments": "Attachments",
   "email.attachment.save": "Save {name}",
   "email.thread.truncated": "This message is too long to show in full.",
+  "email.thread.content": "Message content",
+  "email.thread.showPictures": "Show pictures",
   "email.thread.loading": "Loading the thread",
 
   "email.folders.title": "Folders",
@@ -106,6 +108,7 @@ export const messages = defineMessages("email", {
   "email.folders.name": "Folder name",
   "email.folders.children": "Folders in {name}",
   "email.folders.taken": "A folder named {name} is already here",
+  "email.folders.badName": "A folder name cannot contain {characters}",
 
   "email.tags.title": "Tags",
   "email.tags.new": "New tag",
@@ -188,6 +191,7 @@ export const messages = defineMessages("email", {
   "email.compose.saved": "Draft saved",
   "email.compose.saveFailed": "Draft not saved",
   "email.compose.failed": "The email could not be sent.",
+  "email.compose.tooManyRecipients": "Use {limit} addresses or fewer in To and Cc.",
   "email.template.menu": "Template",
   "email.template.trigger": "Template: {template}. Signature: {signature}",
   "email.template.none": "No template",

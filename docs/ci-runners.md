@@ -10,12 +10,12 @@ self-hosted runners with the label `openbot-ci`. The files are in
 
 | Runners | Jobs |
 | --- | --- |
-| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `deploy-production`. Also Changelog, and Vulnerability scan except its daily run and its `track` job |
-| `ubuntu-latest` (GitHub) | `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
+| `openbot-ci` (self-hosted, Linux VMs) | All CI jobs except `detect`, `all-checks-pass`, `mobile-runtime` and `deploy-production`. Also Changelog, and Vulnerability scan except its daily run and its `track` job |
+| `ubuntu-latest` (GitHub) | `detect`, `all-checks-pass` and `mobile-runtime` (each takes less than 20 s, and a self-hosted queue before the first and after the last job adds to each run), `deploy-production` (production secrets), CLA and Contribution policy (`pull_request_target`), the NorbiAI `authorize` job, scheduled runs, all other workflows |
 | `self-hosted` Macs | NorbiAI review, Provider live E2E |
 
-The `detect` job in `.github/workflows/ci.yml` runs on, and sets the output `ci_runner` to,
-`openbot-ci` only when the repository variable `CI_SELF_HOSTED` is `true` and the run is a push, a manual run, or
+The `detect` job in `.github/workflows/ci.yml` runs on `ubuntu-latest`. It sets the output
+`ci_runner` to `openbot-ci` only when the repository variable `CI_SELF_HOSTED` is `true` and the run is a push, a manual run, or
 a pull request from a branch of this repository that Dependabot did not open. In all other cases it
 is `ubuntu-latest`. The other jobs use `ci_runner`.
 
@@ -38,11 +38,15 @@ Macs.
 
 ## Speed
 
-- **Shards.** Signal E2E and Team API and reverse actions E2E run in 3 shards, Provider fakes E2E and
-  Browser smoke in 2, and API in 4. Each test step has `matrix.shard == <n> || matrix.shard == 0` in its `if:`; the steps were spread by
+- **Shards.** API runs in 5 shards, Signal E2E and Team API and reverse actions E2E in 3, and
+  Provider fakes E2E and Browser smoke in 2. Tests (desktop) runs in 1: two shards of 0.5 and 2 minutes
+  spent 30 % of their time on setup on a big slot. Each test step has `matrix.shard == <n> || matrix.shard == 0` in its `if:`; the steps were spread by
   their measured times. Give a new test step the shard with the least time. API reads the scripts
   of `check:api` from `package.json`: shard 1 runs the first and the last script (the typecheck and
-  the preview build) and the tests that use that build (`--no-build`). The host truth test runs
+  the preview build) and half of the tests that use that build (`--no-build`). Shard 5 builds the
+  Worker again (`api:build:check`, about 30 s) and runs the other half: the build needs 6 GB, so
+  shards 1 and 5 use big slots. Before, shard 1 ran all four tests and took 11.9 minutes (p50), twice
+  as long as the other shards. The host truth test runs
   in shard 4, and `load` starts that shard with its time. Shards 2 to 4 share the other
   scripts, the longest first, by the times in `weight` (other scripts count 10 s).
   Artifact names end in the shard number, except `cloudflare-preview`, which only shard 1 uploads.
@@ -55,6 +59,11 @@ Macs.
   the fewest steps (API: shard 1, which has the Worker build for `--no-build` tests), and upload
   steps go with the test before them. The pre-commit hook runs it when `ci.yml` is staged, so a new
   test step needs no manual shard.
+- **Few short jobs.** Each job costs about 35 s of runner time before its first step: the VM
+  turnaround (18 s) and the job setup (17 s). Jobs of less than 2 minutes are steps of a longer job
+  of the same lane: Local scripts CLI E2E is in Team API routes E2E, and Share extension page E2E and
+  Mobile update server E2E are in Surfaces. Their test steps have `if: ${{ !cancelled() }}`, so one
+  failure does not hide the others.
 - **Skip what already passed.** In a pull request from a branch of this repository that Dependabot
   did not open, `detect` computes a key for each job: the lane flags and a hash of all files except
   Markdown in the head commit of the pull request (`HEAD^2` of the merge commit; `check` uses its
@@ -80,9 +89,9 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 
 | SSH host | CPU, memory | Also runs | `SLOTS` | `BIG_SLOTS` | `SLICE_MEMORY_MAX` | `RUNNER_PREFIX` |
 | --- | --- | --- | --- | --- | --- | --- |
-| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 23 | 6 | `82G` | `openbot-ci-1` |
-| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 8 | 3 | `29G` | `openbot-ci-2` |
-| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 13 GB, caps 20 + 8 GB) | 8 | 0 | `26G` | `openbot-ci-3` |
+| `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 25 | 6 | `90G` | `openbot-ci-1` |
+| `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 9 | 3 | `33G` | `openbot-ci-2` |
+| `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 18 GB, caps 20 + 8 GB) | 10 | 0 | `32G` | `openbot-ci-3` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
 `openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Two
@@ -111,6 +120,13 @@ and a slice peak of 16.5 GB, so it got 2 more small slots. When the slice is ful
 CI VM, not the node: the job fails and runs again. Host 3 has no big slots, because the Canton
 database shares its SATA disks. Watch its IO pressure before you add more.
 
+On 2026-12-03 the slots went from 23, 8 and 8 to 25, 9 and 10, with limits of 90, 33 and 32 GB.
+The Canton participant and validator used at most 10.4 and 6.5 GB (`VmHWM`), so `openbot-ci-3`
+still keeps its validator peak plus 50 % and 4 GB. `openbot-ci-2` and `openbot-ci` keep 4 to 9 GB
+less than that rule for the IOTA node; the CI VMs have `OOMScoreAdjust=500`, so under memory
+pressure the kernel stops a CI VM first. The two new slots on `openbot-ci` are a trial: its CPU was
+at 93 to 95 % (p95) before them, and its jobs took 14 % longer than on the other hosts.
+
 All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the long jobs off the
 1700X (`Check API` took 784 s there, and 542 s on the 3700X), but with the shards each part takes
 3 to 5 minutes, and the label made the long jobs wait up to 5 minutes for a slot while short jobs
@@ -129,6 +145,35 @@ the CPU when `system.slice`, where the other services run, also needs it. The un
 `OOMScoreAdjust=500`, so when the host is out of memory, the kernel stops a CI VM and not the other
 services. After each VM, the slot writes a `vm stats:` line to its journal with the CPU time and the
 peak memory of the VM. Use these lines before you add slots.
+
+The slot also writes a `vm stages:` line with the time of each step: `jit` (the GitHub API call),
+`disk`, `boot` (VM start to the guest boot script), `kernel` (guest uptime at that point), `net`
+(network check), `wait_job` (runner start to job start), `job`, and `shutdown` (runner end to VM end).
+The guest writes its times to the second serial port with the job marker. For a VM that ran no job,
+the slot also writes the last lines of the runner output (`runner output:`). The `runner delete:`
+line gives the HTTP status of the runner removal. The guest network check accepts any HTTP answer
+from `api.github.com`: requests without a token have a limit of 60 an hour for each IP address, all
+VMs of a host share one address, and with `curl -f` each VM waited about 70 s after the limit.
+
+Time between two jobs on one slot, p50 on 2026-12-03 (84 VMs, all three hosts):
+
+| Step | Before | After |
+| --- | --- | --- |
+| `jit` + `disk` | 1.1 s | 1.1 s |
+| `boot` (firmware, kernel, systemd) | 6 s | 5.6–7.6 s |
+| `net` | up to 69 s | 0.2–0.4 s |
+| runner start to `Listening for Jobs` | not measured | 2.9–3.6 s |
+| `wait_job` (includes the line above) | 20–69 s | 6.0–7.5 s |
+| `shutdown` and the slot noticing it | 8–9 s | 0.1–1.6 s |
+| unit restart | 2–3 s | 2.1 s |
+| VMs that ran no job | 7–20 % | 0 % |
+| Total | about 85 s | 15–20 s |
+
+The slot waits for the VM with `wait -n`, so it sees the end at once and not at its next 10 s poll.
+The guest stops with a forced poweroff after it writes its report: its disk is deleted, so a clean
+shutdown has no use. Closing the serial port waits until the report is sent. The image build
+downloads use `curl --retry`, because the CI VMs of the host share its address and
+`codeload.github.com` can answer 429.
 
 ## How a host works
 
@@ -150,19 +195,26 @@ peak memory of the VM. Use these lines before you add slots.
   image that a running VM uses.
 - The images use `mirror.hetzner.com`: `archive.ubuntu.com` did not answer from the host.
 
-The GitHub token is in `/etc/openbot-ci/github-token` (root, mode 0600). It is a fine-grained
-token of the `nightly-labs` organization with the organization permission "Self-hosted runners:
-Read and write". It never goes into a VM.
+The hosts get GitHub tokens from the GitHub App `ob-ci-runners` (App ID `6043542`, installation
+`188671712` on `nightly-labs`). Its only permission is the organization permission "Self-hosted
+runners: Read and write". Its private key is in `/etc/openbot-ci/github-app.pem` (root, mode 0600),
+and `APP_ID` and `APP_INSTALLATION_ID` in `/etc/openbot-ci/config` select it.
+`/opt/openbot-ci/github-token.sh` makes an installation token, keeps it in
+`$STATE/github-app-token` until 15 minutes before it expires (tokens last 1 hour), and prints it.
+`slot.sh` gets a token at the start and again before it deletes the runner, because a job can run
+longer than one token. An App token does not expire with a person's token and does not use a
+person's API limit. When the App fails, the script writes a warning and uses the old fine-grained
+token in `/etc/openbot-ci/github-token`, which expires on 2026-12-31. No token goes into a VM.
 
 ## Install
 
 Copy `scripts/ci-runners/` to the host and run these commands as root. Set `SLOTS` and
-`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`. The `install -m 600` command reads
-the token: paste it, then type Ctrl-D.
+`RUNNER_PREFIX` in `/etc/openbot-ci/config` after `install.sh`, and set `APP_ID` and
+`APP_INSTALLATION_ID`. Copy the App private key to `/etc/openbot-ci/github-app.pem` with mode 0600
+(for example `ssh <host> 'install -m 600 /dev/stdin /etc/openbot-ci/github-app.pem' < key.pem`).
 
 ```sh
 ./install.sh
-install -m 600 /dev/stdin /etc/openbot-ci/github-token
 systemctl enable --now openbot-ci-net.service
 /opt/openbot-ci/build-image.sh
 systemctl start openbot-ci-runner@1

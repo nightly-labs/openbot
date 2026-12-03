@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "첨부 파일",
   "email.attachment.save": "{name} 저장",
   "email.thread.truncated": "이 메시지는 너무 길어서 전체를 표시할 수 없어요.",
+  "email.thread.content": "메시지 내용",
+  "email.thread.showPictures": "이미지 표시",
   "email.thread.loading": "스레드 불러오는 중",
 
   "email.folders.title": "폴더",
@@ -107,6 +109,7 @@ export const messages = {
   "email.folders.name": "폴더 이름",
   "email.folders.children": "{name} 안의 폴더",
   "email.folders.taken": "{name} 폴더가 이미 있어요",
+  "email.folders.badName": "폴더 이름에 {characters} 문자는 쓸 수 없어요",
 
   "email.tags.title": "태그",
   "email.tags.new": "새 태그",
@@ -188,6 +191,7 @@ export const messages = {
   "email.compose.saved": "임시저장됨",
   "email.compose.saveFailed": "임시저장 실패",
   "email.compose.failed": "이메일을 보낼 수 없어요.",
+  "email.compose.tooManyRecipients": "받는 사람과 참조에 주소를 {limit}개 이하로 입력하세요.",
   "email.template.menu": "템플릿",
   "email.template.trigger": "템플릿: {template}. 서명: {signature}",
   "email.template.none": "템플릿 없음",

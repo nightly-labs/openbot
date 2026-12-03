@@ -85,6 +85,21 @@ foreign_listener() {
   fail "A program that is not OpenBot holds the control socket, so this command stops. Restart OpenBot with: sudo openbot restart"
 }
 
+owner_check_unavailable() {
+  local user line
+  user=$(service_user)
+  line=$(
+    { LC_ALL=C.UTF-8; } 2>/dev/null
+    for argument in "${ARGUMENTS[@]}"; do
+      if [[ $argument =~ ^[A-Za-z0-9@%+=:,./_-]+$ ]]; then printf ' %s' "$argument"; else printf ' %s' "${argument@Q}"; fi
+    done
+  )
+  [ "$command" = uninstall ] ||
+    echo "This computer cannot show which program holds the OpenBot control socket, so the command stops when it runs with sudo. Run it as the user $user:
+  sudo -u $user -H openbot$line" >&2
+  exit 3
+}
+
 start_time() {
   local stat fields
   { read -r stat <"/proc/$1/stat"; } 2>/dev/null || return 1
@@ -111,10 +126,14 @@ in_service_group() {
 }
 
 check_listener() {
-  local app="$INSTALL/app/openbot" inode sock pids pid="" holder group other own="" started parent
+  local app="$INSTALL/app/openbot" inode listing sock pids pid="" holder group other own="" started parent
   inode=$(stat -c %i "$1") || return 1
-  sock=$(ss -xlHe src "$SOCKET" 2>/dev/null |
-    awk -v path="$SOCKET" -v inode="ino:$inode" '$5 == path && $9 == "<->" && $10 == inode { print $6 }')
+  listing=$(ss -xlHe src "$SOCKET" 2>/dev/null)
+  sock=$(awk -v path="$SOCKET" -v inode="ino:$inode" '$5 == path && $9 == "<->" && $10 == inode { print $6 }' <<<"$listing")
+  if [ -z "$sock" ] && awk -v path="$SOCKET" '$2 == "LISTEN" && $5 == path && NF == 8 { found = 1 }
+    END { exit !found }' <<<"$listing"; then
+    return 3
+  fi
   if [[ $sock =~ ^-[1-9][0-9]{0,9}$ ]]; then sock=$((sock + 4294967296)); fi
   [[ $sock =~ ^[0-9]+$ ]] || return 1
   pids=$(find /proc/[0-9]*/fd -lname "socket:\[$sock\]" 2>/dev/null | cut -d/ -f3 | sort -u)
@@ -172,6 +191,7 @@ control() {
     if [ "$checked" -ne 0 ]; then
       remove_pin
       if [ "$checked" -eq 2 ]; then foreign_listener; fi
+      if [ "$checked" -eq 3 ]; then owner_check_unavailable; fi
       not_answering
     fi
   fi
@@ -415,6 +435,7 @@ uninstall_command() {
   echo "To delete the data too: sudo userdel --remove $user && sudo rm -rf /srv/openbot-hosted /srv/openbot-keyring"
 }
 
+ARGUMENTS=("$@")
 command=${1:-}
 [ "$#" -eq 0 ] || shift
 case $command in
