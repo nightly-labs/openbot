@@ -47,6 +47,11 @@
   background: var(--openbot-bg-sidebar);
 }
 
+.message-preview-body[data-preview-kind="chart"] {
+  place-items: stretch;
+  padding: var(--openbot-space-4);
+}
+
 .message-preview-diagram-scroll {
   max-height: 420px;
   background: var(--openbot-bg-sidebar);
@@ -145,6 +150,11 @@
 
 .message-preview-dialog-body[data-preview-kind="mermaid"] {
   overflow: hidden;
+}
+
+.message-preview-dialog-body[data-preview-kind="chart"] {
+  align-content: center;
+  padding: var(--openbot-space-6);
 }
 
 .message-preview-canvas {

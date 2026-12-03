@@ -61,7 +61,6 @@ const config: KnipConfig = {
       ignoreDependencies: [
         "@speed-highlight/core",
         "class-variance-authority",
-        "marked",
         "solid-recharts",
         "solid-sonner",
         "expo",
