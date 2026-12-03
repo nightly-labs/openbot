@@ -43,7 +43,13 @@ const server = createServer((request, response) => {
   if (request.method === "POST") {
     sentForms += 1;
     request.resume();
-    request.on("end", () => response.end(SENT_FORM_RESULT_PAGE));
+    request.on("end", () =>
+      response.end(
+        url.searchParams.has("stalled")
+          ? `${SENT_FORM_RESULT_PAGE}<img src="/stalled-image" alt="">`
+          : SENT_FORM_RESULT_PAGE,
+      ),
+    );
     return;
   }
   if (url.pathname === "/stalled-image" || url.pathname === "/never-commit") return;
@@ -783,6 +789,32 @@ async function main(): Promise<void> {
     const getReload = await call("navigate", { tabId: sentForm.tab.id, direction: "reload" });
     assert.equal(getReload.success, true, text(getReload));
     recordCases("reload-of-get-page-still-loads");
+    const loadingForm = await readPage("navigate", { tabId: sentForm.tab.id, url: `${origin}/sent-form-loading` });
+    assert.equal(loadingForm.page.url, `${origin}/sent-form-loading`);
+    const loadingFormSent = new Promise<void>((resolve) => sentForm.contents.once("did-navigate", () => resolve()));
+    await sentForm.contents.executeJavaScript("document.forms[0].submit()");
+    await loadingFormSent;
+    assert.equal(sentForm.contents.isLoading(), true, "The sent form page with a stalled image stopped loading.");
+    const loadingReloadStarted = Date.now();
+    const loadingReload = await call("navigate", { tabId: sentForm.tab.id, direction: "reload", timeoutMs: 10_000 });
+    measurements.loadingSentFormReloadMs = Date.now() - loadingReloadStarted;
+    assert.equal(loadingReload.success, false, "A reload of a loading page from a sent form reported a success.");
+    assert(text(loadingReload).includes("came from a sent form"), text(loadingReload));
+    assert(
+      measurements.loadingSentFormReloadMs < 3_000,
+      "A reload of a loading sent form page waited for its deadline.",
+    );
+    assert.equal(sentForms, 2, "A reload of a loading page sent the form again.");
+    const loadingGet = await call("navigate", {
+      tabId: sentForm.tab.id,
+      url: `${origin}/slow-console`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(loadingGet.success, true, text(loadingGet));
+    assert.equal(sentForm.contents.isLoading(), true, "The slow page stopped loading.");
+    const loadingGetReload = await call("navigate", { tabId: sentForm.tab.id, direction: "reload", timeoutMs: 1_000 });
+    assert.equal(loadingGetReload.success, true, text(loadingGetReload));
+    recordCases("reload-of-loading-sent-form-page-fails-at-once", "reload-of-loading-get-page-still-loads");
     await close(sentForm.tab.id);
 
     phase("tab-sleep");
@@ -885,6 +917,8 @@ const SENT_FORM_RESULT_PAGE = `<!doctype html><meta charset="utf-8"><title>Passw
 const PAGES: Record<string, string> = {
   "/sent-form": `<!doctype html><meta charset="utf-8"><title>Email</title>
     <form method="post" action="/sent-form-result"><label>Email<input name="email" value="a@example.test"></label></form>`,
+  "/sent-form-loading": `<!doctype html><meta charset="utf-8"><title>Email</title>
+    <form method="post" action="/sent-form-result?stalled"><label>Email<input name="email" value="a@example.test"></label></form>`,
   "/busy-on-load": `<!doctype html><meta charset="utf-8"><title>Busy</title><script>for (;;) {}</script>`,
   "/skeleton": `<!doctype html><meta charset="utf-8"><title>Skeleton</title>
     <main><div class="skeleton" aria-busy="true" style="width:240px;height:40px;background:#ddd"></div></main>
