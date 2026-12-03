@@ -455,7 +455,7 @@ interface ThreadRuntime {
   taskTurns: Map<string, string | typeof SUBAGENT_OWNED_TASK>;
   endedTaskTurns: (string | null)[];
   endedTaskReports: { origin: string; text: string }[];
-  subagentLimit: { resetsAt: number | null; text: string } | null;
+  subagentLimit: { resetsAt: number | null; text: string; creditsRefused?: true } | null;
   lastOutputAt: number;
   answered: boolean;
   promptIds: Set<string>;
@@ -2382,6 +2382,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     runtime.subagentLimit = {
       resetsAt: refusal?.resetsAt ?? null,
       text: text || sourceText("error.provider.usageLimitReached"),
+      ...(refusal?.creditsRefused ? { creditsRefused: true as const } : {}),
     };
   }
 
@@ -2970,7 +2971,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ? held
           : null;
       const limit: ActiveTurn["usageLimit"] = subagentLimit
-        ? { resetsAt: subagentLimit.resetsAt ?? turn.usageLimit?.resetsAt ?? null, text: subagentLimit.text }
+        ? {
+            resetsAt: subagentLimit.resetsAt ?? turn.usageLimit?.resetsAt ?? null,
+            text: subagentLimit.text,
+            ...(subagentLimit.creditsRefused || turn.usageLimit?.creditsRefused
+              ? { creditsRefused: true as const }
+              : {}),
+          }
         : turn.usageLimit;
       if (
         limit &&
@@ -4088,6 +4095,7 @@ function claudeUsageLimitRefusal(
 }
 
 function claudeOverageAllowed(info: DynamicRecord): boolean {
+  if (claudeOverageRefused(info) || info.rateLimitType === "overage") return false;
   return (
     info.overageStatus === "allowed" ||
     info.overageStatus === "allowed_warning" ||

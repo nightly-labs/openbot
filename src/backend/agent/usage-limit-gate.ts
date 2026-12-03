@@ -351,7 +351,7 @@ export class UsageLimitGate {
       Effect.timeoutOrElse({ duration: RETURN_READ_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
       Effect.catch(() => Effect.succeed(null)),
     );
-    return usage ? spentWindowReset(usage, creditsLiftLimit(providerForAgent(agent))) : null;
+    return usage ? spentWindowReset(usage, false) : null;
   }).bind(this);
 
   readonly completed = Effect.fn("UsageLimitGate.completed")(function* (
