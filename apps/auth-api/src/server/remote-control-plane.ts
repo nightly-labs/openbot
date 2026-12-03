@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
 import { BILLING_PLAN_IDS, storageTierGb, storageTierOf } from "@openbot/contracts/billing";
@@ -1296,6 +1297,16 @@ const sharedWebhookUrls = lastBuilt(
   remoteAuthWebhookUrls,
 );
 
+const requestAuthEventLeases = new AsyncLocalStorage<string[]>();
+
+export function withRequestAuthEventLeases<T>(run: () => T): T {
+  return requestAuthEventLeases.run([], run);
+}
+
+export function inRequestAuthEventLeases(): boolean {
+  return requestAuthEventLeases.getStore() !== undefined;
+}
+
 const ticketSigners = new Map<string, { config: TicketSignerConfig; signer: RemoteTicketSigner }>();
 
 function sharedTicketSigner(config: TicketSignerConfig): RemoteTicketSigner {
@@ -1336,7 +1347,7 @@ export class RemoteControlPlane {
   readonly #database: D1Database;
   readonly #billing: D1Database;
   readonly #signer: RemoteTicketSigner;
-  #leasedAuthEventIds: string[] = [];
+  readonly #leasedAuthEventIds: string[] = [];
   readonly #hostCredentials: HostCredentialCache;
 
   constructor(
@@ -5181,9 +5192,13 @@ export class RemoteControlPlane {
     return row !== null;
   });
 
+  #leasedAuthEvents(): string[] {
+    return requestAuthEventLeases.getStore() ?? this.#leasedAuthEventIds;
+  }
+
   #leaseAuthEvent(now: number): { eventId: string; until: number } {
     const eventId = crypto.randomUUID();
-    this.#leasedAuthEventIds.push(eventId);
+    this.#leasedAuthEvents().push(eventId);
     return { eventId, until: now + AUTH_EVENT_CLAIM_MS };
   }
 
@@ -5220,7 +5235,7 @@ export class RemoteControlPlane {
     truthSynced: readonly string[] = [],
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    const leasedEventIds = this.#leasedAuthEventIds.splice(0);
+    const leasedEventIds = this.#leasedAuthEvents().splice(0);
     const delivery = Effect.suspend(() =>
       deliverRemoteAuthEvents({
         database: dependencies.database,
