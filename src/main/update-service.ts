@@ -763,18 +763,33 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 
   #retriesFailedInstall(): boolean {
     const failed = this.#options.notInstalledUpdate;
-    return failed !== null && failed !== undefined && failed.attempts < MAX_IN_PLACE_INSTALL_ATTEMPTS;
+    return (
+      failed !== null && failed !== undefined && !failed.cleaned && failed.attempts < MAX_IN_PLACE_INSTALL_ATTEMPTS
+    );
   }
 
   #clearRetryCaches(): void {
     const cleared = Deferred.makeUnsafe<void>();
     this.#retryCachesCleared = cleared;
-    const { shipItDirectory, updaterCacheDirectory, notInstalledUpdate } = this.#options;
+    const { shipItDirectory, updaterCacheDirectory, notInstalledUpdate, installRecordPath, currentVersion } =
+      this.#options;
     this.#fork(
       Effect.gen(function* () {
         if (updaterCacheDirectory && notInstalledUpdate)
           yield* discardPendingUpdate(updaterCacheDirectory, notInstalledUpdate.version);
         if (shipItDirectory) yield* discardShipItUpdate(shipItDirectory);
+        if (installRecordPath && notInstalledUpdate)
+          yield* writeUpdateInstallRecord(
+            installRecordPath,
+            currentVersion,
+            notInstalledUpdate.version,
+            notInstalledUpdate.attempts,
+            true,
+          ).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => logger.warn("The update install record was not marked as cleaned.", toLogValue(error))),
+            ),
+          );
       }).pipe(Effect.ensuring(Deferred.succeed(cleared, undefined))),
     );
   }

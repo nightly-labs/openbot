@@ -33,12 +33,14 @@ const UpdateInstallRecord = Schema.Struct({
   fromVersion: Schema.String,
   targetVersion: Schema.String,
   attempts: Schema.optional(Schema.Number),
+  cleaned: Schema.optional(Schema.Boolean),
 });
 const decodeInstallRecord = Schema.decodeUnknownOption(Schema.fromJsonString(UpdateInstallRecord));
 
 export interface NotInstalledUpdate {
   readonly version: string;
   readonly attempts: number;
+  readonly cleaned: boolean;
 }
 
 export const writeUpdateInstallRecord = Effect.fn("writeUpdateInstallRecord")(function* (
@@ -46,9 +48,10 @@ export const writeUpdateInstallRecord = Effect.fn("writeUpdateInstallRecord")(fu
   fromVersion: string,
   targetVersion: string,
   attempts: number,
+  cleaned = false,
 ) {
   yield* Effect.try(() =>
-    writeFileSync(path, JSON.stringify({ fromVersion, targetVersion, attempts }), { mode: 0o600 }),
+    writeFileSync(path, JSON.stringify({ fromVersion, targetVersion, attempts, cleaned }), { mode: 0o600 }),
   );
 });
 
@@ -68,6 +71,7 @@ export const readNotInstalledUpdate = Effect.fn("readNotInstalledUpdate")(functi
     const notInstalled: NotInstalledUpdate = {
       version: record.value.targetVersion,
       attempts: record.value.attempts ?? 1,
+      cleaned: record.value.cleaned ?? false,
     };
     return notInstalled;
   }
