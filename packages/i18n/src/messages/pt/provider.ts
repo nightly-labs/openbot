@@ -128,7 +128,7 @@ export const messages = {
     "{name} executa seus endpoints personalizados. Os modelos deles estão na aba Personalizado.",
   "provider.picker.showCustomModels": "Ver modelos",
   "provider.picker.museNoModels":
-    "O Muse não enviou modelos para esta conta. O Muse pode não estar disponível no país onde este agente é executado. Escolha um modelo de outro provedor.",
+    "O Muse Code não enviou modelos para esta conta. O Muse Code pode não estar disponível no país onde este agente é executado. Escolha um modelo de outro provedor.",
   "provider.picker.customEmpty":
     "Adicione um endpoint compatível com OpenAI: um servidor de modelos neste computador ou qualquer serviço com uma URL base e uma chave.",
   "provider.picker.customPending":
@@ -169,9 +169,9 @@ export const messages = {
   "provider.effort.xhigh": "Muito alto",
   "provider.effort.max": "Máximo",
   "provider.effort.ultra": "Ultra",
-  "provider.museKey.title": "Chave de API da Meta para o Muse",
+  "provider.museKey.title": "Chave de API da Meta para o Muse Code",
   "provider.museKey.description":
-    "Salve uma chave de API da Meta no computador anfitrião ou use a CLI do Muse para entrar.",
+    "Salve uma chave de API da Meta no computador anfitrião ou use a CLI do Muse Code para entrar.",
   "provider.museKey.label": "Chave de API da Meta",
   "provider.geminiKey.title": "Chave de API do Gemini",
   "provider.geminiKey.description":
@@ -275,7 +275,8 @@ export const messages = {
   "provider.settings.disconnectHost": "O OpenBot sai do {provider} no servidor.",
   "provider.settings.geminiKeyReplacesAccount":
     "Uma chave de API do Gemini salva é usada no lugar de um login do Google. Para usar um plano do Google e os modelos dele, remova a chave.",
-  "provider.settings.museKeyInUse": "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
+  "provider.settings.museKeyInUse":
+    "O Muse Code usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "provider.settings.versionInstalledByUser": "{version} · instalada por você",
   "provider.settings.versionDownloaded": "{version} · baixada pelo OpenBot",
   "provider.settings.otherVersionInstalledByUser": "Sem uso: {version} · instalada por você",

@@ -1267,7 +1267,7 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative":
     "Of log in met een OpenAI-API-sleutel. OpenAI rekent elk verzoek af op de sleutel.",
   "mobile.server.providers.museKeyInUse":
-    "Muse gebruikt deze sleutel, niet je login. Verwijder de sleutel om je login te gebruiken.",
+    "Muse Code gebruikt deze sleutel, niet je login. Verwijder de sleutel om je login te gebruiken.",
   "mobile.server.providers.sectionUse": "Gebruik",
   "mobile.server.providers.unused": "Geen agent gebruikt deze",
   "mobile.server.providers.usedByCount": { one: "1 agent gebruikt deze", other: "{count} agents gebruiken deze" },

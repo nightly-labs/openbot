@@ -8,7 +8,7 @@ export const MUSE_CODE_PROVIDER: ProviderPage = {
   answer:
     "OpenBot runs Muse Code, Meta's coding agent, as one agent of a team, on macOS, Windows or Linux, with your Meta account or a Meta API key. You get shared channels with agents on other providers, and an app on your phone.",
   connect:
-    "Choose Muse, and OpenBot downloads and pins its own copy of Muse Code. Sign in with your Meta account in the browser, or save a Meta API key.",
+    "Choose Muse Code, and OpenBot downloads and pins its own copy of Muse Code. Sign in with your Meta account in the browser, or save a Meta API key.",
   adds: [
     {
       icon: "cpu",
