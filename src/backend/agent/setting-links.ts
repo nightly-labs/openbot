@@ -315,7 +315,7 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     title: "Local scripts",
     place: `${AGENT} > Permissions. On a joined server, only the owner or an admin sees this row, and an older server shows it only after an update. A member asks the owner or an admin.`,
     about:
-      "Let scripts on the computer that runs the agent send messages to this agent, run its routines, answer its questions, and accept or decline its approvals. It works on Mac, Windows and Linux. read_agent does not show its value.",
+      "Let scripts on the computer that runs the agent send messages to this agent, run its routines, answer its questions, accept or decline its approvals, change its provider, model and account, and start a new chat. It works on Mac, Windows and Linux. read_agent does not show its value.",
     words: "applescript automation scripts osascript",
   },
   "agent.folders": {
