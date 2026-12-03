@@ -1492,7 +1492,7 @@ export class AttentionRegistry {
     client: AgentClient,
     request: AppServerRequest,
     approval: AgentApproval,
-    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean } = {},
+    options: { readonly alwaysAsk?: boolean; readonly ownerOnly?: boolean; readonly callAgain?: boolean } = {},
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
@@ -1544,7 +1544,11 @@ export class AttentionRegistry {
     request: AppServerRequest,
     approval: AgentApproval,
   ) {
-    return yield* this.#awaitToolAnswer(client, request, approval, { ownerOnly: true, needsPhone: true });
+    return yield* this.#awaitToolAnswer(client, request, approval, {
+      ownerOnly: true,
+      needsPhone: true,
+      callAgain: true,
+    });
   }).bind(this);
 
   readonly #awaitToolAnswer = Effect.fn("AttentionRegistry.awaitToolAnswer")(function* (
@@ -1557,12 +1561,13 @@ export class AttentionRegistry {
       readonly ownerOnly?: boolean;
       readonly needsPhone?: boolean;
       readonly media?: MediaApprovalOffer;
+      readonly callAgain?: boolean;
     },
   ) {
     if (request.signal?.aborted) return { decision: "cancel" } as const;
     const alwaysAsk = options.alwaysAsk || options.ownerOnly;
     if (!alwaysAsk && this.#answersForAgent(approval.agentId)) return { decision: "accept" } as const;
-    const call = options.ownerOnly ? ownerCardCall(approval.agentId, request) : null;
+    const call = options.ownerOnly && options.callAgain ? ownerCardCall(approval.agentId, request) : null;
     if (call) {
       const held = this.#heldOwnerAnswers.get(call.key);
       if (held) {

@@ -181,7 +181,7 @@ function answerOf(result: unknown): AgentAnswer & { success: boolean } {
   }
 }
 
-function ownerCardCall(turnId: string, agentIds: string[], answerBeforeMs?: number) {
+function ownerCardCall(turnId: string, agentIds: string[], answerBeforeMs?: number, callAgain = true) {
   const id = nextRequest++;
   const stop = new AbortController();
   const request: AppServerRequest = {
@@ -219,7 +219,7 @@ function ownerCardCall(turnId: string, agentIds: string[], answerBeforeMs?: numb
         grantRoot: null,
         permissions: null,
       },
-      { ownerOnly: true },
+      { ownerOnly: true, callAgain },
     ),
   );
   const finished = decision.then((value) => {
@@ -1429,6 +1429,16 @@ try {
     registry.clearForTurn(THREAD, "turn-owner-6", true);
     assert.equal(await later.decision, "cancel");
     return "cleared";
+  });
+
+  await step("an owner card that does not ask for a new call waits past the deadline", async () => {
+    const payment = ownerCardCall("turn-owner-8", ["agent-a"], DEADLINE_MS, false);
+    await new Promise((done) => setTimeout(done, DEADLINE_MS * 4));
+    assert.equal(ownerCardOpen(payment.id), true, "the card closed at the deadline");
+    assert.equal(payment.handedOver(), false, "the call got the waiting result");
+    await answerOwnerCard(payment.id, "accept");
+    assert.equal(await payment.decision, "accept");
+    return "accept";
   });
 
   await step("an owner card with no provider deadline waits as before", async () => {
