@@ -108,8 +108,9 @@ export class ViesClient {
   readonly check = Effect.fn("ViesClient.check")(function* (
     this: ViesClient,
     vatId: string,
+    maxDeadlineMs: number = Number.POSITIVE_INFINITY,
   ): Effect.fn.Return<ViesResult, ViesUnavailableError> {
-    const deadline = (yield* Clock.currentTimeMillis) + this.timing.deadlineMs;
+    const deadline = (yield* Clock.currentTimeMillis) + Math.min(this.timing.deadlineMs, maxDeadlineMs);
     let requester = this.requester;
     let attempts = 0;
     while (attempts < VIES_MAX_ATTEMPTS) {

@@ -103,10 +103,10 @@ async function withVies<T>(replies: Reply[], requester: string | null, use: (cli
   }
 }
 
-async function runCase(name: string, replies: Reply[], requester: string | null) {
+async function runCase(name: string, replies: Reply[], requester: string | null, maxDeadlineMs?: number) {
   const started = Date.now();
   const { value: result, requests } = await withVies(replies, requester, (client) =>
-    Effect.runPromise(Effect.result(client.check(VAT_ID))),
+    Effect.runPromise(Effect.result(client.check(VAT_ID, maxDeadlineMs))),
   );
   const elapsedMs = Date.now() - started;
   const outcome = Result.isSuccess(result)
@@ -366,6 +366,11 @@ try {
   assert(hangs.elapsedMs < TIMING.deadlineMs + 200, `took ${hangs.elapsedMs} ms`);
   cases.push(hangs);
 
+  const short = await runCase("a shorter deadline stops sooner", ["hang"], null, 500);
+  assert.equal(short.outcome, "ViesUnavailableError");
+  assert(short.elapsedMs < 700, `took ${short.elapsedMs} ms`);
+  cases.push(short);
+
   const confirmed = await runDetailsCase("VIES confirms the VAT ID: reverse charge", ["valid"], newCustomer());
   assert.equal(confirmed.status, "saved");
   assert.equal(confirmed.savedVatId, VAT_ID);
@@ -391,10 +396,26 @@ try {
     unanswered.customer.taxIds.map((taxId) => taxId.value),
     [VAT_ID],
   );
+  assert.equal(unanswered.customer.metadata.openbot_business_saved, "");
   assert.equal(unanswered.alerts.length, 1);
   assert.match(unanswered.alerts[0] ?? "", /^VAT check: VIES did not answer .*reverse charge until VIES answers/);
   assert(unanswered.alerts[0]?.includes(CUSTOMER) && unanswered.alerts[0].includes(VAT_ID));
   detailsCases.push(unanswered);
+
+  const resaved = await runDetailsCase(
+    "VIES does not answer for a saved pending ID: the ID is added again so Stripe checks it again",
+    ["serverError"],
+    pendingCustomer(),
+  );
+  assert.equal(resaved.status, "saved");
+  assert.equal(resaved.customer.taxExempt, "reverse");
+  assert.equal(resaved.customer.metadata.openbot_vat_pending, VAT_ID);
+  assert.deepEqual(
+    resaved.customer.taxIds.map((taxId) => taxId.value),
+    [VAT_ID],
+  );
+  assert.notEqual(resaved.customer.taxIds[0]?.id, "txi_pending");
+  detailsCases.push(resaved);
 
   const kept = await runDetailsCase(
     "VIES does not answer for an ID that it confirmed before: reverse charge stays",
@@ -410,6 +431,10 @@ try {
   assert.equal(kept.savedVatId, VAT_ID);
   assert.equal(kept.customer.taxExempt, "reverse");
   assert.equal(kept.customer.metadata.openbot_vies_request, "WAPI-OLD");
+  assert.deepEqual(
+    kept.customer.taxIds.map((taxId) => taxId.id),
+    ["txi_old"],
+  );
   assert.equal(kept.alerts.length, 1);
   assert.match(kept.alerts[0] ?? "", /^VAT check: VIES did not answer .*keeps reverse charge/);
   detailsCases.push(kept);
@@ -450,6 +475,7 @@ try {
   assert.deepEqual(business.savedAddress, BUSINESS.address);
   assert.equal(business.customer.country, "DE");
   assert.equal(business.customer.name, "Muster GmbH");
+  assert.equal(business.customer.metadata.openbot_business_saved, "true");
   assert.deepEqual(business.customer.lines, {
     line1: "Hauptstraße 1",
     line2: "",
@@ -474,6 +500,21 @@ try {
   );
   assert.equal(noBusiness.addressLocked, false);
   checkoutCases.push(noBusiness);
+
+  const checkoutAddress = await runCheckoutCase(
+    "checkout: a name and address that an old Checkout saved do not lock the address",
+    ["serverError"],
+    {
+      ...unansweredCustomer(),
+      taxExempt: "reverse",
+      metadata: { openbot_vat_id: VAT_ID },
+      name: "Max Muster",
+      lines: { line1: "Hauptstraße 1", postal_code: "10115", city: "Berlin" },
+    },
+  );
+  assert.equal(checkoutAddress.treatment, "reverse");
+  assert.equal(checkoutAddress.addressLocked, false);
+  checkoutCases.push(checkoutAddress);
 
   const otherCountry = await runCheckoutCase(
     "checkout: a VAT ID of another country does not lock the address",
@@ -548,8 +589,36 @@ try {
   assert.equal(pendingInvalid.customer.metadata.openbot_vat_id, "");
   assert.equal(pendingInvalid.customer.metadata.openbot_vat_pending, "");
   assert.deepEqual(pendingInvalid.customer.subscriptions, [{ id: "sub_vat", treatment: "standard", rates: [PL_RATE] }]);
-  assert.match(pendingInvalid.alerts[0] ?? "", /^VAT check: VIES says that VAT ID .* is not valid/);
+  assert.deepEqual(pendingInvalid.customer.taxIds, []);
+  assert.equal(pendingInvalid.addressLocked, false);
+  assert.match(
+    pendingInvalid.alerts[0] ?? "",
+    /^VAT check: VIES says that VAT ID .* is not valid, so OpenBot removed it/,
+  );
   checkoutCases.push(pendingInvalid);
+
+  const invalidThenDown = await runCheckoutCase(
+    "checkout: VIES is down after it called the ID invalid: Polish VAT stays, no new alert",
+    ["serverError"],
+    pendingInvalid.customer,
+  );
+  assert.equal(invalidThenDown.treatment, "standard");
+  assert.equal(invalidThenDown.customer.taxExempt, "none");
+  assert.deepEqual(invalidThenDown.alerts, []);
+  checkoutCases.push(invalidThenDown);
+
+  const refusedByStripe = await runCheckoutCase(
+    "checkout: a VAT ID that Stripe found invalid is not checked again",
+    ["serverError"],
+    {
+      ...unansweredCustomer(),
+      taxIds: [{ id: "txi_refused", type: "eu_vat", value: VAT_ID, verification: { status: "unverified" } }],
+    },
+  );
+  assert.equal(refusedByStripe.treatment, "standard");
+  assert.equal(refusedByStripe.customer.taxExempt, "none");
+  assert.deepEqual(refusedByStripe.alerts, []);
+  checkoutCases.push(refusedByStripe);
 
   const confirmedCheckout = await runCheckoutCase("checkout: a confirmed VAT ID does not call VIES", ["serverError"], {
     ...unansweredCustomer(),
@@ -593,6 +662,7 @@ try {
   );
   assert.equal(stripeInvalid.customer.taxExempt, "none");
   assert.equal(stripeInvalid.customer.metadata.openbot_vat_id, "");
+  assert.deepEqual(stripeInvalid.customer.taxIds, []);
   assert.deepEqual(stripeInvalid.customer.subscriptions, [{ id: "sub_vat", treatment: "standard", rates: [PL_RATE] }]);
   assert.match(stripeInvalid.alerts[0] ?? "", /^VAT check: Stripe's VIES check says .* is not valid/);
   checkoutCases.push(stripeInvalid);

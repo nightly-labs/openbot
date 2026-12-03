@@ -36,7 +36,10 @@ const CUSTOMER_METADATA = {
   viesRequest: "openbot_vies_request",
   checkedAt: "openbot_vat_checked_at",
   pending: "openbot_vat_pending",
+  businessSaved: "openbot_business_saved",
 } as const;
+
+const VIES_CHECKOUT_DEADLINE_MS = 5_000;
 
 export function vatTreatment(country: string, validVatId: boolean): VatTreatment {
   if (!isEuVatCountry(country)) return "none";
@@ -87,7 +90,12 @@ function reverseChargeVatIds(tax: StripeCustomerTax): readonly string[] {
 }
 
 function businessAddressSaved(tax: StripeCustomerTax): boolean {
-  return countryVatIds(tax).length > 0 && tax.name !== null && tax.address !== null;
+  return (
+    tax.metadata[CUSTOMER_METADATA.businessSaved] === "true" &&
+    countryVatIds(tax).length > 0 &&
+    tax.name !== null &&
+    tax.address !== null
+  );
 }
 
 function pendingVatId(tax: StripeCustomerTax): string | null {
@@ -95,9 +103,13 @@ function pendingVatId(tax: StripeCustomerTax): string | null {
   return pending && reverseChargeVatIds(tax).includes(pending) ? pending : null;
 }
 
+function refusedByStripe(tax: StripeCustomerTax, vatId: string): boolean {
+  return tax.taxIds.some((id) => id.value === vatId && id.verification?.status === "unverified");
+}
+
 function uncheckedVatId(tax: StripeCustomerTax): string | null {
   if (confirmedVatId(tax) !== null) return pendingVatId(tax);
-  return reverseChargeVatIds(tax)[0] ?? null;
+  return reverseChargeVatIds(tax).find((vatId) => !refusedByStripe(tax, vatId)) ?? null;
 }
 
 function confirmedRecord(vatId: string, check: ViesResult | null, now: number): Record<string, string> {
@@ -134,7 +146,7 @@ function pendingText(customerId: string, vatId: string): string {
 }
 
 function invalidLaterText(customerId: string, vatId: string, source: string): string {
-  return `VAT check: ${source} says that VAT ID ${vatId} of customer ${customerId} is not valid, so the customer now pays Polish VAT. Check the invoices that had reverse charge, and ask the customer to save a valid VAT ID.`;
+  return `VAT check: ${source} says that VAT ID ${vatId} of customer ${customerId} is not valid, so OpenBot removed it and the customer now pays Polish VAT. Check the invoices that had reverse charge, and ask the customer to save a valid VAT ID.`;
 }
 
 const standardRate = Effect.fn("BillingTax.standardRate")(function* (
@@ -144,6 +156,18 @@ const standardRate = Effect.fn("BillingTax.standardRate")(function* (
   if (rateId) return rateId;
   console.error("billing: the standard VAT Tax Rate is missing; run scripts/stripe-bootstrap.ts");
   return yield* new BillingError(503, "vat_unavailable", sourceText("error.billing.vatUnavailable"));
+});
+
+const removeVatId = Effect.fn("BillingTax.removeVatId")(function* (
+  stripe: StripeClient,
+  customerId: string,
+  tax: StripeCustomerTax,
+  vatId: string,
+): Effect.fn.Return<void, BillingError | BillingOperationError> {
+  for (const id of tax.taxIds) {
+    if (id.type === "eu_vat" && id.value === vatId)
+      yield* stripeCall(() => stripe.deleteCustomerTaxId(customerId, id.id));
+  }
 });
 
 const applyVatRecord = Effect.fn("BillingTax.applyVatRecord")(function* (
@@ -178,7 +202,9 @@ export const checkoutTax = Effect.fn("BillingTax.checkoutTax")(function* (
   }
   const country = tax.country;
   const recheckId = uncheckedVatId(tax);
-  const answer = recheckId ? Option.getOrNull(yield* Effect.option(vies.check(recheckId))) : null;
+  const answer = recheckId
+    ? Option.getOrNull(yield* Effect.option(vies.check(recheckId, VIES_CHECKOUT_DEADLINE_MS)))
+    : null;
   const validVatId = answer ? answer.valid : recheckId !== null || confirmedVatId(tax) !== null;
   const treatment = vatTreatment(country, validVatId);
   const rateId = treatment === "standard" ? yield* standardRate(stripe) : null;
@@ -189,6 +215,7 @@ export const checkoutTax = Effect.fn("BillingTax.checkoutTax")(function* (
       ...(yield* applyVatRecord(stripe, customerId, treatment, confirmedRecord(recheckId, answer, now))),
     );
   } else if (recheckId && answer) {
+    yield* removeVatId(stripe, customerId, tax, recheckId);
     vatChanges.push(
       invalidLaterText(customerId, recheckId, "VIES"),
       ...(yield* applyVatRecord(stripe, customerId, treatment, CLEARED_RECORD)),
@@ -203,7 +230,8 @@ export const checkoutTax = Effect.fn("BillingTax.checkoutTax")(function* (
     if (tax.taxExempt !== taxExempt)
       yield* stripeCall(() => stripe.setCustomerTax(customerId, { taxExempt, metadata: {} }));
   }
-  return { tax: { rateId, country, treatment, addressLocked: businessAddressSaved(tax) }, vatChanges };
+  const addressLocked = answer?.valid !== false && businessAddressSaved(tax);
+  return { tax: { rateId, country, treatment, addressLocked }, vatChanges };
 });
 
 export type StripeVatStatus = "verified" | "unverified";
@@ -227,6 +255,7 @@ export const applyStripeVatCheck = Effect.fn("BillingTax.applyStripeVatCheck")(f
     ];
   }
   if (!pending) return [];
+  yield* removeVatId(stripe, customerId, tax, vatId);
   return [
     invalidLaterText(customerId, vatId, "Stripe's VIES check"),
     ...(yield* applyVatRecord(stripe, customerId, "standard", CLEARED_RECORD)),
@@ -266,11 +295,12 @@ export const setCustomerBillingDetails = Effect.fn("BillingTax.setCustomerBillin
   const unansweredVatId = needsCheck && Option.isNone(answer) ? vatId : null;
   const keptCheck =
     unansweredVatId !== null && confirmedVatId(tax) === unansweredVatId && pendingVatId(tax) !== unansweredVatId;
+  const stripeRecheck = unansweredVatId !== null && !keptCheck;
   for (const id of tax.taxIds) {
-    if (id.type === "eu_vat" && id.value !== vatId)
+    if (id.type === "eu_vat" && (id.value !== vatId || stripeRecheck))
       yield* stripeCall(() => stripe.deleteCustomerTaxId(customerId, id.id));
   }
-  if (vatId && !tax.taxIds.some((id) => id.type === "eu_vat" && id.value === vatId))
+  if (vatId && (stripeRecheck || !tax.taxIds.some((id) => id.type === "eu_vat" && id.value === vatId)))
     yield* stripeCall(() => stripe.addCustomerVatId(customerId, vatId));
   const treatment = vatTreatment(request.country, check?.valid === true || unansweredVatId !== null);
   const metadata = keptCheck
@@ -282,12 +312,14 @@ export const setCustomerBillingDetails = Effect.fn("BillingTax.setCustomerBillin
         : CLEARED_RECORD;
   const business = vatId ? (request.business ?? null) : null;
   const sameCountry = tax.country === request.country;
+  const businessMark: Readonly<Record<string, string>> =
+    business || !sameCountry ? { [CUSTOMER_METADATA.businessSaved]: business ? "true" : "" } : {};
   yield* stripeCall(() =>
     stripe.setCustomerTax(customerId, {
       ...(sameCountry && !business ? {} : { country: request.country }),
       ...(business ? { business } : {}),
       taxExempt: treatment === "reverse" ? "reverse" : "none",
-      metadata,
+      metadata: { ...metadata, ...businessMark },
     }),
   );
   const changed = yield* syncSubscriptionTax(stripe, customerId, treatment);

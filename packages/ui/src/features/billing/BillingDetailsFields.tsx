@@ -86,8 +86,10 @@ export async function saveBillingDetails(
 
 function billingDetailsProblem(
   draft: BillingDetailsDraft,
-): "billing.details.countryMissing" | "billing.details.businessMissing" {
-  return draft.country === null ? "billing.details.countryMissing" : "billing.details.businessMissing";
+): "billing.details.countryMissing" | "billing.details.vatIdInvalid" | "billing.details.businessMissing" {
+  if (draft.country === null) return "billing.details.countryMissing";
+  if (!normalizeVatId(draft.country, draft.vatId)) return "billing.details.vatIdInvalid";
+  return "billing.details.businessMissing";
 }
 
 export function BillingDetailsFields(props: {
