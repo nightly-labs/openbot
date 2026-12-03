@@ -1,6 +1,6 @@
 import type { ComputerUseState } from "@openbot/contracts/ipc";
 
-export interface ComputerUseThread {
+interface ComputerUseThread {
   agentId: string;
   threadId: string;
   turnId: string;
