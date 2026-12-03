@@ -4457,7 +4457,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? null
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
-          : this.#returnWithChosenEffort(previous, input.reasoningEffort);
+          : this.#returnWithChosenSettings(previous, input);
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
@@ -4588,12 +4588,28 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : null;
   }
 
-  #returnWithChosenEffort(
+  #returnWithChosenSettings(
     agent: AgentSummary | undefined,
-    effort: AgentReasoningEffort | undefined,
+    { reasoningEffort: effort, fastMode, ultrafast }: Pick<AgentUpdate, "reasoningEffort" | "fastMode" | "ultrafast">,
   ): AgentUsageLimitReturn | undefined {
     const returnTo = agent?.usageLimitReturn;
-    if (!returnTo || effort === undefined || effort === agent.reasoningEffort) return undefined;
+    if (!returnTo) return undefined;
+    const withEffort = this.#returnWithChosenEffort(returnTo, agent.reasoningEffort, effort);
+    if (fastMode === undefined) return withEffort;
+    const { fastMode: _savedFastMode, ultrafast: _savedUltrafast, ...choice } = withEffort ?? returnTo;
+    return {
+      ...choice,
+      ...(fastMode ? { fastMode: true } : {}),
+      ...(fastMode && ultrafast ? { ultrafast: true } : {}),
+    };
+  }
+
+  #returnWithChosenEffort(
+    returnTo: AgentUsageLimitReturn,
+    currentEffort: AgentReasoningEffort,
+    effort: AgentReasoningEffort | undefined,
+  ): AgentUsageLimitReturn | undefined {
+    if (effort === undefined || effort === currentEffort) return undefined;
     const model = this.#agentModels(returnTo).find(
       (option) => option.provider === returnTo.provider && option.id === returnTo.model,
     );
