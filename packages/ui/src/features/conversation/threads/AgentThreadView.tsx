@@ -248,6 +248,7 @@ export interface AgentThreadViewProps {
   stepsOpenByDefault?: boolean | undefined;
   scrollRef?: ((element: HTMLElement) => void) | undefined;
   showFullMessage?: ((message: AgentMessage) => boolean) | undefined;
+  searchOpen?: boolean | undefined;
   sendShortcut?: SendShortcut | undefined;
   onCopyMessage?: ((message: AgentMessage) => void) | undefined;
   copiedMessageId?: string | null | undefined;
@@ -355,7 +356,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     const onScroll = () => {
       const { scrollTop, scrollHeight } = element;
       if (scrollHeight - scrollTop - element.clientHeight < STICK_DISTANCE) atEnd = true;
-      else if (scrollTop < lastTop && scrollHeight >= lastHeight) atEnd = false;
+      else if (scrollTop < lastTop && scrollHeight - scrollTop > lastHeight - lastTop) atEnd = false;
       lastTop = scrollTop;
       lastHeight = scrollHeight;
       loadOlderNearTop(element);
@@ -375,10 +376,9 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       fades.stop();
     };
   });
-  function showMessage(messageId: string, drawn = false): boolean {
+  function showMessage(messageId: string): boolean {
     const message = scroller?.querySelector<HTMLElement>(`[data-chat-search-message="${CSS.escape(messageId)}"]`);
     const row = message?.closest<HTMLElement>(".virtual-chat-row");
-    if (!row && !drawn) return scrollToUndrawnMessage(messageId);
     if (!row || !scroller) return false;
     atEnd = false;
     const view = scroller.getBoundingClientRect();
@@ -402,23 +402,12 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     if (index === undefined) return false;
     atEnd = false;
     messageVirtualizer.scrollToIndex(index);
-    requestAnimationFrame(() => requestAnimationFrame(() => showMessage(messageId, true)));
     return true;
   }
-  let focusedNonce: number | undefined;
-  createEffect(
-    () => ({
-      focus: props.focusMessage,
-      count: props.messages.length,
-      first: props.messages[0]?.id,
-      last: props.messages.at(-1)?.id,
-      taskId: props.task?.id,
-    }),
-    ({ focus }) => {
-      if (!focus || focus.nonce === focusedNonce) return;
-      if (showMessage(focus.messageId)) focusedNonce = focus.nonce;
-    },
-  );
+  function revealMessage(messageId: string): void {
+    if (showMessage(messageId) || !scrollToUndrawnMessage(messageId)) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => showMessage(messageId)));
+  }
   const messagesById = createMemo(() => new Map(props.messages.map((message) => [message.id, message])));
   const referenced = (message: AgentMessage) => {
     const id = message.replyToMessageId;
@@ -622,10 +611,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     shownInThread(message) || (message.kind === "thinking" && props.stepsAbove?.(message.id) !== undefined);
   const shownRows = createMemo(() => props.messages.filter(shownRow));
   const shownIndexById = createMemo(() => new Map(shownRows().map((message, index) => [message.id, index])));
-  const searchedRows = createMemo(() => {
-    const showFull = props.showFullMessage;
-    return showFull ? shownRows().flatMap((message, index) => (showFull(message) ? [index] : [])) : [];
-  });
+  const shownById = createMemo(() => new Map(shownRows().map((message) => [message.id, message])));
+  const searchedRows = createMemo(() => (props.searchOpen ? shownRows().map((_, index) => index) : []));
   const messageVirtualizer = createChatVirtualizer<HTMLElement, HTMLDivElement>({
     count: () => shownRows().length,
     getScrollElement: () => scroller ?? null,
@@ -638,12 +625,31 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       element.scrollTop = element.scrollHeight;
     },
   });
-  const drawnRows = createMemo(() => {
-    const byId = new Map(shownRows().map((message) => [message.id, message]));
-    return messageVirtualizer.getVirtualItems().flatMap((item) => byId.get(String(item.key)) ?? []);
-  });
+  const drawnRows = createMemo(() =>
+    messageVirtualizer.getVirtualItems().flatMap((item) => shownById().get(String(item.key)) ?? []),
+  );
   const virtualRowsById = createMemo(
     () => new Map(messageVirtualizer.getVirtualItems().map((item) => [String(item.key), item])),
+  );
+  let focusedNonce: number | undefined;
+  let scrolledNonce: number | undefined;
+  createEffect(
+    () => ({
+      focus: props.focusMessage,
+      count: props.messages.length,
+      first: props.messages[0]?.id,
+      last: props.messages.at(-1)?.id,
+      taskId: props.task?.id,
+      drawn: drawnRows(),
+    }),
+    ({ focus }) => {
+      if (!focus || focus.nonce === focusedNonce) return;
+      if (showMessage(focus.messageId)) {
+        focusedNonce = focus.nonce;
+        return;
+      }
+      if (focus.nonce !== scrolledNonce && scrollToUndrawnMessage(focus.messageId)) scrolledNonce = focus.nonce;
+    },
   );
   const turnOutputShown = (turnId: string | null) =>
     turnId !== null &&
@@ -996,7 +1002,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           referencedMessage={referenced(message())}
                           onOpenReference={() => {
                             const id = message().replyToMessageId;
-                            if (id) showMessage(id);
+                            if (id) revealMessage(id);
                           }}
                           actions={messageActions(message())}
                           steps={stepsInRow() ? stepsDisclosure() : undefined}

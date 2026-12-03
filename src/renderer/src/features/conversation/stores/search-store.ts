@@ -25,14 +25,6 @@ export interface SearchStoreDeps {
   setActiveChatSearchIndex: (update: number | ((current: number) => number)) => void;
 }
 
-const NEAR_MATCH_VIEWS = 2;
-
-function farFromView(scroller: HTMLElement, element: HTMLElement): boolean {
-  const view = scroller.getBoundingClientRect();
-  const bounds = element.getBoundingClientRect();
-  return Math.abs(bounds.top + bounds.height / 2 - (view.top + view.height / 2)) > view.height * NEAR_MATCH_VIEWS;
-}
-
 export function createSearchStore(deps: SearchStoreDeps) {
   let chatSearchInput: HTMLInputElement | undefined;
   let chatSearchReturnFocus: HTMLElement | undefined;
@@ -136,9 +128,8 @@ export function createSearchStore(deps: SearchStoreDeps) {
       const match = matches[renderedIndex];
       if (!match) return;
       deps.revealMatch();
-      const scroller = deps.scrollElement();
       match.message.scrollIntoView({
-        behavior: prefersReducedMotion() || (scroller && farFromView(scroller, match.message)) ? "auto" : "smooth",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
         block: "center",
         inline: "nearest",
       });
