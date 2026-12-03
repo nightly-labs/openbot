@@ -46,7 +46,11 @@ export function updateIpcHandlers({
         requestedUpdate.cancel();
         return updater.getStatus();
       }),
-      restartWhenIdle: payloadHandler(parseIdleRestartTarget, (target) => idleRestart.request(target)),
+      restartWhenIdle: payloadHandler(parseIdleRestartTarget, async (target) => {
+        if (target === "update" && (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())))
+          return updater.getStatus();
+        return idleRestart.request(target);
+      }),
       cancelIdleRestart: handler(() => idleRestart.cancel()),
       restartNow: handler(() => idleRestart.restartNow()),
     },

@@ -564,13 +564,15 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
-  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean, UpdateOperationFailure> {
+  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const { openDownloadPage } = this.#options;
       if (!openDownloadPage || !this.#installKeepsFailing() || this.#status.phase !== "ready") return false;
       logger.warn(`OpenBot ${this.#downloadedVersion} did not install again; opening the download page.`);
-      yield* openDownloadPage();
-      return true;
+      const opened = yield* Effect.result(openDownloadPage());
+      if (Result.isSuccess(opened)) return true;
+      logger.warn("The download page did not open, so OpenBot installs the update again.", toLogValue(opened.failure));
+      return false;
     });
   }
 
@@ -767,10 +769,11 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #clearRetryCaches(): void {
     const cleared = Deferred.makeUnsafe<void>();
     this.#retryCachesCleared = cleared;
-    const { shipItDirectory, updaterCacheDirectory } = this.#options;
+    const { shipItDirectory, updaterCacheDirectory, notInstalledUpdate } = this.#options;
     this.#fork(
       Effect.gen(function* () {
-        if (updaterCacheDirectory) yield* discardPendingUpdate(updaterCacheDirectory);
+        if (updaterCacheDirectory && notInstalledUpdate)
+          yield* discardPendingUpdate(updaterCacheDirectory, notInstalledUpdate.version);
         if (shipItDirectory) yield* discardShipItUpdate(shipItDirectory);
       }).pipe(Effect.ensuring(Deferred.succeed(cleared, undefined))),
     );
@@ -1122,8 +1125,8 @@ function pruneInstalledUpdate(directory: string, currentVersion: string): Effect
   return removePendingUpdate(directory, (version) => version !== undefined && !isNewerRelease(version, currentVersion));
 }
 
-function discardPendingUpdate(directory: string): Effect.Effect<void, never> {
-  return removePendingUpdate(directory, () => true);
+function discardPendingUpdate(directory: string, failedVersion: string): Effect.Effect<void, never> {
+  return removePendingUpdate(directory, (version) => version === failedVersion);
 }
 
 function removePendingUpdate(
