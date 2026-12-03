@@ -1652,7 +1652,7 @@ if (!hasSingleInstanceLock) {
       activeRemotePrincipalId = centralAuthPrincipalId(appliedAccount);
       const currentAccount = built.centralAuth.getState();
       if (currentAccount.status === "signed_out" && !localServerChild)
-        void runCauseEffect(built.remoteServers.forgetSavedServerFiles());
+        void runCauseEffect(built.remoteServers.forgetSavedPictures());
       if (
         currentAccount.status !== appliedAccount.status ||
         centralAuthPrincipalId(currentAccount) !== centralAuthPrincipalId(appliedAccount)
