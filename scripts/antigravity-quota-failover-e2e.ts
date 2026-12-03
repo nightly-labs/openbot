@@ -42,7 +42,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-forbidden", "gemini-forbidden-page", "gemini-flash"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -72,7 +72,8 @@ function handle(message) {
     const lost = model === "gemini-lost" && text.includes("LOST-NOW");
     const reset = model === "gemini-reset" && text.includes("RESET-NOW");
     const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
-    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost, text });
+    const forbidden = model.startsWith("gemini-forbidden") && text.includes("FORBIDDEN-NOW");
+    log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost || forbidden, text });
     if (licenseLong)
       return write({ id: message.id, error: { code: -32603, message: "Internal error: " + JSON.stringify({ request: "x".repeat(260), error: { code: 403, message: "You do not have a valid license of this product.", status: "PERMISSION_DENIED" } }) } });
     if (lost || reset) {
@@ -96,8 +97,12 @@ function handle(message) {
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\u26A0 Your AI credits balance is too low to continue." } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
     }
-    if (net || gone || license) {
-      const failure = license
+    if (net || gone || license || forbidden) {
+      const failure = forbidden
+        ? model === "gemini-forbidden"
+          ? "\u26A0 Agent execution error: agent executor error: HTTP 403 Forbidden: Your client does not have permission to get URL /v1beta/models/gemini-forbidden:streamGenerateContent from this server."
+          : "\u26A0 Agent execution error: agent executor error: 403. That\u2019s an error. Your client does not have permission to get URL /v1beta/models/gemini-forbidden-page:streamGenerateContent from this server. That\u2019s all we know."
+        : license
         ? "\u26A0 Agent execution error: agent executor error: Error 403, Message: You do not have a valid license of this product., Status: PERMISSION_DENIED, Details: []"
         : net
         ? "\u26A0 Agent execution terminated due to error: Post https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent: read tcp 192.0.2.5:5555->198.51.100.1:443: read: connection reset by peer"
@@ -481,6 +486,8 @@ try {
     ["unavailable model before work", "gemini-gone-b", "GONE-NOW"],
     ["410 Gone model before work", "gemini-gone-c", "GONE-NOW"],
     ["retired model before work", "gemini-gone-d", "GONE-NOW"],
+    ["403 Forbidden before work", "gemini-forbidden", "FORBIDDEN-NOW"],
+    ["Google 403 page before work", "gemini-forbidden-page", "FORBIDDEN-NOW"],
   ] as const) {
     const moved = await runCase(name, model, true, text);
     assert.deepEqual(

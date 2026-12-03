@@ -306,7 +306,7 @@ const FORBIDDEN_REPLY =
   /\b403 forbidden\b|\b(?:Error|status(?: code)?|HTTP(?:\/[\d.]+)?)\W{0,4}403\b|\b403\. That.s an error\b/iu;
 
 export function isForbiddenReply(text: string): boolean {
-  return FORBIDDEN_REPLY.test(text);
+  return FORBIDDEN_REPLY.test(text) && !/\b(?:EACCES|EPERM)\b/u.test(text);
 }
 
 const REFUSAL_CAUSES: ReadonlySet<CauseCode> = new Set(["invalid_request", "permission", "not_found"]);

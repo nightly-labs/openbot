@@ -3003,7 +3003,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             turn.accountVerification =
               turn.accountLink !== null || sdkHarness.accountVerification?.test(detail) === true;
             const rawCause = classifyFailure(detail);
-            turn.providerForbidden = isForbiddenReply(detail);
             turn.failureCause = turn.accountVerification
               ? "authentication"
               : rawCause === "unknown"
@@ -3011,6 +3010,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                   rawCause)
                 : rawCause;
             const loadFailure = this.#mcpLoadFailureMessage(thread, detail);
+            turn.providerForbidden = loadFailure === null && isForbiddenReply(detail);
             turn.providerError =
               loadFailure ?? this.options.savedKeyLimitMessage?.(detail) ?? sdkHarness.turnFailure(detail);
             if (!logged && !loadFailure && !turn.providerError.includes(detail))
@@ -4835,9 +4835,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         detail;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer);
       const forbidden =
-        turn.providerForbidden ||
-        (error instanceof RequestError && dataHttpStatus(error.data) === 403) ||
-        isForbiddenReply(detail);
+        turn.failureCause !== null
+          ? turn.providerForbidden
+          : (error instanceof RequestError && dataHttpStatus(error.data) === 403) || isForbiddenReply(detail);
       this.emit("notification", {
         method: "error",
         params: {
