@@ -139,6 +139,26 @@ line gives the HTTP status of the runner removal. The guest network check accept
 from `api.github.com`: requests without a token have a limit of 60 an hour for each IP address, all
 VMs of a host share one address, and with `curl -f` each VM waited about 70 s after the limit.
 
+Time between two jobs on one slot, p50 on 2026-12-03 (84 VMs, all three hosts):
+
+| Step | Before | After |
+| --- | --- | --- |
+| `jit` + `disk` | 1.1 s | 1.1 s |
+| `boot` (firmware, kernel, systemd) | 6 s | 5.6–7.6 s |
+| `net` | up to 69 s | 0.2–0.4 s |
+| runner start to `Listening for Jobs` | not measured | 2.9–3.6 s |
+| `wait_job` (includes the line above) | 20–69 s | 6.0–7.5 s |
+| `shutdown` and the slot noticing it | 8–9 s | 0.1–1.6 s |
+| unit restart | 2–3 s | 2.1 s |
+| VMs that ran no job | 7–20 % | 0 % |
+| Total | about 85 s | 15–20 s |
+
+The slot waits for the VM with `wait -n`, so it sees the end at once and not at its next 10 s poll.
+The guest stops with a forced poweroff after it writes its report: its disk is deleted, so a clean
+shutdown has no use. Closing the serial port waits until the report is sent. The image build
+downloads use `curl --retry`, because the CI VMs of the host share its address and
+`codeload.github.com` can answer 429.
+
 ## How a host works
 
 - Each slot (`openbot-ci-runner@<n>.service`) is a loop. It asks GitHub for a one-time runner
