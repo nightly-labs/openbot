@@ -2192,7 +2192,39 @@ const fakeAgentTasks: TeamApiAgentTasks = {
     };
     return { agentId, tasks: [task("task-queued", queue), asking], limit: 10 };
   },
-  readTask: unused("readTask"),
+  readTask: (agentId, taskId) => {
+    record("readTask", [agentId, taskId]);
+    return {
+      agentId,
+      threadId: "thread-multi-select",
+      activeTurnId: null,
+      revision: 1,
+      messages: [
+        {
+          id: "task-multi-select-question",
+          turnId: "turn-multi-select",
+          author: "assistant",
+          text: "",
+          createdAt: "2026-12-03T08:00:00.000Z",
+          status: "completed",
+          questionPrompt: {
+            requestId: "request-task-multi-select",
+            questions: [
+              {
+                id: "pick",
+                header: "Pick",
+                question: "Which reports?",
+                isSecret: false,
+                options: ["Sales", "Costs", "Stock", "Staff"].map((label) => ({ label, description: "" })),
+                multiSelect: true,
+              },
+            ],
+            resolution: null,
+          },
+        },
+      ],
+    };
+  },
   listArchivedTasks: (input) => {
     record("listArchivedTasks", input);
     return {
@@ -17415,6 +17447,33 @@ try {
         callsOf("reopenTask").length === 1 &&
         logged.slice(loggedBeforeLimit).every((line) => !line.includes("Team API request failed")),
       [summary(fullMove), summary(fullStart), summary(fullFilesStart), summary(fullRestore)],
+    );
+    const readTaskQuestion = (capabilities: string[]) =>
+      call("POST", AGENT_TASKS_ROUTES.read, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V9,
+        capabilities,
+        json: { agentId: "agent-ada", taskId: "task-idle" },
+      });
+    const taskWithMultiSelect = await readTaskQuestion([AGENT_TASKS_CAPABILITY, TEAM_PROMPT_MULTI_SELECT_CAPABILITY]);
+    const taskWithoutMultiSelect = await readTaskQuestion([AGENT_TASKS_CAPABILITY]);
+    const taskQuestion = (body: Json | undefined) =>
+      list(field(list(field(body, "messages"))[0], "questionPrompt", "questions"))[0];
+    const taskClientPage = teamSideRouteCodec(AGENT_TASKS_ROUTES.read)?.response(
+      AGENT_TASKS_ROUTES.read,
+      taskWithMultiSelect.status,
+      taskWithMultiSelect.body,
+      { agentTaskUiBlocks: true, promptMultiSelect: true },
+    );
+    check(
+      "a side thread page keeps the multi-select flag of an agent question only with prompt-multi-select-v1, and the client decoder keeps it",
+      taskWithMultiSelect.status === 200 &&
+        field(taskQuestion(taskWithMultiSelect.body), "multiSelect") === true &&
+        taskWithoutMultiSelect.status === 200 &&
+        field(taskQuestion(taskWithoutMultiSelect.body), "question") === "Which reports?" &&
+        field(taskQuestion(taskWithoutMultiSelect.body), "multiSelect") === undefined &&
+        field(taskQuestion(parseJson(JSON.stringify(taskClientPage ?? null))), "multiSelect") === true,
+      [summary(taskWithMultiSelect), summary(taskWithoutMultiSelect)],
     );
   }
 
