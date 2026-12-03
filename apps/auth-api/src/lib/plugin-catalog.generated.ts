@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "6e99d6a1084720b643b58f0107321f956d151b22245757ea61bcdc01acea5e8b",
+  catalogSha256: "4b01c273adf87a85ac43053ee6029de59b59bb68b9573e95877ddb8d0c28f735",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1303,6 +1303,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "0887594643ea4656edfb9484813d333ed7fca8e0277aea046b5ee15b1f10d751",
+    },
+    {
+      slug: "sequenzy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "02a986b151a3d358e81d4cc6234ad3ff8ed250c2c8ad699f1d29b8967b7fe044",
     },
     {
       slug: "seranking",
@@ -9366,6 +9372,65 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.semrush.com",
     privacyPolicyUrl: "https://www.semrush.com/company/legal/privacy-policy/",
     termsUrl: "https://www.semrush.com/company/legal/terms-of-service/",
+    skills: [],
+  },
+  sequenzy: {
+    slug: "sequenzy",
+    name: "Sequenzy",
+    tagline: "AI-native email marketing",
+    description:
+      "Sequenzy lets agents manage subscribers, segments, newsletters, automated email sequences, templates, transactional emails, and campaign analytics in your Sequenzy workspace. Sign in through the browser (OAuth 2.1) or connect with an API key from Settings › API Keys. Review audiences and content before sending a campaign or starting a sequence.",
+    category: "productivity",
+    creatorName: "Sequenzy",
+    iconUrl: "https://www.sequenzy.com/logo.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-campaign-stats",
+        text: "How did my most recent email campaign perform, and which links got the most clicks?",
+      },
+      {
+        id: "prompt-subscribers",
+        text: "How many active subscribers do I have, and what was my open rate over the last 30 days?",
+      },
+      { id: "prompt-draft-campaign", text: "Draft a newsletter announcing our new feature, but do not send it yet." },
+    ],
+    apps: [
+      {
+        id: "app-sequenzy-mcp",
+        name: "Sequenzy",
+        description:
+          "Campaigns, automated sequences, subscribers, templates, deliverability, and analytics over Sequenzy's remote MCP server with browser sign-in or an API key.",
+        iconUrl: "https://www.sequenzy.com/logo.png",
+        server: {
+          name: "sequenzy",
+          transport: "http",
+          url: "https://api.sequenzy.com/v1/mcp",
+          auth: [
+            { id: "sequenzy-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "sequenzy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Sequenzy Settings › API Keys",
+                },
+              ],
+              docsUrl: "https://docs.sequenzy.com/concepts/mcp",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.sequenzy.com",
+    privacyPolicyUrl: "https://www.sequenzy.com/privacy",
+    termsUrl: "https://www.sequenzy.com/terms",
     skills: [],
   },
   seranking: {
