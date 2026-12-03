@@ -21,6 +21,7 @@ export function EmailScreen(props: {
   models: () => readonly ClientAgentModelOption[];
   sendShortcut: SendShortcut;
   people: () => readonly TeamMemberSummary[];
+  onOpenWindow?: (() => void) | undefined;
 }) {
   const remoteContent = useRemoteChatContent();
   const pictures = senderPictures({
@@ -47,7 +48,13 @@ export function EmailScreen(props: {
   });
   return (
     <div class="email-window-page">
-      <EmailView model={model} voice={voice} sendShortcut={props.sendShortcut} senderPictures={pictures} />
+      <EmailView
+        model={model}
+        voice={voice}
+        sendShortcut={props.sendShortcut}
+        senderPictures={pictures}
+        onOpenWindow={props.onOpenWindow}
+      />
     </div>
   );
 }

@@ -111,7 +111,7 @@ export function useGlobalSearchSources(open: () => boolean) {
   const actions = createMemo<GlobalSearchAction[]>(
     () => {
       const server = activeServer();
-      const settingsWindow = { platform: platform.appInfo()?.platform, chatWindow: platform.chatWindow !== null };
+      const settingsWindow = { platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow };
       const list: GlobalSearchAction[] = [
         {
           id: "new-agent",

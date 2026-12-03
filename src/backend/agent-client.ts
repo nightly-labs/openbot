@@ -26,6 +26,7 @@ export function fixedContextCompaction(provider: AgentProvider): AgentClient["co
 export interface DiagnosticOrigin {
   readonly duringStop: boolean;
   readonly stderr?: boolean;
+  readonly shown?: boolean;
 }
 
 export interface AgentClient {
@@ -35,6 +36,7 @@ export interface AgentClient {
   readonly compactsOnDemand?: boolean;
   promptCacheTtlMs?(externalThreadId: string): number | null;
   contextWindow?(externalThreadId: string): number | null;
+  servesLocalModel?(externalThreadId: string): boolean;
   readonly compactsItself?: (externalThreadId: string) => boolean;
   readonly provisionalAnswers?: boolean;
   readonly turnContext?: boolean;
