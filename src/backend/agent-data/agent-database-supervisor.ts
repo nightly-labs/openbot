@@ -12,6 +12,7 @@ import {
 export interface AgentDatabaseSupervisorOptions {
   spawnHost: () => AgentDatabaseHostProcess;
   statementDeadlineMs?: number;
+  writeStatementDeadlineMs?: number;
   hostStartDeadlineMs?: number;
   queueWaitMs?: number;
   hostStartRetryDelayMs?: number;
@@ -40,7 +41,7 @@ const STOPPED_MESSAGE =
   "That statement ran longer than allowed and was stopped. Nothing it was writing was saved. Narrow the query, add an index, or work in smaller batches.";
 
 const WRITE_STOPPED_MESSAGE =
-  "That statement ran longer than allowed and was stopped. It may have been saved before it stopped: read the rows it writes before you run it again. Narrow the query, add an index, or work in smaller batches.";
+  "That write ran longer than allowed and was stopped. It may have been saved before it stopped: read the rows it writes before you run it again. If it writes many rows, write them in smaller batches. If it writes few rows, the disk of this computer was too slow or busy: try again later.";
 
 const EXITED_MESSAGE = "The database process stopped unexpectedly. Try the call again.";
 
@@ -52,6 +53,7 @@ const UNAVAILABLE_MESSAGE =
 export class AgentDatabaseSupervisor {
   readonly #spawnHost: () => AgentDatabaseHostProcess;
   readonly #statementDeadlineMs: number;
+  readonly #writeStatementDeadlineMs: number;
   readonly #hostStartDeadlineMs: number;
   readonly #queueWaitMs: number;
   readonly #onStatementSettled: ((durationMs: number, request: string) => void) | undefined;
@@ -73,6 +75,7 @@ export class AgentDatabaseSupervisor {
   constructor(options: AgentDatabaseSupervisorOptions) {
     this.#spawnHost = options.spawnHost;
     this.#statementDeadlineMs = options.statementDeadlineMs ?? AGENT_DATABASE_LIMITS.statementDeadlineMs;
+    this.#writeStatementDeadlineMs = options.writeStatementDeadlineMs ?? AGENT_DATABASE_LIMITS.writeStatementDeadlineMs;
     this.#hostStartDeadlineMs = options.hostStartDeadlineMs ?? AGENT_DATABASE_LIMITS.hostStartDeadlineMs;
     this.#queueWaitMs = options.queueWaitMs ?? AGENT_DATABASE_LIMITS.queueWaitMs;
     this.#onStatementSettled = options.onStatementSettled;
@@ -138,9 +141,11 @@ export class AgentDatabaseSupervisor {
 
     this.#inFlight = next;
     const generation = this.#generation;
-    const stopped =
-      next.request.kind === "statement" && next.request.mode === "write" ? WRITE_STOPPED_MESSAGE : STOPPED_MESSAGE;
-    this.#deadline = setTimeout(() => this.#discardHost(generation, stopped), this.#statementDeadlineMs);
+    const write = next.request.kind === "statement" && next.request.mode === "write";
+    this.#deadline = setTimeout(
+      () => this.#discardHost(generation, write ? WRITE_STOPPED_MESSAGE : STOPPED_MESSAGE),
+      write ? this.#writeStatementDeadlineMs : this.#statementDeadlineMs,
+    );
     this.#deadline.unref();
     this.#sentAt = performance.now();
     host.send(next.request);

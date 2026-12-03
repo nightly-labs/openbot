@@ -73,10 +73,11 @@ export const AGENT_DATABASE_LIMITS = {
   maxCellChars: 2_000,
   maxPageCount: 65_536,
   statementDeadlineMs: 5_000,
+  writeStatementDeadlineMs: 30_000,
   hostStartDeadlineMs: 15_000,
   hostStartRetryDelayMs: 30_000,
   maxHostStartRetryDelayMs: 300_000,
-  queueWaitMs: 20_000,
+  queueWaitMs: 50_000,
   busyTimeoutMs: 2_000,
 } as const;
 

@@ -21,6 +21,14 @@ const HOST = resolve(import.meta.dirname, "../src/backend/agent-data/agent-datab
 const STATEMENT_DEADLINE_MS = 1_000;
 const READY_DELAY_MS = 2_000;
 const START_DEADLINE_MS = 3_000;
+const SLOW_ANSWER_MS = 2_000;
+const SLOW_ANSWER_HOST = `const lines = require("node:readline").createInterface({ input: process.stdin });
+process.stdout.write(JSON.stringify({ kind: "ready" }) + "\\n");
+lines.on("line", (line) => {
+  const { id } = JSON.parse(line);
+  const result = { columns: [], rows: [], truncated: false, changes: 1, lastInsertRowid: null };
+  setTimeout(() => process.stdout.write(JSON.stringify({ id, ok: true, result }) + "\\n"), ${SLOW_ANSWER_MS});
+});`;
 const NOT_STARTED = "The database process did not start. Nothing was run. Try the call again.";
 const UNAVAILABLE =
   "The database process could not start, so shared tables are not available now. Nothing was run. Do not retry now: keep these records in a file in your workspace, and try shared tables again later.";
@@ -46,6 +54,7 @@ interface Report {
   exitBeforeReady?: Case;
   prewarm?: Case;
   repeatedFailure?: { failures: string[]; starts: number; reasons: string[]; recovered: string[] };
+  deadlines?: { slowWrite: string; slowRead: string; stoppedWrite: string };
   triggers?: TriggerStep[];
   failure?: string;
 }
@@ -85,6 +94,21 @@ function select(supervisor: AgentDatabaseSupervisor): Promise<AgentDatabaseOutco
       provision: true,
       protectedTables: [],
       sql: "CREATE TABLE IF NOT EXISTS probe (id INTEGER PRIMARY KEY)",
+      parameters: [],
+      limits: AGENT_DATABASE_LIMITS,
+    }),
+  );
+}
+
+function statement(supervisor: AgentDatabaseSupervisor, mode: "read" | "write"): Promise<AgentDatabaseOutcome> {
+  return Effect.runPromise(
+    supervisor.send({
+      kind: "statement",
+      databasePath: join(root, "slow.db"),
+      mode,
+      provision: false,
+      protectedTables: [],
+      sql: "SELECT 1",
       parameters: [],
       limits: AGENT_DATABASE_LIMITS,
     }),
@@ -214,6 +238,34 @@ try {
     "exited with code 3 before it reported ready; retry after 60000 ms",
   ]);
   assert.equal(recovered.at(-1), "ok", "the host did not answer after the failed starts");
+
+  children.length = 0;
+  const slowAnswers = new AgentDatabaseSupervisor({
+    spawnHost: () => stdioHost(["-e", SLOW_ANSWER_HOST]),
+    statementDeadlineMs: STATEMENT_DEADLINE_MS,
+    writeStatementDeadlineMs: SLOW_ANSWER_MS * 2,
+  });
+  const slowWrite = await statement(slowAnswers, "write");
+  const slowRead = await statement(slowAnswers, "read");
+  slowAnswers.dispose();
+  await waitForExits();
+  children.length = 0;
+  const stoppedWrites = new AgentDatabaseSupervisor({
+    spawnHost: () => stdioHost(["-e", SLOW_ANSWER_HOST]),
+    writeStatementDeadlineMs: STATEMENT_DEADLINE_MS,
+  });
+  const stoppedWrite = await statement(stoppedWrites, "write");
+  stoppedWrites.dispose();
+  await waitForExits();
+  report.deadlines = {
+    slowWrite: slowWrite.ok ? "ok" : slowWrite.failure.message,
+    slowRead: slowRead.ok ? "ok" : slowRead.failure.message,
+    stoppedWrite: stoppedWrite.ok ? "ok" : stoppedWrite.failure.message,
+  };
+  assert.equal(report.deadlines.slowWrite, "ok", "a write slower than the read limit was stopped");
+  assert.match(report.deadlines.slowRead, /^That statement ran longer than allowed/);
+  assert.match(report.deadlines.stoppedWrite, /^That write ran longer than allowed/);
+  assert.doesNotMatch(report.deadlines.stoppedWrite, /Narrow the query/);
 
   const steps: TriggerStep[] = [];
   report.triggers = steps;
