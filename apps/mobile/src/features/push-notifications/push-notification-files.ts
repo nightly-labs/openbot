@@ -5,6 +5,7 @@ import type { UnopenedNotification } from "./push-notifications-native.types";
 
 declare class PushKeysModule extends NativeModule {
   writeAtomically(uri: string, text: string): void;
+  setRefreshOnPush(enabled: boolean): void;
 }
 
 const native = requireOptionalNativeModule<PushKeysModule>("OpenBotPushKeys");
@@ -17,6 +18,10 @@ export function writeKeysFile(file: File, text: string): void {
   if (file.exists && file.textSync() === text) return;
   if (native) native.writeAtomically(file.uri, text);
   else file.writeSync(text);
+}
+
+export function setRefreshOnPush(enabled: boolean): void {
+  native?.setRefreshOnPush(enabled);
 }
 
 export function takeUnopened(file: File | null): readonly UnopenedNotification[] {
