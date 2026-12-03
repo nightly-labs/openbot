@@ -19,5 +19,7 @@ export const messages = {
   "attachment.error.openFile": "Не удалось открыть этот файл. Повторите попытку.",
   "attachment.error.fileFallback": "Файл",
   "attachment.error.fileNotFound": "Файл «{name}» не найден по этому пути. Возможно, его переместили или удалили.",
+  "attachment.error.linkBesideOriginal":
+    "Эта ссылка указана относительно исходного файла, а вложение не сохраняет его папку. Попросите агента отправить и связанный файл или откройте исходный файл из папки агента.",
   "attachment.error.previewFile": "Не удалось показать предпросмотр «{name}». Повторите попытку.",
 } as const satisfies PartialTranslation<typeof source>;
