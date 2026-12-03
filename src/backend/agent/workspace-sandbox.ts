@@ -174,7 +174,8 @@ export const providerWorkspace = Effect.fn("providerWorkspace")(function* (
   sharedRoot: string,
   writeAreas: readonly string[],
 ) {
-  const given = workspaceWritableRoots(agent, sharedRoot);
+  const given =
+    provider === "codex" ? codexWritableRoots(agent, sharedRoot) : workspaceWritableRoots(agent, sharedRoot);
   const roots = codexNeedsLinkFreeRoots(agent, provider) ? yield* linkFreePaths(given, writeAreas) : given;
   return { cwd: roots[0] ?? agent.workspacePath, sharedRoot: roots[1] ?? sharedRoot, runtimeWorkspaceRoots: roots };
 });
@@ -248,7 +249,7 @@ const sandboxWritableRoots = (
         writeAreas,
       );
 
-function codexWritableRoots(agent: SandboxedAgent, sharedRoot: string): string[] {
+function codexWritableRoots(agent: WorkspaceAgent, sharedRoot: string): string[] {
   return [
     agent.workspacePath,
     sharedRoot,

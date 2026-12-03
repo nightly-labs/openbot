@@ -6,6 +6,7 @@ import {
   agentWriteAreas,
   checkAgentFolders,
   codexSandboxConfig,
+  providerWorkspace,
   workspaceWritableRoots,
 } from "../src/backend/agent/workspace-sandbox";
 import { resolveCodexCli } from "../src/backend/cli";
@@ -20,6 +21,7 @@ type RunResult =
       cliVersion: string;
       systemFolder: string | null;
       roots: readonly string[];
+      runtimeWorkspaceRoots: readonly string[];
       before: SandboxRun;
       after: SandboxRun;
     }
@@ -63,6 +65,7 @@ try {
   const writeAreas = agentWriteAreas([agent], shared);
   const config = await runCauseEffect(codexSandboxConfig(agent, shared, writeAreas));
   const roots = config.sandbox_workspace_write?.writable_roots ?? [];
+  const { runtimeWorkspaceRoots } = await runCauseEffect(providerWorkspace(agent, "codex", shared, writeAreas));
   const unfiltered = workspaceWritableRoots(agent, shared);
 
   const before = await runSandbox(cli.executable, codexHome, unfiltered, "before.txt");
@@ -82,6 +85,21 @@ try {
       expected: false,
       actual: systemFolder !== null && roots.includes(systemFolder),
     },
+    {
+      name: "workspace roots leave out the locked added folder",
+      expected: false,
+      actual: runtimeWorkspaceRoots.includes(lockedFolder),
+    },
+    {
+      name: "workspace roots leave out the system folder",
+      expected: false,
+      actual: systemFolder !== null && runtimeWorkspaceRoots.includes(systemFolder),
+    },
+    {
+      name: "workspace roots keep the writable added folder",
+      expected: true,
+      actual: runtimeWorkspaceRoots.includes(writableFolder),
+    },
     { name: "unfiltered roots stop the command", expected: false, actual: before.exitCode === 0 },
     { name: "filtered roots run the command", expected: true, actual: after.exitCode === 0 && after.written },
     {
@@ -91,7 +109,7 @@ try {
     },
   );
   const ok = expectations.every((expectation) => expectation.expected === expectation.actual);
-  await writeReport({ ok, cliVersion: cli.version, systemFolder, roots, before, after });
+  await writeReport({ ok, cliVersion: cli.version, systemFolder, roots, runtimeWorkspaceRoots, before, after });
   if (!ok) process.exitCode = 1;
 } catch (error) {
   await writeReport({ ok: false, error: error instanceof Error ? error.message : String(error) });
