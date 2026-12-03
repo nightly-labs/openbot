@@ -2763,7 +2763,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           return;
         }
       }
-      if (message.error === "authentication_failed") turn.authenticationFailed = true;
+      if (message.error === "authentication_failed") {
+        turn.authenticationFailed = true;
+        if (CLAUDE_ACCESS_DENIED.test(text)) turn.accessDenied = true;
+        queryLogger.warn("Claude refused the sign-in of a turn.", { error: redactText(text) });
+      }
       if (message.error === "billing_error") turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
       if (message.error && message.error !== "max_output_tokens") return;
@@ -2924,7 +2928,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       runtime.unreadSteers.clear();
     const apiError = message.subtype === "success" && message.is_error === true;
     if (turn) {
-      if (message.api_error_status === 403) turn.accessDenied = true;
       for (const [toolCallId, { name }] of turn.toolCalls) {
         this.#emitToolCall(runtime, toolCallId, name, true);
       }
@@ -3780,6 +3783,7 @@ const CLAUDE_API_CREDIT_EMPTY = /\bcredit balance (?:is )?too low\b/iu;
 const CLAUDE_PAYMENT_REQUIRED = /\bAPI Error: 402\b/u;
 
 const CLAUDE_NOT_LOGGED_IN = /\bnot logged in\b\s*·\s*please run \/login\b/iu;
+const CLAUDE_ACCESS_DENIED = /\bAPI Error: 403\b/u;
 const CLAUDE_EXTERNAL_KEY_REFUSED = /\binvalid api key\b\s*·\s*fix external api key\b/iu;
 
 const CLAUDE_CLOUDFLARE_BLOCK =
