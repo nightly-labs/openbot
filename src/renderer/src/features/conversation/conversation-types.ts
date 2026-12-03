@@ -288,7 +288,7 @@ export type SidebarFilePreview =
   | {
       ownerAgentId: string;
       threadId?: string | undefined;
-      source: { kind: "workspace-folder"; agentId: string; path: string };
+      source: { kind: "workspace-folder"; agentId: string; path: string } | { kind: "shared-folder"; path: string };
       preview: null;
       directory: WorkspaceDirectory;
     };

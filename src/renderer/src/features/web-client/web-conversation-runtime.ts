@@ -408,6 +408,7 @@ export function createWebConversationRuntime(
           }
         : {}),
       listWorkspaceDirectory: ({ agentId, path }) => remote.workspaceDirectory(agentId, path),
+      listSharedDirectory: ({ path }) => remote.sharedDirectory(path),
       onAttachmentImport(listener) {
         listeners.add(listener);
         return () => {

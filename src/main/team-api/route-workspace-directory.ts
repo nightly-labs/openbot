@@ -1,5 +1,9 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  SHARED_DIRECTORY_CAPABILITY,
+  SHARED_DIRECTORY_ROUTES,
+} from "@openbot/contracts/team-protocol/shared-directory-v1";
+import {
   WORKSPACE_DIRECTORY_CAPABILITY,
   WORKSPACE_DIRECTORY_ROUTES,
 } from "@openbot/contracts/team-protocol/workspace-directory-v1";
@@ -35,6 +39,23 @@ export async function routeWorkspaceDirectory(
     throw new HttpError(404, sourceText("error.team.agentNotFound"));
   try {
     return json(200, await runCauseEffect(agents.listWorkspaceDirectory(agentId, path)));
+  } catch (error) {
+    rethrowWorkspacePathError(error);
+  }
+}
+
+export async function routeSharedDirectory(
+  context: TeamApiRequestContext,
+  agents: Pick<TeamApiAgents, "listSharedDirectory">,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, request, json } = context;
+  if (method !== "POST" || url.pathname !== SHARED_DIRECTORY_ROUTES.list) return "unmatched";
+  if (!capabilities.has(SHARED_DIRECTORY_CAPABILITY))
+    throw new HttpError(400, sourceText("error.team.workspaceDirectoryUnsupported"));
+  const body = await readJson(request);
+  const path = stringField(body, "path", false, INPUT_LIMITS.path);
+  try {
+    return json(200, await runCauseEffect(agents.listSharedDirectory(path)));
   } catch (error) {
     rethrowWorkspacePathError(error);
   }

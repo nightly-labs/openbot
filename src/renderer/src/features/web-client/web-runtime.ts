@@ -252,6 +252,10 @@ import {
   type ServerSafeModeReason,
 } from "@openbot/contracts/team-protocol/server-safe-mode-v1";
 import {
+  SHARED_DIRECTORY_CAPABILITY,
+  SHARED_DIRECTORY_ROUTES,
+} from "@openbot/contracts/team-protocol/shared-directory-v1";
+import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
@@ -478,6 +482,7 @@ export interface WebWorkspaceRuntime {
   sharedFile(path: string): Promise<WebFile>;
   workspaceFile(agentId: string, path: string, options?: { exactPath?: boolean }): Promise<WebFile>;
   workspaceDirectory(agentId: string, path: string): Promise<WorkspaceDirectory>;
+  sharedDirectory(path: string): Promise<WorkspaceDirectory>;
   listHiddenAgents?: () => Promise<HiddenAgentsSnapshot>;
   setAgentHidden?: (input: SetAgentHiddenInput) => Promise<HiddenAgentsSnapshot>;
   listAgentColors?: () => Promise<AgentColors>;
@@ -1871,6 +1876,11 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(WORKSPACE_DIRECTORY_CAPABILITY))
         throw new Error(currentText().t("error.team.workspaceDirectoryUnsupported"));
       return decodeWorkspaceDirectory(await request("POST", WORKSPACE_DIRECTORY_ROUTES.list, { agentId, path }));
+    },
+    async sharedDirectory(path) {
+      if (!capabilities.includes(SHARED_DIRECTORY_CAPABILITY))
+        throw new Error(currentText().t("error.team.workspaceDirectoryUnsupported"));
+      return decodeWorkspaceDirectory(await request("POST", SHARED_DIRECTORY_ROUTES.list, { path }));
     },
     listHiddenAgents: async () =>
       syncedRead((state) => state.hiddenAgents()) ??

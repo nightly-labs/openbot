@@ -1914,6 +1914,7 @@ export const IPC_ENDPOINTS = {
     listWorkspaceDirectory: scopedRequest<OpenWorkspaceFileInput, WorkspaceDirectory>()(
       "agent:list-workspace-directory",
     ),
+    listSharedDirectory: scopedRequest<OpenSharedFileInput, WorkspaceDirectory>()("agent:list-shared-directory"),
   },
   agentFolders: {
     listAgentFolders: scopedRequest<string, AgentFolderList>()("agent:folders:list"),
