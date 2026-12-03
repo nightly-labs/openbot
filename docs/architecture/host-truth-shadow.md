@@ -1,9 +1,12 @@
 # Host truth shadow copy
 
 Step 5.3, item 1: the `HostState` object keeps a copy of the host truth (host credential,
-memberships, open remote sessions). In this phase D1 stays the truth in every mode. The object
-copy is only measured. The switch comes after 14 days with 0 differences, in a later change. Until
-then the rule "HostState is a cache" in `apps/auth-api/AGENTS.md` stays as it is.
+memberships, open remote sessions). D1 stays the truth in every mode. In the modes `shadow` and
+`compare` the object copy is only measured. The mode `read` lets the copy answer host credential
+checks; see [Read mode](#read-mode). Production stays on `compare` until 2 days in a row have 0
+`compare.host.*` and `compare.session.*` rows (not before 2026-12-05). The rule "HostState is a
+cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
+D1.
 
 Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 `apps/auth-api/src/server/host-truth-object.ts` (object side). E2E:
@@ -11,17 +14,19 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"shadow"` in production and `"off"` in
-preview and test.
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"compare"` in production and `"off"`
+in preview and test. Only the E2E sets `"read"`.
 
 | Mode | Behavior |
 | --- | --- |
 | `off` | No object call, no host truth read, no host truth D1 write. |
 | `shadow` | After each committed D1 write of host truth rows, the Worker reads the new rows of that host and sends them to its object. The cron sweep backfills old hosts. |
 | `compare` | `shadow`, plus 1 in `HOST_TRUTH_SAMPLE` calls of `startSession`, `issueSessionTicket`, `issueHostTicket` and `routeHost` compare the D1 answer with the object copy. |
+| `read` | `compare`, plus the object copy answers host credential checks. A revoking write syncs the copy before the response. |
 
 `HOST_TRUTH_SAMPLE` (production `"1"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
-are read only when the mode is not `off`.
+are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000) is
+read only in `read`.
 
 ## Sync after a write
 
@@ -32,7 +37,8 @@ are read only when the mode is not `off`.
    The write paths use the D1 binding with no session and get no bookmark, so the read cannot go to a
    replica.
 3. The Worker calls `syncTruth` on the object of each host, with at most 6 calls at the same time
-   and a limit of 1 s for each call.
+   and a limit of 1 s for each call. Each snapshot carries `read_at`: the Worker clock before the
+   primary read.
 4. The object applies the snapshot in one `transactionSync`. It refuses a snapshot whose bookmark is
    older than the applied one, so the bookmark is the version that only increases.
 
@@ -42,9 +48,17 @@ on and no webhook, the Worker now claims these events too. The delivery does not
 when the write that sent the event already synced it. In production this second sync was about 200
 syncs per minute, or about 600 D1 primary reads per minute.
 
-### Failed call: outbox repair
+### Failed call: stale mark and outbox repair
 
-When the call fails, the Worker inserts one `remote_auth_events` row with `pending_targets`
+When the call fails, the Worker first calls `markTruthStale(Date.now())` on the object (limit 1 s).
+The object keeps the latest mark in the one-row table `truth_mark` (created on first use). A copy
+with a mark answers `stale` to each read. A later snapshot clears the mark only when its `read_at`
+is more than 2 s (`HOST_TRUTH_MARK_SLACK_MS`) after the mark, so its D1 read started after the
+failed write committed. The 2 s cover the clock difference between Worker machines. A refused
+(older) snapshot does not clear the mark. The mark is set in each mode that is not `off`, so a
+switch from `compare` to `read` keeps the marks.
+
+Then the Worker inserts one `remote_auth_events` row with `pending_targets`
 `["host-truth:"]` for each host. This is the `remote_auth_events` pattern. The normal path writes no
 outbox row. The `*/1` cron claims due rows, syncs the host again from D1 and deletes the row when the
 object applied it. Backoff: 30 s doubled for each try, with at most 1 h and up to 15 s jitter.
@@ -54,9 +68,54 @@ rows.
 The copy is not critical state: D1 is the truth, and the sweep and each sampled compare can repair
 the copy. For this reason the Worker uses the D1 outbox and not a Queue or an object alarm.
 
+## Read mode
+
+The copy answers only the host credential: `owner_user_id`, `auth_epoch`, `machine_token_hash`,
+`device_public_key` and `signal_home`. These replace the D1 primary reads of `authenticateHost`,
+`assertHostCredential`, the HostState credential miss in `#storedHost`, and the host misses of
+`#hostCopies` (the `HOST_COPY_CREDENTIALS_SQL` form). The other columns of the host row (name,
+logo, failed Signal home) come from one replica read of `HOST_COPY_CREDENTIALS_SQL`.
+
+1. The Worker calls `readTruth()` on the object and waits at most `HOST_TRUTH_READ_WAIT_MS`.
+2. The object answers `valid` with the 5 fields, or `unsynced` (no copy), `stale` (a mark is set) or
+   `deleted`. It writes no row on a read.
+3. The Worker accepts only a `valid` answer whose token hash matches the token of the request. Then it
+   reads the replica row. A host with no replica row goes to D1.
+4. Each other case goes to the existing D1 path: `unsynced`, `stale`, `deleted`, a wrong token, a
+   timeout (`slow`) and an object error (`failed`). A wrong token reads no replica row.
+
+Revocations: token rotation, `revokeHostCredential`, an `auth_epoch` increase (membership change,
+owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
+copy inline (limit 1 s) before the HostState invalidation and before the response. If the sync fails,
+the stale mark makes the next read go to D1. Session checks, session ends and the sign-out trigger
+stay on D1: the session ticket route has no host ID, and the sign-in row is not in the copy.
+
+Sampling: 1 in `HOST_TRUTH_SAMPLE` `valid` answers reads the same 5 fields from the D1 primary in the
+background (`read.verified`) and compares them with the copy (place `host-read`). With
+`HOST_TRUTH_SAMPLE` `"1"` each read also reads the primary, so set it higher (for example `"100"`)
+when `read` goes to production.
+
+Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.
+
+| Kind | Meaning |
+| --- | --- |
+| `read.valid` | The copy answered. |
+| `read.fallback`, `read.fallback.<state>` | The copy answered `unsynced`, `stale` or `deleted`, and the check used D1. |
+| `read.slow`, `read.failed` | The object did not answer in time, or failed. The check used D1. |
+| `read.verified`, `read.verify.failed` | A sampled primary read of a `valid` answer. |
+| `mark.set`, `mark.failed` | A stale mark after a failed sync was set, or could not be set. |
+
+Estimated D1 effect (not measured in production; from 7 h of D1 primary statements on 2026-12-03):
+the host lookups were 297k (`HOST_COPY_CREDENTIALS_SQL`) and 159k (`#host`), about 1,090 a minute on
+average. In `read` most of them become one object call and one replica read, so the primary loses
+about 900 to 1,100 queries a minute at peak. The snapshot reads of the sync (263k) and the session
+ticket checks (484k and 254k) stay.
+
 ## Backfill
 
 - Lazy: a sampled compare on an empty copy fills it from D1 and counts no difference.
+- Read: in `read`, an answer `unsynced` or `stale` starts one background sync of that host (at most
+  1 in 60 s for each host in each isolate).
 - Sweep: the `*/1` cron reads up to `HOST_TRUTH_SWEEP` hosts after the cursor in
   `host_truth_sweep` and syncs them. With about 91k hosts and 50 hosts a run, one pass takes about
   30 h. Then the cursor starts again and `passes` increases.
@@ -106,6 +165,8 @@ The truth tables use `WITHOUT ROWID`, so a row with a text primary key writes 1 
 | Compare on an empty copy (3 tables, host, 2 memberships) | 9 |
 | Compare, first difference (difference table, count, repair) | 4 |
 | Compare, next difference (count, repair) | 2 |
+| Read mode: valid read, slow read, sampled verify with no difference | 0 |
+| Read mode: first stale mark (mark table 2, mark 1) | 3 |
 
 D1 writes: 0 on each normal action. 1 counter upsert for each compare that finds a difference. 1
 outbox insert (and 1 counter upsert in the same batch) only when an object call fails.
@@ -115,10 +176,17 @@ outbox insert (and 1 counter upsert in the same batch) only when an object call 
 - A user delete has no Worker path. The member cascade is repaired by the sweep or by a compare. The
   owner cascade is repaired when the deleted host connects again (`issueHostTicket` compares with
   "no host"). A host that never connects again keeps a stale copy: the sweep reads only the hosts
-  that are in D1. No hot path reads the copy in this phase.
+  that are in D1. In `read` the replica row check and the sampled verify cover these hosts, but a
+  replica that lags can still have the row for a short time.
+- In `read`, when both the inline sync and the stale mark fail, the copy keeps the old credential
+  until the outbox retry. In this time a reader can accept the old credential, and HostState can
+  keep it in its credential copy for up to 10 min.
+- `read` waits `HOST_TRUTH_READ_WAIT_MS`, then uses D1. It does not race the object and D1 as session
+  truth does.
 - Expired sessions are not pruned in D1 in practice (persistent expiry). The sweep copies D1 as it
   is.
 - On a rollback to an old Worker, the old Worker marks host truth outbox rows as delivered. The
   production mode is `off`, so there are no such rows.
 - The sync runs inline on the write paths, after the D1 commit. It adds one D1 read and one
-  object call to the latency of these writes when the mode is not `off`.
+  object call to the latency of these writes when the mode is not `off`. In `read` a revoking write
+  also waits for the sync.
