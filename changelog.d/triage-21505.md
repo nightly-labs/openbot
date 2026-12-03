@@ -1,5 +1,5 @@
 ### Fixed
 
-- A confirm card of a Claude agent no longer closes as "No answer was given in time" when you send a
-  message while it waits. It now closes as "Closed by a new message", and the agent reads your message.
-  A teammate message that you steer from the queue no longer closes the card.
+- A confirm card of a Claude agent no longer closes as "No answer was given in time" when you steer a
+  queued message into the agent's work while the card waits. The card stays open, and the agent reads the
+  message after you answer the card.
