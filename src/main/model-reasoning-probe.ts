@@ -2,6 +2,7 @@ import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contract
 import { Effect, Schema } from "effect";
 import { readLimitedBody } from "../backend/limited-body";
 import type { CustomProviderConfig } from "../backend/opencode-config";
+import type { ProbeFetch } from "./model-server-probe";
 
 const SHOW_BODY_LIMIT = 4 * 1024 * 1024;
 
@@ -25,12 +26,14 @@ function ollamaRoot(baseUrl: string): string | null {
 }
 
 const readJson = Effect.fn("ModelReasoningProbe.readJson")(function* (
+  fetcher: ProbeFetch,
   url: string,
   headers: Headers,
   body: string | null,
 ): Effect.fn.Return<DynamicRecord, ReasoningUnknown> {
   const response = yield* Effect.tryPromise({
-    try: (signal) => fetch(url, { method: body === null ? "GET" : "POST", headers, body, redirect: "manual", signal }),
+    try: (signal) =>
+      fetcher(url, { method: body === null ? "GET" : "POST", headers, body, redirect: "manual", signal }),
     catch: () => new ReasoningUnknown({ unreachable: true }),
   });
   const refused = () => new ReasoningUnknown({ unreachable: false });
@@ -48,19 +51,23 @@ export type ReasoningProbe = (
   models: readonly string[],
 ) => Effect.Effect<readonly string[] | null | typeof UNREACHABLE>;
 
-const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningProbe.probe")(function* (target, models) {
+const probeModelsWithoutReasoning = Effect.fn("ModelReasoningProbe.probe")(function* (
+  fetcher: ProbeFetch,
+  target: Parameters<ReasoningProbe>[0],
+  models: Parameters<ReasoningProbe>[1],
+) {
   const root = ollamaRoot(target.baseUrl);
   if (root === null) return null;
   const headers = new Headers({ Accept: "application/json", "Content-Type": "application/json" });
   for (const header of target.headers) headers.set(header.name, header.value);
   if (target.apiKey) headers.set("Authorization", `Bearer ${target.apiKey}`);
   return yield* Effect.gen(function* () {
-    const version = yield* readJson(`${root}/api/version`, headers, null);
+    const version = yield* readJson(fetcher, `${root}/api/version`, headers, null);
     if (!isString(version.version)) return null;
     const found = yield* Effect.forEach(
       models,
       (model) =>
-        readJson(`${root}/api/show`, headers, JSON.stringify({ model })).pipe(
+        readJson(fetcher, `${root}/api/show`, headers, JSON.stringify({ model })).pipe(
           Effect.map((shown) =>
             Array.isArray(shown.capabilities) && !shown.capabilities.includes("thinking") ? [model] : [],
           ),
@@ -75,6 +82,10 @@ const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningPro
   );
 });
 
+export function createReasoningProbe(fetcher: ProbeFetch = fetch): ReasoningProbe {
+  return (target, models) => probeModelsWithoutReasoning(fetcher, target, models);
+}
+
 export interface ModelReasoningSupport {
   configs(): readonly CustomProviderConfig[];
   refresh(): Effect.Effect<{ changed: boolean; unreachable: boolean }>;
@@ -82,7 +93,7 @@ export interface ModelReasoningSupport {
 
 export function createModelReasoningSupport(
   source: () => readonly CustomProviderConfig[],
-  probe: ReasoningProbe = probeModelsWithoutReasoning,
+  probe: ReasoningProbe = createReasoningProbe(),
 ): ModelReasoningSupport {
   let known = new Map<string, readonly string[]>();
   let latest = 0;
