@@ -62,7 +62,9 @@ and is read as a Test run. The agent calls the
 `routine_no_update` tool, which the run prompt names, or the user asks in the routine task
 for an answer of only `[[no-update]]`. An answer of only `[SILENT]`, the Hermes Agent cron token
 that the Hermes import copies, is also the marker. Models often write a short sentence instead of an exact
-token, so the tool is the main path. There is no setting. The tool and the marker do not
+token, so the tool is the main path. After the tool, an Antigravity or Hermes agent, also a custom agent
+with the `hermes` command, is asked to answer only `[[no-update]]` outside a channel routine run: both
+refuse an empty answer and make the model try again (#14939, #18813). There is no setting. The tool and the marker do not
 depend on the language of the answer (`src/backend/agent/routine-quiet-runs.ts`). The tool call is
 held in memory until the turn completes; the history import finds it again by the tool name, as
 it finds the marker by its text. When a turn that ran only quiet routine runs completes and every
