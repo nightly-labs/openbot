@@ -27,6 +27,7 @@ interface ScenarioOptions {
   skillFailure?: boolean;
   update?: boolean;
   modifiedSkills?: boolean;
+  keptRoutine?: boolean;
   receiptAttempts?: number;
 }
 
@@ -92,6 +93,11 @@ const detail: MarketplaceAgentDetail = {
     },
   ],
 };
+const pausedDetail: MarketplaceAgentDetail = {
+  ...detail,
+  activeRoutineCount: 0,
+  routines: detail.routines.map((routine) => ({ ...routine, active: false })),
+};
 const timezone = "UTC";
 const DROPPED_SKILL_ID = "receipt-dropped-skill";
 const report: { status: "running" | "pass" | "fail"; cases: CaseReport[] } = { status: "running", cases: [] };
@@ -153,6 +159,7 @@ async function scenario(
   const receipts: string[] = [];
   let phase = "service setup";
   let receiptAttempts = 0;
+  const listing = options.keptRoutine ? pausedDetail : detail;
   class ReceiptAuth extends CentralAuthManager {
     override requestAuthorized<T>(
       path: string,
@@ -162,7 +169,7 @@ async function scenario(
       return Effect.gen(function* () {
         if (init.method === "GET") {
           assert.equal(path, `/v1/marketplace/agents/${detail.id}/listing`);
-          return decode(detail);
+          return decode(listing);
         }
         assert.equal(init.method, "POST");
         assert.equal(path, `/v1/marketplace/agents/${detail.id}/install`);
@@ -182,7 +189,16 @@ async function scenario(
   }
   const agentStore: AgentStore = {
     listAgents: () => [...agents.values()],
-    listRoutines: () => [],
+    listRoutines: (agentId) =>
+      [...routines]
+        .filter(([, routine]) => routine.agentId === agentId)
+        .map(([id, { name, instruction, active, schedule }]) => ({
+          id,
+          name,
+          instruction,
+          active,
+          trigger: { schedule },
+        })),
     resolveAvatar: () => null,
     createAgentProfile: (profile) =>
       Effect.sync(() => {
@@ -268,10 +284,10 @@ async function scenario(
       agents.set(old.id, old);
       routines.set(oldRoutineId, {
         agentId: old.id,
-        name: "Old routine",
+        name: options.keptRoutine ? (detail.routines[0]?.name ?? "") : "Old routine",
         instruction: "Run the old routine.",
         active: true,
-        timezone,
+        timezone: options.keptRoutine ? "Europe/Warsaw" : timezone,
         schedule: { kind: "interval", amount: 1, unit: "hours", anchorAt: "2026-10-01T00:00:00.000Z" },
       });
       input.agentId = old.id;
@@ -363,6 +379,28 @@ await scenario(
     assert.equal(agent.marketplaceSource?.versionId, detail.versionId);
     assert.deepEqual(state.skillInstalls, []);
     assert.deepEqual(state.skillUninstalls, []);
+  },
+);
+await scenario(
+  "update keeps an enabled routine",
+  { update: true, keptRoutine: true, receiptAttempts: 0 },
+  async (state, input) => {
+    assert.ok(Exit.isSuccess(state.result));
+    const source = state.agents.get(input.agentId ?? "")?.marketplaceSource;
+    assert.equal(source?.versionId, detail.versionId);
+    assert.equal(source?.routineIds.length, 1);
+    assert.equal(state.routines.size, 1);
+    const kept = state.routines.get(source?.routineIds[0] ?? "");
+    assert.ok(kept);
+    assert.equal(kept.active, true);
+    assert.equal(kept.instruction, "Run the old routine.");
+    assert.equal(kept.timezone, "Europe/Warsaw");
+    assert.deepEqual(kept.schedule, {
+      kind: "interval",
+      amount: 1,
+      unit: "hours",
+      anchorAt: "2026-10-01T00:00:00.000Z",
+    });
   },
 );
 await scenario("receipt defect", { receiptDefect: true }, async (state) => {
