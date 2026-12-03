@@ -834,4 +834,9 @@ export const messages = {
   "settings.transfer.copy.open": "打开 {server}",
   "settings.transfer.copy.loadFailed": "无法读取助手",
   "settings.transfer.copy.failed": "复制未完成",
+  "settings.profile.extensionSignIn.title": "扩展程序登录请求",
+  "settings.profile.extensionSignIn.snoozed": "隐藏至 {time}。",
+  "settings.profile.extensionSignIn.snoozedOff": "隐藏，直到你重新开启。",
+  "settings.profile.extensionSignIn.turnOn": "重新开启",
+  "settings.profile.extensionSignIn.failed": "无法重新开启登录请求。",
 } as const satisfies PartialTranslation<typeof source>;

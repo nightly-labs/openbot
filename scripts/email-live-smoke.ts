@@ -12,6 +12,7 @@ import {
   type EmailMessageRef,
   type EmailSecurity,
   type EmailServer,
+  type EmailSyncStatus,
   type EmailThreadSummary,
 } from "@openbot/contracts/ipc";
 import { redactText, registerSecretValue } from "@openbot/logging";
@@ -23,6 +24,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/email-live-smoke");
 const ARRIVAL_TIMEOUT_MS = 120_000;
 const ARRIVAL_POLL_MS = 3_000;
 const CACHED_LIST_MS = 100;
+const FIRST_SYNC_MS = 180_000;
 
 interface Step {
   name: string;
@@ -76,11 +78,51 @@ async function main(): Promise<void> {
   registerSecretValue(password, { allowShort: true });
   const username = process.env.EMAIL_SMOKE_USERNAME || address;
   const directory = await mkdtemp(join(tmpdir(), "openbot-email-smoke-"));
+  const fileBytes = randomBytes(48 * 1024);
+  const filePath = join(directory, "smoke-file.bin");
+  await writeFile(filePath, fileBytes);
+  const draftId = `smoke-${randomBytes(4).toString("hex")}`;
+  const discarded: string[] = [];
+  const syncEvents: EmailSyncStatus[][] = [];
+  const syncWaiters = new Set<() => void>();
+  const syncSeen = (ready: (events: readonly EmailSyncStatus[][]) => boolean) =>
+    new Promise<boolean>((resolveSeen) => {
+      const check = () => {
+        if (!ready(syncEvents)) return;
+        clearTimeout(timer);
+        syncWaiters.delete(check);
+        resolveSeen(true);
+      };
+      const timer = setTimeout(() => {
+        syncWaiters.delete(check);
+        resolveSeen(false);
+      }, FIRST_SYNC_MS);
+      syncWaiters.add(check);
+      check();
+    });
   const service = createEmailService({
     directory,
     cipher,
     onChanged: () => {},
+    onSyncChanged: (accounts) => {
+      syncEvents.push(accounts);
+      for (const wake of syncWaiters) wake();
+    },
     generateText: () => Effect.succeed(""),
+    drafts: {
+      read: (id) =>
+        Effect.succeed(
+          id === draftId
+            ? {
+                path: filePath,
+                name: "smoke-file.bin",
+                mimeType: "application/octet-stream",
+                size: fileBytes.byteLength,
+              }
+            : null,
+        ),
+      discard: (ids) => Effect.sync(() => discarded.push(...ids)),
+    },
   });
   const steps: Step[] = [];
   const marker = `OpenBot smoke ${randomBytes(4).toString("hex")}`;
@@ -135,6 +177,7 @@ async function main(): Promise<void> {
         throw new Error("the email switch did not keep its value");
       return JSON.stringify({ initial, on, off, final });
     });
+    await Effect.runPromise(service.setSettings({ enabled: true }));
     const detected = await Effect.runPromise(service.detect({ address }));
     const imap = serverOverride("IMAP", detected.imap);
     const smtp = serverOverride("SMTP", detected.smtp);
@@ -158,6 +201,27 @@ async function main(): Promise<void> {
       }));
 
     if (added) {
+      await step("first-sync-progress", async () => {
+        const id = accountId();
+        const statusOf = (event: readonly EmailSyncStatus[]) => event.find((status) => status.accountId === id);
+        const started = await syncSeen((events) => events.some((event) => (statusOf(event)?.total ?? 0) > 0));
+        if (!started) throw new Error("the first sync sent no progress");
+        const finished = await syncSeen((events) => {
+          const last = events.at(-1);
+          return last !== undefined && statusOf(last)?.total === 0;
+        });
+        if (!finished) throw new Error("the first sync did not finish");
+        const progress = syncEvents.flatMap((event) => {
+          const status = statusOf(event);
+          return status ? [`${status.loaded}/${status.total}`] : [];
+        });
+        const throttled = syncEvents.some((event) => statusOf(event)?.retryAt);
+        const overview = await Effect.runPromise(service.overview());
+        const current = overview.sync?.find((status) => status.accountId === id);
+        if (current?.total !== 0) throw new Error("the overview does not show the finished sync");
+        return JSON.stringify({ events: syncEvents.length, progress, throttled });
+      });
+
       await step("overview", async () => {
         const overview = await Effect.runPromise(service.overview());
         state.folders = overview.folders;
@@ -219,13 +283,15 @@ async function main(): Promise<void> {
             accountId: accountId(),
             from: address,
             to: [address],
-            cc: [],
+            cc: [address],
             subject: marker,
             text: `${marker}\n\nThis message tests the OpenBot email client.`,
             replyTo: null,
+            attachments: [draftId],
           }),
         );
         if (!result.ok) throw new Error(`send failed: ${result.error}`);
+        if (discarded.join() !== draftId) throw new Error("the sent file draft was not discarded");
         return "sent";
       });
 
@@ -252,6 +318,39 @@ async function main(): Promise<void> {
         return JSON.stringify({ messages: thread.messages.length, outgoing: thread.messages.map((m) => m.outgoing) });
       });
 
+      await step("cc-and-attachment", async () => {
+        const thread = await Effect.runPromise(service.thread({ accountId: accountId(), refs: messageRefs() }));
+        const own = thread.messages.find(
+          (message) => message.subject.includes(marker) && message.attachments.length > 0 && !message.outgoing,
+        );
+        const fallback = thread.messages.find((message) => message.attachments.length > 0);
+        const message = own ?? fallback;
+        if (!message) throw new Error("no message has the attachment");
+        const ccMatches = message.cc.some((person) => person.address.toLowerCase() === address.toLowerCase());
+        if (!ccMatches) throw new Error("the Cc address is missing");
+        const file = message.attachments.find((entry) => entry.name === "smoke-file.bin");
+        if (!file?.part) throw new Error("the attachment has no part");
+        const started = Date.now();
+        const downloaded = await Effect.runPromise(
+          service.attachment({ accountId: accountId(), ref: message.ref, part: file.part }),
+        );
+        const downloadMs = Date.now() - started;
+        if (!Buffer.from(downloaded.bytes).equals(fileBytes)) throw new Error("the downloaded bytes are different");
+        if (Math.abs(file.size - fileBytes.byteLength) > fileBytes.byteLength / 50)
+          throw new Error(`the listed size is wrong: ${file.size}`);
+        const missing = await Effect.runPromise(
+          Effect.result(service.attachment({ accountId: accountId(), ref: message.ref, part: "99" })),
+        );
+        if (missing._tag !== "Failure") throw new Error("a missing part did not fail");
+        return JSON.stringify({
+          part: file.part,
+          size: file.size,
+          type: downloaded.type,
+          downloadMs,
+          missingPart: missing._tag,
+        });
+      });
+
       await step("reply", async () => {
         const [first] = messageRefs();
         if (!first) throw new Error("no message ref");
@@ -264,6 +363,7 @@ async function main(): Promise<void> {
             subject: `Re: ${marker}`,
             text: "Reply from the OpenBot email smoke.",
             replyTo: first,
+            attachments: [],
           }),
         );
         if (!result.ok) throw new Error(`reply failed: ${result.error}`);
@@ -286,6 +386,7 @@ async function main(): Promise<void> {
             subject: marker,
             text: marker,
             replyTo: null,
+            attachments: [],
           }),
         );
         if (refused.ok || refused.error !== "missing") throw new Error("an unknown From address was accepted");
@@ -303,6 +404,7 @@ async function main(): Promise<void> {
             subject: marker,
             text: marker,
             replyTo: null,
+            attachments: [],
           }),
         );
         if (sameDomain.ok || sameDomain.error !== "missing")
