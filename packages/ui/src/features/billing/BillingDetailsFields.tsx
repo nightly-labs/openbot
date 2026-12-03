@@ -114,7 +114,13 @@ export function BillingDetailsFields(props: {
   });
   const companyLabel = `billing-details-company-${createUniqueId()}`;
   const companyValue = `${companyLabel}-value`;
+  const companyErrorId = `${companyLabel}-error`;
   const [companyOpen, setCompanyOpen] = createSignal(false);
+  const companyError = () => {
+    if (!hasVatId(props.value) || billingDetailsRequest(props.value)) return undefined;
+    return t(billingDetailsProblem(props.value));
+  };
+  const companyDescribedBy = () => (companyError() ? companyErrorId : undefined);
   const euCountry = () => {
     const country = props.value.country;
     return country !== null && isEuVatCountry(country) ? country : null;
@@ -145,19 +151,27 @@ export function BillingDetailsFields(props: {
       <Show when={euCountry()}>
         {(country) => (
           <>
-            <div class="ui-field billing-details-wide">
+            <div class="ui-field billing-details-wide" data-invalid={companyError() ? "" : undefined}>
               <Label id={companyLabel}>{t("billing.details.vatId")}</Label>
               <Button
                 variant="outline"
                 fullWidth
                 class="billing-company-trigger"
                 aria-labelledby={`${companyLabel} ${companyValue}`}
+                aria-describedby={companyDescribedBy()}
                 disabled={props.disabled}
                 onClick={() => setCompanyOpen(true)}
               >
                 <CompanySummary id={companyValue} value={props.value} />
                 <Pencil aria-hidden="true" />
               </Button>
+              <Show when={companyError()}>
+                {(message) => (
+                  <div id={companyErrorId} class="ui-field-error" role="alert">
+                    {message()}
+                  </div>
+                )}
+              </Show>
             </div>
             <Show when={companyOpen()}>
               <CompanyDialog
@@ -362,7 +376,7 @@ export function createBillingDetailsForm(calls: () => BillingDetailsCalls | unde
     const current = calls();
     if (!current) return true;
     if (!billingDetailsRequest(draft())) {
-      setError(t(billingDetailsProblem(draft())));
+      if (!hasVatId(draft())) setError(t(billingDetailsProblem(draft())));
       return false;
     }
     setSaving(true);
