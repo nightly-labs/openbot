@@ -460,6 +460,10 @@ export const messages = {
     "Der Anthropic-API-Schlüssel hat kein API-Guthaben. Ein Claude-Abo bezahlt keine Anfragen mit einem API-Schlüssel. Lade Guthaben in der Anthropic Console auf, oder melde dich in den Einstellungen bei Claude an und wähle das Claude-Konto im Modellmenü des Agenten.",
   "error.provider.claudeAccountNoCredit":
     "Das Guthaben deines Claude-Kontos ist zu niedrig. Manche Anfragen, zum Beispiel im Schnellmodus, nutzen Nutzungsguthaben, auch wenn dein Claude-Abo noch Nutzung übrig hat. Lade Nutzungsguthaben in deinem Claude-Konto auf, oder wähle ein anderes Modell im Modellmenü des Agenten.",
+  "error.provider.codexWorkspaceNoCredit":
+    "Dein ChatGPT-Workspace hat kein Guthaben mehr. Das ist ChatGPT-Guthaben, kein OpenBot-Guthaben. Lade Guthaben für den Workspace in deinem ChatGPT-Konto auf, oder wähle ein anderes Modell im Modellmenü des Agenten.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "Dein ChatGPT-Workspace hat kein Guthaben mehr. Das ist ChatGPT-Guthaben, kein OpenBot-Guthaben. Bitte den Inhaber des ChatGPT-Workspace, Guthaben aufzuladen, oder wähle ein anderes Modell im Modellmenü des Agenten.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code nutzt statt deines Claude-Plans einen Anthropic-API-Schlüssel, der nicht gültig ist. Entferne den Schlüssel aus den Claude Code-Einstellungen oder den Umgebungsvariablen und starte OpenBot dann neu.",
   "error.provider.claudeCustomEndpointBilling":

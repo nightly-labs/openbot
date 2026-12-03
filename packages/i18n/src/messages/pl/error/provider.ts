@@ -437,6 +437,10 @@ export const messages = {
     "Klucz API Anthropic nie ma środków API. Plan Claude nie płaci za zapytania z kluczem API. Doładuj środki w Anthropic Console albo zaloguj się do Claude w Ustawieniach i wybierz konto Claude w menu modeli agenta.",
   "error.provider.claudeAccountNoCredit":
     "Saldo środków na koncie Claude jest za niskie. Niektóre zapytania, na przykład w trybie szybkim, korzystają ze środków na użycie, także gdy plan Claude ma jeszcze limit. Doładuj środki na użycie na koncie Claude albo wybierz inny model w menu modeli agenta.",
+  "error.provider.codexWorkspaceNoCredit":
+    "W Twoim obszarze roboczym ChatGPT skończyły się kredyty. To kredyty ChatGPT, nie kredyty OpenBot. Dodaj kredyty do obszaru roboczego na swoim koncie ChatGPT albo wybierz inny model w menu modeli agenta.",
+  "error.provider.codexWorkspaceMemberNoCredit":
+    "W Twoim obszarze roboczym ChatGPT skończyły się kredyty. To kredyty ChatGPT, nie kredyty OpenBot. Poproś właściciela obszaru roboczego ChatGPT o dodanie kredytów albo wybierz inny model w menu modeli agenta.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code używa nieprawidłowego klucza API Anthropic zamiast Twojego planu Claude. Usuń klucz z ustawień Claude Code lub ze zmiennych środowiskowych, a następnie uruchom ponownie OpenBot.",
   "error.provider.claudeCustomEndpointBilling":

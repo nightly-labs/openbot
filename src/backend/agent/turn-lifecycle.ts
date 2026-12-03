@@ -97,6 +97,7 @@ import {
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
 import { codexAppNeedsAutoReview } from "./prompts";
 import {
+  codexWorkspaceCreditsText,
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
@@ -1134,12 +1135,14 @@ export class TurnLifecycle {
 
   #showFailoverError(agentId: string, threadId: string, failover: HeldProviderError, showQuiet = false): void {
     const taskId = this.#taskForThread(agentId, threadId);
+    const shown =
+      (failover.context.provider === "codex" ? codexWorkspaceCreditsText(failover.message) : null) ?? failover.message;
     if (taskId === null && (!failover.quiet || showQuiet)) {
-      this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
+      this.#hooks.emitError("agent_error", shown, agentId, failover.context, failover.link);
       return;
     }
     this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
-    if (taskId !== null) this.#hooks.taskFailed(taskId, failover.message);
+    if (taskId !== null) this.#hooks.taskFailed(taskId, shown);
   }
 
   #showsRefusedCredential(agentId: string, threadId: string, failover: HeldProviderError): boolean {
@@ -2072,9 +2075,15 @@ export class TurnLifecycle {
           logger.warn("Codex could not load the settings of its ChatGPT account.", {
             message: this.#hooks.redactMcp(message),
           });
+        const workspaceCredits =
+          notification.method === "error" && source.provider === "codex" ? codexWorkspaceCreditsText(message) : null;
+        if (workspaceCredits !== null)
+          logger.warn("ChatGPT reported that its workspace is out of credits.", {
+            message: this.#hooks.redactMcp(message),
+          });
         const shownMessage = accountSettingsFailure
           ? sourceText("error.provider.codexAccountSettingsUnreadable")
-          : message;
+          : (workspaceCredits ?? message);
         if (notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
           this.#turnErrors.set(errorTurnId, shownMessage);
           this.#turnCauses.set(errorTurnId, causeCode);
@@ -2170,11 +2179,11 @@ export class TurnLifecycle {
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId)
           ) {
-            this.#hooks.emitError("agent_error", message, agentId, context, accountLink(params));
+            this.#hooks.emitError("agent_error", workspaceCredits ?? message, agentId, context, accountLink(params));
             return;
           }
           this.#hooks.emitFailure?.({ code: "agent_error", ...(agentId !== undefined ? { agentId } : {}), ...context });
-          if (taskId !== null) this.#hooks.taskFailed(taskId, message);
+          if (taskId !== null) this.#hooks.taskFailed(taskId, workspaceCredits ?? message);
           return;
         }
         const context = {

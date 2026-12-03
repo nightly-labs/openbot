@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
@@ -30,6 +31,7 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const MARK = "CREDITS-OUT";
 const CREDITS_TEXT = "Your workspace is out of credits. Add credits to continue.";
+const SHOWN_CREDITS_TEXT = sourceText("error.provider.codexWorkspaceNoCredit");
 const CATALOG = [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }];
 
 const FAKE_CODEX = `#!/usr/bin/env node
@@ -256,7 +258,11 @@ async function runEmptyWorkspaceTurn(name: string, agentId: string): Promise<Cas
 }
 
 const showsCreditsText = (result: CaseResult) =>
-  result.shownErrors.some((text) => text.includes(CREDITS_TEXT)) || (result.deliveryError ?? "").includes(CREDITS_TEXT);
+  result.shownErrors.some((text) => text.includes(SHOWN_CREDITS_TEXT)) ||
+  (result.deliveryError ?? "").includes(SHOWN_CREDITS_TEXT);
+const namesChatGptOnly = (result: CaseResult) =>
+  result.deliveryError === SHOWN_CREDITS_TEXT &&
+  ![...result.shownErrors, result.deliveryError].some((text) => text.includes(CREDITS_TEXT));
 
 try {
   await runCauseEffect(agents.initialize());
@@ -284,6 +290,11 @@ try {
       showsCreditsText(pinnedResult) &&
       pinnedResult.markedTurns.length === 1,
     pinnedResult,
+  );
+  pass(
+    "The chat and the failed request name the ChatGPT workspace in place of the raw provider text",
+    namesChatGptOnly(aloneResult) && namesChatGptOnly(pinnedResult),
+    { aloneResult, pinnedResult },
   );
 
   const pooled = await create("Pooled");

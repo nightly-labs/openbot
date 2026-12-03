@@ -244,6 +244,13 @@ export function isWorkspaceCreditsDiagnostic(message: string): boolean {
   return /\bworkspace is out of credits\b/iu.test(message);
 }
 
+export function codexWorkspaceCreditsText(message: string): string | null {
+  if (!isWorkspaceCreditsDiagnostic(message)) return null;
+  return /\bask your workspace owner\b/iu.test(message)
+    ? sourceText("error.provider.codexWorkspaceMemberNoCredit")
+    : sourceText("error.provider.codexWorkspaceNoCredit");
+}
+
 export function isSpentBalanceDiagnostic(message: string): boolean {
   return isBalanceDiagnostic(message) && !isPlanLimitDiagnostic(message);
 }
