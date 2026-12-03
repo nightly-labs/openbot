@@ -272,6 +272,8 @@ export const messages = {
   "chat.preview.drawing": "正在繪製圖表…",
   "chat.preview.diagramUnavailable": "無法載入圖表工具。",
   "chat.preview.diagramInvalid": "無法繪製該圖表。",
+  "chat.preview.chartTitle": "圖表",
+  "chat.preview.chartInvalid": "無法繪製圖表。",
   "chat.preview.canvasLabel": "{title}。拖動可移動，滾輪可平移，雙指或 Ctrl+滾輪可縮放。",
   "chat.preview.zoomLabel": "縮放",
   "chat.preview.zoomIn": "放大",

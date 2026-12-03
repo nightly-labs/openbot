@@ -278,6 +278,8 @@ export const messages = {
   "chat.preview.drawing": "Desenhando diagrama…",
   "chat.preview.diagramUnavailable": "Não é possível carregar a ferramenta de diagramas.",
   "chat.preview.diagramInvalid": "Não é possível desenhar o diagrama.",
+  "chat.preview.chartTitle": "Gráfico",
+  "chat.preview.chartInvalid": "Não é possível desenhar o gráfico.",
   "chat.preview.canvasLabel":
     "{title}. Arraste para mover, role para navegar, faça pinça ou Ctrl+rolagem para ampliar.",
   "chat.preview.zoomLabel": "Zoom",

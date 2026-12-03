@@ -265,6 +265,8 @@ export const messages = {
   "chat.preview.drawing": "図を描画中…",
   "chat.preview.diagramUnavailable": "図のツールを読み込めません。",
   "chat.preview.diagramInvalid": "図を描画できません。",
+  "chat.preview.chartTitle": "グラフ",
+  "chat.preview.chartInvalid": "グラフを描画できません。",
   "chat.preview.canvasLabel": "{title}。ドラッグで移動、スクロールでパン、ピンチまたは Ctrl+スクロールでズーム。",
   "chat.preview.zoomLabel": "ズーム",
   "chat.preview.zoomIn": "拡大",

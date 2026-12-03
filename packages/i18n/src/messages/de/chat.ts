@@ -289,6 +289,8 @@ export const messages = {
   "chat.preview.drawing": "Diagramm wird gezeichnet…",
   "chat.preview.diagramUnavailable": "Das Diagrammwerkzeug kann nicht geladen werden.",
   "chat.preview.diagramInvalid": "Das Diagramm kann nicht gezeichnet werden.",
+  "chat.preview.chartTitle": "Chart",
+  "chat.preview.chartInvalid": "Das Chart kann nicht gezeichnet werden.",
   "chat.preview.canvasLabel":
     "{title}. Ziehen zum Verschieben, Scrollen zum Schwenken, Zwei-Finger-Geste oder Strg und Scrollen zum Zoomen.",
   "chat.preview.zoomLabel": "Zoom",

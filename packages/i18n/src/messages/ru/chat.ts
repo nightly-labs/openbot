@@ -360,6 +360,8 @@ export const messages = {
   "chat.preview.drawing": "Рисуем диаграмму…",
   "chat.preview.diagramUnavailable": "Не удалось загрузить инструмент для диаграмм.",
   "chat.preview.diagramInvalid": "Не удалось нарисовать диаграмму.",
+  "chat.preview.chartTitle": "График",
+  "chat.preview.chartInvalid": "Не удалось нарисовать график.",
   "chat.preview.canvasLabel":
     "{title}. Перетаскивайте для перемещения, прокручивайте для сдвига, сводите пальцы или прокручивайте с Ctrl для масштаба.",
   "chat.preview.zoomLabel": "Масштаб",

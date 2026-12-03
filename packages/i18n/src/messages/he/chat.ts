@@ -284,6 +284,8 @@ export const messages = {
   "chat.preview.drawing": "מצייר את התרשים…",
   "chat.preview.diagramUnavailable": "לא ניתן לטעון את כלי התרשימים.",
   "chat.preview.diagramInvalid": "לא ניתן לצייר את התרשים.",
+  "chat.preview.chartTitle": "גרף",
+  "chat.preview.chartInvalid": "לא ניתן לצייר את הגרף.",
   "chat.preview.canvasLabel": "{title}. יש לגרור כדי להזיז, לגלול כדי להסיט, ולהתקרב בצביטה או ב-Ctrl וגלילה.",
   "chat.preview.zoomLabel": "זום",
   "chat.preview.zoomIn": "התקרבות",

@@ -365,6 +365,8 @@ export const messages = {
   "chat.preview.drawing": "Rysowanie diagramu…",
   "chat.preview.diagramUnavailable": "Nie można wczytać narzędzia do diagramów.",
   "chat.preview.diagramInvalid": "Nie można narysować diagramu.",
+  "chat.preview.chartTitle": "Wykres",
+  "chat.preview.chartInvalid": "Nie można narysować wykresu.",
   "chat.preview.canvasLabel":
     "{title}. Przeciągnij, aby przesunąć, przewiń, aby przewinąć widok, zsuń palce lub użyj Ctrl i przewijania, aby powiększyć.",
   "chat.preview.zoomLabel": "Powiększenie",

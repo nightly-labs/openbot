@@ -411,6 +411,8 @@ export const messages = {
   "chat.preview.drawing": "جارٍ رسم المخطط…",
   "chat.preview.diagramUnavailable": "تعذّر تحميل أداة المخططات.",
   "chat.preview.diagramInvalid": "تعذّر رسم المخطط.",
+  "chat.preview.chartTitle": "رسم بياني",
+  "chat.preview.chartInvalid": "تعذّر رسم الرسم البياني.",
   "chat.preview.canvasLabel": "{title}. اسحب للتحريك، ومرّر للتنقل، واقرص أو مرّر مع Ctrl للتكبير.",
   "chat.preview.zoomLabel": "تكبير/تصغير",
   "chat.preview.zoomIn": "تكبير",

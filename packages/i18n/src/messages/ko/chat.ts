@@ -271,6 +271,8 @@ export const messages = {
   "chat.preview.drawing": "다이어그램을 그리는 중…",
   "chat.preview.diagramUnavailable": "다이어그램 도구를 불러올 수 없어요.",
   "chat.preview.diagramInvalid": "다이어그램을 그릴 수 없어요.",
+  "chat.preview.chartTitle": "차트",
+  "chat.preview.chartInvalid": "차트를 그릴 수 없어요.",
   "chat.preview.canvasLabel":
     "{title}. 드래그하면 이동하고, 스크롤하면 화면이 움직여요. 핀치 또는 Ctrl+스크롤로 확대·축소해요.",
   "chat.preview.zoomLabel": "확대/축소",

@@ -262,6 +262,8 @@ export const messages = {
   "chat.preview.drawing": "กำลังวาดไดอะแกรม…",
   "chat.preview.diagramUnavailable": "โหลดเครื่องมือไดอะแกรมไม่ได้",
   "chat.preview.diagramInvalid": "วาดไดอะแกรมไม่ได้",
+  "chat.preview.chartTitle": "แผนภูมิ",
+  "chat.preview.chartInvalid": "วาดแผนภูมิไม่ได้",
   "chat.preview.canvasLabel": "{title} ลากเพื่อย้าย เลื่อนเพื่อแพน บีบหรือกด Ctrl ค้างแล้วเลื่อนเพื่อซูม",
   "chat.preview.zoomLabel": "ซูม",
   "chat.preview.zoomIn": "ซูมเข้า",
