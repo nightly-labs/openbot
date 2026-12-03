@@ -40,6 +40,7 @@ export const messages = {
   "mobile.car.workflows.empty": "لا مسارات عمل",
   "mobile.car.workflows.offline": "تظهر مسارات العمل هنا عندما يكون خادمها متصلًا.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "محادثة صوتية",
   "mobile.car.voice.reading": "يقرأ",
   "mobile.car.voice.sending": "جارٍ الإرسال",
   "mobile.car.voice.unavailable": "المحادثات الصوتية غير معدّة في OpenBot.",

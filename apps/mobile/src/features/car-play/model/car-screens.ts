@@ -216,7 +216,15 @@ function waitState(text: MobileText, flow: Extract<CarFlow, { kind: "wait" }>, p
   } else {
     states = [request("request", [button(t, "done")]), sending];
   }
-  return { session: flow.session, states, active, sheet };
+  return {
+    session: flow.session,
+    states,
+    active,
+    sheet,
+    title: flow.name,
+    message: label,
+    loading: flow.stage === "sending",
+  };
 }
 
 function workflowButtons(t: MobileText["t"], stage: CarWorkflowStage): CarButton[] {
@@ -237,7 +245,18 @@ function workflowScreen(t: MobileText["t"], flow: Extract<CarFlow, { kind: "work
       stage === "running",
     ),
   );
-  return { session: flow.session, states, active: flow.stage, sheet: null };
+  return {
+    session: flow.session,
+    states,
+    active: flow.stage,
+    sheet: null,
+    title: flow.name,
+    message:
+      flow.stage === "confirm"
+        ? t("mobile.car.speech.workflowConfirm", { name: flow.name })
+        : t(WORKFLOW_STAGE_KEYS[flow.stage]),
+    loading: flow.stage === "running",
+  };
 }
 
 export function carScreen(
@@ -255,6 +274,9 @@ export function carScreen(
       states: callStates(t, flow.name, stage, picture, "person.crop.circle.fill"),
       active: callState(stage),
       sheet: null,
+      title: flow.name,
+      message: t("mobile.car.voice.conversation"),
+      loading: false,
     };
   }
   if (flow.kind === "channel") {
@@ -267,7 +289,15 @@ export function carScreen(
         [button(t, "done")],
         true,
       );
-      return { session: flow.session, states: [reading], active: "reading", sheet: null };
+      return {
+        session: flow.session,
+        states: [reading],
+        active: "reading",
+        sheet: null,
+        title: flow.name,
+        message: t("mobile.car.voice.reading"),
+        loading: false,
+      };
     }
     const stage = callStage(call);
     return {
@@ -275,6 +305,9 @@ export function carScreen(
       states: callStates(t, flow.name, stage, () => null, "person.2.fill"),
       active: callState(stage),
       sheet: null,
+      title: flow.name,
+      message: t("mobile.car.voice.conversation"),
+      loading: false,
     };
   }
   if (flow.kind === "wait") return waitState(text, flow, picture);

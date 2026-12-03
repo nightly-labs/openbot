@@ -3,18 +3,11 @@ import type { WatchSnapshot } from "@openbot/contracts/watch-protocol";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import * as Crypto from "expo-crypto";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useVoiceDictationAvailable } from "@/features/chat/components/use-voice-dictation";
 import { replyVoiceReady } from "@/features/voice/model/reply-voice";
 import { speechNative } from "@/features/voice/model/speech-native";
-import {
-  beginVoiceCall,
-  closeVoiceCall,
-  useVoiceCall,
-  type VoiceCallRequest,
-  voiceCallRunsInBackground,
-} from "@/features/voice/model/voice-call";
+import { beginVoiceCall, closeVoiceCall, useVoiceCall, type VoiceCallRequest } from "@/features/voice/model/voice-call";
 import {
   loadCarVoiceProfile,
   speakerModelSupported,
@@ -34,6 +27,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { useText } from "@/shared/lib/text";
 import {
+  CAR_NAME_KEY,
   carPlaySupported,
   sendCarSnapshot,
   setCarPlayCommandHandler,
@@ -382,7 +376,6 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
 
   const voiceProblem = useCallback((): CarVoiceProblem | null => {
     if (!voiceMatchOn()) return "voiceMatch";
-    if (AppState.currentState !== "active" && !voiceCallRunsInBackground) return "unavailable";
     return speechNative && dictationRef.current && replyVoiceReady() ? null : "unavailable";
   }, []);
 
@@ -423,7 +416,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
               t("mobile.car.voice.needsVoiceMatch", {
                 setting: t("mobile.settings.voice.carPlay.toggle"),
                 section: t("mobile.settings.voice.title"),
-                page: t("mobile.settings.voice.carPlay.title"),
+                page: t(CAR_NAME_KEY),
               }),
               t("mobile.car.voice.needsVoiceMatchShort", { setting: t("mobile.settings.voice.carPlay.toggle") }),
             ]

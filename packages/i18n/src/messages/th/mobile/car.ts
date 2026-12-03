@@ -33,6 +33,7 @@ export const messages = {
   "mobile.car.workflows.empty": "ไม่มีเวิร์กโฟลว์",
   "mobile.car.workflows.offline": "เวิร์กโฟลว์จะแสดงที่นี่เมื่อเซิร์ฟเวอร์ของเวิร์กโฟลว์ออนไลน์",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "บทสนทนาด้วยเสียง",
   "mobile.car.voice.reading": "กำลังอ่าน",
   "mobile.car.voice.sending": "กำลังส่ง",
   "mobile.car.voice.unavailable": "ยังไม่ได้ตั้งค่าบทสนทนาด้วยเสียงใน OpenBot",

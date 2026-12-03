@@ -699,13 +699,14 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.turnOn": "Tekrar aç",
   "mobile.settings.profile.extensionSignIn.failed": "Oturum açma istekleri tekrar açılamadı.",
   "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
   "mobile.settings.voice.carPlay.toggle": "Arabada yalnızca benim sesim",
   "mobile.settings.voice.carPlay.footer":
-    "CarPlay’deki sesli konuşmalar için bu gerekir. OpenBot araba mikrofonundan yalnızca senin sesini dinler; böylece hoparlörlerden gelen ajan sesi ve arabadaki diğer kişiler mesajına girmez.",
+    "{car} üzerindeki sesli konuşmalar için bu gerekir. OpenBot araba mikrofonundan yalnızca senin sesini dinler; böylece hoparlörlerden gelen ajan sesi ve arabadaki diğer kişiler mesajına girmez.",
   "mobile.settings.voice.carPlay.needsProfile":
-    "Sesini araba mikrofonuyla kaydedene kadar CarPlay’deki sesli konuşmalar kapalı kalır. Araba mikrofonu sesini telefondan farklı duyar, bu yüzden OpenBot araba için ayrı bir kayıt tutar.",
+    "Sesini araba mikrofonuyla kaydedene kadar {car} üzerindeki sesli konuşmalar kapalı kalır. Araba mikrofonu sesini telefondan farklı duyar, bu yüzden OpenBot araba için ayrı bir kayıt tutar.",
   "mobile.settings.voice.carPlay.connect":
-    "Araba mikrofonuyla kaydetmek için bu iPhone’u CarPlay’e bağla. Bunu araba park hâlindeyken yap.",
+    "Araba mikrofonuyla kaydetmek için bu telefonu {car} ile bağla. Bunu araba park hâlindeyken yap.",
   "mobile.settings.voice.carPlay.deleteBody":
-    "Sesini arabada yeniden kaydedene kadar CarPlay’deki sesli konuşmalar kapalı kalır.",
+    "Sesini arabada yeniden kaydedene kadar {car} üzerindeki sesli konuşmalar kapalı kalır.",
 } as const satisfies PartialTranslation<typeof source>;

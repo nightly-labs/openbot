@@ -243,7 +243,8 @@ Limits:
 6. Read the current car app: the CarPlay app (direction B, "Home with
    tabs") is in `apps/mobile/modules/car-play/`, `apps/mobile/plugins/with-car-play.js`
    and `apps/mobile/src/features/car-play/`; see `docs/architecture/car-play.md`.
-   Android Auto has no app yet. Take a screenshot of the current car screen as
+   The Android Auto app is in `apps/mobile/modules/car-play/android` (see the same doc). Take a
+   screenshot of the current car screen as
    Step 5 says and save it as `reference.png`; when you cannot, say so.
 7. Write down your assumptions in one short list. You show it to the user in
    Step 6.

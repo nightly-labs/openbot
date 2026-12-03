@@ -6,7 +6,7 @@ import Trash2 from "lucide-react-native/icons/trash-2";
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { useUniwind } from "uniwind";
-import { useCarPlayConnected } from "@/features/car-play/car-play-native";
+import { CAR_NAME_KEY, useCarPlayConnected } from "@/features/car-play/car-play-native";
 import {
   SettingsContent,
   SettingsNote,
@@ -42,24 +42,29 @@ export function VoiceCarPlayScreen() {
   const modelReady = useSpeakerModel((state) => state.phase === "ready");
   const connected = useCarPlayConnected();
   const { recording, start, stop } = useVoiceRecording(setError, storeCarProfile);
+  const car = t(CAR_NAME_KEY);
 
   useEffect(() => {
     void loadCarVoiceProfile();
   }, []);
 
   const remove = () =>
-    Alert.alert(t("mobile.settings.voice.profile.deleteTitle"), t("mobile.settings.voice.carPlay.deleteBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("common.delete"),
-        style: "destructive",
-        onPress: () => {
-          void Promise.all([deleteCarVoiceProfile(), saveVoiceSettings({ carOnlyMyVoice: false })]).catch(() =>
-            setError(currentText().t("mobile.settings.saveFailed")),
-          );
+    Alert.alert(
+      t("mobile.settings.voice.profile.deleteTitle"),
+      t("mobile.settings.voice.carPlay.deleteBody", { car }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("common.delete"),
+          style: "destructive",
+          onPress: () => {
+            void Promise.all([deleteCarVoiceProfile(), saveVoiceSettings({ carOnlyMyVoice: false })]).catch(() =>
+              setError(currentText().t("mobile.settings.saveFailed")),
+            );
+          },
         },
-      },
-    ]);
+      ],
+    );
 
   const recordLabel =
     recording.phase === "recording"
@@ -70,9 +75,11 @@ export function VoiceCarPlayScreen() {
 
   return (
     <SettingsContent>
-      <Stack.Screen options={{ title: t("mobile.settings.voice.carPlay.title") }} />
+      <Stack.Screen options={{ title: car }} />
       <SettingsSection
-        footer={t(hasProfile ? "mobile.settings.voice.carPlay.footer" : "mobile.settings.voice.carPlay.needsProfile")}
+        footer={t(hasProfile ? "mobile.settings.voice.carPlay.footer" : "mobile.settings.voice.carPlay.needsProfile", {
+          car,
+        })}
       >
         <SettingsRow>
           <SettingsSwitch
@@ -95,7 +102,7 @@ export function VoiceCarPlayScreen() {
               ? hasProfile
                 ? t("mobile.settings.voice.profile.saved")
                 : undefined
-              : t("mobile.settings.voice.carPlay.connect")
+              : t("mobile.settings.voice.carPlay.connect", { car })
           }
         >
           <View className="px-4 py-3">

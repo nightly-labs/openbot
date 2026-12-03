@@ -33,6 +33,7 @@ export const messages = {
   "mobile.car.workflows.empty": "אין תהליכי עבודה",
   "mobile.car.workflows.offline": "תהליכי עבודה מופיעים כאן כשהשרת שלהם מחובר.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "שיחה קולית",
   "mobile.car.voice.reading": "מקריא",
   "mobile.car.voice.sending": "שולח",
   "mobile.car.voice.unavailable": "שיחות קוליות לא מוגדרות ב-OpenBot.",

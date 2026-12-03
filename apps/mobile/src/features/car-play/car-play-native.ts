@@ -1,5 +1,7 @@
 import { type NativeModule, requireOptionalNativeModule } from "expo";
 import { useSyncExternalStore } from "react";
+import { AppRegistry } from "react-native";
+import { isAndroid } from "@/shared/lib/platform";
 import { resetCarPictures } from "./model/car-pictures";
 import {
   type CarAlert,
@@ -20,9 +22,16 @@ declare class CarPlayModule extends NativeModule<{
   alert(alert: string): void;
   speak(token: string, text: string, language: string): void;
   stopSpeaking(): void;
+  ready?(): void;
 }
 
-const native = requireOptionalNativeModule<CarPlayModule>("OpenBotCarPlay");
+const CAR_SESSION_TASK = "OpenBotCarSession";
+
+export const CAR_NAME_KEY = isAndroid
+  ? "mobile.settings.voice.carPlay.androidTitle"
+  : "mobile.settings.voice.carPlay.title";
+
+const native = requireOptionalNativeModule<CarPlayModule>(isAndroid ? "OpenBotAndroidAuto" : "OpenBotCarPlay");
 
 export const carPlaySupported = native !== null;
 
@@ -66,6 +75,23 @@ export function installCarPlay(): void {
     finish(done);
   });
   setConnected(native.connected());
+  if (isAndroid) {
+    AppRegistry.registerHeadlessTask(CAR_SESSION_TASK, () => untilCarDisconnects);
+    native.ready?.();
+  }
+}
+
+function untilCarDisconnects(): Promise<void> {
+  if (native) setConnected(native.connected());
+  return new Promise((resolve) => {
+    const check = () => {
+      if (connected) return;
+      listeners.delete(check);
+      resolve();
+    };
+    listeners.add(check);
+    check();
+  });
 }
 
 export function setCarPlayCommandHandler(next: CarCommandHandler): () => void {

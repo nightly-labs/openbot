@@ -718,13 +718,14 @@ export const messages = {
   "mobile.settings.profile.extensionSignIn.turnOn": "Réactiver",
   "mobile.settings.profile.extensionSignIn.failed": "Impossible de réactiver les demandes de connexion.",
   "mobile.settings.voice.carPlay.title": "CarPlay",
+  "mobile.settings.voice.carPlay.androidTitle": "Android Auto",
   "mobile.settings.voice.carPlay.toggle": "Seulement ma voix en voiture",
   "mobile.settings.voice.carPlay.footer":
-    "Les conversations vocales dans CarPlay en ont besoin. OpenBot n’écoute que votre voix venant du micro de la voiture : la voix de l’agent dans les haut-parleurs et les autres personnes à bord n’entrent pas dans votre message.",
+    "Les conversations vocales dans {car} en ont besoin. OpenBot n’écoute que votre voix venant du micro de la voiture : la voix de l’agent dans les haut-parleurs et les autres personnes à bord n’entrent pas dans votre message.",
   "mobile.settings.voice.carPlay.needsProfile":
-    "Les conversations vocales dans CarPlay restent désactivées tant que vous n’avez pas enregistré votre voix avec le micro de la voiture. Ce micro entend votre voix autrement que le téléphone, donc OpenBot garde un enregistrement séparé pour la voiture.",
+    "Les conversations vocales dans {car} restent désactivées tant que vous n’avez pas enregistré votre voix avec le micro de la voiture. Ce micro entend votre voix autrement que le téléphone, donc OpenBot garde un enregistrement séparé pour la voiture.",
   "mobile.settings.voice.carPlay.connect":
-    "Connectez cet iPhone à CarPlay pour enregistrer avec le micro de la voiture. Faites-le à l’arrêt.",
+    "Connectez ce téléphone à {car} pour enregistrer avec le micro de la voiture. Faites-le à l’arrêt.",
   "mobile.settings.voice.carPlay.deleteBody":
-    "Les conversations vocales dans CarPlay restent désactivées jusqu’à ce que vous enregistriez à nouveau votre voix dans la voiture.",
+    "Les conversations vocales dans {car} restent désactivées jusqu’à ce que vous enregistriez à nouveau votre voix dans la voiture.",
 } as const satisfies PartialTranslation<typeof source>;

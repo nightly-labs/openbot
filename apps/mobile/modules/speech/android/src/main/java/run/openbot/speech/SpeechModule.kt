@@ -313,7 +313,7 @@ class SpeechModule : Module() {
     Function("setCallAudio") { active: Boolean -> callAudio(active) }
 
     Function("setConversation") { active: Boolean, voiceProcessing: Boolean ->
-      val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable()
+      val call = active && voiceProcessing && AcousticEchoCanceler.isAvailable() && !CarMicrophone.active
       if (call != conversationCall) {
         conversationCall = call
         callAudio(call)
@@ -321,7 +321,7 @@ class SpeechModule : Module() {
       captureExecutor.execute { capture.converse(active, call) }
     }
 
-    Function("conversationDuplex") { conversationCall || replyInHeadphones() }
+    Function("conversationDuplex") { conversationCall || replyInHeadphones() || CarMicrophone.active }
 
     Function("pausePlayback") { pausePlayback() }
 

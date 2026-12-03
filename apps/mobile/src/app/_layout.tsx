@@ -276,6 +276,10 @@ export default function RootLayout() {
     });
     const stopCarLaunch = onCarPlayConnected(() => {
       if (started) return;
+      if (isAndroid) {
+        void loadSettings();
+        return;
+      }
       void shortcutDataReadable().then((readable) => {
         if (readable) void loadSettings();
       });

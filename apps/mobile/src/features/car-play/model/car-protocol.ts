@@ -87,6 +87,9 @@ export interface CarScreen {
   states: CarVoiceState[];
   active: string;
   sheet: CarSheet | null;
+  title: string;
+  message: string;
+  loading: boolean;
 }
 
 export interface CarAlert {

@@ -33,6 +33,7 @@ export const messages = {
   "mobile.car.workflows.empty": "Nessun flusso",
   "mobile.car.workflows.offline": "I flussi compaiono qui quando il loro server è online.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "Conversazione vocale",
   "mobile.car.voice.reading": "Lettura",
   "mobile.car.voice.sending": "Invio",
   "mobile.car.voice.unavailable": "Le conversazioni vocali non sono configurate in OpenBot.",

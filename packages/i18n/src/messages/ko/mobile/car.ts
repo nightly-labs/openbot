@@ -33,6 +33,7 @@ export const messages = {
   "mobile.car.workflows.empty": "워크플로 없음",
   "mobile.car.workflows.offline": "서버가 온라인이면 워크플로가 여기에 표시돼요.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "음성 대화",
   "mobile.car.voice.reading": "읽는 중",
   "mobile.car.voice.sending": "보내는 중",
   "mobile.car.voice.unavailable": "OpenBot에 음성 대화가 설정되지 않았어요.",

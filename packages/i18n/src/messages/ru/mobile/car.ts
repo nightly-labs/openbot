@@ -38,6 +38,7 @@ export const messages = {
   "mobile.car.workflows.empty": "Нет процессов",
   "mobile.car.workflows.offline": "Процессы появятся здесь, когда их сервер будет в сети.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "Голосовой диалог",
   "mobile.car.voice.reading": "Читает",
   "mobile.car.voice.sending": "Отправка",
   "mobile.car.voice.unavailable": "Голосовые диалоги не настроены в OpenBot.",

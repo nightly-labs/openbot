@@ -1,9 +1,10 @@
-# CarPlay app
+# CarPlay and Android Auto app
 
 The iPhone app has a CarPlay scene in the voice-based conversational category
 (`com.apple.developer.carplay-voice-based-conversation`, iOS 26.4 and later). The car shows system
 templates only; the app gives their data. The design is direction B of the car prototype: a tab bar
-with Agents, Channels and Workflows, and a voice screen for each task. Android Auto is not done yet.
+with Agents, Channels and Workflows, and a voice screen for each task. The Android app has the same design in
+Android Auto; see [Android Auto](#android-auto).
 
 ## Parts
 
@@ -76,3 +77,42 @@ The Swift files without Expo imports type-check with
 `xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.4 CarPlayModels.swift CarPlayHost.swift CarPlaySpeech.swift CarPlaySceneDelegate.swift CarPlayLink.swift`
 in `apps/mobile/modules/car-play/ios`. Test on a device or in the CarPlay Simulator with a development
 build.
+
+## Android Auto
+
+The Android app has a `CarAppService` (`OpenBotCarAppService`) in the templated messaging category
+(`androidx.car.app.category.MESSAGING`, Car API level 7, Car App Library 1.7.0). Google marks this
+category experimental: Google Play permits it only on internal and closed testing tracks, and Android
+Auto shows the app on other phones only when its developer settings allow unknown sources. The Kotlin
+code is in `apps/mobile/modules/car-play/android` (Expo module `OpenBotAndroidAuto`), and the same
+JavaScript as CarPlay gives the data: `car-play-native.ts` picks the native module by platform.
+
+| Part | Template |
+| --- | --- |
+| Home | `TabTemplate` with Agents, Channels and Workflows (`ListTemplate` in each tab) |
+| Server list | `ListTemplate` |
+| Voice screen (call, request, channel, workflow) | `MessageTemplate`: the title is the agent, the channel or the workflow, the icon is the plush picture of the state, and the buttons are the buttons of the active state (at most 2) |
+| Answers of a question | `ListTemplate` |
+| Alert | `CarToast` |
+
+Android Auto counts a new task step when the title or the message of a `MessageTemplate` changes
+(at most 5 steps). So `CarScreen` has a `title` and a `message` that stay the same during a voice
+call ("Voice conversation"); the plush picture and the buttons show the phase.
+
+- **Start without the phone screen**: when Android Auto connects and no activity runs,
+  `HeadlessReact` starts a React Native surface without a window (`ReactHost.createSurface`). An
+  activity that opens stops that surface and shows its own; when the last activity closes while the
+  car is connected, the surface starts again. Android stops JavaScript timers while no activity runs,
+  so the app runs the headless task `OpenBotCarSession` while the car is connected; JavaScript ends it
+  when the car disconnects.
+- **Microphone**: the speech module reads the car microphone through `CarAudioRecord`
+  (`run.openbot.speech.CarMicrophone`) while the car is connected. The voice conversation does not set
+  the call audio mode then, so the reply plays in the car speakers, and the car counts as foreground
+  for the voice call (`useCallForeground`). Without a car the phone path does not change.
+- **Read-outs**: `CarSpeech` uses the Android `TextToSpeech` with transient audio focus.
+- **Voice check**: the same rule as CarPlay: a voice call starts only with "Only my voice in the car"
+  (Settings > Voice > Android Auto), recorded with the car microphone.
+
+Test with the Desktop Head Unit (DHU) and a development build, or in a car with the Android Auto
+developer settings.
+

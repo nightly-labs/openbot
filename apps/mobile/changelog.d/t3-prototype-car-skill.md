@@ -7,3 +7,7 @@
   answers as buttons. The Channels tab reads the new messages of a channel aloud and lets you reply
   by voice, and the Workflows tab starts a workflow and tells you when it is done. CarPlay needs
   iOS 26.4 or later.
+- OpenBot shows in Android Auto with the same tabs: Agents, Channels and Workflows of the selected
+  server, voice conversations with Mute and End, requests that wait for you, channels read aloud and
+  workflows. Voice conversations in the car need "Only my voice in the car" in Settings > Voice >
+  Android Auto.

@@ -33,6 +33,7 @@ export const messages = {
   "mobile.car.workflows.empty": "İş akışı yok",
   "mobile.car.workflows.offline": "İş akışları, sunucuları çevrimiçi olduğunda burada görünür.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "Sesli konuşma",
   "mobile.car.voice.reading": "Okuyor",
   "mobile.car.voice.sending": "Gönderiliyor",
   "mobile.car.voice.unavailable": "Sesli konuşmalar OpenBot'ta ayarlanmamış.",

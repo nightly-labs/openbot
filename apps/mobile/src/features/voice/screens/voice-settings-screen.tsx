@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { UsageSegments } from "@/features/agents/components/usage-segments";
-import { carPlaySupported } from "@/features/car-play/car-play-native";
+import { CAR_NAME_KEY, carPlaySupported } from "@/features/car-play/car-play-native";
 import { modelCaptureAvailable } from "@/features/chat/components/use-model-dictation";
 import {
   SettingsContent,
@@ -170,7 +170,7 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
           disabled={!ready}
           onPress={() => router.push("/settings/voice-carplay")}
         >
-          <Typography.Paragraph>{t("mobile.settings.voice.carPlay.title")}</Typography.Paragraph>
+          <Typography.Paragraph>{t(CAR_NAME_KEY)}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
       {showsSpeed ? (

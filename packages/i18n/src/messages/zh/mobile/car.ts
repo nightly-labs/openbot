@@ -33,6 +33,7 @@ export const messages = {
   "mobile.car.workflows.empty": "没有工作流",
   "mobile.car.workflows.offline": "服务器在线时，工作流会显示在这里。",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "语音对话",
   "mobile.car.voice.reading": "朗读中",
   "mobile.car.voice.sending": "发送中",
   "mobile.car.voice.unavailable": "OpenBot 中尚未设置语音对话。",

@@ -32,6 +32,7 @@ export const messages = defineMessages("mobile.car", {
   "mobile.car.workflows.empty": "No workflows",
   "mobile.car.workflows.offline": "Workflows show here when their server is online.",
   "mobile.car.voice.title": "{name} · {state}",
+  "mobile.car.voice.conversation": "Voice conversation",
   "mobile.car.voice.reading": "Reading",
   "mobile.car.voice.sending": "Sending",
   "mobile.car.voice.unavailable": "Voice conversations are not set up in OpenBot.",
