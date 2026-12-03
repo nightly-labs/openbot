@@ -132,6 +132,7 @@ export function useChatMotion(
   const requiredInputFrame = useRef<number | null>(null);
   const sendScrollFrame = useRef<number | null>(null);
   const arrivalFrame = useRef<number | null>(null);
+  const arrivalScroll = useRef<Promise<void> | null>(null);
   const measurements = useRef({ viewport: 0, content: 0, composer: 0 });
   const [placedWithRows, setPlacedWithRows] = useState<boolean | null>(null);
   const listPlaced = !hasRows || placedWithRows === true;
@@ -437,7 +438,8 @@ export function useChatMotion(
   const followArrival = useCallback(
     (firstNewId: string, afterOwnMessage: boolean) => {
       if (arrivalFrame.current !== null) return;
-      if (!shown.current || pending.current || !followLatest.current || !atLatestNow.current) return;
+      const following = atLatestNow.current || arrivalScroll.current !== null;
+      if (!shown.current || pending.current || !followLatest.current || !following) return;
       const startDrags = drags.current;
       let frames = 0;
       arrivalFrame.current = requestAnimationFrame(function place() {
@@ -462,8 +464,14 @@ export function useChatMotion(
         const m = measurements.current;
         const room = m.viewport - header - m.composer - Math.max(0, keyboardHeight.get() - keyboardOffset);
         const animated = !reducedMotion;
-        if (arrived <= room) void list.scrollToEnd({ animated });
-        else if (!afterOwnMessage) void list.scrollToIndex({ index, viewOffset: header + FOCUS_GAP, animated });
+        if (arrived <= room) {
+          const scroll = list.scrollToEnd({ animated });
+          arrivalScroll.current = scroll;
+          const settle = () => {
+            if (arrivalScroll.current === scroll) arrivalScroll.current = null;
+          };
+          void scroll.then(settle, settle);
+        } else if (!afterOwnMessage) void list.scrollToIndex({ index, viewOffset: header + FOCUS_GAP, animated });
       });
     },
     [header, keyboardHeight, keyboardOffset, reducedMotion],
