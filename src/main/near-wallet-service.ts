@@ -1110,7 +1110,7 @@ export class NearWalletService implements NearWallet {
       if (this.#live.has(payment.idempotencyKey)) continue;
       if (payment.correlationId) {
         const result = yield* this.#follow(wallet.agentId, payment, payment.correlationId, STATUS_WAIT_MS, null);
-        this.#settled(payment, result);
+        if (result.status !== "uncertain") this.#settled(payment, result);
         continue;
       }
       if (payment.createdAt + REPLAY_WINDOW_MS < this.#now() || wallet.frozen || !this.#sameGrant(payment)) {
@@ -1122,7 +1122,7 @@ export class NearWalletService implements NearWallet {
       if (Result.isSuccess(sent)) {
         yield* this.#updatePayment(payment.idempotencyKey, { correlationId: sent.success });
         const result = yield* this.#follow(wallet.agentId, payment, sent.success, STATUS_WAIT_MS, null);
-        this.#settled(payment, result);
+        if (result.status !== "uncertain") this.#settled(payment, result);
       } else if (sent.failure.cause instanceof AgentApiError && isRefusal(sent.failure.cause)) {
         yield* this.#removePayment(payment, true);
       }
