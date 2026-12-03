@@ -2346,7 +2346,7 @@ export class OpenBotToolRouter {
           .findDeliveriesByTurn(senderAgentId, params.turnId)
           .some(({ delivery }) => delivery.sender.kind === "routine")
       )
-        this.#endRoutineRunTurn(params, "quiet");
+        this.#endRoutineRunTurn(params.turnId, "quiet", params);
       return openBotToolResult(
         outcome === "quiet"
           ? {
@@ -2374,7 +2374,7 @@ export class OpenBotToolRouter {
         );
       if (!this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner"))
         return openBotToolFailure("Use this tool only in a routine run.");
-      const results = this.#endRoutineRunTurn(params, "failed");
+      const results = this.#endRoutineRunTurn(params.turnId, "failed", params);
       return openBotToolResult({
         status: "failed",
         note: results.includes("failed")
@@ -3350,9 +3350,17 @@ export class OpenBotToolRouter {
     return active ? { agentId: senderAgentId, routineId, scheduledFor: ownRun.scheduledFor } : null;
   }
 
-  #endRoutineRunTurn(params: DynamicToolCallParams, ended: "failed" | "quiet"): ("resumed" | "kept" | "failed")[] {
-    const runTurn = this.#routineRunTurns.get(params.turnId);
-    this.#noteRoutineRunTurn(params.turnId, { ended: runTurn?.ended === "failed" ? "failed" : ended, paused: [] });
+  endQuietRoutineRun(turnId: string): void {
+    if (this.#routineRunTurns.has(turnId)) this.#endRoutineRunTurn(turnId, "quiet", null);
+  }
+
+  #endRoutineRunTurn(
+    turnId: string,
+    ended: "failed" | "quiet",
+    params: DynamicToolCallParams | null,
+  ): ("resumed" | "kept" | "failed")[] {
+    const runTurn = this.#routineRunTurns.get(turnId);
+    this.#noteRoutineRunTurn(turnId, { ended: runTurn?.ended === "failed" ? "failed" : ended, paused: [] });
     return (runTurn?.paused ?? []).map((pause) => this.#routines.resumeAfterRunPause(pause, params));
   }
 
