@@ -17,6 +17,10 @@ export const EMAIL_LIMITS = {
   subject: 1_000,
   preview: 300,
   text: 200_000,
+  html: 300_000,
+  inlinePictures: 50,
+  inlinePictureBytes: 5 * 1024 * 1024,
+  contentId: 255,
   dictation: 20_000,
   instruction: 2_000,
   suggestions: 3,
@@ -234,6 +238,20 @@ export interface EmailAttachmentInput {
   part: string;
 }
 
+export interface EmailInlinePart {
+  contentId: string;
+  part: string;
+  size: number;
+}
+
+export const EMAIL_INLINE_PICTURE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"] as const;
+export type EmailInlinePictureType = (typeof EMAIL_INLINE_PICTURE_TYPES)[number];
+
+export interface EmailInlinePicture {
+  type: EmailInlinePictureType;
+  data: string;
+}
+
 export interface EmailMessage {
   ref: EmailMessageRef;
   from: EmailPerson;
@@ -247,6 +265,8 @@ export interface EmailMessage {
   starred: boolean;
   outgoing: boolean;
   attachments: EmailAttachment[];
+  html?: string;
+  inline?: EmailInlinePart[];
   template?: EmailTemplateStyle;
   draft?: boolean;
 }
@@ -799,6 +819,50 @@ function isAttachment(value: unknown): value is EmailAttachment {
   );
 }
 
+const CONTENT_ID_PATTERN = /^[^\s<>]+$/u;
+
+function isInlinePart(value: unknown): value is EmailInlinePart {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.contentId, EMAIL_LIMITS.contentId) &&
+    CONTENT_ID_PATTERN.test(value.contentId) &&
+    isPart(value.part) &&
+    value.part.length > 0 &&
+    isCount(value.size)
+  );
+}
+
+const INLINE_PICTURE_SIGNATURES: ReadonlyArray<{ type: EmailInlinePictureType; offset: number; bytes: number[] }> = [
+  { type: "image/png", offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  { type: "image/jpeg", offset: 0, bytes: [0xff, 0xd8, 0xff] },
+  { type: "image/gif", offset: 0, bytes: [0x47, 0x49, 0x46, 0x38] },
+  { type: "image/webp", offset: 8, bytes: [0x57, 0x45, 0x42, 0x50] },
+  { type: "image/bmp", offset: 0, bytes: [0x42, 0x4d] },
+];
+
+export function emailInlinePictureType(bytes: Uint8Array): EmailInlinePictureType | null {
+  if (bytes.byteLength === 0 || bytes.byteLength > EMAIL_LIMITS.inlinePictureBytes) return null;
+  const match = INLINE_PICTURE_SIGNATURES.find((signature) =>
+    signature.bytes.every((byte, index) => bytes[signature.offset + index] === byte),
+  );
+  if (
+    match?.type === "image/webp" &&
+    !(bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46)
+  )
+    return null;
+  return match?.type ?? null;
+}
+
+export function isEmailInlinePicture(value: unknown): value is EmailInlinePicture {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["type", "data"]) &&
+    isOneOf(EMAIL_INLINE_PICTURE_TYPES, value.type) &&
+    isBoundedString(value.data, Math.ceil(EMAIL_LIMITS.inlinePictureBytes / 3) * 4) &&
+    BASE64_PATTERN.test(value.data)
+  );
+}
+
 export function isEmailAttachmentInput(value: unknown): value is EmailAttachmentInput {
   return (
     isDynamicRecord(value) &&
@@ -825,6 +889,10 @@ function isMessage(value: unknown): value is EmailMessage {
     isBoolean(value.starred) &&
     isBoolean(value.outgoing) &&
     isListOf(value.attachments, EMAIL_LIMITS.attachments, isAttachment) &&
+    isOptional(value.html, (html): html is string => isBoundedString(html, EMAIL_LIMITS.html)) &&
+    isOptional(value.inline, (inline): inline is EmailInlinePart[] =>
+      isListOf(inline, EMAIL_LIMITS.inlinePictures, isInlinePart),
+    ) &&
     isOptional(value.draft, isBoolean) &&
     isOptional(value.template, isEmailTemplateStyle)
   );

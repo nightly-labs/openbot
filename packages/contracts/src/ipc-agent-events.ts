@@ -5,6 +5,7 @@ import { type AgentNotificationLevelEntry, isAgentNotificationLevelsSnapshot } f
 import { type AgentRuntimeSnapshot, isAgentRuntimeSnapshot } from "./ipc-agent-runtime";
 import type { AccountUsage, AgentStatus } from "./ipc-agent-status";
 import { type AgentTasksSnapshot, isAgentTasksSnapshot } from "./ipc-agent-tasks";
+import { type AgentVoiceEntry, isAgentVoices } from "./ipc-agent-voices";
 import { type AgentWaitsSnapshot, isAgentWaitsSnapshot } from "./ipc-agent-waits";
 import { type ClientAgentSummary, isClientAgentSummary } from "./ipc-agents";
 import {
@@ -105,6 +106,7 @@ export type AgentEvent =
   | { type: "hidden-agents-changed"; agents: HiddenAgent[] }
   | { type: "agent-colors-changed"; agents: AgentColorEntry[] }
   | { type: "chat-colors-changed"; agents: AgentChatColorEntry[]; members: MemberChatColorEntry[] }
+  | { type: "agent-voices-changed"; agents: AgentVoiceEntry[] }
   | {
       type: "agent-notification-levels-changed";
       server: ServerNotificationLevel | null;
@@ -270,6 +272,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentColors({ agents: value.agents });
     case "chat-colors-changed":
       return isChatColors({ agents: value.agents, members: value.members });
+    case "agent-voices-changed":
+      return isAgentVoices({ agents: value.agents });
     case "agent-notification-levels-changed":
       return isAgentNotificationLevelsSnapshot({ server: value.server, agents: value.agents });
     case "sidebar-pins-changed":
