@@ -21,5 +21,9 @@ class PushKeysModule : Module() {
         throw PushKeysWriteException()
       }
     }
+
+    Function("setRefreshOnPush") { enabled: Boolean ->
+      HostPushRefresh.enabled = enabled
+    }
   }
 }

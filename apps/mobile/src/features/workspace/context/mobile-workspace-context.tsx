@@ -236,6 +236,7 @@ import {
 } from "@/features/voice/model/voice-call";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
+import { flushWidgets, WidgetSync } from "@/features/widgets/widget-sync";
 import { nativeTeamTransportAvailable } from "@/features/workspace/components/native-team-transport";
 import { OwnerTransferPrompts } from "@/features/workspace/components/owner-transfer-prompts";
 import type { RemoteTeamTransportRef } from "@/features/workspace/components/remote-team-transport";
@@ -329,6 +330,7 @@ import {
   showsOnline,
 } from "@/features/workspace/model/server-status";
 import { moveSidebarChat } from "@/features/workspace/model/sidebar-layout";
+import { forgetSignalHomes, retainSignalHomes } from "@/features/workspace/model/signal-homes";
 import {
   taskThreadCheck,
   taskThreadMessages,
@@ -552,7 +554,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     foreground,
     serverIds: () => serversRef.current.map((server) => server.id),
     loaded: () => allSettled(serverLoads.current),
-    saved: () => allSettled(cacheWrites.current),
+    saved: () => {
+      flushWidgets();
+      return allSettled(cacheWrites.current);
+    },
   });
   const live = foreground || backgroundRefreshing || watchAwake || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -756,6 +761,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetDrawerSnapshots(serverIds);
       forgetAgentBackdrops(serverIds);
       forgetLocationAlwaysAllowed(serverIds);
+      forgetSignalHomes(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
       hostColors.current = withoutKeys(hostColors.current, serverIds);
@@ -793,6 +799,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         retainPushNotificationInboxServers([...available]);
         retainAgentBackdrops([...available]);
         retainLocationAlwaysAllowed([...available]);
+        retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
         keepHosts(listed);
       }
@@ -3217,6 +3224,15 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             server && online(server) && hasCapability(capabilities, serverId, REMOTE_CHAT_CONTENT_CAPABILITY),
           );
         },
+        predatesRemoteChatContent: (serverId) => {
+          const server = servers.find((candidate) => candidate.id === serverId);
+          return Boolean(
+            server &&
+              online(server) &&
+              capabilities.has(serverId) &&
+              !hasCapability(capabilities, serverId, REMOTE_CHAT_CONTENT_CAPABILITY),
+          );
+        },
         canManageServerPersonality: (serverId) => administers(serverId, HOST_PERSONALITY_CAPABILITY),
         servesServerPersonality: (serverId) => {
           const server = servers.find((candidate) => candidate.id === serverId);
@@ -3410,6 +3426,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             preferences={visiblePreferences}
             capabilities={serverCapabilities.current}
             teamApi={teamApi}
+          />
+          <WidgetSync
+            servers={orderedServers}
+            serversReady={serverDirectoryState === "ready"}
+            agents={directoryAgents}
+            preferences={visiblePreferences}
           />
           <NotificationAvatarSync
             servers={servers}

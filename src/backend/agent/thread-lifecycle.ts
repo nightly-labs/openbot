@@ -26,6 +26,7 @@ import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../a
 import type { AgentStore } from "../agent-store";
 import { codexTakesDynamicSubagentTools } from "../cli";
 import type { ProviderSession } from "../database/provider-sessions";
+import { providerCheckTimeoutMs } from "../disk-restore";
 import { causeHelpers } from "../effect-boundary";
 import { type HomeSkill, listHomeSkills, skillFolderNames, userSkillFolderNames } from "../home-skills";
 import type { MailboxStore } from "../mailbox-store";
@@ -59,6 +60,7 @@ import { TimeoutError, withTimeout } from "../with-timeout";
 import type { AgentMemories } from "./agent-memories";
 import { CodexArchiveRetries } from "./codex-archive-retries";
 import { readCodexMcpConfig } from "./codex-mcp-config";
+import { readCodexKeepsHostedWebSearch } from "./codex-model-source";
 import { type CodexPromptSettings, codexPromptSettings } from "./codex-prompt-settings";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -151,6 +153,23 @@ const CODEX_BROWSER_PLUGINS_OFF = {
   "plugins.chrome-dev@openai-bundled.enabled": false,
   "plugins.chrome-internal@openai-bundled.enabled": false,
 } as const;
+
+const CODEX_HOSTED_WEB_SEARCH_OFF = { web_search: "disabled" } as const;
+
+const CODEX_ROUTE_READ_TIMEOUT_MS = 5_000;
+
+function codexKeepsHostedWebSearch(client: AgentClient): Effect.Effect<boolean> {
+  return readCodexKeepsHostedWebSearch(client, providerCheckTimeoutMs(CODEX_ROUTE_READ_TIMEOUT_MS)).pipe(
+    Effect.catch((failure) =>
+      Effect.sync(() => {
+        logger.warn("Codex did not give its model route. OpenBot keeps the Codex web search.", {
+          message: failure instanceof Error ? failure.message : String(failure),
+        });
+        return true;
+      }),
+    ),
+  );
+}
 
 const CODEX_MCP_STARTUP_GRACE_MS = 10_000;
 const CODEX_WAIT_FOR_MCP_STARTUP_MS = 0;
@@ -735,9 +754,6 @@ export class ThreadLifecycle {
     const { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params } =
       yield* this.#startParams(owner, client, publicThreadId);
     const mcpSet = this.#mcpSetFingerprint(mcpServers, toolRuntimes);
-    const response = yield* client
-      .request("thread/start", { ...params, ephemeral: false }, decodeThreadResponse)
-      .pipe(toThreadOperationFailed);
     const sessions = this.#store.database.listProviderSessions(publicThreadId);
     const previousSession = sessions.at(-1);
     const startReason =
@@ -749,6 +765,14 @@ export class ThreadLifecycle {
         : "new-session");
     const replaced =
       startReason === "missing-session" ? undefined : sessions.findLast((one) => one.provider === client.provider);
+    const projectId = replaced ? yield* this.#sessionProjectId(client, replaced.externalSessionId) : null;
+    const response = yield* client
+      .request(
+        "thread/start",
+        { ...params, ephemeral: false, ...(projectId ? { projectId } : {}) },
+        decodeThreadResponse,
+      )
+      .pipe(toThreadOperationFailed);
     const key = `${client.provider}:${startReason}`;
     const count = (this.#sessionStarts.get(key) ?? 0) + 1;
     this.#sessionStarts.set(key, count);
@@ -840,6 +864,25 @@ export class ThreadLifecycle {
       );
   }, Effect.uninterruptible);
 
+  readonly #sessionProjectId = Effect.fn("ThreadLifecycle.sessionProjectId")(function* (
+    this: ThreadLifecycle,
+    client: AgentClient,
+    externalThreadId: string,
+  ) {
+    if (!client.threadProjectId) return null;
+    return yield* client.threadProjectId(externalThreadId).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Could not read the project of a replaced provider session.", {
+            provider: client.provider,
+            error: failure.cause,
+          });
+          return null;
+        }),
+      ),
+    );
+  });
+
   private handoffPath(sessionId: string): string {
     return join(
       this.#store.database.userDataPath,
@@ -896,6 +939,7 @@ export class ThreadLifecycle {
         CodexPromptSettings &
         typeof CODEX_BROWSER_PLUGINS_OFF &
         Partial<typeof CODEX_COMPUTER_USE_PLUGINS_OFF> &
+        Partial<typeof CODEX_HOSTED_WEB_SEARCH_OFF> &
         CodexSandboxConfig;
     },
     ThreadOperationFailed
@@ -916,6 +960,7 @@ export class ThreadLifecycle {
         ...codexPromptSettings(own.read),
         ...CODEX_BROWSER_PLUGINS_OFF,
         ...(agentComputerUseEnabled(agent) ? {} : CODEX_COMPUTER_USE_PLUGINS_OFF),
+        ...((yield* codexKeepsHostedWebSearch(client)) ? {} : CODEX_HOSTED_WEB_SEARCH_OFF),
         project_doc_max_bytes: AGENT_INSTRUCTIONS_FILE_BYTES,
         mcp_optional_startup_grace_ms: CODEX_MCP_STARTUP_GRACE_MS,
         "features.code_mode.direct_only_tool_namespaces": [
@@ -1321,7 +1366,8 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
-    if (client.provider !== "codex") return [];
+    const named = client.provider === "codex" || agentProviderDescriptor(client.provider).homeSkills === "instructions";
+    if (!named) return [];
     return yield* userSkillFolderNames(join(agent.workspacePath, ".agents", "skills"));
   });
 
