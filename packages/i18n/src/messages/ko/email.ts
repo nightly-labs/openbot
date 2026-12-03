@@ -3,6 +3,7 @@ import type { messages as source } from "../en/email";
 
 export const messages = {
   "email.page.title": "이메일",
+  "email.page.openWindow": "새 창에서 열기",
   "email.page.loadFailed": "메일을 불러올 수 없어요.",
   "email.page.failed": "변경 사항을 저장할 수 없어요.",
   "email.side.label": "메일함",

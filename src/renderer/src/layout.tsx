@@ -124,7 +124,7 @@ const Layout = createSimpleContext({
     const leftPanelNarrow = createMemo(() => leftPanelCollapsed() || leftPanelAutoCompact());
     const leftPanelCompact = createMemo(() => sidebarClosed() || leftPanelNarrow());
     const serverRailVisible = createMemo(
-      () => platform.appInfo() !== null && platform.chatWindow === null && serverView() === "rail",
+      () => platform.appInfo() !== null && !platform.secondaryWindow && serverView() === "rail",
     );
 
     function updateResponsiveSidebar(): void {
