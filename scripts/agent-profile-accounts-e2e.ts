@@ -179,6 +179,7 @@ interface ProfileToolBody {
   providerAccountId?: string;
   backupModels?: { automatic: boolean; order: ChoiceBody[] } | null;
   usageLimitReturn?: unknown;
+  note?: string;
   customProviders?: {
     settings: string;
     endpoints: { id: string; name: string; provider: string; models: string[]; message?: string }[];
@@ -430,6 +431,12 @@ try {
     JSON.stringify(afterUpdate.backupModels),
   );
   pass("The update_profile result has the account", updated.body?.providerAccountId === second.id, updated.text);
+  pass(
+    "update_profile says that it did not save the agent's own model as a backup",
+    updated.body?.note ===
+      `codex ${MODEL} (account ${second.id}) is not saved in backupModels: it is this agent's own model. A model cannot be its own backup.`,
+    updated.text,
+  );
 
   const listedInUse = await callTool("list models in use", coordinator.id, "list_models", { provider: "codex" });
   pass(
@@ -548,7 +555,8 @@ try {
       afterReset.providerAccountId === undefined &&
       afterReset.backupModels === undefined &&
       reset.body?.providerAccountId === "default" &&
-      reset.body.backupModels === null,
+      reset.body.backupModels === null &&
+      reset.body.note === undefined,
     reset.text,
   );
 
@@ -588,9 +596,39 @@ try {
       afterAccountModel.model === ACCOUNT_MODEL &&
       afterAccountModel.providerAccountId === second.id &&
       JSON.stringify(afterAccountModel.backupModels) ===
-        JSON.stringify({ automatic: false, order: [{ provider: "codex", model: MODEL }] }),
+        JSON.stringify({ automatic: false, order: [{ provider: "codex", model: MODEL }] }) &&
+      accountModel.body.note?.startsWith(`codex ${ACCOUNT_MODEL} (account ${second.id}) is not saved`) === true,
     `${accountModel.text}\n${JSON.stringify(afterAccountModel.backupModels)}`,
   );
+  const usageLimitReturn = {
+    provider: "codex" as const,
+    model: OTHER_MODEL,
+    providerAccountId: second.id,
+    reasoningEffort: afterAccountModel.reasoningEffort,
+  };
+  await runCauseEffect(store.updateAgent({ agentId: worker.id, usageLimitReturn }));
+  const returnBackup = await callTool("return model as a backup", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    backupModels: {
+      automatic: false,
+      order: [
+        { provider: "codex", model: OTHER_MODEL, providerAccountId: second.id },
+        { provider: "codex", model: MODEL },
+      ],
+    },
+  });
+  const afterReturnBackup = storedAgent(worker.id);
+  pass(
+    "update_profile says that the model the agent goes back to is not saved as a backup",
+    returnBackup.success &&
+      JSON.stringify(afterReturnBackup.backupModels) ===
+        JSON.stringify({ automatic: false, order: [{ provider: "codex", model: MODEL }] }) &&
+      afterReturnBackup.usageLimitReturn?.model === OTHER_MODEL &&
+      returnBackup.body?.note ===
+        `codex ${OTHER_MODEL} (account ${second.id}) is not saved in backupModels: it is this agent's own model, the one that it goes back to from the backup in use. A model cannot be its own backup.`,
+    returnBackup.text,
+  );
+  await runCauseEffect(store.updateAgent({ agentId: worker.id, usageLimitReturn: null }));
   const bulkModel = await callTool("update_agents to the account model", coordinator.id, "update_agents", {
     agentIds: [worker.id],
     model: ACCOUNT_MODEL,
