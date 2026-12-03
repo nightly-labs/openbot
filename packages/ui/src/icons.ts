@@ -68,6 +68,7 @@ export { default as EyeOff } from "lucide-solid/icons/eye-off";
 export { default as File } from "lucide-solid/icons/file";
 export { default as FileDiff } from "lucide-solid/icons/file-diff";
 export { default as FileInput } from "lucide-solid/icons/file-input";
+export { default as FilePen } from "lucide-solid/icons/file-pen";
 export { default as FileText } from "lucide-solid/icons/file-text";
 export { default as Film } from "lucide-solid/icons/film";
 export { default as Filter } from "lucide-solid/icons/filter";

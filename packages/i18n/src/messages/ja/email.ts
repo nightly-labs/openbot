@@ -21,6 +21,7 @@ export const messages = {
   "email.place.inbox": "受信トレイ",
   "email.place.unread": "未読",
   "email.place.starred": "スター付き",
+  "email.place.drafts": "下書き",
   "email.place.sent": "送信済み",
   "email.place.archive": "アーカイブ",
   "email.place.folder": "フォルダー",
@@ -156,6 +157,9 @@ export const messages = {
   "email.compose.cleanFailed": "音声入力を整えられませんでした。",
   "email.compose.send": "送信",
   "email.compose.sent": "送信しました",
+  "email.compose.saving": "保存中…",
+  "email.compose.saved": "下書きを保存しました",
+  "email.compose.saveFailed": "下書きを保存できませんでした",
   "email.compose.failed": "メールを送信できませんでした。",
 
   "email.connect.title": "メールアカウントを接続",
