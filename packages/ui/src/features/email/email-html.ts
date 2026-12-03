@@ -120,6 +120,7 @@ const BASE_STYLE = [
   ":root{color-scheme:light only}",
   "html{overflow:auto hidden}",
   "body{display:flow-root;margin:0;padding:12px 16px;background:#ffffff;color:#1f2328;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;overflow-wrap:break-word}",
+  ":root:root,:root:root>body{height:auto!important;min-height:0!important;max-height:none!important}",
   "img{max-width:100%;height:auto}",
   "a{cursor:pointer}",
 ].join("");
@@ -173,22 +174,55 @@ export function emailMailtoLink(href: string): EmailMailtoLink | null {
   } catch {
     path = url.pathname;
   }
+  const fields = mailtoFields(url.search);
   return {
-    to: [...addresses(path), ...addresses(url.searchParams.get("to") ?? "")],
-    subject: url.searchParams.get("subject") ?? "",
+    to: [...addresses(path), ...addresses(fields.get("to") ?? "")],
+    subject: fields.get("subject") ?? "",
   };
+}
+
+function decodedField(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function mailtoFields(search: string): Map<string, string> {
+  const fields = new Map<string, string>();
+  for (const pair of search.replace(/^\?/u, "").split("&")) {
+    const split = pair.indexOf("=");
+    if (split <= 0) continue;
+    const name = decodedField(pair.slice(0, split)).toLowerCase();
+    if (!fields.has(name)) fields.set(name, decodedField(pair.slice(split + 1)));
+  }
+  return fields;
 }
 
 export type EmailTextSegment = { kind: "text"; text: string } | { kind: "link"; text: string; url: string };
 
 const TEXT_LINK = /\bhttps?:\/\/[^\s<>"]+/giu;
-const TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+$/u;
+const TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]$/u;
+
+function count(text: string, character: string): number {
+  return text.split(character).length - 1;
+}
+
+function trimmedLink(match: string): string {
+  let url = match;
+  while (TRAILING_PUNCTUATION.test(url)) {
+    if (url.endsWith(")") && count(url, "(") >= count(url, ")")) break;
+    url = url.slice(0, -1);
+  }
+  return url;
+}
 
 export function emailTextSegments(text: string): EmailTextSegment[] {
   const segments: EmailTextSegment[] = [];
   let index = 0;
   for (const match of text.matchAll(TEXT_LINK)) {
-    const url = match[0].replace(TRAILING_PUNCTUATION, "");
+    const url = trimmedLink(match[0]);
     const start = match.index;
     if (start > index) segments.push({ kind: "text", text: text.slice(index, start) });
     segments.push({ kind: "link", text: url, url });

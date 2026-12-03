@@ -134,6 +134,10 @@ describe("emailMailtoLink", () => {
       to: ["ann@example.com", "bob@example.com", "cat@example.com"],
       subject: "Hi there",
     });
+    expect(emailMailtoLink("mailto:?to=list+unsubscribe@example.com&subject=C++")).toEqual({
+      to: ["list+unsubscribe@example.com"],
+      subject: "C++",
+    });
   });
 
   it("refuses other schemes", () => {

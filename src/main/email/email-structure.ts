@@ -78,13 +78,17 @@ export function contentIdOf(value: string | undefined): string {
   return (value ?? "").trim().replace(/^<|>$/gu, "").trim();
 }
 
-export function inlinePartsOf(structure: MessageStructureObject | undefined): EmailInlinePart[] {
+export function inlinePartsOf(
+  structure: MessageStructureObject | undefined,
+  used: ReadonlySet<string>,
+): EmailInlinePart[] {
   if (!structure) return [];
   const found: EmailInlinePart[] = [];
   walk(structure, (node) => {
     if (found.length >= EMAIL_LIMITS.inlinePictures || !node.type.toLowerCase().startsWith("image/")) return;
     const contentId = contentIdOf(node.id);
     if (!contentId || contentId.length > EMAIL_LIMITS.contentId || /[\s<>]/u.test(contentId)) return;
+    if (!used.has(contentId.toLowerCase())) return;
     found.push({ contentId, part: partKey(node), size: decodedSize(node) });
   });
   return found;

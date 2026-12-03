@@ -10,6 +10,7 @@ import type { ImapSession } from "./email-imap";
 import { messageTime, person } from "./email-list";
 import {
   attachmentsOf,
+  contentIdOf,
   htmlPart,
   inlinePartsOf,
   partSource,
@@ -64,13 +65,28 @@ function templateOf(email: Email): Pick<EmailMessage, "template"> {
   return marker ? { template: marker } : {};
 }
 
+const CID_REFERENCE = /cid:([^"'\s)>]+)/giu;
+
+function contentIdKey(value: string): string {
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    decoded = value;
+  }
+  return contentIdOf(decoded).toLowerCase();
+}
+
+function usedContentIds(html: string): Set<string> {
+  return new Set([...html.matchAll(CID_REFERENCE)].map((match) => contentIdKey(match[1] ?? "")));
+}
+
 function richOf(
   html: string | null,
   structure: MessageStructureObject | undefined,
 ): Pick<EmailMessage, "html" | "inline"> {
   if (!html) return {};
-  const source = html.toLowerCase();
-  const inline = inlinePartsOf(structure).filter((part) => source.includes(`cid:${part.contentId.toLowerCase()}`));
+  const inline = inlinePartsOf(structure, usedContentIds(html));
   return inline.length > 0 ? { html, inline } : { html };
 }
 
