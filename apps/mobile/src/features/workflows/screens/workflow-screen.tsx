@@ -87,7 +87,7 @@ export function WorkflowScreen() {
         ? []
         : [
             { id: "run-from", title: t("mobile.workflow.action.runFrom"), image: "play" },
-            { id: "run-step", title: t("mobile.workflow.action.runStep") },
+            ...(node.kind === "approval" ? [] : [{ id: "run-step", title: t("mobile.workflow.action.runStep") }]),
           ],
     onAction: (node, actionId) => {
       if (actionId === "run-from") void startAndOpen(() => commands.run(workflowId, node.id));

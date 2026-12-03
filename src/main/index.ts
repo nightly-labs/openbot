@@ -46,7 +46,7 @@ import { perfTime } from "../backend/perf-probe-hooks";
 import { OWNER_NOTIFICATION_KEY } from "./agent-notification-level-store";
 import { watchAppArchive } from "./app-archive-watch";
 import { readAppVariant, resolveAppIconPath, resolveLogoColorIconPath, resolveMenuBarIconPath } from "./app-icon";
-import { readSavedTransparentWindow } from "./appearance-service";
+import { readSavedAppearance, readSavedTransparentWindow } from "./appearance-service";
 import {
   APPEARANCE_PREFERENCE_FILE,
   type ApplicationServices,
@@ -206,10 +206,10 @@ import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
-import { setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
+import { setInitialNativeFrameTheme, setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
 import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
-import { clearEarlierWindowsNotifications } from "./windows-notification-history";
+import { clearWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
 
 guardConsoleOutput([process.stdout, process.stderr], () => {
@@ -543,6 +543,7 @@ const windowHolder = createMainWindowHolder();
 
 const {
   closeChatNotifications,
+  clearShownNotifications,
   forwardAgentEvent,
   withdrawSettledNotifications,
   forwardWorkflowNotice,
@@ -1573,7 +1574,7 @@ if (!hasSingleInstanceLock) {
         return;
       }
       if (!localServerChild && !serverMode && !hostedServer) {
-        clearEarlierWindowsNotifications(WINDOWS_APP_USER_MODEL_ID);
+        clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID);
         await presentApplication();
       }
       const recovery = await recoverFromStartLoop();
@@ -1595,6 +1596,10 @@ if (!hasSingleInstanceLock) {
       if (process.platform === "darwin" && !localServerChild)
         setInitialWindowGlass(
           await runCauseEffect(readSavedTransparentWindow(join(app.getPath("userData"), APPEARANCE_PREFERENCE_FILE))),
+        );
+      if (process.platform === "win32" && !localServerChild)
+        setInitialNativeFrameTheme(
+          await runCauseEffect(readSavedAppearance(join(app.getPath("userData"), APPEARANCE_PREFERENCE_FILE))),
         );
       const mainWindow = windows.openMainWindow();
       recovery?.close();
@@ -2033,6 +2038,8 @@ if (!hasSingleInstanceLock) {
       app.on("browser-window-focus", (_event, window) => {
         if (isAppWindow(window)) {
           startDirectoryWatch();
+          if (process.platform === "win32" && !localServerChild && !serverMode && !hostedServer)
+            clearShownNotifications(() => clearWindowsNotifications(WINDOWS_APP_USER_MODEL_ID));
           void Effect.runPromise(remoteServers.setAppFocused(true));
         }
       });

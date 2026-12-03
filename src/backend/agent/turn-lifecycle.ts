@@ -1260,6 +1260,14 @@ export class TurnLifecycle {
     }
     if (deliveries.every(({ delivery }) => this.#mailbox.isAgentSetupDelivery(delivery.id))) return false;
     const channelTask = this.#channelTask(snapshot.threadId, deliveries);
+    if (channelTask && this.#answerWithNarration(messages, turnId, running.narration)) {
+      logger.info("A channel turn's last narration became its answer.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
+      return false;
+    }
     const message = sourceText(
       channelTask
         ? "error.provider.channelNoAnswer"
@@ -3268,6 +3276,23 @@ export class TurnLifecycle {
           createdAt: new Date().toISOString(),
           itemType: PLAN_CONTINUATION_ITEM_TYPE,
           text: sourceText(planStopped ? "status.agent.planStopped" : "status.agent.continuationLimitReached"),
+        });
+      } else if (
+        outcome === "interrupted" &&
+        !requeued &&
+        ownLane &&
+        !routineSession &&
+        !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
+        (deliveries.length > 0 || snapshot.messages.some((message) => message.turnId === turnId))
+      ) {
+        snapshot.messages.push({
+          id: `${turnId}:stopped`,
+          author: "system",
+          source: "system",
+          status: "completed",
+          createdAt: new Date().toISOString(),
+          itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+          text: sourceText("status.agent.turnStopped"),
         });
       }
       const provider = running?.client.provider;

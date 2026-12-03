@@ -204,6 +204,8 @@ import { trackWorkspaceActions } from "@/features/analytics/workspace-actions";
 import { fetchMobileAccount } from "@/features/auth/api/account-fetch";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { decodeMobileBrowserTabs, mobileHttpSignIns } from "@/features/browser/model/browser-tabs";
+import { useCarPlayConnected } from "@/features/car-play/car-play-native";
+import { CarPlaySync } from "@/features/car-play/car-play-sync";
 import { MobileChannelStore } from "@/features/channels/model/channel-store";
 import { deleteServerDrafts } from "@/features/chat/model/composer-drafts";
 import {
@@ -534,6 +536,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const directoryGeneration = useRef(0);
   const foreground = useAppForeground();
   const watchAwake = useWatchAwake();
+  const carPlayConnected = useCarPlayConnected();
   const voiceCallServerId = useVoiceCall((state) =>
     voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
   );
@@ -560,7 +563,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       return allSettled(cacheWrites.current);
     },
   });
-  const live = foreground || backgroundRefreshing || watchAwake || voiceCallServerId !== null;
+  const live = foreground || backgroundRefreshing || watchAwake || carPlayConnected || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [sidebarByServer, setSidebarByServer] = useState<
     Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null }>
@@ -3438,6 +3441,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             capabilities={serverCapabilities.current}
             teamApi={teamApi}
           />
+          <CarPlaySync
+            servers={orderedServers}
+            serversReady={serverDirectoryState === "ready"}
+            agents={directoryAgents}
+            preferences={visiblePreferences}
+          />
           <WidgetSync
             servers={orderedServers}
             serversReady={serverDirectoryState === "ready"}
@@ -3458,6 +3467,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
                 (foreground && (!othersHeld || server.id === activeServerId)) ||
                 backgroundRefreshing ||
                 watchAwake ||
+                carPlayConnected ||
                 server.id === voiceCallServerId ||
                 server.id === shortcutVoiceServerId
               }
