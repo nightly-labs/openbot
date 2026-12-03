@@ -140,7 +140,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     accounts.set(workspaceId, {
       workspaceId,
       ownNumber: input.ownNumber,
-      workingMessage: before?.workingMessage ?? true,
       statusReactions: before?.statusReactions ?? true,
       allowedSenders: before?.allowedSenders ?? [],
       pendingRequests: [],
