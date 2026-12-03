@@ -1344,7 +1344,12 @@ at its 15-minute check. The measured home is the fastest one, over UDP when any 
 else over TCP. The host keeps its current home unless the other one is at least 30 ms and one third
 faster, and changes a saved measured home only when two measurements in a row agree. The file keeps
 it as `measured`. When the measured home is not the current home, no file transfer runs, and the
-measured home answers `/health/ready` from the host's network, the host asks for a new ticket. Safe mode sends both saved values. The account service gives
+measured home answers `/health/ready` from the host's network, the host asks for a new ticket. When the
+account service does not give that home, the host asks for it again only after an hour. A failed
+measurement keeps the saved home. A choice in Server settings clears the measured home, and the next
+check measures again. The relay probe uses the IPv4 address of each home, and the list measures the
+HTTPS latency at the same time, so it does not wait longer when the relay port does not answer. Safe
+mode sends both saved values. The account service gives
 the chosen home when it answers, and the automatic home when it fails or does not answer. A change
 asks for a new ticket one second after the answer, so the answer reaches a remote admin first; when
 the URL changes, the host moves to the new Signal and its members connect again. While the host is on another home than the chosen one, it checks every 15 minutes that the
