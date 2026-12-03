@@ -563,15 +563,16 @@ function RunTime(props: { id: string }) {
     done: false,
   });
   let start = 0;
+  const savedStart = () => savedTime(board.startedAt(props.id));
   createEffect(
-    () => ({ status: board.status(props.id), at: savedTime(board.startedAt(props.id)) }),
-    ({ status, at }, before) => {
+    () => board.status(props.id),
+    (status, before) => {
       if (status === "running") {
-        start = at ?? (before?.status === "running" ? start : Date.now());
+        start = untrack(savedStart) ?? Date.now();
         setClock(() => ({ startMs: start, finishedMs: 0, done: false }));
         return runTimeClock.subscribe();
       }
-      if (status === "done" && before?.status === "running") {
+      if (status === "done" && before === "running") {
         setClock(() => ({ startMs: start, finishedMs: Math.max(0, Date.now() - start), done: true }));
         const timer = setTimeout(
           () =>
@@ -588,6 +589,13 @@ function RunTime(props: { id: string }) {
       return undefined;
     },
   );
+  createEffect(savedStart, (at) => {
+    if (at === undefined) return;
+    start = at;
+    setClock((draft) => {
+      draft.startMs = at;
+    });
+  });
   const elapsedMs = () => {
     if (clock.done) return clock.finishedMs;
     const startMs = clock.startMs;
@@ -955,20 +963,19 @@ export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(
 
 export function useElapsed(running: () => boolean, since: () => string | undefined) {
   const [span, setSpan] = createSignal<{ start: number; end: number | undefined }>();
-  createEffect(
-    () => ({ on: running(), at: savedTime(since()) }),
-    ({ on, at }) => {
-      if (!on) {
-        setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().wall) });
-        return;
-      }
-      setSpan((current) => ({
-        start: at ?? (current?.end === undefined ? (current?.start ?? Date.now()) : Date.now()),
-        end: undefined,
-      }));
-      return workflowClock.subscribe();
-    },
-  );
+  const savedStart = () => savedTime(since());
+  createEffect(running, (on) => {
+    if (!on) {
+      setSpan((current) => current && { start: current.start, end: untrack(() => workflowClock.now().wall) });
+      return;
+    }
+    setSpan({ start: untrack(savedStart) ?? Date.now(), end: undefined });
+    return workflowClock.subscribe();
+  });
+  createEffect(savedStart, (at) => {
+    if (at === undefined) return;
+    setSpan((current) => (current?.end === undefined ? { start: at, end: undefined } : current));
+  });
   return () => {
     const current = span();
     if (!current) return 0;
