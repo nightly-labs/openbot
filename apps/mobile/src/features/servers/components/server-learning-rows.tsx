@@ -13,6 +13,7 @@ import BrainCog from "lucide-react-native/icons/brain-cog";
 import Coins from "lucide-react-native/icons/coins";
 import Smile from "lucide-react-native/icons/face-slightly-smiling";
 import Globe from "lucide-react-native/icons/globe";
+import MessagesSquare from "lucide-react-native/icons/messages-square";
 import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import { useState } from "react";
 import { View } from "react-native";
@@ -232,6 +233,34 @@ export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
           dark={theme === "dark"}
           onValueChange={(enabled) => {
             if (current && enabled !== current.enabled) setting.save(() => setBrowsingMemory(enabled, serverId));
+          }}
+        />
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
+export function ServerCrossChannelReadRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const { loadCrossChannelRead, setCrossChannelRead } = useMobileWorkspaceActions();
+  const setting = useHostSetting(
+    queryKeys.crossChannelRead(useQueryScope(), serverId),
+    () => loadCrossChannelRead(serverId),
+    t("mobile.server.settings.crossChannelReadLoadFailed"),
+    t("mobile.server.settings.learningSaveFailed"),
+  );
+  const current = setting.value;
+  return (
+    <SettingsSection footer={setting.error ?? t("mobile.server.settings.crossChannelReadDescription")}>
+      <SettingsRow leading={<RowIcon icon={MessagesSquare} />}>
+        <SettingsSwitch
+          value={current?.enabled ?? false}
+          disabled={!current || setting.saving}
+          label={t("mobile.server.settings.crossChannelRead")}
+          dark={theme === "dark"}
+          onValueChange={(enabled) => {
+            if (current && enabled !== current.enabled) setting.save(() => setCrossChannelRead(enabled, serverId));
           }}
         />
       </SettingsRow>

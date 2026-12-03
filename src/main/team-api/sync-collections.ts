@@ -43,7 +43,7 @@ import { visibleSnapshot } from "./route-agent-hidden";
 import { queueResponse } from "./route-agent-queue";
 import { isReleasedRoutine } from "./route-agent-routines";
 import { visibleConversationReads } from "./route-agents";
-import { visiblePeerChannels } from "./route-channels";
+import { channelMessageVisibility, visiblePeerChannels } from "./route-channels";
 import { crmCustomerPage } from "./route-crm";
 import type { SyncEntries, SyncHostCollection } from "./sync-hub";
 import { visibleWorkflowSummaries } from "./workflow-visibility";
@@ -58,6 +58,7 @@ export interface TeamSyncViewer {
 export interface TeamSyncSources {
   agents(): Pick<TeamApiAgents, "listAgents" | "listConversationReads" | "listRoutines" | "listQueue">;
   agentsReady(): Promise<void> | null;
+  knownChannelAgentIds(): ReadonlySet<string>;
   channels(): Pick<ChannelService, "store"> | undefined;
   hiddenAgents(): Pick<TeamApiHiddenAgents, "listHiddenAgents"> | undefined;
   sidebarPins(): Pick<TeamApiSidebarPins, "snapshot"> | undefined;
@@ -139,11 +140,16 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
       read(viewer) {
         const channels = sources.channels();
         if (!channels || !viewer.capabilities.has(CHANNEL_CHATS_CAPABILITY)) return null;
+        const messageVisible = channelMessageVisibility(
+          sources.knownChannelAgentIds,
+          viewer.hiddenAgentIds,
+          viewer.member.role,
+        );
         const body = encode(
           viewer,
           "GET",
           CHANNEL_ROUTES.list,
-          visiblePeerChannels(channels, viewer.member, viewer.hiddenAgentIds),
+          visiblePeerChannels(channels, viewer.member, viewer.hiddenAgentIds, messageVisible),
         );
         return listRows(CHANNELS_SYNC_COLLECTION, encodedList(body, null));
       },

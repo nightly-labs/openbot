@@ -818,4 +818,9 @@ export const messages = {
   "server.settings.remoteChatContent": "在聊天中載入遠端內容",
   "server.settings.remoteChatContentDescription":
     "在聊天中顯示會從其他網站載入內容的圖片、網站圖示、圖表和頁面。關閉時，這些內容只有在點選後才會載入，因此其他網站不會知道聊天何時被開啟。此設定適用於此伺服器上的所有人。",
+  "server.settings.channelsCard": "頻道",
+  "server.settings.crossChannelRead": "讀取其他頻道",
+  "server.settings.crossChannelReadDescription":
+    "允許智慧體讀取其他頻道的訊息、說明、附件和共享記憶。外部聊天仍被阻止，已隔離頻道的記憶保持私密。",
+  "server.settings.crossChannelReadLoadFailed": "無法載入頻道讀取設定。",
 } as const satisfies PartialTranslation<typeof source>;

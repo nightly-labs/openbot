@@ -142,6 +142,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "この接続はメモリーの見直しに対応していません。",
   "error.team.skillLearningUnsupported": "この接続はスキル学習に対応していません。",
   "error.team.browsingMemoryUnsupported": "この接続は閲覧からの学習に対応していません。",
+  "error.team.crossChannelReadUnsupported": "この接続は他チャンネルの読み取りに対応していません。",
   "error.team.promptCacheTtlUnsupported": "この接続はプロンプトキャッシュ時間に対応していません。",
   "error.team.claudeUserSetupUnsupported": "この接続は Claude Code 設定のスイッチに対応していません。",
   "error.team.claudeCompactWindowUnsupported": "この接続は Claude の圧縮サイズに対応していません。",

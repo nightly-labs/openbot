@@ -840,4 +840,9 @@ export const messages = {
   "server.settings.remoteChatContent": "채팅에서 원격 콘텐츠 불러오기",
   "server.settings.remoteChatContentDescription":
     "채팅에서 다른 웹사이트의 콘텐츠를 불러오는 그림, 사이트 아이콘, 다이어그램, 페이지를 표시합니다. 끄면 이 콘텐츠는 클릭한 후에만 불러오므로 다른 웹사이트는 채팅이 열린 것을 알 수 없습니다. 이 서버의 모든 사람에게 적용됩니다.",
+  "server.settings.channelsCard": "채널",
+  "server.settings.crossChannelRead": "다른 채널 읽기",
+  "server.settings.crossChannelReadDescription":
+    "에이전트가 다른 채널의 메시지, 지침, 첨부 파일, 공유 메모리를 읽을 수 있게 합니다. 외부 채팅은 계속 차단되며, 격리된 채널의 메모리는 비공개로 유지됩니다.",
+  "server.settings.crossChannelReadLoadFailed": "채널 읽기 설정을 불러오지 못했습니다.",
 } as const satisfies PartialTranslation<typeof source>;

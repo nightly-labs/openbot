@@ -12,6 +12,7 @@ import {
   type AgentNotificationLevelsSnapshot,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
+  type ChannelMessage,
   type SidebarPinsSnapshot,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -1503,6 +1504,87 @@ try {
       return { reads: routes.length, events: [...new Set(events)].sort() };
     },
   );
+
+  await step("channel previews reuse the viewer roster and stop showing deleted authors to members", async () => {
+    const author = await runCauseEffect(
+      agentStore.createAgent({ name: "Preview author", description: "", avatarSeed: "preview", avatarHue: null }),
+    );
+    service.emit("event", { type: "agents-changed", agents: service.listAgents() });
+    const channelId = "channel-roster";
+    await saveChannel(ownerToken, channelId, false, { name: "roster", members: [author.id] });
+    const owner = await openSync(ownerToken, SYNC_CAPABILITIES);
+    const member = await openSync(memberToken, SYNC_CAPABILITIES);
+    const otherView = await openSync(memberToken, without(WORKFLOWS_CAPABILITY));
+    const viewers = [owner, member, otherView];
+    await Promise.all(viewers.map((viewer) => subscribe(viewer, COLLECTION)));
+
+    const preview = (diff: Diff) => {
+      const row = diff.upserts.get(channelId);
+      assert.ok(row, "The channel preview row did not arrive.");
+      return CHANNELS_SYNC_COLLECTION.decode(row.value).lastMessage?.text ?? null;
+    };
+    const publish = async (id: string, sender: ChannelMessage["author"], body: string) => {
+      const store = service.channels.store;
+      const channel = store.captureMessage(store.get(channelId), {
+        id,
+        channelId,
+        sequence: 0,
+        author: sender,
+        taskId: null,
+        superseded: false,
+        message: {
+          id,
+          author: sender.kind === "agent" ? "assistant" : "user",
+          status: "completed",
+          text: body,
+          createdAt: new Date().toISOString(),
+        },
+      });
+      const listAgents = service.listAgents;
+      let reads = 0;
+      service.listAgents = () => {
+        reads += 1;
+        return listAgents.call(service);
+      };
+      try {
+        service.emit("event", { type: "channels-changed", channelId, revision: channel.revision });
+        const diffs = await Promise.all(viewers.map((viewer) => viewer.diff()));
+        for (const diff of diffs) assert.equal(preview(diff), body);
+      } finally {
+        service.listAgents = listAgents;
+      }
+      return reads;
+    };
+
+    const memberText = "Message from a member.";
+    const memberReads = await publish("roster-member", { kind: "member", id: memberId, name: "Member" }, memberText);
+    const agentText = "Message from an agent.";
+    const agentReads = await publish("roster-agent", { kind: "agent", id: author.id, name: author.name }, agentText);
+    assert.ok(memberReads > 0, "The check did not count any roster reads.");
+    assert.equal(agentReads, memberReads, "Checking an agent preview must reuse the roster read for the viewers.");
+
+    const memberFrom = member.received.length;
+    const removed = await call("DELETE", TEAM_API_ROUTES.agent.one(author.id), { token: ownerToken });
+    assert.equal(removed.status, 204, `Agent delete returned ${removed.status}: ${JSON.stringify(removed.body)}`);
+    assert.equal(preview(await member.settled(COLLECTION)), null);
+    assert.equal(preview(await otherView.settled(COLLECTION)), null);
+    for (const { sync } of member.received.slice(memberFrom)) {
+      if (sync?.type !== "sync-changes" || sync.collection !== COLLECTION) continue;
+      for (const { key, value } of sync.upserts) {
+        if (key === channelId) {
+          assert.equal(
+            CHANNELS_SYNC_COLLECTION.decode(value).lastMessage,
+            null,
+            "A deletion update showed the author.",
+          );
+        }
+      }
+    }
+    await owner.settled(COLLECTION);
+    assert.equal(preview(await subscribe(owner, COLLECTION)), agentText);
+    await Promise.all(viewers.map((viewer) => viewer.close()));
+    return { memberReads, agentReads };
+  });
 
   report.passed = true;
 } catch (error) {

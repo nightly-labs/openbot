@@ -1990,4 +1990,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Попробуйте позже.",
   "mobile.server.providers.updateAll": "Обновить все",
   "mobile.server.providers.updateAllFailed": "Некоторые обновления не запустились. Попробуйте ещё раз.",
+  "mobile.server.settings.crossChannelRead": "Чтение других каналов",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Разрешает агентам читать сообщения, инструкции, вложения и общую память других каналов. Внешние чаты остаются заблокированы, а память изолированных каналов остаётся приватной.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Не удалось загрузить настройку чтения каналов.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Обновите OpenBot на этом сервере, чтобы менять чтение каналов здесь.",
 } as const satisfies PartialTranslation<typeof source>;

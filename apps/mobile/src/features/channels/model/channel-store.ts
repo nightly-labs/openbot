@@ -47,6 +47,7 @@ import {
   updateChannelRoutineOnce,
 } from "@openbot/team-client/routines-once";
 import type { SyncCollection } from "@openbot/team-client/sync-client";
+import { mergeChannelPage } from "@openbot/team-client/sync-pages";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { answeredPromptResolution } from "../../chat/model/question-prompt";
 import { saveChannelImage, savedChannelImage } from "../../workspace/model/agent-avatar-cache";
@@ -120,6 +121,7 @@ interface Entry {
   dirty: boolean;
   readList: boolean;
   readChannels: Set<string>;
+  resetGenerations: Map<string, number>;
   valid: boolean;
   writes: number;
   historyWaiters: Map<string, Set<(success: boolean) => void>>;
@@ -153,7 +155,9 @@ export class MobileChannelStore {
     private onList?: (serverId: string, channels: ChannelSummary[]) => void,
     private sync?: MobileServerSync,
   ) {
-    this.logs = sync ? createChannelLogs(sync, (serverId, channelId) => this.changed(serverId, channelId)) : null;
+    this.logs = sync
+      ? createChannelLogs(sync, (serverId, channelId, version) => this.changed(serverId, channelId, version))
+      : null;
   }
 
   private entry(serverId: string): Entry {
@@ -169,6 +173,7 @@ export class MobileChannelStore {
         dirty: false,
         readList: false,
         readChannels: new Set(),
+        resetGenerations: new Map(),
         valid: true,
         writes: 0,
         historyWaiters: new Map(),
@@ -271,7 +276,11 @@ export class MobileChannelStore {
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),
       canCheckCompact: capabilities.includes(CHANNEL_COMPACT_AVAILABILITY_CAPABILITY),
       channels,
-      pages: new Map(pages.filter((page) => ids.has(page.channel.id)).map((page) => [page.channel.id, page])),
+      pages: new Map(
+        pages
+          .filter((page) => ids.has(page.channel.id) && !entry.resetGenerations.has(page.channel.id))
+          .map((page) => [page.channel.id, page]),
+      ),
     });
   }
   restorePages(serverId: string, pages: ChannelPage[], warmedIds?: ReadonlySet<string>) {
@@ -280,10 +289,11 @@ export class MobileChannelStore {
     const ids = new Set(entry.state.channels.map((channel) => channel.id));
     const next = new Map(entry.state.pages);
     for (const page of pages) {
-      if (!ids.has(page.channel.id) || next.has(page.channel.id)) continue;
-      next.set(page.channel.id, page);
-      if (warmedIds?.has(page.channel.id) && !entry.observed.has(page.channel.id)) {
-        entry.warmed.add(page.channel.id);
+      const id = page.channel.id;
+      if (!ids.has(id) || next.has(id) || entry.resetGenerations.has(id)) continue;
+      next.set(id, page);
+      if (warmedIds?.has(id) && !entry.observed.has(id)) {
+        entry.warmed.add(id);
       }
     }
     if (next.size !== entry.state.pages.size) this.publish(entry, { pages: next });
@@ -294,9 +304,10 @@ export class MobileChannelStore {
     return {
       channels: state.channels,
       pages: [...state.pages.values()].map((page) => {
-        if (page.messages.length <= 50) return page;
-        const messages = page.messages.slice(-50);
-        return { ...page, messages, olderCursor: messages[0]?.sequence ?? page.olderCursor };
+        const { syncResetVersion: _reset, ...cached } = page;
+        if (cached.messages.length <= 50) return cached;
+        const messages = cached.messages.slice(-50);
+        return { ...cached, messages, olderCursor: messages[0]?.sequence ?? cached.olderCursor };
       }),
     };
   }
@@ -346,9 +357,17 @@ export class MobileChannelStore {
       }
     };
   }
-  changed(serverId: string, channelId: string) {
+  changed(serverId: string, channelId: string, resetVersion?: number) {
     const entry = this.entry(serverId);
-    if (!this.active || !entry.state.supported) return;
+    if (resetVersion !== undefined)
+      entry.resetGenerations.set(channelId, (entry.resetGenerations.get(channelId) ?? 0) + 1);
+    if (!entry.state.supported) return;
+    const current = entry.state.pages.get(channelId);
+    if (resetVersion !== undefined && current && (current.syncResetVersion ?? 0) < resetVersion) {
+      const pages = new Map(entry.state.pages);
+      pages.delete(channelId);
+      this.publish(entry, { pages });
+    }
     if (entry.observed.has(channelId)) entry.readChannels.add(channelId);
     this.listChanged(serverId, entry);
   }
@@ -397,8 +416,10 @@ export class MobileChannelStore {
     if (!this.active || !entry.state.supported) return false;
     if (entry.state.pages.has(channelId) || entry.observed.has(channelId)) return false;
     const writes = entry.writes;
+    const resetGeneration = entry.resetGenerations.get(channelId);
     const page = await this.request("POST", CHANNEL_ROUTES.read, decodeChannelPage, { channelId }, serverId);
     if (!entry.valid || !this.active || writes !== entry.writes || entry.observed.has(channelId)) return false;
+    if (resetGeneration !== entry.resetGenerations.get(channelId)) return false;
     if (!entry.state.channels.some((channel) => channel.id === channelId)) return false;
     const current = entry.state.pages.get(channelId);
     if (current && page.channel.revision < current.channel.revision) return false;
@@ -452,7 +473,7 @@ export class MobileChannelStore {
               listed: true,
             });
           };
-          const read = async (id: string) => {
+          const read = async (id: string, resetGeneration: number | undefined) => {
             const page = await this.latestPage(serverId, id);
             if (!entry.valid || !this.active) return;
             if (writes !== entry.writes) {
@@ -461,7 +482,21 @@ export class MobileChannelStore {
             }
             if (!entry.observed.has(id) || (listedIds && !listedIds.has(id))) return;
             const current = entry.state.pages.get(id);
-            if (current && page.channel.revision < current.channel.revision) return;
+            const latestResetVersion = this.logs?.resetVersion(serverId, id);
+            if (
+              resetGeneration !== entry.resetGenerations.get(id) ||
+              (latestResetVersion !== undefined && page.syncResetVersion !== latestResetVersion)
+            ) {
+              entry.readChannels.add(id);
+              entry.dirty = true;
+              return;
+            }
+            if (
+              current &&
+              page.channel.revision < current.channel.revision &&
+              (page.syncResetVersion === undefined || page.syncResetVersion === current.syncResetVersion)
+            )
+              return;
             const merged = mergeLatestChannelPage(current, page);
             if (merged !== current) {
               const nextPages = new Map(entry.state.pages);
@@ -476,12 +511,20 @@ export class MobileChannelStore {
           };
           const results = await Promise.allSettled([
             ...(readList ? [list()] : []),
-            ...readChannels.map((id) =>
-              read(id).catch((error) => {
+            ...readChannels.map((id) => {
+              const resetGeneration = entry.resetGenerations.get(id);
+              return read(id, resetGeneration).catch((error) => {
+                if (resetGeneration !== entry.resetGenerations.get(id)) {
+                  if (entry.valid && this.active && entry.observed.has(id) && (!listedIds || listedIds.has(id))) {
+                    entry.readChannels.add(id);
+                    entry.dirty = true;
+                  }
+                  return;
+                }
                 if (writes === entry.writes) this.finishHistory(entry, id, false);
                 throw error;
-              }),
-            ),
+              });
+            }),
           ]);
           for (const result of results) if (result.status === "rejected") throw result.reason;
         } catch (error) {
@@ -498,7 +541,10 @@ export class MobileChannelStore {
   }
   private async latestPage(serverId: string, channelId: string): Promise<ChannelPage> {
     const synced = await this.logs?.read(serverId, channelId);
-    return synced ?? this.request("POST", CHANNEL_ROUTES.read, decodeChannelPage, { channelId }, serverId);
+    if (synced) return synced;
+    const syncResetVersion = this.logs?.resetVersion(serverId, channelId);
+    const page = await this.request("POST", CHANNEL_ROUTES.read, decodeChannelPage, { channelId }, serverId);
+    return syncResetVersion === undefined ? page : { ...page, syncResetVersion };
   }
   private async listChannels(serverId: string, entry: Entry): Promise<ChannelSummary[]> {
     const binding = entry.channelsSync;
@@ -509,6 +555,9 @@ export class MobileChannelStore {
     return channels.sort(CHANNELS_SYNC_COLLECTION.compare);
   }
   private async readClosedTasks(serverId: string, entry: Entry, channelId: string, sequences: number[]) {
+    const resetGeneration = entry.resetGenerations.get(channelId);
+    const resetVersion = entry.state.pages.get(channelId)?.syncResetVersion;
+    const logResetVersion = this.logs?.resetVersion(serverId, channelId);
     let covered = Number.POSITIVE_INFINITY;
     for (const sequence of sequences) {
       if (sequence >= covered) continue;
@@ -521,7 +570,14 @@ export class MobileChannelStore {
       );
       covered = page.messages[0]?.sequence ?? sequence;
       const latest = entry.state.pages.get(channelId);
-      if (!entry.valid || !latest) return;
+      if (
+        !entry.valid ||
+        !latest ||
+        resetGeneration !== entry.resetGenerations.get(channelId) ||
+        latest.syncResetVersion !== resetVersion ||
+        this.logs?.resetVersion(serverId, channelId) !== logResetVersion
+      )
+        return;
       const tasks = mergeChannelTasks(latest.tasks, page.tasks, latest.messages);
       if (tasks.length === latest.tasks.length) continue;
       const pages = new Map(entry.state.pages);
@@ -570,6 +626,8 @@ export class MobileChannelStore {
     const entry = this.entry(serverId);
     const current = entry.state.pages.get(channelId);
     if (current?.olderCursor == null) return;
+    const resetGeneration = entry.resetGenerations.get(channelId);
+    const logResetVersion = this.logs?.resetVersion(serverId, channelId);
     const page = await this.request(
       "POST",
       CHANNEL_ROUTES.read,
@@ -578,7 +636,15 @@ export class MobileChannelStore {
       serverId,
     );
     const latest = entry.state.pages.get(channelId);
-    if (!entry.valid || !latest || latest.olderCursor !== current.olderCursor) return;
+    if (
+      !entry.valid ||
+      !latest ||
+      resetGeneration !== entry.resetGenerations.get(channelId) ||
+      latest.olderCursor !== current.olderCursor ||
+      latest.syncResetVersion !== current.syncResetVersion ||
+      this.logs?.resetVersion(serverId, channelId) !== logResetVersion
+    )
+      return;
     const messages = new Map(page.messages.map((message) => [message.id, message]));
     for (const message of latest.messages) messages.set(message.id, message);
     const merged = [...messages.values()].sort((a, b) => a.sequence - b.sequence);
@@ -975,10 +1041,11 @@ function closedTask(task: ChannelTask): boolean {
 
 function mergeLatestChannelPage(current: ChannelPage | undefined, page: ChannelPage): ChannelPage {
   if (!current) return page;
-  const first = page.messages[0]?.sequence ?? 0;
-  const older = current.messages.filter((message) => message.sequence < first);
-  if (!older.length || (older.at(-1)?.sequence ?? 0) + 1 < first) return replaceEqualDeep(current, page);
-  const messages = [...older, ...page.messages];
+  const { messages, takeFetchedCursor } = mergeChannelPage(current, page);
+  const syncResetVersion = page.syncResetVersion ?? current.syncResetVersion;
+  const fetched = syncResetVersion === undefined ? page : { ...page, syncResetVersion };
+  if (takeFetchedCursor) return replaceEqualDeep(current, fetched);
+  const older = messages.slice(0, messages.length - page.messages.length);
   const tasks = mergeChannelTasks(page.tasks, current.tasks, older);
-  return replaceEqualDeep(current, { ...page, messages, tasks, olderCursor: current.olderCursor });
+  return replaceEqualDeep(current, { ...fetched, messages, tasks, olderCursor: current.olderCursor });
 }

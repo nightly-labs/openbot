@@ -503,6 +503,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["publish", "published", "reachable"],
   },
   {
+    title: "Read other channels",
+    place: `${SERVER_SETTINGS} > Memory > Read other channels.`,
+    about:
+      "An owner or admin can let agents read other channels' messages, instructions, attachments, and shared memories. The setting is off by default. External chats cannot use it.",
+    words: "read other channels cross-channel channel history messages attachments memories isolation",
+    foundWithoutServerWord: ["channel", "channels", "cross-channel"],
+  },
+  {
     title: "Transfer",
     place: `On a computer: ${SERVER_SETTINGS} > Transfer.`,
     about:

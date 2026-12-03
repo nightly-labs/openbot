@@ -250,7 +250,7 @@ interface RemoteServerEvents {
   directTyping: [serverId: string, event: DirectTypingRealtimeEvent];
   machineAlert: [serverId: string, event: MachineAlertEvent];
   liveVoice: [serverId: string, event: LiveVoiceEvent];
-  syncChanged: [serverId: string, name: string];
+  syncChanged: [serverId: string, name: string, channelResetVersion?: number];
   remoteChatContent: [serverId: string, enabled: boolean];
   attachmentDownload: [progress: AttachmentDownloadProgress];
   attachmentImportProgress: [progress: AttachmentImportProgress];
@@ -513,7 +513,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.sync = new RemoteServerSync({
       supports: (serverId, capability) => this.supportsCapability(serverId, capability),
       send: (serverId, message) => this.#sendSync(serverId, message),
-      onChanged: (serverId, name) => this.emit("syncChanged", serverId, name),
+      onChanged: (serverId, name, version) => this.emit("syncChanged", serverId, name, version),
     });
     this.sync.queues.onSynced((serverId, _agentId, [snapshot]) => {
       if (snapshot) this.emit("agent", serverId, { type: "queue-changed", snapshot });

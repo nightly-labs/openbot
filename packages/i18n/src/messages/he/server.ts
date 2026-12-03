@@ -896,4 +896,9 @@ export const messages = {
   "server.settings.remoteChatContent": "טעינת תוכן מרוחק בצ'אטים",
   "server.settings.remoteChatContentDescription":
     "הצגת תמונות, סמלי אתרים, תרשימים ודפים שטוענים תוכן מאתרים אחרים בצ'אטים. כשהאפשרות כבויה, התוכן נטען רק אחרי לחיצה, כך שאתרים אחרים לא יודעים מתי צ'אט נפתח. ההגדרה חלה על כל מי שבשרת הזה.",
+  "server.settings.channelsCard": "ערוצים",
+  "server.settings.crossChannelRead": "קריאת ערוצים אחרים",
+  "server.settings.crossChannelReadDescription":
+    "מאפשר לסוכנים לקרוא הודעות, הוראות, קבצים מצורפים וזיכרונות משותפים של ערוצים אחרים. צ'אטים חיצוניים נשארים חסומים, וערוצים מבודדים שומרים על הזיכרונות שלהם פרטיים.",
+  "server.settings.crossChannelReadLoadFailed": "לא ניתן היה לטעון את הגדרת קריאת הערוצים.",
 } as const satisfies PartialTranslation<typeof source>;

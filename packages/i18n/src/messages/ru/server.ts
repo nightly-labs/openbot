@@ -833,4 +833,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Загружать внешний контент в чатах",
   "server.settings.remoteChatContentDescription":
     "Показывать в чатах изображения, значки сайтов, диаграммы и страницы, которые загружают контент с других сайтов. Когда это выключено, такой контент загружается только после нажатия, поэтому другие сайты не узнают, когда открывается чат. Это действует для всех на этом сервере.",
+  "server.settings.channelsCard": "Каналы",
+  "server.settings.crossChannelRead": "Чтение других каналов",
+  "server.settings.crossChannelReadDescription":
+    "Разрешает агентам читать сообщения, инструкции, вложения и общую память других каналов. Внешние чаты остаются заблокированы, а память изолированных каналов остаётся приватной.",
+  "server.settings.crossChannelReadLoadFailed": "Не удалось загрузить настройку чтения каналов.",
 } as const satisfies PartialTranslation<typeof source>;

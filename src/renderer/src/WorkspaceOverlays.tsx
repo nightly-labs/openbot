@@ -977,6 +977,7 @@ function ServerSettings() {
           memoryReview={{}}
           skillLearning={{}}
           browsingMemory={{}}
+          crossChannelRead={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
           claudeCompactWindow={{}}

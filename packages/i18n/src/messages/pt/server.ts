@@ -803,4 +803,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Carregar conteúdo remoto nos chats",
   "server.settings.remoteChatContentDescription":
     "Mostra nos chats imagens, ícones de sites, diagramas e páginas que carregam conteúdo de outros sites. Quando desativado, esse conteúdo só carrega após um clique, então outros sites não sabem quando um chat é aberto. Vale para todos neste servidor.",
+  "server.settings.channelsCard": "Canais",
+  "server.settings.crossChannelRead": "Ler outros canais",
+  "server.settings.crossChannelReadDescription":
+    "Permite que agentes leiam mensagens, instruções, anexos e memórias compartilhadas de outros canais. Chats externos continuam bloqueados e canais isolados mantêm suas memórias privadas.",
+  "server.settings.crossChannelReadLoadFailed": "Não foi possível carregar a configuração de leitura de canais.",
 } as const satisfies PartialTranslation<typeof source>;

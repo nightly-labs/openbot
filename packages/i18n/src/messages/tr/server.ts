@@ -806,4 +806,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Sohbetlerde uzak içeriği yükle",
   "server.settings.remoteChatContentDescription":
     "Sohbetlerde başka sitelerden içerik yükleyen görselleri, site simgelerini, diyagramları ve sayfaları göster. Kapalıyken bu içerik yalnızca bir tıklamadan sonra yüklenir, böylece diğer siteler bir sohbetin ne zaman açıldığını öğrenmez. Bu, bu sunucudaki herkes için geçerlidir.",
+  "server.settings.channelsCard": "Kanallar",
+  "server.settings.crossChannelRead": "Diğer kanalları oku",
+  "server.settings.crossChannelReadDescription":
+    "Ajanların diğer kanallardaki mesajları, talimatları, ekleri ve paylaşılan anıları okumasına izin verir. Harici sohbetler engelli kalır ve yalıtılmış kanalların anıları gizli tutulur.",
+  "server.settings.crossChannelReadLoadFailed": "Kanal okuma ayarı yüklenemedi.",
 } as const satisfies PartialTranslation<typeof source>;

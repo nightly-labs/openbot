@@ -35,6 +35,7 @@ interface MessageLogOptions<Entity, Meta, Page> {
   open(sync: MobileServerSync, serverId: string, id: string): LogBindings<Entity, Meta>;
   build(log: SyncLog<Entity>, meta: Meta): Page | null;
   changed(serverId: string, id: string, page: Page): void;
+  reset?(serverId: string, id: string, version: number): void;
 }
 
 function retainedId(serverId: string, id: string): string {
@@ -56,9 +57,14 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     let entry = this.#retained.get(key);
     if (!entry) {
       const bindings = this.#options.open(this.#sync, serverId, id);
+      let resetVersion = 0;
       const notify = () => {
         const page = this.page(serverId, id);
-        if (page) this.#options.changed(serverId, id, page);
+        const nextVersion = bindings.log.current()?.resetVersion() ?? 0;
+        const reset = nextVersion && nextVersion !== resetVersion;
+        resetVersion = nextVersion;
+        if (reset && this.#options.reset) this.#options.reset(serverId, id, nextVersion);
+        else if (page) this.#options.changed(serverId, id, page);
       };
       const stopLog = bindings.log.subscribe(notify);
       const stopMeta = bindings.meta.subscribe(notify);
@@ -100,6 +106,10 @@ class SyncedMessageLogs<Entity, Meta, Page> {
     if (this.page(serverId, id) === undefined) return null;
     await this.#sync.settle(serverId);
     return this.page(serverId, id) ?? null;
+  }
+
+  resetVersion(serverId: string, id: string): number | undefined {
+    return this.#retained.get(retainedId(serverId, id))?.log.current()?.resetVersion() || undefined;
   }
 }
 
@@ -143,7 +153,7 @@ export type ChannelLogs = SyncedMessageLogs<ChannelMessage, ChannelPageMeta, Cha
 
 export function createChannelLogs(
   sync: MobileServerSync,
-  changed: (serverId: string, channelId: string, page: ChannelPage) => void,
+  changed: (serverId: string, channelId: string, resetVersion?: number) => void,
 ): ChannelLogs {
   return new SyncedMessageLogs(sync, {
     open: (server, serverId, channelId) => ({
@@ -160,8 +170,9 @@ export function createChannelLogs(
       channelPageFromSync(
         log.rows().map((row) => row.entity),
         meta,
-        { olderCursor: log.olderCursor() },
+        { olderCursor: log.olderCursor(), syncResetVersion: log.resetVersion() },
       ),
-    changed,
+    changed: (serverId, channelId) => changed(serverId, channelId),
+    reset: changed,
   });
 }

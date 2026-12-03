@@ -2051,4 +2051,9 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "ลองอีกครั้งภายหลัง",
   "mobile.server.providers.updateAll": "อัปเดตทั้งหมด",
   "mobile.server.providers.updateAllFailed": "บางอัปเดตไม่เริ่ม ลองอีกครั้ง",
+  "mobile.server.settings.crossChannelRead": "อ่านแชนเนลอื่น",
+  "mobile.server.settings.crossChannelReadDescription":
+    "อนุญาตให้เอเจนต์อ่านข้อความ คำสั่ง ไฟล์แนบ และความจำที่แชร์ของแชนเนลอื่นได้ แชตภายนอกยังคงถูกบล็อก และแชนเนลที่แยกไว้จะเก็บความจำไว้เป็นส่วนตัว",
+  "mobile.server.settings.crossChannelReadLoadFailed": "ไม่สามารถโหลดการตั้งค่าการอ่านแชนเนลได้",
+  "mobile.server.settings.crossChannelReadUnsupported": "อัปเดต OpenBot บนเซิร์ฟเวอร์นี้เพื่อเปลี่ยนการอ่านแชนเนลที่นี่",
 } as const satisfies PartialTranslation<typeof source>;

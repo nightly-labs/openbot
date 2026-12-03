@@ -145,6 +145,17 @@ export const ExperimentalEmail: Story = {
   args: { initialSection: "experimental", email: desktopEmailHost(localServer.id) },
 };
 
+export const MemorySettings: Story = {
+  args: {
+    initialSection: "memory",
+    hostMemoryLimit: {},
+    memoryReview: {},
+    skillLearning: {},
+    browsingMemory: {},
+    crossChannelRead: {},
+  },
+};
+
 export const ActionError: Story = {
   args: {
     loadError: "The server did not respond. Check the connection and try again.",

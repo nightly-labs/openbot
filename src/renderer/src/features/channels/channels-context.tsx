@@ -126,7 +126,7 @@ export function ChannelsProvider(props: ParentProps) {
         synced?.param &&
         (synced.base === CHANNEL_MESSAGES_SYNC_LOG.name || synced.base === CHANNEL_PAGE_META_SYNC_COLLECTION.name)
       )
-        void controller.changed(synced.param);
+        void controller.changed(synced.param, change.channelResetVersion);
     }),
   );
   return <ChannelsControllerProvider controller={controller}>{props.children}</ChannelsControllerProvider>;

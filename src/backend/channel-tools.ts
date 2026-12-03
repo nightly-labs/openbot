@@ -29,8 +29,10 @@ const PERSON_ONLY =
 export const CHANNEL_TOOL_DEFINITIONS: readonly { name: string; description: string; shape: z.ZodRawShape }[] = [
   {
     name: "channel_history",
-    description: "Read earlier shared channel messages. This never starts another agent.",
+    description:
+      "Read earlier shared channel messages. With channelId, read another channel's data, history, attachments, and shared memories if Read other channels is on in Server settings. This never starts another agent.",
     shape: {
+      channelId: z.string().min(1).max(INPUT_LIMITS.identifier).optional(),
       beforeSequence: z.number().int().min(0).optional(),
       attachmentId: z.string().optional(),
       messageId: z.string().optional(),

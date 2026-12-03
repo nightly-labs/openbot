@@ -870,4 +870,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Externe inhoud laden in chats",
   "server.settings.remoteChatContentDescription":
     "Toon in chats afbeeldingen, websitepictogrammen, diagrammen en pagina's die inhoud van andere websites laden. Als dit uit staat, laadt deze inhoud pas na een klik, zodat andere websites niet weten wanneer een chat opent. Dit geldt voor iedereen op deze server.",
+  "server.settings.channelsCard": "Kanalen",
+  "server.settings.crossChannelRead": "Andere kanalen lezen",
+  "server.settings.crossChannelReadDescription":
+    "Staat agents toe berichten, instructies, bijlagen en gedeelde herinneringen van andere kanalen te lezen. Externe chats blijven geblokkeerd en geïsoleerde kanalen houden hun herinneringen privé.",
+  "server.settings.crossChannelReadLoadFailed": "Kan de instelling voor het lezen van kanalen niet laden.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -141,6 +141,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "การเชื่อมต่อนี้ไม่รองรับการตรวจทานความจำ",
   "error.team.skillLearningUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเรียนรู้สกิล",
   "error.team.browsingMemoryUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเรียนรู้จากการท่องเว็บ",
+  "error.team.crossChannelReadUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านข้ามแชนเนล",
   "error.team.promptCacheTtlUnsupported": "การเชื่อมต่อนี้ไม่รองรับเวลาแคชพรอมต์",
   "error.team.claudeUserSetupUnsupported": "การเชื่อมต่อนี้ไม่รองรับสวิตช์การตั้งค่า Claude Code",
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",

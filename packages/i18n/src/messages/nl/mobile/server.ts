@@ -1772,4 +1772,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Probeer het later opnieuw.",
   "mobile.server.providers.updateAll": "Alles updaten",
   "mobile.server.providers.updateAllFailed": "Sommige updates zijn niet gestart. Probeer het opnieuw.",
+  "mobile.server.settings.crossChannelRead": "Andere kanalen lezen",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Staat agents toe berichten, instructies, bijlagen en gedeelde herinneringen van andere kanalen te lezen. Externe chats blijven geblokkeerd en geïsoleerde kanalen houden hun herinneringen privé.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Kan de instelling voor het lezen van kanalen niet laden.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Werk OpenBot op deze server bij om het lezen van kanalen hier te wijzigen.",
 } as const satisfies PartialTranslation<typeof source>;
