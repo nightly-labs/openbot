@@ -130,10 +130,16 @@ the two units and the script.
 ## Release health check
 
 `scripts/release-health.ts <version | latest>` compares a new release with the release before it over
-the same hours after each GitHub Release: finished starts (starts with start kind `unknown`, the first start after an install, are left out), the share of the computers with a crash,
+the same hours after each GitHub Release: finished starts, the share of the computers with a crash,
 a startup crash or a quit hang (each computer counts once, and an exit before a version change is
 skipped), and update arrivals, per platform and for
-servers. Crashes per 100 starts show only for information. It is the check before a staged rollout goes to 100%
+servers. Only computers that were seen in the 60 days before the window can fail the check: a new
+install, whose number and region mix change with each release, has its own crash row that shows
+only "?". Finished starts weight the new release by the start kinds of the previous one. Each
+computer counts for the same hours after its first start of the release (half the window, 1 to
+12 hours), and the previous release is scaled by how much the same share changed for the computers
+that did not run the release in those hours, so a rollout that goes faster or a problem that hits all
+versions at once does not count. Crashes per 100 starts show only for information. It is the check before a staged rollout goes to 100%
 (`docs/RELEASING.md`). Exit code 1 means a metric is clearly worse, and 3 means not enough data yet.
 `.github/workflows/release-health.yml` runs it every two hours in the first 72 hours of a release
 with `--quiet`, and posts worse rows once to the same private channel as the regression report, with
