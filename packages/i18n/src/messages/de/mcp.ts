@@ -115,6 +115,7 @@ export const messages = {
     one: "Die Anmeldeseite wird auf {host} geöffnet. OpenBot wartet höchstens {count} Minute.",
     other: "Die Anmeldeseite wird auf {host} geöffnet. OpenBot wartet höchstens {count} Minuten.",
   },
+  "mcp.panel.addSignInApp": "Anmelde-App hinzufügen",
   "mcp.panel.appTitle": "Anmelde-App",
   "mcp.panel.appDescription":
     "Verwende eine OAuth-App, die du beim Anbieter des Servers registriert hast. OpenBot verwendet sie, wenn der Server OpenBot nicht selbst registrieren kann. Lass das Feld leer, damit OpenBot sich selbst registriert.",

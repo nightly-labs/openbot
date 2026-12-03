@@ -112,6 +112,7 @@ export const messages = {
     one: "De inlogpagina wordt geopend op {host}. OpenBot stopt met wachten na {count} minuut.",
     other: "De inlogpagina wordt geopend op {host}. OpenBot stopt met wachten na {count} minuten.",
   },
+  "mcp.panel.addSignInApp": "Inlog-app toevoegen",
   "mcp.panel.appTitle": "Inlog-app",
   "mcp.panel.appDescription":
     "Gebruik een OAuth-app die je hebt geregistreerd bij de aanbieder van de server. OpenBot gebruikt die als de server OpenBot niet zelf kan registreren. Laat leeg om OpenBot zelf te laten registreren.",

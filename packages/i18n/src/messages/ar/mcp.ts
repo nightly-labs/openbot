@@ -123,6 +123,7 @@ export const messages = {
     many: "جارٍ فتح صفحة تسجيل الدخول على {host}. يتوقف OpenBot عن الانتظار بعد {count} دقيقة.",
     other: "جارٍ فتح صفحة تسجيل الدخول على {host}. يتوقف OpenBot عن الانتظار بعد {count} دقيقة.",
   },
+  "mcp.panel.addSignInApp": "إضافة تطبيق تسجيل الدخول",
   "mcp.panel.appTitle": "تطبيق تسجيل الدخول",
   "mcp.panel.appDescription":
     "استخدم تطبيق OAuth سجّلته لدى مزوّد الخادم. يستخدمه OpenBot عندما لا يستطيع الخادم تسجيل OpenBot بنفسه. اتركه فارغًا ليسجّل OpenBot بنفسه.",
