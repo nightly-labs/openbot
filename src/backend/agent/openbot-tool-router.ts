@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
+import {
+  A2UI_ITEM_TYPE,
+  A2UI_MIME_TYPE,
+  A2UI_PAYLOAD_LIMIT,
+  a2uiReply,
+  parseA2uiMessages,
+} from "@openbot/contracts/a2ui";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import {
   CHAT_BACKDROP_ITEM_TYPE,
@@ -106,6 +113,7 @@ import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-th
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
 import {
   ACKNOWLEDGE_REQUEST_ACTIONS,
+  a2uiRenderToolSchema,
   acknowledgeRequestToolSchema,
   askUiToolSchema,
   CHAT_VISUAL_PREVIEW_DEFAULT_WIDTH,
@@ -1113,7 +1121,12 @@ export class OpenBotToolRouter {
                 }),
               ),
             );
-            if (tool === "attach_files_to_response" || tool === "html_render" || tool === "set_backdrop")
+            if (
+              tool === "attach_files_to_response" ||
+              tool === "html_render" ||
+              tool === "a2ui_render" ||
+              tool === "set_backdrop"
+            )
               yield* Effect.uninterruptible(response);
             else if (tool === "web_search" || tool === "read_video") {
               if (toolRequest.signal?.aborted) return;
@@ -2149,6 +2162,10 @@ export class OpenBotToolRouter {
       return yield* this.#renderVisual(params, senderAgentId, executionThreadId);
     }
 
+    if (params.tool === "a2ui_render") {
+      return yield* this.#renderA2ui(params, senderAgentId, executionThreadId);
+    }
+
     if (params.tool === "set_backdrop") {
       return yield* this.#setBackdrop(params, senderAgentId, executionThreadId);
     }
@@ -2840,6 +2857,68 @@ export class OpenBotToolRouter {
     return openBotToolResult(shown);
   });
 
+  readonly #renderA2ui = Effect.fn("OpenBotToolRouter.renderA2ui")(function* (
+    this: OpenBotToolRouter,
+    params: DynamicToolCallParams,
+    senderAgentId: string,
+    executionThreadId: string,
+  ) {
+    if (
+      this.#channels.store.channelForThread(executionThreadId) ||
+      this.#messaging.store.linkForThread(executionThreadId)
+    ) {
+      return openBotToolFailure("a2ui_render works only in your own OpenBot chat. Use text or html_render here.");
+    }
+    if (this.#conversation.isTaskThread(executionThreadId)) {
+      return openBotToolFailure("Show the card from your own chat, not from a task thread. Use html_render here.");
+    }
+    const parsed = a2uiRenderToolSchema.safeParse(params.arguments, { reportInput: true });
+    if (!parsed.success) return openBotToolFailure(profileToolErrorMessage(parsed.error));
+    const args = parsed.data;
+    const messageId = args.messageId ?? visualReplyMessageId(params.threadId, params.turnId, params.callId);
+    const shown = this.#conversation
+      .ensureSnapshot(senderAgentId, executionThreadId)
+      .messages.find(({ id }) => id === messageId);
+    if (!args.messageId && shown) return openBotToolResult({ status: "shown", messageId });
+    const current = shown ? a2uiReply(shown) : null;
+    if (args.messageId && !current) return openBotToolFailure("No card in this chat has this messageId.");
+    const file = current ? yield* this.#mailbox.resolveAttachment(current.id).pipe(toToolOperationFailed) : null;
+    const earlier = file
+      ? parseA2uiMessages(
+          yield* Effect.tryPromise({
+            try: () => readFile(file.path, "utf8"),
+            catch: (cause) => new ToolOperationFailed({ cause }),
+          }),
+        )
+      : [];
+    if (!earlier || (current && !file))
+      return openBotToolFailure("OpenBot cannot read this card. Show a new card without messageId.");
+    const messages = [...earlier, ...args.messages];
+    const payload = JSON.stringify(messages);
+    if (payload.length > A2UI_PAYLOAD_LIMIT || !parseA2uiMessages(payload))
+      return openBotToolFailure("This card is too large. Show a new card without messageId.");
+    const { a2uiErrors } = yield* Effect.promise(() => import("@openbot/contracts/a2ui-catalog"));
+    const errors = a2uiErrors(messages);
+    if (errors.length > 0) return openBotToolFailure(`${errors.join("\n")}\nCorrect the messages and retry.`);
+    yield* this.#addGeneratedMessage({
+      agentId: senderAgentId,
+      threadId: executionThreadId,
+      turnId: params.turnId,
+      messageId,
+      file: {
+        bytes: new TextEncoder().encode(payload),
+        name: `${visualReplyFileName(args.title)}.json`,
+        mimeType: A2UI_MIME_TYPE,
+      },
+      text: args.title,
+      itemType: A2UI_ITEM_TYPE,
+      eventType: current ? "response.a2ui-updated" : "response.a2ui-added",
+      detail: (attachmentId) => ({ turnId: params.turnId, messageId, attachmentId }),
+      ...(current ? { replacesAttachmentId: current.id } : {}),
+    });
+    return openBotToolResult({ status: current ? "updated" : "shown", messageId });
+  });
+
   readonly #setBackdrop = Effect.fn("OpenBotToolRouter.setBackdrop")(function* (
     this: OpenBotToolRouter,
     params: DynamicToolCallParams,
@@ -2904,6 +2983,7 @@ export class OpenBotToolRouter {
       detail: (attachmentId: string) => Record<string, string | number>;
       imageGeneration?: ImageGenerationInfo | undefined;
       videoGeneration?: VideoGenerationInfo | undefined;
+      replacesAttachmentId?: string;
     },
   ) {
     const attachment = yield* this.#mailbox
@@ -2911,13 +2991,22 @@ export class OpenBotToolRouter {
       .pipe(toToolOperationFailed);
     const savedPath = this.#mailbox.attachmentPath(attachment.id);
     const snapshot = this.#conversation.ensureSnapshot(message.agentId, message.threadId);
+    const replaced = message.replacesAttachmentId
+      ? snapshot.messages.find(({ id }) => id === message.messageId)
+      : undefined;
+    if (message.replacesAttachmentId && replaced?.attachments?.[0]?.id !== message.replacesAttachmentId) {
+      yield* this.#mailbox.discardStagedGeneratedAttachments([attachment.id]).pipe(toToolOperationFailed);
+      return yield* new ToolOperationFailed({ cause: new Error("The message changed at the same time. Try again.") });
+    }
+    if (replaced) snapshot.messages.splice(snapshot.messages.indexOf(replaced), 1);
     snapshot.messages.push({
+      ...replaced,
       id: message.messageId,
-      turnId: message.turnId,
+      turnId: replaced?.turnId ?? message.turnId,
       author: "assistant",
       source: "assistant",
       text: message.text,
-      createdAt: new Date().toISOString(),
+      createdAt: replaced?.createdAt ?? new Date().toISOString(),
       status: "completed",
       itemType: message.itemType,
       attachments: [attachment],
@@ -2935,7 +3024,7 @@ export class OpenBotToolRouter {
       snapshot.revision = persisted.revision;
     } catch (error) {
       const messageIndex = snapshot.messages.findIndex((candidate) => candidate.id === message.messageId);
-      if (messageIndex >= 0) snapshot.messages.splice(messageIndex, 1);
+      if (messageIndex >= 0) snapshot.messages.splice(messageIndex, 1, ...(replaced ? [replaced] : []));
       yield* this.#mailbox.discardStagedGeneratedAttachments([attachment.id]).pipe(toToolOperationFailed);
       throw error;
     }

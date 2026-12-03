@@ -59,6 +59,7 @@ const config: KnipConfig = {
       entry: ["scripts/**/*.ts", "tools/**/*.ts", "src/renderer/stories/prototype-support.tsx"],
       project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
       ignoreDependencies: [
+        "@a2ui/web_core",
         "@speed-highlight/core",
         "class-variance-authority",
         "marked",

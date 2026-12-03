@@ -1392,6 +1392,15 @@ them with `chatBackdropBubbles` while that page shows and sets them in
 and of agent bubbles, not the saved agent `chatColor`. A built-in scene or a picture has no bubble
 colors.
 
+`a2ui_render` shows a card of native controls from A2UI 1.0 messages. It works only in the agent's own
+chat. The router checks the messages against `a2uiCatalog` (`@openbot/contracts/a2ui-catalog`), stores
+them as a generated JSON attachment, and adds an assistant message with the item type
+`visual-reply:a2ui`. An update replaces the attachment of the same message. A client that does not know
+the item type shows the title and the file. A button puts its event in the message box and sends
+nothing: a message that the user sends starts a person turn, which can use more tools.
+`@a2ui/web_core` needs zod 3, so the root `package.json` lists it: the main process then loads it from
+`node_modules` with its own zod.
+
 `html_render` publishes a visual reply: an HTML page that shows above the agent's reply. On desktop
 and in the web client, a button on the page opens it as a file tab of the side panel too. The router
 stores the page as a generated `text/html` attachment and adds an assistant message with the item

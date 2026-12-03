@@ -1,3 +1,4 @@
+import { A2UI_MESSAGE_LIMIT } from "@openbot/contracts/a2ui";
 import {
   CHAT_VISUAL_CONTEXT_LIMIT,
   CHAT_VISUAL_HTML_LIMIT,
@@ -118,6 +119,21 @@ export const htmlRenderToolSchema = z.object({
     .describe(
       `The highest frame height in CSS pixels, ${CHAT_VISUAL_MIN_HEIGHT}-${CHAT_VISUAL_MAX_HEIGHT}. Omit it to fit the whole page.`,
     ),
+});
+
+export const a2uiRenderToolSchema = z.object({
+  title: z.string().trim().min(1).max(CHAT_VISUAL_TITLE_LIMIT).describe("A short name for the card."),
+  messages: z
+    .array(z.looseObject({ version: z.literal("1.0") }))
+    .min(1)
+    .max(A2UI_MESSAGE_LIMIT)
+    .describe("A2UI 1.0 messages. A new card starts with createSurface."),
+  messageId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("The messageId of your card to update. Omit it for a new card."),
 });
 
 const backdropBubbleColor = z.string().regex(/^#[0-9a-fA-F]{6}$/u, "Use a #rrggbb color.");
@@ -358,6 +374,11 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     name: "html_render",
     description: `Show a finished HTML page (chart, table, diagram, collage, mockup) in this conversation, above your final text reply; call it before you write that reply. The user already sees the page, so the reply must not announce it or restate it: add only what the page does not say. In a channel, each member who reads the channel sees it. OpenBot fits the frame to the page height. A height lower than the page caps the frame, and the rest scrolls in it. ${VISUAL_PAGE_RULES} ${VISUAL_PAGE_ACTIONS}`,
     shape: htmlRenderToolSchema.shape,
+  },
+  {
+    name: "a2ui_render",
+    description: `Show a card of native controls in your own OpenBot chat, or update your card. Start with {"version":"1.0","createSurface":{"surfaceId":"card","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","dataModel":{},"components":[]}}; one component has the id "root". Components: Text, Row, Column, List, Card, Divider, Button, TextField, CheckBox, ChoicePicker. To update, send messageId and only the new updateDataModel or updateComponents messages. A button event goes to the user's message box, and the user sends it.`,
+    shape: a2uiRenderToolSchema.shape,
   },
   {
     name: "set_backdrop",

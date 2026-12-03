@@ -341,6 +341,7 @@
     "test:agent-mcp-tools": "bun scripts/agent-mcp-tools-e2e.ts && bun run test:mcp-stdio-relay-slow-start",
     "test:agent-update-agents": "bun scripts/agent-update-agents-e2e.ts",
     "test:ui-blocks": "bun scripts/ui-blocks-e2e.ts",
+    "test:a2ui-card": "bun scripts/a2ui-card-e2e.ts",
     "test:composer-attachments": "bun scripts/composer-attachments-e2e.ts",
     "test:agent-api-keys": "bun scripts/agent-api-keys-e2e.ts",
     "test:antigravity-start": "bun scripts/antigravity-start-e2e.ts",
@@ -675,6 +676,7 @@
     "typecheck:telemetry": "bun run --cwd packages/telemetry typecheck"
   },
   "dependencies": {
+    "@a2ui/web_core": "0.16.1",
     "@1password/sdk": "0.5.0",
     "@agentclientprotocol/sdk": "1.9.0",
     "@anthropic-ai/claude-agent-sdk": "0.3.309",
