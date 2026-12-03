@@ -283,6 +283,10 @@ export function isGeminiKeyCreditsDepleted(provider: string | undefined, message
   return message.startsWith(sourceText("error.provider.geminiKeyCreditsDepleted", { detail: "" }).trimEnd());
 }
 
+export function isGeminiCreditsDepleted(provider: string | undefined, message: string): boolean {
+  return provider === "antigravity" && GEMINI_CREDITS_DEPLETED.test(message);
+}
+
 export function isGeminiLicenseRefusal(provider: string | undefined, message: string): boolean {
   if (provider !== "antigravity") return false;
   const shownRefusal = sourceText("error.provider.antigravityLicenseRefused", { detail: "" }).trimEnd();
