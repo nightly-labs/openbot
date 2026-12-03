@@ -1,8 +1,9 @@
 # Gate E — Account Worker — `apps/auth-api/`
 
 Triggered by **any** addition, modification, deletion or rename under `apps/auth-api/migrations/`,
-a change to any non-UI file under `apps/auth-api/src/`, or a change to any of the four files that
+a change to any non-UI file under `apps/auth-api/src/`, or a change to any of the five files that
 decide the deploy order: `.github/workflows/ci.yml`, `scripts/deploy-auth-api.ts`,
+`scripts/auth-api-objects-worker.ts` (the objects Worker migrations, bindings and deploy),
 `apps/auth-api/package.json` and `apps/auth-api/wrangler.jsonc`.
 
 The `src/` half is wider than `routes/` and `server/` on purpose: `worker-entry.ts` is the deployed
