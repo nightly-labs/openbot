@@ -854,6 +854,30 @@ export class AttentionRegistry {
     return kinds;
   }
 
+  waitsForPersonInTurn(agentId: string, turnId: string): boolean {
+    return (
+      [...this.#prompts.values()].some(
+        (pending) =>
+          pending.agentId === agentId &&
+          pending.turnId === turnId &&
+          pending.detached === undefined &&
+          pending.autoAnswer === undefined &&
+          pending.subagent !== true,
+      ) ||
+      [...this.#approvals.values()].some(
+        (pending) => pending.approval.agentId === agentId && pending.approval.turnId === turnId,
+      ) ||
+      [...this.#takeovers.values()].some(
+        (pending) =>
+          pending.request.agentId === agentId &&
+          pending.request.turnId === turnId &&
+          !pending.detached &&
+          !pending.released &&
+          pending.subagent !== true,
+      )
+    );
+  }
+
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
     return (
       [...this.#prompts.values()].some(

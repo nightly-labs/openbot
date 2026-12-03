@@ -136,6 +136,7 @@ export interface DrainHooks {
   startRequestedNewChat(agentId: string, queuedRuns?: readonly string[]): Effect.Effect<void>;
   dropRequestedNewChat(agentId: string): void;
   signInWait(agentId: string, provider: AgentProvider): void;
+  waitsForPersonInTurn(agentId: string, turnId: string): boolean;
 }
 
 export interface TaskLanes {
@@ -258,7 +259,7 @@ export class DrainScheduler {
           .map(laneKey),
       isRunning: (key) => {
         const lane = laneOf(key);
-        return this.#laneRunning(lane) || this.#compactionHolds(lane);
+        return this.#compactionHolds(lane) || (this.#laneRunning(lane) && !this.#waitsOnlyForPerson(lane));
       },
       isWaiting: (key) => {
         const lane = laneOf(key);
@@ -320,6 +321,24 @@ export class DrainScheduler {
     return this.#conversation
       .workingTaskSnapshots(lane.agentId)
       .some((snapshot) => snapshot.threadId === threadId && snapshot.activeTurnId);
+  }
+
+  #waitsOnlyForPerson(lane: Lane): boolean {
+    if (this.#drainingLanes.has(laneKey(lane))) return false;
+    const turnId = this.#activeTurnId(lane);
+    return turnId !== null && this.#hooks.waitsForPersonInTurn(lane.agentId, turnId);
+  }
+
+  #activeTurnId(lane: Lane): string | null {
+    if (lane.taskId === null || lane.taskId === MESSAGING_LANE || laneChannelId(lane.taskId) !== null)
+      return this.#heldTurnSnapshot(lane)?.activeTurnId ?? null;
+    const threadId = this.#tasks.threadId(lane.taskId);
+    if (threadId === null) return null;
+    return (
+      this.#conversation
+        .workingTaskSnapshots(lane.agentId)
+        .find((snapshot) => snapshot.threadId === threadId && snapshot.activeTurnId)?.activeTurnId ?? null
+    );
   }
 
   #ownThreadTurnActive(agentId: string, messaging: boolean): boolean {
