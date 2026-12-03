@@ -96,10 +96,10 @@ index 670c3ea9..ce5b5e29 100644
  use std::future::Future;
 diff --git a/ice/src/agent/turn_stream.rs b/ice/src/agent/turn_stream.rs
 new file mode 100644
-index 00000000..6806c657
+index 00000000..93d89244
 --- /dev/null
 +++ b/ice/src/agent/turn_stream.rs
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,233 @@
 +use std::any::Any;
 +use std::net::SocketAddr;
 +use std::sync::{Arc, OnceLock};
@@ -187,27 +187,27 @@ index 00000000..6806c657
 +}
 +
 +fn tls_config() -> crate::error::Result<Arc<ClientConfig>> {
-+    static CONFIG: OnceLock<Option<Arc<ClientConfig>>> = OnceLock::new();
-+    CONFIG
-+        .get_or_init(|| {
-+            let mut roots = RootCertStore::empty();
-+            let loaded = rustls_native_certs::load_native_certs();
-+            for error in &loaded.errors {
-+                log::warn!("Could not load a system root certificate: {error}");
-+            }
-+            let (added, ignored) = roots.add_parsable_certificates(loaded.certs);
-+            log::debug!("TURN TLS uses {added} system root certificates, ignored {ignored}");
-+            if roots.is_empty() {
-+                return None;
-+            }
-+            let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
-+            ClientConfig::builder_with_provider(provider)
-+                .with_safe_default_protocol_versions()
-+                .ok()
-+                .map(|builder| Arc::new(builder.with_root_certificates(roots).with_no_client_auth()))
-+        })
-+        .clone()
-+        .ok_or_else(|| crate::Error::Other("no system root certificates for TURN over TLS".to_owned()))
++    static CONFIG: OnceLock<Arc<ClientConfig>> = OnceLock::new();
++    if let Some(config) = CONFIG.get() {
++        return Ok(Arc::clone(config));
++    }
++    let mut roots = RootCertStore::empty();
++    let loaded = rustls_native_certs::load_native_certs();
++    for error in &loaded.errors {
++        log::warn!("Could not load a system root certificate: {error}");
++    }
++    let (added, ignored) = roots.add_parsable_certificates(loaded.certs);
++    log::debug!("TURN TLS uses {added} system root certificates, ignored {ignored}");
++    if roots.is_empty() {
++        return Err(crate::Error::Other("no system root certificates for TURN over TLS".to_owned()));
++    }
++    let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
++    let config = ClientConfig::builder_with_provider(provider)
++        .with_safe_default_protocol_versions()
++        .map_err(|err| crate::Error::Other(format!("TURN TLS setup failed: {err}")))?
++        .with_root_certificates(roots)
++        .with_no_client_auth();
++    Ok(Arc::clone(CONFIG.get_or_init(|| Arc::new(config))))
 +}
 +
 +fn frame_size(prefix: &[u8; FRAME_PREFIX_SIZE]) -> util::Result<(usize, usize)> {
@@ -238,6 +238,8 @@ index 00000000..6806c657
 +        reader.read_exact(&mut prefix).await?;
 +        let (size, padded) = frame_size(&prefix)?;
 +        if size > buf.len() {
++            let mut rest = vec![0u8; padded - FRAME_PREFIX_SIZE];
++            reader.read_exact(&mut rest).await?;
 +            return Err(util::Error::ErrBufferShort);
 +        }
 +        buf[..FRAME_PREFIX_SIZE].copy_from_slice(&prefix);

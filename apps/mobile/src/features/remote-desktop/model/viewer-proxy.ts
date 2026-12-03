@@ -15,6 +15,12 @@ type ViewerState = "connecting" | "connected" | "error";
 export type ViewerRoute = "p2p" | "relay";
 export type ViewerNetworkState = "checking" | "connected" | "failed";
 
+export interface ViewerNetworkReport {
+  peer: number;
+  seq: number;
+  state: ViewerNetworkState;
+}
+
 export interface ViewerReport {
   state: ViewerState;
   route: ViewerRoute | null;
@@ -84,12 +90,14 @@ function decodeViewerState(body: string): ViewerReport | null {
   }
 }
 
-function decodeNetworkState(body: string): ViewerNetworkState | null {
+function decodeNetworkReport(body: string): ViewerNetworkReport | null {
   try {
     const value = JSON.parse(body);
     if (!isDynamicRecord(value)) return null;
-    const state = value.state;
-    return state === "checking" || state === "connected" || state === "failed" ? state : null;
+    const { peer, seq, state } = value;
+    if (!Number.isSafeInteger(peer) || !Number.isSafeInteger(seq)) return null;
+    if (state !== "checking" && state !== "connected" && state !== "failed") return null;
+    return { peer: Number(peer), seq: Number(seq), state };
   } catch {
     return null;
   }
@@ -115,7 +123,7 @@ export async function startViewerProxy(
   sessionId: string,
   onViewerReport: (report: ViewerReport) => void,
   onStats: (stats: unknown) => void,
-  onNetwork: (state: ViewerNetworkState) => void,
+  onNetwork: (report: ViewerNetworkReport) => void,
 ): Promise<ViewerProxy | null> {
   const native = remoteViewerProxyNative;
   if (!native) return null;
@@ -165,11 +173,11 @@ export async function startViewerProxy(
       return respond(request.requestId, 204, {});
     }
     if (route.pathname === networkPath) {
-      const state =
+      const report =
         request.method === "POST" && request.bodyBase64
-          ? decodeNetworkState(utf8Text(base64ToBytes(request.bodyBase64)))
+          ? decodeNetworkReport(utf8Text(base64ToBytes(request.bodyBase64)))
           : null;
-      if (state) onNetwork(state);
+      if (report) onNetwork(report);
       return respond(request.requestId, 204, {});
     }
     const method = request.method === "HEAD" ? "GET" : request.method;
