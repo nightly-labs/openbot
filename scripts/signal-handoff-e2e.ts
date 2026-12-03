@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -44,6 +44,9 @@ const SLOW_JOIN_ANSWER_MS = 8_000;
 const OLDER_PEER_REFUSED_PINGS = 4;
 const OLDER_PEER_ANSWERED_PINGS = 2;
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
+const TARGET_HEADER = "OpenBot-Handoff-Target";
+const HANDOFF_NOT_HELD_HEADER = "OpenBot-Handoff";
+const HANDOFF_NOT_HELD = "not-held";
 const SIGNAL_ID = "a";
 const HOSTS = 3;
 const WEBHOOK_HOST_ID = "host-handoff-webhook";
@@ -702,7 +705,7 @@ const openSince = (since: number) =>
   gatewayConnections.some((connection) => connection.openedAt >= since && connection.closedAt === null);
 
 function startSlowJoinProxy(port: number, targetPort: number, onJoinAnswered: () => void): Promise<Server> {
-  const server = createServer(async (request, response) => {
+  const relay = async (request: IncomingMessage, response: ServerResponse) => {
     const body = await readBody(request);
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers))
@@ -720,6 +723,12 @@ function startSlowJoinProxy(port: number, targetPort: number, onJoinAnswered: ()
     }
     response.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "application/json" });
     response.end(text);
+  };
+  const server = createServer((request, response) => {
+    relay(request, response).catch(() => {
+      if (!response.headersSent) response.writeHead(502);
+      response.end();
+    });
   });
   return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
 }
@@ -743,7 +752,9 @@ function startOlderNewPeer(port: number, answering: () => boolean, onPing: (answ
 }
 
 function closeServer(server: Server) {
-  return new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  const closed = new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  server.closeAllConnections();
+  return closed;
 }
 
 function ticketClaims(token: string): { jti: string; exp: number } {
@@ -1286,7 +1297,17 @@ try {
       }
       expect(linkedDuringJoin && !joinAnswered, "L did not link before the join answer reached M.");
       await admit(host, host.firstTicket);
+      const forwardAnswer = await fetch(`http://127.0.0.1:${healthB}/handoff/forward`, {
+        method: "POST",
+        headers: { [HANDOFF_TOKEN_HEADER]: HANDOFF_TOKEN, [TARGET_HEADER]: "/v1/webhooks/slow-join" },
+        body: "{}",
+      });
+      await forwardAnswer.arrayBuffer();
       expect(!joinAnswered, "The host was admitted after the join answer reached M.");
+      expect(
+        forwardAnswer.status === 421 && forwardAnswer.headers.get(HANDOFF_NOT_HELD_HEADER) === HANDOFF_NOT_HELD,
+        `M answered a forward during the join with ${forwardAnswer.status}, not 421 not-held.`,
+      );
       await waitReady(next);
       const joinMilliseconds = Date.now() - joinStarted;
       expect(said(next, "joined the running process"), "M did not join L.");

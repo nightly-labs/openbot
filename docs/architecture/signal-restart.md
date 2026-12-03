@@ -36,8 +36,9 @@ A home moves from single to slots with one cold restart, with developer approval
 3. The old process links as the old side, seals its state, and answers with the snapshot and the
    Discord flag. It does not drain yet.
 4. While the new process waits for the answer, it already answers `ping`, `claim-ticket`,
-   `auth-event` and `trusted` from the old process. A ticket claim or an auth event that arrives
-   then stays in the new process, and the snapshot import adds to it.
+   `auth-event`, `trusted` and `forward` from the old process. A ticket claim or an auth event that
+   arrives then stays in the new process, and the snapshot import adds to it. A forwarded request
+   gets 421 with the not-held marker, so the old process handles it as if it were not linked.
 5. The new process opens the snapshot, links, imports the refusals, the cutoffs and the trusted
    resume tokens, and reads the auth events since `writtenAt − 120 s` (3 s limit). Then it listens.
 6. While both run, they ping each other every 1 s, with a 3 s limit, and send the next ping only
@@ -103,7 +104,9 @@ of the last 24 hours. The limit is 64 MB. On `signal-sg` the join answer took mo
 old process unlinked after two 409 pings while the new process read the answer. The handoff failed
 and the old slot kept all sockets. The cause of the slow answer on `signal-sg` is not confirmed: on
 an Apple M-series computer, sealing, sending and opening a 44 MB snapshot takes about 300 ms. Since
-then the join waits 60 s, and the new process answers pings while it waits (step 4 above).
+then the join waits 60 s, and the new process answers pings while it waits (step 4 above). A new
+process of an older release still waits only 5 s for the answer, so a rollback to such an image can
+still fail the handoff and need a cold restart.
 
 It is sealed with HMAC-SHA256 over `openbot-signal-state-v1.` and the payload, with the key
 `REMOTE_SESSION_SECRET`. A process refuses a snapshot when the signature is wrong, when the
@@ -141,7 +144,7 @@ A home never accepts a revoked session or a used ticket because of a handoff or 
   on the health port with the handoff token (constant-time compare). `REMOTE_HANDOFF_TOKEN` falls
   back to `REMOTE_METRICS_TOKEN` when that has at least 32 bytes. Routes other than `join`,
   `drain` and `status` answer 409 while the process is not linked. `ping`, `claim-ticket`,
-  `auth-event` and `trusted` also answer while the process waits for its join answer.
+  `auth-event`, `trusted` and `forward` also answer while the process waits for its join answer.
 - **Forward marker.** A forwarded request carries a random per-process marker, so a request is
   forwarded at most once and an outside client cannot set it.
 - **No disk queue.** The ingress queue goes to the other process over loopback. It is never written

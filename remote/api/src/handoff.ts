@@ -454,7 +454,7 @@ export class SignalHandoff {
         this.#dependencies.signal.importRefusals(body);
         return new Response(null, { status: 204 });
       }),
-      "/handoff/forward": linkedOnly((request) => this.#acceptForward(request)),
+      "/handoff/forward": linkedOrJoining((request) => this.#acceptForward(request)),
       "/handoff/discord-call": linkedOnly((request) => this.#acceptDiscordCall(request)),
       "/handoff/discord-delivery": linkedOnly(async (request) => {
         const body = decodeDiscordDeliveryRequest(await readText(request));

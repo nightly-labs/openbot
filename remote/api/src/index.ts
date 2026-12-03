@@ -695,7 +695,7 @@ const restoreState = async (): Promise<void> => {
     ticket: signal.cutoffs.ticket,
     route: Math.min(signal.cutoffs.route, opened.payload.routeCutoff),
   });
-  lastAuthEventAt = opened.payload.lastAuthEventAt;
+  lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
   console.log("OpenBot Signal restored its state snapshot.");
 };
 await restoreState();
