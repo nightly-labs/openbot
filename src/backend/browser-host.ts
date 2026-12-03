@@ -108,6 +108,7 @@ import {
 import {
   describeBrowserTarget,
   isCommittedNavigationTimeout,
+  isTabClosedDuringNavigation,
   navigateAndWait,
   waitForLoading,
 } from "./browser-navigation";
@@ -348,6 +349,10 @@ function proxyErrorInText(text: string): BrowserProxyFailure | undefined {
   if (name !== undefined) return PROXY_ERRORS.get(`net::${name}`);
   const code = chromiumErrorCode(text);
   return code === undefined ? undefined : PROXY_ERROR_CODES.get(code);
+}
+
+function navigationLoadFailure(failure: BrowserOperationError): BrowserOperationError {
+  return isTabClosedDuringNavigation(failure) ? failure : pageLoadFailure(failure);
 }
 
 function certificateLoadFailure(failure: BrowserOperationError): BrowserOperationError {
@@ -1204,7 +1209,7 @@ export class BrowserHost {
         yield* untilStopped(
           tab,
           navigateAndWait(tab.contents, () => navigateHistory(tab.contents, direction)),
-        ).pipe(Effect.mapError(pageLoadFailure));
+        ).pipe(Effect.mapError(navigationLoadFailure));
       }),
     );
   }).bind(this);
@@ -1228,7 +1233,9 @@ export class BrowserHost {
           ).pipe(
             Effect.catch((failure) =>
               this.#loadFailure(tab, failure, normalizedUrl).pipe(
-                Effect.flatMap((loadFailure) => Effect.fail(pageLoadFailure(certificateLoadFailure(loadFailure)))),
+                Effect.flatMap((loadFailure) =>
+                  Effect.fail(navigationLoadFailure(certificateLoadFailure(loadFailure))),
+                ),
               ),
             ),
             Effect.ensuring(
@@ -1265,7 +1272,7 @@ export class BrowserHost {
               tab.contents.reloadIgnoringCache();
               return true;
             }),
-          ).pipe(Effect.mapError(pageLoadFailure));
+          ).pipe(Effect.mapError(navigationLoadFailure));
         }),
       true,
     );
@@ -2205,7 +2212,7 @@ export class BrowserHost {
             if (current.contents.isLoadingMainFrame())
               yield* waitForLoading(current.contents, 10_000).pipe(Effect.ignore);
             if (current.secret !== protection) return;
-            yield* untilStopped(current, reloadWithGet(current));
+            yield* untilStopped(current, reloadWithGet(current)).pipe(Effect.mapError(navigationLoadFailure));
           }),
         true,
       );

@@ -2366,7 +2366,8 @@ const browser: TeamApiBrowser = {
     ),
   activate: unused("activate"),
   navigate: unused("navigate"),
-  reload: unused("reload"),
+  reload: () =>
+    Effect.fail(pageLoadFailure(browserFailure(new Error("Navigation failed (-102): ERR_CONNECTION_REFUSED")))),
   stop: unused("stop"),
   answerPermission: (answer) => {
     record("answerPermission", answer);
@@ -9361,6 +9362,10 @@ try {
       token: adaToken,
       json: { tabId: "tab-page" },
     });
+    const closed = await call("POST", TEAM_API_ROUTES.browser.close, {
+      token: adaToken,
+      json: { tabId: "tab-page" },
+    });
     browserTabs = [];
     check(
       "a page that the host browser cannot open is a refusal with plain text and no address; a fixed proxy text stays; other browser faults stay 500",
@@ -9368,8 +9373,10 @@ try {
         !opened.text.includes("localhost") &&
         !opened.text.includes("ERR_") &&
         errorIs(loaded, 409, sourceText("error.backend.browserSystemProxyOrSiteClosed")) &&
-        errorIs(reloaded, 500, sourceText("error.team.requestFailed")),
-      [summary(opened), summary(loaded), summary(reloaded)],
+        errorIs(reloaded, 409, sourceText("error.team.browserPageNotOpened")) &&
+        !reloaded.text.includes("ERR_") &&
+        errorIs(closed, 500, sourceText("error.team.requestFailed")),
+      [summary(opened), summary(loaded), summary(reloaded), summary(closed)],
     );
   }
 
