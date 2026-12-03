@@ -165,8 +165,9 @@ export async function routeProviderAccountPool(
   if (url.pathname === PROVIDER_ACCOUNT_POOL_ROUTES.list) return json(200, accounts.pools());
   const body = await readJson(request);
   const leftOut = Array.isArray(body.leftOut) ? body.leftOut.filter(isString) : [];
+  const provider = parseProviderId(body.provider);
   try {
-    await runCauseEffect(accounts.setPool(parseProviderId(body.provider), body.enabled === true, leftOut));
+    await runCauseEffect(accounts.setPool(provider, body.enabled === true, leftOut));
   } catch (error) {
     if (error instanceof Error && matchingSourceKeys(error.message).length > 0)
       throw new HttpError(409, redactText(error.message));
