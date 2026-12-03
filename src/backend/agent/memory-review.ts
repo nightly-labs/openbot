@@ -26,7 +26,6 @@ import {
   MemoryReviewResult,
   memoryReviewPrompt,
   type ReviewSkill,
-  SAVED_SKILL_LINE_LIMIT,
   type SkillReviewInput,
   SkillReviewResult,
   type SkillReviewSuggestion,
@@ -51,6 +50,7 @@ const MEMORY_REVIEW_INTERVAL = 20;
 const MEMORY_REVIEW_IDLE_MS = 15 * 60_000;
 const MEMORY_REVIEW_IDLE_TURNS = 3;
 export const MEMORY_REVIEW_MESSAGES = 200;
+const SAVED_SKILL_LINE_LIMIT = 5;
 
 class MemoryReviewFailed extends Schema.TaggedError<MemoryReviewFailed>()("MemoryReviewFailed", {
   cause: Schema.Defect(),
