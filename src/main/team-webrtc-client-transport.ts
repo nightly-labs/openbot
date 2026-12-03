@@ -297,6 +297,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     options.bridge.on("connected", this.#onConnected);
     options.bridge.on("disconnected", this.#onDisconnected);
     options.bridge.on("data", developmentLink(this.#onData, half, options.developmentDownlinkKbps ?? 0));
+    options.bridge.on("progress", this.#onProgress);
     options.bridge.on("path", this.#onPath);
     options.bridge.on("error", this.#onError);
     options.bridge.on("signalReady", this.#onSignalReady);
@@ -876,6 +877,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       this.#options.bridge.off("connected", this.#onConnected);
       this.#options.bridge.off("disconnected", this.#onDisconnected);
       this.#options.bridge.off("data", this.#onData);
+      this.#options.bridge.off("progress", this.#onProgress);
       this.#options.bridge.off("path", this.#onPath);
       this.#options.bridge.off("error", this.#onError);
       this.#options.bridge.off("signalReady", this.#onSignalReady);
@@ -1794,6 +1796,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #onPath = (hostId: string, path: "p2p" | "relay"): void => {
     if (!this.#active.has(hostId)) return;
     this.emit("path", hostId, path);
+  };
+  readonly #onProgress = (hostId: string): void => {
+    if (this.#active.get(hostId)?.connected !== true) return;
+    this.#lastAnswerAt.set(hostId, performance.now());
   };
   readonly #onError = (hostId: string, code: string, message: string): void => {
     const active = this.#active.get(hostId);

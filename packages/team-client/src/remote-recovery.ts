@@ -6,6 +6,7 @@ import { errorReference } from "@openbot/user-errors/reference";
 import { Effect, Result, Schema } from "effect";
 import { HOST_PRESENCE_OFFLINE_RETRY_MS } from "./account-live-presence";
 import { runTeamEffect } from "./effect-boundary";
+import { REMOTE_REQUEST_MAX_WAIT_MILLISECONDS } from "./remote-path-watch";
 
 class RemoteRecoveryError extends Schema.TaggedError<RemoteRecoveryError>()("RemoteRecoveryError", {
   message: Schema.String,
@@ -505,8 +506,6 @@ export const resyncRemoteConversations = Effect.fn("RemoteRecovery.resyncConvers
     input.apply(snapshot);
   }
 });
-
-export const REMOTE_REQUEST_MAX_WAIT_MILLISECONDS = 60_000;
 
 export function startRemoteRequestDeadline(
   timeoutMs: number,

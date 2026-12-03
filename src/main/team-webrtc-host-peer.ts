@@ -454,10 +454,28 @@ export class TeamWebRtcHostPeer {
       return;
     }
     if (channel === "rpc")
-      this.#dispatch(this.#handleRpc(data).pipe(Effect.catchCause(() => this.#failProtocol(peerId))));
+      this.#dispatch(this.#handleRpc(data).pipe(Effect.catchCause((cause) => this.#failFrame(peerId, channel, cause))));
     else if (channel === "events")
-      this.#dispatch(this.#handleEventControl(data).pipe(Effect.catchCause(() => this.#failProtocol(peerId))));
+      this.#dispatch(
+        this.#handleEventControl(data).pipe(Effect.catchCause((cause) => this.#failFrame(peerId, channel, cause))),
+      );
   };
+
+  readonly #failFrame = Effect.fn("TeamHostPeer.failFrame")(function* (
+    this: TeamWebRtcHostPeer,
+    peerId: string,
+    channel: "rpc" | "events",
+    cause: Cause.Cause<RemoteWorkflowError>,
+  ) {
+    if (peerId !== this.#peerId) return;
+    if (!Cause.hasInterruptsOnly(cause))
+      yield* reportOriginalFailure(cause, (failure) =>
+        logger.warn(
+          `A remote client frame on the ${channel} channel failed (${authenticationFailureReason(failure)}). The server closed the connection.`,
+        ),
+      );
+    yield* this.#failProtocol(peerId);
+  });
 
   readonly #onDisconnected = (peerId: string): void => {
     if (peerId === this.#peerId) {

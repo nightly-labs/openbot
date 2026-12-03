@@ -122,7 +122,13 @@ import {
   type ProbeSample,
   unmeasuredProbeMs,
 } from "./remote-path-check";
-import { createPathWatch, PATH_WATCH_INTERVAL_MS, type PathReading, type PathWatch } from "./remote-path-watch";
+import {
+  createPathWatch,
+  PATH_WATCH_INTERVAL_MS,
+  type PathReading,
+  type PathWatch,
+  TRANSPORT_PROGRESS_MIN_BYTES,
+} from "./remote-path-watch";
 import { startRemoteRequestDeadline } from "./remote-recovery";
 import { createTeamRequestId } from "./request-id";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./webrtc-framing";
@@ -420,6 +426,7 @@ interface PeerState {
   probingPath: boolean;
   pathWatch: PathWatch;
   pathWatchTimer: ReturnType<typeof setTimeout> | null;
+  receivedOnPath: { pairId: string; bytes: number } | null;
   fullSnapshotRequested: boolean;
   lastAnswerAt: number;
   lastSignalClose: number | null;
@@ -1142,6 +1149,7 @@ export function createRemoteTeamPeer(
         probingPath: false,
         pathWatch: createPathWatch(),
         pathWatchTimer: null,
+        receivedOnPath: null,
         fullSnapshotRequested: false,
         lastAnswerAt: 0,
         lastSignalClose: null,
@@ -2159,9 +2167,11 @@ export function createRemoteTeamPeer(
         if (!pair) return null;
         const local = stats.get(pair.localCandidateId);
         const remote = stats.get(pair.remoteCandidateId);
+        const bytesReceived = Number(pair.bytesReceived) || 0;
         return {
           pairId: String(pair.id),
-          received: (Number(pair.bytesReceived) || 0) + (Number(pair.responsesReceived) || 0),
+          received: bytesReceived + (Number(pair.responsesReceived) || 0),
+          bytesReceived,
           relayed: local?.candidateType === "relay" || remote?.candidateType === "relay",
         };
       }),
@@ -2191,6 +2201,7 @@ export function createRemoteTeamPeer(
         .then(
           (reading) => {
             if (!active || state.closed || peer !== state || state.connection !== connection) return;
+            noteHostData(state, reading);
             const now = Date.now();
             const step = state.pathWatch.observe(reading, now);
             if (step.routeChanged) void runPeerEffect(reportRoute(state, connection)).catch(() => undefined);
@@ -2208,9 +2219,21 @@ export function createRemoteTeamPeer(
     }, PATH_WATCH_INTERVAL_MS);
   }
 
+  function noteHostData(state: PeerState, reading: PathReading | null): void {
+    const before = state.receivedOnPath;
+    if (
+      reading &&
+      before?.pairId === reading.pairId &&
+      reading.bytesReceived - before.bytes >= TRANSPORT_PROGRESS_MIN_BYTES
+    )
+      state.lastAnswerAt = performance.now();
+    state.receivedOnPath = reading && { pairId: reading.pairId, bytes: reading.bytesReceived };
+  }
+
   function stopPathWatch(state: PeerState): void {
     if (state.pathWatchTimer !== null) clearTimeout(state.pathWatchTimer);
     state.pathWatchTimer = null;
+    state.receivedOnPath = null;
     state.pathWatch.reset();
   }
 
