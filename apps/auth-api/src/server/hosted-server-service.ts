@@ -86,7 +86,7 @@ const TICK_BATCH_SIZE = 20;
 const UNPAID_RETENTION_MS = 24 * 60 * 60_000;
 const SETUP_RETRY_AFTER_MS = 10 * 60_000;
 const CREATE_LOST_AFTER_MS = 10 * 60_000;
-const POOL_HOST_PATTERN = /^leaseweb:\d{1,20}$/u;
+const POOL_HOST_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
 const MOVE_STATES: ReadonlySet<HostedServerState> = new Set([
   "stopping",
   "awaiting_payment",
@@ -2226,7 +2226,7 @@ export class HostedServerService {
           .bind(now, row.server_id, hostId),
         dependencies.database
           .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE host_id = ?
+            `UPDATE operator_hosts SET assign_token_hash = NULL, prepare_requested_at = NULL WHERE host_id = ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
           .bind(hostId, hostId),
@@ -2305,7 +2305,7 @@ export class HostedServerService {
           .bind(now, row.server_id, hostId),
         dependencies.database
           .prepare(
-            `UPDATE operator_hosts SET assign_token_hash = NULL WHERE host_id = ?
+            `UPDATE operator_hosts SET assign_token_hash = NULL, prepare_requested_at = NULL WHERE host_id = ?
              AND NOT EXISTS(SELECT 1 FROM hosted_servers h WHERE h.operator_host = ?)`,
           )
           .bind(hostId, hostId),
@@ -3221,8 +3221,10 @@ function hostedPoolClaim(secret: string, serverId: string, hostId: string) {
   return hmacSha256(secret, `openbot-hosted-pool-claim:v1:${serverId}:${hostId}`);
 }
 
-function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
-  return currency === "usd" || currency === "brl" ? ["WDC-02", "AMS-01", "FRA-01"] : ["AMS-01", "FRA-01"];
+export function poolLocations(currency: BillingCurrency): readonly [string, ...string[]] {
+  return currency === "usd" || currency === "brl"
+    ? ["WDC-02", "AMS-01", "FRA-01", "CEU-01"]
+    : ["AMS-01", "FRA-01", "CEU-01"];
 }
 
 function sandboxName(plan: BillingPlanId, email: string, serverId: string): string {

@@ -83,6 +83,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "ถามก่อนเปลี่ยน",
   "agentSettings.backupModels.order": "ลำดับ",
   "agentSettings.backupModels.listLabel": "โมเดลสำรองตามลำดับ",
+  "agentSettings.backupModels.position": "โมเดลสำรอง {position}",
   "agentSettings.backupModels.empty": "ยังไม่ได้ตั้งลำดับ {name} จะเสนอโมเดลที่ใช้ได้ทุกตัว",
   "agentSettings.backupModels.add": "เพิ่มโมเดลสำรอง",
   "agentSettings.backupModels.moveUp": "ย้าย {model} ขึ้น",
