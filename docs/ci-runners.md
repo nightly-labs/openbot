@@ -313,9 +313,11 @@ stops and does not restart. Do not restart
 systemctl list-units 'openbot-ci-*'
 journalctl -u openbot-ci-runner@3
 journalctl -u 'openbot-ci-runner@*' -o cat | grep 'vm stats'
-tail -f /var/lib/openbot-ci/vms/slot3.console.log    # PREBOOT=1: slot3.lane0.console.log or slot3.lane1.console.log
+tail -f /var/lib/openbot-ci/vms/slot3.console.log
 systemctl start openbot-ci-image.service
 ```
+
+With `PREBOOT=1`, the console logs are `slot3.lane0.console.log` and `slot3.lane1.console.log`.
 
 A slot that stops removes its runner from GitHub. A runner that a slot could not remove stays
 offline in the organization settings; you can delete it there.
