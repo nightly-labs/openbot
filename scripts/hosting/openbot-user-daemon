@@ -90,4 +90,4 @@ binary=$(find_binary)
 export OPENBOT_SERVER=1
 export OPENBOT_SERVER_CONTROL_DIR="$RUNTIME_DIR"
 
-exec xvfb-run -a -s "-screen 0 ${DISPLAY_SIZE}x24 -nolisten tcp -wr -noreset"   bash -c 'echo "$$" >"$1" && shift && exec "$@"'   openbot-user-daemon "$PID_FILE" "$binary" --password-store=gnome-libsecret
+exec xvfb-run -a -s "-screen 0 ${DISPLAY_SIZE}x24 -nolisten tcp -wr -noreset"   bash -c 'echo "$$" >"$1" && shift && exec "$@"'   openbot-user-daemon "$PID_FILE" "$binary" --password-store=gnome-libsecret --ozone-platform=x11
