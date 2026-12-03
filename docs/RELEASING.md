@@ -944,10 +944,14 @@ The check removes three causes of false alarms:
   release by the start kinds (`cold`, `warm`, `updated`) of the previous one.
 - Rollout speed. Each computer counts for the same hours after its first start of the release: half
   the window, from 1 to 12 hours. Only computers that started early enough for all of these hours
-  count. A rollout that reaches most computers early would otherwise give them more time to crash.
+  count ("computers measured"). A rollout that reaches most computers early would otherwise give
+  them more time to crash. OpenBot reports a crash at its next start, so a crash counts when that
+  report comes in these hours. The rule is the same for both releases.
 - Calendar events. The previous release is scaled by how much the same share changed for the
-  computers that did not run the release in the same hours ("other versions"). A problem that hits
-  all versions at once, such as the Windows crash dumps of 25 November, then does not count.
+  computers that ran neither of the two releases in the same hours ("other versions", measured from
+  their first start in the window). A problem that hits all versions at once, such as the Windows
+  crash dumps of 25 November, then does not count. A row marked `*` is not scaled, because fewer
+  than 200 other computers were measured.
 
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a

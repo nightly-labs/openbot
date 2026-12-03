@@ -134,6 +134,7 @@ interface Row {
   readonly nextN: number;
   readonly z: number | null;
   readonly status: Status;
+  readonly unscaled?: true;
 }
 
 interface Report {
@@ -265,48 +266,35 @@ const exitsSql = (windows: readonly Window[]) => `SELECT
   ${group} AS grp,
   countIf(${crash}) AS crashes,
   countIf(${startupCrash}) AS startup_crashes,
-  countIf(${quitHang}) AS quit_hangs,
-  uniqExactIf(profile_id, ${crash}) AS crashed_computers,
-  uniqExactIf(profile_id, ${startupCrash}) AS startup_crashed_computers,
-  uniqExactIf(profile_id, ${quitHang}) AS quit_hung_computers
+  countIf(${quitHang}) AS quit_hangs
 FROM events
 WHERE name = 'system_unclean_exit' AND ${environment}
   AND ${sameVersion}
   AND (${windows.map((window) => inWindow(window, "properties['previous_app_version']")).join(" OR ")})
 GROUP BY version, grp WITH ROLLUP`;
 
-function releaseStart(windows: readonly Window[], versionColumn: string): string {
-  return `multiIf(${windows.map((window) => `${versionColumn} = '${window.version}', ${at(window.from)}`).join(", ")}, toDateTime(0, 'UTC'))`;
-}
-
-function firstSeenSql(windows: readonly Window[], profiles: string): string {
-  const earliest = windows.map((window) => window.from).sort()[0] ?? "";
-  const latest =
-    windows
-      .map((window) => window.to)
-      .sort()
-      .at(-1) ?? "";
-  return `SELECT profile_id, min(created_at) AS first_seen
-  FROM events
-  WHERE name IN ('system_startup', 'desktop_app_opened', 'system_unclean_exit') AND ${environment}
-    AND created_at >= ${at(earliest)} - INTERVAL ${LOOKBACK_DAYS} DAY AND created_at < ${at(latest)}
-    AND profile_id IN (SELECT profile_id FROM ${profiles})
-  GROUP BY profile_id`;
+function earlierSql(window: Window): string {
+  return `SELECT DISTINCT profile_id FROM events
+    WHERE name IN ('system_startup', 'desktop_app_opened', 'system_unclean_exit') AND ${environment}
+      AND created_at >= ${at(window.from)} - INTERVAL ${LOOKBACK_DAYS} DAY AND created_at < ${at(window.from)}`;
 }
 
 const exposureSql = (windows: readonly Window[], exposureHours: number) =>
   windows
     .map((window) => {
       const exposure = `INTERVAL ${Math.round(exposureHours * 3600)} SECOND`;
+      const compared = windows.map((other) => `'${other.version}'`).join(", ");
       return `SELECT '${window.version}' AS version, role, grp, cohort, count() AS computers,
   countIf(crashed > 0) AS crashed_computers,
   countIf(startup_crashed > 0) AS startup_crashed_computers,
   countIf(quit_hung > 0) AS quit_hung_computers
 FROM (
   WITH activity AS (
-    SELECT profile_id, created_at,
+    SELECT profile_id, created_at, toUInt8(name != 'system_unclean_exit') AS opened,
       toUInt8(properties['host_kind'] = 'server') AS server, properties['platform'] AS platform,
-      toUInt8(if(name = 'system_unclean_exit', properties['previous_app_version'], properties['app_version']) = '${window.version}') AS tested,
+      if(name = 'system_unclean_exit', properties['previous_app_version'], properties['app_version']) AS ran_version,
+      toUInt8(ran_version = '${window.version}') AS tested,
+      toUInt8(ran_version IN (${compared})) AS compared,
       toUInt8(name = 'system_unclean_exit' AND ${sameVersion} AND ${crash}) AS crashed,
       toUInt8(name = 'system_unclean_exit' AND ${sameVersion} AND ${startupCrash}) AS startup_crashed,
       toUInt8(name = 'system_unclean_exit' AND ${sameVersion} AND ${quitHang}) AS quit_hung
@@ -318,16 +306,14 @@ FROM (
     SELECT profile_id,
       multiIf(max(server) = 1, 'server', anyIf(platform, platform != '') = '', 'unknown', anyIf(platform, platform != '')) AS grp,
       max(tested) AS ran_tested,
-      if(ran_tested = 1, minIf(created_at, tested = 1), min(created_at)) AS started_at
+      max(compared) AS ran_compared,
+      if(ran_tested = 1, minIf(created_at, tested = 1), minIf(created_at, opened = 1)) AS started_at
     FROM activity
     GROUP BY profile_id
-    HAVING started_at < ${at(window.to)} - ${exposure}
+    HAVING (ran_tested = 1 OR ran_compared = 0)
+      AND started_at >= ${at(window.from)} AND started_at < ${at(window.to)} - ${exposure}
   ),
-  earlier AS (
-    SELECT DISTINCT profile_id FROM events
-    WHERE name IN ('system_startup', 'desktop_app_opened', 'system_unclean_exit') AND ${environment}
-      AND created_at >= ${at(window.from)} - INTERVAL ${LOOKBACK_DAYS} DAY AND created_at < ${at(window.from)}
-  ),
+  earlier AS (${earlierSql(window)}),
   exits AS (
     SELECT activity.profile_id AS profile_id,
       max(activity.crashed) AS crashed, max(activity.startup_crashed) AS startup_crashed, max(activity.quit_hung) AS quit_hung
@@ -346,18 +332,21 @@ GROUP BY GROUPING SETS ((role, grp, cohort), (role, cohort))`;
     })
     .join("\nUNION ALL\n");
 
-const finishedSql = (windows: readonly Window[]) => `WITH starts AS (
-  SELECT properties['app_version'] AS version, profile_id, properties['platform'] AS grp,
+const finishedSql = (windows: readonly Window[]) =>
+  windows
+    .map(
+      (window) => `SELECT '${window.version}' AS version, grp, kind, count() AS starts, countIf(finished) AS finished
+FROM (
+  SELECT if(properties['platform'] = '', 'unknown', properties['platform']) AS grp,
     properties['start_kind'] AS kind, isNotNull(${number("workspace_ready_ms")}) AS finished
   FROM events
   WHERE name = 'system_startup' AND ${environment} AND ${knownDesktopStart}
-    AND (${windows.map((window) => inWindow(window, "properties['app_version']")).join(" OR ")})
-),
-seen AS (${firstSeenSql(windows, "starts")})
-SELECT starts.version AS version, starts.grp AS grp, starts.kind AS kind, count() AS starts, countIf(starts.finished) AS finished
-FROM starts INNER JOIN seen ON starts.profile_id = seen.profile_id
-WHERE seen.first_seen < ${releaseStart(windows, "starts.version")}
-GROUP BY GROUPING SETS ((version, grp, kind), (version, kind))`;
+    AND ${inWindow(window, "properties['app_version']")}
+    AND profile_id IN (${earlierSql(window)})
+)
+GROUP BY GROUPING SETS ((grp, kind), (kind))`,
+    )
+    .join("\nUNION ALL\n");
 
 const arrivalsSql = (windows: readonly Window[]) => {
   const target = `multiIf(${windows
@@ -532,7 +521,7 @@ function calendarAdjustedRow(groupName: string, spec: MetricSpec, counts: ShareC
     reference.previousN < MIN_COMPUTERS ||
     reference.nextN < MIN_COMPUTERS
   ) {
-    return shareRow(groupName, spec, counts);
+    return { ...shareRow(groupName, spec, counts), unscaled: true };
   }
   const factor =
     smoothedShare(reference.next, reference.nextN) / smoothedShare(reference.previous, reference.previousN);
@@ -573,7 +562,7 @@ function perStartRow(groupName: string, metric: string, events: Counts, starts: 
   );
 }
 
-function infoRow(groupName: string, metric: string, unit: Unit, previous: number, next: number): Row {
+function infoRow(groupName: string, metric: string, unit: Unit, previous: number | null, next: number | null): Row {
   return { group: groupName, metric, unit, previous, next, previousN: 0, nextN: 0, z: null, status: "info" };
 }
 
@@ -630,7 +619,14 @@ function compare(versions: { previous: string; next: string }, results: Results)
     const fresh = ofExposed("release", "new", "computers");
     const rows: Row[] = [
       infoRow(groupName, "starts", "count", startCount.previous, startCount.next),
-      infoRow(groupName, "computers", "count", existing.previousN + fresh.previousN, existing.nextN + fresh.nextN),
+      infoRow(groupName, "computers", "count", pick(starts, "computers").previous, pick(starts, "computers").next),
+      infoRow(
+        groupName,
+        "computers measured",
+        "count",
+        existing.previousN + fresh.previousN,
+        existing.nextN + fresh.nextN,
+      ),
       infoRow(groupName, "new installs", "count", fresh.previousN, fresh.nextN),
       infoRow(
         groupName,
@@ -658,8 +654,8 @@ function compare(versions: { previous: string; next: string }, results: Results)
         groupName,
         "other versions: computers with a crash",
         "share",
-        referenceCrashes.previousN > 0 ? referenceCrashes.previous / referenceCrashes.previousN : 0,
-        referenceCrashes.nextN > 0 ? referenceCrashes.next / referenceCrashes.nextN : 0,
+        referenceCrashes.previousN > 0 ? referenceCrashes.previous / referenceCrashes.previousN : null,
+        referenceCrashes.nextN > 0 ? referenceCrashes.next / referenceCrashes.nextN : null,
       ),
       adjusted(METRICS.crashes, "crashed_computers"),
       perStartRow(groupName, "crashes per 100 starts", pick(exits, "crashes"), startCount),
@@ -787,7 +783,7 @@ function table(report: Report): string[] {
     format(row.unit, row.previous),
     format(row.unit, row.next),
     change(row),
-    row.status === "info" ? "" : `${row.previousN}/${row.nextN}`,
+    row.status === "info" ? "" : `${row.previousN}/${row.nextN}${row.unscaled ? " *" : ""}`,
   ]);
   const widths = header.map((name, index) => Math.max(name.length, ...rows.map((row) => row[index]?.length ?? 0)));
   const line = (cells: readonly string[]) =>
@@ -809,7 +805,7 @@ function verdict(report: Report): string {
 function summary(report: Report): string {
   return `Release health: ${report.next.version} against ${report.previous.version}, the first ${report.hours.toFixed(1)} h after each release (production)
 ${verdict(report)}
-"!" worse, "?" to watch, "~" not enough data. A new install is a computer first seen in the window (${LOOKBACK_DAYS} days back); new installs only show "?", because their number and mix change with each release. n is starts of computers that are not new, with a known start kind, for finished starts (the new release weighted by the start kinds of the previous one); computers that are not new for crash and hang shares, each measured for the ${report.exposureHours.toFixed(1)} h after its first start of the release, with the previous release scaled by how much the same share changed for the computers that are not new and did not run the release ("other versions", measured from their first start in the window), so a change that hits all versions at that time does not count; new installs for their crash share; and installs for arrivals. Rows per 100 starts are for information only.`;
+"!" worse, "?" to watch, "~" not enough data. A new install is a computer not seen in the ${LOOKBACK_DAYS} days before the window; new installs only show "?", because their number and mix change with each release. n is starts of computers that are not new, with a known start kind, for finished starts (the new release weighted by the start kinds of the previous one); computers that are not new for crash and hang shares ("computers measured"), each measured for the ${report.exposureHours.toFixed(1)} h after its first start of the release (a crash counts when its report, sent at the next start, comes in these hours), with the previous release scaled by how much the same share changed for the computers that are not new and ran neither release ("other versions", measured from their first start in the window), so a change that hits all versions at that time does not count ("*": not scaled, fewer than ${MIN_COMPUTERS} other computers); new installs for their crash share; and installs for arrivals. Rows per 100 starts are for information only.`;
 }
 
 function buildDirectory(): string {
