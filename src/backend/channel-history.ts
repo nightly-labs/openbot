@@ -12,7 +12,7 @@ import {
   settingLinkEvent,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger } from "@openbot/logging";
+import { createOpenBotLogger, redactSecrets } from "@openbot/logging";
 import { Context, Effect, Layer } from "effect";
 import { REASONING_ID } from "./agent/handoff-tool-steps";
 import { type ChannelOperationError, channelFailure, channelSync } from "./channel-effects";
@@ -262,32 +262,39 @@ function historyMessage({
   };
 }
 
-export function boundedHistoryPage(page: ChannelHistoryPage): ChannelHistoryPage & {
+export function boundedHistoryPage(
+  page: ChannelHistoryPage,
+  redact: (text: string) => string,
+  channelId?: string,
+): ChannelHistoryPage & {
   cutMessages: { messageId: string; totalCharacters: number }[];
 } {
   const cutMessages: { messageId: string; totalCharacters: number }[] = [];
   const cut = (message: ChannelMessage): ChannelMessage => {
     const shown = historyMessage(message);
-    const text = shown.message.text;
+    const text = redact(shown.message.text);
+    shown.message.text = text;
     if (text.length <= HISTORY_MESSAGE_CHARACTERS) return shown;
     const head = Math.floor(HISTORY_MESSAGE_CHARACTERS * HISTORY_HEAD_SHARE);
     const tail = HISTORY_MESSAGE_CHARACTERS - head;
+    const target = channelId === undefined ? "" : `channelId ${JSON.stringify(channelId)}, `;
     cutMessages.push({ messageId: message.id, totalCharacters: text.length });
     return {
       ...shown,
       message: {
         ...shown.message,
-        text: `${text.slice(0, head)}\n[${text.length - head - tail} characters left out. Call channel_history with messageId "${message.id}" and offset ${head} to read them.]\n${text.slice(-tail)}`,
+        text: `${text.slice(0, head)}\n[${text.length - head - tail} characters left out. Call channel_history with ${target}messageId "${message.id}" and offset ${head} to read them.]\n${text.slice(-tail)}`,
       },
     };
   };
   const kept: ChannelMessage[] = [];
   let size = 0;
   for (const message of [...page.messages].reverse()) {
+    const cutsBefore = cutMessages.length;
     const shown = cut(message);
     const length = JSON.stringify(shown).length;
     if (kept.length && size + length > HISTORY_PAGE_CHARACTERS) {
-      if (shown.message.text !== message.message.text) cutMessages.pop();
+      cutMessages.length = cutsBefore;
       break;
     }
     kept.unshift(shown);
@@ -297,22 +304,31 @@ export function boundedHistoryPage(page: ChannelHistoryPage): ChannelHistoryPage
   return {
     channel: page.channel,
     messages: kept,
-    tasks: page.tasks.filter((task) => taskIds.has(task.id)).map(cutTask),
+    tasks: page.tasks.filter((task) => taskIds.has(task.id)).map((task) => cutTask(task, redact)),
     olderCursor: kept.length < page.messages.length ? (kept[0]?.sequence ?? page.olderCursor) : page.olderCursor,
     throughSequence: page.throughSequence,
     cutMessages,
   };
 }
 
-function cutInstruction(instruction: string, holder: ChannelMessage): string {
+function cutInstruction(instruction: string, holder: ChannelMessage, redact: (text: string) => string): string {
+  const raw = holder.message.text;
+  const text = redact(raw);
+  const start = raw.indexOf(instruction);
+  const prefix = redact(raw.slice(0, start));
+  const masked = redact(instruction);
+  const matchesInstruction = start >= 0 && text.startsWith(prefix + masked);
+  const instructionStartsAt = matchesInstruction ? prefix.length : 0;
+  const shown = matchesInstruction ? text.slice(instructionStartsAt, instructionStartsAt + masked.length) : text;
+  if (shown.length <= HANDOFF_INSTRUCTION_CHARACTERS) return shown;
   const head = Math.floor(HANDOFF_INSTRUCTION_CHARACTERS * HISTORY_HEAD_SHARE);
   const tail = HANDOFF_INSTRUCTION_CHARACTERS - head;
-  const offset = holder.message.text.indexOf(instruction) + head;
-  return `${instruction.slice(0, head)}\n[${instruction.length - head - tail} characters left out. Call channel_history with messageId "${holder.id}" and offset ${offset} to read them.]\n${instruction.slice(-tail)}`;
+  const offset = instructionStartsAt + head;
+  return `${shown.slice(0, head)}\n[${shown.length - head - tail} characters left out. Call channel_history with messageId "${holder.id}" and offset ${offset} to read them.]\n${shown.slice(-tail)}`;
 }
 
-export function historyMessagePart(message: ChannelMessage, offset: number) {
-  const text = message.message.text;
+export function historyMessagePart(message: ChannelMessage, offset: number, redact: (text: string) => string) {
+  const text = redact(message.message.text);
   const end = Math.min(text.length, offset + HISTORY_MESSAGE_CHARACTERS);
   return {
     messageId: message.id,
@@ -347,8 +363,15 @@ function cutText(text: string): string {
   return text.length > HISTORY_TASK_CHARACTERS ? `${text.slice(0, HISTORY_TASK_CHARACTERS)}…` : text;
 }
 
-function cutTask(task: ChannelTask): ChannelTask {
-  return { ...task, instruction: cutText(task.instruction), expectedResult: cutText(task.expectedResult) };
+function cutTask(
+  { requestHistoryIds: _requestHistoryIds, ...task }: ChannelTask,
+  redact: (text: string) => string,
+): ChannelTask {
+  return {
+    ...task,
+    instruction: cutText(redact(task.instruction)),
+    expectedResult: cutText(redact(task.expectedResult)),
+  };
 }
 
 export function assignmentText(
@@ -461,6 +484,7 @@ class ChannelHistoryDependencies extends Context.Service<
     store: ChannelStore;
     generate: ChannelTextModel;
     memories: ChannelMemoryStore;
+    redact: (text: string) => string;
   }
 >()("openbot/ChannelHistory/Dependencies") {}
 export class ChannelHistory {
@@ -470,8 +494,9 @@ export class ChannelHistory {
     readonly store: ChannelStore,
     readonly generate: ChannelTextModel,
     readonly memories: ChannelMemoryStore,
+    redact = redactSecrets,
   ) {
-    this.#layer = Layer.succeed(ChannelHistoryDependencies, { store, generate, memories });
+    this.#layer = Layer.succeed(ChannelHistoryDependencies, { store, generate, memories, redact });
   }
 
   needsSummary(channelId: string, requestedBudget = CONTEXT_CHARACTERS): boolean {
@@ -604,7 +629,7 @@ export class ChannelHistory {
           : undefined;
       const instruction =
         holder?.author.kind === "agent" && task.instruction.length > HANDOFF_INSTRUCTION_CHARACTERS
-          ? cutInstruction(task.instruction, holder)
+          ? cutInstruction(task.instruction, holder, dependencies.redact)
           : task.instruction;
       const replyToMessageId = request?.message.replyToMessageId;
       const replyTarget = replyToMessageId
@@ -634,7 +659,13 @@ export class ChannelHistory {
           if (message.id === replyTarget?.id && message.superseded) shown = { ...shown, superseded: false };
           return shown;
         });
-      const { instruction: _instruction, expectedResult: _expectedResult, ...taskFacts } = task;
+      const {
+        instruction: _instruction,
+        expectedResult: _expectedResult,
+        requestHistoryIds: _requestHistoryIds,
+        restartRequesterIds: _restartRequesterIds,
+        ...taskFacts
+      } = task;
       const transcriptCharacters = Math.floor(characterBudget * TRANSCRIPT_SHARE);
       const channelBlock = {
         id: channel.id,

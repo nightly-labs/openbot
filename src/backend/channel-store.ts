@@ -360,7 +360,11 @@ export class ChannelStore {
     );
   }
 
-  list(memberId: string, signedOutMessagesAreTheirs = false): ChannelSummary[] {
+  list(
+    memberId: string,
+    signedOutMessagesAreTheirs = false,
+    messageVisible?: (entry: ChannelMessage) => boolean,
+  ): ChannelSummary[] {
     const excludedId = signedOutMessagesAreTheirs ? SIGNED_OUT_CHANNEL_MEMBER_ID : memberId;
     const rows = databaseRows(cachedStatement(this.database.connection, CHANNEL_SUMMARY_ROWS_SQL).all());
     const keepsCounts = this.#keepsCounts();
@@ -382,15 +386,16 @@ export class ChannelStore {
         unreadCount: this.#unreadCount(channel.id, memberId, excludedId, keepsCounts),
         activeTasks: tasks.running,
         openTasks: tasks.open,
-        lastMessage: latest
-          ? {
-              authorName: latest.author.name,
-              author: { kind: latest.author.kind, id: latest.author.id },
-              status: latest.message.status,
-              text: previewText(latest),
-              at: latest.message.createdAt,
-            }
-          : null,
+        lastMessage:
+          latest && (messageVisible?.(latest) ?? true)
+            ? {
+                authorName: latest.author.name,
+                author: { kind: latest.author.kind, id: latest.author.id },
+                status: latest.message.status,
+                text: previewText(latest),
+                at: latest.message.createdAt,
+              }
+            : null,
         threads: (threads.get(channel.id) ?? []).filter((thread) =>
           channel.members.some((item) => item.agentId === thread.agentId),
         ),
@@ -468,13 +473,13 @@ export class ChannelStore {
     return value;
   }
 
-  messagesById(channelId: string, messageIds: readonly string[]): ChannelMessage[] {
+  messagesById(channelId: string, messageIds: readonly string[], includeDeleted = false): ChannelMessage[] {
     if (!messageIds.length) return [];
     return databaseRows(
       cachedStatement(
         this.database.connection,
         `SELECT message_json FROM projection_channel_messages
-          WHERE channel_id = ? AND message_id IN (SELECT value FROM json_each(?)) AND ${SHOWN_MESSAGE_SQL}`,
+          WHERE channel_id = ? AND message_id IN (SELECT value FROM json_each(?))${includeDeleted ? "" : ` AND ${SHOWN_MESSAGE_SQL}`}`,
       ).all(channelId, JSON.stringify(messageIds)),
     ).map((row) => {
       const value = JSON.parse(requiredStringColumn(row, "message_json"));
@@ -529,6 +534,17 @@ export class ChannelStore {
       this.database.connection
         .prepare("SELECT assignment_json FROM projection_channel_assignments WHERE channel_id = ? ORDER BY rowid")
         .all(channelId),
+    ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
+  }
+
+  taskAssignments(channelId: string, taskIds: readonly string[]): ChannelAssignment[] {
+    if (!taskIds.length) return [];
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT assignment_json FROM projection_channel_assignments
+          WHERE channel_id = ? AND task_id IN (SELECT value FROM json_each(?))`,
+      ).all(channelId, JSON.stringify(taskIds)),
     ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
   }
 
@@ -648,7 +664,7 @@ export class ChannelStore {
     if (hasOlder) messages.shift();
     return {
       channel: this.get(channelId),
-      tasks: this.tasks(channelId),
+      tasks: this.tasks(channelId).map(({ restartRequesterIds: _requesters, ...task }) => task),
       messages,
       olderCursor: hasOlder ? (messages[0]?.sequence ?? null) : null,
       throughSequence: this.latestSequence(channelId),
@@ -715,7 +731,13 @@ export class ChannelStore {
     const messages = change.messages.filter(
       (message) => isDeletedChannelMessage(message) || deleted.get(channel.id, message.id) === undefined,
     );
-    const payload = { ...change, channel, messages };
+    const tasks = change.tasks.map((task) => {
+      const saved = this.task(channel.id, task.id)?.restartRequesterIds;
+      return saved?.length
+        ? { ...task, restartRequesterIds: [...new Set([...saved, ...(task.restartRequesterIds ?? [])])] }
+        : task;
+    });
+    const payload = { ...change, channel, messages, tasks };
     return this.database.dispatch(
       commandId,
       [{ aggregateType: "channel", aggregateId: channel.id, eventType: "channel.changed", payload }],

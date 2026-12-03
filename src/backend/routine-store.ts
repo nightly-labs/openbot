@@ -110,6 +110,7 @@ export interface RoutineInputFields {
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
   checkScript?: string;
+  requesterIds?: readonly string[] | undefined;
 }
 
 export interface RoutineUpdateFields {
@@ -122,6 +123,7 @@ export interface RoutineUpdateFields {
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
   checkScript?: string | null;
+  requesterIds?: readonly string[] | undefined;
 }
 
 interface RoutineWebhookFields {
@@ -149,6 +151,7 @@ export interface RoutineRecordInput {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  requesterIds?: readonly string[] | undefined;
   trigger:
     | { kind: "schedule"; schedule: RoutineSchedule }
     | { kind: "webhook"; eventType: string | null; filters: EventFilter[]; secretCiphertext: string | null };
@@ -162,6 +165,7 @@ export interface ReceivedWebhookEvent {
   occurredAt: string;
   receivedAt: string;
   dataFile?: WebhookEventFile;
+  testRequesterId?: string | undefined;
 }
 
 export type WebhookReceiveResult<Run = OwnedRoutineRun> =
@@ -188,6 +192,22 @@ export function routineHoldUntilStart(
   return { since: held.since, until: startedAt, restart: true };
 }
 
+export function addRoutineRequesters(
+  saved: readonly string[] | undefined,
+  added: readonly string[] | undefined,
+): readonly string[] | undefined {
+  if (!saved?.length || !added?.length) return undefined;
+  return [...new Set([...saved, ...added])];
+}
+
+function storedRequesterIds(row: DynamicRecord | null): readonly string[] | undefined {
+  const value = row?.requester_ids;
+  if (!isString(value)) return undefined;
+  const ids = JSON.parse(value);
+  if (!Array.isArray(ids) || !ids.length || !ids.every(isString) || ids.some((id) => !id.length)) return undefined;
+  return ids;
+}
+
 export class RoutineStore {
   constructor(
     protected readonly database: OpenBotDatabase,
@@ -207,6 +227,34 @@ export class RoutineStore {
     return `run_id, routine_id, ${this.tables.ownerColumn}, trigger_id, run_kind, scheduled_for, routine_name,
             instruction, ${this.tables.handleColumn}, status, error, missed_count, missed_until, run_source, created_at,
             updated_at`;
+  }
+
+  protected routineRequesterIds(routineId: string): readonly string[] | undefined {
+    const { routineAggregate, eventPrefix } = this.tables;
+    return storedRequesterIds(
+      databaseRow(
+        cachedStatement(
+          this.database.connection,
+          `SELECT payload_json -> '$.requesterIds' AS requester_ids
+           FROM orchestration_events
+           WHERE aggregate_type = ? AND aggregate_id = ? AND event_type IN (?, ?)
+           ORDER BY sequence DESC LIMIT 1`,
+        ).get(routineAggregate, routineId, `${eventPrefix}.created`, `${eventPrefix}.updated`),
+      ),
+    );
+  }
+
+  requesterIdsForRun(runId: string): readonly string[] | undefined {
+    return storedRequesterIds(
+      databaseRow(
+        cachedStatement(
+          this.database.connection,
+          `SELECT event.payload_json -> '$.requesterIds' AS requester_ids
+           FROM ${this.tables.runTable} run JOIN orchestration_events event ON event.sequence = run.last_event_sequence
+           WHERE run.run_id = ?`,
+        ).get(runId),
+      ),
+    );
   }
 
   protected listRoutines(ownerId: string): OwnedRoutine[] {
@@ -432,6 +480,7 @@ export class RoutineStore {
             limitPolicy,
             missedPolicy,
             ...(runIn ? { runIn } : {}),
+            requesterIds: input.requesterIds,
             trigger: eventTrigger,
           },
         },
@@ -558,6 +607,11 @@ export class RoutineStore {
       event.dataFile ?? null,
     );
     if (instruction.length > INPUT_LIMITS.messageText) return { kind: "too-large" };
+    const routineRequesters = this.tables.ownerKind === "channel" ? this.routineRequesterIds(routineId) : undefined;
+    const requesterIds =
+      event.testRequesterId === undefined
+        ? routineRequesters
+        : addRoutineRequesters(routineRequesters, [event.testRequesterId]);
     const { commandPrefix, eventPrefix, runAggregate } = this.tables;
     return this.database.dispatch(
       `${commandPrefix}-run:webhook:${routineId}:${randomUUID()}`,
@@ -566,7 +620,14 @@ export class RoutineStore {
           aggregateType: runAggregate,
           aggregateId: routineId,
           eventType: `${eventPrefix}.run-created`,
-          payload: { runId, triggerId: null, kind: "manual", source: "webhook", scheduledFor: event.receivedAt },
+          payload: {
+            runId,
+            triggerId: null,
+            kind: "manual",
+            source: "webhook",
+            scheduledFor: event.receivedAt,
+            requesterIds,
+          },
         },
       ],
       (db, sequences): WebhookReceiveResult => {
@@ -1076,6 +1137,7 @@ export class RoutineStore {
     triggerId: string | null,
     start: RoutineRunStart,
     scheduledFor: string,
+    requesterIds?: readonly string[],
   ): OwnedRoutineRun {
     const { commandPrefix, eventPrefix, runAggregate } = this.tables;
     const commandId = triggerId
@@ -1089,7 +1151,7 @@ export class RoutineStore {
           aggregateType: runAggregate,
           aggregateId: routine.id,
           eventType: `${eventPrefix}.run-created`,
-          payload: { runId, triggerId, ...runStartColumns(start), scheduledFor },
+          payload: { runId, triggerId, ...runStartColumns(start), scheduledFor, requesterIds },
         },
       ],
       (db, sequences) => {
@@ -1349,9 +1411,17 @@ export class RoutineStore {
     mutate: (db: OpenBotDatabase["connection"], sequence: number, now: string) => void,
   ): OwnedRoutineRun {
     const current = this.#requireRun(runId);
+    const requesterIds = this.tables.ownerKind === "channel" ? this.requesterIdsForRun(runId) : undefined;
     return this.database.dispatch(
       `${this.tables.commandPrefix}-run:update:${runId}:${randomUUID()}`,
-      [{ aggregateType: this.tables.runAggregate, aggregateId: current.routineId, eventType, payload: { runId } }],
+      [
+        {
+          aggregateType: this.tables.runAggregate,
+          aggregateId: current.routineId,
+          eventType,
+          payload: { runId, requesterIds },
+        },
+      ],
       (db, sequences) => {
         mutate(db, sequences[0] ?? 0, new Date().toISOString());
         return this.#requireRun(runId);

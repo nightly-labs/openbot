@@ -736,14 +736,17 @@ export class TurnLifecycle {
     agentId: string,
     threadId: string | null,
     turnId: string,
+    requesterId: string | null,
+    remotePerson?: (personId: string) => boolean,
   ) {
-    const deliveries = this.#mailbox.failedDeliveriesOfTurn(agentId, turnId);
-    if (deliveries.length === 0) return false;
-    for (const { delivery } of deliveries) yield* this.#mailbox.requeueFailed(delivery.id).pipe(toTurnOperationFailed);
+    const deliveryIds = yield* this.#mailbox
+      .requeueFailedTurn(agentId, turnId, requesterId, remotePerson)
+      .pipe(toTurnOperationFailed);
+    if (deliveryIds.length === 0) return false;
     this.#gaveUpRetries.delete(turnId);
     this.acknowledgeFailedTurn(agentId, turnId);
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
-    for (const { delivery } of deliveries) this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
+    for (const deliveryId of deliveryIds) this.#mailboxSync.syncDeliveryMessage(snapshot, deliveryId);
     this.#conversation.emitConversation(snapshot);
     this.#mailboxSync.emitQueue(agentId);
     this.#hooks.scheduleDrain(agentId);

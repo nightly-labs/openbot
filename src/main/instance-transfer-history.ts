@@ -3,12 +3,15 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type AttachmentSummary,
+  CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX,
   type Channel,
   type ChannelMessage,
   type ConversationMessage,
+  channelRoutingConversationEventItemType,
   fitAgentTaskTitle,
   isChannelMessage,
   isConversationMessage,
+  parseChannelRoutingConversationEventItemType,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -20,6 +23,7 @@ import type {
   ImportHistoryThreadInput,
 } from "../backend/agent-history-transfer";
 import { messageFiles, withRoutineCopies } from "../backend/agent-history-transfer";
+import { channelHandoffAuthorId, channelHandoffSenderAgentId } from "../backend/channel-service";
 import type { MailboxStore } from "../backend/mailbox-store";
 import { type ArchiveFile, extractEntryEffect, readEntriesEffect, withArchive } from "./agent-archive";
 import { type ArchiveOperationError, archiveCall, archiveFailure } from "./archive-effects";
@@ -28,6 +32,7 @@ const PART_MESSAGES = 200;
 const PART_MAX_BYTES = 64 * 1024 * 1024;
 const TITLE_SOURCES = ["auto", "agent", "user"] as const;
 const ORIGINS = ["user", "agent"] as const;
+const NO_AGENT_KEYS: ReadonlyMap<string, string> = new Map();
 
 export interface TransferHistoryAgents {
   readTransferHistory(agentId: string): HistoryThread[];
@@ -318,12 +323,19 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   entries: HistoryEntry[],
 ): Effect.fn.Return<{ parts: string[]; files: ChannelFile[]; bytes: number }> {
   const messages = channels.store.messages(channelId).flatMap((entry): ChannelMessage[] => {
-    if (entry.author.kind === "agent") {
-      const key = agentKeys.get(entry.author.id);
-      if (!key) return [];
-      entry = { ...entry, author: { ...entry.author, id: key } };
-    }
-    return [{ ...entry, taskId: null, message: exportedMessage(entry.message, agentKeys) }];
+    const relatedAgentKeys = entry.taskId !== null || entry.importedAgentReferencesResolved ? agentKeys : NO_AGENT_KEYS;
+    const author = remapChannelAuthor(entry, entry.author.kind === "agent" ? agentKeys : relatedAgentKeys);
+    if (!author) return [];
+    const { importedAgentReferencesResolved: _resolved, ...message } = entry;
+    return [
+      {
+        ...message,
+        author,
+        taskId: null,
+        ...remapChannelRecipients(entry, agentKeys),
+        message: remapChannelRouting(exportedMessage(entry.message, agentKeys), relatedAgentKeys),
+      },
+    ];
   });
   const files: ChannelFile[] = [];
   const fileIds = new Set<string>();
@@ -346,6 +358,58 @@ export const exportChannelMessages = Effect.fn("InstanceTransfer.exportChannelMe
   }
   return { parts, files, bytes };
 });
+
+function remapChannelAuthor(
+  entry: ChannelMessage,
+  agentIds: ReadonlyMap<string, string>,
+): ChannelMessage["author"] | null {
+  if (entry.author.kind === "agent") {
+    const id = agentIds.get(entry.author.id);
+    return id ? { ...entry.author, id } : null;
+  }
+  const sender = channelHandoffSenderAgentId(entry);
+  return sender ? { ...entry.author, id: channelHandoffAuthorId(agentIds.get(sender) ?? "") } : entry.author;
+}
+
+function remapChannelRecipients(
+  entry: ChannelMessage,
+  agentIds: ReadonlyMap<string, string>,
+): Pick<ChannelMessage, "handoffRecipientAgentId" | "handoffRecipientAgentIds"> {
+  const { handoffRecipientAgentId: recipient, handoffRecipientAgentIds: recipients } = entry;
+  return {
+    ...(recipient === undefined
+      ? {}
+      : { handoffRecipientAgentId: recipient === null ? null : (agentIds.get(recipient) ?? null) }),
+    ...(recipients === undefined
+      ? {}
+      : { handoffRecipientAgentIds: recipients === null ? null : remapChannelRecipientList(recipients, agentIds) }),
+  };
+}
+
+function remapChannelRecipientList(
+  recipients: readonly string[],
+  agentIds: ReadonlyMap<string, string>,
+): string[] | null {
+  const mapped: string[] = [];
+  for (const recipient of recipients) {
+    const id = agentIds.get(recipient);
+    if (!id) return null;
+    mapped.push(id);
+  }
+  return mapped;
+}
+
+function remapChannelRouting(message: ConversationMessage, agentIds: ReadonlyMap<string, string>): ConversationMessage {
+  const routing = parseChannelRoutingConversationEventItemType(message.itemType);
+  if (!routing) return message;
+  const target = agentIds.get(routing.agentId);
+  return {
+    ...message,
+    itemType: target
+      ? channelRoutingConversationEventItemType(routing.action, target)
+      : `${CHANNEL_ROUTING_EVENT_ITEM_TYPE_PREFIX}${routing.action}:`,
+  };
+}
 
 function jsonPart(value: readonly unknown[]): { bytes: number; read: HistoryEntry["read"] } {
   return {
@@ -393,12 +457,13 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
     const bytes = (yield* readEntriesEffect(archive, [part], PART_MAX_BYTES))[part];
     const batch = parsed(bytes, (value) => (Array.isArray(value) ? value.filter(isChannelMessage) : []), []).flatMap(
       (entry): ChannelMessage[] => {
-        let author = entry.author;
-        if (author.kind === "agent") {
-          const agentId = input.agentIds.get(author.id);
-          if (!agentId) return [];
-          author = { ...author, id: agentId };
-        } else if (author.kind === "member" && author.id === input.exporter)
+        let author = remapChannelAuthor(entry, input.agentIds);
+        if (!author) return [];
+        if (
+          author.kind === "member" &&
+          entry.author.id === input.exporter &&
+          !entry.author.id.startsWith(channelHandoffAuthorId(""))
+        )
           author = { kind: "member", ...input.actor };
         const id = randomUUID();
         ids.set(entry.id, id);
@@ -411,11 +476,14 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
         } = entry.message;
         const senderAgentId = message.senderAgentId ? input.agentIds.get(message.senderAgentId) : undefined;
         const replyTo = message.replyToMessageId ? ids.get(message.replyToMessageId) : undefined;
+        const recipients = remapChannelRecipients(entry, input.agentIds);
         const {
           senderAgentId: _sender,
           replyToMessageId: _reply,
           ...rest
-        } = withRoutineCopies(message, input.routineIds, input.runIds);
+        } = remapChannelRouting(withRoutineCopies(message, input.routineIds, input.runIds), input.agentIds);
+        const handoff = channelHandoffSenderAgentId({ ...entry, author });
+        const routing = parseChannelRoutingConversationEventItemType(rest.itemType);
         return [
           {
             id,
@@ -424,6 +492,12 @@ const importChannelParts = Effect.fn("InstanceTransfer.importChannelParts")(func
             author,
             taskId: null,
             superseded: entry.superseded,
+            ...((handoff || routing) &&
+            recipients.handoffRecipientAgentId !== null &&
+            recipients.handoffRecipientAgentIds !== null
+              ? { importedAgentReferencesResolved: true }
+              : {}),
+            ...recipients,
             message: {
               ...rest,
               id,

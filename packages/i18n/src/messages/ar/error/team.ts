@@ -142,6 +142,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "مراجعة الذاكرة غير مدعومة في هذا الاتصال.",
   "error.team.skillLearningUnsupported": "تعلّم المهارات غير مدعوم في هذا الاتصال.",
   "error.team.browsingMemoryUnsupported": "هذا الاتصال لا يدعم التعلّم من التصفّح.",
+  "error.team.crossChannelReadUnsupported": "هذا الاتصال لا يدعم القراءة عبر القنوات.",
   "error.team.promptCacheTtlUnsupported": "مدة ذاكرة التخزين المؤقت للموجّه غير مدعومة في هذا الاتصال.",
   "error.team.claudeUserSetupUnsupported": "هذا الاتصال لا يدعم مفتاح إعداد Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "هذا الاتصال لا يدعم حجم ضغط Claude.",

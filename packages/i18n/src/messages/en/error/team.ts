@@ -149,6 +149,7 @@ export const messages = defineMessages("error.team", {
   "error.team.memoryReviewUnsupported": "The memory review is not supported by this connection.",
   "error.team.skillLearningUnsupported": "Skill learning is not supported by this connection.",
   "error.team.browsingMemoryUnsupported": "Learning from browsing is not supported by this connection.",
+  "error.team.crossChannelReadUnsupported": "This connection does not support cross-channel reads.",
   "error.team.promptCacheTtlUnsupported": "The prompt cache time is not supported by this connection.",
   "error.team.claudeUserSetupUnsupported": "This connection does not support the Claude Code setup switch.",
   "error.team.claudeCompactWindowUnsupported": "This connection does not support the Claude compaction size.",

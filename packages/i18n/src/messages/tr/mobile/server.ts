@@ -1811,4 +1811,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Daha sonra tekrar deneyin.",
   "mobile.server.providers.updateAll": "Tümünü güncelle",
   "mobile.server.providers.updateAllFailed": "Bazı güncellemeler başlamadı. Tekrar deneyin.",
+  "mobile.server.settings.crossChannelRead": "Diğer kanalları oku",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Ajanların diğer kanallardaki mesajları, talimatları, ekleri ve paylaşılan anıları okumasına izin verir. Harici sohbetler engelli kalır ve yalıtılmış kanalların anıları gizli tutulur.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Kanal okuma ayarı yüklenemedi.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Kanal okuma ayarını buradan değiştirmek için bu sunucudaki OpenBot’u güncelleyin.",
 } as const satisfies PartialTranslation<typeof source>;

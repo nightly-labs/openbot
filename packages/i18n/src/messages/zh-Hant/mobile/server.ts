@@ -1657,4 +1657,9 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "請稍後再試。",
   "mobile.server.providers.updateAll": "全部更新",
   "mobile.server.providers.updateAllFailed": "部分更新未能開始。請重試。",
+  "mobile.server.settings.crossChannelRead": "讀取其他頻道",
+  "mobile.server.settings.crossChannelReadDescription":
+    "允許智慧體讀取其他頻道的訊息、說明、附件和共享記憶。外部聊天仍被阻止，已隔離頻道的記憶保持私密。",
+  "mobile.server.settings.crossChannelReadLoadFailed": "無法載入頻道讀取設定。",
+  "mobile.server.settings.crossChannelReadUnsupported": "更新此伺服器上的 OpenBot 後即可在此更改頻道讀取設定。",
 } as const satisfies PartialTranslation<typeof source>;

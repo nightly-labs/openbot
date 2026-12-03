@@ -31,13 +31,16 @@ export function hostEventsFailureMessage(failure: HostEventsFailure): string | n
 export interface HostEventsApi {
   getStatus(): Effect.Effect<EventStatus, HostEventsFailure>;
   listRoutines(input: ListEventRoutinesInput): Effect.Effect<EventRoutine[], HostEventsFailure>;
-  saveRoutine(input: SaveEventRoutineInput): Effect.Effect<SaveEventRoutineResult, HostEventsFailure>;
+  saveRoutine(
+    input: SaveEventRoutineInput,
+    requesterId?: string,
+  ): Effect.Effect<SaveEventRoutineResult, HostEventsFailure>;
   deleteRoutine(input: EventRoutineRef): Effect.Effect<void, HostEventsFailure>;
-  testRoutine(input: EventRoutineRef): Effect.Effect<void, HostEventsFailure>;
+  testRoutine(input: EventRoutineRef, requesterId?: string): Effect.Effect<void, HostEventsFailure>;
   rotateSecret(input: EventRoutineRef): Effect.Effect<WebhookSecret, HostEventsFailure>;
   setSecret(input: SetWebhookSecretInput): Effect.Effect<void, HostEventsFailure>;
   giveSecretToAgent(input: EventRoutineRef): Effect.Effect<AgentWebhookSecret, HostEventsFailure>;
-  sendTestEvent(input: EventRoutineRef): Effect.Effect<WebhookTestResult, HostEventsFailure>;
+  sendTestEvent(input: EventRoutineRef, requesterId?: string): Effect.Effect<WebhookTestResult, HostEventsFailure>;
   listActivity(input: ListEventActivityInput): Effect.Effect<EventActivity[], HostEventsFailure>;
   listRoutineRuns(input: ListEventRoutineRunsInput): Effect.Effect<EventRoutineRun[], HostEventsFailure>;
 }

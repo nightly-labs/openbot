@@ -193,3 +193,23 @@ export function decodeHostBrowsingMemory(value: unknown): HostBrowsingMemory {
     throw new Error("Invalid browsing memory setting.");
   return { enabled: value.enabled };
 }
+
+export interface CrossChannelReadPreference {
+  enabled: boolean;
+}
+
+export const DEFAULT_CROSS_CHANNEL_READ_PREFERENCE: CrossChannelReadPreference = { enabled: false };
+
+export interface HostCrossChannelRead {
+  enabled: boolean;
+}
+
+export function hostCrossChannelRead({ enabled }: CrossChannelReadPreference): HostCrossChannelRead {
+  return { enabled };
+}
+
+export function decodeHostCrossChannelRead(value: unknown): HostCrossChannelRead {
+  if (!isDynamicRecord(value) || typeof value.enabled !== "boolean")
+    throw new Error("Invalid cross-channel read setting.");
+  return { enabled: value.enabled };
+}

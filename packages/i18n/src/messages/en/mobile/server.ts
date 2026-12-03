@@ -2206,4 +2206,9 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.ownerTransfer.tryAgain": "Try again later.",
   "mobile.server.providers.updateAll": "Update all",
   "mobile.server.providers.updateAllFailed": "Some updates did not start. Try again.",
+  "mobile.server.settings.crossChannelRead": "Read other channels",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Allow agents to read messages, instructions, attachments, and shared memories of other channels. External chats stay blocked, and isolated channels keep their memories private.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Could not load the channel reading setting.",
+  "mobile.server.settings.crossChannelReadUnsupported": "Update OpenBot on this server to change channel reading here.",
 });

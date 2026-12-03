@@ -8,6 +8,7 @@ import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import type { TaskRequestOrigin } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
 import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
@@ -29,7 +30,7 @@ interface Report {
   checks: string[];
   modelPrompts: string[];
   modelSchemas: unknown[];
-  handoffs: { deliveryId: string; text: string; idempotencyKey: string }[];
+  handoffs: { deliveryId: string; text: string; idempotencyKey: string; taskRequestOrigin: TaskRequestOrigin }[];
   notices: string[];
   promptBytes: Record<string, number>;
   passed: boolean;
@@ -190,7 +191,12 @@ try {
             const sent = report.handoffs.find((handoff) => handoff.idempotencyKey === input.idempotencyKey);
             if (sent) return sent.deliveryId;
             const deliveryId = `delivery-${report.handoffs.length + 1}`;
-            report.handoffs.push({ deliveryId, text: input.text, idempotencyKey: input.idempotencyKey });
+            report.handoffs.push({
+              deliveryId,
+              text: input.text,
+              idempotencyKey: input.idempotencyKey,
+              taskRequestOrigin: input.taskRequestOrigin,
+            });
             return deliveryId;
           });
         }),
@@ -267,6 +273,11 @@ try {
   complete("delivery-1", "I restarted the service for the users.");
   detail = await runUntil(workflows, triage, () => report.handoffs.length === 2);
   const fixHandoff = report.handoffs[1];
+  check(
+    "the agent handoff and its answer repair both require verified requester identity",
+    handoff?.taskRequestOrigin === "unverified-channel-return" &&
+      fixHandoff?.taskRequestOrigin === handoff.taskRequestOrigin,
+  );
   check(
     "an agent answer with no JSON gets one fix message to the same agent",
     fixHandoff?.text.startsWith("Your answer did not fit") === true &&

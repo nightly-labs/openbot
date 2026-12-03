@@ -102,7 +102,7 @@ const SYNC_HOST_CAPABILITIES = teamCapabilitiesForProtocol(SYNC_HOST_PROTOCOL);
 export interface RemoteServerSyncOptions {
   supports(serverId: string, capability: TeamCurrentCapability): boolean;
   send(serverId: string, message: SyncClientMessage): Promise<void>;
-  onChanged(serverId: string, name: string): void;
+  onChanged(serverId: string, name: string, channelResetVersion?: number): void;
 }
 
 export interface ConversationReadRow {
@@ -122,7 +122,7 @@ type DesktopSpec<Entity> = (serverId: string) => SyncCollectionSpec<Entity>;
 interface RemoteSyncRegistration {
   readonly name: string;
   readonly capability: TeamCurrentCapability;
-  open(serverId: string, client: SyncClient, changed: (name: string) => void): void;
+  open(serverId: string, client: SyncClient, changed: (name: string, channelResetVersion?: number) => void): void;
   close(serverId: string): void;
 }
 
@@ -338,6 +338,7 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
   readonly meta: SyncCollectionSpec<Meta>;
   readonly rows: number;
   readonly maxRows?: number;
+  readonly notifyOnReset?: true;
   build(param: string, log: SyncLog<Row>, meta: Meta): Page | null;
 }
 
@@ -349,7 +350,7 @@ interface PageScope<Row, Page> {
 
 interface PagedServer<Row, Page> {
   readonly client: SyncClient;
-  readonly changed: (name: string) => void;
+  readonly changed: (name: string, channelResetVersion?: number) => void;
   readonly scopes: Map<string, PageScope<Row, Page>>;
 }
 
@@ -370,7 +371,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     this.#options = options;
   }
 
-  open(serverId: string, client: SyncClient, changed: (name: string) => void): void {
+  open(serverId: string, client: SyncClient, changed: (name: string, channelResetVersion?: number) => void): void {
     this.#servers.set(serverId, { client, changed, scopes: new Map() });
   }
 
@@ -397,6 +398,10 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     return scope?.synced() === true && scope.page !== null;
   }
 
+  resetVersion(serverId: string, param: string): number | undefined {
+    return this.#servers.get(serverId)?.scopes.get(param)?.log.resetVersion() || undefined;
+  }
+
   onPage(listener: (serverId: string, param: string, page: Page) => void): void {
     this.#listeners.add(listener);
   }
@@ -409,6 +414,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
 
   #subscribe(serverId: string, server: PagedServer<Row, Page>, param: string): PageScope<Row, Page> {
     const meta = server.client.collection(this.#options.meta, param);
+    let lastResetVersion = 0;
     const openLog = () => {
       const log = server.client.log(this.#options.log, param, { limit: this.#options.rows });
       log.subscribe(rebuild(log.name));
@@ -424,9 +430,12 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       const snapshot = scope.synced() ? meta.get(SYNC_SNAPSHOT_KEY) : undefined;
       const page = snapshot === undefined ? null : this.#build(serverId, param, scope.log, snapshot);
       scope.page = page;
-      if (page === null) return;
-      for (const listener of this.#listeners) listener(serverId, param, page);
-      server.changed(name);
+      const resetVersion = scope.log.resetVersion();
+      const reset = lastResetVersion !== resetVersion;
+      lastResetVersion = resetVersion;
+      if (page !== null) for (const listener of this.#listeners) listener(serverId, param, page);
+      if (reset && this.#options.notifyOnReset && resetVersion > 0) server.changed(name, resetVersion);
+      else if (page !== null) server.changed(name);
     };
     const scope: PageScope<Row, Page> = {
       page: null,
@@ -648,13 +657,16 @@ export class RemoteServerSync {
         return { wire: row, meta };
       }),
       rows: REMOTE_SYNC_CHANNEL_ROWS,
+      notifyOnReset: true,
       build: (_channelId, log, { wire, meta }) => {
         const page = channelPageFromSync(logEntities(log), meta, { olderCursor: log.olderCursor() });
         if (!page) return null;
-        return decodeAsHttp(
+        const decoded = decodeAsHttp(
           { method: "POST", path: CHANNEL_ROUTES.read, body: { ...wire, messages: page.messages } },
           decodeChannelPage,
         );
+        const syncResetVersion = log.resetVersion();
+        return syncResetVersion ? { ...decoded, syncResetVersion } : decoded;
       },
     }),
   );
@@ -707,6 +719,10 @@ export class RemoteServerSync {
     revisions?.delete(channelId);
     if (revisions?.size === 0) this.#channelRevisions.delete(serverId);
     return page;
+  }
+
+  channelResetVersion(serverId: string, channelId: string): number | undefined {
+    return this.channelPages.resetVersion(serverId, channelId);
   }
 
   latestConversationPage(
@@ -789,7 +805,7 @@ export class RemoteServerSync {
       onError: (error) => logger.warn("Remote sync stopped for a collection:", toLogValue(error)),
     });
     for (const registration of enabled)
-      registration.open(serverId, client, (name) => this.#options.onChanged(serverId, name));
+      registration.open(serverId, client, (name, version) => this.#options.onChanged(serverId, name, version));
     const entry: ServerSync = { client, names, online: false };
     this.#servers.set(serverId, entry);
     return entry;

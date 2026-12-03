@@ -37,7 +37,7 @@ import {
   copyBranchMessages,
   type ThreadListPosition,
 } from "../agent-threads/agent-thread-store";
-import type { MailboxStore, TaskWork } from "../mailbox-store";
+import type { MailboxStore, TaskRequestOrigin, TaskWork } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
 import { storedSync } from "../stored-state-effects";
 
@@ -93,6 +93,7 @@ export interface AgentTasksHooks {
 export interface AgentTaskCaller {
   agentId: string;
   inExecutionThread: boolean;
+  linkedExternalChat: boolean;
   requesterIds: readonly string[];
 }
 
@@ -553,6 +554,14 @@ export class AgentTasks implements TaskLanes {
     return task && isStartedTask(task) && task.agentId === agentId ? task : null;
   }
 
+  #requestOrigin(caller: AgentTaskCaller, turnId: string): TaskRequestOrigin | undefined {
+    if (caller.linkedExternalChat) return "external-chat";
+    return (
+      this.#mailbox.turnRequestOrigin(caller.agentId, turnId) ??
+      (this.#mailbox.findDeliveriesByTurn(caller.agentId, turnId).length ? undefined : "unverified-channel-return")
+    );
+  }
+
   readonly #message = Effect.fn("AgentTasks.message")(function* (
     this: AgentTasks,
     params: DynamicToolCallParams,
@@ -582,6 +591,7 @@ export class AgentTasks implements TaskLanes {
         sender: { kind: "agent", agentId: caller.agentId },
         requesterIds: caller.requesterIds,
         taskId: task.taskId,
+        taskRequestOrigin: this.#requestOrigin(caller, params.turnId),
         recipientAgentIds: [caller.agentId],
         text: input.text,
         replyToMessageId: null,
@@ -653,6 +663,7 @@ export class AgentTasks implements TaskLanes {
         sender: { kind: "agent", agentId: caller.agentId },
         requesterIds: caller.requesterIds,
         taskId: task.taskId,
+        taskRequestOrigin: this.#requestOrigin(caller, params.turnId),
         heldRequestIds: this.#mailbox.openTeammateRequestIds(caller.agentId, params.turnId),
         recipientAgentIds: [caller.agentId],
         text: input.brief,
@@ -717,6 +728,7 @@ export class AgentTasks implements TaskLanes {
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
         requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
+        taskRequestOrigin: this.#mailbox.taskRequestOrigin(task.taskId),
         senderTaskId: task.taskId,
         heldRequestIds: requestIds,
         recipientAgentIds: [task.agentId],
@@ -903,6 +915,7 @@ export class AgentTasks implements TaskLanes {
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
         requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
+        taskRequestOrigin: this.#mailbox.taskRequestOrigin(task.taskId),
         senderTaskId: task.taskId,
         heldRequestIds: this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId),
         recipientAgentIds: [task.agentId],

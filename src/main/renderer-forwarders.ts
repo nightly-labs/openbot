@@ -741,8 +741,9 @@ export function createRendererForwarders({
     for (const target of appWindows()) sendToRenderer(target, IPC_ENDPOINTS.servers.event, summaries);
   }
 
-  function forwardSyncChanged(serverId: string, name: string): void {
-    for (const target of appWindows()) sendToRenderer(target, IPC_ENDPOINTS.agent.syncChanged, { serverId, name });
+  function forwardSyncChanged(serverId: string, name: string, channelResetVersion?: number): void {
+    const change = { serverId, name, ...(channelResetVersion === undefined ? {} : { channelResetVersion }) };
+    for (const target of appWindows()) sendToRenderer(target, IPC_ENDPOINTS.agent.syncChanged, change);
   }
 
   function forwardTeamPresence(

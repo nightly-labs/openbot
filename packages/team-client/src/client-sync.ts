@@ -104,6 +104,7 @@ export interface ClientSyncOptions {
   role: TeamRole | null;
   focusedAgentId: string | null;
   focusedChannelId: string | null;
+  revalidateChannelHistoryOnOpen?: boolean;
   send(message: SyncClientMessage): Promise<void>;
   emit(event: AgentEvent): void;
   channelsChanged(): void;
@@ -116,6 +117,7 @@ export interface ClientSync {
   resubscribe(): void;
   focus(agentId: string | null): void;
   focusChannel(channelId: string | null): void;
+  prepareChannelHistory(channelId: string): Promise<void>;
   wrote(method: string, path: string): void;
   noteOrder(kind: ClientSyncOrder, ids: readonly string[]): void;
   hostEvent(event: RemoteTeamEvent): boolean;
@@ -130,6 +132,7 @@ export interface ClientSync {
   routinesFor(path: string): Routine[] | null;
   conversationPage(agentId: string): Promise<ConversationPage | null>;
   channelPage(channelId: string): Promise<ChannelPage | null>;
+  channelResetVersion(channelId: string): number | undefined;
   workflows(): Promise<WorkflowSummary[] | null>;
   crmCustomers(): Promise<CrmCustomer[] | null>;
   dispose(): void;
@@ -223,6 +226,8 @@ interface Watched<Entity> {
 
 interface WatchedLog<Entity> {
   handle: SyncLog<Entity>;
+  resetVersion(): number;
+  invalidateNextReset(): void;
   stop(): void;
 }
 
@@ -324,21 +329,53 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     param: string,
     limit: number,
     changed: () => void,
+    revalidatesOnOpen = false,
   ): WatchedLog<Entity> {
     const handle = client.log(spec, param, { limit });
-    let baseline: { rows: readonly SyncLogEntry<Entity>[]; references: ReadonlyMap<string, Entity> } | null = null;
+    const isChannelLog = spec.name === CHANNEL_MESSAGES_SYNC_LOG.name;
+    let initialResetVersion = 0;
+    let ignoreInitialSnapshot = revalidatesOnOpen;
+    const resetVersion = () => {
+      const version = isChannelLog ? handle.resetVersion() : 0;
+      return version === initialResetVersion ? 0 : version;
+    };
+    let notifiedResetVersion = 0;
+    let baseline: {
+      rows: readonly SyncLogEntry<Entity>[];
+      references: ReadonlyMap<string, Entity>;
+      resetVersion: number;
+    } | null = null;
     const stop = handle.subscribe(() => {
-      if (handle.status() !== "synced") return;
-      const next = { rows: handle.rows(), references: handle.references() };
-      const before = baseline;
-      baseline = next;
-      if (!before) {
-        markRemoteSync(`sync:${spec.name}`);
+      if (ignoreInitialSnapshot && handle.resetVersion() !== 0) {
+        if (handle.status() !== "unavailable") initialResetVersion = handle.resetVersion();
+        ignoreInitialSnapshot = false;
+      }
+      const version = resetVersion();
+      const reset = version !== notifiedResetVersion;
+      notifiedResetVersion = version;
+      if (handle.status() !== "synced") {
+        if (reset) changed();
         return;
       }
-      if (!sameRows(before.rows, next.rows) || changedKeys(before.references, next.references).length > 0) changed();
+      const next = { rows: handle.rows(), references: handle.references(), resetVersion: version };
+      const before = baseline;
+      baseline = next;
+      if (!before) markRemoteSync(`sync:${spec.name}`);
+      if (
+        (!before && revalidatesOnOpen) ||
+        version !== (before?.resetVersion ?? 0) ||
+        (before && (!sameRows(before.rows, next.rows) || changedKeys(before.references, next.references).length > 0))
+      )
+        changed();
     });
-    return { handle, stop };
+    return {
+      handle,
+      resetVersion,
+      invalidateNextReset: () => {
+        ignoreInitialSnapshot = false;
+      },
+      stop,
+    };
   }
 
   function synced<Entity>(watched: Watched<Entity> | null): readonly Entity[] | null {
@@ -435,7 +472,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     };
   }
 
-  function focusChannel(channelId: string | null): void {
+  function focusChannel(channelId: string | null, revalidatesOnOpen = options.revalidateChannelHistoryOnOpen): void {
     if (disposed || !has(CHANNEL_CHATS_CAPABILITY) || channelScope?.channelId === channelId) return;
     if (channelScope) {
       release(channelScope.messages);
@@ -446,7 +483,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const changed = () => channelChanged(channelId);
     channelScope = {
       channelId,
-      messages: watchLog(CHANNEL_MESSAGES_SYNC_LOG, channelId, CHANNEL_LOG_LIMIT, changed),
+      messages: watchLog(CHANNEL_MESSAGES_SYNC_LOG, channelId, CHANNEL_LOG_LIMIT, changed, revalidatesOnOpen),
       meta: watch(CHANNEL_PAGE_META_SYNC_COLLECTION, channelId, changed),
       lastPage: null,
     };
@@ -480,17 +517,18 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const meta = snapshot(scope.meta);
     if (channelScope !== scope || !meta || !ready(scope)) return null;
     const log = scope.messages.handle;
+    const resetVersion = scope.messages.resetVersion();
     const page = channelPageFromSync(
       log.rows().map((row) => row.entity),
       meta,
-      { olderCursor: log.olderCursor() },
+      { olderCursor: log.olderCursor(), syncResetVersion: resetVersion },
     );
     if (page) scope.lastPage = page;
-    return scope.lastPage;
+    return scope.lastPage && (scope.lastPage.syncResetVersion ?? 0) === resetVersion ? scope.lastPage : null;
   }
 
   focus(options.focusedAgentId);
-  focusChannel(options.focusedChannelId);
+  focusChannel(options.focusedChannelId, false);
   client.resubscribe();
 
   return {
@@ -499,6 +537,16 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     resubscribe: () => client.resubscribe(),
     focus,
     focusChannel,
+    async prepareChannelHistory(channelId) {
+      const scope = channelScope;
+      if (scope?.channelId !== channelId || ready(scope)) return;
+      await client.barrier();
+      if (!ready(scope)) scope.messages.invalidateNextReset();
+    },
+    channelResetVersion: (channelId) => {
+      const version = channelScope?.channelId === channelId ? channelScope.messages.resetVersion() : 0;
+      return version || undefined;
+    },
     wrote(method, path) {
       const scope = writeScope(method, path);
       if (scope) writes[scope] += 1;

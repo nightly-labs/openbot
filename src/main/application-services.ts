@@ -248,6 +248,7 @@ import {
 import { createCreditMediaGateway } from "./credit-media-gateway";
 import { CreditsDesktopService } from "./credits-service";
 import { createCrmPreferenceStore, crmSettingsStore } from "./crm-preference-store";
+import { CrossChannelReadPreferenceStore } from "./cross-channel-read-preference-store";
 import { CuaDriverActionTap } from "./cua-driver-action-tap";
 import { isSupportedCuaDriverTarget, resolveCuaDriver } from "./cua-driver-artifact";
 import { CuaDriverDaemonClient } from "./cua-driver-daemon-client";
@@ -597,6 +598,7 @@ const AGENT_MEMORY_LIMIT_PREFERENCE_FILE = "openbot-agent-memory-limit-v1.json";
 const MEMORY_REVIEW_PREFERENCE_FILE = "openbot-memory-review-v1.json";
 const SKILL_LEARNING_PREFERENCE_FILE = "openbot-skill-learning-v1.json";
 const BROWSING_MEMORY_PREFERENCE_FILE = "openbot-browsing-memory-v1.json";
+const CROSS_CHANNEL_READ_PREFERENCE_FILE = "openbot-cross-channel-read-v1.json";
 const REMOTE_CHAT_CONTENT_PREFERENCE_FILE = "openbot-remote-chat-content-v1.json";
 const USER_BROWSING_FILE = "openbot-browsing-steps-v1.json";
 const AGENT_NOTIFICATION_LEVELS_FILE = "openbot-agent-notification-levels-v1.json";
@@ -821,6 +823,7 @@ export interface ApplicationServices {
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  crossChannelRead: CrossChannelReadPreferenceStore;
   remoteChatContent: RemoteChatContentPreferenceStore;
   agentNotificationLevels: AgentNotificationLevelStore;
   notificationRules: NotificationRulesStore;
@@ -1531,6 +1534,10 @@ export async function createApplicationServices({
     join(app.getPath("userData"), BROWSING_MEMORY_PREFERENCE_FILE),
   );
   await runCauseEffect(browsingMemory.load());
+  const crossChannelRead = new CrossChannelReadPreferenceStore(
+    join(app.getPath("userData"), CROSS_CHANNEL_READ_PREFERENCE_FILE),
+  );
+  await runCauseEffect(crossChannelRead.load());
   const remoteChatContent = new RemoteChatContentPreferenceStore(
     join(app.getPath("userData"), REMOTE_CHAT_CONTENT_PREFERENCE_FILE),
   );
@@ -2347,6 +2354,7 @@ export async function createApplicationServices({
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
     conversationSearch,
     finishCheck: true,
+    crossChannelReadEnabled: () => crossChannelRead.get().enabled,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
     contextCompactionSize: (provider) => openBotContextCompactionSize(contextCompactionSizes, provider),
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
@@ -2558,6 +2566,7 @@ export async function createApplicationServices({
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
     channelPersonAgentLevel: (personId, agentId) => host.channelPersonAgentLevel(personId, agentId),
     channelRemotePerson: (personId) => host.channelPersonIsRemote(personId),
+    channelRemotePersonActive: (personId) => host.channelRemotePersonActive(personId),
     deleteWithRevokedApproval: (agentId, remove) =>
       Effect.suspend(() => {
         const workflowIds = workflowStore.workflowsOfAgent(agentId);
@@ -3431,6 +3440,7 @@ export async function createApplicationServices({
         set: (level) => agentNotificationLevels.setServer(OWNER_NOTIFICATION_KEY, level),
       },
       browsingMemory: { get: () => browsingMemory.get(), set: (value) => browsingMemory.set(value) },
+      crossChannelRead: { get: () => crossChannelRead.get(), set: (value) => crossChannelRead.set(value) },
       claudeUserSetup: {
         get: () => claudeUserSetupSetting.get().enabled,
         set: (enabled) => claudeUserSetupSetting.set(enabled),
@@ -3815,6 +3825,7 @@ export async function createApplicationServices({
       memoryReview,
       skillLearning,
       browsingMemory,
+      crossChannelRead,
       remoteChatContent,
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,
@@ -5057,6 +5068,7 @@ export async function createApplicationServices({
     memoryReview,
     skillLearning,
     browsingMemory,
+    crossChannelRead,
     remoteChatContent,
     agentNotificationLevels,
     notificationRules,

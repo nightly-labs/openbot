@@ -148,6 +148,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "Deze verbinding ondersteunt de geheugencontrole niet.",
   "error.team.skillLearningUnsupported": "Vaardigheden leren wordt niet ondersteund door deze verbinding.",
   "error.team.browsingMemoryUnsupported": "Leren van browsen wordt niet ondersteund door deze verbinding.",
+  "error.team.crossChannelReadUnsupported": "Deze verbinding ondersteunt het lezen van andere kanalen niet.",
   "error.team.promptCacheTtlUnsupported": "Deze verbinding ondersteunt de cachetijd van prompts niet.",
   "error.team.claudeUserSetupUnsupported":
     "Deze verbinding ondersteunt de schakelaar voor de Claude Code-instellingen niet.",

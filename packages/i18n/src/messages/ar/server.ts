@@ -967,4 +967,9 @@ export const messages = {
   "server.settings.remoteChatContent": "تحميل المحتوى البعيد في الدردشات",
   "server.settings.remoteChatContentDescription":
     "اعرض في الدردشات الصور وأيقونات المواقع والمخططات والصفحات التي تحمّل محتوى من مواقع أخرى. عند إيقاف هذا الخيار، لا يُحمَّل هذا المحتوى إلا بعد نقرة، فلا تعرف المواقع الأخرى متى تُفتح دردشة. ينطبق هذا على كل من في هذا الخادم.",
+  "server.settings.channelsCard": "القنوات",
+  "server.settings.crossChannelRead": "قراءة القنوات الأخرى",
+  "server.settings.crossChannelReadDescription":
+    "اسمح للوكلاء بقراءة الرسائل والتعليمات والمرفقات والذكريات المشتركة للقنوات الأخرى. تبقى الدردشات الخارجية محجوبة، وتحتفظ القنوات المعزولة بذكرياتها خاصة.",
+  "server.settings.crossChannelReadLoadFailed": "تعذّر تحميل إعداد قراءة القنوات.",
 } as const satisfies PartialTranslation<typeof source>;

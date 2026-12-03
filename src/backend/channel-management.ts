@@ -41,6 +41,10 @@ export function isChannelRoutineTool(tool: string): boolean {
   return ROUTINE_TOOLS.has(tool);
 }
 
+export function seesChannel(members: readonly { agentId: string }[], hiddenAgentIds: ReadonlySet<string>): boolean {
+  return members.length === 0 || members.some((item) => !hiddenAgentIds.has(item.agentId));
+}
+
 export const PERSON_REQUEST_REQUIRED =
   "Only a person's request in this channel can change its members, instructions or routines. This task started from a routine run or from an agent.";
 
@@ -49,8 +53,8 @@ export const PERSON_CANCEL_REQUIRED =
 
 export interface ChannelRoutineToolPort {
   list(channelId: string): ChannelRoutine[];
-  create(input: CreateChannelRoutineInput): ChannelRoutine;
-  update(input: UpdateChannelRoutineInput): ChannelRoutine;
+  create(input: CreateChannelRoutineInput, requesterIds?: readonly string[]): ChannelRoutine;
+  update(input: UpdateChannelRoutineInput, requesterIds?: readonly string[]): ChannelRoutine;
   delete(input: DeleteChannelRoutineInput): void;
   timezone(): string;
 }
@@ -150,6 +154,7 @@ export function channelRoutineTool(
   tool: string,
   value: unknown,
   remotePerson: boolean,
+  requesterIds?: readonly string[],
 ): { result: unknown; note?: ChannelChangeNote } {
   const all = routines.list(channelId);
   const visible = remotePerson ? all.filter((routine) => isReleasedRoutineSchedule(routine.trigger.schedule)) : all;
@@ -179,23 +184,26 @@ export function channelRoutineTool(
     if (!isBoolean(active)) throw new RoutineInputError("active must be a boolean.");
     const name = routineToolString(args.name, "name", INPUT_LIMITS.routineName, "A routine name is required.");
     requireFreeName(all, name);
-    const routine = routines.create({
-      channelId,
-      name,
-      instruction: routineToolString(
-        args.instruction,
-        "instruction",
-        INPUT_LIMITS.routineInstruction,
-        "A routine instruction is required.",
-      ),
-      active,
-      timezone:
-        args.timezone === undefined
-          ? routines.timezone()
-          : routineToolString(args.timezone, "timezone", 128, "A routine timezone is required."),
-      schedule: schedule(args.schedule),
-      ...routineToolPolicies(args),
-    });
+    const routine = routines.create(
+      {
+        channelId,
+        name,
+        instruction: routineToolString(
+          args.instruction,
+          "instruction",
+          INPUT_LIMITS.routineInstruction,
+          "A routine instruction is required.",
+        ),
+        active,
+        timezone:
+          args.timezone === undefined
+            ? routines.timezone()
+            : routineToolString(args.timezone, "timezone", 128, "A routine timezone is required."),
+        schedule: schedule(args.schedule),
+        ...routineToolPolicies(args),
+      },
+      requesterIds,
+    );
     return {
       result: routine,
       note: (agent, person) =>
@@ -241,7 +249,7 @@ export function channelRoutineTool(
   }
   if (args.schedule !== undefined) input.schedule = schedule(args.schedule);
   if (Object.keys(input).length === 2) throw new RoutineInputError("At least one routine update is required.");
-  const routine = routines.update(input);
+  const routine = routines.update(input, requesterIds);
   return {
     result: routine,
     note: (agent, person) => sourceText("status.agent.channelRoutineUpdated", { agent, routine: routine.name, person }),

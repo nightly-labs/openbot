@@ -111,6 +111,8 @@ export interface ChannelTask {
   rootTaskId: string;
   ownerAgentId: string | null;
   requestMessageId: string;
+  requestHistoryIds?: string[];
+  restartRequesterIds?: string[];
   instruction: string;
   attachmentDraftIds: string[];
   expectedResult: string;
@@ -131,6 +133,9 @@ export interface ChannelMessage {
   author: { kind: "member" | "agent" | "coordinator"; id: string; name: string };
   taskId: string | null;
   superseded: boolean;
+  handoffRecipientAgentId?: string | null;
+  handoffRecipientAgentIds?: string[] | null;
+  importedAgentReferencesResolved?: true;
   message: ConversationMessage;
 }
 
@@ -186,6 +191,7 @@ export interface ChannelPage {
   olderCount?: number;
   oldestAt?: string;
   waits?: ChannelTaskWait[];
+  syncResetVersion?: number;
 }
 
 export type ChannelCommand =
@@ -356,6 +362,10 @@ export function isChannelTask(value: unknown): value is ChannelTask {
     (value.parentTaskId === null || isIdentifier(value.parentTaskId)) &&
     (value.ownerAgentId === null || isIdentifier(value.ownerAgentId)) &&
     isIdentifier(value.requestMessageId) &&
+    (value.requestHistoryIds === undefined ||
+      (Array.isArray(value.requestHistoryIds) && value.requestHistoryIds.every(isIdentifier))) &&
+    (value.restartRequesterIds === undefined ||
+      (Array.isArray(value.restartRequesterIds) && value.restartRequesterIds.every(isIdentifier))) &&
     identifiers(value.attachmentDraftIds) &&
     isBoundedString(value.instruction, INPUT_LIMITS.messageText) &&
     isBoundedString(value.expectedResult, INPUT_LIMITS.messageText) &&
@@ -423,6 +433,16 @@ export function isChannelMessage(value: unknown): value is ChannelMessage {
     isBoundedString(value.author.name, INPUT_LIMITS.accountName) &&
     (value.taskId === null || isIdentifier(value.taskId)) &&
     typeof value.superseded === "boolean" &&
+    (value.handoffRecipientAgentId === undefined ||
+      value.handoffRecipientAgentId === null ||
+      isIdentifier(value.handoffRecipientAgentId)) &&
+    (value.handoffRecipientAgentIds === undefined ||
+      value.handoffRecipientAgentIds === null ||
+      (Array.isArray(value.handoffRecipientAgentIds) &&
+        value.handoffRecipientAgentIds.length > 0 &&
+        value.handoffRecipientAgentIds.length <= INPUT_LIMITS.hostAgents &&
+        value.handoffRecipientAgentIds.every(isIdentifier))) &&
+    (value.importedAgentReferencesResolved === undefined || value.importedAgentReferencesResolved === true) &&
     isConversationMessage(value.message)
   );
 }

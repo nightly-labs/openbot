@@ -498,6 +498,7 @@ export interface ScopedAgentEvent {
 export interface AgentSyncChangedEvent {
   serverId: string;
   name: string;
+  channelResetVersion?: number;
 }
 
 export interface AgentIpcRequest<T = unknown> {
