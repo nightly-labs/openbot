@@ -1,4 +1,5 @@
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
+import { stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
 import type { ChatMessage } from "./chat-messages";
 
 export class ChatUploadCancelledError extends Error {
@@ -20,6 +21,7 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
       ids: readonly (string | undefined)[];
       keep: (index: number, id: string) => void;
       forget: () => void;
+      resend: boolean;
     };
   },
 ): Promise<R> {
@@ -42,14 +44,15 @@ export async function uploadChatAttachments<T extends RemoteFileUpload, R = stri
     sending = true;
     return await actions.send(ids);
   } catch (error) {
-    if (!actions.kept || sending || actions.cancelled?.()) {
+    const { kept } = actions;
+    const sendFailed = sending && !stoppedBeforeSend(error);
+    if (!kept || sendFailed || actions.cancelled?.()) {
       await Promise.allSettled(ids.map(actions.discard));
-      actions.kept?.forget();
+      kept?.forget();
     }
     if (actions.cancelled?.()) throw new ChatUploadCancelledError();
-    const reusedDrafts = actions.kept?.ids.some(Boolean) === true;
-    if (sending && reusedDrafts && actions.kept)
-      return uploadChatAttachments(files, { ...actions, kept: { ...actions.kept, ids: [] } });
+    if (sendFailed && kept?.resend && kept.ids.some(Boolean))
+      return uploadChatAttachments(files, { ...actions, kept: { ...kept, ids: [] } });
     throw error;
   }
 }

@@ -136,12 +136,12 @@ async function deliverOutboxMessage(
     cancelled: delivery.cancelled,
     progress: delivery.progress,
     fileProgress: delivery.fileProgress,
-    kept: delivery.kept,
   };
   if (target.kind === "agent") {
     const repeatSafe = workspace.canRetryMessage(target.serverId);
     const messageId = await uploadChatAttachments(delivery.files, {
       ...control,
+      kept: { ...delivery.kept, resend: repeatSafe },
       upload: (file, onProgress) =>
         withUploadCancel(file, delivery.cancelled, () =>
           workspace.uploadAttachment(target.agentId, file, target.serverId, onProgress),
@@ -166,6 +166,7 @@ async function deliverOutboxMessage(
   const { channelStore } = workspace;
   await uploadChatAttachments(delivery.files, {
     ...control,
+    kept: { ...delivery.kept, resend: true },
     upload: (file, onProgress) => channelStore.upload(target.serverId, file, onProgress),
     discard: (id) => channelStore.discard(target.serverId, id),
     send: async (ids) => {
