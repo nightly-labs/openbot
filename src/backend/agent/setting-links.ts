@@ -464,7 +464,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     place:
       "On a computer: the server button at the bottom of the narrow bar on the left, below Settings (Open server menu for <server name>) > Add a server, or Add remote server when no plans show. In the Server rail layout, use the + button at the bottom of the server list instead; with plans, it opens Add a server directly. Add a server opens Run OpenBot 24/7 on an external server, with hosted server plans. In it, Other options > New server on another computer gives one install command for a Linux computer or VPS that the user owns (Ubuntu 24.04 or 26.04). When no plans show, New server on another computer is in that menu itself. New server on another computer is only in the desktop app, not in the browser at openbot.run/app. On the phone app: Servers > Add a server, for a hosted server.",
     about:
-      "A server that runs 24/7 on another computer, so that agents, routines and chat apps such as WhatsApp keep working while this computer is off. The user runs the install command as root on that computer, then opens the new server and connects a provider and apps there. When the user gives the SSH address, create_server_install_command makes the same command for you to run over SSH.",
+      "A server that runs 24/7 on another computer, so that agents, routines and chat apps such as WhatsApp keep working while this computer is off. The user runs the install command as root on that computer, then opens the new server and connects a provider and apps there. When the user gives the SSH address, create_server_install_command makes the same command for you to run over SSH. Never run it, or `openbot logout`, on the computer that you run on: it is already connected.",
     words:
       "24 add new another install setup create always online run running keep alive offline off away cloud hosted hosting headless linux ubuntu external own",
   },
@@ -480,6 +480,16 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     place: `${SERVER_LIST} > Leave server, or ${SERVER_SETTINGS} > General > Leave server. ${PHONE_SERVERS} > Leave server.`,
     about: "A member who is not the owner removes a joined server from their own server list. The server stays.",
     words: "quit exit joined membership",
+  },
+  {
+    title: "Publish this server",
+    place:
+      "On the computer that runs the server: in the server list on the left, right-click the server of this computer, then Server settings > Members > Access > Publish this server.",
+    about:
+      "Only on the computer that runs the server, by its owner. On: the user's phone, the browser extension, the web app at openbot.run/app and the user's other computers can open this server, and invited people can join it. That computer must stay on, awake and with OpenBot open. Another computer cannot turn it on; when a server of the user's own other computer shows as offline or does not connect, the user turns it on there. Off: only this computer uses the server.",
+    words:
+      "publish published unpublished reachable reach online offline remote access share sharing other devices device phone mobile extension web another second",
+    foundWithoutServerWord: ["publish", "published", "reachable"],
   },
   {
     title: "Transfer",
