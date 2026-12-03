@@ -107,6 +107,7 @@ export const messages = {
   "email.folders.name": "Nom du dossier",
   "email.folders.children": "Dossiers dans {name}",
   "email.folders.taken": "Un dossier nommé {name} existe déjà ici",
+  "email.folders.badName": "Un nom de dossier ne peut pas contenir {characters}",
 
   "email.tags.title": "Étiquettes",
   "email.tags.new": "Nouvelle étiquette",
@@ -189,6 +190,7 @@ export const messages = {
   "email.compose.saved": "Brouillon enregistré",
   "email.compose.saveFailed": "Brouillon non enregistré",
   "email.compose.failed": "Impossible d’envoyer l’e-mail.",
+  "email.compose.tooManyRecipients": "Utilisez {limit} adresses au plus dans À et Cc.",
   "email.template.menu": "Modèle",
   "email.template.trigger": "Modèle : {template}. Signature : {signature}",
   "email.template.none": "Aucun modèle",
