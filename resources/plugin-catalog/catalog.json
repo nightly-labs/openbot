@@ -327,6 +327,12 @@
       "detailSha256": "6a07f453a881cfb8ee4a4ab500ee4947f2ce84418b97bca00da2a939a5e77716"
     },
     {
+      "slug": "agentapigate",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "280c8befdf4447e8e1fad88426dd1b5ac0e0cc72a9b92d74bab57d69e6908299"
+    },
+    {
       "slug": "agentmail",
       "version": "1.0.0",
       "featured": false,
