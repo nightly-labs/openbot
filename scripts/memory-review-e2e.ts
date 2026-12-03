@@ -817,6 +817,26 @@ try {
     return { promptCharacters: prompt.length };
   });
 
+  await check("deleting the agent's history deletes its asked skill questions", async () => {
+    const forgetful = await createAgent("Forgetful");
+    const count = reviews().length;
+    const asked = "Should I save the invoice export as the skill Invoice exports?";
+    control({
+      operations: [],
+      skill: { action: "create", signal: "technique", name: "Invoice exports", message: asked },
+    });
+    await chat(forgetful.id, 2, "Forgetful invoice");
+    await reviewed(count + 1);
+    await waitFor("the skill question", () => suggestionLines(forgetful.id)[0]);
+    control({ operations: [] });
+    const stored = () => readFileSync(join(userData, "memory-review-skill-questions.json"), "utf8");
+    assert.ok(stored().includes(asked), "The host keeps the question.");
+    await runCauseEffect(service.deleteAgentHistory(forgetful.id));
+    assert.ok(!stored().includes(asked), "The host deleted the question with the history.");
+    assert.ok(stored().includes(question), "The questions of other agents stay.");
+    return { deleted: true };
+  });
+
   await check("a suggestion that does not fit is dropped, and the memory changes apply", async () => {
     const answers = [
       {

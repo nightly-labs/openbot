@@ -26,11 +26,12 @@ import {
   MemoryReviewResult,
   memoryReviewPrompt,
   type ReviewSkill,
+  SAVED_SKILL_LINE_LIMIT,
   type SkillReviewInput,
   SkillReviewResult,
   type SkillReviewSuggestion,
 } from "./memory-review-prompt";
-import type { MemoryReviewSkillQuestions } from "./memory-review-skill-questions";
+import { ASKED_SKILL_QUESTION_LIMIT, type MemoryReviewSkillQuestions } from "./memory-review-skill-questions";
 import type { ProfileClients } from "./profile-clients";
 import { type GenerationObserver, GenerationUsageLimitError, generateTextWithoutTools } from "./profile-generation";
 import type { ProviderOperationFailed } from "./provider-runtime";
@@ -158,6 +159,13 @@ export class MemoryReview {
     const running = this.#running;
     if (running?.key === key) yield* Fiber.interrupt(running.fiber);
     yield* this.#options.cursors?.set(agentId, threadId, null) ?? Effect.void;
+  }).bind(this);
+
+  readonly forgetSkillQuestions = Effect.fn("MemoryReview.forgetSkillQuestions")(function* (
+    this: MemoryReview,
+    agentId: string,
+  ) {
+    yield* this.#options.skillQuestions?.forgetAgent(agentId) ?? Effect.void;
   }).bind(this);
 
   readonly cancel = Effect.fn("MemoryReview.cancel")(function* (this: MemoryReview, agentId: string) {
@@ -450,7 +458,7 @@ export class MemoryReview {
       if (options.turnActive(agentId, threadId)) conversation.heldLines.push(...lines);
       else {
         for (const line of lines) yield* Effect.try(() => options.appendSystemMessage(agentId, threadId, line));
-        yield* this.#rememberAsked(agentId, lines);
+        yield* this.#rememberAsked(conversation, lines);
       }
     },
     Effect.mapError((failure) => new MemoryReviewFailed({ cause: failure })),
@@ -598,12 +606,13 @@ export class MemoryReview {
         logger.warn("Could not show the memory review's changes.", { error });
       }
     }
-    yield* this.#rememberAsked(conversation.agentId, shown);
+    yield* this.#rememberAsked(conversation, shown);
   }).bind(this);
 
-  #rememberAsked(agentId: string, shown: readonly ConversationMessage[]): Effect.Effect<void> {
+  #rememberAsked(conversation: ReviewedConversation, shown: readonly ConversationMessage[]): Effect.Effect<void> {
+    if (this.#conversations.get(conversation.key) !== conversation) return Effect.void;
     const questions = shown.filter((line) => skillSuggestionTarget(line) !== null).map((line) => line.text);
-    return this.#options.skillQuestions?.add(agentId, questions) ?? Effect.void;
+    return this.#options.skillQuestions?.add(conversation.agentId, questions) ?? Effect.void;
   }
 }
 
@@ -642,8 +651,12 @@ function earlierSkillLines(messages: readonly ConversationMessage[], askedBefore
     const event = skillConversationEvent(message);
     return event && event.action !== "installed" ? [`Saved a change to the skill "${event.skillName}".`] : [];
   });
-  const asked = new Set([...askedBefore, ...skillSuggestionMessages(messages).map((message) => message.text)]);
-  return [...saved, ...asked];
+  const stored = new Set(askedBefore);
+  const olderInChat = skillSuggestionMessages(messages)
+    .map((message) => message.text)
+    .filter((question) => !stored.has(question));
+  const asked = [...new Set([...olderInChat, ...askedBefore])];
+  return [...saved.slice(-SAVED_SKILL_LINE_LIMIT), ...asked.slice(-ASKED_SKILL_QUESTION_LIMIT)];
 }
 
 function skillSuggestionMessage(

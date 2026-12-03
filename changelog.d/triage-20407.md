@@ -1,5 +1,5 @@
 ### Fixed
 
-- A skill question that you skipped no longer comes back after a restart, after a long chat, or in a
-  side thread. Before, the memory review remembered only the last few questions of the current chat,
-  so it could ask the same question again.
+- The memory review now remembers the skill questions that it asked an agent, also after a restart,
+  a long chat, or in a side thread. Before, it remembered only the last few questions in the current
+  chat, so a question that you skipped could come back.
