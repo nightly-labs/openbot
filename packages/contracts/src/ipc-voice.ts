@@ -146,6 +146,13 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
   },
 ];
 
+export function whisperModelBytes(): number {
+  return (
+    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
+    0
+  );
+}
+
 export const AUTOMATIC_VOICE_LANGUAGE = "automatic";
 
 export const WHISPER_LANGUAGES = [
@@ -241,7 +248,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   language: AUTOMATIC_VOICE_LANGUAGE,
 };
 
-const PARAKEET_TDT_LANGUAGES = [
+export const PARAKEET_TDT_LANGUAGES = [
   "bg",
   "cs",
   "da",
