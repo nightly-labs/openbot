@@ -157,6 +157,22 @@ validation therefore stops auto-updates for every signed install: ship a release
 in `publisherName` before the certificate changes. An unsigned install has no `publisherName` and
 accepts the first signed update.
 
+`patches/app-builder-lib@26.18.0.patch` changes the running-app check of the NSIS installer
+(`FIND_PROCESS`): it counts the processes with `@(...)`. Without it, Windows PowerShell 5.1 does not
+find one remaining OpenBot process, the installer does not stop it, and the update fails with
+"Failed to uninstall old application files"
+([electron-builder#10454](https://github.com/electron-userland/electron-builder/issues/10454)). When you upgrade
+electron-builder, keep this patch until the new version has the fix. Then delete it.
+
+When the earlier uninstaller fails during an update that OpenBot started, the installer starts the
+earlier copy again (`openBotStartRestoredApp` in `build/installer.nsh`). It reads the folder from
+the `InstallLocation` registry value: the template declares `$installationDir` after
+`customUnInstallCheck`, so that variable is unknown there. When the same update is ready again, the
+copy shows "Install failed" with Restart, from the install record `update-install.json` (macOS and
+Windows). An automatic install does not try that version again, also when it is a required update:
+the restored copy would otherwise close and open again at each failed attempt. Restart in the app,
+or a newer version, installs it.
+
 The signature removes the Unknown publisher warning. SmartScreen can still warn until the new
 certificate builds download reputation.
 
@@ -934,12 +950,31 @@ release. The table also shows crashes, startup crashes and quit hangs per 100 st
 information only. An install of an older release that a computer downloaded
 earlier counts for the window in which it started. The thresholds are in the script header.
 
+The check removes three causes of false alarms:
+
+- New installs. Only computers that were seen in the 60 days before the window can fail the check.
+  The number and the mix of new installs change with each release (0.82.0 turned analytics on by
+  default outside Europe, so many more new installs became visible), and a new install that closes
+  OpenBot during onboarding sends an unclean exit but no start. New installs have their own crash
+  row, which shows only "?". Finished starts count computers that are not new, and weight the new
+  release by the start kinds (`cold`, `warm`, `updated`) of the previous one.
+- Rollout speed. Each computer counts for the same hours after its first start of the release: half
+  the window, from 1 to 12 hours. Only computers that started early enough for all of these hours
+  count ("computers measured"). A rollout that reaches most computers early would otherwise give
+  them more time to crash. OpenBot reports a crash at its next start, so a crash counts when that
+  report comes in these hours. The rule is the same for both releases.
+- Calendar events. The previous release is scaled by how much the same share changed for the
+  computers that ran neither of the two releases in the same hours ("other versions", measured from
+  their first start in the window). A problem that hits all versions at once, such as the Windows
+  crash dumps of 25 November, then does not count. A row marked `*` is not scaled, because fewer
+  than 200 other computers were measured.
+
 - Exit code 0: no metric is clearly worse. Raise the rollout.
 - Exit code 1: a metric is clearly worse. Keep the rollout where it is, find the cause, and publish a
   patch version if the release is bad.
 - Exit code 3: not enough data yet. Run it again later. The previous release gets the same number of
   hours, so a check soon after the release is fair, but it needs 200 starts in each group, and 200
-  computers for the crash and hang shares.
+  computers that are not new and started the release early enough for the crash and hang shares.
 
 `.github/workflows/release-health.yml` runs the check for the newest release every two hours in its
 first 72 hours. When a metric is worse, or the check fails, it posts to the private release regression

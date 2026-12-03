@@ -288,6 +288,7 @@ const checkoutLinesSchema = z.object({
   amount_total: z.number().nullable(),
   metadata: z.record(z.string(), z.string()).nullable(),
   automatic_tax: z.object({ enabled: z.boolean() }),
+  billing_address_collection: z.string().nullable().optional(),
   amount_subtotal: z.number().nullable(),
   total_details: z.object({ amount_tax: z.number() }).nullable(),
   line_items: z.object({
@@ -4159,13 +4160,22 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
   },
 
   async vat(account) {
-    const detailsSchema = z.object({ country: z.string().nullable(), vatId: z.string().nullable() });
+    const detailsSchema = z.object({
+      country: z.string().nullable(),
+      vatId: z.string().nullable(),
+      companyName: z.string().nullable().optional(),
+      address: z.object({ postalCode: z.string() }).nullable().optional(),
+    });
     const details = async () =>
       detailsSchema.safeParse((await account.request("GET", "v1/me/billing/details")).body).data;
     const save = (body: BillingDetailsRequest) => account.request("PUT", "v1/me/billing/details", body);
-    const taxExempt = async () =>
-      (await stripe("GET", `/v1/customers/${account.customer}`, z.object({ tax_exempt: z.string().nullable() })))
-        .tax_exempt;
+    const customerVat = () =>
+      stripe(
+        "GET",
+        `/v1/customers/${account.customer}`,
+        z.object({ tax_exempt: z.string().nullable(), metadata: z.record(z.string(), z.string()) }),
+      );
+    const taxExempt = async () => (await customerVat()).tax_exempt;
 
     const first = await details();
     record(
@@ -4240,15 +4250,18 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
     );
 
     const company = await save({ country: "IE", vatId: "IE 6388047V" });
-    if (company.status === 200 && detailsSchema.safeParse(company.body).data?.vatId === null) {
+    const companyCustomer = await customerVat();
+    if (company.status === 200 && companyCustomer.metadata.openbot_vat_pending) {
       const unansweredPage = await page();
       record(
         "vat",
-        "VIES did not answer: the details save and the buyer pays Polish VAT",
-        addsPolishVat(unansweredPage) && (await taxExempt()) === "none",
+        "VIES did not answer: the details save with the VAT ID, and the buyer pays no VAT (reverse charge) until VIES answers",
+        detailsSchema.safeParse(company.body).data?.vatId === "IE6388047V" &&
+          addsNoVat(unansweredPage, "reverse") &&
+          companyCustomer.tax_exempt === "reverse",
         { saved: company.body, vat: vatView(unansweredPage) },
       );
-      print("SKIP [vat] reverse charge: VIES did not answer");
+      print("SKIP [vat] VIES confirmation and vat_id_invalid: VIES did not answer");
     } else {
       const companyPage = await page();
       const saved = await details();
@@ -4270,6 +4283,32 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
         { status: unknown.status, code: unknown.code, kept },
       );
     }
+
+    const business = {
+      companyName: "OpenBot E2E Ltd",
+      address: { line1: "1 Grand Canal Square", line2: null, postalCode: "D02 P820", city: "Dublin" },
+    };
+    const lockedSave = await save({ country: "IE", vatId: "IE6388047V", business });
+    const lockedPage = await page();
+    const lockedDetails = await details();
+    record(
+      "vat",
+      "a company that saves its name and address with the VAT ID gets a Checkout page that does not ask for the address again; a page with no saved address asks for it",
+      lockedSave.status === 200 &&
+        lockedDetails?.companyName === business.companyName &&
+        lockedDetails.address?.postalCode === business.address.postalCode &&
+        lockedPage?.billing_address_collection === "auto" &&
+        lockedPage.metadata?.[VAT_METADATA.addressLocked] === "true" &&
+        consumerPage?.billing_address_collection === "required" &&
+        consumerPage.metadata?.[VAT_METADATA.addressLocked] === undefined,
+      {
+        status: lockedSave.status,
+        code: lockedSave.code,
+        details: lockedDetails,
+        locked: { collection: lockedPage?.billing_address_collection, metadata: lockedPage?.metadata },
+        open: { collection: consumerPage?.billing_address_collection, metadata: consumerPage?.metadata },
+      },
+    );
 
     const polishCompany = await save({ country: "PL", vatId: "5260250995" });
     const polishPage = await page();

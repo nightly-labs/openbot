@@ -389,6 +389,9 @@ export const messages = {
   "chat.actions.reply": "Rispondi al messaggio di {name}",
   "chat.actions.branch": "Ramifica in un nuovo thread",
   "chat.actions.readAloud": "Leggi ad alta voce",
+  "chat.actions.readAloudVoiceMissing":
+    "Per ascoltare le risposte ad alta voce, configura una voce in Impostazioni > Voce.",
+  "chat.actions.readAloudSetUp": "Configura voce",
   "chat.actions.stopReading": "Interrompi lettura",
   "chat.actions.more": "Altre azioni",
   "chat.menu.reply": "Rispondi",
@@ -446,6 +449,7 @@ export const messages = {
   "chat.selection.showMore": "Mostra altre azioni",
   "chat.selection.send": "Invia l'istruzione di modifica",
   "chat.row.label": "Messaggio di {name}",
+  "chat.row.pinned": "Fissato",
   "chat.row.openChat": "Apri la chat di {name}",
   "chat.row.reactions": "Reazioni: {emoji}",
   "chat.row.agentReaction": "{name} ha reagito con {emoji}",

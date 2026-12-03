@@ -72,7 +72,7 @@ import {
   type ServerAppearance,
   serverAppearanceOrNull,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText } from "@openbot/i18n/source-english";
 import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
@@ -315,7 +315,7 @@ type RemoteReads = "request" | "replica" | "primary";
 const START_SESSION_ROLES: RemoteMemberRole[] = ["owner", "admin", "member"];
 
 const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_id, m.role, m.status,
-    s.session_id AS active_session_id, s.expires_at AS active_expires_at
+    s.session_id AS active_session_id, s.expires_at AS active_expires_at, s.started_at AS active_started_at
   FROM remote_memberships m
   LEFT JOIN remote_sessions s
     ON s.host_id = m.host_id AND s.user_id = m.user_id AND s.membership_id = m.membership_id
@@ -330,6 +330,7 @@ const START_SESSION_MEMBERSHIP_SQL = `SELECT m.membership_id, m.host_id, m.user_
 type StartSessionMembershipRow = RemoteMembershipRow & {
   active_session_id: string | null;
   active_expires_at: number | null;
+  active_started_at: number | null;
 };
 
 function activeStartSession(row: StartSessionMembershipRow | null): { sessionId: string; expiresAt: number } | null {
@@ -365,6 +366,7 @@ function startSessionTruth(userId: string, row: StartSessionMembershipRow | null
       session_id: row.active_session_id,
       open: { user_id: userId, membership_id: row.membership_id, expires_at: row.active_expires_at },
       ended_at: null,
+      ...(row.active_started_at === null ? {} : { started_at: row.active_started_at }),
     },
   };
 }
@@ -4235,8 +4237,9 @@ export class RemoteControlPlane {
              AND (
                SELECT COUNT(*) FROM telegram_chat_routes WHERE host_id = ? AND NOT (bot_id = ? AND chat_id = ?)
              ) < ?
-           ON CONFLICT(bot_id, chat_id) DO UPDATE SET host_id = excluded.host_id, linked_at = excluded.linked_at
-           WHERE telegram_chat_routes.account_id = excluded.account_id`,
+           ON CONFLICT(bot_id, chat_id) DO UPDATE SET
+             host_id = excluded.host_id, account_id = excluded.account_id, linked_at = excluded.linked_at
+           WHERE telegram_chat_routes.account_id = excluded.account_id OR excluded.chat_id NOT LIKE '-%'`,
             )
             .bind(
               input.botId,
@@ -4637,7 +4640,7 @@ export class RemoteControlPlane {
       if (route?.host_id === code.host_id) return { hostId: route.host_id, linkedAt: route.linked_at };
       return yield* telegramLinkInvalid();
     }
-    if (route && route.account_id !== code.account_id) {
+    if (route && route.account_id !== code.account_id && isTelegramGroupChat(input.chatId)) {
       return yield* new RemoteControlPlaneError(
         409,
         "telegram_chat_taken",
@@ -5482,6 +5485,10 @@ function accountLiveChange(payload: string): { userId: string; topic: AccountLiv
 
 function telegramNotConfigured(): RemoteControlPlaneError {
   return new RemoteControlPlaneError(503, "telegram_not_configured", "Telegram is not configured.");
+}
+
+function isTelegramGroupChat(chatId: string): boolean {
+  return chatId.startsWith("-");
 }
 
 function telegramLinkInvalid(): RemoteControlPlaneError {

@@ -1376,10 +1376,14 @@ export const messages = {
     "Conecta uma vez com estas configurações e mostra o número de ferramentas. Nada é salvo.",
   "mobile.server.mcp.testFailed": "O servidor MCP não respondeu.",
   "mobile.server.mcp.connected": { one: "Conectado · {count} ferramenta", other: "Conectado · {count} ferramentas" },
+  "mobile.server.mcp.noTools":
+    "Conectado, mas o servidor não oferece ferramentas. Confira quais ferramentas estão ativadas nas configurações do serviço e teste de novo.",
   "mobile.server.mcp.signInOnComputer":
     "Este servidor MCP pede login. Entre pelo OpenBot em um computador e teste de novo.",
   "mobile.server.mcp.signIn": "Entrar",
   "mobile.server.mcp.signInHere": "Este servidor MCP pede que você entre. Toque em Entrar e teste de novo.",
+  "mobile.server.mcp.signInNotOffered":
+    "Este servidor não permite que o OpenBot entre. Um servidor que aceita uma chave no endereço ou nos cabeçalhos não precisa de login: toque em Testar conexão para ver se ele encontra as ferramentas. Se ele não encontrar nenhuma, conecte de outra forma, como com um servidor MCP local.",
   "mobile.server.mcp.signedInDescription": "{server} está conectado a este servidor MCP.",
   "mobile.server.mcp.signOut": "Sair",
   "mobile.server.mcp.saveFailed": "Não foi possível salvar a alteração. Tente de novo.",

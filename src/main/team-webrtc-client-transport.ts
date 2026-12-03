@@ -255,6 +255,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     }
   >();
   readonly #lastAnswerAt = new Map<string, number>();
+  readonly #lastProgressAt = new Map<string, number>();
   readonly #lastEventSequence = new Map<string, number>();
   readonly #eventAckTimers = new Map<string, ReturnType<typeof setTimeout>>();
   readonly #lastTyping = new Map<string, { agentId: string | null; typing: boolean; sentAt: number }>();
@@ -297,6 +298,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     options.bridge.on("connected", this.#onConnected);
     options.bridge.on("disconnected", this.#onDisconnected);
     options.bridge.on("data", developmentLink(this.#onData, half, options.developmentDownlinkKbps ?? 0));
+    options.bridge.on("progress", this.#onProgress);
     options.bridge.on("path", this.#onPath);
     options.bridge.on("error", this.#onError);
     options.bridge.on("signalReady", this.#onSignalReady);
@@ -666,6 +668,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     historyExtent: true,
                     channelAttention: true,
                     agentTaskUiBlocks: true,
+                    promptMultiSelect: true,
                     channelIsolation: true,
                     channelPicture: true,
                     channelBrowser: true,
@@ -749,6 +752,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         timer: startRemoteRequestDeadline(
           timeoutMs,
           () => this.#lastAnswerAt.get(hostId) ?? 0,
+          () => this.#lastProgressAt.get(hostId) ?? 0,
           () => {
             this.#pending.delete(requestId);
             reject(new TeamWebRtcRequestError(504, "remote_timeout", sourceText("error.remote.requestTimeout")));
@@ -828,6 +832,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#closes.set(hostId, (this.#closes.get(hostId) ?? 0) + 1);
     this.#hostProtocols.delete(hostId);
     this.#lastAnswerAt.delete(hostId);
+    this.#lastProgressAt.delete(hostId);
     this.#files.setPeerAuthenticated(hostId, false);
     const disconnected = yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.result);
     const disconnectError = Result.isFailure(disconnected) ? disconnected.failure.cause : undefined;
@@ -876,6 +881,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       this.#options.bridge.off("connected", this.#onConnected);
       this.#options.bridge.off("disconnected", this.#onDisconnected);
       this.#options.bridge.off("data", this.#onData);
+      this.#options.bridge.off("progress", this.#onProgress);
       this.#options.bridge.off("path", this.#onPath);
       this.#options.bridge.off("error", this.#onError);
       this.#options.bridge.off("signalReady", this.#onSignalReady);
@@ -1733,7 +1739,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         this.emit("sync", hostId, sync);
         return;
       }
-      const optional = frame.type === "event" ? optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true }) : null;
+      const optional =
+        frame.type === "event"
+          ? optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true })
+          : null;
       const decoded = optional
         ? { status: "known" as const, event: optionalTeamEventToCurrent(optional) }
         : decodeTeamProtocolV8CurrentEvent(frame);
@@ -1794,6 +1803,10 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #onPath = (hostId: string, path: "p2p" | "relay"): void => {
     if (!this.#active.has(hostId)) return;
     this.emit("path", hostId, path);
+  };
+  readonly #onProgress = (hostId: string): void => {
+    if (this.#active.get(hostId)?.connected !== true) return;
+    this.#lastProgressAt.set(hostId, performance.now());
   };
   readonly #onError = (hostId: string, code: string, message: string): void => {
     const active = this.#active.get(hostId);

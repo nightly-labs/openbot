@@ -253,6 +253,8 @@ function historyResult(history: MessagingHistory, scope: "channel" | "conversati
 }
 const FINISHED_TURN_LIMIT = 256;
 export const MESSAGING_NOT_RUNNING = "This connection does not run now.";
+export const TELEGRAM_LINKED_CHATS =
+  "Each Telegram connection is one chat that the user linked in OpenBot. A group where somebody added the bot in Telegram is not linked, and a mention or /start there does not link it. For a Telegram chat that is not here, tell the user to open Marketplace > Apps > Telegram, select Link a chat, then Add to a group or Open a direct chat, and select the chat in Telegram. It then shows as a new connection.";
 
 function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingStopReason): string {
   const name = PLATFORM_NAMES[platform];
@@ -461,6 +463,7 @@ export class MessagingThreads {
             ...(reason ? { stopped: stoppedConnectionText(record.platform, reason) } : {}),
           };
         }),
+        ...(enabled.some((record) => record.platform === "telegram") ? { note: TELEGRAM_LINKED_CHATS } : {}),
       });
     const record = enabled.find((candidate) => candidate.connectionId === call.connection);
     if (!record)
@@ -731,6 +734,7 @@ export class MessagingThreads {
       place: prompt.place,
       authorName: origin.authorName,
       authorId: origin.authorId,
+      mentioned: origin.mentioned === true,
       text: context.delivery.text,
       context: prompt.messages,
       replyTo: origin.replyTo ?? null,

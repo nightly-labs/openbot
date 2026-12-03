@@ -154,6 +154,10 @@ export function supportsInstalledUpdates(
   return platform === "darwin" || platform === "win32";
 }
 
+export function recordsInstallAttempts(platform: NodeJS.Platform): boolean {
+  return platform === "darwin" || platform === "win32";
+}
+
 export function isNixStoreInstall(executablePath: string = process.execPath): boolean {
   return executablePath.startsWith("/nix/store/");
 }
@@ -703,7 +707,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
             );
           }
           const { installRecordPath } = this.#options;
-          if (this.#options.platform === "darwin" && installRecordPath && this.#downloadedVersion) {
+          if (recordsInstallAttempts(this.#options.platform) && installRecordPath && this.#downloadedVersion) {
             yield* writeUpdateInstallRecord(
               installRecordPath,
               this.#options.currentVersion,
