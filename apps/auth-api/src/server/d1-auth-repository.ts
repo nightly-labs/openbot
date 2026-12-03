@@ -4,7 +4,7 @@ import { Context, Duration, Effect, Fiber, Layer, Option, Schema } from "effect"
 import { sha256 } from "./crypto";
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
-import { SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
+import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import type { SessionTruth, SessionTruthValid } from "./session-truth";
 import type {
   AuthRepository,
@@ -264,7 +264,7 @@ export class D1AuthRepository implements AuthRepository {
       );
       if (picked.truth) {
         const valid = picked.truth;
-        yield* this.#updateSessionActivityEffect(sessionId, valid.usedAt, now);
+        if (laterUtcDay(valid.usedAt, now)) yield* this.#updateSessionActivityEffect(sessionId, valid.usedAt, now);
         truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
         truth.verifyRead({ sessionId, now, session: valid });
         const session: CachedSession = {

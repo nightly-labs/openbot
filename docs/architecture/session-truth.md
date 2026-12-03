@@ -65,9 +65,10 @@ as an `auth` row with its device fields.
 The sync sends the full state of the user, not one change, so the order of two syncs does not
 matter, and a repeated sync writes no row.
 
-A use writes one row only when the stored last use is 6 hours old or more (`sessionTruthTouch`).
-D1 uses the same 6-hour step for `last_used_at` (`SESSION_ACTIVITY_UPDATE_INTERVAL_MS` in
-`session-policy.ts`), so most reads write nothing.
+A use writes one row only when the stored last use is from an earlier UTC day (`sessionTruthTouch`
+and `laterUtcDay` in `session-policy.ts`), as the Durable Object rule in `apps/auth-api/AGENTS.md`
+says. D1 keeps its 6-hour step for `last_used_at` (`SESSION_ACTIVITY_UPDATE_INTERVAL_MS`), so most
+reads write nothing.
 
 One change can name many users (a prune or a host removal). The Worker calls at most 6 objects at
 the same time and at most 300 directly; it puts the other users in the outbox.
@@ -126,8 +127,9 @@ stay on D1.
 4. In every other case, the Worker reads D1 as before. For `unsynced`, `stale` and a guard hit, it
    also syncs the user, at most once each 60 s for each user in one isolate.
 
-The object answer has the profile fields, so a valid read makes no D1 statement. The activity update
-(6-hour step) and the touch still run. A sampled read is checked against the D1 primary
+The object answer has the profile fields, so a valid read makes no D1 statement. When the last use
+in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
+object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
 (`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
 
 ## Compare
@@ -179,7 +181,7 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
 | --- | --- | --- |
 | First session of a user (2 lazy `CREATE TABLE`, 2 each, then 1 session row and 1 profile row) | 6 | 0 |
 | Session create, revoke, phone create, phone revoke, watch create, watch revoke (1 session row and 1 profile row) | 2 | 0 |
-| Use after 6 hours or more | 1 | 0 |
+| First use on a new UTC day | 1 | 0 |
 | First read of a user with no profile row (sync) | 1 | 0 |
 | Read, ping, reconnect | 0 | 0 |
 | Compare with no difference | 0 | 0 (the `compare.*` counts are written once a minute) |

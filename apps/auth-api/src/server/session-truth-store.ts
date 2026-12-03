@@ -1,4 +1,4 @@
-import { SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
+import { laterUtcDay, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 
 export const SESSION_TRUTH_SETTLE_MS = 60_000;
 const SESSION_TRUTH_IDLE_SLACK_MS = 2 * 24 * 60 * 60_000;
@@ -166,10 +166,6 @@ function rowKey(kind: string, id: string): string {
   return `${kind}:${id}`;
 }
 
-function laterUse(existing: number | null, incoming: number, gap: number): boolean {
-  return existing === null || incoming - existing >= gap;
-}
-
 function authRow(row: SessionTruthAuthRow): TruthRow {
   return {
     kind: "auth",
@@ -212,7 +208,7 @@ function merged(existing: TruthRow | undefined, incoming: TruthRow): TruthRow {
     ...incoming,
     revoked_at: existing.revoked_at ?? incoming.revoked_at,
     used_at:
-      incoming.used_at !== null && (existing.used_at === null || incoming.used_at > existing.used_at)
+      incoming.used_at !== null && laterUtcDay(existing.used_at, incoming.used_at)
         ? incoming.used_at
         : existing.used_at,
   };
@@ -396,7 +392,7 @@ export class SessionTruthStore {
     if (!this.#sessionsExist()) return "unsynced";
     const [row] = this.#storage.sql.exec<{ used_at: number | null }>(AUTH_USED_AT, id).toArray();
     if (!row) return "missing";
-    if (!laterUse(row.used_at, usedAt, SESSION_ACTIVITY_UPDATE_INTERVAL_MS)) return "same";
+    if (!laterUtcDay(row.used_at, usedAt)) return "same";
     this.#storage.sql.exec(UPDATE_USED_AT, usedAt, id);
     return "updated";
   }

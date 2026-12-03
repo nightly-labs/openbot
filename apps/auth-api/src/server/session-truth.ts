@@ -1,7 +1,7 @@
 import { type Duration, Effect, Result, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { primaryD1 } from "./observed-d1";
-import { SESSION_ACTIVITY_UPDATE_INTERVAL_MS } from "./session-policy";
+import { laterUtcDay } from "./session-policy";
 import {
   SESSION_TRUTH_SETTLE_MS,
   type SessionTruthAuthRow,
@@ -589,7 +589,7 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
       if (uniqueUsers(userIds).length > 0) schedule(syncSessionTruthUsers(bindings, userIds));
     },
     touched: ({ userId, sessionId, lastUsedAt, now }) => {
-      if (lastUsedAt > now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS) return;
+      if (!laterUtcDay(lastUsedAt, now)) return;
       schedule(
         objectCall(() => truthObject(namespace, userId).sessionTruthTouch(sessionId, now)).pipe(
           Effect.flatMap((touch) =>
