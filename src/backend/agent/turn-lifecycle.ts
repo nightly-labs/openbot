@@ -32,7 +32,7 @@ import {
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
+import { type CauseCode, classifyFailure, isCauseCode, isForbiddenReply } from "@openbot/telemetry";
 import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
 import type { AgentClient } from "../agent-client";
@@ -192,6 +192,11 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
   "invalid_request",
   "provider_internal_error",
 ]);
+
+export function failsOver(causeCode: CauseCode, params: unknown, message: string): boolean {
+  if (FAILOVER_CAUSES.has(causeCode)) return true;
+  return causeCode === "permission" && ((isRecord(params) && params.httpStatus === 403) || isForbiddenReply(message));
+}
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
@@ -2242,7 +2247,7 @@ export class TurnLifecycle {
           agentId &&
           errorTurnId !== null &&
           this.#runningTurns.has(errorTurnId) &&
-          FAILOVER_CAUSES.has(context.causeCode) &&
+          failsOver(context.causeCode, params, message) &&
           ((context.causeCode === "empty_answer" &&
             !(threadId && this.#compaction.isCompactionTurn(threadId, errorTurnId))) ||
             isRefusedGeminiToken(source.provider, message) ||
