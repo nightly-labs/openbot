@@ -30,6 +30,7 @@ import {
   workflowGitHubTriggerRepositoryFields,
   workflowGraphProblemAt,
   workflowListField,
+  workflowLiteralTemplateText,
   workflowMediaKind,
   workflowUnknownFields,
 } from "@openbot/contracts/ipc";
@@ -41,7 +42,7 @@ import { z } from "zod";
 import { openBotToolFailure, openBotToolResult } from "../agent/routine-tools";
 import { ToolOperationFailed, toolStep } from "../agent/tool-operation";
 import { githubTriggerRepositories } from "./github-matching";
-import { WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
+import { hasTypedAnswerSource, WORKFLOW_ANSWER_TOOL } from "./workflow-answers";
 import { nodeTimezone, runtimeFields } from "./workflow-graph";
 import { WorkflowStoreError } from "./workflow-store";
 import type { WorkflowsHandle } from "./workflows";
@@ -696,7 +697,11 @@ function newAnswerProblems(
   const found = workflowAnswerProblems(applied.graph).filter((problem) => !known.has(JSON.stringify(problem)));
   const named = (problem: WorkflowAnswerProblem) => {
     const ref = Object.entries(applied.ids).find(([, id]) => id === problem.nodeId)?.[0];
-    return `Node ${ref ?? problem.nodeId}: ${workflowAnswerProblemText(problem)}`;
+    const text =
+      problem.code === "template" && !hasTypedAnswerSource(applied.graph, problem.nodeId)
+        ? workflowLiteralTemplateText(problem)
+        : workflowAnswerProblemText(problem);
+    return `Node ${ref ?? problem.nodeId}: ${text}`;
   };
   const refused = found.find((problem) => problem.code !== "template");
   return {
