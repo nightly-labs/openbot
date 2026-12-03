@@ -42,13 +42,14 @@ import {
   modelsFromSessionSetup,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
-import type {
-  AcpCustomEndpoint,
-  AcpFlavor,
-  AcpMcpServerFailure,
-  AcpReplyEvent,
-  AcpRetryCause,
-  AcpRetryNotice,
+import {
+  type AcpCustomEndpoint,
+  type AcpFlavor,
+  type AcpMcpServerFailure,
+  type AcpReplyEvent,
+  type AcpRetryCause,
+  type AcpRetryNotice,
+  PARTIAL_LIST_RECHECK_MS,
 } from "./acp-flavor";
 import {
   foldAcpSubagentTool,
@@ -68,7 +69,7 @@ import {
 } from "./agent/developer-instructions";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import type { ImageFitter } from "./agent/image-reader";
-import { acpPlanSteps, PLAN_UPDATED_METHOD } from "./agent/plan-updates";
+import { acpPlanSteps, acpToolPlanSteps, PLAN_UPDATED_METHOD, type PlanUpdateStep } from "./agent/plan-updates";
 import { elicitationFieldQuestions, elicitationValue } from "./agent/prompts";
 import {
   isMcpSessionClosingDiagnostic,
@@ -522,6 +523,7 @@ export interface AcpProviderOptions {
   modelName?: (id: string, name: string) => string;
   encodesModelIds?: "whole" | "afterProvider";
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
+  localModel?: (modelId: string | null) => boolean;
   savedKey?: (modelId: string | null) => boolean;
   providerKeyStored?: (provider: string) => boolean;
   providerRefusalStatus?: (sessionId: string) => number | null;
@@ -664,6 +666,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #initialization: InitializeResponse | null = null;
   #startTimeoutMs: number | null = null;
   #models: AcpModel[] = [];
+  #firstModelListAt: number | null = null;
+  #modelListSettled = false;
   #lastTurnStartedAt = 0;
   #signedIn = false;
   readonly #subagents = newSubagentState();
@@ -1027,7 +1031,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thread.activeTurn.showedPlanOrCompaction = true;
     }
     thread.instructionsSent = null;
-    this.#turnContext.resend(thread.id);
+    this.#turnContext.noteCompaction(thread.id);
     this.emit("notification", {
       method: "openbot/context-compaction",
       params: { threadId: thread.id, status: "completed", ...(compactionId ? { compactionId } : {}) },
@@ -1314,13 +1318,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       case "model/list":
         yield* this.#ensureInitializedEffect();
         if (this.#signedIn && !asksForStartModels(params)) {
+          const firstRead = this.#firstModelListAt === null;
+          const listedSince = this.#firstModelListAt ?? Date.now();
+          this.#firstModelListAt = listedSince;
           try {
             const models = providerResult(yield* Effect.result(this.#discoverModels(timeoutMs)));
             if (models.length === 0 && this.#flavor.keepModelsOnRefreshFailure && !this.options.allowNoModels)
               throw new Error(sourceText("error.provider.acpNoModels"));
             this.#models = models;
+            if (Date.now() - listedSince >= PARTIAL_LIST_RECHECK_MS) this.#modelListSettled = true;
           } catch (error) {
-            if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0 || isAuthenticationError(error))
+            if (!this.#keepsModelsAfterFailedRefresh(firstRead) || isAuthenticationError(error))
               return yield* providerFailure(error);
             logger.warn("An ACP agent kept its last model list after a failed refresh.", {
               provider: this.provider,
@@ -1515,6 +1523,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  #keepsModelsAfterFailedRefresh(firstRead: boolean): boolean {
+    if (!this.#flavor.keepModelsOnRefreshFailure || this.#models.length === 0) return false;
+    return !this.#flavor.partialModelsAtStart || firstRead || this.#modelListSettled;
+  }
+
   readonly #discoverModels = Effect.fn("AcpAgentClient.discoverModels")(function* (
     this: AcpAgentClient,
     timeoutMs?: number,
@@ -1552,6 +1565,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (noModelsAfterRetry && Result.isSuccess(discovered) && discovered.success.length === 0)
         discovered = yield* Effect.result(this.#discoverModels(timeoutMs));
       this.#models = providerResult(discovered);
+      this.#firstModelListAt = null;
+      this.#modelListSettled = false;
       if (this.#models.length === 0 && this.options.noModelsWhenSignedOut) {
         this.#signedIn = false;
         return;
@@ -3081,6 +3096,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           yield* this.#completeTurn(thread, turn, "completed", null);
           return;
         }
+        if (turn.receivedOutput) {
+          yield* this.#completeTurn(thread, turn, turn.providerError ? "failed" : "completed", turn.providerError);
+          return;
+        }
         turn.failureCause = "empty_answer";
         yield* this.#completeTurn(
           thread,
@@ -3745,6 +3764,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return (thread && this.options.customEndpoint?.(thread.currentModelId)?.contextWindow) ?? null;
   }
 
+  servesLocalModel(externalThreadId: string): boolean {
+    const thread = this.#threads.get(externalThreadId);
+    return thread !== undefined && this.options.localModel?.(thread.currentModelId) === true;
+  }
+
   #providerName(thread: AcpThread): string {
     return this.options.customEndpoint?.(thread.currentModelId)?.name ?? this.#label;
   }
@@ -3963,6 +3987,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           item: shown,
         },
       });
+      const toolPlan =
+        update.status === "completed" && name === this.#flavor.planTool ? acpToolPlanSteps(update.rawOutput) : null;
+      if (toolPlan) this.#showPlan(thread, turn, toolPlan);
       if (reported === "completed" || reported === "failed") {
         if (!turn.stopped) {
           const call = toolCallKey(thread.id, update.toolCallId);
@@ -3984,13 +4011,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#watchBackground(thread);
       return;
     }
-    if (update.sessionUpdate === "plan") {
-      turn.showedPlanOrCompaction = true;
-      this.emit("notification", {
-        method: PLAN_UPDATED_METHOD,
-        params: { threadId: thread.id, turnId: turn.id, explanation: null, plan: acpPlanSteps(update.entries) },
-      });
-    }
+    if (update.sessionUpdate === "plan") this.#showPlan(thread, turn, acpPlanSteps(update.entries));
+  }
+
+  #showPlan(thread: AcpThread, turn: AcpTurn, plan: PlanUpdateStep[]): void {
+    turn.showedPlanOrCompaction = true;
+    this.emit("notification", {
+      method: PLAN_UPDATED_METHOD,
+      params: { threadId: thread.id, turnId: turn.id, explanation: null, plan },
+    });
   }
 
   #holdReply(turn: AcpTurn): void {
@@ -5092,6 +5121,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       (((this.options.confine || this.#flavor.bridgeToolsWithoutCard) &&
         callsBridgeTool(thread, namedToolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
         (this.options.confine && runsConfinedCommand(toolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
+        (this.options.confine &&
+          this.#flavor.toolNameInTitle &&
+          kind === "permissions" &&
+          runsTitledTool(thread, namedToolCall.title)) ||
         (kind === "permissions" && turn.quietNoUpdate && callsNoUpdateTool(thread, namedToolCall.title)))
     ) {
       const option = params.options.find((candidate) => candidate.kind === "allow_once");
@@ -5533,6 +5566,15 @@ function runsConfinedCommand(
   if (kind !== "command") return false;
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
   return !(inputNamesServer && input && Object.hasOwn(input, "ServerName"));
+}
+
+function runsTitledTool(thread: AcpThread, title: string | null | undefined): boolean {
+  const bridgeServers = new Set(thread.mcp.servers.map((server) => server.name));
+  if (!title || thread.restore.mcpServers.some((server) => !bridgeServers.has(server.name))) return false;
+  const [name] = title.split(": ", 1);
+  return (
+    name === "Shell" || thread.dynamicTools.some((namespace) => namespace.tools.some((tool) => tool.name === name))
+  );
 }
 
 function callsNoUpdateTool(thread: AcpThread, title: string | null | undefined): boolean {

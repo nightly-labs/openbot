@@ -109,6 +109,7 @@ export interface AcpFlavor {
   configConflict?(error: unknown): boolean;
   staleSession?(error: unknown): boolean;
   keepModelsOnRefreshFailure?: true;
+  partialModelsAtStart?: true;
   noModelsAfterRetry?(): string;
   processWideModel?: true;
   setsConfigOnlyOnChange?: true;
@@ -162,6 +163,7 @@ export interface AcpFlavor {
   messagePerId?: true;
   resendsAnswer?: true;
   childSessionUpdates?: true;
+  planTool?: string;
   retryNotice?: (method: string, params: DynamicRecord) => AcpRetryNotice | null;
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
@@ -200,6 +202,7 @@ export interface AcpFlavor {
   approvedEditSweep?: RegExp;
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
+  toolNameInTitle?: true;
   sessionMeta?: NewSessionRequest["_meta"];
   workspaceAsAdditionalDirectory?: true;
   loadInsteadOfResume?: { missing(response: LoadSessionResponse): boolean };
@@ -218,6 +221,8 @@ interface AcpUserRequest {
     answers: Readonly<Record<string, readonly string[]>>,
   ): DynamicRecord;
 }
+
+export const PARTIAL_LIST_RECHECK_MS = 5_000;
 
 export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 
@@ -561,6 +566,8 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   messagePerId: true,
 };
 
+export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
+
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
     error.code === -32016 ? isRecord(error.data) && error.data["cognition.ai/errorKind"] === "session_not_found" : null,
@@ -610,10 +617,28 @@ function customSessionNotFound(error: RequestError, sessionId: string): boolean 
   return geminiCliSessionNotFound(error, sessionId) ?? ompSessionNotFound(error, sessionId);
 }
 
+const SESSION_REFUSED_CODE = -32901;
+
+function sessionRefused(error: unknown, reason: "session_already_open" | "session_busy"): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === SESSION_REFUSED_CODE &&
+    isRecord(error.data) &&
+    error.data.reason === reason
+  );
+}
+
 function customSessionStillActive(error: unknown): boolean {
   return (
-    error instanceof RequestError && error.code === -32602 && /\bsession is already active\b/iu.test(errorText(error))
+    (error instanceof RequestError &&
+      error.code === -32602 &&
+      /\bsession is already active\b/iu.test(errorText(error))) ||
+    sessionRefused(error, "session_already_open")
   );
+}
+
+function customSessionBusy(error: unknown): boolean {
+  return sessionRefused(error, "session_busy");
 }
 
 function customEmptyAnswerFailure({ answered }: { answered: boolean }, label: string): string | null {
@@ -651,6 +676,7 @@ const OMP_ACP_FLAVOR: AcpFlavor = {
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: customSessionNotFound,
   sessionStillActive: customSessionStillActive,
+  sessionBusy: customSessionBusy,
   emptyAnswerFailure: customEmptyAnswerFailure,
   turnFailure: customTurnFailure,
   failureCause: customFailureCause,

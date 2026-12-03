@@ -274,6 +274,10 @@ export function isAddressList(text: string): boolean {
   return parts.length > 0 && parts.every((part) => isEmailAddress(part));
 }
 
+export function recipientCount(lists: readonly (readonly string[])[]): number {
+  return new Set(lists.flat().map((address) => address.trim().toLowerCase())).size;
+}
+
 export function sameName(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
@@ -440,6 +444,17 @@ export function folderTree(overview: EmailOverview | null, accountId: string, wi
   };
   walk(null, 0);
   return list;
+}
+
+export function folderDelimiter(overview: EmailOverview | null, accountId: string): string {
+  for (const folder of overview?.folders ?? []) {
+    const parent = folder.parentPath;
+    if (folder.accountId !== accountId || parent === null) continue;
+    if (!folder.path.startsWith(parent) || !folder.path.endsWith(folder.name)) continue;
+    const between = folder.path.slice(parent.length, folder.path.length - folder.name.length);
+    if (between.length === 1) return between;
+  }
+  return "";
 }
 
 export function folderLabel(overview: EmailOverview | null, accountId: string, path: string): string {

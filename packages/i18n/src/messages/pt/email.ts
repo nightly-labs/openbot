@@ -107,6 +107,7 @@ export const messages = {
   "email.folders.name": "Nome da pasta",
   "email.folders.children": "Pastas em {name}",
   "email.folders.taken": "Já existe uma pasta chamada {name} aqui",
+  "email.folders.badName": "O nome de uma pasta não pode conter {characters}",
 
   "email.tags.title": "Tags",
   "email.tags.new": "Nova tag",
@@ -189,6 +190,7 @@ export const messages = {
   "email.compose.saved": "Rascunho salvo",
   "email.compose.saveFailed": "Rascunho não salvo",
   "email.compose.failed": "Não foi possível enviar o e-mail.",
+  "email.compose.tooManyRecipients": "Use no máximo {limit} endereços em Para e Cc.",
   "email.template.menu": "Modelo",
   "email.template.trigger": "Modelo: {template}. Assinatura: {signature}",
   "email.template.none": "Sem modelo",

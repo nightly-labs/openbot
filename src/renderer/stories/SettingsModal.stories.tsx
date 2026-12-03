@@ -340,7 +340,7 @@ export const VoiceWhisperHungarian: Story = {
       initialTab="voice"
       voice={{
         voiceModelsReady: ["parakeet-tdt-0.6b-v3", "whisper-turbo"],
-        voiceSettings: { modelId: "whisper-turbo", language: "hu" },
+        voiceSettings: { modelId: "whisper-turbo", language: "hu", preferredLanguages: ["hu", "en"] },
       }}
     />
   ),
@@ -353,7 +353,7 @@ export const VoiceCohereLanguages: Story = {
       initialTab="voice"
       voice={{
         voiceModelsReady: ["parakeet-tdt-0.6b-v3", "cohere-transcribe-03-2026"],
-        voiceSettings: { modelId: "cohere-transcribe-03-2026", language: "hu" },
+        voiceSettings: { modelId: "cohere-transcribe-03-2026", language: "hu", preferredLanguages: ["hu", "en"] },
       }}
     />
   ),
@@ -366,7 +366,7 @@ export const VoiceRetiredBarkInUse: Story = {
       initialTab="voice"
       voice={{
         voiceModelsReady: ["parakeet-tdt-0.6b-v3", "bark-3.0-plus"],
-        voiceSettings: { modelId: "bark-3.0-plus", language: "automatic" },
+        voiceSettings: { modelId: "bark-3.0-plus", language: "automatic", preferredLanguages: null },
       }}
     />
   ),
@@ -378,6 +378,33 @@ export const VoiceModelsDownloaded: Story = {
       initialOpen
       initialTab="voice"
       voice={{ voiceModelsReady: ["parakeet-tdt-0.6b-v3", "parakeet-unified-en-0.6b"], speechModelReady: true }}
+    />
+  ),
+};
+
+export const VoiceNewModelsThreeLanguages: Story = {
+  render: () => (
+    <SettingsModalStory
+      initialOpen
+      initialTab="voice"
+      voice={{
+        voiceModelsReady: ["parakeet-ultra", "qwen3-asr-0.6b"],
+        voiceSettings: { modelId: "parakeet-ultra", language: "automatic", preferredLanguages: ["en", "pl", "de"] },
+        speechModelReady: true,
+      }}
+    />
+  ),
+};
+
+export const VoiceFirstRun: Story = {
+  render: () => (
+    <SettingsModalStory
+      initialOpen
+      initialTab="voice"
+      voice={{
+        voiceModelsReady: [],
+        voiceSettings: { modelId: "parakeet-ultra", language: "automatic", preferredLanguages: ["en", "pl"] },
+      }}
     />
   ),
 };
