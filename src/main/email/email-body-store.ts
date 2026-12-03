@@ -47,6 +47,7 @@ export class EmailBodyStore {
   readonly #cipher: SecretStorageCipher;
   readonly #writes = Semaphore.makeUnsafe(1);
   readonly #gone = new Set<string>();
+  #closed = false;
   #writesUntilPrune = 0;
 
   constructor(options: { directory: string; cipher: SecretStorageCipher }) {
@@ -84,7 +85,7 @@ export class EmailBodyStore {
     const directory = this.#accountDirectory(accountId);
     const path = this.#path(accountId, key);
     const save = Effect.suspend(() => {
-      if (this.#gone.has(accountId) || !this.#cipher.canPersist()) return Effect.void;
+      if (this.#closed || this.#gone.has(accountId) || !this.#cipher.canPersist()) return Effect.void;
       return Effect.try(() => this.#cipher.encrypt(JSON.stringify({ format: BODY_FORMAT, key, body }))).pipe(
         Effect.flatMap((sealed) =>
           Effect.andThen(
@@ -108,7 +109,16 @@ export class EmailBodyStore {
 
   clear(): Effect.Effect<void> {
     const root = this.#root;
-    return this.#writes.withPermit(Effect.ignore(Effect.tryPromise(() => rm(root, { recursive: true, force: true }))));
+    return Effect.andThen(
+      Effect.sync(() => {
+        this.#closed = true;
+      }),
+      this.#writes.withPermit(Effect.ignore(Effect.tryPromise(() => rm(root, { recursive: true, force: true })))),
+    );
+  }
+
+  reopen(): void {
+    this.#closed = false;
   }
 
   forgetAccount(accountId: string): Effect.Effect<void> {

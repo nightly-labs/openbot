@@ -196,6 +196,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   const reusedReads = new BoundedCache<Versioned<ReadMessage[]>>(REUSE_CACHE_SIZE);
   const reusedReplies = new BoundedCache<Versioned<number[]>>(REUSE_CACHE_SIZE);
   const listedIds = new BoundedCache<string | null>(LISTED_ID_CACHE_SIZE);
+  const sentAt = new Map<string, number>();
   const background = Scope.makeUnsafe();
   const states = new Map<string, EmailErrorCode | null>();
   const loading = Semaphore.makeUnsafe(1);
@@ -379,6 +380,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         const access = accessOf(entry);
         return access ? [access] : [];
       });
+      bodies.reopen();
       return Effect.andThen(watcher.restart(accesses), sync.start());
     });
   }
@@ -400,14 +402,19 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     reusedReplies.dropAccount(accountId);
   }
 
+  function sentRecently(accountId: string): boolean {
+    return Date.now() - (sentAt.get(accountId) ?? 0) < REUSE_FOLDERS_MAX_AGE_MS;
+  }
+
   function reuseFor(accountId: string): ReadReuse {
-    const recent = sync.recentFolders(accountId, REUSE_FOLDERS_MAX_AGE_MS);
+    const recent = sentRecently(accountId) ? undefined : sync.recentFolders(accountId, REUSE_FOLDERS_MAX_AGE_MS);
+    const version = (folderPath: string) => recent?.versions[folderPath] || null;
     return {
-      version: (folderPath) => recent?.versions[folderPath] || null,
+      version,
       empty: (folderPath) =>
-        Boolean(recent?.versions[folderPath]) &&
+        version(folderPath) !== null &&
         (recent?.folders.some((folder) => folder.path === folderPath && folder.total === 0) ?? false),
-      flagsVersioned: recent?.modseq ?? false,
+      flagsVersioned: (folderPath) => !(version(folderPath) ?? ":").endsWith(":"),
       reads: reusedReads,
       replies: reusedReplies,
     };
@@ -1016,6 +1023,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       return { ok: false, error: "missing" } satisfies EmailSendResult;
     const sent = yield* Effect.result(deliver(access.success, input));
     if (Result.isFailure(sent)) return failed(sent.failure) satisfies EmailSendResult;
+    sentAt.set(input.accountId, Date.now());
     yield* options.drafts.discard(input.attachments ?? []);
     const sentPath = rolePath(input.accountId, ["sent"]);
     yield* touched(input.accountId, sentPath === null ? [] : [sentPath], []);

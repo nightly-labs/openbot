@@ -1162,10 +1162,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   same folder. The mail itself stays on the mail server. So that the page opens at once, OpenBot keeps
   the folder list and the first page of up to 160 mail lists (subject, sender, recipients, date, flags
   and a short preview, no bodies or attachments) in `email-cache.bin` in the same folder, encrypted
-  with the key of the operating system's secret storage. The emails that you open (text, sender,
+  with the key of the operating system's secret storage. The emails that OpenBot reads to show them (text, sender,
   recipients, date and the names and sizes of attachments, not the attachments) are kept in the
   `email-bodies` folder in the same folder, one file per email, encrypted with the same key, up to
-  2,000 emails and 256 MB; the oldest are deleted first. Without secret storage it keeps no such
+  2,000 emails and 256 MB; the oldest are deleted first. These are the emails that you open, the
+  first emails of each list that it loads before you click them, and your replies that it finds in
+  Sent and Drafts. Without secret storage it keeps no such
   files. Remove mailbox deletes the account and its rules from these files, its mail from
   `email-cache.bin` and its emails from `email-bodies`; turning Email off deletes `email-cache.bin`
   and `email-bodies`. The password is redacted from logs,

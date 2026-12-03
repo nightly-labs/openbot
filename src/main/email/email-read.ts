@@ -209,8 +209,8 @@ const readParsed = Effect.fn("EmailRead.parsed")(function* (
   } satisfies ReadMessage;
 });
 
-function wholeSource(fetched: FetchMessageObject, source: Buffer): boolean {
-  return source.length < INLINE_SOURCE_BYTES || (fetched.size !== undefined && source.length >= fetched.size);
+function wholeSource(source: Buffer): boolean {
+  return source.length < INLINE_SOURCE_BYTES;
 }
 
 const readUnknown = Effect.fn("EmailRead.unknown")(function* (
@@ -225,7 +225,7 @@ const readUnknown = Effect.fn("EmailRead.unknown")(function* (
   const read: ReadMessage[] = [];
   const rest: FetchMessageObject[] = [];
   for (const item of fetched) {
-    if (item.source && wholeSource(item, item.source)) read.push(yield* readParsed(folderPath, item, item.source, own));
+    if (item.source && wholeSource(item.source)) read.push(yield* readParsed(folderPath, item, item.source, own));
     else if ((item.size ?? 0) <= FULL_SOURCE_LIMIT) rest.push(item);
     else {
       const message = yield* readTextOnly(session, folderPath, item, own);
@@ -304,9 +304,10 @@ const findReplies = Effect.fn("EmailRead.replies")(function* (
   folderPath: string,
   ids: readonly string[],
 ) {
-  const terms: SearchObject[] = ids
-    .slice(0, SENT_SEARCH_IDS)
-    .flatMap((id): SearchObject[] => [{ header: { "in-reply-to": id } }, { header: { references: id } }]);
+  const terms: SearchObject[] = searchedIds(ids).flatMap((id): SearchObject[] => [
+    { header: { "in-reply-to": id } },
+    { header: { references: id } },
+  ]);
   if (terms.length === 0) return [];
   const found = yield* session.withMailbox(folderPath, () =>
     session.call((client) => client.search({ or: terms }, { uid: true })),
@@ -327,7 +328,7 @@ export type InFolder = <A>(
 export interface ReadReuse {
   readonly version: (folderPath: string) => string | null;
   readonly empty: (folderPath: string) => boolean;
-  readonly flagsVersioned: boolean;
+  readonly flagsVersioned: (folderPath: string) => boolean;
   readonly reads: BoundedCache<Versioned<ReadMessage[]>>;
   readonly replies: BoundedCache<Versioned<number[]>>;
 }
@@ -346,12 +347,19 @@ function reused<A, E>(
   });
 }
 
-function uniqueSorted(ids: readonly string[]): string[] {
-  return [...new Set(ids)].sort();
+function newestIds(found: readonly ReadMessage[]): string[] {
+  const newestFirst = [...found].sort((left, right) => right.at - left.at);
+  return [...new Set(newestFirst.flatMap((item) => (item.messageId ? [item.messageId] : [])))];
 }
 
-function sameIds(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((id, index) => id === right[index]);
+function searchedIds(ids: readonly string[]): string[] {
+  return ids.slice(0, SENT_SEARCH_IDS);
+}
+
+function sameSearch(left: readonly string[], right: readonly string[]): boolean {
+  const known = new Set(searchedIds(left));
+  const other = searchedIds(right);
+  return known.size === other.length && other.every((id) => known.has(id));
 }
 
 function asDraft(read: ReadMessage): ReadMessage {
@@ -381,13 +389,13 @@ export const readThread = Effect.fn("EmailRead.thread")(function* (
     reused(
       reuse.reads,
       scopedKey(scope(folderPath), ["read", ...[...uids].sort((left, right) => left - right)]),
-      reuse.flagsVersioned ? reuse.version(folderPath) : null,
+      reuse.flagsVersioned(folderPath) ? reuse.version(folderPath) : null,
       inFolder(folderPath, (session) => readFolder(session, scope(folderPath), uids, owner, cache, stored)),
     );
   const repliesIn = (folderPath: string, ids: readonly string[]) =>
     reused(
       reuse.replies,
-      scopedKey(scope(folderPath), ["replies", ...[...ids].sort()]),
+      scopedKey(scope(folderPath), ["replies", ...searchedIds(ids).sort()]),
       reuse.version(folderPath),
       inFolder(folderPath, (session) => findReplies(session, folderPath, ids)),
     );
@@ -401,7 +409,7 @@ export const readThread = Effect.fn("EmailRead.thread")(function* (
         );
   const allReplies = (ids: readonly string[]) =>
     Effect.all([repliesFrom(sentFolder, ids), repliesFrom(draftsFolder, ids)], { concurrency: "unbounded" });
-  const guessed = listedIds === null ? null : uniqueSorted(listedIds);
+  const guessed = listedIds === null ? null : [...new Set([...listedIds].reverse())];
   const [groups, early] = yield* Effect.all(
     [
       Effect.forEach(
@@ -417,9 +425,10 @@ export const readThread = Effect.fn("EmailRead.thread")(function* (
     { concurrency: "unbounded" },
   );
   const found = groups.flat();
-  const ids = uniqueSorted(found.flatMap((item) => (item.messageId ? [item.messageId] : [])));
+  const ids = newestIds(found);
   const known = new Set(ids);
-  const [sent, drafts] = early !== null && guessed !== null && sameIds(guessed, ids) ? early : yield* allReplies(ids);
+  const [sent, drafts] =
+    early !== null && guessed !== null && sameSearch(guessed, ids) ? early : yield* allReplies(ids);
   found.push(...sent.filter((item) => !item.messageId || !known.has(item.messageId)));
   found.push(...drafts.filter((item) => !item.messageId || !known.has(item.messageId)).map(asDraft));
   const ordered = found.sort((left, right) => left.at - right.at || left.message.ref.uid - right.message.ref.uid);

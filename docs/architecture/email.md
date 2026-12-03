@@ -199,21 +199,24 @@ or on the joined server, also while the Email page is closed.
   the UIDs and flags of a message that it knows, not its headers and preview again. A file that
   cannot be decrypted or decoded is not used. Without secret storage, or
   when Email is off, there is no file.
-- `email-bodies/` in the user data folder keeps each email that a thread read loaded
-  (`EmailBodyStore`): one file for each account, folder, `UIDVALIDITY` and UID, encrypted with the
+- `email-bodies/` in the user data folder keeps each email that a thread read loaded, also the
+  preloaded threads and the replies found in Sent and Drafts (`EmailBodyStore`): one file for each account, folder, `UIDVALIDITY` and UID, encrypted with the
   secret storage key. The key never changes meaning, because a UID is not used again while
   `UIDVALIDITY` stays the same. A thread read uses the memory cache, then this folder, and fetches
   only the flags of a message that it knows. It keeps the newest 2,000 files and 256 MB, by last
   read. A change of the account owner or a reconnect deletes the folder of the account, Remove
-  mailbox deletes it and writes no more files for it, and Email off deletes the whole folder.
+  mailbox deletes it and writes no more files for it, and Email off deletes the whole folder and
+  writes no more files until Email is on again.
 - A thread read fetches the headers, the structure and the first 256 KB of the source in one
   `FETCH`. A larger message gets its full source (up to 5 MB) or its text part in a second fetch.
 - A thread read reuses its result and the reply searches in Sent and Drafts while the folder version
-  from a folder list of the last 60 s has not changed. With `CONDSTORE` the flags are part of the
-  version, so the read is reused; without it, only the reply search is reused. An own edit, a send
-  or an owner change drops these results.
+  from a folder list of the last 60 s has not changed. When the folder has a `HIGHESTMODSEQ` the flags are
+  part of the version, so the read is reused; without it, only the reply search is reused. An own
+  edit, a send or an owner change drops these results, and for 60 s after a send no result is
+  reused for that account, because the server can add the sent copy after the folder list.
 - The reply search in Sent and Drafts starts at the same time as the read, with the message IDs from
-  the list. When the read finds other IDs, it searches again with them.
+  the list. The search uses the 10 newest IDs. When the
+  read finds other IDs, it searches again with them.
 
 ## Sync status
 
