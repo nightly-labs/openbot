@@ -59,6 +59,7 @@ import {
   type MessagingStopReason,
   type MessagingTelegramSend,
   type MessagingThreads,
+  TELEGRAM_LINKED_CHATS,
 } from "./messaging-threads";
 import {
   CANCEL_TEXT,
@@ -1679,9 +1680,9 @@ export class MessagingService {
   ) {
     const live = this.#live.get(connectionId);
     if (!live?.identity) return { error: MESSAGING_NOT_RUNNING };
-    const whatsApp = live.record.platform === "whatsapp";
+    const note = PLACES_NOTES[live.record.platform];
     return yield* live.adapter.places().pipe(
-      Effect.map((list) => (whatsApp ? { ...list, note: WHATSAPP_ALLOWED_PLACES } : list)),
+      Effect.map((list) => (note ? { ...list, note } : list)),
       Effect.catch((failure) => Effect.succeed({ error: refusal(failure) })),
     );
   });
@@ -2490,6 +2491,11 @@ function redactEmbed(embed: DiscordEmbed): DiscordEmbed {
 
 const WHATSAPP_ALLOWED_PLACES =
   "This list has only the WhatsApp chats that the user allowed, not all chats of this number. For a chat that is not in it, tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this number. A place with readOnly is read only: read its history, but OpenBot cannot post in it.";
+
+const PLACES_NOTES: Partial<Record<MessagingPlatform, string>> = {
+  whatsapp: WHATSAPP_ALLOWED_PLACES,
+  telegram: TELEGRAM_LINKED_CHATS,
+};
 
 const WHATSAPP_NOT_CONNECTED =
   "WhatsApp is not connected on this number now. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Reconnect or Link again for this number.";

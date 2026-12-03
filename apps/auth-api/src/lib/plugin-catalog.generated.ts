@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "0fac33272a30fcfcd35a8be7cf579ef027bc74b79ed34e816d931e88f94ac4cc",
+  catalogSha256: "defb2528f7195dd923991b7151f072e165a80c50b08b7326906d8bdb60977f91",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -354,7 +354,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "ahrefs",
       version: "1.0.0",
       featured: false,
-      detailSha256: "43fd99960486f0f7269d9e396f01b96fd2b2df725bb4d334fe630f74663a1da6",
+      detailSha256: "92ce07aef9304d0b4eff0f9feeea1ea5bcb381891a81fb635bfd73a315a7c373",
     },
     {
       slug: "airwallex",
@@ -576,7 +576,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "coinmarketcap",
       version: "1.0.0",
       featured: false,
-      detailSha256: "ada077098e78b447a73bd7c8433f25b83e55762dbdebc9417df06206cd55a382",
+      detailSha256: "f9e6bef9e3ed9b0af5ccb248202d0e18e03ff99b7c358d665c0df817dbc904fd",
     },
     {
       slug: "convex",
@@ -1488,7 +1488,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "vidiq",
       version: "1.0.0",
       featured: false,
-      detailSha256: "22a5ca2bea9c758cb3d2adb3d6d899952c5ebe3aac8828376e6455580d234070",
+      detailSha256: "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2",
     },
     {
       slug: "webflow",
@@ -3777,7 +3777,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "Ahrefs lets agents research keywords, backlinks, organic traffic, and competitor sites with Ahrefs data. Each user signs in to their own Ahrefs account through the browser.",
     category: "research",
     creatorName: "Ahrefs",
-    iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
     version: "1.0.0",
     prompts: [
       { id: "prompt-keywords", text: "Find low-difficulty keywords about home espresso machines." },
@@ -3789,7 +3790,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         id: "app-ahrefs-mcp",
         name: "Ahrefs",
         description: "Keyword, backlink, and site research, over Ahrefs's MCP server with browser sign-in.",
-        iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
         server: {
           name: "ahrefs",
           transport: "http",
@@ -5053,7 +5055,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
     category: "data-analytics",
     creatorName: "CoinMarketCap",
-    iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
     version: "1.0.0",
     prompts: [
       {
@@ -5072,7 +5075,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         name: "CoinMarketCap",
         description:
           "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
-        iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
         server: {
           name: "coinmarketcap",
           transport: "http",
@@ -10445,7 +10449,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "vidIQ lets agents read YouTube channel and video statistics, keyword data, and trends. Access is read-only, and each user signs in to their own vidIQ account through the browser.",
     category: "data-analytics",
     creatorName: "vidIQ",
-    iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
     version: "1.0.0",
     prompts: [
       { id: "prompt-top-videos", text: "Which of my videos got the most views in the last 90 days?" },
@@ -10457,7 +10462,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         id: "app-vidiq-mcp",
         name: "vidIQ",
         description: "YouTube channel analytics and keyword research, over vidIQ's MCP server with browser sign-in.",
-        iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
         server: {
           name: "vidiq",
           transport: "http",
