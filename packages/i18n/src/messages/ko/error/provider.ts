@@ -376,8 +376,6 @@ export const messages = {
     "Gemini가 오류로 중지됐어요. 메시지를 다시 보내 주세요. 다시 중지되면 다른 모델이나 제공자를 선택해 주세요.",
   "error.provider.antigravityConnectionLost":
     "Gemini가 에이전트와의 연결이 끊겨 중지됐어요. 계속하려면 메시지를 보내 주세요.",
-  "error.provider.antigravitySafetyBlocked":
-    "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다. {provider}이(가) 다음 메시지도 차단하면 새 채팅을 시작하세요.",
   "error.provider.grokServiceFailure":
     "Grok 서비스가 혼잡하거나 오류가 있어요. 몇 분 후 다시 시도하거나 다른 모델을 선택해 주세요.",
   "error.provider.grokConnectionFailed":

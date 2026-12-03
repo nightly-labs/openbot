@@ -109,7 +109,7 @@ const GEMINI_REQUEST_FAILURES = [
   ],
   ["error.provider.antigravityRequestRejected", GEMINI_INVALID_ARGUMENT],
   ["error.provider.antigravityNetwork", GEMINI_NETWORK_FAILURE],
-  ["error.provider.antigravitySafetyBlocked", GEMINI_SAFETY_BLOCK],
+  ["error.provider.claudeSafetyBlockedKept", GEMINI_SAFETY_BLOCK],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
 type GeminiRequestFailureKey = (typeof GEMINI_REQUEST_FAILURES)[number][0];
@@ -121,14 +121,14 @@ const GEMINI_FAILURE_CAUSES: Partial<Record<GeminiRequestFailureKey, CauseCode>>
   "error.provider.antigravityRateLimited": "rate_limit",
   "error.provider.antigravityModelUnavailable": "model_not_found",
   "error.provider.antigravityNetwork": "network",
-  "error.provider.antigravitySafetyBlocked": "content_blocked",
+  "error.provider.claudeSafetyBlockedKept": "content_blocked",
 };
 
 function geminiRequestFailureText(key: GeminiRequestFailureKey, text: string, fullText = text): string {
   if (key === "error.provider.antigravityNetwork")
     return sourceText(key, { cause: GEMINI_NETWORK_FAILURE.exec(text)?.[0] ?? "" });
   if (key === "error.provider.antigravityToolFormatRefused") return sourceText(key);
-  if (key === "error.provider.antigravitySafetyBlocked")
+  if (key === "error.provider.claudeSafetyBlockedKept")
     return sourceText(key, { provider: agentProviderName("antigravity") });
   const detail = shownFailureDetail(text);
   const resets = Array.from(fullText.matchAll(GOOGLE_RESET_FIELDS), ([field]) => field).filter(
@@ -196,7 +196,7 @@ function geminiRequestFailureKey(reason: string): GeminiRequestFailureKey | null
 function geminiRequestFailureCause(error: unknown): CauseCode | null {
   if (!(error instanceof RequestError)) return null;
   const reason = `${error.message} ${JSON.stringify(error.data ?? "")}`.replace(GEMINI_INTERNAL_ERROR_PREFIX, "");
-  return geminiRequestFailureKey(reason) === "error.provider.antigravitySafetyBlocked" ? "content_blocked" : null;
+  return geminiRequestFailureKey(reason) === "error.provider.claudeSafetyBlockedKept" ? "content_blocked" : null;
 }
 
 function geminiRequestFailure(error: unknown, detail: string, log: (text: string) => void): string {
