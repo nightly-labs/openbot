@@ -2092,6 +2092,22 @@ export class ChannelService {
     });
   }
 
+  keepDeliveriesForRetry(deliveryIds: readonly string[]): Effect.Effect<boolean> {
+    return Effect.sync(() => {
+      const kept: Array<{ assignment: ChannelAssignment; task: ChannelTask }> = [];
+      for (const deliveryId of deliveryIds) {
+        const assignment = this.store.assignmentForDelivery(deliveryId);
+        if (!assignment || !activeAssignment(assignment) || assignment.pendingRevision !== null) return false;
+        const task = this.store.tasks(assignment.channelId).find((item) => item.id === assignment.taskId);
+        if (task?.revision !== assignment.taskRevision || (task.state !== "queued" && task.state !== "running"))
+          return false;
+        kept.push({ assignment, task });
+      }
+      for (const { assignment, task } of kept) this.#keepAssignment(assignment, task);
+      return true;
+    });
+  }
+
   #keepAssignment(assignment: ChannelAssignment, task: ChannelTask): void {
     this.store.update(this.store.get(assignment.channelId), {
       assignments: [{ ...assignment, state: "queued", turnId: null }],

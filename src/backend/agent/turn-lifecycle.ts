@@ -315,6 +315,7 @@ export interface TurnHooks {
   mayContinueOnBackup(agentId: string): boolean;
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   keepChannelDelivery(deliveryId: string): Effect.Effect<boolean>;
+  keepChannelDeliveries(deliveryIds: readonly string[]): Effect.Effect<boolean>;
   quietRoutineDelivery(deliveryId: string): boolean;
   taskForThread(threadId: string): string | null;
   inMessagingLane(agentId: string, threadId: string): boolean;
@@ -1365,6 +1366,11 @@ export class TurnLifecycle {
         if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) return false;
       return true;
     });
+  }
+
+  #keepsChannelDeliveries(deliveries: readonly DeliveryContext[]): Effect.Effect<boolean> {
+    const deliveryIds = deliveries.flatMap(({ delivery, channelId }) => (channelId ? [delivery.id] : []));
+    return deliveryIds.length === 0 ? Effect.succeed(true) : this.#hooks.keepChannelDeliveries(deliveryIds);
   }
 
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
@@ -2807,8 +2813,18 @@ export class TurnLifecycle {
         !channelTask &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
         backupTakes();
+      const channelFailedOver =
+        !failedOver &&
+        channelTask &&
+        (mayRunAgain || mayContinue) &&
+        failedKey !== null &&
+        deliveries.length > 0 &&
+        deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
+        backupTakes() &&
+        (yield* this.#keepsChannelDeliveries(deliveries));
       const mayRunHere =
         !failedOver &&
+        !channelFailedOver &&
         (mayRunAgain || (failedOnProvider && tokenRefused)) &&
         failedKey !== null &&
         deliveries.length > 0 &&
@@ -2870,7 +2886,13 @@ export class TurnLifecycle {
       for (const message of snapshot.messages) {
         if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
         message.status = normalizeCompletionStatus(
-          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterImageLimit
+          repeatable ||
+            resumed ||
+            failedOver ||
+            channelFailedOver ||
+            runsAgainHere ||
+            compactionContinuation ||
+            continuesAfterImageLimit
             ? "interrupted"
             : status,
         );
@@ -2914,15 +2936,15 @@ export class TurnLifecycle {
         this.#hooks.scheduleDrain(agentId);
         return;
       }
-      if (failover && (failedOver || runsAgainHere) && failedKey !== null) {
-        if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
+      if (failover && (failedOver || channelFailedOver || runsAgainHere) && failedKey !== null) {
+        if ((failedOver || channelFailedOver) && this.#showsRefusedCredential(agentId, threadId, failover))
           this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
         else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
         for (const { delivery } of deliveries) {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
         }
-        const marksFailure = failedOver || (channelRunsAgain && backupTakes());
+        const marksFailure = failedOver || channelFailedOver || (channelRunsAgain && backupTakes());
         const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, failover) : null;
         yield* this.#requeueTurn(
           agentId,
@@ -2930,7 +2952,9 @@ export class TurnLifecycle {
           turnId,
           snapshot,
           deliveries,
-          (failedOver && mayContinue) || (runsAgainHere && !mayRunAgain) ? yield* continuedWork : undefined,
+          ((failedOver || channelFailedOver) && mayContinue) || (runsAgainHere && !mayRunAgain)
+            ? yield* continuedWork
+            : undefined,
           running?.failureReports,
         );
         if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
