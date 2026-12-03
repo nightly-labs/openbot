@@ -9,8 +9,7 @@ export const messages = {
   "import.count.memory": { one: "{count} ghi nhớ", other: "{count} ghi nhớ" },
   "import.count.file": { one: "{count} tệp", other: "{count} tệp" },
   "import.guide.title": "Chuyển agent của bạn từ Grok Bot",
-  "import.guide.lede":
-    "Một agent xuất dữ liệu trong Grok Bot gói tên, hướng dẫn, ảnh đại diện, kỹ năng, tác vụ định kỳ, bộ nhớ và các tệp bạn chọn vào một tệp .zip.",
+  "import.guide.lede": "Một agent xuất dữ liệu trong Grok Bot gói tên, hướng dẫn, ảnh đại diện, kỹ năng, tác vụ định kỳ, bộ nhớ và các tệp bạn chọn vào một tệp .zip.",
   "import.guide.openFailed": "Không thể mở bản xuất",
   "import.guide.step1": "Thêm agent xuất dữ liệu vào Grok Bot",
   "import.guide.setupLabel": "Cách thêm agent xuất dữ liệu",
@@ -21,24 +20,19 @@ export const messages = {
   "import.guide.agentNote": "Cài đặt agent có sẵn từ trang Grok Bot của nó. Bản xuất không bao gồm agent này.",
   "import.guide.skillCopied": "Đã sao chép kỹ năng",
   "import.guide.saveFile": "Lưu tệp…",
-  "import.guide.skillNote":
-    "Thêm kỹ năng này vào một agent mới trong Grok Bot, chỉ dùng để xuất dữ liệu. Bản xuất không bao gồm agent này.",
+  "import.guide.skillNote": "Thêm kỹ năng này vào một agent mới trong Grok Bot, chỉ dùng để xuất dữ liệu. Bản xuất không bao gồm agent này.",
   "import.guide.step2": "Gửi tin nhắn này cho agent",
   "import.guide.copyMessage": "Sao chép tin nhắn",
   "import.guide.messageCopied": "Đã sao chép tin nhắn",
-  "import.guide.messageNote":
-    "Agent sẽ hỏi có được đưa tệp trong không gian làm việc vào không, rồi lưu tệp .zip vào Downloads.",
+  "import.guide.messageNote": "Agent sẽ hỏi có được đưa tệp trong không gian làm việc vào không, rồi lưu tệp .zip vào Downloads.",
   "import.guide.step3": "Chọn tệp .zip",
   "import.guide.reading": "Đang đọc bản xuất…",
   "import.guide.choose": "Chọn tệp xuất",
   "import.guide.chooseNote": "Bạn sẽ thấy các agent trong đó trước khi có bất kỳ thay đổi nào.",
   "import.guide.hermesTitle": "Chuyển agent của bạn từ Hermes Agent",
-  "import.guide.hermesLede":
-    "Mỗi hồ sơ Hermes trở thành một agent. Đọc các hồ sơ trên máy tính này, hoặc để kỹ năng xuất dữ liệu trong Hermes gói chúng vào một tệp .zip.",
-  "import.guide.hermesLedeServer":
-    "Mỗi hồ sơ Hermes trở thành một agent. Đọc các hồ sơ trên máy chủ, hoặc để kỹ năng xuất dữ liệu trong Hermes gói chúng vào một tệp .zip.",
-  "import.guide.hermesLedeExport":
-    "Mỗi hồ sơ Hermes trở thành một agent. Kỹ năng xuất dữ liệu trong Hermes gói chúng vào một tệp .zip.",
+  "import.guide.hermesLede": "Mỗi hồ sơ Hermes trở thành một agent. Đọc các hồ sơ trên máy tính này, hoặc để kỹ năng xuất dữ liệu trong Hermes gói chúng vào một tệp .zip.",
+  "import.guide.hermesLedeServer": "Mỗi hồ sơ Hermes trở thành một agent. Đọc các hồ sơ trên máy chủ, hoặc để kỹ năng xuất dữ liệu trong Hermes gói chúng vào một tệp .zip.",
+  "import.guide.hermesLedeExport": "Mỗi hồ sơ Hermes trở thành một agent. Kỹ năng xuất dữ liệu trong Hermes gói chúng vào một tệp .zip.",
   "import.guide.hermesSetupLabel": "Cách mang các hồ sơ sang",
   "import.guide.setupFolder": "Đọc máy tính này",
   "import.guide.setupServer": "Đọc máy chủ",
@@ -47,16 +41,12 @@ export const messages = {
   "import.guide.hermesStep1": "Thêm kỹ năng xuất dữ liệu vào Hermes",
   "import.guide.readFolder": "Đọc thư mục Hermes",
   "import.guide.readFolderMeta": "OpenBot đọc ~/.hermes và không thay đổi gì trong đó.",
-  "import.guide.readFolderNote":
-    "Bạn sẽ thấy từng mục của từng hồ sơ trước khi có bất kỳ thay đổi nào. Máy chủ MCP cũng được chuyển sang, ở trạng thái tắt.",
+  "import.guide.readFolderNote": "Bạn sẽ thấy từng mục của từng hồ sơ trước khi có bất kỳ thay đổi nào. Máy chủ MCP cũng được chuyển sang, ở trạng thái tắt.",
   "import.guide.copyCommand": "Sao chép lệnh",
   "import.guide.commandCopied": "Đã sao chép lệnh",
-  "import.guide.commandNote":
-    "Nhập lệnh này vào một cuộc trò chuyện Hermes. Trong terminal, hãy chạy hermes skills install với cùng tên. Hermes sẽ quét kỹ năng trước khi cài đặt.",
-  "import.guide.hermesSkillNote":
-    "Lưu thành ~/.hermes/skills/openbot-export/SKILL.md. Hermes sẽ tìm thấy kỹ năng này trong cuộc trò chuyện tiếp theo. Bản xuất không bao gồm kỹ năng này.",
-  "import.guide.hermesMessageNote":
-    "Kỹ năng sẽ hỏi cần xuất những hồ sơ nào, rồi lưu tệp .zip vào Downloads. Khóa và máy chủ MCP vẫn ở lại trong Hermes.",
+  "import.guide.commandNote": "Nhập lệnh này vào một cuộc trò chuyện Hermes. Trong terminal, hãy chạy hermes skills install với cùng tên. Hermes sẽ quét kỹ năng trước khi cài đặt.",
+  "import.guide.hermesSkillNote": "Lưu thành ~/.hermes/skills/openbot-export/SKILL.md. Hermes sẽ tìm thấy kỹ năng này trong cuộc trò chuyện tiếp theo. Bản xuất không bao gồm kỹ năng này.",
+  "import.guide.hermesMessageNote": "Kỹ năng sẽ hỏi cần xuất những hồ sơ nào, rồi lưu tệp .zip vào Downloads. Khóa và máy chủ MCP vẫn ở lại trong Hermes.",
   "import.review.title": "Bản xuất từ {source}",
   "import.review.exported": "Xuất ngày {date}",
   "import.review.fileSize": "Tệp: {size}",
@@ -76,8 +66,7 @@ export const messages = {
   "import.review.channelWithout": "Nhập mà không có {names}.",
   "import.review.nameExists": "Đã có agent tên {name}. Quá trình nhập sẽ thêm một agent khác.",
   "import.review.duplicatesTitle": "Nhập các agent trùng lặp?",
-  "import.review.duplicatesDescription":
-    "Các agent này đã có trên máy chủ: {names}. Quá trình nhập sẽ thêm bản sao thứ hai cho mỗi agent. Mỗi bản sao là một agent riêng, có cuộc trò chuyện, tệp và bộ nhớ riêng.",
+  "import.review.duplicatesDescription": "Các agent này đã có trên máy chủ: {names}. Quá trình nhập sẽ thêm bản sao thứ hai cho mỗi agent. Mỗi bản sao là một agent riêng, có cuộc trò chuyện, tệp và bộ nhớ riêng.",
   "import.review.duplicatesConfirm": "Nhập bản trùng lặp",
   "import.result.title": "Đã nhập xong",
   "import.result.importedAgents": "Đã nhập {agents}",
@@ -92,10 +81,8 @@ export const messages = {
   "import.result.notImportedTitle": "Chưa nhập",
   "import.result.warnings": "Một số mục chưa được chuyển",
   "import.source.title": "Agent của bạn hiện đang ở đâu?",
-  "import.source.lede":
-    "OpenBot sao chép chúng sang máy tính này. Bạn sẽ thấy từng mục trước khi có bất kỳ thay đổi nào.",
-  "import.source.ledeServer":
-    "OpenBot sao chép chúng sang máy chủ. Bạn sẽ thấy từng mục trước khi có bất kỳ thay đổi nào.",
+  "import.source.lede": "OpenBot sao chép chúng sang máy tính này. Bạn sẽ thấy từng mục trước khi có bất kỳ thay đổi nào.",
+  "import.source.ledeServer": "OpenBot sao chép chúng sang máy chủ. Bạn sẽ thấy từng mục trước khi có bất kỳ thay đổi nào.",
   "import.source.hermesNote": "Đọc thư mục Hermes trên máy tính này, hoặc xuất tệp .zip từ Hermes.",
   "import.source.hermesNoteServer": "Đọc thư mục Hermes trên máy chủ, hoặc xuất tệp .zip từ Hermes.",
   "import.source.hermesNoteExport": "Xuất tệp .zip từ Hermes.",
@@ -107,8 +94,7 @@ export const messages = {
   "import.hermes.notFound": "Không có hồ sơ Hermes nào trên máy tính này",
   "import.hermes.notFoundNote": "Nếu Hermes dùng thư mục khác, ví dụ thư mục do HERMES_HOME đặt, hãy chọn thư mục đó.",
   "import.hermes.notFoundServer": "Không có hồ sơ Hermes nào trên máy chủ này",
-  "import.hermes.notFoundServerNote":
-    "OpenBot đọc thư mục Hermes của máy chủ. Để nhập Hermes từ máy tính này, hãy xuất tệp .zip từ Hermes.",
+  "import.hermes.notFoundServerNote": "OpenBot đọc thư mục Hermes của máy chủ. Để nhập Hermes từ máy tính này, hãy xuất tệp .zip từ Hermes.",
   "import.hermes.chooseFolder": "Chọn thư mục Hermes",
   "import.hermes.chooseAnother": "Chọn thư mục khác",
   "import.hermes.title": "Agent từ Hermes Agent",
@@ -142,8 +128,7 @@ export const messages = {
   "import.hermes.item.history": "Các phiên trước đây",
   "import.hermes.reason.defaultSoul": "Đây là nội dung mặc định của Hermes, nên agent giữ hướng dẫn của OpenBot.",
   "import.hermes.reason.scripts": "Mục này chạy script riêng. Chỉ cho phép nếu bạn tin tưởng mã nguồn.",
-  "import.hermes.reason.unsafeFile":
-    "Mục này có tệp bí mật, khóa riêng tư hoặc tệp nén. OpenBot không bao giờ sao chép các tệp này.",
+  "import.hermes.reason.unsafeFile": "Mục này có tệp bí mật, khóa riêng tư hoặc tệp nén. OpenBot không bao giờ sao chép các tệp này.",
   "import.hermes.reason.invalidSkill": "Tệp SKILL.md của mục này không có tên và mô tả hợp lệ.",
   "import.hermes.reason.duplicateSkill": "Một kỹ năng khác trong hồ sơ này có cùng tên.",
   "import.hermes.reason.builtIn": "Các kỹ năng này đi kèm Hermes. OpenBot có kỹ năng riêng.",

@@ -22,19 +22,16 @@ export const messages = {
   "mobile.workspace.error.agentUnavailableOnHost": "Agent không khả dụng trên host này.",
   "mobile.workspace.error.agentUnavailable": "Agent không khả dụng.",
   "mobile.workspace.error.formUnavailable": "Biểu mẫu này không còn khả dụng.",
-  "mobile.workspace.error.approvalInactive":
-    "Yêu cầu này hiện không còn chờ. Một thiết bị khác đã trả lời, hoặc tác vụ đã dừng.",
+  "mobile.workspace.error.approvalInactive": "Yêu cầu này hiện không còn chờ. Một thiết bị khác đã trả lời, hoặc tác vụ đã dừng.",
   "mobile.workspace.error.approvalOffline": "Hãy kết nối với máy chủ để trả lời yêu cầu này.",
   "mobile.workspace.alert.preferencesTitle": "Không thể lưu tùy chọn trò chuyện",
   "mobile.workspace.alert.preferencesBody": "Tùy chọn trước đó của bạn vẫn được giữ nguyên. Hãy thử lại.",
   "mobile.workspace.alert.updateRequiredTitle": "Cần cập nhật",
-  "mobile.workspace.alert.updateRequiredUnread":
-    "Hãy cập nhật máy chủ trên máy tính này để đánh dấu cuộc trò chuyện là chưa đọc.",
+  "mobile.workspace.alert.updateRequiredUnread": "Hãy cập nhật máy chủ trên máy tính này để đánh dấu cuộc trò chuyện là chưa đọc.",
   "mobile.workspace.alert.markUnreadTitle": "Không thể đánh dấu chưa đọc",
   "mobile.workspace.alert.markUnreadBody": "Hãy kết nối lại với máy chủ rồi thử lại.",
   "mobile.workspace.alert.markAllReadTitle": "Không thể đánh dấu tất cả là đã đọc",
-  "mobile.workspace.alert.markAllReadBody":
-    "Một số cuộc trò chuyện vẫn chưa đọc. Hãy kết nối lại với máy chủ rồi thử lại.",
+  "mobile.workspace.alert.markAllReadBody": "Một số cuộc trò chuyện vẫn chưa đọc. Hãy kết nối lại với máy chủ rồi thử lại.",
   "mobile.workspace.alert.serverOrderTitle": "Không thể lưu thứ tự máy chủ",
   "mobile.workspace.alert.serverOrderBody": "Thứ tự trước đó của bạn vẫn được giữ nguyên. Hãy thử lại.",
   "mobile.workspace.error.connectFailed": "Kết nối với máy chủ thất bại.",

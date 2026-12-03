@@ -18,8 +18,6 @@ export const messages = {
   "queue.item.sendNowTooltip": "Dừng agent và gửi ngay tin nhắn này",
   "queue.item.sendNow": "Gửi ngay",
   "queue.item.notSteered": "Chưa định hướng",
-  "queue.item.steerFallback.providerUnsupported":
-    "Nhà cung cấp này không thể định hướng lượt đang chạy, nên tin nhắn sẽ chờ trong hàng đợi.",
   "queue.item.steerFallback.steerFailed": "Định hướng không thành công, nên tin nhắn sẽ chờ trong hàng đợi.",
   "queue.item.steerFallback.routineRun": "Một tác vụ định kỳ đang chạy, nên tin nhắn sẽ chờ trong hàng đợi.",
   "queue.item.runAsTask": "Chạy trong luồng mới",

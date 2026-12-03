@@ -14,21 +14,18 @@ export const messages = {
   "crm.new.customer": "Khách hàng",
   "crm.new.payment": "Thanh toán",
   "crm.panel.close": "Đóng bảng",
-
   "crm.status.lead": "Tiềm năng",
   "crm.status.customer": "Khách hàng",
   "crm.status.former": "Khách cũ",
   "crm.status.change": "Trạng thái: {status}",
   "crm.status.create": "Tạo “{status}”",
   "crm.status.find": "Tìm hoặc tạo trạng thái",
-
   "crm.method.stripe": "Stripe",
   "crm.method.transfer": "Chuyển khoản ngân hàng",
   "crm.method.crypto": "Tiền mã hóa",
   "crm.method.paypal": "PayPal",
   "crm.method.cash": "Tiền mặt",
   "crm.method.none": "Chưa đặt",
-
   "crm.every.month": "Hằng tháng",
   "crm.every.quarter": "Hằng quý",
   "crm.every.year": "Hằng năm",
@@ -37,7 +34,6 @@ export const messages = {
   "crm.price.quarter": "{amount} / quý",
   "crm.price.year": "{amount} / năm",
   "crm.price.once": "{amount} một lần",
-
   "crm.field.name": "Tên",
   "crm.field.contactName": "Tên người liên hệ",
   "crm.field.contactEmail": "Email liên hệ",
@@ -62,12 +58,10 @@ export const messages = {
   "crm.paymentField.dueOn": "Ngày đến hạn",
   "crm.paymentField.method": "Phương thức thanh toán",
   "crm.paymentField.paidAt": "Ngày thanh toán",
-
   "crm.owner.none": "Không có người phụ trách",
   "crm.owner.unknown": "Agent đã bị xóa",
   "crm.actor.agent": "Một agent",
   "crm.actor.owner": "Bạn",
-
   "crm.column.customer": "Khách hàng",
   "crm.column.next": "Thanh toán tiếp theo",
   "crm.column.amount": "Số tiền",
@@ -96,7 +90,6 @@ export const messages = {
   "crm.total.leads": "Tiềm năng",
   "crm.total.perMonth": "Mỗi tháng",
   "crm.total.thisWeek": "Tuần này",
-
   "crm.sheet.row": "Hàng",
   "crm.sheet.selectAll": "Chọn tất cả hàng",
   "crm.sheet.selectRow": "Chọn {name}",
@@ -125,7 +118,6 @@ export const messages = {
   "crm.sheet.filter.clearAll": "Xóa bộ lọc cột",
   "crm.private.show": "Cho agent xem {field}",
   "crm.private.hidden": "Agent không thể đọc {field}",
-
   "crm.filter.add": "Thêm bộ lọc",
   "crm.filter.short": "Lọc",
   "crm.filter.clear": "Xóa bộ lọc",
@@ -145,7 +137,6 @@ export const messages = {
   "crm.filter.plan": "Gói",
   "crm.filter.noPlan": "Không có gói",
   "crm.filter.owner": "Người phụ trách",
-
   "crm.customers.count": { one: "{count} khách hàng", other: "{count} khách hàng" },
   "crm.customers.none": "Chưa có khách hàng nào",
   "crm.customers.noMatch": "Không có khách hàng nào khớp",
@@ -153,7 +144,6 @@ export const messages = {
   "crm.customers.pending": "Một agent đề xuất thay đổi",
   "crm.customers.lateDays": { one: "Trễ {count} ngày", other: "Trễ {count} ngày" },
   "crm.customers.planText": "{plan} · {price}",
-
   "crm.payments.view.upcoming": "Sắp tới",
   "crm.payments.view.late": "Trễ hạn",
   "crm.payments.view.history": "Lịch sử",
@@ -167,10 +157,7 @@ export const messages = {
   "crm.payment.actions": "Thao tác cho {invoice}",
   "crm.payment.markPaid": "Đánh dấu đã trả",
   "crm.payment.markUnpaid": "Đánh dấu chưa trả",
-  "crm.payment.markedPaid": {
-    one: "Đã đánh dấu {count} thanh toán là đã trả",
-    other: "Đã đánh dấu {count} thanh toán là đã trả",
-  },
+  "crm.payment.markedPaid": { one: "Đã đánh dấu {count} thanh toán là đã trả", other: "Đã đánh dấu {count} thanh toán là đã trả" },
   "crm.payment.paid": "Đã trả",
   "crm.payment.edit": "Sửa",
   "crm.payment.split": "Chia nhỏ",
@@ -190,7 +177,6 @@ export const messages = {
   "crm.due.inDays": { one: "Đến hạn sau {count} ngày", other: "Đến hạn sau {count} ngày" },
   "crm.due.late": { one: "Trễ {count} ngày", other: "Trễ {count} ngày" },
   "crm.timing.onTime": "Đúng hạn",
-
   "crm.plan.actions": "Thao tác cho {plan}",
   "crm.plan.edit": "Sửa",
   "crm.plan.end": "Kết thúc gói",
@@ -198,13 +184,11 @@ export const messages = {
   "crm.plan.termSince": "{every} từ {date}",
   "crm.plan.termFrom": "{every} bắt đầu {date}",
   "crm.plan.termEnds": "{every} · kết thúc {date}",
-
   "crm.tags.label": "Thẻ",
   "crm.tags.add": "Thêm thẻ",
   "crm.tags.find": "Tìm hoặc tạo thẻ",
   "crm.tags.create": "Tạo “{tag}”",
   "crm.tags.remove": "Bỏ {tag}",
-
   "crm.customer.paidUp": "Đã trả đủ",
   "crm.customer.notPaid": "Thanh toán trễ hạn",
   "crm.customer.nextPayment": "Thanh toán tiếp theo",
@@ -223,10 +207,8 @@ export const messages = {
   "crm.customer.paidOn": "Đã trả {date}",
   "crm.customer.billing": "Thanh toán",
   "crm.customer.details": "Chi tiết",
-  "crm.customer.since": "Khách hàng từ",
   "crm.customer.activity": "Hoạt động",
   "crm.customer.loading": "Đang tải…",
-
   "crm.activity.customerCreated": "{actor} đã thêm khách hàng này",
   "crm.activity.fieldChanged": "{actor} đã thay đổi {field}",
   "crm.activity.fieldCleared": "{actor} đã xóa {field}",
@@ -244,16 +226,12 @@ export const messages = {
   "crm.activity.paymentChanged": "{actor} đã đổi {field} của {invoice} từ {from} sang {to}",
   "crm.activity.paymentPaid": "{actor} đã đánh dấu {invoice} trị giá {amount} là đã trả",
   "crm.activity.paymentUnpaid": "{actor} đã đánh dấu {invoice} là chưa trả",
-  "crm.activity.paymentSplit": {
-    one: "{actor} đã chia {invoice} thành {count} thanh toán",
-    other: "{actor} đã chia {invoice} thành {count} thanh toán",
-  },
+  "crm.activity.paymentSplit": { one: "{actor} đã chia {invoice} thành {count} thanh toán", other: "{actor} đã chia {invoice} thành {count} thanh toán" },
   "crm.activity.paymentDeleted": "{actor} đã xóa {invoice} trị giá {amount}",
   "crm.activity.proposalRejected": "{actor} đã từ chối một đề xuất",
   "crm.activity.customerLinked": "{actor} đã liên kết khách hàng này ({id})",
   "crm.activity.unknown": "{actor} đã thay đổi khách hàng này",
   "crm.activity.suggestedBy": "{time} · do {agent} đề xuất",
-
   "crm.proposal.someCustomer": "một khách hàng",
   "crm.proposal.somePayment": "một thanh toán",
   "crm.proposal.customerCreate": "Thêm khách hàng {name}",
@@ -272,19 +250,9 @@ export const messages = {
   "crm.proposal.paymentUpdate": "Thay đổi {invoice} của {customer}",
   "crm.proposal.paymentUpdateOther": "Thay đổi một thanh toán của {customer}",
   "crm.proposal.paymentPaidOne": "Đánh dấu {invoice} của {customer} là đã trả",
-  "crm.proposal.paymentPaid": {
-    one: "Đánh dấu {count} thanh toán là đã trả",
-    other: "Đánh dấu {count} thanh toán là đã trả",
-  },
-  "crm.proposal.paymentUnpaid": {
-    one: "Đánh dấu {count} thanh toán là chưa trả",
-    other: "Đánh dấu {count} thanh toán là chưa trả",
-  },
-  "crm.proposal.paymentSplit": {
-    one: "Chia {invoice} thành {count} phần",
-    other: "Chia {invoice} thành {count} phần",
-  },
-
+  "crm.proposal.paymentPaid": { one: "Đánh dấu {count} thanh toán là đã trả", other: "Đánh dấu {count} thanh toán là đã trả" },
+  "crm.proposal.paymentUnpaid": { one: "Đánh dấu {count} thanh toán là chưa trả", other: "Đánh dấu {count} thanh toán là chưa trả" },
+  "crm.proposal.paymentSplit": { one: "Chia {invoice} thành {count} phần", other: "Chia {invoice} thành {count} phần" },
   "crm.review.button": "Đề xuất",
   "crm.review.title": "Đề xuất",
   "crm.review.none": "Không có đề xuất",
@@ -296,12 +264,10 @@ export const messages = {
   "crm.access.title": "Agent có thể đọc CRM và đề xuất thay đổi",
   "crm.access.find": "Tìm agent",
   "crm.access.none": "Không có agent",
-
   "crm.export.button": "Xuất",
   "crm.export.customersFile": "khách-hàng",
   "crm.export.paymentsFile": "thanh-toán",
   "crm.export.done": { one: "Đã xuất {count} hàng vào {file}", other: "Đã xuất {count} hàng vào {file}" },
-
   "crm.form.customerTitle": "Khách hàng mới",
   "crm.form.addCustomer": "Thêm khách hàng",
   "crm.form.paymentTitle": "Thanh toán mới",
@@ -334,8 +300,7 @@ export const messages = {
   "crm.source.keyLabel": "Khóa hạn chế",
   "crm.source.keyPlaceholder": "rk_live_…",
   "crm.source.createKey": "Tạo khóa trong {source}",
-  "crm.source.stripeKeyHelp":
-    "Stripe sẽ mở một khóa chỉ đọc, sẵn sàng để tạo. Hãy tạo khóa, rồi sao chép và dán vào đây. OpenBot chỉ đọc dữ liệu từ Stripe.",
+  "crm.source.stripeKeyHelp": "Stripe sẽ mở một khóa chỉ đọc, sẵn sàng để tạo. Hãy tạo khóa, rồi sao chép và dán vào đây. OpenBot chỉ đọc dữ liệu từ Stripe.",
   "crm.source.connect": "Kết nối",
   "crm.source.account": "Tài khoản",
   "crm.source.testMode": "Chế độ thử nghiệm",
@@ -346,8 +311,7 @@ export const messages = {
   "crm.source.never": "Chưa có",
   "crm.source.failed": "Đồng bộ thất bại",
   "crm.source.errorInvalidKey": "{source} không chấp nhận khóa. Hãy ngắt kết nối và kết nối lại bằng khóa mới.",
-  "crm.source.errorPermission":
-    "Khóa không đọc được mọi dữ liệu mà quá trình đồng bộ cần. Hãy cấp quyền Read cho khóa trong {source}.",
+  "crm.source.errorPermission": "Khóa không đọc được mọi dữ liệu mà quá trình đồng bộ cần. Hãy cấp quyền Read cho khóa trong {source}.",
   "crm.source.errorRateLimited": "{source} nhận quá nhiều yêu cầu. Lần đồng bộ tiếp theo sẽ thử lại.",
   "crm.source.errorNetwork": "OpenBot không thể kết nối tới {source}. Lần đồng bộ tiếp theo sẽ thử lại.",
   "crm.source.errorFailed": "{source} gửi phản hồi mà OpenBot không đọc được. Lần đồng bộ tiếp theo sẽ thử lại.",
@@ -361,6 +325,5 @@ export const messages = {
   "crm.connectors.synced": "Đã đồng bộ {time}",
   "crm.source.disconnect": "Ngắt kết nối",
   "crm.source.disconnectTitle": "Ngắt kết nối {source}?",
-  "crm.source.disconnectBody":
-    "OpenBot sẽ dừng đồng bộ và xóa khóa. Các hàng đã nhập vẫn được giữ, và bạn có thể thay đổi chúng.",
+  "crm.source.disconnectBody": "OpenBot sẽ dừng đồng bộ và xóa khóa. Các hàng đã nhập vẫn được giữ, và bạn có thể thay đổi chúng.",
 } as const satisfies PartialTranslation<typeof source>;

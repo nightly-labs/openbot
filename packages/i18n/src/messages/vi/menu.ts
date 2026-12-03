@@ -16,8 +16,7 @@ export const messages = {
   "menu.quitConfirm": "Thoát",
   "menu.quitHint": "Giữ ⌘Q hoặc nhấn hai lần để thoát",
   "menu.closeWorkingTitle": { one: "{count} agent vẫn đang làm việc", other: "{count} agent vẫn đang làm việc" },
-  "menu.closeWorkingBody":
-    "Nếu bạn thoát OpenBot, các agent sẽ dừng. Hãy để ứng dụng tiếp tục chạy để chúng hoàn thành. Để hiện lại cửa sổ, hãy mở OpenBot.",
+  "menu.closeWorkingBody": "Nếu bạn thoát OpenBot, các agent sẽ dừng. Hãy để ứng dụng tiếp tục chạy để chúng hoàn thành. Để hiện lại cửa sổ, hãy mở OpenBot.",
   "menu.closeKeepRunning": "Tiếp tục chạy",
   "menu.trayOpen": "Mở OpenBot",
   "menu.trayQuit": "Thoát OpenBot",

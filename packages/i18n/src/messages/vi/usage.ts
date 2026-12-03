@@ -11,12 +11,6 @@ export const messages = {
   "usage.unavailable": "Không khả dụng",
   "usage.exactCost": "{amount} USD",
   "usage.tokensAmount": "{tokens} token",
-  "usage.chart.costDescription":
-    "Chi phí ước tính hằng ngày bằng USD theo nhà cung cấp. Xem giá trị chính xác bằng Xem dữ liệu hằng ngày.",
-  "usage.chart.tokensDescription":
-    "Token hằng ngày không tính lượt đọc bộ nhớ đệm, theo nhà cung cấp. Xem giá trị chính xác bằng Xem dữ liệu hằng ngày.",
-  "usage.chart.costLabel": "Chi phí ước tính hằng ngày bằng USD theo nhà cung cấp",
-  "usage.chart.tokensLabel": "Token hằng ngày không tính lượt đọc bộ nhớ đệm, theo nhà cung cấp",
   "usage.column.cost": "Chi phí",
   "usage.column.share": "Tỷ lệ",
   "usage.column.tokens": "Token",
@@ -25,15 +19,12 @@ export const messages = {
   "usage.column.loads": "Lượt tải",
   "usage.column.agents": "Agent",
   "usage.empty": "Không có mức sử dụng nào trong khoảng thời gian này.",
-  "usage.partial":
-    "Dữ liệu một phần · {turns} lượt không báo cáo mức sử dụng; {unpriced} bản ghi không có ước tính chi phí; {incomplete} bản ghi có dữ liệu token chưa đầy đủ.",
   "usage.summary": "Tóm tắt mức sử dụng",
   "usage.sessions": { one: "{sessions} phiên", other: "{sessions} phiên" },
   "usage.costEstimate": "Ước tính API · USD",
   "usage.knownTokens": "Token đã biết, không tính lượt đọc bộ nhớ đệm",
   "usage.provider.shareOfCost": "{share} chi phí đã biết",
   "usage.provider.shareOfTokens": "{share} token đã biết",
-  "usage.dailyTrend": "Xu hướng hằng ngày",
   "usage.dailyCost": "Chi phí hằng ngày",
   "usage.dailyTokens": "Token hằng ngày",
   "usage.viewDailyData": "Xem dữ liệu hằng ngày",
@@ -61,10 +52,8 @@ export const messages = {
   "usage.footer": "Bắt đầu thu thập {started} · Cập nhật {updated}",
   "usage.updatedNever": "chưa bao giờ",
   "usage.about.title": "Về các ước tính này",
-  "usage.about.body":
-    "Chi phí token tương đương API, tính bằng USD. Đây là ước tính, không phải phí gói đăng ký. Phí riêng cho công cụ và nội dung đa phương tiện không được tính. Giá không xác định và mức sử dụng chưa đầy đủ sẽ hiển thị là không khả dụng. Tỷ lệ chỉ dùng các số liệu đã biết; dữ liệu một phần có thể khiến tổng thấp hơn thực tế.",
-  "usage.about.tokens":
-    "Số token không bao gồm lượt đọc bộ nhớ đệm. Mỗi yêu cầu mô hình trong một lượt đều đọc lại cuộc trò chuyện đã lưu đệm, nên lượt đọc bộ nhớ đệm có thể lớn gấp nhiều lần các token khác. Phần Tổng hiển thị chúng là Đầu vào từ bộ nhớ đệm.",
+  "usage.about.body": "Chi phí token tương đương API, tính bằng USD. Đây là ước tính, không phải phí gói đăng ký. Phí riêng cho công cụ và nội dung đa phương tiện không được tính. Giá không xác định và mức sử dụng chưa đầy đủ sẽ hiển thị là không khả dụng. Tỷ lệ chỉ dùng các số liệu đã biết; dữ liệu một phần có thể khiến tổng thấp hơn thực tế.",
+  "usage.about.tokens": "Số token không bao gồm lượt đọc bộ nhớ đệm. Mỗi yêu cầu mô hình trong một lượt đều đọc lại cuộc trò chuyện đã lưu đệm, nên lượt đọc bộ nhớ đệm có thể lớn gấp nhiều lần các token khác. Phần Tổng hiển thị chúng là Đầu vào từ bộ nhớ đệm.",
   "usage.panel.label": "Mức sử dụng của agent",
   "usage.panel.title": "Mức sử dụng",
   "usage.panel.allAgents": "Tất cả agent",

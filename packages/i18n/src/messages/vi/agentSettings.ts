@@ -31,8 +31,7 @@ export const messages = {
   "agentSettings.folders.notFound": "Không tìm thấy trong {path}",
   "agentSettings.folders.locate": "Định vị…",
   "agentSettings.folders.remove": "Gỡ {folder}",
-  "agentSettings.folders.wideAccess":
-    "{access} cho phép {agent} thay đổi mọi tệp. Các thư mục này áp dụng trong {workspace}.",
+  "agentSettings.folders.wideAccess": "{access} cho phép {agent} thay đổi mọi tệp. Các thư mục này áp dụng trong {workspace}.",
   "agentSettings.folders.changeAccess": "Thay đổi",
   "agentSettings.folders.toastAdded": "{agent} giờ có thể thay đổi tệp trong {folder}",
   "agentSettings.folders.toastRemoved": "{agent} không còn có thể thay đổi tệp trong {folder}",
@@ -41,22 +40,15 @@ export const messages = {
   "agentSettings.folders.inWorkspace": "{folder} nằm trong không gian làm việc, nên {agent} đã có thể thay đổi nó",
   "agentSettings.folders.inShared": "{folder} nằm trong thư mục dùng chung, nên {agent} đã có thể thay đổi nó",
   "agentSettings.folders.inFolder": "{folder} nằm trong {parent}, thư mục này đã được thêm",
-  "agentSettings.folders.protected":
-    "Bạn không thể thêm {folder}: thư mục này chứa dữ liệu OpenBot hoặc tệp của các agent khác",
+  "agentSettings.folders.protected": "Bạn không thể thêm {folder}: thư mục này chứa dữ liệu OpenBot hoặc tệp của các agent khác",
   "agentSettings.folders.missing": "{folder} không phải là thư mục trên máy tính này",
-  "agentSettings.folders.limit": {
-    one: "Bạn chỉ có thể thêm tối đa {count} thư mục",
-    other: "Bạn chỉ có thể thêm tối đa {count} thư mục",
-  },
+  "agentSettings.folders.limit": { one: "Bạn chỉ có thể thêm tối đa {count} thư mục", other: "Bạn chỉ có thể thêm tối đa {count} thư mục" },
   "agentSettings.folders.browse.places": "Đi tới",
   "agentSettings.folders.browse.home": "Thư mục chính",
   "agentSettings.folders.browse.parent": "Lên {folder}",
   "agentSettings.folders.browse.failed": "Không thể mở thư mục này.",
   "agentSettings.folders.browse.empty": "Thư mục này không chứa thư mục con nào.",
-  "agentSettings.folders.browse.truncated": {
-    one: "Chỉ hiển thị {count} thư mục đầu tiên.",
-    other: "Chỉ hiển thị {count} thư mục đầu tiên.",
-  },
+  "agentSettings.folders.browse.truncated": { one: "Chỉ hiển thị {count} thư mục đầu tiên.", other: "Chỉ hiển thị {count} thư mục đầu tiên." },
   "agentSettings.folders.browse.add": "Thêm",
   "agentSettings.folders.browse.exclude": "Loại trừ",
   "agentSettings.folders.browse.locate": "Dùng",
@@ -71,19 +63,14 @@ export const messages = {
   "agentSettings.folders.inExcluded": "{folder} nằm trong {parent}, thư mục này đã được loại trừ",
   "agentSettings.folders.excludeOutside": "{folder} không nằm trong thư mục mà {agent} có thể thay đổi",
   "agentSettings.folders.excludeRoot": "Bạn không thể loại trừ {folder}. Hãy loại trừ một thư mục bên trong nó",
-  "agentSettings.folders.excludeLimit": {
-    one: "Bạn chỉ có thể loại trừ tối đa {count} thư mục",
-    other: "Bạn chỉ có thể loại trừ tối đa {count} thư mục",
-  },
+  "agentSettings.folders.excludeLimit": { one: "Bạn chỉ có thể loại trừ tối đa {count} thư mục", other: "Bạn chỉ có thể loại trừ tối đa {count} thư mục" },
   "agentSettings.advanced.title": "Nâng cao",
   "agentSettings.backupModels.title": "Mô hình dự phòng",
   "agentSettings.backupModels.valueAsk": "Hỏi trước",
   "agentSettings.backupModels.valueAutomatic": "Tự động",
   "agentSettings.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
-  "agentSettings.backupModels.intro":
-    "Khi {model} chạm giới hạn sử dụng trước lúc {name} bắt đầu viết, {name} sẽ hỏi bạn nên dùng mô hình nào.",
-  "agentSettings.backupModels.introAutomatic":
-    "Khi {model} chạm giới hạn sử dụng, {name} chuyển sang mô hình khả dụng đầu tiên theo thứ tự. {name} cũng chuyển khi {model} gặp lỗi nhà cung cấp trước lúc {name} bắt đầu viết.",
+  "agentSettings.backupModels.intro": "Khi {model} chạm giới hạn sử dụng trước lúc {name} bắt đầu viết, {name} sẽ hỏi bạn nên dùng mô hình nào.",
+  "agentSettings.backupModels.introAutomatic": "Khi {model} chạm giới hạn sử dụng, {name} chuyển sang mô hình khả dụng đầu tiên theo thứ tự. {name} cũng chuyển khi {model} gặp lỗi nhà cung cấp trước lúc {name} bắt đầu viết.",
   "agentSettings.backupModels.ask": "Hỏi trước khi chuyển",
   "agentSettings.backupModels.order": "Thứ tự",
   "agentSettings.backupModels.listLabel": "Mô hình dự phòng, theo thứ tự",
@@ -95,14 +82,12 @@ export const messages = {
   "agentSettings.backupModels.limited": "Đã chạm giới hạn sử dụng · bỏ qua",
   "agentSettings.backupModels.unavailable": "Hiện không khả dụng · bỏ qua",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
-  "agentSettings.backupModels.note":
-    "Khi giới hạn sử dụng làm {name} dừng lại sau khi đã bắt đầu làm việc, {name} sẽ tiếp tục công việc đó trên mô hình khả dụng đầu tiên theo thứ tự. Agent quay lại {model} khi giới hạn kết thúc, hoặc 10 phút sau khi gặp lỗi nhà cung cấp.",
+  "agentSettings.backupModels.note": "Khi giới hạn sử dụng làm {name} dừng lại sau khi đã bắt đầu làm việc, {name} sẽ tiếp tục công việc đó trên mô hình khả dụng đầu tiên theo thứ tự. Agent quay lại {model} khi giới hạn kết thúc, hoặc 10 phút sau khi gặp lỗi nhà cung cấp.",
   "agentSettings.groups.brain": "Bộ não",
   "agentSettings.groups.knows": "Kiến thức",
   "agentSettings.groups.does": "Hành động",
   "agentSettings.groups.rules": "Quy tắc",
   "agentSettings.saveFailed": "Không thể lưu cài đặt agent.",
-
   "agentSettings.name": "Tên",
   "agentSettings.nameLabel": "Tên agent",
   "agentSettings.agentTitle": "Chức danh",
@@ -115,10 +100,8 @@ export const messages = {
   "agentSettings.instructions": "Chỉ dẫn",
   "agentSettings.instructionsLabel": "Chỉ dẫn cho agent",
   "agentSettings.instructionsEdit": "Sửa chỉ dẫn",
-  "agentSettings.instructionsChangedWhileEditing":
-    "Agent đã thay đổi chỉ dẫn trong lúc bạn chỉnh sửa. Hãy lưu lại để thay thế phiên bản của agent.",
+  "agentSettings.instructionsChangedWhileEditing": "Agent đã thay đổi chỉ dẫn trong lúc bạn chỉnh sửa. Hãy lưu lại để thay thế phiên bản của agent.",
   "agentSettings.instructionsPlaceholder": "Các quy tắc agent này luôn tuân theo",
-
   "agentSettings.avatar.edit": "Sửa ảnh đại diện agent",
   "agentSettings.avatar.editor": "Trình chỉnh sửa ảnh đại diện",
   "agentSettings.avatar.attachFiles": "Đính kèm tệp",
@@ -144,7 +127,6 @@ export const messages = {
   "agentSettings.avatar.hueColor": "Màu ảnh đại diện {hue}",
   "agentSettings.avatar.saveFailed": "Không thể lưu ảnh đại diện của agent.",
   "agentSettings.avatar.processFailed": "Không thể xử lý ảnh đại diện của agent.",
-
   "agentSettings.runtime.model": "Mô hình của agent",
   "agentSettings.runtime.modelUnavailable": "Mô hình sẽ khả dụng sau khi một CLI agent kết nối.",
   "agentSettings.runtime.access": "Quyền truy cập",
@@ -153,12 +135,9 @@ export const messages = {
   "agentSettings.runtime.busyMessageLabel": "Tin nhắn khi agent đang làm việc",
   "agentSettings.runtime.workingDirectory": "Thư mục làm việc",
   "agentSettings.runtime.notAvailable": "Chưa khả dụng",
-  "agentSettings.runtime.fullAccessNote":
-    "Agent chạy với toàn quyền truy cập máy tính từ không gian làm việc của nó và thư mục dùng chung.",
-  "agentSettings.runtime.askNote":
-    "Agent hỏi bạn trước khi dùng công cụ OpenBot hoặc xuất bản trang web, và khi nhà cung cấp của nó yêu cầu phê duyệt.",
+  "agentSettings.runtime.fullAccessNote": "Agent chạy với toàn quyền truy cập máy tính từ không gian làm việc của nó và thư mục dùng chung.",
+  "agentSettings.runtime.askNote": "Agent hỏi bạn trước khi dùng công cụ OpenBot hoặc xuất bản trang web, và khi nhà cung cấp của nó yêu cầu phê duyệt.",
   "agentSettings.runtime.fullNote": "Agent hành động mà không hỏi, trừ những câu hỏi nó đặt ra cho bạn.",
-
   "agentSettings.access.workspace": "Chỉ không gian làm việc",
   "agentSettings.access.ask": "Hỏi trước",
   "agentSettings.access.full": "Toàn quyền",
@@ -168,41 +147,28 @@ export const messages = {
   "agentSettings.busyMessage.hostDefaultSteer": "Mặc định của host (Định hướng)",
   "agentSettings.busyMessage.queue": "Hàng đợi",
   "agentSettings.busyMessage.steer": "Định hướng",
-  "agentSettings.busyMessage.steerUnsupported":
-    "{provider} không thể định hướng một lượt đang chạy. Tin nhắn gửi trong lúc nó làm việc sẽ chờ trong hàng đợi.",
-
+  "agentSettings.busyMessage.steerUnsupported": "{provider} không thể định hướng một lượt đang chạy. Tin nhắn gửi trong lúc nó làm việc sẽ chờ trong hàng đợi.",
   "agentSettings.notificationLevel.title": "Thông báo cho tôi",
   "agentSettings.notificationLevel.server": "Mặc định của máy chủ ({level})",
-  "agentSettings.notificationLevel.note":
-    "Lựa chọn này chỉ dành cho bạn và áp dụng trên mọi thiết bị của bạn. Khi máy chủ bị tắt tiếng hoặc được đặt thành “Không gì cả”, agent này cũng im lặng.",
-
+  "agentSettings.notificationLevel.note": "Lựa chọn này chỉ dành cho bạn và áp dụng trên mọi thiết bị của bạn. Khi máy chủ bị tắt tiếng hoặc được đặt thành “Không gì cả”, agent này cũng im lặng.",
   "agentSettings.newChat.title": "Cuộc trò chuyện mới",
-  "agentSettings.newChat.description": "Agent sẽ quên cuộc trò chuyện này. Thiết lập của agent vẫn giữ nguyên.",
   "agentSettings.newChat.button": "Bắt đầu",
   "agentSettings.newChat.confirmTitle": "Bắt đầu cuộc trò chuyện mới với {name}?",
-  "agentSettings.newChat.confirmDescription":
-    "Agent sẽ quên cuộc trò chuyện này. Các tin nhắn vẫn hiển thị phía trên một đường phân cách. Chỉ dẫn, mô hình, công cụ, bộ nhớ, không gian làm việc và trình duyệt không thay đổi.",
   "agentSettings.newChat.confirm": "Bắt đầu cuộc trò chuyện mới",
   "agentSettings.newChat.failed": "Không thể bắt đầu cuộc trò chuyện mới.",
   "agentSettings.deleteHistory.title": "Xóa lịch sử",
-  "agentSettings.deleteHistory.description":
-    "Các tin nhắn của cuộc trò chuyện này sẽ bị xóa, và agent sẽ quên chúng. Thiết lập của agent vẫn giữ nguyên.",
+  "agentSettings.deleteHistory.description": "Các tin nhắn của cuộc trò chuyện này sẽ bị xóa, và agent sẽ quên chúng. Thiết lập của agent vẫn giữ nguyên.",
   "agentSettings.deleteHistory.button": "Xóa",
   "agentSettings.deleteHistory.confirmTitle": "Xóa lịch sử trò chuyện với {name}?",
-  "agentSettings.deleteHistory.confirmDescription":
-    "Mọi tin nhắn và tệp của cuộc trò chuyện này sẽ bị xóa khỏi OpenBot, và agent sẽ quên chúng. Bạn không thể hoàn tác thao tác này. Luồng phụ, chỉ dẫn, mô hình, công cụ, bộ nhớ, không gian làm việc và trình duyệt không thay đổi.",
+  "agentSettings.deleteHistory.confirmDescription": "Mọi tin nhắn và tệp của cuộc trò chuyện này sẽ bị xóa khỏi OpenBot, và agent sẽ quên chúng. Bạn không thể hoàn tác thao tác này. Luồng phụ, chỉ dẫn, mô hình, công cụ, bộ nhớ, không gian làm việc và trình duyệt không thay đổi.",
   "agentSettings.deleteHistory.confirm": "Xóa lịch sử",
   "agentSettings.deleteHistory.failed": "Không thể xóa lịch sử.",
-
   "agentSettings.fullAccess.title": "Cấp toàn quyền truy cập cho agent này?",
   "agentSettings.fullAccess.askTitle": "Cho phép agent này làm việc bên ngoài không gian làm việc của nó?",
-  "agentSettings.fullAccess.description":
-    "Khi đó agent có thể đọc, thay đổi và xóa bất kỳ tệp nào mà tài khoản người dùng của bạn truy cập được, chạy bất kỳ lệnh nào và sử dụng mạng. Chỉ một chỉ dẫn bị hiểu sai hoặc một trang web độc hại cũng có thể chạm tới tệp cá nhân của bạn.",
-  "agentSettings.fullAccess.noApproval":
-    "Khi đó agent sẽ chạy lệnh, thay đổi tệp, dùng công cụ và xuất bản trang web mà không hỏi bạn trước.",
+  "agentSettings.fullAccess.description": "Khi đó agent có thể đọc, thay đổi và xóa bất kỳ tệp nào mà tài khoản người dùng của bạn truy cập được, chạy bất kỳ lệnh nào và sử dụng mạng. Chỉ một chỉ dẫn bị hiểu sai hoặc một trang web độc hại cũng có thể chạm tới tệp cá nhân của bạn.",
+  "agentSettings.fullAccess.noApproval": "Khi đó agent sẽ chạy lệnh, thay đổi tệp, dùng công cụ và xuất bản trang web mà không hỏi bạn trước.",
   "agentSettings.fullAccess.confirm": "Cho phép toàn quyền truy cập",
   "agentSettings.fullAccess.askConfirm": "Dùng chế độ Hỏi trước",
-
   "agentSettings.links.usage": "Mức sử dụng",
   "agentSettings.links.memories": "Bộ nhớ",
   "agentSettings.links.memoriesCount": { one: "Đã lưu {count}", other: "Đã lưu {count}" },
@@ -213,21 +179,16 @@ export const messages = {
   "agentSettings.links.files": "Tệp",
   "agentSettings.links.routines": "Tác vụ định kỳ",
   "agentSettings.links.routinesCount": { one: "Đã thiết lập {count}", other: "Đã thiết lập {count}" },
-  "agentSettings.runtime.workspaceNote":
-    "Chế độ Chỉ không gian làm việc giới hạn việc ghi vào không gian làm việc của agent này, thư mục dùng chung và các thư mục tạm. Việc đọc và truy cập mạng vẫn khả dụng.",
+  "agentSettings.runtime.workspaceNote": "Chế độ Chỉ không gian làm việc giới hạn việc ghi vào không gian làm việc của agent này, thư mục dùng chung và các thư mục tạm. Việc đọc và truy cập mạng vẫn khả dụng.",
   "agentSettings.runtime.workspaceEnforcedCommand": "Lệnh cần ghi ra bên ngoài sẽ hỏi bạn trước.",
-  "agentSettings.runtime.workspaceEnforcedClaude":
-    "Thao tác sửa tệp bên ngoài sẽ hỏi bạn trước. Lệnh không thể ghi ra bên ngoài.",
-  "agentSettings.runtime.workspaceUnlimited":
-    "Điều khiển máy tính và trình duyệt OpenBot không bị giới hạn; bạn có thể tắt Điều khiển máy tính ở bên dưới.",
+  "agentSettings.runtime.workspaceEnforcedClaude": "Thao tác sửa tệp bên ngoài sẽ hỏi bạn trước. Lệnh không thể ghi ra bên ngoài.",
+  "agentSettings.runtime.workspaceUnlimited": "Điều khiển máy tính và trình duyệt OpenBot không bị giới hạn; bạn có thể tắt Điều khiển máy tính ở bên dưới.",
   "agentSettings.computerUse.title": "Điều khiển máy tính",
   "agentSettings.computerUse.description": "Cho phép agent này điều khiển các ứng dụng trên máy tính này",
   "agentSettings.automation.title": "Script cục bộ",
-  "agentSettings.automation.description":
-    "Cho phép các script trên host gửi tin nhắn, chạy tác vụ định kỳ, trả lời câu hỏi và chấp nhận hoặc từ chối yêu cầu phê duyệt",
+  "agentSettings.automation.description": "Cho phép các script trên host gửi tin nhắn, chạy tác vụ định kỳ, trả lời câu hỏi và chấp nhận hoặc từ chối yêu cầu phê duyệt",
   "agentSettings.agentNewChat.title": "Agent tự bắt đầu cuộc trò chuyện mới",
-  "agentSettings.agentNewChat.description":
-    "Cho phép agent bắt đầu cuộc trò chuyện mới khi cuộc trò chuyện hiện tại quá dài. Agent sẽ lưu ghi chú trước.",
+  "agentSettings.agentNewChat.description": "Cho phép agent bắt đầu cuộc trò chuyện mới khi cuộc trò chuyện hiện tại quá dài. Agent sẽ lưu ghi chú trước.",
   "agentSettings.quickAcknowledgement.title": "Hiện kế hoạch trước các tác vụ dài",
   "agentSettings.quickAcknowledgement.description": "Trước một tác vụ dài, agent sẽ cho bạn xem kế hoạch của nó.",
   "agentSettings.browserProfile.label": "Hồ sơ trình duyệt",
@@ -236,9 +197,7 @@ export const messages = {
   "agentSettings.browserProfile.missing": "Hồ sơ đã xóa",
   "agentSettings.browserProfile.new": "Hồ sơ mới",
   "agentSettings.browserProfile.manageTitle": "Hồ sơ trình duyệt",
-  "agentSettings.browserProfile.manageDescription":
-    "Mỗi hồ sơ giữ thông tin đăng nhập và cookie riêng. Khi thay đổi, các tab đang mở của agent sẽ bị đóng.",
+  "agentSettings.browserProfile.manageDescription": "Mỗi hồ sơ giữ thông tin đăng nhập và cookie riêng. Khi thay đổi, các tab đang mở của agent sẽ bị đóng.",
   "agentSettings.browserProfile.manage": "Quản lý",
-  "agentSettings.runtime.workspaceEnforcedProcess":
-    "Toàn bộ tiến trình {provider} chạy trong sandbox, nên thao tác ghi ra bên ngoài sẽ thất bại. Chỉ khả dụng trên macOS.",
+  "agentSettings.runtime.workspaceEnforcedProcess": "Toàn bộ tiến trình {provider} chạy trong sandbox, nên thao tác ghi ra bên ngoài sẽ thất bại. Chỉ khả dụng trên macOS.",
 } as const satisfies PartialTranslation<typeof source>;

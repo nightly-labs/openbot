@@ -6,10 +6,8 @@ export const messages = {
   "mobile.server.remoteDesktop.title": "Điều khiển máy tính",
   "mobile.server.remoteDesktop.unlockPrompt": "Mở khóa để điều khiển máy tính",
   "mobile.server.remoteDesktop.connecting": "Đang kết nối với máy tính…",
-  "mobile.server.remoteDesktop.unsupported":
-    "Máy chủ này không chia sẻ được màn hình. Hãy cập nhật OpenBot trên máy tính.",
-  "mobile.server.remoteDesktop.notReady":
-    "Máy tính này chưa thiết lập điều khiển từ xa. Hãy thiết lập trong OpenBot trên máy tính, ở mục Cài đặt.",
+  "mobile.server.remoteDesktop.unsupported": "Máy chủ này không chia sẻ được màn hình. Hãy cập nhật OpenBot trên máy tính.",
+  "mobile.server.remoteDesktop.notReady": "Máy tính này chưa thiết lập điều khiển từ xa. Hãy thiết lập trong OpenBot trên máy tính, ở mục Cài đặt.",
   "mobile.server.remoteDesktop.offline": "Máy chủ chưa kết nối. Hãy thử lại khi máy chủ trực tuyến.",
   "mobile.server.remoteDesktop.appUpdate": "Hãy cập nhật ứng dụng để điều khiển máy tính.",
   "mobile.server.remoteDesktop.streamNotReady": "Máy tính chưa gửi màn hình. Hãy thử lại.",
@@ -58,22 +56,17 @@ export const messages = {
   "mobile.server.remoteDesktop.help.scroll.title": "Cuộn",
   "mobile.server.remoteDesktop.help.scroll.body": "Trượt hai ngón tay.",
   "mobile.server.remoteDesktop.help.trackpad.title": "Chế độ bàn di chuột",
-  "mobile.server.remoteDesktop.help.trackpad.body":
-    "Tắt chế độ này trong menu ••• để đặt con trỏ đúng chỗ ngón tay bạn chạm.",
+  "mobile.server.remoteDesktop.help.trackpad.body": "Tắt chế độ này trong menu ••• để đặt con trỏ đúng chỗ ngón tay bạn chạm.",
   "mobile.server.remoteDesktop.help.view": "Hiển thị",
   "mobile.server.remoteDesktop.help.zoom.title": "Thu phóng",
-  "mobile.server.remoteDesktop.help.zoom.body":
-    "Chụm hai ngón để phóng to. Khi đã phóng to, khung nhìn đi theo con trỏ và ba ngón tay di chuyển khung nhìn. Hai ngón tay vẫn dùng để cuộn. Vừa màn hình trong menu ••• hiển thị lại toàn bộ.",
+  "mobile.server.remoteDesktop.help.zoom.body": "Chụm hai ngón để phóng to. Khi đã phóng to, khung nhìn đi theo con trỏ và ba ngón tay di chuyển khung nhìn. Hai ngón tay vẫn dùng để cuộn. Vừa màn hình trong menu ••• hiển thị lại toàn bộ.",
   "mobile.server.remoteDesktop.help.display.title": "Màn hình và chất lượng",
-  "mobile.server.remoteDesktop.help.display.body":
-    "Chọn màn hình khác của máy tính, hoặc chọn chất lượng, trong menu •••. Nhanh chỉ có ích khi màn hình của máy tính hiển thị 120 khung hình mỗi giây. Dùng Tiết kiệm dữ liệu khi ở mạng di động.",
+  "mobile.server.remoteDesktop.help.display.body": "Chọn màn hình khác của máy tính, hoặc chọn chất lượng, trong menu •••. Nhanh chỉ có ích khi màn hình của máy tính hiển thị 120 khung hình mỗi giây. Dùng Tiết kiệm dữ liệu khi ở mạng di động.",
   "mobile.server.remoteDesktop.help.typing": "Nhập liệu",
   "mobile.server.remoteDesktop.help.type.title": "Nhập",
-  "mobile.server.remoteDesktop.help.type.body":
-    "Chạm nút bàn phím. Các phím phía trên bàn phím thêm Esc, Tab và các phím mũi tên.",
+  "mobile.server.remoteDesktop.help.type.body": "Chạm nút bàn phím. Các phím phía trên bàn phím thêm Esc, Tab và các phím mũi tên.",
   "mobile.server.remoteDesktop.help.shortcut.title": "Phím tắt",
-  "mobile.server.remoteDesktop.help.shortcut.body":
-    "Chạm một phím như Cmd hoặc Ctrl, rồi nhập một chữ cái. Phím sẽ nhả ra sau chữ cái đó.",
+  "mobile.server.remoteDesktop.help.shortcut.body": "Chạm một phím như Cmd hoặc Ctrl, rồi nhập một chữ cái. Phím sẽ nhả ra sau chữ cái đó.",
   "mobile.server.remoteDesktop.help.paste.title": "Dán từ điện thoại",
   "mobile.server.remoteDesktop.help.paste.body": "Chạm nút bảng nhớ tạm. Văn bản sẽ được nhập trên máy tính.",
   "mobile.server.remoteDesktop.display": "Màn hình",
@@ -127,8 +120,7 @@ export const messages = {
   "mobile.server.drawer.pinToolNamed": "Ghim {name}",
   "mobile.server.drawer.unpinToolNamed": "Bỏ ghim {name}",
   "mobile.server.drawer.unpinnedTool": "{name}, đã bỏ ghim",
-  "mobile.server.drawer.toolsHint":
-    "Kéo tay cầm để di chuyển công cụ. Công cụ đã bỏ ghim chỉ hiện khi bạn đang sửa. Thứ tự được lưu trên thiết bị này.",
+  "mobile.server.drawer.toolsHint": "Kéo tay cầm để di chuyển công cụ. Công cụ đã bỏ ghim chỉ hiện khi bạn đang sửa. Thứ tự được lưu trên thiết bị này.",
   "mobile.server.drawer.doneEditingSidebar": "Xong sửa thanh bên",
   "mobile.server.drawer.join": "Tham gia máy chủ",
   "mobile.server.drawer.add": "Thêm máy chủ",
@@ -179,37 +171,24 @@ export const messages = {
   "mobile.server.local.option": "Máy chủ cục bộ mới trên máy tính",
   "mobile.server.local.optionHint": "Trên máy tính chạy {name}, với agent, cuộc trò chuyện và tệp riêng.",
   "mobile.server.local.title": "Máy chủ mới",
-  "mobile.server.local.description":
-    "Máy chủ chạy trên máy tính đang chạy {name}, với agent, cuộc trò chuyện và tệp riêng. Máy chủ khả dụng khi OpenBot đang chạy trên máy tính đó.",
+  "mobile.server.local.description": "Máy chủ chạy trên máy tính đang chạy {name}, với agent, cuộc trò chuyện và tệp riêng. Máy chủ khả dụng khi OpenBot đang chạy trên máy tính đó.",
   "mobile.server.local.nameLabel": "Tên máy chủ",
   "mobile.server.local.nameTooShort": "Dùng ít nhất {limit} ký tự.",
   "mobile.server.local.create": "Tạo",
   "mobile.server.local.creating": "Đang tạo…",
   "mobile.server.local.createFailed": "Không thể tạo máy chủ.",
-  "mobile.server.local.limitReached":
-    "Máy tính chạy {name} đã có tối đa {limit} máy chủ. Hãy xóa một máy chủ trên máy tính đó để tạo máy chủ khác.",
+  "mobile.server.local.limitReached": "Máy tính chạy {name} đã có tối đa {limit} máy chủ. Hãy xóa một máy chủ trên máy tính đó để tạo máy chủ khác.",
   "mobile.server.local.created": "Đã tạo máy chủ",
   "mobile.server.local.createdOn": "{name} chạy trên cùng máy tính với {computer}.",
   "mobile.server.local.waiting": "Đang chờ {name} trực tuyến…",
-  "mobile.server.local.notPublished":
-    "{name} đang chạy, nhưng điện thoại này chưa mở được. Hãy đảm bảo OpenBot trên máy tính chạy {computer} đã đăng nhập và đang trực tuyến.",
+  "mobile.server.local.notPublished": "{name} đang chạy, nhưng điện thoại này chưa mở được. Hãy đảm bảo OpenBot trên máy tính chạy {computer} đã đăng nhập và đang trực tuyến.",
   "mobile.server.local.open": "Mở máy chủ",
   "mobile.server.local.ownerOnly": "Chỉ chủ sở hữu mới có thể tạo máy chủ trên máy tính này.",
   "mobile.server.local.unsupported": "Hãy cập nhật OpenBot trên máy tính này để tạo máy chủ tại đây.",
-  "mobile.server.local.deleteOffline":
-    "Chỉ máy tính của máy chủ này mới xóa được máy chủ. Hãy mở OpenBot trên máy tính đó, rồi thử lại.",
+  "mobile.server.local.deleteOffline": "Chỉ máy tính của máy chủ này mới xóa được máy chủ. Hãy mở OpenBot trên máy tính đó, rồi thử lại.",
   "mobile.server.hosted.intro.title": "Agent của bạn, luôn hoạt động",
-  "mobile.server.hosted.intro.description":
-    "Máy chủ đám mây chạy agent và tác vụ định kỳ của bạn khi máy tính của bạn tắt. OpenBot thiết lập và duy trì máy chủ hoạt động.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.computer.title": "Trên máy tính của bạn",
-  "mobile.server.hosted.computer.add": "Thêm máy chủ đám mây",
-  "mobile.server.hosted.computer.addHint": "Trong OpenBot, mở Cài đặt → Máy chủ lưu trữ và chọn Thêm máy chủ.",
-  "mobile.server.hosted.computer.change": "Đổi gói",
-  "mobile.server.hosted.computer.changeHint": "Trong OpenBot, mở Cài đặt → Thanh toán.",
+  "mobile.server.hosted.intro.description": "Máy chủ đám mây chạy agent và tác vụ định kỳ của bạn khi máy tính của bạn tắt. OpenBot thiết lập và duy trì máy chủ hoạt động.",
   "mobile.server.hosted.yourServers": "Máy chủ của bạn",
-  "mobile.server.hosted.plans": "Các gói",
-  "mobile.server.hosted.currentPlan": "Gói của bạn",
   "mobile.server.hosted.soldOut": "Hết chỗ",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · Kết thúc vào {date}",
@@ -224,15 +203,12 @@ export const messages = {
   "mobile.server.hosted.paymentDescription": "Việc thiết lập bắt đầu khi thanh toán được xác nhận.",
   "mobile.server.hosted.progressTitle": "Đang thiết lập {name}",
   "mobile.server.hosted.progressDescription": "OpenBot đang chuẩn bị một máy riêng cho bạn.",
-  "mobile.server.hosted.closeHint":
-    "Bạn có thể đóng bảng này. Việc thiết lập vẫn tiếp tục, và máy chủ sẽ hiện trong danh sách khi sẵn sàng.",
+  "mobile.server.hosted.closeHint": "Bạn có thể đóng bảng này. Việc thiết lập vẫn tiếp tục, và máy chủ sẽ hiện trong danh sách khi sẵn sàng.",
   "mobile.server.hosted.readyTitle": "{name} đã sẵn sàng",
-  "mobile.server.hosted.readyDescription":
-    "Máy chủ hoạt động cả khi máy tính của bạn tắt, và tự khởi động lại khi bạn dùng.",
+  "mobile.server.hosted.readyDescription": "Máy chủ hoạt động cả khi máy tính của bạn tắt, và tự khởi động lại khi bạn dùng.",
   "mobile.server.hosted.open": "Mở máy chủ",
   "mobile.server.hosted.failedTitle": "Máy chủ không khởi động được",
-  "mobile.server.hosted.failedDescription":
-    "Hãy thử lại. Nếu vẫn lỗi, hãy xóa máy chủ trong Cài đặt của OpenBot trên máy tính của bạn.",
+  "mobile.server.hosted.failedDescription": "Hãy thử lại. Nếu vẫn lỗi, hãy xóa máy chủ trong Cài đặt của OpenBot trên máy tính của bạn.",
   "mobile.server.hosted.retrying": "Đang khởi động…",
   "mobile.server.hosted.expiredTitle": "Trang thanh toán đã hết hạn",
   "mobile.server.hosted.expiredDescription": "Máy chủ chưa được thanh toán nên đã bị gỡ.",
@@ -269,10 +245,7 @@ export const messages = {
   "mobile.server.routines.viewDay": "Ngày",
   "mobile.server.routines.viewWeek": "Tuần",
   "mobile.server.routines.more": { one: "Thêm {count}", other: "Thêm {count}" },
-  "mobile.server.routines.showAll": {
-    one: "Hiện {count} lần chạy vào {day}",
-    other: "Hiện cả {count} lần chạy vào {day}",
-  },
+  "mobile.server.routines.showAll": { one: "Hiện {count} lần chạy vào {day}", other: "Hiện cả {count} lần chạy vào {day}" },
   "mobile.server.routines.previousWeek": "Tuần trước",
   "mobile.server.routines.nextWeek": "Tuần sau",
   "mobile.server.routines.today": "Hôm nay",
@@ -320,10 +293,7 @@ export const messages = {
   "mobile.server.threads.state.completed": "Đã trả lời",
   "mobile.server.threads.state.failed": "Thất bại",
   "mobile.server.threads.state.interrupted": "Đã dừng",
-  "mobile.server.threads.hold.threadLimit": {
-    one: "Đang chờ luồng trống. Hiện có {count} luồng đang chạy.",
-    other: "Đang chờ luồng trống. Hiện có {count} luồng đang chạy.",
-  },
+  "mobile.server.threads.hold.threadLimit": { one: "Đang chờ luồng trống. Hiện có {count} luồng đang chạy.", other: "Đang chờ luồng trống. Hiện có {count} luồng đang chạy." },
   "mobile.server.threads.hold.agentRestarting": "Đang chờ agent khởi động lại.",
   "mobile.server.threads.hold.usageLimit": "Đang chờ giới hạn sử dụng của nhà cung cấp được đặt lại.",
   "mobile.server.threads.hold.serverBusy": "Đang chờ. Host chạy số lượt nhiều nhất mà bộ nhớ cho phép.",
@@ -356,22 +326,18 @@ export const messages = {
   "mobile.server.settings.restart": "Khởi động lại máy chủ",
   "mobile.server.settings.restarting": "Đang khởi động lại…",
   "mobile.server.settings.restartTitle": "Khởi động lại {name}?",
-  "mobile.server.settings.restartBody":
-    "Máy chủ sẽ dừng và khởi động lại, mất khoảng một phút. Các lượt agent đang chạy sẽ dừng, và thành viên mất kết nối cho đến khi máy chủ hoạt động lại. Tệp và cuộc trò chuyện vẫn được giữ.",
+  "mobile.server.settings.restartBody": "Máy chủ sẽ dừng và khởi động lại, mất khoảng một phút. Các lượt agent đang chạy sẽ dừng, và thành viên mất kết nối cho đến khi máy chủ hoạt động lại. Tệp và cuộc trò chuyện vẫn được giữ.",
   "mobile.server.settings.restartConfirm": "Khởi động lại",
   "mobile.server.settings.restarted": "{name} đang khởi động lại",
-  "mobile.server.settings.restartUnsupported":
-    "Hãy cập nhật OpenBot trên máy chủ này để khởi động lại máy chủ tại đây.",
+  "mobile.server.settings.restartUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để khởi động lại máy chủ tại đây.",
   "mobile.server.settings.leaveTitle": "Rời {name}?",
   "mobile.server.settings.leaveBody": "Bạn sẽ cần lời mời khác để tham gia lại.",
   "mobile.server.settings.leave": "Rời máy chủ",
   "mobile.server.settings.removeTitle": "Gỡ {name}?",
-  "mobile.server.settings.removeBody":
-    "Thao tác này gỡ máy chủ khỏi dịch vụ tài khoản đối với mọi thành viên. Tệp và cuộc trò chuyện trên máy tính của máy chủ vẫn được giữ. Để dùng lại, hãy đăng ký máy chủ từ máy tính đó.",
+  "mobile.server.settings.removeBody": "Thao tác này gỡ máy chủ khỏi dịch vụ tài khoản đối với mọi thành viên. Tệp và cuộc trò chuyện trên máy tính của máy chủ vẫn được giữ. Để dùng lại, hãy đăng ký máy chủ từ máy tính đó.",
   "mobile.server.settings.remove": "Gỡ máy chủ",
   "mobile.server.settings.deleteTitle": "Xóa {name}?",
-  "mobile.server.settings.deleteBody":
-    "OpenBot dừng máy chủ trên máy tính của máy chủ và chuyển agent, cuộc trò chuyện và tệp của máy chủ vào Thùng rác của máy tính đó. Máy chủ sẽ biến mất khỏi danh sách máy chủ trên mọi thiết bị của bạn.",
+  "mobile.server.settings.deleteBody": "OpenBot dừng máy chủ trên máy tính của máy chủ và chuyển agent, cuộc trò chuyện và tệp của máy chủ vào Thùng rác của máy tính đó. Máy chủ sẽ biến mất khỏi danh sách máy chủ trên mọi thiết bị của bạn.",
   "mobile.server.settings.delete": "Xóa máy chủ",
   "mobile.server.settings.name": "Tên máy chủ",
   "mobile.server.settings.nameLength": "Dùng từ {min} đến {max} ký tự.",
@@ -406,15 +372,13 @@ export const messages = {
   "mobile.server.members.full": "Máy chủ này đã có tối đa {limit} thành viên. Hãy gỡ một thành viên để mời người mới.",
   "mobile.server.members.inviteUsed": "Lời mời đã được chấp nhận. Thành viên đã tham gia máy chủ này.",
   "mobile.server.members.inviteSent": "Đã gửi lời mời đến {email}.",
-  "mobile.server.members.permanentCreated":
-    "Liên kết này dùng được nhiều lần và không hết hạn. Hãy thu hồi để ngừng nhận người tham gia mới.",
+  "mobile.server.members.permanentCreated": "Liên kết này dùng được nhiều lần và không hết hạn. Hãy thu hồi để ngừng nhận người tham gia mới.",
   "mobile.server.members.oneTimeCreated": "Hãy chia sẻ liên kết dùng một lần này. Hết hạn {date}.",
   "mobile.server.members.copyFailed": "Sao chép thất bại",
   "mobile.server.members.copyFailedBody": "Hãy thử lại.",
   "mobile.server.members.copyLink": "Sao chép liên kết",
   "mobile.server.members.emailHint": "Gửi lời mời dùng một lần đến một địa chỉ email.",
-  "mobile.server.members.permanentHint":
-    "Chia sẻ liên kết dùng lại được và không hết hạn. Tối đa {limit} liên kết vĩnh viễn mỗi máy chủ.",
+  "mobile.server.members.permanentHint": "Chia sẻ liên kết dùng lại được và không hết hạn. Tối đa {limit} liên kết vĩnh viễn mỗi máy chủ.",
   "mobile.server.members.linkHint": "Chia sẻ liên kết dùng một lần để mời ai đó vào máy chủ này.",
   "mobile.server.members.updateFailed": "Không thể cập nhật thành viên này. Hãy thử lại.",
   "mobile.server.members.limitCount": { other: "{count}/{limit} thành viên" },
@@ -526,10 +490,8 @@ export const messages = {
   "mobile.server.members.activeLinks": "Liên kết đang hoạt động",
   "mobile.server.members.gone": "Người này không còn là thành viên của máy chủ này.",
   "mobile.server.members.inviteGone": "Lời mời này không còn hiệu lực.",
-  "mobile.server.members.roleHint":
-    "Quản trị viên có thể mời người khác, quản lý thành viên và thay đổi cài đặt máy chủ.",
-  "mobile.server.members.ownerHint":
-    "Chủ sở hữu có toàn quyền với máy chủ này. Bạn không thể đổi vai trò của chủ sở hữu.",
+  "mobile.server.members.roleHint": "Quản trị viên có thể mời người khác, quản lý thành viên và thay đổi cài đặt máy chủ.",
+  "mobile.server.members.ownerHint": "Chủ sở hữu có toàn quyền với máy chủ này. Bạn không thể đổi vai trò của chủ sở hữu.",
   "mobile.server.members.joined": "Đã tham gia",
   "mobile.server.members.removeTitle": "Gỡ {name}?",
   "mobile.server.members.removeBody": "Người này sẽ mất quyền truy cập {server} và cần lời mời mới để tham gia lại.",
@@ -549,29 +511,23 @@ export const messages = {
   "mobile.server.settings.timezoneSearch": "Tìm múi giờ",
   "mobile.server.settings.timezoneNoMatch": "Không có múi giờ nào khớp với tìm kiếm này.",
   "mobile.server.settings.timezoneMore": "Hãy nhập thêm tên để xem các múi giờ khác.",
-  "mobile.server.settings.timezoneDescription":
-    "Tác vụ định kỳ mới dùng múi giờ này khi tin nhắn không cho biết múi giờ của người gửi. Trên máy chủ, trình duyệt cũng dùng múi giờ này sau lần khởi động lại tiếp theo.",
+  "mobile.server.settings.timezoneDescription": "Tác vụ định kỳ mới dùng múi giờ này khi tin nhắn không cho biết múi giờ của người gửi. Trên máy chủ, trình duyệt cũng dùng múi giờ này sau lần khởi động lại tiếp theo.",
   "mobile.server.settings.timezoneLoading": "Đang tải múi giờ…",
   "mobile.server.settings.timezoneLoadFailed": "Không thể tải múi giờ của máy chủ.",
   "mobile.server.settings.timezoneSaveFailed": "Không thể lưu múi giờ. Hãy thử lại.",
-  "mobile.server.settings.timezoneUnavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để đổi múi giờ.",
+  "mobile.server.settings.timezoneUnavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để đổi múi giờ.",
   "mobile.server.settings.timezoneUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để đổi múi giờ tại đây.",
   "mobile.server.settings.keySection": "Khóa máy chủ",
   "mobile.server.settings.keyChanged": "Lần đổi gần nhất",
   "mobile.server.settings.keyChange": "Đổi khóa",
   "mobile.server.settings.keyChanging": "Đang đổi khóa…",
   "mobile.server.settings.keyConfirmTitle": "Đổi khóa của {name}?",
-  "mobile.server.settings.keyConfirmBody":
-    "Máy chủ sẽ tạo khóa mới. Cả khóa hiện tại và khóa mới đều ký thay đổi này, nên các ứng dụng đã ghép nối vẫn được ghép nối và chuyển sang khóa mới khi kết nối lại. Các liên kết Mobile Connect tạo trước thay đổi sẽ ngừng hoạt động. Hãy làm việc này nếu tệp khóa của máy chủ đã bị sao chép hoặc lộ.",
+  "mobile.server.settings.keyConfirmBody": "Máy chủ sẽ tạo khóa mới. Cả khóa hiện tại và khóa mới đều ký thay đổi này, nên các ứng dụng đã ghép nối vẫn được ghép nối và chuyển sang khóa mới khi kết nối lại. Các liên kết Mobile Connect tạo trước thay đổi sẽ ngừng hoạt động. Hãy làm việc này nếu tệp khóa của máy chủ đã bị sao chép hoặc lộ.",
   "mobile.server.settings.keyConfirm": "Đổi khóa",
-  "mobile.server.settings.keyDescription":
-    "Hãy đổi khóa nếu tệp khóa của máy chủ đã bị sao chép hoặc lộ. Thành viên vẫn được ghép nối.",
+  "mobile.server.settings.keyDescription": "Hãy đổi khóa nếu tệp khóa của máy chủ đã bị sao chép hoặc lộ. Thành viên vẫn được ghép nối.",
   "mobile.server.settings.keySigned": "Cả khóa trước và khóa mới đều đã ký thay đổi này.",
-  "mobile.server.settings.keyChangedNow":
-    "Đã đổi khóa máy chủ. Ứng dụng của thành viên sẽ chuyển sang khóa mới khi kết nối lại.",
-  "mobile.server.settings.keyFollowing":
-    "Máy chủ đang dùng khóa mới. Ứng dụng này sẽ chuyển sang khóa mới khi danh sách máy chủ tải lại.",
+  "mobile.server.settings.keyChangedNow": "Đã đổi khóa máy chủ. Ứng dụng của thành viên sẽ chuyển sang khóa mới khi kết nối lại.",
+  "mobile.server.settings.keyFollowing": "Máy chủ đang dùng khóa mới. Ứng dụng này sẽ chuyển sang khóa mới khi danh sách máy chủ tải lại.",
   "mobile.server.settings.keyChangeFailed": "Không thể đổi khóa máy chủ. Hãy thử lại.",
   "mobile.server.settings.keyOwnerOnly": "Chỉ chủ sở hữu mới đổi được khóa máy chủ.",
   "mobile.server.settings.keyUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để đổi khóa tại đây.",
@@ -579,47 +535,37 @@ export const messages = {
   "mobile.server.settings.memoryLimitDescription": "Số mục bộ nhớ mà mỗi agent trên máy chủ này có thể lưu giữ.",
   "mobile.server.settings.memoryLimitLoadFailed": "Không thể tải giới hạn bộ nhớ của máy chủ này.",
   "mobile.server.settings.memoryLimitSaveFailed": "Không thể lưu giới hạn bộ nhớ. Hãy thử lại.",
-  "mobile.server.settings.memoryLimitUnsupported":
-    "Hãy cập nhật OpenBot trên máy chủ này để đổi giới hạn bộ nhớ tại đây.",
+  "mobile.server.settings.memoryLimitUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để đổi giới hạn bộ nhớ tại đây.",
   "mobile.server.settings.memoryReview": "Xem lại bộ nhớ",
-  "mobile.server.settings.memoryReviewDescription":
-    "Tần suất agent trên máy chủ này lưu các thông tin lâu dài từ cuộc trò chuyện ở chế độ nền.",
+  "mobile.server.settings.memoryReviewDescription": "Tần suất agent trên máy chủ này lưu các thông tin lâu dài từ cuộc trò chuyện ở chế độ nền.",
   "mobile.server.settings.memoryReviewOff": "Tắt",
   "mobile.server.settings.memoryReviewTurns": { one: "Mỗi {count} lượt", other: "Mỗi {count} lượt" },
   "mobile.server.settings.memoryReviewLoadFailed": "Không thể tải cài đặt xem lại bộ nhớ.",
   "mobile.server.settings.skillLearning": "Học kỹ năng",
-  "mobile.server.settings.skillLearningDescription":
-    "Agent trên máy chủ này có lưu những gì học được thành kỹ năng hay không.",
+  "mobile.server.settings.skillLearningDescription": "Agent trên máy chủ này có lưu những gì học được thành kỹ năng hay không.",
   "mobile.server.settings.skillLearningAutomatic": "Tự động",
   "mobile.server.settings.skillLearningAsk": "Hỏi trước",
   "mobile.server.settings.skillLearningOff": "Tắt",
   "mobile.server.settings.skillLearningLoadFailed": "Không thể tải cài đặt học kỹ năng.",
   "mobile.server.settings.browsingMemory": "Học từ hoạt động duyệt web của tôi",
-  "mobile.server.settings.browsingMemoryDescription":
-    "Khi bạn điều khiển trình duyệt của agent, agent học cách các trang web hoạt động từ những trang và nút bạn dùng. Văn bản bạn nhập không được lưu.",
+  "mobile.server.settings.browsingMemoryDescription": "Khi bạn điều khiển trình duyệt của agent, agent học cách các trang web hoạt động từ những trang và nút bạn dùng. Văn bản bạn nhập không được lưu.",
   "mobile.server.settings.browsingMemoryLoadFailed": "Không thể tải cài đặt duyệt web.",
   "mobile.server.settings.learningSaveFailed": "Không thể lưu cài đặt này. Hãy thử lại.",
   "mobile.server.settings.learningUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để đổi cài đặt này tại đây.",
-  "mobile.server.settings.responseStyleDescription":
-    "Tự nhiên: agent gửi cập nhật ngắn trong lúc làm việc và cuộc trò chuyện hiển thị chúng. Cổ điển: agent trả lời một lần, khi đã xong.",
+  "mobile.server.settings.responseStyleDescription": "Tự nhiên: agent gửi cập nhật ngắn trong lúc làm việc và cuộc trò chuyện hiển thị chúng. Cổ điển: agent trả lời một lần, khi đã xong.",
   "mobile.server.settings.responseStyleNatural": "Tự nhiên",
   "mobile.server.settings.responseStyleClassic": "Cổ điển",
   "mobile.server.settings.personalityLoadFailed": "Không thể tải tính cách của máy chủ.",
   "mobile.server.settings.personalitySaveFailed": "Không thể lưu kiểu phản hồi. Hãy thử lại.",
-  "mobile.server.settings.personalityUnsupported":
-    "Hãy cập nhật OpenBot trên máy chủ này để đổi kiểu phản hồi tại đây.",
-  "mobile.server.settings.agentsUnavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để đổi cài đặt agent.",
+  "mobile.server.settings.personalityUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để đổi kiểu phản hồi tại đây.",
+  "mobile.server.settings.agentsUnavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để đổi cài đặt agent.",
   "mobile.server.route.browserProfiles": "Hồ sơ trình duyệt",
-  "mobile.server.browserProfiles.unavailable":
-    "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới quản lý được hồ sơ trình duyệt.",
-  "mobile.server.browserProfiles.unsupported":
-    "Hãy cập nhật OpenBot trên máy chủ này để quản lý hồ sơ trình duyệt tại đây.",
+  "mobile.server.browserProfiles.unavailable": "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới quản lý được hồ sơ trình duyệt.",
+  "mobile.server.browserProfiles.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý hồ sơ trình duyệt tại đây.",
   "mobile.server.browserProfiles.loading": "Đang tải hồ sơ trình duyệt…",
   "mobile.server.browserProfiles.loadFailed": "OpenBot không thể tải hồ sơ trình duyệt.",
   "mobile.server.browserProfiles.saveFailed": "OpenBot không thể thay đổi hồ sơ trình duyệt.",
-  "mobile.server.browserProfiles.description":
-    "Mỗi hồ sơ giữ thông tin đăng nhập, cookie và dữ liệu trang web riêng trên máy tính chạy máy chủ. Các agent dùng cùng một hồ sơ sẽ dùng chung thông tin đăng nhập của hồ sơ đó.",
+  "mobile.server.browserProfiles.description": "Mỗi hồ sơ giữ thông tin đăng nhập, cookie và dữ liệu trang web riêng trên máy tính chạy máy chủ. Các agent dùng cùng một hồ sơ sẽ dùng chung thông tin đăng nhập của hồ sơ đó.",
   "mobile.server.browserProfiles.shared": "Dùng chung",
   "mobile.server.browserProfiles.sharedHint": "Agent không có hồ sơ riêng sẽ dùng hồ sơ dùng chung.",
   "mobile.server.browserProfiles.title": "Hồ sơ",
@@ -631,32 +577,26 @@ export const messages = {
   "mobile.server.browserProfiles.usage": "{agents} · {tabs}",
   "mobile.server.browserProfiles.gone": "Hồ sơ này không còn trên máy chủ.",
   "mobile.server.browserProfiles.new": "Hồ sơ mới",
-  "mobile.server.browserProfiles.newForAgentHint":
-    "Agent sẽ dùng hồ sơ mới sau khi bạn thêm. Các tab đang mở của agent sẽ đóng.",
+  "mobile.server.browserProfiles.newForAgentHint": "Agent sẽ dùng hồ sơ mới sau khi bạn thêm. Các tab đang mở của agent sẽ đóng.",
   "mobile.server.browserProfiles.name": "Tên",
   "mobile.server.browserProfiles.color": "Màu",
   "mobile.server.browserProfiles.agentsTitle": "Agent",
   "mobile.server.browserProfiles.addAgents": "Thêm agent",
-  "mobile.server.browserProfiles.agentsHint":
-    "Chạm để gán hồ sơ này cho agent, hoặc chuyển agent về hồ sơ dùng chung. Mỗi thay đổi sẽ đóng các tab đang mở của agent.",
+  "mobile.server.browserProfiles.agentsHint": "Chạm để gán hồ sơ này cho agent, hoặc chuyển agent về hồ sơ dùng chung. Mỗi thay đổi sẽ đóng các tab đang mở của agent.",
   "mobile.server.browserProfiles.clear": "Xóa dữ liệu",
   "mobile.server.browserProfiles.clearTitle": "Xóa dữ liệu của {name}?",
-  "mobile.server.browserProfiles.clearBody":
-    "Thao tác này đăng xuất khỏi mọi trang web trong hồ sơ này và xóa cookie cùng dữ liệu trang web. Các tab đang mở sẽ đóng.",
-  "mobile.server.browserProfiles.clearHint":
-    "Xóa dữ liệu sẽ đăng xuất hồ sơ khỏi mọi trang web. Xóa hồ sơ còn chuyển các agent của hồ sơ sang hồ sơ dùng chung.",
+  "mobile.server.browserProfiles.clearBody": "Thao tác này đăng xuất khỏi mọi trang web trong hồ sơ này và xóa cookie cùng dữ liệu trang web. Các tab đang mở sẽ đóng.",
+  "mobile.server.browserProfiles.clearHint": "Xóa dữ liệu sẽ đăng xuất hồ sơ khỏi mọi trang web. Xóa hồ sơ còn chuyển các agent của hồ sơ sang hồ sơ dùng chung.",
   "mobile.server.browserProfiles.delete": "Xóa hồ sơ",
   "mobile.server.browserProfiles.deleteTitle": "Xóa {name}?",
-  "mobile.server.browserProfiles.deleteBody":
-    "Thao tác này xóa thông tin đăng nhập, cookie và dữ liệu trang web của hồ sơ. Các tab đang mở sẽ đóng.",
+  "mobile.server.browserProfiles.deleteBody": "Thao tác này xóa thông tin đăng nhập, cookie và dữ liệu trang web của hồ sơ. Các tab đang mở sẽ đóng.",
   "mobile.server.browserProfiles.deleteAgents": "Các agent này sẽ chuyển sang hồ sơ dùng chung: {agents}.",
   "mobile.server.browserProxies.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý proxy tại đây.",
   "mobile.server.browserProxies.loading": "Đang tải proxy…",
   "mobile.server.browserProxies.loadFailed": "OpenBot không thể tải proxy.",
   "mobile.server.browserProxies.saveFailed": "OpenBot không thể thay đổi proxy.",
   "mobile.server.browserProxies.title": "Proxy",
-  "mobile.server.browserProxies.sectionHint":
-    "Hồ sơ có proxy sẽ mở trang qua proxy đó. Thành viên chia sẻ máy tính từ ứng dụng OpenBot trên máy tính.",
+  "mobile.server.browserProxies.sectionHint": "Hồ sơ có proxy sẽ mở trang qua proxy đó. Thành viên chia sẻ máy tính từ ứng dụng OpenBot trên máy tính.",
   "mobile.server.browserProxies.limit": "Mỗi máy chủ có tối đa {limit} proxy.",
   "mobile.server.browserProxies.add": "Thêm proxy",
   "mobile.server.browserProxies.new": "Proxy mới",
@@ -678,49 +618,34 @@ export const messages = {
   "mobile.server.browserProxies.editTitle": "Thay đổi {name}?",
   "mobile.server.browserProxies.address": "Địa chỉ",
   "mobile.server.browserProxies.addressPlaceholder": "socks5://user:password@host:1080",
-  "mobile.server.browserProxies.addressHint":
-    "Dùng socks5, http hoặc https. Tên người dùng và mật khẩu là tùy chọn. Mật khẩu được mã hóa trên máy tính chạy máy chủ.",
-  "mobile.server.browserProxies.addressInvalid":
-    "Đây không phải địa chỉ proxy. Hãy dùng socks5://host:1080, http://user:password@host:3128 hoặc host:port:user:password.",
-  "mobile.server.browserProxies.computerHint":
-    "Trang của các hồ sơ dùng máy tính này sẽ đi ra qua kết nối internet của máy tính khi thành viên sở hữu chia sẻ nó từ ứng dụng OpenBot trên máy tính. Máy tính chỉ mở các địa chỉ internet công khai.",
+  "mobile.server.browserProxies.addressHint": "Dùng socks5, http hoặc https. Tên người dùng và mật khẩu là tùy chọn. Mật khẩu được mã hóa trên máy tính chạy máy chủ.",
+  "mobile.server.browserProxies.addressInvalid": "Đây không phải địa chỉ proxy. Hãy dùng socks5://host:1080, http://user:password@host:3128 hoặc host:port:user:password.",
+  "mobile.server.browserProxies.computerHint": "Trang của các hồ sơ dùng máy tính này sẽ đi ra qua kết nối internet của máy tính khi thành viên sở hữu chia sẻ nó từ ứng dụng OpenBot trên máy tính. Máy tính chỉ mở các địa chỉ internet công khai.",
   "mobile.server.browserProxies.profilesTitle": "Hồ sơ",
   "mobile.server.browserProxies.delete": "Xóa proxy",
   "mobile.server.browserProxies.deleteHint": "Xóa sẽ chuyển các hồ sơ của proxy này sang Tự động.",
-  "mobile.server.browserProxies.deleteUsed": {
-    one: "{count} hồ sơ đang dùng proxy này. Hồ sơ sẽ chuyển sang Tự động.",
-    other: "{count} hồ sơ đang dùng proxy này. Các hồ sơ sẽ chuyển sang Tự động.",
-  },
+  "mobile.server.browserProxies.deleteUsed": { one: "{count} hồ sơ đang dùng proxy này. Hồ sơ sẽ chuyển sang Tự động.", other: "{count} hồ sơ đang dùng proxy này. Các hồ sơ sẽ chuyển sang Tự động." },
   "mobile.server.browserProxies.deleteUnused": "Không có hồ sơ nào dùng proxy này.",
-  "mobile.server.browserProxies.closesTabs": {
-    one: "{count} tab đang mở sẽ đóng.",
-    other: "{count} tab đang mở sẽ đóng.",
-  },
+  "mobile.server.browserProxies.closesTabs": { one: "{count} tab đang mở sẽ đóng.", other: "{count} tab đang mở sẽ đóng." },
   "mobile.server.browserProxies.changeTitle": "Đổi proxy của {name}?",
   "mobile.server.browserProxies.change": "Đổi proxy",
-  "mobile.server.browserProxies.choiceHint":
-    "Tự động dùng cài đặt proxy của máy tính chạy máy chủ. Mỗi thay đổi sẽ đóng các tab đang mở của hồ sơ.",
-  "mobile.server.browserProxies.shareHint":
-    "Để dùng máy tính của bạn, hãy chia sẻ nó trong ứng dụng OpenBot trên máy tính.",
+  "mobile.server.browserProxies.choiceHint": "Tự động dùng cài đặt proxy của máy tính chạy máy chủ. Mỗi thay đổi sẽ đóng các tab đang mở của hồ sơ.",
+  "mobile.server.browserProxies.shareHint": "Để dùng máy tính của bạn, hãy chia sẻ nó trong ứng dụng OpenBot trên máy tính.",
   "mobile.server.route.vault": "Kho bảo mật",
   "mobile.server.settings.vault": "Kho bảo mật",
-  "mobile.server.vault.unavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý Kho bảo mật.",
+  "mobile.server.vault.unavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý Kho bảo mật.",
   "mobile.server.vault.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý Kho bảo mật tại đây.",
   "mobile.server.vault.loading": "Đang tải Kho bảo mật…",
   "mobile.server.vault.loadFailed": "Không thể đọc Kho bảo mật của máy chủ này.",
   "mobile.server.vault.retry": "Thử lại",
   "mobile.server.vault.statusUnavailable": "{host} không có kho lưu bí mật, nên Kho bảo mật không lưu được mục nào.",
-  "mobile.server.vault.statusUnreadable":
-    "Không đọc được tệp Kho bảo mật trên {host}. Hãy đặt lại Kho bảo mật trong OpenBot trên {host}.",
-  "mobile.server.vault.description":
-    "Agent trên {host} dùng các mục này để đăng nhập, thanh toán và điền biểu mẫu. Mật khẩu, số thẻ và mã bảo mật được giữ trên {host}. Điện thoại này không thể hiển thị chúng.",
+  "mobile.server.vault.statusUnreadable": "Không đọc được tệp Kho bảo mật trên {host}. Hãy đặt lại Kho bảo mật trong OpenBot trên {host}.",
+  "mobile.server.vault.description": "Agent trên {host} dùng các mục này để đăng nhập, thanh toán và điền biểu mẫu. Mật khẩu, số thẻ và mã bảo mật được giữ trên {host}. Điện thoại này không thể hiển thị chúng.",
   "mobile.server.vault.logins": "Thông tin đăng nhập",
   "mobile.server.vault.cards": "Thẻ",
   "mobile.server.vault.contacts": "Thông tin liên hệ",
   "mobile.server.vault.apiKeys": "Khóa API",
-  "mobile.server.vault.apiKeysFooter":
-    "Agent trên {host} đọc từng khóa từ một tệp theo tên biến. Mọi agent chạy dưới cùng một người dùng hệ thống, nên agent cũng có thể đọc tệp khóa dành cho agent khác. Các khóa được giữ trên {host}. Điện thoại này không thể hiển thị chúng.",
+  "mobile.server.vault.apiKeysFooter": "Agent trên {host} đọc từng khóa từ một tệp theo tên biến. Mọi agent chạy dưới cùng một người dùng hệ thống, nên agent cũng có thể đọc tệp khóa dành cho agent khác. Các khóa được giữ trên {host}. Điện thoại này không thể hiển thị chúng.",
   "mobile.server.vault.empty": "Không có mục nào",
   "mobile.server.vault.addLogin": "Thêm đăng nhập",
   "mobile.server.vault.addCard": "Thêm thẻ",
@@ -732,8 +657,6 @@ export const messages = {
   "mobile.server.vault.contactUntitled": "Thông tin liên hệ",
   "mobile.server.vault.import": "Nhập mật khẩu từ tệp CSV",
   "mobile.server.vault.importing": "Đang nhập…",
-  "mobile.server.vault.importFooter":
-    "Dùng tệp xuất mật khẩu từ trình duyệt hoặc trình quản lý mật khẩu. {host} sẽ thêm các thông tin đăng nhập trong đó. Hàng nào không dùng HTTPS, không có mật khẩu hoặc đã được lưu sẽ bị bỏ qua. Điện thoại này xóa bản sao của tệp sau khi đọc.",
   "mobile.server.vault.importResult": "Đã thêm: {imported}. Đã bỏ qua: {skipped}.",
   "mobile.server.vault.importTooLarge": "Tệp này quá lớn để gửi từ điện thoại. Hãy nhập tệp trong OpenBot trên {host}.",
   "mobile.server.vault.importReadFailed": "Không thể đọc tệp.",
@@ -747,7 +670,6 @@ export const messages = {
   "mobile.server.vault.saveFailed": "Không thể lưu mục. Hãy thử lại.",
   "mobile.server.vault.gone": "Mục này không còn trong Kho bảo mật.",
   "mobile.server.vault.website": "Trang web",
-  "mobile.server.vault.websiteHint": "Một địa chỉ HTTPS. Agent chỉ điền thông tin đăng nhập này trên trang web này.",
   "mobile.server.vault.username": "Tên người dùng",
   "mobile.server.vault.password": "Mật khẩu",
   "mobile.server.vault.notes": "Ghi chú",
@@ -756,8 +678,7 @@ export const messages = {
   "mobile.server.vault.secretSavedShort": "Đã lưu",
   "mobile.server.vault.requiredNote": "* Bắt buộc",
   "mobile.server.vault.contactRequiredNote": "Hãy điền ít nhất một mục: họ tên, địa chỉ, điện thoại hoặc email.",
-  "mobile.server.vault.secretHint":
-    "Thông tin này được gửi đến {host} một lần. Điện thoại này không lưu và không thể hiển thị nó.",
+  "mobile.server.vault.secretHint": "Thông tin này được gửi đến {host} một lần. Điện thoại này không lưu và không thể hiển thị nó.",
   "mobile.server.vault.label": "Tên",
   "mobile.server.vault.cardLabelPlaceholder": "Thẻ du lịch",
   "mobile.server.vault.contactLabelPlaceholder": "Nhà",
@@ -771,8 +692,7 @@ export const messages = {
   "mobile.server.vault.billingContact": "Địa chỉ thanh toán",
   "mobile.server.vault.billingNone": "Không có",
   "mobile.server.vault.fillSites": "Trang web đã duyệt",
-  "mobile.server.vault.fillSitesFooter":
-    "Agent điền thẻ này trên các trang web này mà không cần phê duyệt. Gỡ một trang web để hỏi lại chủ sở hữu.",
+  "mobile.server.vault.fillSitesFooter": "Agent điền thẻ này trên các trang web này mà không cần phê duyệt. Gỡ một trang web để hỏi lại chủ sở hữu.",
   "mobile.server.vault.remove": "Gỡ",
   "mobile.server.vault.removeSite": "Gỡ {site}",
   "mobile.server.vault.fullName": "Họ tên",
@@ -805,8 +725,7 @@ export const messages = {
   "mobile.server.vault.email": "Email",
   "mobile.server.vault.variableName": "Tên biến",
   "mobile.server.vault.variableNamePlaceholder": "OPENAI_API_KEY",
-  "mobile.server.vault.variableNameHint":
-    "Biến môi trường mà chương trình đọc: chữ in hoa, chữ số và _. Agent tìm khóa theo tên này.",
+  "mobile.server.vault.variableNameHint": "Biến môi trường mà chương trình đọc: chữ in hoa, chữ số và _. Agent tìm khóa theo tên này.",
   "mobile.server.vault.apiKey": "Khóa API",
   "mobile.server.vault.agents": "Agent",
   "mobile.server.vault.agentsAll": "Tất cả agent",
@@ -838,33 +757,25 @@ export const messages = {
   "mobile.server.vault.twoStep.codeLoading": "Đang tải mã…",
   "mobile.server.vault.twoStep.codeFailed": "Không thể tải mã. OpenBot sẽ thử lại sau 30 giây.",
   "mobile.server.vault.twoStep.theSite": "trang web",
-  "mobile.server.vault.twoStep.noSetup":
-    "Không có quá trình thiết lập nào đang diễn ra. Hãy mở thông tin đăng nhập và chọn lại Thiết lập.",
+  "mobile.server.vault.twoStep.noSetup": "Không có quá trình thiết lập nào đang diễn ra. Hãy mở thông tin đăng nhập và chọn lại Thiết lập.",
   "mobile.server.vault.twoStep.setupTitle": "Thiết lập mã xác minh hai bước",
-  "mobile.server.vault.twoStep.setupIntro":
-    "Trên {site}, hãy bật xác minh hai bước bằng ứng dụng xác thực. Khi trang web hiện mã QR, hãy quét mã hoặc đưa khóa của mã cho OpenBot.",
+  "mobile.server.vault.twoStep.setupIntro": "Trên {site}, hãy bật xác minh hai bước bằng ứng dụng xác thực. Khi trang web hiện mã QR, hãy quét mã hoặc đưa khóa của mã cho OpenBot.",
   "mobile.server.vault.twoStep.scan": "Quét mã QR",
   "mobile.server.vault.twoStep.chooseImage": "Chọn ảnh chụp màn hình",
   "mobile.server.vault.twoStep.chooseImageHint": "Ảnh chụp màn hình mã QR trong thư viện ảnh của bạn",
   "mobile.server.vault.twoStep.keyLabel": "Khóa thiết lập hoặc liên kết otpauth://",
-  "mobile.server.vault.twoStep.keyHint":
-    "Hầu hết các trang web hiện khóa này bên dưới mã QR, với dòng như “Không quét được?” hoặc “Nhập khóa thủ công”.",
+  "mobile.server.vault.twoStep.keyHint": "Hầu hết các trang web hiện khóa này bên dưới mã QR, với dòng như “Không quét được?” hoặc “Nhập khóa thủ công”.",
   "mobile.server.vault.twoStep.keyInvalid": "Đây không phải khóa xác minh hai bước.",
   "mobile.server.vault.twoStep.noQrCode": "Không tìm thấy mã QR trong ảnh này.",
   "mobile.server.vault.twoStep.qrNoKey": "Mã QR này không chứa khóa xác minh hai bước.",
   "mobile.server.vault.twoStep.imageFailed": "Không thể đọc ảnh này.",
   "mobile.server.vault.twoStep.next": "Tiếp",
   "mobile.server.vault.twoStep.checkTitle": "Kiểm tra mã",
-  "mobile.server.vault.twoStep.checkIntro":
-    "Nhập mã này trên {site} để hoàn tất. Khi trang web chấp nhận, hãy chạm Xong.",
-  "mobile.server.vault.twoStep.checkHint": {
-    one: "Mã thay đổi mỗi {count} giây. Trang web cũng chấp nhận mã trước đó.",
-    other: "Mã thay đổi mỗi {count} giây. Trang web cũng chấp nhận mã trước đó.",
-  },
+  "mobile.server.vault.twoStep.checkIntro": "Nhập mã này trên {site} để hoàn tất. Khi trang web chấp nhận, hãy chạm Xong.",
+  "mobile.server.vault.twoStep.checkHint": { one: "Mã thay đổi mỗi {count} giây. Trang web cũng chấp nhận mã trước đó.", other: "Mã thay đổi mỗi {count} giây. Trang web cũng chấp nhận mã trước đó." },
   "mobile.server.vault.twoStep.done": "Xong",
   "mobile.server.route.connectors": "Trình kết nối",
-  "mobile.server.connectors.unavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý trình kết nối.",
+  "mobile.server.connectors.unavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý trình kết nối.",
   "mobile.server.connectors.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý trình kết nối tại đây.",
   "mobile.server.connectors.loading": "Đang tải trình kết nối…",
   "mobile.server.connectors.localOnly": "Chỉ ứng dụng máy tính",
@@ -886,39 +797,30 @@ export const messages = {
   "mobile.server.connectors.addAgent": "Thêm agent",
   "mobile.server.connectors.later": "Để sau",
   "mobile.server.connectors.bitwarden.title": "Bitwarden",
-  "mobile.server.connectors.bitwarden.description":
-    "Điền thông tin đăng nhập trình duyệt trên {host} từ Bitwarden hoặc Vaultwarden.",
-  "mobile.server.connectors.bitwarden.howItWorks":
-    "{host} đăng nhập bằng Bitwarden CLI riêng của máy chủ. Trong kho của bạn, hãy tạo thư mục tên Shared with OpenBot và chỉ đặt vào đó các thông tin đăng nhập mà agent được phép dùng. Trong kho trên web, mở Settings › Security › Keys và xem khóa API của bạn.",
+  "mobile.server.connectors.bitwarden.description": "Điền thông tin đăng nhập trình duyệt trên {host} từ Bitwarden hoặc Vaultwarden.",
+  "mobile.server.connectors.bitwarden.howItWorks": "{host} đăng nhập bằng Bitwarden CLI riêng của máy chủ. Trong kho của bạn, hãy tạo thư mục tên Shared with OpenBot và chỉ đặt vào đó các thông tin đăng nhập mà agent được phép dùng. Trong kho trên web, mở Settings › Security › Keys và xem khóa API của bạn.",
   "mobile.server.connectors.bitwarden.serverUrl": "Địa chỉ máy chủ",
-  "mobile.server.connectors.bitwarden.serverUrlHint":
-    "Bitwarden, hoặc địa chỉ máy chủ Vaultwarden của bạn. {host} phải kết nối được tới địa chỉ này qua HTTPS.",
+  "mobile.server.connectors.bitwarden.serverUrlHint": "Bitwarden, hoặc địa chỉ máy chủ Vaultwarden của bạn. {host} phải kết nối được tới địa chỉ này qua HTTPS.",
   "mobile.server.connectors.bitwarden.clientId": "client_id của khóa API",
   "mobile.server.connectors.bitwarden.clientSecret": "client_secret của khóa API",
   "mobile.server.connectors.bitwarden.masterPassword": "Mật khẩu chính",
-  "mobile.server.connectors.bitwarden.keptHint":
-    "{host} giữ khóa API và mật khẩu chính ở dạng mã hóa để có thể mở khóa lại sau khi khởi động lại. Điện thoại này không lưu chúng.",
+  "mobile.server.connectors.bitwarden.keptHint": "{host} giữ khóa API và mật khẩu chính ở dạng mã hóa để có thể mở khóa lại sau khi khởi động lại. Điện thoại này không lưu chúng.",
   "mobile.server.connectors.bitwarden.connect": "Kết nối Bitwarden",
   "mobile.server.connectors.bitwarden.connecting": "Đang kết nối…",
-  "mobile.server.connectors.bitwarden.connectingBody":
-    "{host} đang đăng nhập Bitwarden. Lần đăng nhập đầu tiên có thể mất vài phút.",
+  "mobile.server.connectors.bitwarden.connectingBody": "{host} đang đăng nhập Bitwarden. Lần đăng nhập đầu tiên có thể mất vài phút.",
   "mobile.server.connectors.bitwarden.folderTitle": "Thư mục dùng chung",
   "mobile.server.connectors.bitwarden.folderName": "Shared with OpenBot",
   "mobile.server.connectors.bitwarden.folderKind": "Thư mục trong Bitwarden",
-  "mobile.server.connectors.bitwarden.folderFooter":
-    "Chuyển một thông tin đăng nhập vào thư mục này trong Bitwarden để agent đăng nhập bằng nó. Gỡ ra để ngừng.",
+  "mobile.server.connectors.bitwarden.folderFooter": "Chuyển một thông tin đăng nhập vào thư mục này trong Bitwarden để agent đăng nhập bằng nó. Gỡ ra để ngừng.",
   "mobile.server.connectors.bitwarden.disconnect": "Ngắt kết nối Bitwarden",
   "mobile.server.connectors.bitwarden.disconnectTitle": "Ngắt kết nối Bitwarden?",
-  "mobile.server.connectors.bitwarden.disconnectBody":
-    "{host} sẽ xóa khóa API và mật khẩu chính. Agent trên {host} sẽ không điền được thông tin đăng nhập từ Bitwarden nữa.",
+  "mobile.server.connectors.bitwarden.disconnectBody": "{host} sẽ xóa khóa API và mật khẩu chính. Agent trên {host} sẽ không điền được thông tin đăng nhập từ Bitwarden nữa.",
   "mobile.server.connectors.github.title": "GitHub",
-  "mobile.server.connectors.github.description":
-    "Mọi agent trên {host} có thể dùng kho mã, issue và pull request GitHub của bạn, cùng gh và git.",
+  "mobile.server.connectors.github.description": "Mọi agent trên {host} có thể dùng kho mã, issue và pull request GitHub của bạn, cùng gh và git.",
   "mobile.server.connectors.github.unavailable": "OpenBot trên máy chủ này không kết nối được GitHub.",
   "mobile.server.connectors.github.connect": "Kết nối GitHub",
   "mobile.server.connectors.github.codeTitle": "Nhập mã này trên GitHub",
-  "mobile.server.connectors.github.codeFooter":
-    "Sao chép mã, rồi nhập vào trang GitHub. Trang này sẽ hiện kết nối khi GitHub hoàn tất.",
+  "mobile.server.connectors.github.codeFooter": "Sao chép mã, rồi nhập vào trang GitHub. Trang này sẽ hiện kết nối khi GitHub hoàn tất.",
   "mobile.server.connectors.github.copyAndOpen": "Sao chép mã và mở GitHub",
   "mobile.server.connectors.github.accountTitle": "Tài khoản",
   "mobile.server.connectors.github.connectedAs": "Đã kết nối dưới tên @{login}",
@@ -928,10 +830,7 @@ export const messages = {
   "mobile.server.connectors.github.repositoriesLoading": "Đang đọc kho mã từ GitHub",
   "mobile.server.connectors.github.repositoriesFailed": "OpenBot không thể đọc kho mã từ GitHub.",
   "mobile.server.connectors.github.noRepositories": "OpenBot GitHub App chưa được cài trên kho mã nào.",
-  "mobile.server.connectors.github.moreRepositories": {
-    one: "Và {count} kho mã khác",
-    other: "Và {count} kho mã khác",
-  },
+  "mobile.server.connectors.github.moreRepositories": { one: "Và {count} kho mã khác", other: "Và {count} kho mã khác" },
   "mobile.server.connectors.github.private": "Riêng tư",
   "mobile.server.connectors.github.filterLabel": "Lọc kho mã",
   "mobile.server.connectors.github.noMatch": "Không có kho mã nào khớp với “{query}”.",
@@ -939,262 +838,162 @@ export const messages = {
   "mobile.server.connectors.github.expiredBody": "Hãy kết nối lại dưới tên @{login} để agent dùng lại GitHub.",
   "mobile.server.connectors.github.disconnect": "Ngắt kết nối GitHub",
   "mobile.server.connectors.github.disconnectTitle": "Ngắt kết nối GitHub?",
-  "mobile.server.connectors.github.disconnectBody":
-    "Thao tác này gỡ phiên đăng nhập của @{login} khỏi {host}, và mọi agent sẽ mất công cụ GitHub, gh và git. Sau đó GitHub sẽ mở ra để bạn thu hồi quyền của OpenBot.",
+  "mobile.server.connectors.github.disconnectBody": "Thao tác này gỡ phiên đăng nhập của @{login} khỏi {host}, và mọi agent sẽ mất công cụ GitHub, gh và git. Sau đó GitHub sẽ mở ra để bạn thu hồi quyền của OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
-  "mobile.server.connectors.onePassword.description":
-    "Chia sẻ một kho 1Password riêng với OpenBot trên {host} qua tài khoản dịch vụ, để agent trên {host} đăng nhập vào các trang web trong trình duyệt của máy chủ.",
-  "mobile.server.connectors.onePassword.howItWorks":
-    "Trên 1Password.com, hãy tạo tài khoản dịch vụ chỉ đọc được kho bạn chia sẻ với OpenBot, rồi dán token của tài khoản đó vào đây. {host} kiểm tra và giữ token; điện thoại này thì không. Agent không bao giờ thấy mật khẩu.",
+  "mobile.server.connectors.onePassword.description": "Chia sẻ một kho 1Password riêng với OpenBot trên {host} qua tài khoản dịch vụ, để agent trên {host} đăng nhập vào các trang web trong trình duyệt của máy chủ.",
+  "mobile.server.connectors.onePassword.howItWorks": "Trên 1Password.com, hãy tạo tài khoản dịch vụ chỉ đọc được kho bạn chia sẻ với OpenBot, rồi dán token của tài khoản đó vào đây. {host} kiểm tra và giữ token; điện thoại này thì không. Agent không bao giờ thấy mật khẩu.",
   "mobile.server.connectors.onePassword.token": "Token tài khoản dịch vụ",
   "mobile.server.connectors.onePassword.tokenPlaceholder": "ops_…",
   "mobile.server.connectors.onePassword.connect": "Kết nối 1Password",
   "mobile.server.connectors.onePassword.connecting": "Đang kết nối…",
-  "mobile.server.connectors.onePassword.connectingBody":
-    "{host} đang kết nối với 1Password. Hãy hoàn tất kết nối trên {host}.",
+  "mobile.server.connectors.onePassword.connectingBody": "{host} đang kết nối với 1Password. Hãy hoàn tất kết nối trên {host}.",
   "mobile.server.connectors.onePassword.vaultTitle": "Kho dùng chung",
-  "mobile.server.connectors.onePassword.vaultFooter":
-    "Chuyển một thông tin đăng nhập vào kho này trong 1Password để agent đăng nhập bằng nó. Gỡ ra để ngừng.",
-  "mobile.server.connectors.onePassword.loginCount": {
-    one: "{count} thông tin đăng nhập",
-    other: "{count} thông tin đăng nhập",
-  },
+  "mobile.server.connectors.onePassword.vaultFooter": "Chuyển một thông tin đăng nhập vào kho này trong 1Password để agent đăng nhập bằng nó. Gỡ ra để ngừng.",
+  "mobile.server.connectors.onePassword.loginCount": { one: "{count} thông tin đăng nhập", other: "{count} thông tin đăng nhập" },
   "mobile.server.connectors.onePassword.disconnect": "Ngắt kết nối 1Password",
   "mobile.server.connectors.onePassword.disconnectTitle": "Ngắt kết nối 1Password?",
-  "mobile.server.connectors.onePassword.disconnectBody":
-    "{host} sẽ quên token. Kho và tài khoản dịch vụ vẫn còn trong 1Password; hãy xóa chúng ở đó nếu bạn không cần nữa.",
+  "mobile.server.connectors.onePassword.disconnectBody": "{host} sẽ quên token. Kho và tài khoản dịch vụ vẫn còn trong 1Password; hãy xóa chúng ở đó nếu bạn không cần nữa.",
   "mobile.server.connectors.protonPass.title": "Proton Pass",
-  "mobile.server.connectors.protonPass.description":
-    "Chia sẻ một kho Proton Pass với OpenBot trên {host}, để agent trên {host} đăng nhập vào các trang web trong trình duyệt của máy chủ.",
-  "mobile.server.connectors.protonPass.keyHelp":
-    "Trong Proton Pass, hãy tạo khóa truy cập chỉ đọc được kho bạn chia sẻ với OpenBot, rồi dán vào đây. {host} giữ khóa; điện thoại này thì không.",
+  "mobile.server.connectors.protonPass.description": "Chia sẻ một kho Proton Pass với OpenBot trên {host}, để agent trên {host} đăng nhập vào các trang web trong trình duyệt của máy chủ.",
+  "mobile.server.connectors.protonPass.keyHelp": "Trong Proton Pass, hãy tạo khóa truy cập chỉ đọc được kho bạn chia sẻ với OpenBot, rồi dán vào đây. {host} giữ khóa; điện thoại này thì không.",
   "mobile.server.connectors.protonPass.keyPlaceholder": "pst_…",
   "mobile.server.connectors.passwordManager.unavailable": "{name} không khả dụng trên máy chủ này.",
-  "mobile.server.connectors.passwordManager.howItWorks":
-    "Đăng nhập {name} trên điện thoại này. Sau đó {host} tạo một kho dùng chung và một khóa truy cập chỉ đọc cho kho đó, và chỉ giữ khóa đó. Agent không bao giờ thấy mật khẩu.",
+  "mobile.server.connectors.passwordManager.howItWorks": "Đăng nhập {name} trên điện thoại này. Sau đó {host} tạo một kho dùng chung và một khóa truy cập chỉ đọc cho kho đó, và chỉ giữ khóa đó. Agent không bao giờ thấy mật khẩu.",
   "mobile.server.connectors.passwordManager.connect": "Kết nối {name}",
   "mobile.server.connectors.passwordManager.connecting": "Đang kết nối…",
   "mobile.server.connectors.passwordManager.useKey": "Dùng khóa truy cập",
   "mobile.server.connectors.passwordManager.key": "Khóa truy cập",
   "mobile.server.connectors.passwordManager.connectWithKey": "Kết nối bằng khóa",
   "mobile.server.connectors.passwordManager.signInTitle": "Đăng nhập {name}",
-  "mobile.server.connectors.passwordManager.signInFooter":
-    "Đăng nhập trên trang {name}. Trang này sẽ thay đổi khi bạn đã đăng nhập.",
+  "mobile.server.connectors.passwordManager.signInFooter": "Đăng nhập trên trang {name}. Trang này sẽ thay đổi khi bạn đã đăng nhập.",
   "mobile.server.connectors.passwordManager.signInWaiting": "{host} đang lấy trang đăng nhập…",
   "mobile.server.connectors.passwordManager.openSignIn": "Mở trang đăng nhập",
   "mobile.server.connectors.passwordManager.copyLink": "Sao chép liên kết",
   "mobile.server.connectors.passwordManager.extraPassword": "Mật khẩu bổ sung",
-  "mobile.server.connectors.passwordManager.extraPasswordHint":
-    "{name} yêu cầu mật khẩu bổ sung của bạn. Mật khẩu được gửi đến {host} một lần; điện thoại này không lưu nó.",
+  "mobile.server.connectors.passwordManager.extraPasswordHint": "{name} yêu cầu mật khẩu bổ sung của bạn. Mật khẩu được gửi đến {host} một lần; điện thoại này không lưu nó.",
   "mobile.server.connectors.passwordManager.extraPasswordWrong": "Mật khẩu bổ sung không đúng. Hãy thử lại.",
   "mobile.server.connectors.passwordManager.continue": "Tiếp tục",
   "mobile.server.connectors.passwordManager.setupBody": "{host} đang tạo kho dùng chung…",
   "mobile.server.connectors.passwordManager.vaultTitle": "Kho dùng chung",
-  "mobile.server.connectors.passwordManager.vaultFooter":
-    "Chuyển một thông tin đăng nhập vào kho này trong {name} để agent đăng nhập bằng nó. Gỡ ra để ngừng.",
-  "mobile.server.connectors.passwordManager.loginCount": {
-    one: "{count} thông tin đăng nhập",
-    other: "{count} thông tin đăng nhập",
-  },
+  "mobile.server.connectors.passwordManager.vaultFooter": "Chuyển một thông tin đăng nhập vào kho này trong {name} để agent đăng nhập bằng nó. Gỡ ra để ngừng.",
+  "mobile.server.connectors.passwordManager.loginCount": { one: "{count} thông tin đăng nhập", other: "{count} thông tin đăng nhập" },
   "mobile.server.connectors.passwordManager.keyTitle": "Khóa truy cập",
   "mobile.server.connectors.passwordManager.keyReadOnly": "Chỉ đọc",
   "mobile.server.connectors.passwordManager.keyExpires": "Chỉ đọc. Hết hạn vào {date}.",
   "mobile.server.connectors.passwordManager.keyExpired": "Đã hết hạn vào {date}",
-  "mobile.server.connectors.passwordManager.plan":
-    "Công cụ dòng lệnh {name} cần gói trả phí. Hãy đổi gói của tài khoản, rồi kết nối lại.",
   "mobile.server.connectors.passwordManager.expiredTitle": "Khóa {name} đã hết hạn",
-  "mobile.server.connectors.passwordManager.expiredBody":
-    "Agent trên {host} không thể đăng nhập bằng các thông tin đăng nhập dùng chung của bạn cho đến khi bạn kết nối lại.",
+  "mobile.server.connectors.passwordManager.expiredBody": "Agent trên {host} không thể đăng nhập bằng các thông tin đăng nhập dùng chung của bạn cho đến khi bạn kết nối lại.",
   "mobile.server.connectors.passwordManager.disconnect": "Ngắt kết nối {name}",
   "mobile.server.connectors.passwordManager.disconnectTitle": "Ngắt kết nối {name}?",
-  "mobile.server.connectors.passwordManager.disconnectBody":
-    "{host} sẽ xóa khóa truy cập. Kho và các thông tin đăng nhập trong đó vẫn còn trong tài khoản {name} của bạn.",
+  "mobile.server.connectors.passwordManager.disconnectBody": "{host} sẽ xóa khóa truy cập. Kho và các thông tin đăng nhập trong đó vẫn còn trong tài khoản {name} của bạn.",
   "mobile.server.connectors.slack.title": "Slack",
-  "mobile.server.connectors.slack.description":
-    "Mọi người nhắc đến @OpenBot trong Slack hoặc gửi tin nhắn trực tiếp. Slack Orchestrator sẽ hỏi đúng agent và trả lời.",
-  "mobile.server.connectors.slack.attention": {
-    one: "{count} không gian làm việc cần chú ý",
-    other: "{count} không gian làm việc cần chú ý",
-  },
+  "mobile.server.connectors.slack.description": "Mọi người nhắc đến @OpenBot trong Slack hoặc gửi tin nhắn trực tiếp. Slack Orchestrator sẽ hỏi đúng agent và trả lời.",
+  "mobile.server.connectors.slack.attention": { one: "{count} không gian làm việc cần chú ý", other: "{count} không gian làm việc cần chú ý" },
   "mobile.server.connectors.slack.connect": "Kết nối Slack",
-  "mobile.server.connectors.slack.connectFooter":
-    "Slack sẽ mở trong trình duyệt. Chọn không gian làm việc ở góc trên bên phải, rồi chọn Allow. OpenBot cài một ứng dụng tên OpenBot, và ứng dụng này tham gia mọi kênh công khai.",
+  "mobile.server.connectors.slack.connectFooter": "Slack sẽ mở trong trình duyệt. Chọn không gian làm việc ở góc trên bên phải, rồi chọn Allow. OpenBot cài một ứng dụng tên OpenBot, và ứng dụng này tham gia mọi kênh công khai.",
   "mobile.server.connectors.slack.add": "Thêm không gian làm việc",
-  "mobile.server.connectors.slack.limit": {
-    one: "Bạn có thể kết nối tối đa {count} không gian làm việc.",
-    other: "Bạn có thể kết nối tối đa {count} không gian làm việc.",
-  },
+  "mobile.server.connectors.slack.limit": { one: "Bạn có thể kết nối tối đa {count} không gian làm việc.", other: "Bạn có thể kết nối tối đa {count} không gian làm việc." },
   "mobile.server.connectors.slack.workspaceTitle": "Không gian làm việc",
   "mobile.server.connectors.slack.workspaceDescription": "Mọi người nhắc đến @OpenBot hoặc gửi tin nhắn trực tiếp.",
-  "mobile.server.connectors.slack.missingScopes":
-    "OpenBot chưa có các quyền này trong Slack: {scopes}. Hãy ngắt kết nối không gian làm việc, rồi kết nối lại.",
+  "mobile.server.connectors.slack.missingScopes": "OpenBot chưa có các quyền này trong Slack: {scopes}. Hãy ngắt kết nối không gian làm việc, rồi kết nối lại.",
   "mobile.server.connectors.slack.retryAt": "Slack yêu cầu OpenBot chờ. OpenBot sẽ thử lại lúc {time}.",
-  "mobile.server.connectors.slack.helpInvalidToken":
-    "Slack không còn chấp nhận OpenBot trong không gian làm việc này. Có thể ứng dụng đã bị gỡ cài đặt. Hãy kết nối lại không gian làm việc.",
-  "mobile.server.connectors.slack.helpSecretStorage":
-    "OpenBot không đọc được các token đã lưu trên {host}. Hãy ngắt kết nối không gian làm việc, rồi kết nối lại.",
-  "mobile.server.connectors.slack.helpRelay":
-    "OpenBot trên {host} không nhận được sự kiện Slack. Trên {host}, hãy đăng nhập, đặt tên cho máy chủ trong Cài đặt máy chủ và giữ OpenBot mở.",
-  "mobile.server.connectors.slack.helpNotLinked":
-    "Không gian làm việc này chưa liên kết với {host}. Chạm Kết nối lại để liên kết.",
+  "mobile.server.connectors.slack.helpInvalidToken": "Slack không còn chấp nhận OpenBot trong không gian làm việc này. Có thể ứng dụng đã bị gỡ cài đặt. Hãy kết nối lại không gian làm việc.",
+  "mobile.server.connectors.slack.helpSecretStorage": "OpenBot không đọc được các token đã lưu trên {host}. Hãy ngắt kết nối không gian làm việc, rồi kết nối lại.",
+  "mobile.server.connectors.slack.helpRelay": "OpenBot trên {host} không nhận được sự kiện Slack. Trên {host}, hãy đăng nhập, đặt tên cho máy chủ trong Cài đặt máy chủ và giữ OpenBot mở.",
+  "mobile.server.connectors.slack.helpNotLinked": "Không gian làm việc này chưa liên kết với {host}. Chạm Kết nối lại để liên kết.",
   "mobile.server.connectors.slack.orchestratorTitle": "Slack Orchestrator",
-  "mobile.server.connectors.slack.orchestratorDescription":
-    "Agent này nhận mọi yêu cầu từ Slack. Agent tự trả lời yêu cầu ngắn, giao việc khác cho đúng agent và đăng câu trả lời trong luồng.",
-  "mobile.server.connectors.slack.orchestratorNone":
-    "Hãy thêm Slack Orchestrator, nếu không Slack sẽ không nhận được câu trả lời.",
+  "mobile.server.connectors.slack.orchestratorDescription": "Agent này nhận mọi yêu cầu từ Slack. Agent tự trả lời yêu cầu ngắn, giao việc khác cho đúng agent và đăng câu trả lời trong luồng.",
+  "mobile.server.connectors.slack.orchestratorNone": "Hãy thêm Slack Orchestrator, nếu không Slack sẽ không nhận được câu trả lời.",
   "mobile.server.connectors.slack.addAgent": "Thêm Slack Orchestrator",
-  "mobile.server.connectors.slack.note":
-    "OpenBot tự tham gia mọi kênh công khai, kể cả kênh mới. Với kênh riêng tư, hãy mời: /invite @OpenBot.",
+  "mobile.server.connectors.slack.note": "OpenBot tự tham gia mọi kênh công khai, kể cả kênh mới. Với kênh riêng tư, hãy mời: /invite @OpenBot.",
   "mobile.server.connectors.slack.disconnectTitle": "Ngắt kết nối {workspace}?",
-  "mobile.server.connectors.slack.disconnectBody":
-    "OpenBot ngừng trả lời trong {workspace} và xóa token Slack khỏi {host}.",
+  "mobile.server.connectors.slack.disconnectBody": "OpenBot ngừng trả lời trong {workspace} và xóa token Slack khỏi {host}.",
   "mobile.server.connectors.slack.disconnectKept": "Các cuộc trò chuyện và Slack Orchestrator vẫn còn trong OpenBot.",
-  "mobile.server.connectors.slack.disconnectDeleted":
-    "Slack Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
+  "mobile.server.connectors.slack.disconnectDeleted": "Slack Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
   "mobile.server.connectors.slack.agentPromptTitle": "Thêm Slack Orchestrator?",
-  "mobile.server.connectors.slack.agentPromptBody":
-    "Agent mới này trả lời mọi thứ mọi người gửi tới @OpenBot trong {workspace}.",
+  "mobile.server.connectors.slack.agentPromptBody": "Agent mới này trả lời mọi thứ mọi người gửi tới @OpenBot trong {workspace}.",
   "mobile.server.connectors.slack.installFailed": "Slack chưa hoàn tất cài đặt. Hãy thử lại.",
   "mobile.server.connectors.discord.title": "Discord",
-  "mobile.server.connectors.discord.description":
-    "Mọi người nhắc đến @OpenBot trong một kênh của máy chủ Discord. Discord Orchestrator sẽ hỏi đúng agent và trả lời.",
-  "mobile.server.connectors.discord.attention": {
-    one: "{count} máy chủ Discord cần chú ý",
-    other: "{count} máy chủ Discord cần chú ý",
-  },
+  "mobile.server.connectors.discord.description": "Mọi người nhắc đến @OpenBot trong một kênh của máy chủ Discord. Discord Orchestrator sẽ hỏi đúng agent và trả lời.",
+  "mobile.server.connectors.discord.attention": { one: "{count} máy chủ Discord cần chú ý", other: "{count} máy chủ Discord cần chú ý" },
   "mobile.server.connectors.discord.connect": "Kết nối Discord",
-  "mobile.server.connectors.discord.connectFooter":
-    "Discord sẽ mở trong trình duyệt. Chọn máy chủ Discord, rồi chọn Authorize. OpenBot thêm một bot tên OpenBot.",
+  "mobile.server.connectors.discord.connectFooter": "Discord sẽ mở trong trình duyệt. Chọn máy chủ Discord, rồi chọn Authorize. OpenBot thêm một bot tên OpenBot.",
   "mobile.server.connectors.discord.add": "Thêm máy chủ Discord",
-  "mobile.server.connectors.discord.limit": {
-    one: "Bạn có thể kết nối tối đa {count} máy chủ Discord.",
-    other: "Bạn có thể kết nối tối đa {count} máy chủ Discord.",
-  },
+  "mobile.server.connectors.discord.limit": { one: "Bạn có thể kết nối tối đa {count} máy chủ Discord.", other: "Bạn có thể kết nối tối đa {count} máy chủ Discord." },
   "mobile.server.connectors.discord.workspaceTitle": "Máy chủ Discord",
-  "mobile.server.connectors.discord.workspaceDescription":
-    "Nhắc đến @OpenBot trong một kênh. Trả lời OpenBot để tiếp tục.",
-  "mobile.server.connectors.discord.missingScopes":
-    "OpenBot chưa có các quyền này trong Discord: {scopes}. Hãy ngắt kết nối máy chủ Discord, rồi kết nối lại.",
+  "mobile.server.connectors.discord.workspaceDescription": "Nhắc đến @OpenBot trong một kênh. Trả lời OpenBot để tiếp tục.",
+  "mobile.server.connectors.discord.missingScopes": "OpenBot chưa có các quyền này trong Discord: {scopes}. Hãy ngắt kết nối máy chủ Discord, rồi kết nối lại.",
   "mobile.server.connectors.discord.retryAt": "Discord yêu cầu OpenBot chờ. OpenBot sẽ thử lại lúc {time}.",
-  "mobile.server.connectors.discord.helpInvalidToken":
-    "Discord không còn chấp nhận OpenBot trong máy chủ Discord này. Có thể bot đã bị gỡ. Hãy kết nối lại máy chủ Discord.",
-  "mobile.server.connectors.discord.helpSecretStorage":
-    "OpenBot không đọc được các token đã lưu trên {host}. Hãy ngắt kết nối máy chủ Discord, rồi kết nối lại.",
-  "mobile.server.connectors.discord.helpRelay":
-    "OpenBot trên {host} không nhận được sự kiện Discord. Trên {host}, hãy đăng nhập, đặt tên cho máy chủ trong Cài đặt máy chủ và giữ OpenBot mở.",
-  "mobile.server.connectors.discord.helpNotLinked":
-    "Máy chủ Discord này chưa liên kết với {host}. Chạm Kết nối lại để liên kết.",
+  "mobile.server.connectors.discord.helpInvalidToken": "Discord không còn chấp nhận OpenBot trong máy chủ Discord này. Có thể bot đã bị gỡ. Hãy kết nối lại máy chủ Discord.",
+  "mobile.server.connectors.discord.helpSecretStorage": "OpenBot không đọc được các token đã lưu trên {host}. Hãy ngắt kết nối máy chủ Discord, rồi kết nối lại.",
+  "mobile.server.connectors.discord.helpRelay": "OpenBot trên {host} không nhận được sự kiện Discord. Trên {host}, hãy đăng nhập, đặt tên cho máy chủ trong Cài đặt máy chủ và giữ OpenBot mở.",
+  "mobile.server.connectors.discord.helpNotLinked": "Máy chủ Discord này chưa liên kết với {host}. Chạm Kết nối lại để liên kết.",
   "mobile.server.connectors.discord.orchestratorTitle": "Discord Orchestrator",
-  "mobile.server.connectors.discord.orchestratorDescription":
-    "Agent này nhận mọi yêu cầu từ Discord. Agent tự trả lời yêu cầu ngắn, giao việc khác cho đúng agent và trả lời trong kênh.",
-  "mobile.server.connectors.discord.orchestratorNone":
-    "Hãy thêm Discord Orchestrator, nếu không Discord sẽ không nhận được câu trả lời.",
+  "mobile.server.connectors.discord.orchestratorDescription": "Agent này nhận mọi yêu cầu từ Discord. Agent tự trả lời yêu cầu ngắn, giao việc khác cho đúng agent và trả lời trong kênh.",
+  "mobile.server.connectors.discord.orchestratorNone": "Hãy thêm Discord Orchestrator, nếu không Discord sẽ không nhận được câu trả lời.",
   "mobile.server.connectors.discord.addAgent": "Thêm Discord Orchestrator",
   "mobile.server.connectors.discord.note": "OpenBot thấy các kênh mà vai trò của nó được xem.",
   "mobile.server.connectors.discord.disconnectTitle": "Ngắt kết nối {workspace}?",
-  "mobile.server.connectors.discord.disconnectBody":
-    "OpenBot ngừng trả lời trong {workspace} và xóa kết nối Discord khỏi {host}.",
-  "mobile.server.connectors.discord.disconnectKept":
-    "Các cuộc trò chuyện và Discord Orchestrator vẫn còn trong OpenBot.",
-  "mobile.server.connectors.discord.disconnectDeleted":
-    "Discord Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
+  "mobile.server.connectors.discord.disconnectBody": "OpenBot ngừng trả lời trong {workspace} và xóa kết nối Discord khỏi {host}.",
+  "mobile.server.connectors.discord.disconnectKept": "Các cuộc trò chuyện và Discord Orchestrator vẫn còn trong OpenBot.",
+  "mobile.server.connectors.discord.disconnectDeleted": "Discord Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
   "mobile.server.connectors.discord.agentPromptTitle": "Thêm Discord Orchestrator?",
-  "mobile.server.connectors.discord.agentPromptBody":
-    "Agent mới này trả lời mọi thứ mọi người gửi tới @OpenBot trong {workspace}.",
+  "mobile.server.connectors.discord.agentPromptBody": "Agent mới này trả lời mọi thứ mọi người gửi tới @OpenBot trong {workspace}.",
   "mobile.server.connectors.discord.installFailed": "Discord chưa hoàn tất ủy quyền. Hãy thử lại.",
   "mobile.server.connectors.telegram.title": "Telegram",
-  "mobile.server.connectors.telegram.description":
-    "Thêm bot OpenBot vào một nhóm Telegram hoặc mở cuộc trò chuyện trực tiếp với bot. Telegram Orchestrator sẽ hỏi đúng agent và trả lời.",
-  "mobile.server.connectors.telegram.attention": {
-    one: "{count} cuộc trò chuyện cần chú ý",
-    other: "{count} cuộc trò chuyện cần chú ý",
-  },
+  "mobile.server.connectors.telegram.description": "Thêm bot OpenBot vào một nhóm Telegram hoặc mở cuộc trò chuyện trực tiếp với bot. Telegram Orchestrator sẽ hỏi đúng agent và trả lời.",
+  "mobile.server.connectors.telegram.attention": { one: "{count} cuộc trò chuyện cần chú ý", other: "{count} cuộc trò chuyện cần chú ý" },
   "mobile.server.connectors.telegram.groupTitle": "Nhóm",
   "mobile.server.connectors.telegram.directTitle": "Trò chuyện trực tiếp",
   "mobile.server.connectors.telegram.groupDescription": "Mọi người nhắc đến bot hoặc trả lời tin nhắn của bot.",
-  "mobile.server.connectors.telegram.directDescription":
-    "Mọi tin nhắn trong cuộc trò chuyện này đều được gửi tới Telegram Orchestrator.",
-  "mobile.server.connectors.telegram.helpRemoved":
-    "Bot OpenBot không còn trong cuộc trò chuyện này. Hãy ngắt kết nối cuộc trò chuyện, rồi thêm lại bot.",
-  "mobile.server.connectors.telegram.helpRelay":
-    "OpenBot trên {host} không nhận được tin nhắn Telegram. Trên {host}, hãy đăng nhập, đặt tên cho máy chủ trong Cài đặt máy chủ và giữ OpenBot mở.",
-  "mobile.server.connectors.telegram.helpError":
-    "OpenBot không kết nối được tới cuộc trò chuyện này. Hãy kết nối lại, hoặc ngắt kết nối cuộc trò chuyện.",
-  "mobile.server.connectors.telegram.helpNotLinked":
-    "Cuộc trò chuyện này chưa liên kết với {host}. Chạm Kết nối lại để liên kết.",
+  "mobile.server.connectors.telegram.directDescription": "Mọi tin nhắn trong cuộc trò chuyện này đều được gửi tới Telegram Orchestrator.",
+  "mobile.server.connectors.telegram.helpRelay": "OpenBot trên {host} không nhận được tin nhắn Telegram. Trên {host}, hãy đăng nhập, đặt tên cho máy chủ trong Cài đặt máy chủ và giữ OpenBot mở.",
+  "mobile.server.connectors.telegram.helpError": "OpenBot không kết nối được tới cuộc trò chuyện này. Hãy kết nối lại, hoặc ngắt kết nối cuộc trò chuyện.",
+  "mobile.server.connectors.telegram.helpNotLinked": "Cuộc trò chuyện này chưa liên kết với {host}. Chạm Kết nối lại để liên kết.",
   "mobile.server.connectors.telegram.retryAt": "Telegram yêu cầu OpenBot chờ. OpenBot sẽ thử lại lúc {time}.",
   "mobile.server.connectors.telegram.linkTitle": "Liên kết cuộc trò chuyện",
   "mobile.server.connectors.telegram.linkAnother": "Liên kết cuộc trò chuyện khác",
-  "mobile.server.connectors.telegram.linkFooter":
-    "Telegram sẽ mở ra. Chọn nhóm, hoặc nhấn Start trong cuộc trò chuyện trực tiếp. Cuộc trò chuyện sẽ hiện ở đây khi đã liên kết.",
-  "mobile.server.connectors.telegram.limit": {
-    one: "Bạn có thể liên kết tối đa {count} cuộc trò chuyện.",
-    other: "Bạn có thể liên kết tối đa {count} cuộc trò chuyện.",
-  },
+  "mobile.server.connectors.telegram.linkFooter": "Telegram sẽ mở ra. Chọn nhóm, hoặc nhấn Start trong cuộc trò chuyện trực tiếp. Cuộc trò chuyện sẽ hiện ở đây khi đã liên kết.",
+  "mobile.server.connectors.telegram.limit": { one: "Bạn có thể liên kết tối đa {count} cuộc trò chuyện.", other: "Bạn có thể liên kết tối đa {count} cuộc trò chuyện." },
   "mobile.server.connectors.telegram.addToGroup": "Thêm vào nhóm",
   "mobile.server.connectors.telegram.openDirectChat": "Mở trò chuyện trực tiếp",
   "mobile.server.connectors.telegram.orchestratorTitle": "Telegram Orchestrator",
-  "mobile.server.connectors.telegram.orchestratorDescription":
-    "Agent này nhận tin nhắn gửi tới OpenBot từ mọi cuộc trò chuyện Telegram của bạn. Agent tự trả lời tin nhắn ngắn, giao việc khác cho đúng agent và đăng câu trả lời trong cuộc trò chuyện.",
-  "mobile.server.connectors.telegram.orchestratorNone":
-    "Hãy thêm Telegram Orchestrator, nếu không Telegram sẽ không nhận được câu trả lời.",
+  "mobile.server.connectors.telegram.orchestratorDescription": "Agent này nhận tin nhắn gửi tới OpenBot từ mọi cuộc trò chuyện Telegram của bạn. Agent tự trả lời tin nhắn ngắn, giao việc khác cho đúng agent và đăng câu trả lời trong cuộc trò chuyện.",
+  "mobile.server.connectors.telegram.orchestratorNone": "Hãy thêm Telegram Orchestrator, nếu không Telegram sẽ không nhận được câu trả lời.",
   "mobile.server.connectors.telegram.addAgent": "Thêm Telegram Orchestrator",
   "mobile.server.connectors.telegram.disconnectTitle": "Ngắt kết nối {chat}?",
   "mobile.server.connectors.telegram.disconnectBody": "Bot OpenBot sẽ rời {chat}, và OpenBot ngừng trả lời ở đó.",
-  "mobile.server.connectors.telegram.disconnectKept":
-    "Các cuộc trò chuyện và Telegram Orchestrator vẫn còn trong OpenBot.",
-  "mobile.server.connectors.telegram.disconnectDeleted":
-    "Đây là cuộc trò chuyện cuối cùng, nên Telegram Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
+  "mobile.server.connectors.telegram.disconnectKept": "Các cuộc trò chuyện và Telegram Orchestrator vẫn còn trong OpenBot.",
+  "mobile.server.connectors.telegram.disconnectDeleted": "Đây là cuộc trò chuyện cuối cùng, nên Telegram Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
   "mobile.server.connectors.whatsapp.title": "WhatsApp",
-  "mobile.server.connectors.whatsapp.description":
-    "Liên kết một số WhatsApp với máy chủ này. WhatsApp Orchestrator sẽ hỏi đúng agent và trả lời.",
-  "mobile.server.connectors.whatsapp.attention": {
-    one: "{count} số cần chú ý",
-    other: "{count} số cần chú ý",
-  },
+  "mobile.server.connectors.whatsapp.description": "Liên kết một số WhatsApp với máy chủ này. WhatsApp Orchestrator sẽ hỏi đúng agent và trả lời.",
+  "mobile.server.connectors.whatsapp.attention": { one: "{count} số cần chú ý", other: "{count} số cần chú ý" },
   "mobile.server.connectors.whatsapp.numbersTitle": "Số điện thoại",
   "mobile.server.connectors.whatsapp.linkNumber": "Liên kết số",
-  "mobile.server.connectors.whatsapp.ownNumberNote":
-    "Cuộc trò chuyện “Nhắn tin cho chính bạn” và những người bạn cho phép sẽ liên lạc được với OpenBot.",
-  "mobile.server.connectors.whatsapp.dedicatedNote":
-    "Những người bạn cho phép sẽ liên lạc được với OpenBot. Người khác sẽ nhận một mã để gửi cho bạn.",
-  "mobile.server.connectors.whatsapp.helpLoggedOut":
-    "WhatsApp đã gỡ máy chủ này khỏi danh sách thiết bị liên kết. Hãy liên kết lại số.",
-  "mobile.server.connectors.whatsapp.helpError":
-    "OpenBot không kết nối được tới WhatsApp trên số này. Hãy kết nối lại, hoặc ngắt kết nối số.",
-  "mobile.server.connectors.whatsapp.helpKeysUnreadable":
-    "OpenBot không đọc được các khóa đã lưu của số này. Hãy liên kết lại số.",
+  "mobile.server.connectors.whatsapp.ownNumberNote": "Cuộc trò chuyện “Nhắn tin cho chính bạn” và những người bạn cho phép sẽ liên lạc được với OpenBot.",
+  "mobile.server.connectors.whatsapp.helpLoggedOut": "WhatsApp đã gỡ máy chủ này khỏi danh sách thiết bị liên kết. Hãy liên kết lại số.",
+  "mobile.server.connectors.whatsapp.helpError": "OpenBot không kết nối được tới WhatsApp trên số này. Hãy kết nối lại, hoặc ngắt kết nối số.",
+  "mobile.server.connectors.whatsapp.helpKeysUnreadable": "OpenBot không đọc được các khóa đã lưu của số này. Hãy liên kết lại số.",
   "mobile.server.connectors.whatsapp.retryAt": "WhatsApp yêu cầu OpenBot chờ. OpenBot sẽ thử lại lúc {time}.",
   "mobile.server.connectors.whatsapp.linkAgain": "Liên kết lại",
   "mobile.server.connectors.whatsapp.ownNumber": "Số cá nhân",
-  "mobile.server.connectors.whatsapp.ownNumberDescription":
-    "Chỉ cuộc trò chuyện “Nhắn tin cho chính bạn” và những người bạn cho phép mới nhắn được. Người khác không nhận được phản hồi. Khi tắt, OpenBot trả lời người lạ bằng một mã.",
+  "mobile.server.connectors.whatsapp.ownNumberDescription": "Chỉ cuộc trò chuyện “Nhắn tin cho chính bạn” và những người bạn cho phép mới nhắn được. Người khác không nhận được phản hồi. Khi tắt, OpenBot trả lời người lạ bằng một mã.",
   "mobile.server.connectors.whatsapp.workingMessage": "Tin nhắn “Đang xử lý…”",
-  "mobile.server.connectors.whatsapp.workingMessageDescription":
-    "OpenBot đăng tin nhắn này trong lúc agent làm việc, rồi thay bằng câu trả lời. Yêu cầu phải chờ yêu cầu trước cũng nhận tin nhắn chờ. Tắt để chỉ đăng câu trả lời.",
   "mobile.server.connectors.whatsapp.statusReactions": "Biểu cảm trạng thái",
-  "mobile.server.connectors.whatsapp.statusReactionsDescription":
-    "OpenBot thả 👀 khi tin nhắn đến và ✅ khi câu trả lời sẵn sàng. Tắt để không gửi biểu cảm.",
+  "mobile.server.connectors.whatsapp.statusReactionsDescription": "OpenBot thả 👀 khi tin nhắn đến và ✅ khi câu trả lời sẵn sàng. Tắt để không gửi biểu cảm.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
-  "mobile.server.connectors.whatsapp.orchestratorDescription":
-    "Agent này nhận tin nhắn gửi tới OpenBot từ mọi số đã liên kết của bạn. Agent tự trả lời tin nhắn ngắn, giao việc khác cho đúng agent và trả lời trong WhatsApp.",
-  "mobile.server.connectors.whatsapp.orchestratorNone":
-    "Hãy thêm WhatsApp Orchestrator, nếu không WhatsApp sẽ không nhận được câu trả lời.",
+  "mobile.server.connectors.whatsapp.orchestratorDescription": "Agent này nhận tin nhắn gửi tới OpenBot từ mọi số đã liên kết của bạn. Agent tự trả lời tin nhắn ngắn, giao việc khác cho đúng agent và trả lời trong WhatsApp.",
+  "mobile.server.connectors.whatsapp.orchestratorNone": "Hãy thêm WhatsApp Orchestrator, nếu không WhatsApp sẽ không nhận được câu trả lời.",
   "mobile.server.connectors.whatsapp.addAgent": "Thêm WhatsApp Orchestrator",
-  "mobile.server.connectors.whatsapp.note":
-    "Trên số cá nhân, hãy nhắn trong cuộc trò chuyện “Nhắn tin cho chính bạn”. Những người bạn cho phép sẽ nhắn tới số đó.",
+  "mobile.server.connectors.whatsapp.note": "Trên số cá nhân, hãy nhắn trong cuộc trò chuyện “Nhắn tin cho chính bạn”. Những người bạn cho phép sẽ nhắn tới số đó.",
   "mobile.server.connectors.whatsapp.linkTitle": "Liên kết WhatsApp",
-  "mobile.server.connectors.whatsapp.linkDescription":
-    "Chọn số, rồi liên kết máy chủ này từ WhatsApp trên điện thoại của bạn.",
-  "mobile.server.connectors.whatsapp.codeOnly":
-    "Trên điện thoại, hãy liên kết bằng mã ghép nối. Để quét mã QR thay vào đó, hãy dùng OpenBot trên máy tính.",
+  "mobile.server.connectors.whatsapp.linkDescription": "Chọn số, rồi liên kết máy chủ này từ WhatsApp trên điện thoại của bạn.",
+  "mobile.server.connectors.whatsapp.codeOnly": "Trên điện thoại, hãy liên kết bằng mã ghép nối. Để quét mã QR thay vào đó, hãy dùng OpenBot trên máy tính.",
   "mobile.server.connectors.whatsapp.kindLabel": "Số điện thoại",
   "mobile.server.connectors.whatsapp.kindPersonal": "Số cá nhân của tôi",
-  "mobile.server.connectors.whatsapp.kindPersonalDescription":
-    "OpenBot chỉ trả lời cuộc trò chuyện “Nhắn tin cho chính bạn” và những người bạn cho phép. Người khác không nhận được phản hồi.",
+  "mobile.server.connectors.whatsapp.kindPersonalDescription": "OpenBot chỉ trả lời cuộc trò chuyện “Nhắn tin cho chính bạn” và những người bạn cho phép. Người khác không nhận được phản hồi.",
   "mobile.server.connectors.whatsapp.kindDedicated": "Số chỉ dành cho OpenBot",
-  "mobile.server.connectors.whatsapp.kindDedicatedDescription":
-    "OpenBot trả lời từ số này cho mỗi người lạ, kèm một mã để họ gửi cho bạn. Bạn phê duyệt họ tại đây.",
+  "mobile.server.connectors.whatsapp.kindDedicatedDescription": "OpenBot trả lời từ số này cho mỗi người lạ, kèm một mã để họ gửi cho bạn. Bạn phê duyệt họ tại đây.",
   "mobile.server.connectors.whatsapp.phoneLabel": "Số điện thoại",
   "mobile.server.connectors.whatsapp.phoneDescription": "Kèm mã quốc gia, ví dụ +44 7700 900123.",
   "mobile.server.connectors.whatsapp.phoneInvalid": "Hãy nhập số điện thoại kèm mã quốc gia.",
@@ -1209,28 +1008,20 @@ export const messages = {
   "mobile.server.connectors.whatsapp.failedTitle": "WhatsApp chưa liên kết",
   "mobile.server.connectors.whatsapp.failedTimeout": "Mã đã hết hạn trước khi điện thoại sử dụng.",
   "mobile.server.connectors.whatsapp.failedRefused": "WhatsApp đã từ chối liên kết. Hãy chờ vài phút, rồi thử lại.",
-  "mobile.server.connectors.whatsapp.failedBusy":
-    "Đang có một lượt liên kết khác. Hãy chờ lượt đó kết thúc, rồi thử lại.",
-  "mobile.server.connectors.whatsapp.failedUnavailable":
-    "OpenBot không kết nối được tới WhatsApp. Hãy kiểm tra kết nối internet.",
+  "mobile.server.connectors.whatsapp.failedBusy": "Đang có một lượt liên kết khác. Hãy chờ lượt đó kết thúc, rồi thử lại.",
+  "mobile.server.connectors.whatsapp.failedUnavailable": "OpenBot không kết nối được tới WhatsApp. Hãy kiểm tra kết nối internet.",
   "mobile.server.connectors.whatsapp.tryAgain": "Thử lại",
-  "mobile.server.connectors.whatsapp.agentStepDescription":
-    "Agent mới này trả lời tin nhắn gửi tới OpenBot trên {number} và trên mọi số bạn liên kết sau này.",
+  "mobile.server.connectors.whatsapp.agentStepDescription": "Agent mới này trả lời tin nhắn gửi tới OpenBot trên {number} và trên mọi số bạn liên kết sau này.",
   "mobile.server.connectors.whatsapp.doneTitle": "OpenBot đã liên kết với {number}",
   "mobile.server.connectors.whatsapp.done": "Xong",
   "mobile.server.connectors.whatsapp.disconnectTitle": "Ngắt kết nối {number}?",
-  "mobile.server.connectors.whatsapp.disconnectBody":
-    "OpenBot sẽ đăng xuất WhatsApp trên {number}. Nếu OpenBot đã tắt, hãy gỡ cả thiết bị trong WhatsApp > Thiết bị liên kết.",
-  "mobile.server.connectors.whatsapp.disconnectEffect":
-    "Mọi người sẽ không liên lạc được với agent của bạn qua {number} nữa.",
-  "mobile.server.connectors.whatsapp.removeEffectKept":
-    "Các cuộc trò chuyện và WhatsApp Orchestrator vẫn còn trong OpenBot.",
-  "mobile.server.connectors.whatsapp.removeEffectDeleted":
-    "Đây là số cuối cùng, nên WhatsApp Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
+  "mobile.server.connectors.whatsapp.disconnectBody": "OpenBot sẽ đăng xuất WhatsApp trên {number}. Nếu OpenBot đã tắt, hãy gỡ cả thiết bị trong WhatsApp > Thiết bị liên kết.",
+  "mobile.server.connectors.whatsapp.disconnectEffect": "Mọi người sẽ không liên lạc được với agent của bạn qua {number} nữa.",
+  "mobile.server.connectors.whatsapp.removeEffectKept": "Các cuộc trò chuyện và WhatsApp Orchestrator vẫn còn trong OpenBot.",
+  "mobile.server.connectors.whatsapp.removeEffectDeleted": "Đây là số cuối cùng, nên WhatsApp Orchestrator và các cuộc trò chuyện của agent này sẽ bị xóa khỏi OpenBot.",
   "mobile.server.connectors.whatsapp.keep": "Giữ liên kết",
   "mobile.server.connectors.whatsapp.sendersTitle": "Ai có thể nhắn tới {number}",
-  "mobile.server.connectors.whatsapp.sendersDescription":
-    "Những liên hệ và nhóm này có thể giao việc cho agent của bạn.",
+  "mobile.server.connectors.whatsapp.sendersDescription": "Những liên hệ và nhóm này có thể giao việc cho agent của bạn.",
   "mobile.server.connectors.whatsapp.sendersEmpty": "Chỉ bạn mới nhắn được. Hãy thêm liên hệ hoặc nhóm.",
   "mobile.server.connectors.whatsapp.sendersLimit": "Mỗi số cho phép tối đa {count} liên hệ và nhóm.",
   "mobile.server.connectors.whatsapp.senderGroup": "Nhóm",
@@ -1240,11 +1031,9 @@ export const messages = {
   "mobile.server.connectors.whatsapp.contactTitle": "Thêm liên hệ",
   "mobile.server.connectors.whatsapp.contactDescription": "Người này có thể giao việc cho agent của bạn từ WhatsApp.",
   "mobile.server.connectors.whatsapp.contactName": "Tên",
-  "mobile.server.connectors.whatsapp.contactNameDescription":
-    "Không bắt buộc. Nếu để trống, danh sách sẽ hiện số điện thoại.",
+  "mobile.server.connectors.whatsapp.contactNameDescription": "Không bắt buộc. Nếu để trống, danh sách sẽ hiện số điện thoại.",
   "mobile.server.connectors.whatsapp.add": "Thêm",
   "mobile.server.connectors.whatsapp.groupTitle": "Thêm nhóm",
-  "mobile.server.connectors.whatsapp.groupDescription": "Mọi người trong nhóm này có thể giao việc cho agent của bạn.",
   "mobile.server.connectors.whatsapp.groupSearch": "Tìm nhóm",
   "mobile.server.connectors.whatsapp.groupsLoading": "Đang đọc các nhóm…",
   "mobile.server.connectors.whatsapp.groupsLoadFailed": "OpenBot không thể đọc các nhóm",
@@ -1252,8 +1041,7 @@ export const messages = {
   "mobile.server.connectors.whatsapp.groupsNoMatch": "Không có nhóm nào có tên này.",
   "mobile.server.connectors.whatsapp.groupAdded": "Đã thêm",
   "mobile.server.connectors.whatsapp.requestsTitle": "Yêu cầu cho {number}",
-  "mobile.server.connectors.whatsapp.requestsDescription":
-    "Những người này đã nhắn tới số và nhận được mã. Chỉ phê duyệt một người khi họ đưa bạn đúng mã đó.",
+  "mobile.server.connectors.whatsapp.requestsDescription": "Những người này đã nhắn tới số và nhận được mã. Chỉ phê duyệt một người khi họ đưa bạn đúng mã đó.",
   "mobile.server.connectors.whatsapp.requestsEmpty": "Không có yêu cầu nào.",
   "mobile.server.connectors.whatsapp.requestDetail": "Mã {code} · {number}",
   "mobile.server.connectors.whatsapp.approve": "Phê duyệt",
@@ -1264,13 +1052,11 @@ export const messages = {
   "mobile.server.providers.connectedTitle": "Đã kết nối",
   "mobile.server.providers.otherTitle": "Chưa kết nối",
   "mobile.server.providers.defaultProvider": "Nhà cung cấp mặc định",
-  "mobile.server.providers.defaultProviderHint":
-    "Agent mới trên máy chủ này bắt đầu với nhà cung cấp này. Bạn có thể đổi cho từng agent sau.",
+  "mobile.server.providers.defaultProviderHint": "Agent mới trên máy chủ này bắt đầu với nhà cung cấp này. Bạn có thể đổi cho từng agent sau.",
   "mobile.server.providers.loading": "Đang tải nhà cung cấp…",
   "mobile.server.providers.loadFailed": "Không thể tải nhà cung cấp của máy chủ này.",
   "mobile.server.providers.runtimesFailed": "Không thể tải các bản tải xuống của máy chủ này.",
-  "mobile.server.providers.unavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý nhà cung cấp.",
+  "mobile.server.providers.unavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý nhà cung cấp.",
   "mobile.server.providers.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý nhà cung cấp tại đây.",
   "mobile.server.providers.signInUnsupported": "Máy chủ này không thể đăng nhập nhà cung cấp này từ điện thoại.",
   "mobile.server.providers.actionFailed": "OpenBot không thể hoàn tất thao tác này. Hãy thử lại.",
@@ -1281,10 +1067,8 @@ export const messages = {
   "mobile.server.providers.version": "Phiên bản",
   "mobile.server.providers.connect": "Kết nối",
   "mobile.server.providers.reconnect": "Kết nối lại",
-  "mobile.server.providers.connectHint":
-    "Máy chủ bắt đầu đăng nhập. Sau đó OpenBot hiện các bước, và bạn hoàn tất chúng trên điện thoại này.",
-  "mobile.server.providers.relayHint":
-    "OpenBot mở trang đăng nhập của nhà cung cấp trên điện thoại này. Nếu bạn cần sao chép gì đó trở lại, OpenBot sẽ hiện các bước trước.",
+  "mobile.server.providers.connectHint": "Máy chủ bắt đầu đăng nhập. Sau đó OpenBot hiện các bước, và bạn hoàn tất chúng trên điện thoại này.",
+  "mobile.server.providers.relayHint": "OpenBot mở trang đăng nhập của nhà cung cấp trên điện thoại này. Nếu bạn cần sao chép gì đó trở lại, OpenBot sẽ hiện các bước trước.",
   "mobile.server.providers.connectOnComputer": "Hãy kết nối nhà cung cấp này trong OpenBot trên máy tính.",
   "mobile.server.providers.signInTo": "Đăng nhập {name}",
   "mobile.server.providers.starting": "Đang bắt đầu đăng nhập trên máy chủ…",
@@ -1292,8 +1076,7 @@ export const messages = {
   "mobile.server.providers.copy": "Sao chép",
   "mobile.server.providers.copyCode": "Sao chép mã",
   "mobile.server.providers.paste": "Dán",
-  "mobile.server.providers.codeStepChatgpt":
-    "Trong ChatGPT trên máy tính, mở cài đặt bảo mật và bật đăng nhập bằng mã thiết bị cho Codex. Với tài khoản công việc, quản trị viên không gian làm việc sẽ bật tính năng này.",
+  "mobile.server.providers.codeStepChatgpt": "Trong ChatGPT trên máy tính, mở cài đặt bảo mật và bật đăng nhập bằng mã thiết bị cho Codex. Với tài khoản công việc, quản trị viên không gian làm việc sẽ bật tính năng này.",
   "mobile.server.providers.codeStepCopy": "Sao chép mã.",
   "mobile.server.providers.codeStepEnter": "Mở trang đăng nhập và nhập mã.",
   "mobile.server.providers.codeStepReturn": "Quay lại OpenBot. Việc đăng nhập sẽ tự hoàn tất.",
@@ -1355,10 +1138,8 @@ export const messages = {
   "mobile.server.providers.status.notInstalled": "Chưa cài đặt",
   "mobile.server.providers.status.checking": "Đang kiểm tra",
   "mobile.server.providers.accounts": "Tài khoản",
-  "mobile.server.providers.accountsHint":
-    "Mỗi agent dùng một tài khoản. Hãy chọn trong cài đặt của agent. Tài khoản mới sẽ đăng nhập trên trang của nhà cung cấp ngay trên điện thoại này.",
-  "mobile.server.providers.accountsOnComputer":
-    "Mỗi agent dùng một tài khoản. Hãy chọn trong cài đặt của agent. Thêm tài khoản trong OpenBot trên máy tính.",
+  "mobile.server.providers.accountsHint": "Mỗi agent dùng một tài khoản. Hãy chọn trong cài đặt của agent. Tài khoản mới sẽ đăng nhập trên trang của nhà cung cấp ngay trên điện thoại này.",
+  "mobile.server.providers.accountsOnComputer": "Mỗi agent dùng một tài khoản. Hãy chọn trong cài đặt của agent. Thêm tài khoản trong OpenBot trên máy tính.",
   "mobile.server.providers.addAccount": "Thêm tài khoản",
   "mobile.server.providers.addAccountWithCode": "Thêm tài khoản bằng mã",
   "mobile.server.providers.accountGone": "Tài khoản này không còn trên máy chủ này.",
@@ -1367,23 +1148,18 @@ export const messages = {
   "mobile.server.providers.accountNameHint": "Chỉ bạn và quản trị viên của máy chủ này thấy. Để trống để hiện email.",
   "mobile.server.providers.accountSignInAgain": "Đăng nhập lại",
   "mobile.server.providers.accountSignInWithCode": "Đăng nhập bằng mã",
-  "mobile.server.providers.accountsKeyHint":
-    "Mỗi agent dùng một tài khoản. Hãy chọn trong cài đặt của agent. Tài khoản mới cần khóa API của tài khoản đó.",
+  "mobile.server.providers.accountsKeyHint": "Mỗi agent dùng một tài khoản. Hãy chọn trong cài đặt của agent. Tài khoản mới cần khóa API của tài khoản đó.",
   "mobile.server.providers.accountChangeKey": "Đổi khóa",
-  "mobile.server.providers.accountKeyHint":
-    "Dán khóa API của tài khoản {provider}. Khóa được gửi tới máy chủ. Điện thoại này không lưu khóa.",
+  "mobile.server.providers.accountKeyHint": "Dán khóa API của tài khoản {provider}. Khóa được gửi tới máy chủ. Điện thoại này không lưu khóa.",
   "mobile.server.providers.accountKeyChecking": "Đang kiểm tra khóa…",
   "mobile.server.providers.accountKeyAddFailed": "Không thể thêm tài khoản. Hãy thử lại.",
   "mobile.server.providers.removeAccount": "Gỡ tài khoản",
   "mobile.server.providers.removeAccountTitle": "Gỡ {name}?",
   "mobile.server.providers.removeAccountBody": "Máy chủ sẽ gỡ tài khoản này và phiên đăng nhập của tài khoản.",
   "mobile.server.providers.pool": "Gộp tài khoản",
-  "mobile.server.providers.poolHint":
-    "Agent dùng một tài khoản cho đến khi gần chạm giới hạn sử dụng, rồi chuyển sang tài khoản có giới hạn được đặt lại sớm nhất.",
-  "mobile.server.providers.accountsPooledHint":
-    "Các agent dùng chung những tài khoản này. Tài khoản mới sẽ đăng nhập trên trang của nhà cung cấp ngay trên điện thoại này.",
-  "mobile.server.providers.accountsPooledOnComputer":
-    "Các agent dùng chung những tài khoản này. Thêm tài khoản trong OpenBot trên máy tính.",
+  "mobile.server.providers.poolHint": "Agent dùng một tài khoản cho đến khi gần chạm giới hạn sử dụng, rồi chuyển sang tài khoản có giới hạn được đặt lại sớm nhất.",
+  "mobile.server.providers.accountsPooledHint": "Các agent dùng chung những tài khoản này. Tài khoản mới sẽ đăng nhập trên trang của nhà cung cấp ngay trên điện thoại này.",
+  "mobile.server.providers.accountsPooledOnComputer": "Các agent dùng chung những tài khoản này. Thêm tài khoản trong OpenBot trên máy tính.",
   "mobile.server.providers.inUse": "Đang dùng",
   "mobile.server.providers.notInPool": "Không trong nhóm",
   "mobile.server.providers.leaveOutOfPool": "Loại khỏi nhóm",
@@ -1399,31 +1175,24 @@ export const messages = {
   "mobile.server.providers.modelsSectionOther": "Mô hình khác",
   "mobile.server.providers.modelsReset": "Đặt lại mặc định",
   "mobile.server.providers.modelsSelected": "Đã chọn: {shown}/{total}.",
-  "mobile.server.providers.modelsHint":
-    "Bộ chọn mô hình của máy chủ này hiện các mô hình đã chọn. Agent vẫn có thể dùng mọi mô hình.",
+  "mobile.server.providers.modelsHint": "Bộ chọn mô hình của máy chủ này hiện các mô hình đã chọn. Agent vẫn có thể dùng mọi mô hình.",
   "mobile.server.providers.modelsNoMatch": "Không có mô hình nào khớp với tìm kiếm của bạn.",
   "mobile.server.providers.modelsNone": "Nhà cung cấp này không liệt kê mô hình nào.",
   "mobile.server.providers.modelsLoading": "Đang tải mô hình…",
   "mobile.server.providers.modelsLoadFailed": "Không thể tải mô hình của nhà cung cấp này.",
   "mobile.server.providers.modelsFailed": "Không thể thay đổi mô hình. Hãy thử lại.",
   "mobile.server.providers.promptCache": "Bộ nhớ đệm prompt",
-  "mobile.server.providers.promptCacheHint":
-    "Thời gian Claude giữ ngữ cảnh của agent trong bộ nhớ đệm giữa các lượt. Thay đổi có hiệu lực khi Claude khởi động lại.",
-  "mobile.server.providers.promptCacheDefault": "Mặc định của Claude Code",
   "mobile.server.providers.promptCacheHour": "1 giờ",
   "mobile.server.providers.promptCacheLoadFailed": "Không thể tải thời gian bộ nhớ đệm prompt của máy chủ này.",
   "mobile.server.providers.compactWindow": "Thu gọn cuộc trò chuyện khi đạt",
-  "mobile.server.providers.compactWindowHint":
-    "Claude Code tóm tắt các lượt cũ của cuộc trò chuyện khi cuộc trò chuyện đạt kích thước này. Thấp hơn giúp lượt nhanh và rẻ. Cao hơn giữ nhiều chi tiết hơn. Mô hình có cửa sổ nhỏ hơn sẽ thu gọn ở giới hạn riêng của nó.",
+  "mobile.server.providers.compactWindowHint": "Claude Code tóm tắt các lượt cũ của cuộc trò chuyện khi cuộc trò chuyện đạt kích thước này. Thấp hơn giúp lượt nhanh và rẻ. Cao hơn giữ nhiều chi tiết hơn. Mô hình có cửa sổ nhỏ hơn sẽ thu gọn ở giới hạn riêng của nó.",
   "mobile.server.providers.compactWindowDefault": "Mặc định của Claude Code",
   "mobile.server.providers.compactWindowTokens": "{size} token",
   "mobile.server.providers.compactWindowLoadFailed": "Không thể tải kích thước thu gọn của máy chủ này.",
   "mobile.server.environment.row": "Biến",
   "mobile.server.environment.title": "Môi trường",
-  "mobile.server.environment.hint":
-    "Khóa API, URL gốc và các cài đặt khác mà mỗi tiến trình {name} nhận được. Thay đổi có hiệu lực khi các lượt hiện tại kết thúc.",
-  "mobile.server.environment.codexHint":
-    "OPENAI_BASE_URL, cùng OPENAI_API_KEY làm khóa, sẽ gửi các yêu cầu mô hình của ChatGPT tới địa chỉ đó.",
+  "mobile.server.environment.hint": "Khóa API, URL gốc và các cài đặt khác mà mỗi tiến trình {name} nhận được. Thay đổi có hiệu lực khi các lượt hiện tại kết thúc.",
+  "mobile.server.environment.codexHint": "OPENAI_BASE_URL, cùng OPENAI_API_KEY làm khóa, sẽ gửi các yêu cầu mô hình của ChatGPT tới địa chỉ đó.",
   "mobile.server.environment.shellNote": "Các lệnh mà agent chạy có thể đọc những giá trị này.",
   "mobile.server.environment.add": "Thêm biến",
   "mobile.server.environment.namePlaceholder": "VARIABLE_NAME",
@@ -1436,13 +1205,11 @@ export const messages = {
   "mobile.server.environment.invalid": "Hãy sửa các tên trước.",
   "mobile.server.providers.disconnect": "Ngắt kết nối",
   "mobile.server.providers.disconnectTitle": "Ngắt kết nối {name}?",
-  "mobile.server.providers.disconnectBody":
-    "OpenBot sẽ đăng xuất {provider} trên máy chủ. Các agent của nhà cung cấp này sẽ chờ cho đến khi bạn kết nối lại {provider}.",
+  "mobile.server.providers.disconnectBody": "OpenBot sẽ đăng xuất {provider} trên máy chủ. Các agent của nhà cung cấp này sẽ chờ cho đến khi bạn kết nối lại {provider}.",
   "mobile.server.providers.resetUsage": "Đặt lại mức sử dụng",
   "mobile.server.providers.resettingUsage": "Đang đặt lại…",
   "mobile.server.providers.resetUsageTitle": "Đặt lại mức sử dụng của {name}?",
-  "mobile.server.providers.resetUsageBody":
-    "Thao tác này dùng một lượt đặt lại mức sử dụng. Các giới hạn sử dụng đã dùng của tài khoản này bắt đầu lại ngay. Bạn không thể hoàn tác.",
+  "mobile.server.providers.resetUsageBody": "Thao tác này dùng một lượt đặt lại mức sử dụng. Các giới hạn sử dụng đã dùng của tài khoản này bắt đầu lại ngay. Bạn không thể hoàn tác.",
   "mobile.server.providers.resetUsageHint": "Lượt đặt lại mức sử dụng: {available}.",
   "mobile.server.providers.resetUsageDone": "Giới hạn sử dụng của {name} bắt đầu lại ngay bây giờ.",
   "mobile.server.providers.resetUsageNothing": "{name} chưa dùng giới hạn sử dụng nào. Không có lượt nào bị trừ.",
@@ -1458,14 +1225,10 @@ export const messages = {
   "mobile.server.providers.versionDownloaded": "{version} · do OpenBot tải xuống",
   "mobile.server.providers.keyFree": "Miễn phí",
   "mobile.server.providers.keyOptional": "Không bắt buộc. Khóa sẽ thêm các mô hình trả phí.",
-  "mobile.server.providers.geminiKeyInUse":
-    "Gemini dùng khóa này, không dùng gói Google AI của bạn. Mức sử dụng của gói không được hiển thị.",
-  "mobile.server.providers.claudeKeyInUse":
-    "Anthropic tính phí vào tín dụng API của khóa, không vào gói Claude của bạn. Hãy chọn tài khoản khóa API trong menu mô hình của agent. Khi Claude chưa đăng nhập, mọi agent đều dùng khóa.",
-  "mobile.server.providers.codexKeyInUse":
-    "ChatGPT dùng khóa này, không dùng gói ChatGPT của bạn. OpenAI tính phí từng yêu cầu vào khóa. Mức sử dụng của gói không được hiển thị.",
-  "mobile.server.providers.codexKeyAlternative":
-    "Hoặc đăng nhập bằng khóa API OpenAI. OpenAI tính phí từng yêu cầu vào khóa.",
+  "mobile.server.providers.geminiKeyInUse": "Gemini dùng khóa này, không dùng gói Google AI của bạn. Mức sử dụng của gói không được hiển thị.",
+  "mobile.server.providers.claudeKeyInUse": "Anthropic tính phí vào tín dụng API của khóa, không vào gói Claude của bạn. Hãy chọn tài khoản khóa API trong menu mô hình của agent. Khi Claude chưa đăng nhập, mọi agent đều dùng khóa.",
+  "mobile.server.providers.codexKeyInUse": "ChatGPT dùng khóa này, không dùng gói ChatGPT của bạn. OpenAI tính phí từng yêu cầu vào khóa. Mức sử dụng của gói không được hiển thị.",
+  "mobile.server.providers.codexKeyAlternative": "Hoặc đăng nhập bằng khóa API OpenAI. OpenAI tính phí từng yêu cầu vào khóa.",
   "mobile.server.providers.sectionUse": "Sử dụng",
   "mobile.server.providers.unused": "Chưa có agent nào dùng",
   "mobile.server.providers.usedByCount": { one: "1 agent đang dùng", other: "{count} agent đang dùng" },
@@ -1479,8 +1242,7 @@ export const messages = {
   "mobile.server.customAgents.loading": "Đang tải agent tùy chỉnh…",
   "mobile.server.customAgents.loadFailed": "Không thể tải agent tùy chỉnh của máy chủ này.",
   "mobile.server.customAgents.gone": "Agent tùy chỉnh này không còn trên máy chủ này.",
-  "mobile.server.customAgents.trust":
-    "Lệnh này chạy trên máy tính của máy chủ này, bằng tài khoản người dùng của máy tính. Agent có thể đọc, thay đổi tệp và chạy lệnh. Chỉ thêm agent mà bạn tin tưởng.",
+  "mobile.server.customAgents.trust": "Lệnh này chạy trên máy tính của máy chủ này, bằng tài khoản người dùng của máy tính. Agent có thể đọc, thay đổi tệp và chạy lệnh. Chỉ thêm agent mà bạn tin tưởng.",
   "mobile.server.customAgents.preset": "Bắt đầu từ",
   "mobile.server.customAgents.presetOther": "Agent khác",
   "mobile.server.customAgents.presetHint": "Một agent đã biết sẽ điền biểu mẫu. Bạn có thể đổi từng giá trị.",
@@ -1488,23 +1250,19 @@ export const messages = {
   "mobile.server.customAgents.namePlaceholder": "Agent của tôi",
   "mobile.server.customAgents.id": "ID agent",
   "mobile.server.customAgents.idHint": "Chữ thường, chữ số hoặc dấu gạch ngang. Bạn không thể đổi sau này.",
-  "mobile.server.customAgents.idPattern":
-    "Dùng chữ thường, chữ số hoặc dấu gạch ngang, bắt đầu bằng chữ cái hoặc chữ số.",
+  "mobile.server.customAgents.idPattern": "Dùng chữ thường, chữ số hoặc dấu gạch ngang, bắt đầu bằng chữ cái hoặc chữ số.",
   "mobile.server.customAgents.idBuiltIn": "OpenBot đã có nhà cung cấp tên {id}. Hãy chọn ID khác.",
   "mobile.server.customAgents.idTaken": "Đã có agent tên {id}. Hãy chọn ID khác.",
   "mobile.server.customAgents.command": "Lệnh",
-  "mobile.server.customAgents.commandHint":
-    "Chương trình cần khởi động trên máy tính của máy chủ này. Tên không kèm đường dẫn sẽ được tìm trong PATH của máy tính.",
+  "mobile.server.customAgents.commandHint": "Chương trình cần khởi động trên máy tính của máy chủ này. Tên không kèm đường dẫn sẽ được tìm trong PATH của máy tính.",
   "mobile.server.customAgents.arguments": "Tham số",
   "mobile.server.customAgents.argumentsHint": "Mỗi trường một tham số.",
   "mobile.server.customAgents.argument": "Tham số {position}",
   "mobile.server.customAgents.addArgument": "Thêm tham số",
   "mobile.server.customAgents.removeArgument": "Gỡ tham số {position}",
   "mobile.server.customAgents.env": "Biến môi trường",
-  "mobile.server.customAgents.envHint":
-    "Không bắt buộc. Giá trị được gửi tới máy chủ, và điện thoại này không lưu chúng.",
-  "mobile.server.customAgents.envKeptHint":
-    "Để trống giá trị của biến đã lưu để giữ nguyên. Giá trị được gửi tới máy chủ, và điện thoại này không lưu chúng.",
+  "mobile.server.customAgents.envHint": "Không bắt buộc. Giá trị được gửi tới máy chủ, và điện thoại này không lưu chúng.",
+  "mobile.server.customAgents.envKeptHint": "Để trống giá trị của biến đã lưu để giữ nguyên. Giá trị được gửi tới máy chủ, và điện thoại này không lưu chúng.",
   "mobile.server.customAgents.envValue": "Giá trị",
   "mobile.server.customAgents.variableName": "Tên biến {position}",
   "mobile.server.customAgents.variableValue": "Giá trị biến {position}",
@@ -1514,19 +1272,16 @@ export const messages = {
   "mobile.server.customAgents.envDuplicate": "Agent này đã đặt {name}.",
   "mobile.server.customAgents.envValueRequired": "Hãy nhập giá trị cho mỗi biến mới.",
   "mobile.server.customAgents.usagePrompt": "Lệnh xem mức sử dụng",
-  "mobile.server.customAgents.usagePromptHint":
-    "Không bắt buộc. OpenBot gửi lệnh này tối đa mỗi 5 phút một lần và hiện câu trả lời gần nhất, ví dụ /usage.",
+  "mobile.server.customAgents.usagePromptHint": "Không bắt buộc. OpenBot gửi lệnh này tối đa mỗi 5 phút một lần và hiện câu trả lời gần nhất, ví dụ /usage.",
   "mobile.server.customAgents.usagePromptInvalid": "Dùng một dòng, tối đa 256 ký tự.",
   "mobile.server.customAgents.saveFailed": "OpenBot không thể lưu agent này.",
   "mobile.server.customAgents.remove": "Gỡ agent",
   "mobile.server.customAgents.removeTitle": "Gỡ {name}?",
   "mobile.server.customAgents.removeBody": "Máy chủ sẽ gỡ agent này và các biến đã lưu của agent.",
   "mobile.server.customAgents.removeFailed": "OpenBot không thể gỡ agent này.",
-  "mobile.server.acpRegistry.unsupported":
-    "Hãy cập nhật OpenBot trên máy chủ này để cài agent từ danh mục ACP tại đây.",
+  "mobile.server.acpRegistry.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để cài agent từ danh mục ACP tại đây.",
   "mobile.server.acpRegistry.rowDescription": "Cài agent trên máy chủ này, ví dụ Cursor hoặc Goose.",
-  "mobile.server.acpRegistry.description":
-    "Máy chủ tải xuống và chạy từng agent bạn cài. Gỡ môi trường chạy vẫn giữ cài đặt, thông tin xác thực và cuộc trò chuyện của agent.",
+  "mobile.server.acpRegistry.description": "Máy chủ tải xuống và chạy từng agent bạn cài. Gỡ môi trường chạy vẫn giữ cài đặt, thông tin xác thực và cuộc trò chuyện của agent.",
   "mobile.server.acpRegistry.installedTitle": "Đã cài đặt",
   "mobile.server.acpRegistry.agents": "Agent",
   "mobile.server.acpRegistry.search": "Tìm trong danh mục",
@@ -1544,8 +1299,7 @@ export const messages = {
   "mobile.server.acpRegistry.rowLabel": "{name}, {status}",
   "mobile.server.acpRegistry.installTitle": "Cài {name}?",
   "mobile.server.acpRegistry.installBody": "Máy chủ sẽ tải agent xuống và thêm agent với ID {id}.",
-  "mobile.server.acpRegistry.removeBody":
-    "Gỡ môi trường chạy vẫn giữ cài đặt, thông tin xác thực và cuộc trò chuyện của agent.",
+  "mobile.server.acpRegistry.removeBody": "Gỡ môi trường chạy vẫn giữ cài đặt, thông tin xác thực và cuộc trò chuyện của agent.",
   "mobile.server.acpRegistry.cancelTitle": "Hủy cài đặt {name}?",
   "mobile.server.acpRegistry.cancelInstall": "Hủy cài đặt",
   "mobile.server.acpRegistry.keepInstalling": "Tiếp tục cài",
@@ -1556,18 +1310,14 @@ export const messages = {
   "mobile.server.acpRegistry.removeFailed": "Không thể gỡ môi trường chạy. Hãy thử lại.",
   "mobile.server.acpRegistry.cancelFailed": "Không thể hủy cài đặt. Hãy thử lại.",
   "mobile.server.customProviders.title": "Nhà cung cấp tùy chỉnh",
-  "mobile.server.customProviders.description":
-    "Mô hình từ một endpoint tương thích OpenAI, ví dụ Ollama hoặc LM Studio trên máy tính của máy chủ này.",
+  "mobile.server.customProviders.description": "Mô hình từ một endpoint tương thích OpenAI, ví dụ Ollama hoặc LM Studio trên máy tính của máy chủ này.",
   "mobile.server.customProviders.add": "Thêm nhà cung cấp tùy chỉnh",
   "mobile.server.customProviders.addConfirm": "Thêm",
-  "mobile.server.customProviders.presetHint":
-    "Mẫu có sẵn sẽ điền biểu mẫu. Bạn có thể đổi từng giá trị trước khi thêm.",
+  "mobile.server.customProviders.presetHint": "Mẫu có sẵn sẽ điền biểu mẫu. Bạn có thể đổi từng giá trị trước khi thêm.",
   "mobile.server.customProviders.preset.ollama": "Ollama",
-  "mobile.server.customProviders.preset.ollamaDescription":
-    "Mô hình cục bộ tại 127.0.0.1:11434 trên máy tính của máy chủ.",
+  "mobile.server.customProviders.preset.ollamaDescription": "Mô hình cục bộ tại 127.0.0.1:11434 trên máy tính của máy chủ.",
   "mobile.server.customProviders.preset.lmstudio": "LM Studio",
-  "mobile.server.customProviders.preset.lmstudioDescription":
-    "Mô hình cục bộ tại 127.0.0.1:1234 trên máy tính của máy chủ.",
+  "mobile.server.customProviders.preset.lmstudioDescription": "Mô hình cục bộ tại 127.0.0.1:1234 trên máy tính của máy chủ.",
   "mobile.server.customProviders.preset.openaiCompatible": "Endpoint tương thích OpenAI",
   "mobile.server.customProviders.preset.openaiCompatibleDescription": "Bất kỳ máy chủ nào có OpenAI chat API.",
   "mobile.server.customProviders.agents": "Agent",
@@ -1575,10 +1325,8 @@ export const messages = {
   "mobile.server.customProviders.preset.acpDescription": "Cursor, Copilot CLI, Qwen Code, Goose và các agent khác.",
   "mobile.server.customProviders.desktopOnly": "Chỉ trên máy tính",
   "mobile.server.customProviders.agentsHint": "Thêm và quản lý agent ACP trong OpenBot trên máy tính chạy máy chủ này.",
-  "mobile.server.customProviders.agentsCustomHint":
-    "Máy chủ khởi động từng agent trên máy tính của máy chủ, bằng tài khoản người dùng của máy tính. Chỉ thêm agent mà bạn tin tưởng.",
-  "mobile.server.customProviders.agentsRegistryHint":
-    "Cài agent từ danh mục ACP tại đây. Thêm agent ACP tùy chỉnh trong OpenBot trên máy tính chạy máy chủ này.",
+  "mobile.server.customProviders.agentsCustomHint": "Máy chủ khởi động từng agent trên máy tính của máy chủ, bằng tài khoản người dùng của máy tính. Chỉ thêm agent mà bạn tin tưởng.",
+  "mobile.server.customProviders.agentsRegistryHint": "Cài agent từ danh mục ACP tại đây. Thêm agent ACP tùy chỉnh trong OpenBot trên máy tính chạy máy chủ này.",
   "mobile.server.customProviders.adding": "Đang thêm",
   "mobile.server.customProviders.loading": "Đang tải nhà cung cấp tùy chỉnh…",
   "mobile.server.customProviders.loadFailed": "Không thể tải nhà cung cấp tùy chỉnh của máy chủ này.",
@@ -1587,25 +1335,20 @@ export const messages = {
   "mobile.server.customProviders.name": "Tên hiển thị",
   "mobile.server.customProviders.namePlaceholder": "Nhà cung cấp của tôi",
   "mobile.server.customProviders.id": "ID nhà cung cấp",
-  "mobile.server.customProviders.idHint":
-    "Chữ thường, chữ số, dấu gạch ngang hoặc dấu gạch dưới. Bạn không thể đổi sau này.",
+  "mobile.server.customProviders.idHint": "Chữ thường, chữ số, dấu gạch ngang hoặc dấu gạch dưới. Bạn không thể đổi sau này.",
   "mobile.server.customProviders.idSavedHint": "Bạn không thể đổi ID của endpoint đã lưu.",
-  "mobile.server.customProviders.idPattern":
-    "Dùng chữ thường, chữ số, dấu gạch ngang hoặc dấu gạch dưới, bắt đầu bằng chữ cái hoặc chữ số.",
+  "mobile.server.customProviders.idPattern": "Dùng chữ thường, chữ số, dấu gạch ngang hoặc dấu gạch dưới, bắt đầu bằng chữ cái hoặc chữ số.",
   "mobile.server.customProviders.idBuiltIn": "OpenBot đã có nhà cung cấp tên {id}. Hãy chọn ID khác.",
   "mobile.server.customProviders.idTaken": "Máy chủ này đã có endpoint tên {id}. Hãy chọn ID khác.",
   "mobile.server.customProviders.baseUrl": "URL gốc",
-  "mobile.server.customProviders.baseUrlHint":
-    "Máy chủ gọi tới địa chỉ này. 127.0.0.1 là máy tính của máy chủ, không phải điện thoại này.",
+  "mobile.server.customProviders.baseUrlHint": "Máy chủ gọi tới địa chỉ này. 127.0.0.1 là máy tính của máy chủ, không phải điện thoại này.",
   "mobile.server.customProviders.baseUrlInvalid": "Hãy nhập URL đầy đủ, ví dụ {example}.",
   "mobile.server.customProviders.baseUrlProtocol": "Hãy dùng URL http:// hoặc https://.",
   "mobile.server.customProviders.baseUrlCredential": "Hãy đặt thông tin xác thực trong header, không đặt trong URL.",
   "mobile.server.customProviders.apiKey": "Khóa API",
   "mobile.server.customProviders.apiKeyPlaceholder": "Không bắt buộc",
-  "mobile.server.customProviders.apiKeyHint":
-    "Để trống nếu endpoint không cần khóa. Khóa được gửi tới máy chủ, và điện thoại này không lưu khóa.",
-  "mobile.server.customProviders.apiKeyKeptHint":
-    "Đã lưu một khóa. Để trống mục này để giữ nguyên. Khóa được gửi tới máy chủ, và điện thoại này không lưu khóa.",
+  "mobile.server.customProviders.apiKeyHint": "Để trống nếu endpoint không cần khóa. Khóa được gửi tới máy chủ, và điện thoại này không lưu khóa.",
+  "mobile.server.customProviders.apiKeyKeptHint": "Đã lưu một khóa. Để trống mục này để giữ nguyên. Khóa được gửi tới máy chủ, và điện thoại này không lưu khóa.",
   "mobile.server.customProviders.models": "Mô hình",
   "mobile.server.customProviders.modelsHint": "Các ID mô hình mà endpoint cung cấp. Hãy thêm ít nhất một.",
   "mobile.server.customProviders.modelName": "Tên hiển thị",
@@ -1615,12 +1358,10 @@ export const messages = {
   "mobile.server.customProviders.addModel": "Thêm mô hình",
   "mobile.server.customProviders.modelIdRequired": "Hãy nhập ID mô hình.",
   "mobile.server.customProviders.modelIdDuplicate": "Nhà cung cấp này đã có {id}.",
-  "mobile.server.customProviders.modelIdInvalid":
-    "Không thể dùng ID mô hình này. Hãy bỏ dấu cách, dấu ngoặc kép và các dấu câu khác.",
+  "mobile.server.customProviders.modelIdInvalid": "Không thể dùng ID mô hình này. Hãy bỏ dấu cách, dấu ngoặc kép và các dấu câu khác.",
   "mobile.server.customProviders.headers": "Header",
   "mobile.server.customProviders.headersHint": "Không bắt buộc. Máy chủ gửi chúng kèm mỗi yêu cầu tới endpoint.",
-  "mobile.server.customProviders.headersKeptHint":
-    "Để trống giá trị của header đã lưu để giữ nguyên. Gỡ một header để xóa nó khỏi máy chủ.",
+  "mobile.server.customProviders.headersKeptHint": "Để trống giá trị của header đã lưu để giữ nguyên. Gỡ một header để xóa nó khỏi máy chủ.",
   "mobile.server.customProviders.headerValue": "Giá trị",
   "mobile.server.customProviders.headerNameLabel": "Tên header {position}",
   "mobile.server.customProviders.headerValueLabel": "Giá trị header {position}",
@@ -1636,14 +1377,11 @@ export const messages = {
   "mobile.server.customProviders.editHint": "Để thay đổi endpoint này, hãy gỡ rồi thêm lại.",
   "mobile.server.customProviders.remove": "Gỡ",
   "mobile.server.customProviders.removeTitle": "Gỡ {name}?",
-  "mobile.server.customProviders.removeBody":
-    "Agent trên máy chủ này sẽ không dùng được các mô hình của nhà cung cấp này nữa.",
+  "mobile.server.customProviders.removeBody": "Agent trên máy chủ này sẽ không dùng được các mô hình của nhà cung cấp này nữa.",
   "mobile.server.customProviders.removeFailed": "OpenBot không thể gỡ endpoint này.",
   "mobile.server.mcp.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý máy chủ MCP tại đây.",
-  "mobile.server.mcp.unavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý máy chủ MCP.",
-  "mobile.server.mcp.accessUnsupported":
-    "Hãy cập nhật OpenBot trên máy chủ này để chọn ai được dùng máy chủ MCP của máy chủ.",
+  "mobile.server.mcp.unavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để quản lý máy chủ MCP.",
+  "mobile.server.mcp.accessUnsupported": "Hãy cập nhật OpenBot trên máy chủ này để chọn ai được dùng máy chủ MCP của máy chủ.",
   "mobile.server.mcp.loading": "Đang tải máy chủ MCP…",
   "mobile.server.mcp.gone": "Máy chủ MCP này không còn trên máy chủ này.",
   "mobile.server.mcp.addTitle": "Thêm máy chủ MCP",
@@ -1656,8 +1394,7 @@ export const messages = {
   "mobile.server.mcp.http": "URL (HTTP)",
   "mobile.server.mcp.stdioDescription": "Máy chủ khởi động lệnh này trên máy tính của máy chủ.",
   "mobile.server.mcp.httpDescription": "Mọi nhà cung cấp đều dùng được máy chủ MCP qua HTTP.",
-  "mobile.server.mcp.providerLimit":
-    "Chỉ Claude và Codex: các nhà cung cấp khác không nhận máy chủ có thư mục làm việc.",
+  "mobile.server.mcp.providerLimit": "Chỉ Claude và Codex: các nhà cung cấp khác không nhận máy chủ có thư mục làm việc.",
   "mobile.server.mcp.command": "Lệnh",
   "mobile.server.mcp.commandHint": "Chỉ tên chương trình. Đặt mỗi từ phía sau vào Tham số.",
   "mobile.server.mcp.arguments": "Tham số",
@@ -1695,14 +1432,12 @@ export const messages = {
   "mobile.server.mcp.testDescription": "Kết nối một lần với các cài đặt này và hiện số công cụ. Không có gì được lưu.",
   "mobile.server.mcp.testFailed": "Máy chủ MCP không phản hồi.",
   "mobile.server.mcp.connected": { one: "Đã kết nối · {count} công cụ", other: "Đã kết nối · {count} công cụ" },
-  "mobile.server.mcp.signInOnComputer":
-    "Máy chủ MCP này yêu cầu bạn đăng nhập. Hãy đăng nhập từ OpenBot trên máy tính, rồi kiểm tra lại.",
+  "mobile.server.mcp.signInOnComputer": "Máy chủ MCP này yêu cầu bạn đăng nhập. Hãy đăng nhập từ OpenBot trên máy tính, rồi kiểm tra lại.",
   "mobile.server.mcp.signedInDescription": "{server} đã đăng nhập vào máy chủ MCP này.",
   "mobile.server.mcp.signOut": "Đăng xuất",
   "mobile.server.mcp.saveFailed": "Không thể lưu thay đổi. Hãy thử lại.",
   "mobile.server.mcp.removeTitle": "Gỡ {name}?",
-  "mobile.server.mcp.removeBody":
-    "Agent của máy chủ này sẽ không nhận công cụ của máy chủ MCP này nữa. Cài đặt không được giữ lại.",
+  "mobile.server.mcp.removeBody": "Agent của máy chủ này sẽ không nhận công cụ của máy chủ MCP này nữa. Cài đặt không được giữ lại.",
   "mobile.server.mcp.remove": "Gỡ máy chủ MCP",
   "mobile.server.mcp.access.title": "Quyền truy cập",
   "mobile.server.mcp.access.agents": "Agent",
@@ -1714,18 +1449,14 @@ export const messages = {
   "mobile.server.mcp.access.use": "Được dùng",
   "mobile.server.mcp.access.fromEveryone": "Giống Mọi người",
   "mobile.server.mcp.access.level": "Quyền truy cập của {role} đối với {name}",
-  "mobile.server.mcp.access.hint":
-    "Thành viên nhận mức cao nhất giữa Mọi người và các vai trò của họ. Chủ sở hữu, quản trị viên và người đã thêm máy chủ luôn quản lý được máy chủ.",
+  "mobile.server.mcp.access.hint": "Thành viên nhận mức cao nhất giữa Mọi người và các vai trò của họ. Chủ sở hữu, quản trị viên và người đã thêm máy chủ luôn quản lý được máy chủ.",
   "mobile.server.mcp.access.loadFailed": "Không thể tải danh sách ai được dùng máy chủ MCP này.",
-  "mobile.server.mcp.access.unavailable":
-    "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới chọn được ai được dùng máy chủ MCP này.",
+  "mobile.server.mcp.access.unavailable": "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới chọn được ai được dùng máy chủ MCP này.",
   "mobile.server.usage.agents": "Agent",
   "mobile.server.usage.agentLine": "{tokens} token · {cost} · {percent}",
   "mobile.server.usage.noAgents": "Không có mức sử dụng agent nào được ghi nhận trong khoảng này.",
-  "mobile.server.usage.unsupported":
-    "Host này không hỗ trợ phân tích mức sử dụng. Hãy cập nhật host để dùng chế độ xem này.",
-  "mobile.server.usage.planLimitsNote":
-    "Giới hạn hiện tại của từng nhà cung cấp. Khoảng thời gian bên dưới không ảnh hưởng đến chúng.",
+  "mobile.server.usage.unsupported": "Host này không hỗ trợ phân tích mức sử dụng. Hãy cập nhật host để dùng chế độ xem này.",
+  "mobile.server.usage.planLimitsNote": "Giới hạn hiện tại của từng nhà cung cấp. Khoảng thời gian bên dưới không ảnh hưởng đến chúng.",
   "mobile.server.machine.title": "Máy",
   "mobile.server.machine.cpu": "CPU",
   "mobile.server.machine.memory": "Bộ nhớ",
@@ -1763,25 +1494,16 @@ export const messages = {
   "mobile.server.update.status.upToDate": "OpenBot trên {name} đã được cập nhật.",
   "mobile.server.update.status.checkFailed": "{name} không thể kiểm tra cập nhật. Hãy thử lại.",
   "mobile.server.update.status.downloadFailed": "{name} không thể tải bản cập nhật. Hãy thử lại.",
-  "mobile.server.update.status.installFailed":
-    "{name} không thể cài bản cập nhật. Hãy đảm bảo không có người dùng nào khác của máy tính đó đang chạy OpenBot, rồi thử lại.",
-  "mobile.server.update.releaseCheckFailed":
-    "{name} không thể đọc nguồn tin phát hành. Hãy kiểm tra kết nối mạng của host, rồi thử lại.",
-  "mobile.server.update.releaseUnavailable":
-    "Bản dựng này không hỗ trợ kiểm tra bản phát hành. Hãy nhờ quản trị viên host kiểm tra bản phát hành tương thích.",
+  "mobile.server.update.status.installFailed": "{name} không thể cài bản cập nhật. Hãy đảm bảo không có người dùng nào khác của máy tính đó đang chạy OpenBot, rồi thử lại.",
+  "mobile.server.update.releaseCheckFailed": "{name} không thể đọc nguồn tin phát hành. Hãy kiểm tra kết nối mạng của host, rồi thử lại.",
+  "mobile.server.update.releaseUnavailable": "Bản dựng này không hỗ trợ kiểm tra bản phát hành. Hãy nhờ quản trị viên host kiểm tra bản phát hành tương thích.",
   "mobile.server.update.externalTitle": "Host kiểm soát việc cài đặt",
-  "mobile.server.update.path.hostManager":
-    "OpenBot Host Manager cài bản cập nhật khi mọi người dùng đều không hoạt động. Nếu bản cập nhật không bắt đầu, hãy nhờ quản trị viên host kiểm tra trạng thái Host Manager.",
-  "mobile.server.update.path.hosted":
-    "Dịch vụ lưu trữ tải bản cập nhật ở chế độ nền. Bản cập nhật đã tải sẽ bắt đầu ở lần khởi động tiếp theo của máy chủ. Hãy chờ công việc đang chạy hoàn tất trước khi dừng và tiếp tục máy chủ. Nếu máy chủ vẫn ở phiên bản cũ, hãy liên hệ quản trị viên host.",
-  "mobile.server.update.path.system":
-    "Trên host, hãy chạy sudo openbot update để cài bản phát hành mới nhất. Lệnh này sẽ dừng OpenBot. Hãy chờ công việc đang chạy hoàn tất trước. Bản tải xuống tự động sẽ được cài ở lần khởi động tiếp theo.",
-  "mobile.server.update.path.container":
-    "Trên Docker host, hãy kéo image OpenBot mới và tạo lại container với cùng các volume dữ liệu. Hãy chờ công việc đang chạy hoàn tất trước. Giữ nguyên các volume hiện có để bảo toàn dữ liệu của bạn.",
-  "mobile.server.update.path.manual":
-    "Bản cài đặt này không thể tự thay thế. Hãy nhờ quản trị viên host cài bản phát hành tương thích từ github.com/nightly-labs/openbot/releases. Giữ nguyên dữ liệu OpenBot hiện có.",
-  "mobile.server.update.path.unavailable":
-    "Đây là bản dựng phát triển. Hãy dùng bản phát hành OpenBot đã cài để kiểm tra cập nhật.",
+  "mobile.server.update.path.hostManager": "OpenBot Host Manager cài bản cập nhật khi mọi người dùng đều không hoạt động. Nếu bản cập nhật không bắt đầu, hãy nhờ quản trị viên host kiểm tra trạng thái Host Manager.",
+  "mobile.server.update.path.hosted": "Dịch vụ lưu trữ tải bản cập nhật ở chế độ nền. Bản cập nhật đã tải sẽ bắt đầu ở lần khởi động tiếp theo của máy chủ. Hãy chờ công việc đang chạy hoàn tất trước khi dừng và tiếp tục máy chủ. Nếu máy chủ vẫn ở phiên bản cũ, hãy liên hệ quản trị viên host.",
+  "mobile.server.update.path.system": "Trên host, hãy chạy sudo openbot update để cài bản phát hành mới nhất. Lệnh này sẽ dừng OpenBot. Hãy chờ công việc đang chạy hoàn tất trước. Bản tải xuống tự động sẽ được cài ở lần khởi động tiếp theo.",
+  "mobile.server.update.path.container": "Trên Docker host, hãy kéo image OpenBot mới và tạo lại container với cùng các volume dữ liệu. Hãy chờ công việc đang chạy hoàn tất trước. Giữ nguyên các volume hiện có để bảo toàn dữ liệu của bạn.",
+  "mobile.server.update.path.manual": "Bản cài đặt này không thể tự thay thế. Hãy nhờ quản trị viên host cài bản phát hành tương thích từ github.com/nightly-labs/openbot/releases. Giữ nguyên dữ liệu OpenBot hiện có.",
+  "mobile.server.update.path.unavailable": "Đây là bản dựng phát triển. Hãy dùng bản phát hành OpenBot đã cài để kiểm tra cập nhật.",
   "mobile.server.update.check": "Kiểm tra cập nhật",
   "mobile.server.update.start": "Cập nhật khi rảnh",
   "mobile.server.update.restartNow": "Khởi động lại ngay",
@@ -1793,26 +1515,19 @@ export const messages = {
   "mobile.server.update.autoDownloadTitle": "Tự động tải bản cập nhật",
   "mobile.server.update.autoDownloadDescription": "{name} tải từng phiên bản OpenBot mới ngay khi phát hành.",
   "mobile.server.update.autoInstallTitle": "Tự động cài bản cập nhật",
-  "mobile.server.update.autoInstallDescription":
-    "{name} khởi động lại vào bản cập nhật đã tải khi các agent rảnh. Thành viên bị ngắt kết nối trong thời gian ngắn và tự động kết nối lại.",
+  "mobile.server.update.autoInstallDescription": "{name} khởi động lại vào bản cập nhật đã tải khi các agent rảnh. Thành viên bị ngắt kết nối trong thời gian ngắn và tự động kết nối lại.",
   "mobile.server.update.waitingFor": "Đang chờ {reasons}.",
   "mobile.server.update.disabledTitle": "Cập nhật từ xa đang tắt",
-  "mobile.server.update.disabledDescription":
-    "Người dùng của {name} đã tắt cập nhật từ thành viên máy chủ. Hãy nhờ họ cập nhật OpenBot hoặc bật cài đặt này.",
   "mobile.server.update.managedTitle": "Host Manager kiểm soát việc cập nhật",
   "mobile.server.update.managedDescription": "OpenBot Host Manager cập nhật {name}. Hãy liên hệ quản trị viên host.",
   "mobile.server.update.unsupportedTitle": "{name} không thể tự cập nhật",
-  "mobile.server.update.unsupportedDescription":
-    "Bản dựng OpenBot này không có trình cập nhật. Hãy cài phiên bản mới trên {name}.",
+  "mobile.server.update.unsupportedDescription": "Bản dựng OpenBot này không có trình cập nhật. Hãy cài phiên bản mới trên {name}.",
   "mobile.server.update.restarting": "Đang khởi động lại…",
   "mobile.server.update.loadFailed": "Không tải được trạng thái cập nhật của {name}.",
   "mobile.server.update.dialog.offerTitle": "Cập nhật {name} lên OpenBot {version}",
-  "mobile.server.update.dialog.offerDescription":
-    "{name} đang dùng OpenBot {current}. Máy chủ sẽ tải bản cập nhật trước, rồi khởi động lại.",
-  "mobile.server.update.dialog.offerReadyDescription":
-    "{name} đang dùng OpenBot {current}. Bản cập nhật đã được tải. {name} sẽ khởi động lại để cài đặt.",
-  "mobile.server.update.dialog.waitIdleDescription":
-    "Việc khởi động lại sẽ chờ các lượt agent và lần chạy tác vụ định kỳ hoàn tất.",
+  "mobile.server.update.dialog.offerDescription": "{name} đang dùng OpenBot {current}. Máy chủ sẽ tải bản cập nhật trước, rồi khởi động lại.",
+  "mobile.server.update.dialog.offerReadyDescription": "{name} đang dùng OpenBot {current}. Bản cập nhật đã được tải. {name} sẽ khởi động lại để cài đặt.",
+  "mobile.server.update.dialog.waitIdleDescription": "Việc khởi động lại sẽ chờ các lượt agent và lần chạy tác vụ định kỳ hoàn tất.",
   "mobile.server.update.dialog.updateNow": "Cập nhật ngay",
   "mobile.server.update.dialog.restartWhenIdle": "Khởi động lại khi rảnh",
   "mobile.server.update.reason.agentTurn": "một lượt agent",
@@ -1835,8 +1550,7 @@ export const messages = {
   "mobile.server.settings.sites": "Trang web",
   "mobile.server.settings.siteCount": { other: "{count}/{limit}" },
   "mobile.server.sites.usage": { one: "{used}/{count} trang web", other: "{used}/{count} trang web" },
-  "mobile.server.sites.expiryNote":
-    "Trang web hết hạn 30 ngày sau khi xuất bản. Hãy nhờ agent xuất bản hoặc cập nhật trang web.",
+  "mobile.server.sites.expiryNote": "Trang web hết hạn 30 ngày sau khi xuất bản. Hãy nhờ agent xuất bản hoặc cập nhật trang web.",
   "mobile.server.sites.empty": "Máy chủ này chưa có trang web lưu trữ nào. Hãy nhờ agent xuất bản một trang.",
   "mobile.server.sites.loading": "Đang tải trang web…",
   "mobile.server.sites.loadFailed": "Không thể tải trang web lưu trữ.",
@@ -1852,19 +1566,16 @@ export const messages = {
   "mobile.server.sites.offline": "Hãy kết nối với máy chủ này để xem trang web của máy chủ.",
   "mobile.server.route.roles": "Quyền",
   "mobile.server.route.role": "Vai trò",
-  "mobile.server.roles.description":
-    "Chọn những agent mà thành viên có thể dùng. Chủ sở hữu và quản trị viên dùng được mọi agent.",
+  "mobile.server.roles.description": "Chọn những agent mà thành viên có thể dùng. Chủ sở hữu và quản trị viên dùng được mọi agent.",
   "mobile.server.roles.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để quản lý vai trò.",
-  "mobile.server.roles.unavailable":
-    "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới quản lý được vai trò.",
+  "mobile.server.roles.unavailable": "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới quản lý được vai trò.",
   "mobile.server.roles.loading": "Đang tải vai trò…",
   "mobile.server.roles.loadFailed": "Không thể tải vai trò của máy chủ này.",
   "mobile.server.roles.saveFailed": "Không thể lưu vai trò. Hãy thử lại.",
   "mobile.server.roles.gone": "Vai trò này không còn tồn tại.",
   "mobile.server.roles.everyone": "Mọi người",
   "mobile.server.roles.everyoneHint": "Mọi thành viên đều có quyền truy cập này với từng agent.",
-  "mobile.server.roles.roleHint":
-    "Thành viên có vai trò này cũng nhận quyền truy cập này. Thành viên nhận quyền cao nhất giữa Mọi người và các vai trò của họ.",
+  "mobile.server.roles.roleHint": "Thành viên có vai trò này cũng nhận quyền truy cập này. Thành viên nhận quyền cao nhất giữa Mọi người và các vai trò của họ.",
   "mobile.server.roles.title": "Vai trò",
   "mobile.server.roles.empty": "Chưa có vai trò nào. Chạm + để tạo vai trò.",
   "mobile.server.roles.assignHint": "Để gán vai trò cho thành viên, hãy mở thành viên đó trong Thành viên.",
@@ -1893,11 +1604,9 @@ export const messages = {
   "mobile.server.roles.level.chat": "Được trò chuyện",
   "mobile.server.roles.level.manage": "Được quản lý",
   "mobile.server.route.audit": "Nhật ký kiểm tra",
-  "mobile.server.audit.description":
-    "Các thay đổi về thành viên, vai trò và quyền truy cập agent của máy chủ này, mới nhất trước. Host giữ 500 thay đổi gần nhất.",
+  "mobile.server.audit.description": "Các thay đổi về thành viên, vai trò và quyền truy cập agent của máy chủ này, mới nhất trước. Host giữ 500 thay đổi gần nhất.",
   "mobile.server.audit.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để xem nhật ký kiểm tra.",
-  "mobile.server.audit.unavailable":
-    "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới xem được nhật ký kiểm tra.",
+  "mobile.server.audit.unavailable": "Chỉ chủ sở hữu hoặc quản trị viên của máy chủ đang trực tuyến mới xem được nhật ký kiểm tra.",
   "mobile.server.audit.loading": "Đang tải thay đổi…",
   "mobile.server.audit.loadFailed": "Không thể tải nhật ký kiểm tra của máy chủ này.",
   "mobile.server.audit.filter": "Loại thay đổi",
@@ -1932,37 +1641,30 @@ export const messages = {
   "mobile.server.import.count.memory": { one: "{count} mục bộ nhớ", other: "{count} mục bộ nhớ" },
   "mobile.server.import.count.file": { one: "{count} tệp", other: "{count} tệp" },
   "mobile.server.import.sourceTitle": "Agent của bạn hiện ở đâu?",
-  "mobile.server.import.sourceLede":
-    "OpenBot sao chép chúng vào máy chủ này. Bạn sẽ thấy từng mục trước khi có bất kỳ thay đổi nào.",
+  "mobile.server.import.sourceLede": "OpenBot sao chép chúng vào máy chủ này. Bạn sẽ thấy từng mục trước khi có bất kỳ thay đổi nào.",
   "mobile.server.import.hermesNote": "Xuất tệp .zip từ Hermes.",
   "mobile.server.import.grokNote": "Trên đám mây. Một agent xuất dữ liệu ở đó sẽ tạo tệp .zip.",
   "mobile.server.import.transfer": "Máy chủ OpenBot khác",
   "mobile.server.import.transferNote": "Dùng Chuyển để di chuyển agent cùng cài đặt.",
-  "mobile.server.import.grokLede":
-    "Một agent xuất dữ liệu trong Grok Bot đóng gói tên, hướng dẫn, ảnh đại diện, kỹ năng, tác vụ định kỳ, bộ nhớ và các tệp bạn chọn vào một tệp .zip.",
-  "mobile.server.import.hermesLede":
-    "Mỗi hồ sơ Hermes trở thành một agent. Kỹ năng xuất trong Hermes đóng gói chúng vào một tệp .zip.",
+  "mobile.server.import.grokLede": "Một agent xuất dữ liệu trong Grok Bot đóng gói tên, hướng dẫn, ảnh đại diện, kỹ năng, tác vụ định kỳ, bộ nhớ và các tệp bạn chọn vào một tệp .zip.",
+  "mobile.server.import.hermesLede": "Mỗi hồ sơ Hermes trở thành một agent. Kỹ năng xuất trong Hermes đóng gói chúng vào một tệp .zip.",
   "mobile.server.import.grokStep1": "1. Thêm agent xuất dữ liệu vào Grok Bot",
   "mobile.server.import.hermesStep1": "1. Thêm kỹ năng xuất vào Hermes",
   "mobile.server.import.agentMeta": "Agent Grok Bot · có kỹ năng xuất",
   "mobile.server.import.agentNote": "Cài agent có sẵn từ trang Grok Bot của nó. Bản xuất không bao gồm agent này.",
   "mobile.server.import.openAgentFailed": "Không thể mở trang Grok Bot.",
-  "mobile.server.import.commandNote":
-    "Nhập lệnh này trong một cuộc trò chuyện Hermes. Trong terminal, hãy chạy hermes skills install với cùng tên. Hermes quét kỹ năng trước khi cài.",
+  "mobile.server.import.commandNote": "Nhập lệnh này trong một cuộc trò chuyện Hermes. Trong terminal, hãy chạy hermes skills install với cùng tên. Hermes quét kỹ năng trước khi cài.",
   "mobile.server.import.step2": "2. Gửi cho nó tin nhắn này",
   "mobile.server.import.copy": "Sao chép",
   "mobile.server.import.copied": "Đã sao chép",
   "mobile.server.import.copyLabel": "Sao chép {text}",
-  "mobile.server.import.grokMessageNote":
-    "Agent sẽ hỏi có được kèm tệp trong không gian làm việc không, rồi lưu tệp .zip vào Tải xuống.",
-  "mobile.server.import.hermesMessageNote":
-    "Hermes sẽ hỏi cần xuất những hồ sơ nào, rồi lưu tệp .zip vào Tải xuống. Khóa và máy chủ MCP vẫn ở lại Hermes.",
+  "mobile.server.import.grokMessageNote": "Agent sẽ hỏi có được kèm tệp trong không gian làm việc không, rồi lưu tệp .zip vào Tải xuống.",
+  "mobile.server.import.hermesMessageNote": "Hermes sẽ hỏi cần xuất những hồ sơ nào, rồi lưu tệp .zip vào Tải xuống. Khóa và máy chủ MCP vẫn ở lại Hermes.",
   "mobile.server.import.step3": "3. Chọn tệp .zip",
   "mobile.server.import.choose": "Chọn tệp xuất",
   "mobile.server.import.reading": "Đang đọc bản xuất…",
   "mobile.server.import.sending": "Đang gửi bản xuất… {percent}%",
-  "mobile.server.import.chooseNote":
-    "Hãy đưa tệp vào điện thoại này trước, ví dụ trong Tệp. Bạn sẽ thấy các agent trong đó trước khi có bất kỳ thay đổi nào.",
+  "mobile.server.import.chooseNote": "Hãy đưa tệp vào điện thoại này trước, ví dụ trong Tệp. Bạn sẽ thấy các agent trong đó trước khi có bất kỳ thay đổi nào.",
   "mobile.server.import.readFailed": "Không thể đọc bản xuất.",
   "mobile.server.import.reviewTitle": "Bản xuất {source}",
   "mobile.server.import.exported": "Đã xuất {date}",
@@ -1981,8 +1683,7 @@ export const messages = {
   "mobile.server.import.importing": "Đang nhập…",
   "mobile.server.import.applyFailed": "Việc nhập chưa hoàn tất.",
   "mobile.server.import.duplicatesTitle": "Nhập agent trùng lặp?",
-  "mobile.server.import.duplicatesBody":
-    "Các agent này đã có trên máy chủ này: {names}. Việc nhập sẽ thêm bản sao thứ hai cho mỗi agent. Mỗi bản sao là một agent riêng với cuộc trò chuyện, tệp và bộ nhớ riêng.",
+  "mobile.server.import.duplicatesBody": "Các agent này đã có trên máy chủ này: {names}. Việc nhập sẽ thêm bản sao thứ hai cho mỗi agent. Mỗi bản sao là một agent riêng với cuộc trò chuyện, tệp và bộ nhớ riêng.",
   "mobile.server.import.duplicatesConfirm": "Nhập bản trùng",
   "mobile.server.import.resultTitle": "Đã nhập xong",
   "mobile.server.import.importedAgents": "Đã nhập {agents}",
@@ -1999,16 +1700,14 @@ export const messages = {
   "mobile.server.route.transferImport": "Nhập",
   "mobile.server.route.transferCopy": "Sao chép sang máy chủ khác",
   "mobile.server.transfer.unsupported": "Hãy cập nhật OpenBot trên máy chủ này để chuyển máy chủ tại đây.",
-  "mobile.server.transfer.unavailable":
-    "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để chuyển máy chủ.",
+  "mobile.server.transfer.unavailable": "Hãy kết nối với máy chủ này với vai trò chủ sở hữu hoặc quản trị viên để chuyển máy chủ.",
   "mobile.server.transfer.title": "Chuyển máy chủ này sang máy tính khác",
   "mobile.server.transfer.lede": "Agent cùng kỹ năng, tác vụ định kỳ, bộ nhớ và tệp của chúng được gom vào một tệp.",
   "mobile.server.transfer.export": "Xuất từ máy chủ này",
   "mobile.server.transfer.exportNote": "Lưu agent và cài đặt máy chủ vào một tệp.",
   "mobile.server.transfer.import": "Nhập vào máy chủ này",
   "mobile.server.transfer.importNote": "Thêm agent và cài đặt máy chủ từ một tệp.",
-  "mobile.server.transfer.notMoved":
-    "Khóa API, thông tin đăng nhập, trình kết nối, tùy chọn ứng dụng và lịch sử trò chuyện không được chuyển. Hãy thiết lập lại chúng trên máy chủ mới.",
+  "mobile.server.transfer.notMoved": "Khóa API, thông tin đăng nhập, trình kết nối, tùy chọn ứng dụng và lịch sử trò chuyện không được chuyển. Hãy thiết lập lại chúng trên máy chủ mới.",
   "mobile.server.transfer.loading": "Đang đọc agent…",
   "mobile.server.transfer.loadFailed": "Không thể đọc agent của máy chủ này.",
   "mobile.server.transfer.retry": "Thử lại",
@@ -2018,11 +1717,9 @@ export const messages = {
   "mobile.server.transfer.settings": "Cài đặt máy chủ",
   "mobile.server.transfer.noSettings": "Không có cài đặt máy chủ",
   "mobile.server.transfer.includeFiles": "Kèm tệp không gian làm việc",
-  "mobile.server.transfer.includeFilesNote":
-    "Tệp do agent tạo, và thư mục Shared. Tắt để có tệp nhỏ. Tệp từ điện thoại phải dưới 100 MB.",
+  "mobile.server.transfer.includeFilesNote": "Tệp do agent tạo, và thư mục Shared. Tắt để có tệp nhỏ. Tệp từ điện thoại phải dưới 100 MB.",
   "mobile.server.transfer.includeSettings": "Kèm cài đặt máy chủ",
-  "mobile.server.transfer.includeSettingsNote":
-    "Máy chủ MCP, nhà cung cấp mô hình tùy chỉnh, mục thanh bên và luồng tác vụ định kỳ.",
+  "mobile.server.transfer.includeSettingsNote": "Máy chủ MCP, nhà cung cấp mô hình tùy chỉnh, mục thanh bên và luồng tác vụ định kỳ.",
   "mobile.server.transfer.exportAgents": "Agent cần xuất",
   "mobile.server.transfer.exportFile": "Xuất và chia sẻ",
   "mobile.server.transfer.exporting": "Đang xuất…",
@@ -2032,8 +1729,7 @@ export const messages = {
   "mobile.server.transfer.savedStep1": "Sao chép tệp sang máy tính của máy chủ mới",
   "mobile.server.transfer.savedStep1Note": "Dùng AirDrop, thư mục đám mây hoặc ổ USB.",
   "mobile.server.transfer.savedStep2": "Mở Cài đặt máy chủ › Chuyển của máy chủ mới",
-  "mobile.server.transfer.savedStep2Note":
-    "Chọn “Nhập vào máy chủ này” và chọn tệp. Bạn sẽ thấy nội dung tệp trước khi có bất kỳ thay đổi nào.",
+  "mobile.server.transfer.savedStep2Note": "Chọn “Nhập vào máy chủ này” và chọn tệp. Bạn sẽ thấy nội dung tệp trước khi có bất kỳ thay đổi nào.",
   "mobile.server.transfer.shareAgain": "Chia sẻ lại tệp",
   "mobile.server.transfer.exportAgain": "Xuất lại",
   "mobile.server.transfer.importLede": "Chọn tệp bạn đã xuất từ máy chủ kia. Tệp có đuôi .zip và phải dưới 100 MB.",
@@ -2047,8 +1743,7 @@ export const messages = {
   "mobile.server.transfer.importAgents": "Agent trong tệp",
   "mobile.server.transfer.nameExists": "Tên đã được dùng",
   "mobile.server.transfer.importSettings": "Nhập cài đặt máy chủ",
-  "mobile.server.transfer.importSettingsNote":
-    "Thêm các máy chủ MCP, nhà cung cấp mô hình tùy chỉnh và mục thanh bên mà máy chủ này chưa có.",
+  "mobile.server.transfer.importSettingsNote": "Thêm các máy chủ MCP, nhà cung cấp mô hình tùy chỉnh và mục thanh bên mà máy chủ này chưa có.",
   "mobile.server.transfer.submit": { one: "Nhập {count} agent", other: "Nhập {count} agent" },
   "mobile.server.transfer.submitSettings": "Nhập cài đặt máy chủ",
   "mobile.server.transfer.importing": "Đang nhập…",
@@ -2057,25 +1752,19 @@ export const messages = {
   "mobile.server.transfer.imported": { one: "Đã nhập {count} agent", other: "Đã nhập {count} agent" },
   "mobile.server.transfer.next": "Agent đã nhập dùng quy tắc phê duyệt của máy chủ này.",
   "mobile.server.transfer.signIn": "Đăng nhập lại",
-  "mobile.server.transfer.signInNote":
-    "Các nhà cung cấp này đã đăng nhập trên máy chủ kia nhưng chưa đăng nhập ở đây. Hãy đăng nhập trong Cài đặt máy chủ › Nhà cung cấp.",
+  "mobile.server.transfer.signInNote": "Các nhà cung cấp này đã đăng nhập trên máy chủ kia nhưng chưa đăng nhập ở đây. Hãy đăng nhập trong Cài đặt máy chủ › Nhà cung cấp.",
   "mobile.server.transfer.notImported": "Chưa nhập",
   "mobile.server.transfer.warnings": "Hãy kiểm tra",
   "mobile.server.transfer.copy": "Sao chép sang máy chủ khác",
   "mobile.server.transfer.copyNote": "Gửi agent sang một máy chủ khác của bạn.",
   "mobile.server.transfer.copyTo": "Đến",
   "mobile.server.transfer.copyNoAgents": "Máy chủ này không có agent nào.",
-  "mobile.server.transfer.copyNotMoved":
-    "Kênh, luồng tác vụ định kỳ, quy trình và thư mục Shared của agent cũng được sao chép. Khóa API, thông tin đăng nhập, trình kết nối và lịch sử trò chuyện không được sao chép. Hãy thiết lập lại chúng trên máy chủ kia.",
+  "mobile.server.transfer.copyNotMoved": "Kênh, luồng tác vụ định kỳ, quy trình và thư mục Shared của agent cũng được sao chép. Khóa API, thông tin đăng nhập, trình kết nối và lịch sử trò chuyện không được sao chép. Hãy thiết lập lại chúng trên máy chủ kia.",
   "mobile.server.transfer.copySubmit": { one: "Sao chép {count} agent", other: "Sao chép {count} agent" },
   "mobile.server.transfer.copying": "Đang sao chép…",
   "mobile.server.transfer.copyFailed": "Việc sao chép chưa hoàn tất.",
-  "mobile.server.transfer.copied": {
-    one: "Đã sao chép {count} agent sang {server}.",
-    other: "Đã sao chép {count} agent sang {server}.",
-  },
+  "mobile.server.transfer.copied": { one: "Đã sao chép {count} agent sang {server}.", other: "Đã sao chép {count} agent sang {server}." },
   "mobile.server.transfer.copyAgents": "Agent cần sao chép",
   "mobile.server.transfer.copyNext": "Agent đã sao chép dùng quy tắc phê duyệt của {server}.",
-  "mobile.server.transfer.copyNoServer":
-    "Hãy kết nối với một máy chủ khác với vai trò chủ sở hữu hoặc quản trị viên để sao chép agent sang đó.",
+  "mobile.server.transfer.copyNoServer": "Hãy kết nối với một máy chủ khác với vai trò chủ sở hữu hoặc quản trị viên để sao chép agent sang đó.",
 } as const satisfies PartialTranslation<typeof source>;

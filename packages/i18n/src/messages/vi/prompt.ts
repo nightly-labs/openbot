@@ -25,14 +25,12 @@ export const messages = {
   "prompt.approval.allow": "Cho phép",
   "prompt.approval.alwaysAllow": "Luôn cho phép",
   "prompt.approval.deny": "Từ chối",
-  "prompt.approval.cut":
-    "Thẻ này chỉ hiển thị phần đầu của yêu cầu, nên chỉ có nút Từ chối. Nếu nút Cho phép không sớm xuất hiện, hãy cập nhật OpenBot trên máy chủ.",
+  "prompt.approval.cut": "Thẻ này chỉ hiển thị phần đầu của yêu cầu, nên chỉ có nút Từ chối. Nếu nút Cho phép không sớm xuất hiện, hãy cập nhật OpenBot trên máy chủ.",
   "prompt.approval.report.bugHeadline": "Phát hiện lỗi? Hãy cùng sửa nó.",
   "prompt.approval.report.ideaHeadline": "Có ý tưởng? Hãy cùng biến nó thành hiện thực.",
   "prompt.approval.report.dontSend": "Để sau",
   "prompt.approval.report.send": "Gửi cho đội ngũ OpenBot",
-  "prompt.approval.report.phoneOnly":
-    "Hãy mở cuộc trò chuyện này trong ứng dụng OpenBot trên điện thoại và gửi báo cáo từ đó. Điện thoại sẽ thêm phiên bản, hệ điều hành và nhật ký hỗ trợ của nó. Nếu điện thoại không thể kết nối, hãy mở Cài đặt > Hỗ trợ trong ứng dụng điện thoại và báo cáo sự cố trên GitHub.",
+  "prompt.approval.report.phoneOnly": "Hãy mở cuộc trò chuyện này trong ứng dụng OpenBot trên điện thoại và gửi báo cáo từ đó. Điện thoại sẽ thêm phiên bản, hệ điều hành và nhật ký hỗ trợ của nó. Nếu điện thoại không thể kết nối, hãy mở Cài đặt > Hỗ trợ trong ứng dụng điện thoại và báo cáo sự cố trên GitHub.",
   "prompt.approval.title.command": "Chạy lệnh",
   "prompt.approval.title.fileChange": "Thay đổi tệp",
   "prompt.approval.title.permissions": "Cấp quyền",
@@ -44,12 +42,9 @@ export const messages = {
   "prompt.browser.title.cancelled": "Đã hủy bước trên {host}",
   "prompt.browser.title.pending": "Hoàn tất bước trên {host}",
   "prompt.browser.cancelled": "Đã hủy",
-  "prompt.browser.reload":
-    "OpenBot không thể nhập xong mật khẩu hoặc mã. Hãy kiểm tra trang và nhập phần còn thiếu. Hoàn tất đăng nhập, rồi tải lại trang trình duyệt trước khi chọn “Tôi đã xong”. Việc kiểm tra trang vẫn bị chặn cho đến khi trang được tải lại.",
   "prompt.browser.continuing": "{name} đang tiếp tục.",
   "prompt.browser.cancelledBody": "Bước trên trình duyệt đã bị hủy.",
-  "prompt.browser.pendingBody":
-    "Hãy mở trang để hoàn tất việc đăng nhập, xác minh hoặc đồng ý. Sau đó để {name} tiếp tục.",
+  "prompt.browser.pendingBody": "Hãy mở trang để hoàn tất việc đăng nhập, xác minh hoặc đồng ý. Sau đó để {name} tiếp tục.",
   "prompt.browser.openPage": "Mở {title}",
   "prompt.browser.openFailed": "Không thể mở trang trong cửa sổ chính. Hãy thử lại.",
   "prompt.browser.done": "Tôi đã xong",
@@ -57,10 +52,8 @@ export const messages = {
   "prompt.browser.hostFallback": "trình duyệt",
   "prompt.browser.signInBlocked.title": "{host} đã chặn đăng nhập từ {server}",
   "prompt.browser.signInBlocked.cancelledTitle": "Đã hủy đăng nhập vào {host}",
-  "prompt.browser.signInBlocked.body":
-    "Hãy đăng nhập trên máy tính này. OpenBot chỉ gửi phiên đăng nhập {host} đến {server}, rồi {name} sẽ tiếp tục.",
-  "prompt.browser.signInBlocked.desktopBody":
-    "{host} không chấp nhận đăng nhập từ máy chủ. Hãy mở cuộc trò chuyện này trong ứng dụng OpenBot trên máy tính của bạn và đăng nhập tại đó. Sau đó {name} sẽ tiếp tục.",
+  "prompt.browser.signInBlocked.body": "Hãy đăng nhập trên máy tính này. OpenBot chỉ gửi phiên đăng nhập {host} đến {server}, rồi {name} sẽ tiếp tục.",
+  "prompt.browser.signInBlocked.desktopBody": "{host} không chấp nhận đăng nhập từ máy chủ. Hãy mở cuộc trò chuyện này trong ứng dụng OpenBot trên máy tính của bạn và đăng nhập tại đó. Sau đó {name} sẽ tiếp tục.",
   "prompt.browser.signInBlocked.cancelledBody": "Đăng nhập đã bị hủy.",
   "prompt.browser.signInBlocked.waiting": "Đang chờ đăng nhập",
   "prompt.browser.signInBlocked.waitingButton": "Đang chờ đăng nhập…",

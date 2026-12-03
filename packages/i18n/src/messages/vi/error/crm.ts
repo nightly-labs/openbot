@@ -22,21 +22,17 @@ export const messages = {
   "error.crm.currencyInUse": "Bạn không thể đổi đơn vị tiền tệ của khách hàng đã có gói hoặc khoản thanh toán.",
   "error.crm.badCursor": "Trang này không còn hợp lệ. Hãy tải lại danh sách.",
   "error.crm.invalidChange": "Thay đổi này không hợp lệ.",
-  "error.crm.agentNotAllowed":
-    "Agent này không thể dùng CRM. Chủ sở hữu hoặc quản trị viên có thể cho phép: mở trang CRM, nhấp Đề xuất, nhấp nút có số lượng agent, rồi bật agent này.",
+  "error.crm.agentNotAllowed": "Agent này không thể dùng CRM. Chủ sở hữu hoặc quản trị viên có thể cho phép: mở trang CRM, nhấp Đề xuất, nhấp nút có số lượng agent, rồi bật agent này.",
   "error.crm.tooManyProposals": "Có quá nhiều đề xuất đang chờ quyết định. Hãy chờ đến khi có người quyết định.",
   "error.crm.amountInvalid": "Hãy nhập số tiền dưới dạng số, ví dụ 129.00.",
   "error.crm.amountDecimals": "Số tiền có quá nhiều chữ số thập phân cho {currency}.",
   "error.crm.fieldPrivate": "Trường này là riêng tư. Agent không thể đọc hoặc lọc theo trường này.",
-  "error.crm.sourceOwned":
-    "Hàng này do Stripe quản lý. Hãy thay đổi trong Stripe; CRM sẽ nhận thay đổi ở lần đồng bộ tiếp theo.",
+  "error.crm.sourceOwned": "Hàng này do Stripe quản lý. Hãy thay đổi trong Stripe; CRM sẽ nhận thay đổi ở lần đồng bộ tiếp theo.",
   "error.crm.sourceConnected": "Stripe đã được kết nối với CRM này.",
   "error.crm.sourceMissing": "Kết nối Stripe này không còn tồn tại.",
-  "error.crm.sourceSecretKey":
-    "Đây là khóa bí mật, có thể thay đổi tài khoản Stripe của bạn. Hãy tạo một khóa hạn chế chỉ có quyền đọc.",
+  "error.crm.sourceSecretKey": "Đây là khóa bí mật, có thể thay đổi tài khoản Stripe của bạn. Hãy tạo một khóa hạn chế chỉ có quyền đọc.",
   "error.crm.sourceInvalidKey": "Stripe không chấp nhận khóa này. Hãy sao chép lại khóa hạn chế.",
-  "error.crm.sourcePermission":
-    "Khóa này không thể đọc khách hàng, hóa đơn, gói đăng ký, sự kiện và sản phẩm. Hãy cấp cho khóa quyền đọc các mục này.",
+  "error.crm.sourcePermission": "Khóa này không thể đọc khách hàng, hóa đơn, gói đăng ký, sự kiện và sản phẩm. Hãy cấp cho khóa quyền đọc các mục này.",
   "error.crm.sourceRateLimited": "Stripe nhận quá nhiều yêu cầu. Hãy thử lại sau một phút.",
   "error.crm.sourceNetwork": "OpenBot không thể kết nối tới Stripe. Hãy kiểm tra kết nối internet.",
   "error.crm.sourceFailed": "Stripe gửi một phản hồi mà OpenBot không đọc được. Hãy thử lại sau.",

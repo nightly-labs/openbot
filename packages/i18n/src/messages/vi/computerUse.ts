@@ -17,12 +17,10 @@ export const messages = {
   "computerUse.permissions.title": "Quyền hệ thống",
   "computerUse.permissions.description": "Các quyền do macOS quản lý.",
   "computerUse.ready.title": "Điều khiển máy tính đã sẵn sàng",
-  "computerUse.ready.description":
-    "OpenBot có thể nhìn thấy và tương tác với các ứng dụng trên máy tính này. Hệ thống này không yêu cầu thêm quyền nào.",
+  "computerUse.ready.description": "OpenBot có thể nhìn thấy và tương tác với các ứng dụng trên máy tính này. Hệ thống này không yêu cầu thêm quyền nào.",
   "computerUse.openSettingsFailed.title": "Không thể mở Cài đặt hệ thống",
   "computerUse.restartRequired.title": "Cần khởi động lại",
-  "computerUse.restartRequired.description":
-    "macOS vẫn chặn thao tác nhấp chuột và nhập liệu. Nếu lỗi này còn xuất hiện sau khi khởi động lại, hãy xóa OpenBot khỏi Trợ năng rồi thêm lại.",
+  "computerUse.restartRequired.description": "macOS vẫn chặn thao tác nhấp chuột và nhập liệu. Nếu lỗi này còn xuất hiện sau khi khởi động lại, hãy xóa OpenBot khỏi Trợ năng rồi thêm lại.",
   "computerUse.restartRequired.action": "Khởi động lại OpenBot",
   "computerUse.compact.title": "Bật Điều khiển máy tính",
   "computerUse.compact.description": "Cho phép OpenBot nhìn thấy và tương tác với các ứng dụng trên máy tính này.",

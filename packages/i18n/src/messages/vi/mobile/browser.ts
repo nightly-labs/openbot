@@ -40,8 +40,7 @@ export const messages = {
   "mobile.browser.status.ended": "Phiên xem trực tiếp đã kết thúc.",
   "mobile.browser.status.offline": "Máy chủ chưa được kết nối.",
   "mobile.browser.status.noTab": "{name} không mở thẻ trình duyệt nào.",
-  "mobile.browser.status.unsupported":
-    "Máy chủ này không thể hiển thị trình duyệt trên điện thoại. Hãy cập nhật OpenBot trên máy chủ này.",
+  "mobile.browser.status.unsupported": "Máy chủ này không thể hiển thị trình duyệt trên điện thoại. Hãy cập nhật OpenBot trên máy chủ này.",
   "mobile.browser.status.off": "Trình duyệt không có trong phiên bản ứng dụng này.",
   "mobile.browser.notice.copied": "Đã sao chép sang điện thoại của bạn.",
   "mobile.browser.notice.nothingSelected": "Chưa chọn nội dung nào trên trang.",
@@ -62,8 +61,7 @@ export const messages = {
   "mobile.browser.help.rightClick.title": "Nhấp chuột phải",
   "mobile.browser.help.rightClick.body": "Chạm bằng hai ngón tay, hoặc nhấn giữ.",
   "mobile.browser.help.zoom.title": "Phóng to",
-  "mobile.browser.help.zoom.body":
-    "Chụm ngón tay để thu phóng. Khi đã phóng to, hai ngón tay sẽ kéo khung nhìn thay vì cuộn.",
+  "mobile.browser.help.zoom.body": "Chụm ngón tay để thu phóng. Khi đã phóng to, hai ngón tay sẽ kéo khung nhìn thay vì cuộn.",
   "mobile.browser.help.pages": "Trang và thẻ",
   "mobile.browser.help.navigate.title": "Lùi và tiến",
   "mobile.browser.help.navigate.body": "Chạm vào các mũi tên ở thanh dưới cùng. Tải lại trang nằm trong menu ···.",
@@ -73,14 +71,11 @@ export const messages = {
   "mobile.browser.help.type.title": "Nhập",
   "mobile.browser.help.type.body": "Chạm vào nút bàn phím ở thanh dưới cùng.",
   "mobile.browser.help.clipboard.title": "Sao chép và dán",
-  "mobile.browser.help.clipboard.body":
-    "Chạm vào nút bộ nhớ tạm ở thanh dưới cùng để dùng Sao chép sang điện thoại và Dán từ điện thoại.",
+  "mobile.browser.help.clipboard.body": "Chạm vào nút bộ nhớ tạm ở thanh dưới cùng để dùng Sao chép sang điện thoại và Dán từ điện thoại.",
   "mobile.browser.help.pointer": "Khi dùng con trỏ dễ hơn",
   "mobile.browser.help.trackpad.title": "Chế độ bàn di chuột",
-  "mobile.browser.help.trackpad.body":
-    "Bật khi trình duyệt mở. Ngón tay của bạn di chuyển con trỏ; chạm để nhấp tại đó, chạm hai lần và giữ để kéo. Dùng Đưa con trỏ về giữa nếu con trỏ bị lệch. Tắt chế độ này trong menu ··· để nhấp vào chỗ bạn chạm.",
+  "mobile.browser.help.trackpad.body": "Bật khi trình duyệt mở. Ngón tay của bạn di chuyển con trỏ; chạm để nhấp tại đó, chạm hai lần và giữ để kéo. Dùng Đưa con trỏ về giữa nếu con trỏ bị lệch. Tắt chế độ này trong menu ··· để nhấp vào chỗ bạn chạm.",
   "mobile.browser.help.handingBack": "Trả lại quyền điều khiển",
   "mobile.browser.help.handBack.title": "Trả lại",
-  "mobile.browser.help.handBack.body":
-    "Khi agent yêu cầu bạn tiếp quản, hãy chọn Tôi đã xong trong menu ···. Sau đó agent sẽ tiếp tục trong thẻ này.",
+  "mobile.browser.help.handBack.body": "Khi agent yêu cầu bạn tiếp quản, hãy chọn Tôi đã xong trong menu ···. Sau đó agent sẽ tiếp tục trong thẻ này.",
 } as const satisfies PartialTranslation<typeof source>;

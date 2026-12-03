@@ -15,14 +15,8 @@ export const messages = {
   "notification.channelTitle": "{agent} trong {channel}",
   "notification.channelMessage": "Đã gửi một tin nhắn.",
   "notification.usageLimit.title": "Tài khoản {provider} đã đạt giới hạn",
-  "notification.usageLimit.body": {
-    one: "{count} agent đang chờ. OpenBot sẽ thử lại sau.",
-    other: "{count} agent đang chờ. OpenBot sẽ thử lại sau.",
-  },
-  "notification.usageLimit.bodyResets": {
-    one: "{count} agent đang chờ. Đặt lại {reset}.",
-    other: "{count} agent đang chờ. Đặt lại {reset}.",
-  },
+  "notification.usageLimit.body": { one: "{count} agent đang chờ. OpenBot sẽ thử lại sau.", other: "{count} agent đang chờ. OpenBot sẽ thử lại sau." },
+  "notification.usageLimit.bodyResets": { one: "{count} agent đang chờ. Đặt lại {reset}.", other: "{count} agent đang chờ. Đặt lại {reset}." },
   "notification.machineAlert.disk": "{server}: ổ đĩa đã đầy {percent}",
   "notification.machineAlert.memory": "{server}: đã dùng {percent} bộ nhớ",
   "notification.machineAlert.cpu": "{server}: CPU bận {percent}",

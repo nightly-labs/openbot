@@ -16,13 +16,10 @@ export const messages = {
   "error.remote.testPanelFailed": "Host không thể mở bảng kiểm tra.",
   "error.remote.sessionCapacity": "Host đã có bốn phiên đang hoạt động.",
   "error.remote.linuxNeedsX11": "Máy tính từ xa trên Linux cần phiên X11. Wayland không được hỗ trợ.",
-  "error.remote.runtimeMissing":
-    "Môi trường chạy Sunshine và Moonlight Web bị thiếu hoặc không được hỗ trợ trên host này. Hãy cài bản phát hành OpenBot đầy đủ trên máy Mac, host Windows x64 hoặc host Linux x64, rồi khởi động lại OpenBot.",
+  "error.remote.runtimeMissing": "Môi trường chạy Sunshine và Moonlight Web bị thiếu hoặc không được hỗ trợ trên host này. Hãy cài bản phát hành OpenBot đầy đủ trên máy Mac, host Windows x64 hoặc host Linux x64, rồi khởi động lại OpenBot.",
   "error.remote.testActive": "Đang có một bài kiểm tra máy tính từ xa. Hãy thử lại khi nó kết thúc.",
-  "error.remote.screenRecordingDenied":
-    "Host chưa cho phép OpenBot ghi màn hình. Hãy cấp quyền ghi màn hình trên host, rồi thử lại.",
-  "error.remote.windowsSessionDisconnected":
-    "Phiên Windows trên host đã bị ngắt kết nối nên không có màn hình để chia sẻ. Hãy đăng nhập Windows tại màn hình của host, rồi thử lại.",
+  "error.remote.screenRecordingDenied": "Host chưa cho phép OpenBot ghi màn hình. Hãy cấp quyền ghi màn hình trên host, rồi thử lại.",
+  "error.remote.windowsSessionDisconnected": "Phiên Windows trên host đã bị ngắt kết nối nên không có màn hình để chia sẻ. Hãy đăng nhập Windows tại màn hình của host, rồi thử lại.",
   "error.remote.teamSessionExpired": "Phiên nhóm đã hết hạn.",
   "error.remote.finishTestBeforeSwitch": "Hãy hoàn tất bài kiểm tra máy tính từ xa trước khi chuyển màn hình.",
   "error.remote.displayNotFound": "Không tìm thấy màn hình từ xa.",
@@ -30,14 +27,10 @@ export const messages = {
   "error.remote.localTestListenerUnavailable": "Trình lắng nghe kiểm tra cục bộ không khả dụng.",
   "error.remote.localTestNotFound": "Không tìm thấy phiên kiểm tra cục bộ.",
   "error.remote.runtimeUnavailable": "Môi trường chạy máy tính từ xa không khả dụng.",
-  "error.remote.sunshineStartFailed":
-    "Sunshine không khởi động được trên host. Hãy kiểm tra nhật ký máy tính từ xa trên host, rồi thử lại.",
-  "error.remote.moonlightStartFailed":
-    "Moonlight Web không khởi động được trên host. Hãy kiểm tra nhật ký máy tính từ xa trên host, rồi thử lại.",
-  "error.remote.pairingFailed":
-    "Moonlight không thể ghép nối với Sunshine trên host. Hãy thử lại. Nếu sự cố vẫn tiếp diễn, hãy khởi động lại OpenBot trên host.",
-  "error.remote.runtimeStartFailed":
-    "Môi trường chạy máy tính từ xa không khởi động được trên host. Hãy kiểm tra nhật ký máy tính từ xa trên host, rồi thử lại.",
+  "error.remote.sunshineStartFailed": "Sunshine không khởi động được trên host. Hãy kiểm tra nhật ký máy tính từ xa trên host, rồi thử lại.",
+  "error.remote.moonlightStartFailed": "Moonlight Web không khởi động được trên host. Hãy kiểm tra nhật ký máy tính từ xa trên host, rồi thử lại.",
+  "error.remote.pairingFailed": "Moonlight không thể ghép nối với Sunshine trên host. Hãy thử lại. Nếu sự cố vẫn tiếp diễn, hãy khởi động lại OpenBot trên host.",
+  "error.remote.runtimeStartFailed": "Môi trường chạy máy tính từ xa không khởi động được trên host. Hãy kiểm tra nhật ký máy tính từ xa trên host, rồi thử lại.",
   "error.remote.hostUnreachable": "Không thể kết nối tới host.",
   "error.remote.signInToHostAgain": "Hãy đăng nhập lại vào host này.",
   "error.remote.invalidData": "Host trả về dữ liệu không hợp lệ.",
@@ -79,8 +72,6 @@ export const messages = {
   "error.remote.ownerOnlyRemove": "Chỉ chủ sở hữu mới có thể gỡ máy chủ này.",
   "error.remote.requestTimeout": "Yêu cầu từ xa đã hết thời gian chờ.",
   "error.remote.requestFailed": "Yêu cầu từ xa thất bại.",
-  "error.remote.pinnedKeyMissing": "Host từ xa không có khóa thiết bị đã ghim.",
-  "error.remote.hostDidNotConnect": "Host WebRTC không kết nối.",
   "error.remote.connectionCancelled": "Kết nối từ xa đã bị hủy.",
   "error.remote.hostDisconnected": "Mất kết nối tới máy chủ. Hãy kiểm tra xem thao tác đã hoàn tất chưa, rồi thử lại.",
   "error.remote.eventGap": "Chuỗi sự kiện của host bị đứt quãng.",
@@ -126,11 +117,9 @@ export const messages = {
   "error.remote.serverDisconnected": "Máy chủ đã ngắt kết nối.",
   "error.remote.preferencesUnreadable": "Không thể đọc tùy chọn trò chuyện đã lưu.",
   "error.remote.accountAuthRequired": "Cần xác thực tài khoản.",
-  "error.remote.pairedIdentityChanged":
-    "Danh tính của máy tính đã ghép nối bị thiếu hoặc đã thay đổi. Hãy quét mã mới từ máy tính đó.",
+  "error.remote.pairedIdentityChanged": "Danh tính của máy tính đã ghép nối bị thiếu hoặc đã thay đổi. Hãy quét mã mới từ máy tính đó.",
   "error.remote.permanentInviteNoEmail": "Không thể gửi lời mời vĩnh viễn qua email.",
-  "error.remote.selfHostedInviteNoEmail":
-    "Không thể gửi lời mời từ dịch vụ tài khoản tự lưu trữ qua email. Hãy sao chép liên kết.",
+  "error.remote.selfHostedInviteNoEmail": "Không thể gửi lời mời từ dịch vụ tài khoản tự lưu trữ qua email. Hãy sao chép liên kết.",
   "error.remote.inviteOtherService": "Lời mời này thuộc về một dịch vụ OpenBot khác.",
   "error.remote.inviteFingerprintMismatch": "Danh tính host của lời mời không khớp với dấu vân tay của nó.",
   "error.remote.inviteHostKeyMissing": "Thiếu khóa host của lời mời.",
@@ -168,28 +157,23 @@ export const messages = {
   "error.remote.webRtcCommandFailed": "Lệnh WebRTC thất bại.",
   "error.remote.dataChannelFailed": "Kênh {kind} thất bại.",
   "error.remote.hostBusy": "Host đang bận với một kết nối khác. Hãy thử lại sau giây lát.",
-  "error.remote.signalPermissionDenied":
-    "Tài khoản của bạn không có quyền truy cập host này. Hãy xin chủ sở hữu cấp quyền.",
+  "error.remote.signalPermissionDenied": "Tài khoản của bạn không có quyền truy cập host này. Hãy xin chủ sở hữu cấp quyền.",
   "error.remote.signalRateLimited": "Quá nhiều lần thử kết nối. OpenBot sẽ thử lại sau {seconds} giây.",
-  "error.remote.signalProtocolError":
-    "Signal và ứng dụng này không thống nhất được giao thức kết nối. Hãy cập nhật OpenBot, rồi thử lại.",
+  "error.remote.signalProtocolError": "Signal và ứng dụng này không thống nhất được giao thức kết nối. Hãy cập nhật OpenBot, rồi thử lại.",
   "error.remote.signalRefused": "Signal đã từ chối kết nối.",
   "error.remote.signalClosed": "Kết nối tới Signal đã đóng trước khi host phản hồi.",
   "error.remote.relayUnavailable": "Signal không gửi máy chủ chuyển tiếp nào cho kết nối này. Hãy thử lại sau.",
-  "error.remote.iceFailed":
-    "Không thể tạo kết nối trực tiếp tới host. Tường lửa, VPN hoặc proxy có thể đang chặn kết nối.",
+  "error.remote.iceFailed": "Không thể tạo kết nối trực tiếp tới host. Tường lửa, VPN hoặc proxy có thể đang chặn kết nối.",
   "error.remote.iceDisconnected": "Đã mất kết nối trực tiếp tới host.",
   "error.remote.directoryUnreachable": "OpenBot không thể kết nối tới dịch vụ OpenBot. Hãy kiểm tra kết nối của bạn.",
   "error.remote.directoryTimeout": "Dịch vụ OpenBot không phản hồi kịp thời. Hãy thử lại.",
   "error.remote.inviteAlreadyUsed": "Lời mời này đã được sử dụng. Hãy xin một lời mời mới.",
   "error.remote.inviteNotFound": "Lời mời này không tồn tại hoặc đã hết hạn. Hãy xin một lời mời mới.",
-  "error.remote.licenseUsersFull":
-    "Giấy phép của chủ sở hữu máy chủ không còn chỗ cho người dùng. Hãy nhờ chủ sở hữu thêm người dùng vào giấy phép.",
+  "error.remote.licenseUsersFull": "Giấy phép của chủ sở hữu máy chủ không còn chỗ cho người dùng. Hãy nhờ chủ sở hữu thêm người dùng vào giấy phép.",
   "error.remote.memberLimitReached": "Host này đã đạt giới hạn thành viên. Hãy nhờ chủ sở hữu giải phóng chỗ.",
   "error.remote.hostNotRegistered": "Host này không còn được đăng ký với dịch vụ OpenBot.",
   "error.remote.membershipEnded": "Bạn không còn là thành viên của host này. Hãy xin chủ sở hữu một lời mời mới.",
-  "error.remote.membershipChanged":
-    "Có người khác đã thay đổi thành viên này cùng lúc. Hãy tải lại danh sách thành viên rồi thử lại.",
+  "error.remote.membershipChanged": "Có người khác đã thay đổi thành viên này cùng lúc. Hãy tải lại danh sách thành viên rồi thử lại.",
   "error.remote.accountSessionInactive": "Phiên đăng nhập của bạn không còn hoạt động. Hãy đăng nhập lại.",
   "error.remote.hostOtherAccount": "Host này thuộc về một tài khoản khác.",
   "error.remote.remoteNotConfigured": "Kết nối từ xa chưa được thiết lập trên dịch vụ OpenBot này.",
@@ -201,12 +185,8 @@ export const messages = {
   "error.remote.channelDeleteUnsupported": "Hãy cập nhật máy chủ trên máy tính này để xóa kênh.",
   "error.remote.historyRefreshFailed": "Tin nhắn đã được gửi, nhưng không thể làm mới lịch sử trò chuyện.",
   "error.remote.taskHistoryRefreshFailed": "Tác vụ đã được thay đổi, nhưng không thể làm mới lịch sử trò chuyện.",
-  "error.remote.localServerStartFailed": "Máy chủ trên máy tính này không khởi động được.",
   "error.remote.localServerNotFound": "Máy chủ này không có trên máy tính này.",
-  "error.remote.localServerAccountRemovalFailed":
-    "Máy chủ đã bị xóa trên máy tính của nó, nhưng tài khoản vẫn liệt kê nó. Hãy xóa lại để gỡ nó khỏi tài khoản.",
-  "error.remote.localServerLimit":
-    "Bạn có thể có tối đa {limit} máy chủ trên máy tính này. Hãy xóa một máy chủ để tạo máy chủ khác.",
-  "error.remote.localServersReadOnly":
-    "Phiên bản OpenBot này không thể đọc danh sách máy chủ trên máy tính này. Hãy cập nhật OpenBot.",
+  "error.remote.localServerAccountRemovalFailed": "Máy chủ đã bị xóa trên máy tính của nó, nhưng tài khoản vẫn liệt kê nó. Hãy xóa lại để gỡ nó khỏi tài khoản.",
+  "error.remote.localServerLimit": "Bạn có thể có tối đa {limit} máy chủ trên máy tính này. Hãy xóa một máy chủ để tạo máy chủ khác.",
+  "error.remote.localServersReadOnly": "Phiên bản OpenBot này không thể đọc danh sách máy chủ trên máy tính này. Hãy cập nhật OpenBot.",
 } as const satisfies PartialTranslation<typeof source>;

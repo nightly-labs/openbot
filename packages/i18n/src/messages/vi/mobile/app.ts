@@ -45,7 +45,6 @@ export const messages = {
   "mobile.app.quickAction.support": "Khoan, đừng xóa mình!",
   "mobile.app.quickAction.supportSubtitle": "Cho chúng tôi biết cần cải thiện gì",
   "mobile.app.update.title": "Đã có OpenBot {version}",
-  "mobile.app.update.readyTitle": "OpenBot mới đã sẵn sàng",
   "mobile.app.update.storeBody": "Nhận các tính năng và bản sửa lỗi mới nhất.",
   "mobile.app.update.readyBody": "OpenBot sẽ khởi động lại để cài đặt.",
   "mobile.app.update.install": "Cập nhật",
@@ -64,8 +63,7 @@ export const messages = {
   "mobile.app.update.group.deprecated": "Ngừng hỗ trợ",
   "mobile.app.update.group.security": "Bảo mật",
   "mobile.app.update.requiredTitle": "Cần cập nhật",
-  "mobile.app.update.requiredBody":
-    "OpenBot {version} không còn được hỗ trợ. Hãy cập nhật lên {minimum} hoặc mới hơn để tiếp tục.",
+  "mobile.app.update.requiredBody": "OpenBot {version} không còn được hỗ trợ. Hãy cập nhật lên {minimum} hoặc mới hơn để tiếp tục.",
   "mobile.app.update.notesFailed": "Không thể tải ghi chú phát hành.",
   "mobile.app.update.notesEmpty": "Chưa có ghi chú phát hành cho phiên bản này.",
   "mobile.app.update.fullChangelog": "Toàn bộ nhật ký thay đổi",

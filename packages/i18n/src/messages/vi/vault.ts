@@ -3,10 +3,8 @@ import type { messages as source } from "../en/vault";
 
 export const messages = {
   "vault.items.title": "Mục đã lưu",
-  "vault.items.description":
-    "Mọi agent trên máy chủ này đều có thể dùng các mục này. OpenBot tự nhập mật khẩu, số thẻ và mã bảo mật vào trang, nên agent không bao giờ thấy chúng. Agent đọc khóa API từ một tệp, không phải từ cuộc trò chuyện.",
-  "vault.items.scopedDescription":
-    "Mỗi mục dành cho những agent mà bạn chọn. OpenBot tự nhập mật khẩu, số thẻ và mã bảo mật vào trang, nên agent không bao giờ thấy chúng. Agent đọc khóa API từ một tệp, không phải từ cuộc trò chuyện. Mọi agent chạy dưới cùng một người dùng hệ thống, nên một agent cũng có thể đọc tệp khóa API dành cho agent khác.",
+  "vault.items.description": "Mọi agent trên máy chủ này đều có thể dùng các mục này. OpenBot tự nhập mật khẩu, số thẻ và mã bảo mật vào trang, nên agent không bao giờ thấy chúng. Agent đọc khóa API từ một tệp, không phải từ cuộc trò chuyện.",
+  "vault.items.scopedDescription": "Mỗi mục dành cho những agent mà bạn chọn. OpenBot tự nhập mật khẩu, số thẻ và mã bảo mật vào trang, nên agent không bao giờ thấy chúng. Agent đọc khóa API từ một tệp, không phải từ cuộc trò chuyện. Mọi agent chạy dưới cùng một người dùng hệ thống, nên một agent cũng có thể đọc tệp khóa API dành cho agent khác.",
   "vault.agents.label": "Agent",
   "vault.agents.all": "Tất cả agent",
   "vault.agents.some": "{chosen}/{total}",
@@ -99,16 +97,13 @@ export const messages = {
   "vault.hideKey": "Ẩn khóa API",
   "vault.importMenu": "Nhập từ CSV",
   "vault.importTitle": "Nhập từ tệp CSV",
-  "vault.importDescription":
-    "Nhập thông tin đăng nhập từ tệp CSV do 1Password, Bitwarden, Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass hoặc Proton Pass xuất ra. OpenBot đọc tệp ngay trên máy tính này và không tải tệp lên.",
+  "vault.importDescription": "Nhập thông tin đăng nhập từ tệp CSV do 1Password, Bitwarden, Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass hoặc Proton Pass xuất ra. OpenBot đọc tệp ngay trên máy tính này và không tải tệp lên.",
   "vault.importChoose": "Chọn tệp CSV",
   "vault.importDone": "Đã nhập: {imported}. Đã bỏ qua: {skipped}.",
   "vault.unavailableTitle": "Máy tính này không thể lưu giữ bí mật",
-  "vault.unavailableDescription":
-    "OpenBot mã hóa Kho bảo mật bằng kho lưu trữ bí mật của hệ thống. Hãy thiết lập keyring rồi mở lại trang này.",
+  "vault.unavailableDescription": "OpenBot mã hóa Kho bảo mật bằng kho lưu trữ bí mật của hệ thống. Hãy thiết lập keyring rồi mở lại trang này.",
   "vault.unreadableTitle": "OpenBot không thể đọc Kho bảo mật",
-  "vault.unreadableDescription":
-    "Tệp Kho bảo mật vẫn ở trên máy tính này, nhưng OpenBot không thể giải mã. Điều này có thể xảy ra khi chuỗi khóa của hệ thống thay đổi. Hãy đặt lại Kho bảo mật để bắt đầu lại mà không có mục nào.",
+  "vault.unreadableDescription": "Tệp Kho bảo mật vẫn ở trên máy tính này, nhưng OpenBot không thể giải mã. Điều này có thể xảy ra khi chuỗi khóa của hệ thống thay đổi. Hãy đặt lại Kho bảo mật để bắt đầu lại mà không có mục nào.",
   "vault.link.group": "Tài khoản thanh toán",
   "vault.link.name": "Link",
   "vault.link.connect": "Kết nối",
@@ -118,8 +113,7 @@ export const messages = {
   "vault.link.disconnect": "Ngắt kết nối",
   "vault.link.failed": "Không thể thay đổi kết nối Link.",
   "vault.link.disconnectTitle": "Ngắt kết nối Link?",
-  "vault.link.disconnectDescription":
-    "Agent sẽ không thể yêu cầu thanh toán bằng Link nữa. Tài khoản Link và các thẻ trong đó vẫn giữ nguyên.",
+  "vault.link.disconnectDescription": "Agent sẽ không thể yêu cầu thanh toán bằng Link nữa. Tài khoản Link và các thẻ trong đó vẫn giữ nguyên.",
   "vault.reset": "Đặt lại Kho bảo mật",
   "vault.resetTitle": "Đặt lại Kho bảo mật?",
   "vault.resetDescription": "OpenBot sẽ xóa tệp Kho bảo mật và mọi mục trong đó. Bạn không thể hoàn tác.",
@@ -128,7 +122,6 @@ export const messages = {
   "vault.request.addLogin": "Thêm đăng nhập",
   "vault.request.addCard": "Thêm thẻ",
   "vault.request.addContact": "Thêm địa chỉ",
-  "vault.request.addApiKey": "Thêm khóa API",
   "vault.request.apiKeyPrivate": "Lưu vào Kho bảo mật của bạn, không đưa vào cuộc trò chuyện.",
   "vault.request.saved": "Đã lưu vào Kho bảo mật",
   "vault.twoStep.title": "Mã xác minh hai bước",
@@ -137,24 +130,16 @@ export const messages = {
   "vault.twoStep.setUp": "Thiết lập",
   "vault.twoStep.copy": "Sao chép mã",
   "vault.twoStep.copyFor": "Sao chép mã hai bước cho {site}: {code}",
-  "vault.twoStep.remaining": {
-    one: "Còn {count} giây đến mã tiếp theo",
-    other: "Còn {count} giây đến mã tiếp theo",
-  },
+  "vault.twoStep.remaining": { one: "Còn {count} giây đến mã tiếp theo", other: "Còn {count} giây đến mã tiếp theo" },
   "vault.twoStep.setupTitle": "Thiết lập mã hai bước",
-  "vault.twoStep.setupIntro":
-    "Trên {site}, hãy bật xác minh hai bước bằng ứng dụng xác thực. Khi trang hiện mã QR, hãy đưa khóa của mã đó cho OpenBot.",
+  "vault.twoStep.setupIntro": "Trên {site}, hãy bật xác minh hai bước bằng ứng dụng xác thực. Khi trang hiện mã QR, hãy đưa khóa của mã đó cho OpenBot.",
   "vault.twoStep.keyLabel": "Khóa thiết lập hoặc liên kết otpauth://",
-  "vault.twoStep.keyHint":
-    "Hầu hết các trang hiện khóa này bên dưới mã QR, dưới dạng “Không quét được?” hoặc “Nhập khóa thủ công”.",
+  "vault.twoStep.keyHint": "Hầu hết các trang hiện khóa này bên dưới mã QR, dưới dạng “Không quét được?” hoặc “Nhập khóa thủ công”.",
   "vault.twoStep.keyInvalid": "Đây không phải là khóa hai bước.",
   "vault.twoStep.or": "hoặc",
   "vault.twoStep.chooseImage": "Chọn ảnh chụp màn hình mã QR",
   "vault.twoStep.noQrCode": "Không tìm thấy mã QR trong ảnh này.",
   "vault.twoStep.checkIntro": "Nhập mã này trên {site} để hoàn tất. Khi trang chấp nhận mã, hãy chọn Xong.",
-  "vault.twoStep.checkHint": {
-    one: "Mã thay đổi sau mỗi {count} giây. Trang cũng chấp nhận mã trước đó.",
-    other: "Mã thay đổi sau mỗi {count} giây. Trang cũng chấp nhận mã trước đó.",
-  },
+  "vault.twoStep.checkHint": { one: "Mã thay đổi sau mỗi {count} giây. Trang cũng chấp nhận mã trước đó.", other: "Mã thay đổi sau mỗi {count} giây. Trang cũng chấp nhận mã trước đó." },
   "vault.twoStep.theSite": "trang web",
 } as const satisfies PartialTranslation<typeof source>;

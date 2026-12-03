@@ -19,11 +19,9 @@ export const messages = {
   "mobile.auth.scanner.connectFallback": "OpenBot không thể kết nối điện thoại này.",
   "mobile.auth.scanner.cameraFailed": "Không thể khởi động camera. Hãy thử lại.",
   "mobile.auth.camera.title": "Cần quyền truy cập camera",
-  "mobile.auth.camera.pairingReason":
-    "OpenBot chỉ dùng camera để quét mã QR dùng một lần hiển thị trong ứng dụng máy tính.",
+  "mobile.auth.camera.pairingReason": "OpenBot chỉ dùng camera để quét mã QR dùng một lần hiển thị trong ứng dụng máy tính.",
   "mobile.auth.camera.invitationReason": "OpenBot chỉ dùng camera để quét mã QR lời mời.",
-  "mobile.auth.camera.blocked":
-    "Quyền truy cập camera đang bị chặn. Hãy bật quyền này cho OpenBot trong cài đặt thiết bị, rồi quay lại đây để quét mã.",
+  "mobile.auth.camera.blocked": "Quyền truy cập camera đang bị chặn. Hãy bật quyền này cho OpenBot trong cài đặt thiết bị, rồi quay lại đây để quét mã.",
   "mobile.auth.camera.allow": "Cho phép truy cập camera",
   "mobile.auth.camera.openSettings": "Mở cài đặt",
   "mobile.auth.signIn.title": "Agent của bạn, ở mọi nơi.",
@@ -31,7 +29,6 @@ export const messages = {
   "mobile.auth.signIn.helpTitle": "Mã QR ở đâu?",
   "mobile.auth.signIn.helpStep1": "1. Mở OpenBot trên máy tính của bạn.",
   "mobile.auth.signIn.helpStep2": "2. Vào Cài đặt → Mobile Connect.",
-  "mobile.auth.signIn.helpStep3": "3. Chọn Tạo mã QR, rồi quét mã tại đây.",
   "mobile.auth.signIn.emailButton": "Tiếp tục với email",
   "mobile.auth.done.title": "Đã kết nối",
   "mobile.auth.done.body": "Bạn đã đăng nhập.",
@@ -62,8 +59,7 @@ export const messages = {
   "mobile.auth.email.developmentCode": "Mã phát triển: {code}",
   "mobile.auth.email.error.invalidEmail": "Nhập địa chỉ email hợp lệ.",
   "mobile.auth.email.error.wait": "Hãy chờ một lát trước khi yêu cầu mã khác.",
-  "mobile.auth.email.error.deliveryUnconfirmed":
-    "OpenBot không thể xác nhận mã đã được gửi. Hãy kiểm tra trạng thái gửi trước khi gửi mã khác.",
+  "mobile.auth.email.error.deliveryUnconfirmed": "OpenBot không thể xác nhận mã đã được gửi. Hãy kiểm tra trạng thái gửi trước khi gửi mã khác.",
   "mobile.auth.email.error.sendFailed": "OpenBot không thể gửi mã. Hãy thử lại.",
   "mobile.auth.email.error.codeIncorrect": "Mã không đúng. Hãy thử lại.",
   "mobile.auth.email.error.codeExpired": "Mã này đã hết hạn. Hãy gửi mã mới.",
@@ -74,13 +70,10 @@ export const messages = {
   "mobile.auth.error.invalidCode": "Đây không phải mã OpenBot Mobile Connect hợp lệ.",
   "mobile.auth.error.codeOutdated": "Hãy tạo mã Mobile Connect mới trong ứng dụng máy tính đã cập nhật.",
   "mobile.auth.error.alreadySignedIn": "Bạn đã đăng nhập. Hãy đăng xuất trước khi kết nối tài khoản khác.",
-  "mobile.auth.error.desktopUnreachable":
-    "OpenBot không thể kết nối với máy tính của bạn. Hãy để cả hai thiết bị trên cùng mạng Wi-Fi và cho phép quyền Mạng cục bộ.",
-  "mobile.auth.error.accountServiceUnreachable":
-    "OpenBot không thể kết nối với dịch vụ tài khoản. Hãy kiểm tra kết nối rồi thử lại.",
+  "mobile.auth.error.desktopUnreachable": "OpenBot không thể kết nối với máy tính của bạn. Hãy để cả hai thiết bị trên cùng mạng Wi-Fi và cho phép quyền Mạng cục bộ.",
+  "mobile.auth.error.accountServiceUnreachable": "OpenBot không thể kết nối với dịch vụ tài khoản. Hãy kiểm tra kết nối rồi thử lại.",
   "mobile.auth.error.codeExpired": "Mã Mobile Connect này không hợp lệ hoặc đã hết hạn.",
-  "mobile.auth.error.revokePreviousFailed":
-    "Không thể thu hồi phiên di động trước đó. Hãy kiểm tra kết nối rồi quét lại.",
+  "mobile.auth.error.revokePreviousFailed": "Không thể thu hồi phiên di động trước đó. Hãy kiểm tra kết nối rồi quét lại.",
   "mobile.auth.error.verifyFailed": "OpenBot không thể xác minh phiên di động này.",
   "mobile.auth.error.sessionsLoadFailed": "Không thể tải các phiên của tài khoản. Hãy thử lại.",
   "mobile.auth.error.useSignOut": "Dùng Đăng xuất để ngắt kết nối thiết bị này.",

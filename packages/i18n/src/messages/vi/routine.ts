@@ -9,7 +9,6 @@ export const messages = {
   "routine.kind.monthly": "Hằng tháng",
   "routine.kind.yearly": "Hằng năm",
   "routine.kind.custom": "Tùy chỉnh",
-
   "routine.feed.calendarName": "Tác vụ định kỳ OpenBot",
   "routine.feed.eventAgent": "Agent: {name}",
   "routine.feed.eventChannel": "Kênh: {name}",
@@ -17,7 +16,6 @@ export const messages = {
   "routine.clock.am": "AM",
   "routine.clock.pm": "PM",
   "routine.clock.withMeridiem": "{time} {meridiem}",
-
   "routine.summary.hourly": "Mỗi giờ vào phút :{minute}",
   "routine.summary.daily": "Mỗi ngày lúc {time}",
   "routine.summary.dailySentence": "Vào mỗi ngày lúc {time}",
@@ -32,7 +30,6 @@ export const messages = {
   "routine.summary.intervalDays": "Mỗi {amount} ngày",
   "routine.summary.advanced": "Lịch nâng cao",
   "routine.summary.cron": "Cron {expression}",
-
   "routine.draftSummary.once": "Một lần vào {date} lúc {time}",
   "routine.draftSummary.everyHours": { one: "Mỗi giờ", other: "Mỗi {count} giờ" },
   "routine.draftSummary.atMinute": "{every} vào phút :{minute}",
@@ -47,16 +44,13 @@ export const messages = {
   "routine.draftSummary.monthly": "Ngày {day} hằng tháng lúc {time}",
   "routine.draftSummary.yearly": "Hằng năm vào {day} {month} lúc {time}",
   "routine.draftSummary.custom": "Lịch tùy chỉnh {expression}",
-
   "routine.monthDay.option": "Ngày {day}",
   "routine.everyHours.option": { one: "mỗi giờ", other: "mỗi {count} giờ" },
-
   "routine.days.everyDay": "Mỗi ngày",
   "routine.days.weekdays": "Các ngày trong tuần",
   "routine.days.weekends": "Cuối tuần",
   "routine.days.range": "{first}–{last}",
   "routine.days.count": { one: "{count} ngày", other: "{count} ngày" },
-
   "routine.hours.allDay": "Cả ngày",
   "routine.hours.allDayAt": "Cả ngày vào phút :{minute}",
   "routine.hours.window": "{start}–{end}",
@@ -70,29 +64,23 @@ export const messages = {
   "routine.hours.startTime": "Giờ bắt đầu",
   "routine.hours.endTime": "Giờ kết thúc",
   "routine.hours.repeat": "Lặp lại",
-
   "routine.problem.invalidDate": "Hãy chọn một ngày có thật.",
   "routine.problem.cronRequired": "Nhập biểu thức cron.",
   "routine.problem.cronTooLong": "Biểu thức cron quá dài.",
-
   "routine.chip.select": "Chọn",
-
   "routine.date.chipLabel": "Ngày: {date}",
   "routine.date.choose": "Chọn ngày",
   "routine.date.previousMonth": "Tháng trước",
   "routine.date.nextMonth": "Tháng sau",
-
   "routine.time.chipLabel": "{label}: {time}",
   "routine.time.hour": "Giờ của {label}",
   "routine.time.minute": "Phút của {label}",
   "routine.time.meridiem": "AM hoặc PM của {label}",
-
   "routine.weekday.chipLabel": "Ngày: {days}",
   "routine.weekday.choose": "Chọn ngày",
   "routine.weekday.days": "Ngày",
   "routine.weekday.day": "Ngày",
   "routine.weekday.oneRequired": "Cần chọn ít nhất một ngày",
-
   "routine.picker.schedule": "Lịch",
   "routine.picker.frequency": "Tần suất",
   "routine.picker.on": "vào",
@@ -102,7 +90,6 @@ export const messages = {
   "routine.picker.cronExpression": "Biểu thức cron",
   "routine.picker.lateMonthDay": "Bỏ qua ở những tháng không có ngày {day}.",
   "routine.picker.cronHint": "Năm trường: phút, giờ, ngày trong tháng, tháng, ngày trong tuần.",
-
   "routine.history.title": "Lịch sử",
   "routine.history.empty": "Chưa có lần chạy nào.",
   "routine.history.manualRun": "Thủ công · {time}",
@@ -115,18 +102,9 @@ export const messages = {
   "routine.history.ignored.eventType": "Đã bỏ qua: loại sự kiện khác",
   "routine.history.ignored.filter": "Đã bỏ qua: bộ lọc không khớp",
   "routine.history.ignored.inactive": "Đã bỏ qua: tác vụ định kỳ đang tạm dừng",
-  "routine.history.skipped": {
-    one: "Đã bỏ qua: OpenBot đang đóng",
-    other: "Đã bỏ qua {count} lần: OpenBot đang đóng",
-  },
-  "routine.history.skippedMore": {
-    one: "Đã bỏ qua hơn {count} lần: OpenBot đang đóng",
-    other: "Đã bỏ qua hơn {count} lần: OpenBot đang đóng",
-  },
   "routine.history.ranLate": "Chạy muộn lúc {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Không thể tải các yêu cầu webhook.",
-
   "routine.runStatus.queued": "Đang chờ",
   "routine.runStatus.running": "Đang chạy",
   "routine.runStatus.needsAttention": "Cần chú ý",
@@ -149,7 +127,6 @@ export const messages = {
   "routine.delivery.resend": "Gửi lại",
   "routine.delivery.resending": "Đang gửi…",
   "routine.delivery.resendFailed": "Không thể gửi lại câu trả lời.",
-
   "routine.card.nextRun": "Lần chạy tiếp theo {when}",
   "routine.card.nextRunAt": "{day} lúc {time}",
   "routine.card.timeZone": "Giờ {city}",
@@ -165,26 +142,14 @@ export const messages = {
   "routine.card.webhookChanged": "Thay đổi chưa được lưu",
   "routine.card.webhookSaveFailed": "Không thể lưu các sự kiện.",
   "routine.card.webhookFiltersInvalid": "Một bộ lọc có JSON Pointer không hợp lệ.",
-
   "routine.timezoneMove.title": "Múi giờ của bạn giờ là {zone}",
-  "routine.timezoneMove.description": {
-    one: "{count} tác vụ định kỳ trên {server} chạy theo giờ {from}. Chuyển sang {zone}? Giờ đồng hồ của nó vẫn giữ nguyên.",
-    other:
-      "{count} tác vụ định kỳ trên {server} chạy theo giờ {from}. Chuyển sang {zone}? Giờ đồng hồ của chúng vẫn giữ nguyên.",
-  },
+  "routine.timezoneMove.description": { one: "{count} tác vụ định kỳ trên {server} chạy theo giờ {from}. Chuyển sang {zone}? Giờ đồng hồ của nó vẫn giữ nguyên.", other: "{count} tác vụ định kỳ trên {server} chạy theo giờ {from}. Chuyển sang {zone}? Giờ đồng hồ của chúng vẫn giữ nguyên." },
   "routine.timezoneMove.move": "Chuyển",
   "routine.timezoneMove.keep": "Giữ nguyên",
-  "routine.timezoneMove.moved": {
-    one: "Đã chuyển {count} tác vụ định kỳ trên {server} sang giờ {zone}.",
-    other: "Đã chuyển {count} tác vụ định kỳ trên {server} sang giờ {zone}.",
-  },
-  "routine.timezoneMove.partial": {
-    one: "{count} tác vụ định kỳ trên {server} không thể chuyển sang giờ {zone}.",
-    other: "{count} tác vụ định kỳ trên {server} không thể chuyển sang giờ {zone}.",
-  },
+  "routine.timezoneMove.moved": { one: "Đã chuyển {count} tác vụ định kỳ trên {server} sang giờ {zone}.", other: "Đã chuyển {count} tác vụ định kỳ trên {server} sang giờ {zone}." },
+  "routine.timezoneMove.partial": { one: "{count} tác vụ định kỳ trên {server} không thể chuyển sang giờ {zone}.", other: "{count} tác vụ định kỳ trên {server} không thể chuyển sang giờ {zone}." },
   "routine.timezoneMove.failed": "Không thể chuyển các tác vụ định kỳ.",
   "routine.timezoneMove.settingFailed": "Không thể đổi múi giờ trong Cài đặt máy chủ của {server}.",
-
   "routine.calendar.title": "Lịch",
   "routine.calendar.open": "Mở lịch",
   "routine.calendar.timeZone": "Giờ theo {zone}",
@@ -235,7 +200,6 @@ export const messages = {
   "routine.calendar.newOn": "Tác vụ định kỳ mới vào {day}",
   "routine.calendar.agent": "Agent",
   "routine.calendar.agentChoice": "Agent: {name}",
-
   "routine.settings.loadFailed": "Không thể tải tác vụ định kỳ.",
   "routine.settings.loadRunsFailed": "Không thể tải lịch sử chạy.",
   "routine.settings.saveFailed": "Không thể lưu tác vụ định kỳ này.",
@@ -271,7 +235,6 @@ export const messages = {
   "routine.settings.triggerWebhook": "Webhook",
   "routine.settings.webhookSummary": "Khi nhận được {eventType}",
   "routine.settings.webhookSummaryAny": "Khi nhận được webhook",
-
   "routine.trigger.change": "Đổi điều kiện kích hoạt",
   "routine.trigger.groupSchedule": "Lịch",
   "routine.trigger.kind": "Điều gì khởi chạy tác vụ định kỳ",
@@ -283,14 +246,12 @@ export const messages = {
   "routine.trigger.yearlyDescription": "Mỗi năm vào ngày đã chọn",
   "routine.trigger.customDescription": "Theo lịch cron",
   "routine.trigger.webhookDescription": "Khi webhook này nhận được yêu cầu",
-
   "routine.webhook.url": "Endpoint",
   "routine.webhook.copyUrl": "Sao chép endpoint",
   "routine.webhook.urlAfterSave": "Lưu tác vụ định kỳ để nhận endpoint và khóa bí mật ký.",
   "routine.webhook.urlPending": "Đang tạo endpoint…",
   "routine.webhook.urlPendingOffline": "Sẽ hiển thị khi host kết nối với relay.",
-  "routine.webhook.relayOffline":
-    "Host đang ngoại tuyến. Các yêu cầu đến endpoint này sẽ thất bại cho đến khi host kết nối.",
+  "routine.webhook.relayOffline": "Host đang ngoại tuyến. Các yêu cầu đến endpoint này sẽ thất bại cho đến khi host kết nối.",
   "routine.webhook.events": "Sự kiện",
   "routine.webhook.filterEvents": "Lọc sự kiện",
   "routine.webhook.eventsAll": "Tất cả sự kiện",
@@ -299,8 +260,7 @@ export const messages = {
   "routine.webhook.eventTypePlaceholder": "orders.created",
   "routine.webhook.eventTypeHint": "Để trống để khởi chạy tác vụ định kỳ với mọi loại sự kiện.",
   "routine.webhook.filters": "Bộ lọc",
-  "routine.webhook.filtersHint":
-    "Mỗi bộ lọc so sánh một JSON Pointer trong dữ liệu yêu cầu với một giá trị. Mọi bộ lọc đều phải khớp.",
+  "routine.webhook.filtersHint": "Mỗi bộ lọc so sánh một JSON Pointer trong dữ liệu yêu cầu với một giá trị. Mọi bộ lọc đều phải khớp.",
   "routine.webhook.filterPointer": "JSON Pointer",
   "routine.webhook.filterPointerPlaceholder": "/order/status",
   "routine.webhook.filterValue": "Giá trị",
@@ -312,45 +272,36 @@ export const messages = {
   "routine.webhook.copySecret": "Sao chép khóa bí mật",
   "routine.webhook.regenerateSecret": "Tạo lại khóa bí mật ký",
   "routine.webhook.regenerateTitle": "Tạo lại khóa bí mật ký?",
-  "routine.webhook.regenerateDescription":
-    "Khóa bí mật hiện tại sẽ ngừng hoạt động ngay. Các yêu cầu được ký bằng khóa này sẽ bị từ chối cho đến khi bên gửi dùng khóa mới.",
+  "routine.webhook.regenerateDescription": "Khóa bí mật hiện tại sẽ ngừng hoạt động ngay. Các yêu cầu được ký bằng khóa này sẽ bị từ chối cho đến khi bên gửi dùng khóa mới.",
   "routine.webhook.regenerateConfirm": "Tạo lại",
   "routine.webhook.regenerateFailed": "Không thể tạo lại khóa bí mật ký.",
   "routine.webhook.useSenderSecret": "Dùng khóa bí mật của bên gửi",
   "routine.webhook.senderSecretTitle": "Dùng khóa bí mật ký của bên gửi?",
-  "routine.webhook.senderSecretDescription":
-    "Một số bên gửi, như Composio và Svix, tự tạo khóa bí mật ký. Hãy dán khóa đó vào đây. Khóa bí mật hiện tại sẽ ngừng hoạt động ngay.",
+  "routine.webhook.senderSecretDescription": "Một số bên gửi, như Composio và Svix, tự tạo khóa bí mật ký. Hãy dán khóa đó vào đây. Khóa bí mật hiện tại sẽ ngừng hoạt động ngay.",
   "routine.webhook.senderSecretLabel": "Khóa bí mật của bên gửi",
   "routine.webhook.senderSecretConfirm": "Dùng khóa",
   "routine.webhook.senderSecretFailed": "Không thể lưu khóa bí mật của bên gửi.",
-  "routine.webhook.statusFailed": "Không thể kiểm tra host đã kết nối với relay hay chưa.",
   "routine.webhook.stepDone": "Xong",
   "routine.webhook.stepUrl": "Sao chép endpoint vào dịch vụ gửi",
-  "routine.webhook.stepUrlHint": "Bên gửi tạo yêu cầu POST với phần thân JSON tối đa 64 KiB.",
   "routine.webhook.saveForUrl": "Lưu và nhận endpoint",
   "routine.webhook.stepSecret": "Thêm khóa bí mật ký vào bên gửi",
-  "routine.webhook.stepSecretHint":
-    "Bên gửi ký mỗi yêu cầu bằng khóa bí mật này. OpenBot từ chối yêu cầu không có chữ ký hợp lệ.",
+  "routine.webhook.stepSecretHint": "Bên gửi ký mỗi yêu cầu bằng khóa bí mật này. OpenBot từ chối yêu cầu không có chữ ký hợp lệ.",
   "routine.webhook.howToSign": "Cách ký một yêu cầu",
   "routine.webhook.howToSignHint": "Lưu khóa bí mật trong OPENBOT_WEBHOOK_SECRET ở bên gửi. Đừng đặt nó trong mã.",
   "routine.webhook.stepTest": "Gửi sự kiện thử",
-  "routine.webhook.stepTestHint":
-    "OpenBot ký một sự kiện khớp với tác vụ định kỳ này và nhận nó như một yêu cầu thật. Tác vụ định kỳ sẽ chạy một lần.",
+  "routine.webhook.stepTestHint": "OpenBot ký một sự kiện khớp với tác vụ định kỳ này và nhận nó như một yêu cầu thật. Tác vụ định kỳ sẽ chạy một lần.",
   "routine.webhook.sendTest": "Gửi sự kiện thử",
   "routine.webhook.sendingTest": "Đang gửi…",
-  "routine.webhook.testStarted":
-    "Sự kiện thử {eventType} đã khởi chạy một lần chạy. Lần chạy này có trong lịch sử chạy.",
+  "routine.webhook.testStarted": "Sự kiện thử {eventType} đã khởi chạy một lần chạy. Lần chạy này có trong lịch sử chạy.",
   "routine.webhook.testIgnoredInactive": "Tác vụ định kỳ đang tạm dừng nên sự kiện thử không khởi chạy lần chạy nào.",
   "routine.webhook.testIgnoredEventType": "Sự kiện thử không khớp với loại sự kiện nên không có lần chạy nào bắt đầu.",
   "routine.webhook.testIgnoredFilter": "Sự kiện thử không khớp với bộ lọc nên không có lần chạy nào bắt đầu.",
   "routine.webhook.testFailed": "Không thể gửi sự kiện thử.",
   "routine.webhook.pointerInvalid": "Hãy bắt đầu con trỏ bằng “/”, ví dụ /order/status.",
-
   "routine.settings.instruction": "Chỉ dẫn",
   "routine.settings.instructionPlaceholderAgent": "Mô tả việc agent này cần làm.",
   "routine.settings.instructionPlaceholderChannel": "Mô tả việc kênh này cần làm.",
-  "routine.settings.instructionNoUpdateHint":
-    "Để giữ im lặng khi không có gì để báo cáo, hãy yêu cầu agent trả lời [[no-update]].",
+  "routine.settings.instructionNoUpdateHint": "Để giữ im lặng khi không có gì để báo cáo, hãy yêu cầu agent trả lời [[no-update]].",
   "routine.settings.limitPolicy": "Nếu tài khoản đạt giới hạn",
   "routine.settings.limitPolicy.wait": "Chờ và chạy sau khi đặt lại",
   "routine.settings.limitPolicy.skip": "Bỏ qua lần chạy này",
@@ -365,8 +316,7 @@ export const messages = {
   "routine.settings.resultDestination.unavailable": "{place} (tắt)",
   "routine.settings.resultDestination.placesFailed": "Không thể tải các nơi nhận của {connection}.",
   "routine.settings.resultDestination.loadFailed": "Không thể tải các nơi nhận tin nhắn.",
-  "routine.settings.resultDestination.saveFailed":
-    "Đã lưu tác vụ định kỳ, nhưng chưa lưu được nơi nhận tin nhắn. Hãy thử lại.",
+  "routine.settings.resultDestination.saveFailed": "Đã lưu tác vụ định kỳ, nhưng chưa lưu được nơi nhận tin nhắn. Hãy thử lại.",
   "routine.settings.discardTitle": "Hủy các thay đổi?",
   "routine.settings.discardDescription": "Những thay đổi chưa lưu của tác vụ định kỳ này sẽ bị mất.",
   "routine.settings.discardConfirm": "Hủy thay đổi",

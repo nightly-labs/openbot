@@ -6,8 +6,7 @@ export const messages = {
   "mobile.onboarding.progress": "Bước {current}/{total}",
   "mobile.onboarding.back": "Quay lại",
   "mobile.onboarding.hello.title": "Gặp gỡ các agent của bạn",
-  "mobile.onboarding.hello.body":
-    "Agent làm việc trên một máy chủ. Bạn giao tác vụ cho chúng và theo dõi từ điện thoại.",
+  "mobile.onboarding.hello.body": "Agent làm việc trên một máy chủ. Bạn giao tác vụ cho chúng và theo dõi từ điện thoại.",
   "mobile.onboarding.hello.start": "Bắt đầu",
   "mobile.onboarding.server.title": "Agent của bạn sẽ làm việc ở đâu?",
   "mobile.onboarding.server.body": "Agent chạy trên một máy chủ. Hãy chọn cách kết nối máy chủ.",
@@ -18,8 +17,6 @@ export const messages = {
   "mobile.onboarding.server.invitation": "Lời mời",
   "mobile.onboarding.server.invitationBody": "Tham gia máy chủ mà ai đó đã chia sẻ với bạn.",
   "mobile.onboarding.server.computerTitle": "Kết nối máy tính của bạn",
-  "mobile.onboarding.server.computerSteps":
-    "Đăng xuất trên điện thoại này. Sau đó mở OpenBot trên máy tính, vào Cài đặt → Mobile Connect, chọn Tạo mã QR rồi quét mã bằng điện thoại này.",
   "mobile.onboarding.server.signOut": "Đăng xuất",
   "mobile.onboarding.server.connecting": "Đang kết nối với {name}…",
   "mobile.onboarding.agent.title": "Chọn agent đầu tiên",

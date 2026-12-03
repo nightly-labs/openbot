@@ -46,10 +46,7 @@ export const messages = {
   "browser.stopLoading": "Dừng tải",
   "browser.recording.label": "Trình duyệt đang ghi",
   "browser.recording.badge": "REC",
-  "browser.diagnosticErrors": {
-    one: "{count} lỗi chẩn đoán trình duyệt",
-    other: "{count} lỗi chẩn đoán trình duyệt",
-  },
+  "browser.diagnosticErrors": { one: "{count} lỗi chẩn đoán trình duyệt", other: "{count} lỗi chẩn đoán trình duyệt" },
   "browser.pip.open": "Mở trình duyệt dạng Hình trong hình",
   "browser.pip.window": "Trình duyệt dạng Hình trong hình",
   "browser.pip.controls": "Điều khiển cửa sổ trình duyệt",
@@ -88,10 +85,8 @@ export const messages = {
   "browser.secret.saveToVaultOn": "Lưu vào Kho bảo mật trên {server}",
   "browser.secret.saveToVaultLocal": "Lưu vào Kho bảo mật trên máy tính này",
   "browser.secret.saveHintLocal": "Sau đó, các agent trên máy tính này có thể đăng nhập mà không cần hỏi bạn.",
-  "browser.secret.saveHintRemote":
-    "Thông tin được lưu trên {server}. Sau đó, các agent của máy chủ có thể đăng nhập mà không cần hỏi bạn.",
-  "browser.secret.saveBlockedRole":
-    "Chỉ chủ sở hữu hoặc quản trị viên của {server} mới có thể lưu vào Kho bảo mật của máy chủ.",
+  "browser.secret.saveHintRemote": "Thông tin được lưu trên {server}. Sau đó, các agent của máy chủ có thể đăng nhập mà không cần hỏi bạn.",
+  "browser.secret.saveBlockedRole": "Chỉ chủ sở hữu hoặc quản trị viên của {server} mới có thể lưu vào Kho bảo mật của máy chủ.",
   "browser.secret.saveBlockedVersion": "Cập nhật OpenBot trên {server} để lưu mật khẩu vào Kho bảo mật của máy chủ.",
   "browser.secret.signInPage": "Trang đăng nhập",
   "browser.secret.openSignInPage": "Mở trang đăng nhập trong trình duyệt",
@@ -100,18 +95,11 @@ export const messages = {
   "browser.secret.submitting": "Đang gửi…",
   "browser.secret.takeOver": "Tiếp quản",
   "browser.secret.failed": "Không thể hoàn tất yêu cầu. Hãy kiểm tra kết nối và thử lại.",
-  "browser.secret.vaultSkip.agentScript":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chạy một tập lệnh trên trang này. Để dùng thông tin đó, hãy yêu cầu agent tải lại trang và thử lại.",
-  "browser.secret.vaultSkip.fieldKind":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chọn sai trường trên trang.",
-  "browser.secret.vaultSkip.loginChoice":
-    "OpenBot không dùng thông tin đăng nhập đã lưu vì agent không chọn một trong các thông tin đăng nhập đã lưu cho trang này. Hãy cho agent biết nên dùng tài khoản nào.",
-  "browser.secret.vaultSkip.noPassword":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có mật khẩu cho trang này.",
-  "browser.secret.vaultSkip.noAuthenticatorKey":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có khóa xác thực.",
-  "browser.secret.vaultSkip.vaultUnreadable":
-    "OpenBot không dùng thông tin đăng nhập đã lưu vì không thể đọc trình quản lý mật khẩu của bạn.",
+  "browser.secret.vaultSkip.fieldKind": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chọn sai trường trên trang.",
+  "browser.secret.vaultSkip.loginChoice": "OpenBot không dùng thông tin đăng nhập đã lưu vì agent không chọn một trong các thông tin đăng nhập đã lưu cho trang này. Hãy cho agent biết nên dùng tài khoản nào.",
+  "browser.secret.vaultSkip.noPassword": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có mật khẩu cho trang này.",
+  "browser.secret.vaultSkip.noAuthenticatorKey": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có khóa xác thực.",
+  "browser.secret.vaultSkip.vaultUnreadable": "OpenBot không dùng thông tin đăng nhập đã lưu vì không thể đọc trình quản lý mật khẩu của bạn.",
   "browser.error.openAddress": "Không thể mở địa chỉ trong thẻ này.",
   "browser.error.channelNoBrowserMember": "Không có thành viên nào có thể mở thẻ mới trong kênh này.",
   "browser.error.closeTab": "Không thể đóng thẻ trình duyệt.",
@@ -120,14 +108,12 @@ export const messages = {
   "browser.error.teachStart": "Không thể bắt đầu ghi lại tác vụ.",
   "browser.error.teachStop": "Không thể dừng ghi lại tác vụ.",
   "browser.error.teachEmpty": "Bản ghi không có bước nào.",
-  "browser.teach.intro":
-    "Hãy chỉ cho {name} một tác vụ trên trang này. {name} sẽ học các bước và có thể làm lại tác vụ đó.",
+  "browser.teach.intro": "Hãy chỉ cho {name} một tác vụ trên trang này. {name} sẽ học các bước và có thể làm lại tác vụ đó.",
   "browser.teach.start": "Bắt đầu ghi",
   "browser.teach.recording": "{name} đang ghi lại các bước của bạn",
   "browser.teach.stop": "Dừng và lưu bản ghi",
   "browser.teach.discard": "Hủy bản ghi",
-  "browser.teach.message":
-    "Tôi đã chỉ cho bạn một tác vụ trong trình duyệt. Hãy học nó từ bản ghi và lưu thành kỹ năng. Sau đó cho tôi biết bằng vài lời đơn giản bạn đã học được gì.",
+  "browser.teach.message": "Tôi đã chỉ cho bạn một tác vụ trong trình duyệt. Hãy học nó từ bản ghi và lưu thành kỹ năng. Sau đó cho tôi biết bằng vài lời đơn giản bạn đã học được gì.",
   "browser.teach.steps": "Bản ghi không có văn bản đã nhập: hãy hỏi tôi từng giá trị tôi đã nhập.",
   "browser.teach.step.page": "{number}. Mở {page}",
   "browser.teach.step.pageTitled": "{number}. Mở {page} (“{title}”)",
@@ -155,36 +141,23 @@ export const messages = {
   "browser.tab.closeRight": "Đóng các thẻ bên phải",
   "browser.tab.closeOthers": "Đóng các thẻ khác",
   "browser.tab.reopenClosed": "Mở lại thẻ đã đóng",
-  "browser.tabs.more": {
-    one: "Thêm {count} thẻ",
-    other: "Thêm {count} thẻ",
-  },
+  "browser.tabs.more": { one: "Thêm {count} thẻ", other: "Thêm {count} thẻ" },
   "browser.tabs.showHidden": "Hiện các thẻ bị ẩn",
-  "browser.tabs.switcher": {
-    one: "{title}, {count} thẻ",
-    other: "{title}, {count} thẻ",
-  },
+  "browser.tabs.switcher": { one: "{title}, {count} thẻ", other: "{title}, {count} thẻ" },
   "browser.address.suggestions": "Gợi ý",
   "browser.address.switchToTab": "Chuyển sang thẻ",
   "browser.address.search": "Tìm kiếm Google",
   "browser.pageActions": "Thao tác trên trang",
   "browser.signIn.local": "Đăng nhập trên máy tính này",
   "browser.signIn.title": "Đăng nhập vào {site}",
-  "browser.signIn.description":
-    "Một số trang từ chối đăng nhập từ máy chủ. Hãy đăng nhập trên máy tính này, OpenBot sẽ gửi thông tin đăng nhập {site} đến {server}. Sau đó, mọi agent và thành viên trên {server} đều có thể dùng nó trong trình duyệt.",
-  "browser.signIn.windowOpen":
-    "Hãy đăng nhập trong cửa sổ vừa mở. OpenBot sẽ gửi thông tin đăng nhập khi hoàn tất. Nếu cửa sổ vẫn mở, hãy chọn Xong.",
+  "browser.signIn.description": "Một số trang từ chối đăng nhập từ máy chủ. Hãy đăng nhập trên máy tính này, OpenBot sẽ gửi thông tin đăng nhập {site} đến {server}. Sau đó, mọi agent và thành viên trên {server} đều có thể dùng nó trong trình duyệt.",
   "browser.signIn.windowClosed": "Cửa sổ đăng nhập đã đóng. Chọn Xong để gửi thông tin đăng nhập, hoặc mở lại cửa sổ.",
   "browser.signIn.reopen": "Mở cửa sổ đăng nhập",
   "browser.signIn.sending": "Đang gửi đến {server}…",
-  "browser.signIn.sent": "Đã đăng nhập vào {site} trên {server}",
-  "browser.signIn.notFound":
-    "OpenBot không tìm thấy thông tin đăng nhập cho {site}. Hãy đăng nhập trong cửa sổ, rồi chọn Xong.",
-  "browser.signIn.stillSignedOut": "{server} vẫn hiện trang đăng nhập của {site}. Hãy hoàn tất đăng nhập trong cửa sổ.",
+  "browser.signIn.notFound": "OpenBot không tìm thấy thông tin đăng nhập cho {site}. Hãy đăng nhập trong cửa sổ, rồi chọn Xong.",
   "browser.signIn.failed": "OpenBot không thể gửi thông tin đăng nhập.",
   "browser.profiles.title": "Hồ sơ trình duyệt",
-  "browser.profiles.subtitle":
-    "Mỗi hồ sơ giữ riêng thông tin đăng nhập, cookie và dữ liệu trang web trên máy tính chạy OpenBot.",
+  "browser.profiles.subtitle": "Mỗi hồ sơ giữ riêng thông tin đăng nhập, cookie và dữ liệu trang web trên máy tính chạy OpenBot.",
   "browser.profiles.label": "Hồ sơ trình duyệt",
   "browser.profiles.newName": "Tên hồ sơ",
   "browser.profiles.create": "Thêm",
@@ -197,11 +170,9 @@ export const messages = {
   "browser.profiles.save": "Lưu",
   "browser.profiles.clear": "Xóa dữ liệu",
   "browser.profiles.clearTitle": "Xóa dữ liệu của {name}?",
-  "browser.profiles.clearDescription":
-    "Thao tác này đăng xuất khỏi mọi trang web trong hồ sơ này và xóa cookie cùng dữ liệu trang web. Các thẻ đang mở của hồ sơ sẽ đóng.",
+  "browser.profiles.clearDescription": "Thao tác này đăng xuất khỏi mọi trang web trong hồ sơ này và xóa cookie cùng dữ liệu trang web. Các thẻ đang mở của hồ sơ sẽ đóng.",
   "browser.profiles.deleteTitle": "Xóa {name}?",
-  "browser.profiles.deleteDescription":
-    "Thao tác này xóa thông tin đăng nhập, cookie và dữ liệu trang web của hồ sơ. Các thẻ đang mở của hồ sơ sẽ đóng.",
+  "browser.profiles.deleteDescription": "Thao tác này xóa thông tin đăng nhập, cookie và dữ liệu trang web của hồ sơ. Các thẻ đang mở của hồ sơ sẽ đóng.",
   "browser.profiles.deleteAgents": "Các agent này sẽ chuyển sang hồ sơ dùng chung: {agents}.",
   "browser.profiles.failed": "OpenBot không thể thay đổi hồ sơ trình duyệt.",
   "browser.profiles.loadFailed": "OpenBot không thể tải hồ sơ trình duyệt.",
@@ -218,14 +189,10 @@ export const messages = {
   "browser.proxies.profiles": { one: "{count} hồ sơ", other: "{count} hồ sơ" },
   "browser.proxies.addTitle": "Thêm proxy",
   "browser.proxies.editTitle": "Sửa {name}",
-  "browser.proxies.dialogDescription":
-    "Dùng socks5, http hoặc https. Tên người dùng và mật khẩu là không bắt buộc với mọi loại. Mật khẩu được mã hóa trên máy tính chạy OpenBot.",
+  "browser.proxies.dialogDescription": "Dùng socks5, http hoặc https. Tên người dùng và mật khẩu là không bắt buộc với mọi loại. Mật khẩu được mã hóa trên máy tính chạy OpenBot.",
   "browser.proxies.address": "Địa chỉ",
   "browser.proxies.addressPlaceholder": "socks5://user:password@host:1080",
-  "browser.proxies.deleteUsed": {
-    one: "{count} hồ sơ đang dùng proxy này. Hồ sơ sẽ chuyển sang Tự động.",
-    other: "{count} hồ sơ đang dùng proxy này. Các hồ sơ sẽ chuyển sang Tự động.",
-  },
+  "browser.proxies.deleteUsed": { one: "{count} hồ sơ đang dùng proxy này. Hồ sơ sẽ chuyển sang Tự động.", other: "{count} hồ sơ đang dùng proxy này. Các hồ sơ sẽ chuyển sang Tự động." },
   "browser.proxies.deleteUnused": "Không có hồ sơ nào dùng proxy này.",
   "browser.proxies.failing": "{name} không phản hồi",
   "browser.proxies.signInRefused": "{name} đã từ chối đăng nhập",
@@ -239,14 +206,10 @@ export const messages = {
   "browser.proxies.offline": "Ngoại tuyến",
   "browser.proxies.offlineBadge": "{name} đang ngoại tuyến",
   "browser.proxies.shareTitle": "Chia sẻ kết nối của máy tính này?",
-  "browser.proxies.shareDescription":
-    "Các hồ sơ dùng máy tính của bạn sẽ mở các trang công khai qua kết nối internet của máy tính này. Tính năng chỉ hoạt động khi OpenBot đang mở tại đây. Máy chủ không thể mở các địa chỉ trong mạng cục bộ của bạn.",
+  "browser.proxies.shareDescription": "Các hồ sơ dùng máy tính của bạn sẽ mở các trang công khai qua kết nối internet của máy tính này. Tính năng chỉ hoạt động khi OpenBot đang mở tại đây. Máy chủ không thể mở các địa chỉ trong mạng cục bộ của bạn.",
   "browser.proxies.share": "Chia sẻ",
   "browser.proxies.stopSharing": "Dừng chia sẻ",
-  "browser.proxies.closesTabs": {
-    one: "{count} thẻ đang mở sẽ đóng.",
-    other: "{count} thẻ đang mở sẽ đóng.",
-  },
+  "browser.proxies.closesTabs": { one: "{count} thẻ đang mở sẽ đóng.", other: "{count} thẻ đang mở sẽ đóng." },
   "browser.proxies.changeTitle": "Đổi proxy của {name}?",
   "browser.proxies.change": "Đổi proxy",
 } as const satisfies PartialTranslation<typeof source>;

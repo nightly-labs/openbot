@@ -24,29 +24,22 @@ export const messages = {
   "agent.setup.suggestion.label": "{name}. {description}",
   "agent.setup.suggestion.inboxHelper.name": "Trợ lý hộp thư",
   "agent.setup.suggestion.inboxHelper.description": "Soạn thư trả lời và không để sót việc cần theo dõi.",
-  "agent.setup.suggestion.inboxHelper.purpose":
-    "Soạn thư trả lời rõ ràng theo giọng văn của tôi, tóm tắt các chuỗi thư dài và theo dõi những việc cần phản hồi.",
+  "agent.setup.suggestion.inboxHelper.purpose": "Soạn thư trả lời rõ ràng theo giọng văn của tôi, tóm tắt các chuỗi thư dài và theo dõi những việc cần phản hồi.",
   "agent.setup.suggestion.tripPlanner.name": "Lập kế hoạch du lịch",
   "agent.setup.suggestion.tripPlanner.description": "So sánh các lựa chọn và xây dựng lịch trình thực tế.",
-  "agent.setup.suggestion.tripPlanner.purpose":
-    "So sánh các lựa chọn đi lại và biến ý tưởng sơ bộ của tôi thành lịch trình thực tế theo từng ngày.",
+  "agent.setup.suggestion.tripPlanner.purpose": "So sánh các lựa chọn đi lại và biến ý tưởng sơ bộ của tôi thành lịch trình thực tế theo từng ngày.",
   "agent.setup.suggestion.personalOrganizer.name": "Thư ký cá nhân",
-  "agent.setup.suggestion.personalOrganizer.description":
-    "Biến ghi chú, việc vặt và công việc thành một kế hoạch đơn giản.",
-  "agent.setup.suggestion.personalOrganizer.purpose":
-    "Sắp xếp ghi chú, việc vặt và các công việc rời rạc của tôi thành những ưu tiên rõ ràng và các bước tiếp theo đơn giản.",
+  "agent.setup.suggestion.personalOrganizer.description": "Biến ghi chú, việc vặt và công việc thành một kế hoạch đơn giản.",
+  "agent.setup.suggestion.personalOrganizer.purpose": "Sắp xếp ghi chú, việc vặt và các công việc rời rạc của tôi thành những ưu tiên rõ ràng và các bước tiếp theo đơn giản.",
   "agent.setup.suggestion.shoppingScout.name": "Trợ lý mua sắm",
   "agent.setup.suggestion.shoppingScout.description": "So sánh sản phẩm, giá cả và đánh giá trước khi tôi mua.",
-  "agent.setup.suggestion.shoppingScout.purpose":
-    "So sánh sản phẩm, giá cả và đánh giá để tôi đưa ra quyết định mua sắm hợp lý mà không phải tìm hiểu nhiều.",
+  "agent.setup.suggestion.shoppingScout.purpose": "So sánh sản phẩm, giá cả và đánh giá để tôi đưa ra quyết định mua sắm hợp lý mà không phải tìm hiểu nhiều.",
   "agent.setup.suggestion.writingPartner.name": "Bạn đồng hành viết lách",
   "agent.setup.suggestion.writingPartner.description": "Soạn tin nhắn và tài liệu với giọng văn tự nhiên.",
-  "agent.setup.suggestion.writingPartner.purpose":
-    "Giúp tôi soạn và cải thiện tin nhắn, tài liệu, đồng thời giữ cho văn bản rõ ràng và tự nhiên.",
+  "agent.setup.suggestion.writingPartner.purpose": "Giúp tôi soạn và cải thiện tin nhắn, tài liệu, đồng thời giữ cho văn bản rõ ràng và tự nhiên.",
   "agent.setup.suggestion.learningCoach.name": "Gia sư học tập",
   "agent.setup.suggestion.learningCoach.description": "Giải thích các chủ đề khó và lập kế hoạch học tập.",
-  "agent.setup.suggestion.learningCoach.purpose":
-    "Giải thích rõ ràng các chủ đề khó và lập kế hoạch học tập phù hợp với tốc độ và mục tiêu của tôi.",
+  "agent.setup.suggestion.learningCoach.purpose": "Giải thích rõ ràng các chủ đề khó và lập kế hoạch học tập phù hợp với tốc độ và mục tiêu của tôi.",
   "agent.deleteUndo.title": "Đã xóa {name}",
   "agent.deleteUndo.action": "Hoàn tác",
   "agent.dock.label": "Thanh agent",

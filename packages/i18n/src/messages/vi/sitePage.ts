@@ -9,8 +9,7 @@ export const messages = {
   "sitePage.join.title": "Tham gia máy chủ OpenBot",
   "sitePage.join.description": "Mở lời mời vào máy chủ riêng trong OpenBot.",
   "sitePage.join.eyebrow": "Lời mời riêng",
-  "sitePage.join.intro":
-    "Mở lời mời này trong OpenBot. Ứng dụng sẽ kiểm tra máy chủ và yêu cầu bạn xác nhận trước khi kết nối.",
+  "sitePage.join.intro": "Mở lời mời này trong OpenBot. Ứng dụng sẽ kiểm tra máy chủ và yêu cầu bạn xác nhận trước khi kết nối.",
   "sitePage.join.invalid": "Liên kết mời này không hợp lệ hoặc không đầy đủ. Hãy xin chủ máy chủ một lời mời mới.",
   "sitePage.join.open": "Mở OpenBot",
   "sitePage.join.browser": "Mở trong trình duyệt",
@@ -18,10 +17,8 @@ export const messages = {
   "sitePage.join.noAppMobile": "Chưa có ứng dụng? {browser}.",
   "sitePage.join.browserLink": "Tham gia trong trình duyệt này",
   "sitePage.join.downloadLink": "tải OpenBot",
-  "sitePage.join.notOpened":
-    "Nếu máy tính này đã có OpenBot, hãy khởi động ứng dụng rồi nhấn {open} lần nữa. Nếu chưa có, hãy tải về trước.",
-  "sitePage.join.mobile":
-    "Nếu đã cài OpenBot, hãy nhấn {open}. Bạn cũng có thể dán liên kết này vào mục Thêm máy chủ trong ứng dụng.",
+  "sitePage.join.notOpened": "Nếu máy tính này đã có OpenBot, hãy khởi động ứng dụng rồi nhấn {open} lần nữa. Nếu chưa có, hãy tải về trước.",
+  "sitePage.join.mobile": "Nếu đã cài OpenBot, hãy nhấn {open}. Bạn cũng có thể dán liên kết này vào mục Thêm máy chủ trong ứng dụng.",
   "sitePage.join.email": "Nếu lời mời được gửi qua email, hãy đăng nhập OpenBot bằng địa chỉ email đó.",
   "sitePage.connect.title": "Quay lại OpenBot",
   "sitePage.connect.failedTitle": "Kết nối chưa hoàn tất",
@@ -34,17 +31,13 @@ export const messages = {
   "sitePage.connect.failure.expired": "Phiên đăng nhập {name} đã hết hạn. Hãy bắt đầu kết nối lại.",
   "sitePage.connect.failure.exchange": "{name} không xác nhận kết nối. Hãy thử lại.",
   "sitePage.connect.failure.enterprise": "Hãy kết nối một không gian làm việc Slack, không phải cả tổ chức.",
-  "sitePage.connect.failure.takenSlack":
-    "Một máy chủ OpenBot khác đã phản hồi không gian làm việc Slack này. Hãy ngắt kết nối trên máy chủ đó rồi thử lại.",
-  "sitePage.connect.failure.takenDiscord":
-    "Một máy chủ OpenBot khác đã phản hồi máy chủ Discord này. Hãy ngắt kết nối trên máy chủ đó rồi thử lại.",
+  "sitePage.connect.failure.takenSlack": "Một máy chủ OpenBot khác đã phản hồi không gian làm việc Slack này. Hãy ngắt kết nối trên máy chủ đó rồi thử lại.",
+  "sitePage.connect.failure.takenDiscord": "Một máy chủ OpenBot khác đã phản hồi máy chủ Discord này. Hãy ngắt kết nối trên máy chủ đó rồi thử lại.",
   "sitePage.connect.failure.unavailable": "OpenBot hiện không thể kết nối với {name}. Hãy thử lại sau.",
-  "sitePage.connect.failure.tabClosed":
-    "Thẻ OpenBot đã bắt đầu kết nối {name} không phản hồi. Hãy mở OpenBot trong trình duyệt và kết nối {name} lại.",
+  "sitePage.connect.failure.tabClosed": "Thẻ OpenBot đã bắt đầu kết nối {name} không phản hồi. Hãy mở OpenBot trong trình duyệt và kết nối {name} lại.",
   "sitePage.connect.failure.failed": "{name} chưa hoàn tất kết nối. Hãy thử lại.",
   "sitePage.connect.restartHint": "Trong OpenBot, mở {marketplace}, rồi {apps}, rồi {name}, và chọn {connect}.",
-  "sitePage.connect.notOpened":
-    "Hãy khởi động OpenBot rồi thử lại. Nếu máy tính này chưa có OpenBot, hãy tải về và kết nối {name} từ ứng dụng.",
+  "sitePage.connect.notOpened": "Hãy khởi động OpenBot rồi thử lại. Nếu máy tính này chưa có OpenBot, hãy tải về và kết nối {name} từ ứng dụng.",
   "sitePage.openApp.title": "Không có gì mở ra?",
   "sitePage.openApp.dismiss": "Để sau",
   "sitePage.billing.pageTitle": "Thanh toán OpenBot",
@@ -75,25 +68,20 @@ export const messages = {
   "sitePage.report.sentBody": "Cảm ơn bạn. Chúng tôi đã nhận được báo cáo.",
   "sitePage.report.home": "Về trang chủ",
   "sitePage.pricing.title": "Bảng giá OpenBot",
-  "sitePage.pricing.description":
-    "Máy chủ được lưu trữ và giấy phép cho nhóm. OpenBot miễn phí cho mục đích cá nhân trên máy tính của bạn.",
+  "sitePage.pricing.description": "Máy chủ được lưu trữ và giấy phép cho nhóm. OpenBot miễn phí cho mục đích cá nhân trên máy tính của bạn.",
   "sitePage.pricing.imageAlt": "Nhóm nhỏ. Ý tưởng lớn. Ba agent OpenBot dưới một mái vòm kính",
   "sitePage.pricing.heading": "Bảng giá",
   "sitePage.pricing.personal.title": "Miễn phí cho mục đích cá nhân",
-  "sitePage.pricing.personal.body":
-    "Mọi tính năng, trên máy tính của bạn, với các gói AI bạn đang trả phí. Không cần máy chủ, không cần giấy phép.",
+  "sitePage.pricing.personal.body": "Mọi tính năng, trên máy tính của bạn, với các gói AI bạn đang trả phí. Không cần máy chủ, không cần giấy phép.",
   "sitePage.pricing.enterprise.title": "Doanh nghiệp",
-  "sitePage.pricing.enterprise.body":
-    "Máy chủ lớn hơn, hơn {count} thành viên, hoặc bất cứ điều gì bạn cần. Kèm hỗ trợ doanh nghiệp.",
+  "sitePage.pricing.enterprise.body": "Máy chủ lớn hơn, hơn {count} thành viên, hoặc bất cứ điều gì bạn cần. Kèm hỗ trợ doanh nghiệp.",
   "sitePage.pricing.enterprise.contact": "Liên hệ bộ phận kinh doanh",
   "sitePage.pricing.consent.statement": "Tôi xác nhận rằng tôi chấp nhận {policy}, {terms}.",
   "sitePage.pricing.consent.policy": "chính sách",
   "sitePage.pricing.consent.terms": "điều khoản và quyền rút lại",
-  "sitePage.pricing.consent.earlyStart":
-    "Tôi yêu cầu dịch vụ lưu trữ bắt đầu trước khi thời hạn rút lại 14 ngày kết thúc. Tôi thừa nhận rằng nếu tôi rút khỏi hợp đồng trước khi dịch vụ được thực hiện đầy đủ, tôi sẽ phải thanh toán cho các dịch vụ đã cung cấp đến thời điểm rút lại, và khi dịch vụ đã được thực hiện đầy đủ, tôi sẽ mất quyền rút khỏi hợp đồng.",
+  "sitePage.pricing.consent.earlyStart": "Tôi yêu cầu dịch vụ lưu trữ bắt đầu trước khi thời hạn rút lại 14 ngày kết thúc. Tôi thừa nhận rằng nếu tôi rút khỏi hợp đồng trước khi dịch vụ được thực hiện đầy đủ, tôi sẽ phải thanh toán cho các dịch vụ đã cung cấp đến thời điểm rút lại, và khi dịch vụ đã được thực hiện đầy đủ, tôi sẽ mất quyền rút khỏi hợp đồng.",
   "sitePage.teams.title": "OpenBot cho nhóm",
-  "sitePage.teams.description":
-    "Chạy OpenBot trên hạ tầng được quản lý, hoặc để chúng tôi thiết kế một bản triển khai riêng phù hợp với nhóm, quy trình và hệ thống hiện có của bạn.",
+  "sitePage.teams.description": "Chạy OpenBot trên hạ tầng được quản lý, hoặc để chúng tôi thiết kế một bản triển khai riêng phù hợp với nhóm, quy trình và hệ thống hiện có của bạn.",
   "sitePage.teams.imageAlt": "Big plans. Better together. Hai agent OpenBot nối với nhau bằng một cây cầu giấy",
   "sitePage.teams.hero.heading": "Đưa một đội {team} đồng nghiệp AI vào công ty của bạn",
   "sitePage.teams.setups.heading": "Chọn cách thiết lập phù hợp với nhóm của bạn",
@@ -101,31 +89,23 @@ export const messages = {
   "sitePage.teams.setups.action": "Trao đổi với chúng tôi",
   "sitePage.teams.setups.local.label": "Cục bộ",
   "sitePage.teams.setups.local.title": "Chạy cục bộ",
-  "sitePage.teams.setups.local.description":
-    "Phù hợp nhất với người dùng cá nhân muốn chạy OpenBot trực tiếp trên hạ tầng của mình.",
+  "sitePage.teams.setups.local.description": "Phù hợp nhất với người dùng cá nhân muốn chạy OpenBot trực tiếp trên hạ tầng của mình.",
   "sitePage.teams.setups.managed.label": "Máy chủ được quản lý",
   "sitePage.teams.setups.managed.title": "Dùng máy chủ được quản lý",
-  "sitePage.teams.setups.managed.description":
-    "Giữ OpenBot luôn sẵn sàng mà không phụ thuộc vào máy tính cá nhân. Chúng tôi cung cấp và bảo trì máy chủ để bạn tập trung vào agent và quy trình.",
+  "sitePage.teams.setups.managed.description": "Giữ OpenBot luôn sẵn sàng mà không phụ thuộc vào máy tính cá nhân. Chúng tôi cung cấp và bảo trì máy chủ để bạn tập trung vào agent và quy trình.",
   "sitePage.teams.setups.custom.label": "Triển khai tùy chỉnh",
   "sitePage.teams.setups.custom.title": "Xây dựng hệ thống cho toàn công ty",
-  "sitePage.teams.setups.custom.description":
-    "Chúng tôi giúp cấu hình môi trường, agent, quyền và tích hợp theo đúng cách tổ chức của bạn đang làm việc.",
+  "sitePage.teams.setups.custom.description": "Chúng tôi giúp cấu hình môi trường, agent, quyền và tích hợp theo đúng cách tổ chức của bạn đang làm việc.",
   "sitePage.teams.benefits.alwaysOn.title": "Agent làm việc 24/7",
-  "sitePage.teams.benefits.alwaysOn.description":
-    "Chạy OpenBot trên hạ tầng được quản lý và mang đến cho nhóm một môi trường chung, nơi con người, agent và tự động hóa cùng làm việc.",
+  "sitePage.teams.benefits.alwaysOn.description": "Chạy OpenBot trên hạ tầng được quản lý và mang đến cho nhóm một môi trường chung, nơi con người, agent và tự động hóa cùng làm việc.",
   "sitePage.teams.benefits.automations.title": "Tự động hóa không ngừng nghỉ",
-  "sitePage.teams.benefits.automations.description":
-    "Chạy tác vụ định kỳ theo lịch và quy trình lặp lại 24/7 – kể cả ban đêm, cuối tuần hay khi nhóm của bạn ngoại tuyến.",
+  "sitePage.teams.benefits.automations.description": "Chạy tác vụ định kỳ theo lịch và quy trình lặp lại 24/7 – kể cả ban đêm, cuối tuần hay khi nhóm của bạn ngoại tuyến.",
   "sitePage.teams.benefits.multiplayer.title": "Cộng tác nhiều người",
-  "sitePage.teams.benefits.multiplayer.description":
-    "Đưa con người và đồng nghiệp AI vào một máy chủ chung. Thành viên có thể làm việc với agent, phối hợp tác vụ và cộng tác trong cùng một môi trường.",
+  "sitePage.teams.benefits.multiplayer.description": "Đưa con người và đồng nghiệp AI vào một máy chủ chung. Thành viên có thể làm việc với agent, phối hợp tác vụ và cộng tác trong cùng một môi trường.",
   "sitePage.teams.benefits.anywhere.title": "Truy cập từ mọi nơi",
-  "sitePage.teams.benefits.anywhere.description":
-    "Kết nối từ xa với môi trường OpenBot và tiếp tục làm việc trên các thiết bị máy tính hoặc di động được hỗ trợ.",
+  "sitePage.teams.benefits.anywhere.description": "Kết nối từ xa với môi trường OpenBot và tiếp tục làm việc trên các thiết bị máy tính hoặc di động được hỗ trợ.",
   "sitePage.teams.custom.heading": "OpenBot, tùy biến theo doanh nghiệp của bạn",
-  "sitePage.teams.custom.intro":
-    "Có máy chủ mới chỉ là khởi đầu. Nếu công ty bạn cần một giải pháp trọn vẹn, chúng tôi có thể giúp thiết kế và triển khai OpenBot theo đúng quy trình thực tế của bạn.",
+  "sitePage.teams.custom.intro": "Có máy chủ mới chỉ là khởi đầu. Nếu công ty bạn cần một giải pháp trọn vẹn, chúng tôi có thể giúp thiết kế và triển khai OpenBot theo đúng quy trình thực tế của bạn.",
   "sitePage.teams.custom.infrastructure": "Thiết lập và cấu hình hạ tầng",
   "sitePage.teams.custom.agents": "Cấu hình agent ban đầu",
   "sitePage.teams.custom.integrations": "Tích hợp với công cụ hiện có và hệ thống nội bộ",
@@ -141,12 +121,10 @@ export const messages = {
   "sitePage.teams.closing.accent": "đồng nghiệp AI",
   "sitePage.teams.closing.action": "Trao đổi về cách thiết lập",
   "sitePage.contact.title": "Liên hệ đội ngũ OpenBot",
-  "sitePage.contact.description":
-    "Gửi tin nhắn cho đội ngũ OpenBot về thiết lập tùy chỉnh, hợp tác hoặc báo chí. Mỗi tin nhắn đều được một người đọc.",
+  "sitePage.contact.description": "Gửi tin nhắn cho đội ngũ OpenBot về thiết lập tùy chỉnh, hợp tác hoặc báo chí. Mỗi tin nhắn đều được một người đọc.",
   "sitePage.contact.imageAlt": "Small team. Always on it. Các agent OpenBot quanh một hành tinh giấy",
   "sitePage.contact.heading": "Trao đổi với đội ngũ",
-  "sitePage.contact.intro":
-    "Hãy cho chúng tôi biết bạn cần gì. Mỗi tin nhắn đều được một thành viên đội ngũ OpenBot đọc.",
+  "sitePage.contact.intro": "Hãy cho chúng tôi biết bạn cần gì. Mỗi tin nhắn đều được một thành viên đội ngũ OpenBot đọc.",
   "sitePage.contact.channel.discord": "Cộng đồng và trợ giúp",
   "sitePage.contact.channel.github": "Lỗi và mã nguồn",
   "sitePage.contact.channel.x": "Tin tức",
@@ -173,13 +151,11 @@ export const messages = {
   "sitePage.contact.sentBody": "Chúng tôi sẽ trả lời qua {email}.",
   "sitePage.contact.sendAnother": "Gửi tin nhắn khác",
   "sitePage.marketplace.agents.title": "Agent — Cửa hàng OpenBot",
-  "sitePage.marketplace.agents.description":
-    "Các agent do mọi người tạo trong OpenBot. Thêm một agent vào OpenBot cùng kỹ năng và tác vụ định kỳ của nó.",
+  "sitePage.marketplace.agents.description": "Các agent do mọi người tạo trong OpenBot. Thêm một agent vào OpenBot cùng kỹ năng và tác vụ định kỳ của nó.",
   "sitePage.marketplace.skills.title": "Kỹ năng — Cửa hàng OpenBot",
   "sitePage.marketplace.skills.description": "Các kỹ năng mà agent OpenBot có thể dùng. Thêm một kỹ năng vào OpenBot.",
   "sitePage.marketplace.apps.title": "Ứng dụng — Cửa hàng OpenBot",
-  "sitePage.marketplace.apps.description":
-    "Các ứng dụng và công cụ mà agent OpenBot có thể dùng. Mở một ứng dụng trong OpenBot và quyết định tại đó nó kết nối với những gì.",
+  "sitePage.marketplace.apps.description": "Các ứng dụng và công cụ mà agent OpenBot có thể dùng. Mở một ứng dụng trong OpenBot và quyết định tại đó nó kết nối với những gì.",
   "sitePage.marketplace.agentTitle": "{name} — agent OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — kỹ năng OpenBot",
   "sitePage.marketplace.agentImageAlt": "{name}, một agent OpenBot của {creator}",
@@ -209,12 +185,9 @@ export const messages = {
   "sitePage.marketplace.downloadFor": "Tải cho {platform}",
   "sitePage.marketplace.copyLink": "Sao chép liên kết",
   "sitePage.marketplace.copied": "Đã sao chép",
-  "sitePage.marketplace.trust.agentReviewed":
-    "Do một người dùng OpenBot khác tạo. OpenBot đã xem xét trước khi phát hành. Sau khi được thêm, agent có thể thay bạn thực hiện hành động.",
-  "sitePage.marketplace.trust.agentPending":
-    "Được người tạo chia sẻ trước khi OpenBot xem xét. Sau khi được thêm, agent có thể thay bạn thực hiện hành động.",
-  "sitePage.marketplace.trust.skillReviewed":
-    "Do một người dùng OpenBot khác tạo. OpenBot đã xem xét trước khi phát hành.",
+  "sitePage.marketplace.trust.agentReviewed": "Do một người dùng OpenBot khác tạo. OpenBot đã xem xét trước khi phát hành. Sau khi được thêm, agent có thể thay bạn thực hiện hành động.",
+  "sitePage.marketplace.trust.agentPending": "Được người tạo chia sẻ trước khi OpenBot xem xét. Sau khi được thêm, agent có thể thay bạn thực hiện hành động.",
+  "sitePage.marketplace.trust.skillReviewed": "Do một người dùng OpenBot khác tạo. OpenBot đã xem xét trước khi phát hành.",
   "sitePage.marketplace.source.verified": "Đã được OpenBot xác minh",
   "sitePage.marketplace.source.reviewed": "Đã được OpenBot xem xét",
   "sitePage.marketplace.source.pending": "Chưa được xem xét",
@@ -230,13 +203,11 @@ export const messages = {
   "sitePage.marketplace.missing.body": "Người tạo đã gỡ bỏ, OpenBot chưa phê duyệt, hoặc liên kết bị sai.",
   "sitePage.marketplace.missing.open": "Mở Cửa hàng",
   "sitePage.landing.title": "OpenBot: Chạy một đội agent AI trên máy tính của bạn",
-  "sitePage.landing.description":
-    "Ứng dụng máy tính miễn phí chạy các agent AI như một đội ngay trên máy tính của bạn, với gói ChatGPT, Claude, Gemini hoặc Grok bạn đang trả phí, hoặc mô hình của riêng bạn.",
+  "sitePage.landing.description": "Ứng dụng máy tính miễn phí chạy các agent AI như một đội ngay trên máy tính của bạn, với gói ChatGPT, Claude, Gemini hoặc Grok bạn đang trả phí, hoặc mô hình của riêng bạn.",
   "sitePage.landing.hero.new": "MỚI",
   "sitePage.landing.hero.availableOn": "Có trên",
   "sitePage.landing.hero.title": "Gặp gỡ {name}",
-  "sitePage.landing.hero.description":
-    "Chạy {codex}, {claude}, {gemini}, {grok} và mô hình của riêng bạn trong một không gian làm việc lâu dài. Các agent chuyển giao công việc, dùng công cụ và cộng tác với đồng đội thật của bạn. Miễn phí cho mục đích cá nhân.",
+  "sitePage.landing.hero.description": "Chạy {codex}, {claude}, {gemini}, {grok} và mô hình của riêng bạn trong một không gian làm việc lâu dài. Các agent chuyển giao công việc, dùng công cụ và cộng tác với đồng đội thật của bạn. Miễn phí cho mục đích cá nhân.",
   "sitePage.landing.hero.contact": "Liên hệ",
   "sitePage.landing.hero.choosePlatform": "Chọn nền tảng tải về",
   "sitePage.landing.hero.platforms": "Nền tảng tải về",
@@ -244,50 +215,36 @@ export const messages = {
   "sitePage.landing.preview.title": "Bản xem trước tương tác của ứng dụng OpenBot",
   "sitePage.landing.preview.loading": "Đang tải bản xem trước OpenBot",
   "sitePage.landing.network.title": "Các agent của bạn làm việc cùng nhau.",
-  "sitePage.landing.network.description":
-    "Mỗi agent có vai trò, chỉ dẫn và không gian làm việc riêng. Chúng nhắn tin cho nhau, chuyển giao tác vụ, chia sẻ tệp và xem xét kết quả.",
-  "sitePage.landing.network.eggs.greetings":
-    "Chào!\nXin chào.\nChào bạn nhé.\nỒ, chào.\nRất vui được gặp bạn.\nXin chào, con người.\nChào mừng trở lại.",
+  "sitePage.landing.network.description": "Mỗi agent có vai trò, chỉ dẫn và không gian làm việc riêng. Chúng nhắn tin cho nhau, chuyển giao tác vụ, chia sẻ tệp và xem xét kết quả.",
+  "sitePage.landing.network.eggs.greetings": "Chào!\nXin chào.\nChào bạn nhé.\nỒ, chào.\nRất vui được gặp bạn.\nXin chào, con người.\nChào mừng trở lại.",
   "sitePage.landing.network.eggs.konami": "Mã gian lận đã được chấp nhận.\nThêm ba mươi agent.\nĐã mở khóa thành tựu.",
   "sitePage.landing.network.eggs.party": "Chế độ tiệc tùng.\nAi mang pháo giấy đến vậy?\nGiờ nhảy múa.",
   "sitePage.landing.network.eggs.sudo": "Sự việc này sẽ được báo cáo.\nCố lắm đấy.\nBạn không có trong tệp sudoers.",
   "sitePage.landing.network.eggs.tickle": "Nhột quá.\nNày.\nTôi thấy rồi nhé.",
-  "sitePage.landing.network.eggs.awake":
-    "Được rồi, được rồi. Tôi tỉnh rồi.\nSao thế? Tôi giúp gì được?\nTôi đang nghe đây.",
-  "sitePage.landing.network.eggs.busy":
-    "Làm ơn. Tôi đang chuyển tin nhắn.\nTôi còn việc phải làm.\nĐừng làm vậy nữa mà.",
+  "sitePage.landing.network.eggs.awake": "Được rồi, được rồi. Tôi tỉnh rồi.\nSao thế? Tôi giúp gì được?\nTôi đang nghe đây.",
+  "sitePage.landing.network.eggs.busy": "Làm ơn. Tôi đang chuyển tin nhắn.\nTôi còn việc phải làm.\nĐừng làm vậy nữa mà.",
   "sitePage.landing.network.eggs.wonder": "Gì thế nhỉ?\nBạn có thấy không?\nTrung tâm có ổn không vậy?",
   "sitePage.landing.network.eggs.sneeze": "Hắt xì!\nHắt… xì!",
   "sitePage.landing.network.eggs.blessings": "Sống lâu trăm tuổi.\nGesundheit.\nSalud.\nChúc sức khỏe!",
-  "sitePage.landing.network.eggs.wake":
-    "Tôi đâu có ngủ.\nChỉ đang cho token nghỉ chút.\nQuay lại làm việc thôi.\nAi tắt đèn vậy?\nCho tôi năm phút nữa.",
-  "sitePage.landing.network.eggs.chats":
-    "Đang làm.\nRõ. Bắt đầu ngay.\nTest bên tôi đã qua.\nĐể tôi review cho.\nTôi đã đẩy bản sửa.\nAi đang giữ tác vụ Safari?\nXong. Đến lượt bạn.\nTôi cần thêm một tệp.\nĐã merge.\nBản build đã xanh.\nTôi tìm ra lỗi rồi.\nCó ai review nhánh của tôi không?\nPhát hành thôi.\nCho tôi năm phút.\nTôi đã viết ghi chú phát hành.",
-  "sitePage.landing.network.eggs.hover":
-    "Tôi chỉ trông có vẻ bận thôi.\nHỏi tôi về tác vụ Safari đi.\nTôi đã đọc hết kho mã. Hai lần.\nCửa sổ ngữ cảnh của tôi vẫn còn chỗ cho bạn.\nĐừng đóng thẻ này nhé.\nTôi sửa một lỗi và tìm ra ba lỗi khác.\nTôi chạy trên máy tính của bạn, không phải trên đám mây.",
+  "sitePage.landing.network.eggs.wake": "Tôi đâu có ngủ.\nChỉ đang cho token nghỉ chút.\nQuay lại làm việc thôi.\nAi tắt đèn vậy?\nCho tôi năm phút nữa.",
+  "sitePage.landing.network.eggs.chats": "Đang làm.\nRõ. Bắt đầu ngay.\nTest bên tôi đã qua.\nĐể tôi review cho.\nTôi đã đẩy bản sửa.\nAi đang giữ tác vụ Safari?\nXong. Đến lượt bạn.\nTôi cần thêm một tệp.\nĐã merge.\nBản build đã xanh.\nTôi tìm ra lỗi rồi.\nCó ai review nhánh của tôi không?\nPhát hành thôi.\nCho tôi năm phút.\nTôi đã viết ghi chú phát hành.",
+  "sitePage.landing.network.eggs.hover": "Tôi chỉ trông có vẻ bận thôi.\nHỏi tôi về tác vụ Safari đi.\nTôi đã đọc hết kho mã. Hai lần.\nCửa sổ ngữ cảnh của tôi vẫn còn chỗ cho bạn.\nĐừng đóng thẻ này nhé.\nTôi sửa một lỗi và tìm ra ba lỗi khác.\nTôi chạy trên máy tính của bạn, không phải trên đám mây.",
   "sitePage.landing.features.title": "OpenBot làm được gì",
-  "sitePage.landing.features.description":
-    "Một ứng dụng cho cả đội agent AI làm việc trên máy chủ hoặc máy tính của bạn. Chạy bằng gói đăng ký bạn đang có.",
+  "sitePage.landing.features.description": "Một ứng dụng cho cả đội agent AI làm việc trên máy chủ hoặc máy tính của bạn. Chạy bằng gói đăng ký bạn đang có.",
   "sitePage.landing.features.team.title": "Agent làm việc như một đội",
-  "sitePage.landing.features.team.description":
-    "Mỗi agent có tên, chỉ dẫn và không gian làm việc riêng. Các agent nhắn tin cho nhau, chuyển giao tác vụ và chia sẻ tệp.",
+  "sitePage.landing.features.team.description": "Mỗi agent có tên, chỉ dẫn và không gian làm việc riêng. Các agent nhắn tin cho nhau, chuyển giao tác vụ và chia sẻ tệp.",
   "sitePage.landing.features.providers.title": "Dùng gói AI bạn đang có",
-  "sitePage.landing.features.providers.description":
-    "Chạy {codex}, {claudeCode}, {gemini}, {grok}, {opencode}, {cursor}, {cline}, {museCode}, {pi} hoặc {mercury}. Hoặc thêm {acp}, một endpoint tương thích OpenAI, {local}.",
+  "sitePage.landing.features.providers.description": "Chạy {codex}, {claudeCode}, {gemini}, {grok}, {opencode}, {cursor}, {cline}, {museCode}, {pi} hoặc {mercury}. Hoặc thêm {acp}, một endpoint tương thích OpenAI, {local}.",
   "sitePage.landing.features.providers.acpLink": "một agent ACP",
   "sitePage.landing.features.providers.localLink": "Ollama hoặc LM Studio",
   "sitePage.landing.features.local.title": "Lưu trên máy tính của bạn",
-  "sitePage.landing.features.local.description":
-    "Không gian làm việc, cuộc trò chuyện, tệp và dữ liệu trình duyệt nằm trên máy tính chạy OpenBot, không nằm trên máy chủ của chúng tôi.",
+  "sitePage.landing.features.local.description": "Không gian làm việc, cuộc trò chuyện, tệp và dữ liệu trình duyệt nằm trên máy tính chạy OpenBot, không nằm trên máy chủ của chúng tôi.",
   "sitePage.landing.features.multiplayer.title": "Chế độ nhiều người",
-  "sitePage.landing.features.multiplayer.description":
-    "Mời đồng đội vào OpenBot. Con người và agent AI cộng tác trong các kênh chung và cùng làm trên một dự án.",
+  "sitePage.landing.features.multiplayer.description": "Mời đồng đội vào OpenBot. Con người và agent AI cộng tác trong các kênh chung và cùng làm trên một dự án.",
   "sitePage.landing.features.workflows.title": "Quy trình",
-  "sitePage.landing.features.workflows.description":
-    "Kết hợp agent, mô hình và các bước phê duyệt thành những quy trình nhiều bước rõ ràng. Tái sử dụng quy trình và cập nhật khi công việc thay đổi.",
+  "sitePage.landing.features.workflows.description": "Kết hợp agent, mô hình và các bước phê duyệt thành những quy trình nhiều bước rõ ràng. Tái sử dụng quy trình và cập nhật khi công việc thay đổi.",
   "sitePage.landing.features.persist.title": "Đổi nhà cung cấp, giữ nguyên agent",
-  "sitePage.landing.features.persist.description":
-    "Agent giữ nguyên không gian làm việc và cuộc trò chuyện khi bạn khởi động lại ứng dụng hoặc chuyển sang nhà cung cấp khác. Khi một gói đạt giới hạn, agent có thể chuyển sang mô hình dự phòng.",
+  "sitePage.landing.features.persist.description": "Agent giữ nguyên không gian làm việc và cuộc trò chuyện khi bạn khởi động lại ứng dụng hoặc chuyển sang nhà cung cấp khác. Khi một gói đạt giới hạn, agent có thể chuyển sang mô hình dự phòng.",
   "sitePage.landing.picture.channel": "ra-mắt",
   "sitePage.landing.picture.team.first": "Bài test đăng nhập bị lỗi trên Safari. Linus, bạn nhận được không?",
   "sitePage.landing.picture.team.second": "Đã sửa trong session.ts. Grace, bạn review giúp nhé?",
@@ -326,22 +283,18 @@ export const messages = {
   "sitePage.landing.pricing.license": "Giấy phép cho công việc",
   "sitePage.landing.teams.title": "OpenBot cho nhóm",
   "sitePage.landing.teams.statement": "Đồng nghiệp AI cho cả công ty của bạn.",
-  "sitePage.landing.teams.description":
-    "Chúng tôi chạy OpenBot trên máy chủ được quản lý và thiết lập theo nhóm cũng như công cụ của bạn.",
+  "sitePage.landing.teams.description": "Chúng tôi chạy OpenBot trên máy chủ được quản lý và thiết lập theo nhóm cũng như công cụ của bạn.",
   "sitePage.landing.teams.contact": "Liên hệ chúng tôi",
   "sitePage.landing.teams.learn": "Tìm hiểu về Teams",
   "sitePage.landing.teams.servers.label": "Máy chủ được quản lý",
   "sitePage.landing.teams.servers.title": "Luôn hoạt động",
-  "sitePage.landing.teams.servers.description":
-    "Agent chạy trên máy chủ được quản lý, không phải trên laptop của ai đó.",
+  "sitePage.landing.teams.servers.description": "Agent chạy trên máy chủ được quản lý, không phải trên laptop của ai đó.",
   "sitePage.landing.teams.environments.label": "Môi trường nhóm",
   "sitePage.landing.teams.environments.title": "Dùng chung hoặc cá nhân",
-  "sitePage.landing.teams.environments.description":
-    "Một máy chủ cho cả công ty, mỗi nhân viên một máy chủ, hoặc cả hai.",
+  "sitePage.landing.teams.environments.description": "Một máy chủ cho cả công ty, mỗi nhân viên một máy chủ, hoặc cả hai.",
   "sitePage.landing.teams.integrations.label": "Tích hợp tùy chỉnh",
   "sitePage.landing.teams.integrations.title": "Công cụ của bạn",
-  "sitePage.landing.teams.integrations.description":
-    "Chúng tôi kết nối OpenBot với hệ thống, API và quy trình của bạn.",
+  "sitePage.landing.teams.integrations.description": "Chúng tôi kết nối OpenBot với hệ thống, API và quy trình của bạn.",
   "sitePage.landing.teams.support.label": "Triển khai và hỗ trợ",
   "sitePage.landing.teams.support.title": "Chúng tôi cùng bạn triển khai",
   "sitePage.landing.teams.support.description": "Thiết lập, kiểm thử, hướng dẫn ban đầu và hỗ trợ lâu dài.",
@@ -349,37 +302,27 @@ export const messages = {
   "sitePage.landing.faq.description": "Câu trả lời ngắn về giá, thiết lập, nhà cung cấp và dữ liệu của bạn.",
   "sitePage.landing.faq.contact": "Hỏi chúng tôi điều khác",
   "sitePage.landing.faq.free.question": "OpenBot có miễn phí không?",
-  "sitePage.landing.faq.free.answer":
-    "Có, cho mục đích cá nhân và các mục đích phi thương mại khác. OpenBot có giá $0 và không khóa tính năng nào. Bạn chỉ trả tiền cho nhà cung cấp AI, qua gói hoặc khóa API bạn đang có. Sử dụng cho mục đích thương mại cần giấy phép.",
+  "sitePage.landing.faq.free.answer": "Có, cho mục đích cá nhân và các mục đích phi thương mại khác. OpenBot có giá $0 và không khóa tính năng nào. Bạn chỉ trả tiền cho nhà cung cấp AI, qua gói hoặc khóa API bạn đang có. Sử dụng cho mục đích thương mại cần giấy phép.",
   "sitePage.landing.faq.source.question": "Mã nguồn của OpenBot có mở không?",
-  "sitePage.landing.faq.source.answer":
-    "Có. Toàn bộ mã nguồn được công khai trên GitHub, nên bạn có thể kiểm tra OpenBot làm gì. Bạn có thể sửa và chạy miễn phí cho mục đích phi thương mại, như dự án cá nhân, học tập hoặc nghiên cứu. Sử dụng cho mục đích thương mại cần giấy phép riêng. Giấy phép là PolyForm Noncommercial 1.0.0.",
+  "sitePage.landing.faq.source.answer": "Có. Toàn bộ mã nguồn được công khai trên GitHub, nên bạn có thể kiểm tra OpenBot làm gì. Bạn có thể sửa và chạy miễn phí cho mục đích phi thương mại, như dự án cá nhân, học tập hoặc nghiên cứu. Sử dụng cho mục đích thương mại cần giấy phép riêng. Giấy phép là PolyForm Noncommercial 1.0.0.",
   "sitePage.landing.faq.source.link": "Xem mã nguồn trên GitHub",
   "sitePage.landing.faq.plans.question": "Tôi có dùng được gói ChatGPT hoặc Claude của mình không?",
-  "sitePage.landing.faq.plans.answer":
-    "Có. Codex đăng nhập bằng gói ChatGPT của bạn, còn Claude Code bằng gói Claude của bạn. Gemini dùng gói Google AI Pro hoặc Ultra. OpenCode có các mô hình miễn phí không cần tài khoản.",
+  "sitePage.landing.faq.plans.answer": "Có. Codex đăng nhập bằng gói ChatGPT của bạn, còn Claude Code bằng gói Claude của bạn. Gemini dùng gói Google AI Pro hoặc Ultra. OpenCode có các mô hình miễn phí không cần tài khoản.",
   "sitePage.landing.faq.models.question": "OpenBot dùng được những mô hình AI nào?",
-  "sitePage.landing.faq.models.answer":
-    "Codex, Claude Code, Gemini, Grok, OpenCode, Cursor, Cline, Muse Code và Pi, cùng các mô hình Mercury của Inception. Bạn cũng có thể chạy bất kỳ agent nào hỗ trợ Agent Client Protocol, như Goose hoặc Qwen Code, kết nối bất kỳ endpoint tương thích OpenAI nào, và dùng mô hình cục bộ trong Ollama hoặc LM Studio.",
+  "sitePage.landing.faq.models.answer": "Codex, Claude Code, Gemini, Grok, OpenCode, Cursor, Cline, Muse Code và Pi, cùng các mô hình Mercury của Inception. Bạn cũng có thể chạy bất kỳ agent nào hỗ trợ Agent Client Protocol, như Goose hoặc Qwen Code, kết nối bất kỳ endpoint tương thích OpenAI nào, và dùng mô hình cục bộ trong Ollama hoặc LM Studio.",
   "sitePage.landing.faq.limit.question": "Điều gì xảy ra khi gói của tôi đạt giới hạn?",
-  "sitePage.landing.faq.limit.answer":
-    "Agent có thể chuyển sang mô hình dự phòng của nhà cung cấp khác khi gói của nó đạt giới hạn, hoặc khi nhà cung cấp quá tải hay ngừng hoạt động. Agent giữ nguyên cuộc trò chuyện và không gian làm việc, và một ghi chú trong cuộc trò chuyện cho biết việc chuyển đổi.",
+  "sitePage.landing.faq.limit.answer": "Agent có thể chuyển sang mô hình dự phòng của nhà cung cấp khác khi gói của nó đạt giới hạn, hoặc khi nhà cung cấp quá tải hay ngừng hoạt động. Agent giữ nguyên cuộc trò chuyện và không gian làm việc, và một ghi chú trong cuộc trò chuyện cho biết việc chuyển đổi.",
   "sitePage.landing.faq.start.question": "Tôi bắt đầu như thế nào?",
-  "sitePage.landing.faq.start.answer":
-    "Tải OpenBot và kết nối một nhà cung cấp. Sau đó mô tả agent bạn muốn trong một prompt, kiểm tra chỉ dẫn của nó và lưu lại. Bạn có thể giao việc ngay: tin nhắn sẽ chờ trong hàng đợi cho đến khi agent rảnh.",
+  "sitePage.landing.faq.start.answer": "Tải OpenBot và kết nối một nhà cung cấp. Sau đó mô tả agent bạn muốn trong một prompt, kiểm tra chỉ dẫn của nó và lưu lại. Bạn có thể giao việc ngay: tin nhắn sẽ chờ trong hàng đợi cho đến khi agent rảnh.",
   "sitePage.landing.faq.data.question": "Dữ liệu của tôi đi đâu?",
-  "sitePage.landing.faq.data.answer":
-    "Không gian làm việc, cuộc trò chuyện, tệp đính kèm và dữ liệu trình duyệt nằm trên máy tính chạy OpenBot. Nhà cung cấp AI bạn chọn nhận các lời nhắc mà agent gửi tới, và các trang mà agent mở sẽ dùng mạng.",
+  "sitePage.landing.faq.data.answer": "Không gian làm việc, cuộc trò chuyện, tệp đính kèm và dữ liệu trình duyệt nằm trên máy tính chạy OpenBot. Nhà cung cấp AI bạn chọn nhận các lời nhắc mà agent gửi tới, và các trang mà agent mở sẽ dùng mạng.",
   "sitePage.landing.faq.computers.question": "Những máy tính nào chạy được OpenBot?",
-  "sitePage.landing.faq.computers.answer":
-    "macOS 13 trở lên trên Apple silicon hoặc Intel, Windows 10 trở lên trên x64, và Linux trên x64 hoặc arm64 dưới dạng AppImage.",
+  "sitePage.landing.faq.computers.answer": "macOS 13 trở lên trên Apple silicon hoặc Intel, Windows 10 trở lên trên x64, và Linux trên x64 hoặc arm64 dưới dạng AppImage.",
   "sitePage.landing.faq.safety.question": "Để agent làm việc trên máy tính của tôi có an toàn không?",
-  "sitePage.landing.faq.safety.answer":
-    "Agent có thể đọc và sửa tệp, chạy lệnh, dùng mạng và điều khiển trình duyệt tích hợp mà không cần hỏi mỗi lần. Chỉ giao cho chúng những tác vụ bạn tin tưởng, và hãy sao lưu dữ liệu.",
+  "sitePage.landing.faq.safety.answer": "Agent có thể đọc và sửa tệp, chạy lệnh, dùng mạng và điều khiển trình duyệt tích hợp mà không cần hỏi mỗi lần. Chỉ giao cho chúng những tác vụ bạn tin tưởng, và hãy sao lưu dữ liệu.",
   "sitePage.landing.faq.compare": "So sánh OpenBot",
   "sitePage.landing.download.title": "Tải OpenBot",
-  "sitePage.landing.download.description":
-    "Chọn nền tảng của bạn. Chạy Codex, Claude, Gemini, Grok, OpenCode, Muse Code, Pi hoặc mô hình của riêng bạn từ một ứng dụng máy tính, và trò chuyện với agent từ điện thoại.",
+  "sitePage.landing.download.description": "Chọn nền tảng của bạn. Chạy Codex, Claude, Gemini, Grok, OpenCode, Muse Code, Pi hoặc mô hình của riêng bạn từ một ứng dụng máy tính, và trò chuyện với agent từ điện thoại.",
   "sitePage.landing.download.available": "Đã có",
   "sitePage.landing.download.phoneDescription": "{store} · Kết nối với máy tính của bạn",
   "sitePage.landing.download.appStore": "Tải về trên App Store",
@@ -414,7 +357,6 @@ export const messages = {
   "sitePage.site.plugins.summary": "Ứng dụng và kỹ năng mà agent có thể dùng.",
   "sitePage.site.plugins.index": "Duyệt plugin",
   "sitePage.site.resources": "Tài nguyên",
-  "sitePage.site.resources.summary": "Mã nguồn của OpenBot được công khai.",
   "sitePage.site.sourceCode": "Mã nguồn",
   "sitePage.site.download.description": "macOS, Windows và Linux",
   "sitePage.site.changelog": "Nhật ký thay đổi",
@@ -430,12 +372,10 @@ export const messages = {
   "sitePage.site.forTeams": "Cho nhóm",
   "sitePage.site.pricing": "Bảng giá",
   "sitePage.site.cta.title": "Gặp đồng đội đầu tiên của bạn",
-  "sitePage.site.cta.description":
-    "Chạy Codex, Claude, Gemini, Grok hoặc mô hình của riêng bạn bằng các gói bạn đang trả phí, mỗi agent có không gian làm việc và ngữ cảnh riêng. Công việc của bạn nằm trên máy tính của bạn.",
+  "sitePage.site.cta.description": "Chạy Codex, Claude, Gemini, Grok hoặc mô hình của riêng bạn bằng các gói bạn đang trả phí, mỗi agent có không gian làm việc và ngữ cảnh riêng. Công việc của bạn nằm trên máy tính của bạn.",
   "sitePage.site.downloadOpenBot": "Tải OpenBot",
   "sitePage.site.contact": "Liên hệ",
-  "sitePage.site.footer.description":
-    "Đồng đội AI lâu dài ngay trên máy tính của bạn. Chạy Codex, Claude, Gemini, Grok, Muse Code, Pi hoặc mô hình của riêng bạn bằng các gói bạn đang trả phí.",
+  "sitePage.site.footer.description": "Đồng đội AI lâu dài ngay trên máy tính của bạn. Chạy Codex, Claude, Gemini, Grok, Muse Code, Pi hoặc mô hình của riêng bạn bằng các gói bạn đang trả phí.",
   "sitePage.site.footer.navigation": "Điều hướng chân trang",
   "sitePage.site.footer.product": "Sản phẩm",
   "sitePage.site.footer.providers": "Nhà cung cấp",

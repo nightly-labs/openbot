@@ -64,10 +64,8 @@ export const messages = {
   "account.login.signInTitle": "Đăng nhập vào OpenBot",
   "account.login.connectingDescription": "Đang khởi động dịch vụ tài khoản. Việc này thường chỉ mất một lát.",
   "account.login.unavailableDescription": "OpenBot hiện không thể kết nối với dịch vụ tài khoản.",
-  "account.login.signInDescription":
-    "Dùng email của bạn để đăng nhập hoặc tạo tài khoản. Chúng tôi sẽ gửi cho bạn một mã dùng một lần.",
-  "account.login.keyringChangedDescription":
-    "Chuỗi khóa hệ thống đã mất lần đăng nhập gần nhất của bạn. Giờ đây OpenBot lưu thông tin đăng nhập trong tệp riêng trên máy tính này. Hãy đăng nhập thêm một lần nữa.",
+  "account.login.signInDescription": "Dùng email của bạn để đăng nhập hoặc tạo tài khoản. Chúng tôi sẽ gửi cho bạn một mã dùng một lần.",
+  "account.login.keyringChangedDescription": "Chuỗi khóa hệ thống đã mất lần đăng nhập gần nhất của bạn. Giờ đây OpenBot lưu thông tin đăng nhập trong tệp riêng trên máy tính này. Hãy đăng nhập thêm một lần nữa.",
   "account.login.codeAccepted": "Mã của bạn đã được chấp nhận.",
   "account.login.codeSent": "Chúng tôi đã gửi mã đến {email}.",
   "account.login.connectingSecurely": "Đang kết nối an toàn…",
@@ -98,8 +96,7 @@ export const messages = {
   "account.login.resendIn": "Gửi lại sau {time}",
   "account.login.loadFailed": "OpenBot không thể tải dịch vụ tài khoản.",
   "account.login.companyTitle": "Tiếp tục trong trình duyệt",
-  "account.login.companyDescription":
-    "{email} đăng nhập bằng tài khoản công ty. Hãy hoàn tất đăng nhập trên trang vừa mở trong trình duyệt của bạn.",
+  "account.login.companyDescription": "{email} đăng nhập bằng tài khoản công ty. Hãy hoàn tất đăng nhập trên trang vừa mở trong trình duyệt của bạn.",
   "account.login.companyWaiting": "Đang chờ trình duyệt của bạn…",
   "account.login.companyOpenAgain": "Mở lại trang đăng nhập",
   "account.login.companyOpening": "Đang mở…",

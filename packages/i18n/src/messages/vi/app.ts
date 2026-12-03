@@ -32,7 +32,6 @@ export const messages = {
   "app.provider.restartFailed": "Không thể khởi động lại {name}",
   "app.provider.included": "{name} đi kèm với OpenBot.",
   "app.clipboard.copyFailed": "Không thể sao chép văn bản.",
-  "app.voice.tooLong": "Bản ghi âm giọng nói giới hạn trong hai phút.",
   "app.avatar.type": "Hãy chọn ảnh PNG, JPEG, GIF hoặc WebP.",
   "app.avatar.size": "Hãy chọn ảnh nhỏ hơn 10 MB.",
   "app.avatar.processingUnavailable": "Không thể xử lý ảnh.",
@@ -51,7 +50,6 @@ export const messages = {
   "app.rail.website": "Trang web OpenBot",
   "app.rail.agents": "Agent",
   "app.rail.schedule": "Lịch",
-  "app.rail.tasks": "Tác vụ",
   "app.rail.workflows": "Quy trình",
   "app.rail.usage": "Mức sử dụng",
   "app.rail.library": "Thư viện",
@@ -76,8 +74,7 @@ export const messages = {
   "app.githubStar.thanksTitle": "Cảm ơn bạn!",
   "app.githubStar.thanksBody": "Bạn vừa làm chúng tôi vui cả ngày.",
   "app.socialFollow.title": "Bạn đang thích OpenBot?",
-  "app.socialFollow.description":
-    "Hãy giới thiệu cho bạn bè bằng một bài đăng. Điều đó giúp chúng tôi hơn mọi quảng cáo.",
+  "app.socialFollow.description": "Hãy giới thiệu cho bạn bè bằng một bài đăng. Điều đó giúp chúng tôi hơn mọi quảng cáo.",
   "app.socialFollow.networks": "Đăng về OpenBot trên",
   "app.socialFollow.post": "Đăng trên {name}",
   "app.socialFollow.postCopy": "Sao chép bài đăng và mở {name}",
@@ -92,15 +89,11 @@ export const messages = {
   "app.socialFollow.join": "Tham gia {handle}",
   "app.socialFollow.followedTitle": "Hẹn gặp bạn trên {name}!",
   "app.socialFollow.followedBody": "Bạn sẽ nhận tin tức của chúng tôi ở đó sớm nhất.",
-  "app.socialFollow.draftPost":
-    "Giờ các agent AI của tôi làm việc ngay trên máy tính của tôi với OpenBot. Cuộc trò chuyện và tệp của tôi vẫn ở bên tôi. Dùng thử: {site}",
+  "app.socialFollow.draftPost": "Giờ các agent AI của tôi làm việc ngay trên máy tính của tôi với OpenBot. Cuộc trò chuyện và tệp của tôi vẫn ở bên tôi. Dùng thử: {site}",
   "app.socialFollow.redditTitle": "Cách tôi dùng OpenBot",
   "app.rail.usageRings": "Mức sử dụng {name}: {windows}. Mở mức sử dụng",
   "app.rail.customAgentUsage": "Mức sử dụng {name}. Mở mức sử dụng",
-  "app.rail.moreUsage": {
-    one: "Thêm {count} tài khoản. Mở mức sử dụng",
-    other: "Thêm {count} tài khoản. Mở mức sử dụng",
-  },
+  "app.rail.moreUsage": { one: "Thêm {count} tài khoản. Mở mức sử dụng", other: "Thêm {count} tài khoản. Mở mức sử dụng" },
   "app.rail.moreUsageCount": "+{count}",
   "app.rail.mediaCredits": "{name}: còn {credits} tín dụng. Mở {name}",
   "app.rail.mediaCreditsQuota": "{name}: còn {credits}/{quota} tín dụng nhóm. Mở {name}",
@@ -113,12 +106,7 @@ export const messages = {
   "app.settingsPage.results": "Kết quả tìm cài đặt",
   "app.settingsPage.noResults": "Không có cài đặt nào khớp.",
   "app.settingsPage.marketplaceApps": "Trình kết nối và máy chủ MCP",
-  "app.settingsPage.resultCount": {
-    one: "{count} cài đặt khớp.",
-    other: "{count} cài đặt khớp.",
-  },
-  "app.standingApproval.description":
-    "{name} sẽ chuyển sang Toàn quyền. Agent sẽ chạy lệnh và công cụ, sửa tệp, xuất bản trang web và tự mở rộng quyền truy cập hệ thống tệp và mạng trên máy tính chạy nó mà không hỏi lại. Bạn có thể thay đổi điều này trong cài đặt Quyền của agent.",
-  "app.standingApproval.descriptionUnnamed":
-    "Agent này sẽ chuyển sang Toàn quyền. Agent sẽ chạy lệnh và công cụ, sửa tệp, xuất bản trang web và tự mở rộng quyền truy cập hệ thống tệp và mạng trên máy tính chạy nó mà không hỏi lại. Bạn có thể thay đổi điều này trong cài đặt Quyền của agent.",
+  "app.settingsPage.resultCount": { one: "{count} cài đặt khớp.", other: "{count} cài đặt khớp." },
+  "app.standingApproval.description": "{name} sẽ chuyển sang Toàn quyền. Agent sẽ chạy lệnh và công cụ, sửa tệp, xuất bản trang web và tự mở rộng quyền truy cập hệ thống tệp và mạng trên máy tính chạy nó mà không hỏi lại. Bạn có thể thay đổi điều này trong cài đặt Quyền của agent.",
+  "app.standingApproval.descriptionUnnamed": "Agent này sẽ chuyển sang Toàn quyền. Agent sẽ chạy lệnh và công cụ, sửa tệp, xuất bản trang web và tự mở rộng quyền truy cập hệ thống tệp và mạng trên máy tính chạy nó mà không hỏi lại. Bạn có thể thay đổi điều này trong cài đặt Quyền của agent.",
 } as const satisfies PartialTranslation<typeof source>;

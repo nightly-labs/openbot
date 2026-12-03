@@ -6,8 +6,7 @@ export const messages = {
   "status.agent.mcpSignInPageDoneDetail": "Agent sẽ thử lại yêu cầu.",
   "status.agent.mcpSignInPageDecline": "Không đăng nhập",
   "status.agent.mcpSignInPageDeclineDetail": "Yêu cầu sẽ dừng lại.",
-  "status.agent.claudeWriteOutside":
-    "Ghi {path}, nằm ngoài không gian làm việc của agent, thư mục dùng chung và các thư mục tạm.",
+  "status.agent.claudeWriteOutside": "Ghi {path}, nằm ngoài không gian làm việc của agent, thư mục dùng chung và các thư mục tạm.",
   "status.agent.contextCleared": "Đã xóa ngữ cảnh. Cuộc trò chuyện mới bắt đầu từ đây.",
   "status.agent.instructionsChanged": "Đã cập nhật chỉ dẫn của mình",
   "status.agent.modelSwitchedForLimit": "Đã đạt giới hạn sử dụng. Đã chuyển sang {model}.",
@@ -15,8 +14,7 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Đã bỏ qua: lần chạy trước chưa xong",
   "status.agent.routineSkippedUsageLimit": "Đã bỏ qua: đã đạt giới hạn sử dụng",
   "status.agent.modelSwitchedForError": "Lỗi nhà cung cấp. Đã chuyển sang {model}.",
-  "status.agent.modelSwitchedForSpentBalance":
-    "{previous} đã hết tín dụng. Đã chuyển sang {model}. Để dùng lại, hãy nạp thêm tín dụng rồi chọn lại mô hình đó.",
+  "status.agent.modelSwitchedForSpentBalance": "{previous} đã hết tín dụng. Đã chuyển sang {model}. Để dùng lại, hãy nạp thêm tín dụng rồi chọn lại mô hình đó.",
   "status.agent.modelReturnedAfterError": "Đã chuyển lại về {model} sau lỗi nhà cung cấp.",
   "status.agent.marketplaceSuggested": "Đã gợi ý một ứng dụng trong Cửa hàng: {app}.",
   "status.agent.settingShown": "Đã hiển thị một cài đặt: {setting}.",
@@ -26,51 +24,36 @@ export const messages = {
   "status.agent.channelRoutineCreated": "{agent} đã tạo tác vụ định kỳ {routine} theo yêu cầu của {person}.",
   "status.agent.channelRoutineUpdated": "{agent} đã thay đổi tác vụ định kỳ {routine} theo yêu cầu của {person}.",
   "status.agent.channelRoutineDeleted": "{agent} đã xóa tác vụ định kỳ {routine} theo yêu cầu của {person}.",
-  "status.agent.channelTaskCancelled":
-    "{agent} đã hủy tác vụ “{task}” và các tác vụ con của nó theo yêu cầu của {person}.",
+  "status.agent.channelTaskCancelled": "{agent} đã hủy tác vụ “{task}” và các tác vụ con của nó theo yêu cầu của {person}.",
   "status.agent.screenCaptureScreen": "Chụp màn hình chính và gửi ảnh đến mô hình của agent.",
-  "status.agent.screenCaptureChannel":
-    "Ảnh sẽ hiển thị trong kênh {channel}, và mọi thành viên của máy chủ này đọc kênh đó đều có thể xem.",
+  "status.agent.screenCaptureChannel": "Ảnh sẽ hiển thị trong kênh {channel}, và mọi thành viên của máy chủ này đọc kênh đó đều có thể xem.",
   "status.agent.screenCaptureDisplay": "Chụp màn hình {name} và gửi ảnh đến mô hình của agent.",
   "status.agent.screenCaptureWindow": "Chụp cửa sổ {name} và gửi ảnh đến mô hình của agent.",
-  "status.agent.screenCaptureRegion":
-    "Chụp vùng màn hình tại {x}, {y}, kích thước {width} × {height} điểm và gửi ảnh đến mô hình của agent.",
-  "status.agent.vaultCardFill":
-    "Điền thẻ đã lưu {card} trên {site}. Sau khi bạn phê duyệt, agent có thể điền thẻ này trên trang này mà không cần phê duyệt. Gỡ trang này trong Cài đặt máy chủ > Kho bảo mật.",
-  "status.agent.reportProblem":
-    "Nội dung này sẽ trở thành một issue công khai trên GitHub, kèm phiên bản ứng dụng và hệ thống của bạn. Tên của bạn không được hiển thị.",
-  "status.agent.reportPhoneProblem":
-    "Nội dung này sẽ trở thành một issue công khai trên GitHub, kèm phiên bản ứng dụng, hệ thống của bạn, cùng phiên bản, hệ thống và nhật ký hỗ trợ của điện thoại. Tên của bạn không được hiển thị.",
-  "status.agent.sendIdea":
-    "Nội dung này sẽ trở thành một issue công khai trên GitHub. Tên của bạn không được hiển thị.",
+  "status.agent.screenCaptureRegion": "Chụp vùng màn hình tại {x}, {y}, kích thước {width} × {height} điểm và gửi ảnh đến mô hình của agent.",
+  "status.agent.vaultCardFill": "Điền thẻ đã lưu {card} trên {site}. Sau khi bạn phê duyệt, agent có thể điền thẻ này trên trang này mà không cần phê duyệt. Gỡ trang này trong Cài đặt máy chủ > Kho bảo mật.",
+  "status.agent.reportProblem": "Nội dung này sẽ trở thành một issue công khai trên GitHub, kèm phiên bản ứng dụng và hệ thống của bạn. Tên của bạn không được hiển thị.",
+  "status.agent.reportPhoneProblem": "Nội dung này sẽ trở thành một issue công khai trên GitHub, kèm phiên bản ứng dụng, hệ thống của bạn, cùng phiên bản, hệ thống và nhật ký hỗ trợ của điện thoại. Tên của bạn không được hiển thị.",
+  "status.agent.sendIdea": "Nội dung này sẽ trở thành một issue công khai trên GitHub. Tên của bạn không được hiển thị.",
   "status.agent.feedbackRecentErrors": "Các lỗi gần đây trong cuộc trò chuyện:",
   "status.agent.feedbackSameAs": "Bổ sung vào issue #{issue}",
   "status.agent.feedbackSent": "Đã gửi đến đội ngũ OpenBot: {title}",
   "status.agent.feedbackWithdrawn": "Đã gỡ khỏi GitHub: {title}",
   "status.agent.feedbackWithdrawCommand": "Gỡ báo cáo #{issue} khỏi GitHub",
-  "status.agent.feedbackWithdrawReason":
-    "Mọi người sẽ mất quyền truy cập báo cáo này trên GitHub. Bạn không thể hoàn tác. Để sửa, agent có thể gửi một báo cáo đã chỉnh sửa.",
+  "status.agent.feedbackWithdrawReason": "Mọi người sẽ mất quyền truy cập báo cáo này trên GitHub. Bạn không thể hoàn tác. Để sửa, agent có thể gửi một báo cáo đã chỉnh sửa.",
   "status.agent.feedbackWithdrawing": "Đang gỡ báo cáo của bạn khỏi GitHub…",
-  "status.agent.serverInstallCommand":
-    "Tạo một lệnh dùng một lần để cài OpenBot trên máy tính khác làm máy chủ {name} và đăng nhập máy chủ đó vào tài khoản của bạn. Agent sẽ chạy lệnh trên máy đó.",
+  "status.agent.serverInstallCommand": "Tạo một lệnh dùng một lần để cài OpenBot trên máy tính khác làm máy chủ {name} và đăng nhập máy chủ đó vào tài khoản của bạn. Agent sẽ chạy lệnh trên máy đó.",
   "status.agent.serverInstallCard": "Lệnh cài đặt cho máy chủ {name}",
-  "status.agent.browserProfileNamed":
-    "Chuyển {agents} sang hồ sơ trình duyệt {profile}. Các agent sẽ nhận thông tin đăng nhập và cookie của hồ sơ đó. Các thẻ đang mở của chúng sẽ đóng.",
+  "status.agent.browserProfileNamed": "Chuyển {agents} sang hồ sơ trình duyệt {profile}. Các agent sẽ nhận thông tin đăng nhập và cookie của hồ sơ đó. Các thẻ đang mở của chúng sẽ đóng.",
   "status.agent.commitCoAuthorOff": "Ngừng thêm OpenBot làm đồng tác giả vào commit của mọi agent.",
   "status.agent.commitCoAuthorOn": "Thêm lại OpenBot làm đồng tác giả vào commit của mọi agent.",
-  "status.agent.browserProfileNew":
-    "Tạo hồ sơ trình duyệt mới {profile} và chuyển {agents} sang đó. Hồ sơ này chưa có thông tin đăng nhập nào. Các thẻ đang mở của chúng sẽ đóng.",
-  "status.agent.browserProfileShared":
-    "Chuyển {agents} sang hồ sơ trình duyệt dùng chung. Các agent sẽ nhận thông tin đăng nhập và cookie của hồ sơ đó. Các thẻ đang mở của chúng sẽ đóng.",
-  "status.agent.browserProfileOwn":
-    "Cấp cho mỗi agent trong {agents} một hồ sơ trình duyệt riêng. Các thẻ đang mở của chúng sẽ đóng.",
+  "status.agent.browserProfileNew": "Tạo hồ sơ trình duyệt mới {profile} và chuyển {agents} sang đó. Hồ sơ này chưa có thông tin đăng nhập nào. Các thẻ đang mở của chúng sẽ đóng.",
+  "status.agent.browserProfileShared": "Chuyển {agents} sang hồ sơ trình duyệt dùng chung. Các agent sẽ nhận thông tin đăng nhập và cookie của hồ sơ đó. Các thẻ đang mở của chúng sẽ đóng.",
+  "status.agent.browserProfileOwn": "Cấp cho mỗi agent trong {agents} một hồ sơ trình duyệt riêng. Các thẻ đang mở của chúng sẽ đóng.",
   "status.agent.feedbackSending": "Đang gửi phản hồi của bạn đến đội ngũ OpenBot…",
-  "status.agent.workflowDelete":
-    "Xóa quy trình {title} cùng các lần chạy và phiên bản của nó. Các bước đang mở sẽ dừng.",
+  "status.agent.workflowDelete": "Xóa quy trình {title} cùng các lần chạy và phiên bản của nó. Các bước đang mở sẽ dừng.",
   "status.agent.deleteAgents": "Xóa {agents} cùng các cuộc trò chuyện và tệp của chúng. Bạn không thể hoàn tác.",
   "status.agent.vaultCardFillFrames": "Các trường thẻ nằm trong khung từ {origins}.",
-  "status.agent.linkCardFill":
-    "Điền thẻ Link dùng một lần {card} trên {site}. Bạn đã phê duyệt khoản thanh toán này trong Link cho {merchant}.",
+  "status.agent.linkCardFill": "Điền thẻ Link dùng một lần {card} trên {site}. Bạn đã phê duyệt khoản thanh toán này trong Link cho {merchant}.",
   "status.agent.screenCaptureProgress": "Đang xin phép chụp màn hình…",
   "status.agent.screenCaptureReviewing": "Đang xem ảnh chụp màn hình…",
   "status.agent.browserOpening": "Đang mở trang web…",
@@ -80,10 +63,7 @@ export const messages = {
   "status.agent.browserActing": "Đang thao tác trên trang web…",
   "status.agent.browserReviewing": "Đang xem lại trang web…",
   "status.agent.memoriesSearching": "Đang tìm trong bộ nhớ…",
-  "status.agent.memoriesSearched": {
-    one: "Đã tìm trong bộ nhớ: thấy {count}",
-    other: "Đã tìm trong bộ nhớ: thấy {count}",
-  },
+  "status.agent.memoriesSearched": { one: "Đã tìm trong bộ nhớ: thấy {count}", other: "Đã tìm trong bộ nhớ: thấy {count}" },
   "status.agent.memoriesUpdating": "Đang cập nhật bộ nhớ…",
   "status.agent.skillUsing": "Đang dùng kỹ năng {name}…",
   "status.agent.backdropSetting": "Đang đổi hình nền…",
@@ -116,16 +96,12 @@ export const messages = {
   "status.agent.gitChecking": "Đang kiểm tra kho Git…",
   "status.agent.commandRunning": "Đang chạy lệnh {program}…",
   "status.agent.memoryChanges": "Bộ nhớ: {saved} đã lưu, {updated} đã cập nhật, {forgotten} đã quên.",
-  "status.agent.memoryChangesWithConflicts":
-    "Bộ nhớ: {saved} đã lưu, {updated} đã cập nhật, {forgotten} đã quên, {notChanged} không đổi vì một luồng khác đã thay đổi trước.",
-  "status.agent.mcpServerAdd":
-    "Thêm máy chủ MCP {name}: {target}. Mọi agent trên máy chủ này sẽ nhận các công cụ của nó. OpenBot sẽ kết nối để kiểm tra.",
-  "status.agent.mcpServerChange":
-    "Đổi máy chủ MCP {name} thành {target}. Mọi agent trên máy chủ này sẽ nhận các công cụ của nó. OpenBot sẽ kết nối để kiểm tra.",
+  "status.agent.memoryChangesWithConflicts": "Bộ nhớ: {saved} đã lưu, {updated} đã cập nhật, {forgotten} đã quên, {notChanged} không đổi vì một luồng khác đã thay đổi trước.",
+  "status.agent.mcpServerAdd": "Thêm máy chủ MCP {name}: {target}. Mọi agent trên máy chủ này sẽ nhận các công cụ của nó. OpenBot sẽ kết nối để kiểm tra.",
+  "status.agent.mcpServerChange": "Đổi máy chủ MCP {name} thành {target}. Mọi agent trên máy chủ này sẽ nhận các công cụ của nó. OpenBot sẽ kết nối để kiểm tra.",
   "status.agent.mcpServerEnable": "Bật máy chủ MCP {name} cho mọi agent trên máy chủ này.",
   "status.agent.mcpServerDisable": "Tắt máy chủ MCP {name} cho mọi agent trên máy chủ này.",
-  "status.agent.mcpServerRemove":
-    "Gỡ máy chủ MCP {name} và thông tin đăng nhập của nó khỏi mọi agent trên máy chủ này.",
+  "status.agent.mcpServerRemove": "Gỡ máy chủ MCP {name} và thông tin đăng nhập của nó khỏi mọi agent trên máy chủ này.",
   "status.agent.mcpToolCall": "Chạy công cụ {tool} của máy chủ MCP {name}.",
   "status.agent.mcpSignInRequested": "Máy chủ MCP {name} cần đăng nhập. Hãy đăng nhập từ Cửa hàng, Ứng dụng, {name}.",
   "status.agent.uiBlockClosedByMessage": "Đã đóng do có tin nhắn mới",

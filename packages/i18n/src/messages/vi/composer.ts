@@ -2,8 +2,7 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/composer";
 
 export const messages = {
-  "composer.queueEdit.body":
-    "Bạn đang sửa một tin nhắn trong hàng đợi. Hãy lưu hoặc hủy chỉnh sửa để tin nhắn được chạy.",
+  "composer.queueEdit.body": "Bạn đang sửa một tin nhắn trong hàng đợi. Hãy lưu hoặc hủy chỉnh sửa để tin nhắn được chạy.",
   "composer.queueEdit.cancel": "Hủy chỉnh sửa",
   "composer.feedbackFix.body": "Đang sửa báo cáo #{number}. Hãy gửi yêu cầu, hoặc hủy để giữ nguyên báo cáo.",
   "composer.feedbackFix.cancel": "Hủy",
@@ -22,15 +21,12 @@ export const messages = {
   "composer.update.manual": "Hãy cập nhật {provider} trên máy tính đang chạy nó để tiếp tục.",
   "composer.update.pending": "Đang cập nhật…",
   "composer.update.action": "Cập nhật",
-  "composer.imageInput.body":
-    "{model} chỉ nhận văn bản, nên không thấy hình ảnh bạn đính kèm. Nếu mô hình này đọc được hình ảnh, hãy bật hình ảnh cho nó.",
+  "composer.imageInput.body": "{model} chỉ nhận văn bản, nên không thấy hình ảnh bạn đính kèm. Nếu mô hình này đọc được hình ảnh, hãy bật hình ảnh cho nó.",
   "composer.imageInput.label": "Bật hình ảnh cho {model}",
   "composer.imageInput.pending": "Đang bật…",
   "composer.imageInput.action": "Bật hình ảnh",
-  "composer.usageLimit.credits":
-    "Bạn đã dùng hết hạn mức gói {provider}. Các agent của bạn hiện dùng tín dụng của bạn.",
-  "composer.usageLimit.creditsResets":
-    "Bạn đã dùng hết hạn mức gói {provider}. Các agent của bạn dùng tín dụng của bạn cho đến khi hạn mức được đặt lại {reset}.",
+  "composer.usageLimit.credits": "Bạn đã dùng hết hạn mức gói {provider}. Các agent của bạn hiện dùng tín dụng của bạn.",
+  "composer.usageLimit.creditsResets": "Bạn đã dùng hết hạn mức gói {provider}. Các agent của bạn dùng tín dụng của bạn cho đến khi hạn mức được đặt lại {reset}.",
   "composer.usageLimit.creditsTitle": "Đang dùng tín dụng",
   "composer.usageLimit.resets": "Bạn đã dùng hết hạn mức {provider}. Hạn mức sẽ được đặt lại {reset}.",
   "composer.usageLimit.selectModel": "Bạn đã dùng hết hạn mức {provider}. Hãy chọn mô hình khác để tiếp tục.",
@@ -98,7 +94,6 @@ export const messages = {
   "composer.voice.progress": "Đang tải mô hình giọng nói {progress}%",
   "composer.voice.recording": "Bản ghi âm",
   "composer.voice.limitSoon": "Ghi âm sẽ dừng sau {seconds} giây.",
-  "composer.voice.limitReached": "Ghi âm đã dừng ở giới hạn 2 phút. Những gì bạn nói đã có trong tin nhắn.",
   "composer.send.saveQueued": "Lưu tin nhắn trong hàng đợi",
   "composer.send.voice": "Gửi tin nhắn thoại",
   "composer.send.message": "Gửi tin nhắn",
@@ -120,12 +115,9 @@ export const messages = {
   "composer.error.cancelEdit": "Không hủy được việc chỉnh sửa trong hàng đợi. Hãy thử lại.",
   "composer.error.updateQueued": "Không cập nhật được tin nhắn trong hàng đợi. Hãy thử lại.",
   "composer.queueEdit.received": "Agent đã nhận tin nhắn này, nên việc chỉnh sửa của bạn đã kết thúc.",
-  "composer.queueEdit.receivedKept":
-    "Agent đã nhận tin nhắn này, nên việc chỉnh sửa của bạn đã kết thúc. Các thay đổi của bạn vẫn còn trong ô soạn tin.",
-  "composer.queueEdit.deletedKept":
-    "Tin nhắn này đã bị xóa, nên việc chỉnh sửa của bạn đã kết thúc. Các thay đổi của bạn vẫn còn trong ô soạn tin.",
-  "composer.queueEdit.endedKept":
-    "Việc chỉnh sửa đã kết thúc trước khi được lưu. Các thay đổi của bạn vẫn còn trong ô soạn tin.",
+  "composer.queueEdit.receivedKept": "Agent đã nhận tin nhắn này, nên việc chỉnh sửa của bạn đã kết thúc. Các thay đổi của bạn vẫn còn trong ô soạn tin.",
+  "composer.queueEdit.deletedKept": "Tin nhắn này đã bị xóa, nên việc chỉnh sửa của bạn đã kết thúc. Các thay đổi của bạn vẫn còn trong ô soạn tin.",
+  "composer.queueEdit.endedKept": "Việc chỉnh sửa đã kết thúc trước khi được lưu. Các thay đổi của bạn vẫn còn trong ô soạn tin.",
   "composer.voice.prepareFailed": "Không chuẩn bị được mô hình giọng nói. Hãy thử lại.",
   "composer.voice.noSpeechRecorded": "Không ghi được giọng nói nào.",
   "composer.voice.noSpeechDetected": "Không phát hiện được giọng nói.",
@@ -136,8 +128,7 @@ export const messages = {
   "composer.error.changeEffort": "Không đổi được mức suy luận. Hãy thử lại.",
   "composer.error.changeFastMode": "Không đổi được chế độ nhanh. Hãy thử lại.",
   "composer.fastMode.confirmTitle": "Bật chế độ nhanh?",
-  "composer.fastMode.confirmDescription":
-    "Claude trả lời nhanh hơn, nhưng mỗi token tốn nhiều hơn. Với gói đăng ký Claude, chế độ nhanh luôn dùng tín dụng sử dụng, kể cả khi gói của bạn vẫn còn lượt dùng.",
+  "composer.fastMode.confirmDescription": "Claude trả lời nhanh hơn, nhưng mỗi token tốn nhiều hơn. Với gói đăng ký Claude, chế độ nhanh luôn dùng tín dụng sử dụng, kể cả khi gói của bạn vẫn còn lượt dùng.",
   "composer.fastMode.confirm": "Bật",
   "composer.context.label": "Ngữ cảnh đã đầy {percent}",
   "composer.context.labelEstimated": "Ngữ cảnh đã đầy khoảng {percent}",

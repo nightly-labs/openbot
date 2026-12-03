@@ -3,8 +3,7 @@ import type { messages as source } from "../../en/mobile/chat";
 
 export const messages = {
   "mobile.chat.dictation.microphoneOffTitle": "Quyền dùng micrô đang tắt",
-  "mobile.chat.dictation.microphoneOffMessage":
-    "Để đọc chính tả tin nhắn, hãy cho phép OpenBot dùng micrô và nhận dạng giọng nói trong Cài đặt.",
+  "mobile.chat.dictation.microphoneOffMessage": "Để đọc chính tả tin nhắn, hãy cho phép OpenBot dùng micrô và nhận dạng giọng nói trong Cài đặt.",
   "mobile.chat.dictation.stopped": "Đã dừng đọc chính tả",
   "mobile.chat.dictation.tryAgain": "Hãy thử lại.",
   "mobile.chat.dictation.unavailable": "Không dùng được tính năng đọc chính tả",
@@ -13,14 +12,11 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "Tính năng nhận dạng giọng nói cần kết nối mạng. Hãy thử lại.",
   "mobile.chat.dictation.busy": "Một ứng dụng khác đang dùng tính năng nhận dạng giọng nói. Hãy thử lại.",
   "mobile.chat.dictation.failed": "Nhận dạng giọng nói thất bại. Hãy thử lại.",
-  "mobile.chat.dictation.modelLoadFailed":
-    "Không tải được mô hình giọng nói. Hãy gỡ nó và tải lại trong Cài đặt > Giọng nói.",
-  "mobile.chat.dictation.elevenLabsPermission":
-    "Khóa này không có quyền Speech to Text: Access. Hãy bật quyền này cho khóa trong ElevenLabs.",
+  "mobile.chat.dictation.modelLoadFailed": "Không tải được mô hình giọng nói. Hãy gỡ nó và tải lại trong Cài đặt > Giọng nói.",
+  "mobile.chat.dictation.elevenLabsPermission": "Khóa này không có quyền Speech to Text: Access. Hãy bật quyền này cho khóa trong ElevenLabs.",
   "mobile.chat.dictation.elevenLabsQuota": "Tài khoản ElevenLabs của bạn đã hết hạn mức.",
   "mobile.chat.dictation.elevenLabsBusy": "ElevenLabs đang bận. Hãy thử lại sau giây lát.",
-  "mobile.chat.dictation.elevenLabsTerms":
-    "Hãy chấp nhận điều khoản chuyển giọng nói thành văn bản của ElevenLabs trên trang web ElevenLabs, rồi thử lại.",
+  "mobile.chat.dictation.elevenLabsTerms": "Hãy chấp nhận điều khoản chuyển giọng nói thành văn bản của ElevenLabs trên trang web ElevenLabs, rồi thử lại.",
   "mobile.chat.dictation.openSettings": "Mở Cài đặt",
   "mobile.chat.routine.invoked": "Đã gọi tác vụ định kỳ",
   "mobile.chat.routine.running": "Đang chạy tác vụ định kỳ",
@@ -174,12 +170,9 @@ export const messages = {
   "mobile.chat.attachment.useSkill": "Dùng kỹ năng hoặc ứng dụng",
   "mobile.chat.attachment.addFailed": "Không thêm được tệp đính kèm",
   "mobile.chat.attachment.limit": "Bạn có thể đính kèm tối đa {limit} tệp.",
-  "mobile.chat.attachment.unsupported":
-    "{name}: hãy chọn hình ảnh, âm thanh MP3, video MOV hoặc MP4, tệp nén ZIP, PDF, tài liệu Office, EML, văn bản, Markdown, tệp dữ liệu hoặc tệp mã nguồn.",
-  "mobile.chat.attachment.hostRejectsType":
-    "{name}: máy tính host không nhận tệp {type}. Hãy cập nhật OpenBot trên máy đó để đính kèm.",
-  "mobile.chat.attachment.hostRejects":
-    "{name}: máy tính host không nhận các tệp này. Hãy cập nhật OpenBot trên máy đó để đính kèm.",
+  "mobile.chat.attachment.unsupported": "{name}: hãy chọn hình ảnh, âm thanh MP3, video MOV hoặc MP4, tệp nén ZIP, PDF, tài liệu Office, EML, văn bản, Markdown, tệp dữ liệu hoặc tệp mã nguồn.",
+  "mobile.chat.attachment.hostRejectsType": "{name}: máy tính host không nhận tệp {type}. Hãy cập nhật OpenBot trên máy đó để đính kèm.",
+  "mobile.chat.attachment.hostRejects": "{name}: máy tính host không nhận các tệp này. Hãy cập nhật OpenBot trên máy đó để đính kèm.",
   "mobile.chat.attachment.nameTooLong": "Hãy chọn tệp có tên ngắn hơn.",
   "mobile.chat.attachment.damaged": "Tệp đính kèm bị hỏng. Hãy chọn lại.",
   "mobile.chat.attachment.tooLarge": "{name} lớn hơn {limit}.",
@@ -219,19 +212,14 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "Máy chủ chưa kết nối. Cuộc trò chuyện sẽ tiếp tục khi kết nối lại.",
   "mobile.chat.liveVoice.speakFailed": "Không đọc to được câu trả lời.",
   "mobile.chat.liveVoice.voiceNotReady": "Hãy chọn giọng đọc câu trả lời trong Cài đặt > Giọng nói.",
-  "mobile.chat.liveVoice.languageUnsupported": "Supertonic 3 không đọc được ngôn ngữ này.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs không chấp nhận khóa API.",
-  "mobile.chat.liveVoice.elevenLabsPermission":
-    "Khóa ElevenLabs thiếu một quyền. Hãy kiểm tra trong Cài đặt > Giọng nói.",
+  "mobile.chat.liveVoice.elevenLabsPermission": "Khóa ElevenLabs thiếu một quyền. Hãy kiểm tra trong Cài đặt > Giọng nói.",
   "mobile.chat.liveVoice.networkNeeded": "ElevenLabs cần kết nối mạng.",
-  "mobile.chat.liveVoice.voiceServerFailed":
-    "Máy chủ giọng nói của bạn không đọc được câu trả lời. Hãy kiểm tra trong Cài đặt > Giọng nói.",
-  "mobile.chat.liveVoice.gptUnsupported":
-    "Máy chủ này không hỗ trợ giọng nói trực tiếp GPT. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
+  "mobile.chat.liveVoice.voiceServerFailed": "Máy chủ giọng nói của bạn không đọc được câu trả lời. Hãy kiểm tra trong Cài đặt > Giọng nói.",
+  "mobile.chat.liveVoice.gptUnsupported": "Máy chủ này không hỗ trợ giọng nói trực tiếp GPT. Hãy cập nhật OpenBot trên máy tính đang chạy máy chủ.",
   "mobile.chat.liveVoice.gptFailed": "Không bắt đầu được giọng nói trực tiếp GPT. Hãy bật micrô để thử lại.",
   "mobile.chat.liveVoice.gptEnded": "Giọng nói trực tiếp GPT đã dừng. Hãy bật micrô để bắt đầu lại.",
-  "mobile.chat.liveVoice.gptMicrophoneOff":
-    "Hãy cho phép OpenBot dùng micrô trong Cài đặt. Sau đó bật micrô để thử lại.",
+  "mobile.chat.liveVoice.gptMicrophoneOff": "Hãy cho phép OpenBot dùng micrô trong Cài đặt. Sau đó bật micrô để thử lại.",
   "mobile.chat.composer.addAttachment": "Thêm tệp đính kèm",
   "mobile.chat.composer.ask": "Hỏi {name}",
   "mobile.chat.composer.stopFailed": "Không dừng được agent. Có thể agent đã xong việc.",
@@ -314,8 +302,7 @@ export const messages = {
   "mobile.chat.message.agentReaction": "{name} đã bày tỏ cảm xúc bằng {emoji}",
   "mobile.chat.message.reactionFailed": "Không cập nhật được biểu cảm",
   "mobile.chat.message.deleteTitle": "Xóa tin nhắn này?",
-  "mobile.chat.message.deleteBody":
-    "Tin nhắn sẽ bị xóa với mọi người trong cuộc trò chuyện này. Agent vẫn có thể nhớ nó.",
+  "mobile.chat.message.deleteBody": "Tin nhắn sẽ bị xóa với mọi người trong cuộc trò chuyện này. Agent vẫn có thể nhớ nó.",
   "mobile.chat.message.deleteFailed": "Không xóa được tin nhắn",
   "mobile.chat.message.sendToChannel": "Gửi tới kênh",
   "mobile.chat.message.chooseChannel": "Chọn một kênh",
@@ -366,26 +353,17 @@ export const messages = {
   "mobile.chat.browserSecret.takeoverTitle": "Tiếp quản trình duyệt",
   "mobile.chat.browserSecret.takeoverBody": "Hãy hoàn tất bước này trong trình duyệt trên máy tính đang chạy OpenBot.",
   "mobile.chat.browserSecret.signInBlockedTitle": "Đăng nhập trên máy tính của bạn",
-  "mobile.chat.browserSecret.signInBlockedBody":
-    "Trang web này không chấp nhận đăng nhập từ máy chủ. Hãy mở cuộc trò chuyện này trong ứng dụng OpenBot trên máy tính và đăng nhập ở đó.",
-  "mobile.chat.browserSecret.takeoverReload":
-    "OpenBot chưa nhập xong mật khẩu hoặc mã. Hãy nhập phần còn thiếu trên trang. Sau đó tải lại trang trước khi chọn “Tôi đã xong”.",
+  "mobile.chat.browserSecret.signInBlockedBody": "Trang web này không chấp nhận đăng nhập từ máy chủ. Hãy mở cuộc trò chuyện này trong ứng dụng OpenBot trên máy tính và đăng nhập ở đó.",
   "mobile.chat.browserSecret.takeoverFailed": "Không hoàn tất được yêu cầu.",
   "mobile.chat.browserSecret.done": "Tôi đã xong",
   "mobile.chat.browserSecret.submitOnce": "Gửi một lần tới {origin}. Giá trị này không được thêm vào cuộc trò chuyện.",
   "mobile.chat.browserSecret.submitFailed": "Không hoàn tất được yêu cầu. Hãy kiểm tra kết nối rồi thử lại.",
-  "mobile.chat.browserSecret.vaultSkip.agentScript":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chạy một script trên trang này. Để dùng thông tin đó, hãy yêu cầu agent tải lại trang rồi thử lại.",
-  "mobile.chat.browserSecret.vaultSkip.fieldKind":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chọn sai trường trên trang.",
-  "mobile.chat.browserSecret.vaultSkip.loginChoice":
-    "OpenBot không dùng thông tin đăng nhập đã lưu vì agent chưa chọn một trong các thông tin đăng nhập đã lưu cho trang này. Hãy cho agent biết cần dùng tài khoản nào.",
-  "mobile.chat.browserSecret.vaultSkip.noPassword":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có mật khẩu cho trang này.",
-  "mobile.chat.browserSecret.vaultSkip.noAuthenticatorKey":
-    "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có khóa xác thực.",
-  "mobile.chat.browserSecret.vaultSkip.vaultUnreadable":
-    "OpenBot không dùng thông tin đăng nhập đã lưu vì không đọc được trình quản lý mật khẩu của bạn.",
+  "mobile.chat.browserSecret.vaultSkip.agentScript": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chạy một script trên trang này. Để dùng thông tin đó, hãy yêu cầu agent tải lại trang rồi thử lại.",
+  "mobile.chat.browserSecret.vaultSkip.fieldKind": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì agent đã chọn sai trường trên trang.",
+  "mobile.chat.browserSecret.vaultSkip.loginChoice": "OpenBot không dùng thông tin đăng nhập đã lưu vì agent chưa chọn một trong các thông tin đăng nhập đã lưu cho trang này. Hãy cho agent biết cần dùng tài khoản nào.",
+  "mobile.chat.browserSecret.vaultSkip.noPassword": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có mật khẩu cho trang này.",
+  "mobile.chat.browserSecret.vaultSkip.noAuthenticatorKey": "OpenBot không dùng thông tin đăng nhập đã lưu của bạn vì không có khóa xác thực.",
+  "mobile.chat.browserSecret.vaultSkip.vaultUnreadable": "OpenBot không dùng thông tin đăng nhập đã lưu vì không đọc được trình quản lý mật khẩu của bạn.",
   "mobile.chat.browserSecret.submit": "Gửi",
   "mobile.chat.browserSecret.takeOver": "Tiếp quản",
   "mobile.chat.starter.title": "Chúng ta nên bắt đầu với việc gì?",
@@ -396,14 +374,8 @@ export const messages = {
   "mobile.chat.exchange.messageFrom": "Tin nhắn từ",
   "mobile.chat.exchange.agentCount": { one: "{count} agent", other: "{count} agent" },
   "mobile.chat.exchange.group": { one: "{count} tin nhắn với", other: "{count} tin nhắn với" },
-  "mobile.chat.exchange.showMessages": {
-    one: "Hiện {count} tin nhắn với {agents}",
-    other: "Hiện {count} tin nhắn với {agents}",
-  },
-  "mobile.chat.exchange.hideMessages": {
-    one: "Ẩn {count} tin nhắn với {agents}",
-    other: "Ẩn {count} tin nhắn với {agents}",
-  },
+  "mobile.chat.exchange.showMessages": { one: "Hiện {count} tin nhắn với {agents}", other: "Hiện {count} tin nhắn với {agents}" },
+  "mobile.chat.exchange.hideMessages": { one: "Ẩn {count} tin nhắn với {agents}", other: "Ẩn {count} tin nhắn với {agents}" },
   "mobile.chat.exchange.assignedTo": "Đã giao cho",
   "mobile.chat.speaker.superseded": "{name} · Đã được thay thế",
   "mobile.chat.speaker.memberFallback": "Thành viên nhóm",
@@ -422,10 +394,8 @@ export const messages = {
   "mobile.chat.outbox.failedHold": "Chưa gửi. Chạm và giữ tin nhắn để thử lại.",
   "mobile.chat.outbox.cancelSend": "Không gửi",
   "mobile.chat.outbox.menuHint": "Hiện các tùy chọn cho tin nhắn này.",
-  "mobile.chat.outbox.unconfirmed": "Chưa được xác nhận. Hãy kiểm tra cuộc trò chuyện trước khi gửi lại.",
   "mobile.chat.outbox.editFailed": "Không mở được tin nhắn để chỉnh sửa.",
-  "mobile.chat.outbox.saveFailed":
-    "Không lưu được các tin nhắn đang chờ trên điện thoại này. Hãy giữ ứng dụng mở cho đến khi tin nhắn được gửi.",
+  "mobile.chat.outbox.saveFailed": "Không lưu được các tin nhắn đang chờ trên điện thoại này. Hãy giữ ứng dụng mở cho đến khi tin nhắn được gửi.",
   "mobile.chat.failure.title": "Chưa được trả lời",
   "mobile.chat.failure.fallback": "Agent đã dừng trước khi kịp trả lời. Hãy gửi lại tin nhắn để thử lại.",
   "mobile.chat.reply.to": "Trả lời: {text}",
@@ -446,14 +416,10 @@ export const messages = {
   "mobile.chat.approval.network": "Truy cập mạng",
   "mobile.chat.approval.read": "Đọc {path}",
   "mobile.chat.approval.write": "Ghi {path}",
-  "mobile.chat.approval.effect.command":
-    "Cho phép sẽ chạy lệnh này trên {server}. Từ chối sẽ báo {name} không chạy lệnh.",
-  "mobile.chat.approval.effect.fileChange":
-    "Cho phép sẽ để {name} thay đổi các tệp này trên {server}. Từ chối sẽ giữ nguyên các tệp.",
-  "mobile.chat.approval.effect.permissions":
-    "Cho phép sẽ cấp cho {name} các quyền này trên {server}. Từ chối sẽ giữ nguyên quyền hiện tại.",
-  "mobile.chat.approval.partial":
-    "{server} chỉ gửi phần đầu của yêu cầu này tới điện thoại. Để cho phép, hãy cập nhật OpenBot trên {server}, hoặc mở cuộc trò chuyện này trong ứng dụng OpenBot trên máy tính. Bạn có thể từ chối ngay tại đây.",
+  "mobile.chat.approval.effect.command": "Cho phép sẽ chạy lệnh này trên {server}. Từ chối sẽ báo {name} không chạy lệnh.",
+  "mobile.chat.approval.effect.fileChange": "Cho phép sẽ để {name} thay đổi các tệp này trên {server}. Từ chối sẽ giữ nguyên các tệp.",
+  "mobile.chat.approval.effect.permissions": "Cho phép sẽ cấp cho {name} các quyền này trên {server}. Từ chối sẽ giữ nguyên quyền hiện tại.",
+  "mobile.chat.approval.partial": "{server} chỉ gửi phần đầu của yêu cầu này tới điện thoại. Để cho phép, hãy cập nhật OpenBot trên {server}, hoặc mở cuộc trò chuyện này trong ứng dụng OpenBot trên máy tính. Bạn có thể từ chối ngay tại đây.",
   "mobile.chat.approval.loading": "Đang tải toàn bộ yêu cầu…",
   "mobile.chat.approval.loadFailed": "Không tải được toàn bộ yêu cầu. Bạn có thể từ chối ngay tại đây.",
   "mobile.chat.approval.retry": "Thử lại",
@@ -501,10 +467,7 @@ export const messages = {
   "mobile.chat.queue.editEnded": "Việc chỉnh sửa tin nhắn trong hàng đợi đã kết thúc.",
   "mobile.chat.queue.loadFailed": "Không tải được hàng đợi.",
   "mobile.chat.queue.storageUnavailable": "Không dùng được bộ lưu trữ tệp đính kèm.",
-  "mobile.chat.queue.buttonLabel": {
-    one: "{count} tin nhắn trong hàng đợi. Hiện các tin nhắn trong hàng đợi",
-    other: "{count} tin nhắn trong hàng đợi. Hiện các tin nhắn trong hàng đợi",
-  },
+  "mobile.chat.queue.buttonLabel": { one: "{count} tin nhắn trong hàng đợi. Hiện các tin nhắn trong hàng đợi", other: "{count} tin nhắn trong hàng đợi. Hiện các tin nhắn trong hàng đợi" },
   "mobile.chat.queue.uploading": "Đang tải lên {progress}/{total}",
   "mobile.chat.queue.cancelUpload": "Hủy tải lên trong hàng đợi",
   "mobile.chat.queue.waitingTitle": "Đang chờ agent",
@@ -543,16 +506,14 @@ export const messages = {
   "mobile.chat.queue.steerNeedsTurn": "Định hướng cần có một lượt đang chạy.",
   "mobile.chat.queue.sendNowNeedsTurn": "Gửi ngay cần có một lượt đang chạy.",
   "mobile.chat.queue.stillHoldingTitle": "Vẫn đang giữ tin nhắn",
-  "mobile.chat.queue.stillHoldingMessage":
-    "OpenBot không nhả được tin nhắn này, nên agent vẫn tiếp tục chờ. Hãy thử lại sau khi điện thoại kết nối lại.",
+  "mobile.chat.queue.stillHoldingMessage": "OpenBot không nhả được tin nhắn này, nên agent vẫn tiếp tục chờ. Hãy thử lại sau khi điện thoại kết nối lại.",
   "mobile.chat.queue.keepEditing": "Tiếp tục chỉnh sửa",
   "mobile.chat.queue.leaveAnyway": "Vẫn rời đi",
   "mobile.chat.queue.discardTitle": "Hủy các thay đổi?",
   "mobile.chat.queue.discardMessage": "Tin nhắn trong hàng đợi sẽ giữ nội dung mà agent đã có.",
   "mobile.chat.queue.discard": "Hủy thay đổi",
   "mobile.chat.queue.alreadyReceived": "Agent đã nhận tin nhắn này, nên không thể thay đổi.",
-  "mobile.chat.queue.alreadyReceivedKept":
-    "Agent đã nhận tin nhắn này, nên không thể thay đổi. Khi bạn đóng màn hình này, nội dung của bạn sẽ được chuyển vào ô soạn tin.",
+  "mobile.chat.queue.alreadyReceivedKept": "Agent đã nhận tin nhắn này, nên không thể thay đổi. Khi bạn đóng màn hình này, nội dung của bạn sẽ được chuyển vào ô soạn tin.",
   "mobile.chat.queue.holding": "Đang giữ tin nhắn cho bạn…",
   "mobile.chat.queue.holdFailed": "OpenBot không giữ được tin nhắn này để chỉnh sửa.",
   "mobile.chat.queue.messageLabel": "Tin nhắn",
@@ -567,10 +528,7 @@ export const messages = {
   "mobile.chat.queue.addPhotos": "Thêm ảnh",
   "mobile.chat.threads.open": "Mở luồng {title}, {status}",
   "mobile.chat.threads.menu": "{name}, các luồng",
-  "mobile.chat.threads.menuAttention": {
-    one: "{name}, các luồng. {count} luồng cần bạn",
-    other: "{name}, các luồng. {count} luồng cần bạn",
-  },
+  "mobile.chat.threads.menuAttention": { one: "{name}, các luồng. {count} luồng cần bạn", other: "{name}, các luồng. {count} luồng cần bạn" },
   "mobile.chat.threads.main": "Cuộc trò chuyện chính",
   "mobile.chat.threads.branchedFrom": "Tách nhánh từ {title}",
   "mobile.chat.threads.branchedFromDeleted": "Tách nhánh từ một luồng đã xóa",
@@ -579,19 +537,16 @@ export const messages = {
   "mobile.chat.threads.agentInfo": "Thông tin agent",
   "mobile.chat.pullInfo.agent": "Thông tin agent",
   "mobile.chat.pullInfo.channel": "Thông tin kênh",
-  "mobile.chat.threads.draftNote":
-    "Tin nhắn đầu tiên của bạn sẽ bắt đầu một luồng mới. Cuộc trò chuyện chính với {name} không thay đổi.",
+  "mobile.chat.threads.draftNote": "Tin nhắn đầu tiên của bạn sẽ bắt đầu một luồng mới. Cuộc trò chuyện chính với {name} không thay đổi.",
   "mobile.chat.threads.draftPlaceholder": "Luồng mới với {name}",
   "mobile.chat.threads.rename": "Đổi tên",
   "mobile.chat.threads.renameTitle": "Đổi tên luồng",
   "mobile.chat.threads.renameSave": "Lưu",
   "mobile.chat.threads.name": "Tên luồng",
-  "mobile.chat.threads.renameUnavailable":
-    "Bạn chưa thể đổi tên luồng này lúc này. Hãy kết nối với máy chủ, hoặc cập nhật OpenBot trên host.",
+  "mobile.chat.threads.renameUnavailable": "Bạn chưa thể đổi tên luồng này lúc này. Hãy kết nối với máy chủ, hoặc cập nhật OpenBot trên host.",
   "mobile.chat.threads.delete.action": "Xóa",
   "mobile.chat.threads.delete.title": "Xóa luồng này?",
-  "mobile.chat.threads.delete.body":
-    "OpenBot sẽ xóa vĩnh viễn luồng này, các tin nhắn và tệp của nó. Cuộc trò chuyện chính không thay đổi.",
+  "mobile.chat.threads.delete.body": "OpenBot sẽ xóa vĩnh viễn luồng này, các tin nhắn và tệp của nó. Cuộc trò chuyện chính không thay đổi.",
   "mobile.chat.threads.filesUnsupported": "Host này không nhận tệp trong luồng. Hãy cập nhật OpenBot trên host.",
   "mobile.chat.threads.unsupported": "Host này không đổi tên hay xóa được luồng. Hãy cập nhật OpenBot trên host.",
   "mobile.chat.threads.error.rename": "Không đổi tên được luồng.",
