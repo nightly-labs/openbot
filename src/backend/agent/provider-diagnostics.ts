@@ -276,6 +276,13 @@ export const GEMINI_INVALID_CREDENTIALS = /\bRequest had invalid authentication 
 
 export const GEMINI_LICENSE_REFUSED = /\b(?:do(?:es)? not|don't) have a valid license\b/iu;
 
+export const GEMINI_CREDITS_DEPLETED = /\bError 402, Message: |\bprepayment credits are depleted\b/iu;
+
+export function isGeminiKeyCreditsDepleted(provider: string | undefined, message: string): boolean {
+  if (provider !== "antigravity") return false;
+  return message.startsWith(sourceText("error.provider.geminiKeyCreditsDepleted", { detail: "" }).trimEnd());
+}
+
 export function isGeminiLicenseRefusal(provider: string | undefined, message: string): boolean {
   if (provider !== "antigravity") return false;
   const shownRefusal = sourceText("error.provider.antigravityLicenseRefused", { detail: "" }).trimEnd();
