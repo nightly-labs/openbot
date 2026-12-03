@@ -281,6 +281,23 @@ export const restartOnXWaylandForSoftwareRendering = Effect.fn("restartOnXWaylan
   );
 });
 
+export const waylandLayerShellAvailable = Effect.fn("waylandLayerShellAvailable")(function* (
+  environment: NodeJS.ProcessEnv,
+) {
+  const socketPath = waylandSocketPath(environment);
+  if (process.platform !== "linux" || !socketPath) return false;
+  const globals = yield* listWaylandGlobals(socketPath).pipe(
+    Effect.timeoutOption(PROBE_TIMEOUT),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.warn("Could not read the Wayland compositor features:", toLogValue(error.cause));
+        return Option.none<ReadonlySet<string>>();
+      }),
+    ),
+  );
+  return Option.isSome(globals) && globals.value.has("zwlr_layer_shell_v1");
+});
+
 export const restartOnXWaylandWithoutMonitor = Effect.fn("restartOnXWaylandWithoutMonitor")(function* (
   environment: NodeJS.ProcessEnv,
 ) {

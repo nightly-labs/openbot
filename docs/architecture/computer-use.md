@@ -72,7 +72,19 @@ highlight controller add, resize, and remove display overlays without restarting
 changing provider sessions. The tap removes the driver's own cursor tools (`set_agent_cursor_*`
 and `get_agent_cursor_state`) from the tool list: with `--no-overlay` they change nothing on the
 screen, and on macOS they refuse. `move_cursor` stays, because OpenBot draws its cursor at the
-point of that call. A `click` or a `scroll` aimed at a window names a pixel of that window's last
+point of that call.
+
+When OpenBot runs as a native Wayland app (`--ozone-platform=wayland`), it draws no overlay:
+Wayland does not let an app keep a window above other apps or out of the dock (#9655). There, and
+only when the driver uses its native Wayland routes and agents share the user's display, the runtime
+starts `serve` without `--no-overlay` and the driver draws the cursor (#20933). The driver draws it
+on a `zwlr_layer_shell_v1` surface on each output (Hyprland, Sway, labwc, KWin), or through its
+GNOME Shell helper when that is installed; it never starts its X11 overlay while `WAYLAND_DISPLAY`
+is set. This cursor has the driver's look, and no rim marks the window. The compositor draws it into
+the outputs, so desktop captures show it. The cursor tools stay hidden: the cursor shows without
+them. At startup OpenBot asks the compositor for `zwlr_layer_shell_v1`. Without it, as on GNOME,
+the agent instructions say that no cursor shows, so that the agent tells the user in one plain
+sentence. A `click` or a `scroll` aimed at a window names a pixel of that window's last
 `get_window_state` screenshot, not a desktop point. The tap keeps the `screenshot_width` of each
 window from that answer and saves it with the point when the click passes. The cursor goes to the
 window's top-left corner plus the point times the window width divided by that screenshot width,
