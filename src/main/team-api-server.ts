@@ -258,6 +258,7 @@ import {
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_SYNC_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
@@ -382,6 +383,7 @@ import {
 } from "@openbot/contracts/team-protocol/ui-block-vault-v1";
 import { USAGE_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import { usageEventWithoutReadFailed } from "@openbot/contracts/team-protocol/usage-read-failed-v1";
+import { USER_ANSWER_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/user-answer-turn-v1";
 import {
   TEAM_APP_VERSION_HEADER,
   TEAM_PROTOCOL_V1,
@@ -2224,6 +2226,19 @@ export class TeamApiServer {
         continue;
       }
       if (event.type === "thread-turn-completed") optional = routineThreadTurnForPeer(event);
+      if (
+        event.type === "turn-completed" &&
+        event.answersUser &&
+        !event.quiet &&
+        connection.capabilities.has(USER_ANSWER_TURN_CAPABILITY)
+      )
+        optional = {
+          type: "user-answer-turn-completed",
+          agentId: event.agentId,
+          threadId: event.threadId,
+          turnId: event.turnId,
+          status: event.status,
+        };
       if (optional) {
         const agentId = optionalEventAgentId(optional);
         if (
@@ -3553,7 +3568,8 @@ export class TeamApiServer {
           capability === EMAIL_DRAFTS_CAPABILITY ||
           capability === EMAIL_ORDER_CAPABILITY ||
           capability === EMAIL_SUGGEST_CAPABILITY ||
-          capability === EMAIL_FILES_CAPABILITY
+          capability === EMAIL_FILES_CAPABILITY ||
+          capability === EMAIL_TEMPLATES_CAPABILITY
         )
           return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
@@ -3922,6 +3938,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "crm-changed") return CRM_CAPABILITY;
   if (event.type === "email-changed") return EMAIL_CAPABILITY;
   if (event.type === "email-sync-changed") return EMAIL_SYNC_CAPABILITY;
+  if (event.type === "email-templates-changed") return EMAIL_TEMPLATES_CAPABILITY;
   if (event.type === "vault-changed") return VAULT_CAPABILITY;
   if (event.type === "near-wallet-changed") return NEAR_WALLET_CAPABILITY;
   if (event.type === "browser-profiles-changed") return BROWSER_PROFILES_EVENTS_CAPABILITY;

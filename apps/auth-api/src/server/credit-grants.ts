@@ -110,8 +110,10 @@ function licenseGrantTenths(row: LicenseRow): number {
   );
 }
 
+export const LICENSE_GRANT_PREFIX = "license:";
+
 function licenseSource(subscriptionId: string): string {
-  return `license:${subscriptionId}`;
+  return `${LICENSE_GRANT_PREFIX}${subscriptionId}`;
 }
 
 function orderedGrantsSql(spent: string): string {

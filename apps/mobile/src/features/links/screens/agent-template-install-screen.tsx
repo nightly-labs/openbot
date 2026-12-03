@@ -294,7 +294,7 @@ function EmbeddedSkill({ name, markdown }: { name: string; markdown: string }) {
             {t("mobile.link.template.skill.local")}
           </Typography.Paragraph>
         </View>
-        <Chevron size={18} color={muted} strokeWidth={1.5} style={open ? undefined : MIRROR_IN_RTL} />
+        <Chevron size={18} color={muted} style={open ? undefined : MIRROR_IN_RTL} />
       </Pressable>
       {open ? (
         <Typography.Paragraph type="body-xs" className="px-4 pb-3 font-mono text-grouped-secondary">
@@ -373,7 +373,7 @@ function ServerChoices({
                   </Typography.Paragraph>
                 ) : null}
               </View>
-              {server.id === selectedId ? <Check size={18} color={foreground} strokeWidth={2} /> : null}
+              {server.id === selectedId ? <Check size={18} color={foreground} /> : null}
             </Pressable>
           );
         })

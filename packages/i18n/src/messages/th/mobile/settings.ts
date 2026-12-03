@@ -90,6 +90,8 @@ export const messages = {
   "mobile.settings.credits.activity.bought": "ซื้อเครดิต",
   "mobile.settings.credits.activity.free": "เครดิตฟรี",
   "mobile.settings.credits.activity.expired": "เครดิตฟรีสิ้นสุดแล้ว",
+  "mobile.settings.credits.activity.license": "เครดิตจากไลเซนส์",
+  "mobile.settings.credits.activity.licenseExpired": "เครดิตจากไลเซนส์หมดอายุ",
   "mobile.settings.credits.activity.refund": "คืนเงินการซื้อแล้ว",
   "mobile.settings.credits.activity.movedTo": "ย้ายไปยัง {name}",
   "mobile.settings.credits.activity.movedFrom": "ย้ายจาก {name}",

@@ -1225,6 +1225,8 @@ export const messages = {
   "mobile.server.mcp.signInOnComputer": "该 MCP 服务器要求登录。请在电脑上的 OpenBot 中登录，然后重新测试。",
   "mobile.server.mcp.signIn": "登录",
   "mobile.server.mcp.signInHere": "此 MCP 服务器要求你登录。点按登录，然后再次测试。",
+  "mobile.server.mcp.signInNotOffered":
+    "此服务器不允许 OpenBot 登录。在地址或请求头中接受密钥的服务器无需登录：点按测试连接，查看它能否找到工具。如果找不到任何工具，请使用其他方式连接，例如本地 MCP 服务器。",
   "mobile.server.mcp.signedInDescription": "{server} 已登录该 MCP 服务器。",
   "mobile.server.mcp.signOut": "退出登录",
   "mobile.server.mcp.saveFailed": "无法保存更改，请重试。",

@@ -178,6 +178,32 @@
   padding-inline: 0;
 }
 
+.message-pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  padding-inline: var(--openbot-space-1);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  white-space: nowrap;
+}
+
+.message-pinned > svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.message-entry-with-author > .ui-message-content > .message-pinned {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.message-entry-agent .message-action-row > .message-pinned {
+  order: -1;
+}
+
 .message-entry-user .message-action-row > .message-time {
   order: -1;
 }
@@ -470,8 +496,8 @@
 }
 
 .message-action-button svg {
-  width: 17px;
-  height: 17px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -556,8 +582,8 @@
 }
 
 .reaction-more-button svg {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .message-reaction-pill {
@@ -1498,7 +1524,6 @@ button.chat-action-target:active,
   width: 28px;
   height: 28px;
   color: var(--openbot-danger);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .image-generation-glow {
