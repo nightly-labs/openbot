@@ -37,6 +37,7 @@ export const MESSAGING_LIMITS = {
   allowedSenders: 200,
   pendingRequests: 3,
   groups: 500,
+  allGroups: 2_000,
   roles: 250,
   roleName: 100,
 } as const;
@@ -526,11 +527,11 @@ export function decodeHostWhatsAppLinkState(value: unknown): WhatsAppLinkState {
   return state;
 }
 
-export function isWhatsAppGroupList(value: unknown): value is WhatsAppGroupList {
+export function isWhatsAppGroupList(value: unknown, limit: number): value is WhatsAppGroupList {
   return (
     isDynamicRecord(value) &&
     Array.isArray(value.groups) &&
-    value.groups.length <= MESSAGING_LIMITS.groups &&
+    value.groups.length <= limit &&
     value.groups.every(
       (group: unknown) =>
         isDynamicRecord(group) &&

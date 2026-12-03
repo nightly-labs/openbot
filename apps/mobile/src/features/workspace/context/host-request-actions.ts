@@ -220,6 +220,7 @@ import { VAULT_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v1";
 import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
+import { WHATSAPP_ALL_GROUPS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-all-groups-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
@@ -370,6 +371,7 @@ import {
   updateHostBrowserProfile,
   whatsappConnectorAddOrchestrator,
   whatsappConnectorAddSender,
+  whatsappConnectorAllGroups,
   whatsappConnectorAnswerRequest,
   whatsappConnectorCancelLink,
   whatsappConnectorDisconnect,
@@ -1153,7 +1155,11 @@ export function createHostRequestActions({
     addWhatsAppOrchestrator: async (serverId) =>
       runTeamRequest(whatsappConnectorAddOrchestrator(whatsappAdmin(serverId))),
     loadWhatsAppGroups: async (input, serverId) =>
-      runTeamRequest(whatsappConnectorGroups(whatsappAdmin(serverId), input)),
+      runTeamRequest(
+        has(serverId, WHATSAPP_ALL_GROUPS_CAPABILITY)
+          ? whatsappConnectorAllGroups(whatsappAdmin(serverId), input)
+          : whatsappConnectorGroups(whatsappAdmin(serverId), input),
+      ),
     addWhatsAppSender: async (input, serverId) =>
       runTeamRequest(whatsappConnectorAddSender(whatsappAdmin(serverId), input)),
     removeWhatsAppSender: async (input, serverId) =>

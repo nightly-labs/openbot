@@ -1,3 +1,4 @@
+import { MESSAGING_LIMITS } from "@openbot/contracts/ipc";
 import {
   WHATSAPP_CONNECTOR_CAPABILITY,
   WHATSAPP_CONNECTOR_ROUTES,
@@ -69,7 +70,8 @@ export async function routeWhatsAppConnector(
       return json(200, await runCauseEffect(messaging.addWhatsAppOrchestrator({})));
     case WHATSAPP_CONNECTOR_ROUTES.groups: {
       const { workspaceId } = parse(parseMessagingWorkspaceInput, body);
-      return json(200, await runCauseEffect(messaging.listWhatsAppGroups(workspaceId)));
+      const { groups } = await runCauseEffect(messaging.listWhatsAppGroups(workspaceId));
+      return json(200, { groups: groups.slice(0, MESSAGING_LIMITS.groups) });
     }
     case WHATSAPP_CONNECTOR_ROUTES.senderAdd: {
       const { workspaceId, sender } = parse(parseWhatsAppSenderInput, body);

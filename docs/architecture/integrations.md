@@ -614,6 +614,18 @@ lists the read-only sender ids of each number and sets the mode of one sender; o
 only. A client merges the list into the released overview (`withWhatsAppReadOnly`), and shows the
 mode only while the host has the capability. Only protocol 10 peers get it.
 
+The released `groups` route of `whatsapp-connector-v1` gives at most 500 groups, sorted by name, and
+its client decoders refuse a longer list. The optional capability `whatsapp-all-groups-v1`
+([`whatsapp-all-groups-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-all-groups-v1.ts),
+host route [`route-whatsapp-all-groups.ts`](../../src/main/team-api/route-whatsapp-all-groups.ts))
+gives up to 2,000 groups of a number (`MESSAGING_LIMITS.allGroups`), so Add group and its search reach
+every group of a number in more than 500 groups; owners and admins only. With this cap, 2,000 names
+of 256 characters stay under the 2 MiB JSON frame limit of the Team API, also when each character
+takes 3 bytes. Only names with many characters that JSON escapes, such as control characters, can
+make the answer larger. A client
+uses the route only while the host has the capability, and the released route otherwise. Only
+protocol 10 peers get it. The phone draws the list 100 rows at a time while the user scrolls.
+
 The phone uses the same routes in Marketplace › Apps › WhatsApp
 (`apps/mobile/src/features/servers/components/whatsapp-connector-page.tsx`). It links only with a
 pairing code, because the WhatsApp app on the same phone cannot scan a QR code on its own screen. The
