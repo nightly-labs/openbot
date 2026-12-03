@@ -105,7 +105,7 @@ function OutcomeIcon({ step }: { step: Step }) {
     step === "expired" ? Clock : step === "snoozed" ? BellOff : neutral ? ShieldCheck : good ? CircleCheck : CircleX;
   return (
     <View className="size-14 items-center justify-center rounded-full" style={{ backgroundColor: background }}>
-      <Icon color={color} size={28} strokeWidth={1.8} />
+      <Icon color={color} size={28} />
     </View>
   );
 }
@@ -130,9 +130,9 @@ function SnoozeMenu({ disabled, onSnooze }: { disabled: boolean; onSnooze: (snoo
         className="min-h-11 flex-row items-center gap-1.5 px-3"
         style={{ opacity: disabled ? 0.5 : 1 }}
       >
-        <BellOff color={foreground} size={18} strokeWidth={1.9} />
+        <BellOff color={foreground} size={18} />
         <Typography.Paragraph weight="semibold">{t("mobile.auth.extensionSignIn.snooze")}</Typography.Paragraph>
-        <ChevronDown color={foreground} size={16} strokeWidth={1.9} />
+        <ChevronDown color={foreground} size={16} />
       </View>
     </MenuView>
   );

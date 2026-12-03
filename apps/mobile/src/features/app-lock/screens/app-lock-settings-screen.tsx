@@ -138,7 +138,7 @@ export function AppLockSettingsScreen() {
               checked={config.lockAfterMs === ms}
               disabled={disabled}
               disclosure={false}
-              trailing={config.lockAfterMs === ms ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={config.lockAfterMs === ms ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 if (config.lockAfterMs === ms) return;
                 void change(async () => {
