@@ -885,6 +885,12 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     const own = ownModel();
     return findModelOption(props.modelOptions, props.agentStatus.providers, own.provider, own.model)?.name ?? own.model;
   };
+  const backupReturn = () => {
+    const returnTo = props.agent.usageLimitReturn;
+    if (!returnTo || (returnTo.provider === draft.runtime.provider && returnTo.model === draft.runtime.model))
+      return undefined;
+    return returnTo;
+  };
 
   const backupModelsSummary = () => {
     const mode = t(
@@ -1358,6 +1364,18 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   onFastModeChange={props.onFastModeChange}
                 />
               </SettingsLinkGroup>
+              <Show when={backupReturn()}>
+                {(returnTo) => (
+                  <Text as="p" class="agent-settings-runtime-note" variant="caption" tone="muted">
+                    {t(
+                      returnTo().cause === "provider-error"
+                        ? "agentSettings.runtime.backupAfterError"
+                        : "agentSettings.runtime.backupUntilLimitEnds",
+                      { name: props.agent.name, model: ownModelName() },
+                    )}
+                  </Text>
+                )}
+              </Show>
               <Show when={props.backupModelsEditable}>
                 <SettingsLinkGroup inset>
                   <SettingsLinkRow
