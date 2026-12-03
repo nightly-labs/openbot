@@ -707,7 +707,8 @@ a directory loaded, and the next message starts the servers again. Older release
 so the next message could lose OpenBot's tools; on 2.2.5 the E2E also saw the first message after an
 unload without the config server's tool. 2.4.3 adds them again on `location.shutdown`. The value goes in the
 `OPENCODE_CONFIG` file, so a value in the project's `opencode.json` wins. The driver adds no value when
-a global config file sets one, also `false`, or when the user sets `OPENCODE_CONFIG`.
+a global config file sets one, also `false`, or when the user sets `OPENCODE_CONFIG`. An
+organization's remote config comes before that file, so OpenBot's value replaces a value set there.
 `bun scripts/opencode-idle-folder-mcp-e2e.ts` (add `--user-timeout` for the user's own value) runs
 the real driver and CLI with a stdio MCP server in the global config, and writes
 `.openbot-build/opencode-idle-folder-mcp/<case>-<version>.json`.

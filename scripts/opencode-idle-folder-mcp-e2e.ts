@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { compareReleases } from "@openbot/contracts/cli-version";
+import { compareReleases, isVersion } from "@openbot/contracts/cli-version";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { getRecord, getString } from "../src/backend/protocol";
@@ -171,7 +171,10 @@ try {
   client.start();
   report.defaultsFile = await readDefaultsFile(harness);
   const defaults = JSON.stringify(report.defaultsFile?.content ?? null);
-  const unloads = caseName === "openbot-default" && compareReleases(harness.cli.version, UNLOAD_SINCE) >= 0;
+  const unloads =
+    caseName === "openbot-default" &&
+    isVersion(harness.cli.version) &&
+    compareReleases(harness.cli.version, UNLOAD_SINCE) >= 0;
   if (caseName === "openbot-default" && !unloads) {
     if (defaults.includes("location_idle_timeout"))
       report.failures.push(`OpenBot set location_idle_timeout for OpenCode older than ${UNLOAD_SINCE}.`);

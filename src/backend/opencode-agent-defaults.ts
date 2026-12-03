@@ -114,12 +114,14 @@ type PermissionRules = typeof PermissionRules.Type;
 const UserConfig = Schema.Struct({
   ...PermissionRules.fields,
   websearch: Schema.optional(Schema.Unknown),
-  experimental: Schema.optional(Schema.Struct({ location_idle_timeout: Schema.optional(Schema.Unknown) })),
+  experimental: Schema.optional(Schema.Unknown),
   agent: Schema.optional(Schema.Record(Schema.String, PermissionRules)),
   agents: Schema.optional(Schema.Record(Schema.String, PermissionRules)),
 });
 
 const decodeUserConfig = Schema.decodeUnknownOption(Schema.fromJsonString(UserConfig));
+
+const isIdleFolderUnloadSetting = Schema.is(Schema.Struct({ location_idle_timeout: Schema.Unknown }));
 
 function collectRules(config: PermissionRules, rules: { tools: string[]; skills: string[]; allTools: boolean }): void {
   const addTool = (pattern: string) => {
@@ -183,7 +185,7 @@ function readUserRules(env: NodeJS.ProcessEnv, home: string): UserRules | null {
       }
       collectRules(config.value, rules);
       if (config.value.websearch !== undefined) rules.webSearch = true;
-      if (config.value.experimental?.location_idle_timeout !== undefined) rules.setsIdleFolderUnload = true;
+      if (isIdleFolderUnloadSetting(config.value.experimental)) rules.setsIdleFolderUnload = true;
       for (const agent of [...Object.values(config.value.agent ?? {}), ...Object.values(config.value.agents ?? {})])
         collectRules(agent, rules);
     }
