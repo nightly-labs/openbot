@@ -653,8 +653,8 @@ export function ChoiceSegments<Value extends string | number>(props: ChoiceSegme
     <RadioGroup.Root
       class="voice-segments"
       aria-label={props.label}
-      value={props.value === null ? undefined : String(props.value)}
-      disabled={props.disabled}
+      value={props.value === null ? "" : String(props.value)}
+      disabled={props.disabled ?? false}
       onChange={(next) => {
         const chosen = props.options.find((option) => String(option.value) === next);
         if (chosen) props.onChange(chosen.value);
