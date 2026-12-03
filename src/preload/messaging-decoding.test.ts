@@ -77,7 +77,7 @@ describe("WhatsApp replies from main", () => {
   it.each([
     { groups: [{ id: "48600100300@s.whatsapp.net", name: "Ben" }] },
     { groups: [{ id: "120363000000000000@g.us", name: "x".repeat(257) }] },
-    { groups: Array.from({ length: 501 }, () => ({ id: "120363000000000000@g.us", name: "Team" })) },
+    { groups: Array.from({ length: 2_001 }, () => ({ id: "120363000000000000@g.us", name: "Team" })) },
     {},
   ])("rejects a malformed group list %#", (value) => {
     expect(() => decodeWhatsAppGroupsReply(value)).toThrow();

@@ -619,8 +619,10 @@ its client decoders refuse a longer list. The optional capability `whatsapp-all-
 ([`whatsapp-all-groups-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-all-groups-v1.ts),
 host route [`route-whatsapp-all-groups.ts`](../../src/main/team-api/route-whatsapp-all-groups.ts))
 gives up to 2,000 groups of a number (`MESSAGING_LIMITS.allGroups`), so Add group and its search reach
-every group of a number in more than 500 groups; owners and admins only. The cap keeps the worst
-answer (2,000 names of 256 characters) under the 2 MiB JSON frame limit of the Team API. A client
+every group of a number in more than 500 groups; owners and admins only. With this cap, 2,000 names
+of 256 characters stay under the 2 MiB JSON frame limit of the Team API, also when each character
+takes 3 bytes. Only names with many characters that JSON escapes, such as control characters, can
+make the answer larger. A client
 uses the route only while the host has the capability, and the released route otherwise. Only
 protocol 10 peers get it. The phone draws the list 100 rows at a time while the user scrolls.
 
