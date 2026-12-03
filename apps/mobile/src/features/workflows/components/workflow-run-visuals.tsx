@@ -141,7 +141,7 @@ function Spinner({ color }: { color: string }) {
             }
       }
     >
-      <LoaderCircle color={color} size={13} strokeWidth={2.2} />
+      <LoaderCircle color={color} size={13} />
     </Animated.View>
   );
 }
@@ -174,11 +174,11 @@ export function RunStepStatus({ step }: { step: WorkflowStep | undefined }) {
     status === "running" ? (
       <Spinner color={String(secondary)} />
     ) : status === "approval" ? (
-      <UserRoundCheck color={String(warning)} size={13} strokeWidth={2.2} />
+      <UserRoundCheck color={String(warning)} size={13} />
     ) : status === "done" ? (
-      <CircleCheck color={String(success)} size={13} strokeWidth={2.2} />
+      <CircleCheck color={String(success)} size={13} />
     ) : status === "failed" ? (
-      <CircleX color={String(danger)} size={13} strokeWidth={2.2} />
+      <CircleX color={String(danger)} size={13} />
     ) : null;
   const tone =
     status === "approval"

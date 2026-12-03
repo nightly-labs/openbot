@@ -720,6 +720,43 @@ export const messages = {
   "marketplace.skills.dialog.full": "Osiągnięto limit umiejętności",
   "marketplace.skills.dialog.unread": "Nie wczytano umiejętności",
   "marketplace.skills.local.gone": "Teraz żaden agent nie ma tej umiejętności.",
+  "marketplace.skills.library.deleteTitle": "Usuń z biblioteki",
+  "marketplace.skills.library.deleteDescription":
+    "Usuwa tę umiejętność z biblioteki umiejętności. Agenci, którzy ją mają, też ją tracą.",
+  "marketplace.skills.library.confirmTitle": "Usunąć „{name}”?",
+  "marketplace.skills.library.confirmDescription":
+    "Umiejętność zostanie usunięta z biblioteki umiejętności. Tego nie można cofnąć.",
+  "marketplace.skills.library.confirm": "Usuń umiejętność",
+  "marketplace.skills.library.removedFrom": {
+    one: "Usunięta z {count} agenta",
+    few: "Usunięta z {count} agentów",
+    many: "Usunięta z {count} agentów",
+    other: "Usunięta z {count} agenta",
+  },
+  "marketplace.skills.library.unused": "Bez agenta",
+  "marketplace.skills.library.selectAll": "Zaznacz wszystko",
+  "marketplace.skills.library.deleteCount": {
+    one: "Usuń {count}",
+    few: "Usuń {count}",
+    many: "Usuń {count}",
+    other: "Usuń {count}",
+  },
+  "marketplace.skills.library.select": "Zaznacz {name}",
+  "marketplace.skills.library.toDelete": "Umiejętności do usunięcia",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Usunąć {count} umiejętność?",
+    few: "Usunąć {count} umiejętności?",
+    many: "Usunąć {count} umiejętności?",
+    other: "Usunąć {count} umiejętności?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Żaden agent nie ma tych umiejętności. Zostaną usunięte z biblioteki umiejętności. Tego nie można cofnąć.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Usuń {count} umiejętność",
+    few: "Usuń {count} umiejętności",
+    many: "Usuń {count} umiejętności",
+    other: "Usuń {count} umiejętności",
+  },
   "marketplace.notice.agentAdded": "Dodano: {name}.",
   "marketplace.notice.agentUpdated": "Zaktualizowano: {name}.",
   "marketplace.notice.appConnected": "Połączono: {name}.",

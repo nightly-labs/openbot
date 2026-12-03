@@ -680,4 +680,9 @@ export const messages = {
   "mobile.settings.voice.profile.deleteBody": "목소리를 다시 녹음할 때까지 '내 목소리만'이 꺼집니다.",
   "mobile.settings.voice.profile.tooShort": "녹음이 너무 짧습니다. 글 전체를 소리 내어 읽으세요.",
   "mobile.settings.voice.profile.failed": "OpenBot이 목소리를 저장하지 못했습니다. 다시 시도하세요.",
+  "mobile.settings.profile.extensionSignIn.title": "확장 프로그램 로그인 요청",
+  "mobile.settings.profile.extensionSignIn.snoozed": "{time}까지 숨김",
+  "mobile.settings.profile.extensionSignIn.snoozedOff": "다시 켤 때까지 숨김",
+  "mobile.settings.profile.extensionSignIn.turnOn": "다시 켜기",
+  "mobile.settings.profile.extensionSignIn.failed": "로그인 요청을 다시 켜지 못했어요.",
 } as const satisfies PartialTranslation<typeof source>;

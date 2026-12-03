@@ -59,13 +59,21 @@ export function isNonActionableCodexWarning(message: string): boolean {
   );
 }
 
+export function isCodexLiveSearchFallback(message: string): boolean {
+  return message.startsWith(
+    "Configured value for `web_search_mode` is disallowed by requirements; falling back to required value Live.",
+  );
+}
+
 export function isArchivedThreadError(error: unknown): boolean {
   return error instanceof AppServerError && /\bis archived\b/i.test(error.message);
 }
 
+const CODEX_MISSING_SOURCE_ROLLOUT = /^invalid paginated history lineage for \S+: missing source rollout$/;
+
 export function isCodexMissingRollout(error: unknown): boolean {
   if (!(error instanceof AppServerError)) return false;
-  if (/^invalid paginated history lineage for \S+: missing source rollout$/.test(error.message)) return true;
+  if (CODEX_MISSING_SOURCE_ROLLOUT.test(error.message)) return true;
   return error.code === -32600 && error.message.startsWith("thread not loaded:");
 }
 
@@ -83,6 +91,7 @@ function isCodexMissingThreadError(error: unknown): boolean {
     error instanceof AppServerError &&
     (/thread not found:/i.test(error.message) ||
       /\bno rollout found\b/i.test(error.message) ||
+      CODEX_MISSING_SOURCE_ROLLOUT.test(error.message) ||
       isCodexUnconfiguredThreadProvider(error))
   );
 }
@@ -139,7 +148,7 @@ function isCodexRefusedAudio(provider: AgentProvider, message: string): boolean 
 function isRejectedOpenCodeRequest(provider: AgentProvider, message: string): boolean {
   return (
     provider === "opencode" &&
-    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b/i.test(
+    /\bthe request contains invalid parameters\b|\bInternal error: Invalid request parameters\b|\bUpstream request failed: \[invalid_request\] the request is invalid\b|\bUpstream request failed: \[invalid_request_error\] messages\.\d+\.output_config\b|\bmessages\.\d+\.(?:tool|user)\.content\.str\b|\bUpstream request failed: \[?invalid_request_error\]? Input should be a valid string\b/i.test(
       message,
     )
   );

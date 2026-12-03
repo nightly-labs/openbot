@@ -90,6 +90,7 @@ export const messages = {
   "agentSettings.backupModels.ask": "Vor dem Wechsel fragen",
   "agentSettings.backupModels.order": "Reihenfolge",
   "agentSettings.backupModels.listLabel": "Ersatzmodelle in Reihenfolge",
+  "agentSettings.backupModels.position": "Ersatzmodell {position}",
   "agentSettings.backupModels.empty": "Keine Reihenfolge festgelegt. {name} bietet jedes verfügbare Modell an.",
   "agentSettings.backupModels.add": "Ersatzmodell hinzufügen",
   "agentSettings.backupModels.moveUp": "{model} nach oben",

@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer, type Server as HttpServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { Socket } from "node:net";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
@@ -46,7 +47,30 @@ export interface LocalMcpSession {
   listedWithin(from: number, limitMs: number): boolean;
   calledSince(from: number): boolean;
   renew(): LocalMcpSession["servers"];
+  trace(from: number): LocalMcpTrace;
   close(): void;
+}
+
+type TrafficKind =
+  | "connections"
+  | "closedWithoutRequest"
+  | "refusedWithoutHeader"
+  | "refusedNotBearer"
+  | "refusedWrongToken";
+
+export type LocalMcpTrace = { [kind in TrafficKind]: number } & {
+  port: number | null;
+  connectionsWithoutRequest: number;
+  servers: Array<{ name: string; listed: boolean; requests: string[] }>;
+};
+
+interface BridgeExchange {
+  at: number;
+  httpMethod: string;
+  rpcMethods: string[];
+  current: boolean;
+  status: number | null;
+  closedAt: number | null;
 }
 
 const LOCAL_MCP_PROGRESS_INTERVAL_MS = 20_000;
@@ -60,6 +84,12 @@ const DROP_JUDGE_MARGIN_MS = 2_000;
 const LISTED_TIMES_KEPT = 16;
 
 const LOCAL_MCP_KEEP_ALIVE_MS = 95_000;
+
+const EXCHANGES_KEPT = 12;
+
+const TRAFFIC_EVENTS_KEPT = 64;
+
+const RPC_METHOD_PATTERN = /^[a-z][a-z/_]{0,63}$/i;
 
 function keepIdleConnections(server: HttpServer): HttpServer {
   server.keepAliveTimeout = LOCAL_MCP_KEEP_ALIVE_MS;
@@ -107,6 +137,7 @@ interface BridgeRoute {
   listedAt: number | null;
   listedTimes: number[];
   dropped: boolean;
+  exchanges: BridgeExchange[];
 }
 
 export class LocalMcpBridge {
@@ -117,6 +148,8 @@ export class LocalMcpBridge {
   #closing: Deferred.Deferred<void, McpOperationError> | null = null;
   readonly #routes = new Map<string, BridgeRoute>();
   readonly #shared = new Map<string, string>();
+  #trafficEvents: Array<{ at: number; kind: TrafficKind }> = [];
+  readonly #silentSockets = new Map<Socket, number>();
 
   readonly createSession = Effect.fn("LocalMcpBridge.createSession")(function* (
     this: LocalMcpBridge,
@@ -159,6 +192,7 @@ export class LocalMcpBridge {
         listedAt: null,
         listedTimes: [],
         dropped: false,
+        exchanges: [],
       };
       this.#routes.set(token, route);
       if (shareKey !== null) this.#shared.set(shareKey, token);
@@ -199,6 +233,26 @@ export class LocalMcpBridge {
         current.splice(0, current.length, ...servers());
         return current;
       },
+      trace: (from) => {
+        const since = (kind: TrafficKind) =>
+          this.#trafficEvents.filter((event) => event.kind === kind && event.at >= from).length;
+        return {
+          port: this.#port,
+          connections: since("connections"),
+          connectionsWithoutRequest: [...this.#silentSockets.values()].filter((at) => at >= from).length,
+          closedWithoutRequest: since("closedWithoutRequest"),
+          refusedWithoutHeader: since("refusedWithoutHeader"),
+          refusedNotBearer: since("refusedNotBearer"),
+          refusedWrongToken: since("refusedWrongToken"),
+          servers: routes.map((route) => ({
+            name: route.namespace.name,
+            listed: route.listedTimes.some((at) => at >= from),
+            requests: route.exchanges
+              .filter((exchange) => exchange.at >= from)
+              .map((exchange) => describeExchange(exchange, from)),
+          })),
+        };
+      },
       close: () => {
         for (const route of routes) {
           route.members = route.members.filter((candidate) => candidate !== member);
@@ -228,6 +282,8 @@ export class LocalMcpBridge {
     this.#closes += 1;
     this.#routes.clear();
     this.#shared.clear();
+    this.#trafficEvents = [];
+    this.#silentSockets.clear();
     const closing = Deferred.makeUnsafe<void, McpOperationError>();
     this.#closing = closing;
     yield* this.#shutDown().pipe(
@@ -271,7 +327,11 @@ export class LocalMcpBridge {
     let retained = false;
     yield* Effect.acquireUseRelease(
       mcpSync(() =>
-        keepIdleConnections(createServer((request, response) => void runCauseEffect(this.#handle(request, response)))),
+        this.#countTraffic(
+          keepIdleConnections(
+            createServer((request, response) => void runCauseEffect(this.#handle(request, response))),
+          ),
+        ),
       ),
       (server) =>
         Effect.gen({ self: this }, function* () {
@@ -306,12 +366,21 @@ export class LocalMcpBridge {
   ): Effect.fn.Return<void, McpOperationError> {
     const authorized = this.#authorize(request);
     if (!authorized) {
+      const header = request.headers.authorization;
+      this.#countEvent(
+        header === undefined
+          ? "refusedWithoutHeader"
+          : header.startsWith("Bearer ")
+            ? "refusedWrongToken"
+            : "refusedNotBearer",
+      );
       response.writeHead(401, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "unauthorized" }));
       return;
     }
     const { route, token } = authorized;
     route.reached = true;
+    const exchange = recordExchange(route, request, response, token === route.tokens.at(-1));
     if (request.method !== "POST") {
       response.writeHead(405, { allow: "POST" });
       response.end();
@@ -418,6 +487,7 @@ export class LocalMcpBridge {
       try {
         mcpResult(yield* Effect.result(mcpCall(() => mcp.connect(transport))));
         const body = mcpResult(yield* Effect.result(readJsonBody(request)));
+        exchange.rpcMethods = rpcMethods(body);
         for (const message of Array.isArray(body) ? body : body ? [body] : []) {
           const cancelled = CancelledNotificationSchema.safeParse(message);
           const requestId = cancelled.success ? cancelled.data.params.requestId : undefined;
@@ -445,6 +515,23 @@ export class LocalMcpBridge {
       ),
     );
   });
+
+  #countEvent(kind: TrafficKind): void {
+    this.#trafficEvents = [...this.#trafficEvents, { at: Date.now(), kind }].slice(-TRAFFIC_EVENTS_KEPT);
+  }
+
+  #countTraffic(server: HttpServer): HttpServer {
+    const silentSockets = this.#silentSockets;
+    server.on("connection", (socket: Socket) => {
+      this.#countEvent("connections");
+      silentSockets.set(socket, Date.now());
+      socket.once("close", () => {
+        if (silentSockets.delete(socket)) this.#countEvent("closedWithoutRequest");
+      });
+    });
+    server.on("request", (request: IncomingMessage) => silentSockets.delete(request.socket));
+    return server;
+  }
 
   #authorize(request: IncomingMessage): { route: BridgeRoute; token: string } | null {
     const header = request.headers.authorization;
@@ -506,4 +593,39 @@ function listedTools(route: BridgeRoute): DynamicToolNamespace["tools"] {
     for (const tool of member.namespaces.get(route.namespace.name)?.tools ?? [])
       if (!tools.has(tool.name)) tools.set(tool.name, tool);
   return tools.size > 0 ? [...tools.values()] : route.namespace.tools;
+}
+
+function recordExchange(
+  route: BridgeRoute,
+  request: IncomingMessage,
+  response: ServerResponse,
+  current: boolean,
+): BridgeExchange {
+  const exchange: BridgeExchange = {
+    at: Date.now(),
+    httpMethod: request.method ?? "?",
+    rpcMethods: [],
+    current,
+    status: null,
+    closedAt: null,
+  };
+  route.exchanges = [...route.exchanges, exchange].slice(-EXCHANGES_KEPT);
+  response.once("close", () => {
+    exchange.closedAt = Date.now();
+    exchange.status = response.writableFinished ? response.statusCode : null;
+  });
+  return exchange;
+}
+
+function rpcMethods(body: JSONRPCMessage | JSONRPCMessage[] | undefined): string[] {
+  return (Array.isArray(body) ? body : body ? [body] : []).map((message) =>
+    "method" in message ? (RPC_METHOD_PATTERN.test(message.method) ? message.method : "other") : "response",
+  );
+}
+
+function describeExchange(exchange: BridgeExchange, from: number): string {
+  const methods = exchange.rpcMethods.length > 0 ? exchange.rpcMethods.join(",") : "-";
+  const outcome =
+    exchange.closedAt === null ? "open" : `${exchange.status ?? "aborted"} in ${exchange.closedAt - exchange.at}ms`;
+  return `${exchange.at - from}ms ${exchange.httpMethod} ${methods} ${outcome}${exchange.current ? "" : " old-token"}`;
 }

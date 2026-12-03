@@ -83,6 +83,7 @@ serveFakeAcpAgent(
         if (heldReply) {
           sayInMessage(peer, sessionId, "msg-before", "Before.");
           sayInMessage(peer, sessionId, "msg-ready", "<think>Plan");
+          peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
         } else sayInMessage(peer, sessionId, "msg-ready", "Rea");
         return;
       }

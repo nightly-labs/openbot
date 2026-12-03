@@ -1,9 +1,11 @@
 import {
+  type EmailSyncStatus,
   isEmailAccountInput,
   isEmailAccountPatch,
   isEmailAccountRef,
   isEmailAccountResult,
   isEmailApplyResult,
+  isEmailAttachmentInput,
   isEmailChange,
   isEmailDetectInput,
   isEmailDetectResult,
@@ -15,6 +17,9 @@ import {
   isEmailSendInput,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSuggestInput,
+  isEmailSuggestResult,
+  isEmailSyncStatusList,
   isEmailThread,
   isEmailThreadInput,
 } from "../ipc-email";
@@ -23,6 +28,12 @@ import { type AdminDecoder, adminRoute, empty, type OptionalRouteCodec } from ".
 import { decodeTeamProtocolV2Json } from "./webrtc-framing";
 
 export const EMAIL_CAPABILITY = "email-v1";
+export const EMAIL_ORDER_CAPABILITY = "email-order-v1";
+
+export const EMAIL_SUGGEST_CAPABILITY = "email-suggest-v1";
+
+export const EMAIL_FILES_CAPABILITY = "email-files-v1";
+export const EMAIL_SYNC_CAPABILITY = "email-sync-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
@@ -37,6 +48,8 @@ export const EMAIL_ROUTES = {
   apply: "/v1/email/apply",
   send: "/v1/email/send",
   enhance: "/v1/email/enhance",
+  suggest: "/v1/email/suggest",
+  attachment: "/v1/email/attachment",
 } as const;
 
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
@@ -52,6 +65,17 @@ export type EmailEvent = { type: "email-changed" };
 export function emailEvent(value: unknown): EmailEvent | null {
   if (!isDynamicRecord(value) || value.type !== "email-changed") return null;
   return { type: "email-changed" };
+}
+
+const fileOnly: AdminDecoder = () => {
+  throw new Error("Invalid email attachment.");
+};
+export type EmailSyncEvent = { type: "email-sync-changed"; accounts: EmailSyncStatus[] };
+
+export function emailSyncEvent(value: unknown): EmailSyncEvent | null {
+  if (!isDynamicRecord(value) || value.type !== "email-sync-changed" || !isEmailSyncStatusList(value.accounts))
+    return null;
+  return { type: "email-sync-changed", accounts: value.accounts };
 }
 
 function guarded(guard: (value: unknown) => boolean, label: string): AdminDecoder {
@@ -89,4 +113,9 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
     EMAIL_ROUTES.enhance,
     adminRoute(guarded(isEmailEnhanceInput, "dictation"), guarded(isEmailEnhanceResult, "dictation result")),
   ],
+  [
+    EMAIL_ROUTES.suggest,
+    adminRoute(guarded(isEmailSuggestInput, "reply request"), guarded(isEmailSuggestResult, "reply suggestions")),
+  ],
+  [EMAIL_ROUTES.attachment, adminRoute(guarded(isEmailAttachmentInput, "attachment request"), fileOnly)],
 ]);

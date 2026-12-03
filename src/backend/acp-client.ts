@@ -376,6 +376,7 @@ interface AcpThread {
   shownIds: Set<string>;
   shownTail: ShownTail;
   backgroundUntil: number;
+  backgroundSince: number;
   backgroundUpdatedAt: string | null;
   backgroundSkipUntil: number;
   promptUnconfirmed: boolean;
@@ -564,9 +565,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   get contextCompaction(): "handoff" | "unsupported" {
     return this.#flavor.contextCompaction ?? "unsupported";
   }
-  get compactsItself(): boolean {
-    return this.#flavor.compactsItself === true;
-  }
+  readonly compactsItself = (): boolean => this.#flavor.compactsItself === true;
   get provisionalAnswers(): boolean {
     return this.#flavor.streamAnswerBeforePromptReturns === true && !this.#flavor.promptOpenForBackgroundTasks;
   }
@@ -574,6 +573,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.options.provider;
   }
   readonly mcpToolsFixedAtStart = (): boolean => this.#flavor.mcpToolsFixedAtStart === true;
+  readonly quietAnswerMarker = (): boolean => this.#flavor.quietAnswerMarker === true;
   readonly catalogAsMcpTools = (): boolean => this.#flavor.catalogAsMcpTools === true;
   readonly sessionMcpServerName = (config: McpServerConfig, cwd: string): string =>
     acpMcpServerName(config, this.#ownMcpServerNames(cwd), this.#flavor.mcpServerName);
@@ -1058,7 +1058,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   runsBackgroundWork(): boolean {
     for (const id of this.#threads.ids()) {
       const thread = this.#threads.get(id);
-      if (thread && (thread.workHold || this.#heldByBackgroundSubagent(thread))) return true;
+      if (thread && (thread.workHold || this.#heldByBackgroundSubagent(thread) || this.#watchesBackground(thread)))
+        return true;
     }
     return false;
   }
@@ -1723,6 +1724,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   get #promptMedia(): PromptMedia {
     return {
       acceptsAudio: this.#acceptsAudio,
+      acceptsImages: this.imageInput(),
       fitImage: this.options.fitImage,
       base64Bytes: this.#flavor.promptMediaBase64Bytes ?? ACP_PROMPT_MEDIA_BASE64_BYTES,
     };
@@ -2124,6 +2126,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               shownIds: new Set(),
               shownTail: EMPTY_SHOWN_TAIL,
               backgroundUntil: 0,
+              backgroundSince: 0,
               backgroundUpdatedAt: null,
               backgroundSkipUntil: 0,
               promptUnconfirmed: false,
@@ -2285,7 +2288,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (this.#flavor.sessionBusy?.(error)) return yield* providerFailure(new ProviderSessionBusyError(this.#label));
       recovery = this.#flavor.restoreFailure?.(error, method) ?? null;
-      if (!recovery && isUnloadableSession(error)) {
+      if (!recovery && isUnloadableSession(error, method)) {
         logger.warn("An ACP agent could not open a saved session. OpenBot starts a new one.", {
           provider: this.provider,
           method,
@@ -2619,7 +2622,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (Option.isNone(ended)) break;
     }
     let thread = yield* providerSync(() => this.#requireThread(threadId));
-    if (thread.backgroundReplay) yield* Deferred.await(thread.backgroundReplay);
+    yield* this.#awaitBackgroundReplay(thread);
     if (thread.needsResume && !thread.activeTurn) {
       yield* this.#reopenThread(thread);
       thread = yield* providerSync(() => this.#requireThread(threadId));
@@ -3020,6 +3023,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.failureCause = "unknown";
         turn.providerError = sourceText("error.provider.acpToolsNotLoaded", { provider: this.#label });
         thread.needsResume = true;
+        logger.warn("An ACP agent ran a message without OpenBot's tools.", {
+          provider: this.provider,
+          version: this.#initialization?.agentInfo?.version ?? null,
+          listed: thread.mcpListed,
+          dropped: thread.mcpDropped,
+          bridge: thread.mcp.trace(thread.mcpSentAt),
+        });
       }
       const textToolCallFailure =
         !turn.providerError && !turn.stopped && !turn.answerOptional && response.stopReason === "end_turn"
@@ -4363,6 +4373,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  readonly #awaitBackgroundReplay = Effect.fn("AcpAgentClient.awaitBackgroundReplay")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+  ) {
+    const replay = thread.backgroundReplay;
+    if (!replay) return;
+    const limit = this.options.turnStallMs ?? ACP_TURN_STALL_MS;
+    const ended = yield* Deferred.await(replay).pipe(Effect.timeoutOption(limit));
+    if (Option.isSome(ended) || thread.backgroundReplay !== replay) return;
+    this.#backgroundReplays.delete(thread.id);
+    Deferred.doneUnsafe(replay, Exit.void);
+    thread.needsResume = true;
+    return yield* this.#sessionOpenTimedOut("session/load", limit);
+  });
+
   #sessionOpenTimedOut(method: string, limit: number): Effect.Effect<never, ProviderClientOperationError> {
     logger.warn("An ACP agent did not open a session in time. Only this message fails.", {
       provider: this.provider,
@@ -4408,6 +4433,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (!this.#loadsSessions) return;
     const watching = thread.backgroundUntil > 0;
     thread.backgroundUntil = Date.now() + ACP_BACKGROUND_WATCH_MS;
+    thread.backgroundSince = Date.now();
     if (watching) return;
     this.#threads.holdForTurn(thread);
     Effect.runFork(this.#watchBackgroundTurns(thread).pipe(Effect.forkIn(this.#scope)));
@@ -4425,6 +4451,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#heldByBackgroundSubagent(thread))
     ) {
       yield* Effect.sleep(ACP_BACKGROUND_POLL_MS);
+      if (this.#threads.get(thread.id) !== thread) break;
       const active = thread.activeTurn;
       if ((active && !active.unprompted) || this.#openingTurns.has(thread.id)) continue;
       const updatedAt = this.#backgroundSubagentRuns(thread)
@@ -4450,12 +4477,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (Date.now() - turn.lastActivityAt >= limit) yield* this.#completeTurn(thread, turn, "completed", null);
     }
     thread.backgroundUntil = 0;
+    thread.backgroundSince = 0;
     thread.backgroundUpdatedAt = null;
     if (this.#threads.get(thread.id) === thread && !thread.activeTurn) yield* this.#threads.markIdle(thread);
   });
 
   #backgroundSubagentRuns(thread: AcpThread): boolean {
     return this.#runningBackgroundSubagents(thread).length > 0;
+  }
+
+  #watchesBackground(thread: AcpThread): boolean {
+    const now = Date.now();
+    return now < thread.backgroundUntil && now - thread.backgroundSince < ACP_WORK_HOLD_MAX_MS;
   }
 
   #heldByBackgroundSubagent(thread: AcpThread): boolean {
@@ -4513,7 +4546,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       started = true;
       load.then(settle, settle);
       yield* providerCall(() => load).pipe(this.#backgroundTimeout("session/load"));
-      this.#applyBackgroundEntries(thread, updates);
+      if (this.#threads.get(thread.id) === thread) this.#applyBackgroundEntries(thread, updates);
     }).pipe(
       Effect.ensuring(
         Effect.sync(() => {
@@ -5333,6 +5366,7 @@ export function isDynamicToolNamespace(value: unknown): value is DynamicToolName
 
 interface PromptMedia {
   acceptsAudio: boolean;
+  acceptsImages: boolean;
   fitImage: ImageFitter | null | undefined;
   base64Bytes: number;
 }
@@ -5361,7 +5395,10 @@ const promptBlocksEffect = Effect.fn("AcpAgentClient.promptBlocks")(function* (p
     }
     if (item.type === "localImage" && isString(item.path)) {
       const path = item.path;
-      const image = imagesFull ? null : promptImage(yield* providerCall(() => readFile(path)), path, media.fitImage);
+      const image =
+        imagesFull || !media.acceptsImages
+          ? null
+          : promptImage(yield* providerCall(() => readFile(path)), path, media.fitImage);
       if (!image || mediaBase64Bytes + image.data.length > media.base64Bytes) {
         imagesFull = true;
         blocks.push({ type: "text", text: `Attached local file: ${path}` });
@@ -5654,8 +5691,12 @@ function isSessionNotFound(error: unknown, sessionId: string, flavor: AcpFlavor)
 const DAMAGED_SESSION_STORE =
   /\bdatabase disk image is malformed\b|\bfile is not a database\b|\bdatabase (?:is )?corrupt/iu;
 
-function isUnloadableSession(error: unknown): boolean {
-  return error instanceof RequestError && error.code === -32603 && DAMAGED_SESSION_STORE.test(failureText(error));
+const UNREADABLE_SESSION_STORE = /^Invalid Unified session store:/u;
+
+function isUnloadableSession(error: unknown, method: "load" | "resume"): boolean {
+  if (!(error instanceof RequestError)) return false;
+  if (error.code === -32603) return DAMAGED_SESSION_STORE.test(failureText(error));
+  return method === "load" && error.code === -31002 && UNREADABLE_SESSION_STORE.test(error.message);
 }
 
 function failureDetail(error: RequestError): string | null {

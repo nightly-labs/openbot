@@ -723,6 +723,42 @@ export const messages = {
   "marketplace.skills.dialog.full": "Достигнут лимит навыков",
   "marketplace.skills.dialog.unread": "Навыки не прочитаны",
   "marketplace.skills.local.gone": "Сейчас ни у одного агента нет этого навыка.",
+  "marketplace.skills.library.deleteTitle": "Удалить из библиотеки",
+  "marketplace.skills.library.deleteDescription":
+    "Удаляет этот навык из библиотеки навыков. Агенты, у которых он есть, тоже его теряют.",
+  "marketplace.skills.library.confirmTitle": "Удалить «{name}»?",
+  "marketplace.skills.library.confirmDescription": "Навык будет удалён из библиотеки навыков. Это нельзя отменить.",
+  "marketplace.skills.library.confirm": "Удалить навык",
+  "marketplace.skills.library.removedFrom": {
+    one: "Удаляется у {count} агента",
+    few: "Удаляется у {count} агентов",
+    many: "Удаляется у {count} агентов",
+    other: "Удаляется у {count} агента",
+  },
+  "marketplace.skills.library.unused": "Ни у одного агента",
+  "marketplace.skills.library.selectAll": "Выбрать все",
+  "marketplace.skills.library.deleteCount": {
+    one: "Удалить {count}",
+    few: "Удалить {count}",
+    many: "Удалить {count}",
+    other: "Удалить {count}",
+  },
+  "marketplace.skills.library.select": "Выбрать {name}",
+  "marketplace.skills.library.toDelete": "Навыки для удаления",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Удалить {count} навык?",
+    few: "Удалить {count} навыка?",
+    many: "Удалить {count} навыков?",
+    other: "Удалить {count} навыка?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Ни у одного агента нет этих навыков. Они будут удалены из библиотеки навыков. Это нельзя отменить.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Удалить {count} навык",
+    few: "Удалить {count} навыка",
+    many: "Удалить {count} навыков",
+    other: "Удалить {count} навыка",
+  },
 
   "marketplace.notice.agentAdded": "Агент «{name}» добавлен.",
   "marketplace.notice.agentUpdated": "Агент «{name}» обновлён.",

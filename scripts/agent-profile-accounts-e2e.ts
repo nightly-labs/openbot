@@ -514,7 +514,7 @@ try {
     agentId: worker.id,
     fallbackModels: [MODEL],
   });
-  const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId.";
+  const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId, reasoningEffort.";
   pass(
     "A field that update_profile does not take is refused with the fields that its object takes",
     refused(

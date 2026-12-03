@@ -156,9 +156,9 @@ export function VoiceCallBar({
         {trailing.enabled ? (
           <BarButton label={trailing.label} tint={null} background={text} onPress={trailing.onPress}>
             {trailing.icon === "send" ? (
-              <ArrowUp color={text} size={18} strokeWidth={2.4} />
+              <ArrowUp color={text} size={18} />
             ) : (
-              <Square color={text} fill={text} size={13} strokeWidth={2} />
+              <Square color={text} fill={text} size={13} />
             )}
           </BarButton>
         ) : null}
@@ -173,9 +173,9 @@ export function VoiceCallBar({
           {voice.center.glyph === "spinner" ? (
             <Spinner size="sm" color={text} />
           ) : voice.center.glyph === "micOff" ? (
-            <MicOff color={text} size={19} strokeWidth={1.8} />
+            <MicOff color={text} size={19} />
           ) : (
-            <Mic color={text} size={19} strokeWidth={1.8} />
+            <Mic color={text} size={19} />
           )}
         </BarButton>
         <BarButton
@@ -184,7 +184,7 @@ export function VoiceCallBar({
           background={text}
           onPress={voice.leading.onPress}
         >
-          <X color={accent?.glyph ?? text} size={19} strokeWidth={2} />
+          <X color={accent?.glyph ?? text} size={19} />
         </BarButton>
       </Animated.View>
     </View>

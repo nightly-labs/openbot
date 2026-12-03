@@ -156,7 +156,7 @@ function VoiceList({ elevenLabs }: { elevenLabs: boolean }) {
               trailing={
                 <View className="flex-row items-center gap-1">
                   <View className="w-6 items-center">
-                    {option.selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+                    {option.selected ? <Check size={18} color={accent} /> : null}
                   </View>
                   <PreviewButton
                     label={t(
