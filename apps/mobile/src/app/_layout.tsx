@@ -67,6 +67,7 @@ import { supertonicModel } from "@/features/voice/model/supertonic-model";
 import { loadVoiceServer } from "@/features/voice/model/voice-server";
 import { loadVoiceSettings } from "@/features/voice/model/voice-settings";
 import { installWatch, resetWatch } from "@/features/watch/watch-native";
+import { resetWidgets } from "@/features/widgets/widget-sync";
 import { AppLoadingOverlayProvider, useAppLoadingOverlay } from "@/shared/components/app-loading-overlay";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { BloubStage } from "@/shared/components/bloub-stage/bloub-stage";
@@ -152,6 +153,7 @@ function RootNavigator() {
     resetNotificationAvatars();
     resetWatch();
     resetCarPlay(signedOutCarSnapshot(currentText()));
+    resetWidgets();
   }, [loading, session]);
 
   useLayoutEffect(() => {

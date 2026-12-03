@@ -238,6 +238,7 @@ import {
 } from "@/features/voice/model/voice-call";
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
+import { flushWidgets, WidgetSync } from "@/features/widgets/widget-sync";
 import { nativeTeamTransportAvailable } from "@/features/workspace/components/native-team-transport";
 import { OwnerTransferPrompts } from "@/features/workspace/components/owner-transfer-prompts";
 import type { RemoteTeamTransportRef } from "@/features/workspace/components/remote-team-transport";
@@ -555,7 +556,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     foreground,
     serverIds: () => serversRef.current.map((server) => server.id),
     loaded: () => allSettled(serverLoads.current),
-    saved: () => allSettled(cacheWrites.current),
+    saved: () => {
+      flushWidgets();
+      return allSettled(cacheWrites.current);
+    },
   });
   const live = foreground || backgroundRefreshing || watchAwake || carPlayConnected || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -3415,6 +3419,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             teamApi={teamApi}
           />
           <CarPlaySync
+            servers={orderedServers}
+            serversReady={serverDirectoryState === "ready"}
+            agents={directoryAgents}
+            preferences={visiblePreferences}
+          />
+          <WidgetSync
             servers={orderedServers}
             serversReady={serverDirectoryState === "ready"}
             agents={directoryAgents}
