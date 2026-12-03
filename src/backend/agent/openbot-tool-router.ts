@@ -3955,7 +3955,10 @@ export class OpenBotToolRouter {
       const delivery = this.#mailbox
         .findDeliveriesByTurn(senderAgentId, params.turnId)
         .findLast((candidate) => candidate.delivery.sender.kind === "user");
-      if (!delivery) throw new Error("Only the current user message can receive an agent reaction.");
+      if (!delivery)
+        return openBotToolFailure(
+          "This turn has no user message, so there is nothing to react to. Do not react in this turn; answer in text if needed.",
+        );
       const emoji = args.emoji;
       yield* this.#mailbox
         .setReaction(senderAgentId, delivery.delivery.id, { kind: "agent", agentId: senderAgentId }, emoji)
