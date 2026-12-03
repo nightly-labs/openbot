@@ -211,6 +211,10 @@
   gap: var(--openbot-space-3);
 }
 
+.billing-details-wide {
+  grid-column: 1 / -1;
+}
+
 .billing-details-country[data-empty] {
   color: var(--openbot-text-muted);
 }

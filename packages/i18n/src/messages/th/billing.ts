@@ -233,6 +233,12 @@ export const messages = {
   "billing.details.countryPlaceholder": "เลือกประเทศ",
   "billing.details.vatId": "หมายเลข VAT ของ EU (ไม่บังคับ)",
   "billing.details.vatIdInvalid": "นี่ไม่ใช่หมายเลข VAT ของประเทศที่เลือก",
+  "billing.details.companyName": "ชื่อบริษัท",
+  "billing.details.addressLine1": "ที่อยู่",
+  "billing.details.addressLine2": "ที่อยู่บรรทัดที่ 2 (ไม่บังคับ)",
+  "billing.details.postalCode": "รหัสไปรษณีย์",
+  "billing.details.city": "เมือง",
+  "billing.details.businessMissing": "กรอกชื่อบริษัทและที่อยู่",
   "billing.details.countryMissing": "เลือกประเทศสำหรับการเรียกเก็บเงิน",
   "billing.details.saveFailed": "บันทึกรายละเอียดการเรียกเก็บเงินไม่สำเร็จ",
   "billing.referral.split":

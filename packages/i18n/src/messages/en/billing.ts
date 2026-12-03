@@ -253,6 +253,12 @@ export const messages = defineMessages("billing", {
   "billing.details.countryPlaceholder": "Select a country",
   "billing.details.vatId": "EU VAT ID (optional)",
   "billing.details.vatIdInvalid": "This is not a VAT ID of the selected country.",
+  "billing.details.companyName": "Company name",
+  "billing.details.addressLine1": "Address",
+  "billing.details.addressLine2": "Address line 2 (optional)",
+  "billing.details.postalCode": "Postal code",
+  "billing.details.city": "City",
+  "billing.details.businessMissing": "Enter the company name and address.",
   "billing.details.countryMissing": "Select your billing country.",
   "billing.details.saveFailed": "Could not save the billing details",
   "billing.referral.split":
