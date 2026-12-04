@@ -81,7 +81,8 @@ const readOwnKeys = Effect.fn("OpenCode.readOwnKeys")(function* () {
   const consoleFileKey = consoleFile?.servedByConsole ? consoleFile.key.trim() : undefined;
   const databasePath = openCodeDatabasePath(env);
   const consoleKey = inlineAuth || !databasePath ? undefined : yield* readConsoleKey(databasePath);
-  return [...new Set([consoleKey, goKey, consoleFileKey].filter((key): key is string => Boolean(key)))];
+  const storedGoKey = inlineAuth || !databasePath ? undefined : yield* readStoredGoKey(databasePath);
+  return [...new Set([consoleKey, storedGoKey, goKey, consoleFileKey].filter((key): key is string => Boolean(key)))];
 });
 
 const AuthFileEntries = Schema.Record(Schema.String, Schema.Unknown);
@@ -300,6 +301,17 @@ const readConsoleKey = Effect.fn("OpenCode.readConsoleKey")(function* (databaseP
   return yield* Effect.try({
     try: () => {
       const stored = newestStoredKey(databasePath, "opencode");
+      if (Option.isNone(stored) || !servedByOpenCodeConsole(stored.value.metadata?.server)) return undefined;
+      return stored.value.key.trim() || undefined;
+    },
+    catch: (cause) => new OpenCodeUsageFailed({ cause }),
+  }).pipe(Effect.orElseSucceed(() => undefined));
+});
+
+const readStoredGoKey = Effect.fn("OpenCode.readStoredGoKey")(function* (databasePath: string) {
+  return yield* Effect.try({
+    try: () => {
+      const stored = newestStoredKey(databasePath, OPENCODE_GO_PROVIDER);
       if (Option.isNone(stored) || !servedByOpenCodeConsole(stored.value.metadata?.server)) return undefined;
       return stored.value.key.trim() || undefined;
     },
