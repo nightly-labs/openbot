@@ -114,6 +114,7 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
     "TMPDIR",
     "PATH",
     "BITWARDENCLI_APPDATA_DIR",
+    "NODE_EXTRA_CA_CERTS",
   ]) {
     if (process.env[name]) env[name] = process.env[name];
   }
@@ -225,6 +226,7 @@ export class BitwardenConnectorService implements PasswordVault {
   readonly #run: BitwardenCliRunner;
   readonly #find: BitwardenCliFinder;
   readonly #host: BitwardenHostOptions | null;
+  readonly #certificateEnvironment: Record<string, string>;
   readonly #running = new Set<Promise<string>>();
   readonly #queue = Semaphore.makeUnsafe(1);
   readonly #unlocking = Semaphore.makeUnsafe(1);
@@ -238,11 +240,24 @@ export class BitwardenConnectorService implements PasswordVault {
   #attempt = 0;
 
   constructor(
-    options: { runCli?: BitwardenCliRunner; findCli?: BitwardenCliFinder; host?: BitwardenHostOptions } = {},
+    options: {
+      runCli?: BitwardenCliRunner;
+      findCli?: BitwardenCliFinder;
+      host?: BitwardenHostOptions;
+      systemCertificatesFile?: string;
+    } = {},
   ) {
     this.#run = options.runCli ?? runBitwardenCli;
     this.#find = options.findCli ?? findCli;
     this.#host = options.host ?? null;
+    this.#certificateEnvironment =
+      options.systemCertificatesFile && !process.env.NODE_EXTRA_CA_CERTS
+        ? { NODE_EXTRA_CA_CERTS: options.systemCertificatesFile }
+        : {};
+  }
+
+  #cliEnvironment(cli: BitwardenCli): Record<string, string> {
+    return { ...cliPathEnvironment(cli), ...this.#certificateEnvironment };
   }
 
   readonly load = Effect.fn("BitwardenConnector.load")(function* (this: BitwardenConnectorService) {
@@ -275,7 +290,7 @@ export class BitwardenConnectorService implements PasswordVault {
     const cli = yield* this.#find({ searchLoginShell: true });
     const session: Session = {
       executable: cli.executable,
-      env: { ...cliPathEnvironment(cli), BW_SESSION: key },
+      env: { ...this.#cliEnvironment(cli), BW_SESSION: key },
       folderId: "",
       abort: new AbortController(),
     };
@@ -474,7 +489,7 @@ export class BitwardenConnectorService implements PasswordVault {
     if (attempt !== this.#attempt || signal.aborted) return yield* failure();
     const abort = new AbortController();
     signal.addEventListener("abort", () => abort.abort(), { once: true });
-    const env = { ...cliPathEnvironment(cli), BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
+    const env = { ...this.#cliEnvironment(cli), BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
     const session: Session = { executable: cli.executable, env, folderId: "", abort };
     this.#session = session;
     return yield* Effect.gen({ self: this }, function* () {
