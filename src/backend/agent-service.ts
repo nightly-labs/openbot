@@ -560,6 +560,7 @@ export interface AgentServiceOptions {
 const USER_SEND_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LIVE_VOICE_RELAYED_LIMIT = 50;
 const FROM_CHROME_LIMIT = 200;
+const CLOSED_QUESTION_NOTE_LIMIT = 200;
 
 function userSendKey(sender: ConversationMessageSender | undefined, agentId: string, clientMessageId: string): string {
   return `user-send:${createHash("sha256")
@@ -664,6 +665,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #liveVoice: LiveVoice;
   readonly #liveVoiceRelayed = new Map<string, LiveVoiceRelayed>();
   readonly #fromChrome = new Set<string>();
+  readonly #closedQuestionNotes = new Map<string, { threadId: string; titles: readonly string[] }>();
   readonly #queue: QueueControls;
   readonly #attachments: AttachmentGateway;
   readonly #browserUploads: BrowserUploads;
@@ -1588,6 +1590,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         deliveryThreadId: (deliveryId) => this.#deliveryThreadId(deliveryId),
         deliverySettled: (deliveryId, terminal) => this.messaging.deliverySettled(deliveryId, terminal),
         taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null,
+        questionsClosed: (agentId, threadId, titles) => this.#attention.noteClosedQuestions(agentId, threadId, titles),
       },
     });
     this.channels = new ChannelService(store.database, mailbox, new ChannelImages(store.channelImagesRoot), {
@@ -1968,6 +1971,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         tagReferences: (agentId, threadId) => this.#tagReferences(agentId, threadId),
         liveVoiceRelayed: (deliveryId) => this.#liveVoiceRelayed.get(deliveryId) ?? null,
         fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
+        closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
         isStopping: () => this.#stopping,
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
@@ -2094,6 +2098,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         tagReferences: (agentId, threadId) => this.#tagReferences(agentId, threadId),
         liveVoiceRelayed: (deliveryId) => this.#liveVoiceRelayed.get(deliveryId) ?? null,
         fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
+        closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
         turnSession: (turnId) => this.#turn.turnSession(turnId),
       },
     });
@@ -7063,6 +7068,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
       Effect.tapError(() => Effect.sync(() => this.#tasks.discard(task))),
     );
+    this.#returnClosedQuestions(input.agentId, input.deliveryId);
     const agent = this.#store.get(input.agentId);
     if (agent) {
       const snapshot = this.#conversation.ensureSnapshot(agent.id, agent.threadId);
@@ -7275,13 +7281,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   cancelQueuedMessage(agentId: string, deliveryId: string): Effect.Effect<void, AgentLifecycleFailed> {
-    return this.#queue
-      .cancel(agentId, deliveryId)
-      .pipe(
-        Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "cancelQueuedMessage", cause: failure.cause }),
-        ),
-      );
+    return this.#queue.cancel(agentId, deliveryId).pipe(
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "cancelQueuedMessage", cause: failure.cause }),
+      ),
+      Effect.tap(() => Effect.sync(() => this.#returnClosedQuestions(agentId, deliveryId))),
+    );
   }
 
   #requeueChannelDelivery(deliveryId: string, continueWork = false): Effect.Effect<boolean> {
@@ -7384,6 +7389,22 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
     return yield* this.#sendMessageOnce(input, undefined, undefined, true);
   }).bind(this);
+
+  #noteClosedQuestions(deliveryId: string, threadId: string, titles: readonly string[]): void {
+    if (titles.length === 0) return;
+    this.#closedQuestionNotes.set(deliveryId, { threadId, titles });
+    for (const oldest of this.#closedQuestionNotes.keys()) {
+      if (this.#closedQuestionNotes.size <= CLOSED_QUESTION_NOTE_LIMIT) break;
+      this.#closedQuestionNotes.delete(oldest);
+    }
+  }
+
+  #returnClosedQuestions(agentId: string, deliveryId: string): void {
+    const note = this.#closedQuestionNotes.get(deliveryId);
+    if (!note) return;
+    this.#closedQuestionNotes.delete(deliveryId);
+    this.#attention.noteClosedQuestions(agentId, note.threadId, note.titles);
+  }
 
   #noteFromChrome(deliveryIds: readonly string[]): void {
     for (const deliveryId of deliveryIds) this.#fromChrome.add(deliveryId);
@@ -7523,9 +7544,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ),
         );
     const waitingTurnId = snapshot.activeTurnId;
+    if (targetThreadId) {
+      if (!welcome && !agentSetup && !lateAnswer) this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId);
+      this.#noteClosedQuestions(
+        delivery.delivery.id,
+        targetThreadId,
+        this.#attention.takeClosedQuestions(agent.id, targetThreadId),
+      );
+    }
     const releaseQuestions = Effect.sync(() => {
       if (!targetThreadId) return;
-      if (!welcome && !agentSetup && !lateAnswer) this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId);
       if (waitingTurnId && !this.#stopHolds(agent.id, task?.taskId ?? null, waitingTurnId))
         this.#attention.releaseForUserMessage(agent.id, targetThreadId, waitingTurnId);
     });
