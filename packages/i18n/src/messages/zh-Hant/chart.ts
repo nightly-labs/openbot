@@ -14,6 +14,7 @@ export const messages = {
   "chart.radial.share": "佔比",
   "chart.ring.limit": "上限",
   "chart.gauge.value": "值",
+  "chart.gauge.remaining": "剩餘",
   "chart.gauge.minimum": "最小值",
   "chart.gauge.maximum": "最大值",
   "chart.gauge.threshold": "閾值",

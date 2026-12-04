@@ -16,6 +16,7 @@ import { messages as connector } from "./connector";
 import { messages as conversation } from "./conversation";
 import { messages as crm } from "./crm";
 import { messages as customProvider } from "./customProvider";
+import { messages as dashboard } from "./dashboard";
 import { messages as dialog } from "./dialog";
 import { messages as email } from "./email";
 import { messages as extension } from "./extension";
@@ -108,6 +109,7 @@ export const en = {
   ...uiBlock,
   ...sitePage,
   ...crm,
+  ...dashboard,
   ...email,
 } as const satisfies MessageCatalog;
 
