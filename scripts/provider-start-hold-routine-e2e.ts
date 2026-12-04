@@ -39,7 +39,7 @@ const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const args = process.argv.slice(2);
 if (args[0] === "auth") {
-  if (fs.existsSync(${JSON.stringify(busyFile)})) setInterval(() => {}, 60000);
+  if (fs.existsSync(${JSON.stringify(busyFile)})) setTimeout(() => process.exit(1), 90000);
   else {
     process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", email: "claude@example.com" }));
     process.exit(0);
