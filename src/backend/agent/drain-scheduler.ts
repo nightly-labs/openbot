@@ -122,6 +122,7 @@ export interface DrainHooks {
   pendingRuntimeWaits(agentId: string): boolean;
   settleStaleTaskTurns(agentId: string): void;
   turnEnded(turnId: string): boolean;
+  turnRunning(turnId: string): boolean;
   staleTurnSettlement(
     agentId: string,
     threadId: string,
@@ -1458,6 +1459,16 @@ export class DrainScheduler {
           releaseRuntimeRefresh();
           if (!confirmedTurnId && !turnMayRun) releaseReservation();
           for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) - 1);
+          const unstarted = batch.map(({ delivery: item }) => item.id).filter((id) => this.#stillUnstarted(id));
+          if (unstarted.length > 0)
+            yield* Effect.forkDetach(
+              this.#settleStalledStart(
+                { agentId: delivery.recipientAgentId, taskId: laneId },
+                unstarted,
+                pickedAt,
+                releaseReservation,
+              ),
+            );
         }),
       ),
     );
@@ -1603,6 +1614,46 @@ export class DrainScheduler {
     },
     Effect.catch((failure) => Effect.sync(() => this.#hooks.emitError("delivery_start_unconfirmed", failure.cause))),
   );
+
+  #stillUnstarted(deliveryId: string): boolean {
+    const current = this.#mailbox.getDelivery(deliveryId)?.delivery;
+    return current?.status === "starting" && !current.turnId && !this.#unconfirmedStarts.has(deliveryId);
+  }
+
+  #startMayStillConfirm(lane: Lane): boolean {
+    const turnId = this.#heldTurnSnapshot(lane)?.activeTurnId;
+    return (
+      this.#drainingLanes.has(laneKey(lane)) ||
+      !this.#providers.isReady() ||
+      Boolean(turnId && this.#hooks.turnRunning(turnId))
+    );
+  }
+
+  readonly #settleStalledStart = Effect.fn("DrainScheduler.settleStalledStart")(function* (
+    this: DrainScheduler,
+    lane: Lane,
+    deliveryIds: readonly string[],
+    startedAt: number,
+    releaseReservation: () => void,
+  ) {
+    let wait = Math.max(0, startedAt + TURN_START_GRACE_MS - Date.now());
+    while (true) {
+      yield* Effect.sleep(wait);
+      if (this.#hooks.isStopping()) return;
+      const stalled = deliveryIds.filter((id) => this.#stillUnstarted(id));
+      if (stalled.length === 0) return;
+      if (!this.#startMayStillConfirm(lane)) break;
+      wait = TURN_START_GRACE_MS;
+    }
+    yield* this.#settleUnstarted(
+      lane.agentId,
+      deliveryIds.filter((id) => this.#stillUnstarted(id)),
+      releaseReservation,
+      null,
+      false,
+    );
+    this.#settleStaleTurn(lane);
+  });
 
   settleUnconfirmedStart(deliveryId: string): Effect.Effect<void> {
     const settleNow = this.#unconfirmedStarts.get(deliveryId);
