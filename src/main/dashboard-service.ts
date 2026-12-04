@@ -16,7 +16,7 @@ export interface DashboardActionCards {
 }
 
 export interface DashboardSources {
-  store: Pick<DashboardStore, "getSnapshot" | "mutate" | "removeAgent">;
+  store: Pick<DashboardStore, "cardCount" | "getSnapshot" | "mutate" | "removeAgent">;
   refresher: Pick<DashboardRefresher, "runNow">;
 }
 
@@ -39,6 +39,10 @@ export class DashboardService {
 
   snapshot(): DashboardSnapshot {
     return dashboardSnapshotView(this.#sources.store.getSnapshot());
+  }
+
+  cardCount(keep: (agentId: string) => boolean): number {
+    return this.#sources.store.cardCount(keep);
   }
 
   readonly change = Effect.fn("Dashboard.change")(function* (

@@ -542,7 +542,7 @@ import { routeConversationFiles } from "./team-api/route-conversation-files";
 import { routeConversationUnreadFrom } from "./team-api/route-conversation-unread-from";
 import { routeCrm } from "./team-api/route-crm";
 import { routeCustomAgents } from "./team-api/route-custom-agents";
-import { dashboardForMember, routeDashboard } from "./team-api/route-dashboard";
+import { dashboardAgentShown, routeDashboard } from "./team-api/route-dashboard";
 import { routeDirect } from "./team-api/route-direct";
 import { routeDiscordAccess } from "./team-api/route-discord-access";
 import { routeEmail } from "./team-api/route-email";
@@ -3221,8 +3221,9 @@ export class TeamApiServer {
     const dashboard = this.#options.dashboard;
     if (!dashboard) return 0;
     const hidden = this.#hiddenAgentIdsOf(agents, protocol, capabilities, member);
-    return dashboardForMember(dashboard.snapshot(), member.role, hidden, () => new Set(agents.map((agent) => agent.id)))
-      .cards.length;
+    return dashboard.cardCount(
+      dashboardAgentShown(member.role, hidden, () => new Set(agents.map((agent) => agent.id))),
+    );
   }
 
   #blockedAgentIds(

@@ -95,8 +95,9 @@ export class DashboardStore {
     };
   }
 
-  cardCount(): number {
-    return this.#snapshot.cards.length;
+  cardCount(keep?: (agentId: string) => boolean): number {
+    if (!keep) return this.#snapshot.cards.length;
+    return this.#snapshot.cards.reduce((count, card) => (keep(card.agentId) ? count + 1 : count), 0);
   }
 
   getSnapshot(): DashboardSnapshot {

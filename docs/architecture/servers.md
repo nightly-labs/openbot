@@ -91,7 +91,7 @@ the `storage:getDashboard` and `storage:changeDashboard` IPC of this computer an
 Every member reads the cards of each agent that they can see. A member changes a card only with `chat`
 access to its agent. A card of an agent that they cannot see, or that the host does not have, gets
 404; each other refused change is 400. Each route answers the full snapshot that the member can see.
-The same capability sends the `dashboard-changed` event with no data. The read is a passive route. A
+The same capability sends the `dashboard-changed` event with the number of cards that the member can see. The read is a passive route. A
 deleted agent loses its cards. A host without the capability reads as null, and a change is refused
 before any request. Mobile does not show the Dashboard. The instance transfer does not carry the cards.
 

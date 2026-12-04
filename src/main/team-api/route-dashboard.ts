@@ -1,7 +1,6 @@
 import {
   canAdministerServer,
   type DashboardCard,
-  type DashboardSnapshot,
   parseDashboardAction,
   type TeamRole,
   withoutDashboardAgents,
@@ -18,16 +17,7 @@ import { readJson, requireAgentLevel } from "./request-helpers";
 
 type AgentVisibility = (agentId: string) => boolean;
 
-export function dashboardForMember(
-  snapshot: DashboardSnapshot,
-  role: TeamRole,
-  hiddenAgentIds: ReadonlySet<string>,
-  agentIds: () => ReadonlySet<string>,
-): DashboardSnapshot {
-  return withoutDashboardAgents(snapshot, dashboardAgentShown(role, hiddenAgentIds, agentIds));
-}
-
-function dashboardAgentShown(
+export function dashboardAgentShown(
   role: TeamRole,
   hiddenAgentIds: ReadonlySet<string>,
   agentIds: () => ReadonlySet<string>,
