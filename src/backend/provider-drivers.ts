@@ -825,6 +825,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         context.claudeUserSetup,
         context.launchProcess,
         context.waitsForPerson,
+        context.accountEnvironment?.ANTHROPIC_API_KEY,
       ),
     authState: (account) => ({ kind: "claude", email: account?.email ?? null }),
     validateAccount: () => undefined,
