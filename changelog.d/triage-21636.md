@@ -1,6 +1,6 @@
 ### Fixed
 
-- The agent chat no longer keeps a "Waiting for background work…" row, or a helper that shows as
-  running, after OpenBot ends the agent's session. Before, this happened when a routine run ended
-  while a helper still worked, or when you cleared the context while a slow command or a helper
-  still ran. The row or the helper stayed with a growing timer until OpenBot restarted.
+- A routine run that ends while a helper still works no longer leaves that helper shown as
+  "Working" in the agent's chat. Before, the helper row kept a growing timer until OpenBot
+  restarted, although the helper had stopped. OpenBot now also clears the "Waiting for background
+  work…" row of any session that it ends itself.

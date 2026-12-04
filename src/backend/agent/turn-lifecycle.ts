@@ -817,6 +817,17 @@ export class TurnLifecycle {
     return this.#completingTurns.has(turnId);
   }
 
+  #closeRoutineSession(externalThreadId: string, archive: boolean): Effect.Effect<void> {
+    const routine = this.#conversation.isRoutineSession(externalThreadId);
+    return this.#hooks.closeRoutineSession(externalThreadId, archive).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (routine) this.forgetBackgroundWork(externalThreadId);
+        }),
+      ),
+    );
+  }
+
   forgetBackgroundWork(externalThreadId: string): void {
     if (this.#waitingThreads.delete(externalThreadId)) this.#hooks.emitRuntimeSnapshot();
   }
@@ -1906,9 +1917,8 @@ export class TurnLifecycle {
         const turnId = getString(params, "turnId");
         const subagents = subagentsFromNotification(params);
         if (!turnId || !subagents) return;
-        this.#subagentThreads.set(turnId, threadId);
         this.#applySubagents(agentId, threadId, turnId, subagents);
-        if (!this.#subagentTurns.get(agentId)?.has(turnId)) this.#subagentThreads.delete(turnId);
+        if (this.#subagentTurns.get(agentId)?.has(turnId)) this.#subagentThreads.set(turnId, threadId);
         return;
       }
       case "turn/completed": {
@@ -3427,7 +3437,7 @@ export class TurnLifecycle {
                 this.#completingTurns.delete(turnId);
                 this.#quietChannelTurns.delete(turnId);
               }),
-              () => this.#hooks.closeRoutineSession(threadId, this.#archivableRoutineSessions.delete(threadId)),
+              () => this.#closeRoutineSession(threadId, this.#archivableRoutineSessions.delete(threadId)),
             ),
           ),
         );
@@ -3522,7 +3532,7 @@ export class TurnLifecycle {
     }).pipe(Effect.catchCause(report));
     for (const [itemId, itemTurnId] of this.#itemTurns) if (itemTurnId === turnId) this.#itemTurns.delete(itemId);
     if (runningThreadId && this.#conversation.isRoutineSession(runningThreadId))
-      yield* this.#hooks.closeRoutineSession(runningThreadId, !this.#subagentsWork(agentId, turnId));
+      yield* this.#closeRoutineSession(runningThreadId, !this.#subagentsWork(agentId, turnId));
     yield* turnStep(() => this.#mailboxSync.emitQueue(agentId)).pipe(Effect.catchCause(report));
     yield* turnStep(() => {
       for (const { delivery } of deliveries) {

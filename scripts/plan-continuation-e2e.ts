@@ -1522,9 +1522,13 @@ try {
     );
     assert.equal(await settled(started), "completed");
     await waitFor("the background-work row", () => waitsInBackground(agent.id));
+    const cleared = loggedTurns().length;
     await runCauseEffect(current.service.clearAgentContext(agent.id));
     await waitFor("the background-work row to clear", () => !waitsInBackground(agent.id));
     assert.equal(subagentStatus(agent.id, "Check the export"), "stopped", "The subagent shows as stopped.");
+    await waitFor("the memory review of the cleared chat", () =>
+      turnsSince(cleared).some((turn) => turn.text.includes("You keep the long-term memory of the agent")),
+    );
     return { subagent: "stopped" };
   });
 
