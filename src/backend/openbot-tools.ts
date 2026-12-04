@@ -674,6 +674,22 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description: "Stop a task that you started and archive it. The user can still read it.",
     shape: closeTaskToolSchema.shape,
   },
+  {
+    name: "delete_task",
+    description:
+      "Delete a task that you started for good, instead of only archiving it, when the work is finished and the user's rule is to delete completed tasks. It refuses while the task is still working. Keep the report and notes you need first; the user cannot read it afterwards.",
+    shape: {
+      taskId: z.string().min(1).max(INPUT_LIMITS.identifier),
+    },
+  },
+  {
+    name: "clear_history",
+    description:
+      "Delete the chat history of a local agent so the next work does not carry the old context, by default your own chat. The agent keeps its settings, memories, tools, workspace and browser. It refuses while that chat is working. It cannot be undone; to start fresh but keep the old messages, use start_new_chat.",
+    shape: {
+      agentId: z.string().min(1).max(INPUT_LIMITS.identifier).optional(),
+    },
+  },
   ...MEMORY_RECALL_TOOL_DEFINITIONS,
   {
     name: "remember",

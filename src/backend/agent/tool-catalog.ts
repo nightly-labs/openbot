@@ -30,6 +30,8 @@ const DIRECT_NAMES = new Set([
   "start_task",
   "message_task",
   "close_task",
+  "delete_task",
+  "clear_history",
   "search_memories",
   "routine_no_update",
   "routine_report_failure",
