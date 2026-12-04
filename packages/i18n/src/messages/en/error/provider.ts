@@ -244,6 +244,14 @@ export const messages = defineMessages("error.provider", {
     'The endpoint "{provider}" needs an API key. Add the key in Server settings → Providers, then try again.',
   "error.provider.customEndpointEffortRefused":
     'The endpoint "{provider}" refused the reasoning effort of this model. In Server settings → Providers, edit "{provider}". Under Efforts, keep only the efforts that this model accepts, or select No reasoning. Then try again.',
+  "error.provider.customEndpointNotFound":
+    'OpenBot cannot find {host}, the address of the endpoint "{provider}". Check its Base URL in Server settings → Providers. If the address is correct, check the network connection of the computer that runs OpenBot. Then try again.\n{detail}',
+  "error.provider.customEndpointRefused":
+    'The endpoint "{provider}" at {host} did not accept the connection, or closed it. Make sure that its server runs and that a firewall or proxy does not block it. Then try again.\n{detail}',
+  "error.provider.customEndpointCertificate":
+    'The security certificate of the endpoint "{provider}" at {host} is not trusted on the computer that runs OpenBot. In Server settings → Providers, use an address with a trusted certificate, or add the certificate to that computer. Then try again.\n{detail}',
+  "error.provider.customEndpointUnreachable":
+    'OpenBot could not connect to the endpoint "{provider}" at {host}. Check its Base URL in Server settings → Providers, and the network connection of the computer that runs OpenBot. Then try again.\n{detail}',
   "error.provider.opencodeKeyExpired":
     "Your OpenCode API key expired. Create a new key in OpenCode Console, paste it in the OpenCode settings, then try again.",
   "error.provider.opencodeKeyRefused":
