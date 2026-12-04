@@ -475,6 +475,7 @@ export class TurnLifecycle {
   readonly #deliveryStarts = new Map<string, DeliveryStart>();
   readonly #turnTimings = new Map<string, TurnTiming>();
   readonly #limitedTurns = new Map<string, number | null>();
+  readonly #backupWaitTurns = new Set<string>();
   readonly #failoverTurns = new Map<string, HeldProviderError>();
   readonly #compactionFailures = new Map<string, HeldProviderError & { stalled?: true; loop?: true; exited?: true }>();
   readonly #compactionDeadlines = new Map<string, NodeJS.Timeout>();
@@ -696,6 +697,7 @@ export class TurnLifecycle {
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
     this.#limitedTurns.clear();
+    this.#backupWaitTurns.clear();
     this.#unreadReports.clear();
     this.#selfStartedOrigins.clear();
     this.#lastResults.clear();
@@ -2044,7 +2046,10 @@ export class TurnLifecycle {
       case USAGE_LIMIT_METHOD: {
         const turnId = getString(params, "turnId");
         const resetsAt = isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null;
-        if (turnId && this.#runningTurns.has(turnId)) this.#limitedTurns.set(turnId, resetsAt);
+        if (turnId && this.#runningTurns.has(turnId)) {
+          this.#limitedTurns.set(turnId, resetsAt);
+          this.#backupWaitTurns.delete(turnId);
+        }
         return;
       }
       case "error":
@@ -2148,7 +2153,10 @@ export class TurnLifecycle {
           !this.#limitedTurns.has(errorTurnId)
         ) {
           const backupReadyAt = this.#hooks.backupReadyAt(agentId);
-          if (backupReadyAt !== null) this.#limitedTurns.set(errorTurnId, backupReadyAt);
+          if (backupReadyAt !== null) {
+            this.#limitedTurns.set(errorTurnId, backupReadyAt);
+            this.#backupWaitTurns.add(errorTurnId);
+          }
         }
         if (
           error?.codexErrorInfo === "usageLimitExceeded" ||
@@ -2172,6 +2180,7 @@ export class TurnLifecycle {
             const namedReset =
               resetDelayMs === null ? null : Math.ceil((Date.now() + resetDelayMs + TEXT_RESET_MARGIN_MS) / 1_000);
             this.#limitedTurns.set(errorTurnId, this.#limitedTurns.get(errorTurnId) ?? namedReset);
+            this.#backupWaitTurns.delete(errorTurnId);
           }
           const context = {
             turnId: errorTurnId,
@@ -2743,6 +2752,7 @@ export class TurnLifecycle {
       const limited = status === "failed" && this.#limitedTurns.has(turnId);
       const resetsAt = this.#limitedTurns.get(turnId) ?? null;
       this.#limitedTurns.delete(turnId);
+      const backupWait = this.#backupWaitTurns.delete(turnId);
       const failover = this.#failoverTurns.get(turnId);
       this.#failoverTurns.delete(turnId);
       const compactionFailure = this.#compactionFailures.get(turnId);
@@ -2944,7 +2954,7 @@ export class TurnLifecycle {
           undefined,
           resumed.continuations,
         );
-        yield* this.#usageLimits.reached(agentId, resetsAt, model);
+        yield* this.#usageLimits.reached(agentId, resetsAt, model, backupWait);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -2962,7 +2972,7 @@ export class TurnLifecycle {
           continuing ? yield* continuedWork : undefined,
           running?.failureReports,
         );
-        yield* this.#usageLimits.reached(agentId, resetsAt, model);
+        yield* this.#usageLimits.reached(agentId, resetsAt, model, backupWait);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -3001,7 +3011,7 @@ export class TurnLifecycle {
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
-      if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model);
+      if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, backupWait);
       else if (status === "completed") yield* this.#usageLimits.completed(agentId, model);
       let requeued = repeatable && channelTurn;
       for (const { delivery } of requeued ? deliveries : []) {
