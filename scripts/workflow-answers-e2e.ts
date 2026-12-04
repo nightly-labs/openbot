@@ -933,6 +933,7 @@ try {
       { id: "prompt-rate", from: "prompt", to: "rate", type: "text" },
       { id: "rate-gate", from: "rate", to: "gate", type: "text" },
       { id: "gate-detail", from: "gate", to: "detail", type: "text", branch: "yes" },
+      { id: "gate-agent", from: "gate", to: "agent", type: "text", branch: "no" },
       { id: "detail-agent", from: "detail", to: "agent", type: "text" },
       { id: "context-agent", from: "context", to: "agent", type: "text" },
     ],
