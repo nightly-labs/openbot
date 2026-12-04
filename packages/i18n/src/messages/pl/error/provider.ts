@@ -527,6 +527,8 @@ export const messages = {
     "Gemini nie może otworzyć swojego pliku ustawień na tym komputerze, więc nie może się zalogować. Zamknij inne aplikacje, które używają Gemini, a następnie zamknij i otwórz ponownie OpenBot.",
   "error.provider.geminiVerificationRequired":
     "Google musi zweryfikować twoje konto, zanim Gemini będzie mógł odpowiedzieć. Zweryfikuj konto Google w przeglądarce, a następnie wyślij wiadomość ponownie.",
+  "error.provider.geminiVerificationMovedToBackup":
+    "Google musi zweryfikować to konto, zanim Gemini będzie mógł go używać. OpenBot wysłał wiadomość do następnego modelu zapasowego. Aby znowu używać tego konta, zweryfikuj je w przeglądarce.",
   "error.provider.keyProviderRefused":
     "{provider} odrzucił zapisany klucz API. Zastąp lub usuń klucz w Ustawieniach, a następnie spróbuj ponownie.",
   "error.provider.keyProviderNoBalance":

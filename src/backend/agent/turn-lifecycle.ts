@@ -229,6 +229,12 @@ function isRefusedGeminiToken(provider: string | undefined, message: string): bo
   return provider === "antigravity" && GEMINI_INVALID_CREDENTIALS.test(message);
 }
 
+function movedFailure(failover: HeldProviderError): HeldProviderError {
+  return failover.message === sourceText("error.provider.geminiVerificationRequired")
+    ? { ...failover, message: sourceText("error.provider.geminiVerificationMovedToBackup") }
+    : failover;
+}
+
 const CONTINUE_CAUSES: ReadonlySet<CauseCode> = new Set([
   "authentication",
   "provider_unavailable",
@@ -2977,9 +2983,10 @@ export class TurnLifecycle {
         return;
       }
       if (failover && (failedOver || runsAgainHere) && failedKey !== null) {
-        if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
-          this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
-        else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+        const shown = failedOver ? movedFailure(failover) : failover;
+        if (failedOver && this.#showsRefusedCredential(agentId, threadId, shown))
+          this.#hooks.emitError("agent_error", shown.message, agentId, shown.context, shown.link);
+        else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...shown.context });
         for (const { delivery } of deliveries) {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
@@ -2995,7 +3002,7 @@ export class TurnLifecycle {
           (failedOver && mayContinue) || (runsAgainHere && !mayRunAgain) ? yield* continuedWork : undefined,
           running?.failureReports,
         );
-        if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
+        if (marksFailure) yield* this.#markFailed(agentId, model, shown, windowReset);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
         this.#hooks.scheduleDrain(agentId);
         return;

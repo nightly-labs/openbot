@@ -535,6 +535,8 @@ export const messages = {
     "O Gemini não consegue abrir o arquivo de configurações dele neste computador, então não consegue entrar. Feche os outros apps que usam o Gemini e depois feche e abra o OpenBot novamente.",
   "error.provider.geminiVerificationRequired":
     "O Google precisa verificar sua conta antes que o Gemini possa responder. Verifique sua conta do Google em um navegador e envie sua mensagem novamente.",
+  "error.provider.geminiVerificationMovedToBackup":
+    "O Google precisa verificar esta conta antes que o Gemini possa usá-la. O OpenBot enviou sua mensagem para o próximo modelo reserva. Para usar esta conta de novo, verifique-a em um navegador.",
   "error.provider.keyProviderRefused":
     "O {provider} recusou a chave de API salva. Substitua ou remova a chave nas Configurações e tente novamente.",
   "error.provider.keyProviderNoBalance":
