@@ -486,7 +486,11 @@ export class OutboxStore {
     this.finishUpload(clientMessageId);
     this.notSentAttempts.delete(clientMessageId);
     if (result.messageId !== null) {
-      this.update(clientMessageId, { state: "sent", messageId: result.messageId });
+      this.update(clientMessageId, {
+        state: "sent",
+        messageId: result.messageId,
+        sentAt: new Date(this.now()).toISOString(),
+      });
     } else {
       this.messages = this.messages.filter((message) => message.clientMessageId !== clientMessageId);
       this.publish();
