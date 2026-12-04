@@ -832,6 +832,17 @@ export class TurnLifecycle {
     if (this.#waitingThreads.delete(externalThreadId)) this.#hooks.emitRuntimeSnapshot();
   }
 
+  forgetDeletedThreadWork(externalThreadId: string): void {
+    let untracked = false;
+    for (const [turnId, threadId] of this.#subagentThreads) {
+      if (threadId !== externalThreadId) continue;
+      for (const [agentId, turns] of this.#subagentTurns)
+        if (turns.has(turnId)) untracked = this.#trackSubagents(agentId, turnId, undefined) || untracked;
+    }
+    if (untracked) this.#hooks.emitRuntimeSnapshot();
+    this.forgetBackgroundWork(externalThreadId);
+  }
+
   endThreadWork(externalThreadId: string): void {
     const agentId = this.#conversation.agentForThread(externalThreadId);
     if (agentId) this.#stopThreadSubagents(agentId, externalThreadId);
