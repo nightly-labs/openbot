@@ -31,7 +31,7 @@ interface PendingGesture {
 const PAGE_GAP = 12;
 const SIDE_MARGIN = 12;
 const MAX_PIXEL_RATIO = 2;
-const MAX_CANVAS_PIXELS = 2 ** 23;
+const MAX_CANVAS_PIXELS = 5_242_880;
 const DRAW_MARGIN = "100% 0px";
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
@@ -127,8 +127,11 @@ async function layOutPages(
   };
   sizeFrames();
 
-  const drawn = new Map<HTMLDivElement, { cancel: () => void }>();
-  const draw = (frame: HTMLDivElement) => drawPage(pdf, frame, fitWidth * zoom);
+  const drawn = new Map<HTMLDivElement, { cancel: () => void; zoom: number }>();
+  const draw = (frame: HTMLDivElement) => ({
+    ...drawPage(pdf, frame, fitWidth * zoom, zoom > MIN_ZOOM ? MAX_CANVAS_PIXELS : Number.POSITIVE_INFINITY),
+    zoom,
+  });
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -184,11 +187,9 @@ async function layOutPages(
     [pending.originX, pending.originY] = origin;
     queuePan(panX, panY);
   };
-  let drawnZoom = zoom;
   const redrawShown = () => {
-    if (drawnZoom === zoom) return;
-    drawnZoom = zoom;
     for (const [frame, shown] of drawn) {
+      if (shown.zoom === zoom) continue;
       shown.cancel();
       drawn.set(frame, draw(frame));
     }
@@ -224,14 +225,14 @@ function supportsTouchZoom() {
   return typeof AbortSignal.any === "function";
 }
 
-function drawPage(pdf: PDFDocumentProxy, frame: HTMLDivElement, width: number) {
+function drawPage(pdf: PDFDocumentProxy, frame: HTMLDivElement, width: number, maxPixels: number) {
   let task: RenderTask | null = null;
   let stopped = false;
   void pdf.getPage(Number(frame.dataset.page)).then((page) => {
     if (stopped) return;
     const size = page.getViewport({ scale: 1 });
     const cssPixels = width * ((width * size.height) / size.width);
-    const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO, Math.sqrt(MAX_CANVAS_PIXELS / cssPixels));
+    const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO, Math.sqrt(maxPixels / cssPixels));
     const viewport = page.getViewport({ scale: (width / size.width) * pixelRatio });
     const canvas = document.createElement("canvas");
     canvas.width = Math.floor(viewport.width);
