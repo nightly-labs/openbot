@@ -214,6 +214,7 @@ export interface ThreadLifecycleOptions {
   responseStyle?: () => ResponseStyle;
   memoryReview?: () => boolean;
   skillRevision?: () => boolean;
+  claudeUserSetup?: () => boolean;
   sectionTeammates?: (agentId: string) => SectionTeammates | null;
   channelThread?: (threadId: string) => boolean;
   branchThread?: (threadId: string) => boolean;
@@ -249,6 +250,7 @@ export class ThreadLifecycle {
   readonly #responseStyle: () => ResponseStyle;
   readonly #memoryReview: () => boolean;
   readonly #skillRevision: () => boolean;
+  readonly #claudeUserSetup: () => boolean;
   readonly #sectionTeammates: (agentId: string) => SectionTeammates | null;
   readonly #channelThread: (threadId: string) => boolean;
   readonly #branchThread: (threadId: string) => boolean;
@@ -294,6 +296,7 @@ export class ThreadLifecycle {
     this.#responseStyle = options.responseStyle ?? (() => DEFAULT_RESPONSE_STYLE);
     this.#memoryReview = options.memoryReview ?? (() => false);
     this.#skillRevision = options.skillRevision ?? (() => false);
+    this.#claudeUserSetup = options.claudeUserSetup ?? (() => false);
     this.#sectionTeammates = options.sectionTeammates ?? (() => null);
     this.#channelThread = options.channelThread ?? (() => false);
     this.#branchThread = options.branchThread ?? (() => false);
@@ -1100,6 +1103,7 @@ export class ThreadLifecycle {
       this.#sectionTeammates(agent.id),
       this.#passwordVaultConnected(),
       file && [file.fileName, file.text, file.truncated],
+      client.provider === "claude" && this.#claudeUserSetup(),
     ]);
   }).bind(this);
 
@@ -1305,6 +1309,7 @@ export class ThreadLifecycle {
       teammatesInTurns: client.turnContext === true,
       savedLoginsInTurns: client.turnContext === true,
       instructionsFileInTurns: this.#instructionsFileInTurns(client),
+      claudeUserSetup: this.#claudeUserSetup(),
       sectionTeammates: section,
       homeSkills,
       workspaceSkills,
