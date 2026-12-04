@@ -24,7 +24,6 @@ const SAVED_KEY = "fake-gemini-key";
 const PROVIDER_PROXY = "http://proxy.example.test:3128";
 const PROVIDER_VARIABLES: Readonly<Record<string, string>> = {
   HTTPS_PROXY: PROVIDER_PROXY,
-  GEMINI_API_KEY: "a-key-in-the-provider-variables",
   AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "0",
   SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22",
 };
