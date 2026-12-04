@@ -339,6 +339,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Mostra la scheda del browser {name}",
   "mobile.chat.markdown.openFile": "Apri il file {name}",
   "mobile.chat.markdown.openFileFailed": "Impossibile aprire il file",
+  "mobile.chat.markdown.folderLink":
+    "Questo link porta a una cartella. Il telefono può aprire solo file. Chiedi all’agente un link a un file nella cartella.",
   "mobile.chat.message.reply": "Rispondi",
   "mobile.chat.message.branch": "Ramifica da qui",
   "mobile.chat.message.branchFailed": "Impossibile ramificare la chat.",

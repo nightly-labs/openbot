@@ -322,6 +322,7 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "顯示瀏覽器分頁 {name}",
   "mobile.chat.markdown.openFile": "開啟檔案 {name}",
   "mobile.chat.markdown.openFileFailed": "無法開啟檔案",
+  "mobile.chat.markdown.folderLink": "此連結指向資料夾。手機只能開啟檔案。請讓助手提供資料夾中某個檔案的連結。",
   "mobile.chat.message.reply": "回覆",
   "mobile.chat.message.branch": "從這裡分支",
   "mobile.chat.message.branchFailed": "無法為聊天建立分支。",

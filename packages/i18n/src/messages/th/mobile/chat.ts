@@ -322,6 +322,7 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "แสดงแท็บเบราว์เซอร์ {name}",
   "mobile.chat.markdown.openFile": "เปิดไฟล์ {name}",
   "mobile.chat.markdown.openFileFailed": "เปิดไฟล์ไม่ได้",
+  "mobile.chat.markdown.folderLink": "ลิงก์นี้ชี้ไปที่โฟลเดอร์ โทรศัพท์เปิดได้เฉพาะไฟล์ ขอให้เอเจนต์ส่งลิงก์ไปยังไฟล์ในโฟลเดอร์",
   "mobile.chat.message.reply": "ตอบกลับ",
   "mobile.chat.message.branch": "แยกจากตรงนี้",
   "mobile.chat.message.branchFailed": "แยกแชทไม่ได้",
