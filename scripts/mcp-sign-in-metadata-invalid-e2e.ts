@@ -68,7 +68,7 @@ const unreadableInitialize: Answer = (request, response) => {
   response.end();
 };
 
-function httpConfig(url: string): McpServerConfig {
+function httpConfig(url: string, headers: McpServerConfig["headers"]): McpServerConfig {
   return {
     id: "metadata-invalid",
     name: "metadata_invalid",
@@ -80,7 +80,7 @@ function httpConfig(url: string): McpServerConfig {
     envPassthrough: [],
     workingDirectory: "",
     url,
-    headers: [],
+    headers,
   };
 }
 
@@ -88,6 +88,7 @@ async function runCase(
   name: string,
   answer: Answer,
   expect: (result: Omit<Case, "name" | "failures">) => string[],
+  headers: McpServerConfig["headers"] = [],
 ): Promise<Case> {
   const requests: string[] = [];
   const server = createServer((request, response) => {
@@ -113,7 +114,9 @@ async function runCase(
       accessToken: (resource: string) => oauth.accessToken(resource),
       signIn: (resource: string) => oauth.signIn(resource),
     };
-    const { error } = await runCauseEffect(testMcpServer(httpConfig(url), 10_000, undefined, authority, "here"));
+    const { error } = await runCauseEffect(
+      testMcpServer(httpConfig(url, headers), 10_000, undefined, authority, "here"),
+    );
     const result = { error, openedPages, requests };
     return { name, ...result, failures: expect(result) };
   } finally {
@@ -126,6 +129,7 @@ async function main(): Promise<void> {
   await mkdir(out, { recursive: true });
   const metadataInvalid = sourceText("error.backend.mcpSignInMetadataInvalid");
   const incompatible = sourceText("error.backend.mcpServerIncompatible");
+  const keyNotAccepted = sourceText("error.backend.mcpServerKeyNotAccepted");
   const cases = [
     await runCase("sign-in information with no issuer and relative addresses", homeAssistant(false), (result) => [
       ...(result.error === metadataInvalid ? [] : [`expected the sign-in information text, got: ${result.error}`]),
@@ -135,6 +139,12 @@ async function main(): Promise<void> {
       ...(result.openedPages.includes("/auth/authorize") ? [] : ["the sign-in page did not open"]),
       ...(result.error !== metadataInvalid ? [] : ["the sign-in information text showed for valid information"]),
     ]),
+    await runCase(
+      "sign-in information with no issuer and a key that the server refuses",
+      homeAssistant(false),
+      (result) => [...(result.error === keyNotAccepted ? [] : [`expected the refused key text, got: ${result.error}`])],
+      [{ key: "Authorization", value: "Bearer refused-e2e-key" }],
+    ),
     await runCase("unreadable initialize answer with sign-in", unreadableInitialize, (result) => [
       ...(result.error === incompatible ? [] : [`expected the incompatible server text, got: ${result.error}`]),
     ]),
