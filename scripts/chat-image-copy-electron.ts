@@ -21,10 +21,6 @@ protocol.registerSchemesAsPrivileged([
 
 const WIDTH = 4;
 const HEIGHT = 2;
-const ROTATED_EXIF = Buffer.from(
-  "ffe10022457869660000" + "4d4d002a00000008" + "0001" + "011200030000000100060000" + "00000000",
-  "hex",
-);
 
 function picture(): Electron.NativeImage {
   const pixels = Buffer.alloc(WIDTH * HEIGHT * 4);
@@ -70,13 +66,10 @@ async function main() {
   await mkdir(outDir, { recursive: true });
   const image = picture();
   const png = image.toPNG();
-  const plainJpeg = image.toJPEG(95);
   const files: Record<string, { bytes: Buffer; type: string }> = {
     png: { bytes: png, type: "image/png" },
-    "rotated-jpeg": {
-      bytes: Buffer.concat([plainJpeg.subarray(0, 2), ROTATED_EXIF, plainJpeg.subarray(2)]),
-      type: "image/jpeg",
-    },
+    jpeg: { bytes: image.toJPEG(95), type: "image/jpeg" },
+    broken: { bytes: Buffer.concat([png.subarray(0, 33), Buffer.from("not a picture")]), type: "image/png" },
     huge: { bytes: oversizedPng(png), type: "image/png" },
     webp: { bytes: Buffer.from("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ", "latin1"), type: "image/webp" },
   };
@@ -95,9 +88,11 @@ async function main() {
   const results: CopyResult[] = [];
   for (const source of [
     "openbot-attachment://file/png?preview=1",
-    "openbot-remote-attachment://server-1/rotated-jpeg?preview=1&size=640",
+    "openbot-remote-attachment://server-1/png?preview=1&size=640",
+    "openbot-attachment://file/jpeg",
     "openbot-attachment://file/webp",
     "openbot-attachment://file/huge",
+    "openbot-attachment://file/broken",
     "openbot-attachment://file/missing",
     "https://example.com/picture.png",
   ]) {
@@ -107,17 +102,17 @@ async function main() {
     results.push({ source, copied, requested: [...requested], ...(await clipboardState()) });
   }
 
-  const [local, remote, webp, huge, missing, web] = results;
-  assert.ok(local && remote && webp && huge && missing && web);
+  const [local, remote, jpeg, webp, huge, broken, missing, web] = results;
+  assert.ok(local && remote && jpeg && webp && huge && broken && missing && web);
   assert.equal(local.copied, true, "A local chat picture is copied.");
   assert.deepEqual(local.requested, ["openbot-attachment://file/png"], "The full local picture is read, not its copy.");
   assert.deepEqual(local.clipboardTypes, ["image/png"], "Only the picture goes on the clipboard.");
   assert.deepEqual(local.clipboardSize, { width: WIDTH, height: HEIGHT });
   assert.equal(remote.copied, true, "A picture from a joined server is copied.");
-  assert.deepEqual(remote.requested, ["openbot-remote-attachment://server-1/rotated-jpeg"]);
+  assert.deepEqual(remote.requested, ["openbot-remote-attachment://server-1/png"]);
   assert.deepEqual(remote.clipboardTypes, ["image/png"], "Only the picture goes on the clipboard.");
-  assert.deepEqual(remote.clipboardSize, { width: HEIGHT, height: WIDTH }, "A turned photo is copied upright.");
-  for (const skipped of [webp, huge, missing, web]) {
+  assert.deepEqual(remote.clipboardSize, { width: WIDTH, height: HEIGHT });
+  for (const skipped of [jpeg, webp, huge, broken, missing, web]) {
     assert.equal(skipped.copied, false, `${skipped.source} is left to the Chromium copy.`);
     assert.ok(skipped.clipboardTypes.includes("text/plain"), "A skipped picture does not change the clipboard.");
   }

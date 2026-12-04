@@ -1,7 +1,7 @@
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Cause, Effect } from "effect";
 import { ClipboardItem, clipboard, nativeImage, type Session } from "electron";
-import { jpegFacts, PNG_SIGNATURE, upright } from "./agent-image-fit";
+import { PNG_SIGNATURE } from "./agent-image-fit";
 
 const ATTACHMENT_PROTOCOLS = new Set(["openbot-attachment:", "openbot-remote-attachment:"]);
 const SCALED_COPY_PARAMETERS = ["preview", "size"];
@@ -28,15 +28,10 @@ async function readAttachment(session: Session, url: string): Promise<Buffer | n
   return file.length <= MAX_BYTES ? file : null;
 }
 
-function uprightPng(file: Buffer): Buffer | null {
-  const png = file.length >= 24 && file.subarray(0, 8).equals(PNG_SIGNATURE);
-  const jpeg = file[0] === 0xff && file[1] === 0xd8;
-  if (!png && !jpeg) return null;
-  const facts = jpeg ? jpegFacts(file) : { orientation: 1, pixels: file.readUInt32BE(16) * file.readUInt32BE(20) };
-  if (facts.pixels === 0 || facts.pixels > MAX_PIXELS) return null;
-  const image = nativeImage.createFromBuffer(file);
-  if (image.isEmpty()) return null;
-  return png ? file : upright(image, facts.orientation).toPNG();
+function isCopyablePng(file: Buffer): boolean {
+  if (file.length < 24 || !file.subarray(0, 8).equals(PNG_SIGNATURE)) return false;
+  const pixels = file.readUInt32BE(16) * file.readUInt32BE(20);
+  return pixels > 0 && pixels <= MAX_PIXELS && !nativeImage.createFromBuffer(file).isEmpty();
 }
 
 export const copyAttachmentImage = Effect.fn("ChatImageClipboard.copyAttachmentImage")(
@@ -44,13 +39,12 @@ export const copyAttachmentImage = Effect.fn("ChatImageClipboard.copyAttachmentI
     const url = fullAttachmentUrl(source);
     if (!url) return false;
     const file = yield* Effect.tryPromise(() => readAttachment(session, url));
-    const png = file && uprightPng(file);
-    if (!png) {
+    if (!file || !isCopyablePng(file)) {
       logger.warn("A chat image could not be copied as a picture.", { reason: file ? "unsupported" : "unavailable" });
       return false;
     }
     yield* Effect.tryPromise(() =>
-      clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(png)], { type: "image/png" }) })]),
+      clipboard.write([new ClipboardItem({ "image/png": new Blob([new Uint8Array(file)], { type: "image/png" }) })]),
     );
     return true;
   },
