@@ -1051,6 +1051,22 @@ textarea:focus-visible {
   align-self: flex-end;
 }
 
+.ch-routine-run {
+  display: flex;
+  max-width: 88%;
+  align-self: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--openbot-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ch-routine-run strong {
+  font-weight: 600;
+  color: var(--openbot-text-secondary);
+}
+
 .ch-agent:has(table, pre, img, .katex-display) {
   width: 100%;
   max-width: 100%;
