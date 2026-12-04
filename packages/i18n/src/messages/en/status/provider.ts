@@ -13,6 +13,10 @@ export const messages = defineMessages("status.provider", {
     "{provider} cannot connect to the model provider. It tries again: attempt {attempt}.",
   "status.provider.modelRetryServerError":
     "The model provider is busy or has an error. {provider} tries again: attempt {attempt}.",
+  "status.provider.modelRetryRateLimited":
+    "The model provider limits requests now. {provider} tries again: attempt {attempt}.",
+  "status.provider.modelRetryRateLimitedWait":
+    "The model provider limits requests now. {provider} tries again in about {minutes} min: attempt {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "The model server ran out of memory for this chat. {provider} tries again: attempt {attempt}. A new chat needs less memory.",
   "status.provider.modelRetryRecovered": "The model provider answers again.",

@@ -48,6 +48,7 @@ import {
   type AcpMcpServerFailure,
   type AcpReplyEvent,
   type AcpRetryCause,
+  type AcpRetryUpdate,
   PARTIAL_LIST_RECHECK_MS,
 } from "./acp-flavor";
 import {
@@ -86,6 +87,7 @@ import {
 import { toolProgressText } from "./agent/thread-items";
 import { visibleDynamicTools, withCatalogTools, withChannelTools } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
+import { RATE_LIMIT_RETRY_METHOD } from "./agent/usage-limit-gate";
 import {
   AgentProcessExitError,
   type AgentProvider,
@@ -209,7 +211,10 @@ const MODEL_RETRY_STATUS = {
   unreachable: "status.provider.modelRetryUnreachable",
   outOfMemory: "status.provider.modelRetryOutOfMemory",
   serverError: "status.provider.modelRetryServerError",
+  rateLimit: "status.provider.modelRetryRateLimited",
 } as const satisfies Record<AcpRetryCause, keyof SourceMessages>;
+
+const RATE_LIMIT_WAIT_SHOWN_MS = 60_000;
 
 const ACP_STOP_GRACE_MS = 10_000;
 
@@ -319,6 +324,7 @@ interface AcpTurn {
   answered: boolean;
   answer: Deferred.Deferred<void>;
   retrying?: "agent" | "model";
+  nextRetryAt?: number;
   waitingOnUser: number;
   userAnswered: Deferred.Deferred<void> | null;
   openbotToolCalls: number;
@@ -3674,11 +3680,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
       turn.retrying = "model";
-      this.#emitTurnProgress(
-        thread,
-        turn,
-        sourceText(MODEL_RETRY_STATUS[retry.cause], { provider: this.#label, attempt: retry.attempt }),
-      );
+      if (retry.nextRetryAt !== undefined) turn.nextRetryAt = retry.nextRetryAt;
+      this.#emitTurnProgress(thread, turn, this.#modelRetryStatus(retry));
+      if (retry.failure !== undefined)
+        this.emit("notification", {
+          method: RATE_LIMIT_RETRY_METHOD,
+          params: { threadId: thread.id, turnId: turn.id, message: this.#redact(retry.failure) },
+        });
     }
     if (turn.retrying && !SESSION_STATE_UPDATES.has(update.sessionUpdate)) {
       const recovered =
@@ -3686,6 +3694,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ? sourceText("status.provider.modelRetryRecovered")
           : sourceText("status.provider.retryRecovered", { provider: this.#providerName(thread) });
       delete turn.retrying;
+      delete turn.nextRetryAt;
       this.#emitTurnProgress(thread, turn, recovered);
     }
     this.#applyTurnUpdate(thread, turn, update);
@@ -3765,6 +3774,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const held = turn.beforeWakeEcho ?? [];
     turn.beforeWakeEcho = null;
     for (const update of held) this.#applyTurnUpdate(thread, turn, update);
+  }
+
+  #modelRetryStatus(retry: AcpRetryUpdate): string {
+    const waitMs = retry.nextRetryAt === undefined ? 0 : retry.nextRetryAt - Date.now();
+    if (retry.cause === "rateLimit" && waitMs >= RATE_LIMIT_WAIT_SHOWN_MS)
+      return sourceText("status.provider.modelRetryRateLimitedWait", {
+        provider: this.#label,
+        attempt: retry.attempt,
+        minutes: Math.round(waitMs / 60_000),
+      });
+    return sourceText(MODEL_RETRY_STATUS[retry.cause], { provider: this.#label, attempt: retry.attempt });
   }
 
   #emitTurnProgress(thread: AcpThread, turn: AcpTurn, detail: string): void {
@@ -4314,7 +4334,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         continue;
       }
       const silentFor = Date.now() - turn.lastActivityAt;
-      const silenceLimit = this.#silenceLimit(turn, limit);
+      const silenceLimit = Math.max(
+        this.#silenceLimit(turn, limit),
+        (turn.nextRetryAt ?? 0) - turn.lastActivityAt + limit,
+      );
       if (silentFor < silenceLimit) {
         yield* Effect.sleep(Math.min(silenceLimit - silentFor, limit));
         continue;

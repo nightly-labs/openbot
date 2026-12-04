@@ -968,6 +968,17 @@ how many attempts it makes. The first output after it replaces the status. When 
 `provider.internal` error shows `error.provider.opencodeProviderFailed`, also when its text matches
 no OpenCode 1 pattern (#10129).
 
+A rate limit (`provider.rate-limit`, an HTTP 429) also gets 10 attempts, but OpenCode waits for the
+provider's retry time, up to 15 minutes for each attempt. `retryUpdate` shows the rate limit as the
+turn's status, with the attempt number and, when the next try is 1 minute or more away, the minutes
+until it. At each rate-limit notice the ACP client also sends `openbot/rateLimitRetry`. When an
+Automatic backup model or a pooled account can take the turn, `TurnLifecycle` stops the OpenCode turn
+and moves it to the backup with cause `rate_limit`, as it does for a Codex model at capacity (#21402).
+With no backup that can take it, OpenCode keeps its retries, and the stall limit counts from the
+announced next try, so a long rate-limit wait does not end the turn as stalled.
+`bun run test:opencode-rate-limit-failover` checks both cases, and `bun run test:acp-turn-stall` checks
+the long wait.
+
 #### Text of two steps
 
 OpenCode 2.2.0 gives the message of each step its own ACP `messageId`. With `messagePerId`, text of a
