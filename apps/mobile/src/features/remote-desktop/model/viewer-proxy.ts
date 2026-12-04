@@ -13,7 +13,7 @@ import { VIEWER_NETWORK_FILE, VIEWER_STATS_FILE } from "./viewer-page-script";
 
 type ViewerState = "connecting" | "connected" | "error";
 export type ViewerRoute = "p2p" | "relay";
-export type ViewerNetworkState = "checking" | "connected" | "failed";
+type ViewerNetworkState = "checking" | "connected" | "failed";
 
 export interface ViewerNetworkReport {
   page: number;
