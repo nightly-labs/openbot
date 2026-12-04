@@ -226,7 +226,7 @@ async function pairSimulator(desktop: DevInstanceRecord, simulator: string, plan
     }
     try {
       await waitFor("the simulator to redeem the ticket", plan.confirmMs, async () =>
-        (await evaluateInDesktop(desktop, "window.openbot.auth.listMobileConnectedDevices()", (devices) =>
+        (await evaluateInDesktop(desktop, "window.openbot.auth.listMobileConnectedDevices('local')", (devices) =>
           hasNewIosDevice(devices, sentAt),
         ))
           ? true

@@ -54,6 +54,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "Не удалось настроить агента, а неполного агента удалить не получилось.",
   "error.agent.modelUnavailable": "Выбранная модель агента недоступна.",
   "error.agent.modelProviderNotConnected": "Выбранная модель агента «{model}» недоступна: {provider} не подключён.",
+  "error.agent.modelProviderFailed": "Выбранная модель агента «{model}» недоступна. В {provider} ошибка: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Выбранная модель агента «{model}» недоступна. Проверьте {provider} в разделе «Настройки сервера» > «Провайдеры», затем повторите попытку. Последняя ошибка: {detail}",
   "error.agent.modelProviderSignInRequired":
     "Выбранная модель агента «{model}» недоступна: нужно войти в {provider}. Войдите в {provider} и повторите попытку.",
   "error.agent.modelProviderNotInstalled": "Выбранная модель агента «{model}» недоступна: {provider} не установлен.",
@@ -69,6 +72,9 @@ export const messages = {
   "error.agent.modelNotListed": "Модель «{model}» недоступна. Доступные модели: {models}.",
   "error.agent.providerNotListed":
     "Сейчас нет доступных моделей {provider}. Вызовите list_models, чтобы увидеть доступные модели.",
+  "error.agent.providerNotReady":
+    "{provider} сейчас не может работать: {reason} Пользователь исправляет это в {settings}.",
+  "error.agent.providerOff": "{provider} выключен. Пользователь включает его в {settings}.",
   "error.agent.creatorModelNotListed":
     "Вашей модели «{model}» сейчас нет в списке моделей, поэтому новый агент не может начать работу на ней. Повторите попытку через несколько секунд или укажите в provider и model модель, которую показывает list_models.",
   "error.agent.reasoningEffortUnsupported":
@@ -167,6 +173,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "Резервные модели можно задать только на компьютере, где работает агент.",
   "error.agent.backupModelsAtLimit":
     "Сейчас ни одна резервная модель не может продолжить: каждая достигла лимита использования или недавно завершилась с ошибкой. Модели одного аккаунта могут делить один лимит. Чтобы продолжить сейчас, добавьте резервную модель другого провайдера или другого аккаунта либо дождитесь сброса лимита.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Сейчас ни одна резервная модель не может продолжить: в Windows и Linux резервные модели этого агента не работают в режиме «Рабочее пространство». Чтобы продолжить сейчас, смените Доступ на «Полный доступ» в настройках агента, добавьте резервную модель Claude или ChatGPT либо дождитесь сброса лимита.",
   "error.agent.taskLimitLocalOnly": "Лимит задач можно задать только на компьютере, где работает агент.",
   "error.agent.localScriptsOff": "Этот агент не разрешает локальные скрипты.",
   "error.agent.localScriptsRateLimited":

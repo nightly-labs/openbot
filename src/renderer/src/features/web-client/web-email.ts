@@ -1,6 +1,21 @@
-import type { AgentEvent, AttachmentDataInput, DraftAttachment, TeamRealtimeEvent } from "@openbot/contracts/ipc";
+import {
+  type AgentEvent,
+  type AttachmentDataInput,
+  type DraftAttachment,
+  EMAIL_LIMITS,
+  type EmailInlinePicture,
+  emailInlinePictureType,
+  type TeamRealtimeEvent,
+} from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
-import { EMAIL_ROUTES, emailEvent, emailSyncEvent } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
+  EMAIL_TEMPLATE_ROUTES,
+  emailEvent,
+  emailSyncEvent,
+  emailTemplatesEvent,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
   decodeRemoteEmailAccountResult,
@@ -10,15 +25,32 @@ import {
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
   decodeRemoteEmailOverview,
+  decodeRemoteEmailPictureData,
+  decodeRemoteEmailPictureResult,
+  decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureCardList,
+  decodeRemoteEmailSignatureResult,
   decodeRemoteEmailSuggestResult,
+  decodeRemoteEmailTemplateLibrary,
+  decodeRemoteEmailTemplateResult,
   decodeRemoteEmailThread,
 } from "@openbot/team-client/email-decoding";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import { currentText } from "@openbot/ui/text";
 import { type EmailHost, fileData } from "../email/email-port";
 import { createWebFileSaver } from "./web-file-download";
-import { decodeWebFile } from "./web-runtime";
+import { decodeWebFile, type WebFile } from "./web-runtime";
+
+function inlinePictureOf(file: WebFile): EmailInlinePicture {
+  const type =
+    file.base64.length <= Math.ceil(EMAIL_LIMITS.inlinePictureBytes / 3) * 4
+      ? emailInlinePictureType(Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0)))
+      : null;
+  if (!type) throw new Error(currentText().t("error.email.missing"));
+  return { type, data: file.base64 };
+}
 
 export interface WebEmailHostOptions {
   request: () => TeamApiRequest;
@@ -47,11 +79,25 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     saveDraft: (input) => post(EMAIL_DRAFTS_ROUTES.saveDraft, decodeRemoteEmailDraftResult, input),
     deleteDraft: (input) => post(EMAIL_DRAFTS_ROUTES.deleteDraft, decodeRemoteEmailSendResult, input),
     enhance: (input) => post(EMAIL_ROUTES.enhance, decodeRemoteEmailEnhanceResult, input),
+    templates: () => post(EMAIL_TEMPLATE_ROUTES.templates, decodeRemoteEmailTemplateLibrary, {}),
+    saveTemplate: (input) => post(EMAIL_TEMPLATE_ROUTES.saveTemplate, decodeRemoteEmailTemplateResult, input),
+    removeTemplate: (input) => post(EMAIL_TEMPLATE_ROUTES.removeTemplate, decodeRemoteEmailSaveResult, input),
+    saveSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.saveSignature, decodeRemoteEmailSignatureResult, input),
+    removeSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.removeSignature, decodeRemoteEmailSaveResult, input),
+    setDefaultSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+    signatureCards: () => post(EMAIL_SIGNATURE_CARD_ROUTES.cards, decodeRemoteEmailSignatureCardList, {}),
+    saveSignatureCard: (input) => post(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, decodeRemoteEmailSignatureResult, input),
+    addPicture: (input) => post(EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, input),
+    picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),
     async saveAttachment(input) {
       save(await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)));
       return true;
     },
+    inlinePicture: async (input) =>
+      inlinePictureOf(
+        await options.download()("POST", EMAIL_ROUTES.attachment, decodeWebFile, decodeTeamProtocolV2Json(input)),
+      ),
     addFiles: async (files) => options.importFiles(await Promise.all(files.map(fileData))),
     discardFiles(ids) {
       for (const id of ids) void options.discardFile(id).catch(() => undefined);
@@ -61,6 +107,7 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
       options.onHostEvent((event) => {
         if (event.type === "runtime-snapshot") listener("resync");
         else if (emailEvent(event)) listener("change");
+        else if (emailTemplatesEvent(event)) listener("templates");
       }),
     onSync: (listener) =>
       options.onHostEvent((event) => {

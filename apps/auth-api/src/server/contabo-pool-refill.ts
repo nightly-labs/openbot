@@ -15,6 +15,7 @@ const CONTABO_POOL_BUFFER = 3;
 export const CONTABO_SELF_PREPARE_STALE_MS = 45 * 60_000;
 const CONTABO_REFILL_LEASE_MS = 10 * 60_000;
 const POOL_REFERENCE = "pool";
+const CONTABO_POOL_NAME = /^pool-[0-9a-f]{12}$/u;
 const CONTABO_LOCATION = "CEU-01";
 const LOCATION_OF_REGION: Readonly<Record<string, string>> = { [CONTABO_REGION]: CONTABO_LOCATION };
 const PRODUCT_OF_CONTABO: Readonly<Record<string, string>> = { V153: "VPS01", V154: "VPS02", V155: "VPS03" };
@@ -150,7 +151,7 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
         productId: contaboProduct,
         imageId: order.imageId,
         sshKeys: order.keys.secretIds,
-        displayName: POOL_REFERENCE,
+        displayName: contaboPoolName(),
       });
       const hostId = `contabo:${instanceId}`;
       yield* insertMachine(database, hostId, CONTABO_LOCATION, product, now);
@@ -240,8 +241,14 @@ const refillWithLease = Effect.fn("ContaboPool.refillWithLease")(function* (refi
 function poolMachine(instance: ContaboInstance) {
   const location = LOCATION_OF_REGION[instance.region];
   const product = PRODUCT_OF_CONTABO[instance.productId];
-  if (instance.displayName !== POOL_REFERENCE || !location || !product) return null;
+  const name = instance.displayName ?? "";
+  if ((name !== POOL_REFERENCE && !CONTABO_POOL_NAME.test(name)) || !location || !product) return null;
   return { hostId: `contabo:${instance.instanceId}`, location, product };
+}
+
+function contaboPoolName() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return `pool-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function requireKeys(contabo: ContaboClient) {

@@ -1,10 +1,10 @@
 {
-  "version": "0.82.0",
+  "version": "0.84.0",
   "highlights": [
-    "Update each joined server to this version too, and sign in again once to the websites that you use in the built-in browser.",
-    "Open a Terminal in the side panel of a local agent.",
-    "Dictate in the message box of the web app.",
-    "Set up the NEAR crypto wallet of a joined server.",
-    "Change the plan of a hosted server in Billing."
+    "Update each joined server to this version too, so that the Dashboard, the new notification settings and Early access work there.",
+    "Ask an agent to put charts, numbers and notes on the new Dashboard page, and let cards update by themselves at no cost.",
+    "Choose which notifications you get on all your servers, with exceptions for a server, an agent or a channel.",
+    "Turn on Early access in Settings to get each release before most computers get it.",
+    "Chats with many code blocks and long group chats open much faster, with no freeze."
   ]
 }

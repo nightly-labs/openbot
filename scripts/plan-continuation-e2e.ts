@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -47,6 +47,7 @@ interface FakeTurn {
   delayMs?: number;
   holdUntil?: string;
   background?: string;
+  subagent?: string;
   later?: string;
   commands?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
@@ -98,6 +99,7 @@ const finish = (turn) => {
     return write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "failed", error: { message: turn.script.cutOff } } } });
   }
   if (turn.script.background) write({ method: "openbot/background-work", params: { threadId: turn.threadId, running: true } });
+  if (turn.script.subagent) write({ method: "turn/subagents/updated", params: { threadId: turn.threadId, turnId: turn.turnId, subagents: [{ id: "subagent-" + turn.turnId, title: turn.script.subagent, agentType: null, prompt: null, status: "running", startedAt: new Date().toISOString(), endedAt: null, steps: [], error: null, background: true }] } });
   if (!turn.script.noAnswer) write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item } });
   write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "completed" } } });
   if (turn.script.background) finishBackground(turn.threadId, turn.script);
@@ -368,6 +370,14 @@ function errorsFor(agentId: string, since: number) {
 }
 
 const turnsSince = (mark: number) => loggedTurns().slice(mark);
+
+const waitsInBackground = (agentId: string) =>
+  current.service.getRuntimeSnapshot().backgroundWork?.some((work) => work.agentId === agentId) === true;
+
+const subagentStatus = (agentId: string, title: string) =>
+  chatMessages(agentId)
+    .flatMap((message) => message.subagents ?? [])
+    .find((subagent) => subagent.title === title)?.status;
 
 try {
   await runCauseEffect(current.service.initialize());
@@ -970,6 +980,96 @@ try {
     return { turns: turnsSince(mark).length, checks: check.length };
   });
 
+  await check("a turn that waits for an open channel hand-off does not continue", async () => {
+    const lead = await createAgent("Handoffer");
+    const worker = await createAgent("Matcher");
+    const release = join(root, "channel-worker-turn");
+    const channelId = randomUUID();
+    await runCauseEffect(
+      current.service.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "Fingerprints",
+            title: "Fingerprint read-back",
+            instructions: "",
+            members: [{ agentId: worker.id }],
+            leadAgentId: worker.id,
+          },
+        },
+        { id: "member-e2e", name: "Owner" },
+      ),
+    );
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const handed = await send(
+      lead.id,
+      `Read back the fingerprint through the channel. ${verdicts({ verdict: "waiting" })} ${plan({
+        steps: [],
+        answer: "I sent the read-back to the channel. I'll share the fingerprint when the result comes back.",
+        calls: [
+          {
+            tool: "send_to_channel",
+            arguments: {
+              channelId,
+              recipientAgentIds: [worker.id],
+              text: plan({ steps: [], answer: "The fingerprint matches.", holdUntil: release }),
+            },
+          },
+        ],
+      })}`,
+    );
+    assert.equal(await settled(handed), "completed");
+    const leadThread = turnsSince(mark).find((turn) => turn.text.includes("Read back the fingerprint"))?.threadId;
+    assert.deepEqual(
+      turnsSince(mark)
+        .filter((turn) => turn.threadId === leadThread)
+        .map((turn) => turn.note),
+      [false],
+      "The turn that handed the work to the channel does not continue.",
+    );
+    const check = loggedChecks().slice(checks);
+    assert.equal(check.length, 1, "One finish check runs.");
+    assert.ok(check[0]?.text.includes("they still work on them"), "The finish check knows about the open hand-off.");
+    const quietChecks = loggedChecks().length;
+    const quiet = loggedTurns().length;
+    const status = await send(
+      lead.id,
+      `Fingerprint status? ${verdicts({ verdict: "waiting" })} ${plan({
+        steps: [],
+        answer: "Next, I'll share the fingerprint when the channel replies.",
+      })}`,
+    );
+    assert.equal(await settled(status), "completed");
+    assert.deepEqual(
+      turnsSince(quiet)
+        .filter((turn) => turn.threadId === leadThread)
+        .map((turn) => turn.note),
+      [false],
+      "A waiting line does not continue on a next step while the channel works.",
+    );
+    assert.equal(loggedChecks().length - quietChecks, 1, "The finish check runs in place of the next-step note.");
+    assert.equal(continuationLines(lead.id).length, 0, "No continuation line shows.");
+    await writeFile(release, "");
+    await waitFor(
+      "the channel result and the lead's answer turn",
+      () =>
+        current.service
+          .listQueue(lead.id)
+          .deliveries.some((delivery) =>
+            delivery.text.includes("This answers your openbot.send_to_channel request."),
+          ) &&
+        [lead.id, worker.id].every(
+          (agentId) =>
+            current.service.listQueue(agentId).deliveries.filter((delivery) => !ended(delivery.status)).length === 0,
+        ),
+      60_000,
+    );
+    return { turns: turnsSince(mark).length, checks: check.length };
+  });
+
   await check("a teammate's note while its background work runs does not end the wait", async () => {
     const lead = await createAgent("Planner");
     const worker = await createAgent("Runner");
@@ -1373,6 +1473,63 @@ try {
     assert.equal(turnsSince(mark).length, 1, "No continuation turn runs.");
     assert.equal(continuationLines(agent.id).length, 0);
     return { turns: 1 };
+  });
+
+  await check("a routine run that leaves background work and a subagent shows neither as running", async () => {
+    const agent = await createAgent("Nightly");
+    const routine = current.service.createRoutine(
+      {
+        agentId: agent.id,
+        name: "Nightly backup",
+        instruction: `Start the backup. ${plan({
+          steps: [],
+          answer: "The backup runs in the background.",
+          background: join(root, "nightly-background"),
+          subagent: "Check the nightly backup",
+        })}`,
+        active: false,
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "0 2 * * *" },
+        runIn: "chat",
+      },
+      { recordConversationEvent: false },
+    );
+    const mark = loggedTurns().length;
+    await runCauseEffect(current.service.testRoutine({ agentId: agent.id, routineId: routine.id }));
+    await waitFor("the routine turn", () => turnsSince(mark).length >= 1);
+    await waitFor("the routine run to end", () =>
+      current.service.listQueue(agent.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    await waitFor("the background-work row to clear", () => !waitsInBackground(agent.id));
+    const status = await waitFor("the subagent to stop", () => {
+      const value = subagentStatus(agent.id, "Check the nightly backup");
+      return value !== "running" && value;
+    });
+    assert.equal(status, "stopped", "The subagent shows as stopped.");
+    return { subagent: status };
+  });
+
+  await check("clearing the context while background work runs leaves no row or running subagent", async () => {
+    const agent = await createAgent("Cleared");
+    const started = await send(
+      agent.id,
+      `Start the export. ${plan({
+        steps: [],
+        answer: "The export runs in the background.",
+        background: join(root, "cleared-background"),
+        subagent: "Check the export",
+      })}`,
+    );
+    assert.equal(await settled(started), "completed");
+    await waitFor("the background-work row", () => waitsInBackground(agent.id));
+    const cleared = loggedTurns().length;
+    await runCauseEffect(current.service.clearAgentContext(agent.id));
+    await waitFor("the background-work row to clear", () => !waitsInBackground(agent.id));
+    assert.equal(subagentStatus(agent.id, "Check the export"), "stopped", "The subagent shows as stopped.");
+    await waitFor("the memory review of the cleared chat", () =>
+      turnsSince(cleared).some((turn) => turn.text.includes("You keep the long-term memory of the agent")),
+    );
+    return { subagent: "stopped" };
   });
 
   await check("a continuation in a new session gets the request again before the note", async () => {

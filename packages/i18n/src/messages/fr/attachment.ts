@@ -20,5 +20,7 @@ export const messages = {
   "attachment.error.fileFallback": "Fichier",
   "attachment.error.fileNotFound":
     "« {name} » est introuvable à cet emplacement. Il a peut-être été déplacé ou supprimé.",
+  "attachment.error.linkBesideOriginal":
+    "Ce lien est relatif au fichier d’origine, et une pièce jointe ne garde pas son dossier. Demandez à l’agent d’envoyer aussi le fichier lié, ou ouvrez le fichier d’origine depuis le dossier de l’agent.",
   "attachment.error.previewFile": "Impossible d’afficher l’aperçu de « {name} ». Réessayez.",
 } as const satisfies PartialTranslation<typeof source>;
