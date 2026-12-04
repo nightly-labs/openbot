@@ -65,7 +65,7 @@ import {
   SkillEventRow,
 } from "@/features/chat/components/chat-event-rows";
 import { ChatExchangeGroup, ChatExchangeMarker } from "@/features/chat/components/chat-exchange-marker";
-import { ChatMarkdown, chatMarkdownHasTable } from "@/features/chat/components/chat-markdown";
+import { ChatMarkdown, chatMarkdownHasTable, openMessageLink } from "@/features/chat/components/chat-markdown";
 import { ChatMemoryChanges } from "@/features/chat/components/chat-memory-changes";
 import { ChatPlan } from "@/features/chat/components/chat-plan";
 import { ChatQuestionPrompt } from "@/features/chat/components/chat-question-prompt";
@@ -1025,7 +1025,9 @@ const MessageRow = memo(function MessageRow({
           {withReactions}
         </ChatMessageGesture>
       )}
-      {message.author === "user" && message.status === "failed" ? <TurnFailure reason={message.failureReason} /> : null}
+      {message.author === "user" && message.status === "failed" ? (
+        <TurnFailure reason={message.failureReason} link={message.failureLink} />
+      ) : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
       {messageActions.open && shared.screenReaderEnabled ? (
         <ChatMessageActionsButton align={message.author === "user" ? "end" : "start"} onOpen={messageActions.open} />
@@ -1393,11 +1395,11 @@ function messageCopyText(message: ChatBubbleMessage): string {
   ).trim();
 }
 
-function TurnFailure({ reason }: { reason: string | undefined }) {
+function TurnFailure({ reason, link }: { reason: string | undefined; link: string | undefined }) {
   const { t, errorMessage } = useText();
   const [danger] = useCSSVariable(["--openbot-danger-text"]);
   const text = errorMessage(reason, t("mobile.chat.failure.fallback"));
-  return (
+  const failure = (
     <View
       accessible
       accessibilityRole="alert"
@@ -1408,6 +1410,15 @@ function TurnFailure({ reason }: { reason: string | undefined }) {
       <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-danger-text">
         {text}
       </Typography.Paragraph>
+    </View>
+  );
+  if (!link) return failure;
+  return (
+    <View className="items-end gap-2 self-end">
+      {failure}
+      <Button size="sm" variant="tertiary" className="rounded-full" onPress={() => openMessageLink(link)}>
+        <Button.Label className="font-sans font-semibold">{t("mobile.chat.failure.verifyAccount")}</Button.Label>
+      </Button>
     </View>
   );
 }
