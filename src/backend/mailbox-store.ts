@@ -1268,7 +1268,7 @@ export class MailboxStore {
 
   laneActive(agentId: string, taskId: string | null): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some(
+    return this.#openDeliveriesOf(agentId).some(
       (delivery) =>
         (delivery.status === "starting" || delivery.status === "running") &&
         this.#laneOf(delivery, messages) === taskId,
@@ -1277,7 +1277,7 @@ export class MailboxStore {
 
   laneRunningTurnIds(agentId: string, taskId: string | null): string[] {
     const messages = this.#messagesById();
-    const turnIds = this.#deliveriesFor(agentId).flatMap((delivery) =>
+    const turnIds = this.#openDeliveriesOf(agentId).flatMap((delivery) =>
       delivery.status === "running" && delivery.turnId !== null && this.#laneOf(delivery, messages) === taskId
         ? [delivery.turnId]
         : [],
@@ -1294,14 +1294,14 @@ export class MailboxStore {
 
   taskBusy(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some(
+    return this.#openDeliveriesOf(agentId).some(
       (delivery) => isActiveDelivery(delivery) && this.#taskIdOf(delivery, messages) === taskId,
     );
   }
 
   taskAwaitsAgent(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some((delivery) => {
+    return this.#openDeliveriesOf(agentId).some((delivery) => {
       if (!isActiveDelivery(delivery)) return false;
       const message = messages.get(delivery.messageId);
       return message?.taskId === taskId && message.sender.kind === "agent";
@@ -2513,11 +2513,8 @@ export class MailboxStore {
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
     return this.#contexts(
-      this.#state.deliveries.filter(
-        (delivery) =>
-          delivery.recipientAgentId === agentId &&
-          delivery.turnId === turnId &&
-          (delivery.status === "starting" || delivery.status === "running"),
+      this.#openDeliveriesOf(agentId).filter(
+        (delivery) => delivery.turnId === turnId && (delivery.status === "starting" || delivery.status === "running"),
       ),
     );
   }
