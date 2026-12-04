@@ -495,7 +495,7 @@ try {
       const post = await call(
         threads,
         "messaging_post",
-        { connection, place: CHANNEL, text: "Done.", replyTo: answer.messageId },
+        { connection, place: CHANNEL, text: "Done.", replyTo: ` "${answer.messageId}" ` },
         { threadId: "thread-own-chat-e2e", turnId: "turn-own-chat-e2e" },
       );
       assert.equal(post.success, false, "A post with an OpenBot message ID as replyTo was sent.");
