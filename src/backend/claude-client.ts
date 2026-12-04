@@ -2739,11 +2739,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#flushNarration(runtime);
       } else if (event && isRecord(event) && event.type === "content_block_delta" && isRecord(delta)) {
         if (delta.type === "text_delta" && isString(delta.text)) {
-          this.#outputTurn(runtime);
+          this.#outputTurn(runtime).subagentLimit = null;
           this.#closeThinkingBoundary(runtime);
           this.#bufferText(runtime, delta.text);
         } else if (delta.type === "thinking_delta" && isString(delta.thinking)) {
-          this.#outputTurn(runtime);
+          this.#outputTurn(runtime).subagentLimit = null;
           this.#appendThinking(runtime, this.#streamThinkingBlock(runtime, event.index, false), delta.thinking);
         }
       }
@@ -2950,7 +2950,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (turn.unprompted) runtime.subagentLimit = null;
       const silentAfterRefusal = turn.unprompted
         ? !turn.seenText && !fallback && !turn.ranTools
-        : !turn.stopRequested && (apiError || !fallback);
+        : !turn.stopRequested &&
+          (!fallback || fallback === CLAUDE_NO_RESPONSE_TEXT || (apiError && message.api_error_status === 429));
       const subagentLimit =
         held &&
         (held.resetsAt ?? Number.POSITIVE_INFINITY) * 1_000 > Date.now() &&
