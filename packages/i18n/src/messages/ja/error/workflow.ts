@@ -144,6 +144,8 @@ export const messages = {
     "この Higgsfield モデルには Higgsfield のプランが必要です。higgsfield.ai/pricing でプランを選ぶか、別のモデルを選んでください。",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield のコンテンツチェックで止められたため、ファイルは作成されませんでした。プロンプトか入力画像を変更してから、ステップをもう一度実行してください。",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "この Higgsfield モデルでは、開始フレームや終了フレームと参照メディアを同時に使えません。フレームか参照を外してから、ステップをもう一度実行してください。",
   "error.workflow.higgsfieldFailed": "Higgsfield がファイルを作成できませんでした: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield が時間内にファイルを完成できませんでした。ステップをもう一度実行する前に、higgsfield.ai の履歴を確認してください。",

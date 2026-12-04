@@ -119,6 +119,8 @@ export const messages = {
     "يحتاج نموذج Higgsfield هذا إلى خطة Higgsfield. اختر خطة من higgsfield.ai/pricing، أو اختر نموذجًا آخر.",
   "error.workflow.higgsfieldBlocked":
     "لم ينشئ Higgsfield الملف لأن فحص المحتوى أوقفه. غيّر الموجّه أو صور الإدخال، ثم شغّل الخطوة مرة أخرى.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "لا يمكن لنموذج Higgsfield هذا استخدام إطار البداية أو النهاية مع وسائط مرجعية معًا. أزِل الإطارات أو المراجع، ثم شغّل الخطوة مرة أخرى.",
   "error.workflow.higgsfieldFailed": "تعذّر على Higgsfield إنشاء الملف: {reason}",
   "error.workflow.higgsfieldTimeout":
     "لم ينهِ Higgsfield الملف في الوقت المحدد. راجع سجلّك على higgsfield.ai قبل أن تشغّل الخطوة مرة أخرى.",
