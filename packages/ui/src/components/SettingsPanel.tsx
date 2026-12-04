@@ -8,7 +8,7 @@ import { PanelResizer } from "./PanelResizer";
 
 export const SETTINGS_PANEL_DEFAULT = 360;
 export const SETTINGS_PANEL_MAX = 1600;
-const CONVERSATION_PANEL_MIN = 96;
+const CONVERSATION_PANEL_MIN = 360;
 
 export function settingsPanelMaxWidth(host: HTMLElement | undefined): number {
   const available = (host?.clientWidth || window.innerWidth) - CONVERSATION_PANEL_MIN;
