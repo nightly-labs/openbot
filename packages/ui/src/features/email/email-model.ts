@@ -29,6 +29,7 @@ import {
   type EmailThreadSummary,
   emailDraftsFolder,
   isEmailAddress,
+  isEmailDomain,
   ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -45,6 +46,15 @@ export const EMAIL_FILTERS = ["all", "unread", "attachments"] as const;
 export type EmailFilter = (typeof EMAIL_FILTERS)[number];
 
 export type EmailListItem = EmailThreadSummary & { key: string };
+
+export type EmailSenderMatch = { address: string } | { domain: string };
+
+export function emailSenderMatch(input: string): EmailSenderMatch | null {
+  const value = input.trim().toLowerCase();
+  const domain = value.startsWith("@") ? value.slice(1) : value;
+  if (isEmailAddress(value)) return { address: value };
+  return isEmailDomain(domain) ? { domain } : null;
+}
 
 export interface EmailOpenThread {
   key: string;
@@ -110,6 +120,8 @@ export interface EmailModel {
   move(key: string, folderPath: string): void;
   archive(key: string): void;
   fileSender(accountId: string, address: string, folderPath: string | null): void;
+  readonly canUseDomainRules: boolean;
+  setRule(accountId: string, match: EmailSenderMatch, folderPath: string | null): Promise<boolean>;
   createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
   renameFolder(accountId: string, path: string, name: string): void;
   deleteFolder(accountId: string, path: string): void;
