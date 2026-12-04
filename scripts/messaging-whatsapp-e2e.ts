@@ -2399,13 +2399,14 @@ try {
         const longName = "Ł".repeat(400);
         const lidSender = "999124@lid";
         const longSender = "48600100999";
+        const emojiName = `${"a".repeat(255)}😀`;
         store.updateConnection(id, {
           workspaceName: `${longName} (+•••••••0200)`,
           orchestratorAgentId: null,
           lastErrorCode: "invalid_token",
         });
         store.addAllowedSender(id, { id: lidSender, kind: "contact", name: "LID contact" });
-        store.addAllowedSender(id, { id: longSender, kind: "contact", name: longName });
+        store.addAllowedSender(id, { id: longSender, kind: "contact", name: emojiName });
         try {
           const overview = messaging.whatsappOverview();
           const codec = WHATSAPP_CONNECTOR_CODECS.get(WHATSAPP_CONNECTOR_ROUTES.overview);
@@ -2422,9 +2423,9 @@ try {
             const senders = view.accounts.find((account) => account.workspaceId === OWNER)?.allowedSenders ?? [];
             assert.ok(!senders.some((sender) => sender.id === lidSender), `${surface}: a sender with a bad id shows.`);
             assert.equal(
-              senders.find((sender) => sender.id === longSender)?.name.length,
-              256,
-              `${surface}: long name.`,
+              senders.find((sender) => sender.id === longSender)?.name,
+              "a".repeat(255),
+              `${surface}: a long name is not cut before its emoji.`,
             );
           }
           return {
