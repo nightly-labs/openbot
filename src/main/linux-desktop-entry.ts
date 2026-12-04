@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -120,11 +121,19 @@ interface DesktopEntryOptions {
   homeDirectory?: string;
 }
 
-function launchedExecutablePath(options: DesktopEntryOptions): string | null {
-  const appImagePath = options.environment.APPIMAGE?.trim();
-  if (appImagePath) return appImagePath;
-  return options.isPackaged ? options.executablePath : null;
-}
+const anotherInstallOwnsEntry = Effect.fn("LinuxDesktopEntry.anotherInstallOwnsEntry")(function* (
+  path: string,
+  executablePath: string,
+) {
+  const entry = yield* readEntry(path);
+  if (entry === null) return false;
+  const program = execProgram(desktopEntryKeys(entry).get("Exec") ?? "");
+  if (program === "" || program === executablePath) return false;
+  return yield* desktopEntryIO(() => access(program, constants.X_OK)).pipe(
+    Effect.as(true),
+    Effect.catch(() => Effect.succeed(false)),
+  );
+});
 
 function runDesktopTool(program: string, args: readonly string[]) {
   return desktopEntryIO(() => execFileAsync(program, args, { timeout: DESKTOP_TOOL_TIMEOUT_MS }));
@@ -144,12 +153,17 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
   options: DesktopEntryOptions,
 ) {
   if (options.platform !== "linux") return null;
-  const executablePath = launchedExecutablePath(options);
+  const appImagePath = options.environment.APPIMAGE?.trim();
+  const executablePath = appImagePath || (options.isPackaged ? options.executablePath : null);
   if (!executablePath) return null;
   const dataHome = options.environment.XDG_DATA_HOME?.trim();
   const dataDirectory = dataHome || join(options.homeDirectory ?? homedir(), ".local", "share");
   const directory = join(dataDirectory, "applications");
   const path = join(directory, DESKTOP_FILE_NAME);
+  if (!appImagePath && (yield* anotherInstallOwnsEntry(path, executablePath))) {
+    logger.info(`Kept the desktop entry at ${path}, because it starts another installed OpenBot.`);
+    return null;
+  }
   const iconPath = yield* installIcon(dataDirectory, options.iconPath);
   const ownsWindow = !(yield* anotherLauncherShouldOwnWindow(directory, executablePath, options.environment));
   const entry = linuxDesktopEntry(executablePath, iconPath, ownsWindow);
