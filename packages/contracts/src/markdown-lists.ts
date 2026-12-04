@@ -78,6 +78,87 @@ export function markdownListLineBreak(text: string, caret: number): MarkdownList
   };
 }
 
+export type MarkdownListIndentDirection = "in" | "out";
+
+export interface MarkdownListIndentEdit {
+  start: number;
+  end: number;
+  replacements: MarkdownListReplacement[];
+}
+
+interface ListLine {
+  start: number;
+  indent: number;
+  markerWidth: number;
+}
+
+function listLineAt(text: string, lineStart: number): ListLine | null {
+  const nextBreak = text.indexOf("\n", lineStart);
+  const item = LIST_ITEM.exec(text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak));
+  if (!item) return null;
+  const indent = item[1]?.length ?? 0;
+  return { start: lineStart, indent, markerWidth: item[0].length - (item[6]?.length ?? 0) - indent };
+}
+
+function previousListLine(text: string, lineStart: number, accept: (line: ListLine) => boolean): ListLine | null {
+  let start = lineStart;
+  while (start > 0) {
+    start = start < 2 ? 0 : text.lastIndexOf("\n", start - 2) + 1;
+    const line = listLineAt(text, start);
+    if (line && accept(line)) return line;
+    if (line) continue;
+    const nextBreak = text.indexOf("\n", start);
+    const content = text.slice(start, nextBreak === -1 ? text.length : nextBreak);
+    if (content.trim() && !/^[ \t]/u.test(content)) return null;
+  }
+  return null;
+}
+
+function targetIndent(text: string, line: ListLine, direction: MarkdownListIndentDirection): number {
+  if (direction === "in") {
+    const sibling = previousListLine(text, line.start, (item) => item.indent <= line.indent);
+    return sibling?.indent === line.indent ? line.indent + sibling.markerWidth : line.indent;
+  }
+  if (line.indent === 0) return 0;
+  return previousListLine(text, line.start, (item) => item.indent < line.indent)?.indent ?? 0;
+}
+
+export function markdownListIndent(
+  text: string,
+  start: number,
+  end: number,
+  direction: MarkdownListIndentDirection,
+): MarkdownListIndentEdit | null {
+  const lastOffset = end > start && text[end - 1] === "\n" ? end - 1 : end;
+  const replacements: MarkdownListReplacement[] = [];
+  let listLines = 0;
+  for (let lineStart = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1; lineStart <= lastOffset; ) {
+    const nextBreak = text.indexOf("\n", lineStart);
+    const lineEnd = nextBreak === -1 ? text.length : nextBreak;
+    const content = text.slice(lineStart, lineEnd);
+    const line = listLineAt(text, lineStart);
+    if (line && !THEMATIC_BREAK.test(content) && !insideCodeFence(text.slice(0, lineEnd))) {
+      listLines += 1;
+      const indent = targetIndent(text, line, direction);
+      if (indent !== line.indent) {
+        replacements.push({ start: lineStart, end: lineStart + line.indent, text: " ".repeat(indent) });
+      }
+    } else if (content.trim()) {
+      return null;
+    }
+    if (nextBreak === -1) break;
+    lineStart = nextBreak + 1;
+  }
+  if (listLines === 0) return null;
+  const shift = (offset: number) =>
+    replacements.reduce((moved, replacement) => {
+      if (replacement.start > offset) return moved;
+      const removed = Math.min(offset, replacement.end) - replacement.start;
+      return moved - removed + replacement.text.length;
+    }, offset);
+  return { start: shift(start), end: shift(end), replacements };
+}
+
 function insideCodeFence(lines: string): boolean {
   let open: { marks: string; itemIndent: number } | null = null;
   let itemIndent: number | null = null;

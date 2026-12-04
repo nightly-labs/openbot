@@ -1,6 +1,10 @@
 import { serializeAttachmentReference } from "@openbot/contracts/attachment-references";
 import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
-import { markdownListLineBreak } from "@openbot/contracts/markdown-lists";
+import {
+  type MarkdownListIndentDirection,
+  markdownListIndent,
+  markdownListLineBreak,
+} from "@openbot/contracts/markdown-lists";
 
 export function serializeEditor(editor: HTMLDivElement): string {
   return Array.from(editor.childNodes).map(serializeNode).join("");
@@ -221,6 +225,29 @@ export function insertLineBreak(editor: HTMLDivElement): void {
   selection?.removeAllRanges();
   selection?.addRange(marker);
   insertPlainText(editor, "");
+}
+
+export function indentListItems(editor: HTMLDivElement, direction: MarkdownListIndentDirection): boolean {
+  const selection = window.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (!selection || !range || !editor.contains(range.commonAncestorContainer)) return false;
+  const start = editorTextOffset(editor, range.startContainer, range.startOffset);
+  const end = editorTextOffset(editor, range.endContainer, range.endOffset);
+  const edit = markdownListIndent(editorText(editor), start, end, direction);
+  if (!edit) return false;
+  for (const replacement of edit.replacements.toReversed()) {
+    const target = rangeFromTextOffsets(editor, replacement.start, replacement.end);
+    if (!target) continue;
+    selection.removeAllRanges();
+    selection.addRange(target);
+    insertPlainText(editor, replacement.text);
+  }
+  const moved = rangeFromTextOffsets(editor, edit.start, edit.end);
+  if (moved) {
+    selection.removeAllRanges();
+    selection.addRange(moved);
+  }
+  return true;
 }
 
 function isTrailingPlaceholder(node: HTMLElement): boolean {
