@@ -440,10 +440,11 @@ export class BrowserCdpEngine {
         vault: boolean,
         onSubmitSent: () => void,
       ) => Effect.Effect<void, BrowserOperationError>;
-      clear: (secrets: readonly string[]) => Effect.Effect<boolean, BrowserOperationError>;
+      clear: (secrets: readonly string[], keepPassword: boolean) => Effect.Effect<boolean, BrowserOperationError>;
       hide: (secret: string, shown: boolean) => void;
       kinds: Array<{ password: boolean; oneTimeCode: boolean }>;
       hiddenPasswordFill: boolean;
+      keepsPassword: boolean;
       servedByWorker: boolean;
       origin: string;
     },
@@ -525,6 +526,7 @@ export class BrowserCdpEngine {
         }
         const kinds: Array<{ password: boolean; oneTimeCode: boolean }> = [];
         const hiddenPasswords: boolean[] = [];
+        const typedPasswords: boolean[] = [];
         let servedByWorker = false;
         for (const node of inputs) {
           const kind = yield* this.#callOnNode(
@@ -541,7 +543,7 @@ export class BrowserCdpEngine {
               const shown = (element) => element.checkVisibility({ visibilityProperty: true });
               const formInputs = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element !== this);
               const hiddenPassword = this.type === 'password' && !shown(this) && formInputs.some((element) => ['text', 'email', 'tel'].includes(element.type) && !element.disabled && !element.readOnly && shown(element)) && !formInputs.some((element) => element.type === 'password' && shown(element));
-              return { password: this.type === 'password' || (this.type === 'text' && !['', 'none'].includes(getComputedStyle(this).getPropertyValue('-webkit-text-security'))), oneTimeCode, hiddenPassword, network: ${LOADED_FROM_NETWORK} };
+              return { password: this.type === 'password' || (this.type === 'text' && !['', 'none'].includes(getComputedStyle(this).getPropertyValue('-webkit-text-security'))), oneTimeCode, hiddenPassword, typedPassword: this.type === 'password', network: ${LOADED_FROM_NETWORK} };
             }`,
             [],
             node.sessionId,
@@ -552,6 +554,7 @@ export class BrowserCdpEngine {
             oneTimeCode: isDynamicRecord(kind) && kind.oneTimeCode === true,
           });
           hiddenPasswords.push(isDynamicRecord(kind) && kind.hiddenPassword === true);
+          typedPasswords.push(isDynamicRecord(kind) && kind.typedPassword === true);
           servedByWorker ||= !isDynamicRecord(kind) || kind.network !== true;
         }
         const firstInput = inputs[0];
@@ -581,6 +584,7 @@ export class BrowserCdpEngine {
           fingerprints,
           kinds,
           hiddenPasswords,
+          typedPasswords,
           companion:
             companion && isString(companionFingerprint)
               ? { ...companion, fingerprint: companionFingerprint }
@@ -752,15 +756,20 @@ export class BrowserCdpEngine {
           }),
         );
       });
-    const clear = (secrets: readonly string[]) =>
+    const keptPasswordNodes = () => [
+      ...nodes.inputs.filter((_, index) => nodes.typedPasswords[index] && !nodes.kinds[index]?.oneTimeCode),
+      ...(nodes.companion ? [nodes.companion] : []),
+    ];
+    const clear = (secrets: readonly string[], keepPassword: boolean) =>
       this.#leaseEffect((send) =>
         Effect.gen({ self: this }, function* () {
+          const kept = keepPassword ? keptPasswordNodes() : [];
           for (const node of [...nodes.inputs, ...(nodes.companion ? [nodes.companion] : [])]) {
             const cleared = yield* this.#callOnNode(
               send,
               node.backendNodeId,
-              `function() { this.value = ''; this.defaultValue = ''; return this.value === ''; }`,
-              [],
+              `function(keep) { const kept = keep && this.type === 'password'; if (!kept) this.value = ''; this.defaultValue = ''; return kept || this.value === ''; }`,
+              [kept.includes(node)],
               node.sessionId,
               node.contextId,
             ).pipe(Effect.catch(() => Effect.succeed(false)));
@@ -772,13 +781,13 @@ export class BrowserCdpEngine {
             ...(field ? [{ executionContextId: field.contextId, sessionId: field.sessionId }] : []),
           ];
           for (const { executionContextId, sessionId } of documents)
-            for (const secret of secrets) {
+            for (const [index, secret] of secrets.entries()) {
               const scan = yield* send(
                 "Runtime.callFunctionOn",
                 {
                   executionContextId,
                   functionDeclaration: SECRET_SCAN_FUNCTION,
-                  arguments: [{ value: secret }],
+                  arguments: [{ value: secret }, { value: index === 0 && kept.length > 0 }],
                   returnByValue: true,
                 },
                 sessionId,
@@ -795,6 +804,7 @@ export class BrowserCdpEngine {
       hide,
       kinds: nodes.kinds,
       hiddenPasswordFill: nodes.companion !== undefined,
+      keepsPassword: keptPasswordNodes().length > 0,
       servedByWorker: nodes.servedByWorker,
       origin: nodes.origin,
     };
@@ -4179,7 +4189,7 @@ const waitForDomQuietAcrossTargets = Effect.fn("Browser.waitForDomQuietAcrossTar
   }
 });
 
-const SECRET_SCAN_FUNCTION = `function(secret) {
+const SECRET_SCAN_FUNCTION = `function(secret, maskedPasswordValues) {
   const found = (value) => typeof value === 'string' && value.includes(secret);
   if (found(document.title) || found(location.href)) return true;
   const walk = (root) => {
@@ -4190,7 +4200,8 @@ const SECRET_SCAN_FUNCTION = `function(secret) {
         continue;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
-      if ('value' in node && found(String(node.value))) return true;
+      const masked = maskedPasswordValues && node.localName === 'input' && node.type === 'password';
+      if ('value' in node && !masked && found(String(node.value))) return true;
       for (const attribute of node.attributes) if (found(attribute.value)) return true;
       if (node.shadowRoot && walk(node.shadowRoot)) return true;
     }
