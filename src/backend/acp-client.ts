@@ -3064,7 +3064,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         !turn.stopped &&
         response.stopReason === "end_turn" &&
         thread.mcp.servers.length > 0 &&
-        !thread.mcp.reached()
+        thread.mcp.reachedNone()
       ) {
         thread.toolsUnreachedShown = true;
         logger.warn("A custom ACP agent finished a message and never reached OpenBot's tools.", {
