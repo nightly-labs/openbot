@@ -74,6 +74,8 @@ const CODEX_TURN_STALL_MS = 15 * 60_000;
 const CODEX_TOOL_STALL_MS = 60 * 60_000;
 const CODEX_RETRY_STALL_MS = 25 * 60_000;
 const CODEX_STALL_CHECK_MS = 60_000;
+const APP_TOOLS_REFRESH_INTERVAL_MS = 60_000;
+const APP_TOOLS_REFRESH_WAIT_MS = 3_000;
 const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reasoning", "userMessage", "plan"]);
 
 const logger = createOpenBotLogger("codex-app-server");
@@ -162,6 +164,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #nextId = 1;
   #stopping = false;
   #probing = false;
+  #chatgptSignIn = false;
+  readonly #appToolsRefreshedAt = new Map<string, number>();
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
@@ -197,6 +201,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
     this.#stopping = false;
     this.#linuxSandboxFailure = null;
+    this.#chatgptSignIn = false;
+    this.#appToolsRefreshedAt.clear();
     this.#decoder = new JsonLineDecoder();
     this.#serverRequestIds.clear();
     const target = cliSpawnTarget(this.#executable, [
@@ -277,9 +283,36 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     resumes = false,
   ) {
     if (!resumes) this.#turnContext.forget(threadId);
+    this.#appToolsRefreshedAt.delete(threadId);
     if (!this.running) return;
     yield* this.request("thread/unsubscribe", { threadId }, decodeRecordResponse);
   });
+
+  readonly refreshAppTools = Effect.fn("CodexAppServer.refreshAppTools")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    const now = Date.now();
+    if (!this.#chatgptSignIn) return;
+    const refreshedAt = this.#appToolsRefreshedAt.get(threadId);
+    if (refreshedAt !== undefined && now - refreshedAt < APP_TOOLS_REFRESH_INTERVAL_MS) return;
+    this.#markAppToolsFresh(threadId);
+    const refreshed = yield* Effect.result(
+      this.request("app/installed", { threadId, forceRefresh: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
+    );
+    if (Result.isFailure(refreshed))
+      logger.warn("Codex did not refresh the ChatGPT app tools before a turn.", {
+        timedOut: refreshed.failure.cause instanceof RequestTimeoutError,
+      });
+  });
+
+  #markAppToolsFresh(threadId: string | null): void {
+    if (threadId === null) return;
+    const now = Date.now();
+    for (const [id, at] of this.#appToolsRefreshedAt)
+      if (now - at >= APP_TOOLS_REFRESH_INTERVAL_MS) this.#appToolsRefreshedAt.delete(id);
+    this.#appToolsRefreshedAt.set(threadId, now);
+  }
 
   readonly holdsBackgroundWork = Effect.fn("CodexAppServer.holdsBackgroundWork")(function* (
     this: CodexAppServerClient,
@@ -460,6 +493,9 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         resolve: (value) => {
           answered = true;
           this.#trackTurnContext(method, params, value);
+          if (method === "account/read")
+            this.#chatgptSignIn = getString(getRecord(value, "account"), "type") === "chatgpt";
+          if (method === "thread/start") this.#markAppToolsFresh(getString(getRecord(value, "thread"), "id"));
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
