@@ -18,8 +18,7 @@ const controlPath = join(root, "control.json");
 const fakeCodex = join(root, "codex");
 const TECHNICAL =
   "Failed to save the conversation transcript; Codex will continue to retry. Error: The process cannot access the file 'C:\\Users\\user\\.codex\\sessions\\2026\\11\\11\\rollout.jsonl' because it is being used by another process. (os error 32)";
-const READABLE =
-  "Model metadata for `gpt-5.5` not found. Defaulting to fallback metadata; this can degrade performance.";
+const READABLE = "Codex could not read one of the project instruction files. It will continue without it.";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
