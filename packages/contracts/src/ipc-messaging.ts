@@ -41,6 +41,12 @@ export const MESSAGING_LIMITS = {
   roleName: 100,
 } as const;
 
+export function cutMessagingName(name: string, maximum: number = MESSAGING_LIMITS.name): string {
+  if (name.length <= maximum) return name;
+  const cut = name.slice(0, maximum);
+  return /[\uD800-\uDBFF]$/u.test(cut) ? cut.slice(0, -1) : cut;
+}
+
 export interface MessagingConnection {
   workspaceId: string;
   platform: MessagingPlatform;
