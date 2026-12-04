@@ -42,6 +42,7 @@ export const CANCEL_TEXT = /^(cancel|stop)$/i;
 export function chatFailureReason(error: string | null | undefined): string | null {
   if (!error) return null;
   if (isFixedSourceText(error)) return matchingSourceKeys(error).some((key) => key.startsWith("error.")) ? error : null;
+  if (matchingSourceKeys(error).includes("error.agent.endpointUnreachable")) return error;
   const signInExpired = AGENT_PROVIDERS.some(
     (provider) => error === sourceText("error.provider.signInExpired", { provider: agentProviderName(provider) }),
   );

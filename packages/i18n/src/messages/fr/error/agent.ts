@@ -123,6 +123,8 @@ export const messages = {
     "Le point de terminaison utilisé par cet agent a été supprimé. Choisissez un autre modèle pour lui.",
   "error.agent.turnStalled":
     "{provider} ne répond plus, donc OpenBot a terminé ce tour. Renvoyez le message ou choisissez un autre modèle.",
+  "error.agent.endpointUnreachable":
+    "L’ordinateur qui exécute cet agent ne peut pas se connecter à {provider}, donc OpenBot a terminé ce tour. Vérifiez que {provider} fonctionne et que cet ordinateur peut l’atteindre, ou choisissez un autre modèle.",
   "error.agent.stepStalled":
     "L’étape « {detail} » n’a pas progressé pendant longtemps, donc OpenBot a terminé ce tour. Renvoyez le message.",
   "error.agent.promptCancelled": "{provider} a annulé ce message avant son début. Renvoyez le message.",

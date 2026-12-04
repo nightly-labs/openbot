@@ -122,6 +122,8 @@ export const messages = {
     "Het endpoint dat deze agent gebruikte, is verwijderd. Kies een ander model voor de agent.",
   "error.agent.turnStalled":
     "{provider} reageerde niet meer, dus OpenBot heeft deze beurt beëindigd. Stuur het bericht opnieuw, of kies een ander model.",
+  "error.agent.endpointUnreachable":
+    "De computer waarop deze agent draait, kan geen verbinding maken met {provider}, dus OpenBot heeft deze beurt beëindigd. Controleer of {provider} draait en of deze computer het kan bereiken, of kies een ander model.",
   "error.agent.stepStalled":
     "De stap “{detail}” kwam lange tijd niet verder, dus OpenBot heeft deze beurt beëindigd. Stuur het bericht opnieuw.",
   "error.agent.promptCancelled":
