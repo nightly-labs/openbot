@@ -801,6 +801,8 @@ try {
       "It's running now.",
       "The server is starting now.",
       "Testing passed now.",
+      "Calling the API works now.",
+      "Running the tests passes now.",
       "Calling it a day.",
       "Done now.",
       "Starting with version 2, the flag is gone.",
