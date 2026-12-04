@@ -68,7 +68,6 @@ export class ProviderAccountStore {
   readonly #writes = Semaphore.makeUnsafe(1);
   #file: ProviderAccountsFile = { version: 1, accounts: [], defaultLabels: {} };
   #readOnly = false;
-  #loadedFromFile = false;
 
   constructor(path: string, root: string) {
     this.#path = path;
@@ -88,15 +87,10 @@ export class ProviderAccountStore {
     if (text === null) return;
     try {
       this.#file = decodeProviderAccountsFile(JSON.parse(text));
-      this.#loadedFromFile = true;
     } catch {
       this.#readOnly = true;
     }
   }).bind(this);
-
-  loadedFromFile(): boolean {
-    return this.#loadedFromFile;
-  }
 
   list(provider?: AgentProviderId): readonly StoredProviderAccount[] {
     return this.#file.accounts.filter((account) => !provider || account.provider === provider);

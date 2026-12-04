@@ -5797,15 +5797,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "initialize mailbox", cause: failure.cause }),
         ),
       );
-    yield* this.#dropAccountReferences((provider, accountId) =>
-      this.#providers.providerAccountGone(provider, accountId),
-    ).pipe(
-      Effect.catch((failure) =>
-        Effect.sync(() =>
-          logger.warn("Backup models of removed provider accounts were not cleared.", { error: failure.cause }),
-        ),
-      ),
-    );
     yield* lifecycleStep("restore channel links", () => {
       const ownChatLinks = new Set(
         this.#store.list().flatMap((agent) => {

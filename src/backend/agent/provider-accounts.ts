@@ -163,16 +163,6 @@ export class ProviderAccounts {
     return cli && support.supports(cli) ? support : undefined;
   }
 
-  gone(provider: AgentProviderId, accountId: string): boolean {
-    return (
-      this.#store.loadedFromFile() &&
-      accountId !== DEFAULT_PROVIDER_ACCOUNT_ID &&
-      accountId !== CLAUDE_API_KEY_ACCOUNT_ID &&
-      ProviderAccounts.support(provider) !== undefined &&
-      this.#store.get(provider, accountId) === null
-    );
-  }
-
   connected(provider: AgentProviderId, accountId: string): boolean | undefined {
     if (!this.#support(provider)) return undefined;
     if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return true;

@@ -17,8 +17,7 @@
   unknown account is still refused.
 - When you remove a provider account, OpenBot now also removes it from the backup models of each
   agent, and an agent that waits to go back to that account goes back to the provider's own sign-in.
-  At start, OpenBot also clears backup models that use an account that was removed before. Before,
-  these agents kept a backup model that could not run.
+  Before, these agents kept a backup model that could not run.
 - The app and the web client now ask a joined server for its provider accounts again only after the
   last request is done. Before, on a busy server with many agents, each agent or provider update
   started a new request while the last one still ran, so the server got more work and the account
