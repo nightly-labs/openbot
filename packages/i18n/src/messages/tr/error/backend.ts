@@ -396,6 +396,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Klasör yok veya zaten silinmiş.",
   "error.backend.libraryFolderOtherAgent": "Bir dosya yalnızca kendi ajanının klasörüne konabilir.",
   "error.backend.libraryFolderMoveInvalid": "Bu klasör oraya taşınamaz.",
+  "error.backend.dashboardCardLimit": "Pano yalnızca {limit} kart tutabilir.",
+  "error.backend.dashboardCardGone": "Kart yok veya zaten kaldırılmış.",
+  "error.backend.dashboardCardSize": "Kart bu boyutta olamaz.",
+  "error.backend.dashboardChart": "Karttaki grafik geçerli değil.",
+  "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
+  "error.backend.dashboardRefresh":
+    "Otomatik güncelleme için bir komut ve 10 saniye ile 1 gün arasında bir aralık gerekir.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalıdır.",

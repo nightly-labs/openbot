@@ -25,12 +25,14 @@
 
 .openbot-chart-pie-slice,
 .openbot-chart-ring,
+.openbot-chart-gauge-part,
 .openbot-chart-radial-segment,
 .openbot-chart-radial-ring {
   transition: opacity var(--chart-radial-fade-duration) var(--openbot-ease-out);
 }
 
-.openbot-chart-pie-slice.is-faded {
+.openbot-chart-pie-slice.is-faded,
+.openbot-chart-gauge-part.is-faded {
   opacity: var(--chart-radial-fade);
 }
 
@@ -224,6 +226,7 @@
     :is(
       .openbot-chart-pie-slice,
       .openbot-chart-ring,
+      .openbot-chart-gauge-part,
       .openbot-chart-radial-segment,
       .openbot-chart-radial-ring,
       .openbot-chart-radial-label,
