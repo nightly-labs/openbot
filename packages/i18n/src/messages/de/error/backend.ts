@@ -441,6 +441,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Die Leseposition ist nicht mehr verfügbar.",
   "error.backend.sharedFileOutside": "Die geteilte Datei muss im geteilten Verzeichnis liegen.",
   "error.backend.sharedPathIsFolder": "Der geteilte Pfad ist ein Ordner, keine Datei.",
+  "error.backend.pathIsFolder":
+    "Dieser Link führt zu einem Ordner, nicht zu einer Datei. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
   "error.backend.sharedPathNotFile": "Der geteilte Pfad ist keine Datei.",
   "error.backend.workspaceFileOutside": "Die Arbeitsbereichsdatei muss im Arbeitsbereich des Agenten liegen.",
   "error.backend.workspacePathNotFile": "Der Arbeitsbereichspfad ist keine Datei.",

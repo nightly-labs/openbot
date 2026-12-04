@@ -425,6 +425,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "El punto de lectura ya no está disponible.",
   "error.backend.sharedFileOutside": "El archivo compartido debe estar dentro del directorio compartido.",
   "error.backend.sharedPathIsFolder": "La ruta compartida es una carpeta, no un archivo.",
+  "error.backend.pathIsFolder":
+    "Este enlace apunta a una carpeta, no a un archivo. Pide al agente un enlace a un archivo de la carpeta.",
   "error.backend.sharedPathNotFile": "La ruta compartida no es un archivo.",
   "error.backend.workspaceFileOutside":
     "El archivo del espacio de trabajo debe estar dentro del espacio de trabajo del agente.",

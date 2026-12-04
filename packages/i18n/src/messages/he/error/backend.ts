@@ -380,6 +380,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "גבול הקריאה אינו זמין עוד.",
   "error.backend.sharedFileOutside": "קובץ משותף חייב להיות בתוך התיקייה המשותפת.",
   "error.backend.sharedPathIsFolder": "הנתיב המשותף הוא תיקייה, לא קובץ.",
+  "error.backend.pathIsFolder": "הקישור הזה מוביל לתיקייה, לא לקובץ. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
   "error.backend.sharedPathNotFile": "הנתיב המשותף אינו קובץ.",
   "error.backend.workspaceFileOutside": "קובץ בסביבת עבודה חייב להיות בתוך סביבת העבודה של הסוכן.",
   "error.backend.workspacePathNotFile": "נתיב סביבת העבודה אינו קובץ.",
