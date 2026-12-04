@@ -33,8 +33,8 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     title: "Show agent steps",
     place: `On a computer: ${APP} > General. On the phone app: Settings > Appearance > the Chat tab > Reply details > Show agent thinking, Show subagents and Show saved memories.`,
     about:
-      "Show or hide the steps and tool calls of an agent in the chat. On the phone app, the switches hide the steps row and the thinking, the subagents row and the saved memories row. The progress messages that an agent writes stay in the chat.",
-    words: "tool calls thinking progress activity details verbose hide",
+      "On a computer, Show agent steps opens the steps by default while an agent works. Expand completed agent steps sets the default for completed turns. Select the steps summary in an agent chat to open or close the details. On the phone app, the switches hide the steps row and the thinking, the subagents row and the saved memories row. The progress messages that an agent writes stay in the chat.",
+    words: "tool calls thinking progress activity details verbose hide collapse completed",
   },
   "general.compact-message-actions": {
     title: "Compact message actions",

@@ -137,8 +137,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Entrée pour envoyer",
   "settings.sendShortcut.modEnterWin": "Ctrl+Entrée pour envoyer",
   "settings.showAgentSteps.title": "Afficher les étapes de l’agent",
-  "settings.showAgentSteps.description":
-    "Ouvre par défaut la réflexion, les étapes d’outils et les changements de souvenirs de chaque tour sur cet appareil et ce navigateur.",
+  "settings.showAgentSteps.description": "Affiche les étapes par défaut pendant que l’agent travaille.",
+  "settings.expandCompletedAgentSteps.title": "Développer les étapes terminées de l’agent",
+  "settings.expandCompletedAgentSteps.description":
+    "Le résumé des étapes reste visible dans les chats avec les agents. Cliquez dessus pour afficher ou masquer les détails.",
   "settings.compactMessageActions.title": "Actions de message compactes",
   "settings.compactMessageActions.description":
     "Affiche Réagir, Répondre et Plus à côté d’un message, et l’heure entre les messages. Désactivé, toutes les actions et l’heure s’affichent sous chaque message.",

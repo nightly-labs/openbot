@@ -131,8 +131,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter로 전송",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter로 전송",
   "settings.showAgentSteps.title": "에이전트 단계 표시",
-  "settings.showAgentSteps.description":
-    "이 기기와 브라우저에서 각 턴의 생각, 도구 단계, 메모리 변경을 기본으로 펼쳐서 보여줘요.",
+  "settings.showAgentSteps.description": "에이전트가 작업하는 동안 단계를 기본적으로 펼칩니다.",
+  "settings.expandCompletedAgentSteps.title": "완료된 에이전트 단계 펼치기",
+  "settings.expandCompletedAgentSteps.description":
+    "에이전트 채팅에 단계 요약이 계속 표시됩니다. 요약을 클릭하면 세부 정보를 펼치거나 접을 수 있습니다.",
   "settings.compactMessageActions.title": "간단한 메시지 작업",
   "settings.compactMessageActions.description":
     "메시지 옆에 반응, 답장, 더 보기를 표시하고 메시지 사이에 시간을 표시합니다. 끄면 모든 작업과 시간이 각 메시지 아래에 표시됩니다.",

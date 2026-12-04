@@ -36,6 +36,7 @@ import { SendShortcutSelect } from "@openbot/ui/features/settings/SendShortcutSe
 import { SidebarChatOrderSelect } from "@openbot/ui/features/settings/SidebarChatOrderSelect";
 import { useText } from "@openbot/ui/text";
 import { createUniqueId, Show } from "solid-js";
+import { setExpandCompletedAgentSteps, useExpandCompletedAgentSteps } from "../../agent-steps-preference";
 import { useInstalledFonts } from "../../app-fonts";
 import { useAppearanceChoice } from "../../appearance-choice";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -70,6 +71,7 @@ interface SettingsGeneralTabProps {
 export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
   const i18n = useI18n();
   const layout = useLayout();
+  const expandCompletedAgentSteps = useExpandCompletedAgentSteps();
   const backgroundRow = () =>
     props.platform === "darwin"
       ? ({ title: "settings.menuBar.title", description: "settings.menuBar.description" } as const)
@@ -116,6 +118,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               onChange={(checked) => props.onUpdateSetting("showAgentSteps", checked)}
               label={i18n.t("settings.showAgentSteps.title")}
               description={i18n.t("settings.showAgentSteps.description")}
+            />
+            <SwitchField
+              data-settings-row="settings.expandCompletedAgentSteps.title"
+              checked={expandCompletedAgentSteps()}
+              onChange={setExpandCompletedAgentSteps}
+              label={i18n.t("settings.expandCompletedAgentSteps.title")}
+              description={i18n.t("settings.expandCompletedAgentSteps.description")}
             />
             <SwitchField
               data-settings-row="settings.compactMessageActions.title"

@@ -223,11 +223,15 @@ export function AgentStepsDisclosure(props: {
   const [choice, setChoice] = createSignal<boolean>();
   const [traceOpenedAt, setTraceOpenedAt] = createSignal<number | null>(null);
   const [traceUsed, setTraceUsed] = createSignal(false);
-  const open = () => props.list !== false && (choice() ?? props.defaultOpen);
+  const inlineSteps = () => props.list !== false;
+  const open = () => inlineSteps() && (choice() ?? props.defaultOpen);
+  const expanded = () => {
+    if (!inlineSteps()) return undefined;
+    return open() ? "true" : "false";
+  };
   const [focus, setFocus] = createSignal<{ id: string } | null>(null);
   const isStep = (id: string) => props.steps.some((step) => step.id === id);
-  const canSelectSpan = (id: string) =>
-    (props.list !== false && isStep(id)) || (props.trace?.canSelectSpan?.(id) ?? false);
+  const canSelectSpan = (id: string) => (inlineSteps() && isStep(id)) || (props.trace?.canSelectSpan?.(id) ?? false);
   const selectSpan = (id: string) => {
     setTraceOpenedAt(null);
     if (!isStep(id)) {
@@ -237,23 +241,13 @@ export function AgentStepsDisclosure(props: {
     setChoice(true);
     setFocus({ id });
   };
-  const opensTrace = () => props.trace !== undefined && !open();
-  const expanded = () => {
-    if (opensTrace()) return undefined;
-    return open() ? "true" : "false";
-  };
-  const controls = () => {
-    if (!open()) return undefined;
-    return panelId;
-  };
-  const popup = () => {
-    if (opensTrace()) return "dialog";
-    return undefined;
+  const openTrace = () => {
+    setTraceUsed(true);
+    setTraceOpenedAt(Date.now());
   };
   const activate = () => {
-    if (opensTrace()) {
-      setTraceUsed(true);
-      setTraceOpenedAt(Date.now());
+    if (!inlineSteps()) {
+      if (props.trace) openTrace();
       return;
     }
     setFocus(null);
@@ -261,28 +255,35 @@ export function AgentStepsDisclosure(props: {
   };
   return (
     <div class="agent-steps" data-open={open() ? "" : undefined}>
-      <Button
-        type="button"
-        variant="ghost"
-        class="agent-steps-header"
-        aria-expanded={expanded()}
-        aria-controls={controls()}
-        aria-haspopup={popup()}
-        onClick={activate}
-      >
-        <span class="agent-steps-summary">{stepsSummary(props.steps, text)}</span>
-        <Show when={props.facts}>
-          {(facts) => (
-            <>
-              <Show when={facts().failed > 0}>
-                <Badge class="agent-steps-failed">{text.t("chat.steps.failed", { count: facts().failed })}</Badge>
-              </Show>
-              <span class="agent-steps-duration">{turnTime(facts().durationMs)}</span>
-            </>
-          )}
+      <div class="agent-steps-controls">
+        <Button
+          type="button"
+          variant="ghost"
+          class="agent-steps-header"
+          aria-expanded={expanded()}
+          aria-controls={open() ? panelId : undefined}
+          aria-haspopup={!inlineSteps() && props.trace ? "dialog" : undefined}
+          onClick={activate}
+        >
+          <span class="agent-steps-summary">{stepsSummary(props.steps, text)}</span>
+          <Show when={props.facts}>
+            {(facts) => (
+              <>
+                <Show when={facts().failed > 0}>
+                  <Badge class="agent-steps-failed">{text.t("chat.steps.failed", { count: facts().failed })}</Badge>
+                </Show>
+                <span class="agent-steps-duration">{turnTime(facts().durationMs)}</span>
+              </>
+            )}
+          </Show>
+          <ChevronRight class="agent-steps-chevron" aria-hidden="true" />
+        </Button>
+        <Show when={inlineSteps() && props.trace}>
+          <Button type="button" variant="ghost" size="xs" aria-haspopup="dialog" onClick={openTrace}>
+            {text.t("chat.trace.title")}
+          </Button>
         </Show>
-        <ChevronRight class="agent-steps-chevron" aria-hidden="true" />
-      </Button>
+      </div>
       <Show when={traceUsed() && props.trace}>
         {(trace) => {
           const spans = createMemo(() => trace().spans());

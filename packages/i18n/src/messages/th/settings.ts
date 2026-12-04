@@ -125,8 +125,9 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter เพื่อส่ง",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter เพื่อส่ง",
   "settings.showAgentSteps.title": "แสดงขั้นตอนของเอเจนต์",
-  "settings.showAgentSteps.description":
-    "เปิดการคิด ขั้นตอนเครื่องมือ และการเปลี่ยนแปลงความจำของแต่ละรอบไว้ตั้งแต่แรกบนอุปกรณ์และเบราว์เซอร์นี้",
+  "settings.showAgentSteps.description": "เปิดขั้นตอนตามค่าเริ่มต้นขณะที่เอเจนต์กำลังทำงาน",
+  "settings.expandCompletedAgentSteps.title": "ขยายขั้นตอนที่เอเจนต์ทำเสร็จแล้ว",
+  "settings.expandCompletedAgentSteps.description": "สรุปขั้นตอนยังแสดงอยู่ในแชทกับเอเจนต์ คลิกสรุปเพื่อเปิดหรือปิดรายละเอียด",
   "settings.compactMessageActions.title": "การดำเนินการข้อความแบบกะทัดรัด",
   "settings.compactMessageActions.description":
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",

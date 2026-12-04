@@ -133,8 +133,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter wysyła",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter wysyła",
   "settings.showAgentSteps.title": "Pokazuj kroki agenta",
-  "settings.showAgentSteps.description":
-    "Domyślnie otwiera myślenie, kroki narzędzi i zmiany wspomnień z każdej tury na tym urządzeniu i w tej przeglądarce.",
+  "settings.showAgentSteps.description": "Domyślnie rozwija kroki podczas pracy agenta.",
+  "settings.expandCompletedAgentSteps.title": "Rozwijaj ukończone kroki agenta",
+  "settings.expandCompletedAgentSteps.description":
+    "Podsumowanie kroków jest zawsze widoczne w czatach z agentami. Kliknij je, aby rozwinąć lub zwinąć szczegóły.",
   "settings.compactMessageActions.title": "Kompaktowe akcje wiadomości",
   "settings.compactMessageActions.description":
     "Pokazuje Reaguj, Odpowiedz i Więcej obok wiadomości, a godzinę między wiadomościami. Gdy jest wyłączone, wszystkie akcje i godzina są pod każdą wiadomością.",

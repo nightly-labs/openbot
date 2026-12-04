@@ -133,8 +133,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter で送信",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter で送信",
   "settings.showAgentSteps.title": "エージェントのステップを表示",
-  "settings.showAgentSteps.description":
-    "このデバイスとこのブラウザーで、各ターンの思考、ツールのステップ、メモリーの変更を既定で開きます。",
+  "settings.showAgentSteps.description": "エージェントが作業中のときに、手順をデフォルトで展開します。",
+  "settings.expandCompletedAgentSteps.title": "完了したエージェントの手順を展開",
+  "settings.expandCompletedAgentSteps.description":
+    "手順の概要はエージェントとのチャットに表示されます。クリックすると詳細を開閉できます。",
   "settings.compactMessageActions.title": "コンパクトなメッセージ操作",
   "settings.compactMessageActions.description":
     "メッセージの横にリアクション、返信、その他を表示し、メッセージの間に時刻を表示します。オフにすると、すべての操作と時刻が各メッセージの下に表示されます。",

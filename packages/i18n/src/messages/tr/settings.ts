@@ -133,8 +133,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "Göndermek için ⌘Enter",
   "settings.sendShortcut.modEnterWin": "Göndermek için Ctrl+Enter",
   "settings.showAgentSteps.title": "Ajan adımlarını göster",
-  "settings.showAgentSteps.description":
-    "Bu cihazda ve tarayıcıda her turun düşünme sürecini, araç adımlarını ve bellek değişikliklerini varsayılan olarak açar.",
+  "settings.showAgentSteps.description": "Ajan çalışırken adımları varsayılan olarak açar.",
+  "settings.expandCompletedAgentSteps.title": "Tamamlanan ajan adımlarını genişlet",
+  "settings.expandCompletedAgentSteps.description":
+    "Adım özeti ajan sohbetlerinde görünür kalır. Ayrıntıları açmak veya kapatmak için özete tıklayın.",
   "settings.compactMessageActions.title": "Kompakt mesaj işlemleri",
   "settings.compactMessageActions.description":
     "Bir mesajın yanında Tepki ver, Yanıtla ve Daha fazla seçeneklerini, mesajların arasında da saati gösterir. Kapalıyken tüm işlemler ve saat her mesajın altında görünür.",

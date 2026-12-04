@@ -135,8 +135,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter para enviar",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter para enviar",
   "settings.showAgentSteps.title": "Mostrar etapas do agente",
-  "settings.showAgentSteps.description":
-    "Abre por padrão o raciocínio, as etapas de ferramentas e as mudanças de memória de cada turno neste dispositivo e navegador.",
+  "settings.showAgentSteps.description": "Abre as etapas por padrão enquanto um agente trabalha.",
+  "settings.expandCompletedAgentSteps.title": "Expandir etapas concluídas do agente",
+  "settings.expandCompletedAgentSteps.description":
+    "O resumo das etapas fica visível nas conversas com agentes. Clique no resumo para abrir ou fechar os detalhes.",
   "settings.compactMessageActions.title": "Ações de mensagem compactas",
   "settings.compactMessageActions.description":
     "Mostra Reagir, Responder e Mais ao lado de uma mensagem, e a hora entre as mensagens. Desativado, todas as ações e a hora aparecem abaixo de cada mensagem.",
