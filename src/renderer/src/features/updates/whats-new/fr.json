@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. Le Tableau de bord, les nouveaux réglages de notifications, l’Accès anticipé, les règles de domaine des e-mails et les signatures en carte, ainsi que de nombreuses corrections ci-dessous, ne fonctionnent sur un serveur que si celui-ci a cette version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Une nouvelle page Tableau de bord affiche des graphiques, des chiffres et des notes que vos agents y placent lorsque vous le demandez. Déplacez et redimensionnez les cartes, ou demandez à l’agent d’en mettre une à jour. Une carte peut aussi se mettre à jour toute seule à intervalles réguliers, sans appel au modèle et sans coût.",
+          "Réglages › Notifications a un nouveau design. Choisissez les types de notifications que vous recevez sur tous vos serveurs, et ajoutez des exceptions pour un serveur, un agent ou un canal, avec leurs propres appareils et une mise en sourdine pour une durée.",
+          "« Entre appareils » définit le délai d’inactivité de l’ordinateur avant que votre téléphone reçoive les notifications, de 30 secondes à 10 minutes, ou jamais.",
+          "Activez l’Accès anticipé dans Réglages › Mises à jour pour recevoir chaque version pendant son déploiement, avant la plupart des ordinateurs. Un serveur que vous avez rejoint a le même interrupteur dans Réglages du serveur › Mises à jour.",
+          "Dans la zone de message, Tab indente un élément de liste à puces ou numéroté, et Shift+Tab le ramène en arrière.",
+          "L’e-mail a une fenêtre « Règles », et une règle peut déplacer tous les e-mails d’un domaine, comme @example.com, vers un dossier. Les signatures d’e-mail peuvent désormais être des cartes avec un logo, votre nom, votre fonction, des coordonnées et des liens."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Les agents tracent les graphiques de façon plus fiable : ils dessinent un graphique à la place d’un dessin en texte, et ne répètent pas les valeurs du graphique dans un tableau.",
+          "Le compteur de messages non lus d’un agent dans la barre latérale compte désormais aussi les nouvelles réponses de ses fils.",
+          "Un long fil d’e-mails s’ouvre au message le plus récent. Les messages plus anciens se replient en une seule ligne que vous pouvez ouvrir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Une discussion avec de nombreux blocs de code, tableaux ou formules s’ouvre beaucoup plus vite. Avant, la fenêtre pouvait se figer pendant 20 à 50 secondes.",
+          "L’app ne se fige plus lorsque vous envoyez un message dans une longue discussion de groupe, ou lorsqu’un agent commence ou termine son travail là-bas.",
+          "La saisie dans l’éditeur d’e-mails est de nouveau rapide dans une boîte aux lettres qui contient beaucoup de dossiers.",
+          "Les agents Hermes, Grok, Gemini (Antigravity), OpenCode et OMP ne reçoivent plus à nouveau les instructions complètes d’OpenBot après une pause de 10 minutes ou plus, et consomment donc moins de jetons.",
+          "La zone de message garde le curseur pendant qu’un agent ouvre ou charge des pages dans le navigateur.",
+          "La discussion d’un agent continue lorsqu’un tour se termine alors que le disque est plein. Libérez de l’espace disque et envoyez un nouveau message : vos messages en file d’attente démarrent.",
+          "Un agent peut désormais envoyer des fichiers à une personne dans un message direct Slack.",
+          "Lorsque vous lisez un fil sur un appareil, il apparaît désormais comme lu sur vos autres appareils aussi."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [
