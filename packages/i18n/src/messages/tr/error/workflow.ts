@@ -135,6 +135,8 @@ export const messages = {
     "Bu Higgsfield modeli bir Higgsfield planı gerektirir. higgsfield.ai/pricing adresinden bir plan seçin veya başka bir model seçin.",
   "error.workflow.higgsfieldBlocked":
     "İçerik denetimi durdurduğu için Higgsfield dosyayı oluşturmadı. İstemi veya giriş resimlerini değiştirin, ardından adımı yeniden çalıştırın.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Bu Higgsfield modeli başlangıç veya bitiş karelerini referans medyayla birlikte kullanamaz. Kareleri ya da referansları kaldırın, ardından adımı yeniden çalıştırın.",
   "error.workflow.higgsfieldFailed": "Higgsfield dosyayı oluşturamadı: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield dosyayı zamanında bitirmedi. Adımı yeniden çalıştırmadan önce higgsfield.ai üzerindeki geçmişinize bakın.",

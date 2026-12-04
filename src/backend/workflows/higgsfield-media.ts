@@ -64,6 +64,9 @@ export interface HiggsfieldMediaRequest {
 const notSignedIn = () => mediaFail(sourceText("error.workflow.higgsfieldSignIn"));
 const timedOut = () => mediaFail(sourceText("error.workflow.higgsfieldTimeout"));
 
+const FRAMES_WITH_REFERENCES =
+  /(?:start_image|end_image)[^.]*cannot be combined with reference|reference[^.]*cannot be combined with (?:start_image|end_image)/iu;
+
 function higgsfieldFailure(reason: string | null, answer: DynamicRecord | null = null): McpMediaFailed {
   const intent = mediaText(answer?.monetization_intent);
   if (
@@ -80,6 +83,8 @@ function higgsfieldFailure(reason: string | null, answer: DynamicRecord | null =
     return mediaFail(sourceText("error.workflow.higgsfieldNeedsPlan"));
   if (answer?.upgrade_url !== undefined || answer?.recovery_tool === "show_plans_and_credits")
     return mediaFail(sourceText("error.workflow.higgsfieldNoCredits"));
+  if (reason && FRAMES_WITH_REFERENCES.test(reason))
+    return mediaFail(sourceText("error.workflow.higgsfieldFramesWithReferences"));
   return reason ? mediaFail(sourceText("error.workflow.higgsfieldFailed", { reason })) : mediaFailed();
 }
 
@@ -143,6 +148,8 @@ function chosenMode(specs: WorkflowMediaSpecs, plan: HiggsfieldPlan): string | n
   return value !== undefined && plan.modes && Object.hasOwn(plan.modes, value) ? value : null;
 }
 
+const isFrame = (media: { role: string }) => media.role === "start_image" || media.role === "end_image";
+
 function requestMedias(
   plan: HiggsfieldPlan,
   pictures: (role: MediaPictureRole) => string[],
@@ -160,7 +167,9 @@ function requestMedias(
           .map((value) => ({ value, role: target.role }))
       : [];
   };
-  return [...requestPictures(plan, media), ...clip("videos"), ...clip("audios")];
+  const sentPictures = requestPictures(plan, media);
+  if (plan.exclusive && sentPictures.some(isFrame)) return sentPictures;
+  return [...sentPictures, ...clip("videos"), ...clip("audios")];
 }
 
 function requestPictures(
@@ -188,8 +197,7 @@ function requestPictures(
 
 function requestMode(plan: HiggsfieldPlan, medias: readonly { role: string }[]): string | undefined {
   if (!plan.mode) return undefined;
-  if (medias.some((media) => media.role === "start_image" || media.role === "end_image"))
-    return plan.mode.frames ?? plan.mode.text;
+  if (medias.some(isFrame)) return plan.mode.frames ?? plan.mode.text;
   return medias.length > 0 ? (plan.mode.references ?? plan.mode.text) : plan.mode.text;
 }
 

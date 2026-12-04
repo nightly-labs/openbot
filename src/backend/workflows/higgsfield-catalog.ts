@@ -45,6 +45,15 @@ const DEFAULT_CLIPS = 3;
 const DEFAULT_REFERENCES = 16;
 const SIZE_OPTION = /^\d+(?:\.\d+)?k$|^\d+p$/iu;
 const NEEDS_INPUT = /exactly one(?![^.|]*\bfor (?:edit|extend)\b)/iu;
+const FRAME_ROLES = ["start_image", "end_image"] as const;
+const conflictWith = (other: string) =>
+  new RegExp(
+    `(?:cannot|can ?not|can't) be (?:combined|used)(?: together)? with[^.|]*(?:${other})|mutually exclusive with[^.|]*(?:${other})`,
+    "iu",
+  );
+const CONFLICTS_WITH_REFERENCES = conflictWith("reference");
+const CONFLICTS_WITH_FRAMES = conflictWith("start_image|end_image|frame");
+const FRAMES_OR_REFERENCES_MODELS: ReadonlySet<string> = new Set(["magi_2"]);
 
 const KNOWN_LIMITS: Readonly<
   Record<string, Partial<Pick<HiggsfieldPlan, "references" | "total"> & { videos: number; audios: number }>>
@@ -339,8 +348,14 @@ export function higgsfieldCatalogEntry(item: DynamicRecord): HiggsfieldCatalogEn
         takes,
       )
     : [];
-  const startText = texts.get("start_image") ?? "";
   const endText = texts.get("end_image") ?? "";
+  const referenceRoles = [referenceRole, videos?.role, audios?.role].filter(
+    (role): role is string => typeof role === "string",
+  );
+  const framesOrReferences =
+    FRAMES_OR_REFERENCES_MODELS.has(id) ||
+    FRAME_ROLES.some((role) => CONFLICTS_WITH_REFERENCES.test(texts.get(role) ?? "")) ||
+    referenceRoles.some((role) => CONFLICTS_WITH_FRAMES.test(texts.get(role) ?? ""));
   const resolution = resolutionChoice(parameters);
   const background = parameters.find((entry) => entry.name === "background");
   const removesBackground = parameters.some((entry) => entry.name === "remove_bg");
@@ -368,7 +383,7 @@ export function higgsfieldCatalogEntry(item: DynamicRecord): HiggsfieldCatalogEn
     start: roles.has("start_image") && (!mode || mode.frames !== null),
     end: roles.has("end_image") && (!mode || mode.frames !== null),
     ...(total === undefined ? {} : { total }),
-    ...(/cannot be combined with reference/iu.test(startText) ||
+    ...(framesOrReferences ||
     (mode?.text === "text-to-video" && referenceText !== undefined && !/image-to-video/iu.test(referenceText))
       ? { exclusive: true }
       : {}),
