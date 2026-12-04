@@ -449,7 +449,7 @@ const signInAppNeeded = Effect.fnUntraced(function* (
 });
 
 const TASK_SIGN_IN_NEXT =
-  "This task runs in its own tab, which the user does not read, so OpenBot put the Sign in card in your main chat. Only the user sees it: do not check it, and do not test again in this turn. When you can do the task now another way, do it. Otherwise end your report: the user must press Sign in on the card in your main chat and say when it is done; then test again.";
+  "This task runs in its own tab, which the user does not read, so OpenBot put the Sign in card in your main chat. Only the user sees it: do not check it, and do not test again in this turn. When you can do the task now another way, do it. Otherwise end your report: the user must press Sign in on the card in your main chat and say when it is done; then test again. Another ask_requester means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, they sign in from Marketplace, Apps, the server's page. Do not send openbot.send_feedback about the card unless the user asks for it.";
 
 type SignInRequest = Pick<McpServerToolCall, "requestSignIn" | "inAgentTask">;
 
