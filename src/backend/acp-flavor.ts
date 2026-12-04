@@ -174,7 +174,7 @@ export interface AcpFlavor {
   mcpServersLoadWithSession?: true;
   mcpConnectLimitMs?: number;
   mcpListLimit?: { ms: number; since: string };
-  relayStdioMcpServers?: true | "unconfined";
+  relayStdioMcpServers?: true | "unconfined" | "unconfined-working-directory";
   mcpServerFailure?(method: string, params: DynamicRecord): AcpMcpServerFailure | null;
   mcpServerName?(name: string): string;
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
@@ -661,6 +661,7 @@ const OMP_ACP_FLAVOR: AcpFlavor = {
 };
 
 const CUSTOM_ACP_FLAVOR: AcpFlavor = {
+  relayStdioMcpServers: "unconfined-working-directory",
   sessionNotFound: customSessionNotFound,
   sessionStillActive: customSessionStillActive,
   sessionBusy: customSessionBusy,
