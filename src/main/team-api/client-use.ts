@@ -28,9 +28,12 @@ import { AGENT_THREAD_QUEUE_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REQUESTS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_USAGE_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_ROUTES } from "@openbot/contracts/team-protocol/agent-waits-v1";
+import { ATTENTION_QUEUE_ROUTES } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { BACKGROUND_PROCESSES_ROUTES } from "@openbot/contracts/team-protocol/background-processes-v1";
 import { BITWARDEN_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
+import { BROWSER_ELEMENT_NOTES_ROUTES } from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import { BROWSER_HTTP_SIGN_IN_ROUTES } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
 import { BROWSER_PAGE_STATE_ROUTES } from "@openbot/contracts/team-protocol/browser-page-state-v1";
 import { BROWSER_PERMISSIONS_ROUTES } from "@openbot/contracts/team-protocol/browser-permissions-v1";
@@ -50,7 +53,9 @@ import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-ag
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
+import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
@@ -60,6 +65,7 @@ import { HOST_RELEASE_ROUTES } from "@openbot/contracts/team-protocol/host-relea
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_ROUTES } from "@openbot/contracts/team-protocol/hosted-sites-v1";
@@ -105,6 +111,7 @@ import { SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-ta
 import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { STORAGE_DISK_ROUTES } from "@openbot/contracts/team-protocol/storage-disk-v1";
@@ -147,6 +154,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   AGENT_ACTIVE_QUEUES_ROUTES.list,
   ROUTINES_ONCE_ROUTES.list,
   HOST_UPDATE_ROUTES.status,
+  HOST_UPDATE_EARLY_ACCESS_ROUTES.read,
   HOST_RELEASE_ROUTES.status,
   HOST_MEMBER_UPDATE_ROUTES.status,
   HOST_TIMEZONE_ROUTES.settings,
@@ -190,6 +198,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   AGENT_NOTIFICATION_LEVELS_ROUTES.read,
   SIDEBAR_PINS_ROUTES.read,
   AGENT_COLORS_ROUTES.read,
+  AGENT_VOICES_ROUTES.read,
   CHAT_COLORS_ROUTES.read,
   SERVER_AUDIT_ROUTES.read,
   PUSH_NOTIFICATIONS_ROUTES.register,
@@ -202,6 +211,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   STORAGE_DISK_ROUTES.disk,
   STORAGE_USER_FILES_ROUTES.disk,
   LIBRARY_FOLDERS_ROUTES.read,
+  DASHBOARD_ROUTES.read,
   STORAGE_CHANNEL_ROUTES.files,
   MACHINE_RESOURCES_ROUTES.metrics,
   MACHINE_RESOURCES_ROUTES.alerts,
@@ -250,6 +260,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   AGENT_MEMORIES_PAGE_ROUTE,
   AGENT_MEMORY_SELECTION_PAGE_ROUTE,
   SKILLS_ADMIN_ROUTES.list,
+  SKILL_LIBRARY_ROUTES.list,
   AGENT_PUBLISH_ROUTES.preview,
   SHARED_TABLES_ROUTES.list,
   HOSTED_SITES_ROUTES.list,
@@ -282,11 +293,15 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   CRM_ROUTES.customers,
   CRM_ROUTES.payments,
   CRM_ROUTES.activity,
+  EMAIL_ROUTES.overview,
+  EMAIL_ROUTES.list,
+  EMAIL_ROUTES.thread,
   PROVIDER_ACCOUNTS_ROUTES.list,
   PROVIDER_ACCOUNTS_ROUTES.usage,
   PROVIDER_ACCOUNTS_ROUTES.signInStatus,
   AGENT_ACCESS_ROUTES.read,
   PENDING_PROMPTS_ROUTES.list,
+  ATTENTION_QUEUE_ROUTES.list,
   WORKFLOWS_ROUTES.list,
   WORKFLOWS_ROUTES.get,
   WORKFLOWS_ROUTES.runs,
@@ -311,6 +326,7 @@ const PASSIVE_ROUTES: ReadonlySet<string> = new Set([
   MCP_SIGN_IN_ROUTES.list,
   MCP_SIGN_IN_ROUTES.status,
   BROWSER_HTTP_SIGN_IN_ROUTES.state,
+  BROWSER_ELEMENT_NOTES_ROUTES.state,
 ]);
 
 const PASSIVE_PATTERNS: readonly RegExp[] = [

@@ -709,6 +709,29 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limite de compétences atteinte",
   "marketplace.skills.dialog.unread": "Compétences non lues",
   "marketplace.skills.local.gone": "Aucun agent n’a cette compétence maintenant.",
+  "marketplace.skills.library.deleteTitle": "Supprimer de la bibliothèque",
+  "marketplace.skills.library.deleteDescription":
+    "Supprime cette compétence de la bibliothèque de compétences. Les agents qui l’ont la perdent aussi.",
+  "marketplace.skills.library.confirmTitle": "Supprimer « {name} » ?",
+  "marketplace.skills.library.confirmDescription":
+    "La compétence est supprimée de la bibliothèque de compétences. Cette action est irréversible.",
+  "marketplace.skills.library.confirm": "Supprimer la compétence",
+  "marketplace.skills.library.removedFrom": { one: "Retirée de {count} agent", other: "Retirée de {count} agents" },
+  "marketplace.skills.library.unused": "Sur aucun agent",
+  "marketplace.skills.library.selectAll": "Tout sélectionner",
+  "marketplace.skills.library.deleteCount": { one: "Supprimer {count}", other: "Supprimer {count}" },
+  "marketplace.skills.library.select": "Sélectionner {name}",
+  "marketplace.skills.library.toDelete": "Compétences à supprimer",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Supprimer {count} compétence ?",
+    other: "Supprimer {count} compétences ?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Aucun agent n’a ces compétences. Elles sont supprimées de la bibliothèque de compétences. Cette action est irréversible.",
+  "marketplace.skills.library.confirmMany": {
+    one: "Supprimer {count} compétence",
+    other: "Supprimer {count} compétences",
+  },
 
   "marketplace.notice.agentAdded": "{name} ajouté.",
   "marketplace.notice.agentUpdated": "{name} mis à jour.",

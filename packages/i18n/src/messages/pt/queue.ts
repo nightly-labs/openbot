@@ -22,6 +22,8 @@ export const messages = {
   "queue.item.notSteered": "Não orientada",
   "queue.item.steerFallback.steerFailed": "A orientação falhou, então a mensagem espera na fila.",
   "queue.item.steerFallback.routineRun": "Uma rotina está em execução, então a mensagem espera na fila.",
+  "queue.item.steerFallback.agentRequest":
+    "Uma solicitação de outro agente está em execução, então a mensagem espera na fila.",
   "queue.item.runAsTask": "Executar em novo tópico",
   "queue.item.runAsTaskLabel": "Executar a mensagem na fila {position} em um novo tópico",
   "queue.item.deleteLabel": "Excluir mensagem na fila {position}",

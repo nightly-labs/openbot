@@ -113,7 +113,6 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 .marketplace-nav-mark > :is(svg, img) {
   width: 100%;
   height: 100%;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .marketplace-nav-name {
@@ -334,7 +333,6 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 .skills-marketplace-icon svg {
   width: 20px;
   height: 20px;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .marketplace-skill-mark[data-kind="icon"] > img {
@@ -1537,4 +1535,58 @@ html:active-view-transition-type(marketplace-group) [data-marketplace-shared] .m
   border-radius: var(--openbot-radius-pill);
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
+}
+
+.marketplace-library-list {
+  display: grid;
+  gap: var(--openbot-space-2);
+}
+
+.marketplace-library-list > p {
+  margin: 0;
+}
+
+.marketplace-library-list ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  max-height: 216px;
+  overflow-y: auto;
+  padding: var(--openbot-space-1);
+  list-style: none;
+}
+
+.marketplace-library-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  min-width: 0;
+  min-height: 36px;
+  padding-inline: var(--openbot-space-2);
+  color: var(--openbot-text-primary);
+}
+
+.marketplace-library-list .marketplace-avatar {
+  --marketplace-avatar-size: 24px;
+}
+
+.marketplace-library-list-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marketplace-library-head {
+  gap: var(--openbot-space-3);
+}
+
+.marketplace-library-head > :first-child {
+  margin-right: auto;
+}
+
+.marketplace-library-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
 }

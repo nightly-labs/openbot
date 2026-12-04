@@ -56,12 +56,15 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot לא הצליח לטעון את הדף בחלון ההתחברות. בדקו את החיבור לאינטרנט, ואז פתחו שוב את חלון ההתחברות.",
   "error.backend.browserSignInReadFailed": "OpenBot לא הצליח לקרוא את ההתחברות מהחלון.",
+  "error.backend.browserSignInSitePrompt":
+    "האתר הזה מבקש שם משתמש וסיסמה משלו. OpenBot לא יכול לשלוח סוג כזה של התחברות מהמחשב הזה.",
   "error.backend.browserStopUnsupported": "המארח המרוחק הזה אינו יכול לעצור טעינת דף.",
   "error.backend.browserLocationFailed": "לא ניתן להגדיר את המיקום עבור הדף.",
   "error.backend.browserPermissionsUnsupported": "המארח המרוחק הזה לא יכול להשיב לבקשות מיקום.",
   "error.backend.browserLocationRequired": "שלח את מיקום המכשיר כדי לאשר את הבקשה.",
   "error.backend.browserHttpSignInInactive": "האתר הזה כבר לא מבקש התחברות. יש לטעון מחדש את הדף כדי לנסות שוב.",
   "error.backend.browserHttpSignInUnsupported": "המארח המרוחק הזה אינו יכול לקבל התחברות לאתר.",
+  "error.backend.browserElementNotesUnavailable": "הערות על רכיבי הדף אינן זמינות בכרטיסייה זו או במארח זה.",
   "error.backend.sharedDataLocalOnly": "נתונים משותפים מנוהלים במחשב שמריץ את הסוכנים האלה.",
   "error.backend.browserUrlProtocol": "מותר להשתמש רק בכתובות דפדפן של HTTP(S).",
   "error.backend.sunshineNotReady": "Sunshine לא הפך למוכן.",
@@ -170,7 +173,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "אפשר לשמור עד {limit} קבצים מצורפים בטיוטה.",
   "error.backend.recipientRequired": "נדרש לפחות נמען אחד.",
   "error.backend.recipientLimit": "להודעה אחת יכולים להיות לכל היותר {limit} נמענים.",
-  "error.backend.attachmentDraftGone": "טיוטת הקובץ המצורף כבר אינה קיימת: {id}",
+  "error.backend.attachmentDraftGone": "קובץ מצורף כבר לא זמין. יש להסיר אותו ולצרף אותו שוב.",
   "error.backend.attachmentInQueueEdit": "קובץ מצורף שייך לעריכה בתור.",
   "error.backend.messageEmpty": "ההודעה אינה יכולה להיות ריקה.",
   "error.backend.attachLimit": "אפשר לצרף לכל היותר {limit} קבצים.",
@@ -277,6 +280,8 @@ export const messages = {
     "שרת ההתחברות לא קיבל את OpenBot כשהתחברות הושלמה. יש להתחבר שוב: OpenBot ירשום את עצמו שוב בשרת.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "שרת ההתחברות צריך Client secret. יש להזין את ה-Client secret באפליקציית ההתחברות של השרת הזה, ואז להתחבר שוב.",
   "error.backend.mcpCommandNotFound": "הפקודה לא נמצאה: {command}",
   "error.backend.mcpProviderLimit":
     "הסוכן הזה יכול להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש בשרת הזה, כבו שרת MCP שהסוכן לא צריך.",
@@ -310,6 +315,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "השרת לא התחיל: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot לא הצליח להפעיל את שרת ה-MCP {name}, כי התוכנה שלו לא מותקנת במחשב שמריץ את OpenBot. יש להתקין את האפליקציה שמספקת את {name} במחשב הזה, או לכבות את {name} בחנות, אפליקציות.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לכלי {tool} שלו יש פורמט קלט ש-{provider} לא תומך בו. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} הפסיק לחכות לפני שהשרת התחיל, ולכן הסוכנים שלו לא מקבלים את הכלים של השרת הזה.",
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",
@@ -368,6 +375,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "התיקייה אינה קיימת או שכבר נמחקה.",
   "error.backend.libraryFolderOtherAgent": "אפשר להעביר קובץ רק לתיקייה של הסוכן שלו.",
   "error.backend.libraryFolderMoveInvalid": "אי אפשר להעביר את התיקייה הזו לשם.",
+  "error.backend.dashboardCardLimit": "לוח המחוונים יכול להכיל רק {limit} כרטיסים.",
+  "error.backend.dashboardCardGone": "הכרטיס לא קיים או שכבר הוסר.",
+  "error.backend.dashboardCardSize": "הכרטיס לא יכול להיות בגודל הזה.",
+  "error.backend.dashboardChart": "התרשים בכרטיס אינו תקין.",
+  "error.backend.dashboardContent": "הכותרת או התוכן של הכרטיס ריקים או ארוכים מדי.",
+  "error.backend.dashboardRefresh": "עדכון אוטומטי צריך פקודה ומרווח זמן בין 10 שניות ליום אחד.",
   "error.backend.workflowFolderLimit": "בשרת יכולות להיות לכל היותר {limit} תיקיות של תהליכי עבודה.",
   "error.backend.workflowFolderPlacementLimit": "יש יותר מדי תהליכי עבודה בתיקיות.",
   "error.backend.sectionNameDuplicate": "שמות החלקים חייבים להיות ייחודיים.",
@@ -377,6 +390,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "גבול הקריאה אינו זמין עוד.",
   "error.backend.sharedFileOutside": "קובץ משותף חייב להיות בתוך התיקייה המשותפת.",
   "error.backend.sharedPathIsFolder": "הנתיב המשותף הוא תיקייה, לא קובץ.",
+  "error.backend.pathIsFolder": "הקישור הזה מוביל לתיקייה, לא לקובץ. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
   "error.backend.sharedPathNotFile": "הנתיב המשותף אינו קובץ.",
   "error.backend.workspaceFileOutside": "קובץ בסביבת עבודה חייב להיות בתוך סביבת העבודה של הסוכן.",
   "error.backend.workspacePathNotFile": "נתיב סביבת העבודה אינו קובץ.",
@@ -465,6 +479,7 @@ export const messages = {
     "הטקסט נמצא בשדה, אבל הדף העביר את המוקד, ולכן Enter לא נשלח. אין להקליד את הטקסט שוב. יש לצלם snapshot חדש.",
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
+  "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",
   "error.backend.mcpServerBearerKey":
     "השרת הזה משתמש במפתח API, לא בהתחברות. בכותרות, הגדר את המפתח ל-Authorization ואת הערך ל-Bearer, רווח, ומפתח ה-API שלך.",
   "error.backend.mcpSignInAppUrl": "אפליקציית ההתחברות דורשת כתובת שרת תקינה.",

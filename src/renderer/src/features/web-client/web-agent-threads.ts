@@ -161,6 +161,7 @@ export function createWebAgentThreads(options: {
     pageable: () => workspace.state.capabilities.includes(AGENT_THREAD_PAGES_CAPABILITY),
     aroundReadable: () => workspace.state.capabilities.includes(MESSAGE_PINS_CAPABILITY),
     archivedPageable: () => workspace.state.capabilities.includes(AGENT_ARCHIVED_THREADS_CAPABILITY),
+    queuesListed: queued,
     reloadKey: () => null,
   });
   const tabs = createAgentThreadTabs({

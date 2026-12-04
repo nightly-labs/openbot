@@ -51,7 +51,7 @@ export function ProfileHeaderActions({ save, onShare, onSignOut, disabled }: Pro
             accessibilityLabel={menuLabel}
             className="size-12 items-center justify-center rounded-full"
           >
-            <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+            <EllipsisVertical color={foreground} size={22} />
           </View>
         </MenuView>
       ),

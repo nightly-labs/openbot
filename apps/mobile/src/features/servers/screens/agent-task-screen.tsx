@@ -153,7 +153,7 @@ function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
           else leaveTask();
         }}
       >
-        {retry ? null : <ArrowLeft color={String(foreground)} size={20} strokeWidth={2} style={MIRROR_IN_RTL} />}
+        {retry ? null : <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />}
         <Typography.Paragraph weight="semibold">{retry ? t("common.retry") : t("common.back")}</Typography.Paragraph>
       </Pressable>
     </View>
@@ -442,7 +442,7 @@ function AgentTaskChat({
   const dictation = useComposerDictation({
     enabled: isFocused && canSend,
     focused: isFocused,
-    draft,
+    readDraft: () => draft,
     onDraft: setDraft,
   });
   const dictating = dictation.active;

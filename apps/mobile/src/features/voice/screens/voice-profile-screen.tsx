@@ -1,0 +1,269 @@
+import { base64ToBytes } from "@openbot/team-client/base64";
+import { Stack } from "expo-router";
+import { Typography } from "heroui-native";
+import Download from "lucide-react-native/icons/download";
+import Mic from "lucide-react-native/icons/mic";
+import Square from "lucide-react-native/icons/square";
+import Trash2 from "lucide-react-native/icons/trash-2";
+import { useEffect, useRef, useState } from "react";
+import { Alert, View } from "react-native";
+import { useUniwind } from "uniwind";
+import {
+  SettingsContent,
+  SettingsNote,
+  SettingsRow,
+  SettingsSection,
+} from "@/features/settings/components/settings-content";
+import { SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { haptics } from "@/shared/lib/haptics";
+import { isIOS } from "@/shared/lib/platform";
+import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { currentText, useText } from "@/shared/lib/text";
+import { speechNative } from "../model/speech-native";
+import {
+  deleteVoiceProfile,
+  loadVoiceProfile,
+  saveVoiceProfile,
+  speakerModel,
+  useSpeakerModel,
+  useVoiceProfile,
+  voiceEmbedding,
+} from "../model/voice-profile";
+import { saveVoiceSettings, useVoiceSettings } from "../model/voice-settings";
+
+const SHORTEST_RECORDING_MS = 6_000;
+const LONGEST_RECORDING_MS = 25_000;
+const SAMPLE_BYTES_PER_SECOND = 32_000;
+
+type Recording = { phase: "idle" } | { phase: "recording"; seconds: number } | { phase: "saving" };
+
+function joinChunks(chunks: readonly Uint8Array[]): Uint8Array {
+  const joined = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.byteLength, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return joined;
+}
+
+async function storePhoneProfile(embedding: number[]): Promise<void> {
+  await saveVoiceProfile(embedding);
+  await saveVoiceSettings({ onlyMyVoice: true });
+}
+
+export function useVoiceRecording(
+  onError: (message: string | null) => void,
+  store: (embedding: number[]) => Promise<void>,
+) {
+  const [recording, setRecording] = useState<Recording>({ phase: "idle" });
+  const chunks = useRef<Uint8Array[]>([]);
+  const stopper = useRef<((keep: boolean) => void) | null>(null);
+  const busy = useRef(false);
+
+  useEffect(
+    () => () => {
+      stopper.current?.(false);
+    },
+    [],
+  );
+
+  const save = async (pcm: Uint8Array) => {
+    const { t } = currentText();
+    if ((pcm.byteLength / SAMPLE_BYTES_PER_SECOND) * 1_000 < SHORTEST_RECORDING_MS) {
+      onError(t("mobile.settings.voice.profile.tooShort"));
+      setRecording({ phase: "idle" });
+      busy.current = false;
+      return;
+    }
+    setRecording({ phase: "saving" });
+    try {
+      await store(await voiceEmbedding(pcm));
+      void haptics.notification("success");
+    } catch {
+      onError(t("mobile.settings.voice.profile.failed"));
+      void haptics.notification("error");
+    }
+    setRecording({ phase: "idle" });
+    busy.current = false;
+  };
+
+  const stop = () => {
+    const finish = stopper.current;
+    stopper.current = null;
+    finish?.(true);
+  };
+
+  const start = async () => {
+    const native = speechNative;
+    const startCapture = native?.startCapture;
+    if (!native || !startCapture || busy.current) return;
+    busy.current = true;
+    onError(null);
+    const { t } = currentText();
+    const permission = await speechRecognition?.requestMicrophonePermissionsAsync();
+    if (!permission?.granted) {
+      busy.current = false;
+      onError(t("mobile.chat.dictation.microphoneOffTitle"));
+      return;
+    }
+    chunks.current = [];
+    const startedAt = Date.now();
+    const audio = native.addListener("onCaptureAudio", ({ pcm }) => chunks.current.push(base64ToBytes(pcm)));
+    const ticker = setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      if (elapsed >= LONGEST_RECORDING_MS) stop();
+      else setRecording({ phase: "recording", seconds: Math.floor(elapsed / 1_000) });
+    }, 250);
+    const close = () => {
+      clearInterval(ticker);
+      audio.remove();
+      native.cancelCapture?.();
+      native.setConversation?.(false, false);
+    };
+    stopper.current = (keep) => {
+      close();
+      if (keep) void save(joinChunks(chunks.current));
+      else busy.current = false;
+    };
+    setRecording({ phase: "recording", seconds: 0 });
+    void haptics.impact("light");
+    native.setVoiceProfile?.(null, 0);
+    native.setConversation?.(true, isIOS || useVoiceSettings.getState().interruptions);
+    try {
+      await startCapture("stream");
+    } catch {
+      stopper.current = null;
+      close();
+      busy.current = false;
+      setRecording({ phase: "idle" });
+      onError(t("mobile.settings.voice.profile.failed"));
+    }
+  };
+
+  return { recording, start, stop };
+}
+
+export function ModelSection() {
+  const { t, format } = useText();
+  const model = useSpeakerModel();
+  const size = format.fileSize(speakerModel.bytes);
+  if (model.phase === "ready") return null;
+  const downloading = model.phase === "downloading";
+  return (
+    <SettingsSection
+      title={t("mobile.settings.voice.profile.model")}
+      footer={t("mobile.settings.voice.profile.modelFooter", { size })}
+    >
+      <SettingsRow
+        leading={<RowIcon icon={downloading ? Square : Download} tone="accent" />}
+        disclosure={false}
+        supportingText={
+          downloading
+            ? t("mobile.settings.voice.supertonic.downloading", { percent: format.percent(model.progress) })
+            : model.phase === "error"
+              ? t(
+                  model.failure === "verify"
+                    ? "mobile.settings.voice.supertonic.verifyFailed"
+                    : "mobile.settings.voice.supertonic.downloadFailed",
+                )
+              : size
+        }
+        onPress={() => (downloading ? speakerModel.cancel() : void speakerModel.download())}
+      >
+        <Typography.Paragraph className="text-accent">
+          {t(downloading ? "mobile.settings.voice.stop" : "mobile.settings.voice.supertonic.download")}
+        </Typography.Paragraph>
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
+export function VoiceProfileScreen() {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const [error, setError] = useState<string | null>(null);
+  const settingsReady = useVoiceSettings((state) => state.ready);
+  const onlyMyVoice = useVoiceSettings((state) => state.onlyMyVoice);
+  const profileReady = useVoiceProfile((state) => state.ready);
+  const hasProfile = useVoiceProfile((state) => state.embedding !== null);
+  const modelReady = useSpeakerModel((state) => state.phase === "ready");
+  const { recording, start, stop } = useVoiceRecording(setError, storePhoneProfile);
+
+  useEffect(() => {
+    void loadVoiceProfile();
+  }, []);
+
+  const remove = () =>
+    Alert.alert(t("mobile.settings.voice.profile.deleteTitle"), t("mobile.settings.voice.profile.deleteBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("common.delete"),
+        style: "destructive",
+        onPress: () => {
+          void Promise.all([deleteVoiceProfile(), saveVoiceSettings({ onlyMyVoice: false })]).catch(() =>
+            setError(currentText().t("mobile.settings.saveFailed")),
+          );
+        },
+      },
+    ]);
+
+  const recordLabel =
+    recording.phase === "recording"
+      ? t("mobile.settings.voice.profile.recording", { seconds: recording.seconds })
+      : recording.phase === "saving"
+        ? t("mobile.settings.voice.profile.saving")
+        : t(hasProfile ? "mobile.settings.voice.profile.recordAgain" : "mobile.settings.voice.profile.record");
+
+  return (
+    <SettingsContent>
+      <Stack.Screen options={{ title: t("mobile.settings.voice.profile.title") }} />
+      <SettingsSection
+        footer={t(hasProfile ? "mobile.settings.voice.profile.footer" : "mobile.settings.voice.profile.needsProfile")}
+      >
+        <SettingsRow>
+          <SettingsSwitch
+            value={onlyMyVoice && hasProfile}
+            disabled={!settingsReady || !profileReady || !hasProfile || !modelReady}
+            label={t("mobile.settings.voice.profile.title")}
+            dark={theme === "dark"}
+            onValueChange={(next) =>
+              void saveVoiceSettings({ onlyMyVoice: next }).catch(() => setError(t("mobile.settings.saveFailed")))
+            }
+          />
+        </SettingsRow>
+      </SettingsSection>
+      <ModelSection />
+      {modelReady ? (
+        <SettingsSection
+          title={t("mobile.settings.voice.profile.readTitle")}
+          footer={hasProfile ? t("mobile.settings.voice.profile.saved") : undefined}
+        >
+          <View className="px-4 py-3">
+            <Typography.Paragraph>{t("mobile.settings.voice.profile.text")}</Typography.Paragraph>
+          </View>
+          <SettingsRow
+            leading={<RowIcon icon={recording.phase === "recording" ? Square : Mic} tone="accent" />}
+            disclosure={false}
+            disabled={recording.phase === "saving"}
+            supportingText={recording.phase === "recording" ? t("mobile.settings.voice.profile.stopHint") : undefined}
+            onPress={() => (recording.phase === "recording" ? stop() : void start())}
+          >
+            <Typography.Paragraph className="text-accent">{recordLabel}</Typography.Paragraph>
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
+      {hasProfile ? (
+        <SettingsSection>
+          <SettingsRow leading={<RowIcon icon={Trash2} tone="danger" />} disclosure={false} onPress={remove}>
+            <Typography.Paragraph className="text-danger-text">
+              {t("mobile.settings.voice.profile.delete")}
+            </Typography.Paragraph>
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
+      {error ? <SettingsNote>{error}</SettingsNote> : null}
+    </SettingsContent>
+  );
+}

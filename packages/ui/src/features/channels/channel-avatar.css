@@ -155,6 +155,9 @@
   min-width: var(--channel-avatar-size, var(--openbot-space-8));
   height: var(--channel-avatar-size, var(--openbot-space-8));
 }
+.channel-avatar-cluster.channel-avatar-picture {
+  display: flex;
+}
 .channel-picture {
   display: grid;
   box-sizing: border-box;
@@ -179,8 +182,8 @@
   height: 32px;
 }
 .channel-icon-grid .channel-picture > svg {
-  width: 18px;
-  height: 18px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 .channel-avatar-cluster .channel-picture {
   border-radius: var(--openbot-radius-lg);
