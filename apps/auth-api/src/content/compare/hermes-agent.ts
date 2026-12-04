@@ -9,7 +9,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     "Both apps run AI agents on your own computer. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team with the plans you already pay for, including Claude Pro or Max and Google AI Pro, and to reach them from iPhone and Android apps. Choose Hermes Agent if you want an open-source agent under the MIT license that learns skills over time and talks to you in Signal, SMS, email and many other messaging apps.",
   chooseOpenBot: [
     "You pay for Claude Pro or Max, or Google AI Pro or Ultra, and want your agents to use that plan.",
-    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, Pi and Muse Code as agents in one team, each with its own job.",
+    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, GitHub Copilot CLI, Cline, Pi and Muse Code as agents in one team, each with its own job.",
     "You want iPhone and Android apps that connect to your own computer.",
     "Coworkers must join your agents on one team host, with shared channels and files.",
   ],

@@ -8,7 +8,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
   answer:
     "OpenBot and OpenClaw are close: both run AI agents on your own computer, use the AI plans you already pay for, and have apps for desktop, iPhone and Android. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team of separate agents, and to reach them from your phone anywhere with no VPN. Both answer in WhatsApp, Telegram, Slack and Discord. Choose OpenClaw if you want to talk to your agents in Signal, iMessage or one of more than 20 other messaging apps, with an MIT-licensed Gateway.",
   chooseOpenBot: [
-    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, Pi and Muse Code as separate agents in one team, each with its own job.",
+    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, GitHub Copilot CLI, Cline, Pi and Muse Code as separate agents in one team, each with its own job.",
     "You want your phone to reach your agents from anywhere, with no VPN, tunnel or public address to set up.",
     "You pay for Google AI Pro or Ultra and want your agents to use that plan.",
     "You want your agents to work 24/7 with no VPS to set up: use a hosted OpenBot server.",
