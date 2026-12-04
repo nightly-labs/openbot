@@ -286,7 +286,12 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         void actions
           .loadConversation(agentId, serverId)
           .then(
-            () => schedule(),
+            () => {
+              const stillMissing = questionsToLoad({ servers, live: liveState.get(), conversation }).some(
+                (item) => item.serverId === serverId && item.agentId === agentId,
+              );
+              if (!stillMissing) schedule();
+            },
             () => undefined,
           )
           .finally(() => requested.current.delete(key));
