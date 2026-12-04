@@ -273,13 +273,15 @@ export function createMainWindowController({
   function askBeforeClose(window: BrowserWindow): void {
     const translate = getTranslate();
     const choosing = asksCloseChoice();
+    const working = workingAgents().length;
     closeConfirmationOpen = true;
     void dialog
       .showMessageBox(window, {
         type: "question",
-        message: choosing
-          ? translate("menu.closeChoiceTitle")
-          : translate("menu.closeWorkingTitle", { count: workingAgents().length }),
+        message:
+          choosing && working === 0
+            ? translate("menu.closeChoiceTitle")
+            : translate("menu.closeWorkingTitle", { count: working }),
         detail: translate(choosing ? "menu.closeChoiceBody" : "menu.closeWorkingBody"),
         buttons: [translate("menu.closeKeepRunning"), translate("menu.quitConfirm"), translate("common.cancel")],
         defaultId: 0,

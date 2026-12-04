@@ -22,7 +22,7 @@ export const messages = {
   "menu.closeKeepRunning": "Çalışsın",
   "menu.closeChoiceTitle": "Pencereyi kapattıktan sonra OpenBot çalışmaya devam etsin mi?",
   "menu.closeChoiceBody":
-    "Böylece ajanlar, rutinler ve uzaktan erişim devam eder; sistem tepsisindeki OpenBot simgesi pencereyi yeniden açar. Çıkarsan, OpenBot'u yeniden açana kadar dururlar. Bunu daha sonra Ayarlar > Uygulama davranışı bölümünden değiştirebilirsin.",
+    "Böylece ajanlar, rutinler ve uzaktan erişim devam eder; sistem tepsisindeki OpenBot simgesi pencereyi yeniden açar. Çıkarsanız, OpenBot'u yeniden açana kadar dururlar. Bunu daha sonra Ayarlar > Uygulama davranışı bölümünden değiştirebilirsiniz.",
   "menu.trayOpen": "OpenBot'u aç",
   "menu.trayQuit": "OpenBot'tan çık",
   "menu.trayTooltip": "OpenBot",
