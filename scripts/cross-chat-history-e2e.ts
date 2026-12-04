@@ -12,13 +12,17 @@ interface Report {
   provider?: string;
   threadWordFromOwnChat?: { found: boolean; reply: string };
   chatWordFromSideThread?: { found: boolean; reply: string };
+  currentRequestId?: { expected: string; found: boolean; reply: string };
   notCovered: string[];
   passed: boolean;
 }
 
 const report: Report = {
   agentId,
-  notCovered: ["The refusal in a messaging chat: it needs a connected messaging account."],
+  notCovered: [
+    "The refusal in a messaging chat: it needs a connected messaging account.",
+    "The handoff history after a provider switch: it needs a second signed-in provider.",
+  ],
   passed: false,
 };
 
@@ -94,6 +98,25 @@ try {
   const sideReply = repliesAfter(sideAfter, back).join("\n");
   report.chatWordFromSideThread = { found: sideReply.includes(words.chat), reply: sideReply };
   assert.ok(report.chatWordFromSideThread.found, "The side thread found the code word of the own chat.");
+
+  const currentWord = `current${crypto.randomUUID().slice(0, 6)}`;
+  const current = `Code ${currentWord}. Call openbot history_search with query "${currentWord}" now, in this turn. Reply with the messageId of the user message that it returns, only that.`;
+  const currentFrom = (await bridge.main()).messages.length;
+  await bridge.send(current);
+  const currentAfter = await waitFor(page, "own chat finds the current request", bridge.main, (snapshot) =>
+    Boolean(repliesAfter(snapshot, current, currentFrom).length),
+  );
+  const currentMessage = currentAfter.messages
+    .slice(currentFrom)
+    .find((message) => message.author === "user" && message.text.includes(currentWord));
+  assert.ok(currentMessage, "The current request is in the chat.");
+  const currentReply = repliesAfter(currentAfter, current, currentFrom).join("\n");
+  report.currentRequestId = {
+    expected: currentMessage.id,
+    found: currentReply.includes(currentMessage.id),
+    reply: currentReply,
+  };
+  assert.ok(report.currentRequestId.found, "History search returned the current request with its message ID.");
   report.passed = true;
 } finally {
   if (taskId) {
