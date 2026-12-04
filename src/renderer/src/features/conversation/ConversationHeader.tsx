@@ -10,10 +10,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { reasoningLabel } from "@openbot/ui/components/ProviderModelPicker";
 import { findModelOption, providerAccountName } from "@openbot/ui/components/provider-accounts";
+import { AgentDeleteHistoryDialog } from "@openbot/ui/features/conversation/AgentDeleteHistoryDialog";
 import { ConversationHeader as SharedConversationHeader } from "@openbot/ui/features/conversation/ConversationHeader";
 import { ThreadHeader } from "@openbot/ui/features/conversation/threads/ThreadHeader";
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { useConversationViewScope } from "./conversation-scope";
 
@@ -86,6 +87,8 @@ export function ConversationHeader() {
     };
   };
   const working = () => agentActivity() === "Working";
+  const [deleteHistoryOpen, setDeleteHistoryOpen] = createSignal(false);
+  const clearHistoryOffered = () => Boolean(props.onDeleteAgentHistory) && !sideThreadOpen() && !working();
   const providerName = (provider: AgentProviderRef) =>
     isKnownAgentProvider(provider) ? providerDisplayName(provider) : String(provider);
   const accountId = (runtime: BadgeRuntime) => runtime.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
@@ -125,59 +128,78 @@ export function ConversationHeader() {
     return { running: runtimeLabel(running, next), next: runtimeLabel(next, running) };
   };
   return (
-    <SharedConversationHeader
-      agent={props.agent}
-      title={channel ? <channel.HeaderTitle onOpenSettings={() => setActiveRightPanel("settings")} /> : undefined}
-      onSettingsIntent={() => void loadAgentSettingsPanel()}
-      onOpenSettings={() => setActiveRightPanel("settings")}
-      onOpenChat={openMainChat()}
-      titleSelected={titleSelected()}
-      pendingModel={pendingModel()}
-      modelPicker={{
-        provider: settingsProvider(),
-        foreignProvider: props.agent ? foreignProvider(props.agent.provider) : undefined,
-        value: settingsModel(),
-        reasoningEffort: settingsReasoning(),
-        modelOptions: props.modelOptions,
-        agentStatus: props.agentStatus,
-        runtimeStatuses: props.providerRuntimeStatuses,
-        customProviders: props.customProviders,
-        customAgents: props.customAgents,
-        onDownloadProvider: props.onDownloadProvider,
-        onCancelProviderDownload: props.onCancelProviderDownload,
-        onConnectProvider: props.onConnectProvider,
-        canConnectProvider: props.canConnectProvider,
-        onManageProviders: props.onManageProviders,
-        disabledReason: t("conversation.header.modelsUnavailable"),
-        accountChoice: true,
-        providerAccountId: props.agent ? agentNextProviderAccountId(props.agent) : undefined,
-        workspaceOnly: props.agent ? workspaceAccessEnforced(props.agent) : false,
-        accountUsage: props.accountUsage,
-        onChange: (model, provider, accountId, effort) =>
-          void selectAndConfirmModel(model, provider, accountId, effort),
-        onReasoningEffortChange: (effort) => void selectAndConfirmReasoning(effort),
-        fastMode: fastMode(),
-        ultrafast: ultrafast(),
-        onFastModeChange: fastModeChange(),
-      }}
-      remoteControl={
-        props.remoteDesktopEnabled !== false && props.server?.kind === "remote"
-          ? {
-              enabled: Boolean(props.remoteDesktopSessionActive || props.server.state === "online"),
-              active: Boolean(props.remoteDesktopSessionActive),
-              visible: Boolean(props.remoteDesktopVisible),
-              onOpen: (trigger) => {
-                if (props.server) void props.onOpenRemoteDesktop(props.server.id, trigger);
-              },
-            }
-          : undefined
-      }
-      threads={
-        <Show when={props.threads}>
-          {(threads) => <ThreadHeader {...threads().header} onNew={startNewThread} onMoveToSide={moveThreadToPanel} />}
-        </Show>
-      }
-      pinnedMessages={pinnedMessages()}
-    />
+    <>
+      <SharedConversationHeader
+        agent={props.agent}
+        title={channel ? <channel.HeaderTitle onOpenSettings={() => setActiveRightPanel("settings")} /> : undefined}
+        onSettingsIntent={() => void loadAgentSettingsPanel()}
+        onOpenSettings={() => setActiveRightPanel("settings")}
+        onOpenChat={openMainChat()}
+        titleSelected={titleSelected()}
+        pendingModel={pendingModel()}
+        modelPicker={{
+          provider: settingsProvider(),
+          foreignProvider: props.agent ? foreignProvider(props.agent.provider) : undefined,
+          value: settingsModel(),
+          reasoningEffort: settingsReasoning(),
+          modelOptions: props.modelOptions,
+          agentStatus: props.agentStatus,
+          runtimeStatuses: props.providerRuntimeStatuses,
+          customProviders: props.customProviders,
+          customAgents: props.customAgents,
+          onDownloadProvider: props.onDownloadProvider,
+          onCancelProviderDownload: props.onCancelProviderDownload,
+          onConnectProvider: props.onConnectProvider,
+          canConnectProvider: props.canConnectProvider,
+          onManageProviders: props.onManageProviders,
+          disabledReason: t("conversation.header.modelsUnavailable"),
+          accountChoice: true,
+          providerAccountId: props.agent ? agentNextProviderAccountId(props.agent) : undefined,
+          workspaceOnly: props.agent ? workspaceAccessEnforced(props.agent) : false,
+          accountUsage: props.accountUsage,
+          onChange: (model, provider, accountId, effort) =>
+            void selectAndConfirmModel(model, provider, accountId, effort),
+          onReasoningEffortChange: (effort) => void selectAndConfirmReasoning(effort),
+          fastMode: fastMode(),
+          ultrafast: ultrafast(),
+          onFastModeChange: fastModeChange(),
+        }}
+        remoteControl={
+          props.remoteDesktopEnabled !== false && props.server?.kind === "remote"
+            ? {
+                enabled: Boolean(props.remoteDesktopSessionActive || props.server.state === "online"),
+                active: Boolean(props.remoteDesktopSessionActive),
+                visible: Boolean(props.remoteDesktopVisible),
+                onOpen: (trigger) => {
+                  if (props.server) void props.onOpenRemoteDesktop(props.server.id, trigger);
+                },
+              }
+            : undefined
+        }
+        threads={
+          <Show when={props.threads}>
+            {(threads) => (
+              <ThreadHeader
+                {...threads().header}
+                onNew={startNewThread}
+                onMoveToSide={moveThreadToPanel}
+                onClearHistory={clearHistoryOffered() ? () => setDeleteHistoryOpen(true) : undefined}
+              />
+            )}
+          </Show>
+        }
+        pinnedMessages={pinnedMessages()}
+      />
+      <Show when={deleteHistoryOpen() && props.agent}>
+        {(agent) => (
+          <AgentDeleteHistoryDialog
+            agent={agent()}
+            open
+            onClose={() => setDeleteHistoryOpen(false)}
+            remove={() => props.onDeleteAgentHistory?.() ?? Promise.resolve()}
+          />
+        )}
+      </Show>
+    </>
   );
 }
