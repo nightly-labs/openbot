@@ -51,7 +51,7 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
-import { pruneDatabaseRetention, type RetentionPruneResult } from "./database/retention-pruner";
+import { RetentionPrune, type RetentionPruneResult } from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
@@ -78,6 +78,7 @@ import { keepNewMessagesAfterStored } from "./database/thread-message-order";
 import { perfTimed } from "./perf-probe-hooks";
 
 export type { ProviderSession } from "./database/provider-sessions";
+export type { RetentionPrune } from "./database/retention-pruner";
 export type { ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 export type { StoredThreadSummary } from "./database/thread-summaries";
 
@@ -719,7 +720,11 @@ export class OpenBotDatabase {
   }
 
   pruneRetention(): RetentionPruneResult {
-    return pruneDatabaseRetention(this.#core);
+    return this.startRetentionPrune().runToEnd();
+  }
+
+  startRetentionPrune(): RetentionPrune {
+    return new RetentionPrune(this.#core);
   }
 
   backfillMessageSearchBatch(batchSize?: number): number {
