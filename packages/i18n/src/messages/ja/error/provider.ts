@@ -262,6 +262,14 @@ export const messages = {
     "エンドポイント「{provider}」には API キーが必要です。サーバー設定 → プロバイダーでキーを追加してから、もう一度お試しください。",
   "error.provider.customEndpointEffortRefused":
     "エンドポイント「{provider}」がこのモデルの推論の強さを拒否しました。サーバー設定 → プロバイダーで「{provider}」を編集してください。推論の強さでは、このモデルが受け付ける強さだけを残すか、推論なしを選んでください。そのあと、もう一度お試しください。",
+  "error.provider.customEndpointNotFound":
+    "OpenBot がエンドポイント「{provider}」のアドレス {host} を見つけられません。サーバー設定 → プロバイダーでベース URL を確認してください。アドレスが正しい場合は、OpenBot を実行しているコンピューターのネットワーク接続を確認してください。そのあと、もう一度お試しください。\n{detail}",
+  "error.provider.customEndpointRefused":
+    "{host} のエンドポイント「{provider}」が接続を受け付けなかったか、接続を閉じました。そのサーバーが動作していること、ファイアウォールやプロキシがブロックしていないことを確認してください。そのあと、もう一度お試しください。\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "OpenBot を実行しているコンピューターが、{host} のエンドポイント「{provider}」のセキュリティ証明書を信頼していません。サーバー設定 → プロバイダーで信頼された証明書のアドレスを使うか、そのコンピューターに証明書を追加してください。そのあと、もう一度お試しください。\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot が {host} のエンドポイント「{provider}」に接続できませんでした。サーバー設定 → プロバイダーでベース URL を確認し、OpenBot を実行しているコンピューターのネットワーク接続も確認してください。そのあと、もう一度お試しください。\n{detail}",
   "error.provider.opencodeKeyExpired":
     "OpenCode の API キーの有効期限が切れました。OpenCode Console で新しいキーを作成し、OpenCode の設定に貼り付けてから、もう一度お試しください。",
   "error.provider.opencodeKeyRefused":
