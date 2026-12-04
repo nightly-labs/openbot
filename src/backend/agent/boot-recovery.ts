@@ -40,6 +40,8 @@ const THREAD_EVENT_COMPACTION_INTERVAL = Duration.hours(6);
 const THREAD_EVENT_COMPACTION_START_DELAY = Duration.minutes(1);
 const SEARCH_BACKFILL_BATCH_SIZE = 100;
 const SEARCH_BACKFILL_MIN_PAUSE_MS = 25;
+const RETENTION_PRUNE_MIN_PAUSE_MS = 5;
+const REST_PER_WORK = 9;
 
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
@@ -591,18 +593,32 @@ export class BootRecovery {
   }
 
   readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
-    yield* Effect.sync(() => {
-      try {
-        const pruned = this.#store.database.pruneRetention();
-        if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
-          eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+    const pruned = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0 };
+    for (;;) {
+      const stepStarted = performance.now();
+      const step = yield* Effect.sync(() => {
+        try {
+          return this.#store.database.pruneRetentionStep();
+        } catch (error) {
+          eventLogger.warn("Could not prune old database retention records.", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+          return null;
         }
-      } catch (error) {
-        eventLogger.warn("Could not prune old database retention records.", {
-          name: error instanceof Error ? error.name : typeof error,
-        });
-      }
-    });
+      });
+      if (!step) break;
+      pruned.threadActivitiesRemoved += step.threadActivitiesRemoved;
+      pruned.syncTombstonesRemoved += step.syncTombstonesRemoved;
+      if (step.done) break;
+      const pauseMs = Math.max(
+        RETENTION_PRUNE_MIN_PAUSE_MS,
+        Math.ceil((performance.now() - stepStarted) * REST_PER_WORK),
+      );
+      yield* Effect.sleep(Duration.millis(pauseMs));
+    }
+    if (pruned.threadActivitiesRemoved > 0 || pruned.syncTombstonesRemoved > 0) {
+      eventLogger.info("Pruned old database retention records.", toLogValue(pruned));
+    }
     let totalIndexed = 0;
     for (;;) {
       const batchStarted = performance.now();

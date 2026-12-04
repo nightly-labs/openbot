@@ -51,7 +51,7 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
-import { pruneDatabaseRetention, type RetentionPruneResult } from "./database/retention-pruner";
+import { type RetentionPruneResult, RetentionPruner, type RetentionPruneStep } from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
@@ -105,6 +105,7 @@ export class OpenBotDatabase {
   readonly #providerHistory: ProviderHistoryStore;
   readonly #summaries: ThreadSummaries;
   readonly #threadEvents: ThreadEventCompaction;
+  readonly #retention: RetentionPruner;
 
   constructor(
     readonly userDataPath: string,
@@ -123,6 +124,7 @@ export class OpenBotDatabase {
     this.#providerHistory = new ProviderHistoryStore({ core: this.#core });
     this.#summaries = new ThreadSummaries({ core: this.#core });
     this.#threadEvents = new ThreadEventCompaction({ core: this.#core });
+    this.#retention = new RetentionPruner(this.#core);
   }
 
   get path(): string {
@@ -719,7 +721,11 @@ export class OpenBotDatabase {
   }
 
   pruneRetention(): RetentionPruneResult {
-    return pruneDatabaseRetention(this.#core);
+    return this.#retention.pruneAll();
+  }
+
+  pruneRetentionStep(): RetentionPruneStep {
+    return this.#retention.step();
   }
 
   backfillMessageSearchBatch(batchSize?: number): number {
