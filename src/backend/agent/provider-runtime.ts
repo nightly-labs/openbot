@@ -4328,7 +4328,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#startFailures.set(provider, START_FAILURE_LIMIT);
     this.#startWaitsForUser.add(provider);
     this.#cancelRestart(provider);
-    logger.warn("OpenBot stopped starting a provider by itself.", { provider, failures: 1, waitsForUser: true });
+    logger.warn("OpenBot stopped starting a provider by itself.", { provider, waitsForUser: true });
   }
 
   #cancelRestart(provider: AgentProvider): void {
