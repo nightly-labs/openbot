@@ -24,6 +24,7 @@ import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { changesModelContent } from "./channel-history";
+import { CHANNEL_REPLY_ID_PREFIX } from "./channel-replies";
 import { deleteAggregateHistory, deleteReceiptsOf, deleteThreadAttachments } from "./database/database-core";
 import {
   databaseRow,
@@ -217,6 +218,14 @@ interface ChannelChange {
   messages: ChannelMessage[];
   tasks: ChannelTask[];
   assignments: ChannelAssignment[];
+  remoteTaskControl?: true;
+  inheritedTaskRequests?: InheritedTaskRequests;
+}
+
+interface InheritedTaskRequests {
+  taskIds: string[];
+  messageIds: string[];
+  restricted: boolean;
 }
 
 export class ChannelStore {
@@ -481,6 +490,49 @@ export class ChannelStore {
       if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
       return value;
     });
+  }
+
+  taskRequestMessages(
+    channelId: string,
+    tasks: readonly ChannelTask[],
+  ): { messages: (ChannelMessage | null)[]; hasOrigins: boolean; hasRemoteControl: boolean } {
+    const { requestIds, hasOrigins, hasRemoteControl } = this.#taskRequests(channelId, tasks);
+    const statement = cachedStatement(
+      this.database.connection,
+      "SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ?",
+    );
+    const messages = Array.from(requestIds, (id) => {
+      const row = databaseRow(statement.get(channelId, id));
+      if (!row) return null;
+      const value = JSON.parse(requiredStringColumn(row, "message_json"));
+      if (!isChannelMessage(value)) throw new Error("Invalid stored channel request.");
+      return value;
+    });
+    return { messages, hasOrigins, hasRemoteControl };
+  }
+
+  #taskRequests(channelId: string, tasks: readonly ChannelTask[]) {
+    const requestIds = new Set(tasks.map((task) => task.requestMessageId));
+    const missingOrigins = new Set(tasks.filter((task) => task.revision > 0).map((task) => task.id));
+    let hasRemoteControl = false;
+    if (tasks.length) {
+      const rows = databaseRows(
+        cachedStatement(
+          this.database.connection,
+          `SELECT requests.task_id, requests.message_id, requests.is_origin, requests.is_remote_control
+             FROM json_each(?) AS requested
+             CROSS JOIN projection_channel_tasks AS task
+             CROSS JOIN projection_channel_task_requests AS requests
+             WHERE task.task_id = requested.value AND task.channel_id = ? AND requests.task_id = task.task_id`,
+        ).all(JSON.stringify(tasks.map((task) => task.id)), channelId),
+      );
+      for (const row of rows) {
+        requestIds.add(requiredStringColumn(row, "message_id"));
+        if (requiredNumberColumn(row, "is_origin") === 1) missingOrigins.delete(requiredStringColumn(row, "task_id"));
+        if (requiredNumberColumn(row, "is_remote_control") === 1) hasRemoteControl = true;
+      }
+    }
+    return { requestIds, hasOrigins: missingOrigins.size === 0, hasRemoteControl };
   }
 
   task(channelId: string, taskId: string): ChannelTask | null {
@@ -925,10 +977,42 @@ export class ChannelStore {
         ).run(change.channel.id, assigned);
       }
     }
-    for (const task of change.tasks)
-      db.prepare(
+    const inherited = change.inheritedTaskRequests;
+    const inheritedTaskIds = new Set(inherited?.taskIds);
+    for (const task of change.tasks) {
+      cachedStatement(
+        db,
         "INSERT INTO projection_channel_tasks VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET task_json = excluded.task_json",
       ).run(task.id, change.channel.id, JSON.stringify(task));
+      const indexRequest = cachedStatement(
+        db,
+        `INSERT INTO projection_channel_task_requests (task_id, message_id, is_origin, is_remote_control) VALUES (?, ?, ?, ?)
+         ON CONFLICT (task_id, message_id) DO UPDATE SET
+           is_origin = MAX(projection_channel_task_requests.is_origin, excluded.is_origin),
+           is_remote_control = MAX(projection_channel_task_requests.is_remote_control, excluded.is_remote_control)
+         WHERE excluded.is_origin > projection_channel_task_requests.is_origin
+            OR excluded.is_remote_control > projection_channel_task_requests.is_remote_control`,
+      );
+      indexRequest.run(
+        task.id,
+        task.requestMessageId,
+        Number(task.revision === 0),
+        Number(change.remoteTaskControl === true),
+      );
+      const followUpId = task.sourceMessageIds.at(-1);
+      if (
+        task.revision > 0 &&
+        task.parentTaskId !== null &&
+        task.requestMessageId.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
+        followUpId !== undefined &&
+        followUpId !== task.requestMessageId &&
+        change.messages.some((message) => message.id === followUpId && message.author.kind === "member")
+      )
+        indexRequest.run(task.id, followUpId, 0, 0);
+      if (inherited && inheritedTaskIds.has(task.id))
+        for (const messageId of inherited.messageIds)
+          indexRequest.run(task.id, messageId, 0, Number(inherited.restricted));
+    }
     for (const assignment of change.assignments)
       db.prepare(
         "INSERT INTO projection_channel_assignments VALUES (?, ?, ?, ?, ?) ON CONFLICT(assignment_id) DO UPDATE SET delivery_id = excluded.delivery_id, assignment_json = excluded.assignment_json",
@@ -941,6 +1025,35 @@ export class ChannelStore {
     operationId: string = randomUUID(),
   ): Channel {
     return this.commit(operationId, { channel, messages: [], tasks: [], assignments: [], ...changes });
+  }
+
+  updateWithInheritedTaskRequests(
+    channel: Channel,
+    changes: Pick<ChannelChange, "tasks" | "messages">,
+    source: ChannelTask,
+    taskIds: string[],
+  ): Channel {
+    if (!taskIds.length) return this.update(channel, changes);
+    const chain = [source];
+    const seen = new Set([source.id]);
+    let ancestor = source;
+    while (ancestor.parentTaskId !== null && !seen.has(ancestor.parentTaskId)) {
+      const parent = this.task(channel.id, ancestor.parentTaskId);
+      if (!parent) break;
+      chain.push(parent);
+      seen.add(parent.id);
+      ancestor = parent;
+    }
+    const { requestIds, hasOrigins, hasRemoteControl } = this.#taskRequests(channel.id, chain);
+    return this.update(channel, {
+      ...changes,
+      inheritedTaskRequests: {
+        taskIds,
+        messageIds: [...requestIds],
+        restricted:
+          hasRemoteControl || !hasOrigins || ancestor.id !== source.rootTaskId || ancestor.parentTaskId !== null,
+      },
+    });
   }
 
   context(channelId: string, agentId: string): ChannelContext {
@@ -1291,6 +1404,16 @@ export class ChannelStore {
     const db = this.database.connection;
     this.#forgetCounts(channelId);
     withTransaction(db, () => {
+      const remoteTaskIds = databaseRows(
+        db
+          .prepare(
+            `SELECT DISTINCT task.task_id
+             FROM projection_channel_tasks AS task
+             JOIN projection_channel_task_requests AS request ON request.task_id = task.task_id
+             WHERE task.channel_id = ? AND request.is_remote_control = 1`,
+          )
+          .all(channelId),
+      ).map((row) => requiredStringColumn(row, "task_id"));
       const events = databaseRows(
         db
           .prepare(
@@ -1319,6 +1442,10 @@ export class ChannelStore {
               messages: value.messages,
               tasks: value.tasks,
               assignments: value.assignments.map(decodeAssignment),
+              ...(value.remoteTaskControl === true ? { remoteTaskControl: true } : {}),
+              ...(value.inheritedTaskRequests === undefined
+                ? {}
+                : { inheritedTaskRequests: decodeInheritedTaskRequests(value.inheritedTaskRequests) }),
             });
             break;
           }
@@ -1377,6 +1504,11 @@ export class ChannelStore {
             throw new Error("Unknown channel event.");
         }
       }
+      if (remoteTaskIds.length)
+        db.prepare(
+          `UPDATE projection_channel_task_requests SET is_remote_control = 1
+           WHERE task_id IN (SELECT value FROM json_each(?))`,
+        ).run(JSON.stringify(remoteTaskIds));
     });
   }
 
@@ -1387,6 +1519,19 @@ export class ChannelStore {
         .get(channelId, memberId) !== undefined
     );
   }
+}
+
+function decodeInheritedTaskRequests(value: unknown): InheritedTaskRequests {
+  if (
+    !isDynamicRecord(value) ||
+    !Array.isArray(value.taskIds) ||
+    !value.taskIds.every(isString) ||
+    !Array.isArray(value.messageIds) ||
+    !value.messageIds.every(isString) ||
+    typeof value.restricted !== "boolean"
+  )
+    throw new Error("Invalid inherited channel task requests.");
+  return { taskIds: value.taskIds, messageIds: value.messageIds, restricted: value.restricted };
 }
 
 function channelRoutineIds(db: DatabaseSync, channelId: string): string[] {

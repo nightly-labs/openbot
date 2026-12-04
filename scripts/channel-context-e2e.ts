@@ -8,6 +8,7 @@ import {
   AGENT_PROVIDERS,
   type AgentEvent,
   type ChannelMessage,
+  type ChannelTask,
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
 } from "@openbot/contracts/ipc";
@@ -414,6 +415,120 @@ async function send(
 
 const messages = (channelId: string): ChannelMessage[] => channels().store.messages(channelId);
 
+function checkTaskRequesterHistory(): void {
+  const store = channels().store;
+  const channelId = randomUUID();
+  let channel = store.create(channelId, {
+    name: "Requester history",
+    title: "",
+    instructions: "",
+    members: [],
+    leadAgentId: null,
+  });
+  const rootId = randomUUID();
+  const childId = randomUUID();
+  const request = (id: string, taskId: string, authorId: string): ChannelMessage => ({
+    id,
+    channelId,
+    sequence: 0,
+    author: { kind: "member", id: authorId, name: authorId },
+    taskId,
+    superseded: false,
+    message: { id, author: "user", text: id, createdAt: channel.createdAt, status: "completed" },
+  });
+  const task = (id: string, parentTaskId: string | null, requestMessageId: string, revision: number): ChannelTask => ({
+    id,
+    channelId,
+    parentTaskId,
+    rootTaskId: parentTaskId ?? id,
+    ownerAgentId: null,
+    requestMessageId,
+    instruction: "Check the release.",
+    attachmentDraftIds: [],
+    expectedResult: "A short result.",
+    sourceMessageIds: [requestMessageId],
+    dependencies: [],
+    resources: [],
+    state: "completed",
+    revision,
+    assignmentCount: 0,
+    error: null,
+  });
+  const origin = request("original-request", rootId, "remote-origin");
+  const ancestorFollowUp = request("ancestor-follow-up", rootId, "remote-follow-up");
+  const latest = request("latest-request", rootId, PERSON.id);
+  const childOrigin = request("child-request", childId, PERSON.id);
+  const write = (tasks: ChannelTask[], messages: ChannelMessage[]) => {
+    channel = store.update(channel, { tasks, messages });
+  };
+  write([task(rootId, null, origin.id, 0), task(childId, rootId, childOrigin.id, 0)], [origin, childOrigin]);
+  write([task(rootId, null, ancestorFollowUp.id, 1)], [ancestorFollowUp]);
+  const chain = [task(childId, rootId, latest.id, 1), task(rootId, null, latest.id, 2)];
+  write(chain, [latest]);
+  for (let index = 0; index < 64; index += 1) {
+    const unrelatedTaskId = randomUUID();
+    const unrelated = request(`unrelated-request-${index}`, unrelatedTaskId, "unrelated-member");
+    write([task(unrelatedTaskId, null, unrelated.id, 0)], [unrelated]);
+  }
+
+  const db = database.connection;
+  const prepare = db.prepare.bind(db);
+  const statements: string[] = [];
+  db.prepare = (sql) => {
+    statements.push(sql);
+    return prepare(sql);
+  };
+  try {
+    const history = store.taskRequestMessages(channelId, chain);
+    const found = history.messages.map((message) => message?.author.id).sort();
+    pass(
+      "The request chain keeps every earlier requester and excludes unrelated requests",
+      history.hasOrigins &&
+        JSON.stringify(found) === JSON.stringify([PERSON.id, PERSON.id, "remote-follow-up", "remote-origin"]),
+    );
+  } finally {
+    db.prepare = prepare;
+  }
+  const plan = statements.flatMap((sql) =>
+    prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .all()
+      .map((row) => String(row.detail)),
+  );
+  pass(
+    "Requester history uses task and message keys without reading channel events",
+    !statements.some((sql) => sql.includes("orchestration_events")) &&
+      plan.some((step) => /SEARCH requests USING PRIMARY KEY \(task_id=\?\)/u.test(step)) &&
+      plan.some((step) => /SEARCH projection_channel_messages .*\(channel_id=\? AND message_id=\?\)/u.test(step)),
+    plan.join("\n"),
+  );
+
+  channel = store.deleteMessage(channel, ancestorFollowUp);
+  store.rebuild(channelId);
+  const rebuilt = store.taskRequestMessages(channelId, chain);
+  const deleted = rebuilt.messages.find((message) => message?.id === ancestorFollowUp.id);
+  pass(
+    "Replay keeps the requester of a deleted message",
+    rebuilt.hasOrigins && deleted?.author.id === "remote-follow-up" && deleted.message.text === "",
+  );
+
+  const noOrigin = task(randomUUID(), null, latest.id, 1);
+  const missingMessage = task(randomUUID(), null, "missing-message", 0);
+  write([noOrigin, missingMessage], []);
+  pass(
+    "A revised task without its origin fails the origin check",
+    !store.taskRequestMessages(channelId, [noOrigin]).hasOrigins,
+  );
+  pass(
+    "A missing requester message stays missing",
+    store.taskRequestMessages(channelId, [missingMessage]).messages.includes(null),
+  );
+  store.delete(channelId);
+  pass(
+    "Channel deletion removes its task requester history",
+    !prepare("SELECT 1 FROM projection_channel_task_requests WHERE task_id = ?").get(rootId),
+  );
+}
+
 const isPage = (value: unknown): value is HistoryPage =>
   typeof value === "object" && value !== null && "messages" in value && "cutMessages" in value;
 const isPart = (value: unknown): value is HistoryPart =>
@@ -519,6 +634,7 @@ try {
     writeFileSync(join(OUT, `measure-${MEASURE}.json`), `${JSON.stringify(measured, null, 2)}\n`);
     process.stdout.write(`MEASURE ${join(OUT, `measure-${MEASURE}.json`)}\n`);
   } else {
+    checkTaskRequesterHistory();
     const first = await send(channelId, lead.id, "Plan the release checklist.");
     record("Lead", first);
     const firstBlocks = blocks(first);

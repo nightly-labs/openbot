@@ -12,7 +12,8 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
 } from "@openbot/contracts/signal-protocol/webhook-route";
-import { Effect } from "effect";
+import { sourceText } from "@openbot/i18n/source";
+import { Deferred, Effect, References, Result } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-webhook-routine-e2e");
@@ -41,6 +42,8 @@ const { VaultStore } = await import("../src/main/vault-store");
 
 const RELAY_ORIGIN = "https://signal.example.test";
 const CALL_MARK = "WEBHOOK-CALL";
+const PERSON = { id: "local", name: "Alex" };
+const MEMBER = { id: "member-remote", name: "Sam" };
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -86,10 +89,12 @@ const answer = (message) => {
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      const match = text.includes(${JSON.stringify(CALL_MARK)}) ? /<<ARGS([\\s\\S]*?)ARGS>>/.exec(text) : null;
+      const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([A-Za-z0-9+/=]+)ARGS>>/g)] : [];
+      const match = calls.at(-1);
       if (!match) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
-      waiting.set(id, { threadId: params.threadId, turnId });
+      const { __tool = "create_webhook_routine", ...args } = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
+      waiting.set(id, { threadId: params.threadId, turnId, tool: __tool });
       return write({
         id,
         method: "item/tool/call",
@@ -99,10 +104,7 @@ const answer = (message) => {
           callId: "call-" + turnId,
           namespace: "openbot",
           tool: "tool_call",
-          arguments: (() => {
-            const { __tool = "create_webhook_routine", ...args } = JSON.parse(match[1]);
-            return { name: "openbot." + __tool, arguments: args };
-          })(),
+          arguments: { name: "openbot." + __tool, arguments: args },
         },
       });
     }
@@ -127,7 +129,7 @@ process.stdin.on("data", (chunk) => {
       else if (!message.method && waiting.has(message.id)) {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
-        log({ turnId: turn.turnId, result: message.result ?? null, error: message.error ?? null });
+        log({ turnId: turn.turnId, tool: turn.tool, result: message.result ?? null, error: message.error ?? null });
         finish(turn.threadId, turn.turnId);
       }
     }
@@ -138,17 +140,27 @@ process.stdin.on("data", (chunk) => {
 
 interface ToolLog {
   turnId: string;
+  tool: string;
   result: { success: boolean; contentItems: { type: string; text: string }[] } | null;
   error: unknown;
 }
 
 interface WebhookToolArgs {
-  __tool?: "create_webhook_routine" | "update_webhook_routine" | "list_routines" | "delete_routine" | "test_routine";
+  __tool?:
+    | "create_webhook_routine"
+    | "update_webhook_routine"
+    | "list_routines"
+    | "delete_routine"
+    | "test_routine"
+    | "send_to_channel";
   routineId?: string;
   name?: string;
   instruction?: string;
   eventType?: string;
   filters?: { pointer: string; value: string }[];
+  channelId?: string;
+  recipientAgentIds?: string[];
+  text?: string;
 }
 
 interface WebhookToolBody {
@@ -264,6 +276,19 @@ const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
 let relayUp = true;
+let writeBarrier:
+  | { held: Deferred.Deferred<void>; release: Deferred.Deferred<void>; queued: Deferred.Deferred<void> }
+  | undefined;
+
+function observeWebhookWrite<A, E>(operation: Effect.Effect<A, E>): Effect.Effect<A, E> {
+  return writeBarrier
+    ? Deferred.succeed(writeBarrier.queued, undefined).pipe(
+        Effect.andThen(operation),
+        Effect.provideService(References.PreventSchedulerYield, true),
+      )
+    : operation;
+}
+
 const agents = new AgentService({
   store,
   mailbox,
@@ -271,11 +296,31 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   agentApiKeys: apiKeys,
-  webhookRoutines: () => agentWebhookRoutineWriter(events),
+  channelRemotePerson: (personId) => personId === MEMBER.id,
+  webhookRoutines: () => {
+    const writer = agentWebhookRoutineWriter(events);
+    return {
+      save: (input, mayWrite) => observeWebhookWrite(writer.save(input, mayWrite)),
+      delete: (input, mayWrite) => observeWebhookWrite(writer.delete(input, mayWrite)),
+    };
+  },
 });
+const agentKeys = hostAgentWebhookKeys(apiKeys, (agentId) => store.list().find((agent) => agent.id === agentId)?.name);
 const events = new HostEventsService({
   routines: agents.routineRecords,
-  agentKeys: hostAgentWebhookKeys(apiKeys, (agentId) => store.list().find((agent) => agent.id === agentId)?.name),
+  agentKeys: {
+    ...agentKeys,
+    has: (agentId, name) => {
+      const has = agentKeys.has(agentId, name);
+      const barrier = writeBarrier;
+      return barrier
+        ? Deferred.succeed(barrier.held, undefined).pipe(
+            Effect.andThen(Deferred.await(barrier.release)),
+            Effect.andThen(has),
+          )
+        : has;
+    },
+  },
   cipher: {
     encrypt: (value) => Buffer.from(`sealed:${Buffer.from(value).toString("base64")}`),
     decrypt: (value) => Buffer.from(value.toString().slice("sealed:".length), "base64").toString(),
@@ -297,22 +342,46 @@ const events = new HostEventsService({
 const agentEvents: AgentEvent[] = [];
 agents.on("event", (event) => agentEvents.push(event));
 
-async function callTool(name: string, agentId: string, args: WebhookToolArgs) {
-  const receipt = await runCauseEffect(
-    agents.sendMessage({ agentId, text: `${CALL_MARK} <<ARGS${JSON.stringify(args)}ARGS>>` }),
-  );
-  const deliveryId = receipt.deliveries[0]?.id;
-  assert.ok(deliveryId, `${name}: no delivery`);
-  const turnId = await waitFor(`${name} turn`, () => mailbox.getDelivery(deliveryId)?.delivery.turnId);
-  const entry = await waitFor(`${name} tool result`, () => toolLogs().find((log) => log.turnId === turnId));
-  await waitFor(`${name} turn end`, () => {
-    const status = mailbox.getDelivery(deliveryId)?.delivery.status;
-    return status === "completed" || status === "failed" || status === "interrupted";
-  });
+const callText = (args: WebhookToolArgs) =>
+  `${CALL_MARK} <<ARGS${Buffer.from(JSON.stringify(args)).toString("base64")}ARGS>>`;
+
+function logResult(name: string, entry: ToolLog) {
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? "";
   const body: WebhookToolBody | null = text ? JSON.parse(text) : null;
   report.calls.push({ name, turnId: entry.turnId, success: entry.result?.success ?? null, body });
   return { entry, text, body };
+}
+
+async function callTool(name: string, agentId: string, args: WebhookToolArgs, taskId?: string) {
+  const before = toolLogs().length;
+  const receipt = await runCauseEffect(
+    agents.sendMessage({ agentId, text: callText(args), ...(taskId ? { taskId } : {}) }),
+  );
+  const deliveryId = receipt.deliveries[0]?.id;
+  assert.ok(deliveryId, `${name}: no delivery`);
+  const turnId = await waitFor(`${name} turn`, () => mailbox.getDelivery(deliveryId)?.delivery.turnId);
+  const entry = await waitFor(`${name} tool result`, () =>
+    toolLogs()
+      .slice(before)
+      .find((log) => log.turnId === turnId && log.tool === (args.__tool ?? "create_webhook_routine")),
+  );
+  await waitFor(`${name} turn end`, () => {
+    const status = mailbox.getDelivery(deliveryId)?.delivery.status;
+    return status === "completed" || status === "failed" || status === "interrupted";
+  });
+  return logResult(name, entry);
+}
+
+async function channelToolResult(channelId: string, name: string, before: number, tool: string) {
+  const entry = await waitFor(`${name} tool result`, () =>
+    toolLogs()
+      .slice(before)
+      .find((log) => log.tool === tool),
+  );
+  await waitFor("the channel tasks to end", () =>
+    agents.channels.store.tasks(channelId).every((task) => !["queued", "running", "waiting"].includes(task.state)),
+  );
+  return logResult(name, entry);
 }
 
 try {
@@ -779,6 +848,224 @@ try {
     pendingKeyGiven,
     pendingKeyAfterSchedule,
   };
+
+  const handoffAgent = await runCauseEffect(
+    agents.createAgent({
+      name: "Coordinator",
+      description: "Sends tasks to the channel.",
+      avatarSeed: "coordinator",
+      avatarHue: null,
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor("the coordinator's first turn to end", () =>
+    agents
+      .listQueue(handoffAgent.id)
+      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status)),
+  );
+  const channelId = randomUUID();
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: {
+          name: "webhooks",
+          title: "",
+          instructions: "",
+          members: [{ agentId: agent.id }, { agentId: handoffAgent.id }],
+          leadAgentId: agent.id,
+        },
+      },
+      PERSON,
+    ),
+  );
+  const fromChannel = async (tool: NonNullable<WebhookToolArgs["__tool"]>, args: WebhookToolArgs, sender = PERSON) => {
+    const before = toolLogs().length;
+    await runCauseEffect(
+      agents.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text: callText({ ...args, __tool: tool }),
+          recipientAgentId: agent.id,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        sender,
+      ),
+    );
+    return channelToolResult(channelId, `${tool} from ${sender.name} in the channel`, before, tool);
+  };
+  const channelCreated = await fromChannel("create_webhook_routine", {
+    name: "Channel webhook",
+    instruction: "Report the event.",
+  });
+  const channelRoutineId = channelCreated.body?.routineId;
+  pass(
+    "The owner can create a webhook routine in the channel and gets the settings location",
+    channelCreated.entry.result?.success === true &&
+      Boolean(channelRoutineId) &&
+      channelCreated.body?.secret?.includes("Routines settings") === true &&
+      !channelCreated.text.includes("card in this chat"),
+    channelCreated.text,
+  );
+  assert.ok(channelRoutineId);
+  const channelUpdated = await fromChannel("update_webhook_routine", {
+    routineId: channelRoutineId,
+    eventType: "channel.updated",
+  });
+  pass(
+    "The owner can update a webhook routine in the channel and gets the settings location",
+    channelUpdated.entry.result?.success === true &&
+      channelUpdated.body?.eventType === "channel.updated" &&
+      channelUpdated.body.secret?.includes("Routines settings") === true &&
+      !channelUpdated.text.includes("card in this chat"),
+    channelUpdated.text,
+  );
+  const mainChat = await runCauseEffect(agents.readConversation(agent.id));
+  for (const action of ["created", "updated"] as const) {
+    const record = mainChat.messages.find((message) => {
+      const event = routineConversationEvent(message);
+      return event?.routineId === channelRoutineId && event.action === action;
+    });
+    pass(`The ${action} event in the main chat has no channel turn ID`, record !== undefined && !record.turnId);
+  }
+
+  const beforeRefusals = await Effect.runPromise(events.listRoutines({ owner }));
+  for (const [tool, args] of [
+    ["create_webhook_routine", { name: "Refused webhook", instruction: "Report the event." }],
+    ["update_webhook_routine", { routineId: channelRoutineId, eventType: "refused.update" }],
+    ["delete_routine", { routineId: channelRoutineId }],
+  ] as const) {
+    const remote = await fromChannel(tool, args, MEMBER);
+    pass(
+      `A remote member in the channel cannot use ${tool}`,
+      remote.entry.result?.success === false && remote.body?.error?.startsWith("Only a person's message") === true,
+      remote.text,
+    );
+    const routine = agents.createChannelRoutine({
+      channelId,
+      name: `Try ${tool}`,
+      instruction: `@${agent.name} ${callText({ ...args, __tool: tool })}`,
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+    });
+    const beforeRoutine = toolLogs().length;
+    await runCauseEffect(agents.testChannelRoutine({ channelId, routineId: routine.id }));
+    const routineResult = await channelToolResult(channelId, `routine run ${tool}`, beforeRoutine, tool);
+    pass(
+      `A channel routine cannot use ${tool} on a webhook routine`,
+      routineResult.entry.result?.success === false &&
+        routineResult.body?.error?.startsWith("Only a person's message") === true,
+      routineResult.text,
+    );
+    const beforeHandoff = toolLogs().length;
+    const handoff = await callTool(`handoff ${tool}`, handoffAgent.id, {
+      __tool: "send_to_channel",
+      channelId,
+      recipientAgentIds: [agent.id],
+      text: callText({ ...args, __tool: tool }),
+    });
+    assert.ok(handoff.entry.result?.success, handoff.text);
+    const handedOff = await channelToolResult(channelId, `agent handoff ${tool}`, beforeHandoff, tool);
+    pass(
+      `An agent handoff cannot use ${tool} on a webhook routine`,
+      handedOff.entry.result?.success === false &&
+        handedOff.body?.error?.startsWith("Only a person's message") === true,
+      handedOff.text,
+    );
+  }
+  pass(
+    "Refused channel calls leave the webhook routines as they were",
+    JSON.stringify(await Effect.runPromise(events.listRoutines({ owner }))) === JSON.stringify(beforeRefusals),
+  );
+  for (const [tool, args] of [
+    ["create_webhook_routine", { name: "Stale webhook", instruction: "Report the event." }],
+    ["update_webhook_routine", { routineId: channelRoutineId, eventType: "stale.update" }],
+    ["delete_routine", { routineId: channelRoutineId }],
+  ] as const) {
+    const barrier = {
+      held: Deferred.makeUnsafe<void>(),
+      release: Deferred.makeUnsafe<void>(),
+      queued: Deferred.makeUnsafe<void>(),
+    };
+    writeBarrier = barrier;
+    const rotation = Effect.runPromise(Effect.result(events.rotateSecret({ owner, id: channelRoutineId })));
+    try {
+      await Effect.runPromise(Deferred.await(barrier.held).pipe(Effect.timeout("20 seconds")));
+      const pending = fromChannel(tool, args);
+      await Promise.race([
+        Effect.runPromise(Deferred.await(barrier.queued).pipe(Effect.timeout("20 seconds"))),
+        pending.then((result) => assert.fail(`The tool ended before the webhook write. ${result.text}`)),
+      ]);
+      const channelStore = agents.channels.store;
+      const assignment = channelStore
+        .assignments(channelId)
+        .find((item) => item.agentId === agent.id && item.state === "running");
+      assert.ok(assignment);
+      const task = channelStore.task(channelId, assignment.taskId);
+      assert.ok(task);
+      const revision = task.revision + 1;
+      channelStore.update(channelStore.get(channelId), {
+        tasks: [{ ...task, revision }],
+        assignments: [{ ...assignment, taskRevision: revision }],
+      });
+      await Effect.runPromise(Deferred.succeed(barrier.release, undefined));
+      const stale = await pending;
+      pass(
+        `A revised channel assignment cannot use ${tool} after waiting for the host write permit`,
+        stale.entry.result?.success === false &&
+          stale.body?.error === sourceText("error.backend.channelAssignmentChanged") &&
+          JSON.stringify(await Effect.runPromise(events.listRoutines({ owner }))) === JSON.stringify(beforeRefusals),
+        stale.text,
+      );
+    } finally {
+      writeBarrier = undefined;
+      await Effect.runPromise(Deferred.succeed(barrier.release, undefined));
+      assert.ok(Result.isSuccess(await rotation));
+    }
+  }
+  const channelDeleted = await fromChannel("delete_routine", { routineId: channelRoutineId });
+  pass(
+    "The owner can delete a webhook routine in the channel",
+    channelDeleted.entry.result?.success === true &&
+      channelDeleted.body?.deleted === true &&
+      !(await Effect.runPromise(events.listRoutines({ owner }))).some((routine) => routine.id === channelRoutineId),
+    channelDeleted.text,
+  );
+  const beforeSideThread = toolLogs().length;
+  const sideThread = await runCauseEffect(
+    agents.startTask(
+      { agentId: agent.id, text: callText({ name: "Side thread webhook", instruction: "Report the event." }) },
+      PERSON,
+    ),
+  );
+  const sideCreated = logResult(
+    "create in an owner-opened thread",
+    await waitFor("the side thread tool result", () => toolLogs()[beforeSideThread]),
+  );
+  const sideRoutineId = sideCreated.body?.routineId;
+  pass(
+    "The owner can create a webhook routine in a thread they opened",
+    sideCreated.entry.result?.success === true && Boolean(sideRoutineId),
+    sideCreated.text,
+  );
+  assert.ok(sideRoutineId);
+  const sideUpdated = await callTool(
+    "update in an owner-opened thread",
+    agent.id,
+    { __tool: "update_webhook_routine", routineId: sideRoutineId, eventType: "thread.updated" },
+    sideThread.id,
+  );
+  pass(
+    "The owner can update a webhook routine in a thread they opened",
+    sideUpdated.entry.result?.success === true && sideUpdated.body?.eventType === "thread.updated",
+    sideUpdated.text,
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -79,10 +79,14 @@ export class RoutineRecords {
     else this.#options.channelRoutinesChanged(owner.id);
   }
 
-  delete(owner: EventRoutineOwner, routineId: string): Effect.Effect<void, RoutineRecordFailed> {
+  delete(
+    owner: EventRoutineOwner,
+    routineId: string,
+    mayDeleteAgentRoutine?: Effect.Effect<boolean>,
+  ): Effect.Effect<void, RoutineRecordFailed> {
     return owner.kind === "agent"
       ? this.#options.agentRoutines
-          .delete({ agentId: owner.id, routineId }, { webhook: true })
+          .delete({ agentId: owner.id, routineId }, { webhook: true }, mayDeleteAgentRoutine)
           .pipe(Effect.mapError(failed("delete")))
       : Effect.try({
           try: () => this.#options.channelRoutines.delete({ channelId: owner.id, routineId }, { webhook: true }),
