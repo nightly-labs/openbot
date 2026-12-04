@@ -69,14 +69,37 @@ function table(): string {
   return `${rows.join("\n")}\n`;
 }
 
+function records(): string {
+  return `${JSON.stringify(
+    Array.from({ length: 400 }, (_, id) => ({ id, status: "active", region: "us-east-1", tier: "standard" })),
+    null,
+    2,
+  )}\n`;
+}
+
+function services(): string {
+  return Array.from(
+    { length: 400 },
+    (_, index) =>
+      `- name: svc-${index}\n  image: registry.example.com/team/service:latest\n  replicas: 1\n  restartPolicy: Always\n`,
+  ).join("");
+}
+
+function reply(text: string): string {
+  if (text.includes("TABLE")) return table();
+  if (text.includes("JSON")) return records();
+  if (text.includes("YAML")) return services();
+  return "Done.";
+}
+
 function turn(text: string): void {
   if (text.includes("LOOP")) {
     streamLoop();
     return;
   }
-  const reply = text.includes("TABLE") ? table() : "Done.";
-  for (let start = 0; start < reply.length; start += 2_000) delta(reply.slice(start, start + 2_000));
-  finishMessage(reply);
+  const answer = reply(text);
+  for (let start = 0; start < answer.length; start += 2_000) delta(answer.slice(start, start + 2_000));
+  finishMessage(answer);
 }
 
 const handlers: Record<string, (command: RpcRecord) => void> = {

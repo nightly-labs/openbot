@@ -245,6 +245,16 @@ try {
   if (!table.lastAnswer?.includes("| 1500 | item-1500 |"))
     report.failures.push("a long table with distinct rows: the full table is not in the chat.");
 
+  const json = await runCase("JSON");
+  expect("a long JSON list with repeated field values", json, "completed", []);
+  if (!json.lastAnswer?.includes('"id": 399'))
+    report.failures.push("a long JSON list with repeated field values: the full list is not in the chat.");
+
+  const yaml = await runCase("YAML");
+  expect("a long YAML list with repeated field values", yaml, "completed", []);
+  if (!yaml.lastAnswer?.includes("svc-399"))
+    report.failures.push("a long YAML list with repeated field values: the full list is not in the chat.");
+
   const promptsBeforeLoop = prompts().length;
   expect("a repeating tool call written as text", await runCase("LOOP"), "failed", [REPETITION_STOPPED]);
   report.promptsAfterLoop = prompts().length - promptsBeforeLoop;
