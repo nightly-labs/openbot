@@ -97,7 +97,7 @@ export function configureLinuxGpu(options: ConfigureLinuxGpuOptions): LinuxGpuMo
   const chromiumMajor = chromiumMajorVersion();
   const mode = readLinuxGpuMode(options.userDataPath, options.server);
   if (mode.reason === "not-linux") return mode;
-  if (runsWebGlOnCpu(mode, options.server)) app.commandLine.appendSwitch("enable-unsafe-swiftshader");
+  if (mode.reason !== "environment-off") app.commandLine.appendSwitch("enable-unsafe-swiftshader");
   if (!mode.hardwareAcceleration) {
     app.disableHardwareAcceleration();
     app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
@@ -136,10 +136,6 @@ export function configureLinuxGpu(options: ConfigureLinuxGpuOptions): LinuxGpuMo
     writeGpuFailure(crashPath, chromiumMajor);
   });
   return mode;
-}
-
-function runsWebGlOnCpu(mode: LinuxGpuMode, server: boolean): boolean {
-  return server ? mode.reason === "server" : mode.reason !== "environment-off";
 }
 
 function startGpuProcessOnSwiftShader(ownsInstance: boolean): void {
