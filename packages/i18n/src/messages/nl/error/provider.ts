@@ -283,6 +283,8 @@ export const messages = {
     "De modelaanbieder van OpenCode meldde een ongeldig uploadverzoek. Kies een ander model en ga verder. Controleer opgeslagen routines voordat je ze opnieuw maakt.\n{detail}",
   "error.provider.opencodeUnreadableContent":
     "Dit model kan een bestand of afbeelding in deze chat niet lezen. OpenBot heeft een nieuwe OpenCode-sessie gestart met de chatgeschiedenis. Stuur je bericht opnieuw zonder het bestand, of kies een model dat bestanden kan lezen. Heb je dit model aan een eigen aanbieder toegevoegd, schakel dan in de instellingen bij ‘Accepteert’ ‘Afbeeldingen’ uit.",
+  "error.provider.opencodeMessageFormatRefused":
+    "De dienst van het model heeft de berichten geweigerd die OpenCode ernaar stuurt. Een kort antwoord kan werken, maar elke beurt waarin de agent een tool gebruikt mislukt, dus het bericht opnieuw sturen helpt niet. Kies een ander model voor deze agent, of voeg een reservemodel toe in de instellingen.",
   "error.provider.opencodeOutOfMemory":
     "De modelserver heeft niet genoeg geheugen voor deze chat. Begin een nieuwe chat, of laad het model met een kleinere contextlengte en vul hetzelfde venster in bij de providerinstellingen in OpenBot.",
   "error.provider.opencodeContextTooSmall":
