@@ -51,6 +51,7 @@ function originOf(activity: MessagingActivity): string | null {
   return "origin" in activity ? (activity.origin?.platformMessageId ?? null) : null;
 }
 
+const scope = Effect.runSync(Scope.make());
 try {
   await runCauseEffect(store.initialize());
   const agent = await runCauseEffect(
@@ -74,7 +75,6 @@ try {
       if (waiter.match(activity)) waiter.done(activity);
       else waiters.push(waiter);
   });
-  const scope = Effect.runSync(Scope.make());
   const slack = connection.store.ensureConnection("slack", "T-stop-e2e", "Workspace");
 
   const request = async (messageId: string) => {
@@ -151,9 +151,9 @@ try {
     passed: true,
     detail: originOf(background),
   });
-  await runCauseEffect(Scope.close(scope, Exit.void));
   report.passed = true;
 } finally {
+  await runCauseEffect(Scope.close(scope, Exit.void));
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
