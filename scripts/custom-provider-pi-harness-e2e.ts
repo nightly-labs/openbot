@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isAgentModel, savedCustomModelId } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolvePiCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -50,6 +51,7 @@ interface Report {
   reply?: string;
   status?: string | null;
   failure?: { error: string | null; status: string | null; messages: string[] };
+  unreachable?: { error: string | null; status: string | null };
   extensionFiles?: string[];
   openCodeEndpoints?: string[];
   error?: string;
@@ -108,6 +110,15 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
   });
 });
 
+async function closedLocalHost(): Promise<string> {
+  const probe = createServer();
+  await new Promise<void>((listening) => probe.listen(0, "127.0.0.1", listening));
+  const address = probe.address();
+  await new Promise<void>((closed) => probe.close(() => closed()));
+  if (!address || typeof address === "string") throw new Error("The closed port probe has no port.");
+  return `127.0.0.1:${address.port}`;
+}
+
 async function extensionFiles(directory: string): Promise<{ names: string[]; text: string }> {
   const names: string[] = [];
   let text = "";
@@ -126,6 +137,7 @@ try {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("The fake endpoint has no port.");
   const baseUrl = `http://127.0.0.1:${address.port}/v1`;
+  const closedHost = await closedLocalHost();
 
   const agentDirectory = join(root, "agent");
   await mkdir(agentDirectory, { recursive: true });
@@ -160,7 +172,16 @@ try {
     models: [{ id: "oc-model", name: "OpenCode model" }],
     harness: "opencode",
   };
-  const source = () => [onPi, onOpenCode];
+  const stopped: CustomProviderConfig = {
+    id: "stopped-e2e",
+    name: "Stopped E2E",
+    baseUrl: `http://${closedHost}/v1`,
+    apiKey: null,
+    headers: [],
+    models: [{ id: "stopped-model", name: "Stopped model" }],
+    harness: "pi",
+  };
+  const source = () => [onPi, onOpenCode, stopped];
 
   const layer = openCodeConfigEnv(OPENCODE_PROFILE_CONFIG, customProvidersOn(source, "opencode"), null);
   report.openCodeEndpoints = Object.keys(
@@ -283,6 +304,30 @@ try {
     "The endpoint got no request for the failing model.",
   );
   assert.ok(failure.error, "A refused key must fail the turn.");
+  const shownErrors: string[] = [];
+  client.on("notification", (notification) => {
+    if (notification.method !== "error" || getString(notification.params, "threadId") !== thread) return;
+    const shown = getString(getRecord(notification.params, "error"), "message");
+    if (shown) shownErrors.push(shown);
+  });
+  const unreachableTurn = await runTurn(client, thread, {
+    model: "stopped-e2e/stopped-model",
+    text: "Reach the stopped service.",
+    timeoutMs: 120_000,
+  });
+  const unreachable = { error: shownErrors.at(-1) ?? null, status: unreachableTurn.status };
+  report.unreachable = unreachable;
+  const [unreachableAdvice] = sourceText("error.provider.customEndpointUnreachable", {
+    provider: stopped.name,
+    host: closedHost,
+    detail: "",
+  }).split("\n");
+  assert.ok(unreachableAdvice, "The unreachable endpoint text must have a first line.");
+  assert.ok(
+    unreachable.error?.startsWith(`${unreachableAdvice}\n`),
+    `A refused connection must name the endpoint and its host: ${unreachable.error}`,
+  );
+
   for (const message of messages) {
     assert.ok(!message.includes("sk-e2e"), `A message holds the key: ${message}`);
     assert.ok(!message.includes(HEADER_VALUE), `A message holds the header value: ${message}`);

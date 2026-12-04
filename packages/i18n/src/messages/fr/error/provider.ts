@@ -269,6 +269,8 @@ export const messages = {
     "Le point de terminaison « {provider} » a besoin d’une clé d’API. Ajoutez la clé dans Réglages du serveur → Fournisseurs, puis réessayez.",
   "error.provider.customEndpointEffortRefused":
     "Le point de terminaison « {provider} » a refusé l’effort de raisonnement de ce modèle. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} ». Sous Effort, gardez seulement les niveaux que ce modèle accepte, ou choisissez Sans raisonnement. Puis réessayez.",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot n’a pas pu se connecter à « {provider} » sur {host}. Vérifiez que ce service fonctionne et que son URL de base dans Réglages du serveur → Fournisseurs est correcte. Puis renvoyez votre message. Si vous ne pouvez pas modifier les réglages du serveur, demandez au propriétaire du serveur.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "Votre clé d’API OpenCode a expiré. Créez une nouvelle clé dans OpenCode Console, collez-la dans les réglages d’OpenCode, puis réessayez.",
   "error.provider.opencodeKeyRefused":
@@ -659,6 +661,8 @@ export const messages = {
   "error.provider.piThreadStopped":
     "Pi s’est arrêté de façon inattendue avant de terminer ce tour. Envoyez un message pour continuer.",
   "error.provider.piModelInvalid": "Sélectionnez un modèle Pi qui inclut son fournisseur.",
+  "error.provider.piNetwork":
+    "OpenBot n’a pas pu se connecter au fournisseur du modèle. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot, puis réessayez.\n{detail}",
   "error.provider.piToolInvalid": "L’outil a renvoyé un résultat non valide.",
   "error.provider.piSignIn": "Utilisez /login dans Pi sur l’ordinateur hôte. Fermez Pi une fois la connexion terminée.",
   "error.provider.museBusy": "La session Muse est occupée.",

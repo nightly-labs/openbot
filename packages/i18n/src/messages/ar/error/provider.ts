@@ -234,6 +234,8 @@ export const messages = {
     "تحتاج نقطة النهاية «{provider}» إلى مفتاح API. أضف المفتاح في إعدادات الخادم ← المزوّدون، ثم أعد المحاولة.",
   "error.provider.customEndpointEffortRefused":
     "رفضت نقطة النهاية «{provider}» جهد التفكير لهذا النموذج. في إعدادات الخادم ← المزوّدون، عدّل «{provider}». في جهد التفكير، أبقِ فقط المستويات التي يقبلها هذا النموذج، أو اختر بدون تفكير. ثم أعد المحاولة.",
+  "error.provider.customEndpointUnreachable":
+    "تعذّر على OpenBot الاتصال بـ «{provider}» على {host}. تأكد من أن هذه الخدمة تعمل وأن عنوان URL الأساسي لها في إعدادات الخادم ← المزوّدون صحيح. ثم أرسل رسالتك مرة أخرى. إذا لم تستطع تغيير إعدادات الخادم، فاطلب ذلك من مالك الخادم.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "انتهت صلاحية مفتاح OpenCode API الخاص بك. أنشئ مفتاحًا جديدًا في OpenCode Console، والصقه في إعدادات OpenCode، ثم أعد المحاولة.",
   "error.provider.opencodeKeyRefused":
@@ -596,6 +598,8 @@ export const messages = {
     "توقف Pi لأنه لم يتمكن من تحميل إضافة. أزل هذه الإضافة أو حدّثها، ثم حاول مرة أخرى. {detail}",
   "error.provider.piThreadStopped": "توقف Pi بشكل غير متوقع قبل أن ينهي هذا الدور. أرسل رسالة للمتابعة.",
   "error.provider.piModelInvalid": "اختر نموذج Pi يتضمن مزوّده.",
+  "error.provider.piNetwork":
+    "تعذّر على OpenBot الاتصال بمزوّد النموذج. تحقق من اتصال الشبكة للحاسوب الذي يشغّل OpenBot، ثم أعد المحاولة.\n{detail}",
   "error.provider.piToolInvalid": "أرجعت الأداة نتيجة غير صالحة.",
   "error.provider.piSignIn": "استخدم /login في Pi على الحاسوب المضيف. أغلق Pi عند اكتمال تسجيل الدخول.",
   "error.provider.museBusy": "جلسة Muse مشغولة.",

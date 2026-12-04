@@ -10,6 +10,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, type LogValue, redactSecrets, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, httpStatusCause, structuredCause } from "@openbot/telemetry";
 import { Cause, Effect, Exit, Option, Schema, Scope, Semaphore } from "effect";
+import { shownFailureDetail } from "./acp-flavor";
 import { CONTEXT_COMPACTION_THRESHOLD } from "./agent/context-compaction";
 import { withoutTurnContext } from "./agent/developer-instructions";
 import { secretElicitationField } from "./agent/prompts";
@@ -255,7 +256,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   #redact = (text: string): string => redactMcpValues(redactText(text), this.#secretValues());
 
-  #failureText(message: string | null): string {
+  #failureText(message: string | null, endpointId: string | null): string {
     if (message && this.provider !== "pi") {
       const provider = agentProviderName(this.provider);
       if (/^401\b/u.test(message)) return sourceText("error.provider.keyProviderRefused", { provider });
@@ -272,7 +273,19 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         : sourceText("error.provider.modelServiceRefused");
     }
     if (message && isContextTooSmallFailure(message)) return this.#contextTooSmall(message);
+    if (message && isPiNetworkFailure(message)) return this.#networkFailure(message, endpointId);
     return this.#redact(message ?? "Pi model request failed.");
+  }
+
+  #networkFailure(message: string, endpointId: string | null): string {
+    const detail = shownFailureDetail(this.#redact(message));
+    const endpoint = PI_REFUSED_CONNECTION.test(message)
+      ? this.options.customEndpoints?.().find((candidate) => candidate.id === endpointId)
+      : undefined;
+    const host = endpoint ? URL.parse(endpoint.baseUrl)?.host : undefined;
+    return endpoint && host
+      ? sourceText("error.provider.customEndpointUnreachable", { provider: endpoint.name, host, detail })
+      : sourceText("error.provider.piNetwork", { detail });
   }
 
   readonly #compactionFailure = Effect.fn("PiAgentClient.compactionFailure")(function* (
@@ -1145,7 +1158,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         if (toolsWillRun && item.type === "dynamicToolCall") continue;
         this.#notify("item/completed", thread, { item });
       }
-      turn.failure = stop === "error" ? this.#failureText(getString(message, "errorMessage")) : null;
+      turn.failure =
+        stop === "error" ? this.#failureText(getString(message, "errorMessage"), getString(message, "provider")) : null;
       turn.failureCause = stop === "error" ? piFailureCause(getString(message, "errorMessage")) : null;
       if (stop === "aborted") turn.stopped = true;
     } else if (record.type === "tool_execution_start" || record.type === "tool_execution_end") {
@@ -1509,6 +1523,15 @@ function isToolResult(value: unknown): value is DynamicToolResult {
         ((item.type === "inputText" && isString(item.text)) || (item.type === "inputImage" && isString(item.imageUrl))),
     )
   );
+}
+
+const PI_NETWORK_FAILURE =
+  /\bConnection error\b|\b(?:cannot|unable to|could not) connect\b|\bfetch failed\b|\bfailed to fetch\b|\bgetaddrinfo\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ConnectionRefused)\b|\bsocket hang up\b/iu;
+
+const PI_REFUSED_CONNECTION = /\bECONNREFUSED\b|\bConnectionRefused\b|\bconnection refused\b|\bUnable to connect\b/iu;
+
+function isPiNetworkFailure(message: string): boolean {
+  return !/^[1-5]\d\d\b/u.test(message) && PI_NETWORK_FAILURE.test(message);
 }
 
 const PI_PROVIDER_STOP =

@@ -256,6 +256,8 @@ export const messages = {
     'O endpoint "{provider}" precisa de uma chave de API. Adicione a chave em Configurações do servidor → Provedores e tente novamente.',
   "error.provider.customEndpointEffortRefused":
     'O endpoint "{provider}" recusou o esforço de raciocínio deste modelo. Em Configurações do servidor → Provedores, edite "{provider}". Em Esforço, mantenha só os níveis que este modelo aceita, ou selecione Sem raciocínio. Depois tente novamente.',
+  "error.provider.customEndpointUnreachable":
+    'O OpenBot não conseguiu se conectar a "{provider}" em {host}. Verifique se esse serviço está em execução e se a URL base dele em Configurações do servidor → Provedores está correta. Depois envie sua mensagem novamente. Se você não pode alterar as configurações do servidor, peça ao proprietário do servidor.\n{detail}',
   "error.provider.opencodeKeyExpired":
     "Sua chave de API do OpenCode expirou. Crie uma nova chave no OpenCode Console, cole-a nas configurações do OpenCode e tente novamente.",
   "error.provider.opencodeKeyRefused":
@@ -640,6 +642,8 @@ export const messages = {
   "error.provider.piThreadStopped":
     "O Pi parou inesperadamente antes de terminar este turno. Envie uma mensagem para continuar.",
   "error.provider.piModelInvalid": "Selecione um modelo do Pi que inclua seu provedor.",
+  "error.provider.piNetwork":
+    "O OpenBot não conseguiu se conectar ao provedor do modelo. Verifique a conexão de rede do computador que executa o OpenBot e tente novamente.\n{detail}",
   "error.provider.piToolInvalid": "A ferramenta retornou um resultado inválido.",
   "error.provider.piSignIn": "Use /login no Pi no computador anfitrião. Feche o Pi quando o login terminar.",
   "error.provider.museBusy": "A sessão do Muse está ocupada.",
