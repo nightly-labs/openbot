@@ -1304,7 +1304,7 @@ export class MessagingService {
       platform: record.platform,
       enabled: record.enabled,
       state,
-      workspaceName: record.workspaceName,
+      workspaceName: record.workspaceName.slice(0, MESSAGING_LIMITS.name),
       botUserId: record.botUserId,
       missingScopes: live?.identity?.missingScopes ?? [],
       retryAt: state === "rate_limited" ? (live?.retryAt ?? null) : null,
