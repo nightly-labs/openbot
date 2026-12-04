@@ -43,17 +43,17 @@ export const messages = {
   "status.messaging.telegramLinked":
     "OpenBot이 이 채팅에 연결되었어요. {bot}을(를) 멘션하거나 OpenBot의 메시지에 답장해서 에이전트에게 요청하세요.",
   "status.messaging.telegramNotLinked":
-    "OpenBot이 이 채팅에 연결되어 있지 않아요. 연결하려면 OpenBot 앱을 열고 마켓플레이스 → 앱 → Telegram에서 '그룹에 추가' 또는 '1:1 채팅 열기'를 선택하세요.",
+    "OpenBot이 이 채팅에 연결되어 있지 않아요. 연결하려면 OpenBot 앱을 열고 마켓플레이스 → 앱 → Telegram으로 이동하세요. 컴퓨터에서는 먼저 'Telegram 연결'을 선택하세요. 이미 연결된 채팅이 있으면 '채팅 연결'을 선택하세요. 그런 다음 '그룹에 추가' 또는 '1:1 채팅 열기'를 선택하세요.",
   "status.messaging.telegramLinkTaken":
     "다른 OpenBot 계정이 이 채팅에 연결되어 있어요. 내 OpenBot에 연결하려면 먼저 다른 계정에서 연결을 해제하세요: 마켓플레이스 → 앱 → Telegram → '연결 해제'.",
   "status.messaging.telegramLinkLimit":
     "이 OpenBot 서버의 Telegram 채팅 수가 최대치에 도달했어요. 이 채팅을 연결하려면 OpenBot에서 다른 채팅의 연결을 해제하세요: 마켓플레이스 → 앱 → Telegram.",
   "status.messaging.telegramLinkExpired":
-    "이 링크는 만료되었거나 이미 사용되었어요. OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동해 '1:1 채팅 열기' 또는 '그룹에 추가'를 다시 선택하세요.",
+    "이 링크는 만료되었거나 이미 사용되었어요. OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동하세요. 컴퓨터에서는 먼저 'Telegram 연결'을 선택하세요. 이미 연결된 채팅이 있으면 '채팅 연결'을 선택하세요. 그런 다음 '1:1 채팅 열기' 또는 '그룹에 추가'를 다시 선택하세요.",
   "status.messaging.telegramLinkFailed":
-    "OpenBot이 이 채팅을 연결하지 못했어요. 몇 분 기다린 다음 OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동해 '그룹에 추가' 또는 '1:1 채팅 열기'를 다시 선택하세요.",
+    "OpenBot이 이 채팅을 연결하지 못했어요. 몇 분 기다린 다음 OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동하세요. 컴퓨터에서는 먼저 'Telegram 연결'을 선택하세요. 이미 연결된 채팅이 있으면 '채팅 연결'을 선택하세요. 그다음 '그룹에 추가' 또는 '1:1 채팅 열기'를 다시 선택하세요.",
   "status.messaging.telegramLinkRefusedGroup":
-    "OpenBot이 이 그룹을 연결하지 못했어요. 가능한 원인: 링크가 만료되었거나, OpenBot 서버의 채팅 수가 최대치에 도달했거나, 다른 OpenBot 계정이 이 그룹에 연결되어 있어요. OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동해 '그룹에 추가'를 다시 선택하세요.",
+    "OpenBot이 이 그룹을 연결하지 못했어요. 가능한 원인: 링크가 만료되었거나, OpenBot 서버의 채팅 수가 최대치에 도달했거나, 다른 OpenBot 계정이 이 그룹에 연결되어 있어요. OpenBot에서 마켓플레이스 → 앱 → Telegram으로 이동하세요. 컴퓨터에서는 먼저 'Telegram 연결'을 선택하세요. 이미 연결된 채팅이 있으면 '채팅 연결'을 선택하세요. 그런 다음 '그룹에 추가'를 다시 선택하세요.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Telegram에서 답변하고 팀에 요청해요",
   "status.messaging.whatsappNoAgent":
