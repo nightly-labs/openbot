@@ -686,6 +686,19 @@ const Settings = createSimpleContext({
         .catch(() => undefined);
     });
 
+    createEffect(appSettingsOpen, (open) => {
+      if (!open) return;
+      void settingsPort()
+        .getAppBehaviorPreference()
+        .then((preference) =>
+          setGeneralSettings((current) => ({
+            ...current,
+            keepRunningInBackground: preference.keepRunningInBackground,
+          })),
+        )
+        .catch(() => undefined);
+    });
+
     const sendTestNotification = () => settingsPort().notifications.test();
     const openNotificationSettings = () => settingsPort().notifications.openSettings();
 
