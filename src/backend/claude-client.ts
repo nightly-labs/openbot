@@ -2707,8 +2707,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...runtime.backgroundRoster.filter((task) => !roster.some(({ id }) => id === task.id)),
         );
       runtime.backgroundRoster = roster;
-      if (before > 0 !== runtime.backgroundTasks > 0 || runtime.backgroundTasks > before)
-        this.#emitBackgroundWork(runtime);
       if (!runtime.activeTurn) {
         if (before === 0 && runtime.backgroundTasks > 0) this.#threads.holdForTurn(runtime);
         else if (before > 0 && runtime.backgroundTasks === 0) {
@@ -2716,6 +2714,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           this.#threads.awaitOwnTurn(runtime);
         }
       }
+      if (before > 0 !== runtime.backgroundTasks > 0 || runtime.backgroundTasks > before)
+        this.#emitBackgroundWork(runtime);
       return;
     }
     if (message.type === "system" && message.subtype?.startsWith("task_") && isString(message.task_id)) {
