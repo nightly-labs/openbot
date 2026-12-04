@@ -8,6 +8,7 @@ import ShieldCheck from "lucide-react-native/icons/shield-check";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
+import { FeltCount, FeltSurface } from "@/features/agents/components/felt-surface";
 import type { MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -37,21 +38,16 @@ export function agentListStateLabel(
   label: string,
   waitReason: MobileAgentWaitReason | undefined,
   unreadCount: number,
-  unreadThreads: boolean,
 ): string {
   if (waitReason) return t("mobile.agent.list.withState", { label, state: t(AGENT_WAIT_STATE[waitReason]) });
-  if (unreadCount > 0 || unreadThreads)
-    return t("mobile.agent.list.withState", {
-      label,
-      state:
-        unreadCount > 0 ? t("mobile.agent.list.unread", { count: unreadCount }) : t("mobile.agent.list.unreadThreads"),
-    });
+  if (unreadCount > 0)
+    return t("mobile.agent.list.withState", { label, state: t("mobile.agent.list.unread", { count: unreadCount }) });
   return label;
 }
 
 export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitReason; size?: number }) {
   const [background] = useThemeColor(["background"]);
-  const [warning] = useCSSVariable(["--openbot-warning"]);
+  const [warning, cream] = useCSSVariable(["--openbot-felt-amber-bottom", "--openbot-felt-cream"]);
   const Icon = WAIT_ICON[reason];
   const reportHole = useAvatarHole();
   return (
@@ -70,7 +66,8 @@ export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitR
         className="items-center justify-center rounded-full"
         style={{ width: size - 4, height: size - 4, backgroundColor: String(warning) }}
       >
-        <Icon color={String(background)} size={Math.round(size * 0.58)} />
+        <FeltSurface tone="amber" />
+        <Icon color={String(cream)} size={Math.round(size * 0.58)} />
       </View>
     </View>
   );
@@ -85,7 +82,7 @@ export function AgentWaitChip({ reason }: { reason: MobileAgentWaitReason }) {
       className="flex-row items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5"
       style={{ backgroundColor: String(warningSoft) }}
     >
-      <Icon color={String(warning)} size={13} />
+      <Icon color={String(warning)} size={13} strokeWidth={1.75} />
       <Typography.Paragraph
         className="font-bold"
         style={[typeScale.small, { color: String(warning) }]}
@@ -98,9 +95,7 @@ export function AgentWaitChip({ reason }: { reason: MobileAgentWaitReason }) {
 }
 
 export function AgentWaitingGroupHeader({ count }: { count: number }) {
-  const { t, format } = useText();
-  const [background] = useThemeColor(["background"]);
-  const [warning] = useCSSVariable(["--openbot-warning"]);
+  const { t } = useText();
   return (
     <View
       accessible
@@ -111,20 +106,13 @@ export function AgentWaitingGroupHeader({ count }: { count: number }) {
       <Typography.Paragraph className="font-medium text-muted" style={typeScale.caption}>
         {t("mobile.agent.list.waiting.title")}
       </Typography.Paragraph>
-      <View
-        className="h-5 min-w-5 items-center justify-center rounded-full px-1.5"
-        style={{ backgroundColor: String(warning) }}
-      >
-        <Typography.Paragraph className="font-semibold" style={[typeScale.small, { color: String(background) }]}>
-          {format.number(count)}
-        </Typography.Paragraph>
-      </View>
+      <FeltCount tone="amber" count={count} />
     </View>
   );
 }
 
 export function AgentUnreadGroupHeader({ count }: { count: number }) {
-  const { t, format } = useText();
+  const { t } = useText();
   return (
     <View
       accessible
@@ -135,11 +123,7 @@ export function AgentUnreadGroupHeader({ count }: { count: number }) {
       <Typography.Paragraph className="font-medium text-muted" style={typeScale.caption}>
         {t("mobile.agent.list.unreadGroup.title")}
       </Typography.Paragraph>
-      <View className="h-5 min-w-5 items-center justify-center rounded-full bg-default px-1.5">
-        <Typography.Paragraph className="font-semibold text-muted" style={typeScale.small}>
-          {format.number(count)}
-        </Typography.Paragraph>
-      </View>
+      <FeltCount tone="plum" count={count} />
     </View>
   );
 }

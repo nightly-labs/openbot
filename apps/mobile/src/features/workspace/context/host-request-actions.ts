@@ -116,6 +116,7 @@ import {
   isAgentUsageLimits,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
+import { ATTENTION_QUEUE_CAPABILITY } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import {
   BACKGROUND_PROCESSES_CAPABILITY,
   BACKGROUND_PROCESSES_ROUTES,
@@ -416,6 +417,7 @@ import {
   listAgentTasks,
   listAgentThreadBranches,
   listAgentThreadReads,
+  listAttentionQueue,
   listMessagePins,
   loadInstanceTransferSummary,
   markAgentThreadRead,
@@ -514,6 +516,7 @@ type HostRequestActions = Pick<
   | "searchMessages"
   | "searchFiles"
   | "loadAgentTasks"
+  | "loadAttentionQueue"
   | "loadAgentTaskConversation"
   | "startAgentTask"
   | "runQueuedMessageAsTask"
@@ -784,6 +787,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
   return {
     canSearchFiles: (serverId) => has(serverId, CONVERSATION_FILE_SEARCH_CAPABILITY),
     canUseTasks: (serverId) => has(serverId, AGENT_TASKS_CAPABILITY),
+    canUseAttentionQueue: (serverId) => has(serverId, ATTENTION_QUEUE_CAPABILITY),
     canRunQueuedMessageAsTask: (serverId) =>
       has(serverId, AGENT_QUEUE_TASK_CAPABILITY) && has(serverId, AGENT_TASKS_CAPABILITY),
     canEditThreads: (serverId) => has(serverId, AGENT_THREADS_CAPABILITY),
@@ -1512,6 +1516,10 @@ export function createHostRequestActions({
       const links = await runTeamRequest(listAgentThreadBranches(threadBranchesApi(serverId), agentId));
       return withAgentThreadBranches(snapshot, links);
     },
+    loadAttentionQueue: async (serverId) =>
+      runTeamRequest(
+        listAttentionQueue(capabilityApi(serverId, ATTENTION_QUEUE_CAPABILITY, "mobile.agent.attention.unsupported")),
+      ),
     loadAgentTaskConversation: async (input, serverId) => runTeamRequest(readAgentTask(tasksApi(serverId), input)),
     startAgentTask: async (input, serverId) =>
       runTeamRequest(startAgentTask(threadMessageApi(serverId, input.attachmentDraftIds), input)),
