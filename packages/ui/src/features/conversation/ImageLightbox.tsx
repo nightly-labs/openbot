@@ -777,12 +777,12 @@ export function ImageLightbox(props: {
     return slide;
   };
 
-  const selectImage = (next: number) => {
+  const selectImage = (next: number, offset = Math.sign(next - index())) => {
     if (slide) slide.onfinish = null;
-    const distance = next - index();
-    const offset = Math.sign(distance);
-    if (motion && Math.abs(distance) === 2) {
-      const first = go(index() + offset, offset, { ...SLIDE, duration: 145, easing: "ease-in" });
+    const count = images().length;
+    const distance = ((next - index()) * offset + count) % count;
+    if (motion && distance === 2) {
+      const first = go((index() + offset + count) % count, offset, { ...SLIDE, duration: 145, easing: "ease-in" });
       if (first) first.onfinish = () => go(next, offset, { ...SLIDE, duration: 185 });
     } else {
       go(next, offset);
@@ -900,7 +900,7 @@ export function ImageLightbox(props: {
             else if (event.target instanceof HTMLImageElement && event.target.closest(".image-lightbox-slide")) {
               if (event.target.dataset.imageIndex !== undefined) {
                 if (images().length === 2) step(Number(event.target.dataset.side));
-                else selectImage(Number(event.target.dataset.imageIndex));
+                else selectImage(Number(event.target.dataset.imageIndex), Number(event.target.dataset.side));
                 return;
               }
               const offset = Number(event.target.closest<HTMLElement>(".image-lightbox-slide")?.dataset.position);

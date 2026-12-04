@@ -232,8 +232,8 @@
 
 .image-lightbox-image[data-settling] {
   transition:
-    scale 300ms var(--openbot-ease-out),
-    translate 300ms var(--openbot-ease-out);
+    scale var(--openbot-duration-zoom) var(--openbot-ease-out),
+    translate var(--openbot-duration-zoom) var(--openbot-ease-out);
 }
 
 .image-lightbox-image-pending {
@@ -448,7 +448,7 @@
 }
 
 .image-lightbox-stage[data-zoom-glide] {
-  transition: --image-lightbox-visual-scale 300ms var(--openbot-ease-out);
+  transition: --image-lightbox-visual-scale var(--openbot-duration-zoom) var(--openbot-ease-out);
 }
 
 .image-lightbox-stage[data-gallery] [data-position="0"],
