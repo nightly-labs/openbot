@@ -495,7 +495,17 @@ export interface TeamApiAdmin {
   agentTemplates?: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
   providers?: TeamApiProviders;
   identity?: TeamApiHostIdentity;
-  update?: Pick<RequestedUpdate, "snapshot" | "check" | "start" | "requestWhenIdle" | "cancel" | "changeSettings">;
+  update?: Pick<
+    RequestedUpdate,
+    | "snapshot"
+    | "check"
+    | "start"
+    | "requestWhenIdle"
+    | "cancel"
+    | "changeSettings"
+    | "earlyAccess"
+    | "changeEarlyAccess"
+  >;
   restart?: { request(memberId: string): void };
   ownerTransfer?: true;
   timezone?: Pick<ServerTimezonePreferenceStore, "get" | "set">;

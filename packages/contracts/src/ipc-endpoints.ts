@@ -199,6 +199,7 @@ import type {
   ExportResult,
   ExternalDestination,
   HostDefaultProvider,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   IdleRestartTarget,
@@ -1336,6 +1337,10 @@ export const IPC_ENDPOINTS = {
     cancelUpdate: scopedQuery<HostUpdateStatus, "required">()("host-admin:cancel-update"),
     setUpdateSettings: scopedRequest<HostUpdateSettingsChange, HostUpdateStatus, "required">()(
       "host-admin:set-update-settings",
+    ),
+    getUpdateEarlyAccess: scopedQuery<HostUpdateEarlyAccess, "required">()("host-admin:get-update-early-access"),
+    setUpdateEarlyAccess: scopedRequest<boolean, HostUpdateEarlyAccess, "required">()(
+      "host-admin:set-update-early-access",
     ),
     getTimezone: scopedQuery<HostTimezoneSettings, "required">()("host-admin:get-timezone"),
     setTimezone: scopedRequest<string | null, HostTimezoneSettings, "required">()("host-admin:set-timezone"),

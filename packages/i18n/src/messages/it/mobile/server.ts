@@ -1470,6 +1470,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Installa gli aggiornamenti automaticamente",
   "mobile.server.update.autoInstallDescription":
     "{name} si riavvia con l'aggiornamento scaricato quando i suoi agenti sono inattivi. I membri vengono disconnessi per poco tempo e si riconnettono automaticamente.",
+  "mobile.server.update.earlyAccessTitle": "Accesso anticipato",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} riceve ogni versione durante la distribuzione, prima della maggior parte dei server.",
   "mobile.server.update.waitingFor": "In attesa di {reasons}.",
   "mobile.server.update.disabledTitle": "Gli aggiornamenti remoti sono disattivati",
   "mobile.server.update.disabledDescription":

@@ -480,7 +480,6 @@ export function SettingsModal(props: SettingsModalProps) {
             onOpenWhatsNew={props.onOpenWhatsNew}
             value={props.value}
             onUpdateSetting={updateSetting}
-            selectMount={modalElement}
           />
         </Tabs.Content>
       </SettingsDialogShell>
