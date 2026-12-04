@@ -181,32 +181,123 @@ function bundledCodexExecutable(
 }
 
 const CODEX_LAUNCHER = /^(?:volta-shim|mise|aqua-proxy)(?:\.exe)?$/iu;
+const CODE_MODE_HOST = process.platform === "win32" ? "codex-code-mode-host.exe" : "codex-code-mode-host";
+const LAUNCHER_HOPS = 4;
+const LAUNCHER_HEAD_BYTES = 8192;
+const SHELL_SCRIPT = /^#!\s*\S*\/(?:env\s+)?(?:ba|da|z)?sh\b/u;
+const EXEC_LINE = /^\s*exec\s+(?:-a\s+(?:"[^"]*"|'[^']*'|\S+)\s+)?(["']?)(\/[^"'\s]+)\1(?:\s|$)/u;
+const NPM_SHIM_ENTRY = /(?:%~?dp0%?|\$basedir)[\\/]+([^"%\r\n]*?@openai[\\/]codex[\\/]bin[\\/]codex\.js)/iu;
+const BUN_SHIM_ENTRY = /@openai[\\/]codex[\\/]bin[\\/]codex\.js/u;
+const SCOOP_SHIM_PATH = /^\s*path\s*=\s*"?([^"\r\n]+?)"?\s*$/mu;
+const NPM_CODEX_TARGETS: Partial<Record<string, string>> = {
+  "linux-x64": "x86_64-unknown-linux-musl",
+  "linux-arm64": "aarch64-unknown-linux-musl",
+  "darwin-x64": "x86_64-apple-darwin",
+  "darwin-arm64": "aarch64-apple-darwin",
+  "win32-x64": "x86_64-pc-windows-msvc",
+  "win32-arm64": "aarch64-pc-windows-msvc",
+};
+
+const isFile = (path: string) =>
+  stat(path).then(
+    (info) => info.isFile(),
+    () => false,
+  );
+
+async function readHead(path: string): Promise<Buffer> {
+  const file = await open(path, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(LAUNCHER_HEAD_BYTES), 0, LAUNCHER_HEAD_BYTES, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await file.close();
+  }
+}
+
+function npmPackageFolders(codexRoot: string, name: string): string[] {
+  const folders: string[] = [];
+  for (let folder = join(codexRoot, "bin"); ; folder = dirname(folder)) {
+    if (basename(folder) !== "node_modules") folders.push(join(folder, "node_modules", "@openai", name));
+    if (dirname(folder) === folder) return folders;
+  }
+}
+
+async function npmCodexProgram(entry: string): Promise<string | null> {
+  const codexRoot = dirname(dirname(entry));
+  if (basename(codexRoot) !== "codex" || basename(dirname(codexRoot)) !== "@openai") return null;
+  const platform = `${process.platform}-${process.arch}`;
+  const target = NPM_CODEX_TARGETS[platform];
+  if (!target) return null;
+  let vendorRoot = join(codexRoot, "vendor");
+  for (const folder of npmPackageFolders(codexRoot, `codex-${platform}`)) {
+    if (await isFile(join(folder, "package.json"))) {
+      vendorRoot = join(folder, "vendor");
+      break;
+    }
+  }
+  const program = join(vendorRoot, target, "bin", process.platform === "win32" ? "codex.exe" : "codex");
+  return (await isFile(program)) ? program : null;
+}
+
+function execWrapperTarget(script: string): string | null {
+  if (!SHELL_SCRIPT.test(script)) return null;
+  const targets = script.split(/\r?\n/u).flatMap((line) => EXEC_LINE.exec(line)?.[2] ?? []);
+  const target = targets.length === 1 ? targets[0] : undefined;
+  return target && /codex/iu.test(basename(target)) ? target : null;
+}
+
+async function windowsLauncherTarget(program: string): Promise<string | null | undefined> {
+  const extension = extname(program).toLowerCase();
+  if (extension === ".cmd" || extension === ".ps1") {
+    const entry = NPM_SHIM_ENTRY.exec((await readHead(program)).toString("utf8"))?.[1];
+    return entry ? join(dirname(program), entry) : null;
+  }
+  if (extension !== ".exe") return null;
+  const stem = program.slice(0, -".exe".length);
+  if (await isFile(`${stem}.shim`))
+    return SCOOP_SHIM_PATH.exec((await readHead(`${stem}.shim`)).toString("utf8"))?.[1] ?? null;
+  if (await isFile(`${stem}.bunx`)) {
+    if (!BUN_SHIM_ENTRY.test((await readHead(`${stem}.bunx`)).toString("utf16le"))) return null;
+    const entry = join(
+      dirname(program),
+      "..",
+      "install",
+      "global",
+      "node_modules",
+      "@openai",
+      "codex",
+      "bin",
+      "codex.js",
+    );
+    return (await isFile(entry)) ? entry : null;
+  }
+  return undefined;
+}
+
+async function launcherTarget(program: string): Promise<string | null | undefined> {
+  if (CODEX_LAUNCHER.test(basename(program))) return null;
+  if (basename(program) === "codex.js") return npmCodexProgram(program);
+  if (process.platform === "win32") return windowsLauncherTarget(program);
+  const head = (await readHead(program)).toString("utf8");
+  return head.startsWith("#!") ? execWrapperTarget(head) : undefined;
+}
 
 const hasCodeModeHost = Effect.fn("Cli.hasCodeModeHost")((executable: string) =>
   providerCall(async () => {
-    const program = await realpath(executable);
-    if (CODEX_LAUNCHER.test(basename(program))) return true;
-    const isFile = (path: string) =>
-      stat(path).then(
-        (info) => info.isFile(),
-        () => false,
-      );
-    if (process.platform === "win32") {
-      if (extname(program).toLowerCase() !== ".exe") return true;
-      const stem = program.slice(0, -".exe".length);
-      if ((await isFile(`${stem}.bunx`)) || (await isFile(`${stem}.shim`))) return true;
-    } else {
-      const file = await open(program, "r");
-      try {
-        const { buffer, bytesRead } = await file.read(Buffer.alloc(2), 0, 2, 0);
-        if (bytesRead === 2 && buffer.toString("latin1") === "#!") return true;
-      } finally {
-        await file.close();
+    let program = await realpath(executable);
+    for (let hop = 0; hop <= LAUNCHER_HOPS; hop++) {
+      const target = await launcherTarget(program);
+      if (target === null) return true;
+      if (target === undefined) {
+        const folder = dirname(program);
+        return (
+          (await isFile(join(folder, CODE_MODE_HOST))) ||
+          (await isFile(join(folder, "..", "codex-resources", CODE_MODE_HOST)))
+        );
       }
+      program = await realpath(target);
     }
-    const host = process.platform === "win32" ? "codex-code-mode-host.exe" : "codex-code-mode-host";
-    const folder = dirname(program);
-    return (await isFile(join(folder, host))) || (await isFile(join(folder, "..", "codex-resources", host)));
+    return true;
   }).pipe(Effect.orElseSucceed(() => true)),
 );
 
