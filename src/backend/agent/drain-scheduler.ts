@@ -1131,6 +1131,7 @@ export class DrainScheduler {
             writeAreas,
             runtimeWorkspaceRoots,
           ).pipe(toDeliveryStartFailed);
+          if (client.refreshAppTools) yield* client.refreshAppTools(providerThreadId);
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,
