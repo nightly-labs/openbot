@@ -3630,6 +3630,29 @@ index 8b303ef2..0e70b954 100644
            }
            break;
          case ENET_EVENT_TYPE_CONNECT:
+diff --git a/src/video.cpp b/src/video.cpp
+index 00af66c3..408e9b53 100644
+--- a/src/video.cpp
++++ b/src/video.cpp
+@@ -1134,17 +1134,17 @@ namespace video {
+     },
+     {
+       // Common options
+       {
+         {"allow_sw"s, &config::video.vt.vt_allow_sw},
+         {"require_sw"s, &config::video.vt.vt_require_sw},
+         {"realtime"s, &config::video.vt.vt_realtime},
+         {"prio_speed"s, 1},
+-        {"max_ref_frames"s, 1},
++        {"max_ref_frames"s, 2},
+       },
+       {},  // SDR-specific options
+       {},  // HDR-specific options
+       {},  // YUV444 SDR-specific options
+       {},  // YUV444 HDR-specific options
+       {
+         // Fallback options
+         {"flags"s, "-low_delay"},
 diff --git a/src_assets/common/assets/web/pin.html b/src_assets/common/assets/web/pin.html
 index 0ccc2491..c23d25a0 100644
 --- a/src_assets/common/assets/web/pin.html
