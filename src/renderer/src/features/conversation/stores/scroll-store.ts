@@ -48,6 +48,7 @@ import { createTurnStreamHold, heldWhileWritten } from "../turn-stream-hold";
 import { conversationOwnerId } from "./composer-store";
 
 const PROMPT_SEND_HOLD_MS = 2000;
+const UNREAD_DIVIDER_ROW_FRAMES = 8;
 
 interface ScrollElements {
   scrollElement: () => HTMLDivElement | undefined;
@@ -58,7 +59,6 @@ interface ScrollElements {
 interface ScrollStickyState {
   getStickToLatest: () => boolean;
   setStickToLatest: (value: boolean) => void;
-  getCurrentUnreadCount: () => number;
   followLatest: (element: HTMLDivElement) => void;
   followReaderScroll: (element: HTMLDivElement) => void;
 }
@@ -282,12 +282,31 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       return next;
     });
   }
-  const visitUnread = createMemo<{ identity: string; messageId: string | null }>((previous) => {
+  const visitUnread = createMemo<{ identity: string; messageId: string | null; count: number }>((previous) => {
     const identity = `${deps.props.server?.id ?? "local"}:${conversationOwnerId(deps.props) ?? ""}`;
     const messageId = deps.props.firstUnreadMessageId;
+    const count = deps.props.unreadCount;
     if (previous?.identity === identity && !messageId) return previous;
-    return { identity, messageId };
+    if (previous?.identity === identity && previous.messageId === messageId && count === 0) return previous;
+    return { identity, messageId, count };
   });
+  const [missedUnreadBoundary, setMissedUnreadBoundary] = createSignal<{
+    identity: string;
+    messageId: string;
+  } | null>(null);
+  const unreadJumpCount = createMemo(() => {
+    const missed = missedUnreadBoundary();
+    const visit = visitUnread();
+    if (missed?.identity !== visit.identity || missed.messageId !== visit.messageId) return 0;
+    return visit.count;
+  });
+  function noteMissedUnreadBoundary(): void {
+    const { identity, messageId } = untrack(visitUnread);
+    if (messageId && deps.props.onOpenSearchMessage) setMissedUnreadBoundary({ identity, messageId });
+  }
+  function dismissUnreadJump(): void {
+    setMissedUnreadBoundary(null);
+  }
   const unreadBoundaryMessageId = createMemo(() => {
     const firstUnreadMessageId = visitUnread().messageId;
     const start = deps.props.messages.findIndex((message) => message.id === firstUnreadMessageId);
@@ -442,14 +461,11 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   function updateUnreadDividerVisibility(): void {
     const scrollElement = deps.elements.scrollElement();
     const unreadMessagesDivider = deps.elements.unreadMessagesDivider();
-    setUnreadDividerVisible(
-      Boolean(
-        deps.sticky.getCurrentUnreadCount() > 0 &&
-          scrollElement &&
-          unreadMessagesDivider &&
-          unreadMessagesDividerIsVisible(scrollElement, unreadMessagesDivider),
-      ),
+    const visible = Boolean(
+      scrollElement && unreadMessagesDivider && unreadMessagesDividerIsVisible(scrollElement, unreadMessagesDivider),
     );
+    setUnreadDividerVisible(visible);
+    if (visible) dismissUnreadJump();
   }
 
   function scheduleUnreadDividerVisibilityUpdate(): void {
@@ -480,25 +496,41 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     }
   }
 
+  async function renderedUnreadDivider(identity: string): Promise<HTMLDivElement | undefined> {
+    for (let frame = 0; ; frame += 1) {
+      if (untrack(visitUnread).identity !== identity) return undefined;
+      const divider = deps.elements.unreadMessagesDivider();
+      if (divider?.isConnected) return divider;
+      const boundary = untrack(unreadBoundaryMessageId);
+      const index = boundary ? untrack(timelineIndexById).get(boundary) : undefined;
+      if (index === undefined || frame >= UNREAD_DIVIDER_ROW_FRAMES) return undefined;
+      messageVirtualizer.scrollToIndex(index);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
+  }
+
   async function jumpToUnreadMessages(): Promise<void> {
     const scrollElement = deps.elements.scrollElement();
-    const unreadMessagesDivider = deps.elements.unreadMessagesDivider();
     if (!scrollElement) return;
     const unreadBoundary = unreadBoundaryMessageId();
     if (!unreadBoundary) {
       if (deps.props.firstUnreadMessageId) await markUnreadMessages();
       return;
     }
-    if (!unreadMessagesDivider && deps.props.onOpenSearchMessage) {
-      await deps.props.onOpenSearchMessage(unreadBoundary);
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const identity = visitUnread().identity;
+    const loadsBoundary =
+      timelineIndexById().get(unreadBoundary) === undefined && Boolean(deps.props.onOpenSearchMessage);
+    if (loadsBoundary) {
+      deps.sticky.setStickToLatest(false);
+      await deps.props.onOpenSearchMessage?.(unreadBoundary);
     }
-    if (!unreadMessagesDivider) return;
-    const divider = unreadMessagesDivider;
+    const divider = await renderedUnreadDivider(identity);
+    if (!divider) return;
+    dismissUnreadJump();
     const firstUnreadMessage = divider.nextElementSibling instanceof HTMLElement ? divider.nextElementSibling : divider;
     deps.sticky.setStickToLatest(false);
-    scrollToUnreadBoundary(scrollElement, firstUnreadMessage);
-    await markUnreadMessages();
+    scrollToUnreadBoundary(scrollElement, firstUnreadMessage, loadsBoundary ? "auto" : undefined);
+    if (deps.props.unreadCount > 0) await markUnreadMessages();
     requestAnimationFrame(() => {
       if (!scrollElement) return;
       const settledBoundary = divider.isConnected ? divider : firstUnreadMessage;
@@ -538,6 +570,9 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     timelineIndexById,
     keepPageDrawn,
     unreadBoundaryMessageId,
+    unreadJumpCount,
+    noteMissedUnreadBoundary,
+    dismissUnreadJump,
     updateScrollFade,
     updateVirtualScrollMargin,
     updateUnreadDividerVisibility,
