@@ -385,6 +385,7 @@
 }
 
 .agent-routine-instruction-field textarea {
+  field-sizing: fixed;
   height: 158px;
   min-height: 158px;
   max-height: 158px;
