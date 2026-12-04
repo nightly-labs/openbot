@@ -795,28 +795,8 @@ try {
     return { answers: answers.length };
   });
 
-  await check("a status that is true now does not continue", async () => {
-    const agent = await createAgent("Status");
-    const answers = [
-      "It's running now.",
-      "The server is starting now.",
-      "Testing passed now.",
-      "Calling the API works now.",
-      "Running the tests passes now.",
-      "Building it takes 3 seconds now.",
-      "Opening the app no longer crashes now.",
-      "Calling it a day.",
-      "Done now.",
-      "Starting with version 2, the flag is gone.",
-      "Retrying with a longer timeout fixed it.",
-      "Starting with a clean cache solved it.",
-      "Adding the flag fixes it now.",
-      "Retrying with a longer timeout fixes it.",
-      "Starting with a clean cache makes it pass.",
-      "Asking for your approval now.",
-      "I'm starting to see the cause.",
-      "I'll call you later.",
-    ];
+  const answersDoNotContinue = async (name: string, answers: readonly string[]) => {
+    const agent = await createAgent(name);
     for (const answer of answers) {
       const mark = loggedTurns().length;
       const id = await send(agent.id, `Check it. ${plan({ steps: [], answer })}`);
@@ -825,7 +805,38 @@ try {
     }
     assert.equal(continuationLines(agent.id).length, 0);
     return { answers: answers.length };
-  });
+  };
+
+  await check("a status that is true now does not continue", () =>
+    answersDoNotContinue("Status", [
+      "It's running now.",
+      "The server is starting now.",
+      "Testing passed now.",
+      "Calling the API works now.",
+      "Running the tests passes now.",
+      "Building it takes 3 seconds now.",
+      "Opening the app no longer crashes now.",
+      "Done now.",
+      "Asking for your approval now.",
+      "I'm starting to see the cause.",
+      "I'll call you later.",
+    ]),
+  );
+
+  await check("a line that reports a finished result does not continue", () =>
+    answersDoNotContinue("Result", [
+      "Calling it a day.",
+      "All tests pass. I'll call it done.",
+      "Calling it quits now.",
+      "Calling it a night now.",
+      "Starting with version 2, the flag is gone.",
+      "Retrying with a longer timeout fixed it.",
+      "Starting with a clean cache solved it.",
+      "Adding the flag fixes it now.",
+      "Retrying with a longer timeout fixes it.",
+      "Starting with a clean cache makes it pass.",
+    ]),
+  );
 
   await check("a teammate's answer to the agent's request continues on a next step", async () => {
     const lead = await createAgent("Lead");
