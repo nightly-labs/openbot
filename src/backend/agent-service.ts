@@ -242,6 +242,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "./agent/credit-media-tools";
 import { CustomEndpoints, toEndpointChangeFailed } from "./agent/custom-endpoints";
+import type { AgentDashboard } from "./agent/dashboard-tools";
 import { agentNamesById, displayMessageReferences, type TagReferenceSource } from "./agent/delivery-content";
 import { DeltaBuffer } from "./agent/delta-buffer";
 import type { SectionTeammates } from "./agent/developer-instructions";
@@ -507,6 +508,7 @@ export interface AgentServiceOptions {
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   sidebarLayout?: AgentSidebar | null;
   libraryFolders?: AgentLibraryFolders | null;
+  dashboard?: AgentDashboard | null;
   credentials?: ProviderClientContext;
   offProviders?: readonly AgentProvider[];
   providerAccounts?: ProviderAccountStore;
@@ -677,6 +679,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #tools: OpenBotToolRouter;
   readonly #sidebarLayout: AgentSidebar | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
+  readonly #dashboard: AgentDashboard | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -717,6 +720,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hostedSites = null,
       sidebarLayout = null,
       libraryFolders = null,
+      dashboard = null,
       credentials = NO_PROVIDER_CREDENTIALS,
       localSkillTools,
       routineFlowTools,
@@ -761,6 +765,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : null;
     this.#sidebarLayout = sidebarLayout;
     this.#libraryFolders = libraryFolders;
+    this.#dashboard = dashboard;
     this.#profileSave = new ProfileSave(store, {
       create: (input, configure, sender) =>
         this.createAgent(
@@ -2284,6 +2289,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       tables: this.#tables,
       sidebarLayout: this.#sidebarLayout,
       libraryFolders: this.#libraryFolders,
+      dashboard: this.#dashboard,
       ...(this.#localSkillTools === undefined ? {} : { localSkillTools: this.#localSkillTools }),
       ...(this.#routineFlowTools === undefined ? {} : { routineFlowTools: this.#routineFlowTools }),
       ...(this.#workflowTools === undefined ? {} : { workflowTools: this.#workflowTools }),
@@ -3123,6 +3129,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyLibraryFoldersChanged(): void {
     this.#emit({ type: "library-folders-changed" });
+  }
+
+  notifyDashboardChanged(cards: number): void {
+    this.#emit({ type: "dashboard-changed", cards });
   }
 
   notifyWorkflowFoldersChanged(): void {
@@ -5715,6 +5725,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         Effect.all([
           this.#sidebarLayout?.removeAgent(agentId) ?? Effect.void,
           this.#libraryFolders?.removeAgent(agentId) ?? Effect.void,
+          this.#dashboard?.removeAgent(agentId) ?? Effect.void,
         ]).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>

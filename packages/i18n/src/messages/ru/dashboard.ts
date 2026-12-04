@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Панель",
+  "dashboard.page.openWindow": "Открыть в новом окне",
+  "dashboard.page.empty": "Попросите агента добавить на панель график, число или заметку.",
+  "dashboard.card.options": "Параметры: {title}",
+  "dashboard.card.move": "Переместить: {title}",
+  "dashboard.card.resize": "Изменить размер: {title}",
+  "dashboard.card.askUpdate": "Попросить {agent} обновить",
+  "dashboard.card.remove": "Удалить",
+  "dashboard.card.chartUnavailable": "Не удаётся показать график.",
+  "dashboard.card.autoUpdate": "Обновляется автоматически",
+  "dashboard.card.autoUpdateFailed": "Последнее автоматическое обновление не удалось",
+  "dashboard.card.source": "{agent} · «{request}»",
+  "dashboard.size.small": "Маленькая",
+  "dashboard.size.wide": "Широкая",
+  "dashboard.size.tall": "Высокая",
+  "dashboard.size.large": "Большая",
+  "dashboard.size.largeTall": "Большая, высокая",
+  "dashboard.size.full": "Во всю ширину",
+  "dashboard.size.largeExtraTall": "Большая, очень высокая",
+  "dashboard.size.fullTall": "Во всю ширину, высокая",
+  "dashboard.size.fullExtraTall": "Во всю ширину, очень высокая",
+  "dashboard.error.change": "Изменение панели не сохранено.",
+  "dashboard.error.askUpdate": "Запрос на обновление не отправлен.",
+  "dashboard.error.tryAgain": "Попробуйте ещё раз.",
+  "dashboard.askUpdate.prompt": "Обнови карточку панели «{title}» (ID {id}) актуальными данными.",
+} as const satisfies PartialTranslation<typeof source>;

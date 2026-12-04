@@ -44,7 +44,13 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../../backen
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseSidebarLayoutAction } from "../ipc/agent-inputs";
 import type { ModelVisibility } from "../model-visibility";
-import type { TeamApiAgents, TeamApiLibraryFolders, TeamApiOptions, TeamApiSidebarLayout } from "./dependencies";
+import type {
+  TeamApiAgents,
+  TeamApiDashboard,
+  TeamApiLibraryFolders,
+  TeamApiOptions,
+  TeamApiSidebarLayout,
+} from "./dependencies";
 import { HttpError } from "./http-error";
 import { isPeerHiddenProvider } from "./provider-visibility";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
@@ -75,6 +81,7 @@ export interface AgentRouteDependencies {
   skills?: TeamApiOptions["skills"];
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
+  dashboard?: Pick<TeamApiDashboard, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
   hiddenAgentIds: ReadonlySet<string>;
@@ -97,6 +104,7 @@ export async function routeAgents(
     skills,
     sidebarLayout,
     libraryFolders,
+    dashboard,
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
@@ -301,6 +309,7 @@ export async function routeAgents(
       }
       await runCauseEffect(sidebarLayout.removeAgent(agentId));
       if (libraryFolders) await runCauseEffect(libraryFolders.removeAgent(agentId));
+      if (dashboard) await runCauseEffect(dashboard.removeAgent(agentId));
       return empty(204);
     }
     if (action === "avatar") {
