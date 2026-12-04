@@ -485,6 +485,8 @@ export const messages = {
   "server.settings.removeTitle": "サーバーを削除",
   "server.settings.removeDescription":
     "すべてのメンバーについて、このサーバーをアカウントサービスから削除します。サーバーのコンピューターが使えなくなったときに使います。",
+  "server.settings.deleteDescription":
+    "このサーバーをエージェント、会話、ファイルとともに完全に削除します。次の手順で確定します。",
   "server.settings.removeConfirmTitle": "{name} を削除しますか？",
   "server.settings.removeConfirmDescription":
     "すべてのメンバーについてサーバーをアカウントサービスから削除し、リモートアクセスを終了します。そのコンピューター上のファイルとチャットはそのまま残ります。再び使うには、そのコンピューターから登録してください。",

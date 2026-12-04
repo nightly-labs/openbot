@@ -110,6 +110,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
   const visibleNameError = () => (panels.identity.nameTouched ? nameError() : null);
   const canLeave = () => Boolean(props.onLeaveServer) && !local() && props.server.role !== "owner";
   const canRemove = () => Boolean(props.onRemoveServer) && !local() && props.server.role === "owner";
+  const canDelete = () => Boolean(props.onDeleteServer) && !local() && props.server.role === "owner";
   const canRotateKey = () => Boolean(props.onRotateHostKey) && (local() ? published() : actionsAvailable());
   const keyChangedAt = () => props.server.keyChangedAt;
   const canSetRemoteChatContent = () =>
@@ -549,6 +550,29 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
                     }
                   >
                     {t("server.settings.removeTitle")}
+                  </Button>
+                </ItemActions>
+              </Item>
+            </ItemGroup>
+          </SettingsSection>
+        </Show>
+        <Show when={canDelete()}>
+          <SettingsSection title={t("server.rail.delete")}>
+            <ItemGroup class="settings-modal-card">
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{t("server.rail.delete")}</ItemTitle>
+                  <ItemDescription>{t("server.settings.deleteDescription")}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={Boolean(busy())}
+                    onClick={() => props.onDeleteServer?.()}
+                  >
+                    {t("server.rail.delete")}
                   </Button>
                 </ItemActions>
               </Item>

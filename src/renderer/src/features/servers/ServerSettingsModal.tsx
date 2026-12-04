@@ -139,6 +139,7 @@ export interface ServerSettingsModalProps {
   onRevokeInvite: (inviteId: string) => Promise<void>;
   onLeaveServer?: () => Promise<void>;
   onRemoveServer?: (() => Promise<void>) | undefined;
+  onDeleteServer?: (() => void) | undefined;
   onOpenScreenRecordingSettings: () => Promise<void>;
   onRecheckScreenRecording: () => Promise<void>;
   storage?: ServerStorageOptions | undefined;

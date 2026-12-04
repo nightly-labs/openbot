@@ -544,6 +544,8 @@ export const messages = {
   "server.settings.hostKeyOwnerOnly": "רק הבעלים יכול להחליף את מפתח השרת.",
   "server.settings.removeTitle": "הסרת השרת",
   "server.settings.removeDescription": "הסרת השרת הזה משירות החשבונות עבור כל החברים. מתאים כשהמחשב שלו כבר אינו זמין.",
+  "server.settings.deleteDescription":
+    "מחיקה לצמיתות של השרת הזה עם הסוכנים, השיחות והקבצים שלו. האישור מתבצע בשלב הבא.",
   "server.settings.removeConfirmTitle": "להסיר את {name}?",
   "server.settings.removeConfirmDescription":
     "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש לרשום אותו מהמחשב הזה.",

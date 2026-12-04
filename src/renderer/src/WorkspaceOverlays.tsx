@@ -534,7 +534,8 @@ function ServerSettings() {
   const { setPendingAgentSelection } = useServerSwitch();
   const { agentList, agentStatus } = useAgents();
   const { setupState, saveSetup } = useSetup();
-  const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
+  const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect, openHostedServerDelete } =
+    useSettings();
   const {
     providerAdminServerId,
     providerRuntimeStatuses,
@@ -851,6 +852,13 @@ function ServerSettings() {
     };
   };
 
+  const deleteHostedServer = () => {
+    const server = serverSettingsTarget();
+    if (!server) return;
+    setServerSettingsOpen(false);
+    openHostedServerDelete(server.id);
+  };
+
   const switchToManageProviders = (server: ServerSummary) => {
     setServerSettingsOpen(false);
     void selectServer(server.id).then(
@@ -946,6 +954,7 @@ function ServerSettings() {
           onRevokeInvite={revokeServerInvite}
           onLeaveServer={leaveServer}
           onRemoveServer={hostedServersLoaded() && !hostedServerIds().has(server().id) ? leaveServer : undefined}
+          onDeleteServer={hostedServersLoaded() && hostedServerIds().has(server().id) ? deleteHostedServer : undefined}
           onOpenScreenRecordingSettings={() => appPort().openExternal("mac-screen-recording")}
           onRecheckScreenRecording={recheckScreenRecording}
           storage={storageOptions(server())}
