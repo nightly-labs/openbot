@@ -63,6 +63,18 @@ export class ModelCatalog {
     return this.#models.some((model) => model.provider === provider && model.id === id);
   }
 
+  forget(provider: AgentProvider): void {
+    const current = this.#models;
+    this.#sources.delete(provider);
+    this.#models = withPublicIds(
+      BUILT_IN_PROVIDER_DRIVERS.flatMap(({ id }) =>
+        id === provider
+          ? structuredClone(FALLBACK_MODELS.filter((model) => model.provider === id))
+          : current.filter((model) => model.provider === id),
+      ),
+    );
+  }
+
   source(provider: AgentProvider): ProviderModelSource | undefined {
     const source = this.#sources.get(provider);
     return source ? structuredClone(source) : undefined;
