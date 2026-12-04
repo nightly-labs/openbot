@@ -28,7 +28,7 @@ recognition and a reply voice on the phone) is open on iPhone and the app is in 
 server of the call moves to the native transport. The native peer uses the same remote session: the
 account service gives one session per sign-in and host, and the host replaces the WebView's
 connection with the new one. The WebView peer is inactive meanwhile, so it does not take the session
-back. The native peer never ends the session, and when the app returns, the WebView peer connects
+back. This handover peer never ends the session (a native peer of the foreground path ends it as the web view peer does), and when the app returns, the WebView peer connects
 again on it. During each move the server shows as resuming for up to 10 s. A GPT live voice
 conversation does not move: the host closes the local session of the old connection when a new one
 takes it over, and a closed session stops the GPT live voice session of the call.

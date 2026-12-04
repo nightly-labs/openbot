@@ -210,7 +210,7 @@ interface TicketClaims {
   clientPublicKey: string;
 }
 
-const counts = { tickets: 0, signalSockets: 0, hostPeers: 0, hostDisconnects: 0, offers: 0 };
+const counts = { tickets: 0, signalSockets: 0, hostPeers: 0, hostDisconnects: 0, offers: 0, sessionEnds: 0 };
 
 function channelKind(label: string): Channel | null {
   if (label === TEAM_PROTOCOL_V2_CHANNELS.rpc) return "rpc";
@@ -513,6 +513,7 @@ type CreatePhoneTransport = (
   hostId: string,
   directory: unknown,
   handlers: { current: PhoneHandlers },
+  options: { endsSession: boolean },
 ) => PhoneTransport | null;
 
 function isNativeTransportModule(value: unknown): value is {
@@ -762,14 +763,23 @@ try {
             return { sessionId, signalUrl, ticket };
           }),
         startSession: () => Effect.succeed(randomUUID()),
-        endSession: () => Effect.void,
+        endSession: () =>
+          Effect.sync(() => {
+            counts.sessionEnds += 1;
+            changed();
+          }),
       };
       const transportModule = await import(
         join(MOBILE, "features", "workspace", "components", "native-team-transport.ts")
       );
       if (!isNativeTransportModule(transportModule)) throw new Error("native-team-transport.ts changed its exports.");
       assert.equal(transportModule.nativeTeamTransportAvailable, true, "The native WebRTC module is not seen.");
-      const transport = transportModule.createNativeTeamTransport(serverId, directory, { current: handlers });
+      const transport = transportModule.createNativeTeamTransport(
+        serverId,
+        directory,
+        { current: handlers },
+        { endsSession: true },
+      );
       assert.ok(transport, "The native transport did not start.");
       opened.phone = transport;
       transport.setActive(true);
@@ -868,8 +878,9 @@ try {
       () => true,
     );
     assert.ok(refused, "The closed transport still sent a request.");
+    await until(() => counts.sessionEnds > 0);
     await until(() => counts.hostDisconnects > disconnectsBefore || links.size === 0);
-    return { openHostLinks: links.size };
+    return { openHostLinks: links.size, sessionEnds: counts.sessionEnds };
   });
 
   report.passed = report.steps.every((entry) => entry.passed);

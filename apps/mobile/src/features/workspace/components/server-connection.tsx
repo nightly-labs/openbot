@@ -265,7 +265,7 @@ export const ServerConnection = memo(function ServerConnection({
     if (!wantsNative) return;
     let transport: NativeTeamTransport | null;
     try {
-      transport = createNativeTeamTransport(hostId, directory, nativeHandlers);
+      transport = createNativeTeamTransport(hostId, directory, nativeHandlers, { endsSession: nativeForeground });
     } catch (error) {
       supportLog.add("warn", "connection", `${hostId} native transport failed to start: ${supportLogValue(error)}`);
       nativeTransportFailed(hostId);
@@ -281,7 +281,7 @@ export const ServerConnection = memo(function ServerConnection({
       setNativeClient(null);
       transport.close();
     };
-  }, [wantsNative, hostId, directory]);
+  }, [wantsNative, nativeForeground, hostId, directory]);
   useEffect(() => {
     nativeTransport.current?.setActive(active);
   }, [active]);

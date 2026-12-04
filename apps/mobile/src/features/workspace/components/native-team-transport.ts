@@ -109,12 +109,14 @@ export function createNativeTeamTransport(
   hostId: string,
   directory: RemoteTeamDirectoryClient,
   handlers: { current: NativeTeamTransportHandlers },
+  options: { endsSession: boolean },
 ): NativeTeamTransport | null {
   const webrtc = liveVoiceWebRtc;
   if (!webrtc) return null;
   installRuntime(webrtc);
   let closed = false;
   let appliedActive: boolean | null = null;
+  let previousPeerClosed: Promise<void> = Promise.resolve();
   const tickets = createBootstrapTickets(() => directory);
   const backgroundLane = createRequestLimiter(BACKGROUND_READS_IN_FLIGHT);
   const uploadListeners = new Map<string, (fraction: number) => void>();
@@ -138,11 +140,13 @@ export function createNativeTeamTransport(
   const actions: { current: RemoteTeamPeerActions } = {
     current: {
       getBootstrap: async (target, clientPublicKey, existingSessionId) => {
+        await previousPeerClosed;
         const ticket = await tickets.ticket(target, clientPublicKey, existingSessionId);
         handlers.current.onPhase("ticket");
         return ticket;
       },
-      endSession: (sessionId) => runTeamEffect(directory.endSession(sessionId)),
+      endSession: (sessionId) =>
+        options.endsSession ? runTeamEffect(directory.endSession(sessionId)) : Promise.resolve(),
       onConnectionUpdate: async (update) => {
         if (update.state !== "online") {
           views.disconnect(update.message);
@@ -316,7 +320,7 @@ export function createNativeTeamTransport(
       desktopStreams.disconnect(null);
       peer = createPeer();
       peer.setActive(appliedActive ?? true);
-      void previous.dispose().catch(() => undefined);
+      previousPeerClosed = previous.dispose().catch(() => undefined);
       handlers.current.onNewPage();
     },
     async request(method, path, decode, body = {}, upload, onUploadProgress, largeDownload, download) {
