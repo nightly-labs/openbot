@@ -15,6 +15,7 @@ import { useAgentBackupModels, useBackupModelOptions } from "@/features/agents/c
 import { useProviderAccounts } from "@/features/agents/components/agent-runtime-fields";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
+import { useServerProviderStatus } from "@/features/servers/model/use-server-providers";
 import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
@@ -71,8 +72,10 @@ export function ChatUsageLimitCard({
     enabled: available,
     retry: false,
   });
+  const providerStatus = useServerProviderStatus(agent.serverId);
   const { option, all } = useBackupModelOptions(models.data, accounts);
   if (!available || !agent.provider || !agent.model || !models.data) return null;
+  if (backup.canManage && !backup.current && !backup.failed) return null;
 
   const ownAccount =
     accounts?.agents.find((entry) => entry.agentId === agent.id)?.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
@@ -83,16 +86,22 @@ export function ChatUsageLimitCard({
   };
   const backupModels = backup.current?.backupModels ?? null;
   const saved = (backupModels?.order ?? []).filter((choice) => !sameAgentModelChoice(choice, own));
-  const options = [...saved.map((choice) => option(choice, true)), ...all([own, ...saved])].filter(
+  const providers = providerStatus.data?.providers;
+  const kept = (choice: AgentModelChoice) =>
+    models.data.some(
+      (model) => model.listing === "kept" && model.provider === choice.provider && model.id === choice.model,
+    );
+  const options = [
+    ...saved.map((choice) => option(choice, true)),
+    ...all([own, ...saved]).filter((candidate) => !kept(candidate.choice)),
+  ].filter(
     (candidate) =>
       candidate.ready &&
       !queue.limitedModels.some((held) => sameAgentModelChoice(held, candidate.choice)) &&
-      !models.data.some(
-        (model) =>
-          model.listing === "kept" &&
-          model.provider === candidate.choice.provider &&
-          model.id === candidate.choice.model,
-      ),
+      (providers === undefined ||
+        providers.some(
+          (entry) => entry.id === candidate.choice.provider && entry.state === "available" && entry.off !== true,
+        )),
   );
   if (
     options.length === 0 ||
@@ -116,6 +125,15 @@ export function ChatUsageLimitCard({
     setSending(true);
     setError(null);
     try {
+      if (
+        remember &&
+        backup.canManage &&
+        backup.current &&
+        !(await backup.save(backup.current, {
+          backupModels: rememberedBackupModels(savedChoice ?? candidate.choice, backupModels),
+        }))
+      )
+        return;
       await workspace.switchAgentAtUsageLimit(agent.serverId, {
         agentId: agent.id,
         provider: candidate.choice.provider,
@@ -123,10 +141,6 @@ export function ChatUsageLimitCard({
         reasoningEffort,
         ...(candidate.choice.providerAccountId ? { providerAccountId: candidate.choice.providerAccountId } : {}),
       });
-      if (remember && backup.canManage && backup.current)
-        await backup.save(backup.current, {
-          backupModels: rememberedBackupModels(savedChoice ?? candidate.choice, backupModels),
-        });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.agentUsageLimits(queryScope, agent.serverId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.chatQueue(agent.serverId, agent.id) }),
