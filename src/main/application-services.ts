@@ -92,9 +92,12 @@ import { AgentThreadStore } from "../backend/agent-threads/agent-thread-store";
 import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
+import { agentLaunchPath } from "../backend/cli";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
+import { DashboardRefresher, dashboardCommandEnvironment } from "../backend/dashboard-refresher";
+import { DASHBOARD_FILE, DashboardStore } from "../backend/dashboard-store";
 import { diskRestoreEnded, diskRestoring } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../backend/library-folders-store";
@@ -246,6 +249,7 @@ import { type CustomAgentChanges, createCustomAgentChanges } from "./custom-agen
 import { CUSTOM_AGENTS_FILE, CustomAgentStore } from "./custom-agent-store";
 import { type CustomProviderChanges, createCustomProviderChanges } from "./custom-provider-changes";
 import { CustomProviderStore } from "./custom-provider-store";
+import { DashboardService } from "./dashboard-service";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
 import { desktopRulesAgentEventLevel, desktopShowsAgentEvent } from "./desktop-notifications";
 import { DetachedBrowserWindow } from "./detached-browser-window";
@@ -681,6 +685,7 @@ const TEARDOWN_ORDER = {
   workflows: 103.5,
   crm: 103.75,
   email: 103.8,
+  dashboardRefresh: 103.9,
   routineFeed: 104,
   mcpOAuthRedirect: 105,
   onePasswordConnector: 106,
@@ -764,6 +769,7 @@ export interface ApplicationServices {
   mailbox: MailboxStore;
   storageUsage: StorageUsageService;
   libraryFoldersService: LibraryFoldersService;
+  dashboardService: DashboardService;
   workflowFoldersService: WorkflowFoldersService;
   browser: BrowserHost;
   browserPictureInPicture: BrowserPictureInPicture;
@@ -1442,6 +1448,17 @@ export async function createApplicationServices({
   await runCauseEffect(sidebarLayout.initialize());
   const libraryFolders = new LibraryFoldersStore(join(app.getPath("userData"), LIBRARY_FOLDERS_FILE));
   await runCauseEffect(libraryFolders.initialize());
+  const dashboard = new DashboardStore(join(app.getPath("userData"), DASHBOARD_FILE));
+  await runCauseEffect(dashboard.initialize());
+  const dashboardRefresher = new DashboardRefresher({
+    store: dashboard,
+    context: (agentId) =>
+      agentLaunchPath().pipe(
+        Effect.orElseSucceed(() => null),
+        Effect.map((path) => ({ cwd: store.get(agentId)?.workspacePath, env: dashboardCommandEnvironment(path) })),
+      ),
+  });
+  const dashboardService = new DashboardService({ store: dashboard, refresher: dashboardRefresher });
   const workflowFolders = new WorkflowFoldersStore(join(app.getPath("userData"), WORKFLOW_FOLDERS_FILE));
   await runCauseEffect(workflowFolders.initialize());
   const mailbox = new MailboxStore(app.getPath("userData"), store.sharedRoot, store.database);
@@ -2412,6 +2429,7 @@ export async function createApplicationServices({
     },
     sidebarLayout,
     libraryFolders: libraryFoldersService.forAgents(),
+    dashboard: dashboardService.forAgents(),
     preferredModel: setupState.preferredModel,
     developmentDefaults: appVariant === "dev",
     credentials: {
@@ -2899,7 +2917,14 @@ export async function createApplicationServices({
   await runCauseEffect(sidebarLayout.reconcileAgents(service.sidebarChatIds()));
   libraryFolders.onChanged(() => service.notifyLibraryFoldersChanged());
   workflowFolders.onChanged(() => service.notifyWorkflowFoldersChanged());
-  await runCauseEffect(libraryFolders.reconcileAgents(new Set(service.listAgents().map((agent) => agent.id))));
+  dashboard.onChanged(() => service.notifyDashboardChanged(dashboard.cardCount()));
+  const livingAgentIds = new Set(service.listAgents().map((agent) => agent.id));
+  await runCauseEffect(libraryFolders.reconcileAgents(livingAgentIds));
+  await runCauseEffect(dashboard.reconcileAgents(livingAgentIds));
+  dashboardRefresher.start();
+  teardown.push(TEARDOWN_ORDER.dashboardRefresh, "the Dashboard updates", () =>
+    Effect.runPromise(dashboardRefresher.dispose()),
+  );
   await runCauseEffect(
     libraryFolders.reconcileFiles(new Set(mailbox.listStoredFiles().map((stored) => stored.attachment.id))),
   );
@@ -3579,6 +3604,7 @@ export async function createApplicationServices({
     providerSignOut: service,
     storage: storageUsage,
     libraryFolders: libraryFoldersService,
+    dashboard: dashboardService,
     workflowFolders: workflowFoldersService,
     machine: machineAlerts,
     backgroundProcesses: {
@@ -4896,6 +4922,7 @@ export async function createApplicationServices({
     mailbox,
     storageUsage,
     libraryFoldersService,
+    dashboardService,
     workflowFoldersService,
     browser,
     browserPictureInPicture,

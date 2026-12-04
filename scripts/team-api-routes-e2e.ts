@@ -333,6 +333,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -653,6 +654,8 @@ import { BrowserProxyStore } from "../src/backend/browser-profiles/browser-proxy
 import type { BrowserTabSession } from "../src/backend/browser-state";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
+import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
+import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../src/backend/library-folders-store";
 import { MailboxStore } from "../src/backend/mailbox-store";
@@ -701,6 +704,7 @@ import {
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
+import { DashboardService } from "../src/main/dashboard-service";
 import { createEmailService } from "../src/main/email/email-service";
 import { githubSkillSource } from "../src/main/github-skill-source";
 import { HostAgentLimitPreferenceStore, hostAgentLimitSetting } from "../src/main/host-agent-limit-preference-store";
@@ -1361,6 +1365,12 @@ const libraryFolders = new LibraryFoldersService({
   storage: libraryStorage,
   agents: () => agents,
 });
+const dashboardStore = new DashboardStore(join(root, DASHBOARD_FILE));
+const dashboardRefresher = new DashboardRefresher({
+  store: dashboardStore,
+  context: () => Effect.succeed({ cwd: root, env: dashboardCommandEnvironment(null) }),
+});
+const dashboard = new DashboardService({ store: dashboardStore, refresher: dashboardRefresher });
 
 const routineRecordTimes = { createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-01T08:00:00.000Z" };
 let routineRecords: OwnedRoutineRecord[] = [
@@ -3221,6 +3231,12 @@ try {
   libraryStore.onChanged(() => {
     for (const listener of agentEventListeners) listener({ type: "library-folders-changed" });
   });
+  await Effect.runPromise(dashboardStore.initialize());
+  dashboardRefresher.start();
+  dashboardStore.onChanged(() => {
+    for (const listener of agentEventListeners)
+      listener({ type: "dashboard-changed", cards: dashboardStore.cardCount() });
+  });
   const agentFolders = createAgentFolders({
     service: {
       listAgents: () => agents,
@@ -3273,6 +3289,7 @@ try {
     onClientMessage: (client) => reportClientMessage(client),
     agentImport,
     libraryFolders,
+    dashboard,
     store,
     agents: fakeAgents,
     agentTasks: fakeAgentTasks,
@@ -20024,6 +20041,116 @@ try {
         without: withoutEvents.events.map((event) => event.type),
         folders: stored().folders.length,
       },
+    );
+  }
+
+  {
+    const use = { protocol: TEAM_PROTOCOL_V10, capabilities: [DASHBOARD_CAPABILITY] };
+    const read = (token: string) => call("POST", DASHBOARD_ROUTES.read, { ...use, token, json: {} });
+    const act = (token: string, json: Json) => call("POST", DASHBOARD_ROUTES.actions, { ...use, token, json });
+    const cardIds = (reply: Reply) => list(field(reply.body, "cards")).map((card) => field(card, "id"));
+    const storedCard = (cardId: string) => dashboardStore.getSnapshot().cards.find((card) => card.id === cardId);
+
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    assert.ok(channelHost?.port, "The channel host of the Dashboard check does not run.");
+    const withoutCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: `http://127.0.0.1:${channelHost.port}`,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const noCapability = await call("POST", DASHBOARD_ROUTES.read, { token: bobToken, json: {} });
+    check(
+      "the host advertises dashboard-v1 to a protocol 10 peer only, a host without the Dashboard does not, and a client without it gets 400",
+      list(field(compatibility.body, "capabilities")).includes(DASHBOARD_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(DASHBOARD_CAPABILITY) &&
+        !list(field(withoutCompatibility.body, "capabilities")).includes(DASHBOARD_CAPABILITY) &&
+        errorIs(noCapability, 400, sourceText("error.team.dashboardUnsupported")),
+      [summary(compatibility), summary(withoutCompatibility), summary(noCapability)],
+    );
+
+    const add = (id: string, agentId: string, title: string) =>
+      Effect.runPromise(
+        dashboardStore.mutate({ type: "add", card: { id, agentId, title, body: { kind: "stat", value: "42" } } }),
+      );
+    await add("card-ada", "agent-ada", "Signups");
+    await add("card-oscar", "agent-oc", "Revenue");
+    const first = await read(bobToken);
+    check(
+      "a member reads the Dashboard cards in their order",
+      first.status === 200 && isDeepStrictEqual(cardIds(first), ["card-ada", "card-oscar"]),
+      summary(first),
+    );
+
+    const resized = await act(bobToken, { type: "resize", cardId: "card-ada", cols: 2, rows: 1 });
+    const moved = await act(bobToken, { type: "move", cardId: "card-oscar", beforeCardId: "card-ada" });
+    check(
+      "a member resizes and moves a card, and the host keeps the change",
+      resized.status === 200 &&
+        storedCard("card-ada")?.cols === 2 &&
+        storedCard("card-ada")?.rows === 1 &&
+        moved.status === 200 &&
+        isDeepStrictEqual(cardIds(moved), ["card-oscar", "card-ada"]),
+      [summary(resized), summary(moved)],
+    );
+
+    const unknown = await act(bobToken, { type: "remove", cardId: "card-missing" });
+    const outsideGrid = await act(bobToken, { type: "resize", cardId: "card-ada", cols: 5, rows: 1 });
+    check(
+      "an unknown card gives 404 and a size outside the grid is refused",
+      errorIs(unknown, 404, sourceText("error.backend.dashboardCardGone")) &&
+        outsideGrid.status === 400 &&
+        storedCard("card-ada")?.cols === 2,
+      [summary(unknown), summary(outsideGrid)],
+    );
+
+    const autoUpdate = (command: string) =>
+      Effect.runPromise(
+        dashboardStore
+          .mutate({ type: "update", cardId: "card-ada", patch: { refresh: { command, everySeconds: 3_600 } } })
+          .pipe(Effect.andThen(dashboardRefresher.runNow("card-ada"))),
+      );
+    const shownCard = (reply: Reply) =>
+      list(field(reply.body, "cards")).find((card) => field(card, "id") === "card-ada");
+    const updatedRun = await autoUpdate("printf '73\\nusers online\\n'");
+    const updated = await read(bobToken);
+    const failedRun = await autoUpdate("exit 3");
+    const failed = await read(bobToken);
+    check(
+      "the host runs the automatic update of a card with no model turn, and a member sees the value and the failure but never the command",
+      updatedRun === "ok" &&
+        isDeepStrictEqual(field(shownCard(updated), "body"), { kind: "stat", value: "73", caption: "users online" }) &&
+        isDeepStrictEqual(field(shownCard(updated), "refresh"), { everySeconds: 3_600 }) &&
+        failedRun === "exit" &&
+        isDeepStrictEqual(field(shownCard(failed), "refresh"), { everySeconds: 3_600, failure: "exit" }) &&
+        isDeepStrictEqual(storedCard("card-ada")?.body, { kind: "stat", value: "73", caption: "users online" }) &&
+        !JSON.stringify([updated.body, failed.body]).includes("printf") &&
+        !JSON.stringify(failed.body).includes("exit 3"),
+      [summary(updated), summary(failed), updatedRun, failedRun],
+    );
+    await Effect.runPromise(dashboardRefresher.dispose());
+
+    const isDashboardChanged = (event: DynamicRecord) =>
+      event.type === "dashboard-changed" && event.cards === dashboardStore.cardCount();
+    const withEvents = await openEventSocket([DASHBOARD_CAPABILITY]);
+    const withoutEvents = await openEventSocket(null);
+    const removed = await act(bobToken, { type: "remove", cardId: "card-oscar" });
+    const changeArrived = await withEvents.arrived(isDashboardChanged, 5_000);
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 93_000 });
+    const barrier = await withoutEvents.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 93_000,
+      5_000,
+    );
+    withEvents.socket.close();
+    withoutEvents.socket.close();
+    check(
+      "a member removes a card, and the change reaches a client with dashboard-v1 only",
+      removed.status === 200 &&
+        isDeepStrictEqual(cardIds(removed), ["card-ada"]) &&
+        changeArrived &&
+        barrier &&
+        !withoutEvents.events.some(isDashboardChanged),
+      [summary(removed), withoutEvents.events.map((event) => event.type)],
     );
   }
 

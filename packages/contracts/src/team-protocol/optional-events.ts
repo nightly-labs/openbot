@@ -17,6 +17,7 @@ import { type ChannelEvent, channelEvent } from "./channels-v1";
 import { type ChatColorsEvent, chatColorsEvent } from "./chat-colors-v1";
 import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./client-browser-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
   type EmailEvent,
   type EmailSyncEvent,
@@ -74,6 +75,7 @@ export type OptionalTeamEvent =
   | BrowserUserControlEvent
   | AgentTasksEvent
   | ChannelEvent
+  | DashboardEvent
   | HostAppearanceEvent
   | RemoteChatContentEvent
   | HostRestartEvent
@@ -126,6 +128,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     browserUserControlEvent(value) ??
     agentTasksEvent(value) ??
     channelEvent(value) ??
+    dashboardEvent(value) ??
     hostAppearanceEvent(value) ??
     remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??

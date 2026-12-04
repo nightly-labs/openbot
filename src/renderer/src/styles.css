@@ -76,6 +76,7 @@
 @import "./features/window/window.css";
 @import "./features/files/library.css";
 @import "./features/crm/crm-page.css";
+@import "./features/dashboard/dashboard-page.css";
 @import "./features/email/email-page.css";
 @import "@openbot/ui/features/settings/opencode-key-dialog.css";
 @import "./features/settings/settings-mobile-connect.css";
@@ -115,6 +116,7 @@
 @import "@openbot/ui/features/billing/billing.css";
 @import "@openbot/ui/features/referral/referral.css";
 @import "@openbot/ui/features/crm/crm.css";
+@import "@openbot/ui/features/dashboard/dashboard.css";
 @import "@openbot/ui/features/email/email.css";
 @import "@openbot/ui/styles/reference-chip.css";
 @import "@openbot/ui/skill-preview.css";

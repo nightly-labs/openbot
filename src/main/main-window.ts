@@ -5,6 +5,7 @@ import {
   type CentralAuthState,
   type ChatWindowTarget,
   type ComputerUseHighlightPlacement,
+  type DashboardWindowTarget,
   type EmailWindowTarget,
   type HostStatus,
   IPC_ENDPOINTS,
@@ -155,6 +156,7 @@ export interface MainWindowController {
   chatWindowTargets: () => ChatWindowTarget[];
   openChatWindow: (target: ChatWindowTarget) => void;
   openEmailWindow: (target: EmailWindowTarget) => void;
+  openDashboardWindow: (target: DashboardWindowTarget) => void;
   openMainWindow: () => BrowserWindow;
   ensureMainWindow: () => Promise<BrowserWindow>;
   loadRenderer: (window: BrowserWindow) => Promise<void>;
@@ -364,6 +366,7 @@ export function createMainWindowController({
       if (holder.current === window) holder.current = null;
       for (const chat of chatWindows.values()) chat.window.close();
       for (const email of emailWindows.values()) email.close();
+      for (const dashboard of dashboardWindows.values()) dashboard.close();
     });
     window.on("move", () => rememberMainWindowBounds(window.getNormalBounds()));
     window.on("resize", () => {
@@ -433,6 +436,16 @@ export function createMainWindowController({
 
   function emailWindowList(): BrowserWindow[] {
     return [...emailWindows.values()].filter((window) => !window.isDestroyed());
+  }
+
+  const dashboardWindows = new Map<string, BrowserWindow>();
+
+  function dashboardWindowList(): BrowserWindow[] {
+    return [...dashboardWindows.values()].filter((window) => !window.isDestroyed());
+  }
+
+  function secondaryWindowList(): BrowserWindow[] {
+    return [...chatWindowList(), ...emailWindowList(), ...dashboardWindowList()];
   }
 
   function chatWindowList(): BrowserWindow[] {
@@ -540,6 +553,23 @@ export function createMainWindowController({
     loadSecondaryWindow(window, query, "Could not load the email window");
   }
 
+  function openDashboardWindow(target: DashboardWindowTarget): void {
+    const key = target.serverId;
+    if (focusExistingWindow(dashboardWindows.get(key))) return;
+    const query = { window: "dashboard", server: target.serverId };
+    const window = createSecondaryWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 900,
+      minHeight: 480,
+      onClosed: () => {
+        if (dashboardWindows.get(key) === window) dashboardWindows.delete(key);
+      },
+    });
+    dashboardWindows.set(key, window);
+    loadSecondaryWindow(window, query, "Could not load the dashboard window");
+  }
+
   function openMainWindow(): BrowserWindow {
     const window = createWindow();
     holder.current = window;
@@ -613,16 +643,17 @@ export function createMainWindowController({
   return {
     getMainWindow: () => holder.current,
     getChatWindows: chatWindowList,
-    getSecondaryWindows: () => [...chatWindowList(), ...emailWindowList()],
+    getSecondaryWindows: secondaryWindowList,
     applyInterfaceSize: (zoomFactor: number) => {
       if (holder.current) applyMainWindowZoom(holder.current);
-      for (const window of [...chatWindowList(), ...emailWindowList()]) window.webContents.setZoomFactor(zoomFactor);
+      for (const window of secondaryWindowList()) window.webContents.setZoomFactor(zoomFactor);
     },
     chatWindowTarget: (window: BrowserWindow) =>
       [...chatWindows.values()].find((chat) => chat.window === window)?.target ?? null,
     chatWindowTargets,
     openChatWindow,
     openEmailWindow,
+    openDashboardWindow,
     openMainWindow,
     ensureMainWindow,
     loadRenderer,
