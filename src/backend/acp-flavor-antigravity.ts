@@ -6,6 +6,7 @@ import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
 import { type AcpFlavor, shownFailureDetail } from "./acp-flavor";
+import { stepListPlan } from "./agent/plan-updates";
 import {
   GEMINI_INVALID_ARGUMENT,
   GEMINI_INVALID_CREDENTIALS,
@@ -501,6 +502,8 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   wakesAfterPromptEnds: true,
   restartNoticeOnReload: true,
   selfWakeTools: /\b(?:start|invoke)_subagent\b|^(?:Run(?:ning)? )?schedule\??$/u,
+  toolPlan: (name, update, input) =>
+    /^(?:Run(?:ning)? )?update_steps$/u.test(name) && update.status === "completed" ? stepListPlan(input) : null,
   contextCompaction: "handoff",
   closeKeepsSession: true,
   reopenKeepsPrompts: true,
