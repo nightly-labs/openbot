@@ -295,6 +295,7 @@ try {
   };
 
   const stuckPid = restarted.pid;
+  const earlierPids = new Set(protocol().flatMap((line) => (line.start ? [line.pid] : [])));
   setMode(stuckPid, "start-hung");
   const newAgent = await runCauseEffect(
     agents.createAgent({
@@ -314,7 +315,7 @@ try {
     40_000,
   );
   const startRestarted = await waitFor("Codex to start again after the stuck chat start", () =>
-    protocol().find((line) => line.start && line.pid > 0 && ![clientPid, hungPid, stuckPid].includes(line.pid)),
+    protocol().find((line) => line.start && !earlierPids.has(line.pid)),
   );
   await waitFor("the provider to be ready after the stuck chat start", () => agents.getStatus().phase === "ready");
   await runCauseEffect(agents.sendMessage({ agentId: newAgent.id, text: "Try the new chat again." }));
