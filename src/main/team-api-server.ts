@@ -49,6 +49,7 @@ import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/age
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import { AGENT_JEVONIAN_CAPABILITY } from "@openbot/contracts/team-protocol/jevonian-v1";
 import { AGENT_MODEL_INPUTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
@@ -488,6 +489,7 @@ import { agentColorsOf, routeAgentColors, visibleAgentColors } from "./team-api/
 import { routeAgentFolders } from "./team-api/route-agent-folders";
 import { routeAgentHidden, visibleSnapshot } from "./team-api/route-agent-hidden";
 import { routeAgentImport } from "./team-api/route-agent-import";
+import { routeJevonian } from "./team-api/route-jevonian";
 import { routeAgentInstall } from "./team-api/route-agent-install";
 import { routeAgentInstructions } from "./team-api/route-agent-instructions";
 import { routeAgentMemoryPage } from "./team-api/route-agent-memories";
@@ -1541,6 +1543,7 @@ export class TeamApiServer {
       if ((await routeAgentFastMode(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentSpeed(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeModelSteering(context, this.#options.admin)) === "handled") return;
+      if ((await routeJevonian(context, this.#options.jevonian, hidden)) === "handled") return;
       if (
         (await routeBrowserProfiles(context, this.#options.browserProfiles, this.#options.browser, hidden)) ===
         "handled"
@@ -3404,8 +3407,15 @@ export class TeamApiServer {
             this.#options.signInRelay !== undefined &&
             devinSignInPageRelayed()
           );
-        if (capability === PROVIDER_ACCOUNT_RELAY_CAPABILITY || capability === PROVIDER_ACCOUNT_RELAY_V2_CAPABILITY)
+        if (capability === PROVIDER_ACCOUNT_RELAY_CAPABILITY)
           return (
+            this.#options.mcpServers !== undefined &&
+            this.#options.signInRelay !== undefined &&
+            this.#options.providerAccounts !== undefined
+          );
+        if (capability === PROVIDER_ACCOUNT_RELAY_V2_CAPABILITY)
+          return (
+            process.platform !== "win32" &&
             this.#options.mcpServers !== undefined &&
             this.#options.signInRelay !== undefined &&
             this.#options.providerAccounts !== undefined
@@ -3482,6 +3492,7 @@ export class TeamApiServer {
         if (capability === AGENT_ARCHIVED_THREADS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_HOST_SETTINGS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_BACKUP_MODELS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
+        if (capability === AGENT_JEVONIAN_CAPABILITY) return this.#options.jevonian !== undefined;
         if (capability === AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_TASK_LIMIT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_NEW_CHAT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;

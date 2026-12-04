@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { app, net } from "electron";
@@ -49,6 +50,14 @@ export function centralAuthApiUrl(): string {
   );
 }
 
+function centralAuthStorageFile(apiUrl: string): string {
+  if (apiUrl === "http://localhost:4533" || apiUrl === "http://127.0.0.1:3100") {
+    return CENTRAL_AUTH_FILE;
+  }
+  const suffix = createHash("sha256").update(apiUrl).digest("hex").slice(0, 12);
+  return `openbot-central-auth-${suffix}-v1.bin`;
+}
+
 export function createCentralAuthManager(options: {
   companySignInBrowser?: CompanySignInBrowser;
   confirmSessionAtStart: boolean;
@@ -57,7 +66,7 @@ export function createCentralAuthManager(options: {
   return new CentralAuthManager({
     apiUrl,
     mobileConnectApiUrl: readMobileConnectApiUrl(process.env.OPENBOT_MOBILE_AUTH_API_URL, apiUrl),
-    storagePath: join(app.getPath("userData"), CENTRAL_AUTH_FILE),
+    storagePath: join(app.getPath("userData"), centralAuthStorageFile(apiUrl)),
     fetch: accountServiceFetch,
     ...safeStorageCipher("error.app.macSecureStorageUnavailable"),
     keyringChanged: () => secretStorage().madeKeyFile(),

@@ -523,6 +523,9 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           onOpenServer: selectServer,
         }}
         onOpenUsage={(trigger) => usage.openUsage(activeServer()?.id ?? "local", trigger, activeAgent()?.id)}
+        onOpenModelRouter={(trigger, request) =>
+          usage.openJevonian(activeServer()?.id ?? "local", trigger, request)
+        }
         agentStatus={panelAgentStatus()}
         agentsConnecting={agentListConnecting() || (remoteLoading() && activeServer()?.state === "online")}
         accountUsage={withHostAccountUsage(auth.accountUsage(), hostAccountLimits())}

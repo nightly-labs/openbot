@@ -83,6 +83,7 @@ import { agentInstructionsIpcHandlers } from "./ipc/agent-instructions-handlers"
 import { agentTemplateIpcHandlers } from "./ipc/agent-template-handlers";
 import { appIpcHandlers } from "./ipc/app-handlers";
 import { attachmentIpcHandlers } from "./ipc/attachment-handlers";
+import { BackendConnectionService, resolveBackendAtStartup } from "./backend-connection";
 import { backgroundProcessIpcHandlers } from "./ipc/background-process-handlers";
 import { billingIpcHandlers } from "./ipc/billing-handlers";
 import { bitwardenConnectorIpcHandlers } from "./ipc/bitwarden-connector-handlers";
@@ -780,6 +781,7 @@ function registerIpcHandlers({
   channelFolders,
   agentInstructions,
   browserProfiles,
+  jevonian,
   language,
   logoColor,
   appearance,
@@ -897,6 +899,10 @@ function registerIpcHandlers({
       applyRemoteNetworkRoute: () => runCauseEffect(host.applyNetworkRoute()),
       remoteSessionCache,
       appBehavior,
+      backendConnection: new BackendConnectionService(app.getPath("userData"), () => {
+        relaunchApp(app, process.argv.slice(1));
+        app.exit(0);
+      }),
       language,
       logoColor,
       appearance,
@@ -1089,6 +1095,7 @@ function registerIpcHandlers({
       marketplaceAgents,
       agentTemplates,
       remoteServers,
+      jevonian,
     }),
     ...hostAdminIpcHandlers({
       host,
@@ -1591,6 +1598,7 @@ if (!hasSingleInstanceLock) {
       }
       if (forcedStartFailure === "crash") process.crash();
       if (forcedStartFailure === "hang") await new Promise<never>(() => {});
+      await resolveBackendAtStartup(app.getPath("userData"), app.isPackaged);
       configureContentSecurityPolicy();
       configureRendererPermissions();
       if (!localServerChild) await Effect.runPromise(windows.restoreMainWindowBounds());

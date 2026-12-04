@@ -13,6 +13,8 @@ import { CREDIT_MEDIA_PREFERRED_MODELS } from "@openbot/contracts/credit-media";
 import { developmentStartingModel } from "@openbot/contracts/development-defaults";
 import type { FeedbackFacts } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import type { JevonianFallbackTrigger } from "@openbot/contracts/jevonian";
+import type { JevonianService } from "./jevonian-service";
 import type {
   AgentAccessLevel,
   AgentAnalyticsInput,
@@ -696,6 +698,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #poolReading = new Set<AgentProvider>();
   #initialized = false;
   #stopping = false;
+  #jevonian: JevonianService | null = null;
+
+  attachJevonian(jevonian: JevonianService): void {
+    this.#jevonian = jevonian;
+  }
 
   constructor(options: AgentServiceOptions) {
     super();
@@ -2025,6 +2032,130 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           );
           return true;
         },
+        routeTurnWithJevonian: (input) =>
+          Effect.gen({ self: this }, function* () {
+            const jevonian = this.#jevonian;
+            if (!jevonian) return null;
+            const availableModels = this.listModels().map((option) => ({
+              provider: option.provider,
+              model: option.id,
+              supportedEfforts: option.supportedReasoningEfforts,
+              defaultEffort: option.defaultReasoningEffort,
+            }));
+            const resolved = yield* Effect.tryPromise(() =>
+              jevonian.resolveTurnRoute({
+                ...input,
+                availableModels,
+              }),
+            ).pipe(Effect.orElseSucceed(() => null));
+            if (!resolved) return null;
+            const current = this.#store.get(input.agentId);
+            const targetProvider = resolved.provider as AgentProvider;
+            const targetFastMode =
+              resolved.speed === "fast" || resolved.speed === "ultrafast"
+                ? true
+                : resolved.speed === "standard"
+                  ? false
+                  : undefined;
+            const targetUltrafast =
+              resolved.speed === "ultrafast" ? true : resolved.speed === "fast" || resolved.speed === "standard" ? false : undefined;
+            const changed =
+              current &&
+              (providerForAgent(current) !== targetProvider ||
+                current.model !== resolved.model ||
+                (resolved.reasoningEffort && current.reasoningEffort !== resolved.reasoningEffort) ||
+                (targetFastMode !== undefined && Boolean(current.fastMode) !== targetFastMode) ||
+                (targetUltrafast !== undefined && Boolean(current.ultrafast) !== targetUltrafast));
+            if (changed) {
+              const applied = yield* Effect.result(
+                this.applyModelRouterUpdate(
+                  {
+                    agentId: input.agentId,
+                    provider: targetProvider,
+                    model: resolved.model as AgentModelId,
+                    ...(resolved.reasoningEffort
+                      ? { reasoningEffort: resolved.reasoningEffort as AgentReasoningEffort }
+                      : {}),
+                    ...(targetFastMode !== undefined ? { fastMode: targetFastMode } : {}),
+                    ...(targetUltrafast !== undefined ? { ultrafast: targetUltrafast } : {}),
+                  },
+                  true,
+                ),
+              );
+              if (Result.isFailure(applied)) {
+                return {
+                  provider: input.requestedProvider,
+                  model: input.requestedModel,
+                  reasoningEffort: input.requestedEffort,
+                  logEntry: {
+                    ...resolved.logEntry,
+                    selectedProvider: input.requestedProvider,
+                    selectedModel: input.requestedModel,
+                    selectedEffort: input.requestedEffort,
+                    status: "skipped" as const,
+                    reason: `${resolved.logEntry.reason} (switch deferred: ${String(applied.failure)})`,
+                  },
+                };
+              }
+            }
+            return {
+              provider: resolved.provider,
+              model: resolved.model,
+              reasoningEffort: resolved.reasoningEffort,
+              logEntry: resolved.logEntry,
+            };
+          }),
+        recordJevonianTurnLog: (entry, outcome) => {
+          const jevonian = this.#jevonian;
+          if (!jevonian) return;
+          jevonian.recordLog({
+            ...entry,
+            ...(outcome?.status ? { status: outcome.status } : {}),
+            ...(outcome?.error !== undefined ? { error: outcome.error } : {}),
+          });
+        },
+        failoverTurnWithJevonian: (input) =>
+          Effect.gen({ self: this }, function* () {
+            const jevonian = this.#jevonian;
+            if (!jevonian) return null;
+            const msg = input.errorMessage.toLowerCase();
+            const trigger: JevonianFallbackTrigger = msg.includes("quota") || msg.includes("usage limit")
+              ? "quota_exhausted"
+              : msg.includes("rate") || msg.includes("429")
+                ? "rate_limit"
+                : msg.includes("timeout") || msg.includes("timed out")
+                  ? "timeout"
+                  : "error";
+            const backup = jevonian.recordFailoverAttempt({
+              agentId: input.agentId,
+              agentName: input.agentName,
+              failedProvider: input.failedProvider,
+              failedModel: input.failedModel,
+              trigger,
+              errorMessage: input.errorMessage,
+              triedKeys: input.triedKeys,
+            });
+            if (!backup) return null;
+            const applied = yield* Effect.result(
+              this.applyModelRouterUpdate(
+                {
+                  agentId: input.agentId,
+                  provider: backup.provider as AgentProvider,
+                  model: backup.model as AgentModelId,
+                  ...(backup.reasoningEffort
+                    ? { reasoningEffort: backup.reasoningEffort as AgentReasoningEffort }
+                    : {}),
+                },
+                true,
+              ),
+            );
+            if (Result.isFailure(applied)) return null;
+            return {
+              provider: backup.provider,
+              model: backup.model,
+              reasoningEffort: backup.reasoningEffort ?? null,
+            };
+          }),
       },
     });
     this.#sessionSettings = new SessionSettings({
@@ -3795,7 +3926,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         Effect.catchDefect((cause) => Effect.fail(new AgentLifecycleFailed({ operation: "create agent", cause }))),
       ),
     );
-    if (Result.isSuccess(result)) return result.success;
+    if (Result.isSuccess(result)) {
+      this.#jevonian?.notifyAgentsChanged();
+      return result.success;
+    }
     const rollback = yield* Effect.result(this.#removal.deleteData(agent));
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
     return yield* new AgentLifecycleFailed({
@@ -3954,7 +4088,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       ),
     );
-    if (Result.isSuccess(result)) return result.success;
+    if (Result.isSuccess(result)) {
+      this.#jevonian?.notifyAgentsChanged();
+      return result.success;
+    }
     yield* this.#removal
       .deleteData(agent)
       .pipe(
@@ -4062,11 +4199,48 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  applyModelRouterUpdate(
+    input: AgentUpdate,
+    queueWhileBusy = true,
+  ): Effect.Effect<AgentSummary, AgentLifecycleFailed> {
+    return this.#endpoints
+      .runExclusive(() => {
+        const before = this.#store.get(input.agentId);
+        return this.#applyAgentUpdate(this.#withAccountModel(input), input.agentId, null, queueWhileBusy).pipe(
+          Effect.tap((agent) => Effect.sync(() => this.#modelChosen(before, agent))),
+        );
+      })
+      .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "updateAgent", cause: failure.cause })));
+  }
+
   updateAgent(
     input: AgentUpdate,
     initiatingAgentId?: string,
     queueWhileBusy = true,
   ): Effect.Effect<AgentSummary, AgentLifecycleFailed> {
+    const attemptsCentralizedField =
+      input.provider !== undefined ||
+      input.model !== undefined ||
+      input.providerAccountId !== undefined ||
+      input.reasoningEffort !== undefined ||
+      input.fastMode !== undefined ||
+      input.ultrafast !== undefined ||
+      input.backupModels !== undefined;
+    if (
+      attemptsCentralizedField &&
+      initiatingAgentId === undefined &&
+      !input.leaveUsageLimit &&
+      this.#jevonian?.isCentralizedLockActive()
+    ) {
+      return Effect.fail(
+        new AgentLifecycleFailed({
+          operation: "updateAgent",
+          cause: new AgentSettingsRefused(
+            "Model, effort, schedule, speed, and fallback settings are managed centrally in Model Router.",
+          ),
+        }),
+      );
+    }
     return this.#endpoints
       .runExclusive(() => {
         const before = this.#store.get(input.agentId);

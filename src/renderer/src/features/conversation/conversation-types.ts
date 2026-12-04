@@ -33,6 +33,7 @@ import type {
   UpdateCustomProviderInput,
   WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
+import type { JevonianNavigationRequest } from "@openbot/contracts/jevonian";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { AgentMessage, AgentProfile, ComposerThreadMessageMatch } from "@openbot/ui/data";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
@@ -112,6 +113,7 @@ export interface ConversationProps {
   runtime?: ConversationRuntime | undefined;
   notice?: JSX.Element | undefined;
   onOpenUsage?: ((trigger: HTMLButtonElement) => void) | undefined;
+  onOpenModelRouter?: ((trigger: HTMLButtonElement | null, request?: JevonianNavigationRequest) => void) | undefined;
   onOpenMarketplace?: (() => void) | undefined;
   onOpenMarketplaceApp?: ((request: { appId: string; connect: boolean }) => void) | undefined;
   appSettingOpener?: ((settingId: AppSettingLinkId) => (() => void) | undefined) | undefined;

@@ -34,6 +34,7 @@ export interface WorkerBindings {
   NEAR_RELAY_RATE_LIMITER?: RateLimit;
   NEAR_CREATE_RATE_LIMITER?: RateLimit;
   AUTH_EXPOSE_DEVELOPMENT_CODE?: string;
+  OPENBOT_DEV_AUTO_LOGIN?: string;
   BROWSER_EXTENSION_IDS?: string;
   EMAIL_SMTP_HOST?: string;
   EMAIL_SMTP_PORT?: string;

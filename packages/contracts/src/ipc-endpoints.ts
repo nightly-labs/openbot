@@ -67,6 +67,19 @@ import type {
 } from "./ipc-agent-admin";
 import type { AgentAnalytics, AgentAnalyticsInput } from "./ipc-agent-analytics";
 import type {
+  ClearJevonianLogsInput,
+  ClearJevonianLogsResult,
+  JevonianLogsResponse,
+  JevonianStateSnapshot,
+  QueryJevonianLogsInput,
+  SimulateJevonianInput,
+  SimulateJevonianResult,
+  TestJevonianDecisionInput,
+  TestJevonianDecisionResult,
+  UpdateAgentJevonianConfigInput,
+  UpdateJevonianConfigInput,
+} from "./jevonian";
+import type {
   AgentDockAction,
   AgentDockDisplayInfo,
   AgentDockDragPhase,
@@ -219,7 +232,12 @@ import type {
   UpdateStatus,
   VerifyEmailCodeInput,
 } from "./ipc-app-auth";
-import type { AppBehaviorPreference, AppBehaviorPreferenceChange } from "./ipc-app-behavior";
+import type {
+  AppBehaviorPreference,
+  AppBehaviorPreferenceChange,
+  BackendConnectionState,
+  SetBackendConnectionInput,
+} from "./ipc-app-behavior";
 import type {
   AgentApproval,
   ApprovalAutomationPreference,
@@ -883,6 +901,9 @@ export const IPC_ENDPOINTS = {
     setAppBehaviorPreference: request<AppBehaviorPreferenceChange, AppBehaviorPreference>()(
       "app:set-behavior-preference",
     ),
+    getBackendConnection: request<undefined, BackendConnectionState>()("app:get-backend-connection"),
+    discoverBackends: request<undefined, BackendConnectionState>()("app:discover-backends"),
+    setBackendConnection: request<SetBackendConnectionInput, BackendConnectionState>()("app:set-backend-connection"),
     getAppLanguagePreference: request<undefined, AppLanguagePreference>()("app:get-language-preference"),
     setAppLanguagePreference: request<SetAppLanguagePreferenceInput, AppLanguagePreference>()(
       "app:set-language-preference",
@@ -2055,6 +2076,23 @@ export const IPC_ENDPOINTS = {
     getAgentBackupModels: scopedRequest<string, AgentBackupModelSettings>()("agent:admin:get-backup-models"),
     updateAgentBackupModels: scopedRequest<UpdateAgentBackupModelsInput, AgentBackupModelSettings>()(
       "agent:admin:update-backup-models",
+    ),
+    getJevonianState: scopedQuery<JevonianStateSnapshot>()("agent:admin:jevonian-state"),
+    updateJevonianConfig: scopedRequest<UpdateJevonianConfigInput, JevonianStateSnapshot>()(
+      "agent:admin:jevonian-config-update",
+    ),
+    updateAgentJevonianConfig: scopedRequest<UpdateAgentJevonianConfigInput, JevonianStateSnapshot>()(
+      "agent:admin:jevonian-agent-update",
+    ),
+    getJevonianLogs: scopedRequest<QueryJevonianLogsInput, JevonianLogsResponse>()("agent:admin:jevonian-logs"),
+    clearJevonianLogs: scopedRequest<ClearJevonianLogsInput, ClearJevonianLogsResult>()(
+      "agent:admin:jevonian-logs-clear",
+    ),
+    simulateJevonianRouting: scopedRequest<SimulateJevonianInput, SimulateJevonianResult>()(
+      "agent:admin:jevonian-simulate",
+    ),
+    testJevonianDecision: scopedRequest<TestJevonianDecisionInput, TestJevonianDecisionResult>()(
+      "agent:admin:jevonian-decision-test",
     ),
     getAgentNewChat: scopedRequest<string, AgentNewChatSettings>()("agent:admin:get-new-chat"),
     updateAgentNewChat: scopedRequest<UpdateAgentNewChatInput, AgentNewChatSettings>()("agent:admin:update-new-chat"),

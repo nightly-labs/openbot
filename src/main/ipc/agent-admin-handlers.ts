@@ -42,6 +42,20 @@ import {
   parseUpdateBrowserProfileInput,
   type UpdateAgentFastModeInput,
 } from "@openbot/contracts/ipc";
+import {
+  type ClearJevonianLogsInput,
+  type ClearJevonianLogsResult,
+  decodeJevonianJson,
+  type JevonianLogsResponse,
+  type JevonianStateSnapshot,
+  type QueryJevonianLogsInput,
+  type SimulateJevonianInput,
+  type SimulateJevonianResult,
+  type TestJevonianDecisionInput,
+  type TestJevonianDecisionResult,
+  type UpdateAgentJevonianConfigInput,
+  type UpdateJevonianConfigInput,
+} from "@openbot/contracts/jevonian";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
 import {
   AGENT_BACKUP_MODELS_CAPABILITY,
@@ -83,11 +97,13 @@ import {
 } from "@openbot/contracts/team-protocol/browser-proxies-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
+import { AGENT_JEVONIAN_CAPABILITY, JEVONIAN_ROUTES } from "@openbot/contracts/team-protocol/jevonian-v1";
 import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { JevonianService } from "../../backend/jevonian-service";
 import type { AgentAdminSettingsService } from "../agent-admin-settings";
 import type { AgentDefaultsSettingsService } from "../agent-defaults-settings";
 import type { AgentHostSettingsService } from "../agent-host-settings";
@@ -141,6 +157,7 @@ interface AgentAdminIpcDependencies {
   marketplaceAgents: Pick<AgentMarketplaceService, "install">;
   agentTemplates: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
   remoteServers: AgentAdminRemoteServers;
+  jevonian?: JevonianService;
 }
 
 function decodeRemoteInstalledSkill(value: unknown): InstalledSkill {
@@ -158,7 +175,18 @@ export function agentAdminIpcHandlers({
   marketplaceAgents,
   agentTemplates,
   remoteServers,
+  jevonian,
 }: AgentAdminIpcDependencies): Pick<IpcGroupHandlers, "agentAdmin"> {
+  function requireJevonian(): JevonianService {
+    if (!jevonian) throw new Error("Jevonian routing service is unavailable.");
+    return jevonian;
+  }
+
+  function remoteJevonian<T>(serverId: string, path: string, body: unknown, decoder: ResponseDecoder<T>): Promise<T> {
+    if (!remoteServers.supportsCapability(serverId, AGENT_JEVONIAN_CAPABILITY))
+      throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+    return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
+  }
   function remote(serverId: string, path: string, body: unknown): Promise<AgentAdminSettings> {
     if (!remoteServers.supportsCapability(serverId, AGENT_ADMIN_CAPABILITY))
       throw new Error(sourceText("error.agent.settingsLocalOnly"));
@@ -211,6 +239,46 @@ export function agentAdminIpcHandlers({
       updateAgentBackupModels: scopedHandler(parseUpdateAgentBackupModelsInput, {
         local: (input) => runCauseEffect(hostSettings.updateBackupModels(input)),
         remote: (input, serverId) => remoteBackupModels(serverId, AGENT_BACKUP_MODELS_ROUTES.update, input),
+      }),
+      getJevonianState: scopedQueryHandler({
+        local: () => requireJevonian().getStateSnapshot(),
+        remote: (serverId) =>
+          remoteJevonian(serverId, JEVONIAN_ROUTES.state, {}, decodeJevonianJson<JevonianStateSnapshot>),
+      }),
+      updateJevonianConfig: scopedHandler((value) => decodeJevonianJson<UpdateJevonianConfigInput>(value), {
+        local: (input) => requireJevonian().updateConfig(input),
+        remote: (input, serverId) =>
+          remoteJevonian(serverId, JEVONIAN_ROUTES.updateConfig, input, decodeJevonianJson<JevonianStateSnapshot>),
+      }),
+      updateAgentJevonianConfig: scopedHandler((value) => decodeJevonianJson<UpdateAgentJevonianConfigInput>(value), {
+        local: (input) => requireJevonian().updateAgentConfig(input),
+        remote: (input, serverId) =>
+          remoteJevonian(
+            serverId,
+            JEVONIAN_ROUTES.updateAgentConfig,
+            input,
+            decodeJevonianJson<JevonianStateSnapshot>,
+          ),
+      }),
+      getJevonianLogs: scopedHandler((value) => decodeJevonianJson<QueryJevonianLogsInput>(value), {
+        local: (input) => requireJevonian().queryLogs(input),
+        remote: (input, serverId) =>
+          remoteJevonian(serverId, JEVONIAN_ROUTES.logs, input, decodeJevonianJson<JevonianLogsResponse>),
+      }),
+      clearJevonianLogs: scopedHandler((value) => decodeJevonianJson<ClearJevonianLogsInput>(value), {
+        local: (input) => requireJevonian().clearLogs(input),
+        remote: (input, serverId) =>
+          remoteJevonian(serverId, JEVONIAN_ROUTES.clearLogs, input, decodeJevonianJson<ClearJevonianLogsResult>),
+      }),
+      simulateJevonianRouting: scopedHandler((value) => decodeJevonianJson<SimulateJevonianInput>(value), {
+        local: (input) => requireJevonian().simulate(input),
+        remote: (input, serverId) =>
+          remoteJevonian(serverId, JEVONIAN_ROUTES.simulate, input, decodeJevonianJson<SimulateJevonianResult>),
+      }),
+      testJevonianDecision: scopedHandler((value) => decodeJevonianJson<TestJevonianDecisionInput>(value), {
+        local: (input) => requireJevonian().testDecision(input),
+        remote: (input, serverId) =>
+          remoteJevonian(serverId, JEVONIAN_ROUTES.testDecision, input, decodeJevonianJson<TestJevonianDecisionResult>),
       }),
       getAgentNewChat: scopedHandler((value) => requireString(value, "agentId"), {
         local: (agentId) => hostSettings.readNewChat(agentId),

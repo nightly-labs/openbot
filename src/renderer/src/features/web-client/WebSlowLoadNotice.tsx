@@ -2,7 +2,7 @@ import { Button } from "@openbot/ui/button";
 import { useText } from "@openbot/ui/text";
 import { createSignal, onSettled, Show, untrack } from "solid-js";
 
-const SLOW_LOAD_MS = 10_000;
+const SLOW_LOAD_MS = import.meta.env.DEV ? 45_000 : 10_000;
 
 let waitStartedAt = 0;
 

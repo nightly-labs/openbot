@@ -10,6 +10,7 @@ import type {
   AgentProviderId,
   AppBehaviorPreferenceChange,
   AppFontFamily,
+  SetBackendConnectionInput,
   AvatarColor,
   BrowserDockAction,
   BrowserDockFrame,
@@ -60,6 +61,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   decodeExternalLinkTarget,
+  BACKEND_CONNECTION_MODES,
   GITHUB_SKILL_ID_MAX_LENGTH,
   IDLE_RESTART_TARGETS,
   isAgentDefaults,
@@ -636,6 +638,30 @@ export function parseInstallMarketplaceAgent(input: unknown): InstallMarketplace
       : { agentId: requireString(input.agentId, "agentId", INPUT_LIMITS.identifier) }),
     timezone: requireString(input.timezone, "timezone", 255),
     receiptId: requireString(input.receiptId, "receiptId", INPUT_LIMITS.identifier),
+  };
+}
+
+export function parseSetBackendConnectionInput(input: unknown): SetBackendConnectionInput {
+  if (!isObject(input)) throw new Error("Backend connection settings are required.");
+  if (!isOneOf(BACKEND_CONNECTION_MODES, input.mode)) throw new Error("Invalid backend connection mode.");
+  const readOptionalUrl = (value: unknown, field: string): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    if (!isString(value) || value.trim() === "" || value.length > INPUT_LIMITS.browserUrl) {
+      throw new Error(`Invalid ${field}.`);
+    }
+    return value.trim();
+  };
+  const selectedUrl = readOptionalUrl(input.selectedUrl, "selectedUrl");
+  const addCustomUrl = readOptionalUrl(input.addCustomUrl, "addCustomUrl");
+  const removeCustomUrl = readOptionalUrl(input.removeCustomUrl, "removeCustomUrl");
+  const relaunch = optionalBoolean(input.relaunch, "relaunch");
+  return {
+    mode: input.mode,
+    ...(selectedUrl !== undefined ? { selectedUrl } : {}),
+    ...(addCustomUrl !== undefined ? { addCustomUrl } : {}),
+    ...(removeCustomUrl !== undefined ? { removeCustomUrl } : {}),
+    ...(relaunch !== undefined ? { relaunch } : {}),
   };
 }
 

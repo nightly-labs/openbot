@@ -1,5 +1,46 @@
+import { isMobileConnectDevelopmentHost } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { currentText } from "@openbot/ui/text";
+
+const localFallbackLocks = new Map<string, Promise<void>>();
+
+function allowsInsecureLanLockFallback(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.location.protocol === "http:" &&
+    isMobileConnectDevelopmentHost(window.location.hostname)
+  );
+}
+
+async function acquireFallbackWebHostLock(
+  key: string,
+  options: { wait?: AbortSignal },
+): Promise<() => void> {
+  const existing = localFallbackLocks.get(key);
+  if (existing) {
+    if (!options.wait) throw new WebHostOtherTabError();
+    await Promise.race([
+      existing,
+      new Promise<never>((_resolve, reject) => {
+        if (options.wait?.aborted) reject(options.wait.reason ?? new Error("Aborted"));
+        options.wait?.addEventListener(
+          "abort",
+          () => reject(options.wait?.reason ?? new Error("Aborted")),
+          { once: true },
+        );
+      }),
+    ]);
+  }
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = () => {
+      if (localFallbackLocks.get(key) === held) localFallbackLocks.delete(key);
+      resolve();
+    };
+  });
+  localFallbackLocks.set(key, held);
+  return release;
+}
 
 export class WebHostOtherTabError extends Error {
   constructor() {
@@ -12,7 +53,12 @@ export async function acquireWebHostLock(
   hostId: string,
   options: { wait?: AbortSignal } = {},
 ): Promise<() => void> {
-  if (!navigator.locks) throw new Error(currentText().t("webClient.error.noLocks"));
+  if (!navigator.locks) {
+    if (allowsInsecureLanLockFallback()) {
+      return acquireFallbackWebHostLock(`openbot.web.host:${accountId}:${hostId}`, options);
+    }
+    throw new Error(currentText().t("webClient.error.noLocks"));
+  }
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;

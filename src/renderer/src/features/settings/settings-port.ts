@@ -5,6 +5,8 @@ export interface SettingsPort {
   getAgentMemoryLimitPreference: OpenBotDesktopApi["getAgentMemoryLimitPreference"];
   getAnalyticsPreference: OpenBotDesktopApi["getAnalyticsPreference"];
   getAppBehaviorPreference: OpenBotDesktopApi["getAppBehaviorPreference"];
+  getBackendConnection: OpenBotDesktopApi["getBackendConnection"];
+  discoverBackends: OpenBotDesktopApi["discoverBackends"];
   getApprovalAutomation: OpenBotDesktopApi["getApprovalAutomation"];
   getBusyMessageModePreference: OpenBotDesktopApi["getBusyMessageModePreference"];
   getExternalLinkPreference: OpenBotDesktopApi["getExternalLinkPreference"];
@@ -20,6 +22,7 @@ export interface SettingsPort {
   onOpenUpdateSettings: OpenBotDesktopApi["onOpenUpdateSettings"];
   setAnalyticsPreference: OpenBotDesktopApi["setAnalyticsPreference"];
   setAppBehaviorPreference: OpenBotDesktopApi["setAppBehaviorPreference"];
+  setBackendConnection: OpenBotDesktopApi["setBackendConnection"];
   setExternalLinkPreference: OpenBotDesktopApi["setExternalLinkPreference"];
   setRemoteNetworkRoute: OpenBotDesktopApi["setRemoteNetworkRoute"];
   setRemoteSessionReusePreference: OpenBotDesktopApi["setRemoteSessionReusePreference"];

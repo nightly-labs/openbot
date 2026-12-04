@@ -1,4 +1,5 @@
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { isMobileConnectDevelopmentHost } from "@openbot/contracts/mobile-connect";
 import {
   parseBillingPlanChangeRequest,
   parseBillingPlanMoveRequest,
@@ -57,16 +58,58 @@ import { sendTeamInviteEmail } from "./team-invite-email";
 import type { AuthUser, OwnerTransferEmailDelivery, SessionReads, TeamInviteEmailDelivery } from "./types";
 
 const COOKIE = "__Host-openbot-web";
+const DEV_HTTP_COOKIE = "openbot_dev_web";
 const PREFIX = "/api/browser/";
 const COOKIE_ATTRIBUTES = "Path=/; Secure; HttpOnly; SameSite=Lax";
+const DEV_HTTP_COOKIE_ATTRIBUTES = "Path=/; HttpOnly; SameSite=Lax";
 const COMPANY_COOKIE = "__Host-openbot-company";
+const DEV_HTTP_COMPANY_COOKIE = "openbot_dev_company";
 const COMPANY_FLOW_SECONDS = 600;
+
+function usesPlainHttpLanCookie(request: Request): boolean {
+  const url = new URL(request.url);
+  return (
+    url.protocol === "http:" &&
+    url.hostname !== "localhost" &&
+    url.hostname !== "127.0.0.1" &&
+    isMobileConnectDevelopmentHost(url.hostname)
+  );
+}
+
+function sessionCookieSpec(request: Request): { name: string; attributes: string } {
+  return usesPlainHttpLanCookie(request)
+    ? { name: DEV_HTTP_COOKIE, attributes: DEV_HTTP_COOKIE_ATTRIBUTES }
+    : { name: COOKIE, attributes: COOKIE_ATTRIBUTES };
+}
+
+function companyCookieSpec(request: Request): { name: string; attributes: string } {
+  return usesPlainHttpLanCookie(request)
+    ? { name: DEV_HTTP_COMPANY_COOKIE, attributes: DEV_HTTP_COOKIE_ATTRIBUTES }
+    : { name: COMPANY_COOKIE, attributes: COOKIE_ATTRIBUTES };
+}
+
+export function rewriteDevelopmentSignalUrl(signalUrl: string, requestOrigin: string | undefined): string {
+  if (!requestOrigin || !signalUrl.startsWith("ws://")) return signalUrl;
+  try {
+    const reqUrl = new URL(requestOrigin);
+    const sigUrl = new URL(signalUrl);
+    if (
+      reqUrl.protocol === "http:" &&
+      isMobileConnectDevelopmentHost(reqUrl.hostname) &&
+      reqUrl.hostname !== sigUrl.hostname
+    ) {
+      return `ws://${reqUrl.host}${sigUrl.pathname}${sigUrl.search}`;
+    }
+  } catch {}
+  return signalUrl;
+}
 
 export interface BrowserApiServices {
   auth: Pick<
     AuthService,
     | "startEmailSignIn"
     | "verifyEmailCode"
+    | "devAutoSignIn"
     | "authenticate"
     | "enforceTeamInviteRateLimit"
     | "updateAnalytics"
@@ -133,6 +176,7 @@ export interface BrowserApiServices {
   avatarBucket: () => R2Bucket;
   hostedSites: () => Pick<HostedSiteService, "list" | "delete">;
   sourceIp: (request: Request) => string;
+  devAutoLoginEmail?: string | null;
   errorResponse: (error: unknown) => Response;
 }
 
@@ -186,7 +230,7 @@ function browserSessionReads(request: Request, path: string): SessionReads {
 }
 
 export function browserSessionToken(request: Request): string | null {
-  const token = cookieValue(request, COOKIE);
+  const token = cookieValue(request, COOKIE) ?? (usesPlainHttpLanCookie(request) ? cookieValue(request, DEV_HTTP_COOKIE) : null);
   return token !== null && /^[A-Za-z0-9_-]{20,512}$/u.test(token) ? token : null;
 }
 
@@ -223,7 +267,9 @@ const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function
   services: BrowserApiServices,
 ) {
   const url = new URL(request.url);
-  const cookies = [`${COMPANY_COOKIE}=; ${COOKIE_ATTRIBUTES}; Max-Age=0`];
+  const companyCookie = companyCookieSpec(request);
+  const sessionCookie = sessionCookieSpec(request);
+  const cookies = [`${companyCookie.name}=; ${companyCookie.attributes}; Max-Age=0`];
   const back = (error?: string) => {
     const target = new URL("/app", url.origin);
     if (error) target.searchParams.set(WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM, error);
@@ -235,7 +281,7 @@ const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function
     for (const cookie of cookies) headers.append("Set-Cookie", cookie);
     return new Response(null, { status: 303, headers });
   };
-  const [clientState, verifier] = cookieValue(request, COMPANY_COOKIE)?.split(".") ?? [];
+  const [clientState, verifier] = cookieValue(request, companyCookie.name)?.split(".") ?? [];
   if (!clientState || !verifier || url.searchParams.get("state") !== clientState)
     return back("invalid_company_sign_in_code");
   const error = url.searchParams.get("error");
@@ -253,7 +299,7 @@ const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function
     const user = yield* services.auth.authenticate(previous);
     if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
   }
-  cookies.push(`${COOKIE}=${result.session.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
+  cookies.push(`${sessionCookie.name}=${result.session.sessionToken}; ${sessionCookie.attributes}; Max-Age=34560000`);
   return back();
 });
 
@@ -261,6 +307,44 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
   request: Request,
   path: string,
   services: BrowserApiServices,
+) {
+  let token = browserSessionToken(request);
+  let user = token ? yield* services.auth.authenticate(token, browserSessionReads(request, path)) : null;
+  let autoSignedInHeader: string | null = null;
+  if (
+    (!token || !user) &&
+    services.devAutoLoginEmail &&
+    path !== "logout" &&
+    path !== "email/start" &&
+    path !== "email/verify"
+  ) {
+    const autoResult = yield* services.auth.devAutoSignIn(
+      services.devAutoLoginEmail,
+      services.sourceIp(request),
+      "web",
+    );
+    token = autoResult.sessionToken;
+    user = autoResult.user;
+    const sessionCookie = sessionCookieSpec(request);
+    autoSignedInHeader = `${sessionCookie.name}=${autoResult.sessionToken}; ${sessionCookie.attributes}; Max-Age=34560000`;
+  }
+  const response = yield* handleBrowserOperationCore(request, path, services, token, user);
+  if (!autoSignedInHeader) return response;
+  const nextHeaders = new Headers(response.headers);
+  nextHeaders.append("Set-Cookie", autoSignedInHeader);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: nextHeaders,
+  });
+});
+
+const handleBrowserOperationCore = Effect.fn("BrowserApi.handleOperationCore")(function* (
+  request: Request,
+  path: string,
+  services: BrowserApiServices,
+  token: string | null,
+  user: AuthUser | null,
 ) {
   if (path === "email/start" && request.method === "POST") {
     const body = yield* readJsonObject(request);
@@ -287,8 +371,12 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       const user = yield* services.auth.authenticate(previous);
       if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
     }
+    const sessionCookie = sessionCookieSpec(request);
     const response = json({ user: result.user });
-    response.headers.set("Set-Cookie", `${COOKIE}=${result.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
+    response.headers.set(
+      "Set-Cookie",
+      `${sessionCookie.name}=${result.sessionToken}; ${sessionCookie.attributes}; Max-Age=34560000`,
+    );
     return response;
   }
   if (path === "company/start" && request.method === "POST") {
@@ -312,10 +400,11 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       )
       .pipe(
         Effect.map(({ authorizationUrl }) => {
+          const companyCookie = companyCookieSpec(request);
           const response = json({ authorizationUrl });
           response.headers.set(
             "Set-Cookie",
-            `${COMPANY_COOKIE}=${clientState}.${verifier}; ${COOKIE_ATTRIBUTES}; Max-Age=${COMPANY_FLOW_SECONDS}`,
+            `${companyCookie.name}=${clientState}.${verifier}; ${companyCookie.attributes}; Max-Age=${COMPANY_FLOW_SECONDS}`,
           );
           return response;
         }),
@@ -333,7 +422,6 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
     }
     return json({ accepted: true });
   }
-  const token = browserSessionToken(request);
   const [, encodedTicketSessionId] = /^v2\/remote\/sessions\/([^/]+)\/ticket$/u.exec(path) ?? [];
   if (encodedTicketSessionId !== undefined && request.method === "POST") {
     const signedIn = token
@@ -345,19 +433,27 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       : null;
     if (!signedIn) return failure(401, "sign_in_required", "Sign in is required.");
     const body = yield* readJsonObject(request);
-    return json(
-      yield* services.remote.issueSignedInSessionTicket(signedIn, yield* requiredString(body, "clientPublicKey")),
+    const issued = yield* services.remote.issueSignedInSessionTicket(
+      signedIn,
+      yield* requiredString(body, "clientPublicKey"),
     );
+    return json({
+      ...issued,
+      signalUrl: rewriteDevelopmentSignalUrl(issued.signalUrl, new URL(request.url).origin),
+    });
   }
-  const user = token ? yield* services.auth.authenticate(token, browserSessionReads(request, path)) : null;
   if (path === "logout" && request.method === "POST") {
     if (token && user) yield* services.remote.endAccountSession(user.id, yield* sha256(token));
+    const sessionCookie = sessionCookieSpec(request);
     const response = json({ signedOut: true });
-    response.headers.set("Set-Cookie", `${COOKIE}=; ${COOKIE_ATTRIBUTES}; Max-Age=0`);
+    response.headers.set("Set-Cookie", `${sessionCookie.name}=; ${sessionCookie.attributes}; Max-Age=0`);
     return response;
   }
+  if (path === "session" && request.method === "GET") {
+    if (token && user) return json({ user });
+    return failure(401, "sign_in_required", "Sign in is required.");
+  }
   if (!token || !user) return failure(401, "sign_in_required", "Sign in is required.");
-  if (path === "session" && request.method === "GET") return json({ user });
   if (path === "extension/code" && request.method === "POST") {
     const body = yield* readJsonObject(request);
     const extensionId = yield* requiredString(body, "extensionId");

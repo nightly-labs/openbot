@@ -351,6 +351,38 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly devAutoSignIn = Effect.fn("AuthService.devAutoSignIn")(
+    function* (
+      this: AuthService,
+      emailInput: string,
+      sourceIp: string,
+      surface: Exclude<AccountSurface, "mobile">,
+    ): Effect.fn.Return<{ sessionToken: string; user: AuthUser }, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      if (!dependencies.exposeDevelopmentCode) {
+        return yield* new AuthServiceError(403, "forbidden", "Development sign-in is disabled.");
+      }
+      const email = yield* authValidate(() => normalizeEmail(emailInput));
+      const now = dependencies.now();
+      const challengeId = randomToken();
+      const challengeHash = yield* sha256(challengeId);
+      const code = yield* developmentOneTimeCode(challengeId);
+      const codeHash = yield* sha256(normalizeOneTimeCode(code));
+      const sourceIpHash = yield* sha256(normalizeSourceIp(sourceIp));
+      yield* dependencies.repository.createEmailChallenge({
+        idHash: challengeHash,
+        email,
+        codeHash,
+        sourceIpHash,
+        createdAt: now,
+        expiresAt: now + CHALLENGE_TTL_MS,
+        maxAttempts: 5,
+      });
+      return yield* this.#verifyEmailChallenge({ challengeId, code, sourceIp, surface });
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly verifyMobileEmailCode = Effect.fn("AuthService.verifyMobileEmailCode")(
     function* (
       this: AuthService,

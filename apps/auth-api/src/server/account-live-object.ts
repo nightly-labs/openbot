@@ -19,6 +19,7 @@ import {
 } from "@openbot/contracts/account-live";
 import { Effect, Option, Schema } from "effect";
 import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
+import { rewriteDevelopmentSignalUrl } from "./browser-api";
 import { runApiEffect } from "./effect-runtime";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
@@ -45,6 +46,7 @@ interface AccountLiveSocket {
   connectedAt: number;
   account?: AccountLiveAccount;
   presence?: true;
+  origin?: string;
 }
 
 const SCHEMA_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_state'";
@@ -60,6 +62,7 @@ const decodeSocketInfo = Schema.decodeUnknownOption(
     connectedAt: Schema.Number,
     account: Schema.optionalKey(AccountLiveAccountSchema),
     presence: Schema.optionalKey(Schema.Literal(true)),
+    origin: Schema.optionalKey(Schema.String),
   }),
 );
 const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(AccountLiveAccountSchema));
@@ -126,6 +129,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       connectedAt: Date.now(),
       ...(account ? { account } : {}),
       ...(wantsPresence(request) ? { presence: true } : {}),
+      origin: new URL(request.url).origin,
     } satisfies AccountLiveSocket);
     this.#closeOldest();
     server.send(
@@ -142,19 +146,21 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     if (!accountLiveTicketsOn(this.env)) return;
     const request = decodeAccountLiveTicketRequest(message);
     if (!request) return;
-    sendSafely(socket, encodeAccountLiveTicketReply(await this.#ticketReply(socketInfo(socket).account, request)));
+    const info = socketInfo(socket);
+    sendSafely(socket, encodeAccountLiveTicketReply(await this.#ticketReply(info.account, request, info.origin)));
   }
 
   async #ticketReply(
     account: AccountLiveAccount | undefined,
     request: AccountLiveTicketRequest,
+    origin?: string,
   ): Promise<AccountLiveTicketReply> {
     if (!account || ("until" in account && account.until <= Date.now()))
       return ticketError(request.id, 401, "sign_in_required");
     if (this.#ticketsInFlight >= ACCOUNT_LIVE_TICKETS_IN_FLIGHT) return ticketError(request.id, 429, "rate_limited");
     this.#ticketsInFlight += 1;
     try {
-      return await runApiEffect(this.#issueTicket(account, request));
+      return await runApiEffect(this.#issueTicket(account, request, origin));
     } catch (error) {
       if (error instanceof RemoteControlPlaneError) return ticketError(request.id, error.status, error.code);
       console.error("Account live ticket failed.");
@@ -164,7 +170,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     }
   }
 
-  #issueTicket(account: AccountLiveAccount, request: AccountLiveTicketRequest) {
+  #issueTicket(account: AccountLiveAccount, request: AccountLiveTicketRequest, origin?: string) {
     const remote = this.#remoteControlPlane();
     return Effect.gen(function* () {
       const signedIn = yield* remote.findSignedInSession({
@@ -179,7 +185,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
         id: request.id,
         ticket: issued.ticket,
         expiresAt: issued.expiresAt,
-        signalUrl: issued.signalUrl,
+        signalUrl: rewriteDevelopmentSignalUrl(issued.signalUrl, origin),
       } satisfies AccountLiveTicketReply;
     });
   }

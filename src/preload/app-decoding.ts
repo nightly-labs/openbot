@@ -38,6 +38,8 @@ import {
   type AnalyticsPreference,
   type AppAppearancePreference,
   type AppBehaviorPreference,
+  type BackendConnectionState,
+  type DiscoveredBackendEntry,
   type AppFontFamily,
   type AppInfo,
   type AppInterfaceSizePreference,
@@ -163,6 +165,7 @@ import {
   decodeRecord,
   emptyDecoder,
   guardedDecoder,
+  guardedListDecoder,
   nullableBoolean,
   nullableNumber,
   nullableString,
@@ -526,6 +529,34 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
     keepAwake: nullableBoolean(preference, "keepAwake"),
     keepAwakeOnBattery: nullableBoolean(preference, "keepAwakeOnBattery"),
     quitGuard: decodeQuitGuard(preference.quitGuard),
+  };
+}
+
+function decodeDiscoveredBackendEntry(entry: DynamicRecord): DiscoveredBackendEntry {
+  if (entry.status !== "online" && entry.status !== "offline") {
+    throw new Error("Invalid discovered backend status.");
+  }
+  return {
+    apiUrl: requiredString(entry, "apiUrl"),
+    signalUrl: requiredString(entry, "signalUrl"),
+    status: entry.status,
+    label: requiredString(entry, "label"),
+    latencyMs: nullableNumber(entry, "latencyMs"),
+  };
+}
+
+export function decodeBackendConnectionState(value: unknown): BackendConnectionState {
+  const state = decodeRecord(value, "backend connection state");
+  if (state.mode !== "auto" && state.mode !== "manual") {
+    throw new Error("Invalid backend connection mode.");
+  }
+  return {
+    mode: state.mode,
+    selectedUrl: nullableString(state, "selectedUrl"),
+    activeApiUrl: requiredString(state, "activeApiUrl"),
+    activeSignalUrl: nullableString(state, "activeSignalUrl"),
+    candidates: decodeList(state.candidates, "candidates", decodeDiscoveredBackendEntry),
+    customUrls: guardedListDecoder(isString, "customUrls")(state.customUrls),
   };
 }
 

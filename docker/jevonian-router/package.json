@@ -1,0 +1,10 @@
+{
+  "name": "jevonian-router-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "server.mjs",
+  "dependencies": {
+    "@typesafe-ai/sdk": "^0.6.0"
+  }
+}

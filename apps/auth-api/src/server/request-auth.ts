@@ -112,6 +112,14 @@ export function requestAccountAttribution(): AccountAttribution {
 
 const authServices = new WeakMap<WorkerBindings, AuthService>();
 
+export function requestDevAutoLoginEmail(): string | null {
+  const bindings = requireWorkerBindings(env);
+  if (bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true" && bindings.OPENBOT_DEV_AUTO_LOGIN === "true") {
+    return "openbot-dev-host@example.com";
+  }
+  return null;
+}
+
 export function requestAuthService(): AuthService {
   const bindings = requireWorkerBindings(env);
   const known = authServices.get(bindings);

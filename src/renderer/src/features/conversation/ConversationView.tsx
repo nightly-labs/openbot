@@ -150,7 +150,7 @@ export function ConversationView(props: ConversationProps) {
           <ConversationThread />
         </Show>
 
-        <ConversationPanels onOpenUsage={props.onOpenUsage} />
+        <ConversationPanels onOpenUsage={props.onOpenUsage} onOpenModelRouter={props.onOpenModelRouter} />
         <Show when={props.workspaceCovered && voicePhase() === "recording"}>
           <Portal>
             <CoveredVoiceRecording
