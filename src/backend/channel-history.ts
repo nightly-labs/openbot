@@ -8,7 +8,6 @@ import {
   channelBrowserAgent,
   channelRoutingConversationEvent,
   isChannelChangeMarker,
-  isContextResetMarker,
   mcpSignInEvent,
   settingLinkEvent,
 } from "@openbot/contracts/ipc";
@@ -129,12 +128,6 @@ function answeredTurn({ id, message }: ChannelMessage): string | null {
     : null;
 }
 
-function contextResetSequence(store: ChannelStore, channelId: string): number {
-  return (
-    store.contextResetMessages(channelId).findLast((message) => isContextResetMarker(message.message))?.sequence ?? 0
-  );
-}
-
 function inConversation(
   store: ChannelStore,
   channelId: string,
@@ -171,7 +164,7 @@ function inConversation(
 }
 
 function recentConversation(store: ChannelStore, channelId: string, throughSequence: number) {
-  const reset = contextResetSequence(store, channelId);
+  const reset = store.contextResetSequence(channelId);
   return {
     reset,
     recent: inConversation(store, channelId, reset, store.messagesAfter(channelId, Math.max(reset, throughSequence))),

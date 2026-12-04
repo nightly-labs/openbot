@@ -442,10 +442,6 @@ export class ChannelStore {
     );
   }
 
-  contextResetMessages(channelId: string): ChannelMessage[] {
-    return this.#messagesWhere("message_id >= 'context-reset-' AND message_id < 'context-reset.'", [channelId]);
-  }
-
   #messagesWhere(condition: string, parameters: readonly (string | number)[]): ChannelMessage[] {
     return databaseRows(
       cachedStatement(
