@@ -1035,8 +1035,9 @@ export class MessagingThreads {
     const origins = [
       ...this.#mailbox
         .unresolvedMessagingDeliveries(linkId)
+        .filter(({ delivery }) => delivery.status !== "running" || delivery.turnId)
         .map((context) => this.#mailbox.messagingOrigin(context.delivery.id)),
-      ...[...this.#turnOrigins.values()].map((turn) => turn.origin),
+      ...[...this.#turnOrigins.values()].filter((turn) => turn.deliveryIds.length === 0).map((turn) => turn.origin),
     ];
     for (const origin of origins)
       if (origin?.linkId === linkId && origin.authorId === authorId) {
