@@ -15,6 +15,8 @@ import {
   type EmailOverview,
   type EmailSendInput,
   type EmailSendResult,
+  type EmailSignatureCard,
+  type EmailSignatureCardEntry,
   type EmailSuggestedReply,
   type EmailSuggestInput,
   type EmailSyncStatus,
@@ -103,6 +105,18 @@ function plainSendInput(input: EmailSendInput): EmailSendInput {
     replyTo: input.replyTo && { folderPath: input.replyTo.folderPath, uid: input.replyTo.uid },
     ...(input.attachments?.length ? { attachments: [...input.attachments] } : {}),
     ...(input.template ? { template: plainStyle(input.template) } : {}),
+    ...(input.signature ? { signature: input.signature } : {}),
+  };
+}
+
+function plainCard(card: EmailSignatureCard): EmailSignatureCard {
+  return {
+    color: card.color,
+    logo: card.logo && { id: card.logo.id, width: card.logo.width, height: card.logo.height },
+    fullName: card.fullName,
+    jobTitle: card.jobTitle,
+    lines: [...card.lines],
+    links: card.links.map((link) => ({ label: link.label, url: link.url })),
   };
 }
 
@@ -118,6 +132,7 @@ function plainTemplateInput(input: EmailTemplateInput): EmailTemplateInput {
 
 interface TemplateState {
   library: EmailTemplateLibrary;
+  cards: EmailSignatureCardEntry[];
   pictures: Record<string, string>;
 }
 
@@ -316,6 +331,7 @@ export function createEmailController(
   const [data, setData] = createStore<EmailData>(restoredData(memory));
   const [templateState, setTemplateState] = createStore<TemplateState>({
     library: structuredClone(EMAIL_EMPTY_TEMPLATE_LIBRARY),
+    cards: [],
     pictures: {},
   });
   const requestedPictures = new Set<string>();
@@ -695,18 +711,23 @@ export function createEmailController(
   }
 
   async function fetchLibrary(): Promise<void> {
-    try {
-      const library = await host.templates();
-      if (disposed) return;
+    const [library, cards] = await Promise.allSettled([
+      host.templates(),
+      features().signatureCards ? host.signatureCards() : Promise.resolve({ cards: [] }),
+    ]);
+    if (disposed) return;
+    setTemplateState((draft) => {
+      if (library.status === "fulfilled") draft.library = library.value;
+      if (cards.status === "fulfilled") draft.cards = cards.value.cards;
+    });
+    const failure = [library, cards].find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (!failure) {
       libraryFailed = false;
-      setTemplateState((draft) => {
-        draft.library = library;
-      });
-    } catch (error) {
-      if (disposed || libraryFailed) return;
-      libraryFailed = true;
-      failed(error);
+      return;
     }
+    if (libraryFailed) return;
+    libraryFailed = true;
+    failed(failure.reason);
   }
 
   function loadLibrary(): void {
@@ -1380,6 +1401,36 @@ export function createEmailController(
           const index = draft.library.signatures.findIndex((entry) => entry.id === result.signature.id);
           if (index === -1) draft.library.signatures.push(result.signature);
           else draft.library.signatures[index] = result.signature;
+          draft.cards = draft.cards.filter((entry) => entry.signatureId !== result.signature.id);
+        });
+        toast.success(t("email.template.saved", { name: result.signature.name }));
+        return result.signature;
+      } catch (error) {
+        failed(error);
+        return null;
+      }
+    },
+    get canUseSignatureCards() {
+      return access.templates() && features().signatureCards;
+    },
+    get signatureCards() {
+      return templateState.cards;
+    },
+    async saveSignatureCard(input) {
+      try {
+        const card = plainCard(input.card);
+        const result = await host.saveSignatureCard({ id: input.id, name: input.name, card });
+        if (disposed) return result.ok ? result.signature : null;
+        if (!result.ok) {
+          refused(result.error);
+          return null;
+        }
+        const signatureId = result.signature.id;
+        setTemplateState((draft) => {
+          const index = draft.library.signatures.findIndex((entry) => entry.id === signatureId);
+          if (index === -1) draft.library.signatures.push(result.signature);
+          else draft.library.signatures[index] = result.signature;
+          draft.cards = [...draft.cards.filter((entry) => entry.signatureId !== signatureId), { signatureId, card }];
         });
         toast.success(t("email.template.saved", { name: result.signature.name }));
         return result.signature;
@@ -1401,6 +1452,7 @@ export function createEmailController(
           setTemplateState((draft) => {
             draft.library.signatures = draft.library.signatures.filter((entry) => entry.id !== id);
             draft.library.defaults = draft.library.defaults.filter((entry) => entry.signatureId !== id);
+            draft.cards = draft.cards.filter((entry) => entry.signatureId !== id);
           });
           toast(t("email.template.removed", { name }));
         })

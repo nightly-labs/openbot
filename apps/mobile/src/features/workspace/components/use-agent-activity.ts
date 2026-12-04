@@ -94,10 +94,11 @@ export function useAgentListUnreadCount(agentId: string): number {
   return own && !muted ? Math.max(1, ownCount) : 0;
 }
 
-export function useAgentListUnreadThreads(agentId: string): boolean {
+export function useAgentListUnreadThreadCount(agentId: string): number {
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
   const muted = useMutedAgentIds(serverId).has(agentId);
-  return useAgentThreadUnread(serverId, agentId) > 0 && !muted;
+  const unread = useAgentThreadUnread(serverId, agentId);
+  return muted ? 0 : unread;
 }
 
 const NO_AGENT_IDS: ReadonlySet<string> = new Set();

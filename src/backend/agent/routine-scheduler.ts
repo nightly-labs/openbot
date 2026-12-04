@@ -115,6 +115,7 @@ const RUN_REFUSED_ROUTINE_TOOLS: ReadonlySet<string> = new Set(["create_routine"
 const RUN_ROUTINE_TOOL_REFUSAL =
   "A routine run cannot create, delete, or test routines. Do not try again in this run, and say in your report that the change was not made.";
 const RUNS_CHANGE_ROUTINES_SWITCH = "Runs can change routines";
+const LONG_PROMPT_CACHE_MS = 60 * 60_000;
 const SKIPPED_WITHOUT_KNOWN_CAUSE =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 const QUEUED_RUN_REASONS: Record<string, string> = {
@@ -195,6 +196,12 @@ export class RoutineScheduler implements RoutineDueSource {
 
   mayDrain(agentId: string): boolean {
     return !this.#deletionAgents.has(agentId) && !this.#hooks.excludedAgents().has(agentId);
+  }
+
+  runsTooFarApartForLongCache(agentId: string, now = Date.now()): boolean {
+    return !this.#routines
+      .list(agentId)
+      .some((routine) => routine.active && Date.parse(routine.trigger.nextRunAt) - now <= LONG_PROMPT_CACHE_MS);
   }
 
   list(agentId: string): Routine[] {

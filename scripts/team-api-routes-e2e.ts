@@ -205,6 +205,11 @@ import {
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
+  ATTENTION_QUEUE_CAPABILITY,
+  ATTENTION_QUEUE_ROUTES,
+  decodeAttentionQueueResponse,
+} from "@openbot/contracts/team-protocol/attention-queue-v1";
+import {
   BACKGROUND_PROCESS_COMMAND_LIMIT,
   BACKGROUND_PROCESSES_CAPABILITY,
   BACKGROUND_PROCESSES_ROUTES,
@@ -335,6 +340,8 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_SYNC_CAPABILITY,
   EMAIL_TEMPLATE_ROUTES,
@@ -2055,6 +2062,23 @@ const fakeAgents: TeamApiAgents = {
     return Effect.void;
   },
   agentIdForRequest: (requestId) => (requestId === 7 ? "agent-ada" : undefined),
+  attentionQueue: (agentIds) => {
+    const shown = [...agentIds].sort();
+    record("attentionQueue", shown);
+    return shown.map((agentId) => ({
+      id: `thread:task-${agentId}`,
+      kind: "failed",
+      agentId,
+      taskId: `task-${agentId}`,
+      messageId: `message-${agentId}`,
+      title: "Landing page",
+      summary: "The page is ready for review.",
+      pictures: [
+        { id: `picture-${agentId}`, name: "page.png", size: 2048, mimeType: "image/png", width: 640, height: 480 },
+      ],
+      updatedAt: "2026-12-03T10:00:00.000Z",
+    }));
+  },
   pendingPrompts: () => {
     record("pendingPrompts");
     if (largePendingPrompts)
@@ -5385,6 +5409,115 @@ try {
       "a member deletes the signature, and a second delete gets missing",
       field(signatureRemoved.body, "ok") === true && field(signatureRemovedAgain.body, "error") === "missing",
       [summary(signatureRemoved), summary(signatureRemovedAgain)],
+    );
+    const cardCall = (path: string, json: unknown, token = bobToken) =>
+      call("POST", path, {
+        token,
+        json,
+        capabilities: [EMAIL_CAPABILITY, EMAIL_TEMPLATES_CAPABILITY, EMAIL_SIGNATURE_CARDS_CAPABILITY],
+        protocol: TEAM_PROTOCOL_V10,
+      });
+    const card = {
+      color: "#1f6feb",
+      logo,
+      fullName: "Bob Builder",
+      jobTitle: "Head of Operations",
+      lines: ["Mobile: +48 600 100 200"],
+      links: [{ label: "Schedule a meeting", url: "https://example.com/meet" }],
+    };
+    const cardInput = { id: null, name: "E2E card", card };
+    const [cardsWithoutCapability, emptyCards] = await Promise.all([
+      templateCall(EMAIL_SIGNATURE_CARD_ROUTES.cards, {}),
+      cardCall(EMAIL_SIGNATURE_CARD_ROUTES.cards, {}),
+    ]);
+    check(
+      "the signature card routes need email-signature-cards-v1, and a new host has no card",
+      errorIs(cardsWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        emptyCards.status === 200 &&
+        isDeepStrictEqual(emptyCards.body, { cards: [] }),
+      [summary(cardsWithoutCapability), summary(emptyCards)],
+    );
+    const [cardSaved, cardScriptLink, cardTooManyLinks, cardUnknownLogo] = await Promise.all([
+      cardCall(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, cardInput),
+      cardCall(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, {
+        ...cardInput,
+        card: { ...card, links: [{ label: "Run", url: "javascript:alert(1)" }] },
+      }),
+      cardCall(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, {
+        ...cardInput,
+        card: { ...card, links: Array.from({ length: 5 }, () => card.links[0]) },
+      }),
+      cardCall(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, {
+        ...cardInput,
+        card: { ...card, logo: { id: "0".repeat(32), width: 10, height: 10 } },
+      }),
+    ]);
+    const cardSignatureId = field(cardSaved.body, "signature", "id");
+    check(
+      "a member saves a signature card and gets its text version, a script link or too many links get 400, and an unknown logo is refused",
+      cardSaved.status === 200 &&
+        typeof cardSignatureId === "string" &&
+        field(cardSaved.body, "signature", "name") === "E2E card" &&
+        field(cardSaved.body, "signature", "text") ===
+          "Bob Builder\nHead of Operations\nMobile: +48 600 100 200\nSchedule a meeting: https://example.com/meet" &&
+        cardScriptLink.status === 400 &&
+        cardTooManyLinks.status === 400 &&
+        field(cardUnknownLogo.body, "ok") !== true,
+      [summary(cardSaved), summary(cardScriptLink), summary(cardTooManyLinks), summary(cardUnknownLogo)],
+    );
+    const [memberCards, olderPeerLibrary] = await Promise.all([
+      cardCall(EMAIL_SIGNATURE_CARD_ROUTES.cards, {}, adaToken),
+      templateCall(EMAIL_TEMPLATE_ROUTES.templates, {}, adaToken),
+    ]);
+    check(
+      "another member reads the same card, and an email-templates-v1 peer sees the signature with its text version",
+      isDeepStrictEqual(memberCards.body, { cards: [{ signatureId: cardSignatureId, card }] }) &&
+        list(field(olderPeerLibrary.body, "signatures")).some(
+          (entry) =>
+            field(entry, "id") === cardSignatureId &&
+            field(entry, "text") === field(cardSaved.body, "signature", "text"),
+        ),
+      [summary(memberCards), summary(olderPeerLibrary)],
+    );
+    const cardSend = (signature: unknown) =>
+      cardCall(EMAIL_ROUTES.send, {
+        accountId: "account-none",
+        from: "bob@example.com",
+        to: ["ada@example.com"],
+        cc: [],
+        subject: "Welcome",
+        text: `Hi Ada,\n\nWelcome.\n\n-- \n${String(field(cardSaved.body, "signature", "text"))}`,
+        replyTo: null,
+        signature,
+      });
+    const [cardSendAccepted, cardSendBadId] = await Promise.all([cardSend(cardSignatureId), cardSend(5)]);
+    check(
+      "a send with a signature card id passes the body check and fails only on the unknown account, and an id that is not text gets 400",
+      cardSendAccepted.status === 200 &&
+        field(cardSendAccepted.body, "error") === "missing" &&
+        cardSendBadId.status === 400,
+      [summary(cardSendAccepted), summary(cardSendBadId)],
+    );
+    const textSave = await templateCall(EMAIL_TEMPLATE_ROUTES.saveSignature, {
+      id: cardSignatureId,
+      name: "E2E card",
+      text: "Bob",
+    });
+    const cardsAfterTextSave = await cardCall(EMAIL_SIGNATURE_CARD_ROUTES.cards, {});
+    check(
+      "a text save of the same signature, as an email-templates-v1 peer sends it, removes its card",
+      field(textSave.body, "ok") === true && isDeepStrictEqual(cardsAfterTextSave.body, { cards: [] }),
+      [summary(textSave), summary(cardsAfterTextSave)],
+    );
+    const cardSavedAgain = await cardCall(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, { ...cardInput, id: cardSignatureId });
+    const cardRemoved = await cardCall(EMAIL_TEMPLATE_ROUTES.removeSignature, { id: cardSignatureId });
+    const cardsAfterRemove = await cardCall(EMAIL_SIGNATURE_CARD_ROUTES.cards, {});
+    check(
+      "a member deletes a card signature, and its card goes with it",
+      field(cardSavedAgain.body, "signature", "id") === cardSignatureId &&
+        field(cardRemoved.body, "ok") === true &&
+        isDeepStrictEqual(cardsAfterRemove.body, { cards: [] }),
+      [summary(cardSavedAgain), summary(cardRemoved), summary(cardsAfterRemove)],
     );
     const [styledSend, unknownDesign, oldShape] = await Promise.all([
       templateSend({ design: "letter", color: "#3478f6", logo, picture: null }),
@@ -17685,6 +17818,49 @@ try {
     check(
       "a member with no access to an agent reads none of its questions",
       blocked.status === 200 && list(field(blocked.body, "prompts")).length === 0,
+      summary(blocked),
+    );
+  }
+
+  {
+    const v10 = { capabilities: [ATTENTION_QUEUE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises attention-queue-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(ATTENTION_QUEUE_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ATTENTION_QUEUE_CAPABILITY),
+      summary(compatibility),
+    );
+    const unsupported = await call("POST", ATTENTION_QUEUE_ROUTES.list, { token: bobToken, json: {} });
+    check(
+      "a list of the things that need the member without the capability is refused",
+      errorIs(unsupported, 400, sourceText("error.team.attentionQueueUnsupported")) &&
+        callsOf("attentionQueue").length === 0,
+      summary(unsupported),
+    );
+    const listed = await call("POST", ATTENTION_QUEUE_ROUTES.list, { token: bobToken, ...v10, json: {} });
+    const asked = callsOf("attentionQueue").at(-1)?.[0];
+    const shown = Array.isArray(asked) ? asked : [];
+    const queue = listed.status === 200 ? decodeAttentionQueueResponse(listed.body) : { items: [] };
+    check(
+      "a member reads one decoded item for each agent it can see, with the picture references",
+      listed.status === 200 &&
+        shown.includes("agent-ada") &&
+        queue.items.length === shown.length &&
+        queue.items.every((item) => shown.includes(item.agentId) && item.pictures.length === 1),
+      { status: listed.status, shown, items: queue.items.length },
+    );
+    accessLevels = { revision: 97, everyone: { "agent-ada": "none" }, roles: [] };
+    const blocked = await call("POST", ATTENTION_QUEUE_ROUTES.list, { token: bobToken, ...v10, json: {} });
+    accessLevels = { revision: 98, everyone: {}, roles: [] };
+    const blockedAsked = callsOf("attentionQueue").at(-1)?.[0];
+    check(
+      "a member with no access to an agent gets no item of that agent",
+      blocked.status === 200 &&
+        Array.isArray(blockedAsked) &&
+        !blockedAsked.includes("agent-ada") &&
+        !list(field(blocked.body, "items")).some((item) => field(item, "agentId") === "agent-ada"),
       summary(blocked),
     );
   }

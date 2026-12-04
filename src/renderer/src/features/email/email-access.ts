@@ -5,6 +5,7 @@ import {
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -27,6 +28,7 @@ export function serverEmailFeatures(server: ServerSummary | undefined): EmailFea
   return {
     suggest: serverSupportsCapability(server, EMAIL_SUGGEST_CAPABILITY),
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
+    signatureCards: serverSupportsCapability(server, EMAIL_SIGNATURE_CARDS_CAPABILITY),
     domainRules: serverSupportsCapability(server, EMAIL_DOMAIN_RULES_CAPABILITY),
   };
 }

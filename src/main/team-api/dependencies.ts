@@ -212,6 +212,7 @@ type TeamApiAgentMethods = Pick<
   | "pendingMediaApproval"
   | "pendingCreditsHold"
   | "pendingPrompts"
+  | "attentionQueue"
   | "respondToPrompt"
   | "respondToApproval"
   | "respondToMediaApproval"
