@@ -97,6 +97,7 @@ import {
   outboxChatKey,
   outboxChatMessage,
   outboxHostCopyOverdue,
+  outboxHostCopyWaitLeft,
   outboxRowId,
   outboxTargetKey,
 } from "../model/outbox";
@@ -617,6 +618,24 @@ export function ChatView({
     queryClient,
     target.serverId,
   ]);
+  useEffect(() => {
+    if (!hostCaughtUp) return;
+    const now = Date.now();
+    const waits = outboxMessages.flatMap((message) => {
+      const left = outboxHostCopyWaitLeft(message, now);
+      return left !== null && left > 0 ? [left] : [];
+    });
+    if (!waits.length) return;
+    const timer = setTimeout(
+      () => {
+        const at = Date.now();
+        const overdue = outboxMessages.filter((message) => outboxHostCopyOverdue(message, at));
+        if (overdue.length) outbox.settle(overdue.map((message) => message.clientMessageId));
+      },
+      Math.min(...waits),
+    );
+    return () => clearTimeout(timer);
+  }, [hostCaughtUp, outboxMessages, outbox]);
   const answersQuestion = Boolean(
     questionForm?.question && !questionForm.question.isSecret && questionForm.replyInChat,
   );

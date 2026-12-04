@@ -89,8 +89,13 @@ export function outboxRetrySafe(message: OutboxMessage, now: number): boolean {
   return message.target.kind === "channel" || now - Date.parse(message.firstAttemptAt) < OUTBOX_RETRY_WINDOW_MS;
 }
 
+export function outboxHostCopyWaitLeft(message: OutboxMessage, now: number): number | null {
+  return message.sentAt === undefined ? null : Date.parse(message.sentAt) + HOST_COPY_WAIT_MS - now;
+}
+
 export function outboxHostCopyOverdue(message: OutboxMessage, now: number): boolean {
-  return message.sentAt !== undefined && now - Date.parse(message.sentAt) >= HOST_COPY_WAIT_MS;
+  const left = outboxHostCopyWaitLeft(message, now);
+  return left !== null && left <= 0;
 }
 
 export interface PersistedOutbox {
