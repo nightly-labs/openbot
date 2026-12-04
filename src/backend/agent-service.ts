@@ -6900,8 +6900,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #waitsForStoppedTurn(agentId: string): boolean {
     const agent = this.#store.get(agentId);
-    return Boolean(
-      agent && this.#stoppedTurnBlocks(agentId) && this.#isProviderBusyApartFrom(providerForAgent(agent), agentId),
+    if (!agent || !this.#stoppedTurnBlocks(agentId)) return false;
+    const provider = providerForAgent(agent);
+    return (
+      this.#providers.runningAgentClient(agent) === this.#providers.currentClient(provider) &&
+      this.#isProviderBusyApartFrom(provider, agentId)
     );
   }
 

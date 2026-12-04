@@ -221,7 +221,7 @@ export class DrainScheduler {
   readonly #settingsHolds = new Map<string, number>();
   readonly #providerTurnHolds = new Set<string>();
   readonly #busyRetries = new Map<string, SessionRetry>();
-  readonly #stoppedTurnRechecks = new Set<string>();
+  readonly #stoppedTurnRechecks = new Map<string, object>();
   readonly #drainCalls = new Map<string, number>();
   readonly #reportedHolds = new Map<string, string>();
   readonly #turnModels = new Map<string, { turnId: string; model: string }>();
@@ -398,7 +398,6 @@ export class DrainScheduler {
     if (this.#hooks.isDeleting(agentId)) return "deleting";
     if (this.#settingsHolds.has(agentId)) return "session-settings";
     if (this.#laneTurnActive(lane)) return "active-turn";
-    if (taskId === null && this.#hooks.waitsForStoppedTurn(agentId)) return "stopped-turn";
     if (this.#providerTurnHolds.has(laneKey(lane))) return "provider-turn";
     if (
       this.#tasks.oneTurnAtATime(agentId) &&
@@ -445,6 +444,7 @@ export class DrainScheduler {
     if (!this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId)) return "usage-limit";
     if (this.#usageLimits.passesOver(agentId) && this.#hooks.mayFailOver(agentId)) return "usage-limit";
     if (this.#hooks.pendingRuntimeWaits(agentId)) return "pending-runtime";
+    if (taskId === null && this.#hooks.waitsForStoppedTurn(agentId)) return "stopped-turn";
     return null;
   }
 
@@ -564,10 +564,13 @@ export class DrainScheduler {
   }
 
   #recheckStoppedTurn(agentId: string): void {
-    if (this.#stoppedTurnRechecks.has(agentId)) return;
-    this.#stoppedTurnRechecks.add(agentId);
+    if (this.#stoppedTurnRechecks.has(agentId) || !this.#mailbox.nextQueued(agentId, null)) return;
+    const token = {};
+    this.#stoppedTurnRechecks.set(agentId, token);
     const recheck = Effect.sync(() => {
-      if (this.#stoppedTurnRechecks.delete(agentId)) this.scheduleDrain(agentId);
+      if (this.#stoppedTurnRechecks.get(agentId) !== token) return;
+      this.#stoppedTurnRechecks.delete(agentId);
+      this.scheduleDrain(agentId);
     });
     Effect.runFork(recheck.pipe(Effect.delay(STOPPED_TURN_RECHECK_MS)));
   }
