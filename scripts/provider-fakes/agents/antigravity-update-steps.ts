@@ -35,6 +35,15 @@ const UPDATES: SessionUpdate[] = [
   },
   {
     sessionUpdate: "tool_call",
+    toolCallId: "steps-5",
+    title: STEPS_TITLE,
+    kind: "other",
+    status: "pending",
+    rawInput: steps(["Refused list", "pending"]),
+  },
+  { sessionUpdate: "tool_call_update", toolCallId: "steps-5", status: "failed" },
+  {
+    sessionUpdate: "tool_call",
     toolCallId: "steps-4",
     title: STEPS_TITLE,
     kind: "other",

@@ -502,8 +502,8 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   wakesAfterPromptEnds: true,
   restartNoticeOnReload: true,
   selfWakeTools: /\b(?:start|invoke)_subagent\b|^(?:Run(?:ning)? )?schedule\??$/u,
-  toolPlan: (name, update) =>
-    /^(?:Run(?:ning)? )?update_steps$/u.test(name) && update.status !== "failed" ? stepListPlan(update.rawInput) : null,
+  toolPlan: (name, update, input) =>
+    /^(?:Run(?:ning)? )?update_steps$/u.test(name) && update.status === "completed" ? stepListPlan(input) : null,
   contextCompaction: "handoff",
   closeKeepsSession: true,
   reopenKeepsPrompts: true,

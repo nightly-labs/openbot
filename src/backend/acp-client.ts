@@ -4011,7 +4011,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           item: shown,
         },
       });
-      const toolPlan = this.#flavor.toolPlan?.(name, update) ?? null;
+      const toolPlan = this.#flavor.toolPlan?.(name, update, item.arguments) ?? null;
       if (toolPlan) this.#showPlan(thread, turn, toolPlan);
       if (reported === "completed" || reported === "failed") {
         if (!turn.stopped) {
