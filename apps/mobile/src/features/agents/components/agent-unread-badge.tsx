@@ -55,7 +55,11 @@ export function AgentUnreadBadge({
       >
         <FeltSurface tone="plum" />
         {count > 0 ? (
-          <Typography.Paragraph style={{ color: String(cream), fontSize, lineHeight: felt }} numberOfLines={1}>
+          <Typography.Paragraph
+            className="font-extrabold"
+            style={{ color: String(cream), fontSize, lineHeight: felt }}
+            numberOfLines={1}
+          >
             {format.number(Math.min(count, 99))}
           </Typography.Paragraph>
         ) : null}

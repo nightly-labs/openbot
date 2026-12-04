@@ -496,7 +496,7 @@ function KindBadge({ kind }: { kind: AttentionQueueKind }) {
         style={{ width: size - 4, height: size - 4, backgroundColor: strong }}
       >
         <FeltSurface tone={kind === "failed" ? "failed" : "amber"} />
-        {kind === "failed" ? null : <Icon color={String(cream)} size={Math.round(size * 0.58)} strokeWidth={2.5} />}
+        {kind === "failed" ? null : <Icon color={String(cream)} size={Math.round(size * 0.58)} />}
       </View>
     </View>
   );
@@ -508,7 +508,7 @@ function KindChip({ kind }: { kind: AttentionQueueKind }) {
   const Icon = KIND_ICON[kind];
   return (
     <View className="flex-row items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5" style={{ backgroundColor: soft }}>
-      <Icon color={strong} size={13} />
+      <Icon color={strong} size={13} strokeWidth={1.75} />
       <Typography.Paragraph className="font-bold" style={[typeScale.small, { color: strong }]} numberOfLines={1}>
         {t(KIND_CHIP[kind])}
       </Typography.Paragraph>

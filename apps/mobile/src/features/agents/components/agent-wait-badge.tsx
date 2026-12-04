@@ -67,7 +67,7 @@ export function AgentWaitBadge({ reason, size = 20 }: { reason: MobileAgentWaitR
         style={{ width: size - 4, height: size - 4, backgroundColor: String(warning) }}
       >
         <FeltSurface tone="amber" />
-        <Icon color={String(cream)} size={Math.round(size * 0.58)} strokeWidth={2.5} />
+        <Icon color={String(cream)} size={Math.round(size * 0.58)} />
       </View>
     </View>
   );
@@ -82,7 +82,7 @@ export function AgentWaitChip({ reason }: { reason: MobileAgentWaitReason }) {
       className="flex-row items-center gap-1 rounded-full py-0.5 pr-2 pl-1.5"
       style={{ backgroundColor: String(warningSoft) }}
     >
-      <Icon color={String(warning)} size={13} />
+      <Icon color={String(warning)} size={13} strokeWidth={1.75} />
       <Typography.Paragraph
         className="font-bold"
         style={[typeScale.small, { color: String(warning) }]}
