@@ -25,8 +25,8 @@ in preview and test. Only the E2E sets `"read"`.
 | `read` | `compare`, plus the object copy answers host credential checks. A revoking write syncs the copy before the response. |
 
 `HOST_TRUTH_SAMPLE` (production `"1"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
-are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000) is
-read only in `read`.
+are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000,
+production `"50"`) is read only in `read`.
 
 ## Sync after a write
 
