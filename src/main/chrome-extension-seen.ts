@@ -14,7 +14,7 @@ export class ChromeExtensionSeen {
   readonly #store: PreferenceStore<ChromeExtensionSeenPreference>;
   readonly #ownerMemberId: () => string | null;
   readonly #listeners = new Set<(seen: boolean) => void>();
-  #saving = false;
+  #saveTried = false;
 
   constructor(options: { path: string; ownerMemberId: () => string | null }) {
     this.#ownerMemberId = options.ownerMemberId;
@@ -44,8 +44,8 @@ export class ChromeExtensionSeen {
     memberId: string,
     client: TeamClientUseKind,
   ) {
-    if (client !== "extension" || this.#saving || this.seen() || memberId !== this.#ownerMemberId()) return;
-    this.#saving = true;
+    if (client !== "extension" || this.#saveTried || this.seen() || memberId !== this.#ownerMemberId()) return;
+    this.#saveTried = true;
     yield* this.#store.set({ seen: true }).pipe(
       Effect.tap(() =>
         Effect.sync(() => {
@@ -54,11 +54,6 @@ export class ChromeExtensionSeen {
       ),
       Effect.catch((failure) =>
         Effect.sync(() => logger.warn("The Chrome extension state was not saved.", toLogValue(failure.cause))),
-      ),
-      Effect.ensuring(
-        Effect.sync(() => {
-          this.#saving = false;
-        }),
       ),
     );
   });
