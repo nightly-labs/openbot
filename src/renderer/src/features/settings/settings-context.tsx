@@ -191,6 +191,7 @@ const Settings = createSimpleContext({
     let externalLinkTargetChanged = false;
     let launchAtLoginChanged = false;
     let keepRunningInBackgroundChanged = false;
+    let keepRunningInBackgroundEdits = 0;
     let keepAwakeChanged = false;
     let keepAwakeOnBatteryChanged = false;
     let quitGuardChanged = false;
@@ -344,6 +345,7 @@ const Settings = createSimpleContext({
         previous.keepRunningInBackground !== value.keepRunningInBackground
       ) {
         keepRunningInBackgroundChanged = true;
+        keepRunningInBackgroundEdits += 1;
         persistField(
           "keepRunningInBackground",
           settingsPort().setAppBehaviorPreference({ keepRunningInBackground: value.keepRunningInBackground }),
@@ -688,14 +690,16 @@ const Settings = createSimpleContext({
 
     createEffect(appSettingsOpen, (open) => {
       if (!open) return;
+      const editsAtOpen = keepRunningInBackgroundEdits;
       void settingsPort()
         .getAppBehaviorPreference()
-        .then((preference) =>
+        .then((preference) => {
+          if (keepRunningInBackgroundEdits !== editsAtOpen) return;
           setGeneralSettings((current) => ({
             ...current,
             keepRunningInBackground: preference.keepRunningInBackground,
-          })),
-        )
+          }));
+        })
         .catch(() => undefined);
     });
 
