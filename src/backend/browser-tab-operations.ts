@@ -338,7 +338,7 @@ export const readActionStatus: ActionResultReader<BrowserActionStatus> = Effect.
       timeoutMessage,
       keepQueueBlocked,
     );
-    const errors = tab.diagnostics.takeStatusErrors().map((entry) => ({
+    const errors = tab.diagnostics.takeStatusEntries().map((entry) => ({
       ...entry,
       message: tab.engine.scrubText(entry.message),
       ...(entry.url === undefined ? {} : { url: tab.engine.scrubText(entry.url) }),
