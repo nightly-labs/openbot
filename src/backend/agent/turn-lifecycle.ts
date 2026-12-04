@@ -1884,11 +1884,13 @@ export class TurnLifecycle {
         const turnId = getString(params, "turnId");
         const plan = planFromNotification(params);
         if (!turnId || !this.#runningTurns.has(turnId)) return;
-        if (plan) this.#applyPlan(agentId, threadId, turnId, plan);
-        else if (isRecord(params) && Array.isArray(params.plan)) {
-          this.#markTurnPlan(turnId, "cleared");
+        if (plan) {
+          this.#turnPlanMarks.delete(turnId);
+          this.#applyPlan(agentId, threadId, turnId, plan);
+        } else if (isRecord(params) && Array.isArray(params.plan)) {
+          this.#turnPlanMarks.set(turnId, "cleared");
           this.#clearPlan(agentId, threadId, turnId);
-        } else if (isRecord(params) && params.untracked === true) this.#markTurnPlan(turnId, "untracked");
+        } else if (isRecord(params) && params.untracked === true) this.#turnPlanMarks.set(turnId, "untracked");
         return;
       }
       case SUBAGENTS_UPDATED_METHOD: {
@@ -3115,7 +3117,10 @@ export class TurnLifecycle {
         (this.#mailbox.awaitsTeammate(agentId, laneTaskId, null) ||
           this.#teammateWorksInBackground(agentId, laneTaskId) ||
           this.#hooks.awaitsChannelResult(agentId, laneTaskId));
-      const turnPlan = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
+      const turnPlan = continuationPlan(
+        snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null,
+        planMark,
+      );
       const toolSteps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
       const origin = continueMode === "no" ? null : this.#userRequestOfReplies(agentId, deliveries);
       const requestTurnIds = [turnId, ...deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? [])];
@@ -3139,7 +3144,7 @@ export class TurnLifecycle {
               agentId,
               taskId: laneTaskId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
-              plan: continuationPlan(turnPlan, planMark),
+              plan: turnPlan,
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
               answer: latestAssistant?.text,
               finishCheck,
@@ -4244,10 +4249,6 @@ export class TurnLifecycle {
     const subagents = current && foldCodexChildItem(current, childThreadId, item);
     const clamped = subagents && clampConversationSubagents(subagents);
     if (clamped) this.#applySubagents(parent.agentId, parent.threadId, parent.turnId, clamped);
-  }
-
-  #markTurnPlan(turnId: string, mark: TurnPlanMark): void {
-    if (this.#turnPlanMarks.get(turnId) !== "untracked") this.#turnPlanMarks.set(turnId, mark);
   }
 
   #clearPlan(agentId: string, threadId: string, turnId: string): void {
