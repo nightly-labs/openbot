@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { readFile, rm, stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import {
   CLIENT_METHODS,
   type ClientSideConnection,
@@ -129,7 +129,7 @@ import {
 } from "./mcp-provider-shapes";
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
 import { PendingServerRequests } from "./pending-server-requests";
-import type { SpawnTarget } from "./process-confinement";
+import { type SpawnTarget, writableInSandbox } from "./process-confinement";
 import {
   type AccountRateLimitsReadResult,
   type AppServerNotification,
@@ -706,6 +706,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #openQuestionToolCalls = new Map<string, AbortController>();
   readonly #openPermissionToolCalls = new Map<string, AbortController>();
   readonly #cancelledPermissionCalls = new Set<string>();
+  #sandboxWritableRoots: readonly string[] | null = null;
   #initialized: Deferred.Deferred<void, ProviderClientOperationError> | null = null;
   #scope = Scope.makeUnsafe();
   #initialization: InitializeResponse | null = null;
@@ -765,7 +766,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       argv: this.options.argv,
       env: this.options.env,
       extraEnv: this.options.extraEnv,
-      confine: this.options.confine,
+      confine: this.options.confine && ((target) => this.#confineProcess(target)),
       causeLine: this.options.causeLine,
       privateTemp: this.options.privateTemp,
       launchProcess: this.options.launchProcess,
@@ -5225,6 +5226,22 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return update.status === "failed" && turn.approvedEditsRan.has(id) && sweep.test(toolOutputText(update.rawOutput));
   }
 
+  #confineProcess(target: SpawnTarget): SpawnTarget {
+    const confined = this.options.confine?.(target) ?? target;
+    this.#sandboxWritableRoots = confined.sandboxWritableRoots ?? null;
+    return confined;
+  }
+
+  #writesOutsideSandbox(paths: readonly string[]): boolean {
+    const roots = this.#sandboxWritableRoots;
+    return (
+      roots !== null &&
+      paths.length > 0 &&
+      paths.every((path) => isAbsolute(path)) &&
+      paths.some((path) => !writableInSandbox(path, roots))
+    );
+  }
+
   readonly #requestPermission = Effect.fn("AcpAgentClient.requestPermission")(function* (
     this: AcpAgentClient,
     params: RequestPermissionRequest,
@@ -5274,6 +5291,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const mcpCall = kind === "permissions" && thread ? this.#mcpPermissionCall(thread, namedToolCall) : null;
     const requestedPermissions = kind === "permissions" ? { [params.toolCall.kind ?? "file-system"]: true } : null;
     const filePaths = kind === "file-change" ? permissionFilePaths(toolCall, thread?.cwd) : [];
+    if (toolKind !== "move" && this.#writesOutsideSandbox(filePaths)) {
+      const reject = bestPermissionOption(params.options, false);
+      return reject
+        ? { outcome: { outcome: "selected", optionId: reject.optionId } }
+        : { outcome: { outcome: "cancelled" } };
+    }
     if (turn && filePaths.length > 0 && !turn.toolLocations.has(toolCallId))
       turn.toolLocations.set(
         toolCallId,

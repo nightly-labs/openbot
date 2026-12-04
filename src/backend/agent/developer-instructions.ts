@@ -577,7 +577,7 @@ export function developerInstructions(
               ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
               : agent.provider === "codex"
                 ? "request approval for that one command and say why; the user decides"
-                : "say so and why; no approval lets you write there, and the user can give you Full access"
+                : "say so and why; no approval lets you write there, and the user can add that folder in your settings, under Folders, or give you Full access"
           }.`
         : "You have full local computer, filesystem, command, and network access as requested by the user.",
     ...(excluded.length
