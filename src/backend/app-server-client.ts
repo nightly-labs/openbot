@@ -1068,11 +1068,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   #checkAnswering(child: StreamedProcess | null, timeoutMs: number, method: string): void {
-    if (this.#probing || !child || this.#process !== child || timeoutMs < this.#requestTimeoutMs) return;
+    if (!child || this.#process !== child || timeoutMs < this.#requestTimeoutMs) return;
     if (method === "thread/start") {
       this.#fail(new SessionStartStuckError(sourceText("error.provider.codexUnresponsive")), child);
       return;
     }
+    if (this.#probing) return;
     this.#probing = true;
     Effect.runFork(
       this.request("config/read", { includeLayers: false }, decodeRecordResponse).pipe(
