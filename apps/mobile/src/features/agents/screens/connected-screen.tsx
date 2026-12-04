@@ -80,7 +80,6 @@ import {
 import { useAppUpdate } from "@/features/app-update/model/app-update";
 import { ChannelListRow } from "@/features/channels/components/channel-list";
 import { useChannels } from "@/features/channels/components/use-channels";
-import { useAgentThreadUnreadCounts } from "@/features/chat/components/use-agent-thread-reads";
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import { useRatingAskGate } from "@/features/rating-ask/model/use-rating-ask-gate";
@@ -461,13 +460,6 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     );
   }, [agents, activeServer.id, unreadAgentIds, channels.channels]);
   const mutedAgentIds = useMutedAgentIds(activeServer.id);
-  const homeAgentIds = useMemo(() => activeAgents.map((agent) => agent.id), [activeAgents]);
-  const threadUnreadCounts = useAgentThreadUnreadCounts(activeServer.id, homeAgentIds);
-  const listedUnreadAgentIds = useMemo(() => {
-    const unread =
-      threadUnreadCounts.size === 0 ? unreadAgentIds : [...new Set([...unreadAgentIds, ...threadUnreadCounts.keys()])];
-    return mutedAgentIds.size === 0 ? unread : unread.filter((agentId) => !mutedAgentIds.has(agentId));
-  }, [unreadAgentIds, threadUnreadCounts, mutedAgentIds]);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
   const markAllChatsRead = () => {
@@ -514,6 +506,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         : new Map([...allReplyEntries].filter(([agentId]) => !mutedAgentIds.has(agentId))),
     [allReplyEntries, mutedAgentIds],
   );
+  const listedUnreadAgentIds = useMemo(() => {
+    const unread = replyEntries.size === 0 ? unreadAgentIds : [...new Set([...unreadAgentIds, ...replyEntries.keys()])];
+    return mutedAgentIds.size === 0 ? unread : unread.filter((agentId) => !mutedAgentIds.has(agentId));
+  }, [unreadAgentIds, replyEntries, mutedAgentIds]);
   const canMarkAllRead = (hasUnread || replyEntries.size > 0) && !markingAllRead && activeServerOnline;
   const queueAgentIds = useMemo<ReadonlySet<string>>(
     () => (queueEntries.length > 0 ? new Set(queueEntries.map((entry) => entry.agent.id)) : NO_WAITING_AGENT_IDS),
