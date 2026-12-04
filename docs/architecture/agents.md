@@ -514,22 +514,24 @@ changed, on this computer and on a joined host.
   while the page is open. A click on the canvas, reduced motion or an agent that the catalog does not
   know stops or skips the play. `workflows-v1` still sends only `workflowId`, and its decoder drops
   the agent id, so a joined desktop reloads the graph with no play.
-- As for channels, only a person's message can use `edit_workflow`, `delete_workflow`,
-  `run_workflow`, in the agent's own chat or in a side thread that the person opened or branched
-  (`AgentTasks.isPersonThread`: origin `user`, no routine, no messaging link or channel). A routine or
-  workflow run, an external chat, a thread that the agent started or an agent message gets a tool
-  failure: a run can carry text from outside, such as a webhook body, and a run can send messages and
-  post to outside services. Reads stay open. No tool waits for a run, so the guidance tells the agent
-  to read the run once and report what still runs.
-- A team member's message on a server can use all workflow tools with the rights that the member has
-  on Workflows (`workflow-access.ts`, the same rules as `workflows-v1`): a change or a delete needs the
-  manage level for each step agent, before and after the change, a run needs the chat level, and only
-  an owner or admin can add or change an output to a messaging place or a step that needs an admin.
+- Only a person's message can use `edit_workflow`, `delete_workflow` or `run_workflow` in the
+  agent's own chat or in a side thread that the person opened or branched (`AgentTasks.isPersonThread`:
+  origin `user`, no routine, no messaging link or channel). In a channel, these tools require
+  an active assignment from the local owner's request. See [Channels](channels-and-messaging.md).
+  A routine or workflow run, an external chat, a thread that the agent started or an agent message
+  gets a tool failure: a run can carry text from outside, such as a webhook body, and a run can send
+  messages and post to outside services. No tool waits for a run, so the guidance tells the agent to
+  read the run once and report what still runs.
+- A team member's message in the agent's own chat or a side thread can use all workflow tools with the
+  member's Workflows rights (`workflow-access.ts`, the same rules as `workflows-v1`). A change or
+  deletion needs the manage level for each step agent before and after the change. A run needs the
+  chat level. Only an owner or admin can add or change an output to a messaging place or a step that
+  needs an admin.
   Only an owner or admin reads a webhook URL. A member does not see a workflow that names an agent
   that the member cannot access, or that this app cannot read; a non-admin member also does not see
   one that names a deleted agent. Run steps of an agent that the member cannot access are left out.
-- `delete_workflow` also waits for the person's approval card (`awaitToolApproval` with `alwaysAsk`),
-  also for an agent with Full access: a delete loses the runs and versions. A decline is a tool
+- `delete_workflow` also waits for the owner's approval card (`awaitToolApproval` with `alwaysAsk`
+  and `ownerOnly`), also for an agent with Full access. Deletion removes the runs and versions. A decline is a tool
   failure that tells the agent not to try again. The guidance tells the agent not to ask in chat
   first, so the person answers once. `scripts/agent-workflow-gate-e2e.ts` checks both rules.
 

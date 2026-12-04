@@ -70,6 +70,7 @@ import {
   Layer,
   ManagedRuntime,
   Option,
+  References,
   Result,
   Schema,
   Scope,
@@ -408,12 +409,16 @@ interface WorkflowsShape {
   createCopy(input: CreateWorkflowInput): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   rename(input: RenameWorkflowInput): Effect.Effect<WorkflowSummary, WorkflowFailed>;
   setPaused(input: SetWorkflowPausedInput): Effect.Effect<WorkflowSummary, WorkflowFailed>;
-  remove(workflowId: string): Effect.Effect<void, WorkflowFailed>;
+  remove(workflowId: string, mayRemove?: Effect.Effect<boolean>): Effect.Effect<void, WorkflowFailed>;
   saveGraph(input: SaveWorkflowGraphInput, agentId?: string): Effect.Effect<WorkflowSaveResult, WorkflowFailed>;
   versions(workflowId: string): Effect.Effect<WorkflowVersion[], WorkflowFailed>;
   restoreVersion(input: WorkflowVersionInput): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   versionGraph(input: WorkflowVersionInput): Effect.Effect<WorkflowGraph, WorkflowFailed>;
-  startRun(input: StartWorkflowRunInput, runInput?: string): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
+  startRun(
+    input: StartWorkflowRunInput,
+    runInput?: string,
+    canStart?: Effect.Effect<boolean>,
+  ): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
   startScheduled(start: ScheduledWorkflowStart): Effect.Effect<void, WorkflowFailed>;
   receiveWebhook(delivery: WorkflowWebhookDelivery): Effect.Effect<WorkflowWebhookResult, WorkflowFailed>;
   receiveGitHub(event: WorkflowGitHubEventInput): Effect.Effect<WorkflowGitHubResult, WorkflowFailed>;
@@ -429,7 +434,7 @@ interface WorkflowsShape {
   mediaCredits(only?: WorkflowCatalogSource): Effect.Effect<WorkflowMediaCredits>;
   mediaCatalog(only?: WorkflowCatalogSource): Effect.Effect<WorkflowMediaCatalog>;
   mediaPrice(request: WorkflowMediaPriceRequest): Effect.Effect<WorkflowMediaPrice>;
-  runStep(input: RunWorkflowStepInput): Effect.Effect<WorkflowStep, WorkflowFailed>;
+  runStep(input: RunWorkflowStepInput, canStart?: Effect.Effect<boolean>): Effect.Effect<WorkflowStep, WorkflowFailed>;
   stopStep(stepId: string): Effect.Effect<void, WorkflowFailed>;
   stopRun(runId: string): Effect.Effect<void, WorkflowFailed>;
   retryStep(input: RetryWorkflowStepInput): Effect.Effect<WorkflowStep, WorkflowFailed>;
@@ -463,6 +468,18 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           Effect.try({ try: work, catch: (cause) => new WorkflowFailed({ cause }) });
         const refuse = (code: WorkflowStoreError["code"], message: string) =>
           new WorkflowFailed({ cause: new WorkflowStoreError({ code, message }) });
+
+        const withAssignmentGuard =
+          (guard: Effect.Effect<boolean> | undefined) =>
+          <A>(write: Effect.Effect<A, WorkflowFailed>) =>
+            guard
+              ? guard.pipe(
+                  Effect.flatMap((allowed) =>
+                    allowed ? write : refuse("refused", sourceText("error.backend.channelAssignmentChanged")),
+                  ),
+                  Effect.provideService(References.PreventSchedulerYield, true),
+                )
+              : write;
 
         const detailOf = (workflowId: string) => {
           const detail = store.detail(workflowId);
@@ -1595,12 +1612,19 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return summary;
         });
 
-        const remove = Effect.fn("Workflows.remove")(function* (workflowId: string) {
+        const remove = Effect.fn("Workflows.remove")(function* (
+          workflowId: string,
+          mayRemove?: Effect.Effect<boolean>,
+        ) {
           yield* locked(
             Effect.gen(function* () {
-              for (const step of runs.openSteps())
-                if (step.workflowId === workflowId) yield* stopNow(step).pipe(Effect.ignore);
-              const removed = yield* attempt(() => store.remove(workflowId, now()));
+              for (const step of runs.openSteps()) {
+                if (step.workflowId !== workflowId) continue;
+                yield* stopNow(step).pipe(Effect.ignore, withAssignmentGuard(mayRemove));
+              }
+              const removed = yield* attempt(() => store.remove(workflowId, now())).pipe(
+                withAssignmentGuard(mayRemove),
+              );
               if (!removed) return;
               changed(workflowId);
               rearm();
@@ -1640,8 +1664,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           detail: WorkflowDetail,
           from: WorkflowNode | null,
           origin: RunOrigin,
-          record: (run: StoredWorkflowRun) => void = () => {},
-          earlier: ReadonlyMap<string, StoredWorkflowStep> = runs.latestDone(detail.summary.id),
+          options: {
+            record?: (run: StoredWorkflowRun) => void;
+            earlier?: ReadonlyMap<string, StoredWorkflowStep>;
+            canStart?: Effect.Effect<boolean> | undefined;
+          } = {},
         ) {
           const start = {
             triggerNodeId: from?.kind === "trigger" ? from.id : null,
@@ -1649,7 +1676,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           };
           if (detail.needsNewerApp) return yield* refuse("refused", sourceText("error.workflow.newerSteps"));
           const workflowId = detail.summary.id;
-          const answered = currentAnswers(detail.graph, earlier, answerGraphs());
+          const answered = currentAnswers(detail.graph, options.earlier ?? runs.latestDone(workflowId), answerGraphs());
           const scope = runScope(detail.graph, start, new Set(answered.keys()));
           if (detail.graph.nodes.some((node) => scope.nodes.has(node.id) && unsupportedNode(node)))
             return yield* refuse("refused", sourceText("error.workflow.nodeUnsupported"));
@@ -1680,10 +1707,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                     now(),
                   );
                 }
-                record(run);
+                options.record?.(run);
               },
             ),
-          );
+          ).pipe(withAssignmentGuard(options.canStart));
           if (started.created) {
             changed(workflowId);
             yield* advance(started.run.id);
@@ -1691,7 +1718,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return { run: runs.run(started.run.id) ?? started.run, created: started.created };
         });
 
-        const startRun = Effect.fn("Workflows.startRun")(function* (input: StartWorkflowRunInput, runInput?: string) {
+        const startRun = Effect.fn("Workflows.startRun")(function* (
+          input: StartWorkflowRunInput,
+          runInput?: string,
+          canStart?: Effect.Effect<boolean>,
+        ) {
           return yield* locked(
             Effect.gen(function* () {
               const detail = yield* attempt(() => detailOf(input.workflowId));
@@ -1708,12 +1739,17 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   "refused",
                   sourceText("error.workflow.runInputInvalid", { fields: answerProblemNames(problems) }),
                 );
-              const { run } = yield* begin(detail, from, {
-                source: "manual",
-                scheduledFor: null,
-                idempotencyKey: `manual:${input.requestId}`,
-                payload: runInput ?? null,
-              });
+              const { run } = yield* begin(
+                detail,
+                from,
+                {
+                  source: "manual",
+                  scheduledFor: null,
+                  idempotencyKey: `manual:${input.requestId}`,
+                  payload: runInput ?? null,
+                },
+                { canStart },
+              );
               return runDetail(run);
             }),
           );
@@ -1779,7 +1815,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   idempotencyKey: `webhook:${nodeId}:${event.deliveryId}`,
                   payload,
                 },
-                (run) => runs.addWebhookReceipt({ ...receipt, status: "started", reason: null, runId: run.id }),
+                {
+                  record: (run) =>
+                    runs.addWebhookReceipt({ ...receipt, status: "started", reason: null, runId: run.id }),
+                },
               ).pipe(Effect.result);
               if (Result.isFailure(started)) {
                 if (!(started.failure.cause instanceof WorkflowStoreError)) return yield* started.failure;
@@ -1927,17 +1966,19 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               idempotencyKey: `github:${trigger.id}:${delivery.deliveryId}`,
               payload: delivery.payload,
             },
-            (run) => {
-              github.addRun({
-                runId: run.id,
-                workflowId,
-                nodeId: trigger.id,
-                deliveryId: delivery.deliveryId,
-                item: delivery.item,
-                causedByBot: delivery.causedByBot,
-                startedAt: run.startedAt,
-              });
-              record(run);
+            {
+              record: (run) => {
+                github.addRun({
+                  runId: run.id,
+                  workflowId,
+                  nodeId: trigger.id,
+                  deliveryId: delivery.deliveryId,
+                  item: delivery.item,
+                  causedByBot: delivery.causedByBot,
+                  startedAt: run.startedAt,
+                });
+                record(run);
+              },
             },
           ).pipe(Effect.result);
           if (Result.isSuccess(started)) return started.success.run;
@@ -2112,16 +2153,18 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   idempotencyKey: `manual:${input.requestId}`,
                   payload: workflowGitHubPayload(node.id, deliveryId, event, found, now().toISOString()),
                 },
-                (started) =>
-                  github.addRun({
-                    runId: started.id,
-                    workflowId: current.summary.id,
-                    nodeId: node.id,
-                    deliveryId: null,
-                    item: found.item,
-                    causedByBot: false,
-                    startedAt: started.startedAt,
-                  }),
+                {
+                  record: (started) =>
+                    github.addRun({
+                      runId: started.id,
+                      workflowId: current.summary.id,
+                      nodeId: node.id,
+                      deliveryId: null,
+                      item: found.item,
+                      causedByBot: false,
+                      startedAt: started.startedAt,
+                    }),
+                },
               );
               return runDetail(run);
             }),
@@ -2152,7 +2195,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const mediaPrice = (request: WorkflowMediaPriceRequest): Effect.Effect<WorkflowMediaPrice> =>
           dependencies.mediaPrice?.(request) ?? Effect.succeed({ credits: null });
 
-        const runStep = Effect.fn("Workflows.runStep")(function* (input: RunWorkflowStepInput) {
+        const runStep = Effect.fn("Workflows.runStep")(function* (
+          input: RunWorkflowStepInput,
+          canStart?: Effect.Effect<boolean>,
+        ) {
           return yield* locked(
             Effect.gen(function* () {
               const detail = yield* attempt(() => detailOf(input.workflowId));
@@ -2188,7 +2234,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   },
                   now(),
                 ),
-              );
+              ).pipe(withAssignmentGuard(canStart));
               changed(input.workflowId);
               if (step.status === "running" && !step.deliveryId && !working.has(step.id))
                 yield* execute(step, node, null);
@@ -2242,8 +2288,10 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               idempotencyKey: `retry:${requestId}`,
               payload: failedRun.payload,
             },
-            (started) => github.copyRun(failedRun.id, started.id, started.startedAt),
-            new Map(done),
+            {
+              record: (started) => github.copyRun(failedRun.id, started.id, started.startedAt),
+              earlier: new Map(done),
+            },
           );
           const step = latestSteps(run.id).get(node.id) ?? runs.steps(run.id).at(-1);
           if (!step) return yield* refuse("missing", sourceText("error.workflow.stepMissing"));

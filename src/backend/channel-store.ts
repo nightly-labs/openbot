@@ -24,6 +24,7 @@ import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { changesModelContent } from "./channel-history";
+import { CHANNEL_REPLY_ID_PREFIX } from "./channel-replies";
 import { deleteAggregateHistory, deleteReceiptsOf, deleteThreadAttachments } from "./database/database-core";
 import {
   databaseRow,
@@ -483,6 +484,43 @@ export class ChannelStore {
     });
   }
 
+  taskRequestMessages(
+    channelId: string,
+    tasks: readonly ChannelTask[],
+  ): { messages: (ChannelMessage | null)[]; hasOrigins: boolean } {
+    const requestIds = new Set(tasks.map((task) => task.requestMessageId));
+    const revisedIds = tasks.filter((task) => task.revision > 0).map((task) => task.id);
+    const missingOrigins = new Set(revisedIds);
+    if (revisedIds.length) {
+      const rows = databaseRows(
+        cachedStatement(
+          this.database.connection,
+          `SELECT requests.task_id, requests.message_id, requests.is_origin
+             FROM json_each(?) AS requested
+             CROSS JOIN projection_channel_tasks AS task
+             CROSS JOIN projection_channel_task_requests AS requests
+             WHERE task.task_id = requested.value AND task.channel_id = ? AND requests.task_id = task.task_id`,
+        ).all(JSON.stringify(revisedIds), channelId),
+      );
+      for (const row of rows) {
+        requestIds.add(requiredStringColumn(row, "message_id"));
+        if (requiredNumberColumn(row, "is_origin") === 1) missingOrigins.delete(requiredStringColumn(row, "task_id"));
+      }
+    }
+    const statement = cachedStatement(
+      this.database.connection,
+      "SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND message_id = ?",
+    );
+    const messages = Array.from(requestIds, (id) => {
+      const row = databaseRow(statement.get(channelId, id));
+      if (!row) return null;
+      const value = JSON.parse(requiredStringColumn(row, "message_json"));
+      if (!isChannelMessage(value)) throw new Error("Invalid stored channel request.");
+      return value;
+    });
+    return { messages, hasOrigins: missingOrigins.size === 0 };
+  }
+
   task(channelId: string, taskId: string): ChannelTask | null {
     const row = databaseRow(
       cachedStatement(
@@ -925,10 +963,29 @@ export class ChannelStore {
         ).run(change.channel.id, assigned);
       }
     }
-    for (const task of change.tasks)
-      db.prepare(
+    for (const task of change.tasks) {
+      cachedStatement(
+        db,
         "INSERT INTO projection_channel_tasks VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE SET task_json = excluded.task_json",
       ).run(task.id, change.channel.id, JSON.stringify(task));
+      const indexRequest = cachedStatement(
+        db,
+        `INSERT INTO projection_channel_task_requests (task_id, message_id, is_origin) VALUES (?, ?, ?)
+         ON CONFLICT (task_id, message_id) DO UPDATE SET is_origin = excluded.is_origin
+         WHERE excluded.is_origin > projection_channel_task_requests.is_origin`,
+      );
+      indexRequest.run(task.id, task.requestMessageId, Number(task.revision === 0));
+      const followUpId = task.sourceMessageIds.at(-1);
+      if (
+        task.revision > 0 &&
+        task.parentTaskId !== null &&
+        task.requestMessageId.startsWith(CHANNEL_REPLY_ID_PREFIX) &&
+        followUpId !== undefined &&
+        followUpId !== task.requestMessageId &&
+        change.messages.some((message) => message.id === followUpId && message.author.kind === "member")
+      )
+        indexRequest.run(task.id, followUpId, 0);
+    }
     for (const assignment of change.assignments)
       db.prepare(
         "INSERT INTO projection_channel_assignments VALUES (?, ?, ?, ?, ?) ON CONFLICT(assignment_id) DO UPDATE SET delivery_id = excluded.delivery_id, assignment_json = excluded.assignment_json",

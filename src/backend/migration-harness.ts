@@ -100,10 +100,42 @@ export function latestAppliedVersion(db: DatabaseSync): number {
 
 export type TableRows = Map<string, { readonly columns: readonly string[]; rows: Record<string, SQLOutputValue>[] }>;
 
+const CHANNEL_TASK_FIXTURE_ID = "task_id-0";
+const CHANNEL_TASK_FIXTURE_CHANNEL_ID = "channel_id-0";
+const CHANNEL_TASK_FIXTURE_REQUESTS = [
+  { requestMessageId: "channel-reply-original", sourceMessageIds: ["channel-reply-original"], revision: 0 },
+  {
+    requestMessageId: "channel-reply-original",
+    sourceMessageIds: ["channel-reply-original", "held-reply-follow-up"],
+    revision: 1,
+    memberMessageId: "held-reply-follow-up",
+  },
+  {
+    requestMessageId: "channel-reply-original",
+    sourceMessageIds: ["channel-reply-original", "reference-only"],
+    revision: 2,
+  },
+  { requestMessageId: "earlier-follow-up", sourceMessageIds: ["earlier-follow-up"], revision: 3 },
+  { requestMessageId: "latest-request", sourceMessageIds: ["latest-request"], revision: 4 },
+];
+
 const ROW_VALUES: Record<string, { readonly count: number; readonly values: (row: number) => DynamicRecord }> = {
   orchestration_events: {
-    count: 4,
+    count: 4 + CHANNEL_TASK_FIXTURE_REQUESTS.length,
     values: (row) => {
+      const request = CHANNEL_TASK_FIXTURE_REQUESTS[row - 4];
+      if (request) {
+        const { memberMessageId, ...snapshot } = request;
+        return {
+          aggregate_type: "channel",
+          aggregate_id: CHANNEL_TASK_FIXTURE_CHANNEL_ID,
+          event_type: "channel.changed",
+          payload_json: JSON.stringify({
+            tasks: [{ id: CHANNEL_TASK_FIXTURE_ID, parentTaskId: "parent-task", ...snapshot }],
+            messages: memberMessageId ? [{ id: memberMessageId, author: { kind: "member" } }] : [],
+          }),
+        };
+      }
       const reconciled = { changedMessages: [{ id: "message_id-0", text: '界 "quoted" \\ end' }] };
       const events: readonly DynamicRecord[] = [
         { event_type: "conversation.mailbox-reconciled", payload_json: JSON.stringify(reconciled) },
@@ -572,6 +604,24 @@ const ROW_CHANGES: Record<number, RowChange> = {
     });
     const { idempotency: _removed, ...rest } = parsed;
     mailboxRow.metadata_json = JSON.stringify(rest);
+  },
+  75: (tables) => {
+    const hasTask = tables
+      .get("projection_channel_tasks")
+      ?.rows.some(
+        (task) => task.task_id === CHANNEL_TASK_FIXTURE_ID && task.channel_id === CHANNEL_TASK_FIXTURE_CHANNEL_ID,
+      );
+    tables.set("projection_channel_task_requests", {
+      columns: ["task_id", "message_id", "is_origin"],
+      rows: hasTask
+        ? [
+            { task_id: CHANNEL_TASK_FIXTURE_ID, message_id: "channel-reply-original", is_origin: 1 },
+            { task_id: CHANNEL_TASK_FIXTURE_ID, message_id: "held-reply-follow-up", is_origin: 0 },
+            { task_id: CHANNEL_TASK_FIXTURE_ID, message_id: "earlier-follow-up", is_origin: 0 },
+            { task_id: CHANNEL_TASK_FIXTURE_ID, message_id: "latest-request", is_origin: 0 },
+          ]
+        : [],
+    });
   },
 };
 
