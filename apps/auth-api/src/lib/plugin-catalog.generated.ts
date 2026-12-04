@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "770f68946aee46b9fe7975b934a545662060a4a71db8c7e85750db657770e468",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1573,6 +1573,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510",
+    },
+    {
+      slug: "stealads",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "8706de6e5999b80d2d91a1f8c1e22a737c2d0d17d15039a4e041438faeb4f80a",
     },
   ],
 };
@@ -10972,6 +10978,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.zoominfo.com",
     privacyPolicyUrl: "https://www.zoominfo.com/legal/privacy-policy",
     termsUrl: "https://www.zoominfo.com/legal/terms-of-use",
+    skills: [],
+  },
+  stealads: {
+    slug: "stealads",
+    name: "StealAds",
+    tagline: "Competitor ad research",
+    description:
+      "StealAds lets agents find the Meta (Facebook and Instagram) ads rivals keep running, track competitors, save ideas, and make a version of an image ad for the user's brand. Each user signs in to their own StealAds account through the browser.",
+    category: "research",
+    creatorName: "StealAds",
+    iconUrl: "https://mcp.stealads.ai/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-rival", text: "What Facebook ads is Gymshark running right now?" },
+      { id: "prompt-category", text: "Find the longest-running ads in the meal kit category." },
+      { id: "prompt-adapt", text: "Pick a long-running ad in my category and quote what it takes to make my version." },
+    ],
+    apps: [
+      {
+        id: "app-stealads-mcp",
+        name: "StealAds",
+        description: "Competitor ad research and ad adaptation, over StealAds's MCP server with browser sign-in.",
+        iconUrl: "https://mcp.stealads.ai/icon-512.png",
+        server: {
+          name: "stealads",
+          transport: "http",
+          url: "https://mcp.stealads.ai/mcp",
+          auth: [{ id: "stealads-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://stealads.ai",
+    privacyPolicyUrl: "https://stealads.ai/privacy",
+    termsUrl: "https://stealads.ai/terms",
     skills: [],
   },
 };

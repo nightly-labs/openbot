@@ -10884,6 +10884,46 @@ const ZOOMINFO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/zoominfo",
 };
 
+const STEALADS: MarketplacePluginDetail = {
+  id: "plugin-stealads",
+  slug: "stealads",
+  name: "StealAds",
+  tagline: "Competitor ad research",
+  description:
+    "StealAds lets agents find the Meta (Facebook and Instagram) ads rivals keep running, track competitors, save ideas, and make a version of an image ad for the user's brand. Each user signs in to their own StealAds account through the browser.",
+  category: "research",
+  creatorName: "StealAds",
+  iconUrl: "https://mcp.stealads.ai/icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-rival", text: "What Facebook ads is Gymshark running right now?" },
+    { id: "prompt-category", text: "Find the longest-running ads in the meal kit category." },
+    { id: "prompt-adapt", text: "Pick a long-running ad in my category and quote what it takes to make my version." },
+  ],
+  apps: [
+    {
+      id: "app-stealads-mcp",
+      name: "StealAds",
+      description: "Competitor ad research and ad adaptation, over StealAds's MCP server with browser sign-in.",
+      iconUrl: "https://mcp.stealads.ai/icon-512.png",
+      server: {
+        name: "stealads",
+        transport: "http",
+        url: "https://mcp.stealads.ai/mcp",
+        auth: [{ id: "stealads-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://stealads.ai",
+  privacyPolicyUrl: "https://stealads.ai/privacy",
+  termsUrl: "https://stealads.ai/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/stealads",
+};
+
 export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   AAVE,
   CANVA,
@@ -11144,4 +11184,5 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   YOU,
   ZAPIER,
   ZOOMINFO,
+  STEALADS,
 ];

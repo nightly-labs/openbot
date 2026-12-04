@@ -1555,6 +1555,12 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510"
+    },
+    {
+      "slug": "stealads",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8706de6e5999b80d2d91a1f8c1e22a737c2d0d17d15039a4e041438faeb4f80a"
     }
   ]
 }
