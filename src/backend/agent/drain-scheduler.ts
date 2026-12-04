@@ -153,6 +153,10 @@ interface Lane {
   readonly taskId: string | null;
 }
 
+interface StartAttempt {
+  readonly startedAt: number;
+}
+
 function laneTaskId(lane: Lane): string | null {
   return lane.taskId !== null && lane.taskId !== MESSAGING_LANE && laneChannelId(lane.taskId) === null
     ? lane.taskId
@@ -228,6 +232,7 @@ export class DrainScheduler {
   readonly #recoveringAgents = new Set<string>();
   readonly #drainTasks = new Map<string, Deferred.Deferred<void, DeliveryStartFailed>>();
   readonly #unconfirmedStarts = new Map<string, Deferred.Deferred<void>>();
+  readonly #startAttempts = new Map<string, StartAttempt>();
   readonly #startRetry = new RoutineStartRetry({
     retry: (deliveryId, agentId, provider) => Effect.runFork(this.#retryRoutineStart(deliveryId, agentId, provider)),
   });
@@ -860,8 +865,12 @@ export class DrainScheduler {
     let providerStartFailed = false;
     let requestedModel: string | null = null;
     const pickedAt = Date.now();
+    const attempt: StartAttempt = { startedAt: pickedAt };
     yield* Effect.gen({ self: this }, function* () {
-      for (const item of batch) yield* this.#mailbox.markStarting(item.delivery.id).pipe(toDeliveryStartFailed);
+      for (const item of batch) {
+        yield* this.#mailbox.markStarting(item.delivery.id).pipe(toDeliveryStartFailed);
+        this.#startAttempts.set(item.delivery.id, attempt);
+      }
       this.#mailboxSync.emitQueue(delivery.recipientAgentId);
       yield* this.#mailbox.verifyDeliveryAttachments(delivery.id).pipe(toDeliveryStartFailed);
       const failedCompanions = new Set<string>();
@@ -1459,13 +1468,18 @@ export class DrainScheduler {
           releaseRuntimeRefresh();
           if (!confirmedTurnId && !turnMayRun) releaseReservation();
           for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) - 1);
-          const unstarted = batch.map(({ delivery: item }) => item.id).filter((id) => this.#stillUnstarted(id));
+          const ids = batch.map(({ delivery: item }) => item.id);
+          const unstarted = ids.filter((id) => this.#stillUnstarted(id, attempt));
+          this.#forgetStartAttempt(
+            ids.filter((id) => !unstarted.includes(id)),
+            attempt,
+          );
           if (unstarted.length > 0)
             yield* Effect.forkDetach(
               this.#settleStalledStart(
                 { agentId: delivery.recipientAgentId, taskId: laneId },
                 unstarted,
-                pickedAt,
+                attempt,
                 releaseReservation,
               ),
             );
@@ -1615,13 +1629,30 @@ export class DrainScheduler {
     Effect.catch((failure) => Effect.sync(() => this.#hooks.emitError("delivery_start_unconfirmed", failure.cause))),
   );
 
-  #stillUnstarted(deliveryId: string): boolean {
+  #stillUnstarted(deliveryId: string, attempt: StartAttempt): boolean {
     const current = this.#mailbox.getDelivery(deliveryId)?.delivery;
-    return current?.status === "starting" && !current.turnId && !this.#unconfirmedStarts.has(deliveryId);
+    return (
+      current?.status === "starting" &&
+      !current.turnId &&
+      !this.#unconfirmedStarts.has(deliveryId) &&
+      this.#startAttempts.get(deliveryId) === attempt
+    );
+  }
+
+  #forgetStartAttempt(deliveryIds: readonly string[], attempt: StartAttempt): void {
+    for (const id of deliveryIds) if (this.#startAttempts.get(id) === attempt) this.#startAttempts.delete(id);
+  }
+
+  #laneTurnId(lane: Lane): string | null | undefined {
+    const taskId = laneTaskId(lane);
+    if (taskId === null) return this.#heldTurnSnapshot(lane)?.activeTurnId;
+    const threadId = this.#tasks.threadId(taskId);
+    return this.#conversation.workingTaskSnapshots(lane.agentId).find((snapshot) => snapshot.threadId === threadId)
+      ?.activeTurnId;
   }
 
   #startMayStillConfirm(lane: Lane): boolean {
-    const turnId = this.#heldTurnSnapshot(lane)?.activeTurnId;
+    const turnId = this.#laneTurnId(lane);
     return (
       this.#drainingLanes.has(laneKey(lane)) ||
       !this.#providers.isReady() ||
@@ -1633,26 +1664,23 @@ export class DrainScheduler {
     this: DrainScheduler,
     lane: Lane,
     deliveryIds: readonly string[],
-    startedAt: number,
+    attempt: StartAttempt,
     releaseReservation: () => void,
   ) {
-    let wait = Math.max(0, startedAt + TURN_START_GRACE_MS - Date.now());
+    let wait = Math.max(0, attempt.startedAt + TURN_START_GRACE_MS - Date.now());
     while (true) {
       yield* Effect.sleep(wait);
       if (this.#hooks.isStopping()) return;
-      const stalled = deliveryIds.filter((id) => this.#stillUnstarted(id));
-      if (stalled.length === 0) return;
-      if (!this.#startMayStillConfirm(lane)) break;
+      const stalled = deliveryIds.filter((id) => this.#stillUnstarted(id, attempt));
+      if (stalled.length === 0) break;
+      if (!this.#startMayStillConfirm(lane)) {
+        yield* this.#settleUnstarted(lane.agentId, stalled, releaseReservation, null, false);
+        this.#settleStaleTurn(lane);
+        break;
+      }
       wait = TURN_START_GRACE_MS;
     }
-    yield* this.#settleUnstarted(
-      lane.agentId,
-      deliveryIds.filter((id) => this.#stillUnstarted(id)),
-      releaseReservation,
-      null,
-      false,
-    );
-    this.#settleStaleTurn(lane);
+    this.#forgetStartAttempt(deliveryIds, attempt);
   });
 
   settleUnconfirmedStart(deliveryId: string): Effect.Effect<void> {
