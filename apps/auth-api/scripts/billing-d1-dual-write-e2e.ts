@@ -47,7 +47,7 @@ import worker from "./index.js";
 export * from "./index.js";
 
 const TABLES = ${JSON.stringify(PROBE_TABLES)};
-const emptyDatabase = () => ({ statements: 0, batches: 0, creditReads: 0, creditWrites: 0, copyWrites: 0, rowsRead: 0, rowsWritten: 0, failed: 0 });
+const emptyDatabase = () => ({ statements: 0, truthReads: 0, batches: 0, creditReads: 0, creditWrites: 0, copyWrites: 0, rowsRead: 0, rowsWritten: 0, failed: 0 });
 const empty = () => ({ requests: 0, main: emptyDatabase(), billing: emptyDatabase(), blocked: [] });
 let counts = empty();
 let failure = "none";
@@ -73,6 +73,10 @@ function track(value) {
 
 function isCreditRead(sql) {
   return /^\\s*(SELECT|WITH)\\b/i.test(sql) && /\\bcredit_/i.test(sql) && !/\\bbilling_d1_/i.test(sql);
+}
+
+function isTruthRead(sql) {
+  return /^\\s*SELECT truth FROM billing_d1_state\\b/i.test(sql);
 }
 
 function isCopyWrite(sql) {
@@ -106,6 +110,7 @@ function measured(call, describe, metaOf) {
     const { tag, sqls, batch } = described;
     const bucket = counts[tag];
     bucket.statements += sqls.length;
+    bucket.truthReads += sqls.filter(isTruthRead).length;
     bucket.creditReads += sqls.filter(isCreditRead).length;
     bucket.creditWrites += sqls.filter(isCreditWrite).length;
     bucket.copyWrites += sqls.filter(isCopyWrite).length;
@@ -328,6 +333,7 @@ interface Worker {
 
 const DatabaseCountsSchema = Schema.Struct({
   statements: Schema.Number,
+  truthReads: Schema.Number,
   batches: Schema.Number,
   creditReads: Schema.Number,
   creditWrites: Schema.Number,
@@ -758,8 +764,16 @@ interface Check {
   detail?: Json;
 }
 
-function sumCounts(list: readonly Counts[], database: "main" | "billing", field: "statements" | "rowsWritten") {
+function sumCounts(
+  list: readonly Counts[],
+  database: "main" | "billing",
+  field: "statements" | "truthReads" | "rowsWritten",
+) {
   return list.reduce((total, entry) => total + entry[database][field], 0);
+}
+
+function otherBillingStatements(list: readonly Counts[]) {
+  return sumCounts(list, "billing", "statements") - sumCounts(list, "billing", "truthReads");
 }
 
 async function scenario(app: string) {
@@ -927,13 +941,13 @@ async function scenario(app: string) {
       check("off: the cron answers", offTick.status === 204);
       const offSteps = steps.slice(offStart);
       check(
-        "off: 0 BILLING_DB statements on requests and the cron",
-        sumCounts(
-          offSteps.map((entry) => entry.counts),
-          "billing",
-          "statements",
-        ) === 0,
-        offSteps.map((entry) => ({ name: entry.name, billing: entry.counts.billing.statements })),
+        "off: requests and the cron send BILLING_DB only the cached truth read",
+        otherBillingStatements(offSteps.map((entry) => entry.counts)) === 0,
+        offSteps.map((entry) => ({
+          name: entry.name,
+          billing: entry.counts.billing.statements,
+          truthReads: entry.counts.billing.truthReads,
+        })),
       );
       const offCapture = await capture();
       check(
@@ -1017,12 +1031,8 @@ async function scenario(app: string) {
       await replayPurchase();
       const shadowRequests = steps.slice(shadowStart);
       check(
-        "shadow: requests send 0 statements to BILLING_DB",
-        sumCounts(
-          shadowRequests.map((entry) => entry.counts),
-          "billing",
-          "statements",
-        ) === 0,
+        "shadow: requests send BILLING_DB only the cached truth read",
+        otherBillingStatements(shadowRequests.map((entry) => entry.counts)) === 0,
       );
       const queued = await capture();
       check("shadow: the main D1 keeps the billing writes in the capture outbox", Number(queued.changes) > 0, queued);
@@ -1284,16 +1294,12 @@ async function scenario(app: string) {
       const closeTick2 = await tick();
       const closedCapture = await capture();
       check(
-        "off again: the cron closes the gate, deletes the outbox, and sends 0 BILLING_DB statements",
+        "off again: the cron closes the gate, deletes the outbox, and sends BILLING_DB only the cached truth read",
         closedCapture.enabled === 0 &&
           closedCapture.changes === 0 &&
-          closeTick.counts.billing.statements === 0 &&
-          closeTick2.counts.billing.statements === 0 &&
-          sumCounts(
-            steps.filter((entry) => entry.phase === "off-again").map((entry) => entry.counts),
-            "billing",
-            "statements",
-          ) === 0,
+          otherBillingStatements([closeTick.counts, closeTick2.counts]) === 0 &&
+          otherBillingStatements(steps.filter((entry) => entry.phase === "off-again").map((entry) => entry.counts)) ===
+            0,
         closedCapture,
       );
 
@@ -1565,6 +1571,23 @@ async function scenario(app: string) {
       );
 
       phase = "rollback";
+      await switchMode("shadow");
+      const shadowMain = await balances("main");
+      const shadowBefore = await balances("billing");
+      const shadowTransfer = await step(
+        "POST /v1/me/credits/transfer (shadow, BILLING_DB is the truth)",
+        "/v1/me/credits/transfer",
+        transfer,
+      );
+      const shadowAfter = await balances("billing");
+      check(
+        "rollback: in shadow mode before the copy back, a transfer uses BILLING_DB and does not change the frozen main D1",
+        shadowTransfer.status === 200 &&
+          shadowAfter.personal === shadowBefore.personal - 30 &&
+          shadowAfter.server === shadowBefore.server + 30 &&
+          sameJson(await balances("main"), shadowMain),
+        { status: shadowTransfer.status, before: shadowBefore, after: shadowAfter },
+      );
       await switchMode("read");
       const frozenMain = await balances("main");
       const truthDown = await balances("billing");

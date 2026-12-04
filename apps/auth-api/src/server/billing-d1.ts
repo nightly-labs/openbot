@@ -68,8 +68,8 @@ function billingD1Main(mode: BillingD1Mode, database: D1Database, billing: D1Dat
 }
 
 export function billingD1(bindings: Pick<WorkerBindings, "DB"> & BillingD1ModeBindings): D1Database {
+  if (!bindings.BILLING_DB) return bindings.DB;
   const mode = billingD1Mode(bindings);
-  if (mode === "off" || mode === "shadow" || !bindings.BILLING_DB) return bindings.DB;
   const main = billingD1Main(mode, bindings.DB, bindings.BILLING_DB, bindings.BILLING_D1_COMPARE_SAMPLE);
   return routedBillingD1(main, bindings.BILLING_DB, mode === "write" ? null : "main");
 }

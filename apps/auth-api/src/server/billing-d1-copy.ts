@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 import { type BillingD1Mode, billingD1Mode, positiveSetting } from "./billing-d1";
-import { forgetBillingD1Truth } from "./billing-d1-route";
+import { BILLING_D1_TRUTH_SETTLE_MS, forgetBillingD1Truth } from "./billing-d1-route";
 import {
   BILLING_D1_TABLES,
   type BillingD1Table,
@@ -674,13 +674,15 @@ class BillingD1Copy {
         this.#billing.prepare("DELETE FROM billing_d1_reverse_changes"),
         this.#billing
           .prepare(
-            `UPDATE billing_d1_state SET truth = 'billing', closed = 0, reverse = 1, synced_at = ?1, updated_at = ?1
+            `UPDATE billing_d1_state SET truth = 'billing', closed = 1, reverse = 1, synced_at = ?1, updated_at = ?1
               WHERE id = 1`,
           )
           .bind(this.#now),
       ]),
     );
     forgetBillingD1Truth(this.#billing);
+    yield* Effect.sleep(BILLING_D1_TRUTH_SETTLE_MS);
+    yield* this.#setBillingClosed("cutover", 0);
     yield* disableCapture(this.#main, this.#now, null);
     return drained;
   }).bind(this);
@@ -813,6 +815,7 @@ class BillingD1Copy {
       ]),
     );
     forgetBillingD1Truth(this.#billing);
+    yield* Effect.sleep(BILLING_D1_TRUTH_SETTLE_MS);
     yield* this.#setMainClosed("rollback", 0);
     return { reversed, done: true };
   }).bind(this);

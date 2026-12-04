@@ -4,6 +4,7 @@ export type BillingD1Truth = "main" | "billing";
 
 const MOVED = "billing_d1_moved";
 const TRUTH_TTL_MS = 2_000;
+export const BILLING_D1_TRUTH_SETTLE_MS = TRUTH_TTL_MS + 500;
 const MOVED_TRIES = 8;
 const MOVED_BASE_DELAY_MS = 100;
 const MOVED_MAX_DELAY_MS = 2_000;
@@ -49,6 +50,7 @@ export function forgetBillingD1Truth(billing: D1Database): void {
 
 class BillingD1Route {
   #truth: Promise<BillingD1Truth> | null = null;
+  #truthAt = 0;
 
   constructor(
     readonly main: D1Database,
@@ -83,9 +85,10 @@ class BillingD1Route {
   }
 
   #current(): Promise<BillingD1Truth> {
-    if (this.#truth) return this.#truth;
+    if (this.#truth && Date.now() - this.#truthAt < TRUTH_TTL_MS) return this.#truth;
     const truth = this.#read();
     this.#truth = truth;
+    this.#truthAt = Date.now();
     truth.catch(() => {
       if (this.#truth === truth) this.#truth = null;
     });
