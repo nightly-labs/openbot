@@ -783,9 +783,12 @@ active `opencode-go` row with the stored key. When they differ, it runs the same
 `--standalone auth import` (the key on stdin, never in argv) and `--standalone auth switch`, which adds
 the stored key as the credential `cred_openbot_<sha256 prefix>` and makes it active. `--standalone` uses a
 private OpenCode server, not the shared background service. The old row stays, inactive, so
-`opencode auth switch` can select it again; OpenBot then switches back at its next start. Removing the
-key in Settings leaves the copied credential in OpenCode's store. A failed command logs a warning, and
-the start continues with the earlier behavior and its error text.
+`opencode auth switch` can select it again; OpenBot then switches back at its next start. Each start
+also runs `--standalone auth logout` for each `cred_openbot_*` row that is not the stored key: after a
+key change only the newest copy stays, and after the key is removed in Settings no copy stays, so
+OpenCode makes its own newest row active again. The step runs one at a time (a semaphore), so starts at
+the same time do not run the commands twice. A failed command logs a warning, and the start continues
+with the earlier behavior and its error text.
 Only a status (`missing`, `saved` or `unreadable`) crosses IPC; no getter returns the key. A file the store cannot read does not stop
 startup: OpenCode runs keyless, Settings reports the key as unreadable, and the file stays until the
 user saves or removes a key. The store writes a change to disk before it changes memory, so a
