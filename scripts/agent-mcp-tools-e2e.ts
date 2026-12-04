@@ -223,7 +223,14 @@ try {
   });
   const tools = mcpServersFromGateway(gateway);
 
-  const call = async (name: string, tool: McpServerToolName, args: unknown, approved = true, using = tools) => {
+  const call = async (
+    name: string,
+    tool: McpServerToolName,
+    args: unknown,
+    approved = true,
+    using = tools,
+    inAgentTask = false,
+  ) => {
     const approvals: string[] = [];
     const signInCards: string[] = [];
     const added: string[] = [];
@@ -243,6 +250,7 @@ try {
           Effect.sync(() => {
             signInCards.push(config.id);
           }),
+        inAgentTask,
         added: (config) =>
           Effect.sync(() => {
             added.push(config.id);
@@ -328,6 +336,20 @@ try {
   assert.equal(signIn.result.status, "needs_sign_in");
   assert.deepEqual(signIn.signInCards, [row("calendar")?.id]);
   assert.deepEqual(signIn.added, [row("calendar")?.id], "a new server names the person who added it");
+
+  const taskSignIn = await call(
+    "a task that the agent started shows no Sign in card and asks for the main chat",
+    "test_mcp_server",
+    { name: "calendar" },
+    true,
+    tools,
+    true,
+  );
+  assert.equal(taskSignIn.result.status, "ask_requester");
+  assert.deepEqual(taskSignIn.signInCards, []);
+  assert.match(taskSignIn.result.next ?? "", /no Sign in card shows/u);
+  assert.match(taskSignIn.result.next ?? "", /openbot\.test_mcp_server with the server name in your main chat/u);
+  assert.doesNotMatch(taskSignIn.result.next ?? "", /A Sign in card is in this conversation/u);
 
   const key = await call("add a server that needs a key", "save_mcp_server", { name: "crm", url: servers.key.url });
   assert.equal(key.result.status, "needs_key");
