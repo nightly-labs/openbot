@@ -19,7 +19,7 @@ const START_SPACING_MS = 500;
 
 export type DashboardRefreshOutcome = "ok" | "gone" | DashboardRefreshFailure;
 
-export interface DashboardCommandContext {
+interface DashboardCommandContext {
   cwd: string | undefined;
   env: NodeJS.ProcessEnv;
 }
@@ -113,7 +113,7 @@ function clip(text: string, limit: number): string {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
-export function dashboardBodyFromOutput(previous: DashboardCardBody, output: string): DashboardCardBody | null {
+function dashboardBodyFromOutput(previous: DashboardCardBody, output: string): DashboardCardBody | null {
   switch (previous.kind) {
     case "chart": {
       const source = dashboardChartSource(output).trim();
