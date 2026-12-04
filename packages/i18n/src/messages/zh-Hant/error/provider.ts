@@ -530,6 +530,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} 最多隻能儲存 {limit} 個帳號。",
   "error.provider.accountNotFound": "該 {provider} 帳號不在本電腦上。請重新整理後重試。",
   "error.provider.accountAlreadyAdded": "該 {provider} 帳號已連線。",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "{provider} 工作區「{workspace}」已連線。要新增其他工作區，請再次點選「新增帳號」，並在登入頁面選擇另一個工作區。如果頁面沒有讓你選擇工作區，請先在瀏覽器中登出 chatgpt.com。",
+  "error.provider.codexAccountAlreadyAdded":
+    "該 {provider} 帳號已連線。要新增其他工作區，請再次點選「新增帳號」，並在登入頁面選擇另一個工作區。如果頁面沒有讓你選擇工作區，請先在瀏覽器中登出 chatgpt.com。",
   "error.provider.accountDefault": "第一個 {provider} 帳號無法移除。",
   "error.provider.accountUsesKey":
     "此 {provider} 帳號使用已儲存的 API 金鑰，沒有登入。請在伺服器設定 → 供應商中更改金鑰。",

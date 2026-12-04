@@ -623,6 +623,10 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dieses {provider}-Konto ist nicht auf diesem Computer. Aktualisiere und versuche es erneut.",
   "error.provider.accountAlreadyAdded": "Dieses {provider}-Konto ist bereits verbunden.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "Der {provider}-Workspace „{workspace}“ ist bereits verbunden. Um einen anderen Workspace hinzuzufügen, klicke erneut auf Konto hinzufügen und wähle auf der Anmeldeseite den anderen Workspace. Fragt die Seite nicht nach einem Workspace, melde dich zuerst in deinem Browser bei chatgpt.com ab.",
+  "error.provider.codexAccountAlreadyAdded":
+    "Dieses {provider}-Konto ist bereits verbunden. Um einen anderen Workspace hinzuzufügen, klicke erneut auf Konto hinzufügen und wähle auf der Anmeldeseite den anderen Workspace. Fragt die Seite nicht nach einem Workspace, melde dich zuerst in deinem Browser bei chatgpt.com ab.",
   "error.provider.accountDefault": "Das erste {provider}-Konto kann nicht entfernt werden.",
   "error.provider.accountUsesKey":
     "Dieses {provider}-Konto verwendet den gespeicherten API-Schlüssel und hat keine Anmeldung. Ändere den Schlüssel in Servereinstellungen → Anbieter.",

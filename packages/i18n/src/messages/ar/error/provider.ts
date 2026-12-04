@@ -566,6 +566,10 @@ export const messages = {
   "error.provider.accountLimit": "يقبل {provider} {limit} من الحسابات كحد أقصى.",
   "error.provider.accountNotFound": "حساب {provider} هذا غير موجود على هذا الحاسوب. حدّث وأعد المحاولة.",
   "error.provider.accountAlreadyAdded": "حساب {provider} هذا مرتبط بالفعل.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    'مساحة عمل {provider} "{workspace}" مرتبطة بالفعل. لإضافة مساحة عمل أخرى، انقر على إضافة حساب مرة أخرى واختر مساحة العمل الأخرى في صفحة تسجيل الدخول. إذا لم تطلب الصفحة مساحة عمل، فسجّل الخروج أولًا من chatgpt.com في متصفحك.',
+  "error.provider.codexAccountAlreadyAdded":
+    "حساب {provider} هذا مرتبط بالفعل. لإضافة مساحة عمل أخرى، انقر على إضافة حساب مرة أخرى واختر مساحة العمل الأخرى في صفحة تسجيل الدخول. إذا لم تطلب الصفحة مساحة عمل، فسجّل الخروج أولًا من chatgpt.com في متصفحك.",
   "error.provider.accountDefault": "لا يمكن إزالة حساب {provider} الأول.",
   "error.provider.accountUsesKey":
     "يستخدم حساب {provider} هذا مفتاح API المحفوظ وليس له تسجيل دخول. غيّر المفتاح في إعدادات الخادم ← المزوّدون.",

@@ -567,6 +567,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} יכול להחזיק עד {limit} חשבונות.",
   "error.provider.accountNotFound": "חשבון {provider} הזה אינו במחשב הזה. יש לרענן ולנסות שוב.",
   "error.provider.accountAlreadyAdded": "חשבון {provider} הזה כבר מחובר.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    'סביבת העבודה "{workspace}" של {provider} כבר מחוברת. כדי להוסיף סביבת עבודה אחרת, יש ללחוץ שוב על הוספת חשבון ולבחור את סביבת העבודה האחרת בדף ההתחברות. אם הדף לא מבקש לבחור סביבת עבודה, יש להתנתק קודם מ-chatgpt.com בדפדפן.',
+  "error.provider.codexAccountAlreadyAdded":
+    "חשבון {provider} הזה כבר מחובר. כדי להוסיף סביבת עבודה אחרת, יש ללחוץ שוב על הוספת חשבון ולבחור את סביבת העבודה האחרת בדף ההתחברות. אם הדף לא מבקש לבחור סביבת עבודה, יש להתנתק קודם מ-chatgpt.com בדפדפן.",
   "error.provider.accountDefault": "לא ניתן להסיר את חשבון {provider} הראשון.",
   "error.provider.accountUsesKey":
     "חשבון {provider} הזה משתמש במפתח ה-API השמור ואין לו התחברות. יש לשנות את המפתח בהגדרות שרת ← ספקים.",

@@ -596,6 +596,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider}은(는) 계정을 최대 {limit}개까지 둘 수 있어요.",
   "error.provider.accountNotFound": "이 {provider} 계정이 이 컴퓨터에 없어요. 새로 고친 후 다시 시도해 주세요.",
   "error.provider.accountAlreadyAdded": "이 {provider} 계정은 이미 연결되어 있어요.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "{provider} 워크스페이스 “{workspace}”은(는) 이미 연결되어 있어요. 다른 워크스페이스를 추가하려면 계정 추가를 다시 클릭하고 로그인 페이지에서 다른 워크스페이스를 선택하세요. 페이지에서 워크스페이스를 묻지 않으면 먼저 브라우저에서 chatgpt.com에서 로그아웃하세요.",
+  "error.provider.codexAccountAlreadyAdded":
+    "이 {provider} 계정은 이미 연결되어 있어요. 다른 워크스페이스를 추가하려면 계정 추가를 다시 클릭하고 로그인 페이지에서 다른 워크스페이스를 선택하세요. 페이지에서 워크스페이스를 묻지 않으면 먼저 브라우저에서 chatgpt.com에서 로그아웃하세요.",
   "error.provider.accountDefault": "첫 번째 {provider} 계정은 제거할 수 없어요.",
   "error.provider.accountUsesKey":
     "이 {provider} 계정은 저장된 API 키를 사용하므로 로그인이 없어요. 키는 서버 설정 → 제공자에서 변경하세요.",
