@@ -206,6 +206,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "ไฟล์แนบเสียหาย เลือกอีกครั้ง",
   "mobile.chat.attachment.tooLarge": "{name} ใหญ่กว่า {limit}",
   "mobile.chat.attachment.cameraPermission": "อนุญาตการเข้าถึงกล้องในการตั้งค่าเพื่อถ่ายภาพ",
+  "mobile.chat.attachment.cameraUnavailable": "อุปกรณ์นี้ไม่มีกล้อง",
   "mobile.chat.attachment.photoNotLoaded": "รูปภาพโหลดไม่สำเร็จ เปิดในแอปรูปภาพจนกว่าจะแสดงครบ แล้วลองอีกครั้ง",
   "mobile.chat.composer.send": "ส่งข้อความ",
   "mobile.chat.composer.stop": "หยุด {name}",
