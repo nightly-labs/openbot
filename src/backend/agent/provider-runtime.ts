@@ -238,6 +238,7 @@ function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): Provi
   return signIn ? new ProviderOperationFailed({ cause: signIn }) : failure;
 }
 const PROVIDER_RESTART_POLL_MS = 1_000;
+const REPLACED_CLIENT_STOP_WARN_MS = 30_000;
 const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
 const FAILED_MODEL_LIST_RETRY_DELAYS_MS = [2_000, 15_000];
 const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
@@ -3467,10 +3468,7 @@ export class ProviderRuntime implements ProviderPort {
           yield* restorePrevious;
           return;
         }
-        if (previousClient && previousClient !== client) {
-          yield* previousClient.stop().pipe(Effect.catch(() => Effect.void));
-          yield* this.#hooks.onClientStopped(previousClient);
-        }
+        if (previousClient && previousClient !== client) yield* this.#stopReplacedClient(provider, previousClient);
         if (disposed()) return;
         if (provider === "codex") yield* this.#refreshUsage(client).pipe(Effect.ignore, Effect.forkIn(this.#scope));
         if (this.#providerAccounts && provider !== "acp") yield* this.#providerAccounts.checkAll(provider);
@@ -3636,6 +3634,33 @@ export class ProviderRuntime implements ProviderPort {
       disposals,
     }).pipe(toProviderOperationFailed);
   }, Effect.uninterruptible);
+
+  readonly #stopReplacedClient = Effect.fn("ProviderRuntime.stopReplacedClient")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    client: AgentClient,
+  ) {
+    let cleanedUp = false;
+    const cleanUp = Effect.suspend(() => {
+      if (cleanedUp) return Effect.void;
+      cleanedUp = true;
+      return this.#hooks.onClientStopped(client);
+    });
+    const stopping = yield* Effect.forkDetach(client.stop().pipe(Effect.ignore, Effect.andThen(cleanUp)), {
+      startImmediately: true,
+    });
+    yield* Effect.interruptible(
+      Fiber.join(stopping).pipe(
+        Effect.timeoutOrElse({
+          duration: REPLACED_CLIENT_STOP_WARN_MS,
+          orElse: () =>
+            Effect.sync(() => logger.warn("A replaced provider process did not stop.", { provider })).pipe(
+              Effect.andThen(cleanUp),
+            ),
+        }),
+      ),
+    ).pipe(Effect.forkIn(this.#scope));
+  });
 
   readonly #reprobeProvider = Effect.fn("ProviderRuntime.reprobeProvider")(function* (
     this: ProviderRuntime,
