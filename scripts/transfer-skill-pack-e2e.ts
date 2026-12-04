@@ -178,6 +178,9 @@ try {
         assert.ok(agent);
         return agent;
       }),
+    setMarketplaceSource: () => {
+      throw new Error("The agent has no catalog link.");
+    },
     createRoutine: () => {
       throw new Error("The agent has no routines.");
     },
