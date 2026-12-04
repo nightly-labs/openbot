@@ -51,7 +51,12 @@ import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
-import { serverCanAdminister, serverCanManageMcp, serverSupportsCapability } from "../servers/server-capabilities";
+import {
+  serverCanAdminister,
+  serverCanManageMcp,
+  serverHasAgentDefaults,
+  serverSupportsCapability,
+} from "../servers/server-capabilities";
 import { codexLiveAccess } from "../speech/codex-live-access";
 import { speechPort } from "../speech/speech-port";
 import { cycleSpeechSpeed, speechSpeed } from "../speech/speech-speed";
@@ -326,6 +331,15 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
   };
   const publishAgent = createPublishAgent((url) => void conversationRuntime(props).openUrl(url), publishCalls);
   const localAgentDefaults = () => (props.server?.kind === "local" ? props.agentDefaults : undefined);
+  const agentDefaultsCalls = () => {
+    const server = props.server;
+    if (!server) return undefined;
+    if (props.runtime) {
+      const calls = props.runtime.agentDefaults;
+      return calls ? { serverId: server.id, calls } : undefined;
+    }
+    return serverHasAgentDefaults(server) ? { serverId: server.id, calls: window.openbot.agent } : undefined;
+  };
   const localFolderCalls = agentFolderCalls();
   const [folderPick, setFolderPick] = createSignal<
     (HostFolderPick & { serverId: string; agentId: string; done: (path: string | null) => void }) | null
@@ -917,6 +931,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               providerFailed={props.providerFailed}
               defaultBusyMessageMode={props.defaultBusyMessageMode}
               agentDefaults={localAgentDefaults()}
+              agentDefaultsCalls={agentDefaultsCalls()}
               memoryLimit={agentMemoryLimit()}
               agents={props.agents}
               onStartNewChat={props.onClearAgentContext}
