@@ -1101,10 +1101,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly releaseThread = Effect.fn("AcpAgentClient.releaseThread")(function* (
     this: AcpAgentClient,
     sessionId: string,
+    resumes = false,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
-    this.#answeredModels.delete(sessionId);
+    if (!resumes) this.#answeredModels.delete(sessionId);
     const thread = this.#threads.get(sessionId);
     if (thread) {
       this.#showCommandWait(thread, false);
@@ -4816,7 +4817,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (this.#flavor.leadingTaggedThoughts) this.#releaseLeadingThought(thread, turn);
     turn.completing = true;
     endAnswerWait(turn);
-    if (status === "completed" && turn.receivedOutput && thread.currentModelId !== null)
+    if (status === "completed" && turn.receivedOutput && !thread.throwaway && thread.currentModelId !== null)
       this.#answeredModels.set(thread.id, thread.currentModelId);
     if (this.#flavor.childSessionUpdates) yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
     if (this.#promptMayBeLost(thread, turn, status, error)) {
