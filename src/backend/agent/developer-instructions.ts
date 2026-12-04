@@ -376,7 +376,7 @@ export const SESSION_RELOAD_NOTE = [
 
 const OPENBOT_STOP_START = "<openbot_stop>";
 
-export type OpenBotStop = "stalled" | "toolLoop" | "compaction" | "capacity" | "quiet" | "agent";
+export type OpenBotStop = "stalled" | "toolLoop" | "repetition" | "compaction" | "capacity" | "quiet" | "agent";
 
 export interface StopNote {
   readonly text: string;
@@ -385,6 +385,7 @@ export interface StopNote {
 const OPENBOT_STOP_REASONS: Record<OpenBotStop, string> = {
   stalled: "your provider sent nothing for a long time",
   toolLoop: "the same tool call failed again and again",
+  repetition: "you wrote the same text again and again",
   compaction: "the compaction of your context did not end",
   capacity: "your model was at capacity, so OpenBot moved the work to another model",
   quiet: "you had called the no-update tool and sent nothing more",
