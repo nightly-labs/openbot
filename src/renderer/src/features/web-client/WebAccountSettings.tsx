@@ -41,7 +41,12 @@ import { TalkKeyRecorder } from "@openbot/ui/features/settings/TalkKeyRecorder";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { readActionSoundChoice, setActionSoundChoice } from "../../action-sounds";
-import { setShowAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
+import {
+  setExpandCompletedAgentSteps,
+  setShowAgentSteps,
+  useExpandCompletedAgentSteps,
+  useShowAgentSteps,
+} from "../../agent-steps-preference";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { setCompactMessageActions, useCompactMessageActions } from "../../compact-message-actions-preference";
 import { playSoundChoice, readTaskSound, setTaskSound } from "../../completion-sound";
@@ -120,6 +125,7 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
   const sendShortcutMode = useSendShortcutMode();
   const layout = useLayout();
   const showAgentSteps = useShowAgentSteps();
+  const expandCompletedAgentSteps = useExpandCompletedAgentSteps();
   const compactMessageActions = useCompactMessageActions();
   const bubbleStyle = useChatBubbleStyle();
   const chatBackground = useWebChatBackground();
@@ -291,6 +297,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 onChange={(checked) => setShowAgentSteps(checked)}
                 label={t("settings.showAgentSteps.title")}
                 description={t("settings.showAgentSteps.description")}
+              />
+              <SwitchField
+                checked={expandCompletedAgentSteps()}
+                onChange={setExpandCompletedAgentSteps}
+                label={t("settings.expandCompletedAgentSteps.title")}
+                description={t("settings.expandCompletedAgentSteps.description")}
               />
               <SwitchField
                 checked={compactMessageActions()}

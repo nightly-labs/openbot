@@ -42,7 +42,7 @@ import {
   untrack,
 } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { useShowAgentSteps } from "../../agent-steps-preference";
+import { useExpandCompletedAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { toAgentMessages } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { readPanelWidth, savePanelWidth } from "../../components/panel-width-storage";
@@ -171,6 +171,7 @@ export function TasksView(props: TasksViewProps) {
   });
   const { appFocused, appInfo } = usePlatform();
   const showAgentSteps = useShowAgentSteps();
+  const expandCompletedAgentSteps = useExpandCompletedAgentSteps();
   const bubbleStyle = useChatBubbleStyle();
   let pending: PendingStart | null = null;
   let generation = 0;
@@ -852,6 +853,7 @@ export function TasksView(props: TasksViewProps) {
               traceAbove={turnTrace}
               activeSteps={turnSteps.activeSteps()}
               stepsOpenByDefault={showAgentSteps()}
+              completedStepsOpenByDefault={expandCompletedAgentSteps()}
               sendShortcut={props.sendShortcut}
               messageCard={questionCard}
             />

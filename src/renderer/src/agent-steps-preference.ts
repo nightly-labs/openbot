@@ -1,32 +1,50 @@
 import { createSignal } from "solid-js";
 
 const SHOW_AGENT_STEPS_STORAGE_KEY = "openbot:show-agent-steps";
+const EXPAND_COMPLETED_STEPS_STORAGE_KEY = "openbot:expand-completed-agent-steps";
 
-let unsavedPreference: boolean | undefined;
+const unsavedPreferences = new Map<string, boolean>();
 
-export function readShowAgentSteps(): boolean {
-  if (unsavedPreference !== undefined) return unsavedPreference;
+function readPreference(key: string): boolean | undefined {
+  const unsaved = unsavedPreferences.get(key);
+  if (unsaved !== undefined) return unsaved;
   try {
-    return window.localStorage.getItem(SHOW_AGENT_STEPS_STORAGE_KEY) === "true";
+    const value = window.localStorage.getItem(key);
+    return value === null ? undefined : value === "true";
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-function writeShowAgentSteps(show: boolean): void {
+function writePreference(key: string, value: boolean): void {
   try {
-    window.localStorage.setItem(SHOW_AGENT_STEPS_STORAGE_KEY, String(show));
-    unsavedPreference = undefined;
+    window.localStorage.setItem(key, String(value));
+    unsavedPreferences.delete(key);
   } catch {
-    unsavedPreference = show;
+    unsavedPreferences.set(key, value);
   }
+}
+
+export function readShowAgentSteps(): boolean {
+  return readPreference(SHOW_AGENT_STEPS_STORAGE_KEY) ?? false;
+}
+
+function readExpandCompletedAgentSteps(): boolean {
+  return readPreference(EXPAND_COMPLETED_STEPS_STORAGE_KEY) ?? readShowAgentSteps();
 }
 
 const [showAgentSteps, setShowAgentStepsSignal] = createSignal(readShowAgentSteps());
+const [expandCompletedAgentSteps, setExpandCompletedAgentStepsSignal] = createSignal(readExpandCompletedAgentSteps());
 
 function readStorageIntoSignal(event: StorageEvent): void {
-  if (event.key !== null && event.key !== SHOW_AGENT_STEPS_STORAGE_KEY) return;
-  setShowAgentStepsSignal(readShowAgentSteps());
+  if (event.key === null || event.key === SHOW_AGENT_STEPS_STORAGE_KEY) setShowAgentStepsSignal(readShowAgentSteps());
+  if (
+    event.key === null ||
+    event.key === SHOW_AGENT_STEPS_STORAGE_KEY ||
+    event.key === EXPAND_COMPLETED_STEPS_STORAGE_KEY
+  ) {
+    setExpandCompletedAgentStepsSignal(readExpandCompletedAgentSteps());
+  }
 }
 
 if (typeof window !== "undefined") {
@@ -41,6 +59,18 @@ export function useShowAgentSteps(): () => boolean {
 }
 
 export function setShowAgentSteps(show: boolean): void {
-  writeShowAgentSteps(show);
+  if (readPreference(EXPAND_COMPLETED_STEPS_STORAGE_KEY) === undefined) {
+    writePreference(EXPAND_COMPLETED_STEPS_STORAGE_KEY, expandCompletedAgentSteps());
+  }
+  writePreference(SHOW_AGENT_STEPS_STORAGE_KEY, show);
   setShowAgentStepsSignal(show);
+}
+
+export function useExpandCompletedAgentSteps(): () => boolean {
+  return expandCompletedAgentSteps;
+}
+
+export function setExpandCompletedAgentSteps(expand: boolean): void {
+  writePreference(EXPAND_COMPLETED_STEPS_STORAGE_KEY, expand);
+  setExpandCompletedAgentStepsSignal(expand);
 }

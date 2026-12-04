@@ -135,8 +135,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Invio per inviare",
   "settings.sendShortcut.modEnterWin": "Ctrl+Invio per inviare",
   "settings.showAgentSteps.title": "Mostra i passaggi dell'agente",
-  "settings.showAgentSteps.description":
-    "Apre per impostazione predefinita il ragionamento, i passaggi degli strumenti e le modifiche alle memorie di ogni turno su questo dispositivo e browser.",
+  "settings.showAgentSteps.description": "Apre i passaggi per impostazione predefinita mentre l’agente lavora.",
+  "settings.expandCompletedAgentSteps.title": "Espandi i passaggi completati dall’agente",
+  "settings.expandCompletedAgentSteps.description":
+    "Il riepilogo dei passaggi resta visibile nelle chat con gli agenti. Fai clic sul riepilogo per aprire o chiudere i dettagli.",
   "settings.compactMessageActions.title": "Azioni dei messaggi compatte",
   "settings.compactMessageActions.description":
     "Mostra Reagisci, Rispondi e Altro accanto a un messaggio e l’ora tra i messaggi. Se disattivato, tutte le azioni e l’ora compaiono sotto ogni messaggio.",

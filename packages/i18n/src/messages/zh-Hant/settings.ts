@@ -126,7 +126,9 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "按 ⌘Enter 傳送",
   "settings.sendShortcut.modEnterWin": "按 Ctrl+Enter 傳送",
   "settings.showAgentSteps.title": "顯示助手步驟",
-  "settings.showAgentSteps.description": "在這台裝置和瀏覽器上，預設展開每一輪的思考、工具步驟和記憶變更。",
+  "settings.showAgentSteps.description": "助手工作時，預設展開步驟詳情。",
+  "settings.expandCompletedAgentSteps.title": "展開已完成的助手步驟",
+  "settings.expandCompletedAgentSteps.description": "與助手聊天時始終顯示步驟摘要。點選摘要即可展開或收起詳情。",
   "settings.compactMessageActions.title": "緊湊的訊息操作",
   "settings.compactMessageActions.description":
     "在訊息旁顯示「回應」「回覆」和「更多」，並在訊息之間顯示時間。關閉後，所有操作和時間都顯示在每條訊息下方。",

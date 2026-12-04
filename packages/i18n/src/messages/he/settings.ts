@@ -129,8 +129,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter לשליחה",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter לשליחה",
   "settings.showAgentSteps.title": "הצגת צעדי הסוכן",
-  "settings.showAgentSteps.description":
-    "פתיחת החשיבה, צעדי הכלים ושינויי הזיכרון של כל תור כברירת מחדל במכשיר ובדפדפן הזה.",
+  "settings.showAgentSteps.description": "פתיחה של השלבים כברירת מחדל בזמן שהסוכן עובד.",
+  "settings.expandCompletedAgentSteps.title": "הרחבת שלבים שהסוכן השלים",
+  "settings.expandCompletedAgentSteps.description":
+    "סיכום השלבים נשאר גלוי בצ׳אטים עם סוכנים. לחיצה עליו פותחת או סוגרת את הפרטים.",
   "settings.compactMessageActions.title": "פעולות הודעה קומפקטיות",
   "settings.compactMessageActions.description":
     "הצגת תגובה, מענה ועוד לצד הודעה, ואת השעה בין הודעות. כשההגדרה כבויה, כל הפעולות והשעה מוצגות מתחת לכל הודעה.",

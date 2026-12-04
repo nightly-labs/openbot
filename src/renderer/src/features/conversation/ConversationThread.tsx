@@ -10,7 +10,7 @@ import type { AgentThreadBranchSource } from "@openbot/ui/features/conversation/
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createProjection, createSignal, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { useShowAgentSteps } from "../../agent-steps-preference";
+import { useExpandCompletedAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { toAgentMessages } from "../../app-message-projection";
 import { threadAwaitingReplies } from "../../awaiting-replies";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -126,6 +126,7 @@ export function ConversationThread() {
     agents: () => props.agents,
   });
   const showAgentSteps = useShowAgentSteps();
+  const expandCompletedAgentSteps = useExpandCompletedAgentSteps();
   const compactMessageActions = useCompactMessageActions();
   const bubbleStyle = useChatBubbleStyle();
   const { appFocused } = usePlatform();
@@ -361,6 +362,7 @@ export function ConversationThread() {
             activeSteps={turnSteps.activeSteps()}
             backgroundWorkSince={threadBackgroundWorkSince(current().threads.open?.id)}
             stepsOpenByDefault={showAgentSteps()}
+            completedStepsOpenByDefault={expandCompletedAgentSteps()}
             sendShortcut={deviceSendShortcut(props.platform)}
             onCopyMessage={(message) => void copyMessage(message)}
             copiedMessageId={copiedMessageId()}

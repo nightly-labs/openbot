@@ -129,8 +129,10 @@ export const messages = defineMessages("settings", {
   "settings.sendShortcut.modEnterMac": "⌘Enter to send",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter to send",
   "settings.showAgentSteps.title": "Show agent steps",
-  "settings.showAgentSteps.description":
-    "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.showAgentSteps.description": "Open the steps by default while an agent works.",
+  "settings.expandCompletedAgentSteps.title": "Expand completed agent steps",
+  "settings.expandCompletedAgentSteps.description":
+    "Keep the steps summary visible in agent chats. Click the summary to open or close the details.",
   "settings.compactMessageActions.title": "Compact message actions",
   "settings.compactMessageActions.description":
     "Show React, Reply and More beside a message, and the time between messages. When this is off, every action and the time show under each message.",

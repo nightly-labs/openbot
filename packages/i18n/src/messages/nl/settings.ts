@@ -134,8 +134,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter verstuurt",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter verstuurt",
   "settings.showAgentSteps.title": "Toon stappen van agents",
-  "settings.showAgentSteps.description":
-    "Open standaard het denkwerk, de toolstappen en de geheugenwijzigingen van elke beurt op dit apparaat en in deze browser.",
+  "settings.showAgentSteps.description": "Opent de stappen standaard terwijl een agent werkt.",
+  "settings.expandCompletedAgentSteps.title": "Voltooide agentstappen uitklappen",
+  "settings.expandCompletedAgentSteps.description":
+    "Het stappenoverzicht blijft zichtbaar in chats met agents. Klik op het overzicht om de details te openen of te sluiten.",
   "settings.compactMessageActions.title": "Compacte berichtacties",
   "settings.compactMessageActions.description":
     "Toont Reageren, Beantwoorden en Meer naast een bericht, en de tijd tussen berichten. Als dit uit staat, staan alle acties en de tijd onder elk bericht.",

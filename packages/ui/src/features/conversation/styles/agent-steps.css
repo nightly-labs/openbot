@@ -49,6 +49,13 @@
   margin-bottom: var(--openbot-space-1);
 }
 
+.agent-steps-controls {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--openbot-space-1);
+}
+
 .agent-steps .agent-steps-header {
   display: flex;
   height: auto;

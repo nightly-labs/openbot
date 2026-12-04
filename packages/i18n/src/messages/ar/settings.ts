@@ -129,8 +129,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "⌘Enter للإرسال",
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter للإرسال",
   "settings.showAgentSteps.title": "عرض خطوات الوكيل",
-  "settings.showAgentSteps.description":
-    "فتح التفكير وخطوات الأدوات وتغييرات الذاكرة لكل دور افتراضيًا على هذا الجهاز والمتصفح.",
+  "settings.showAgentSteps.description": "افتح الخطوات افتراضيًا أثناء عمل الوكيل.",
+  "settings.expandCompletedAgentSteps.title": "توسيع خطوات الوكيل المكتملة",
+  "settings.expandCompletedAgentSteps.description":
+    "يبقى ملخص الخطوات ظاهرًا في محادثات الوكيل. انقر عليه لفتح التفاصيل أو إغلاقها.",
   "settings.compactMessageActions.title": "إجراءات رسائل مختصرة",
   "settings.compactMessageActions.description":
     "يعرض التفاعل والرد والمزيد بجانب الرسالة، والوقت بين الرسائل. عند إيقافه تظهر كل الإجراءات والوقت تحت كل رسالة.",

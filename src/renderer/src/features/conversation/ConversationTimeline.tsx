@@ -53,7 +53,7 @@ import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { NearPaymentRecordCard } from "@openbot/ui/features/vault/NearPaymentRecordCard";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show, untrack } from "solid-js";
-import { useShowAgentSteps } from "../../agent-steps-preference";
+import { useExpandCompletedAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
@@ -740,6 +740,7 @@ export function ConversationTimeline() {
     activeTurnId: () => props.activeTurnId,
   });
   const showAgentSteps = useShowAgentSteps();
+  const expandCompletedAgentSteps = useExpandCompletedAgentSteps();
   const compactActions = useCompactMessageActions();
   const rowDayMarker = (current: AgentMessage, previous: AgentMessage | undefined) => {
     if (current.createdAt)
@@ -770,7 +771,7 @@ export function ConversationTimeline() {
       return undefined;
     if (!rowContinuesRun(next, current, rowDayMarker(next, current) !== null)) return undefined;
     const agentEntry = next.author !== "you";
-    const stepsInRow = agentEntry && (Boolean(channel) || !showAgentSteps());
+    const stepsInRow = agentEntry && Boolean(channel);
     if (!stepsInRow && turnSteps.stepsAbove(next.id)) return undefined;
     return agentEntry ? "agent" : "user";
   };
@@ -1466,7 +1467,7 @@ export function ConversationTimeline() {
                         <article data-chat-search-message={message()?.id}>
                           <AgentStepsDisclosure
                             steps={turnSteps.stepsOfTurn((message() ?? initialMessage).turnId)}
-                            defaultOpen={showAgentSteps()}
+                            defaultOpen={expandCompletedAgentSteps()}
                           />
                         </article>
                       </ChatRowBoundary>
@@ -1552,15 +1553,14 @@ export function ConversationTimeline() {
                     if (currentMessage) void copyMessage(currentMessage);
                   },
                 };
-                const stepsInRow = () =>
-                  author().kind === "agent" && !message()?.questionPrompt && (Boolean(channel) || !showAgentSteps());
+                const stepsInRow = () => author().kind === "agent" && !message()?.questionPrompt && Boolean(channel);
                 const actionsBeside = () => stepsInRow() || author().kind === "you";
                 const stepsDisclosure = () => (
                   <Show when={turnSteps.stepsAbove(message()?.id)}>
                     {(steps) => (
                       <AgentStepsDisclosure
                         steps={steps()}
-                        defaultOpen={showAgentSteps()}
+                        defaultOpen={expandCompletedAgentSteps()}
                         list={!stepsInRow()}
                         trace={traceAbove(
                           message()?.id,

@@ -11,7 +11,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createProjection, createSignal, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
-import { useShowAgentSteps } from "../../agent-steps-preference";
+import { useExpandCompletedAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { toAgentMessages } from "../../app-message-projection";
 import { threadAwaitingReplies } from "../../awaiting-replies";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -108,6 +108,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
     agents: () => view.agents,
   });
   const showAgentSteps = useShowAgentSteps();
+  const expandCompletedAgentSteps = useExpandCompletedAgentSteps();
   const compactMessageActions = useCompactMessageActions();
   const bubbleStyle = useChatBubbleStyle();
   const { appFocused } = usePlatform();
@@ -330,6 +331,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             activeSteps={turnSteps.activeSteps()}
             backgroundWorkSince={threadBackgroundWorkSince(current().thread.task?.id)}
             stepsOpenByDefault={showAgentSteps()}
+            completedStepsOpenByDefault={expandCompletedAgentSteps()}
             onCopyMessage={(message) => void copyMessage(message)}
             copiedMessageId={copiedMessageId()}
             compactMessageActions={compactMessageActions()}

@@ -132,8 +132,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "Отправка по ⌘Enter",
   "settings.sendShortcut.modEnterWin": "Отправка по Ctrl+Enter",
   "settings.showAgentSteps.title": "Показывать шаги агента",
-  "settings.showAgentSteps.description":
-    "По умолчанию раскрывать размышления, шаги инструментов и изменения памяти в каждом ходе на этом устройстве и в этом браузере.",
+  "settings.showAgentSteps.description": "По умолчанию раскрывает шаги, пока агент работает.",
+  "settings.expandCompletedAgentSteps.title": "Раскрывать завершённые шаги агента",
+  "settings.expandCompletedAgentSteps.description":
+    "Сводка шагов остаётся видимой в чатах с агентами. Нажмите на неё, чтобы открыть или скрыть подробности.",
   "settings.compactMessageActions.title": "Компактные действия с сообщениями",
   "settings.compactMessageActions.description":
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",

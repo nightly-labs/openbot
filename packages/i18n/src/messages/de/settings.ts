@@ -136,8 +136,10 @@ export const messages = {
   "settings.sendShortcut.modEnterMac": "Mit ⌘Enter senden",
   "settings.sendShortcut.modEnterWin": "Mit Strg+Enter senden",
   "settings.showAgentSteps.title": "Agentenschritte anzeigen",
-  "settings.showAgentSteps.description":
-    "Öffnet Denken, Werkzeugschritte und Erinnerungsänderungen jedes Durchlaufs standardmäßig auf diesem Gerät und in diesem Browser.",
+  "settings.showAgentSteps.description": "Öffnet die Schritte standardmäßig, während ein Agent arbeitet.",
+  "settings.expandCompletedAgentSteps.title": "Abgeschlossene Agentenschritte ausklappen",
+  "settings.expandCompletedAgentSteps.description":
+    "Die Schrittübersicht bleibt in Agentenchats sichtbar. Klicke darauf, um die Details ein- oder auszublenden.",
   "settings.compactMessageActions.title": "Kompakte Nachrichtenaktionen",
   "settings.compactMessageActions.description":
     "Zeigt Reagieren, Antworten und Mehr neben einer Nachricht und die Uhrzeit zwischen den Nachrichten. Ist es aus, stehen alle Aktionen und die Uhrzeit unter jeder Nachricht.",
