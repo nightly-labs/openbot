@@ -307,6 +307,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "I nomi delle intestazioni non possono contenere spazi o simboli come : ( ) /. Usa un nome come Authorization e inserisci la chiave o il token in Valore.",
   "error.backend.mcpServerNoAnswer": "Il server non ha risposto entro {seconds} secondi.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "Il server non ha risposto entro {seconds} secondi. Ha scritto: {detail}",
   "error.backend.mcpSignInNotAccepted": "Il server non ha accettato quell'accesso.",
   "error.backend.mcpSignInGrantRefused":
     "Il server non ha accettato l'accesso. Accedi di nuovo. Se il problema continua, verifica che il tuo account sia sullo stesso sito o nella stessa regione di questa app.",

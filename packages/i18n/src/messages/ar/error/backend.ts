@@ -275,6 +275,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "لا يمكن أن تحتوي أسماء الترويسات على مسافات أو رموز مثل : ( ) /. استخدم اسمًا مثل Authorization، وضع المفتاح أو الرمز المميز في القيمة.",
   "error.backend.mcpServerNoAnswer": "لم يُجب الخادم خلال {seconds} ثانية.",
+  "error.backend.mcpServerNoAnswerWithOutput": "لم يُجب الخادم خلال {seconds} ثانية. كتب: {detail}",
   "error.backend.mcpSignInNotAccepted": "لم يقبل الخادم تسجيل الدخول هذا.",
   "error.backend.mcpSignInGrantRefused":
     "لم يقبل الخادم تسجيل الدخول. سجّل الدخول مرة أخرى. إذا استمرت المشكلة، فتأكد من أن حسابك على نفس الموقع أو المنطقة التي يستخدمها هذا التطبيق.",
