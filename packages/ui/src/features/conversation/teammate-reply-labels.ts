@@ -15,9 +15,9 @@ const STATUS_KEYS: ReadonlyMap<string, AppTextKey> = new Map([
   ["paused", "chat.teammateReply.paused"],
 ]);
 
-const LABEL_LINE = /^(\s*[*_]*)(Status|Result|Evidence|Unblock|Next)([*_]*:[*_]*)(.*)$/iu;
+const LABEL_LINE = /^( {0,3}[*_]*)(Status|Result|Evidence|Unblock|Next)([*_]*:[*_]*)([^\n]*)$/u;
 const STATUS_VALUE = /^(\s*[*_`]*)(done|partial|blocked|paused)\b/iu;
-const STATUS_LINE = /^\s*[*_]*Status[*_]*:[*_]*\s*[*_`]*(?:done|partial|blocked|paused)\b/imu;
+const STATUS_LINE = /^ {0,3}[*_]*Status[*_]*:[*_]*[ \t]*[*_`]*(?:[Dd]one|[Pp]artial|[Bb]locked|[Pp]aused)\b/mu;
 const FENCE = /^\s*(?:```|~~~)/u;
 
 export function localizeTeammateReply(body: string, t: AppTranslate): string {
