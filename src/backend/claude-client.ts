@@ -2857,9 +2857,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           return;
         }
       }
-      if (message.error === "authentication_failed") {
+      const organizationRefused = message.error === "oauth_org_not_allowed";
+      if (message.error === "authentication_failed" || organizationRefused) {
         turn.authenticationFailed = true;
-        if (CLAUDE_ACCESS_DENIED.test(text)) turn.accessDenied = true;
+        if (organizationRefused || CLAUDE_ACCESS_DENIED.test(text)) turn.accessDenied = true;
         queryLogger.warn("Claude refused the sign-in of a turn.", { error: redactText(text) });
       }
       if (message.error === "billing_error") turn.billingFailed = true;
