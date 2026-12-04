@@ -258,7 +258,7 @@ if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstra
 
 const CUSTOM_STATE = `export LC_ALL=C
 echo "hostname=$(hostname)"
-if [ -s /etc/ssh/openbot-operator-keys/root ]; then echo bootstrap=yes; else echo bootstrap=no; fi
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi
 user=$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || true)
 if [ -n "$user" ] && command -v openbot >/dev/null && systemctl is-active --quiet openbot.service; then
   status=$(runuser -u "$user" -- openbot status 2>/dev/null || true)

@@ -1216,6 +1216,8 @@ server that runs already, see [The plan of a custom server](#the-plan-of-a-custo
   OpenBot is online and that D1 shows the owner as the active owner of the server.
 - A run that stops can run again with the same arguments: it continues with the same reference,
   does not install again when the owner is signed in, and stops when another account is signed in.
+  It restarts the server when the server has no `/etc/openbot/bootstrapped` from a finished bootstrap.
+  A server that an older bootstrap prepared has no mark, so its next run restarts it one time.
 - Its output has no email and no key. The report of the checks is in
   `.openbot-build/leaseweb-bootstrap/`.
 
