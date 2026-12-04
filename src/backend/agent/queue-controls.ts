@@ -318,7 +318,8 @@ export class QueueControls {
           expectedTurnId: turnId,
           clientUserMessageId: input.deliveryId,
           ...(providerForAgent(agent) === "claude" &&
-          ((busyModeSteer && context.delivery.sender.kind !== "user") ||
+          busyModeSteer &&
+          (context.delivery.sender.kind !== "user" ||
             (publicThreadId !== null && this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId)))
             ? { waitsForRunningTools: true }
             : {}),
