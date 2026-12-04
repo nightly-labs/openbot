@@ -328,7 +328,7 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
           next: SIGN_IN_APP_NEXT,
         });
       if (offer === "offered") {
-        yield* offerSignIn(call, config);
+        yield* call.requestSignIn(config);
         return openBotToolResult({
           status: "ready",
           server: describeServer(config, servers.signIns()),
@@ -449,14 +449,11 @@ const signInAppNeeded = Effect.fnUntraced(function* (
 });
 
 const TASK_SIGN_IN_NEXT =
-  "This task runs in its own tab, which the user does not read, so no Sign in card shows. Do not say that a card is in the chat. When you can do the task now another way, do it. Otherwise end your report: the user must sign in to this server, and you call openbot.test_mcp_server with the server name in your main chat, where the user sees the card.";
+  "This task runs in its own tab, which the user does not read, so OpenBot put the Sign in card in your main chat. Only the user sees it: do not check it, and do not test again in this turn. When you can do the task now another way, do it. Otherwise end your report: the user must press Sign in on the card in your main chat and say when it is done; then test again.";
 
 type SignInRequest = Pick<McpServerToolCall, "requestSignIn" | "inAgentTask">;
 
 const signInNext = (request: SignInRequest) => (request.inAgentTask ? TASK_SIGN_IN_NEXT : SIGN_IN_NEXT);
-
-const offerSignIn = (request: SignInRequest, config: McpServerConfig) =>
-  request.inAgentTask ? Effect.void : request.requestSignIn(config);
 
 const askForSignIn = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
@@ -464,7 +461,7 @@ const askForSignIn = Effect.fnUntraced(function* (
   config: McpServerConfig,
   when = "",
 ) {
-  yield* offerSignIn(request, config);
+  yield* request.requestSignIn(config);
   const next = signInNext(request);
   const status = request.inAgentTask ? "ask_requester" : "needs_sign_in";
   const failure = servers.signInFailure(config);

@@ -338,7 +338,7 @@ try {
   assert.deepEqual(signIn.added, [row("calendar")?.id], "a new server names the person who added it");
 
   const taskSignIn = await call(
-    "a task that the agent started shows no Sign in card and asks for the main chat",
+    "a task that the agent started asks for the Sign in card and names the main chat",
     "test_mcp_server",
     { name: "calendar" },
     true,
@@ -346,9 +346,8 @@ try {
     true,
   );
   assert.equal(taskSignIn.result.status, "ask_requester");
-  assert.deepEqual(taskSignIn.signInCards, []);
-  assert.match(taskSignIn.result.next ?? "", /no Sign in card shows/u);
-  assert.match(taskSignIn.result.next ?? "", /openbot\.test_mcp_server with the server name in your main chat/u);
+  assert.deepEqual(taskSignIn.signInCards, [row("calendar")?.id]);
+  assert.match(taskSignIn.result.next ?? "", /OpenBot put the Sign in card in your main chat/u);
   assert.doesNotMatch(taskSignIn.result.next ?? "", /A Sign in card is in this conversation/u);
 
   const key = await call("add a server that needs a key", "save_mcp_server", { name: "crm", url: servers.key.url });
