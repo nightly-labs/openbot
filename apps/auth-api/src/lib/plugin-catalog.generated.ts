@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "149a2bd345832a503a43b10d2b9f62821e5ca8c80144dcbd6d2befe0fe83a57e",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1225,6 +1225,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "763342a154a08fea663fbc6839c4a8f8f161164330ebee5374f5d5cb335172e6",
+    },
+    {
+      slug: "rankwise",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e0d600521429944f9c930c638fbdf4f69665e2ed6a453c77f054d6ca6667b7b5",
     },
     {
       slug: "readai",
@@ -8922,6 +8928,36 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://ramp.com",
     privacyPolicyUrl: "https://ramp.com/legal/privacy-policy",
     termsUrl: "https://ramp.com/legal/platform-agreement",
+    skills: [],
+  },
+  rankwise: {
+    slug: "rankwise",
+    name: "Rankwise",
+    tagline: "Rank on Google and get cited by ChatGPT, from your chat",
+    description:
+      "Rankwise plans keywords, writes articles and publishes them to your CMS. It reads your Search Console data and shows which ChatGPT and Perplexity answers cite you. Without an account, it checks whether AI crawlers can read any site and scores a page for AI citation readiness. With a Rankwise sign-in, it works on your own workspace: select Sign in on the app's page and sign in through the browser. It asks before it spends credits or publishes anything.",
+    category: "productivity",
+    creatorName: "Rankwise",
+    iconUrl: "https://raw.githubusercontent.com/0xrome/rankwise-plugin/main/assets/logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-clicks", text: "Which of my pages lost the most clicks in the last 28 days, and why?" },
+      { id: "prompt-plan", text: "Plan next month's articles from keywords I can win, and add them to my calendar." },
+      { id: "prompt-citations", text: "Which questions does ChatGPT answer without citing my site?" },
+    ],
+    apps: [
+      {
+        id: "app-rankwise-mcp",
+        name: "Rankwise",
+        description:
+          "Keywords, articles, CMS publishing, Search Console data and AI citations, over Rankwise's MCP server. Six tools work with no sign-in; the rest need a browser sign-in.",
+        iconUrl: "https://raw.githubusercontent.com/0xrome/rankwise-plugin/main/assets/logo.png",
+        server: { name: "rankwise", transport: "http", url: "https://tryrankwise.com/api/mcp" },
+      },
+    ],
+    websiteUrl: "https://tryrankwise.com",
+    privacyPolicyUrl: "https://tryrankwise.com/privacy",
+    termsUrl: "https://tryrankwise.com/terms",
     skills: [],
   },
   readai: {

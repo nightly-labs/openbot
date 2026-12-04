@@ -485,3 +485,26 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Rankwise
+
+The listing connects to Rankwise's own MCP server at `https://tryrankwise.com/api/mcp`
+(<https://tryrankwise.com/api-docs#mcp>). The server answers `initialize` with no credential, so the
+listing has no `auth` flow, like the Hugging Face listing. A `link` flow would fail the smoke, which
+needs a 401 there. Six tools work with no account: `search_rankwise_content`,
+`list_rankwise_sitemaps`, `check_ai_crawler_access`, `score_ai_visibility`,
+`check_citation_readiness` and `get_free_ai_audit_link`.
+
+The other tools work on the user's own Rankwise workspace. A call to one of them with no credential
+answers 401 with a `Bearer` challenge. The protected-resource metadata names
+`https://tryrankwise.com`, which has dynamic client registration and client ID metadata documents
+with S256, and lists the scopes `read`, `write`, `spend` and `offline_access` (checked 2026-12-04).
+So OpenBot offers the sign-in: the user selects Sign in on the app's page and signs in through the
+browser. The workspace tools need a Rankwise plan. Rankwise has a trial and no free plan.
+
+Not checked in OpenBot: a full sign-in and the workspace tools, because they need a Rankwise account.
+
+Troubleshooting:
+
+- A tool answers 429 "Too many requests. Try again shortly.": the server allows 60 requests per
+  minute from one address with no sign-in. Wait a minute, or sign in.
