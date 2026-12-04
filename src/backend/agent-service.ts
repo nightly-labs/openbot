@@ -6443,10 +6443,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const agent = this.#store.list().find((candidate) => candidate.id === agentId);
       if (!agent || providerForAgent(agent) !== client.provider) continue;
       if (this.#tasks.taskForThread(this.#conversation.publicThreadId(agent.id, threadId)) !== null) continue;
+      const resume =
+        this.#conversation.loadedClientFor(threadId) === client
+          ? Effect.void
+          : this.#threads.resumeThread(agent, client, threadId);
       const woke = yield* Effect.result(
-        this.#threads
-          .resumeThread(agent, client, threadId)
-          .pipe(Effect.andThen(client.wakeAfterLostWork?.(threadId) ?? Effect.void)),
+        resume.pipe(Effect.andThen(client.wakeAfterLostWork?.(threadId) ?? Effect.void)),
       );
       if (Result.isFailure(woke))
         logger.warn("The agent got no turn after a provider update stopped its background work.", {

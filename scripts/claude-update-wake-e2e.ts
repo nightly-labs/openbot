@@ -14,7 +14,8 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-update-wake-e2e");
+const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-background-hold-e2e");
+const REPORT = join(OUT, "update-wake-report.json");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-update-wake-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -406,9 +407,9 @@ try {
   await runCauseEffect(agents.stop()).catch(() => {});
   database.close();
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });
   for (const entry of report.steps) process.stdout.write(`${entry.passed ? "PASS" : "FAIL"} ${entry.name}\n`);
-  process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
+  process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${REPORT}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }
