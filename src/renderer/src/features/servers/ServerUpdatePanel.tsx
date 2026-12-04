@@ -111,13 +111,19 @@ export function ServerUpdatePanel(
   }
 
   async function readEarlyAccess(serverId: string) {
-    return (await earlyAccessCalls()?.read(serverId)) ?? null;
+    return (
+      (await earlyAccessCalls()
+        ?.read(serverId)
+        .catch(() => null)) ?? null
+    );
   }
 
   async function changeEarlyAccess(enabled: boolean): Promise<void> {
     const write = earlyAccessCalls()?.write;
     if (!write || busy()) return;
     const current = generation;
+    revision += 1;
+    stopPolling();
     setBusy("earlyAccess");
     try {
       const next = await write(enabled, props.serverId);
@@ -131,7 +137,10 @@ export function ServerUpdatePanel(
         report: { operation: "update", source: "action", cause_code: classifyFailure(error) },
       });
     } finally {
-      if (current === generation) setBusy(null);
+      if (current === generation) {
+        setBusy(null);
+        void read();
+      }
     }
   }
 

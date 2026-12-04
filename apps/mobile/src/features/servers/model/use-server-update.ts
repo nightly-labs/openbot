@@ -34,7 +34,7 @@ export function useServerUpdate(serverId: string, { poll }: { poll: boolean }) {
       const [status, release, earlyAccess] = await Promise.all([
         loadServerUpdate(serverId, access),
         readsRelease ? loadServerRelease(serverId) : Promise.resolve(null),
-        readsEarlyAccess ? loadServerEarlyAccess(serverId) : Promise.resolve(null),
+        readsEarlyAccess ? loadServerEarlyAccess(serverId).catch(() => null) : Promise.resolve(null),
       ]);
       return { status, release, earlyAccess };
     },
