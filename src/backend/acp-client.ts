@@ -3893,6 +3893,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.providerError = sourceText("error.provider.acpServerLost", { provider: this.#label });
         return;
       }
+      if (!turn.text.trim() && this.#flavor.emptyReplyChunk?.test(update.content.text)) {
+        if (turn.answerOptional) return;
+        turn.receivedOutput = true;
+        turn.failureCause = "empty_answer";
+        turn.providerError = sourceText("error.provider.acpNoAnswer", { provider: this.#label });
+        return;
+      }
       const quota = this.#flavor.sdkHarness?.quota(update.content.text) ?? null;
       if (quota !== null) {
         turn.receivedOutput = true;
