@@ -84,7 +84,12 @@ import {
   stopSubagents,
 } from "./agent/subagent-updates";
 import { toolProgressText } from "./agent/thread-items";
-import { visibleDynamicTools, withCatalogTools, withChannelTools } from "./agent/tool-catalog";
+import {
+  visibleDynamicTools,
+  withCatalogTools,
+  withChannelTools,
+  withCompactDiscoveryTools,
+} from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import {
   AgentProcessExitError,
@@ -1964,7 +1969,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const cwd = yield* providerSync(() => requiredString(params, "cwd"));
     const listed = getArray(params, "dynamicTools").filter(isDynamicToolNamespace);
     const given = isRecord(params) && params.channelTools === true ? withChannelTools(listed) : listed;
-    const dynamicTools = this.#flavor.catalogAsMcpTools ? withCatalogTools(given, this.provider) : given;
+    const dynamicTools = this.#flavor.catalogAsMcpTools
+      ? withCatalogTools(given, this.provider)
+      : this.#flavor.toolCallRunsHiddenMcpTools
+        ? withCompactDiscoveryTools(given)
+        : given;
     const computerUse = computerUseParam(params);
     const agentId = mcpAgentParam(params);
     let threadRef: AcpThread | null = null;
