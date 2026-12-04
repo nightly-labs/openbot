@@ -69,7 +69,7 @@ export class ServerMemory implements HostMemory {
   #level: HostMemoryLevel = "ok";
   #readErrorLogged = false;
   #noCgroupLogged = false;
-  #oomKillsFile: string | null | undefined;
+  #oomKillsFile: string | null = null;
   #oomKills: number | null = null;
   #shortAt: number | null = null;
 
@@ -104,7 +104,7 @@ export class ServerMemory implements HostMemory {
   }
 
   recentShortage(): boolean {
-    this.#noteShortage();
+    this.#countOomKills();
     return this.#shortAt !== null && this.#now() - this.#shortAt <= SHORTAGE_WINDOW_MS;
   }
 
@@ -154,8 +154,10 @@ export class ServerMemory implements HostMemory {
 
   #tick = Effect.fn("ServerMemory.tick")(function* (this: ServerMemory) {
     this.#sample = yield* this.#read();
-    if (this.#oomKillsFile === undefined) this.#oomKillsFile = yield* findOomKillsFile();
-    this.#noteShortage();
+    if (!this.#oomKillsFile) this.#oomKillsFile = yield* findOomKillsFile();
+    const sample = this.#sample;
+    if (sample && sample.available < lowBytes(sample)) this.#shortAt = this.#now();
+    this.#countOomKills();
     this.#level = this.#nextLevel();
     const stopped = yield* this.#agentProcesses.update(this.#bytesToFree(), this.#now());
     for (const agentProcess of stopped) this.#options.onAgentProcessStopped?.(agentProcess);
@@ -202,9 +204,7 @@ export class ServerMemory implements HostMemory {
     return "ok";
   }
 
-  #noteShortage(): void {
-    const sample = this.#sample;
-    if (sample && sample.available < lowBytes(sample)) this.#shortAt = this.#now();
+  #countOomKills(): void {
     const kills = this.#oomKillsFile ? readOomKills(this.#oomKillsFile) : null;
     if (kills === null) return;
     if (this.#oomKills !== null && kills > this.#oomKills) this.#shortAt = this.#now();

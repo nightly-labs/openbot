@@ -4237,9 +4237,16 @@ export class ProviderRuntime implements ProviderPort {
 
   #handleExit(client: AgentClient, exit: Error): void {
     const detailed = this.#withExitDetail(exit);
-    const lowMemoryStop = KILLED.test(detailed.message)
-      ? (this.#hooks.lowMemoryStopText?.(client.provider) ?? null)
-      : null;
+    const lowMemoryStop =
+      KILLED.test(exit.message) && KILLED.test(detailed.message)
+        ? (this.#hooks.lowMemoryStopText?.(client.provider) ?? null)
+        : null;
+    if (lowMemoryStop !== null) {
+      logger.warn("A provider stopped while the server was low on memory.", {
+        provider: client.provider,
+        exit: shortenDiagnostic(this.#redactMcp(redactText(detailed.message))),
+      });
+    }
     const error = lowMemoryStop === null ? detailed : withLowMemoryStop(detailed, lowMemoryStop);
     if (this.#handleConfinedExit(client, error, lowMemoryStop)) return;
     if (this.#clients.get(client.provider) !== client || this.#hooks.isStopping()) return;
