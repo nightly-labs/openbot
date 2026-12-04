@@ -205,6 +205,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "この接続では未完了の待機を使用できません。",
   "error.team.pendingApprovalUnsupported": "この接続では承認リクエスト全体を読み込めません。",
   "error.team.pendingPromptsUnsupported": "この接続では未回答の質問を読み込めません。",
+  "error.team.attentionQueueUnsupported": "この接続では対応が必要な項目の一覧を読み込めません。",
   "error.team.phoneFeedbackUnsupported": "この接続ではスマートフォンアプリからレポートを送信できません。",
   "error.team.messagePinsUnsupported": "この接続はピン留めしたメッセージに対応していません。",
   "error.team.queuedMessageThreadUnsupported":
