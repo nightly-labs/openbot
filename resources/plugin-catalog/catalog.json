@@ -513,6 +513,12 @@
       "detailSha256": "8e513a9e86438a204d08a4964ffb1bb42ee394e99fd4e172ed1a5f3e0482649f"
     },
     {
+      "slug": "checkoutpage",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9d0fdfaba4a13bba2b2c190ad34493237719b6cbae2faf20ffc7aee6e64d0b04"
+    },
+    {
       "slug": "circleback",
       "version": "1.0.0",
       "featured": false,
