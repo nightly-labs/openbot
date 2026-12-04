@@ -150,6 +150,18 @@ export function createPendingSendStore() {
     pump(key);
   }
 
+  function confirm(target: ConversationTarget, clientMessageId: string, messageId: string): void {
+    const key = composerDraftKey(target);
+    const send = find(key, clientMessageId);
+    if (send?.state !== "failed" || !send.unconfirmed) return;
+    deliverers.delete(clientMessageId);
+    send.state = "sent";
+    send.unconfirmed = false;
+    send.messageId = messageId;
+    publish(key);
+    pump(key);
+  }
+
   function remove(target: ConversationTarget, clientMessageId: string): PendingSend | undefined {
     const key = composerDraftKey(target);
     const send = find(key, clientMessageId);
@@ -192,6 +204,7 @@ export function createPendingSendStore() {
     unsentTexts,
     add,
     retry,
+    confirm,
     remove,
     settle,
   };
