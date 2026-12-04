@@ -73,6 +73,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "1Password 연결 파일이 너무 커요.",
   "error.connector.bitwardenFailed":
     "Bitwarden을 읽을 수 없어요. bw CLI를 설치하고, 로그인한 후 잠금을 해제하고, Shared with OpenBot이라는 폴더를 하나 만들어 주세요. 새 세션 키로 연결해 주세요.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot이 Bitwarden 서버의 보안 인증서를 신뢰하지 않습니다. 이 컴퓨터가 해당 루트 인증서를 신뢰하는지 확인하세요. OpenBot에 NODE_EXTRA_CA_CERTS를 설정했다면 그 파일에 인증서를 추가하세요. OpenBot이 시작된 후에 신뢰했다면 OpenBot을 종료했다가 다시 여세요. 그런 다음 다시 연결하세요.",
+  "error.connector.bitwardenCertificateExpired":
+    "Bitwarden 서버의 보안 인증서가 만료되었습니다. 서버 소유자에게 갱신을 요청한 다음 다시 연결하세요.",
   "error.connector.bitwardenCliMissing":
     "OpenBot이 Bitwarden CLI를 찾을 수 없습니다. bw를 설치하고 새 터미널에서 작동하는지 확인한 다음 다시 연결하세요.",
   "error.connector.bitwardenFolderMissing":
@@ -81,6 +85,8 @@ export const messages = {
     "HTTPS 서버 주소, API 키의 client_id와 client_secret, 마스터 비밀번호를 입력해 주세요.",
   "error.connector.bitwardenHostFailed":
     "이 서버에서 Bitwarden을 열 수 없어요. 서버 주소, API 키, 마스터 비밀번호를 확인하고 Shared with OpenBot이라는 폴더가 하나 있는지 확인해 주세요. 그런 다음 다시 연결해 주세요.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "이 서버의 OpenBot이 Bitwarden 서버의 보안 인증서를 신뢰하지 않습니다. 이 서버가 해당 루트 인증서를 신뢰하는지 확인하세요. 이 서버의 OpenBot에 NODE_EXTRA_CA_CERTS가 설정되어 있다면 그 파일에 인증서를 추가하세요. OpenBot이 시작된 후에 신뢰했다면 이 서버에서 OpenBot을 다시 시작하세요. 그런 다음 다시 연결하세요.",
   "error.connector.bitwardenHostSignInFailed":
     "이 서버에서 Bitwarden에 로그인할 수 없어요. 서버 주소와 API 키를 확인한 후 다시 연결해 주세요.",
   "error.connector.bitwardenHostUnlockFailed":
