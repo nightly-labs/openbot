@@ -425,6 +425,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "De leesgrens is niet meer beschikbaar.",
   "error.backend.sharedFileOutside": "Een gedeeld bestand moet in de gedeelde map staan.",
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
+  "error.backend.pathIsFolder":
+    "Deze link verwijst naar een map, niet naar een bestand. Vraag de agent om een link naar een bestand in de map.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",
   "error.backend.workspacePathNotFile": "Het werkruimtepad is geen bestand.",
