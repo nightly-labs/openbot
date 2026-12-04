@@ -515,6 +515,7 @@ export class TurnLifecycle {
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
   readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
   readonly #subagentTurns = new Map<string, Set<string>>();
+  readonly #subagentThreads = new Map<string, string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
   readonly #archivableRoutineSessions = new Set<string>();
 
@@ -566,6 +567,7 @@ export class TurnLifecycle {
   forgetAgent(agentId: string): void {
     this.fileHistory.forgetAgent(agentId);
     this.#failedTurns.delete(agentId);
+    for (const turnId of this.#subagentTurns.get(agentId) ?? []) this.#subagentThreads.delete(turnId);
     this.#subagentTurns.delete(agentId);
     for (const [threadId, work] of this.#waitingThreads)
       if (work.agentId === agentId) this.#waitingThreads.delete(threadId);
@@ -829,10 +831,47 @@ export class TurnLifecycle {
     return this.#hooks.closeRoutineSession(externalThreadId, archive).pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          if (routine && this.#waitingThreads.delete(externalThreadId)) this.#hooks.emitRuntimeSnapshot();
+          if (routine) this.forgetBackgroundWork(externalThreadId);
         }),
       ),
     );
+  }
+
+  forgetBackgroundWork(externalThreadId: string): void {
+    if (this.#waitingThreads.delete(externalThreadId)) this.#hooks.emitRuntimeSnapshot();
+  }
+
+  forgetDeletedThreadWork(externalThreadId: string): void {
+    let untracked = false;
+    for (const [turnId, threadId] of this.#subagentThreads) {
+      if (threadId !== externalThreadId) continue;
+      for (const [agentId, turns] of this.#subagentTurns)
+        if (turns.has(turnId)) untracked = this.#trackSubagents(agentId, turnId, undefined) || untracked;
+    }
+    if (untracked) this.#hooks.emitRuntimeSnapshot();
+    this.forgetBackgroundWork(externalThreadId);
+  }
+
+  endThreadWork(externalThreadId: string): void {
+    const agentId = this.#conversation.agentForThread(externalThreadId);
+    if (agentId) this.#stopThreadSubagents(agentId, externalThreadId);
+    this.forgetBackgroundWork(externalThreadId);
+  }
+
+  #stopThreadSubagents(agentId: string, externalThreadId: string): void {
+    const now = new Date().toISOString();
+    for (const turnId of [...(this.#subagentTurns.get(agentId) ?? [])]) {
+      if (this.#subagentThreads.get(turnId) !== externalThreadId) continue;
+      const id = `${turnId}:subagents`;
+      const snapshot = this.#conversation.ensureSnapshot(agentId, externalThreadId);
+      const message =
+        snapshot.messages.find((candidate) => candidate.id === id) ??
+        this.#store.database.readConversationMessages(agentId, snapshot.threadId, [id])[0];
+      const subagents = structuredClone(message?.subagents);
+      if (subagents && stopRunningSubagents(subagents, now, { background: true }))
+        this.#applySubagents(agentId, externalThreadId, turnId, subagents);
+      else if (this.#trackSubagents(agentId, turnId, subagents)) this.#hooks.emitRuntimeSnapshot();
+    }
   }
 
   #taskForThread(agentId: string, externalThreadId: string): string | null {
@@ -1905,7 +1944,9 @@ export class TurnLifecycle {
         if (!threadId || !agentId) return;
         const turnId = getString(params, "turnId");
         const subagents = subagentsFromNotification(params);
-        if (turnId && subagents) this.#applySubagents(agentId, threadId, turnId, subagents);
+        if (!turnId || !subagents) return;
+        this.#applySubagents(agentId, threadId, turnId, subagents);
+        if (this.#subagentTurns.get(agentId)?.has(turnId)) this.#subagentThreads.set(turnId, threadId);
         return;
       }
       case "turn/completed": {
@@ -4151,6 +4192,7 @@ export class TurnLifecycle {
     if (running) this.#subagentTurns.set(agentId, (turns ?? new Set()).add(turnId));
     else if (turns) {
       turns.delete(turnId);
+      this.#subagentThreads.delete(turnId);
       if (turns.size === 0) this.#subagentTurns.delete(agentId);
     }
     return true;
