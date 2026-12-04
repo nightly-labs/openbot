@@ -902,7 +902,7 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
-export interface AgentUsageLimitSwitch {
+interface AgentUsageLimitSwitch {
   agentId: string;
   provider: AgentProviderId;
   model: AgentModelId;
