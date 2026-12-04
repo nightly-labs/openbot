@@ -702,7 +702,13 @@
 }
 
 .message-entry-agent
-  .ui-bubble:has(:is(.message-data-table-scroll, .message-code-block, .message-content-blocks .message-markdown-image))
+  .ui-bubble:has(
+    :is(
+        .message-data-table-scroll,
+        .message-code-block,
+        .message-content-blocks :is(.message-markdown-image, .message-markdown-table-scroll)
+      )
+  )
   > .ui-bubble-content {
   width: 100%;
 }
