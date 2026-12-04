@@ -165,7 +165,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #stopping = false;
   #probing = false;
   #chatgptSignIn = false;
-  #appToolsRefreshedAt: number | null = null;
+  readonly #appToolsRefreshedAt = new Map<string, number>();
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
@@ -202,7 +202,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#stopping = false;
     this.#linuxSandboxFailure = null;
     this.#chatgptSignIn = false;
-    this.#appToolsRefreshedAt = null;
+    this.#appToolsRefreshedAt.clear();
     this.#decoder = new JsonLineDecoder();
     this.#serverRequestIds.clear();
     const target = cliSpawnTarget(this.#executable, [
@@ -283,6 +283,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     resumes = false,
   ) {
     if (!resumes) this.#turnContext.forget(threadId);
+    this.#appToolsRefreshedAt.delete(threadId);
     if (!this.running) return;
     yield* this.request("thread/unsubscribe", { threadId }, decodeRecordResponse);
   });
@@ -293,10 +294,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     const now = Date.now();
     if (!this.#chatgptSignIn) return;
-    if (this.#appToolsRefreshedAt !== null && now - this.#appToolsRefreshedAt < APP_TOOLS_REFRESH_INTERVAL_MS) return;
-    this.#appToolsRefreshedAt = now;
+    const refreshedAt = this.#appToolsRefreshedAt.get(threadId);
+    if (refreshedAt !== undefined && now - refreshedAt < APP_TOOLS_REFRESH_INTERVAL_MS) return;
+    this.#appToolsRefreshedAt.set(threadId, now);
     const refreshed = yield* Effect.result(
-      this.request("app/list", { threadId, forceRefetch: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
+      this.request("app/installed", { threadId, forceRefresh: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
     );
     if (Result.isFailure(refreshed))
       logger.warn("Codex did not refresh the ChatGPT app tools before a turn.", {
