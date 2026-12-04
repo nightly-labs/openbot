@@ -2158,7 +2158,7 @@ export class TurnLifecycle {
             this.#backupWaitTurns.add(errorTurnId);
           }
         }
-        if (
+        const usageLimitError =
           error?.codexErrorInfo === "usageLimitExceeded" ||
           (isUsageLimitDiagnostic(message) &&
             ((source.provider !== "antigravity" &&
@@ -2166,9 +2166,10 @@ export class TurnLifecycle {
               source.provider !== "opencode" &&
               source.provider !== "kimi" &&
               agentProviderDescriptor(source.provider).reportsUsage) ||
-              isPlanLimitDiagnostic(message))) ||
-          (errorTurnId !== null && this.#limitedTurns.has(errorTurnId))
-        ) {
+              isPlanLimitDiagnostic(message)));
+        if (usageLimitError || (errorTurnId !== null && this.#limitedTurns.has(errorTurnId))) {
+          if (usageLimitError && notification.method === "error" && errorTurnId)
+            this.#backupWaitTurns.delete(errorTurnId);
           const planLimit =
             isPlanLimitDiagnostic(message) ||
             (error?.codexErrorInfo === "usageLimitExceeded" && !isBalanceDiagnostic(message));
@@ -2180,7 +2181,6 @@ export class TurnLifecycle {
             const namedReset =
               resetDelayMs === null ? null : Math.ceil((Date.now() + resetDelayMs + TEXT_RESET_MARGIN_MS) / 1_000);
             this.#limitedTurns.set(errorTurnId, this.#limitedTurns.get(errorTurnId) ?? namedReset);
-            this.#backupWaitTurns.delete(errorTurnId);
           }
           const context = {
             turnId: errorTurnId,

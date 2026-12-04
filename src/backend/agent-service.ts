@@ -1743,7 +1743,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       usageLimited: (agentId) => this.#channelHeld(agentId),
       retry: (agentId) => this.#usageLimits.retry(agentId),
       skipAtLimit: (task) => {
-        const agentId = task.ownerAgentId ?? this.channels.store.get(task.channelId).leadAgentId;
+        const agentId =
+          task.ownerAgentId ??
+          (this.channels.store.exists(task.channelId) ? this.channels.store.get(task.channelId).leadAgentId : null);
         if (agentId !== null && this.#usageLimits.waitsForBackup(agentId)) return false;
         return this.#channelRoutines.skipAtLimit(task.channelId, task.requestMessageId);
       },
