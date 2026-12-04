@@ -98,7 +98,8 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   if (Option.isNone(token) || !token.value.isFile()) return NO_USAGE;
   const key = `${tokenFile}:${token.value.ino}:${token.value.mtimeMs}`;
   const kept = keptReadings.get(key);
-  if (kept && Date.now() - kept.at < KEPT_READING_MS) return antigravityRateLimits(kept.groups, options.model);
+  if (kept && Date.now() - kept.at < KEPT_READING_MS && !windowResetSince(kept.groups, kept.at))
+    return antigravityRateLimits(kept.groups, options.model);
   const requestedAt = Date.now();
   const output = yield* runUsageCommand(options.executable, tokenFile, options.providerVariables);
   if (answerRanPrompt(output)) {
@@ -112,6 +113,16 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   keptReadings.set(key, { at: requestedAt, groups });
   return antigravityRateLimits(groups, options.model);
 });
+
+function windowResetSince(groups: readonly QuotaGroup[], sinceMs: number): boolean {
+  const now = Date.now() / 1_000;
+  const since = sinceMs / 1_000;
+  return groups.some((group) =>
+    [group.primary, group.secondary].some(
+      (window) => window?.resetsAt != null && window.resetsAt > since && window.resetsAt <= now,
+    ),
+  );
+}
 
 class AntigravityUsageFailed extends Schema.TaggedError<AntigravityUsageFailed>()("AntigravityUsageFailed", {
   cause: Schema.Defect(),

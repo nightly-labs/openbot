@@ -99,6 +99,11 @@ export interface ProviderAccountsHost {
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
   stopAgentClients(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
   readUsage(client: AgentClient, model?: string): Effect.Effect<AccountUsage, ProviderAccountFailed>;
+  readIdleUsage?(
+    provider: AgentProviderId,
+    accountEnvironment: Readonly<Record<string, string>>,
+    model?: string,
+  ): Effect.Effect<AccountUsage, ProviderAccountFailed> | undefined;
   readModels(client: AgentClient): Effect.Effect<AgentModelOption[] | null>;
   resetCredits(client: AgentClient): number | null | undefined;
   consumeUsageReset(client: AgentClient): Effect.Effect<ProviderUsageResetOutcome, ProviderAccountFailed>;
@@ -910,8 +915,10 @@ export class ProviderAccounts {
     const running = this.#host.agentClient(account.provider, account.id);
     if (running) return yield* this.#storeUsage(account, running, yield* this.#host.readUsage(running, model));
     if (homeSupport(account.provider)?.usageLeavesSession) {
-      const reading = this.#usage.get(account.id)?.limit ?? null;
-      return reading && !usageWindowResetSince(reading, 0) ? reading : null;
+      const kept = this.#usage.get(account.id);
+      if (!kept || !usageWindowResetSince(kept.limit, 0)) return kept?.limit ?? null;
+      const idleRead = this.#host.readIdleUsage?.(account.provider, this.environment(account), model);
+      return idleRead ? yield* this.#storeReading(account, yield* idleRead, kept.resetCredits) : null;
     }
     const cli = this.#host.cli(account.provider);
     if (!cli) return null;
@@ -930,11 +937,19 @@ export class ProviderAccounts {
     client: AgentClient,
     usage: AccountUsage,
   ): Effect.Effect<AccountUsageLimit | null> {
+    return this.#storeReading(account, usage, this.#host.resetCredits(client));
+  }
+
+  #storeReading(
+    account: StoredProviderAccount,
+    usage: AccountUsage,
+    resetCredits: number | null | undefined,
+  ): Effect.Effect<AccountUsageLimit | null> {
     return Effect.sync(() => {
       const first = usage.limits[0];
       if (!first || (!first.primary && !first.secondary)) return null;
       const limit = { ...first, id: account.provider, accountId: account.id };
-      this.#usage.set(account.id, { limit, resetCredits: this.#host.resetCredits(client) });
+      this.#usage.set(account.id, { limit, resetCredits });
       this.#usageGate(account.id).succeeded();
       return limit;
     });

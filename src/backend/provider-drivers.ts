@@ -154,7 +154,12 @@ import {
   type SpawnTarget,
 } from "./process-confinement";
 import type { ProcessLaunch } from "./process-launch";
-import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
+import {
+  type AccountRateLimitsReadResult,
+  type AccountReadResult,
+  isCodexLoginType,
+  type ModelListResponse,
+} from "./protocol";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 
 interface ProviderCliCommand {
@@ -192,6 +197,11 @@ export interface ProviderHomeAccountSupport {
   readonly signOut?: ProviderCliCommand;
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
+  readonly readIdleUsage?: (
+    cli: AgentCliInfo,
+    context: ProviderClientContext,
+    model: string | null,
+  ) => Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError>;
   readonly readOwnEmail?: () => Effect.Effect<string | null>;
 }
 
@@ -272,6 +282,21 @@ function antigravityTokenFile(context: ProviderClientContext): string {
 
 function antigravityUsesSavedKey(context: ProviderClientContext): boolean {
   return Boolean(context.apiKey("antigravity")) && !context.accountEnvironment;
+}
+
+function readAntigravityPlanUsage(
+  cli: AgentCliInfo,
+  context: ProviderClientContext,
+  model: string | null,
+): Effect.Effect<AccountRateLimitsReadResult, ProviderClientOperationError> {
+  if (antigravityUsesSavedKey(context)) return Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null });
+  return readAntigravityUsage({
+    executable: cli.executable,
+    version: cli.version,
+    appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
+    model,
+    providerVariables: context.providerEnvironment?.("antigravity") ?? {},
+  }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 }
 
 function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment: boolean) {
@@ -1031,6 +1056,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       codeSignIn: { flow: "paste", command: ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
+      readIdleUsage: readAntigravityPlanUsage,
       readOwnEmail: () => readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
     },
     signOut: {
@@ -1066,16 +1092,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           antigravityUsesSavedKey(context)
             ? Effect.succeed({ email: null })
             : readAntigravityEmail(antigravityTokenFile(context)).pipe(Effect.map((email) => ({ email }))),
-        readRateLimits: (_connection, model) =>
-          antigravityUsesSavedKey(context)
-            ? Effect.succeed({ rateLimits: null, rateLimitsByLimitId: null })
-            : readAntigravityUsage({
-                executable: cli.executable,
-                version: cli.version,
-                appDataDir: antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }),
-                model,
-                providerVariables: context.providerEnvironment?.("antigravity") ?? {},
-              }).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
+        readRateLimits: (_connection, model) => readAntigravityPlanUsage(cli, context, model),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

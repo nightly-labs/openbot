@@ -608,6 +608,10 @@ export class ProviderRuntime implements ProviderPort {
             this.#refreshUsage(client, model, false).pipe(
               Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),
             ),
+          readIdleUsage: (provider, accountEnvironment, model) =>
+            this.#idleUsageRead(provider, accountEnvironment, model)?.pipe(
+              Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause })),
+            ),
           readModels: (client) => {
             const catalog = requireProviderDriver(client.provider).catalog;
             return this.#modelCatalog.read(client, catalog).pipe(
@@ -1097,10 +1101,13 @@ export class ProviderRuntime implements ProviderPort {
             if (codexType === "apiKey" || codexType === CODEX_MODEL_PROVIDER_ACCOUNT_TYPE) return null;
             const released = this.#released.has(provider) && !this.#clients.has(provider);
             const releasedCli = this.#releasedUsageCli(provider);
+            const kept = released ? this.#lastUsage.get(provider) : undefined;
+            const idleRead = kept && usageWindowHasReset(kept) ? this.#idleUsageRead(provider) : undefined;
             if (releasedCli) {
               usage = yield* this.#readReleasedUsage(provider, releasedCli, defaultUsageModel(provider)).pipe(deadline);
+            } else if (idleRead) {
+              usage = yield* idleRead.pipe(deadline);
             } else {
-              const kept = released ? this.#lastUsage.get(provider) : undefined;
               if (kept && !usageWindowHasReset(kept)) return kept;
               if (released && this.#usageUnreported.has(provider)) return null;
               const accounts = ProviderAccounts.support(provider);
@@ -1218,6 +1225,22 @@ export class ProviderRuntime implements ProviderPort {
       !accounts.usageLeavesSession
       ? cli
       : undefined;
+  }
+
+  #idleUsageRead(
+    provider: AgentProvider,
+    accountEnvironment?: Readonly<Record<string, string>>,
+    model = defaultUsageModel(provider),
+  ): Effect.Effect<AccountUsage, ProviderOperationFailed> | undefined {
+    const accounts = ProviderAccounts.support(provider);
+    const read = accounts && !isKeyAccountSupport(accounts) && accounts.usageLeavesSession && accounts.readIdleUsage;
+    const cli = this.#cli.get(provider);
+    if (!read || !cli) return undefined;
+    const context = accountEnvironment ? { ...this.#credentials, accountEnvironment } : this.#credentials;
+    return read(cli, context, model ?? null).pipe(
+      toProviderOperationFailed,
+      Effect.map((rateLimits) => normalizeAccountUsage(rateLimits)),
+    );
   }
 
   #pacedReleasedUsage<E, R>(
