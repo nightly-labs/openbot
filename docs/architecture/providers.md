@@ -1827,7 +1827,8 @@ Two holds move an agent:
   after it goes back. The return is marked `cause: "provider-error"`, so the notes read
   `model-switch:provider-error` and `model-switch:provider-error-ended`.
 
-A turn that wrote text or ran a tool fails with its error, as with no backup. Tasks, channel tasks,
+A turn that wrote text or ran a tool fails with its error, as with no backup, except for the causes
+that continue the work on the backup (see [agents](agents.md)). Tasks, channel tasks,
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at
 most once for each model that failed it, so a move that cannot happen shows the error on the next
 failure; the check for a ready backup runs again when the turn ends.
