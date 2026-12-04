@@ -862,11 +862,19 @@ resolves fields before consent and checks the document and origin again before e
 stops recording, suppresses page diagnostics, blocks inspection and capture, rejects remote input,
 and invalidates existing live-view streams. Capture protection remains after same-document navigation
 or an uncertain submission. After a completed submit action without document replacement, the host
-waits up to five seconds, then empties the filled fields and their `value` attributes, which React
-keeps in step with the value. When every field is empty and an automation-world scan finds the
-value in no title, URL, text node, value, or attribute, including open shadow roots, it keeps the
-document so a single-page sign-in can show its next step, and blocks evaluation and recording in the
-opener group until a main-frame navigation, which also clears history. Otherwise it loads the current
+waits up to five seconds, then empties the filled code fields and the `value` attributes of all
+filled fields, which React keeps in step with the value. After `method=password` it keeps the value
+of the `type=password` fields, because a site that asks for a code or a later wizard step on the same
+page sends the password again. A page can write that attribute again (React does on its next
+render); snapshots and results still hide the value. When an automation-world scan finds the value in
+no title, URL, text node, value (other than that of a password input that holds a kept password), or
+attribute, including open shadow roots, it keeps the document so a single-page sign-in can show its
+next step, and blocks evaluation and recording in the opener group until a main-frame navigation,
+which also clears history. While it keeps a password, text, css and role-name targets, text or
+address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
+The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
+holds the password (as a whole address value when the password is shorter than 8 characters), adds a
+load diagnostic for it, and does not save such an address. Otherwise it loads the current
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,
