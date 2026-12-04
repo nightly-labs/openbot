@@ -81,6 +81,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "קובץ החיבור ל-1Password גדול מדי.",
   "error.connector.bitwardenFailed":
     "לא ניתן לקרוא את Bitwarden. יש להתקין את ה-CLI bw, להתחבר, לבטל את הנעילה וליצור תיקייה אחת בשם Shared with OpenBot. יש להתחבר עם מפתח סשן חדש.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot לא סומך על אישור האבטחה של שרת ה-Bitwarden שלכם. ודאו שהמחשב הזה סומך על אישור הבסיס שלו. אם הגדרתם NODE_EXTRA_CA_CERTS עבור OpenBot, הוסיפו את האישור לקובץ הזה. אם סמכתם עליו אחרי ש-OpenBot התחיל, צאו מ-OpenBot ופתחו אותו שוב. ואז התחברו שוב.",
+  "error.connector.bitwardenCertificateExpired":
+    "תוקף אישור האבטחה של שרת ה-Bitwarden שלכם פג. בקשו מהבעלים של השרת לחדש אותו, ואז התחברו שוב.",
   "error.connector.bitwardenCliMissing":
     "OpenBot לא מוצא את ה-CLI של Bitwarden. התקינו את bw, ודאו שהוא פועל בטרמינל חדש ואז התחברו שוב.",
   "error.connector.bitwardenFolderMissing":
@@ -89,6 +93,8 @@ export const messages = {
     "יש להזין כתובת שרת HTTPS, את client_id ו-client_secret של מפתח ה-API ואת הסיסמה הראשית.",
   "error.connector.bitwardenHostFailed":
     "לא ניתן לפתוח את Bitwarden בשרת הזה. יש לבדוק את כתובת השרת, את מפתח ה-API ואת הסיסמה הראשית, ולוודא שתיקייה אחת נקראת Shared with OpenBot. לאחר מכן יש להתחבר שוב.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "OpenBot בשרת הזה לא סומך על אישור האבטחה של שרת ה-Bitwarden שלכם. ודאו שהשרת הזה סומך על אישור הבסיס שלו. אם NODE_EXTRA_CA_CERTS מוגדר עבור OpenBot בשרת הזה, הוסיפו את האישור לקובץ הזה. אם סמכתם עליו אחרי ש-OpenBot התחיל, הפעילו מחדש את OpenBot בשרת הזה. ואז התחברו שוב.",
   "error.connector.bitwardenHostSignInFailed":
     "לא ניתן להיכנס ל-Bitwarden בשרת הזה. יש לבדוק את כתובת השרת ואת מפתח ה-API ולהתחבר שוב.",
   "error.connector.bitwardenHostUnlockFailed":

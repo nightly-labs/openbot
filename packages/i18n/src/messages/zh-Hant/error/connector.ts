@@ -67,6 +67,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "1Password 連線檔案過大。",
   "error.connector.bitwardenFailed":
     "無法讀取 Bitwarden。請安裝 bw CLI、登入並解鎖，然後建立一個名為 Shared with OpenBot 的資料夾，用新的會話金鑰連線。",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot 不信任你的 Bitwarden 伺服器的安全證書。請確保這台電腦信任它的根證書。如果你為 OpenBot 設定了 NODE_EXTRA_CA_CERTS，請把證書新增到該檔案中。如果你是在 OpenBot 啟動後才信任它的，請退出 OpenBot 並重新開啟。然後重新連線。",
+  "error.connector.bitwardenCertificateExpired":
+    "你的 Bitwarden 伺服器的安全證書已過期。請讓該伺服器的所有者續訂證書，然後重新連線。",
   "error.connector.bitwardenCliMissing":
     "OpenBot 找不到 Bitwarden CLI。請安裝 bw，確認它在新終端中可以執行，然後重新連線。",
   "error.connector.bitwardenFolderMissing":
@@ -74,6 +78,8 @@ export const messages = {
   "error.connector.bitwardenHostInput": "請填寫 HTTPS 伺服器地址、API 金鑰的 client_id 和 client_secret，以及主密碼。",
   "error.connector.bitwardenHostFailed":
     "無法在該伺服器上開啟 Bitwarden。請檢查伺服器地址、API 金鑰和主密碼，並確認有一個資料夾名為 Shared with OpenBot，然後重新連線。",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "此伺服器上的 OpenBot 不信任你的 Bitwarden 伺服器的安全證書。請確保此伺服器信任它的根證書。如果此伺服器上的 OpenBot 設定了 NODE_EXTRA_CA_CERTS，請把證書新增到該檔案中。如果你是在 OpenBot 啟動後才信任它的，請在此伺服器上重新啟動 OpenBot。然後重新連線。",
   "error.connector.bitwardenHostSignInFailed":
     "無法在該伺服器上登入 Bitwarden。請檢查伺服器地址和 API 金鑰，然後重新連線。",
   "error.connector.bitwardenHostUnlockFailed": "無法在該伺服器上解鎖 Bitwarden。請檢查主密碼，然後重新連線。",
