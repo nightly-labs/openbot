@@ -18,6 +18,7 @@ import {
   customProviderOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  isTeammateRequest,
   type QueueSnapshot,
   queueHoldWorker,
   routineRunsTurn,
@@ -635,6 +636,11 @@ export function ConversationComposer() {
                       routineRuns={props.queue?.deliveries.some(
                         (delivery) =>
                           delivery.sender.kind === "routine" &&
+                          (delivery.status === "starting" || delivery.status === "running"),
+                      )}
+                      agentRequestRuns={props.queue?.deliveries.some(
+                        (delivery) =>
+                          isTeammateRequest(delivery) &&
                           (delivery.status === "starting" || delivery.status === "running"),
                       )}
                       onRunAsTask={props.threads?.onRunQueuedMessage}
