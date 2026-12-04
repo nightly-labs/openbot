@@ -1186,12 +1186,13 @@ of both platforms is required before release.
 ### Event catalog
 
 Every event has `surface=mobile`, `platform=ios|android`, `environment=production`,
-`event_schema_version=6`, `app_version` and `build_number`. Operation outcomes use `result` and,
+`event_schema_version=7`, `app_version` and `build_number`. Operation outcomes use `result` and,
 where available, `duration_ms`. Failure codes are fixed categories, never raw error text.
 
 | Event | Meaning |
 | --- | --- |
 | `mobile_app_opened` | Cold start or return from background, with `signed_in`; iOS inactive overlays do not count as a new visit |
+| `mobile_app_started` | From generation 7, once per cold start in the foreground: the milliseconds from the start of the JavaScript bundle load (React Native `performance.rnStartupTiming.startTime`; the native launch before it is not included) to the loaded first-screen settings (`preferences_ms`), the loaded session (`session_ms`) and the first screen without the splash cover (`content_ms`), with `signed_in`. Not sent when the app launched in the background or went to the background before the first screen, or above 10 minutes |
 | `mobile_pairing_action` | Sign-in scanner opened, camera permission result, QR redemption result, scanner cancelled; `entry_point` is `qr` or `link` (a pairing link) |
 | `mobile_connection_action` | Initial connection attempt, reconnection attempt, or connection lost; result, duration and bounded loading stage. From generation 5, the milliseconds from the start of the attempt to the Signal socket (`signal_socket_ms`), the Signal answer (`signal_ms`), the open data channels (`channels_ms`) and the host sign-in (`auth_ms`), when the attempt made a new peer connection; `route`, the candidate types and transports of the selected WebRTC path (for example `relay/tcp -> host/udp`; for a relay candidate, the transport from the phone to the relay); and `vpn` (`off`, `on`, `proxy` for a tunnel address in `198.18.0.0/15` as Clash-type proxy apps use, or `unknown`), also on `lost`. No address or VPN name is sent. From generation 6, `ticket_ms` (the account service answered the connection ticket), `bridge_ms` (the connection web view was ready, sent only when the attempt waited for it), `compatibility_ms` (the host answered the compatibility check) and, on the first attempt after the app started, `launch_ms` (from the start of the JavaScript bundle load, React Native `performance.rnStartupTiming.startTime`, to the start of the attempt; not sent above 10 minutes) |
 | `conversation_opened` | One visible-visit outcome and time to readable conversation, including cached/offline reads; failures when no readable conversation is available |

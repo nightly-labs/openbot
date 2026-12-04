@@ -155,6 +155,13 @@ export class LiveWorkspaceStore {
     return addListener(this.#keyListeners, key, listener);
   }
 
+  subscribeKeys(keys: readonly (keyof LiveWorkspaceState)[], listener: Listener) {
+    const stops = keys.map((key) => this.subscribeKey(key, listener));
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }
+
   subscribeAgent(key: LiveAgentKey, agentId: string, listener: Listener) {
     let byAgent = this.#agentListeners.get(key);
     if (!byAgent) {

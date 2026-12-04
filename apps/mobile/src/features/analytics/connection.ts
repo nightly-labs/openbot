@@ -1,8 +1,8 @@
-import { isNumber } from "@openbot/contracts/runtime-values";
 import type { RemoteConnectionStage } from "@openbot/team-client";
 import type { RemoteTeamDiagnostic } from "@openbot/team-client/remote-peer";
 import type { PhoneVpnState } from "@/features/support/model/phone-network";
 import type { MobileAnalytics } from "./analytics-core";
+import { appStartTime } from "./startup-timing";
 
 type StepTime = "signal_socket_ms" | "signal_ms" | "channels_ms" | "auth_ms";
 export type ConnectPhase = "ticket" | "bridge" | "compatibility";
@@ -15,25 +15,6 @@ const PHASE_TIMES: Readonly<Record<ConnectPhase, PhaseTime>> = {
 };
 const LAUNCH_LIMIT_MS = 10 * 60 * 1_000;
 let launchAttemptStarted = false;
-
-interface ReactNativeStartupTiming {
-  readonly startTime?: number | null;
-}
-
-declare global {
-  interface Performance {
-    readonly rnStartupTiming?: ReactNativeStartupTiming;
-  }
-}
-
-function appStartTime(): number | null {
-  try {
-    const start = performance.rnStartupTiming?.startTime;
-    return isNumber(start) && Number.isFinite(start) && start > 0 ? start : null;
-  } catch {
-    return null;
-  }
-}
 
 function firstLaunchTime(started: number): { launch_ms?: number } {
   if (launchAttemptStarted) return {};

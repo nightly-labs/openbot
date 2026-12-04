@@ -20,6 +20,12 @@ const voice = { server_kind: ["remote"], transcription: ["local", "cloud"] } as 
 
 export const MOBILE_EVENTS = {
   mobile_app_opened: { kind: ["cold_start", "foreground"], signed_in: isBoolean },
+  mobile_app_started: {
+    signed_in: isBoolean,
+    preferences_ms: duration,
+    session_ms: duration,
+    content_ms: duration,
+  },
   mobile_pairing_action: {
     action: ["scanner_opened", "camera_permission", "redeem", "cancel"],
     ...outcome,
