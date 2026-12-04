@@ -1255,6 +1255,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `skill-learning-v1` | Read and set whether the memory reviews of the host's agents save the skills they learn, ask first, or do not look for skills. Sends the skill name of a skill question in chat messages, and saves that skill on Save (any member with chat level). Protocol 9 only | `hostAdmin`, `agent.saveSkillSuggestion` |
 | `feedback-withdraw-v1` | Remove on a feedback thank-you card in an agent's own chat (the owner only, who approves each report). The host takes the report off GitHub with its own OpenBot account, which sent it, and changes the card for every member. Protocol 9 only | `agent.withdrawFeedback` |
 | `agent-notification-levels-v1` | Read and set the member's own notification level of the server and of each agent | none: each member, own levels only |
+| `notification-rules-v1` | Read and set the member's own notification rules: the defaults (kinds, phone only when away, away time) and the exceptions of the server, each agent and each channel, with devices and mute. The `notification-rules-changed` event goes to that member only. Protocol 10 only | none: each member, own rules only |
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
@@ -1510,6 +1511,22 @@ The shared switch of the agent (`notifications`) still turns notifications off f
 host applies the levels to phone notifications itself (`PushNotificationService`), so phones of every
 version follow them. On the desktop, `RemoteServerManager` reports the effective level in each
 `ServerSummary`, so the rail, the menus and the island follow it.
+
+`notification-rules-v1` replaces the levels for a member who saves rules. The host keeps the rules in
+`openbot-notification-rules-v1.json`, by the same member key as the levels; the levels file keeps its
+released format. A member with no saved rules reads rules made from the levels (`saved: false`), and
+the host filters that member with the levels as before. When a member saves rules, the host also writes
+the nearest levels (`legacyLevelsFromNotificationRules`) and sends both `notification-rules-changed` and
+`agent-notification-levels-changed`, so older clients and an older build after a rollback see the
+nearest level. A level that an older client writes changes the saved rules
+(`applyLegacyNotificationLevel`). Defaults with an older `updatedAt` than the saved defaults do not
+replace them. Agent and channel exceptions must name an agent or a channel that the member can see; the
+read leaves out the others. With saved rules, the host and the desktop filter each notification by its
+kind and device (`notificationAllowed`): the desktop of the host computer and of a joined server with
+the device `computer`, the phone with `phone`. A side thread reply (kind `thread`) then also shows on the
+desktop. The phone uses the member's away time, or does not wait for the member to be away. The Live
+Activity leaves out an agent that sends nothing to the phone, and the level of the phone registration
+is not used.
 
 Settings › Notifications is the one place that changes these levels: a matrix of the servers and their
 agents (`NotificationMatrix` in `@openbot/ui`, and its own screen on the phone). Server settings have no

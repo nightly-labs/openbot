@@ -50,11 +50,13 @@ import type {
   InvitePreview,
   LocalBrowserSecretResponse,
   MediaApprovalRead,
+  NotificationRules,
   PinnedMessagesSnapshot,
   ProviderModelSourceEntry,
   QueueSnapshot,
   ReadMediaApprovalInput,
   ReadPendingApprovalInput,
+  RemoveNotificationExceptionInput,
   ReorderQueueInput,
   RespondToApprovalInput,
   RespondToBrowserTakeoverInput,
@@ -67,6 +69,8 @@ import type {
   SetChannelImageInput,
   SetMessagePinnedInput,
   SetMessageReactionInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
   SidebarLayoutAction,
   SidebarLayoutSnapshot,
   SidebarPin,
@@ -232,6 +236,7 @@ import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import {
   decodePendingApprovalResponse,
   PENDING_APPROVAL_CAPABILITY,
@@ -302,7 +307,9 @@ import {
   readAgentColors,
   readAgentVoices,
   readChatColors,
+  readNotificationRules,
   readSidebarPins,
+  removeNotificationException,
   seedSidebarPins,
   setAgentChatColor,
   setAgentColor,
@@ -310,6 +317,8 @@ import {
   setAgentNotificationLevel,
   setAgentProviderAccount,
   setAgentVoices,
+  setNotificationDefaults,
+  setNotificationException,
   setOwnServerNotificationLevel,
   setSidebarPins,
 } from "@openbot/team-client/team-admin-requests";
@@ -340,6 +349,7 @@ import {
   createWebHostConnections,
   type WebHostConnections,
   type WebHostNotice,
+  type WebHostNotificationRules,
   type WebHostNotificationSettings,
   WebHostRequestError,
 } from "./web-host-connections";
@@ -506,6 +516,11 @@ export interface WebWorkspaceRuntime {
     hostId: string,
     level: ServerNotificationLevel | null,
   ) => Promise<AgentNotificationLevelsSnapshot>;
+  notificationRules?: (hostId: string) => Promise<NotificationRules | null>;
+  notificationRulesSettings?: (hostId: string) => Promise<WebHostNotificationRules>;
+  setNotificationDefaults?: (hostId: string, input: SetNotificationDefaultsInput) => Promise<NotificationRules>;
+  setNotificationException?: (hostId: string, input: SetNotificationExceptionInput) => Promise<NotificationRules>;
+  removeNotificationException?: (hostId: string, input: RemoveNotificationExceptionInput) => Promise<NotificationRules>;
   react(input: SetMessageReactionInput): Promise<void>;
   setAvatar(agentId: string, image: AvatarImageInput | null): Promise<void>;
   agentAvatar(agentId: string, avatarUrl: string): Promise<string>;
@@ -895,6 +910,10 @@ export function createWebWorkspaceRuntime(
   }
   function noteSyncWrite(method: string, path: string, hostId: string | null): void {
     if (sync && sync.hostId === hostId) sync.state.wrote(method, path);
+  }
+  function requireNotificationRules(): void {
+    if (!capabilities.includes(NOTIFICATION_RULES_CAPABILITY))
+      throw new Error(currentText().t("error.team.notificationRulesUnsupported"));
   }
   async function readNotificationLevels(): Promise<AgentNotificationLevelsSnapshot> {
     return (
@@ -1944,6 +1963,51 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY))
         throw new Error(currentText().t("error.team.agentNotificationLevelsUnsupported"));
       return runTeamEffect(setOwnServerNotificationLevel(teamApi, level).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async notificationRules(hostId) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.notificationRules(hostId);
+      }
+      if (!capabilities.includes(NOTIFICATION_RULES_CAPABILITY)) return null;
+      return runTeamEffect(readNotificationRules(teamApi).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async notificationRulesSettings(hostId) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.notificationRulesSettings(hostId);
+      }
+      if (!capabilities.includes(NOTIFICATION_RULES_CAPABILITY)) return { agents: [], channels: [], rules: null };
+      const [rules, agents, list] = await Promise.all([
+        runTeamEffect(readNotificationRules(teamApi).pipe(Effect.mapError((error) => error.cause))),
+        syncedRead((state) => state.agents()) ?? readAgents(),
+        readChannelList().catch((): ChannelSummary[] => []),
+      ]);
+      return { agents, channels: list, rules };
+    },
+    async setNotificationDefaults(hostId, input) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.setNotificationDefaults(hostId, input);
+      }
+      requireNotificationRules();
+      return runTeamEffect(setNotificationDefaults(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async setNotificationException(hostId, input) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.setNotificationException(hostId, input);
+      }
+      requireNotificationRules();
+      return runTeamEffect(setNotificationException(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async removeNotificationException(hostId, input) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.removeNotificationException(hostId, input);
+      }
+      requireNotificationRules();
+      return runTeamEffect(removeNotificationException(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
     },
     async models() {
       const models = guardedListDecoder(
