@@ -26,6 +26,7 @@ import type { AgentDefaultsPreferenceStore } from "../agent-defaults-preference-
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { AnalyticsPreferenceService } from "../analytics-preference-service";
 import type { AppBehaviorService } from "../app-behavior-service";
+import type { BackendConnectionService } from "../backend-connection";
 import type { AppearanceService } from "../appearance-service";
 import type { ApprovalAutomation } from "../approval-automation-store";
 import type { BusyMessageModePreferenceStore } from "../busy-message-mode-preference-store";
@@ -59,6 +60,7 @@ import {
   parseRemoteNetworkRoutePreference,
   parseRemoteSessionReusePreference,
   parseRendererTimingReport,
+  parseSetBackendConnectionInput,
   parseSetup,
 } from "./app-inputs";
 import { stringPayload } from "./validation";
@@ -131,6 +133,7 @@ export interface AppIpcDependencies {
   externalLinks: ExternalLinkOpener;
   openLink: (url: string) => Promise<void>;
   appBehavior: AppBehaviorService;
+  backendConnection: BackendConnectionService;
   language: LanguageService;
   logoColor: LogoColorService;
   appearance: AppearanceService;
@@ -169,6 +172,7 @@ export function appIpcHandlers({
   externalLinks,
   openLink,
   appBehavior,
+  backendConnection,
   language,
   logoColor,
   appearance,
@@ -257,6 +261,11 @@ export function appIpcHandlers({
       getAppBehaviorPreference: handler(() => runCauseEffect(appBehavior.get())),
       setAppBehaviorPreference: payloadHandler(parseAppBehaviorPreferenceChange, (parsed) =>
         runCauseEffect(appBehavior.set(parsed)),
+      ),
+      getBackendConnection: handler(() => backendConnection.getState(false)),
+      discoverBackends: handler(() => backendConnection.getState(true)),
+      setBackendConnection: payloadHandler(parseSetBackendConnectionInput, (parsed) =>
+        backendConnection.update(parsed),
       ),
       getAppLanguagePreference: handler(() => language.preference),
       setAppLanguagePreference: payloadHandler(parseAppLanguagePreference, (parsed) =>

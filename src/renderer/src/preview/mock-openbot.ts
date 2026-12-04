@@ -208,6 +208,11 @@ import {
   type WorkspaceDirectory,
   withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
+import {
+  JEVONIAN_DECISION_PRESETS,
+  type JevonianLogEntry,
+  type JevonianStateSnapshot,
+} from "@openbot/contracts/jevonian";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
@@ -630,6 +635,78 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       browserProfiles.some((profile) => profile.id !== profileId && profile.name.toLowerCase() === name.toLowerCase())
     )
       throw new Error(sourceText("error.backend.browserProfileNameTaken"));
+  };
+  let mockJevonianLogs: JevonianLogEntry[] = [];
+  let mockJevonianState: JevonianStateSnapshot = {
+    config: {
+      enabled: true,
+      routerBaseUrl: "http://127.0.0.1:8787",
+      timezone: "Asia/Bangkok",
+      precedence: "schedule_first",
+      decision: {
+        provider: "jev",
+        channel: JEVONIAN_DECISION_PRESETS.jev.defaultChannel,
+        model: JEVONIAN_DECISION_PRESETS.jev.defaultModel,
+        baseUrl: JEVONIAN_DECISION_PRESETS.jev.defaultBaseUrl,
+        accountId: null,
+        protocol: JEVONIAN_DECISION_PRESETS.jev.defaultProtocol,
+        minConfidence: 0.55,
+        timeoutMs: 2500,
+        hasApiKey: true,
+        apiKeyPreview: "apikey_266...431b",
+      },
+      scheduleWindows: [
+        {
+          id: "morning-shift",
+          label: "Morning (06:00-12:00)",
+          start: "06:00",
+          end: "12:00",
+          enabled: true,
+          provider: "opencode",
+          model: "opencode/big-pickle",
+          reasoningEffort: "medium",
+        },
+        {
+          id: "afternoon-shift",
+          label: "Afternoon (12:00-18:00)",
+          start: "12:00",
+          end: "18:00",
+          enabled: true,
+          provider: "opencode",
+          model: "opencode/big-pickle",
+          reasoningEffort: "high",
+        },
+      ],
+      taskRoutes: {
+        chat: null,
+        utility: null,
+        plan: null,
+        execute: null,
+        review: null,
+        debug: null,
+      },
+      workloadRoutes: {
+        lightweight: null,
+        heavy: null,
+      },
+      backupBehavior: {
+        enabled: true,
+        triggerOn: ["rate_limit", "error", "timeout", "quota_exhausted"],
+        maxRetries: 2,
+        cooldownSeconds: 60,
+        autoReturnToPrimary: true,
+        preferSameTierFirst: true,
+        order: [],
+      },
+    },
+    agentConfigs: {},
+    routerStatus: {
+      healthy: true,
+      url: "http://127.0.0.1:8787",
+      detail: "mock",
+    },
+    activeScheduleWindow: null,
+    totalLogs: 0,
   };
   let browserProxies: BrowserProxySummary[] = [
     {
@@ -1373,6 +1450,45 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       appBehavior = { ...appBehavior, ...change };
       return clone(appBehavior);
     },
+    getBackendConnection: async () => ({
+      mode: "auto",
+      selectedUrl: null,
+      activeApiUrl: "http://192.168.88.173:5643",
+      activeSignalUrl: "ws://192.168.88.173:5643/v1/signal",
+      candidates: [
+        {
+          apiUrl: "http://192.168.88.173:5643",
+          signalUrl: "ws://192.168.88.173:5643/v1/signal",
+          status: "online",
+          label: "LAN (192.168.88.173:5643)",
+          latencyMs: 3,
+        },
+        {
+          apiUrl: "http://localhost:4533",
+          signalUrl: "ws://localhost:4533/v1/signal",
+          status: "online",
+          label: "Local (localhost:4533)",
+          latencyMs: 2,
+        },
+      ],
+      customUrls: [],
+    }),
+    discoverBackends: async () => ({
+      mode: "auto",
+      selectedUrl: null,
+      activeApiUrl: "http://192.168.88.173:5643",
+      activeSignalUrl: "ws://192.168.88.173:5643/v1/signal",
+      candidates: [],
+      customUrls: [],
+    }),
+    setBackendConnection: async (input) => ({
+      mode: input.mode,
+      selectedUrl: input.selectedUrl ?? null,
+      activeApiUrl: input.selectedUrl ?? "http://192.168.88.173:5643",
+      activeSignalUrl: "ws://192.168.88.173:5643/v1/signal",
+      candidates: [],
+      customUrls: [],
+    }),
     getRemoteSessionReusePreference: async () => clone(remoteSessionReuse),
     setRemoteSessionReusePreference: async ({ keepBetweenRuns }) => {
       remoteSessionReuse = { keepBetweenRuns };
@@ -2334,6 +2450,98 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentBackupModels(input.agentId);
       },
+      getJevonianState: async () => clone(mockJevonianState),
+      updateJevonianConfig: async (input) => {
+        mockJevonianState = {
+          ...mockJevonianState,
+          config: clone(input.config),
+          totalLogs: mockJevonianLogs.length,
+        };
+        return clone(mockJevonianState);
+      },
+      updateAgentJevonianConfig: async (input) => {
+        mockJevonianState = {
+          ...mockJevonianState,
+          agentConfigs: {
+            ...mockJevonianState.agentConfigs,
+            [input.agentId]: clone(input.config),
+          },
+          totalLogs: mockJevonianLogs.length,
+        };
+        return clone(mockJevonianState);
+      },
+      getJevonianLogs: async (input) => {
+        const filtered = mockJevonianLogs.filter(
+          (entry) =>
+            (!input.agentId || entry.agentId === input.agentId) &&
+            (!input.taskType || entry.taskType === input.taskType) &&
+            (!input.workloadCategory || entry.workloadCategory === input.workloadCategory) &&
+            (!input.decisionProvider || entry.decisionProvider === input.decisionProvider),
+        );
+        return { logs: clone(filtered.slice(0, input.limit ?? 100)), total: filtered.length };
+      },
+      clearJevonianLogs: async (input) => {
+        const before = mockJevonianLogs.length;
+        mockJevonianLogs = input.agentId ? mockJevonianLogs.filter((entry) => entry.agentId !== input.agentId) : [];
+        mockJevonianState = { ...mockJevonianState, totalLogs: mockJevonianLogs.length };
+        return { deleted: before - mockJevonianLogs.length };
+      },
+      simulateJevonianRouting: async (input) => {
+        const targetAgent = agents.find((a) => a.id === input.agentId) ?? agents[0];
+        const isHeavy = input.prompt.length > 240;
+        const entry: JevonianLogEntry = {
+          id: crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+          agentId: targetAgent?.id ?? "default",
+          agentName: targetAgent?.name ?? "Agent",
+          threadId: null,
+          deliveryId: null,
+          promptPreview: input.prompt.slice(0, 120),
+          requestedProvider: targetAgent?.provider ?? "opencode",
+          requestedModel: targetAgent?.model ?? "opencode/big-pickle",
+          requestedEffort: targetAgent?.reasoningEffort ?? null,
+          selectedProvider: targetAgent?.provider ?? "opencode",
+          selectedModel: targetAgent?.model ?? "opencode/big-pickle",
+          selectedEffort: targetAgent?.reasoningEffort ?? null,
+          fallbackUsed: Boolean(input.simulatePrimaryFailure),
+          backupModelTried: input.simulatePrimaryFailure
+            ? (mockJevonianState.config.backupBehavior.order[0]?.model ?? null)
+            : null,
+          taskType: isHeavy ? "plan" : "chat",
+          workloadCategory: isHeavy ? "heavy" : "lightweight",
+          scheduleWindowId: null,
+          scheduleWindowLabel: null,
+          decisionProvider: mockJevonianState.config.decision.provider,
+          decisionChannel: mockJevonianState.config.decision.channel,
+          decisionModel: mockJevonianState.config.decision.model,
+          decisionSource: "mock",
+          confidence: 0.9,
+          reason: "Mock Jevonian routing simulation",
+          decisionMs: 2,
+          status: input.recordLog === false ? "simulated" : "routed",
+          error: null,
+        };
+        if (input.recordLog !== false) {
+          mockJevonianLogs = [entry, ...mockJevonianLogs];
+          mockJevonianState = { ...mockJevonianState, totalLogs: mockJevonianLogs.length };
+        }
+        return {
+          entry,
+          effectiveTarget: {
+            provider: entry.selectedProvider,
+            model: entry.selectedModel,
+            reasoningEffort: entry.selectedEffort,
+          },
+          backupChain: clone(mockJevonianState.config.backupBehavior.order),
+        };
+      },
+      testJevonianDecision: async (input) => ({
+        ok: true,
+        latencyMs: 12,
+        message: `Mock ${input.provider} (${input.model}) responded cleanly.`,
+        choice: "chat",
+        confidence: 0.92,
+      }),
       listAgentFolders: async (agentId) => mockAgentFolders(agentId),
       chooseAgentFolder: async ({ agentId, replace }) =>
         addMockAgentFolder(agentId, replace ? `${replace} (found)` : "/mock/Projects/Leads", replace),

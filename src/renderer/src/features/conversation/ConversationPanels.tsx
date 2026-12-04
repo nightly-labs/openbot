@@ -25,6 +25,8 @@ import {
   type SidePanelPaneDrag,
   SidePanelToggle,
 } from "@openbot/ui/features/conversation/SidePanel";
+import type { JevonianNavigationRequest } from "@openbot/contracts/jevonian";
+import { AGENT_JEVONIAN_CAPABILITY } from "@openbot/contracts/team-protocol/jevonian-v1";
 import { SideQuestionPanel } from "@openbot/ui/features/conversation/SideQuestionPanel";
 import { SubagentPanel } from "@openbot/ui/features/conversation/Subagents";
 import { ThreadsPane } from "@openbot/ui/features/conversation/threads/ThreadsPane";
@@ -46,6 +48,7 @@ import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { type AgentTemplatePublishCalls, agentTemplatesPort } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { desktopBrowserProfileCalls } from "../browser/browser-profiles-port";
+import { desktopJevonianCalls } from "../jevonian/desktop-jevonian";
 import { moveBrowserTab, orderedBrowserTabs } from "../browser/browser-tab-session";
 import type { AgentFilesOptions } from "../files/AgentFilesSettings";
 import type { ChatFilesSource } from "../files/ChatFilesPanel";
@@ -196,7 +199,10 @@ function VoiceConversation(paneProps: VoicePillPresence & { kind: VoiceConversat
   );
 }
 
-export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLButtonElement) => void) | undefined }) {
+export function ConversationPanels(panelProps: {
+  onOpenUsage?: ((trigger: HTMLButtonElement) => void) | undefined;
+  onOpenModelRouter?: ((trigger: HTMLButtonElement | null, request?: JevonianNavigationRequest) => void) | undefined;
+}) {
   const controller = useConversationController();
   const bubbleStyle = useChatBubbleStyle();
   const {
@@ -913,6 +919,21 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               onFastModeChange={fastModeChange()}
               backupModelsEditable={props.server?.kind === "local" || props.remoteBackupModelsLoaded === true}
               backupModelEffortEditable={serverCanAdminister(props.server, "agent-backup-model-effort-v1")}
+              jevonian={
+                props.runtime?.admin?.jevonian ??
+                (props.server?.kind === "local" || serverCanAdminister(props.server, AGENT_JEVONIAN_CAPABILITY)
+                  ? desktopJevonianCalls(props.server?.id)
+                  : undefined)
+              }
+              jevonianAgents={props.agents}
+              onOpenModelRouter={
+                panelProps.onOpenModelRouter
+                  ? (trigger, request) => {
+                      closeSidePanelPane("settings");
+                      panelProps.onOpenModelRouter?.(trigger, request);
+                    }
+                  : undefined
+              }
               usageLimited={props.usageLimited}
               providerFailed={props.providerFailed}
               defaultBusyMessageMode={props.defaultBusyMessageMode}

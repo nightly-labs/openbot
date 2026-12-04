@@ -75,6 +75,7 @@ export const messages = defineMessages("agentSettings", {
     other: "You can exclude at most {count} folders",
   },
   "agentSettings.advanced.title": "Advanced",
+  "agentSettings.jevonian.title": "Model routing & logs",
   "agentSettings.backupModels.title": "Backup models",
   "agentSettings.backupModels.valueAsk": "Ask first",
   "agentSettings.backupModels.valueAutomatic": "Automatic",

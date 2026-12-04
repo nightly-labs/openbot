@@ -43,6 +43,7 @@ export const SETTING_LINK_SCOPES = {
   "credits.explainer": "app",
   "agent.model": "agent",
   "agent.backup-models": "agent",
+  "agent.jevonian": "agent",
   "agent.chat-color": "agent",
   "agent.instructions": "agent",
   "agent.memories": "agent",

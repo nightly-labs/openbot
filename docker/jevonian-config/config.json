@@ -1,0 +1,81 @@
+{
+  "listen": {
+    "host": "0.0.0.0",
+    "port": 8787
+  },
+  "providers": [],
+  "routing": {
+    "mode": "auto",
+    "sessionTtlMinutes": 720,
+    "brainPicksEffort": true,
+    "defaultEffort": "medium",
+    "quotaGuard": {
+      "enabled": true,
+      "lowPercent": 10,
+      "resetAware": true
+    },
+    "brains": [
+      {
+        "channel": "typesafe",
+        "model": "jev-latest",
+        "timeoutMs": 5000,
+        "minConfidence": 0.3
+      }
+    ],
+    "schedule": {
+      "timezone": "Asia/Bangkok",
+      "windows": [
+        {
+          "id": "morning",
+          "label": "Morning Window (06:00-12:00)",
+          "start": "06:00",
+          "end": "12:00"
+        },
+        {
+          "id": "afternoon",
+          "label": "Afternoon Window (12:00-18:00)",
+          "start": "12:00",
+          "end": "18:00"
+        }
+      ]
+    },
+    "routings": [
+      {
+        "id": "plan",
+        "label": "Plan",
+        "description": "planning, coordination, review",
+        "models": []
+      },
+      {
+        "id": "execute",
+        "label": "Execute",
+        "description": "implementation, debugging, tool loops",
+        "models": []
+      },
+      {
+        "id": "utility",
+        "label": "Utility",
+        "description": "background calls, titles, summaries",
+        "models": []
+      },
+      {
+        "id": "chat",
+        "label": "Chat",
+        "description": "casual chat, greetings, small talk",
+        "models": []
+      },
+      {
+        "id": "lightweight",
+        "label": "Lightweight tasks",
+        "description": "fast, low-cost, quick classification and simple replies",
+        "models": []
+      },
+      {
+        "id": "heavy",
+        "label": "Heavy tasks",
+        "description": "complex architecture, deep debugging, multi-step synthesis",
+        "models": []
+      }
+    ]
+  }
+}

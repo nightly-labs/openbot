@@ -9,6 +9,7 @@ import {
   requestAvatarBucket,
   requestBillingService,
   requestCompanySignIn,
+  requestDevAutoLoginEmail,
   requestCustomServerOffers,
   requestExtensionSignIn,
   requestHostedServerService,
@@ -43,6 +44,7 @@ function handle({ request }: { request: Request }) {
     avatarBucket: requestAvatarBucket,
     hostedSites: requestHostedSiteService,
     sourceIp: requestSourceIp,
+    devAutoLoginEmail: requestDevAutoLoginEmail(),
     errorResponse: hostedServerErrorResponse,
   });
 }

@@ -44,6 +44,7 @@ import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
+import { BackendConnectionSection } from "./BackendConnectionSection";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
 import { MotionSwitches } from "./MotionSwitches";
 
@@ -245,6 +246,7 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
             </ItemGroup>
           </SettingsSection>
         </Show>
+        <BackendConnectionSection selectMount={props.selectMount} />
       </Show>
     </>
   );

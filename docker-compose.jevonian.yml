@@ -1,0 +1,102 @@
+services:
+  openbot-jevonian-router:
+    build:
+      context: .
+      dockerfile: docker/jevonian.Dockerfile
+    environment:
+      TZ: "Asia/Bangkok"
+      JEVONIAN_HOST: "0.0.0.0"
+      JEVONIAN_PORT: "8787"
+      JEV_API_KEY: "${JEV_API_KEY:-}"
+      TYPESAFE_API_KEY: "${TYPESAFE_API_KEY:-}"
+    ports:
+      - "0.0.0.0:8787:8787"
+    volumes:
+      - jevonian-router-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  openbot-jevonian-auth-api:
+    build:
+      context: .
+      dockerfile: docker/auth-api.Dockerfile
+    depends_on:
+      openbot-jevonian-router:
+        condition: service_healthy
+    environment:
+      OPENBOT_API_HOST: "0.0.0.0"
+      OPENBOT_API_PORT: "3100"
+      OPENBOT_DEV_ALLOW_ALL_HOSTS: "true"
+      AUTH_EXPOSE_DEVELOPMENT_CODE: "true"
+      OPENBOT_DEV_AUTO_LOGIN: "true"
+      SKILLS_ADMIN_TOKEN: "03177102df31164c03e67acae7876209058cf02ff45b5eb6424fae452b4b7d1c"
+      SITE_REPORT_HASH_SECRET: "d5a3ab7d5e10482dc3d7710e915e10cc98ba183f74ff35d20d08e8a58fb41bc8"
+      COMPANY_SIGN_IN_SECRET: "5f42835d95449cb29cc38fde050532c63fac2ac375d34500cd9aeeeed0ff5c92"
+      REMOTE_AUTH_WEBHOOK_SECRET: "f8cd9dab27936f850ed2ac6ac6aefb735a8b69138566fd3b2d53b3b60a7b963e"
+      REMOTE_AUTH_WEBHOOK_URL: "http://openbot-jevonian-signal:8081/internal/auth-events"
+      REMOTE_AUTH_WEBHOOK_URLS: ""
+      REMOTE_SIGNAL_URL: "ws://${OPENBOT_LAN_IP:-192.168.88.173}:6743/v1/signal"
+      REMOTE_SIGNAL_HOMES: ""
+      REMOTE_SIGNAL_HOME_LOCATIONS: ""
+      REMOTE_SIGNAL_HOME_COUNTRIES: ""
+      HOSTED_SERVERS_ENABLED: "false"
+      OPENBOT_JEVONIAN_URL: "http://openbot-jevonian-router:8787"
+      JEV_API_KEY: "${JEV_API_KEY:-}"
+      REMOTE_TICKET_KEY_ID: "openbot-jevonian-1"
+      REMOTE_TICKET_PRIVATE_JWK: '{"kty":"EC","x":"9YuT-NudpzEk_PaOm98X0mMdotTay8dFTAwFyYfQyRw","y":"XKqVQQmUHD0CP-zgOt-kY-jZf4A09WiQXE-LAUPYedo","crv":"P-256","d":"CFHTiwdxLXWP7xN79znRp7RhuW2Vhmye002LtRXaGIc","kid":"openbot-jevonian-1","use":"sig","alg":"ES256"}'
+      REMOTE_TICKET_PUBLIC_JWKS: '{"keys":[{"kty":"EC","x":"9YuT-NudpzEk_PaOm98X0mMdotTay8dFTAwFyYfQyRw","y":"XKqVQQmUHD0CP-zgOt-kY-jZf4A09WiQXE-LAUPYedo","crv":"P-256","kid":"openbot-jevonian-1","use":"sig","alg":"ES256"}]}'
+    volumes:
+      - openbot-auth-wrangler-jevonian:/app/apps/auth-api/.wrangler
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3100/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    restart: unless-stopped
+
+  openbot-jevonian-signal:
+    build:
+      context: .
+      dockerfile: remote/api/Dockerfile
+    depends_on:
+      openbot-jevonian-auth-api:
+        condition: service_healthy
+    environment:
+      REMOTE_TLS_DISABLED: "true"
+      REMOTE_SIGNAL_HOST: "0.0.0.0"
+      REMOTE_SIGNAL_PORT: "8081"
+      REMOTE_HEALTH_HOST: "0.0.0.0"
+      REMOTE_HEALTH_PORT: "8080"
+      REMOTE_CONTROL_PLANE_URL: "http://openbot-jevonian-auth-api:3100"
+      REMOTE_AUTH_WEBHOOK_SECRET: "f8cd9dab27936f850ed2ac6ac6aefb735a8b69138566fd3b2d53b3b60a7b963e"
+      REMOTE_SESSION_SECRET: "b1c2d3e4f5a60718293a4b5c6d7e8f90b1c2d3e4f5a60718293a4b5c6d7e8f90"
+      TURN_SHARED_SECRET: "1f2e3d4c5b6a69788796a5b4c3d2e1f01f2e3d4c5b6a69788796a5b4c3d2e1f0"
+      TURN_HOST: "${OPENBOT_LAN_IP:-192.168.88.173}"
+      REMOTE_TICKET_PUBLIC_JWKS: '{"keys":[{"kty":"EC","x":"9YuT-NudpzEk_PaOm98X0mMdotTay8dFTAwFyYfQyRw","y":"XKqVQQmUHD0CP-zgOt-kY-jZf4A09WiQXE-LAUPYedo","crv":"P-256","kid":"openbot-jevonian-1","use":"sig","alg":"ES256"}]}'
+    restart: unless-stopped
+
+  openbot-jevonian-proxy:
+    image: caddy:2-alpine
+    depends_on:
+      openbot-jevonian-auth-api:
+        condition: service_healthy
+      openbot-jevonian-signal:
+        condition: service_healthy
+      openbot-jevonian-router:
+        condition: service_healthy
+    ports:
+      - "0.0.0.0:6743:6743"
+      - "0.0.0.0:6744:6744"
+    volumes:
+      - ./docker/Caddyfile.jevonian:/etc/caddy/Caddyfile:ro
+    restart: unless-stopped
+
+volumes:
+  jevonian-router-data:
+  openbot-auth-wrangler-jevonian:

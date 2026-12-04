@@ -1,3 +1,4 @@
+import type { JevonianNavigationRequest } from "@openbot/contracts/jevonian";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { createEffect, createMemo, createSignal, createStore, untrack } from "solid-js";
 import { usePlatform } from "../../platform";
@@ -10,7 +11,7 @@ import { desktopEmailHost } from "../email/email-port";
 import { serverCanAdminister } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 
-type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
+type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email" | "jevonian";
 
 const context = createSimpleContext({
   name: "UsageProvider",
@@ -26,6 +27,7 @@ const context = createSimpleContext({
     });
     const [workflowRequest, setWorkflowRequest] = createSignal<{ serverId: string; workflowId: string }>();
     const [crmConnectorsRequest, setCrmConnectorsRequest] = createSignal<string>();
+    const [jevonianRequest, setJevonianRequest] = createSignal<JevonianNavigationRequest>();
     const { activeServer, activeServerId } = useServers();
     const crmServerId = createMemo(() => {
       const server = activeServer();
@@ -90,6 +92,15 @@ const context = createSimpleContext({
       open("email", serverId, source);
     }
 
+    function openJevonian(
+      serverId: string,
+      source: HTMLElement | null,
+      request?: JevonianNavigationRequest,
+    ) {
+      setJevonianRequest(request ? { ...request, nonce: Date.now() } : undefined);
+      open("jevonian", serverId, source);
+    }
+
     let previousServer = untrack(activeServerId);
     createEffect(activeServerId, (serverId) => {
       if (serverId !== previousServer && untrack(() => state.serverId))
@@ -105,6 +116,7 @@ const context = createSimpleContext({
       if (emailWindow) return;
       setWorkflowRequest(undefined);
       setCrmConnectorsRequest(undefined);
+      setJevonianRequest(undefined);
       setState((draft) => {
         draft.serverId = null;
         delete draft.agentId;
@@ -122,6 +134,8 @@ const context = createSimpleContext({
       openLibrary,
       openCrm,
       openEmail,
+      openJevonian,
+      jevonianRequest,
       crmEnabled: crm.enabled,
       emailEnabled: email.enabled,
       crmConnectorsRequest,

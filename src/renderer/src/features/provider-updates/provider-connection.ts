@@ -22,6 +22,7 @@ import type {
   ProviderUseApp,
 } from "../../components/provider-connection-api";
 import {
+  accountSignInMethod,
   type ProviderCodeLoginMethod,
   type ProviderConnectPlace,
   type ProviderSignInMethod,
@@ -606,8 +607,13 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     opener: codeLoginOpener,
     connect: (provider, opener) => run(provider, route(provider).connect, opener ?? null),
     connectAccount: (provider, accountId) => {
-      const relay = options.target().accountRelay?.providers.includes(provider);
-      void startProviderCodeLogin(provider, relay ? "relay" : "host-page", null, accountId);
+      const target = options.target();
+      const method = accountSignInMethod(route(provider), {
+        relay: target.accountRelay?.providers.includes(provider) === true,
+        hasAccountCode: target.accountCode !== undefined,
+        hasHostSignIn: target.hostSignIn !== undefined,
+      });
+      void startProviderCodeLogin(provider, method, null, accountId);
     },
     connectAccountWithCode: (provider, accountId) => void startProviderCodeLogin(provider, "code", null, accountId),
     alternative: (provider, opener) => run(provider, alternativeMethod(provider), opener ?? null),

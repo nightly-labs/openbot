@@ -17,3 +17,31 @@ export interface AppBehaviorPreferenceChange {
   keepAwakeOnBattery?: boolean;
   quitGuard?: QuitGuard;
 }
+
+export const BACKEND_CONNECTION_MODES = ["auto", "manual"] as const;
+export type BackendConnectionMode = (typeof BACKEND_CONNECTION_MODES)[number];
+
+export interface DiscoveredBackendEntry {
+  apiUrl: string;
+  signalUrl: string;
+  status: "online" | "offline";
+  label: string;
+  latencyMs: number | null;
+}
+
+export interface BackendConnectionState {
+  mode: BackendConnectionMode;
+  selectedUrl: string | null;
+  activeApiUrl: string;
+  activeSignalUrl: string | null;
+  candidates: DiscoveredBackendEntry[];
+  customUrls: string[];
+}
+
+export interface SetBackendConnectionInput {
+  mode: BackendConnectionMode;
+  selectedUrl?: string | null;
+  addCustomUrl?: string | null;
+  removeCustomUrl?: string | null;
+  relaunch?: boolean;
+}

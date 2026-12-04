@@ -5,6 +5,14 @@ import {
 } from "@openbot/contracts/extension-sign-in";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  type ClearJevonianLogsResult,
+  decodeJevonianJson,
+  type JevonianLogsResponse,
+  type JevonianStateSnapshot,
+  type SimulateJevonianResult,
+  type TestJevonianDecisionResult,
+} from "@openbot/contracts/jevonian";
+import {
   type AgentIpcRequest,
   type AttachmentImportEvent,
   decodeAddedAgent,
@@ -182,6 +190,7 @@ import {
   decodeAnalyticsPreference,
   decodeAppAppearancePreference,
   decodeAppBehaviorPreference,
+  decodeBackendConnectionState,
   decodeAppInfo,
   decodeAppInterfaceSizePreference,
   decodeAppLanguagePreference,
@@ -837,6 +846,9 @@ const openbotApi: OpenBotDesktopApi = {
     agentMemoryLimitPreference: decodeAgentMemoryLimitPreference,
     getAppBehaviorPreference: decodeAppBehaviorPreference,
     setAppBehaviorPreference: decodeAppBehaviorPreference,
+    getBackendConnection: decodeBackendConnectionState,
+    discoverBackends: decodeBackendConnectionState,
+    setBackendConnection: decodeBackendConnectionState,
     getRemoteSessionReusePreference: decodeRemoteSessionReusePreference,
     setRemoteSessionReusePreference: decodeRemoteSessionReusePreference,
     getRemoteNetworkRoute: decodeRemoteNetworkRouteState,
@@ -1593,6 +1605,13 @@ const openbotApi: OpenBotDesktopApi = {
       updateAgentHostSettings: decodeAgentHostSettingsFromMain,
       getAgentBackupModels: decodeAgentBackupModelSettings,
       updateAgentBackupModels: decodeAgentBackupModelSettings,
+      getJevonianState: decodeJevonianJson<JevonianStateSnapshot>,
+      updateJevonianConfig: decodeJevonianJson<JevonianStateSnapshot>,
+      updateAgentJevonianConfig: decodeJevonianJson<JevonianStateSnapshot>,
+      getJevonianLogs: decodeJevonianJson<JevonianLogsResponse>,
+      clearJevonianLogs: decodeJevonianJson<ClearJevonianLogsResult>,
+      simulateJevonianRouting: decodeJevonianJson<SimulateJevonianResult>,
+      testJevonianDecision: decodeJevonianJson<TestJevonianDecisionResult>,
       getAgentNewChat: decodeAgentNewChatSettings,
       updateAgentNewChat: decodeAgentNewChatSettings,
       previewAgentTemplate: decodeAgentTemplatePreview,

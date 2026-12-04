@@ -134,7 +134,10 @@ import {
   revealSettingRow,
   waitForSettingRow,
 } from "./agent-setting-links";
+import type { JevonianNavigationRequest } from "@openbot/contracts/jevonian";
 import { type BackupModelPicker, BackupModelsPage } from "./BackupModels";
+import { AgentModelRouterSummary } from "../jevonian/AgentModelRouterSummary";
+import type { JevonianAgentItem, JevonianCalls } from "../jevonian/JevonianPanel";
 
 export interface AgentRuntimeSettings {
   provider: AgentProviderId;
@@ -169,6 +172,9 @@ export interface AgentSettingsPanelProps {
   busyMessageDefaultIsHost?: boolean;
   backupModelsEditable?: boolean;
   backupModelEffortEditable?: boolean;
+  jevonian?: JevonianCalls | undefined;
+  jevonianAgents?: readonly JevonianAgentItem[] | undefined;
+  onOpenModelRouter?: ((trigger: HTMLButtonElement | null, request?: JevonianNavigationRequest) => void) | undefined;
   folders?: AgentFolderCalls | undefined;
   usageLimited?: ((choice: AgentModelChoice) => boolean) | undefined;
   providerFailed?: ((choice: AgentModelChoice) => boolean) | undefined;
@@ -1320,54 +1326,78 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 />
                 <InstructionsLimit text={draft.fields.description} tooLong="agent.description.tooLong" />
               </SettingsField>
-              <SettingsLinkGroup inset class="agent-settings-runtime-rows" title={t("agentSettings.groups.brain")}>
-                <ProviderModelPicker
-                  variant="field"
-                  icon={
-                    <span class="settings-link-icon">
-                      <Cpu aria-hidden="true" />
-                    </span>
-                  }
-                  ariaLabel={t("agentSettings.runtime.model")}
-                  provider={draft.runtime.provider}
-                  foreignProvider={agentForeignProvider()}
-                  value={draft.runtime.model}
-                  agentStatus={props.agentStatus}
-                  modelOptions={props.modelOptions}
-                  runtimeStatuses={props.providerRuntimeStatuses}
-                  customProviders={props.customProviders}
-                  customAgents={props.customAgents}
-                  onDownloadProvider={props.onDownloadProvider}
-                  onCancelProviderDownload={props.onCancelProviderDownload}
-                  onConnectProvider={props.onConnectProvider}
-                  canConnectProvider={props.canConnectProvider}
-                  onManageProviders={props.onManageProviders}
-                  disabledReason={t("agentSettings.runtime.modelUnavailable")}
-                  accountChoice
-                  providerAccountId={agentNextProviderAccountId(props.agent)}
-                  workspaceOnly={workspaceAccessEnforced(props.agent)}
-                  onChange={(nextModel, provider, accountId, effort) =>
-                    void selectModel(nextModel, provider, accountId, effort)
-                  }
-                  reasoningEffort={draft.runtime.reasoningEffort}
-                  onReasoningEffortChange={(effort) => {
-                    if (effort !== draft.runtime.reasoningEffort) void selectReasoning(effort);
-                  }}
-                  fastMode={props.fastMode}
-                  ultrafast={props.ultrafast}
-                  onFastModeChange={props.onFastModeChange}
-                />
-              </SettingsLinkGroup>
-              <Show when={props.backupModelsEditable}>
-                <SettingsLinkGroup inset>
-                  <SettingsLinkRow
-                    ref={pageRowRef("backup-models")}
-                    icon={<ArrowLeftRight aria-hidden="true" />}
-                    label={t("agentSettings.backupModels.title")}
-                    value={backupModelsSummary()}
-                    onClick={() => openPage("backup-models")}
+              <Show
+                when={props.jevonian}
+                fallback={
+                  <>
+                    <SettingsLinkGroup
+                      inset
+                      class="agent-settings-runtime-rows"
+                      title={t("agentSettings.groups.brain")}
+                    >
+                      <ProviderModelPicker
+                        variant="field"
+                        icon={
+                          <span class="settings-link-icon">
+                            <Cpu aria-hidden="true" />
+                          </span>
+                        }
+                        ariaLabel={t("agentSettings.runtime.model")}
+                        provider={draft.runtime.provider}
+                        foreignProvider={agentForeignProvider()}
+                        value={draft.runtime.model}
+                        agentStatus={props.agentStatus}
+                        modelOptions={props.modelOptions}
+                        runtimeStatuses={props.providerRuntimeStatuses}
+                        customProviders={props.customProviders}
+                        customAgents={props.customAgents}
+                        onDownloadProvider={props.onDownloadProvider}
+                        onCancelProviderDownload={props.onCancelProviderDownload}
+                        onConnectProvider={props.onConnectProvider}
+                        canConnectProvider={props.canConnectProvider}
+                        onManageProviders={props.onManageProviders}
+                        disabledReason={t("agentSettings.runtime.modelUnavailable")}
+                        accountChoice
+                        providerAccountId={agentNextProviderAccountId(props.agent)}
+                        workspaceOnly={workspaceAccessEnforced(props.agent)}
+                        onChange={(nextModel, provider, accountId, effort) =>
+                          void selectModel(nextModel, provider, accountId, effort)
+                        }
+                        reasoningEffort={draft.runtime.reasoningEffort}
+                        onReasoningEffortChange={(effort) => {
+                          if (effort !== draft.runtime.reasoningEffort) void selectReasoning(effort);
+                        }}
+                        fastMode={props.fastMode}
+                        ultrafast={props.ultrafast}
+                        onFastModeChange={props.onFastModeChange}
+                      />
+                    </SettingsLinkGroup>
+                    <Show when={props.backupModelsEditable}>
+                      <SettingsLinkGroup inset>
+                        <SettingsLinkRow
+                          ref={pageRowRef("backup-models")}
+                          icon={<ArrowLeftRight aria-hidden="true" />}
+                          label={t("agentSettings.backupModels.title")}
+                          value={backupModelsSummary()}
+                          onClick={() => openPage("backup-models")}
+                        />
+                      </SettingsLinkGroup>
+                    </Show>
+                  </>
+                }
+              >
+                {(api) => (
+                  <AgentModelRouterSummary
+                    api={api()}
+                    agentId={props.agent.id}
+                    agentName={props.agent.name}
+                    modelOptions={props.modelOptions}
+                    fallbackProvider={draft.runtime.provider}
+                    fallbackModel={draft.runtime.model}
+                    fallbackEffort={draft.runtime.reasoningEffort}
+                    onOpenModelRouter={props.onOpenModelRouter}
                   />
-                </SettingsLinkGroup>
+                )}
               </Show>
               <Show when={props.agent.id} keyed>
                 {(agentId) => (
@@ -1517,7 +1547,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 onChangeAccess={() => openPage("permissions")}
               />
             </Show>
-            <Show when={page() === "backup-models"}>
+            <Show when={page() === "backup-models" && !props.jevonian}>
               <BackupModelsPage
                 agentName={props.agent.name}
                 own={ownModel()}

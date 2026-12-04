@@ -45,7 +45,9 @@ import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-link
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { AGENT_BACKUP_MODELS_ROUTES } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
+import type { JevonianNavigationRequest } from "@openbot/contracts/jevonian";
 import { AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import { AGENT_JEVONIAN_CAPABILITY } from "@openbot/contracts/team-protocol/jevonian-v1";
 import { AGENT_FAST_MODE_ROUTES } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HOST_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v1";
@@ -224,6 +226,7 @@ import {
   sidebarChannelWaits,
 } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
+import { JevonianPanel } from "@openbot/ui/features/jevonian/JevonianPanel";
 import { useText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import {
@@ -486,7 +489,7 @@ async function reportedFailure(send: () => Promise<unknown>, options: PromptAnsw
   }
 }
 
-type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
+type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email" | "jevonian";
 
 type WebWorkspaceProps = {
   accountId: string;
@@ -877,6 +880,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const [creditsOpen, setCreditsOpen] = createSignal<{ serverId: string | null } | null>(null);
   const [hostPage, setHostPage] = createSignal<{ view: HostPageView; trigger: HTMLElement | null } | null>(null);
   const [crmConnectorsRequest, setCrmConnectorsRequest] = createSignal<string>();
+  const [jevonianRequest, setJevonianRequest] = createSignal<JevonianNavigationRequest>();
   function canOfferServerPlans(): boolean {
     return (
       hostedServers.available() && hostedServers.loaded() && server()?.role === "owner" && server()?.hosted !== true
@@ -904,6 +908,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const trigger = hostPage()?.trigger;
     setHostPage(null);
     setCrmConnectorsRequest(undefined);
+    setJevonianRequest(undefined);
     queueMicrotask(() => {
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     });
@@ -3279,6 +3284,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
               onEmail={emailRailAction()}
+              onJevonian={
+                workspace.runtime.admin &&
+                canAdministerServer(workspace.state.host?.role) &&
+                workspace.state.capabilities.includes(AGENT_JEVONIAN_CAPABILITY)
+                  ? (button) => {
+                      const id = server()?.id;
+                      if (id) void openHostPage(id, "jevonian", button);
+                    }
+                  : undefined
+              }
               onUsage={(button) => {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
@@ -3388,7 +3403,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     page() === "workflows" ||
                     page() === "library" ||
                     page() === "crm" ||
-                    page() === "email"
+                    page() === "email" ||
+                    page() === "jevonian"
                       ? server()
                       : undefined
                   }
@@ -3626,6 +3642,18 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             routinePorts={scheduleRoutinePorts(target(), runtime)}
                           />
                         </Loading>
+                      </Match>
+                      <Match when={page() === "jevonian" && runtime.admin?.jevonian}>
+                        {(api) => (
+                          <JevonianPanel
+                            api={api()}
+                            modelOptions={models()}
+                            agents={workspace.profiles()}
+                            hostName={target().name}
+                            navigationRequest={jevonianRequest()}
+                            onBack={closeHostPage}
+                          />
+                        )}
                       </Match>
                     </Switch>
                   )}
@@ -4402,6 +4430,18 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     const id = server()?.id;
                     if (id) void openHostPage(id, "usage", trigger);
                   }}
+                  onOpenModelRouter={
+                    workspace.runtime.admin &&
+                    canAdministerServer(workspace.state.host?.role) &&
+                    workspace.state.capabilities.includes(AGENT_JEVONIAN_CAPABILITY)
+                      ? (trigger, request) => {
+                          const id = server()?.id;
+                          if (!id) return;
+                          setJevonianRequest(request ? { ...request, nonce: Date.now() } : undefined);
+                          void openHostPage(id, "jevonian", trigger);
+                        }
+                      : undefined
+                  }
                   agent={conversationAgent()}
                   agents={workspace.profiles()}
                   mentionAgents={mentionAgents()}

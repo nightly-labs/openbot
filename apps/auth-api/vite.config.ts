@@ -43,7 +43,11 @@ export default defineConfig(({ command }) => {
       host: readApiHost(process.env.OPENBOT_API_HOST),
       port,
       strictPort: true,
-      allowedHosts: [".openbot.localhost", ".trycloudflare.com"],
+      allowedHosts:
+        process.env.OPENBOT_DEV_ALLOW_ALL_HOSTS === "true"
+          ? true
+          : [".openbot.localhost", ".trycloudflare.com"],
+      ...(process.env.OPENBOT_DEV_ALLOW_ALL_HOSTS === "true" ? { fs: { allow: ["../.."] } } : {}),
     },
     plugins: [
       developmentLanGuard(),
@@ -82,7 +86,10 @@ function developmentLanGuard(): Plugin {
     name: "openbot-development-lan-guard",
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        if (developmentNetworkRequestAllowed(request.socket.remoteAddress, request.url ?? "/")) {
+        if (
+          process.env.OPENBOT_DEV_ALLOW_ALL_HOSTS === "true" ||
+          developmentNetworkRequestAllowed(request.socket.remoteAddress, request.url ?? "/")
+        ) {
           next();
           return;
         }

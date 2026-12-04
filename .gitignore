@@ -3,6 +3,8 @@ node_modules/
 out/
 out-*/
 dist/
+!docker/jevonian-router/vendor/@typesafe-ai/sdk/dist/
+!docker/jevonian-router/vendor/@typesafe-ai/sdk/dist/**
 apps/*/dist/
 apps/*/.wrangler/
 apps/*/worker-configuration.d.ts
@@ -10,6 +12,7 @@ coverage/
 .DS_Store
 *.log
 *.local
+!docker/Caddyfile.local
 .env
 .env.*
 .dev.vars
@@ -35,6 +38,7 @@ Shared/
 !apps/mobile/src/shared/
 !apps/mobile/src/shared/**
 index-*.css
+!docker/jevonian-router/public/assets/*.css
 .openbot-browser-test/
 .openbot-build/
 /scripts/provider-live/.e2e/

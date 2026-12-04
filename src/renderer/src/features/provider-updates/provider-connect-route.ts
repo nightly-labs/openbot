@@ -21,6 +21,17 @@ export interface ProviderConnectRoute {
   addressWhileSigningIn?: boolean;
 }
 
+export function accountSignInMethod(
+  route: ProviderConnectRoute,
+  options: { relay: boolean; hasAccountCode: boolean; hasHostSignIn: boolean },
+): "relay" | "code" | "host-page" {
+  if (options.relay) return "relay";
+  if (options.hasAccountCode && (route.connect === "code" || route.alternative === "code" || !options.hasHostSignIn)) {
+    return "code";
+  }
+  return "host-page";
+}
+
 const NO_ROUTE: ProviderConnectRoute = { connect: null, alternative: null };
 
 export function providerConnectRoute(

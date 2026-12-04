@@ -1,12 +1,13 @@
 import type { SettingLinkId } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 
-export type AgentSettingsPage = "permissions" | "folders" | "backup-models" | "advanced";
+export type AgentSettingsPage = "permissions" | "folders" | "backup-models" | "jevonian" | "advanced";
 
 export const AGENT_SETTINGS_PAGE_TITLE: Record<AgentSettingsPage, AppTextKey> = {
   permissions: "agentSettings.permissions.title",
   folders: "agentSettings.folders.title",
   "backup-models": "agentSettings.backupModels.title",
+  jevonian: "agentSettings.jevonian.title",
   advanced: "agentSettings.advanced.title",
 };
 
@@ -24,6 +25,11 @@ export const AGENT_SETTING_LINK_ROWS: Record<AgentSettingLinkId, AgentSettingLin
     title: "agentSettings.backupModels.title",
     page: null,
     match: "agentSettings.backupModels.title",
+  },
+  "agent.jevonian": {
+    title: "agentSettings.jevonian.title",
+    page: "jevonian",
+    match: null,
   },
   "agent.chat-color": { title: "settings.chatColor.title", page: null, match: "settings.chatColor.title" },
   "agent.instructions": { title: "agentSettings.instructions", page: null, match: "agentSettings.instructions" },

@@ -1,5 +1,6 @@
 import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
+import { AGENT_JEVONIAN_CAPABILITY } from "@openbot/contracts/team-protocol/jevonian-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { creditsRailWallet } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
@@ -151,6 +152,11 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onCrmConnectors={crmConnectorsAction()}
       onEmail={emailRailAction()}
       onEmailWindow={emailWindowAction()}
+      onJevonian={
+        serverCanAdminister(activeServer(), AGENT_JEVONIAN_CAPABILITY) || activeServer()?.kind === "local"
+          ? windowPage.openJevonian
+          : undefined
+      }
       onCredits={creditsRailAction()}
       creditBalance={creditWallet()?.balance}
       creditWelcome={creditWallet()?.welcome}

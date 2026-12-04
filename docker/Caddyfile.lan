@@ -1,0 +1,51 @@
+:5643 {
+	handle /v1/signal* {
+		reverse_proxy openbot-signal:8081
+	}
+
+	handle /internal/* {
+		reverse_proxy openbot-signal:8081
+	}
+
+	handle /health/signal {
+		rewrite * /health/ready
+		reverse_proxy openbot-signal:8080
+	}
+
+	handle /v1/* {
+		reverse_proxy openbot-auth-api:3100
+	}
+
+	handle /v2/* {
+		reverse_proxy openbot-auth-api:3100
+	}
+
+	handle /.well-known/* {
+		reverse_proxy openbot-auth-api:3100
+	}
+
+	handle /health/* {
+		reverse_proxy openbot-auth-api:3100
+	}
+
+	handle / {
+		rewrite * /health/ready
+		reverse_proxy openbot-auth-api:3100
+	}
+
+	handle {
+		reverse_proxy openbot-auth-api:3100
+	}
+}
+
+:5644 {
+	encode zstd gzip
+
+	handle /v1/signal* {
+		reverse_proxy openbot-signal:8081
+	}
+
+	handle {
+		reverse_proxy openbot-auth-api:3100
+	}
+}

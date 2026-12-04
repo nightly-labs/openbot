@@ -115,6 +115,7 @@ import type { VaultService } from "../vault-service";
 import type { VoiceOperationError } from "../voice-model-service";
 import type { WorkflowFileExporter } from "../workflow-file-export";
 import type { WorkflowFoldersService } from "../workflow-folders-service";
+import type { JevonianService } from "../../backend/jevonian-service";
 
 type TeamApiAgentMethods = Pick<
   AgentService,
@@ -738,6 +739,7 @@ export interface TeamApiOptions {
   agentTasks?: TeamApiAgentTasks;
   browserProfiles?: TeamApiBrowserProfiles;
   admin?: TeamApiAdmin;
+  jevonian?: JevonianService | undefined;
   agentCount?: () => number;
   appVersion?: string;
   store: TeamStore;

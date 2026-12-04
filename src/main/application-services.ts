@@ -96,6 +96,7 @@ import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
 import { diskRestoreEnded, diskRestoring } from "../backend/disk-restore";
 import { runCauseEffect } from "../backend/effect-boundary";
+import { JevonianService } from "../backend/jevonian-service";
 import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../backend/library-folders-store";
 import { MailboxStore } from "../backend/mailbox-store";
 import { McpOAuth } from "../backend/mcp-oauth-provider";
@@ -787,6 +788,7 @@ export interface ApplicationServices {
   channelFolders: ChannelFolders;
   agentInstructions: AgentInstructionsFiles;
   browserProfiles: BrowserProfileService;
+  jevonian: JevonianService;
   language: LanguageService;
   logoColor: LogoColorService;
   appearance: AppearanceService;
@@ -1723,13 +1725,22 @@ export async function createApplicationServices({
     ],
     { concurrency: "unbounded", discard: true },
   );
-  const [setupState, palettesWatch, rolesLoaded, mcpAccessLoaded] = await Promise.all([
+  const [loadedSetupState, palettesWatch, rolesLoaded, mcpAccessLoaded] = await Promise.all([
     runCauseEffect(readSetupState(setupFile)),
     runCauseEffect(appearance.load()).then(() => Effect.runPromise(appearance.followPalettes())),
     runCauseEffect(agentAccess.load()),
     runCauseEffect(mcpAccessStore.load()),
     runCauseEffect(loadPreferences),
   ]);
+  const setupState =
+    !loadedSetupState.completed && !app.isPackaged && process.env.OPENBOT_DEV_DEFAULT_PROVIDER === "opencode"
+      ? await runCauseEffect(
+          writeSetupState(setupFile, {
+            preferredProvider: "opencode",
+            preferredModel: process.env.OPENBOT_DEV_DEFAULT_MODEL?.trim() || "opencode/big-pickle",
+          }),
+        )
+      : loadedSetupState;
   const analyticsPreference = await Effect.runPromise(
     readAnalyticsPreference(analyticsPreferenceFile, setupState.completed),
   );
@@ -3112,6 +3123,116 @@ export async function createApplicationServices({
   const agentAdminSettings = createAgentAdminSettings({ agents: service, approvalAutomation });
   const agentHostSettings = createAgentHostSettings({ agents: service, busyMessageMode, agentDefaults });
   const agentDefaultsSettings = createAgentDefaultsSettings({ agents: service, agentDefaults, busyMessageMode });
+  let syncAgentsFromModelRouter = () => {};
+  const jevonian = new JevonianService({
+    database: store.database,
+    listAvailableModels: () =>
+      service.listModels().map((option) => ({
+        provider: option.provider,
+        model: option.id,
+        supportedEfforts: option.supportedReasoningEfforts,
+        defaultEffort: option.defaultReasoningEffort,
+      })),
+    listAgentIds: () => service.listAgents().map((agent) => agent.id),
+    resolveAgentName: (agentId) => service.listAgents().find((agent) => agent.id === agentId)?.name ?? agentId,
+    resolveAgentCurrentModel: (agentId) => {
+      const agent = service.listAgents().find((candidate) => candidate.id === agentId);
+      return agent
+        ? {
+            provider: agent.provider,
+            model: agent.model,
+            effort: agent.reasoningEffort ?? null,
+          }
+        : null;
+    },
+    resolveAgentProject: (agentId) => {
+      const agent = service.listAgents().find((candidate) => candidate.id === agentId);
+      if (!agent) return null;
+      const folderPath = agent.workspacePath ?? null;
+      const folderName = folderPath ? (folderPath.split(/[\\/]/u).filter(Boolean).pop() ?? agent.name) : agent.name;
+      return { id: agent.id, name: folderName, path: folderPath };
+    },
+    syncAgentBackupModels: (agentId, behavior) => {
+      if (!service.listAgents().some((agent) => agent.id === agentId)) return;
+      const backupModels = behavior
+        ? ({
+            automatic: behavior.enabled,
+            order: behavior.order.map((choice) => ({
+              provider: choice.provider,
+              model: choice.model,
+              ...(choice.reasoningEffort ? { reasoningEffort: choice.reasoningEffort } : {}),
+            })),
+          } as Parameters<typeof service.updateAgent>[0]["backupModels"])
+        : null;
+      void Effect.runPromise(Effect.ignore(service.applyModelRouterUpdate({ agentId, backupModels }, true)));
+    },
+    onStateChanged: () => {
+      syncAgentsFromModelRouter();
+    },
+  });
+  syncAgentsFromModelRouter = () => {
+    try {
+      if (!jevonian.isCentralizedLockActive()) return;
+      for (const agent of service.listAgents()) {
+        const effective = jevonian.resolveEffectiveAgentSummary(agent.id);
+        if (!effective.routerEnabled) continue;
+        const target = effective.primaryTarget;
+        const targetFastMode =
+          target.speed === "fast" || target.speed === "ultrafast"
+            ? true
+            : target.speed === "standard"
+              ? false
+              : undefined;
+        const targetUltrafast =
+          target.speed === "ultrafast"
+            ? true
+            : target.speed === "fast" || target.speed === "standard"
+              ? false
+              : undefined;
+        const desiredBackup = {
+          automatic: effective.effectiveBackup.enabled,
+          order: effective.effectiveBackup.order.map((choice) => ({
+            provider: choice.provider,
+            model: choice.model,
+            ...(choice.reasoningEffort ? { reasoningEffort: choice.reasoningEffort } : {}),
+          })),
+        } as Parameters<typeof service.updateAgent>[0]["backupModels"];
+        const currentBackupJson = JSON.stringify(agent.backupModels ?? null);
+        const desiredBackupJson = JSON.stringify(desiredBackup);
+        const needsModelSync =
+          agent.provider !== target.provider ||
+          agent.model !== target.model ||
+          (target.reasoningEffort && (agent.reasoningEffort ?? null) !== target.reasoningEffort) ||
+          (targetFastMode !== undefined && Boolean(agent.fastMode) !== targetFastMode) ||
+          (targetUltrafast !== undefined && Boolean(agent.ultrafast) !== targetUltrafast) ||
+          currentBackupJson !== desiredBackupJson;
+        if (!needsModelSync) continue;
+        void Effect.runPromise(
+          Effect.ignore(
+            service.applyModelRouterUpdate(
+              {
+                agentId: agent.id,
+                provider: target.provider as typeof agent.provider,
+                model: target.model as typeof agent.model,
+                ...(target.reasoningEffort
+                  ? { reasoningEffort: target.reasoningEffort as NonNullable<typeof agent.reasoningEffort> }
+                  : {}),
+                ...(targetFastMode !== undefined ? { fastMode: targetFastMode } : {}),
+                ...(targetUltrafast !== undefined ? { ultrafast: targetUltrafast } : {}),
+                backupModels: desiredBackup,
+              },
+              true,
+            ),
+          ),
+        );
+      }
+    } catch {
+      // Ignore transient startup model catalog states
+    }
+  };
+  service.attachJevonian(jevonian);
+  setTimeout(() => syncAgentsFromModelRouter(), 3500).unref();
+  setInterval(() => syncAgentsFromModelRouter(), 20_000).unref();
   const agentFolders = createAgentFolders({ service, userDataPath: app.getPath("userData") });
   const channelFolders = createChannelFolders({
     service,
@@ -3631,6 +3752,7 @@ export async function createApplicationServices({
     serverAudit,
     agentTasks: service,
     browserProfiles,
+    jevonian,
     focusUse: hostedServer !== null,
     agentCount: () => store.agentCount(),
     admin: {
@@ -4879,6 +5001,7 @@ export async function createApplicationServices({
     channelFolders,
     agentInstructions,
     browserProfiles,
+    jevonian,
     language,
     logoColor,
     appearance,

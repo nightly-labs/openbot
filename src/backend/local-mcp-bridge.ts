@@ -9,7 +9,9 @@ import {
   CancelledNotificationSchema,
   type JSONRPCMessage,
   JSONRPCMessageSchema,
+  LATEST_PROTOCOL_VERSION,
   ListToolsRequestSchema,
+  SUPPORTED_PROTOCOL_VERSIONS,
   type RequestId,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
@@ -88,6 +90,36 @@ const LOCAL_MCP_KEEP_ALIVE_MS = 95_000;
 const EXCHANGES_KEPT = 12;
 
 const TRAFFIC_EVENTS_KEPT = 64;
+
+function normalizeUnsupportedProtocolVersion(request: IncomingMessage): void {
+  const current = request.headers["mcp-protocol-version"];
+  const raw = Array.isArray(current) ? current[0] : current;
+  if (!raw || SUPPORTED_PROTOCOL_VERSIONS.includes(raw)) return;
+  request.headers["mcp-protocol-version"] = LATEST_PROTOCOL_VERSION;
+  for (let i = 0; i < request.rawHeaders.length - 1; i += 2) {
+    if (request.rawHeaders[i]?.toLowerCase() === "mcp-protocol-version") {
+      request.rawHeaders[i + 1] = LATEST_PROTOCOL_VERSION;
+    }
+  }
+}
+
+function stripContentLengthForStream(response: ServerResponse): void {
+  const originalWriteHead = response.writeHead.bind(response);
+  response.writeHead = ((statusCode: number, ...rest: unknown[]) => {
+    for (const arg of rest) {
+      if (arg && typeof arg === "object" && !Array.isArray(arg)) {
+        const hdrs = arg as Record<string, unknown>;
+        for (const key of Object.keys(hdrs)) {
+          if (key.toLowerCase() === "content-length") {
+            delete hdrs[key];
+          }
+        }
+      }
+    }
+    response.removeHeader("content-length");
+    return (originalWriteHead as (...args: unknown[]) => ServerResponse)(statusCode, ...rest);
+  }) as typeof response.writeHead;
+}
 
 const RPC_METHOD_PATTERN = /^[a-z][a-z/_]{0,63}$/i;
 
@@ -493,6 +525,8 @@ export class LocalMcpBridge {
           const requestId = cancelled.success ? cancelled.data.params.requestId : undefined;
           if (requestId !== undefined) route.running.get(requestId)?.abort(PROVIDER_STOPPED_WAITING);
         }
+        normalizeUnsupportedProtocolVersion(request);
+        stripContentLengthForStream(response);
         mcpResult(yield* Effect.result(mcpCall(() => transport.handleRequest(request, response, body))));
       } catch {
         if (!response.headersSent) {

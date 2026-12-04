@@ -15,6 +15,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
 import type { ImageCopies } from "@openbot/ui/features/conversation/ImageLightbox";
+import type { JevonianCalls } from "@openbot/ui/features/jevonian/JevonianPanel";
 import type { AgentSkillCalls, SkillCatalogCalls } from "../../skills-port";
 import type { AgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import type { BrowserProfileCalls } from "../browser/browser-profiles-port";
@@ -120,6 +121,7 @@ export interface ConversationRuntime {
         skills: AgentSkillCalls;
         sharedTables: SharedTableCalls;
         agentTemplates: AgentTemplatePublishCalls;
+        jevonian?: JevonianCalls | undefined;
         eventRoutines?: EventRoutinesApi | undefined;
         sessionSettings?:
           | {

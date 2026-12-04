@@ -22,6 +22,7 @@ import {
   PinOff,
   Plug,
   Settings,
+  Shuffle,
   Sparkles,
   Store,
   toast,
@@ -505,6 +506,7 @@ export type PageRailPage =
   | "providers"
   | "crm"
   | "email"
+  | "jevonian"
   | "marketplace"
   | "credits"
   | "settings";
@@ -518,6 +520,7 @@ export const PAGE_RAIL_PINNABLE_PAGES = [
   "providers",
   "crm",
   "email",
+  "jevonian",
 ] as const satisfies readonly PageRailPage[];
 export type PageRailPinnablePage = (typeof PAGE_RAIL_PINNABLE_PAGES)[number];
 
@@ -546,6 +549,7 @@ export interface PageRailProps {
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
   onEmail?: ((button: HTMLElement) => void) | undefined;
   onEmailWindow?: (() => void) | undefined;
+  onJevonian?: ((button: HTMLElement) => void) | undefined;
   onMarketplace?: (() => void) | undefined;
   onCredits?: (() => void) | undefined;
   creditBalance?: number | undefined;
@@ -807,6 +811,10 @@ export function PageRail(props: PageRailProps) {
         open: onEmail,
         menu: onEmailWindow && [{ label: t("email.page.openWindow"), icon: AppWindow, open: () => onEmailWindow() }],
       });
+    }
+    const onJevonian = props.onJevonian;
+    if (onJevonian) {
+      list.push({ id: "jevonian", label: t("app.rail.jevonian"), icon: Shuffle, open: onJevonian });
     }
     return list;
   });

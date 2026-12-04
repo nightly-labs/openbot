@@ -1,751 +1,452 @@
-# OpenBot
+# OpenBot v0.83.0 — Self-Hosted Local/LAN/Tailscale Docker, Electron Auto-Discovery & Unified Model Router
 
-[![CI](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml/badge.svg)](https://github.com/nightly-labs/openbot/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0.0-blue.svg)](LICENSE)
+Self-hosted, zero-cloud-login distribution and reproducible overlay for **[OpenBot `v0.83.0`](https://github.com/nightly-labs/openbot/releases/tag/v0.83.0)** (`f11c0f1d`).
 
-OpenBot is a local-first desktop workspace for persistent AI teammates. It supports the local
-[Codex App Server](https://learn.chatgpt.com/docs/app-server) and
-[Claude Code](https://code.claude.com/docs/en/overview), plus [Grok CLI](https://docs.x.ai/build/overview),
-OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli), [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
-[Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli), [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP. It gives every agent its own workspace and
-conversation, and provides local queues, file transfers, an embedded browser, and agent-to-agent
-messaging in one desktop app.
+This repository runs **100% locally / on private LAN / over Tailscale** with **zero external `openbot.run` account or cloud sync**, combining:
 
-OpenBot is ready for production use. A new release ships almost every day.
+1. **Three Isolated Docker Compose Stacks** (`local` `:4533/:4633`, `lan` `:5643/:5644`, and `jevonian` `:6743/:6744/:8787`) with instant passwordless local browser auto-sign-in (`OPENBOT_DEV_AUTO_LOGIN=true`).
+2. **Plain-HTTP LAN & Tailscale Compatibility** (`http://<LAN_IP>:5644/app`, `http://<LAN_IP>:6744/app`, and `100.64.0.0/10` / `*.ts.net` Tailscale hosts) without TLS certificate setup.
+3. **Electron Desktop Host Auto-Discovery & Switcher UI** (`src/main/backend-connection.ts` + `Settings -> App Behavior -> OpenBot Backend Connection`), multi-profile concurrent hosts (`--user-data-dir`), OpenCode CLI (`opencode/big-pickle`), and Google Antigravity CLI (`v1.5.x` MCP bridge + Windows remote Google OAuth code-paste fixes).
+4. **Centralized Unified Model Router** (replacing legacy Jevonian UI) with:
+   - Centralized **Time-Period Shift Scheduling** (target **All Agents** or **Specific Agents** per shift)
+   - **6-Task Workload Routing** (`chat`, `utility`, `light`, `medium`, `heavy`, `coding`) with per-task **Effort** and per-task **Backup Failover Chains**
+   - Guided **2-Step Provider → Searchable Model Picker** & full-pill **Effort Selector** matching native Agent Settings UX
+   - **Read-Only Inherited Agent Settings** (`AgentModelRouterSummary`) with `xxxx********xxxx` **API Key Masking** and 1-click deep links back to Model Router tabs
+   - Optional **JEV SystemOne Decision Brain** (with offline 8-signal Switchyard classifier fallback), optional **ZCode Executor** (Z.AI GLM coding worker), **AGY-Fast** & **AGY Context-Mode** toggles, and **Per-Project JSONL Telemetry Logs**.
 
-> [!WARNING]
-> Agents run with `danger-full-access` and `approvalPolicy: never`. They can read and modify files,
-> run commands, use the network, and control the embedded browser without per-action confirmations
-> after the explicit first-launch consent.
-> Run only agents and tasks you trust, keep backups, and review [Security](#security) before use.
+> **Repository Layout Note**
+> - **`main` branch (default)**: Complete modified OpenBot `v0.83.0` codebase ready to run, plus `reproduce/openbot-v0.83.0-custom.patch`, `reproduce/apply-custom-setup.mjs`, and `modified-files-review/CHANGE_REVIEW_REPORT.md`.
+> - **`upstream-v0.83.0` branch**: Exact, unmodified upstream `nightly-labs/openbot` tag `v0.83.0` (`f11c0f1d`) used as the Pull Request diff base.
+> - Original upstream documentation is preserved at [`README.upstream.md`](./README.upstream.md), and the earlier workstation setup guide is archived at [`docs/OpenBot-Docker-LAN-Electron-Guide.original.md`](./docs/OpenBot-Docker-LAN-Electron-Guide.original.md).
 
-## What works
+---
 
-- Prompt-driven agent creation and editing on desktop and mobile, with editable instructions, avatar, and section review before saving.
-- Persistent agents backed by independent Codex, Claude, Grok, OpenCode, Gemini, Cursor, Cline, Kimi, Devin, GitHub Copilot, Mistral, or Hermes sessions and local workspaces.
-- Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
-- Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
-- FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
-- Agent-to-agent messages, replies, reactions, images, and managed file transfers.
-- Shared desktop channel chats with one task owner, explicit delegation, shared history, and Stop, Resume, Reassign, Archive, and Restore controls.
-- A persistent embedded browser that agents can open, inspect, and control.
-- Optional Computer Use on macOS, Windows and Linux through the `cua-driver` binary in the release, which OpenBot starts as its own child process and gives to every provider.
-- Per-agent model, reasoning, profile, notification, browser, and panel state.
-- Local data and privacy-safe diagnostics exports from the account menu.
-- Optional OpenBot accounts through one-time email codes. The account API runs on Cloudflare Workers and D1.
+## Table of Contents
 
-OpenBot is local-first, not offline-only. Codex connects to OpenAI, Claude connects to Anthropic,
-Grok connects to xAI, Gemini connects to Google, Cursor connects to Cursor, Cline connects to Cline,
-Kimi connects to Moonshot AI, Devin connects to Cognition, GitHub Copilot connects to GitHub, Mistral connects to Mistral AI, Hermes connects to Nous Portal and to the providers you set up in Hermes,
-visited pages use the network, and installed plugins may connect to their own services.
+1. [System Architecture & Three-Layer Design](#1-system-architecture--three-layer-design)
+2. [What Changed from Original OpenBot `v0.83.0` & Why](#2-what-changed-from-original-openbot-v0830--why)
+3. [Docker Architecture & Configuration](#3-docker-architecture--configuration)
+4. [Backend & Frontend Configuration](#4-backend--frontend-configuration)
+5. [Ports, Networking, Localhost, LAN `IP:Port` & Tailscale Access](#5-ports-networking-localhost-lan-ipport--tailscale-access)
+6. [Electron Desktop Host Integration](#6-electron-desktop-host-integration)
+7. [Unified Model Router & Ecosystem Integrations](#7-unified-model-router--ecosystem-integrations)
+8. [Reproducible Setup on Another PC (Two Complete Paths)](#8-reproducible-setup-on-another-pc-two-complete-paths)
+9. [Build, Startup & Verification Commands](#9-build-startup--verification-commands)
+10. [Troubleshooting Guide](#10-troubleshooting-guide)
 
-## Install
+---
 
-OpenBot supports macOS 13 or newer on Apple silicon or Intel, Windows 10 or newer on x64 systems, and x64
-or arm64 Linux as an AppImage.
+## 1. System Architecture & Three-Layer Design
 
-### macOS
+OpenBot separates responsibilities across **three backend layers**—an embedded host backend inside **Electron** (where SQLite data and CLI coding agents actually execute) and two lightweight **Docker** services (Auth/Control Plane + WebRTC Signaling fronted by Caddy), optionally paired with the `:8787` **Model Router Gateway**:
 
-1. Download the latest `OpenBot-*-arm64.dmg` (or `OpenBot-*-x64.dmg` on an Intel Mac) from [GitHub Releases](https://github.com/nightly-labs/openbot/releases).
-2. Drag OpenBot to Applications and open it.
+```mermaid
+flowchart TB
+    subgraph Clients["Web & Mobile Browsers (Zero Login Required)"]
+        W1["Local Browser\nhttp://localhost:4633/app"]
+        W2["LAN / Tailscale Browser\nhttp://<LAN_IP>:5644/app"]
+        W3["Model Router Stack Browser\nhttp://<LAN_IP>:6744/app"]
+    end
 
-### Windows
+    subgraph Docker["Docker Infrastructure Stacks (Zero openbot.run Traffic)"]
+        subgraph S1["Stack 1: openbot (docker-compose.local.yml)"]
+            P1["Caddy Proxy (:4533 API/Signal, :4633 Web)"]
+            A1["Layer B: openbot-auth-api (:3100)\nWrangler D1 + AccountLive DO\nOPENBOT_DEV_AUTO_LOGIN=true"]
+            G1["Layer C: openbot-signal (:8081/:8080)\nStateless WebRTC Signal"]
+            P1 --> A1
+            P1 --> G1
+        end
 
-1. Download the latest `OpenBot-*-x64.exe` from [GitHub Releases](https://github.com/nightly-labs/openbot/releases).
-2. Run the installer and open OpenBot.
+        subgraph S2["Stack 2: openbot-lan (docker-compose.lan.yml)"]
+            P2["Caddy Proxy (0.0.0.0:5643 & :5644)"]
+            A2["openbot-auth-api (:3100)\nPlain-HTTP LAN Cookie + Signal Rewrite"]
+            G2["openbot-signal (:8081/:8080)\nTURN_HOST=${OPENBOT_LAN_IP}"]
+            P2 --> A2
+            P2 --> G2
+        end
 
-### Linux
+        subgraph S3["Stack 3: openbot-jevonian (docker-compose.jevonian.yml)"]
+            P3["Caddy Proxy (0.0.0.0:6743 & :6744)"]
+            A3["openbot-jevonian-auth-api (:3100)"]
+            G3["openbot-jevonian-signal (:8081/:8080)"]
+            R3["openbot-jevonian-router (0.0.0.0:8787)\nOptional JEV SystemOne / Policy Proxy"]
+            P3 --> A3
+            P3 --> G3
+            P3 --> R3
+        end
+    end
 
-1. Download the latest `OpenBot-*-x86_64.AppImage` (or `OpenBot-*-arm64.AppImage` on arm64) from [GitHub Releases](https://github.com/nightly-labs/openbot/releases).
-2. Make it executable with `chmod +x OpenBot-*.AppImage`, then run it.
+    subgraph Host["Layer A: Embedded Host & Agent Backend (Electron Desktop from Source)"]
+        E["electron.exe -> src/main + src/backend\nSQLite (<userData>/openbot.db) + Team API Server\nBackend Auto-Discovery + Unified Model Router Engine"]
+        CLI["Local AI CLIs & Companions\n- OpenCode CLI (opencode/big-pickle)\n- Antigravity CLI v1.5.x (AGY-Fast + Context-Mode)\n- Optional ZCode Executor (Z.AI GLM)"]
+        E --> CLI
+    end
 
-The AppImage does not need libfuse2, so it also runs on Arch Linux and Omarchy. It mounts itself
-with `fusermount3` from the `fuse3` package.
+    W1 --> P1
+    W2 --> P2
+    W3 --> P3
+    E <-->|Register Host + WS /v1/signal| Docker
+    E -.->|Optional HTTP :8787 Decision Probe| R3
+    Clients <==>|Direct P2P WebRTC DataChannels (rpc, events, files)| E
+```
 
-On Ubuntu 23.10 or newer and on Debian 13, unprivileged user namespaces are restricted by AppArmor
-and OpenBot exits during launch until you install an AppArmor profile:
+### Layer Responsibilities & Isolation Guarantees
+- **Layer A — Embedded Host & Agent Runtime (`src/main/` + `src/backend/` inside `electron.exe`)**:
+  - Owns the SQLite source of truth (`<userData>/openbot.db` via `src/backend/openbot-database.ts`), spawns AI provider CLIs (`opencode`, `antigravity`, `claude`, `codex`), executes the **Unified Model Router** (`src/backend/jevonian-service.ts`), and serves live RPC/events/files directly to browsers over encrypted **WebRTC P2P** (`src/main/team-api-server.ts`).
+- **Layer B — Auth, Team Directory & Web UI Server (`apps/auth-api/` in Docker)**:
+  - Runs Vite + `@cloudflare/vite-plugin` (`Miniflare` local D1 SQLite + `AccountLive` Durable Object) on `:3100`. Mints local dev browser sessions (`OPENBOT_DEV_AUTO_LOGIN="true"`), tracks online Electron hosts (`remote_hosts`), issues ES256 WebRTC signal tickets, and serves the SolidJS `/app` web client.
+- **Layer C — Stateless WebRTC Signaling & Reverse Proxy (`remote/api/` + `caddy:2-alpine` in Docker)**:
+  - Verifies ES256 tickets (`REMOTE_TICKET_PUBLIC_JWKS`) and relays SDP/ICE handshakes on `/v1/signal` without ever storing prompts, files, or conversation state.
+- **Strict Offline / LAN Isolation**:
+  - `HOSTED_SERVERS_ENABLED="false"` and `REMOTE_SIGNAL_HOMES=""` ensure **zero** outbound traffic or sync to `openbot.run`.
+  - Each stack mounts its own named Docker volume (`openbot-auth-wrangler`, `openbot-auth-wrangler-lan`, `openbot-auth-wrangler-jevonian`), keeping sessions and team state completely isolated.
+
+---
+
+## 2. What Changed from Original OpenBot `v0.83.0` & Why
+
+Compared against upstream `nightly-labs/openbot` tag **`v0.83.0`** (`f11c0f1d`), **128 project files** were modified (**62 Modified `M`**, **66 Added `A`**). The complete pre-PR audit and file manifest are available in [`modified-files-review/CHANGE_REVIEW_REPORT.md`](./modified-files-review/CHANGE_REVIEW_REPORT.md) and [`modified-files-review/manifest.json`](./modified-files-review/manifest.json).
+
+### 2.1 Control Plane, Zero-Login & Plain-HTTP LAN/Tailscale Compatibility (`apps/auth-api/*`, `packages/contracts/*`, `src/renderer/*`)
+
+| Modified / Added Files | What Changed | Why It Was Required |
+| :--- | :--- | :--- |
+| `apps/auth-api/src/server/auth-service.ts` (`M`), `runtime-env.ts` (`M`), `types.ts` (`M`), `routes/api/browser/$.ts` (`M`) | Added `OPENBOT_DEV_AUTO_LOGIN` binding and `devAutoSignIn()` creating/reusing a local account (`dev@local.openbot`) in D1 SQLite. | Upstream OpenBot requires email OTP or `openbot.run` OAuth sign-in before accessing `/app`. Local/LAN deployments need zero-login immediate workspace entry. |
+| `apps/auth-api/src/server/browser-api.ts` (`M`), `request-auth.ts` (`M`) | Auto-authenticates any unauthenticated or stale `/api/browser/*` request when `OPENBOT_DEV_AUTO_LOGIN="true"` and attaches `Set-Cookie`. Uses `openbot_dev_web` (`SameSite=Lax`, no `__Host-` or `Secure`) over plain-HTTP LAN/Tailscale hosts. | Browsers treat `http://192.168.x.x` and `http://100.x.x.x` as non-secure origins and silently drop `__Host-openbot-web; Secure` cookies, causing infinite `401` sign-in loops on LAN IPs. |
+| `apps/auth-api/src/server/browser-api.ts` (`M`), `account-live-object.ts` (`M`), `packages/contracts/src/mobile-connect.ts` (`M`) | Extended `isMobileConnectDevelopmentHost()` to accept Tailscale CGNAT (`100.64.0.0/10`) and `*.ts.net`. Added `rewriteDevelopmentSignalUrl()` so `ws://` signal tickets dynamically match the browser's `host:port`. | When accessing a LAN container via Tailscale (`100.x.y.z:5644`) or `localhost:5644`, a static `ws://192.168.x.x:5643/v1/signal` ticket would be unreachable. Rewriting to the browser's origin + proxying `/v1/signal*` on frontend Caddy ports makes LAN, localhost, and Tailscale work simultaneously. |
+| `apps/auth-api/vite.config.ts` (`M`) | Enabled Vite `server.allowedHosts: true` when `OPENBOT_DEV_ALLOW_ALL_HOSTS="true"`. | Vite 6+ blocks HTTP requests whose `Host` header is an arbitrary LAN IP or Tailscale hostname unless `allowedHosts` permits them. |
+| `src/renderer/src/features/web-client/web-appearance-boot.ts` (`M`), `web-host-lock.ts` (`M`), `WebSlowLoadNotice.tsx` (`M`) | Added `crypto.randomUUID()` fallback (via `crypto.getRandomValues`), in-memory `navigator.locks` fallback on plain-HTTP LAN hosts, and `45s` dev slow-load notice threshold. | Chromium disables `crypto.randomUUID()` and `navigator.locks` on non-HTTPS LAN IPs, crashing web client boot without these polyfills. |
+
+### 2.2 Docker Multi-Stack Infrastructure & Portability (`docker/*`, `docker-compose.*.yml`, `.gitignore`, `.env.example`)
+
+| Modified / Added Files | What Changed | Why It Was Required |
+| :--- | :--- | :--- |
+| `docker-compose.local.yml` (`A`), `docker-compose.lan.yml` (`A`), `docker-compose.jevonian.yml` (`A`) | Added 3 isolated Docker Compose stacks (`:4533/:4633`, `:5643/:5644`, `:6743/:6744/:8787`) parameterized via `${OPENBOT_LAN_IP}` and `.env`. | Upstream `docker/Dockerfile` packages a Linux-only AppImage container rather than split local/LAN control-plane stacks for pairing with native Windows/macOS/Linux Electron hosts. |
+| `docker/auth-api.Dockerfile` (`A`), `docker/jevonian.Dockerfile` (`A`), `docker/Caddyfile.{local,lan,jevonian}` (`M`/`A`) | Created standalone Node 24 + Bun `1.4.2` Dockerfiles and Caddy reverse proxies routing `/v1/signal*` on both API and Web ports with `encode zstd gzip`. | Ensures any of the 3 stacks builds cleanly in **any order** on a fresh PC without pre-existing local image tags. |
+| `docker/jevonian-router/**` (`A`, 40 files), `docker/jevonian-config/{config,credentials}.json` (`A`) | Embedded `:8787` Jevonian SystemOne/Switchyard gateway (`server.mjs`, `jev-router/*.mjs`, vendored `@typesafe-ai/sdk`, sanitized `{}` seed credentials). | Provides an optional containerized HTTP decision router and standalone dashboard on `:8787`. |
+| `.gitignore` (`M`), `.env.example` (`A`) | Added `.env.example` and un-ignored `!docker/Caddyfile.local`, `!docker/jevonian-router/public/assets/*.css`, and `!docker/jevonian-router/vendor/@typesafe-ai/sdk/dist/**`. | Upstream `.gitignore` (`*.local`, `index-*.css`, `dist/`) otherwise prevented required Docker files from being committed, breaking clean clones on new PCs. |
+
+### 2.3 Electron Auto-Discovery, Antigravity MCP Fix & Remote Gemini OAuth (`src/main/*`, `src/backend/*`, `src/renderer/*`)
+
+| Modified / Added Files | What Changed | Why It Was Required |
+| :--- | :--- | :--- |
+| `src/main/backend-connection.ts` (`A`), `backend-connection.test.ts` (`A`), `src/main/index.ts` (`M`), `central-auth-manager.ts` (`M`), `account-service-access.ts` (`M`) | Added `resolveBackendAtStartup()` probing LAN/localhost ports (`5643`, `4533`, `3100`), `<userData>/openbot-backend-profile-v1.json` persistence, plain-HTTP LAN auth validation, and per-backend encrypted credential files (`openbot-central-auth-<hash>-v1.bin`). | Allows Electron to automatically discover local or LAN Docker backends before CSP/Auth boot and switch backends cleanly without session file collisions. |
+| `src/renderer/src/features/settings/BackendConnectionSection.tsx` (`A`), `SettingsGeneralTab.tsx` (`M`), `settings-port.ts` (`M`), `src/main/ipc/app-{handlers,inputs}.ts` (`M`), `src/preload/*` (`M`) | Added **Settings -> App Behavior -> OpenBot Backend Connection** UI with live latency scanner, Auto/Manual mode toggle, custom `http://<IP>:<Port>` input, and 1-click **Connect & Restart**. | Lets users inspect and switch active Docker backends directly inside the Electron UI without editing environment variables. |
+| `src/backend/local-mcp-bridge.ts` (`M`) | Added `normalizeUnsupportedProtocolVersion()` (clamping `Mcp-Protocol-Version: 2026-07-28` → `2025-11-25` in `headers` and `rawHeaders`) and `stripContentLengthForStream()` (chunked SSE framing). | `antigravity.exe` (`v1.5.x`) sends `2026-07-28` and stalls on `Content-Length` SSE responses, previously causing `error.provider.acpToolsNotLoaded` (`5s` MCP preload timeout). |
+| `packages/contracts/src/agent-providers.ts` (`M`), `src/main/team-api-server.ts` (`M`), `src/renderer/src/features/provider-updates/provider-{connect-route,connection}.ts` (`M`), `provider-connect-route.test.ts` (`A`) | Added `accountCodeSignIn: "paste"` to `antigravity`, disabled `PROVIDER_ACCOUNT_RELAY_V2_CAPABILITY` on `win32`, and routed remote Web UI sign-ins to the code-paste modal. | Adding Google/Gemini accounts from a remote browser against a Windows host previously failed because OAuth opened only on the host desktop instead of showing the browser code-paste dialog. |
+
+### 2.4 Centralized Unified Model Router & Read-Only Agent Settings (`src/backend/*`, `packages/ui/*`, `packages/contracts/*`)
+
+| Modified / Added Files | What Changed | Why It Was Required |
+| :--- | :--- | :--- |
+| `packages/contracts/src/jevonian.ts` (`A`), `team-protocol/jevonian-v1.ts` (`A`), `ipc-endpoints.ts` (`M`), `src/main/ipc/agent-admin-handlers.ts` (`M`), `src/main/team-api/route-jevonian.ts` (`A`) | Defined end-to-end Effect schemas, Electron IPC channels, and WebRTC Team API `/v1/jevonian/*` endpoints for centralized routing, per-agent/all-agent shifts, 6-task models/efforts/backups, component toggles, masked key status, and project logs. | Synchronizes full Model Router configuration and live summaries identically across Electron Desktop and remote WebRTC browsers. |
+| `src/backend/jevonian-service.ts` (`A`), `jevonian-service.test.ts` (`A`), `src/backend/router/{jev-policy-core,switchyard-signals,agy-plugin-controller}.ts` (`A`) | Implemented precedence-aware time-window & 6-task resolution, per-task/window/global backup failover, optional JEV HTTP consultation + local Switchyard 8-signal fallback, ZCode Executor & AGY plugin controllers, `maskKey()` (`xxxx********xxxx`), and `~/.openbot-router/logs/<project>.jsonl` telemetry. | Combines time-based shift scheduling, workload-aware routing, backup resilience, ZCode/AGY ecosystem toggles, and secret masking in one deterministic host service. |
+| `src/backend/agent-service.ts` (`M`), `src/backend/agent/drain-scheduler.ts` (`M`), `src/main/application-services.ts` (`M`) | Intercepts every queued turn in `drain-scheduler.ts` to apply routed `{provider, model, effort, fast, backupModels}`, syncs active shift changes every 30s into `projection_agents`, and blocks external IPC/RPC mutations to per-agent model/effort/speed when centrally managed. | Guarantees runtime execution strictly obeys Model Router rules and prevents per-agent settings drift. |
+| `packages/ui/src/features/jevonian/RouterModelPicker.tsx` (`A`), `JevonianPanel.tsx` (`A`), `jevonian.css` (`A`), `AgentModelRouterSummary.tsx` (`A`), `AgentSettingsPanel.tsx` (`M`), `ConversationHeader.tsx` (`M`) | Built step-by-step Model Router UI with 2-step Provider → Searchable Model popover, untruncated Effort pill selector, per-task backup chains, read-only `AgentModelRouterSummary` inside Agent Settings, read-only header pill, and deep-link navigation buttons. | Eliminates UI clipping, centralizes all routing/credential/plugin management in one place, and displays clear read-only inherited summaries per agent. |
+
+---
+
+## 3. Docker Architecture & Configuration
+
+All three Docker Compose files share the same clean 3-service pattern (`auth-api` + `signal` + `caddy`), with Stack 3 adding the optional `openbot-jevonian-router` container:
+
+| Compose Project | Compose File | Containers | Named Volumes | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| **`openbot`** | [`docker-compose.local.yml`](./docker-compose.local.yml) | `openbot-auth-api`, `openbot-signal`, `openbot-proxy` | `openbot-auth-wrangler` | Localhost-only stack (`:4533` API/Signal, `:4633` Web UI) |
+| **`openbot-lan`** | [`docker-compose.lan.yml`](./docker-compose.lan.yml) | `openbot-auth-api`, `openbot-signal`, `openbot-proxy` | `openbot-auth-wrangler-lan` | LAN & Tailscale stack (`0.0.0.0:5643` API/Signal, `0.0.0.0:5644` Web UI) |
+| **`openbot-jevonian`** | [`docker-compose.jevonian.yml`](./docker-compose.jevonian.yml) | `openbot-jevonian-router`, `openbot-jevonian-auth-api`, `openbot-jevonian-signal`, `openbot-jevonian-proxy` | `jevonian-router-data`, `openbot-auth-wrangler-jevonian` | Full LAN/Tailscale + containerized `:8787` Jevonian Router Gateway stack (`0.0.0.0:6743`, `:6744`, `:8787`) |
+
+> **Note:** You only need **one** stack for normal daily use (typically **`openbot-lan`** on `:5643/:5644` or **`openbot-jevonian`** on `:6743/:6744/:8787`), or you can run all three concurrently because their host ports and Docker volumes never overlap.
+
+---
+
+## 4. Backend & Frontend Configuration
+
+### Environment Variables (`.env` / `.env.example`)
+
+Copy [`.env.example`](./.env.example) to `.env` in the repository root (or run `node reproduce/apply-custom-setup.mjs` to auto-generate it with your PC's detected LAN IP):
+
+```dotenv
+# Primary LAN IPv4 (or Tailscale IPv4) of this host machine
+OPENBOT_LAN_IP=192.168.88.173
+
+# Optional JEV SystemOne Router API Key (can also be saved & masked inside the Model Router UI)
+JEV_API_KEY=
+TYPESAFE_API_KEY=
+
+# Optional Z.AI API Key for ZCode Executor (GLM coding delegation)
+ZAI_API_KEY=
+
+# Optional path override for OpenCode CLI binary used by Electron Host
+OPENBOT_OPENCODE_PATH=
+```
+
+### Key Control-Plane & Web Flags (Pre-configured in `docker-compose.*.yml`)
+- `OPENBOT_DEV_AUTO_LOGIN="true"` — Automatically signs in every browser visitor on `/app` and `/api/browser/*` without asking for an email or verification code.
+- `OPENBOT_DEV_ALLOW_ALL_HOSTS="true"` — Allows Vite inside `openbot-auth-api` to serve requests on any `localhost`, `192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, or `100.64.0.0/10` Tailscale address.
+- `HOSTED_SERVERS_ENABLED="false"` & `REMOTE_SIGNAL_HOMES=""` — Disables all `openbot.run` cloud endpoints.
+- `REMOTE_TICKET_PRIVATE_JWK` / `REMOTE_TICKET_PUBLIC_JWKS` — Local ES256 keypair used between `auth-api` and `signal` to mint and verify short-lived WebRTC signaling tickets.
+
+---
+
+## 5. Ports, Networking, Localhost, LAN `IP:Port` & Tailscale Access
+
+### Complete Port Matrix
+
+| Port | Bind Address | Stack / Process | Protocol | URL / Endpoint & Role |
+| :---: | :---: | :--- | :---: | :--- |
+| **`4533`** | `127.0.0.1` / `0.0.0.0` | `openbot` (Stack 1) | HTTP / WS | Local Auth API, `/health/ready`, `/v1/signal` WebSocket |
+| **`4633`** | `127.0.0.1` / `0.0.0.0` | `openbot` (Stack 1) | HTTP / WS | Local Web App (`http://localhost:4633/app`) + `/v1/signal` proxy |
+| **`5643`** | `0.0.0.0` | `openbot-lan` (Stack 2) | HTTP / WS | LAN/Tailscale Auth API (`http://<LAN_IP>:5643`) + `/v1/signal` |
+| **`5644`** | `0.0.0.0` | `openbot-lan` (Stack 2) | HTTP / WS | LAN/Tailscale Web App (`http://<LAN_IP>:5644/app`) + `/v1/signal` |
+| **`6743`** | `0.0.0.0` | `openbot-jevonian` (Stack 3) | HTTP / WS | Jevonian Stack Auth API (`http://<LAN_IP>:6743`) + `/v1/signal` + `/jevonian*` |
+| **`6744`** | `0.0.0.0` | `openbot-jevonian` (Stack 3) | HTTP / WS | Jevonian Stack Web App (`http://<LAN_IP>:6744/app`) + `/v1/signal` + `/jevonian*` |
+| **`8787`** | `0.0.0.0` | `openbot-jevonian` (Stack 3) | HTTP | Standalone Jevonian Router Gateway & Status API (`http://127.0.0.1:8787/health/ready`) |
+| **`5173` / `5175` / `5177`** | `127.0.0.1` | Electron Vite Dev | HTTP | Local Electron renderer HMR dev servers (one per concurrent Electron host profile) |
+| **`9223` / `9224` / `9225`** | `127.0.0.1` | Electron Chromium | HTTP | Optional local remote-debugging ports per Electron host profile |
+
+### Accessing via `localhost`, LAN `IP:Port`, or Tailscale
+1. **Same Machine (`localhost`)**:
+   - Open `http://localhost:4633/app` (Stack 1), `http://localhost:5644/app` (Stack 2), or `http://localhost:6744/app` (Stack 3).
+2. **Another PC, Laptop, Tablet, or Phone on the Same LAN**:
+   - Find your host PC's LAN IP (e.g., `192.168.88.173`) and ensure Windows Defender Firewall / OS firewall allows inbound TCP on ports **`5643`**, **`5644`** (and **`6743`**, **`6744`**, **`8787`** for Stack 3), plus UDP ephemeral ports for WebRTC P2P on Private networks.
+   - Open `http://<HOST_LAN_IP>:5644/app` or `http://<HOST_LAN_IP>:6744/app` directly—no login required.
+3. **Over Tailscale (`100.64.0.0/10` or MagicDNS `*.ts.net`)**:
+   - Open `http://<TAILSCALE_IP>:5644/app` or `http://<TAILSCALE_IP>:6744/app`.
+   - `isMobileConnectDevelopmentHost()` recognizes `100.64.0.0/10` and `*.ts.net`, issuing plain-HTTP `openbot_dev_web` cookies and rewriting WebSocket signaling tickets to `ws://<TAILSCALE_IP>:5644/v1/signal` automatically.
+
+---
+
+## 6. Electron Desktop Host Integration
+
+### 6.1 `electron.exe` (`v45.3.4`) Origin & How It Operates
+- Pinned in [`package.json`](./package.json) as devDependency `"electron": "45.3.4"` and downloaded automatically during `bun install` (`postinstall` → `scripts/install-electron.ts`) from official Electron GitHub Releases into `node_modules/electron/dist/` (never committed to Git).
+- When launched via `electron-vite dev` (or `electron out/main/start.js`), `src/main/start.ts` loads `src/main/index.ts`, runs `resolveBackendAtStartup()`, opens `<userData>/openbot.db` SQLite, registers the host with your Docker backend (`POST /v2/remote/hosts/...`), maintains a WebSocket connection to `/v1/signal`, and serves browser clients directly over P2P WebRTC (`team-webrtc.html`).
+
+### 6.2 Automatic Backend Discovery & UI Switcher
+1. **Startup Auto-Discovery (`src/main/backend-connection.ts`)**:
+   - Reads `<userData>/openbot-backend-profile-v1.json`.
+   - In **`auto`** mode (default when `OPENBOT_AUTH_API_URL` is not pinned in env), scans physical LAN interfaces (`Wi-Fi`, `Ethernet` first; virtual/Hyper-V/WSL/VirtualBox deprioritized), `localhost`, and `127.0.0.1` across ports `[5643, 4533, 3100]` plus any saved `customUrls`.
+   - Selects the first endpoint returning `{"service":"openbot-auth-api","status":"ready"}` on `/health/ready` and sets `OPENBOT_AUTH_API_URL` and `REMOTE_SIGNAL_URL` automatically before CSP and Central Auth initialize.
+2. **In-App Backend Switcher (`Settings -> App Behavior -> OpenBot Backend Connection`)**:
+   - Displays the active Backend URL, Signal URL, and per-candidate health/latency (`Online (XXms)`).
+   - Switch between **Auto-discover** and **Manual backend**, enter any `http://<IP>:<Port>` (e.g., `http://192.168.88.173:6743`), and click **Connect & Restart**.
+
+### 6.3 Running Multiple Concurrent Electron Host Profiles
+Each Electron process pairs with **one** Docker backend at a time. You can run 1, 2, or all 3 stacks simultaneously on one machine by passing distinct `--user-data-dir`, `OPENBOT_DEV_RENDERER_PORT`, and `OPENBOT_DEV_REMOTE_DEBUGGING_PORT` values:
+- **Profile 1 (Local `:4533` → `:4633/app`)**: default `%APPDATA%\OpenBot Dev`, renderer `:5173`, debug `:9223`
+- **Profile 2 (LAN `:5643` → `:5644/app`)**: `--user-data-dir=%APPDATA%\OpenBot-Dev-LAN`, renderer `:5175`, debug `:9224`
+- **Profile 3 (Model Router `:6743` → `:6744/app`)**: `--user-data-dir=%APPDATA%\OpenBot-Dev-Jevonian`, renderer `:5177`, debug `:9225`
+
+### 6.4 AI CLI Providers & Multi-Account Gemini Sign-In
+- **OpenCode Free / Multi-Provider CLI**: Set `OPENBOT_OPENCODE_PATH` (or install `opencode-ai` globally) to use free/local models such as `opencode/big-pickle` immediately without API keys.
+- **Google Antigravity / Gemini CLI (`v1.5.x`)**:
+  - `src/backend/local-mcp-bridge.ts` automatically normalizes `Mcp-Protocol-Version: 2026-07-28` and streams chunked SSE so `openbot` and `openbot_browser` MCP tools preload in `<3s`.
+  - To add multiple Google/Gemini accounts from any local or LAN browser (`Server menu -> Server settings -> Providers -> Gemini -> Add account`), OpenBot opens the **`Log in to Gemini with a code`** modal so you can sign in inside your own browser and paste the callback code/URL back into the dialog.
+
+---
+
+## 7. Unified Model Router & Ecosystem Integrations
+
+Click the **Model Router** icon in the left navigation rail (available in both Electron Desktop and Browser `/app`) to manage all routing, scheduling, fallbacks, credentials, and companion plugins from **one centralized control plane**.
+
+### 7.1 Centralized Time-Period Shift Scheduling & 6-Task Workload Routing
+- **Shift Scope**: Each time window (`HH:mm` – `HH:mm` in your configured IANA timezone, e.g. `Asia/Bangkok`, filtered by active weekdays) can target **All Agents (Global Default)** or **Specific Agents** (agent-targeted shifts automatically take precedence over All-Agents shifts).
+- **2-Step Provider → Searchable Model Picker (`RouterModelPicker`)**:
+  - **Step 1**: Click **1. Provider** (`Gemini`, `Claude`, `Codex`, `OpenCode`, `Grok`, or custom provider) to filter models cleanly.
+  - **Step 2**: Search by model name or ID and select **2. Model**—matching the native Agent Settings experience.
+- **Full-Pill Effort Selector (`RouterEffortPicker`)**: Untruncated segmented pills (`Default`, `Low`, `Medium`, `High`, `Max`) for both the shift default (Section 2) and each per-task override (Section 1).
+- **6 Workload / Task Categories**:
+  - `chat` (conversational replies), `utility` (summaries/titles/classifications), `light` (quick lookups), `medium` (standard multi-file edits), `heavy` (deep architecture/refactors), and `coding` (code generation/debugging).
+  - Each task supports its own **Primary Model**, **Effort Level**, and **Per-Task Backup Failover Chain** (`RouterBackupModelList`).
+
+### 7.2 Optional JEV SystemOne Brain vs. Local Switchyard Classifier
+- **JEV Enabled (Optional)**: Consults the `:8787` Jevonian SystemOne gateway (or configured decision endpoint) when an API key is present, automatically saving cost on light turns while escalating complex turns.
+- **JEV Disabled / Offline Fallback**: Uses the built-in **8-Signal Switchyard Local Classifier** (`src/backend/router/switchyard-signals.ts` + `jev-policy-core.ts`) evaluating prompt length, code blocks, stack traces, file counts, architectural verbs, and multi-step complexity with zero external network calls.
+
+### 7.3 Centralized Governance, Read-Only Agent Settings & Strict Key Masking
+- **Single Source of Truth**: When Model Router is enabled, individual **Agent Settings** panels become **read-only** for routing fields (enforced both in UI via `AgentModelRouterSummary.tsx` and in backend `agent-service.ts`, while proactive 30-second background sync in `application-services.ts` updates `projection_agents` as time shifts change).
+- **Effective Inherited Summary**: Opening any Agent's Settings displays its live effective **Model**, **Effort**, **Active Time Shift**, **Backup Chain**, **ZCode Executor status**, and **Active Plugins**, with 1-click deep-link buttons (**Configure in Model Router →**) jumping directly to the corresponding Model Router tab.
+- **Strict API Key Masking (`xxxx********xxxx`)**: Once saved, JEV and Z.AI API keys are stored only on the host backend (`<userData>/openbot-jevonian-v1.json` / `~/.pi/agent/zcode-executor.json`) and masked via `maskKey()` before crossing IPC or WebRTC—never exposing full secret strings in Agent Settings or Model Router inputs.
+
+### 7.4 Companion Ecosystem Toggles & Per-Project Logs
+- **ZCode Executor (`zcode-executor`)**: Optional toggle + Z.AI GLM model config (`glm-5` / `glm-4.7`) writing `~/.pi/agent/zcode-executor.json` for delegating isolated coding tasks.
+- **AGY-Fast & AGY Context-Mode**: Optional toggles managing `agy-fast` batched MCP tools and `context-mode` SQLite FTS5 output budgeting inside `~/.gemini/config/mcp_config.json` and plugin manifests for Antigravity CLI agents.
+- **Per-Project Routing Logs**: Every routed turn appends a structured JSONL entry (`timestamp`, `projectName`, `agentId`, `taskKind`, `windowName`, `selectedProvider`, `selectedModel`, `effort`, `decisionSource`, `backups`) to `~/.openbot-router/logs/<projectSlug>.jsonl`, viewable live in the **Project Logs** tab.
+
+---
+
+## 8. Reproducible Setup on Another PC (Two Complete Paths)
+
+### 8.1 Prerequisites on the Target PC
+1. **Git** (`>= 2.40`)
+2. **Node.js** (`>= 22.12` or `24.x` LTS recommended)
+3. **Bun** (`1.4.2`, matching `packageManager` in `package.json`):
+   - Windows (CMD/PowerShell): install Bun `1.4.2` and ensure `bun` is on `PATH`.
+   - macOS / Linux: `npm install -g bun@1.4.2`
+4. **Docker Desktop** (Windows/macOS) or **Docker Engine + Compose v2** (Linux) running.
+5. *(Optional AI Provider CLIs)*:
+   - **OpenCode CLI** (`bun install -g opencode-ai` or `npm install -g opencode-ai`) for zero-key `opencode/big-pickle`.
+   - **Antigravity CLI** (`agy` / managed inside OpenBot) or **Claude Code** / **Codex CLI**.
+
+---
+
+### Path A (Recommended / Fastest): Clone This Private Repository Directly
+
+This repository's default `main` branch already contains the complete OpenBot `v0.83.0` source tree with all 128 modified/added files applied.
 
 ```bash
-sudo install -m 0644 build/linux/openbot.apparmor /etc/apparmor.d/openbot
-sudo systemctl reload apparmor
+# 1. Clone the private repository
+git clone https://github.com/piratchai/OpenBot-Local-LAN-Setup.git
+cd OpenBot-Local-LAN-Setup
+
+# 2. Auto-detect this PC's LAN IP & generate .env from .env.example
+node reproduce/apply-custom-setup.mjs
+
+# 3. Install workspace dependencies & prebuilt Electron binary
+bun install
 ```
 
-The same file ships inside the AppImage at `resources/linux/openbot.apparmor`. Edit the attachment
-path in the profile if you keep the AppImage outside the usual locations. Do not start OpenBot with
-`--no-sandbox`: that removes the boundary between a renderer and the rest of the computer.
+*(Optionally edit `.env` to add your `JEV_API_KEY` or `ZAI_API_KEY`, or enter them later in the Model Router UI where they are masked automatically.)*
 
-On the first start from an AppImage, OpenBot writes `~/.local/share/applications/openbot.desktop`
-and `~/.local/share/icons/openbot.png`, which is what lets an `openbot://` link - an invitation, or
-a plugin listing - open the app and gives the launcher an icon that stays after the app exits. Delete the two files to undo it.
+---
 
-#### Theme palette files
+### Path B (From Official Upstream): Pull `nightly-labs/openbot` (`v0.83.0`) & Apply Overlay Patch
 
-OpenBot reads each `<name>.json` file in the `themes` folder of its data folder
-(`~/.config/OpenBot/themes/` on Linux) and lists it under Settings > Appearance > Theme. Another
-program, such as an Omarchy theme script, can write the file. OpenBot follows each change to the
-file with no restart. Replace the file with a rename, so that OpenBot never reads half of it:
-
-```json
-{
-  "name": "Omarchy",
-  "appearance": "dark",
-  "colors": {
-    "canvas": "#1a1b26",
-    "frame": "#13141c",
-    "sidebar": "#13141c",
-    "surface": "#24283b",
-    "text": "#a9b1d6",
-    "textMuted": "#565f89",
-    "border": "#414868",
-    "accent": "#7aa2f7",
-    "accentForeground": "#1a1b26",
-    "success": "#9ece6a",
-    "warning": "#e0af68",
-    "danger": "#f7768e"
-  }
-}
-```
-
-The file name is the palette id: lowercase letters, digits and `-`. `appearance` is `light` or
-`dark`, and selects the base that the colors go over. In a dark palette, `surface` colors cards and
-controls. A light palette makes them lighter than `canvas`, as the light base does, because a light
-theme's `surface` is usually darker than its background. Each color is `#rrggbb` or `#rrggbbaa`.
-OpenBot ignores a file with a missing or different color, and then shows the saved light, dark or
-system choice. While no theme choice is saved, OpenBot shows the first palette.
-
-Remote desktop works on Linux x64 in an X11 session,
-such as Xorg or Xvfb. It does not work under Wayland, and the arm64 AppImage does not include it.
-
-For Gemini sign-in, install a desktop browser and `xdg-utils`. Open the sign-in page in a
-desktop session on the same host or VM. Google sends the callback to that host through
-`127.0.0.1`; a server with no desktop cannot complete this sign-in. See
-[Gemini setup](docs/architecture/providers.md#gemini).
-
-#### Linux server with no screen
-
-To run OpenBot as an always-on server of your account on a VPS or home server (Ubuntu 24.04 or
-26.04 with systemd), install it from a terminal and sign in with an email code:
+If you start from a brand-new clone of the official OpenBot repository (`openbot.run` / `https://github.com/nightly-labs/openbot.git`), reproduce the exact setup in 4 commands:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nightly-labs/openbot/main/scripts/install-server.sh | sudo bash
-sudo openbot login
+# 1. Clone official upstream OpenBot and checkout exact tag v0.83.0
+git clone https://github.com/nightly-labs/openbot.git openbot-custom
+cd openbot-custom
+git checkout v0.83.0
+
+# 2. Apply the binary-capable patch & auto-generate .env for this PC's LAN IP
+#    (using reproduce/ from this repo or downloaded release artifact)
+node ../OpenBot-Local-LAN-Setup/reproduce/apply-custom-setup.mjs --target .
+
+#    --- OR apply manually with standard Git ---
+#    git apply --binary --whitespace=nowarn ../OpenBot-Local-LAN-Setup/reproduce/openbot-v0.83.0-custom.patch
+#    cp .env.example .env   # then set OPENBOT_LAN_IP=<YOUR_PC_LAN_IP> in .env
+
+# 3. Install workspace dependencies & Electron v45.3.4 runtime
+bun install
 ```
 
-Then use it from the desktop app, the iPhone app or `openbot.run/app`. See
-[self-hosted servers](docs/self-hosted-server.md) for the options and the `openbot` commands.
+### 8.2 Optional Companion Plugins Setup (ZCode Executor, AGY-Fast, Context-Mode)
+If you plan to enable the optional companion plugins inside **Model Router -> Components & Toggles** on the new PC:
+- **ZCode Executor** (`https://pi.dev/packages/zcode-executor`): Install via `pi install npm:zcode-executor` (or configure your Z.AI API key directly in **Model Router -> Components & Toggles**).
+- **AGY-Fast** (`https://github.com/INK-Q/agy-fast`) & **AGY Context-Mode** (`https://github.com/Domush/antigravity-plugin-context-mode`): Clone/install into `~/.gemini/config/plugins/agy-fast` and `~/.gemini/config/plugins/context-mode`, then toggle them on/off anytime from **Model Router -> Components & Toggles**.
 
-#### Docker
+---
 
-The same server runs as a container (`linux/amd64` and `linux/arm64`). The seccomp profile lets the
-Electron sandbox stay on:
+## 9. Build, Startup & Verification Commands
+
+### 9.1 Start Docker Compose Backend Stack(s)
+
+Run from the repository root (`OpenBot-Local-LAN-Setup` or `openbot-custom`). Docker Compose automatically reads `OPENBOT_LAN_IP`, `JEV_API_KEY`, and `TYPESAFE_API_KEY` from `.env`:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/nightly-labs/openbot/main/docker/seccomp.json
-docker run -d --name openbot --restart unless-stopped \
-  --security-opt seccomp=seccomp.json --security-opt no-new-privileges:true \
-  --shm-size 1g --stop-timeout 60 -v openbot-data:/data \
-  ghcr.io/nightly-labs/openbot:latest
-docker exec -it openbot openbot login
+# Option 1: Localhost-only stack (:4533 API/Signal, http://localhost:4633/app)
+docker compose -p openbot -f docker-compose.local.yml up -d --build
+
+# Option 2: LAN & Tailscale stack (:5643 API/Signal, http://<OPENBOT_LAN_IP>:5644/app)
+docker compose -p openbot-lan -f docker-compose.lan.yml up -d --build
+
+# Option 3: Full LAN + Jevonian :8787 Router stack (:6743 API/Signal, http://<OPENBOT_LAN_IP>:6744/app, :8787 Router)
+docker compose -p openbot-jevonian -f docker-compose.jevonian.yml up -d --build
+
+# Verify all containers report (healthy)
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 ```
 
-See [Docker](docs/docker.md) for Compose, the data volume, upgrades and the security limits. For Amazon ECS,
-see [AWS ECS](docs/aws-ecs.md). For an Umbrel home server, see [Umbrel](docs/umbrel.md).
+> **First-Boot Timing:** On first startup, `openbot-auth-api` runs `bun run db:migrate:local` (applying local Wrangler D1 SQLite migrations) and starts Vite on `:3100`. Wait ~15–25 seconds until `docker ps` shows `(healthy)`.
 
-### Nix
+### 9.2 Start the Electron Desktop Host (Pairs with Docker & Runs Agents)
 
-The flake installs the desktop app from the latest release on x64 or arm64 Linux and on Apple silicon:
+#### Windows (PowerShell / Terminal)
 
-```bash
-nix run github:nightly-labs/openbot
-nix profile install github:nightly-labs/openbot
-```
-
-`overlays.default` adds `pkgs.openbot`. OpenBot is not free software, so your nixpkgs must allow it,
-for example with `nixpkgs.config.allowUnfreePredicate = pkg: lib.getName pkg == "openbot";`.
-Nix installs OpenBot updates. OpenBot does not update itself from the Nix store. On Linux, the Nix
-package does not include the remote desktop runtime, because nixpkgs does not have a library that it
-needs.
-
-> [!IMPORTANT]
-> Windows releases are signed by `SYNTHETIFY LABS SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ`. Older
-> releases are not code-signed. SmartScreen can still warn about a new release. Check the release
-> checksum or GitHub build attestation before you run the installer.
-
-### Agent setup
-
-OpenBot can download a supported provider runtime when you select `Download` in onboarding,
-Settings, agent setup, or the model picker. OpenBot prefers its managed CLI. Explicit `OPENBOT_*_PATH` overrides take precedence; a compatible
-system CLI is used when no managed copy is available. OpenBot checks for a newer provider CLI
-release at startup and every hour, and `Check for updates` in a provider's actions menu checks at
-once. Updates install the latest upstream release without changing the user’s system CLI; the
-version in `native-runtime.lock.json` is only the first-install fallback.
-
-You can also install a CLI yourself.
-
-Codex CLI on macOS:
-
-```bash
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
-```
-
-Claude CLI on macOS:
-
-```bash
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-Install Grok CLI following the [Grok Build documentation](https://docs.x.ai/build/overview), then
-authenticate with `grok login` or set `XAI_API_KEY` in the environment used to launch OpenBot.
-
-OpenBot downloads and pins the OpenCode CLI, like Codex, Claude, and Grok. OpenCode's free models
-need no account and no sign-in: select OpenCode, click Connect, and OpenBot reads the models that
-the CLI advertises. To use the paid OpenCode Go models, click Sign in on the OpenCode row and
-paste a Go key from [opencode.ai/auth](https://opencode.ai/auth). OpenBot encrypts the key on this
-computer and gives it only to the local CLI. OpenBot supports OpenCode Go only: the Zen models a
-Go key does not buy stay out of the picker. Models with the Free label in the model picker need no
-sign-in. Other models need a sign-in with their provider: a Go key for the `opencode-go/` models, or
-`opencode auth login` in a terminal for OpenCode Zen and third-party providers. Without it, the turn
-fails with an error that names the provider. If you installed OpenCode yourself, OpenBot
-keeps that install and offers no download. Set `OPENBOT_OPENCODE_PATH` to select an executable
-outside your shell's search path. Remote OpenCode agents require Team API v4; older clients do not
-show these agents.
-
-Gemini uses a Google AI Pro or Ultra plan. OpenBot downloads Google's Antigravity CLI on this
-computer when you select Download on the Gemini row, because Google's license does not let OpenBot
-include it. Sign in opens Google's sign-in page in your browser. OpenBot never uses an
-`antigravity` command on your search path, because the Antigravity editor installs a command with
-that name. Set `OPENBOT_ANTIGRAVITY_PATH` to select an Antigravity CLI 1.5.3 or later executable
-yourself. OpenBot reads its version with `--version`. When that path is set, OpenBot uses only
-it. Connect remains available in the host's local Server settings > Providers screen. Remote
-settings cannot perform Google sign-in; use a browser on the host. See
-[Gemini setup and download recovery](docs/architecture/providers.md#gemini) for the required
-layout, the reported IPv6 download failure, and checks that do not change host networking.
-
-Cursor uses a Cursor plan or a Cursor API key. OpenBot downloads and pins the Cursor CLI
-(`cursor-agent`) when you select Download on the Cursor row in More providers, and starts it with
-`cursor-agent acp`. Sign in opens Cursor's sign-in page in your browser. You can also set
-`CURSOR_API_KEY` in the environment used to launch OpenBot. If you installed `cursor-agent`
-yourself, OpenBot uses it until a download exists. OpenBot never uses the `cursor` command, which
-starts the Cursor editor. Set `OPENBOT_CURSOR_PATH` to select an executable yourself. Cursor
-agents stay on this computer: team members do not see them.
-
-Cline uses a Cline account, which has free models with limits for each model. The provider of a
-free model can use your prompts to train models. With a ClinePass subscription, select a model with
-"(ClinePass)" in its name: it runs on the subscription, and other paid models use Cline Credits. OpenBot downloads and pins the Cline CLI (`cline`) when you
-select Download on the Cline row in More providers, and starts it with `cline --acp`. Sign in opens
-Cline's sign-in page in your browser. You can also set `CLINE_API_KEY` in the environment used to
-launch OpenBot. If you installed `cline` 3.0.68 or newer yourself, OpenBot uses it until a download
-exists. Set `OPENBOT_CLINE_PATH` to select an executable yourself. Cline agents stay on this
-computer: team members do not see them.
-
-Kimi uses a Kimi Code account. OpenBot downloads and pins the Kimi Code CLI (`kimi`) when you select
-Download on the Kimi row in More providers, and starts it with `kimi acp`. Sign in runs `kimi login`,
-which opens Kimi's sign-in page in your browser. If you installed `kimi` 1.52.0 or newer yourself,
-OpenBot uses it until a download exists. Set `OPENBOT_KIMI_PATH` to select an executable yourself.
-When a Full access Kimi agent changes its model, the CLI saves that model as its default in
-`~/.kimi/config.toml`, so a Kimi session that you start in a terminal also uses it. Kimi agents run
-on this computer. Team members see them when their app supports Kimi.
-
-Devin uses a Devin account. OpenBot downloads and pins the Devin CLI (`devin`) when you select
-Download on the Devin row in More providers, and starts it with `devin acp`. Sign in opens Devin's
-sign-in page in your browser. If you installed `devin` yourself, OpenBot uses it until a download
-exists. Set `OPENBOT_DEVIN_PATH` to select an executable yourself. Devin agents run on this computer.
-Team members see them when their app supports Devin.
-
-GitHub Copilot uses a GitHub account with a Copilot plan. OpenBot downloads and pins the GitHub
-Copilot CLI (`copilot`) when you select Download on the GitHub Copilot row in More providers, and
-starts it with `copilot --acp`. Sign in opens GitHub's sign-in page in your browser. The CLI keeps
-the sign-in in the system keychain. If `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` is set
-for OpenBot, the CLI uses that token instead, and Disconnect cannot remove it. If you installed
-`copilot` yourself, OpenBot uses it until a download exists. Set `OPENBOT_COPILOT_PATH` to select
-an executable yourself. Copilot agents run on this computer. Team members see them when their app
-supports GitHub Copilot.
-
-Mistral uses a Mistral account or a Mistral API key. OpenBot downloads and pins Mistral Vibe's ACP
-server (`vibe-acp`) when you select Download on the Mistral row in More providers. Sign in opens
-Mistral's sign-in page in your browser. Vibe saves an API key in the system keychain, or in
-`~/.vibe/.env` when there is no keychain. If `MISTRAL_API_KEY` is set for OpenBot, Vibe uses that key,
-and Disconnect cannot remove it. OpenBot turns off Vibe's telemetry, and turns on Vibe's model
-catalogue, so the model picker shows the models of your Mistral account, not only Mistral Medium 3.5. If you installed `vibe-acp`
-yourself, OpenBot uses it until a download exists. Set `OPENBOT_MISTRAL_PATH` to select an executable
-yourself. When a Full access Mistral agent changes its model or thinking level, Vibe saves it as its
-default in `~/.vibe/config.toml`. Mistral agents run on this computer. Team members see them when
-their app supports Mistral.
-
-Hermes uses the Hermes Agent (`hermes`) that you install yourself, with your own `~/.hermes` (or
-`$HERMES_HOME`): its memories, skills, sign-ins and `SOUL.md` apply to OpenBot agents too. OpenBot
-does not update Hermes. When it is missing on macOS, Linux or a server, Download on the Hermes row runs
-the official Hermes installer; on Windows, the row opens the installation guide. OpenBot
-starts it with `hermes acp`. Sign in runs `hermes auth add nous` for a Nous Portal plan, or run
-`hermes setup` in a terminal for other providers. The model menu lists the models of each provider
-that Hermes is signed in to. Hermes reads `AGENTS.md` only in a workspace with no `.hermes.md`, and
-`.agents/skills` only in a git project that `skills.trusted_project_dirs` in `config.yaml` names.
-Team members see the host's Hermes agents when their app uses Team API protocol 8 or newer.
-
-On Windows, install the native CLI and make sure `codex`, `claude`, or `grok` is available in PowerShell.
-Claude Code also requires Git for Windows. Then authenticate the installed CLI and restart OpenBot.
-
-Bun and Node.js are not required when using an installed release. Optional Computer Use works on
-macOS, Windows and Linux, and the release carries the driver, so there is nothing to install. Only
-macOS asks for a permission for it: Screen Recording and Accessibility.
-
-OpenBot uses the existing local CLI login. It does not copy provider credentials. Grok's
-`XAI_API_KEY` and per-session MCP bearer tokens are never persisted or logged. Each provider's terms
-apply to your sign-in. See [provider terms](docs/provider-terms.md) for Claude subscriptions.
-
-For setup problems, data reset, and uninstall instructions, see
-[Troubleshooting](docs/TROUBLESHOOTING.md). OpenBot's data and network behavior is documented in
-[Privacy](PRIVACY.md).
-
-## Development
-
-Development requires stable [Bun](https://bun.sh/) 1.4.2, Node.js 24 (the version in `.nvmrc`, matching
-the Node that Electron bundles - run `nvm use`), and at least one supported agent CLI.
-
-Install the exact Bun version on macOS or Linux:
-
-```bash
-curl -fsSL https://bun.com/install | bash -s "bun-v1.4.2"
-```
-
-Install it on Windows in PowerShell:
-
+**A. Connect to LAN Stack (`:5643` → `http://<LAN_IP>:5644/app`) with Auto-Discovery:**
 ```powershell
-iex "& {$(irm https://bun.com/install.ps1)} -Version 1.4.2"
+$env:NODE_ENV = "development"
+$env:OPENBOT_DEV_RENDERER_PORT = "5175"
+$env:OPENBOT_DEV_REMOTE_DEBUGGING_PORT = "9224"
+$env:OPENBOT_DEV_REMOTE_ROLE = "host"
+$env:OPENBOT_DEV_DEFAULT_PROVIDER = "opencode"
+$env:OPENBOT_DEV_DEFAULT_MODEL = "opencode/big-pickle"
+node node_modules/electron-vite/bin/electron-vite.js dev -- --user-data-dir="$env:APPDATA\OpenBot-Dev-LAN"
 ```
+
+**B. Connect to Full Model Router Stack (`:6743` → `http://<LAN_IP>:6744/app` + `:8787` Router):**
+```powershell
+$env:NODE_ENV = "development"
+$env:OPENBOT_AUTH_API_URL = "http://<YOUR_LAN_IP>:6743"
+$env:REMOTE_SIGNAL_URL = "ws://<YOUR_LAN_IP>:6743/v1/signal"
+$env:OPENBOT_JEVONIAN_URL = "http://127.0.0.1:8787"
+$env:OPENBOT_DEV_RENDERER_PORT = "5177"
+$env:OPENBOT_DEV_REMOTE_DEBUGGING_PORT = "9225"
+$env:OPENBOT_DEV_REMOTE_ROLE = "host"
+$env:OPENBOT_DEV_DEFAULT_PROVIDER = "opencode"
+$env:OPENBOT_DEV_DEFAULT_MODEL = "opencode/big-pickle"
+node node_modules/electron-vite/bin/electron-vite.js dev -- --user-data-dir="$env:APPDATA\OpenBot-Dev-Jevonian"
+```
+
+**C. Connect to Localhost Stack (`:4533` → `http://localhost:4633/app`):**
+```powershell
+$env:NODE_ENV = "development"
+$env:OPENBOT_AUTH_API_URL = "http://localhost:4533"
+$env:REMOTE_SIGNAL_URL = "ws://localhost:4533/v1/signal"
+$env:OPENBOT_DEV_RENDERER_PORT = "5173"
+$env:OPENBOT_DEV_REMOTE_DEBUGGING_PORT = "9223"
+$env:OPENBOT_DEV_REMOTE_ROLE = "host"
+$env:OPENBOT_DEV_DEFAULT_PROVIDER = "opencode"
+$env:OPENBOT_DEV_DEFAULT_MODEL = "opencode/big-pickle"
+node node_modules/electron-vite/bin/electron-vite.js dev
+```
+
+#### macOS / Linux (Bash / Zsh)
+```bash
+NODE_ENV=development \
+OPENBOT_AUTH_API_URL="http://<YOUR_LAN_IP>:6743" \
+REMOTE_SIGNAL_URL="ws://<YOUR_LAN_IP>:6743/v1/signal" \
+OPENBOT_JEVONIAN_URL="http://127.0.0.1:8787" \
+OPENBOT_DEV_RENDERER_PORT=5177 \
+OPENBOT_DEV_REMOTE_ROLE=host \
+OPENBOT_DEV_DEFAULT_PROVIDER=opencode \
+OPENBOT_DEV_DEFAULT_MODEL="opencode/big-pickle" \
+node node_modules/electron-vite/bin/electron-vite.js dev -- --user-data-dir="$HOME/.config/OpenBot-Dev-Jevonian"
+```
+
+### 9.3 Build, Typecheck & Automated Test Suite
 
 ```bash
-git clone https://github.com/nightly-labs/openbot.git
-cd openbot
-bun install --frozen-lockfile
-bun run codex:doctor
-bun run dev
+# Typecheck Node/Electron backend, SolidJS Web/Renderer, and Cloudflare Auth API
+bun run typecheck:node
+bun run typecheck:renderer
+bun --cwd apps/auth-api run typecheck
+
+# Run Unified Model Router, Backend Auto-Discovery & Provider Connect unit tests
+bun test src/backend/jevonian-service.test.ts src/main/backend-connection.test.ts src/renderer/src/features/provider-updates/provider-connect-route.test.ts
+
+# Build production Electron bundles (out/main, out/preload, out/renderer)
+node node_modules/electron-vite/bin/electron-vite.js build
 ```
 
-`codex:doctor` checks the CLI version, App Server handshake, and ChatGPT login without starting a
-model turn. `bun run cua-driver:doctor` reports the Computer Use driver separately.
+---
 
-In a new git worktree, run `bun run dev:bootstrap`. It copies the files that `.worktreeinclude`
-lists from the main checkout when they are missing, installs dependencies, migrates the local API,
-and seeds the isolated profile. Set it as the worktree setup command of your agent harness.
+## 10. Troubleshooting Guide
 
-On macOS, a worktree's `node_modules` uses almost no new disk space. Bun clones packages from its
-cache, and the root `postinstall` clones Electron from `~/Library/Caches/OpenBot/electron-dist`.
-`du` still shows the full size of each clone.
-The first install of an Electron version extracts it once and saves it there. Delete the directory
-to clear the cache; an entry that nobody used for 30 days is removed by the next save.
+### 10.1 Web UI Shows `"OpenBot Local Dev Host is offline"` or `"Model is not available"`
+- **Why it happens**: Docker hosts the control plane and `/app` UI, while AI models and conversations live inside the **Electron Host** connected over WebRTC. Either no Electron Host is connected to that stack's port (`:4533`, `:5643`, or `:6743`), or Electron paused in **Start-Loop Recovery Mode**.
+- **Fix 1 — Clear Start-Loop Recovery Counter**: If `electron-vite dev` hot-restarted 3 times in a row while editing `src/main/*.ts`, `<userData>/openbot-start-attempts-v1.json` reaches `"consecutiveFailures": 3` and shows a recovery dialog before starting WebRTC. Delete `openbot-start-attempts-v1.json` in your `--user-data-dir` (e.g. `%APPDATA%\OpenBot Dev\openbot-start-attempts-v1.json`) and relaunch Electron.
+- **Fix 2 — Verify Backend Pairing**: Open the Electron window → **Settings -> App Behavior -> OpenBot Backend Connection** and confirm **Active Backend** matches the Docker stack port you opened in your browser (`:4533` for `:4633/app`, `:5643` for `:5644/app`, `:6743` for `:6744/app`).
 
-To reset only the local development state, quit the dev app and test client, then run
-`bun run dev:reset`.
-The command deletes the app and test-client development profiles plus the legacy host profile,
-including `openbot.db` and its WAL files. It prints each profile before it deletes it, and it
-deletes nothing while a dev app has one of them open. It does not change the production profile,
-the worktree profiles that `bun run dev` opens (`OpenBot Dev wt-<hash>`), agent workspaces,
-`~/.codex`, or `~/.claude`.
+### 10.2 LAN Devices Cannot Reach `http://<LAN_IP>:5644/app` or `:6744/app`
+- Confirm `.env` has `OPENBOT_LAN_IP=<YOUR_PC_IPV4>` matching `ipconfig` / `ifconfig`, then recreate the proxy/auth containers (`docker compose -p openbot-lan -f docker-compose.lan.yml up -d`).
+- Allow inbound TCP ports `5643, 5644, 6743, 6744, 8787` (and `node.exe` / `electron.exe` for WebRTC UDP) on your Private network firewall.
 
-`bun run dev` seeds a development profile it creates, so a first start already shows this data.
-`bun run dev:seed` replaces the shared `OpenBot Dev` profile. To use it, quit the dev app, then run:
+### 10.3 Agent Settings Controls Are Locked / Read-Only
+- By design! When **Model Router** is enabled, Model, Effort, Speed, and Backup chains are centrally governed by Model Router to prevent per-agent configuration drift. Click any **Configure in Model Router →** button inside Agent Settings to edit the schedule, task overrides, or backups centrally.
 
-```bash
-bun run dev:seed
-bun run dev --shared
-```
-
-The seeded agents run on `opencode-go/muse-spark-1.3-contributor` at medium effort while this
-computer's OpenCode CLI lists it, and on `gpt-6-luna` at low effort otherwise. A dev build starts a
-new agent on the same pair, so a seeded agent and one you create agree; a packaged build always uses
-`gpt-6-luna`.
-
-The seed adds agents, rich conversations, managed files and references, reactions, completed
-agent exchanges, two channels with a delegated task run, channel memories and routines, and local
-team chat data. It dates every record backwards from the run, so the transcripts read Today and
-Yesterday. It does not add live queue items, open routine runs, or queued channel tasks, so it
-starts no model turn.
-Use `bun run dev:seed --dry-run` to inspect the target and fixture counts without changing files.
-`dev:seed`, `dev:reset`, `dev:verify`, `dev:bench`, and `dev:automation` print their usage for
-`--help` and change nothing. They stop with exit code 2 on an option that they do not know.
-
-### Marketplace launch catalog
-
-Seed the approved OpenBot team catalog locally with `bun run marketplace:seed:local`, then start or reuse `bun run dev`. Search **OpenBot** in Marketplace to review its Skills and Agents. This seed adds catalog records without resetting app data.
-
-`bun run marketplace:build` creates the launch bundles. `bun run marketplace:publish:production` is a dry run; production writes require explicit flags and admin credentials. See the [catalog and publication guide](marketplace/production-catalog/README.md).
-
-Skill authors can add optional `example-prompt` text to the YAML frontmatter in `SKILL.md`:
-
-```yaml
-example-prompt: Turn the latest commits into release notes.
-```
-
-The skill preview shows this text. **Try skill** appends it and a skill reference to the selected agent's draft. It does not send the message. The field accepts up to 1,000 characters after trimming. Missing or invalid values use a default example. No new package format or database migration is required.
-
-## Local skills
-
-Ask an agent to create a skill from a reusable workflow. It prepares a folder with `SKILL.md` and calls `create_skill`. The skill is saved in a shared local library and enabled for that agent. Other agents can add it through **Settings → Skills → Local skills**.
-
-Agents can use `list_local_skills`, `read_local_skill`, `revise_skill`, and `install_local_skill`. Revisions require the version read by the agent and retain previous versions. Updating a library skill does not update installed copies: use the Update chip or install an exact revision. Modified installed files are protected. To publish a local skill, submit its folder separately through the marketplace.
-
-Optional scripts, references, and assets follow the Codex skill folder structure. A PNG at `assets/icon.png` supplies the local preview logo. The built-in `openbot-skill-creator` guide explains the format and validation limits. Registration does not run scripts.
-
-## Import agents from Grok Bot
-
-Open **Server settings → Import** on this computer, or on a joined server in the desktop app or the browser client. Every member of a server can import, not only an owner or admin. Add the [OpenBot export agent](https://x.ai/bot/pOUBH2kQK8CKvM7nW8stG) to Grok Bot and say "Export my agents for OpenBot". It saves one `.zip` file to Downloads. Choose that file in OpenBot, select the agents, and import them.
-
-The import adds each agent's name, instructions, avatar, skills, routines, and memories. Workspace files are copied to `imported/` in the agent's workspace if you included them. Chat history is not copied: the export agent keeps the important facts as memories. For this computer, the file is read here and is not uploaded, and it has no size limit: OpenBot reads it from disk one file at a time and skips an agent whose files do not fit in the free disk space. For a joined server, the file goes to the computer that runs that server through the encrypted host connection, in parts, so it has no size limit either; the server must have free disk space for it. A server on an older version of OpenBot takes a file of at most 100 MB. A member's import uses a skill that the server already has instead of changing it. The export skill and its format are in [`resources/agent-import/grok-bot/SKILL.md`](resources/agent-import/grok-bot/SKILL.md).
-
-## Commands
-
-The browser client is served at `/app` by the public web app. For local development, run
-`bun run dev:api` and open `/app` on the API URL printed by the supervisor. Use
-`bun run dev` when a desktop host is also needed.
-Use `bun run storybook` and **Web → Workspace → Connected** for shared UI test data.
-See [web client delivery](docs/web-client.md) for the release gate and focused checks.
-
-| Command | Purpose |
-| --- | --- |
-| `bun run dev` | Start the local Auth API, Signal service, and Electron client with renderer HMR on its app profile. Ports are allocated through the dev registry, so a sibling worktree never takes one this stack won. It refuses a second stack in the same worktree unless you pass `--force`. Each worktree opens a profile of its own, keyed to its path; `--shared` opens the shared `OpenBot Dev` profile instead. The main window opens behind the active app and does not take the keyboard focus, also after each `src/main` rebuild, so a stack that an agent starts does not interrupt your work in another app. In this mode the main window is not throttled when other windows cover it, so automation stays fast; `--foreground` opens it in front with focus, as before. `--isolated` is still accepted and changes nothing. A profile that you used before stays on disk unchanged. `--hosting=test` signs the app in to the `test` account Worker, on a profile that all worktrees share, so that a hosted server is a real VM; see [docs/hosted-servers.md](docs/hosted-servers.md#real-servers-from-a-development-build). A profile that does not exist yet is seeded with the showcase data of `bun run dev:seed` before the client starts, so a first start never opens an empty app; an existing profile is left as it is. An isolated profile still shares the computer's provider CLI store, so it does not download the pinned CLIs again. Before it starts, it runs `bun install --frozen-lockfile` and `bun run api:migrate:local` only when `bun.lock`, a workspace `package.json`, a patch, or a migration changed since their last successful run. The stamps are in `node_modules` and `apps/auth-api/.wrangler/state/v3/d1`, and each `bun install` writes the install stamp too; delete one to run its step again. |
-| `bun run preview` | Preview the built Electron client with the green preview icon. |
-| `bun run mobile:go` | Start the mobile app in Expo Go and clear the Metro cache. When the branch name ends in `-<number>`, such as `mobile-triage-12555`, Expo Go shows the server as `Issue #12555`. Set `OPENBOT_EXPO_SESSION_NAME` to use a different name. |
-| `bun mobile:ios` | Build and launch the iOS simulator app without RocketSim. |
-| `bun run dev:mobile` | Start or reuse this worktree's `bun run dev` stack, build and launch the iOS simulator app, and pair them without a QR scan. The desktop issues a Mobile Connect ticket over CDP, and `simctl openurl` opens the link in the development build, which accepts only loopback or private-network account services. Other arguments go to `bun mobile:ios`. `--pair-only` pairs an app that already runs; `--simulator=<udid>` chooses one of several booted simulators. `--tunnel` starts the dev stack with `--tunnel`. `--release` builds the Release configuration without Metro and pairs after the install; with `--release` or `--tunnel`, tap Connect in the simulator app to pair it. It stops when the Metro port is already in use, because another worktree's Metro would serve the same app id; pass `--port=<n>` then. |
-| `bun run mobile:ios:build:local` | Build a production iOS `.ipa` locally for upload with Transporter. See [TestFlight setup](apps/mobile/README.md#local-testflight-build). |
-| `bun run mobile:ios:release:testflight` | Start the GitHub Actions iOS build from `main` and upload to TestFlight. Requires authenticated GitHub CLI. See [iOS release setup](apps/mobile/README.md#github-actions-testflight-release). |
-| `bun mobile:ios:rocketsim` | Start RocketSim and build and launch the iOS simulator app with RocketSim Connect. See [mobile setup](apps/mobile/README.md#development). |
-| `bun run mobile:go:tunnel` | Start the mobile app in Expo Go through a Metro tunnel and clear the cache. The OpenBot API and Signal still need their own reachable addresses. |
-| `bun run dev:api` | Start the TanStack Start API and its local D1 database on `127.0.0.1:3100`. |
-| `bun run --cwd apps/browser-extension build` | Build the Chrome extension into `apps/browser-extension/dist`; load that folder in `chrome://extensions` with **Load unpacked**. With `-- --mode development` and `VITE_OPENBOT_API_URL=<local Auth API>`, it uses the local stack. `bun scripts/browser-extension-e2e.ts` drives it against `bun run dev`. |
-| `bun run dev:apns-key -- <AuthKey_ID.p8> [KEY_ID]` | Save an Apple Push Notification service key in ignored development state, so the local Auth API sends iPhone Live Activity updates. The local server forwards them to Apple over HTTP/2. Restart `bun run dev` after it. |
-| `bun run api:start` | Build and preview the Cloudflare Worker locally. |
-| `bun run api:images` | Draw the article artwork into `apps/auth-api/content-art/` after you add an article or change a title. Commit the result; the site build fails until it matches. Needs Electron and a GPU, so run it on your own machine. |
-| `bun run api:migrate:local` | Apply D1 migrations to the local development database. |
-| `bun run api:migrate:remote` | Apply D1 migrations to the configured remote database. |
-| `bun run api:deploy` | Build and deploy the account API to Cloudflare Workers. It sets the Stripe, boat, claim and OpenPanel secret sets that are in the production environment. A set that is not there keeps the value that the Worker has. |
-| `bun run api:stripe:bootstrap` | Create or update the Stripe plan catalog and the Customer Portal settings from `STRIPE_SECRET_KEY` in the encrypted `apps/auth-api/.env.dev` (shell values replace it). It refuses a live key unless you add `--live`. For local webhooks, run `stripe listen --forward-to localhost:<API port>/v1/stripe/webhook` and set the signing secret in `STRIPE_WEBHOOK_SECRET`. See [Billing](docs/architecture/servers.md#billing). |
-| `bun run hosting:setup --target=production\|test` | Set up the Stripe catalog, the Customer Portal, and the Stripe and boat webhooks of one account server, and store the webhook signing secrets: production in the `cloudflare-production` GitHub Environment, test in the encrypted `apps/auth-api/.env.dev`. See [hosted servers](docs/hosted-servers.md#production). |
-| `bun run hosting:template` | Build the boat named snapshot that new hosted servers start from. Needs `BOAT_TEMPLATE_API_KEY` and `--version`, `--appimage-url`, `--appimage-sha256` and `--auth-api-url`. See [hosted servers](docs/hosted-servers.md). |
-| `bun run status:build` | Build the public status page in `apps/status/dist`. The `status-page` workflow adds `status.json` and `feed.xml` and publishes it to GitHub Pages at `status.openbot.run`. |
-| `bun run status:smoke` | Run the status page smoke test: update runs against a local fake service, the status webhooks against a local receiver, one read-only run against the live checks, and the built page in Chrome. It writes `.openbot-build/status-page/report.json`. |
-| `bun run remote:up` | Build and start the self-hosted Signal, coturn, and ACME stack. |
-| `bun run remote:check` | Check the Remote API and both Docker Compose configurations. |
-| `bun run remote:check:compose` | Validate both Docker Compose configurations alone, without a running daemon. |
-| `bun run remote:update` | Update Signal, then drain and update the single coturn instance. |
-| `bun run dev:all` | Start the Auth API, Signal service, and single local Electron instance. |
-| `bun run dev --tunnel` | Start the same stack with two `cloudflared` quick tunnels, one to Signal and one to the local account API, and give their HTTPS addresses to Mobile Connect and to the Signal tickets. The Apple Watch direct link accepts only HTTPS, so use it to test that link locally. Install `cloudflared` first. It cannot be used with `--slack` or `--hosting=test`. The tunnels get new addresses at each start, so a phone or simulator must sign out and pair again after a restart; keep the stack running while you rebuild the app. |
-| `bun run dev:slack` | Start the same stack as `bun run dev`, with two `cloudflared` quick tunnels, one to Signal and one to the local account API, so that Slack can send the development Slack app's events and install return to the agents on this computer. It reads `OPENBOT_DEV_SLACK_SIGNING_SECRET` from the ignored `.env.slack-dev`, and needs `SLACK_ROUTE_PRIVATE_JWK` and `SLACK_ROUTE_KEY_ID` in the shell environment. Takes the same options as `bun run dev`, such as `--shared`. See [docs/messaging.md](docs/messaging.md#test-slack-locally). |
-| `bun run dev:test-client` | Start the Auth API, Signal service, local instance, and an isolated second client for team testing. |
-| `bun run dev:seed` | Replace only the app development profile with durable showcase data. `--if-missing` keeps an existing profile, which is how `bun run dev` seeds a first start. `--scale=agents:N,messages:M,channels:C,channelMessages:K,attachments:A` adds generated agents, chat history, channel history and large images to the showcase data, for memory and CPU measurements. |
-| `bun run dev:reset` | Delete the local app, test-client, and legacy host development state. It refuses while a dev app has one of these profiles open. |
-| `bun run dev:status` | Print, as JSON, every dev stack and dev app instance live on this machine: services, ports, pids, which of them belong to this worktree, and which are orphaned - a supervisor that is gone with its children still holding the ports. Each recorded process carries the state a stop command acts on: `live`, `gone` with `groupLive` for a survivor of a dead leader, and `unverified` for a pid this machine cannot date. `registryDirectory` is the directory it read: `~/Library/Caches/OpenBot/dev` on macOS, `$XDG_RUNTIME_DIR/openbot-dev` (else `~/.cache/openbot/dev`) on Linux, `%LOCALAPPDATA%\OpenBot\openbot-dev-instances` on Windows, or `OPENBOT_DEV_REGISTRY_DIR` when set. It does not depend on `TMPDIR`. |
-| `bun run dev:verify` | Print a stable JSON verification plan for this worktree: `ready`/`reasons` for safe checks, setup state, changed files and affected surfaces, nearby tests, runtime state, `qa.required`/`qa.ready`/`qa.reasons`, the renderer QA loop, safe `runnableCommands`, and all suggested `commands`. Add `--run` to execute only the safe non-mutating checks in the plan. Renderer QA follows `snapshot → action with --wait-for → snapshot → screenshot` when appearance matters. |
-| `bun run dev:extension` | Open Chrome for Testing with the browser extension for this worktree's running `bun run dev` stack: it builds the extension for the stack's Auth API, loads it in a profile of its own (`.openbot-build/dev-extension-chrome`), and signs the side panel in to the dev host's account. Chrome stays open. Run it again after an extension change: it rebuilds the extension and reloads it in the open Chrome. `--fresh` starts with an empty profile, `--signed-out` leaves the side panel signed out, `--email=<address>` signs in another account, and `--browser=<path>` names the browser (default: Playwright's Chromium; branded Chrome does not load an unpacked extension from the command line). |
-| `bun run dev:restart-client` | Restart only the test client of this worktree's `dev:test-client` stack. The host and the other services stay live. The supervisor stops its own test-client child by PID and starts it again. Not on Windows. |
-| `bun run dev:stop` | Stop this worktree's dev stack, children included, using the pids in the registry rather than a process-name pattern. It signals only a pid whose start time still matches the record, so a recycled pid is never sent SIGTERM; anything it cannot confirm is reported, left running and kept in the registry, and the command exits non-zero. `--pid=<supervisor pid>` stops one other stack, `--all` stops every stack on the machine. |
-| `bun run dev:forget` | Drop this worktree's stack record without signalling anything, for the one case `dev:stop` refuses to resolve on its own. It is also the only command that reads a dead record: nothing else deletes one, because a reader that removes what it judged can remove a record the supervisor rewrote in between. Takes the same `--pid=` and `--all`. |
-| `bun run storybook` | Start Storybook on a port allocated through the same registry, so two worktrees never announce one port. `OPENBOT_STORYBOOK_PORT` moves where the search starts; `--port` is refused. |
-| `bun run build-storybook` | Build static Storybook. CI sets `OPENBOT_STORYBOOK_CHECK=true` to skip automatic prop documentation during its build check. |
-| `bun run dev:automation` | Drive the running dev app over CDP: `instances`, `pages`, `snapshot`, `screenshot`, `record` (a `.webm` video of one page under `.openbot-build/dev-automation/`; `--duration=<ms>`, default 60000, maximum 90000; SIGINT stops it early; needs Playwright's ffmpeg: `bun node_modules/playwright-core/cli.js install ffmpeg`), `click`/`type` by accessible role. `--page=<target-id\|url-substring>` aims at any window, including embedded browser views; `--wait-for=<role>,<name>` settles on an accessible target instead of polling; mutations need `--allow-mutations` and a named instance (this worktree's record, `--instance=<id>` or `--port=`). |
-| `bun run dev:cpu` | Measure idle CPU on the running dev app, per process kind and per page. `--duration=<ms>` (default 60000), `--interval=<ms>` (default 5000), `--label=<name>`, `--out=<name>.json` (always under `.openbot-build/dev-automation/cpu/`, and refused if it would leave that directory or pass through a symbolic link) and `--compare=<file>` for a before/after delta. Read-only. Take a baseline before a change and a second run after it: only the difference between two runs on the same machine is a result, because a dev build carries the Vite server and the source maps as well. |
-| `bun run dev:memory` | Measure the running dev app's memory once: resident memory per process kind (main, renderer, GPU, provider CLIs and their MCP servers), with the dev tooling kept out of the app total, plus JS heap and DOM counters per page. `--label=<name>`, `--out=<name>.json` (always under `.openbot-build/dev-automation/memory/`) and `--heap-snapshot=<target-id\|url-substring>` to also write a V8 heap snapshot of one page to that directory. Read-only. |
-| `bun run dev:bench` | Run repeatable RAM and CPU scenarios on the built app (`bun run build` first). Each run seeds a bench profile of its own, starts the built app, samples the process tree every second (resident memory, macOS physical footprint and CPU per process kind, provider memory per CLI) with the main-process and page heaps, drives the scenario, and reads a settled state after garbage collection. `--scenario=<id\|prefix\|all>` (required; without it the command lists the scenarios), `--runs=<n>` (default 3; the report shows the median and range), `--label=<name>`, `--compare=<report.json>`, `--cpu-profile` (records the app window's JavaScript for 15 s after the first run settles, as a `.cpuprofile` for DevTools), `--frames` (counts frames slower than 17 ms and 50 ms while the scenario runs; the loop keeps the renderer drawing, so CPU readings rise) and `--call-counts` (V8 call counts per function while the scenario runs, top 25 in a `-call-counts.json` file; slows JavaScript). Every run also reports the startup marks (`startup.*`, ms) and the app window's layout and style recalculation counts, script and task time, and long tasks (`render.*`). Reports go to `.openbot-build/dev-automation/bench/`. Turn scenarios (`s5` to `s9`) use the real claude, opencode and grok CLIs and spend model quota. `s14-agents-100` streams 96 agents at once with a fake Codex (`scripts/dev-automation/bench-fake-codex.ts`) and spends no quota; it reports main-process CPU and event-loop delay and the app window's busy time and lag while the agents stream (`stream.*`), and with `OPENBOT_BENCH_PROFILE_STREAM=1` it writes a `.cpuprofile` of the main process and of the app window for that time. It never touches a dev instance or your own profile, and `bun run dev:stop` stops an app a failed run left behind. |
-| `bun run perf:remote` | Measure how fast a remote client gets into the workspace, and which host requests it sends before and after that point. Start `OPENBOT_DEV_SYNC_PROFILE=1 bun run dev:test-client` in this worktree first. The web runs sign in to `/app` as the dev host user and open it in a new browser context each time; the desktop run reads the cold start of the test client, and with `--allow-mutations` each further run reloads its window. `--clients=desktop-start` restarts only the test client (with `--allow-mutations`) and measures from its main process start. `--latency=<ms>` delays the web page's requests and data channel; start the stack with `OPENBOT_DEV_RTT_MS=<ms>` for the same delay in the desktop client, and with `OPENBOT_DEV_CLIENT_TRANSPORT=webrtc` to connect the test client over WebRTC as the dev host user. `--runs=<n>` (default 5), `--label=<name>`, `--clients=web,desktop,desktop-start`, `--api=<url>`, `--compare=<report.json>`, `--browser-executable=<path>`. Writes `report.json` and `waterfall.md` to `.openbot-build/remote-sync-perf/<label>/`. See [remote connect measurement](docs/architecture/servers.md#remote-connect-measurement). |
-| `bun run check` | Run Biome, both typechecks, offline tests, the browser smoke test, and the production build. |
-| `bun run typecheck` | Check all 15 projects in parallel with a separate incremental cache for each project in this worktree. |
-| `bun run knip:check` | Find unused files, exports, and types, unused or unlisted dependencies, and unresolved imports in all workspaces. CI runs it. |
-| `bun run check:ui` | Check the renderer against the design system: shared primitives, Kobalte and Lucide confined to `@openbot/ui`, palette tokens instead of colour, size, radius and transition literals. Checks renderer and shared UI source. |
-| `bun run check:assets` | Fail when a tracked image or video file is outside the product asset directories. Pull request screenshots go in the pull request body. |
-| `bun run check:doc-links` | Fail when a link in a tracked Markdown file names a Markdown file that does not exist, or an anchor that the file does not have. |
-| `bun run verify:preload` | After `bun run build`, run the built preload with a fake Electron. Fail when it loads a module that a sandboxed preload cannot load, uses `import()`, or exposes a method that `IPC_ENDPOINTS` does not name. |
-| `bun run types:ratchet` | Hold each TypeScript option in `tools/typescript/type-baseline.json` to its error count per file in every project that extends `tsconfig.base.json`. A new error fails. Add `--write` after a fix to lower the baseline, or `--add=<option>` to start an option at its current counts. |
-| `bun run i18n:check` | Check the translation catalogs: key prefixes, placeholders, plural forms, ambiguous source text, unused keys, and new untranslated keys that `packages/i18n/untranslated.json` does not list. `--fix` puts translated keys in the English order and removes translated keys from `untranslated.json`. `--json` writes `.openbot-build/i18n-report.json`. See [docs/i18n.md](docs/i18n.md). |
-| `bun run test:backend` | Run backend tests only. |
-| `bun run test:changed` | Run, on one worker, only the desktop and mobile test files that import a file changed since `origin/main`, including staged, unstaged and untracked files. It stops with an error when `origin/main` is missing. A change to a vitest config, a setup file or `package.json` selects no test. See [docs/development-checks.md](docs/development-checks.md#focused-tests). |
-| `bun run test:related -- <source>...` | Run, on one worker, only the test files that import the named source files. |
-| `bun run test:browser-agent-session` | Check that an agent with its own browser session, and the agents of a named browser profile, keep their cookies and storage apart, across popups, a restart, a deleted profile, and a clear. |
-| `bun run test:browser-profile-agents` | Check that the shared profile, an agent's own session, a named profile, and the delete of a named profile change the stored browser profile of an agent, and that the choice stays after a restart. |
-| `bun run test:browser-takeover-deadline` | Run the real attention registry past a provider's tool-call deadline (#9689): a password or takeover card stays open after its call gets the waiting answer, the next call for the tab waits on the same card, a result between calls reaches that call, and the end of the turn closes the card. With no provider deadline, a takeover or a question that the user does not answer in the time limit ends its call; the takeover card stays open past the turn, and the user's later result reaches the agent once as a new message. A Claude question detaches at the limit in the same way. A secret question, or a question in a chat that cannot get a late answer, expires at the limit. A secure fill that fails gives the page to the user and tells the agent only a fixed reason (#10536). Offline; writes `.openbot-build/browser-takeover-deadline-e2e/report.json`. |
-| `bun run test:browser` | Run the complete local embedded-browser smoke test, including cross-process persistence. Use `--scenario=controls`, `--scenario=tool-boundary`, `--scenario=evaluation`, `--scenario=wait-deadlines`, or `--scenario=popups` for one isolated scenario. |
-| `bun run test:codex` | Probe the real CLI handshake and account without starting a paid turn. |
-| `bun run cua-driver:doctor` | Print, as JSON, which `cua-driver` binary OpenBot would use for Computer Use, and the driver's own `doctor` report. Read-only, and it starts no daemon. `OPENBOT_CUA_DRIVER_PATH` selects a different binary in a checkout; an installed application runs only the driver it was released with. |
-| `bun run prepare:cua-driver` | Write the pinned Computer Use driver to `build/cua-driver/<platform>/<arch>`, verifying every SHA-256 in `native-runtime.lock.json`. Name another target with `bun scripts/install-cua-driver.ts <platform> <arch>`. Every packaging command runs this first. |
-| `bun run pin:cua-driver <version>` | Print a new `cuaDriver` block for `native-runtime.lock.json` from a published `cua-driver` release. Downloads the release assets of all five targets and hashes each shipped file. |
-| `bun run package` | Build an unpacked local application for the architecture of this Mac. |
-| `bun run package:verify` | Build and verify the real app bundle for this Mac, icon, metadata, ASAR, and fuses. |
-| `bun run package:win` | Build an unpacked local Windows x64 application on Windows. |
-| `bun run package:win:verify` | Build and verify the Windows x64 application on Windows. |
-| `bun run package:linux` | Build an unpacked local Linux x64 application on Linux. |
-| `bun run package:linux:arm64` | Build an unpacked local Linux arm64 application on arm64 Linux. |
-| `bun run package:linux:verify` | Build and verify the Linux x64 application on Linux. Run it under `xvfb-run -a` without a display. |
-| `bun scripts/create-github-app.ts [--org <org>]` | Create the OpenBot GitHub App from `scripts/github-app/manifest.json` with the manifest flow. Prints the Client ID for `src/main/github-connector-config.ts` and writes the app secrets to `~/.config/openbot/github-app-<slug>.json` (mode 0600). Enable Device Flow in the app settings after the run. |
-| `bun run release:preflight` | Verify version, Git state, and GitHub release secrets before tagging. |
-| `bun run dist:mac` | Build unsigned local DMG and ZIP update artifacts for this Mac. |
-| `bun run dist:win` | Build an unsigned Windows x64 NSIS installer on Windows. |
-| `bun run dist:linux` | Build an unsigned Linux x64 AppImage on Linux. |
-| `bun run dist:linux:arm64` | Build an unsigned Linux arm64 AppImage on arm64 Linux. |
-| `bun run release:patch` | Create the next patch version commit and tag. |
-| `bun run mobile:release` | Open the mobile release menu: prepare a version, build it, mark it available or skipped on a store (with its flags), write the Discord highlights, and see the live state. Each step that changes files opens its pull request. |
-| `bun run mobile:release:patch` | Move the iPhone app notes from `apps/mobile/changelog.d` into `apps/mobile/CHANGELOG.md` and set the next patch version in `app.json`. Also `mobile:release:minor` and `mobile:release:major`. |
-| `bun run mobile:ota:check` | Show the native runtime version of this checkout and the mobile store builds that can get it as an over-the-air update. Read-only. See [over-the-air updates](apps/mobile/README.md#over-the-air-updates). |
-| `bun run mobile:ota:publish -- --platform <ios\|android\|all> --message <text>` | Start the `Mobile OTA update` workflow for the current branch (`main` or `mobile-hotfix/*`): it sends the JavaScript bundle to the phones of the store builds with the same runtime version, with no store review. `--rollout <1-100>` limits the phones, `--dry-run` publishes nothing. `mobile:ota:rollout` changes the percentage, `mobile:ota:rollback` takes the update back, and `mobile:ota:status` shows what the update server gives each store build. |
-| `bun run mobile:release:ota -- --base <store build tag> --platform <ios\|android\|all>` | Move the note files that are new since the store build into an over-the-air section of `apps/mobile/CHANGELOG.md`, such as `1.5.0.1`. The store version does not change. |
-| `bun run test:mobile-ota` | Run the mobile update server (`apps/mobile-updates`) on a local R2 bucket with the real publish commands, and ask for updates as a phone does: signatures, file hashes, rollout, rollback and the publish guard. Offline; writes `.openbot-build/mobile-ota-e2e/report.json`. |
-| `bun run mobile:release:published <ios\|android\|both>` | Write today's date for a store that made the mobile build available. `/changelog` shows each store, and a store that still reviews the build as "In review". Also raises that store's flags in `mobile-features-config.ts`. Add `--version x.y.z` for a version that is not in `app.json`, and `--skip-older` to mark the older versions that the store still reviews as skipped. |
-| `bun run test:acp-directories` | Run three fake ACP agents through the `acp` provider driver: new, load and resume requests carry the workspace roots as `additionalDirectories` only when the agent advertises them. Offline; writes `.openbot-build/acp-additional-directories-e2e/report.json`. |
-| `bun run test:custom-agents` | Run two fake ACP agents through the agent store, Check agent (with its model list) and the `acp` provider router: equal session ids, restart and resume, switch, and delete. Offline; writes `.openbot-build/custom-acp-agent-e2e/report.json`. |
-| `bun run test:mcp-tool-consent` | Run the real Codex app-server with a fake model, a real MCP server and the real attention registry: tool consent at Ask first and Full access, Always allow and a restart, refusals, and the requests that stay with the user (forms, sign-in, look-alikes). Needs a Codex CLI; offline; writes `.openbot-build/mcp-tool-consent-e2e/report.json`. |
-| `bun run test:grok-mcp-elicitation` | Run the real Grok CLI with a fake model, a real MCP server and the real attention registry: a form, a confirmation and a sign-in page that the MCP server asks for show a card, the answer reaches the server, and the card expires when the server stops waiting. Needs a Grok CLI (`GROK_CLI` names one); offline; writes `.openbot-build/grok-mcp-elicitation-e2e/report.json`. |
-| `bun run test:ui-blocks` | Run the real attention registry and Team API codecs on `ask_ui` blocks: answers from the owner, an admin, a member and a released client, the member and local script refusal for privileged actions, a secret form value that is never stored, skip and expiry, and the `ui-blocks-v1` wire on protocols 6 and 7. Offline; writes `.openbot-build/ui-blocks-e2e/report.json`. |
-| `bun run test:filesystem` | **Online/manual:** run real full-access Codex and Claude filesystem turns across private and shared workspaces. |
-| `bun run test:imagegen` | **Online/manual:** run a real full-access image-generation turn. |
-| `bun run test:workspace-only` | **Online/manual:** run real Workspace only Codex, Claude, Grok and OpenCode turns that try to write outside; writes a JSON report per provider to `.openbot-build/workspace-only-smoke/`. Add `--provider <id>` for one, and `--model <id>` to choose its model. |
-| `bun run test:provider-detection` | Run local detection, Load models and endpoint Edit against fake OpenAI-compatible servers on this computer: no key in a scan, no redirect, the stored key only to its own origin. Offline; writes `.openbot-build/provider-detection-e2e/report.json`. |
-| `bun run test:storage-live` | **Online/manual:** verify isolated Codex and Claude turns in a temporary SQLite database. |
-
-Publishing never creates a second OpenBot instance. The host keeps its Team API on loopback. A hidden,
-sandboxed Electron page connects it to invited clients through WebRTC. Signal carries only connection
-setup messages. Team data uses direct DataChannels when possible and the project coturn service when
-direct ICE fails. Cloudflare stores accounts, configuration, memberships, invitations, logical session
-records, and public assets. It does not carry chats, files, commands, or remote desktop media.
-
-The development runner advertises both Mobile Connect and its Signal service on the preferred private
-LAN interface. Restart the runner after changing networks so newly generated QR codes contain the
-current address.
-
-Production mobile analytics setup and required OpenPanel credentials are documented in
-[OpenBot Mobile](apps/mobile/README.md#openpanel-product-analytics).
-
-`mobile:go:tunnel` exposes only the Expo development server. It does not expose the local account
-API, Signal, or TURN. A phone on 5G cannot use the default LAN addresses. For a test across networks,
-use a VPN that connects both devices, or provide HTTPS and WSS endpoints that forward to this dev
-stack's account API and Signal ports. Set `OPENBOT_MOBILE_AUTH_API_URL` to the reachable account API
-origin and `REMOTE_SIGNAL_URL` to the reachable Signal URL, including `/v1/signal`, before starting
-`bun run dev`. Use the ports reported by `bun run dev:status`; they can differ between worktrees.
-If direct WebRTC cannot connect, `TURN_HOST` must name a reachable coturn service and
-`TURN_SHARED_SECRET` must match that service. An HTTP tunnel cannot forward TURN traffic.
-Generate and scan a new Mobile Connect code after changing the account API address; an existing
-mobile session retains its original address.
-
-Mobile sign-out removes the local login even when the account API is unavailable. The app keeps
-only the credential in secure storage for revocation retries at startup, on return to the foreground,
-and on the next connection attempt. Remote revocation completes when the account API is reachable.
-
-For manual team testing, `bun run dev:test-client` starts a complete two-client harness. The second
-client uses the `OpenBot Dev Test Client wt-<hash>` profile of this worktree (`OpenBot Dev Test Client`
-with `--shared`) and renderer port 5174. `dev:reset` removes the shared one and the legacy
-`OpenBot Dev Host` profile. It does not remove the downloaded
-provider CLIs, which the whole computer shares. Press `Ctrl+C` in the runner terminal
-to stop only the processes started by that runner, or run `bun run dev:stop` from the worktree once
-that terminal is gone. Never stop a dev stack with `pkill -f electron` or `pkill -f bun`: on a
-machine running several worktrees those kill the other checkouts' work mid-write, which is what
-`dev:status` and `dev:stop` exist to make unnecessary.
-
-Set `OPENBOT_DEV_ICE_TRANSPORT_POLICY=relay` before this command to force Team API traffic through
-coturn. This test option works only with the development renderer. Production always starts with `all`.
-Set `OPENBOT_DEV_SYNC_PROFILE=1` as well to let `bun run perf:remote` read the host requests of the
-desktop client.
-Set `OPENBOT_DEV_AWAY_SECONDS=<seconds>` to change the time without input on the computer after which
-a phone gets the notifications of a host (30 seconds by default), for example `5` to test it. The host
-and the desktop client of the stack both read it. A packaged app ignores it.
-
-The normal `check` command is offline and uses a fake App Server. Manual smoke scripts may use the
-signed-in subscription and must not run in CI.
-
-Local agents run with the providers' unrestricted execution modes. Each agent starts in its own
-persistent `~/OpenBot/Agents/<agent-id>` workspace and also receives `~/OpenBot/Shared`; routine command
-and filesystem work in both locations runs without OpenBot adding another permission boundary.
-Because these modes are intentionally unrestricted, they also permit host access outside those
-directories when the provider and operating system allow it.
-
-### macOS remote desktop permissions
-
-For each macOS account, log in to its GUI session and open **Server Settings → Remote desktop access**.
-Select **Check again** to read Sunshine's Screen Recording and Accessibility permissions, display availability,
-and GUI session status. The panel names the Mac and the account that runs Sunshine. Grant permissions in
-that account, including when the account was created with the tenant setup script.
-
-After you publish a server on a Mac, an optional **Set up remote desktop** prompt opens this panel. Select **Later** to keep using the published server without remote desktop setup.
-
-Use the permission buttons to open **System Settings → Privacy & Security** on the host. If Sunshine is
-missing from a list, select **Show Sunshine in Finder** and add the bundled `Sunshine.app` with the **+** button.
-macOS can attribute access to the application that starts Sunshine; enable the application named by the
-system prompt. Return to OpenBot to check again. If a restart is required, end remote sessions first.
-A check never restarts an active session.
-
-Select **Test on this Mac** for a local test. If native checks are unavailable, it tests video only and disables viewer input. After the checks pass, it can test mouse and keyboard too. Select **Test remote desktop** from another computer for a remote test.
-The test requires an otherwise unused remote desktop host. It opens a temporary host panel, keeps remote
-input inside that panel, and asks you to click a target and type a four-digit code. Confirm that the picture
-is visible, then select **Finish test**. Local input does not pass the mouse or keyboard test. The panel
-expires after two minutes. Older hosts or native runtimes require an update before these checks are available.
-
-The native runtime source change invalidates prior artifact pins. The **Remote desktop runtime** CI workflow
-builds and tests the new source, then publishes and pins verified artifacts through its existing release flow.
-Do not reuse old artifact hashes with the new source digest.
-
-## Architecture
-
-```text
-Electron main
-├── local Codex App Server process over stdio JSONL
-├── local Claude Agent SDK session over stream JSON
-├── SQLite command log and read projections
-├── secure typed IPC handlers
-└── sandboxed WebContentsView browser host
-    ↕ typed preload bridge
-SolidJS renderer
-
-Cloudflare Workers
-└── TanStack Start + Solid 2 account API
-    ├── D1 accounts, email challenges, hashed sessions, and team tunnels
-    └── R2 account avatars
-```
-
-- `src/main` owns the Electron lifecycle, window security, local protocol, and IPC registration.
-- `src/backend` owns provider adapters, persistence, message scheduling, transfers, and the browser host.
-- `src/preload` exposes only the typed `window.openbot` API.
-- `src/renderer` contains the SolidJS interface.
-- `apps/auth-api` contains the TanStack Start account API, one-time email codes, rate limits, and D1 migrations. It also serves the public site: the landing page, `/news`, `/guides`, and the Marketplace pages at `/marketplace` (Agents, Skills, and Apps), `/marketplace/agents/<id>`, `/marketplace/skills/<slug>`, and `/plugins/<slug>`. `/plugins` redirects to `/marketplace/apps`.
-- `apps/status` contains the public status page at `status.openbot.run`, the script that the `status-page` workflow runs to check the services, and the script that sends the [status webhooks](docs/status-webhooks.md) of the team. GitHub hosts it, so it stays up when Cloudflare does not.
-- `packages/contracts` contains process-boundary contracts, shared limits, and pure validation.
-- `packages/i18n` contains the interface text in English and 15 other languages, Arabic and Hebrew with a right-to-left layout, for desktop, web and mobile. See [docs/i18n.md](docs/i18n.md) to add text or a language.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for dependency direction, state ownership, and
-rules for new modules.
-
-## Chat attachments
-
-Attach MP3 audio and MOV video through the file picker or drag and drop. The limits are 100 MB per
-file, 250 MB per message, and 10 files per message. OpenBot gives the agent the original file; it does
-not play, decode, transcribe, or validate the recording during import. Damaged recordings can be
-attached for inspection. Analysis depends on the tools available to the agent. Other audio or video
-formats attach as files of other types do (see below). Remote hosts must advertise the
-`media-attachments` capability; update the host if this feature is unavailable.
-
-MP4 video uses the same limits and rules as MOV. Remote hosts must also advertise the
-`mp4-attachments` capability.
-
-ZIP archives use the same limits. OpenBot does not extract or inspect an archive: the agent gets the
-original file and extracts it with its own tools. An agent sends a ZIP archive back with
-`openbot.attach_files_to_response`, and the user downloads it from the chat. Open shows a ZIP
-archive in the file manager instead of opening it. Remote hosts must advertise the `zip-attachments`
-capability.
-
-SVG images use the same limits. The chat shows an SVG as an image, but the agent gets it as a file,
-not as an image: providers take only raster images, so the agent reads the SVG text. Open shows an SVG
-in the file manager. Remote hosts must advertise the `svg-attachments` capability.
-
-Files of all other types use the same limits, for example VPN profiles, certificates, and
-infrastructure configuration. OpenBot stores the file unchanged, with no preview, and the agent gets
-its path and reads it with its own tools. Open shows the file in the file manager. Remote hosts must
-advertise the `any-file-attachments` capability. An older host takes only the types above and its
-list of documents, text, data, and source files.
-
-## Local data and network boundaries
-
-- `~/OpenBot/Agents/<agent-id>` — one working directory per agent. A profile written before the
-  bot-to-agent rename holds them under `~/OpenBot/Bots`; the app moves them on first launch, and a
-  workspace whose move could not run stays readable where it is.
-- `~/OpenBot/Shared` — files intentionally shared between agents.
-- `~/OpenBot/Shared/Transfers` — managed message snapshots and generated files. Each transfer has
-  an `.openbot-transfer.json` manifest with ownership, recipients, size, and SHA-256 metadata.
-- `~/OpenBot/Downloads` — embedded-browser downloads.
-- Electron `userData/openbot.db` — the canonical OpenBot event log and projections for agents,
-  conversations, provider session bindings, queues, reactions, and attachment indexes.
-- Electron `userData/legacy-backup-v1` — unchanged copies of imported `bots.json` and
-  `mailbox.json` files, when these files existed before the SQLite migration.
-- `~/Library/Application Support/OpenBot/provider-runtimes` — the provider CLIs OpenBot downloads
-  and pins. One store for the whole computer, outside any one profile, so every development profile
-  and the packaged app read the same download. `--user-data-dir` keeps the store in that directory
-  instead, so an explicitly named profile stays self-contained.
-- `~/.codex` — login and thread history managed exclusively by Codex CLI.
-- `~/.claude` — login and session history managed exclusively by Claude CLI.
-- `~/.grok` — login and session history managed exclusively by Grok CLI.
-- `~/.gemini` (or `$GEMINI_HOME`) — login and session history managed exclusively by the
-  Antigravity CLI that Gemini uses.
-- `~/.cursor` — login and session history managed exclusively by the Cursor CLI. A confined Cursor
-  process keeps its settings in `~/.cursor/openbot-confined`, so it never changes yours.
-- `~/.cline` (or `$CLINE_DIR`) — login and session history managed exclusively by the Cline CLI.
-- `~/.kimi` (or `$KIMI_SHARE_DIR`) — login and session history managed exclusively by the Kimi Code CLI.
-- `~/.local/share/devin`, `~/.config/devin` and `~/.devin` (or the XDG folders) — login, settings and
-  session history managed exclusively by the Devin CLI.
-- `~/.copilot` (or `$COPILOT_HOME`) — settings and session history managed exclusively by the GitHub
-  Copilot CLI. Its sign-in is in the system keychain.
-- `~/.vibe` (or `$VIBE_HOME`) — settings, logs and session history managed exclusively by Mistral
-  Vibe. OpenBot makes an empty `trusted_folders.toml` there when it is missing. The sign-in is in the
-  system keychain, or in `.env`.
-- `~/.hermes` (or `$HERMES_HOME`) — your own Hermes Agent settings, memories, skills, sign-ins and
-  session history. OpenBot reads only the change time of `auth.json`, `.env` and `config.yaml`, to
-  see a sign-in.
-
-Deleting an agent removes its workspace, owned generated attachments, and deliveries addressed only
-to that agent. A transfer remains when another agent still uses the same message.
-
-OpenBot keeps one stable local conversation when an agent changes between Codex, Grok, and Claude. Native
-provider session identifiers stay private and are used only to resume provider runtime state.
-
-The Electron renderer is never exposed as a public website. It communicates with local CLI processes
-over stdio. When the owner publishes OpenBot, its authenticated Team API stays on localhost. WebRTC
-protocol v3 carries RPC, events, and binary files to desktop and mobile clients. Expo Go hosts the
-mobile `RTCPeerConnection` in a hidden Expo DOM component, so mobile uses the same encrypted transport
-without a custom native development build. The account flow connects to
-the configured HTTPS Cloudflare API. The client stores only an encrypted OpenBot session token. One-time codes expire after
-10 minutes and are stored only as hashes. A daily maintenance task removes expired or consumed
-authentication records from D1. The embedded browser uses a separate sandboxed Electron session and
-cannot access `window.openbot` or managed local attachments.
-
-To run your own account service, Signal and TURN, see [Self-hosted remote access](docs/self-hosting.md).
-
-To trigger routines from external services, see
-[Webhooks](docs/webhooks.md). Public webhook requests require the host to be online.
-
-## Security
-
-Read [SECURITY.md](SECURITY.md) before reporting a vulnerability. Do not put credentials, private
-files, conversation contents, or sensitive diagnostics in a public issue.
-
-Full local access is an explicit current product decision, not a security boundary. Reports are
-especially useful when remote content can reach Electron privileges, managed attachment paths can
-escape their roots, IPC sender validation can be bypassed, or an agent can act outside the access
-described above.
-
-## Releases
-
-Releases are tag-driven. `bun run release:patch`, `release:minor`, or `release:major` prepares the
-version and changelog. After review, commit, preflight, and tag the release; pushing the tag builds a
-signed and notarized macOS ARM64 and x64 release, a signed Windows x64 release, and unsigned Linux x64
-and arm64 AppImages in GitHub Actions. After the release is published, the workflow pushes the Docker
-image to `ghcr.io/nightly-labs/openbot`.
-Installed builds check GitHub Releases for updates and expose download/restart controls in the account
-popover. Release signing secrets and the complete procedure are documented in
-[docs/RELEASING.md](docs/RELEASING.md).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Before we merge a contribution, each
-author from outside the organization signs the [Contributor License Agreement](CLA.md), which
-gives Synthetify Labs a license to use the contribution. Community behavior is governed by the
-[Code of Conduct](CODE_OF_CONDUCT.md).
-
-## License and attribution
-
-Copyright 2026 Synthetify Labs spółka z ograniczoną odpowiedzialnością.
-
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, modify, and
-distribute the code for permitted noncommercial purposes. Commercial use requires a separate license
-from the copyright owner. Buy a commercial license in Settings → Billing (Starter for 1 user, or
-Team for 2 to 25 users), or contact [licenses@openbot.run](mailto:licenses@openbot.run). Versions up to and including 0.1.11 remain
-available under Apache-2.0.
-See [NOTICE](NOTICE) for attribution and third-party notices.
-
-OpenBot is an independent source-available project and is not affiliated with, endorsed by, or
-sponsored by OpenAI. OpenAI, ChatGPT, and Codex are used only to describe compatibility with their
-respective products and services.
-
-### Shared macOS hosts
-
-For one native Standard user per tenant, install the normal OpenBot DMG and the optional
-`OpenBot-Host-<VERSION>-arm64.pkg` from the same release. The Host package provides
-`sudo openbot-host setup --create-user client-acme --create-user client-bravo` and
-`sudo openbot-host verify`. `sudo openbot-host status [--json]` and `sudo openbot-host watch`
-show the update phase, the staged version, and each tenant's work state. No Git checkout, Bun,
-or compilation is required on the host.
-Normal desktop users need only the DMG. See the [host deployment guide](docs/multi-tenant-hosting.md)
-for existing-user enrollment, password handling, package upgrades, and required target-host checks.
+### 10.4 Adding Multiple Gemini Accounts (`Add account` Button Disabled)
+- Under **Server settings -> Providers -> Gemini**, if an earlier pending account row displays `Finish the sign-in in the browser`, click **Cancel** beside that pending row first; **Add account** re-enables immediately and opens the browser code-paste flow.

@@ -14,7 +14,17 @@ import {
 } from "@openbot/contracts/ipc";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import { AGENT_JEVONIAN_CAPABILITY, JEVONIAN_ROUTES } from "@openbot/contracts/team-protocol/jevonian-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import {
+  type ClearJevonianLogsResult,
+  decodeJevonianJson,
+  encodeJevonianJson,
+  type JevonianLogsResponse,
+  type JevonianStateSnapshot,
+  type SimulateJevonianResult,
+  type TestJevonianDecisionResult,
+} from "@openbot/contracts/jevonian";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -61,6 +71,7 @@ import {
 } from "@openbot/team-client/team-admin-requests";
 import { listInstalledSkills, type TeamApiRequest, teamAgentRoutinesApi } from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
+import type { JevonianCalls } from "@openbot/ui/features/jevonian/JevonianPanel";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
 import type { SkillCatalogCalls } from "../../skills-port";
@@ -126,7 +137,24 @@ function webHostAdmin(
   routinesOnceEnabled?: () => boolean,
   routinePauseReasonsEnabled?: () => boolean,
   webhookAgentSecretEnabled?: () => boolean,
+  jevonianEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
+  const jevonian: JevonianCalls = {
+    getState: () =>
+      request()("POST", JEVONIAN_ROUTES.state, decodeJevonianJson<JevonianStateSnapshot>, {}),
+    updateConfig: (input) =>
+      request()("POST", JEVONIAN_ROUTES.updateConfig, decodeJevonianJson<JevonianStateSnapshot>, encodeJevonianJson(input)),
+    updateAgentConfig: (input) =>
+      request()("POST", JEVONIAN_ROUTES.updateAgentConfig, decodeJevonianJson<JevonianStateSnapshot>, encodeJevonianJson(input)),
+    getLogs: (input) =>
+      request()("POST", JEVONIAN_ROUTES.logs, decodeJevonianJson<JevonianLogsResponse>, encodeJevonianJson(input)),
+    clearLogs: (input) =>
+      request()("POST", JEVONIAN_ROUTES.clearLogs, decodeJevonianJson<ClearJevonianLogsResult>, encodeJevonianJson(input)),
+    simulate: (input) =>
+      request()("POST", JEVONIAN_ROUTES.simulate, decodeJevonianJson<SimulateJevonianResult>, encodeJevonianJson(input)),
+    testDecision: (input) =>
+      request()("POST", JEVONIAN_ROUTES.testDecision, decodeJevonianJson<TestJevonianDecisionResult>, encodeJevonianJson(input)),
+  };
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
     () => routineRecoveryEnabled?.() === true,
@@ -190,6 +218,9 @@ function webHostAdmin(
     },
     get eventRoutines() {
       return eventsEnabled?.() === false ? undefined : eventRoutines;
+    },
+    get jevonian() {
+      return jevonianEnabled?.() === false ? undefined : jevonian;
     },
   };
 }
@@ -610,6 +641,7 @@ export function createWebConversationRuntime(
           routinesOnceEnabled,
           routinePauseReasonsEnabled,
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_AGENT_SECRET_CAPABILITY) === true,
+          () => hasCapability?.(AGENT_JEVONIAN_CAPABILITY) === true,
         )
       : undefined,
   };

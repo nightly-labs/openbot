@@ -1,0 +1,72 @@
+services:
+  openbot-auth-api:
+    build:
+      context: .
+      dockerfile: docker/auth-api.Dockerfile
+    environment:
+      OPENBOT_API_HOST: "0.0.0.0"
+      OPENBOT_API_PORT: "3100"
+      OPENBOT_DEV_ALLOW_ALL_HOSTS: "true"
+      AUTH_EXPOSE_DEVELOPMENT_CODE: "true"
+      OPENBOT_DEV_AUTO_LOGIN: "true"
+      SKILLS_ADMIN_TOKEN: "03177102df31164c03e67acae7876209058cf02ff45b5eb6424fae452b4b7d1c"
+      SITE_REPORT_HASH_SECRET: "d5a3ab7d5e10482dc3d7710e915e10cc98ba183f74ff35d20d08e8a58fb41bc8"
+      COMPANY_SIGN_IN_SECRET: "5f42835d95449cb29cc38fde050532c63fac2ac375d34500cd9aeeeed0ff5c92"
+      REMOTE_AUTH_WEBHOOK_SECRET: "f8cd9dab27936f850ed2ac6ac6aefb735a8b69138566fd3b2d53b3b60a7b963e"
+      REMOTE_AUTH_WEBHOOK_URL: "http://openbot-signal:8081/internal/auth-events"
+      REMOTE_AUTH_WEBHOOK_URLS: ""
+      REMOTE_SIGNAL_URL: "ws://localhost:4533/v1/signal"
+      REMOTE_SIGNAL_HOMES: ""
+      REMOTE_SIGNAL_HOME_LOCATIONS: ""
+      REMOTE_SIGNAL_HOME_COUNTRIES: ""
+      HOSTED_SERVERS_ENABLED: "false"
+      REMOTE_TICKET_KEY_ID: "openbot-remote-1"
+      REMOTE_TICKET_PRIVATE_JWK: '{"kty":"EC","x":"2DCdT6XBJsjUTgW6Xboc1SZASOi312Doa8myUfHiE4A","y":"2VdIZCXyoyAddFFfaT374rLQHZv6IC94KNYjU7oClD0","crv":"P-256","d":"d-pXZt2BkuTbTefWebOjnhhygIlmzioPxftpq6nmxf4","kid":"openbot-remote-1","alg":"ES256","use":"sig"}'
+      REMOTE_TICKET_PUBLIC_JWKS: '{"keys":[{"kty":"EC","x":"2DCdT6XBJsjUTgW6Xboc1SZASOi312Doa8myUfHiE4A","y":"2VdIZCXyoyAddFFfaT374rLQHZv6IC94KNYjU7oClD0","crv":"P-256","kid":"openbot-remote-1","alg":"ES256","use":"sig"}]}'
+    volumes:
+      - openbot-auth-wrangler:/app/apps/auth-api/.wrangler
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3100/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    restart: unless-stopped
+
+  openbot-signal:
+    build:
+      context: .
+      dockerfile: remote/api/Dockerfile
+    depends_on:
+      openbot-auth-api:
+        condition: service_healthy
+    environment:
+      REMOTE_TLS_DISABLED: "true"
+      REMOTE_SIGNAL_HOST: "0.0.0.0"
+      REMOTE_SIGNAL_PORT: "8081"
+      REMOTE_HEALTH_HOST: "0.0.0.0"
+      REMOTE_HEALTH_PORT: "8080"
+      REMOTE_CONTROL_PLANE_URL: "http://openbot-auth-api:3100"
+      REMOTE_AUTH_WEBHOOK_SECRET: "f8cd9dab27936f850ed2ac6ac6aefb735a8b69138566fd3b2d53b3b60a7b963e"
+      REMOTE_SESSION_SECRET: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+      TURN_SHARED_SECRET: "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
+      TURN_HOST: "127.0.0.1"
+      REMOTE_TICKET_PUBLIC_JWKS: '{"keys":[{"kty":"EC","x":"2DCdT6XBJsjUTgW6Xboc1SZASOi312Doa8myUfHiE4A","y":"2VdIZCXyoyAddFFfaT374rLQHZv6IC94KNYjU7oClD0","crv":"P-256","kid":"openbot-remote-1","alg":"ES256","use":"sig"}]}'
+    restart: unless-stopped
+
+  openbot-proxy:
+    image: caddy:2-alpine
+    depends_on:
+      openbot-auth-api:
+        condition: service_healthy
+      openbot-signal:
+        condition: service_healthy
+    ports:
+      - "4533:4533"
+      - "4633:4633"
+    volumes:
+      - ./docker/Caddyfile.local:/etc/caddy/Caddyfile:ro
+    restart: unless-stopped
+
+volumes:
+  openbot-auth-wrangler:

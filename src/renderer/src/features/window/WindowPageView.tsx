@@ -1,7 +1,10 @@
+import { JevonianPanel } from "@openbot/ui/features/jevonian/JevonianPanel";
 import { useText } from "@openbot/ui/text";
 import { Loading, Match, Show, Switch } from "solid-js";
 import { AgentUsagePanel, CrmPage, EmailPage, LibraryPanel, WorkflowsPage } from "../../lazy-views";
 import { SkillsMarketplace } from "../../WorkspaceOverlays";
+import { useAgents } from "../agents/agents-context";
+import { desktopJevonianCalls } from "../jevonian/desktop-jevonian";
 import { SchedulePanel } from "../schedule/SchedulePanel";
 import { useServers } from "../servers/servers-context";
 import { UsageMachine } from "../usage/UsageMachine";
@@ -15,6 +18,7 @@ export function WindowPageView() {
   const windowPage = useWindowPage();
   const usage = useUsage();
   const { servers } = useServers();
+  const { agentList, modelOptions } = useAgents();
   const settingsKind = (): SettingsKind | null => {
     const page = windowPage.page();
     if (page === "settings") return "personal";
@@ -72,6 +76,16 @@ export function WindowPageView() {
                 <Loading>
                   <EmailPage serverId={serverId()} />
                 </Loading>
+              </Match>
+              <Match when={usage.state.view === "jevonian"}>
+                <JevonianPanel
+                  api={desktopJevonianCalls(serverId())}
+                  modelOptions={modelOptions()}
+                  agents={agentList()}
+                  hostName={hostName(serverId())}
+                  navigationRequest={usage.jevonianRequest()}
+                  onBack={usage.closeUsage}
+                />
               </Match>
             </Switch>
           )}

@@ -68,7 +68,12 @@ export const applyDevelopmentRemoteAccount = Effect.fn("DevelopmentRemote.applyA
   if (role === "host" && !teamStore.configured) {
     yield* teamStore.configureWithAccount("OpenBot Local Dev Host", user);
   }
-  if (role === "client" && !setupCompleted) {
+  if (!setupCompleted && process.env.OPENBOT_DEV_DEFAULT_PROVIDER === "opencode") {
+    yield* writeSetupState(setupFile, {
+      preferredProvider: "opencode",
+      preferredModel: process.env.OPENBOT_DEV_DEFAULT_MODEL?.trim() || "opencode/big-pickle",
+    }).pipe(toRemoteWorkflowError);
+  } else if (role === "client" && !setupCompleted) {
     yield* writeSetupState(setupFile, { preferredProvider: "codex", preferredModel: null }).pipe(toRemoteWorkflowError);
   }
   if (role === "host" && !testClientEnabled) {

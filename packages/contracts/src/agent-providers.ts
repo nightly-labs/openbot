@@ -197,6 +197,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     pickerOrder: 4,
     localCodeSignIn: "paste",
     windowsCodeSignIn: "paste",
+    accountCodeSignIn: "paste",
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
     homeSkills: "instructions",

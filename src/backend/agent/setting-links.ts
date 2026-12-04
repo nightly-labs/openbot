@@ -262,6 +262,12 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     about: "Models that the agent uses when its own model hits a usage limit or fails.",
     words: "fallback limit failover",
   },
+  "agent.jevonian": {
+    title: "Model routing & logs",
+    place: AGENT,
+    about: "Time-window model schedules, agent-specific shifts, task/workload routing, fallback behavior, and agent routing logs.",
+    words: "model router routing schedule workload lightweight heavy backup decision openrouter maya jev logs",
+  },
   "agent.chat-color": {
     title: "Chat color",
     place: AGENT,

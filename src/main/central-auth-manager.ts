@@ -42,6 +42,7 @@ import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { AndroidLiveUpdateRelayPush, LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import {
   createMobileConnectUrl,
+  isMobileConnectDevelopmentHost,
   isMobileConnectHostBinding,
   type MobileConnectHostBinding,
 } from "@openbot/contracts/mobile-connect";
@@ -3016,9 +3017,11 @@ function serverClockOffsetMs(dateHeader: string | null, requestedAt: number, rec
 
 export function readCentralAuthApiUrl(value: string | undefined, fallback = "http://127.0.0.1:3100"): string {
   const url = new URL(value ?? fallback);
-  const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost";
-  if ((url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) || url.pathname !== "/") {
-    throw new Error("OPENBOT_AUTH_API_URL must be HTTPS or an HTTP loopback origin.");
+  if (
+    (url.protocol !== "https:" && !(url.protocol === "http:" && isMobileConnectDevelopmentHost(url.hostname))) ||
+    url.pathname !== "/"
+  ) {
+    throw new Error("OPENBOT_AUTH_API_URL must be HTTPS or a local development HTTP origin.");
   }
   return url.origin;
 }

@@ -7,6 +7,7 @@ import {
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
+import type { JevonianLogEntry } from "@openbot/contracts/jevonian";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
@@ -136,6 +137,33 @@ export interface DrainHooks {
   startRequestedNewChat(agentId: string, queuedRuns?: readonly string[]): Effect.Effect<void>;
   dropRequestedNewChat(agentId: string): void;
   signInWait(agentId: string, provider: AgentProvider): void;
+  routeTurnWithJevonian?(input: {
+    agentId: string;
+    agentName: string;
+    threadId: string | null;
+    deliveryId: string;
+    prompt: string;
+    requestedProvider: string;
+    requestedModel: string;
+    requestedEffort: string | null;
+  }): Effect.Effect<{
+    provider: string;
+    model: string;
+    reasoningEffort: string | null;
+    logEntry: JevonianLogEntry;
+  } | null>;
+  recordJevonianTurnLog?(
+    entry: JevonianLogEntry,
+    outcome?: { status: "routed" | "fallback" | "failed"; error?: string | null },
+  ): void;
+  failoverTurnWithJevonian?(input: {
+    agentId: string;
+    agentName: string;
+    failedProvider: string;
+    failedModel: string;
+    errorMessage: string;
+    triedKeys: ReadonlySet<string>;
+  }): Effect.Effect<{ provider: string; model: string; reasoningEffort: string | null } | null>;
 }
 
 export interface TaskLanes {
@@ -225,6 +253,7 @@ export class DrainScheduler {
   readonly #scheduledDrains = new Set<string>();
   readonly #settlingTurns = new Set<string>();
   readonly #recoveringAgents = new Set<string>();
+  readonly #jevonianTried = new Map<string, Set<string>>();
   readonly #drainTasks = new Map<string, Deferred.Deferred<void, DeliveryStartFailed>>();
   readonly #unconfirmedStarts = new Map<string, Deferred.Deferred<void>>();
   readonly #startRetry = new RoutineStartRetry({
@@ -858,6 +887,8 @@ export class DrainScheduler {
     let turnMayRun = false;
     let providerStartFailed = false;
     let requestedModel: string | null = null;
+    let jevonianLog: JevonianLogEntry | null = null;
+    let effectiveProvider: string | null = null;
     const pickedAt = Date.now();
     yield* Effect.gen({ self: this }, function* () {
       for (const item of batch) yield* this.#mailbox.markStarting(item.delivery.id).pipe(toDeliveryStartFailed);
@@ -879,11 +910,40 @@ export class DrainScheduler {
         batch = batch.filter((item) => !failedCompanions.has(item.delivery.id));
         this.#mailboxSync.emitQueue(delivery.recipientAgentId);
       }
-      const agent = yield* this.#store.getOrCreate(delivery.recipientAgentId).pipe(toDeliveryStartFailed);
+      let agent = yield* this.#store.getOrCreate(delivery.recipientAgentId).pipe(toDeliveryStartFailed);
       yield* checkAgentFolders(agent);
       requestedModel = agent.model;
+      effectiveProvider = providerForAgent(agent);
+      let effectiveModel = agent.model;
+      let effectiveEffort = agent.reasoningEffort;
+      if (!channelDelivery && !messagingDelivery && this.#hooks.routeTurnWithJevonian) {
+        const promptText = batch
+          .map((item) => item.delivery.text)
+          .filter((value) => typeof value === "string" && value.trim().length > 0)
+          .join("\n");
+        const routed = yield* this.#hooks.routeTurnWithJevonian({
+          agentId: agent.id,
+          agentName: agent.name,
+          threadId: agent.threadId,
+          deliveryId: delivery.id,
+          prompt: promptText,
+          requestedProvider: providerForAgent(agent),
+          requestedModel: agent.model,
+          requestedEffort: agent.reasoningEffort,
+        });
+        if (routed) {
+          jevonianLog = routed.logEntry;
+          agent = yield* this.#store.getOrCreate(delivery.recipientAgentId).pipe(toDeliveryStartFailed);
+          effectiveProvider = routed.provider;
+          effectiveModel = routed.model;
+          if (routed.reasoningEffort) {
+            effectiveEffort = routed.reasoningEffort as typeof agent.reasoningEffort;
+          }
+          requestedModel = effectiveModel;
+        }
+      }
       const requireServedModel = (configRevision: number | null) => () => {
-        if (!this.#hooks.servesModel(agent.model, providerForAgent(agent), configRevision))
+        if (!this.#hooks.servesModel(effectiveModel, providerForAgent(agent), configRevision))
           throw new Error(REMOVED_ENDPOINT_MESSAGE);
       };
       yield* drainStep(requireServedModel(null));
@@ -1138,8 +1198,8 @@ export class DrainScheduler {
               "turn/start",
               {
                 threadId: providerThreadId,
-                model: agent.model,
-                effort: agent.reasoningEffort,
+                model: effectiveModel,
+                effort: effectiveEffort,
                 sessionSettings: sessionSettingsOverrides(
                   this.#store.list().find((current) => current.id === agent.id) ?? agent,
                 ),
@@ -1195,11 +1255,17 @@ export class DrainScheduler {
       }
       if (!this.#hooks.turnEnded(response.turn.id)) snapshot.activeTurnId = response.turn.id;
       confirmedTurnId = response.turn.id;
+      this.#jevonianTried.delete(delivery.id);
+      if (jevonianLog) {
+        this.#hooks.recordJevonianTurnLog?.(jevonianLog, {
+          status: jevonianLog.fallbackUsed ? "fallback" : "routed",
+        });
+      }
       this.#hooks.clearStopNote(threadId, sentStopNotes.get(threadId));
       this.#busyRetries.delete(agent.id);
       this.#turnModels.set(laneKey({ agentId: agent.id, taskId: laneId }), {
         turnId: response.turn.id,
-        model: agent.model,
+        model: effectiveModel,
       });
       for (const item of batch)
         yield* this.#mailbox.markRunning(item.delivery.id, response.turn.id).pipe(toDeliveryStartFailed);
@@ -1296,6 +1362,39 @@ export class DrainScheduler {
             if (error instanceof ProviderSessionBusyError || resumeTimedOut)
               yield* this.#retryBusySession(delivery.recipientAgentId);
             return;
+          }
+          if (jevonianLog) {
+            const failMsg = error instanceof Error ? error.message : String(error);
+            this.#hooks.recordJevonianTurnLog?.(jevonianLog, { status: "failed", error: failMsg });
+          }
+          if (
+            !channelDelivery &&
+            !messagingDelivery &&
+            recipient &&
+            this.#hooks.failoverTurnWithJevonian &&
+            requestedModel
+          ) {
+            const tried = this.#jevonianTried.get(delivery.id) ?? new Set<string>();
+            const currentProvider = effectiveProvider ?? providerForAgent(recipient);
+            tried.add(`${currentProvider}\u0000${requestedModel}`);
+            this.#jevonianTried.set(delivery.id, tried);
+            if (tried.size < 4) {
+              const failMsg = error instanceof Error ? error.message : String(error);
+              const backup = yield* this.#hooks.failoverTurnWithJevonian({
+                agentId: delivery.recipientAgentId,
+                agentName: recipient.name,
+                failedProvider: currentProvider,
+                failedModel: requestedModel,
+                errorMessage: failMsg,
+                triedKeys: tried,
+              });
+              if (backup) {
+                for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+                this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+                this.#scheduleLane(mainLane(delivery.recipientAgentId));
+                return;
+              }
+            }
           }
           const modelLimited = error instanceof ProviderModelLimitedError;
           if (
