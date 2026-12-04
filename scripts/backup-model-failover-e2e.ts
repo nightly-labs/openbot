@@ -178,6 +178,25 @@ const turn = (message) => {
     }, 200);
     return;
   }
+  if (input.includes("usage-helper") && model === ${JSON.stringify(PRIMARY)} && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
+    const callId = "toolu_" + randomUUID().replaceAll("-", "");
+    const limit = "You've hit your weekly limit · resets Dec 4, 11pm";
+    write({ type: "assistant", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "text", text: "I ask a helper to research this." }, { type: "tool_use", id: callId, name: "Agent", input: { description: "Research", prompt: "Research." } }],
+      stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } }, parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    write({ type: "assistant", error: "rate_limit", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "text", text: limit }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
+      parent_tool_use_id: callId, session_id: sessionId, uuid: randomUUID() });
+    write({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: callId, is_error: true, content: limit }] },
+      parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    if (input.includes("usage-helper-answer")) {
+      assistant("The helper stopped, so I answer from what I know.");
+      result({ is_error: false, result: "The helper stopped, so I answer from what I know." });
+      return;
+    }
+    result({ is_error: true, result: "" });
+    return;
+  }
   if ((input.includes("usage-background") || input.includes("usage-report-read") || input.includes("usage-subagent")) && model === ${JSON.stringify(PRIMARY)}) {
     const callId = "toolu_" + randomUUID().replaceAll("-", "");
     write({ type: "assistant", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
@@ -2136,6 +2155,89 @@ try {
       },
     );
   }
+
+  for (const account of ["model", "account"] as const) {
+    await check(
+      `a usage limit that refuses a subagent in a person's turn continues on the backup ${account}`,
+      async () => {
+        const accounts =
+          account === "account"
+            ? new ProviderAccountStore(
+                join(userData, "openbot-provider-accounts-v1.json"),
+                join(root, "provider-accounts"),
+              )
+            : undefined;
+        if (accounts) await runCauseEffect(accounts.load());
+        const second = accounts ? await runCauseEffect(accounts.create("claude")) : undefined;
+        if (accounts) assert.ok(second, "The second Claude account exists.");
+        await restart(accounts);
+        if (second)
+          await waitFor("the second Claude account to connect", () =>
+            service
+              .getStatus()
+              .providers?.find((row) => row.id === "claude")
+              ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+          );
+        const agent = await create(`HelperLead${account}`);
+        await waitFor("the first turn to end", () =>
+          service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+        );
+        const backup = second
+          ? { provider: "claude" as const, model: PRIMARY, providerAccountId: second.id }
+          : { provider: "claude" as const, model: BACKUP };
+        await runCauseEffect(
+          service.updateAgent({
+            agentId: agent.id,
+            backupModels: { automatic: true, order: [{ provider: "claude", model: PRIMARY }, backup] },
+          }),
+        );
+        const since = events.length;
+        const before = turns().length;
+        const outcome = await send(agent.id, "usage-helper: ask a helper to research this.");
+        assert.equal(outcome.status, "completed", `The request completes on the backup: ${outcome.error}`);
+        const ran = turns().slice(before);
+        assert.deepEqual(
+          ran.map((turn) => [turn.model, turn.config === defaultClaudeConfig]),
+          [
+            [PRIMARY, true],
+            [second ? PRIMARY : BACKUP, !second],
+          ],
+          "The helper was refused, and the backup continued the same request.",
+        );
+        assert.ok(ran[1]?.input.includes("Continue the unfinished task"), "The backup gets a continuation request.");
+        assert.ok(ran[1]?.input.includes("usage-helper"), "The backup gets the original request.");
+        const moved = agentOf(agent.id);
+        assert.equal(moved.model, second ? PRIMARY : BACKUP, "The agent is on its backup model.");
+        assert.equal(moved.providerAccountId, second?.id, "The agent is on its backup account.");
+        const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+        assert.equal(notes.length, 1, "The chat says that the agent switched.");
+        assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+        if (accounts) await restart();
+        return { models: ran.map((turn) => turn.model), notes };
+      },
+    );
+  }
+
+  await check("an answer after a refused subagent in a person's turn keeps the agent on its model", async () => {
+    await restart();
+    const agent = await withBackup("HelperAnswerer");
+    failing([]);
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "usage-helper-answer: ask a helper to research this.");
+    assert.equal(outcome.status, "completed", `The request completes: ${outcome.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "Nothing runs again.",
+    );
+    assert.equal(agentOf(agent.id).model, PRIMARY, "The agent stays on its model.");
+    assert.deepEqual(await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]), [], "No switch note shows.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows.");
+    return { outcome };
+  });
 
   await check("a refused sign-in moves to the backup and tells the user", async () => {
     await restart();
