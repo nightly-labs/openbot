@@ -285,7 +285,10 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         requested.current.add(key);
         void actions
           .loadConversation(agentId, serverId)
-          .catch(() => undefined)
+          .then(
+            () => schedule(),
+            () => undefined,
+          )
           .finally(() => requested.current.delete(key));
       }
     };

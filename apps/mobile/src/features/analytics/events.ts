@@ -22,7 +22,6 @@ export const MOBILE_EVENTS = {
   mobile_app_opened: { kind: ["cold_start", "foreground"], signed_in: isBoolean },
   mobile_app_started: {
     signed_in: isBoolean,
-    js_ms: duration,
     preferences_ms: duration,
     session_ms: duration,
     content_ms: duration,

@@ -5,7 +5,6 @@ declare global {
   interface Performance {
     readonly rnStartupTiming?: {
       readonly startTime?: number | null;
-      readonly executeJavaScriptBundleEntryPointStart?: number | null;
     };
   }
 }
@@ -13,15 +12,17 @@ declare global {
 type StartupMark = "preferences" | "session" | "content";
 
 export interface StartupDurations {
-  js_ms?: number;
   preferences_ms?: number;
   session_ms?: number;
   content_ms?: number;
 }
 
 const STARTUP_LIMIT_MS = 10 * 60 * 1_000;
-const launchedInForeground = AppState.currentState !== "background";
+let foregroundUntilContent = AppState.currentState !== "background";
 const marks = new Map<StartupMark, number>();
+const backgroundBeforeContent = AppState.addEventListener("change", (state) => {
+  if (state === "background") foregroundUntilContent = false;
+});
 const listeners = new Set<() => void>();
 let reported = false;
 
@@ -46,6 +47,7 @@ function since(start: number, at: number | null | undefined): number | undefined
 export function markStartup(mark: StartupMark): void {
   if (marks.has(mark)) return;
   marks.set(mark, performance.now());
+  if (mark === "content") backgroundBeforeContent.remove();
   for (const listener of listeners) listener();
 }
 
@@ -61,12 +63,10 @@ export function startupContentShown(): boolean {
 export function takeStartupDurations(): StartupDurations | null {
   if (reported || !marks.has("content")) return null;
   reported = true;
-  if (!launchedInForeground) return null;
+  if (!foregroundUntilContent) return null;
   const start = appStartTime();
   if (start === null) return null;
-  const timing = nativeStartTiming();
   return {
-    js_ms: since(start, timing?.executeJavaScriptBundleEntryPointStart),
     preferences_ms: since(start, marks.get("preferences")),
     session_ms: since(start, marks.get("session")),
     content_ms: since(start, marks.get("content")),

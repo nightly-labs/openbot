@@ -150,6 +150,12 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
 
   useEffect(() => {
     if (!watchInstalled || !serversReady) return;
+    const timer = setTimeout(() => sendWatchSnapshot(build()), SEND_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [watchInstalled, serversReady, build]);
+
+  useEffect(() => {
+    if (!watchInstalled || !serversReady) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
     const loadWatchKeys = () => {
@@ -179,7 +185,10 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
         requested.current.add(key);
         void actions
           .loadConversation(agentId, serverId)
-          .catch(() => undefined)
+          .then(
+            () => schedule(),
+            () => undefined,
+          )
           .finally(() => requested.current.delete(key));
       }
     };

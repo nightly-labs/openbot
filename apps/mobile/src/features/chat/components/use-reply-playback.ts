@@ -22,12 +22,14 @@ function revealStep(words: readonly string[], from: number) {
   let count = 0;
   let delay = 0;
   let last = "";
+  let cue = -1;
   while (from + count < words.length && delay < REVEAL_STEP_MS) {
     last = words[from + count] ?? "";
+    if (cue < 0 || cue % 4 !== 0) cue = from + count;
     delay += replyWordDelay(last);
     count += 1;
   }
-  return { count, delay, last };
+  return { count, delay, last, cue };
 }
 
 function resumable(playback: ReplyPlayback | undefined, total: number) {
@@ -105,7 +107,7 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
       played = true;
       const step = revealStep(words, position);
       show(position + step.count);
-      callbacks.current?.onWord(step.last, position - 1);
+      callbacks.current?.onWord(step.last, step.cue);
       timer = setTimeout(tick, position < words.length ? step.delay : 180);
     };
     timer = setTimeout(tick, 32);
