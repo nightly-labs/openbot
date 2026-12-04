@@ -50,6 +50,7 @@ interface FakeTurn {
   subagent?: string;
   later?: string;
   commands?: string[];
+  screenshots?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
 }
 
@@ -90,6 +91,10 @@ const finish = (turn) => {
   if (plan.length > 0) write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
   (turn.script.commands || []).forEach((command, index) => {
     const step = { type: "commandExecution", id: "command-" + turn.turnId + "-" + index, command, cwd: "/tmp", status: "completed", aggregatedOutput: "", exitCode: 0 };
+    write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
+  });
+  (turn.script.screenshots || []).forEach((imageUrl, index) => {
+    const step = { type: "dynamicToolCall", id: "screenshot-" + turn.turnId + "-" + index, tool: "browser", arguments: { action: "screenshot" }, status: "completed", success: true, contentItems: [{ type: "inputText", text: "Took a screenshot." }, { type: "inputImage", imageUrl }] };
     write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
   });
   const item = { type: "agentMessage", id: "message-" + turn.turnId, text: turn.script.answer || "Done.", phase: "final_answer" };
@@ -1769,6 +1774,30 @@ try {
     assert.equal(turnsSince(doneMark).length, 3);
     assert.equal(stopLines(confirmed.id).length, 0, "A request that the last check finds done gets no line.");
     return { turns: turns.length };
+  });
+
+  await check("the finish check continues a request when the same step returns a new image", async () => {
+    const agent = await createAgent("Watcher");
+    const mark = loggedTurns().length;
+    const gap: Verdict = { verdict: "continue", missing: "Wait until the page shows the result." };
+    const shot = (image: string): FakeTurn => ({
+      steps: [],
+      screenshots: [`data:image/png;base64,${image}`],
+      answer: "I took a new screenshot of the page.",
+    });
+    const id = await send(
+      agent.id,
+      `Wait for the result page. ${verdicts(gap, gap, gap, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["open result page"], answer: "I opened the page." },
+        shot("Zmlyc3Q="),
+        shot("c2Vjb25k"),
+        shot("dGhpcmQ="),
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    assert.equal(turnsSince(mark).length, 4, "A step with the same call and text but a new image is new work.");
+    assert.equal(stopLines(agent.id).length, 0, "A request that the last check finds done gets no line.");
+    return { turns: 4 };
   });
 
   await check(

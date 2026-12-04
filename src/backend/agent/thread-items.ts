@@ -613,7 +613,15 @@ export function toolEvidence(item: ThreadItem): string | null {
   );
   if (call.length === 0) return null;
   return createHash("sha256")
-    .update(JSON.stringify([item.type, toolCallName(item), call, resultParts(item), toolFailed(item)]))
+    .update(
+      JSON.stringify([
+        item.type,
+        toolCallName(item),
+        call,
+        RESULT_TEXT_KEYS.map((key) => item[key] ?? null),
+        toolFailed(item),
+      ]),
+    )
     .digest("base64url");
 }
 
