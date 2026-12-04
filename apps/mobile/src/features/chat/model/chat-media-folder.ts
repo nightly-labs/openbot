@@ -5,7 +5,7 @@ const RETIRED_FOLDERS = ["chat-videos"];
 const MAX_BYTES = 512 * 1024 * 1024;
 const TRIM_AFTER_WRITTEN_BYTES = 64 * 1024 * 1024;
 
-export const chatMediaSegment = (value: string) => value.replace(/[^\w.-]/gu, "_").replace(/^\.+/u, "_");
+const chatMediaSegment = (value: string) => value.replace(/[^\w.-]/gu, "_").replace(/^\.+/u, "_");
 
 let opened = false;
 let writtenSinceTrim = 0;
@@ -15,7 +15,7 @@ const usedFolders = new Set<string>();
 const root = () => new Directory(Paths.cache, ROOT);
 const folderKey = (folder: Directory) => folder.uri.replace(/\/+$/u, "");
 
-export function chatMediaFolder(): Directory {
+function chatMediaFolder(): Directory {
   if (!opened) {
     opened = true;
     for (const name of RETIRED_FOLDERS) deleteQuietly(new Directory(Paths.cache, name));

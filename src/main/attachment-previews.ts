@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { imageSizeFromBytes } from "@openbot/contracts/image-size";
 import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
@@ -20,7 +21,7 @@ const KNOWN_ENTRIES = 4096;
 const THUMBHASH_FORMAT = "th-v1";
 const THUMBHASH_EDGE = 100;
 const THUMBHASH_EXTENSION = "th";
-const THUMBHASH_SOURCE_PIXELS = ATTACHMENT_PREVIEW_EDGE * ATTACHMENT_PREVIEW_EDGE;
+const THUMBHASH_SOURCE_PIXELS = 2048 * 2048;
 
 export interface PreviewFile {
   path: string;
@@ -176,7 +177,11 @@ export class AttachmentPreviews {
     source: PreviewFile,
   ) {
     const metadata = yield* Effect.tryPromise(() => stat(source.path));
-    if (metadata.size <= SMALL_FILE_BYTES) return yield* Effect.tryPromise(() => readFile(source.path));
+    if (metadata.size <= SMALL_FILE_BYTES) {
+      const bytes = yield* Effect.tryPromise(() => readFile(source.path));
+      const size = imageSizeFromBytes(bytes);
+      return size && size.width * size.height <= THUMBHASH_SOURCE_PIXELS ? bytes : null;
+    }
     const key = hash(`${PREVIEW_FORMAT}:${attachmentId}`);
     for (const extension of Object.values(EXTENSIONS)) {
       const copy = join(this.#root, `${key}.${extension}`);
