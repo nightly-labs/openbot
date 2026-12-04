@@ -1154,6 +1154,34 @@ function isEscapedMarkdownCharacter(value: string, index: number): boolean {
   return slashCount % 2 === 1;
 }
 
+const HOLDS_LETTER = /[\p{L}\p{N}]/u;
+
+function tokensHoldText(tokens: readonly Token[]): boolean {
+  return tokens.some((token) => {
+    if (tokenIs(token, "image")) return false;
+    if (tokenIs(token, "list")) return token.items.some((item) => tokensHoldText(item.tokens));
+    if (tokenIs(token, "table")) return true;
+    if (
+      tokenIs(token, "heading") ||
+      tokenIs(token, "paragraph") ||
+      tokenIs(token, "blockquote") ||
+      tokenIs(token, "strong") ||
+      tokenIs(token, "em") ||
+      tokenIs(token, "del") ||
+      tokenIs(token, "link") ||
+      (tokenIs(token, "text") && token.tokens)
+    ) {
+      return tokensHoldText(token.tokens ?? []);
+    }
+    return HOLDS_LETTER.test(token.raw);
+  });
+}
+
+export function markdownHoldsText(body: string, streaming: boolean): boolean {
+  if (!body.includes("![")) return HOLDS_LETTER.test(body);
+  return tokensHoldText(lexBlockTokens(body, !streaming));
+}
+
 export function markdownPlainText(body: string): string {
   return markdownInlinePlainText(lexInlineTokens(body));
 }
