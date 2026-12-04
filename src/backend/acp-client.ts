@@ -45,6 +45,7 @@ import {
   AcpConfiguration,
   type AcpModel,
   currentModelFromSessionSetup,
+  listedEffort,
   modelsFromSessionSetup,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
@@ -368,7 +369,7 @@ interface AcpThread {
   promptsSinceInstructions: number;
   configOptions: SessionConfigOption[];
   currentModelId: string | null;
-  requestedEffort?: string;
+  requestedEffort?: string | null;
   mcp: LocalMcpSession;
   mcpListed: boolean;
   mcpSentAt: number;
@@ -2849,8 +2850,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #offersLowerEffort(thread: AcpThread): boolean {
     const model = this.#models.find((candidate) => candidate.id === thread.currentModelId);
-    const effort = thread.requestedEffort;
-    if (!model?.reasoningEffortConfigurable || !isReasoningEffort(effort)) return false;
+    if (!model?.reasoningEffortConfigurable) return false;
+    const effort = listedEffort(thread.requestedEffort ?? model.defaultReasoningEffort, (level) =>
+      model.supportedReasoningEfforts.includes(level),
+    );
+    if (!isReasoningEffort(effort)) return false;
     const rank = AGENT_REASONING_EFFORTS.indexOf(effort);
     return model.supportedReasoningEfforts.some(
       (level) => isReasoningEffort(level) && AGENT_REASONING_EFFORTS.indexOf(level) < rank,
