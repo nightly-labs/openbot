@@ -39,8 +39,11 @@ interface AttemptSteps {
   route?: string;
 }
 
+export type ConnectionTransport = "native" | "web_view";
+
 export class MobileConnectionAnalytics {
   private connected = false;
+  private transport: ConnectionTransport = "web_view";
   private everConnected = false;
   private steps: AttemptSteps | null = null;
 
@@ -71,6 +74,7 @@ export class MobileConnectionAnalytics {
         ...steps.launch,
         ...(steps.route ? { route: steps.route } : {}),
         vpn: this.vpn(),
+        transport: this.transport,
         ...(result === "failed" ? { failure_code: "connection_failed" } : {}),
       });
     };
@@ -101,7 +105,12 @@ export class MobileConnectionAnalytics {
       result: "failed",
       failure_code: "connection_failed",
       vpn: this.vpn(),
+      transport: this.transport,
     });
+  }
+
+  usesTransport(transport: ConnectionTransport): void {
+    this.transport = transport;
   }
 
   background(): void {
