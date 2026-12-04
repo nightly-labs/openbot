@@ -7,6 +7,11 @@ import type { PendingApproval } from "./pending-approvals";
 import type { MobileThreadWait } from "./thread-waits";
 import type { TurnStepLines } from "./turn-step-lines";
 
+interface AgentErrorLink {
+  message: string;
+  link: string;
+}
+
 export interface LiveWorkspaceState {
   activityByServer: Record<string, MobileAgentActivities>;
   contextByServer: Record<string, MobileContextStates>;
@@ -20,6 +25,7 @@ export interface LiveWorkspaceState {
   browserPermissions: Record<string, readonly BrowserPermissionRequestState[]>;
   browserHttpSignIns: Record<string, MobileHttpSignIns>;
   approvalRequests: Record<string, readonly PendingApproval[]>;
+  agentErrorLinks: Record<string, Record<string, AgentErrorLink>>;
 }
 
 export type LiveAgentKey =
@@ -130,6 +136,7 @@ export class LiveWorkspaceStore {
     browserPermissions: {},
     browserHttpSignIns: {},
     approvalRequests: {},
+    agentErrorLinks: {},
   };
   readonly #listeners = new Set<Listener>();
   readonly #keyListeners = new Map<keyof LiveWorkspaceState, Set<Listener>>();

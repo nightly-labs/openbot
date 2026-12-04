@@ -139,6 +139,7 @@ import { HOST_SIGNAL_HOME_CAPABILITY } from "./host-signal-home-v1";
 import { HOST_TIMEZONE_CAPABILITY } from "./host-timezone-v1";
 import { HOST_TURN_LIMITS_EVENTS_CAPABILITY } from "./host-turn-limits-events-v1";
 import { HOST_TURN_LIMITS_CAPABILITY } from "./host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "./host-update-early-access-v1";
 import { HOST_UPDATE_CAPABILITY } from "./host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "./host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "./hosted-sites-v1";
@@ -449,6 +450,7 @@ export {
   HOST_TURN_LIMITS_CAPABILITY,
   HOST_TURN_LIMITS_EVENTS_CAPABILITY,
   HOST_UPDATE_CAPABILITY,
+  HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
   HOSTED_SITES_CAPABILITY,
   INSTANCE_TRANSFER_CAPABILITY,
   INSTANCE_TRANSFER_CHUNKS_CAPABILITY,
@@ -961,6 +963,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [USER_ANSWER_TURN_CAPABILITY, V10],
   [AGENT_VOICES_CAPABILITY, V10],
   [NOTIFICATION_RULES_CAPABILITY, V10],
+  [HOST_UPDATE_EARLY_ACCESS_CAPABILITY, V10],
   [ROUTINE_RUN_CHANGES_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

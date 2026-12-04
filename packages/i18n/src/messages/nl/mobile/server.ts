@@ -1443,6 +1443,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Updates automatisch installeren",
   "mobile.server.update.autoInstallDescription":
     "{name} herstart met een gedownloade update als de agents inactief zijn. Leden worden kort losgekoppeld en maken automatisch opnieuw verbinding.",
+  "mobile.server.update.earlyAccessTitle": "Vroege toegang",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} krijgt elke release tijdens de uitrol, vóór de meeste servers.",
   "mobile.server.update.waitingFor": "Wachten op {reasons}.",
   "mobile.server.update.disabledTitle": "Externe updates staan uit",
   "mobile.server.update.disabledDescription":

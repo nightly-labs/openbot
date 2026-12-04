@@ -711,6 +711,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Устанавливать обновления автоматически",
   "server.update.autoInstallDescription":
     "{name} перезапустится со скачанным обновлением, когда его агенты простаивают. Участники ненадолго отключатся и подключатся снова автоматически.",
+  "server.update.earlyAccessTitle": "Ранний доступ",
+  "server.update.earlyAccessDescription":
+    "{name} получает каждый выпуск во время поэтапного выпуска, раньше большинства серверов.",
+  "server.update.earlyAccessUnstable": "Может работать нестабильно",
   "server.update.waitingFor": "Ожидание: {reasons}.",
   "server.update.disabledTitle": "Удалённые обновления отключены",
   "server.update.disabledDescription":

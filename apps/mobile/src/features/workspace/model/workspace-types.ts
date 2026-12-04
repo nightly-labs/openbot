@@ -95,6 +95,7 @@ import type {
   HostTimezoneSettings,
   HostTurnLimits,
   HostTurnLimitsInput,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   HostVoiceModel,
@@ -483,6 +484,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canChooseCreditAsks: (serverId: string) => boolean;
+  loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
+  setCreditAsksMuted: (muted: boolean, serverId: string) => Promise<CreditAsksMuted>;
   canManageMemoryReview: (serverId: string) => boolean;
   loadMemoryReview: (serverId: string) => Promise<HostMemoryReview>;
   setMemoryReview: (interval: number, serverId: string) => Promise<HostMemoryReview>;
@@ -597,6 +601,7 @@ export interface MobileWorkspaceContextValue {
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
   canReadServerRelease: (serverId: string) => boolean;
+  canSetServerEarlyAccess: (serverId: string) => boolean;
   loadServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   checkServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   startServerUpdate: (
@@ -606,6 +611,8 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<HostUpdateStatus>;
   cancelServerUpdate: (serverId: string) => Promise<HostUpdateStatus>;
   setServerUpdateSettings: (settings: HostUpdateSettingsChange, serverId: string) => Promise<HostUpdateStatus>;
+  loadServerEarlyAccess: (serverId: string) => Promise<HostUpdateEarlyAccess>;
+  setServerEarlyAccess: (earlyAccess: boolean, serverId: string) => Promise<HostUpdateEarlyAccess>;
   loadServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   checkServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   canViewHostedSites: (serverId: string) => boolean;
@@ -898,6 +905,10 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
+interface CreditAsksMuted {
+  muted: boolean;
+}
+
 export type MobileWorkspaceCapabilityCheck =
   | "browserViewSupport"
   | "canEditQueue"
@@ -952,6 +963,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canChooseCreditAsks"
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"
@@ -979,6 +991,7 @@ type ServerCheckKey =
   | "canManageBrowserProxies"
   | "serverUpdateAccess"
   | "canReadServerRelease"
+  | "canSetServerEarlyAccess"
   | "canViewHostedSites"
   | "canDeleteHostedSites"
   | "canManageProviders"
