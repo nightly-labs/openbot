@@ -12,6 +12,7 @@ import {
 import {
   InvalidClientError,
   InvalidGrantError,
+  InvalidRequestError,
   OAuthError,
   ServerError,
   TemporarilyUnavailableError,
@@ -459,6 +460,11 @@ export class McpOAuth implements McpOAuthAuthority {
                   fetchFn: this.#fetch(key, controller.signal),
                 }),
               ).pipe(
+                Effect.mapError((error) =>
+                  provider.appSecretMissing(error.cause)
+                    ? mcpFailure(new Error(sourceText("error.backend.mcpSignInAppSecretMissing")))
+                    : error,
+                ),
                 Effect.tapError(() =>
                   Effect.sync(() => {
                     exchangeFailed = true;
@@ -1240,6 +1246,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     });
     return "lost";
   });
+
+  appSecretMissing(cause: unknown): boolean {
+    const { app } = this.#record();
+    return cause instanceof InvalidRequestError && app !== undefined && app.clientSecret === undefined;
+  }
 
   recordSecret(value: string | undefined): void {
     if (value) this.#secrets.add(value);
