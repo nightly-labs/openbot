@@ -1,12 +1,13 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { existsSync } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { CREDIT_METADATA, CREDIT_METADATA_KIND, creditStopAt, formatCreditCode } from "@openbot/contracts/credits";
 import { Schema } from "effect";
 import { BILLING_D1_TABLES } from "../src/server/billing-d1-tables";
+import { checkBillingD1 } from "./billing-d1-check";
 
 const ROOT = resolve(import.meta.dirname, "../../..");
 const OUT = join(ROOT, ".openbot-build", "billing-d1-dual-write");
@@ -31,6 +32,11 @@ const DIFF_PATH = "/__billing-dual/diff";
 const SCHEDULED_PATH = "/__billing-dual/scheduled";
 const JOB_CHARGED = "00000000-0000-4000-8000-00000000d0de";
 const JOB_RELEASED = "00000000-0000-4000-8000-0000000fd11e";
+const JOB_WRITE_CHARGED = "00000000-0000-4000-8000-0000000a11ce";
+const JOB_WRITE_RELEASED = "00000000-0000-4000-8000-0000000b0b00";
+const BURST_TRANSFERS = 16;
+const BURST_SPACING_MS = 15;
+const REVERSE_BULK_ROWS = 1_200;
 const WEBHOOK_SECRET = "whsec_billing_dual_offline";
 const PURCHASE_STOP = creditStopAt(0, "eur");
 
@@ -41,7 +47,7 @@ import worker from "./index.js";
 export * from "./index.js";
 
 const TABLES = ${JSON.stringify(PROBE_TABLES)};
-const emptyDatabase = () => ({ statements: 0, batches: 0, creditReads: 0, creditWrites: 0, rowsRead: 0, rowsWritten: 0, failed: 0 });
+const emptyDatabase = () => ({ statements: 0, truthReads: 0, batches: 0, creditReads: 0, creditWrites: 0, copyWrites: 0, rowsRead: 0, rowsWritten: 0, failed: 0 });
 const empty = () => ({ requests: 0, main: emptyDatabase(), billing: emptyDatabase(), blocked: [] });
 let counts = empty();
 let failure = "none";
@@ -69,6 +75,14 @@ function isCreditRead(sql) {
   return /^\\s*(SELECT|WITH)\\b/i.test(sql) && /\\bcredit_/i.test(sql) && !/\\bbilling_d1_/i.test(sql);
 }
 
+function isTruthRead(sql) {
+  return /^\\s*SELECT truth FROM billing_d1_state\\b/i.test(sql);
+}
+
+function isCopyWrite(sql) {
+  return /^\\s*(INSERT|UPDATE|DELETE|REPLACE)\\b/i.test(sql) && /\\bbilling_d1_/i.test(sql);
+}
+
 function isCreditWrite(sql) {
   return /^\\s*(INSERT|UPDATE|DELETE|REPLACE)\\b/i.test(sql) && /\\bcredit_/i.test(sql) && !/\\bbilling_d1_/i.test(sql);
 }
@@ -91,11 +105,15 @@ function addMeta(tag, results) {
 function measured(call, describe, metaOf) {
   return function (...args) {
     if (quiet) return call(this, args);
-    const { tag, sqls, batch } = describe(this, args);
+    const described = describe(this, args);
+    if (!described) return call(this, args);
+    const { tag, sqls, batch } = described;
     const bucket = counts[tag];
     bucket.statements += sqls.length;
+    bucket.truthReads += sqls.filter(isTruthRead).length;
     bucket.creditReads += sqls.filter(isCreditRead).length;
     bucket.creditWrites += sqls.filter(isCreditWrite).length;
+    bucket.copyWrites += sqls.filter(isCopyWrite).length;
     if (batch) bucket.batches += 1;
     if (failing(tag, sqls)) {
       bucket.failed += 1;
@@ -138,7 +156,7 @@ function patchPrototypes(database) {
     const batch = proto.batch;
     proto.batch = measured(
       (self, args) => batch.apply(self, args),
-      (self, [list]) => ({
+      (self, [list]) => (proto === sessionProto && !tags.has(self) ? null : {
         tag: tags.get(self) ?? "main",
         sqls: list.map((statement) => statements.get(statement)?.sql ?? ""),
         batch: true,
@@ -242,8 +260,12 @@ export default {
     if (path === "${SQL_PATH}") {
       const body = await request.json();
       const database = body.database === "billing" ? env.BILLING_DB : env.DB;
-      const results = await quietly(() => database.batch(body.statements.map((sql) => database.prepare(sql))));
-      return Response.json(results.map((result) => result.results ?? []));
+      try {
+        const results = await quietly(() => database.batch(body.statements.map((sql) => database.prepare(sql))));
+        return Response.json(results.map((result) => result.results ?? []));
+      } catch (error) {
+        return Response.json({ error: String(error && error.message) }, { status: 409 });
+      }
     }
     if (path === "${DIFF_PATH}") {
       return Response.json(await quietly(() => diff(env)));
@@ -301,7 +323,7 @@ export default {
 };
 `;
 
-type Mode = "off" | "shadow" | "compare" | "read";
+type Mode = "off" | "shadow" | "compare" | "read" | "write";
 type Failure = "none" | "copy" | "all";
 
 interface Worker {
@@ -311,9 +333,11 @@ interface Worker {
 
 const DatabaseCountsSchema = Schema.Struct({
   statements: Schema.Number,
+  truthReads: Schema.Number,
   batches: Schema.Number,
   creditReads: Schema.Number,
   creditWrites: Schema.Number,
+  copyWrites: Schema.Number,
   rowsRead: Schema.Number,
   rowsWritten: Schema.Number,
   failed: Schema.Number,
@@ -413,7 +437,7 @@ async function testVars(): Promise<Record<string, string>> {
 }
 
 async function prepareConfigs(app: string, vars: Record<string, string>) {
-  const modes: readonly Mode[] = ["off", "shadow", "compare", "read"];
+  const modes: readonly Mode[] = ["off", "shadow", "compare", "read", "write"];
   const server = join(app, "dist", "server");
   const built = JSON.parse(await readFile(join(server, "wrangler.json"), "utf8"));
   if (built.main !== "index.js") throw new Error(`Unexpected Worker entry: ${built.main}`);
@@ -495,12 +519,16 @@ async function startWorker(app: string, config: string, gatewayConfig: string, s
     { cwd: app, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, stdio: ["ignore", "pipe", "pipe"] },
   );
   let output = "";
+  const log = createWriteStream(join(OUT, "wrangler.log"), { flags: "a" });
   child.stdout?.on("data", (chunk) => {
     output += chunk;
+    log.write(chunk);
   });
   child.stderr?.on("data", (chunk) => {
     output += chunk;
+    log.write(chunk);
   });
+  child.once("exit", () => log.end());
   const origin = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
@@ -552,6 +580,15 @@ async function expectMode(worker: Worker, mode: Mode): Promise<void> {
 
 async function sql(worker: Worker, database: "main" | "billing", statements: readonly string[]) {
   return decodeSqlResults(await (await probePost(worker, SQL_PATH, { database, statements: [...statements] })).text());
+}
+
+async function sqlError(worker: Worker, database: "main" | "billing", statements: readonly string[]) {
+  const response = await fetch(`${worker.origin}${SQL_PATH}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ database, statements: [...statements] }),
+  });
+  return { status: response.status, text: await response.text() };
 }
 
 async function one(worker: Worker, database: "main" | "billing", statement: string): Promise<JsonObject> {
@@ -727,8 +764,16 @@ interface Check {
   detail?: Json;
 }
 
-function sumCounts(list: readonly Counts[], database: "main" | "billing", field: "statements" | "rowsWritten") {
+function sumCounts(
+  list: readonly Counts[],
+  database: "main" | "billing",
+  field: "statements" | "truthReads" | "rowsWritten",
+) {
   return list.reduce((total, entry) => total + entry[database][field], 0);
+}
+
+function otherBillingStatements(list: readonly Counts[]) {
+  return sumCounts(list, "billing", "statements") - sumCounts(list, "billing", "truthReads");
 }
 
 async function scenario(app: string) {
@@ -821,12 +866,13 @@ async function scenario(app: string) {
       if (registered.status !== 201) throw new Error(`Host registration answered ${registered.status}.`);
       await sql(worker, "main", await seedStatements(owner.userId, member.userId, Date.now()));
       const ownerAuth = { token: owner.token };
+      let truthDatabase: "main" | "billing" = "main";
       const ownerPersonalTenths = async () =>
         Number(
           (
             await one(
               worker,
-              "main",
+              truthDatabase,
               `SELECT total(amount_tenths) AS tenths FROM credit_ledger WHERE user_id = '${owner.userId}' AND server_id IS NULL`,
             )
           ).tenths,
@@ -850,7 +896,7 @@ async function scenario(app: string) {
         const granted = (await ownerPersonalTenths()) - before;
         const rows = await one(
           worker,
-          "main",
+          truthDatabase,
           `SELECT (SELECT count(*) FROM credit_ledger WHERE entry_id = 'purchase:${session}') AS ledger,
                   (SELECT count(*) FROM credit_purchases WHERE checkout_session_id = '${session}' AND status = 'paid') AS purchases`,
         );
@@ -895,13 +941,13 @@ async function scenario(app: string) {
       check("off: the cron answers", offTick.status === 204);
       const offSteps = steps.slice(offStart);
       check(
-        "off: 0 BILLING_DB statements on requests and the cron",
-        sumCounts(
-          offSteps.map((entry) => entry.counts),
-          "billing",
-          "statements",
-        ) === 0,
-        offSteps.map((entry) => ({ name: entry.name, billing: entry.counts.billing.statements })),
+        "off: requests and the cron send BILLING_DB only the cached truth read",
+        otherBillingStatements(offSteps.map((entry) => entry.counts)) === 0,
+        offSteps.map((entry) => ({
+          name: entry.name,
+          billing: entry.counts.billing.statements,
+          truthReads: entry.counts.billing.truthReads,
+        })),
       );
       const offCapture = await capture();
       check(
@@ -985,12 +1031,8 @@ async function scenario(app: string) {
       await replayPurchase();
       const shadowRequests = steps.slice(shadowStart);
       check(
-        "shadow: requests send 0 statements to BILLING_DB",
-        sumCounts(
-          shadowRequests.map((entry) => entry.counts),
-          "billing",
-          "statements",
-        ) === 0,
+        "shadow: requests send BILLING_DB only the cached truth read",
+        otherBillingStatements(shadowRequests.map((entry) => entry.counts)) === 0,
       );
       const queued = await capture();
       check("shadow: the main D1 keeps the billing writes in the capture outbox", Number(queued.changes) > 0, queued);
@@ -1252,16 +1294,12 @@ async function scenario(app: string) {
       const closeTick2 = await tick();
       const closedCapture = await capture();
       check(
-        "off again: the cron closes the gate, deletes the outbox, and sends 0 BILLING_DB statements",
+        "off again: the cron closes the gate, deletes the outbox, and sends BILLING_DB only the cached truth read",
         closedCapture.enabled === 0 &&
           closedCapture.changes === 0 &&
-          closeTick.counts.billing.statements === 0 &&
-          closeTick2.counts.billing.statements === 0 &&
-          sumCounts(
-            steps.filter((entry) => entry.phase === "off-again").map((entry) => entry.counts),
-            "billing",
-            "statements",
-          ) === 0,
+          otherBillingStatements([closeTick.counts, closeTick2.counts]) === 0 &&
+          otherBillingStatements(steps.filter((entry) => entry.phase === "off-again").map((entry) => entry.counts)) ===
+            0,
         closedCapture,
       );
 
@@ -1275,6 +1313,393 @@ async function scenario(app: string) {
         { ticks: rebuildTicks.length, diff: { ...rebuiltDiff } },
       );
 
+      const truthState = async () => ({
+        main: await one(
+          worker,
+          "main",
+          `SELECT enabled, epoch, closed, bypass, copy_failures, last_failure,
+                  (SELECT count(*) FROM billing_d1_changes) AS changes
+             FROM billing_d1_capture WHERE id = 1`,
+        ),
+        billing: await one(
+          worker,
+          "billing",
+          `SELECT truth, epoch, closed, bypass, reverse, hold,
+                  (SELECT count(*) FROM billing_d1_reverse_changes) AS reverse_changes,
+                  (SELECT count(*) FROM billing_d1_backfill WHERE phase = 'done' AND epoch = s.epoch) AS backfill_done
+             FROM billing_d1_state s WHERE id = 1`,
+        ),
+      });
+      const balances = async (database: "main" | "billing") => {
+        const row = await one(
+          worker,
+          database,
+          `SELECT (SELECT total(amount_tenths) FROM credit_ledger WHERE user_id = '${owner.userId}' AND server_id IS NULL) AS personal,
+                  (SELECT total(amount_tenths) FROM credit_ledger WHERE server_id = '${HOST_ID}') AS server,
+                  (SELECT count(*) FROM credit_ledger) AS ledger`,
+        );
+        return { personal: Number(row.personal), server: Number(row.server), ledger: Number(row.ledger) };
+      };
+      const burst = async (label: string) => {
+        await takeCounts(worker);
+        const scheduled = fetch(`${worker.origin}${SCHEDULED_PATH}?cron=${encodeURIComponent(COPY_CRON)}`).then(
+          async (response) => {
+            await response.arrayBuffer();
+            return response.status;
+          },
+        );
+        const transfers = await Promise.all(
+          Array.from({ length: BURST_TRANSFERS }, (_, index) =>
+            new Promise((done) => setTimeout(done, index * BURST_SPACING_MS)).then(() =>
+              request(worker, "/v1/me/credits/transfer", {
+                ...ownerAuth,
+                method: "POST",
+                json: { serverId: HOST_ID, direction: "to_server", credits: 1 },
+              }),
+            ),
+          ),
+        );
+        const tickStatus = await scheduled;
+        const counts = await takeCounts(worker);
+        steps.push({ phase, name: `${label} (cron with ${BURST_TRANSFERS} transfers)`, status: tickStatus, counts });
+        return { tickStatus, statuses: transfers.map((result) => result.status) };
+      };
+      const spendKept = (
+        before: { personal: number; server: number },
+        after: { personal: number; server: number },
+        statuses: readonly number[],
+      ) => {
+        const moved = statuses.filter((status) => status === 200).length * 10;
+        return (
+          statuses.every((status) => status === 200 || status === 409 || status === 429) &&
+          after.personal === before.personal - moved &&
+          after.server === before.server + moved
+        );
+      };
+      const bypassed = (statement: string) => [
+        "UPDATE billing_d1_state SET bypass = 1 WHERE id = 1",
+        statement,
+        "UPDATE billing_d1_state SET bypass = 0 WHERE id = 1",
+      ];
+
+      phase = "write-baseline";
+      await switchMode("read");
+      await tick("cron */1 (sync mark)");
+      const baselineCredits = await step("GET /v1/me/credits (read)", "/v1/me/credits", ownerAuth);
+      const baselineActivity = await step("GET /v1/me/credits/activity (read)", "/v1/me/credits/activity", ownerAuth);
+      await switchMode("write");
+      const preCutoverCredits = await step("GET /v1/me/credits (write, main truth)", "/v1/me/credits", ownerAuth);
+      const preCutoverActivity = await step(
+        "GET /v1/me/credits/activity (write, main truth)",
+        "/v1/me/credits/activity",
+        ownerAuth,
+      );
+      check(
+        "write: before the cutover, the balance and activity are the same as in read mode",
+        preCutoverCredits.status === 200 &&
+          sameJson(preCutoverCredits.body, baselineCredits.body) &&
+          sameJson(preCutoverActivity.body, baselineActivity.body),
+        { read: baselineCredits.body, write: preCutoverCredits.body },
+      );
+
+      phase = "write-verify";
+      const injected = `UPDATE credit_ledger SET amount_tenths = amount_tenths + 7
+          WHERE entry_id = 'seed:bulk:1'`;
+      const restored = `UPDATE credit_ledger SET amount_tenths = amount_tenths - 7
+          WHERE entry_id = 'seed:bulk:1'`;
+      await sql(worker, "billing", bypassed(injected));
+      await tick("cron */1 (cutover, check fails)");
+      const refused = await truthState();
+      check(
+        "write: a difference in the aggregate check stops the cutover and opens the main D1 again",
+        refused.billing.truth === "main" &&
+          refused.main.closed === 0 &&
+          refused.main.enabled === 1 &&
+          String(refused.main.last_failure).startsWith("verify:cutover:credit_ledger"),
+        refused,
+      );
+      statusOk(
+        "transfer after a stopped cutover",
+        (await step("POST /v1/me/credits/transfer", "/v1/me/credits/transfer", transfer)).status,
+        200,
+      );
+      await sql(worker, "billing", bypassed(restored));
+      await tick("cron */1 (held after a failed check)");
+      const held = await truthState();
+      check(
+        "write: after a failed check, the cron holds the cutover and keeps the main D1 open until an operator clears the hold",
+        held.billing.truth === "main" &&
+          held.main.closed === 0 &&
+          String(held.billing.hold).startsWith("verify:cutover:credit_ledger"),
+        held,
+      );
+      await sql(worker, "billing", ["UPDATE billing_d1_state SET hold = NULL WHERE id = 1"]);
+
+      phase = "write-cutover";
+      const beforeCutover = await balances("main");
+      const cutover = await burst("cutover");
+      const cutoverState = await truthState();
+      truthDatabase = "billing";
+      const afterCutover = await balances("billing");
+      const cutoverDiff = await diff(worker);
+      check(
+        "write: the cutover under concurrent transfers loses no spend and makes no double spend",
+        cutover.tickStatus === 204 && spendKept(beforeCutover, afterCutover, cutover.statuses),
+        { statuses: cutover.statuses, before: beforeCutover, after: afterCutover },
+      );
+      check(
+        "write: after the cutover, BILLING_DB is the truth and the main D1 is closed with no capture",
+        cutoverState.billing.truth === "billing" &&
+          cutoverState.billing.closed === 0 &&
+          cutoverState.billing.reverse === 1 &&
+          cutoverState.main.closed === 1 &&
+          cutoverState.main.enabled === 0 &&
+          cutoverState.main.changes === 0,
+        cutoverState,
+      );
+      check(
+        "write: the main D1 keeps no billing row that BILLING_DB does not have",
+        Object.values(cutoverDiff).every((entry) => entry.onlyMain === 0 || entry.onlyBilling > 0),
+        { ...cutoverDiff },
+      );
+      const fenced = await sqlError(worker, "main", [
+        `INSERT INTO credit_code_limits (key_hash, window_start, count) VALUES ('${"0".repeat(64)}', 1, 1)`,
+      ]);
+      check(
+        "write: the main D1 refuses a billing write with billing_d1_moved",
+        fenced.status === 409 && fenced.text.includes("billing_d1_moved"),
+        fenced,
+      );
+
+      phase = "write";
+      const writeStart = steps.length;
+      const writeCredits = await step("GET /v1/me/credits (BILLING_DB truth)", "/v1/me/credits", ownerAuth);
+      statusOk("credits read", writeCredits.status, 200);
+      statusOk(
+        "transfer",
+        (await step("POST /v1/me/credits/transfer", "/v1/me/credits/transfer", transfer)).status,
+        200,
+      );
+      statusOk(
+        "media hold",
+        (
+          await step("POST /v1/media/jobs (hold, completes)", "/v1/media/jobs", {
+            ...ownerAuth,
+            method: "POST",
+            form: mediaForm(JOB_WRITE_CHARGED, "a blue square"),
+          })
+        ).status,
+        202,
+      );
+      statusOk(
+        "media charge",
+        (await step("GET /v1/media/jobs/:id (charge)", `/v1/media/jobs/${JOB_WRITE_CHARGED}`, ownerAuth)).status,
+        200,
+      );
+      statusOk(
+        "media hold",
+        (
+          await step("POST /v1/media/jobs (hold, fails)", "/v1/media/jobs", {
+            ...ownerAuth,
+            method: "POST",
+            form: mediaForm(JOB_WRITE_RELEASED, "please fail"),
+          })
+        ).status,
+        202,
+      );
+      statusOk(
+        "media release",
+        (await step("GET /v1/media/jobs/:id (release)", `/v1/media/jobs/${JOB_WRITE_RELEASED}`, ownerAuth)).status,
+        200,
+      );
+      statusOk(
+        "redeem personal code",
+        (
+          await step("POST /v1/me/credits/redeem (personal)", "/v1/me/credits/redeem", {
+            ...memberAuth,
+            method: "POST",
+            json: { code: formatCreditCode(PERSONAL_CODE) },
+          })
+        ).status,
+        200,
+      );
+      await replayPurchase();
+      await sql(worker, "billing", [
+        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${REVERSE_BULK_ROWS})
+         INSERT INTO credit_code_limits (key_hash, window_start, count)
+         SELECT printf('%064x', i), ${Date.now()}, 1 FROM n`,
+      ]);
+      const holdTick = await tick("cron */1 (hold)");
+      const writeSteps = steps.slice(writeStart);
+      const writeRequests = writeSteps.filter((entry) => entry.name !== "cron */1 (hold)");
+      check(
+        "write: requests send 0 billing reads and 0 billing writes to the main D1",
+        writeRequests.every((entry) => entry.counts.main.creditReads === 0 && entry.counts.main.creditWrites === 0) &&
+          writeRequests.reduce((total, entry) => total + entry.counts.billing.creditWrites, 0) > 0,
+        writeRequests.map((entry) => ({ name: entry.name, main: entry.counts.main, billing: entry.counts.billing })),
+      );
+      check(
+        "write: the cron sends 0 billing or copy statements to the main D1",
+        holdTick.status === 204 &&
+          holdTick.counts.main.creditReads === 0 &&
+          holdTick.counts.main.creditWrites === 0 &&
+          holdTick.counts.main.copyWrites === 0,
+        holdTick.counts,
+      );
+      const writeState = await truthState();
+      check(
+        "write: BILLING_DB keeps its changes in the reverse outbox",
+        writeState.billing.truth === "billing" && Number(writeState.billing.reverse_changes) > REVERSE_BULK_ROWS,
+        writeState,
+      );
+      const writeCheck = await checkBillingD1({
+        config: configs.config("write"),
+        env: null,
+        local: true,
+        persistTo: state,
+      });
+      check(
+        "write: the check script shows truth billing, settled, and no compare against the frozen main D1",
+        writeCheck.truth === "billing" && writeCheck.settled && writeCheck.same === null,
+        { truth: writeCheck.truth, settled: writeCheck.settled, same: writeCheck.same },
+      );
+      const writeFinalCredits = await step("GET /v1/me/credits (write, final)", "/v1/me/credits", ownerAuth);
+      const writeFinalActivity = await step(
+        "GET /v1/me/credits/activity (write, final)",
+        "/v1/me/credits/activity",
+        ownerAuth,
+      );
+
+      phase = "rollback";
+      await switchMode("shadow");
+      const shadowMain = await balances("main");
+      const shadowBefore = await balances("billing");
+      const shadowTransfer = await step(
+        "POST /v1/me/credits/transfer (shadow, BILLING_DB is the truth)",
+        "/v1/me/credits/transfer",
+        transfer,
+      );
+      const shadowAfter = await balances("billing");
+      check(
+        "rollback: in shadow mode before the copy back, a transfer uses BILLING_DB and does not change the frozen main D1",
+        shadowTransfer.status === 200 &&
+          shadowAfter.personal === shadowBefore.personal - 30 &&
+          shadowAfter.server === shadowBefore.server + 30 &&
+          sameJson(await balances("main"), shadowMain),
+        { status: shadowTransfer.status, before: shadowBefore, after: shadowAfter },
+      );
+      await switchMode("read");
+      const frozenMain = await balances("main");
+      const truthDown = await balances("billing");
+      await control(worker, "all");
+      const downTransfer = await step(
+        "POST /v1/me/credits/transfer (truth read fails)",
+        "/v1/me/credits/transfer",
+        transfer,
+      );
+      const downRead = await step("GET /v1/me/credits (truth read fails)", "/v1/me/credits", ownerAuth);
+      await control(worker, "none");
+      const afterDownMain = await balances("main");
+      const afterDownBilling = await balances("billing");
+      check(
+        "rollback: with BILLING_DB as the truth and its truth read failing, a request fails and does not use the frozen main D1",
+        downTransfer.status >= 500 &&
+          downRead.status >= 500 &&
+          sameJson(afterDownMain, frozenMain) &&
+          sameJson(afterDownBilling, truthDown),
+        { transfer: downTransfer.status, read: downRead.status, main: afterDownMain, billing: afterDownBilling },
+      );
+      const beforeRollback = await balances("billing");
+      const rollback = await burst("rollback");
+      const rollbackState = await truthState();
+      truthDatabase = "main";
+      const afterRollback = await balances("main");
+      check(
+        "rollback: the copy back under concurrent transfers loses no spend and makes no double spend",
+        rollback.tickStatus === 204 && spendKept(beforeRollback, afterRollback, rollback.statuses),
+        { statuses: rollback.statuses, before: beforeRollback, after: afterRollback },
+      );
+      check(
+        "rollback: the main D1 is the truth again with the same epoch, and BILLING_DB is closed",
+        rollbackState.billing.truth === "main" &&
+          rollbackState.billing.closed === 1 &&
+          rollbackState.billing.reverse === 0 &&
+          rollbackState.billing.reverse_changes === 0 &&
+          rollbackState.billing.epoch === cutoverState.billing.epoch &&
+          rollbackState.billing.backfill_done === BILLING_D1_TABLES.length &&
+          rollbackState.main.closed === 0 &&
+          rollbackState.main.enabled === 1 &&
+          rollbackState.main.epoch === cutoverState.main.epoch,
+        rollbackState,
+      );
+      await tick("cron */1 (copy after rollback)");
+      const rollbackDiff = await diff(worker);
+      check(
+        "rollback: after the next cron run, the two databases have the same rows",
+        differences(rollbackDiff) === 0,
+        { ...rollbackDiff },
+      );
+      const misrouted = await sqlError(worker, "billing", bypassed(injected).slice(1, 2));
+      check(
+        "rollback: BILLING_DB refuses a billing write with billing_d1_moved",
+        misrouted.status === 409 && misrouted.text.includes("billing_d1_moved"),
+        misrouted,
+      );
+      await tick("cron */1 (sync mark)");
+      const rollbackCredits = await step("GET /v1/me/credits (read after rollback)", "/v1/me/credits", ownerAuth);
+      const rollbackActivity = await step(
+        "GET /v1/me/credits/activity (read after rollback)",
+        "/v1/me/credits/activity",
+        ownerAuth,
+      );
+      await switchMode("compare");
+      const compareAfterCredits = await step(
+        "GET /v1/me/credits (compare after rollback)",
+        "/v1/me/credits",
+        ownerAuth,
+      );
+      const compareAfterActivity = await step(
+        "GET /v1/me/credits/activity (compare after rollback)",
+        "/v1/me/credits/activity",
+        ownerAuth,
+      );
+      const burstMoved = rollback.statuses.filter((status) => status === 200).length;
+      const personalOf = (body: Json) => JSON.stringify(body);
+      check(
+        "rollback: read and compare modes show the same balance and activity",
+        rollbackCredits.status === 200 &&
+          sameJson(rollbackCredits.body, compareAfterCredits.body) &&
+          sameJson(rollbackActivity.body, compareAfterActivity.body),
+        { read: rollbackCredits.body, compare: compareAfterCredits.body },
+      );
+      check(
+        "rollback: with no transfer in the rollback, the balance is the same as in write mode",
+        burstMoved > 0 || personalOf(rollbackCredits.body) === personalOf(writeFinalCredits.body),
+        { write: writeFinalCredits.body, read: rollbackCredits.body, moved: burstMoved },
+      );
+      await replayPurchase();
+      statusOk(
+        "transfer",
+        (await step("POST /v1/me/credits/transfer", "/v1/me/credits/transfer", transfer)).status,
+        200,
+      );
+      await tick("cron */1 (copy)");
+      const finalDiff = await diff(worker);
+      check("rollback: compare mode copies the new writes to BILLING_DB again", differences(finalDiff) === 0, {
+        ...finalDiff,
+      });
+      const compareCheck = await checkBillingD1({
+        config: configs.config("compare"),
+        env: null,
+        local: true,
+        persistTo: state,
+      });
+      check(
+        "rollback: the check script shows truth main, the same rows and settled",
+        compareCheck.truth === "main" && compareCheck.same === true && compareCheck.settled,
+        { truth: compareCheck.truth, settled: compareCheck.settled, differences: compareCheck.differences.length },
+      );
+
       const transferRows = (label: string) => {
         const entry = steps.find((item) => item.phase === label && item.name === "POST /v1/me/credits/transfer");
         return entry ? { main: entry.counts.main, billing: entry.counts.billing } : null;
@@ -1283,7 +1708,10 @@ async function scenario(app: string) {
         transferRowsWritten: {
           off: transferRows("off"),
           shadow: transferRows("shadow"),
+          write: transferRows("write"),
         },
+        writeActivityRead: writeFinalActivity.counts,
+        writeHoldTick: holdTick.counts,
         compareReads: compareReads.map((entry) => ({ name: entry.name, billing: entry.counts.billing })),
         displayReads: {
           compare: { credits: compareCredits.counts, activity: compareActivity.counts },
@@ -1311,6 +1739,7 @@ async function scenario(app: string) {
 async function main() {
   const build = !process.argv.includes("--no-build");
   await mkdir(OUT, { recursive: true });
+  await rm(join(OUT, "wrangler.log"), { force: true });
   const app = join(ROOT, "apps", "auth-api");
   if (build) await run("bun", ["run", "build"], app);
   if (!existsSync(join(app, "dist", "server", "wrangler.json"))) {
