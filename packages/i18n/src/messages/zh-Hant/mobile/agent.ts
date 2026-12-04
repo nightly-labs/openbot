@@ -371,6 +371,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "下移 {model}",
   "mobile.agent.backupModels.remove": "移除 {model}",
   "mobile.agent.backupModels.unavailable": "目前不可用 · 已跳過",
+  "mobile.agent.backupModels.workspaceOnly": "不支援僅工作區 · 已跳過",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":

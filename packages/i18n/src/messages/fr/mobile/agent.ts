@@ -397,6 +397,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "Descendre {model}",
   "mobile.agent.backupModels.remove": "Retirer {model}",
   "mobile.agent.backupModels.unavailable": "Indisponible pour le moment · ignoré",
+  "mobile.agent.backupModels.workspaceOnly": "Incompatible avec Espace de travail seul · ignoré",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":

@@ -519,7 +519,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const usageLimitOf = (seat: AgentDockSeatRef): AgentDockUsageLimit | null => {
     if (seat.kind !== "agent") return null;
     const ask = usageLimitAsk(seat.id);
-    if (!ask) return null;
+    if (!ask || ask.options.length === 0) return null;
     return {
       agentId: seat.id,
       provider: ask.provider,
