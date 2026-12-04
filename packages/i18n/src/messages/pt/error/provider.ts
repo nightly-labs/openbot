@@ -171,6 +171,8 @@ export const messages = {
   "error.provider.claudeManagedNotStarted":
     "O Claude foi baixado, mas não foi possível iniciá-lo. Baixe-o novamente no OpenBot.",
   "error.provider.claudeMissing": "O Claude não foi baixado. Baixe-o no OpenBot para continuar.",
+  "error.provider.claudeCannotReadOpenBotFiles":
+    "Este Claude Code não consegue abrir os arquivos que o OpenBot passa para ele. Isso pode ocorrer quando ele é executado no WSL. Abra Provedores e escolha “Usar a do OpenBot” para o Claude. Se você não vir esse botão, baixe primeiro a versão do OpenBot.",
   "error.provider.grokOutdated": "A CLI do Grok {version} é muito antiga. O OpenBot exige 1.0.5 ou posterior.",
   "error.provider.grokNotStarted": "A CLI do Grok foi encontrada, mas não foi possível iniciá-la.",
   "error.provider.grokNotStartedHint":
