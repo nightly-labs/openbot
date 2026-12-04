@@ -44,6 +44,7 @@ let turns = 0;
 let items = 0;
 const heldTurns = new Map();
 const startedThreads = new Set();
+const toolCalls = new Map();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
   throw error;
@@ -59,6 +60,19 @@ const finishTurn = (threadId, turnId, text) => {
   const item = { type: "agentMessage", id: "message-" + turnId, text, phase: "final_answer" };
   write({ method: "item/completed", params: { threadId, turnId, item } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
+};
+const askTeammate = (threadId, turnId) => {
+  const id = "tool-" + turnId;
+  toolCalls.set(id, { threadId, turnId });
+  write({ id, method: "item/tool/call", params: { threadId, turnId, callId: "call-" + turnId, namespace: "openbot", tool: "tool_call", arguments: { name: "openbot.send_message", arguments: { recipientAgentIds: [control().recipient], text: "TEAMMATE-REQUEST please check the report.", expectsReply: true } } } });
+};
+const finishOnRelease = (threadId, turnId) => {
+  const timer = setInterval(() => {
+    if (!control().release) return;
+    clearInterval(timer);
+    heldTurns.delete(threadId + "/" + turnId);
+    finishTurn(threadId, turnId, "Teammate answered.");
+  }, 25);
 };
 const answer = (message) => {
   const params = message.params || {};
@@ -87,9 +101,14 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId, turn: { id: turnId } } });
       userItem(threadId, turnId, params.input);
-      if (!startedThreads.has(threadId)) {
-        startedThreads.add(threadId);
-        heldTurns.set(threadId + "/" + turnId, control().mode);
+      const text = textOf(params.input);
+      if (text.includes("ASK-TEAMMATE")) return askTeammate(threadId, turnId);
+      const first = !startedThreads.has(threadId);
+      startedThreads.add(threadId);
+      const mode = control().mode;
+      if (mode === "teammate" ? text.includes("TEAMMATE-REQUEST") : first) {
+        heldTurns.set(threadId + "/" + turnId, mode);
+        if (mode === "teammate") finishOnRelease(threadId, turnId);
         return;
       }
       setTimeout(() => finishTurn(threadId, turnId, "Answered: " + textOf(params.input).split("\\n").pop()), 30);
@@ -99,7 +118,7 @@ const answer = (message) => {
       const { threadId, expectedTurnId: turnId } = params;
       const mode = heldTurns.get(threadId + "/" + turnId);
       heldTurns.delete(threadId + "/" + turnId);
-      if (!mode) return write({ id: message.id, error: { code: -32600, message: "no active turn to steer" } });
+      if (!mode || mode === "teammate") return write({ id: message.id, error: { code: -32600, message: "no active turn to steer" } });
       if (mode === "late") {
         finishTurn(threadId, turnId, "First answer.");
         return write({ id: message.id, result: { turnId } });
@@ -133,13 +152,18 @@ process.stdin.on("data", (chunk) => {
       const message = JSON.parse(line);
       log({ method: message.method ?? null, id: message.id ?? null, params: message.params ?? null });
       if (message.method && message.id !== undefined) answer(message);
+      else if (!message.method && toolCalls.has(message.id)) {
+        const call = toolCalls.get(message.id);
+        toolCalls.delete(message.id);
+        finishTurn(call.threadId, call.turnId, "Asked.");
+      }
     }
     newline = buffer.indexOf("\\n");
   }
 });
 `;
 
-type Mode = "lost" | "late" | "taken";
+type Mode = "lost" | "late" | "taken" | "teammate";
 
 interface CaseReport {
   mode: Mode;
@@ -289,6 +313,80 @@ try {
     }
     result.passed = true;
   }
+  await writeFile(controlPath, JSON.stringify({ mode: "teammate" }));
+  const recipient = await runCauseEffect(
+    agents.createAgent({
+      name: "Steer teammate",
+      description: "Checks a user message sent during a teammate's request.",
+      avatarSeed: "steer-teammate",
+      avatarHue: null,
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor("the first answer", () => {
+    const deliveries = agents.listQueue(recipient.id).deliveries;
+    return deliveries.length === 1 && deliveries[0]?.status === "completed";
+  });
+  await writeFile(controlPath, JSON.stringify({ mode: "teammate", recipient: recipient.id }));
+  await runCauseEffect(
+    agents.createAgent({
+      name: "Teammate asker",
+      description: "Sends a request to the other agent.",
+      avatarSeed: "teammate-asker",
+      avatarHue: null,
+      initialMessage: "ASK-TEAMMATE now.",
+    }),
+  );
+  const teammateThreadId = await waitFor("the teammate request turn", () => {
+    const session = store.activeProviderSession(recipient.id)?.externalSessionId;
+    return session && requests("turn/start", session).length === 2 ? session : null;
+  });
+  await waitFor(
+    "the running teammate request",
+    async () => (await runCauseEffect(agents.readConversation(recipient.id))).activeTurnId,
+  );
+  const userText = "Message during a teammate request.";
+  const receipt = await runCauseEffect(agents.sendMessage({ agentId: recipient.id, text: userText }));
+  const userDeliveryId = receipt.deliveries[0]?.id;
+  assert(userDeliveryId, "teammate: the message has no delivery");
+  await waitFor("teammate: the message to wait in the queue", () =>
+    agents
+      .listQueue(recipient.id)
+      .deliveries.some(
+        (delivery) =>
+          delivery.id === userDeliveryId && delivery.status === "queued" && delivery.steerFallback === "steer-failed",
+      ),
+  );
+  await writeFile(controlPath, JSON.stringify({ mode: "teammate", recipient: recipient.id, release: true }));
+  await waitFor("teammate: all messages to end", () => {
+    const deliveries = agents.listQueue(recipient.id).deliveries;
+    return deliveries.length === 3 && deliveries.every((delivery) => delivery.status === "completed");
+  });
+  const teammateSnapshot = await waitFor("teammate: the idle conversation", async () => {
+    const current = await runCauseEffect(agents.readConversation(recipient.id));
+    return current.activeTurnId === null ? current : null;
+  });
+  const teammateCase: CaseReport = {
+    mode: "teammate",
+    threadId: teammateThreadId,
+    steerRequests: requests("turn/steer", teammateThreadId).length,
+    turnStarts: requests("turn/start", teammateThreadId).map(lastInputText),
+    deliveries: agents.listQueue(recipient.id).deliveries.map(({ id, status }) => ({ id, status })),
+    steeredUserMessages: teammateSnapshot.messages.filter(
+      (message) => message.author === "user" && message.text.includes(userText),
+    ).length,
+    assistantTexts: teammateSnapshot.messages
+      .filter((message) => message.author !== "user")
+      .map((message) => message.text),
+    activeTurnId: teammateSnapshot.activeTurnId,
+    passed: false,
+  };
+  report.cases.push(teammateCase);
+  assert.equal(teammateCase.steerRequests, 0, "teammate: OpenBot steered the message into the teammate request");
+  assert.equal(teammateCase.turnStarts.length, 3, "teammate: the message did not get its own turn");
+  assert.ok(teammateCase.turnStarts[2]?.includes(userText), "teammate: the own turn has another message");
+  assert.ok(teammateCase.assistantTexts.includes(`Answered: ${userText}`), "teammate: the message got no answer");
+  teammateCase.passed = true;
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
