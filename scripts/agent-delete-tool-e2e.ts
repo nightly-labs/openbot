@@ -219,9 +219,23 @@ const agents = new AgentService({
 });
 
 const approvals: { requestId: string | number; reason: string | null }[] = [];
+const queueEvents: { agentId: string; senders: string[] }[] = [];
 agents.on("event", (event) => {
   if (event.type === "approval") approvals.push({ requestId: event.approval.requestId, reason: event.approval.reason });
+  if (event.type === "queue-changed")
+    queueEvents.push({
+      agentId: event.snapshot.agentId,
+      senders: event.snapshot.deliveries.map((delivery) =>
+        delivery.sender.kind === "agent" ? delivery.sender.agentId : delivery.sender.kind,
+      ),
+    });
 });
+
+const queuedSenders = (agentId: string) =>
+  agents
+    .listQueue(agentId)
+    .deliveries.filter((delivery) => delivery.status === "queued")
+    .map((delivery) => (delivery.sender.kind === "agent" ? delivery.sender.agentId : delivery.sender.kind));
 
 function idle(agentId: string) {
   return waitFor("the chat turn to end", () =>
@@ -350,6 +364,24 @@ try {
     declined.text,
   );
 
+  await runCauseEffect(
+    mailbox.enqueue({
+      sender: { kind: "agent", agentId: editorA.id },
+      recipientAgentIds: [keeper.id],
+      text: "A late answer from Editor A.",
+      expectsReply: false,
+    }),
+  );
+  await runCauseEffect(
+    mailbox.enqueue({ sender: { kind: "user" }, recipientAgentIds: [keeper.id], text: "Keep this." }),
+  );
+  pass(
+    "Before the deletion, a message from Editor A waits in Keeper's queue",
+    queuedSenders(keeper.id).includes(editorA.id),
+    JSON.stringify(queuedSenders(keeper.id)),
+  );
+  const queueEventsBefore = queueEvents.length;
+
   const acceptedCall = callFromChat("delete accepted", chief.id, targets);
   const card = await waitFor("the second card", () => approvals[1]);
   const byMember = await Effect.runPromise(
@@ -366,6 +398,18 @@ try {
   );
   pass("The deleted agents are not listed", !exists(editorA.id) && !exists(editorB.id));
   pass("The other agents stay", exists(chief.id) && exists(keeper.id) && exists(twinB.id));
+  pass(
+    "The deleted agent's queued message leaves Keeper's queue, and the person's message stays",
+    !queuedSenders(keeper.id).includes(editorA.id) && queuedSenders(keeper.id).includes("user"),
+    JSON.stringify(queuedSenders(keeper.id)),
+  );
+  pass(
+    "Keeper's queue is sent again without the deleted agent's message",
+    queueEvents
+      .slice(queueEventsBefore)
+      .some((event) => event.agentId === keeper.id && !event.senders.includes(editorA.id)),
+    JSON.stringify(queueEvents.slice(queueEventsBefore)),
+  );
   const layout = sidebar.getSnapshot();
   pass(
     "The sidebar no longer places the deleted agents, and keeps the others",

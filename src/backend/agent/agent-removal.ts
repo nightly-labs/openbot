@@ -247,9 +247,7 @@ export class AgentRemoval {
       const changedQueues = yield* this.#mailbox
         .deleteAgentData(agent.id, this.#channels.store.allContextThreads())
         .pipe(toAgentRemovalFailed);
-      yield* removalStep(() => {
-        for (const recipientId of changedQueues) this.#hooks.emitQueue(recipientId);
-      });
+      yield* Effect.sync(() => this.#refreshQueues(changedQueues));
       stage = "channel-contexts";
       yield* this.#hooks.clearChannelContexts(agent.id);
       stage = "api-keys";
@@ -325,6 +323,16 @@ export class AgentRemoval {
       this.#compaction.forgetAgent(agent.id);
     });
   });
+
+  #refreshQueues(agentIds: readonly string[]): void {
+    for (const agentId of agentIds) {
+      try {
+        this.#hooks.emitQueue(agentId);
+      } catch (error) {
+        this.#logger.warn("Could not refresh a queue after an agent was deleted.", removalErrorCode(error));
+      }
+    }
+  }
 
   readonly closeBrowserTabs = Effect.fn("AgentRemoval.closeBrowserTabs")(function* (
     this: AgentRemoval,
