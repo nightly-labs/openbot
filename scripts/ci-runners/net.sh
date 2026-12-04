@@ -7,14 +7,18 @@ ip link show "$BRIDGE" >/dev/null 2>&1 || ip link add "$BRIDGE" type bridge
 sysctl -qw "net.ipv6.conf.$BRIDGE.disable_ipv6=1"
 ip addr replace "$GATEWAY/24" dev "$BRIDGE"
 ip link set "$BRIDGE" up
-for i in $(seq 0 "$SLOTS"); do
-  tap="ocitap$i"
+add_tap() {
+  local tap=$1
   ip link show "$tap" >/dev/null 2>&1 || ip tuntap add "$tap" mode tap
   sysctl -qw "net.ipv6.conf.$tap.disable_ipv6=1"
   ip link set "$tap" master "$BRIDGE"
   bridge link set dev "$tap" isolated on
   ip link set "$tap" up
-done
+}
+for i in $(seq 0 "$SLOTS"); do add_tap "ocitap$i"; done
+if [ "${PREBOOT:-0}" = 1 ]; then
+  for i in $(seq 1 "$SLOTS"); do add_tap "ocitap$((i + 128))"; done
+fi
 sysctl -qw net.ipv4.ip_forward=1
 if [ -n "${SLICE_MEMORY_MAX:-}" ]; then
   systemctl set-property openbot-ci.slice MemoryMax="$SLICE_MEMORY_MAX"

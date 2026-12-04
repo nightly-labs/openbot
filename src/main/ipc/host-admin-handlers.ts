@@ -13,6 +13,7 @@ import {
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
+  decodeHostUpdateEarlyAccess,
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeMachineAlertSettings,
@@ -118,6 +119,10 @@ import {
   HOST_TURN_LIMITS_CAPABILITY,
   HOST_TURN_LIMITS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import {
+  HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
+  HOST_UPDATE_EARLY_ACCESS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import {
   HOST_VOICE_MODEL_CAPABILITY,
@@ -175,6 +180,7 @@ import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
 import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
+import { predatesRemoteChatContent } from "../remote-server-summaries";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import type { ServerAuditStore } from "../server-audit-store";
 import { parseServerPersonality, type ServerPersonalityPreferenceStore } from "../server-personality-preference-store";
@@ -276,6 +282,13 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.hostUpdateUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostUpdateStatus, { method: "POST", body }));
   }
+  function remoteEarlyAccess(serverId: string, route: string, body: { earlyAccess?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY))
+      throw new Error(sourceText("error.team.hostUpdateUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostUpdateEarlyAccess, { method: "POST", body }),
+    );
+  }
   function remoteTimezone(serverId: string, route: string, body: { timezone?: string | null }) {
     if (!remoteServers.supportsCapability(serverId, HOST_TIMEZONE_CAPABILITY))
       throw new Error(sourceText("error.team.hostTimezoneUnsupported"));
@@ -322,8 +335,11 @@ export function hostAdminIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostSkillLearning, { method: "POST", body }));
   }
   function remoteChatContentRequest(serverId: string, route: string, body: { enabled?: boolean }) {
-    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY))
-      return Promise.resolve(hostRemoteChatContent({ enabled: false }));
+    if (!remoteServers.supportsCapability(serverId, REMOTE_CHAT_CONTENT_CAPABILITY)) {
+      if (!predatesRemoteChatContent(remoteServers.list().find((server) => server.id === serverId)))
+        throw new Error(sourceText("error.remote.hostConnectionOffline"));
+      return Promise.resolve(hostRemoteChatContent({ enabled: true }));
+    }
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeHostRemoteChatContent, { method: "POST", body }),
     );
@@ -523,6 +539,15 @@ export function hostAdminIpcHandlers({
       setUpdateSettings: scopedHandler(parseHostUpdateSettings, {
         local: localUpdate,
         remote: (settings, serverId) => remoteUpdate(serverId, HOST_UPDATE_ROUTES.settings, settings),
+      }),
+      getUpdateEarlyAccess: scopedQueryHandler({
+        local: localUpdate,
+        remote: (serverId) => remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.read, {}),
+      }),
+      setUpdateEarlyAccess: scopedHandler(parseEarlyAccessEnabled, {
+        local: localUpdate,
+        remote: (earlyAccess, serverId) =>
+          remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.set, { earlyAccess }),
       }),
       getTimezone: scopedQueryHandler({
         local: () => serverTimezone.get(),
@@ -821,6 +846,11 @@ function parseSkillLearningText(value: unknown): string {
 
 function parseRemoteChatContentEnabled(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error(sourceText("error.team.remoteChatContentRequired"));
+  return value;
+}
+
+function parseEarlyAccessEnabled(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Early access setting is required.");
   return value;
 }
 

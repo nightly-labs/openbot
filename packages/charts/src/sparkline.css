@@ -1,0 +1,108 @@
+.openbot-chart-sparkline {
+  --chart-sparkline-enter: 900ms;
+
+  gap: 0;
+}
+
+.openbot-chart-sparkline-plot {
+  border-radius: 0;
+}
+
+.openbot-chart-sparkline-plot.is-static {
+  cursor: default;
+}
+
+.openbot-chart-sparkline-marks {
+  opacity: var(--chart-sparkline-inactive, 1);
+  transition: opacity var(--chart-dim-duration) var(--openbot-ease-in-out);
+}
+
+.openbot-chart-sparkline-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.openbot-chart-sparkline-highlight,
+.openbot-chart-sparkline-focus {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--chart-dim-duration) var(--openbot-ease-in-out);
+}
+
+.openbot-chart-sparkline-focus {
+  transition-duration: var(--openbot-duration-overlay);
+}
+
+.openbot-chart-sparkline-highlight.is-visible,
+.openbot-chart-sparkline-focus.is-visible {
+  opacity: 1;
+}
+
+.openbot-chart-sparkline-crosshair {
+  stroke: var(--chart-crosshair);
+  stroke-width: 1;
+}
+
+.openbot-chart-sparkline-crosshair.is-dashed {
+  stroke-dasharray: 2 2;
+}
+
+.openbot-chart-sparkline-dot {
+  stroke: var(--chart-surface, var(--openbot-bg-canvas));
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.openbot-chart-sparkline-draw {
+  stroke-dasharray: 1;
+  animation: openbot-chart-sparkline-draw var(--chart-sparkline-enter) var(--openbot-ease-in-out) both;
+}
+
+.openbot-chart-sparkline-wipe {
+  animation: openbot-chart-reveal var(--chart-sparkline-enter) var(--openbot-ease-in-out) both;
+}
+
+.openbot-chart-sparkline-grow {
+  transform-box: view-box;
+  animation: openbot-chart-sparkline-grow var(--chart-sparkline-enter) var(--openbot-ease-in-out) both;
+}
+
+.openbot-chart-sparkline .openbot-chart-tooltip {
+  min-width: 0;
+}
+
+@keyframes openbot-chart-sparkline-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes openbot-chart-sparkline-grow {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: scaleY(0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .openbot-chart-sparkline
+    :is(.openbot-chart-sparkline-draw, .openbot-chart-sparkline-wipe, .openbot-chart-sparkline-grow) {
+    stroke-dasharray: none;
+    animation: openbot-chart-fade-in var(--openbot-duration-overlay) var(--openbot-ease-out) both;
+  }
+
+  .openbot-chart-sparkline
+    :is(.openbot-chart-sparkline-marks, .openbot-chart-sparkline-highlight, .openbot-chart-sparkline-focus) {
+    transition: none;
+  }
+}

@@ -2,15 +2,26 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import type { RequestOptions } from "node:http";
+import { IncomingMessage, type RequestOptions, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { join, resolve } from "node:path";
-import type { UpdateStatus } from "@openbot/contracts/ipc";
+import type { TeamMemberSummary, UpdatePreference, UpdatePreferenceChange, UpdateStatus } from "@openbot/contracts/ipc";
+import {
+  HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
+  HOST_UPDATE_EARLY_ACCESS_CODECS,
+  HOST_UPDATE_EARLY_ACCESS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { AppUpdater } from "electron-updater/out/AppUpdater";
 import { parseUpdateInfo } from "electron-updater/out/providers/Provider";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
+import { RequestedUpdate } from "../src/main/requested-update";
+import { HttpError } from "../src/main/team-api/http-error";
+import type { TeamApiRequestContext } from "../src/main/team-api/request-context";
+import { routeHostUpdate } from "../src/main/team-api/route-host-update";
+import { checkRestartReadiness } from "../src/main/update-readiness";
 import { UpdateService } from "../src/main/update-service";
 import { mergeMacUpdateManifests } from "./merge-mac-update-manifests";
 import { readScriptArguments } from "./script-arguments";
@@ -29,6 +40,16 @@ const OUT = join(ROOT, ".openbot-build/update-rollout-e2e");
 const RELEASE_TAG = "v0.67.0";
 const VERSION = RELEASE_TAG.slice(1);
 const INSTALLS = 2000;
+const OWNER: TeamMemberSummary = {
+  id: "member-owner",
+  username: "owner",
+  email: null,
+  name: "Owner",
+  role: "owner",
+  createdAt: "2026-11-01T00:00:00.000Z",
+  disabled: false,
+};
+const MEMBER: TeamMemberSummary = { ...OWNER, id: "member-plain", username: "member", name: "Member", role: "member" };
 
 class ProbeUpdater extends AppUpdater {
   constructor(userData: string, version: string, platform: NodeJS.Platform) {
@@ -260,6 +281,7 @@ const serviceResults: Record<
     later?: { phase: UpdateStatus["phase"]; staged: string | null };
   }
 > = {};
+let earlyAccessSwitch: Awaited<ReturnType<typeof earlyAccessTurnedOn>> | null = null;
 try {
   for (const feed of feeds) {
     process.env.TEST_UPDATER_ARCH = feed.arch;
@@ -331,6 +353,9 @@ try {
   serviceResults.outsideAt0 = await serviceChecks(outside, "0.66.0", feedUrl("0"));
   serviceResults.insideAt0 = await serviceChecks(inside, "0.66.0", feedUrl("0"));
   serviceResults.currentAt10 = await serviceChecks(outside, VERSION, feedUrl("10"));
+  serviceResults.earlyOutsideAt10 = await serviceChecks(outside, "0.66.0", feedUrl("10"), undefined, true);
+  serviceResults.earlyOutsideAt0 = await serviceChecks(outside, "0.66.0", feedUrl("0"), undefined, true);
+  earlyAccessSwitch = await earlyAccessTurnedOn(outside, "0.66.0", feedUrl("10"));
   assert.deepEqual(serviceResults.outsideAt10, {
     automatic: "up-to-date",
     staged: VERSION,
@@ -341,6 +366,24 @@ try {
   assert.deepEqual(serviceResults.outsideAt0, { automatic: "up-to-date", staged: null, requested: "up-to-date" });
   assert.deepEqual(serviceResults.insideAt0, { automatic: "up-to-date", staged: null, requested: "up-to-date" });
   assert.deepEqual(serviceResults.currentAt10, { automatic: "up-to-date", staged: null, requested: "up-to-date" });
+  assert.deepEqual(serviceResults.earlyOutsideAt10, { automatic: "available", staged: null, requested: "available" });
+  assert.deepEqual(serviceResults.earlyOutsideAt0, { automatic: "up-to-date", staged: null, requested: "up-to-date" });
+  assert.deepEqual(earlyAccessSwitch, {
+    before: "up-to-date",
+    staged: VERSION,
+    after: "available",
+    teamApi: {
+      before: { earlyAccess: false, stagedRollout: true },
+      memberRead: 403,
+      memberSet: 403,
+      withoutCapability: 400,
+      invalidBody: 400,
+      set: { earlyAccess: true, stagedRollout: true },
+      after: { earlyAccess: true, stagedRollout: true },
+      saved: true,
+      remoteUpdatesOff: 403,
+    },
+  });
 } finally {
   server.stop(true);
   delete process.env.TEST_UPDATER_ARCH;
@@ -358,23 +401,166 @@ const report = {
   verify: verifyResults,
   electronUpdaterChecks: updaterResults,
   updateServiceChecks: serviceResults,
+  earlyAccessSwitch,
   ok: true,
 };
 await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 logger.info(`The staged rollout checks passed. Report: ${join(OUT, "report.json")}`);
 
-async function serviceChecks(userData: string, version: string, feedUrl: string, laterFeedUrl?: string) {
+function rolloutService(
+  userData: string,
+  version: string,
+  feedUrl: string,
+  checkIntervalMs: number,
+  earlyAccess: boolean,
+) {
   const updater = new ProbeUpdater(userData, version, "linux");
   updater.setFeedURL({ provider: "generic", url: feedUrl });
   const service = new UpdateService(updater, {
     currentVersion: version,
     enabled: true,
     autoDownload: false,
+    earlyAccess,
     beforeInstall: async () => undefined,
     platform: "linux",
     initialCheckDelayMs: 0,
-    checkIntervalMs: laterFeedUrl ? 100 : 3_600_000,
+    checkIntervalMs,
   });
+  return { updater, service };
+}
+
+function nextSettledStatus(service: UpdateService): Promise<UpdateStatus> {
+  return new Promise<UpdateStatus>((resolvePhase) => {
+    let checking = false;
+    service.on("status", (status) => {
+      if (status.phase === "checking") checking = true;
+      else if (checking) resolvePhase(status);
+    });
+  });
+}
+
+async function earlyAccessRoute(
+  update: RequestedUpdate,
+  route: string,
+  body: unknown,
+  options: { member?: TeamMemberSummary; capabilities?: string[] } = {},
+): Promise<{ status: number; body: unknown }> {
+  const request = new IncomingMessage(new Socket());
+  request.url = route;
+  request.method = "POST";
+  request.push(JSON.stringify(body));
+  request.push(null);
+  let reply: { status: number; body: unknown } = { status: 0, body: null };
+  const context: TeamApiRequestContext = {
+    request,
+    response: new ServerResponse(request),
+    method: "POST",
+    url: new URL(route, "https://host.test"),
+    protocol: 10,
+    capabilities: new Set(options.capabilities ?? [HOST_UPDATE_EARLY_ACCESS_CAPABILITY]),
+    member: options.member ?? OWNER,
+    token: "token-a",
+    agentLevel: () => "manage",
+    sessionId: "session-a",
+    sessionExpiresAt: "2026-12-31T00:00:00.000Z",
+    fromChrome: false,
+    sentMessage: () => undefined,
+    json: (status, value) => {
+      const codec = HOST_UPDATE_EARLY_ACCESS_CODECS.get(route);
+      assert.ok(codec);
+      reply = { status, body: codec.response(status, value) };
+      return "handled";
+    },
+    empty: (status) => {
+      reply = { status, body: null };
+      return "handled";
+    },
+  };
+  try {
+    assert.equal(await routeHostUpdate(context, { update }), "handled");
+    return reply;
+  } catch (error) {
+    if (error instanceof HttpError) return { status: error.status, body: null };
+    throw error;
+  }
+}
+
+async function earlyAccessTurnedOn(userData: string, version: string, feedUrl: string) {
+  const { service } = rolloutService(userData, version, feedUrl, 3_600_000, false);
+  let preference: UpdatePreference = {
+    autoDownload: false,
+    allowRemoteUpdates: true,
+    autoInstall: false,
+    earlyAccess: false,
+  };
+  const update = new RequestedUpdate({
+    updater: service,
+    describeReadiness: () =>
+      checkRestartReadiness({
+        agentWork: [],
+        hostBlockers: [],
+        activeBrowserControls: 0,
+        activeFileTransfers: false,
+        updaterBusy: false,
+        initializationPending: false,
+      }),
+    preference,
+    savePreference: (change: UpdatePreferenceChange) =>
+      Effect.sync(() => {
+        preference = { ...preference, ...change };
+        return preference;
+      }),
+    log: () => {},
+  });
+  const automatic = nextSettledStatus(service);
+  try {
+    service.start();
+    const before = await automatic;
+    assert.equal(before.errorCode, null, `the automatic check has no error: ${before.message}`);
+    const { read, set } = HOST_UPDATE_EARLY_ACCESS_ROUTES;
+    const readBefore = await earlyAccessRoute(update, read, {});
+    const memberRead = await earlyAccessRoute(update, read, {}, { member: MEMBER });
+    const memberSet = await earlyAccessRoute(update, set, { earlyAccess: true }, { member: MEMBER });
+    const withoutCapability = await earlyAccessRoute(update, set, { earlyAccess: true }, { capabilities: [] });
+    const invalidBody = await earlyAccessRoute(update, set, { earlyAccess: "yes" });
+    assert.equal(service.getEarlyAccess(), false, "a refused request does not change early access");
+    const after = nextSettledStatus(service);
+    const turnedOn = await earlyAccessRoute(update, set, { earlyAccess: true });
+    const settled = await after;
+    assert.equal(settled.errorCode, null, `the early access check has no error: ${settled.message}`);
+    const readAfter = await earlyAccessRoute(update, read, {});
+    await Effect.runPromise(update.setPreference({ allowRemoteUpdates: false }));
+    const remoteUpdatesOff = await earlyAccessRoute(update, set, { earlyAccess: false });
+    return {
+      before: before.phase,
+      staged: before.stagedVersion ?? null,
+      after: settled.phase,
+      teamApi: {
+        before: readBefore.body,
+        memberRead: memberRead.status,
+        memberSet: memberSet.status,
+        withoutCapability: withoutCapability.status,
+        invalidBody: invalidBody.status,
+        set: turnedOn.body,
+        after: readAfter.body,
+        saved: preference.earlyAccess,
+        remoteUpdatesOff: remoteUpdatesOff.status,
+      },
+    };
+  } finally {
+    await Effect.runPromise(update.dispose());
+    await Effect.runPromise(service.stop());
+  }
+}
+
+async function serviceChecks(
+  userData: string,
+  version: string,
+  feedUrl: string,
+  laterFeedUrl?: string,
+  earlyAccess = false,
+) {
+  const { updater, service } = rolloutService(userData, version, feedUrl, laterFeedUrl ? 100 : 3_600_000, earlyAccess);
   const automatic = new Promise<UpdateStatus>((resolvePhase) => {
     service.on("status", (status) => {
       if (status.phase !== "idle" && status.phase !== "checking") resolvePhase(status);
@@ -390,13 +576,7 @@ async function serviceChecks(userData: string, version: string, feedUrl: string,
     const result = { automatic: first.phase, staged: first.stagedVersion ?? null, requested: requested.phase };
     if (!laterFeedUrl) return result;
     updater.setFeedURL({ provider: "generic", url: laterFeedUrl });
-    const later = await new Promise<UpdateStatus>((resolvePhase) => {
-      let checking = false;
-      service.on("status", (status) => {
-        if (status.phase === "checking") checking = true;
-        else if (checking) resolvePhase(status);
-      });
-    });
+    const later = await nextSettledStatus(service);
     assert.equal(later.errorCode, null, `the later automatic check has no error: ${later.message}`);
     return { ...result, later: { phase: later.phase, staged: later.stagedVersion ?? null } };
   } finally {

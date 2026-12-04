@@ -221,11 +221,24 @@ function isCodexServiceUnreachable(error: unknown): boolean {
   return error instanceof AppServerError && CODEX_SERVICE_UNREACHABLE.has(error.message);
 }
 
+function codexServiceUnreachableFailure(failure: ProviderOperationFailed): ProviderOperationFailed {
+  logger.warn("A provider could not read its account.", {
+    provider: "codex",
+    message: failure.cause instanceof Error ? failure.cause.message : null,
+  });
+  return new ProviderOperationFailed({
+    cause: new Error(sourceText("error.provider.serviceUnreachableTryAgain", { provider: providerLabel("codex") }), {
+      cause: failure.cause,
+    }),
+  });
+}
+
 function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): ProviderOperationFailed {
   const signIn = codexWorkspaceMissing(failure.cause);
   return signIn ? new ProviderOperationFailed({ cause: signIn }) : failure;
 }
 const PROVIDER_RESTART_POLL_MS = 1_000;
+const REPLACED_CLIENT_STOP_WARN_MS = 30_000;
 const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
 const FAILED_MODEL_LIST_RETRY_DELAYS_MS = [2_000, 15_000];
 const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
@@ -505,6 +518,7 @@ export class ProviderRuntime implements ProviderPort {
               [],
               undefined,
               this.#credentials.launchProcess,
+              cli.version,
             );
         this.#bindClient(client);
         return client;
@@ -2689,25 +2703,33 @@ export class ProviderRuntime implements ProviderPort {
       yield* this.#releaseClient(provider, shared);
     }
     yield* this.ensureProvider(provider);
-    yield* this.#awaitConfinedStart(agent.id);
-    if (provider === "acp" && this.#removingCustomRuntime)
-      return yield* new ProviderOperationFailed({ cause: new Error(sourceText("error.provider.registryRemoveBusy")) });
-    yield* checkAgentFolders(agent);
-    const own = this.#ownProcessFor(agent);
-    const current = this.#confined.get(agent.id);
-    const key = own ? this.#confinedKey(provider, own) : null;
-    if (current && current.key === key && !(yield* this.#mustReplace(current.client))) {
-      current.lastUsed = Date.now();
-      return current.client;
+    for (;;) {
+      yield* this.#awaitConfinedStart(agent.id);
+      if (provider === "acp" && this.#removingCustomRuntime)
+        return yield* new ProviderOperationFailed({
+          cause: new Error(sourceText("error.provider.registryRemoveBusy")),
+        });
+      yield* checkAgentFolders(agent);
+      const own = this.#ownProcessFor(agent);
+      const current = this.#confined.get(agent.id);
+      const key = own ? this.#confinedKey(provider, own) : null;
+      if (current && current.key === key && !(yield* this.#mustReplace(current.client))) {
+        current.lastUsed = Date.now();
+        return current.client;
+      }
+      if (current) {
+        yield* this.#stopConfined(agent.id, current);
+        continue;
+      }
+      if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
+      if (this.#confinedStarts.has(agent.id)) continue;
+      const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
+      this.#confinedStarts.set(agent.id, completion);
+      const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
+      yield* Deferred.done(completion, exit);
+      if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
+      return yield* exit;
     }
-    if (current) yield* this.#stopConfined(agent.id, current);
-    if (!own || !key) return yield* providerStep(() => this.requireReadyClient(provider));
-    const completion = Deferred.makeUnsafe<AgentClient, ProviderOperationFailed>();
-    this.#confinedStarts.set(agent.id, completion);
-    const exit = yield* Effect.exit(this.#startConfined(agent.id, provider, own, key));
-    yield* Deferred.done(completion, exit);
-    if (this.#confinedStarts.get(agent.id) === completion) this.#confinedStarts.delete(agent.id);
-    return yield* exit;
   }, Effect.uninterruptible).bind(this);
 
   #mustReplace(client: AgentClient): Effect.Effect<boolean> {
@@ -3329,7 +3351,18 @@ export class ProviderRuntime implements ProviderPort {
             logger.info("A provider answered initialize.", { provider, durationMs: durationMs() });
             const response = yield* client
               .request("account/read", { refreshToken: false }, accountReadDecoder(provider))
-              .pipe(toProviderOperationFailed, Effect.mapError(signInForMissingCodexWorkspace));
+              .pipe(
+                Effect.retry({
+                  times: 1,
+                  while: (failure) => provider === "codex" && isCodexServiceUnreachable(failure.cause),
+                }),
+                toProviderOperationFailed,
+                Effect.mapError((failure) =>
+                  provider === "codex" && isCodexServiceUnreachable(failure.cause)
+                    ? codexServiceUnreachableFailure(failure)
+                    : signInForMissingCodexWorkspace(failure),
+                ),
+              );
             const account = response.account;
             if (!account)
               return yield* new ProviderOperationFailed({
@@ -3435,10 +3468,7 @@ export class ProviderRuntime implements ProviderPort {
           yield* restorePrevious;
           return;
         }
-        if (previousClient && previousClient !== client) {
-          yield* previousClient.stop().pipe(Effect.catch(() => Effect.void));
-          yield* this.#hooks.onClientStopped(previousClient);
-        }
+        if (previousClient && previousClient !== client) yield* this.#stopReplacedClient(provider, previousClient);
         if (disposed()) return;
         if (provider === "codex") yield* this.#refreshUsage(client).pipe(Effect.ignore, Effect.forkIn(this.#scope));
         if (this.#providerAccounts && provider !== "acp") yield* this.#providerAccounts.checkAll(provider);
@@ -3604,6 +3634,33 @@ export class ProviderRuntime implements ProviderPort {
       disposals,
     }).pipe(toProviderOperationFailed);
   }, Effect.uninterruptible);
+
+  readonly #stopReplacedClient = Effect.fn("ProviderRuntime.stopReplacedClient")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    client: AgentClient,
+  ) {
+    let cleanedUp = false;
+    const cleanUp = Effect.suspend(() => {
+      if (cleanedUp) return Effect.void;
+      cleanedUp = true;
+      return this.#hooks.onClientStopped(client);
+    });
+    const stopping = yield* Effect.forkDetach(client.stop().pipe(Effect.ignore, Effect.andThen(cleanUp)), {
+      startImmediately: true,
+    });
+    yield* Effect.interruptible(
+      Fiber.join(stopping).pipe(
+        Effect.timeoutOrElse({
+          duration: REPLACED_CLIENT_STOP_WARN_MS,
+          orElse: () =>
+            Effect.sync(() => logger.warn("A replaced provider process did not stop.", { provider })).pipe(
+              Effect.andThen(cleanUp),
+            ),
+        }),
+      ),
+    ).pipe(Effect.forkIn(this.#scope));
+  });
 
   readonly #reprobeProvider = Effect.fn("ProviderRuntime.reprobeProvider")(function* (
     this: ProviderRuntime,
@@ -4006,6 +4063,10 @@ export class ProviderRuntime implements ProviderPort {
     this.#hooks.bindClient(client);
     const readAcpRequestEcho = createAcpRequestEchoReader();
     client.on("diagnostic", (raw, origin) => {
+      if (origin?.shown) {
+        this.#emitProviderError(client.provider, "diagnostic", shortenDiagnostic(this.#redactMcp(raw)));
+        return;
+      }
       const echo = readAcpRequestEcho(raw);
       if (echo !== undefined) {
         if (echo !== null) {
@@ -4087,6 +4148,10 @@ export class ProviderRuntime implements ProviderPort {
       }
       if (client.provider === "acp" && origin?.stderr) {
         stderrLogger.warn("A custom agent logged a diagnostic.", { provider: client.provider, message });
+        return;
+      }
+      if (client.provider === "devin" && origin?.stderr) {
+        stderrLogger.warn("Devin logged a diagnostic.", { provider: client.provider, message });
         return;
       }
       if (client.provider === "mistral") {
@@ -4773,7 +4838,7 @@ const spawnCliSignIn = Effect.fnUntraced(function* (
 ) {
   const { argv, savedSignIn } = command;
   const target = cliSpawnTarget(cli.executable, typeof argv === "function" ? yield* argv(cli, region) : argv);
-  const env = { ...process.env, ...command.env(cli, region), ...browser };
+  const env = { ...process.env, ...cliPathEnvironment(cli), ...command.env(cli, region), ...browser };
   const watch = yield* watchSavedSignIn(savedSignIn?.(cli, env));
   const child = yield* Effect.acquireRelease(
     Effect.try({

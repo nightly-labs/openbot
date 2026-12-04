@@ -21,6 +21,24 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
   imageLayout: "headline",
   articles: publishedFirst([
     {
+      slug: "whatsapp-ai-agent",
+      title: "WhatsApp AI Agent: Talk to Your OpenBot Agents From WhatsApp",
+      description:
+        "Link a WhatsApp number to OpenBot and send tasks to your agents from your phone. Allow contacts and groups, send routine results and run it on a server.",
+      publishedAt: "2026-12-04",
+      author: NEWS_AUTHOR,
+      imageHeadline: { topic: "OPENBOT + WHATSAPP", lines: ["Your agents,", "in WhatsApp."] },
+    },
+    {
+      slug: "upgrade-openbot-hosted-server",
+      title: "How to Upgrade Your OpenBot Hosted Server",
+      description:
+        "Upgrade your OpenBot hosted server in Billing. Review the prorated charge, follow the server move, and learn how to switch to a smaller plan at renewal.",
+      publishedAt: "2026-12-02",
+      author: NEWS_AUTHOR,
+      imageHeadline: { topic: "OPENBOT HOSTED SERVERS", lines: ["Upgrade your", "hosted server."] },
+    },
+    {
       slug: "is-openbot-open-source",
       title: "Is OpenBot Open Source? License, GitHub and Commercial Use",
       description:
@@ -55,15 +73,6 @@ export const GUIDES_COLLECTION: ContentCollection<"guides"> = {
       publishedAt: "2026-11-17",
       author: NEWS_AUTHOR,
       imageHeadline: { topic: "AI WORKFLOWS", lines: ["Make agents", "work together."] },
-    },
-    {
-      slug: "ai-agent-workflow",
-      title: "AI Agent Workflow: From Task to Finished Result",
-      description:
-        "Follow a practical AI agent workflow in OpenBot. Write a clear brief, check official sources, save a result and review it before you share it.",
-      publishedAt: "2026-11-12",
-      author: NEWS_AUTHOR,
-      imageHeadline: { topic: "AI AGENT WORKFLOW", lines: ["From task", "to done."] },
     },
     {
       slug: "ai-teammates-vs-ai-chatbots",

@@ -1,5 +1,129 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Das Dashboard, die neuen Benachrichtigungseinstellungen, der Frühe Zugang, die Regeln für E-Mail-Domains und die Kartensignaturen sowie viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Eine neue Dashboard-Seite zeigt Diagramme, Zahlen und Notizen, die deine Agenten auf ihr ablegen, wenn du sie darum bittest. Verschiebe und vergrößere die Karten, oder bitte den Agenten, eine Karte zu aktualisieren. Eine Karte kann sich auch in einem Intervall selbst aktualisieren, ohne Modellantwort und ohne Kosten.",
+          "Einstellungen › Mitteilungen hat ein neues Design. Wähle die Arten von Mitteilungen, die du auf allen deinen Servern erhältst, und lege Ausnahmen für einen Server, einen Agenten oder einen Kanal fest, mit eigenen Geräten und einer zeitlich begrenzten Stummschaltung.",
+          "„Zwischen Geräten“ legt fest, wie lange der Computer untätig sein muss, bevor dein Handy die Mitteilungen erhält: von 30 Sekunden bis 10 Minuten, oder nie.",
+          "Schalte unter Einstellungen › Updates den Frühen Zugang ein, um jede Version schon während der Auslieferung zu erhalten, bevor die meisten Computer sie bekommen. Ein verbundener Server hat denselben Schalter unter Servereinstellungen › Updates.",
+          "Im Nachrichtenfeld rückt Tab einen Aufzählungs- oder Nummerierungspunkt ein, und Shift+Tab rückt ihn wieder aus.",
+          "E-Mail hat einen Dialog „Regeln“, und eine Regel kann alle Mails von einer Domain, etwa @example.com, in einen Ordner verschieben. E-Mail-Signaturen können jetzt Karten mit einem Logo, deinem Namen, deiner Berufsbezeichnung, Angaben und Links sein."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten zeichnen Diagramme zuverlässiger: Sie zeichnen ein Diagramm anstelle von Textgrafik und wiederholen die Diagrammwerte nicht in einer Tabelle.",
+          "Die Anzahl ungelesener Nachrichten eines Agenten in der Seitenleiste zählt jetzt auch die neuen Antworten in seinen Threads.",
+          "Ein langer E-Mail-Verlauf öffnet sich bei der neuesten Nachricht. Die älteren Nachrichten klappen zu einer Zeile zusammen, die du öffnen kannst."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Chat mit vielen Codeblöcken, Tabellen oder Formeln öffnet sich viel schneller. Früher konnte das Fenster 20 bis 50 Sekunden lang einfrieren.",
+          "OpenBot friert nicht mehr ein, wenn du in einem langen Gruppenchat eine Nachricht sendest oder wenn dort ein Agent seine Arbeit beginnt oder beendet.",
+          "Das Tippen im E-Mail-Editor ist wieder schnell, auch in einem Postfach mit vielen Ordnern.",
+          "Die Agenten Hermes, Grok, Gemini (Antigravity), OpenCode und OMP erhalten nach einer Pause von 10 Minuten oder mehr nicht mehr die vollständigen OpenBot-Anweisungen erneut, sodass sie weniger Tokens verbrauchen.",
+          "Das Nachrichtenfeld behält den Cursor, während ein Agent Seiten im Browser öffnet oder lädt.",
+          "Der Chat eines Agenten läuft nach einer vollen Festplatte weiter, wenn eine Runde endet. Gib Speicherplatz frei und sende eine neue Nachricht, dann starten deine Nachrichten in der Warteschlange.",
+          "Ein Agent kann jetzt Dateien an eine Person in einer Slack-Direktnachricht senden.",
+          "Wenn du einen Thread auf einem Gerät liest, wird er jetzt auch auf deinen anderen Geräten als gelesen angezeigt."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die E-Mail-Entwürfe, Vorlagen und Anhänge, die Stimme jedes Agenten, die neuen Spracherkennungsmodelle eines Servers, der Denkaufwand der Ersatzmodelle und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "E-Mail speichert deine Entwürfe, während du schreibst. Du kannst Dateien anhängen, Cc hinzufügen, „Allen antworten“ nutzen und mit Vorlagen und Signaturen schreiben, die du unter „Vorlagen verwalten…“ und „Signaturen verwalten…“ erstellst. HTML-Mails werden mit ihrem Layout angezeigt, und externe Bilder laden nur, wenn du „Bilder zeigen“ auswählst.",
+          "Mit dem Zauberstab-Button in einer E-Mail-Antwort siehst du 3 Antwortvorschläge aus dem Verlauf. Wenn die Antwort schon Text hat, macht der Zauberstab sie kürzer, freundlicher oder förmlicher.",
+          "Gib jedem Agenten seine eigene Stimme. Wähle in den Einstellungen des Agenten eine weibliche oder männliche Stimme, oder nutze „Jedem Agenten eine eigene Stimme geben“ unter Servereinstellungen › Agenten.",
+          "Nutze vier neue Spracherkennungsmodelle zum Diktieren: Parakeet Ultra, Qwen3-ASR, SenseVoice Small und Zipformer Thai. Wähle deine Sprachen unter Einstellungen › Diktat, dann stehen die Modelle, die sie gut kennen, zuerst.",
+          "Kommentiere Elemente in der vollständigen Browser-Ansicht. Klicke auf ein Element der Seite, schreibe eine Notiz dazu und sende deine Notizen aus dem Nachrichtenfeld an den Agenten.",
+          "Die Chrome-Erweiterung kann sich mit der OpenBot-App anmelden. Gib deine E-Mail-Adresse in der Erweiterung ein und tippe dann auf dieselbe Zahl in der Desktop-App, der Web-App oder der Handy-App."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Einstellungen › Diktat hat ein neues Design. Zwei Karten zeigen das verwendete Spracherkennungsmodell und die Antwortstimme. „Ändern“ öffnet eine Liste aller Modelle mit Suche und Filter.",
+          "Die Schaltfläche „Sprachgespräch starten“ bleibt jetzt neben dem Mikrofon. Du kannst ein Gespräch starten, während im Nachrichtenfeld Text steht oder der Agent arbeitet.",
+          "Jedes Ersatzmodell eines Agenten hat jetzt seinen eigenen Denkaufwand. Ein Ersatzmodell ohne eingestellten Denkaufwand übernimmt den des Hauptmodells.",
+          "Auf einem Server kann ein Teammitglied einen Agenten jetzt bitten, einen Workflow zu erstellen, zu ändern, auszuführen oder zu löschen. Der Agent nutzt dieselben Rechte, die das Mitglied auf der Seite Workflows hat."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Unter Windows schließt ein Update jetzt den letzten OpenBot-Prozess, bevor es die Dateien ersetzt. Wenn ein Update die frühere Version trotzdem nicht ersetzen kann, öffnet sich OpenBot wieder mit der früheren Version und zeigt „Nicht installiert“ mit „Neu starten“. Früher schloss sich OpenBot und kam nicht zurück.",
+          "Unter Windows öffnet sich OpenBot jetzt mit normaler Geschwindigkeit, nachdem du den Computer bei laufendem OpenBot neu gestartet oder heruntergefahren hast. Früher prüfte der nächste Start die ganze Datenbank, bevor das Fenster erschien.",
+          "Agenten behalten jetzt die Antwortsprache, die ihre Anweisungen nennen, auch nach der Anfrage eines Teammitglieds und nachdem ein langer Chat zusammengefasst wurde. Früher wechselten ihre Fortschrittsmeldungen, Fragen und einige Antworten oft ins Englische.",
+          "Ein Update eines Marktplatz-Agenten behält jetzt seine Routinen so, wie du sie eingestellt hast. Früher konnte eine Routine, die du eingeschaltet hattest, pausiert werden und ihren Zeitplan verlieren.",
+          "Bei einer langsamen Verbindung zu einem verbundenen Server führt das gleichzeitige Öffnen vieler Chats nicht mehr dazu, dass die Verbindung etwa einmal pro Minute abbricht und sich neu verbindet.",
+          "Ein Agent mit eigenem Anbieterprozess, etwa ein Agent auf einem zweiten Gemini-Konto, startet jetzt nur einen Prozess, wenn viele Nachrichten oder Routinen gleichzeitig starten. Früher blieben zusätzliche Prozesse im Speicher.",
+          "Wenn du in einem offenen Nachrichtenmenü tippst, öffnet sich „Diese Nachricht löschen?“ nicht mehr. Früher wählte ein Wort, das mit „l“ begann, Löschen aus, und der getippte Text ging verloren."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Einstellung „Agenten auf diesem Server“, die NEAR-Krypto-Wallet, die Agenten, die von selbst weiterarbeiten, und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat.",
+      "Melde dich einmal neu bei den Websites an, die du im eingebauten Browser nutzt. Ab jetzt bleiben diese Anmeldungen nach einem Neustart von OpenBot oder nach einem Update erhalten."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Nutze einen Terminal-Bereich in der Seitenleiste eines lokalen Agenten. Er ist ein vollständiges Terminal, das im Ordner des Agenten startet. Die Shell läuft weiter, wenn du den Bereich schließt. Sie endet, wenn du den Agenten löschst oder OpenBot beendest.",
+          "Ziehe einen Tab der Seitenleiste, um seine Reihenfolge zu ändern, ihn in eine andere Gruppe zu verschieben oder eine Gruppe zu teilen. Eine gestrichelte Zone zeigt, wohin der Tab kommt. Die Seitenleiste hat höchstens 3 Gruppen.",
+          "Lege fest, wie viele Agenten ein Server haben kann. Eigentümer und Admins wählen 1 bis 500 unter Servereinstellungen › Standardwerte für Agenten › Agenten auf diesem Server. Der Standardwert bleibt 100. Solange ein Server mehr als 100 Agenten hat, können sich OpenBot-Apps einer älteren Version nicht mit ihm verbinden, bis sie aktualisiert sind.",
+          "Diktiere im Nachrichtenfeld der Web-App. Der Server schreibt den Text mit seinem eigenen Spracherkennungsmodell, das die Sprache erkennt, die du sprichst. Der Server muss Version 0.78.0 oder neuer haben.",
+          "Richte die NEAR-Krypto-Wallet eines verbundenen Servers ein. Eigentümer und Admins tun das unter Servereinstellungen › Vault › Krypto, in der Desktop-App oder im Web-Client. Die Passkey-Signatur öffnet sich im Browser deines Computers. Chat-Zahlungskarten für diesen Server funktionieren ebenfalls.",
+          "Ändere den Tarif eines gehosteten Servers unter Abrechnung. Wähle „Tarif ändern“ im Menü des Servers. Ein Upgrade startet sofort, und du zahlst nur für die restlichen Tage des Zeitraums. Ein kleinerer Tarif startet bei der Verlängerung. Nach einem Upgrade zieht der Server auf eine Maschine des neuen Tarifs um, wenn niemand ihn nutzt, oder wenn du „Jetzt umziehen“ wählst."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "„Externe Inhalte in Chats laden“ ist wieder standardmäßig an. Agentenseiten laufen sofort, und Bilder, Website-Symbole und Diagramme in Chats laden ohne Klick, wie vor 0.81.0. Wenn du die Einstellung ausgeschaltet hast, bleibt sie aus. Eigentümer und Admins können sie unter Servereinstellungen › Allgemein › Datenschutz ausschalten.",
+          "Ein stummgeschalteter Agent zeigt keine Anzahl ungelesener Nachrichten. Seine ungelesenen Antworten zählen nicht zu den Zählern der Ordner, zum Tab „Ungelesen“, zum Filter „Ungelesen“ oder zum Agenten-Dock. Eine Frage oder eine Genehmigung wird weiterhin angezeigt. Hebe die Stummschaltung auf, um die Anzahl wieder zu sehen.",
+          "Ein verbundener Server, den du vorher geöffnet hast, zeigt seine Agenten und Chats sofort, wenn du zu ihm wechselst. OpenBot lädt die neuen Daten im Hintergrund und zeigt keinen Ladebildschirm.",
+          "Ein Kontenpool verschiebt Agenten nicht mehr zwischen Gemini-Konten. Google kann Konten sperren, die ein Tool automatisch wechselt. Jeder Gemini-Agent bleibt bei dem Konto, das du für ihn wählst."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Agent, der seine Runde ohne Antwort beendet, arbeitet jetzt von selbst weiter, wenn die Arbeit nicht fertig ist. Vorher stoppte die Anfrage mit einem Hinweis, und du musstest erneut fragen.",
+          "Ein Agent mit offenen Schritten in seinem Plan arbeitet weiter, solange er daran arbeitet. Vorher hielt er nach einer Runde an, die keinen Schritt als erledigt markierte, und du musstest eine Nachricht senden oder auf „Weiterarbeiten“ klicken.",
+          "Ein Agent, dessen Thread auf deine Antwort oder Genehmigung wartet, erscheint jetzt unter „Braucht dich“ in der Seitenleiste. Klicke auf den Agenten, um diesen Thread zu öffnen. Vorher zeigten nur Fragen im Hauptchat dort etwas, und du musstest die Frage auf der Seite „Threads“ suchen.",
+          "Ein Chat springt bei einer neuen Nachricht nicht mehr zu einer alten Nachricht zurück. Vorher geschah das, nachdem du eine alte Nachricht aus einer angehefteten Nachricht, einem Suchergebnis, einem Antwortlink oder einer Benachrichtigung geöffnet hattest und der Chat sie nicht zeigen konnte. Jetzt springt der Chat einmal dorthin und bleibt dann an der Stelle, an der du bist.",
+          "Unter Windows schließt sich OpenBot nach einigen GPU-Treiber-Zurücksetzungen nicht mehr. Agenten und Routinen laufen weiter. Wenn die GPU weiter ausfällt, startet OpenBot einmal neu, wenn die Agenten untätig sind, und zeichnet mit der CPU bis zum nächsten Start.",
+          "Unter macOS holt OpenBot dich nicht mehr auf seinen Space zurück, wenn du zu einem anderen Space wischst oder wechselst. Vorher holte macOS einen Moment später das OpenBot-Fenster zurück, ausgelöst durch die Dynamic Island oder das Agenten-Dock, auch aus dem Vollbildmodus.",
+          "OpenBot friert nach einem Start bei langen Chats nicht mehr für Sekunden ein. Die Bereinigung alter Chat-Ereignisse im Hintergrund läuft jetzt in kurzen Schritten und startet 1 Minute nach dem Öffnen der App. Ein Server muss diese Version haben, um die Korrektur zu erhalten."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

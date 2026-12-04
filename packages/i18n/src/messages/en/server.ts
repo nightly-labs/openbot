@@ -6,6 +6,7 @@ export const messages = defineMessages("server", {
   "server.connection.startTimeout": "{name} did not start in time",
   "server.connection.sleeping": "{name} is asleep",
   "server.connection.waking": "Starting {name}",
+  "server.connection.moving": "Moving {name} to {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "The cloud provider limits new starts now. OpenBot tries again soon.",
   "server.connection.updating": "Updating {name}",
@@ -189,6 +190,8 @@ export const messages = defineMessages("server", {
   "server.hosted.detail.create.key": "Adding a one-time sign-in key",
   "server.hosted.detail.start.boot": "Turning on the machine",
   "server.hosted.detail.start.restore": "Restoring data",
+  "server.hosted.detail.start.moveSave": "Saving your data",
+  "server.hosted.detail.start.moveCopy": "Copying data to the new machine",
   "server.hosted.detail.start.app": "Starting OpenBot",
   "server.hosted.detail.start.wait": "Waiting for OpenBot to answer",
   "server.hosted.detail.connect.signIn": "Signing in as you",
@@ -369,6 +372,9 @@ export const messages = defineMessages("server", {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Show the CRM page to owners and admins, let agents read the CRM, and sync Stripe. When you turn it off, the data stays.",
+  "server.settings.experimentalEmail": "Email",
+  "server.settings.experimentalEmailDescription":
+    "Show the Email page to all members, and check the mailboxes for new mail. When you turn it off, the accounts stay.",
   "server.settings.agentDefaultsTitle": "Agent defaults",
   "server.settings.threadsCard": "Threads and timezone",
   "server.settings.creditsCard": "Credits",
@@ -775,6 +781,10 @@ export const messages = defineMessages("server", {
   "server.update.autoInstallTitle": "Install updates automatically",
   "server.update.autoInstallDescription":
     "{name} restarts into a downloaded update when its agents are idle. Members are disconnected for a short time and connect again automatically.",
+  "server.update.earlyAccessTitle": "Early access",
+  "server.update.earlyAccessDescription":
+    "{name} receives each release while it rolls out, before most servers get it.",
+  "server.update.earlyAccessUnstable": "May be unstable",
   "server.update.waitingFor": "Waiting for {reasons}.",
   "server.update.disabledTitle": "Remote updates are off",
   "server.update.disabledDescription":
@@ -837,6 +847,7 @@ export const messages = defineMessages("server", {
   "server.update.reason.browserControl": "browser control by an agent",
   "server.update.reason.updateOperation": "another update step",
   "server.update.reason.initialization": "the start of OpenBot",
+  "server.update.reason.openQuestion": "an answer to an agent's question",
   "server.update.reason.other": "other work",
   "server.restartNotice.waitingTitle": "{name} restarts to install an update",
   "server.restartNotice.waitingVersionTitle": "{name} restarts to install OpenBot {version}",

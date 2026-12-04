@@ -30,6 +30,7 @@ export interface UsageLimitHooks {
     accountId: string | null,
   ): Effect.Effect<AccountUsage | null, UsageReadFailed>;
   held(agentIds: readonly string[]): Effect.Effect<void>;
+  waits(agentId: string): boolean;
   released(limit: UsageLimitKey): Effect.Effect<void>;
 }
 
@@ -51,6 +52,7 @@ interface ProviderFailure extends UsageLimitKey {
   notOffered: boolean;
   unlicensed: boolean;
   reason: { agentId: string; text: string } | null;
+  usageLimit: boolean;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -63,6 +65,7 @@ interface UsageLimit extends UsageLimitKey {
   resetsAt: number | null;
   resetFromUsage: boolean;
   readBlind: boolean;
+  unannounced: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -170,6 +173,10 @@ export class UsageLimitGate {
     return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.unlicensed === true;
   }
 
+  isUsageLimitFailure(limit: UsageLimitKey): boolean {
+    return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.usageLimit === true;
+  }
+
   backupWaitEnd(backups: readonly UsageLimitKey[]): number | null {
     const now = Date.now();
     const ends = backups.flatMap((limit) => {
@@ -195,6 +202,7 @@ export class UsageLimitGate {
     notOffered = false,
     reason: string | null = null,
     unlicensed = false,
+    usageLimit = false,
   ): void {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -224,6 +232,7 @@ export class UsageLimitGate {
       notOffered: notOffered || previous?.notOffered === true,
       unlicensed: unlicensed || previous?.unlicensed === true,
       reason: reason ? { agentId, text: reason } : null,
+      usageLimit,
       timer: this.#armFailure(key, endsAt),
     });
     if (dropped) this.#wakeReturning(provider, turnModel);
@@ -297,6 +306,7 @@ export class UsageLimitGate {
       resetsAt: null,
       resetFromUsage: false,
       readBlind: false,
+      unannounced: false,
       timer: null,
     };
     const future = (value: number | null) => (value !== null && value * 1_000 > Date.now() ? value : null);
@@ -400,19 +410,30 @@ export class UsageLimitGate {
     this.#scope = Scope.makeUnsafe();
   }).bind(this);
 
+  announceHeld(agentId: string): void {
+    const agent = this.#agent(agentId);
+    if (!agent) return;
+    const limit = this.#limits.get(limitKey(providerForAgent(agent), accountOf(agent), agent.model));
+    if (limit?.unannounced) this.#announce(agentId, limit);
+  }
+
   #agent(agentId: string) {
     return this.#store.list().find((candidate) => candidate.id === agentId);
   }
 
   #announce(agentId: string, limit: UsageLimit): void {
     if (this.#announced.has(limit.provider)) return;
+    const waiting = this.#heldAgents(limit).filter((agent) => this.#hooks.waits(agent.id));
+    const shown = waiting.find((agent) => agent.id === agentId) ?? waiting[0];
+    limit.unannounced = !shown;
+    if (!shown) return;
     this.#announced.add(limit.provider);
     this.#hooks.emit({
       type: "usage-limit-reached",
-      agentId,
+      agentId: shown.id,
       provider: limit.provider,
       resetsAt: limit.resetsAt,
-      agentCount: this.#heldAgents(limit).length,
+      agentCount: waiting.length,
     });
   }
 

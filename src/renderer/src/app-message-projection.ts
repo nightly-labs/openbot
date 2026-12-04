@@ -14,6 +14,7 @@ import {
   isNoAnswerNotice,
   isPlanContinuationMarker,
   isPlanStoppedNotice,
+  isTurnFailureNotice,
   isVaultChangeMarker,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
@@ -274,6 +275,8 @@ export function agentProfilesEqual(left: AgentProfile, right: AgentProfile): boo
     left.avatarHue === right.avatarHue &&
     (left.avatarColor ?? null) === (right.avatarColor ?? null) &&
     left.chatColor === right.chatColor &&
+    left.liveVoice === right.liveVoice &&
+    left.spokenVoice === right.spokenVoice &&
     left.avatarUrl === right.avatarUrl &&
     marketplaceSourcesEqual(left.marketplaceSource, right.marketplaceSource) &&
     left.updatedAt === right.updatedAt &&
@@ -436,7 +439,8 @@ function chatActionMarker(
       stopped: isPlanStoppedNotice(message),
       timestamp: message.createdAt,
     };
-  if (isNoAnswerNotice(message)) return { kind: "no-answer", text: message.text, timestamp: message.createdAt };
+  if (isNoAnswerNotice(message) || isTurnFailureNotice(message))
+    return { kind: "no-answer", text: message.text, timestamp: message.createdAt };
   const signInProvider = signInFailureProvider(message);
   if (signInProvider)
     return { kind: "sign-in-failure", provider: signInProvider, text: message.text, timestamp: message.createdAt };

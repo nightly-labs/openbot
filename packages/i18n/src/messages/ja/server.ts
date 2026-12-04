@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} が時間内に起動しませんでした",
   "server.connection.sleeping": "{name} はスリープ中です",
   "server.connection.waking": "{name} を起動しています",
+  "server.connection.moving": "{name} を {plan} に移行中",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "クラウドプロバイダーが現在新しい起動を制限しています。OpenBot はまもなく再試行します。",
@@ -171,6 +172,8 @@ export const messages = {
   "server.hosted.detail.create.key": "一度だけ使えるサインインキーを追加しています",
   "server.hosted.detail.start.boot": "マシンの電源を入れています",
   "server.hosted.detail.start.restore": "データを復元中",
+  "server.hosted.detail.start.moveSave": "データを保存中",
+  "server.hosted.detail.start.moveCopy": "新しいマシンにデータをコピー中",
   "server.hosted.detail.start.app": "OpenBot を起動しています",
   "server.hosted.detail.start.wait": "OpenBot の応答を待っています",
   "server.hosted.detail.connect.signIn": "あなたのアカウントでサインインしています",
@@ -350,6 +353,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "オーナーと管理者に CRM ページを表示し、エージェントが CRM を読めるようにして、Stripe と同期します。オフにしてもデータは残ります。",
+  "server.settings.experimentalEmail": "メール",
+  "server.settings.experimentalEmailDescription":
+    "すべてのメンバーにメールページを表示し、メールボックスの新着メールを確認します。オフにしてもアカウントは残ります。",
   "server.settings.agentDefaultsTitle": "エージェントのデフォルト",
   "server.settings.threadsCard": "スレッドとタイムゾーン",
   "server.settings.creditsCard": "クレジット",
@@ -659,6 +665,10 @@ export const messages = {
   "server.update.autoInstallTitle": "アップデートを自動的にインストールする",
   "server.update.autoInstallDescription":
     "{name} は、エージェントがアイドル状態になると、ダウンロードしたアップデートを適用して再起動します。メンバーの接続は短時間切れ、自動的に再接続されます。",
+  "server.update.earlyAccessTitle": "早期アクセス",
+  "server.update.earlyAccessDescription":
+    "{name} は各リリースを段階的な配信中に、ほとんどのサーバーより先に受け取ります。",
+  "server.update.earlyAccessUnstable": "不安定な場合があります",
   "server.update.waitingFor": "{reasons} を待っています。",
   "server.update.disabledTitle": "リモートアップデートはオフです",
   "server.update.disabledDescription":
@@ -726,6 +736,7 @@ export const messages = {
   "server.update.reason.browserControl": "エージェントによるブラウザー操作",
   "server.update.reason.updateOperation": "別のアップデート手順",
   "server.update.reason.initialization": "OpenBot の起動",
+  "server.update.reason.openQuestion": "エージェントの質問への回答",
   "server.update.reason.other": "その他の作業",
   "server.restartNotice.waitingTitle": "{name} はアップデートをインストールするため再起動します",
   "server.restartNotice.waitingVersionTitle": "{name} は OpenBot {version} をインストールするため再起動します",
