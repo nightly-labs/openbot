@@ -16,6 +16,8 @@ import {
   DropdownMenu,
   IconButton,
   Input,
+  LabelTooltip,
+  LabelTooltipTrigger,
   Mic,
   Paperclip,
   ReplyAll,
@@ -23,6 +25,7 @@ import {
   Settings,
   Spinner,
   Textarea,
+  Trash2,
   WandSparkles,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
@@ -44,7 +47,7 @@ import { MenuMark } from "./EmailParts";
 import { EmailSignatureDialog } from "./EmailSignature";
 import { type EmailReplySuggester, SuggestionPanel } from "./EmailSuggestions";
 import { EmailTemplateDialog } from "./EmailTemplateEditor";
-import { EmailTemplateMenu, EmailTemplatePreview } from "./EmailTemplateMenu";
+import { EmailCardPreview, EmailTemplateMenu, EmailTemplatePreview } from "./EmailTemplateMenu";
 import { createEmailFiles, type EmailFileHost, isFileDrag } from "./email-files";
 import {
   addressesOf,
@@ -74,6 +77,10 @@ export interface EmailDraft {
   template: EmailChosenTemplate | null;
 }
 
+export interface EmailSentDraft extends EmailDraft {
+  signature: string | null;
+}
+
 interface SuggestionState {
   open: boolean;
   preview: string | null;
@@ -96,7 +103,7 @@ export function Composer(props: {
   compose?: boolean;
   fromField?: JSX.Element;
   class?: string;
-  onSend: (draft: EmailDraft, restore: () => void) => void;
+  onSend: (draft: EmailSentDraft, restore: () => void) => void;
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
   onCcChange?: ((cc: string[]) => void) | undefined;
@@ -130,6 +137,7 @@ export function Composer(props: {
   );
   const [managing, setManaging] = createSignal(false);
   const [signing, setSigning] = createSignal(false);
+  const [previewShown, setPreviewShown] = createSignal(true);
   let blankText = untrack(signedBlank);
   let filledText: string | null = null;
   let filledSubject: string | null = null;
@@ -154,6 +162,8 @@ export function Composer(props: {
   let ccField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
   let fileField: HTMLInputElement | undefined;
+  let bar: HTMLDivElement | undefined;
+  const [tight, setTight] = createSignal(false);
   const files = createEmailFiles({
     host: () => props.files,
     initial: untrack(() => props.initialFiles ?? []),
@@ -161,6 +171,14 @@ export function Composer(props: {
   });
   onSettled(() => {
     if (props.compose && props.autofocus !== false) toField?.focus();
+  });
+  onSettled(() => {
+    const element = bar;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setTight(compactWhenCrowded(element)));
+    observer.observe(element);
+    for (const child of element.querySelectorAll(":scope > .email-composer-actions")) observer.observe(child);
+    return () => observer.disconnect();
   });
   const current = (): EmailDraft => ({
     to: addressList(untrack(to)),
@@ -229,17 +247,30 @@ export function Composer(props: {
     setPickedSignature(id);
     applySignature(model ? signatureText(model.templateLibrary, id) : "", true);
   };
-  const statusLabel = () => {
-    const status = props.draftStatus;
-    if (status === "saving") return t("email.compose.saving");
-    if (status === "saved") return t("email.compose.saved");
-    return status === "failed" ? t("email.compose.saveFailed") : "";
-  };
+  const statusLabel = () => (props.draftStatus === "failed" ? t("email.compose.saveFailed") : "");
   const signedTail = () => {
     const tail = withSignature("", signature());
     return tail !== "" && text().endsWith(tail) ? tail : "";
   };
   const unsigned = () => text().slice(0, text().length - signedTail().length);
+  const signedCard = () => {
+    const model = props.templateModel;
+    const id = signatureId();
+    if (!model?.canUseSignatureCards || id === null || signedTail() === "") return null;
+    return model.signatureCards.find((entry) => entry.signatureId === id)?.card ?? null;
+  };
+  const signedCardId = () => (signedCard() === null ? null : signatureId());
+  const plainCard = () => (sentTemplate() === null ? signedCard() : null);
+  const previewChoice = () =>
+    sentTemplate() === null && plainCard() === null
+      ? undefined
+      : { shown: previewShown(), onToggle: () => setPreviewShown(!previewShown()) };
+  const cardTail = () => (signedCard() === null ? "" : signedTail());
+  const withoutCardTail = (value: string) => {
+    const tail = cardTail();
+    return tail !== "" && value.endsWith(tail) ? value.slice(0, value.length - tail.length) : value;
+  };
+  const editText = (next: string) => setText(next + untrack(cardTail));
   const voiceTarget: EmailVoiceTarget = {
     text: () => untrack(unsigned),
     setText: (next) => setText(next + untrack(signedTail)),
@@ -265,11 +296,12 @@ export function Composer(props: {
   const suggestExpanded = () => (suggestion.open ? "true" : "false");
   const suggestLabel = () => (body().trim().length > 0 ? t("email.suggest.improve") : t("email.suggest.open"));
   const textRows = () => (props.compose ? 8 : 5);
-  const shownText = () => {
+  const fullText = () => {
     if (suggestion.preview !== null) return suggestion.preview;
     const live = ownVoice()?.liveText ?? "";
     return live.length > 0 ? appendVoiceTranscript(unsigned(), live) + signedTail() : text();
   };
+  const shownText = () => withoutCardTail(fullText());
   const toggleVoice = () => {
     const voice = props.voice;
     if (!voice) return;
@@ -372,7 +404,7 @@ export function Composer(props: {
         onSubmit={(event) => {
           event.preventDefault();
           if (!ready()) return;
-          const draft = { ...current(), attachments: files.take() };
+          const draft = { ...current(), attachments: files.take(), signature: untrack(signedCardId) };
           props.onSend(draft, () => {
             setTo(draft.to.join(", "));
             setCc(draft.cc.join(", "));
@@ -443,7 +475,7 @@ export function Composer(props: {
           value={shownText()}
           rows={textRows()}
           readonly={dictating() || held()}
-          onValueChange={setText}
+          onValueChange={editText}
           onKeyDown={(event) => {
             if (!sendsOnKey(event, props.sendShortcut ?? "enter")) return;
             event.preventDefault();
@@ -478,7 +510,12 @@ export function Composer(props: {
             />
           )}
         </Show>
-        <div class="email-composer-bar">
+        <div
+          class="email-composer-bar"
+          ref={(element) => {
+            bar = element;
+          }}
+        >
           <Show when={props.voice}>
             {(voice) => (
               <IconButton
@@ -552,6 +589,7 @@ export function Composer(props: {
                 disabled={dictating() || held()}
                 onPick={pickTemplate}
                 onManage={() => setManaging(true)}
+                preview={previewChoice()}
                 signature={
                   props.accountId
                     ? { chosenId: signatureId(), onPick: pickSignature, onManage: () => setSigning(true) }
@@ -567,7 +605,7 @@ export function Composer(props: {
           </Show>
           <Show when={statusLabel()}>
             {(label) => (
-              <span class="email-composer-listening" role="status">
+              <span class="email-composer-listening email-composer-status" role="status">
                 {label()}
               </span>
             )}
@@ -575,18 +613,23 @@ export function Composer(props: {
           <div class="email-composer-actions">
             <Show when={!props.compose}>{props.fromField}</Show>
             <Show when={props.onDiscard && discardable()}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                disabled={dictating()}
-                onClick={() => {
-                  props.onDiscard?.();
-                  if (!props.compose) clearText();
-                }}
-              >
-                {t("email.compose.discard")}
-              </Button>
+              <LabelTooltip content={t("email.compose.discard")} disabled={!tight()}>
+                <LabelTooltipTrigger
+                  as={Button}
+                  class="email-composer-discard"
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  disabled={dictating()}
+                  onClick={() => {
+                    props.onDiscard?.();
+                    if (!props.compose) clearText();
+                  }}
+                >
+                  <Trash2 class="email-composer-discard-icon" aria-hidden="true" />
+                  <span class="email-composer-discard-label">{t("email.compose.discard")}</span>
+                </LabelTooltipTrigger>
+              </LabelTooltip>
             </Show>
             <Button size="sm" type="submit" disabled={!ready()}>
               <Send aria-hidden="true" />
@@ -598,12 +641,23 @@ export function Composer(props: {
       <Show when={props.templateModel}>
         {(model) => (
           <>
-            <Show when={sentTemplate()}>
+            <Show when={previewShown() && sentTemplate()}>
               {(chosen) => (
                 <EmailTemplatePreview
                   style={chosen().style}
                   subject={subject()}
                   text={text()}
+                  pictureUrl={(id) => model().pictureUrl(id)}
+                  card={signedCard()}
+                />
+              )}
+            </Show>
+            <Show when={previewShown() && plainCard()}>
+              {(card) => (
+                <EmailCardPreview
+                  subject={subject()}
+                  text={text()}
+                  card={card()}
                   pictureUrl={(id) => model().pictureUrl(id)}
                 />
               )}
@@ -629,6 +683,34 @@ export function Composer(props: {
       </Show>
     </>
   );
+}
+
+const BAR_STEPS = ["email-composer-bar-compact", "email-composer-bar-tight"] as const;
+
+function barItems(bar: HTMLElement): HTMLElement[] {
+  return [...bar.children].filter(
+    (child): child is HTMLElement => child instanceof HTMLElement && getComputedStyle(child).position !== "absolute",
+  );
+}
+
+function barCrowded(bar: HTMLElement): boolean {
+  const items = barItems(bar);
+  const first = items[0];
+  if (!first) return false;
+  const firstRowEnd = first.offsetTop + first.offsetHeight;
+  if (items.some((item) => item.offsetTop >= firstRowEnd)) return true;
+  return [...bar.querySelectorAll<HTMLElement>(".email-composer-from-address, .email-composer-status")].some(
+    (text) => text.scrollWidth > text.clientWidth,
+  );
+}
+
+function compactWhenCrowded(bar: HTMLElement): boolean {
+  bar.classList.remove(...BAR_STEPS);
+  for (const step of BAR_STEPS) {
+    if (!barCrowded(bar)) return false;
+    bar.classList.add(step);
+  }
+  return true;
 }
 
 function sendsOnKey(event: KeyboardEvent, shortcut: SendShortcut): boolean {
@@ -916,6 +998,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 replyTo: null,
                 attachments: draft.attachments.map((file) => file.id),
                 ...(draft.template ? { template: draft.template.style } : {}),
+                ...(draft.signature ? { signature: draft.signature } : {}),
               },
               () => view.openDraft({ accountId, from: sender, ...draft, draft: slot }),
               slot,

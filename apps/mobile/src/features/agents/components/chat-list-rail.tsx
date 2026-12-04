@@ -16,7 +16,7 @@ import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -84,7 +84,8 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const { t } = useText();
   const background = useChatRowBackground(agent.id);
   const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
@@ -97,7 +98,7 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
         chatId={waitingThreadTaskId ?? agent.id}
         onOpen={prefetchChat}
         accessibilityRole="button"
-        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadCount, unreadThreads)}
+        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadTotal)}
         className="size-14 items-center justify-center rounded-2xl"
         style={{ backgroundColor: background, borderCurve: "continuous" }}
       >
@@ -119,8 +120,8 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
             <AgentWaitBadge reason={waitReason} size={16} />
           ) : mood === "working" ? (
             <AgentWorkingBadge avatarSize={AVATAR_SIZE} ringColor={background} />
-          ) : unreadCount > 0 || unreadThreads ? (
-            <AgentUnreadBadge count={unreadCount} avatarSize={AVATAR_SIZE} ringColor={background} />
+          ) : unreadTotal > 0 ? (
+            <AgentUnreadBadge count={unreadTotal} avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : null}
         </View>
       </ChatLinkPressable>

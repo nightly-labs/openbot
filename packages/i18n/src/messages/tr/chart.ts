@@ -13,6 +13,7 @@ export const messages = {
   "chart.radial.share": "Pay",
   "chart.ring.limit": "Limit",
   "chart.gauge.value": "Değer",
+  "chart.gauge.remaining": "Kalan",
   "chart.gauge.minimum": "Minimum",
   "chart.gauge.maximum": "Maksimum",
   "chart.gauge.threshold": "Eşik",

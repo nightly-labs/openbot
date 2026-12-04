@@ -196,6 +196,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { AGENT_THREAD_READS_LIMIT } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
+import type { AttentionQueueItem } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { browserPermissionRequests } from "@openbot/contracts/team-protocol/browser-permissions-v1";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { ContextCompactRefusedError } from "@openbot/contracts/team-protocol/context-compact-v1";
@@ -217,6 +218,7 @@ import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
 import type { ApprovalAutomationPolicy } from "./agent/approval-automation";
 import { AttachmentGateway } from "./agent/attachment-gateway";
+import { AGENT_ATTACHMENT_ITEM_TYPE, buildAttentionQueue } from "./agent/attention-queue";
 import {
   type ApprovalResponder,
   AttentionRegistry,
@@ -242,6 +244,7 @@ import {
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "./agent/credit-media-tools";
 import { CustomEndpoints, toEndpointChangeFailed } from "./agent/custom-endpoints";
+import type { AgentDashboard } from "./agent/dashboard-tools";
 import { agentNamesById, displayMessageReferences, type TagReferenceSource } from "./agent/delivery-content";
 import { DeltaBuffer } from "./agent/delta-buffer";
 import type { SectionTeammates } from "./agent/developer-instructions";
@@ -507,6 +510,7 @@ export interface AgentServiceOptions {
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   sidebarLayout?: AgentSidebar | null;
   libraryFolders?: AgentLibraryFolders | null;
+  dashboard?: AgentDashboard | null;
   credentials?: ProviderClientContext;
   offProviders?: readonly AgentProvider[];
   providerAccounts?: ProviderAccountStore;
@@ -677,6 +681,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #tools: OpenBotToolRouter;
   readonly #sidebarLayout: AgentSidebar | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
+  readonly #dashboard: AgentDashboard | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -717,6 +722,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hostedSites = null,
       sidebarLayout = null,
       libraryFolders = null,
+      dashboard = null,
       credentials = NO_PROVIDER_CREDENTIALS,
       localSkillTools,
       routineFlowTools,
@@ -761,6 +767,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : null;
     this.#sidebarLayout = sidebarLayout;
     this.#libraryFolders = libraryFolders;
+    this.#dashboard = dashboard;
     this.#profileSave = new ProfileSave(store, {
       create: (input, configure, sender) =>
         this.createAgent(
@@ -2284,6 +2291,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       tables: this.#tables,
       sidebarLayout: this.#sidebarLayout,
       libraryFolders: this.#libraryFolders,
+      dashboard: this.#dashboard,
       ...(this.#localSkillTools === undefined ? {} : { localSkillTools: this.#localSkillTools }),
       ...(this.#routineFlowTools === undefined ? {} : { routineFlowTools: this.#routineFlowTools }),
       ...(this.#workflowTools === undefined ? {} : { workflowTools: this.#workflowTools }),
@@ -2584,6 +2592,23 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   pendingPrompts(): AgentRuntimePrompt[] {
     return this.#attention.pendingPrompts();
+  }
+
+  attentionQueue(
+    agentIds: ReadonlySet<string>,
+    memberId: string,
+    options?: ConversationMarkerExclusions,
+  ): AttentionQueueItem[] {
+    const database = this.#store.database;
+    return buildAttentionQueue({
+      agents: this.listAgents().filter((agent) => agentIds.has(agent.id)),
+      tasks: (agentId) => this.#tasks.snapshot(agentId).tasks,
+      pending: this.#attention.pendingAttention(),
+      unread: (task) => this.#reader.readThread(memberId, task.threadId, options).unreadCount > 0,
+      latestReply: (agentId, threadId) => database.readConversationRuntime(agentId, threadId).latestMessage,
+      turnAttachments: (agentId, threadId, turnId, limit) =>
+        database.readTurnMessagesOfItemType(agentId, threadId, turnId, AGENT_ATTACHMENT_ITEM_TYPE, limit),
+    });
   }
 
   getLocalAttention(agentId: string) {
@@ -3123,6 +3148,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   notifyLibraryFoldersChanged(): void {
     this.#emit({ type: "library-folders-changed" });
+  }
+
+  notifyDashboardChanged(cards: number): void {
+    this.#emit({ type: "dashboard-changed", cards });
   }
 
   notifyWorkflowFoldersChanged(): void {
@@ -5715,6 +5744,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         Effect.all([
           this.#sidebarLayout?.removeAgent(agentId) ?? Effect.void,
           this.#libraryFolders?.removeAgent(agentId) ?? Effect.void,
+          this.#dashboard?.removeAgent(agentId) ?? Effect.void,
         ]).pipe(
           Effect.catch((failure) =>
             Effect.sync(() =>
@@ -7229,10 +7259,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     options?: ConversationMarkerExclusions,
   ): AgentTaskReadState {
     const task = this.#tasks.require(input.agentId, input.taskId);
-    return {
-      taskId: task.taskId,
-      ...this.#reader.markThreadRead(memberId, task.threadId, input.throughMessageId, options),
-    };
+    const previous = this.#reader.readThread(memberId, task.threadId, options).throughMessageId;
+    const state = this.#reader.markThreadRead(memberId, task.threadId, input.throughMessageId, options);
+    if (state.throughMessageId !== previous)
+      this.#emit({ type: "agent-thread-reads-changed", agentId: input.agentId }, memberId);
+    return { taskId: task.taskId, ...state };
   }
 
   readonly deleteTask = Effect.fn("AgentService.deleteTask")(function* (

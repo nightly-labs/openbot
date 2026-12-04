@@ -29,7 +29,7 @@ import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -137,7 +137,8 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
   }));
   const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
   const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
@@ -151,7 +152,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
   const trigger = (
     <ChatLinkPressable
       chatId={waitingThreadTaskId ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
+      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal)}
       accessibilityRole="button"
       className="w-full items-center gap-2 px-1"
       onPressIn={waitingThreadTaskId ? undefined : agentChatPreview.onPressIn}
@@ -169,8 +170,8 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
               <AgentWaitBadge reason={waitReason} size={22} />
             ) : mood === "working" ? (
               <AgentWorkingBadge avatarSize={PINNED_AVATAR_SIZE} />
-            ) : unreadCount > 0 || unreadThreads ? (
-              <AgentUnreadBadge count={unreadCount} avatarSize={PINNED_AVATAR_SIZE} />
+            ) : unreadTotal > 0 ? (
+              <AgentUnreadBadge count={unreadTotal} avatarSize={PINNED_AVATAR_SIZE} />
             ) : null
           }
         >

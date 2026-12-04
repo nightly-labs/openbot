@@ -92,6 +92,7 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "此連線無法停止自動化任務的執行。",
   "error.team.sidebarFoldersUnsupported": "目前連線不支援資料夾巢狀。",
   "error.team.libraryFoldersUnsupported": "目前連線不支援檔案庫資料夾。",
+  "error.team.dashboardUnsupported": "目前連線不支援儀表板。",
   "error.team.workflowFoldersUnsupported": "此連線不支援工作流資料夾。",
   "error.team.agentNotificationLevelsUnsupported":
     "此伺服器無法為每個助手儲存你自己的通知級別。請在執行它的電腦上更新 OpenBot。",
@@ -201,6 +202,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "此連線不支援未關閉的等待。",
   "error.team.pendingApprovalUnsupported": "此連線不支援讀取完整的批准請求。",
   "error.team.pendingPromptsUnsupported": "此連線不支援讀取待回答的問題。",
+  "error.team.attentionQueueUnsupported": "此連線不支援讀取需要你處理的事項清單。",
   "error.team.phoneFeedbackUnsupported": "此連線不支援從手機應用傳送報告。",
   "error.team.messagePinsUnsupported": "此連線不支援置頂訊息。",
   "error.team.queuedMessageThreadUnsupported": "此連線不支援將排隊的訊息作為新執行緒執行。",

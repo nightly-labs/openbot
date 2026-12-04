@@ -18,6 +18,7 @@ import type {
   BusyMessageModePreference,
   ChatBackgroundColor,
   ChatWindowTarget,
+  DashboardWindowTarget,
   DeleteHostedSiteInput,
   DeleteLibrarySkillsInput,
   DynamicIslandAction,
@@ -185,6 +186,11 @@ export function parseChatWindowTarget(input: unknown): ChatWindowTarget {
 }
 
 export function parseEmailWindowTarget(input: unknown): EmailWindowTarget {
+  if (!isDynamicRecord(input)) throw new Error("A server is required.");
+  return { serverId: requireString(input.serverId, "Server") };
+}
+
+export function parseDashboardWindowTarget(input: unknown): DashboardWindowTarget {
   if (!isDynamicRecord(input)) throw new Error("A server is required.");
   return { serverId: requireString(input.serverId, "Server") };
 }

@@ -92,6 +92,7 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "החיבור הזה לא יכול לעצור הרצה של שגרה.",
   "error.team.sidebarFoldersUnsupported": "תיקיות בתוך תיקיות אינן נתמכות בחיבור הזה.",
   "error.team.libraryFoldersUnsupported": "תיקיות הספרייה אינן נתמכות בחיבור הזה.",
+  "error.team.dashboardUnsupported": "לוח המחוונים אינו נתמך בחיבור הזה.",
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":
     "השרת הזה אינו יכול לשמור רמת התראות אישית לכל סוכן. יש לעדכן את OpenBot במחשב שמריץ אותו.",
@@ -205,6 +206,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "החיבור הזה לא תומך בהמתנות פתוחות.",
   "error.team.pendingApprovalUnsupported": "החיבור הזה לא תומך בקריאת בקשת אישור מלאה.",
   "error.team.pendingPromptsUnsupported": "חיבור זה אינו תומך בקריאת השאלות הפתוחות.",
+  "error.team.attentionQueueUnsupported": "חיבור זה אינו תומך בקריאת רשימת הדברים שזקוקים לך.",
   "error.team.phoneFeedbackUnsupported": "החיבור הזה לא תומך בשליחת דיווח מאפליקציית הטלפון.",
   "error.team.messagePinsUnsupported": "החיבור הזה אינו תומך בהודעות מוצמדות.",
   "error.team.queuedMessageThreadUnsupported": "החיבור הזה לא תומך בהרצת הודעה מהתור כשרשור חדש.",

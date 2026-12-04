@@ -72,6 +72,7 @@ interface Options {
 
 export interface ClientBrowserWorker {
   panelClosed: () => void;
+  busy: () => boolean;
 }
 
 function fromExtensionPage(sender: chrome.runtime.MessageSender): boolean {
@@ -480,5 +481,6 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     panelClosed: () => {
       setTimeout(() => void hold().catch(() => undefined), 1_000);
     },
+    busy: () => deadlines.size > 0 || waiting.size > 0,
   };
 }
