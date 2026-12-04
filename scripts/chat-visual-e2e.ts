@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { isAgentProvider } from "@openbot/contracts/agent-providers";
+import { CHAT_VISUAL_OPEN_IMAGE } from "@openbot/contracts/chat-visual";
 import type { AgentSummary } from "@openbot/contracts/ipc";
 import { translateFor } from "@openbot/i18n";
 import type { FrameLocator, Locator, Page } from "playwright-core";
@@ -9,6 +10,7 @@ import { argument, ChannelClient, connectChannelE2e, WAIT_MS, waitFor, writeRepo
 declare global {
   interface Window {
     openbotPage?: { displayMode: "inline" | "fullscreen" };
+    openedImages?: string[];
   }
 }
 
@@ -25,6 +27,9 @@ const PAGE = `<!doctype html><html><body>
 <button id="pick" type="button">Pick B</button>
 <button id="context" type="button">Share count</button>
 <img id="chart" alt="Chart" width="240" height="120">
+<figure id="photo" style="position:relative;margin:0;width:240px"><img id="shot" alt="Photo" width="240" height="120" style="display:block"><figcaption id="caption" style="position:absolute;left:0;right:0;bottom:0;padding:4px">Caption</figcaption><button id="like" type="button" style="position:absolute;top:4px;right:4px">Like</button></figure>
+<button id="show-layer" type="button">Show layer</button>
+<div id="layer" style="position:fixed;inset:0;display:none">Layer</div>
 <p id="note">${NOTE_TEXT}</p>
 <script>
 let count = 0;
@@ -33,6 +38,9 @@ canvas.width = 240; canvas.height = 120;
 const draw = canvas.getContext("2d");
 draw.fillStyle = "gray"; draw.fillRect(20, 40, 60, 80); draw.fillRect(110, 10, 60, 110);
 document.getElementById("chart").src = canvas.toDataURL("image/png");
+document.getElementById("shot").src = canvas.toDataURL("image/png");
+document.getElementById("show-layer").onclick = () => { document.getElementById("layer").style.display = "block"; };
+document.getElementById("layer").onclick = (event) => { event.currentTarget.style.display = "none"; };
 document.getElementById("count").onclick = (event) => { count += 1; event.currentTarget.textContent = "Count: " + count; };
 document.getElementById("pick").onclick = () => openbotPage.sendMessage(${JSON.stringify(PICK_TEXT)});
 document.getElementById("context").onclick = () => openbotPage.setContext("The counter shows " + count + ".");
@@ -47,6 +55,7 @@ interface Report {
   inline?: { framesInChat: number; count: string; quoteId: string; openedInPanel: boolean };
   fullScreen?: { countBefore: string; countAfter: string; closedWithEscape: boolean };
   imageViewer?: boolean;
+  coveredImage?: { openedImages: string[] };
   pick?: { composerText: string; replyingToPage: boolean; messagesBefore: number; messagesAfter: number };
   context?: { chip: boolean; sentText: string };
   quote?: { action: boolean; button: string; shortcut: string; reopened: boolean };
@@ -234,6 +243,27 @@ try {
   report.imageViewer = true;
   await desktop.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   await shot("image-viewer", desktop.locator("body"));
+  await closeViewer.click();
+  await closeViewer.waitFor({ state: "detached", timeout: UI_WAIT_MS });
+
+  await desktop.evaluate((method) => {
+    window.openedImages = [];
+    window.addEventListener("message", (event) => {
+      if (event.data?.method === method) window.openedImages?.push(String(event.data.params?.name));
+    });
+  }, CHAT_VISUAL_OPEN_IMAGE);
+  const caption = page.locator("#caption");
+  await clickInPage(frame, page.getByRole("button", { name: "Like" }));
+  await clickInPage(frame, page.getByRole("button", { name: "Show layer" }));
+  await page.locator("#layer").waitFor({ timeout: UI_WAIT_MS });
+  await clickInPage(frame, caption);
+  await page.locator("#layer").waitFor({ state: "hidden", timeout: UI_WAIT_MS });
+  await clickInPage(frame, caption);
+  await closeViewer.waitFor({ timeout: UI_WAIT_MS });
+  const openedImages = await desktop.evaluate(() => window.openedImages ?? []);
+  report.coveredImage = { openedImages };
+  assert.deepEqual(openedImages, ["Photo"], "Only the click on the photo caption opens the viewer.");
+  await shot("covered-image-viewer", desktop.locator("body"));
   await closeViewer.click();
   await closeViewer.waitFor({ state: "detached", timeout: UI_WAIT_MS });
 
