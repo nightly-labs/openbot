@@ -408,6 +408,7 @@ interface ActiveTurn {
   retrying: boolean;
   sandboxBlockedWarned: boolean;
   unprompted: boolean;
+  wakeTasks: ClaudeBackgroundTask[];
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
   messageIds: Set<string>;
   untakenSteerIds: Set<string>;
@@ -593,6 +594,16 @@ function lostBackgroundWork(runtime: ThreadRuntime, cause: LostWorkCause): LostB
     }),
   ];
   return { tasks, origins, cause };
+}
+
+function interruptedWakeWork(runtime: ThreadRuntime): LostBackgroundWork | null {
+  const { activeTurn: turn, config, backgroundRoster } = runtime;
+  if (!turn?.unprompted || !config.persistSession || config.profileGeneration) return null;
+  const tasks = [
+    ...backgroundRoster,
+    ...turn.wakeTasks.filter((task) => !backgroundRoster.some(({ id }) => id === task.id)),
+  ];
+  return tasks.length === 0 ? null : { tasks, origins: [], cause: "updated" };
 }
 
 function lostBackgroundTaskLine(task: ClaudeBackgroundTask): string {
@@ -966,7 +977,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const handedOver: string[] = [];
     for (const threadId of this.#threads.ids()) {
       const runtime = this.#threads.get(threadId);
-      const work = runtime && lostBackgroundWork(runtime, "updated");
+      const work = runtime && (lostBackgroundWork(runtime, "updated") ?? interruptedWakeWork(runtime));
       if (!work) continue;
       next.#lostWork.set(threadId, { runtime: null, work });
       handedOver.push(threadId);
@@ -1037,7 +1048,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     const lost = this.#lostWork.get(threadId);
     this.#lostWork.delete(threadId);
-    if (!lost || !this.#running || !(this.#threads.isReleased(threadId) || this.#threads.has(threadId))) return;
+    const reopened = lost?.runtime === null && this.#threads.has(threadId);
+    if (!lost || !this.#running || !(this.#threads.isReleased(threadId) || reopened)) return;
     yield* this.#threads
       .startTurn(threadId, () => this.#openLostWorkTurn(threadId, lost.work))
       .pipe(toProviderClientOperationError);
@@ -2341,6 +2353,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       retrying: false,
       sandboxBlockedWarned: false,
       unprompted,
+      wakeTasks: unprompted ? runtime.unreportedTasks : [],
       prompt: null,
       messageIds: new Set<string>(),
       untakenSteerIds: new Set<string>(),
