@@ -257,6 +257,7 @@ export function createWorkerHandler(
             bindings.DB,
             now,
             sessionTruthPruneUsers(bindings) ? (userIds) => syncSessionTruthUsers(bindings, userIds) : null,
+            billingD1(bindings),
           );
         }
         yield* pruneExpiredRemoteSessions(bindings.DB, now).pipe(
