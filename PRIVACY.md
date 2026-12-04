@@ -262,7 +262,7 @@ account** setting in account settings is off, these events and the error reports
 carry only the random install ID that "Install ID" describes, and no name, email or account. When the
 setting is on, they are linked to your account.
 
-The configured production mobile app records app opens and foreground returns, sign-in QR pairing
+The configured production mobile app records app opens and foreground returns, how long a cold start took until the first screen shows, sign-in QR pairing
 and camera-permission outcomes, host connection attempts and losses, conversation-load outcomes,
 message and prompt-answer submissions, attachment operations, agent/routine/memory actions,
 server selection/join/leave, search result counts, pin/unpin, hide/unhide, Usage views and sign-out.
@@ -781,6 +781,15 @@ server list. The key is in the phone's keychain, and it does not leave this devi
 never sent anywhere. The app replaces it with what the server and the account service send, and
 deletes a server's copy when the account no longer has that server. Sign-out and an expired or
 disconnected session delete all copies and the key. Attachments and files are not in the copy.
+
+The mobile app also keeps the chat and Library files that it downloaded (pictures, the smaller
+picture copies that the server makes, videos, audio and other files), so that it does not download
+them again after a start. They are in the phone's system cache (`Library/Caches` on iOS), in the
+app's private storage, not encrypted by the app, not in a device backup, and the system can delete
+them when the phone is low on storage. The app keeps up to 512 MB and deletes the files that it downloaded
+earliest first. It deletes the files of a server when the account no longer has that server,
+and all of them at sign-out and when the session expires or is disconnected. They are never sent
+anywhere.
 
 The mobile app keeps a support log of up to 5,000 events in the phone's system cache: app version,
 system and device model, app state changes, the route name of each screen that opens (such as
@@ -1329,6 +1338,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   sets only their own levels, and the host applies them to the desktop notifications of this computer
   and to the notifications that it sends to that member's phones. A removed member's levels are
   deleted. It is never sent to the OpenBot account service.
+- `~/Library/Application Support/OpenBot/openbot-notification-rules-v1.json` holds the notification
+  rules that the owner and each member of this host saved: which kinds of notification they get, on which
+  devices, the mute of the server, of each agent and of each channel, and when the phone waits for them
+  to be away, by member ID, agent ID and channel ID. Each member reads and sets only their own rules, and
+  the host applies them as it applies the levels. A removed member's rules are deleted. It is never sent
+  to the OpenBot account service.
 - `~/Library/Application Support/OpenBot/openbot-sidebar-pins-v1.json` holds the agents and channels
   that the owner and each member of this host pinned, in their order, by member ID, with agent and
   channel IDs only. Each member reads and sets only their own list, so their desktop app, web client
@@ -2118,6 +2133,10 @@ as a shared team inbox.
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
   the list shows initials only.
+- **Pictures in HTML mail.** OpenBot shows HTML mail with no scripts and does not load its remote
+  pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
+  message does the device that shows it load that message's pictures from the sender's servers, over
+  HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
 - **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.

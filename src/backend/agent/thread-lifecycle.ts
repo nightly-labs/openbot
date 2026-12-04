@@ -188,6 +188,7 @@ export interface ThreadLifecycleHooks {
   logReleaseFailure(provider: AgentProvider, error: unknown): void;
   reportMcpDrops(provider: AgentProvider, drops: readonly McpServerDrop[]): void;
   logHandoffReadFailure(provider: AgentProvider, error: unknown): void;
+  endThreadWork(externalThreadId: string): void;
 }
 
 export interface ThreadLifecycleOptions {
@@ -596,6 +597,7 @@ export class ThreadLifecycle {
     owner: AgentSummary,
     client: AgentClient,
     routineThreadId?: string,
+    shortPromptCache = false,
   ) {
     const chatThreadId = yield* this.#store.ensureThreadId(owner.id).pipe(toThreadOperationFailed);
     const publicThreadId = routineThreadId ?? chatThreadId;
@@ -611,7 +613,12 @@ export class ThreadLifecycle {
     const response = yield* client
       .request(
         "thread/start",
-        { ...waitingForMcpStartup(params), ephemeral: false, persistSession: false },
+        {
+          ...waitingForMcpStartup(params),
+          ephemeral: false,
+          persistSession: false,
+          ...(shortPromptCache ? { shortPromptCache } : {}),
+        },
         decodeThreadResponse,
       )
       .pipe(toThreadOperationFailed);
@@ -633,6 +640,7 @@ export class ThreadLifecycle {
     const client = this.#conversation.openClientFor(externalThreadId);
     yield* this.#releaseProviderSession(externalThreadId, client);
     if (archive && client) yield* this.#archiveSession(client, externalThreadId);
+    this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
@@ -1327,7 +1335,7 @@ export class ThreadLifecycle {
       mcpToolsByToolCall,
       catalogAsMcpTools: client.catalogAsMcpTools?.(agent.model) === true,
       openCodeExecute: client.openCodeExecute?.(agent.model) === true,
-      ...(client.provider === "antigravity" ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
+      ...(mcpToolsByToolCall ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
       instructionsFileName: instructionsFile.fileName,
       instructionsFile: instructionsFile.file,
     };
@@ -1562,6 +1570,7 @@ export class ThreadLifecycle {
     const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
     if (session?.externalSessionId !== externalThreadId) return;
     this.#store.database.deactivateProviderSessions(publicThreadId);
+    this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
@@ -1690,6 +1699,7 @@ export class ThreadLifecycle {
     this.#failedTurnImages.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
+      this.#hooks.endThreadWork(session.externalSessionId);
       this.#conversation.unbindThread(session.externalSessionId);
       this.#conversation.unloadThread(session.externalSessionId);
       this.#compaction.forgetThread(session.externalSessionId);

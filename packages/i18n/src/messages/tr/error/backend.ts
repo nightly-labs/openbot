@@ -336,6 +336,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Sunucu başlamadı: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot, {name} MCP sunucusunu başlatamadı, çünkü programı OpenBot'un çalıştığı bilgisayarda yüklü değil. {name} sağlayan uygulamayı o bilgisayara yükleyin veya Pazaryeri, Uygulamalar bölümünde {name} öğesini kapatın.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının giriş biçimini {provider} desteklemiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerStartAbandoned":
     "{provider}, sunucu başlamadan beklemeyi bıraktı. Bu yüzden ajanları bu sunucunun araçlarını almıyor.",
   "error.backend.mcpServerStoppedDuringCall": "MCP sunucusu bu çağrıya yanıt vermeden durdu.",
@@ -396,6 +398,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Klasör yok veya zaten silinmiş.",
   "error.backend.libraryFolderOtherAgent": "Bir dosya yalnızca kendi ajanının klasörüne konabilir.",
   "error.backend.libraryFolderMoveInvalid": "Bu klasör oraya taşınamaz.",
+  "error.backend.dashboardCardLimit": "Pano yalnızca {limit} kart tutabilir.",
+  "error.backend.dashboardCardGone": "Kart yok veya zaten kaldırılmış.",
+  "error.backend.dashboardCardSize": "Kart bu boyutta olamaz.",
+  "error.backend.dashboardChart": "Karttaki grafik geçerli değil.",
+  "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
+  "error.backend.dashboardRefresh":
+    "Otomatik güncelleme için bir komut ve 10 saniye ile 1 gün arasında bir aralık gerekir.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalıdır.",
@@ -405,6 +414,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Okuma sınırı artık mevcut değil.",
   "error.backend.sharedFileOutside": "Paylaşılan dosya paylaşılan dizinin içinde olmalıdır.",
   "error.backend.sharedPathIsFolder": "Paylaşılan yol bir dosya değil, bir klasör.",
+  "error.backend.pathIsFolder":
+    "Bu bağlantı bir dosyayı değil, bir klasörü gösteriyor. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
   "error.backend.sharedPathNotFile": "Paylaşılan yol bir dosya değil.",
   "error.backend.workspaceFileOutside": "Çalışma alanı dosyası ajan çalışma alanının içinde olmalıdır.",
   "error.backend.workspacePathNotFile": "Çalışma alanı yolu bir dosya değil.",
@@ -491,6 +502,7 @@ export const messages = {
     "Sunucu {status} yanıtı verdi. API anahtarını veya diğer kimlik bilgilerini denetleyin.",
   "error.backend.mcpServerHttpUrl":
     "Sunucu {status} yanıtı verdi. URL'yi denetleyin. Bağlantı yanlış, süresi dolmuş veya silinmiş olabilir.",
+  "error.backend.mcpServerTemporaryFailure": "{host} şu anda bir sorun yaşıyor. Birkaç dakika sonra yeniden deneyin.",
   "error.backend.mcpServerBearerKey":
     "Bu sunucu oturum açma değil, API anahtarı kullanır. Başlıklar altında anahtarı Authorization, değeri ise Bearer, bir boşluk ve API anahtarınız olarak ayarlayın.",
   "error.backend.mcpSignInAppUrl": "Oturum açma uygulaması için geçerli bir sunucu URL'si gerekir.",

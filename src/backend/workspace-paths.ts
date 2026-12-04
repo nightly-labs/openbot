@@ -108,7 +108,7 @@ export const resolveSharedFile = Effect.fn("Workspace.resolveSharedFile")(functi
   }
   const metadata = yield* attachmentCall(() => stat(resolvedPath));
   if (metadata.isDirectory() && !options.allowDirectory) {
-    return yield* attachmentFailure(new Error(sourceText("error.backend.sharedPathIsFolder")));
+    return yield* refuse("not-file", sourceText("error.backend.pathIsFolder"));
   }
   if (!metadata.isFile() && !metadata.isDirectory()) {
     return yield* attachmentFailure(new Error(sourceText("error.backend.sharedPathNotFile")));
@@ -285,6 +285,7 @@ export const resolveWorkspaceFile = Effect.fn("Workspace.resolveWorkspaceFile")(
   options: WorkspacePathAccess & { exactPath?: boolean } & ToolHistory = {},
 ): Effect.fn.Return<ResolvedWorkspaceFile, AttachmentOperationError> {
   const { resolvedPath, insideWorkspace, metadata } = yield* resolveWorkspacePath(agent, inputPath, options);
+  if (metadata.isDirectory()) return yield* refuse("not-file", sourceText("error.backend.pathIsFolder"));
   if (!metadata.isFile()) return yield* refuse("not-file", sourceText("error.backend.workspacePathNotFile"));
   return { path: resolvedPath, name: basename(resolvedPath), size: metadata.size, insideWorkspace };
 });

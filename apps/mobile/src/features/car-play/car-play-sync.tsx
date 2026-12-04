@@ -15,7 +15,7 @@ import {
   useSpeakerModel,
 } from "@/features/voice/model/voice-profile";
 import { useVoiceSettings } from "@/features/voice/model/voice-settings";
-import { buildWatchSnapshot, questionsToLoad } from "@/features/watch/model/watch-snapshot";
+import { buildWatchSnapshot, questionsToLoad, WATCH_SNAPSHOT_LIVE_KEYS } from "@/features/watch/model/watch-snapshot";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceReader,
@@ -285,7 +285,15 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         requested.current.add(key);
         void actions
           .loadConversation(agentId, serverId)
-          .catch(() => undefined)
+          .then(
+            () => {
+              const stillMissing = questionsToLoad({ servers, live: liveState.get(), conversation }).some(
+                (item) => item.serverId === serverId && item.agentId === agentId,
+              );
+              if (!stillMissing) schedule();
+            },
+            () => undefined,
+          )
           .finally(() => requested.current.delete(key));
       }
     };
@@ -298,7 +306,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
       }, SEND_DELAY_MS);
     };
     schedule();
-    const unsubscribe = liveState.subscribe(schedule);
+    const unsubscribe = liveState.subscribeKeys(WATCH_SNAPSHOT_LIVE_KEYS, schedule);
     const channelUnsubscribes = servers.map((server) => actions.channelStore.subscribe(server.id, schedule));
     return () => {
       stopped = true;

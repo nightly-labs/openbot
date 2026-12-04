@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Использовать приложение {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Запись в {path} — за пределами рабочего пространства агента, общей папки и временных папок.",
   "status.agent.contextCleared": "Контекст очищен. Здесь начинается новый чат.",
@@ -112,6 +113,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Обновление памяти…",
   "status.agent.skillUsing": "Использование навыка {name}…",
   "status.agent.backdropSetting": "Изменение фона…",
+  "status.agent.dashboardUpdating": "Обновление Панели…",
   "status.agent.skillReading": "Чтение навыка…",
   "status.agent.toolStepFailed": "Шаг инструмента завершился ошибкой; просмотр результата и выбор следующего действия…",
   "status.agent.toolResultReviewing": "Просмотр последнего результата инструмента…",

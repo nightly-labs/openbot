@@ -68,7 +68,7 @@ import {
 } from "./agent/developer-instructions";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import type { ImageFitter } from "./agent/image-reader";
-import { acpPlanSteps, PLAN_UPDATED_METHOD } from "./agent/plan-updates";
+import { acpPlanSteps, acpToolPlanSteps, PLAN_UPDATED_METHOD, type PlanUpdateStep } from "./agent/plan-updates";
 import { elicitationFieldQuestions, elicitationValue } from "./agent/prompts";
 import {
   isMcpSessionClosingDiagnostic,
@@ -84,7 +84,12 @@ import {
   stopSubagents,
 } from "./agent/subagent-updates";
 import { toolProgressText } from "./agent/thread-items";
-import { visibleDynamicTools, withCatalogTools, withChannelTools } from "./agent/tool-catalog";
+import {
+  visibleDynamicTools,
+  withCatalogTools,
+  withChannelTools,
+  withCompactDiscoveryTools,
+} from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import {
   AgentProcessExitError,
@@ -240,6 +245,12 @@ const ACP_WORK_HOLD_POLL_MS = 60_000;
 const ACP_WORK_HOLD_MAX_MS = 4 * 60 * 60_000;
 
 const idleStoppedSessions = new Set<string>();
+
+type StoppedSessionPrompts = Pick<AcpThread, "instructionsSent" | "contextUsed" | "promptsSinceInstructions">;
+
+const STOPPED_SESSION_PROMPTS_LIMIT = 200;
+
+const stoppedSessionPrompts = new Map<string, StoppedSessionPrompts>();
 
 const ACP_WORK_HOLD_QUIET_RELEASE_MS = 10 * 60_000;
 
@@ -407,6 +418,7 @@ type ReleasedAcpThread = Pick<
   | "instructionsSent"
   | "contextUsed"
   | "promptsSinceInstructions"
+  | "throwaway"
 >;
 
 export interface AcpHistoryPersistence {
@@ -618,6 +630,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       instructionsSent,
       contextUsed,
       promptsSinceInstructions,
+      throwaway,
     }) => ({
       cwd,
       developerInstructions,
@@ -628,6 +641,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       instructionsSent,
       contextUsed,
       promptsSinceInstructions,
+      throwaway,
     }),
     dispose: (thread) => this.#closeSession(thread),
     reopen: (threadId, released) =>
@@ -927,8 +941,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           this.#initialized = null;
           for (const replay of this.#historyReplays.values()) this.#abortHistoryReplay(replay);
           this.#historyReplays.clear();
+          for (const [id, released] of this.#threads.releasedThreads()) this.#keepPrompts(id, released);
           const threads = this.#threads.clear();
           for (const thread of threads) this.#noteIdleStop(thread);
+          for (const thread of threads) this.#keepStoppedPrompts(thread);
           for (const thread of threads) thread.mcp.close();
           yield* Effect.forEach(threads, (thread) => thread.relays, { concurrency: "unbounded", discard: true });
           yield* Effect.forEach(
@@ -1030,7 +1046,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thread.activeTurn.showedPlanOrCompaction = true;
     }
     thread.instructionsSent = null;
-    this.#turnContext.resend(thread.id);
+    this.#turnContext.noteCompaction(thread.id);
     this.emit("notification", {
       method: "openbot/context-compaction",
       params: { threadId: thread.id, status: "completed", ...(compactionId ? { compactionId } : {}) },
@@ -1103,6 +1119,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
+    stoppedSessionPrompts.delete(this.#stoppedPromptsKey(sessionId));
     const thread = this.#threads.get(sessionId);
     if (thread) {
       this.#showCommandWait(thread, false);
@@ -1114,6 +1131,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #forgetMissingSession(sessionId: string): void {
     this.#threads.forget(sessionId);
     this.#turnContext.forget(sessionId);
+    stoppedSessionPrompts.delete(this.#stoppedPromptsKey(sessionId));
     idleStoppedSessions.delete(sessionId);
     const thread = this.#threads.get(sessionId);
     if (!thread) return;
@@ -1138,6 +1156,30 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#transport.connection?.closeSession({ sessionId: thread.id, ...this.#forcedClose }).catch(() => undefined),
     );
   });
+
+  #stoppedPromptsKey(sessionId: string): string {
+    return `${this.provider}\u0000${this.options.argv[0] ?? ""}\u0000${sessionId}`;
+  }
+
+  #keepStoppedPrompts(thread: AcpThread): void {
+    if (thread.activeTurn || thread.promptUnconfirmed) return;
+    this.#keepPrompts(thread.id, thread);
+  }
+
+  #keepPrompts(sessionId: string, state: StoppedSessionPrompts & Pick<AcpThread, "throwaway">): void {
+    if (!this.#flavor.reopenKeepsPrompts || state.throwaway || state.instructionsSent === null) return;
+    const key = this.#stoppedPromptsKey(sessionId);
+    stoppedSessionPrompts.delete(key);
+    stoppedSessionPrompts.set(key, {
+      instructionsSent: state.instructionsSent,
+      contextUsed: null,
+      promptsSinceInstructions: state.promptsSinceInstructions,
+    });
+    for (const oldest of stoppedSessionPrompts.keys()) {
+      if (stoppedSessionPrompts.size <= STOPPED_SESSION_PROMPTS_LIMIT) break;
+      stoppedSessionPrompts.delete(oldest);
+    }
+  }
 
   #noteIdleStop(thread: AcpThread): void {
     if (!this.#flavor.restartNoticeOnReload || thread.activeTurn) return;
@@ -1964,7 +2006,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const cwd = yield* providerSync(() => requiredString(params, "cwd"));
     const listed = getArray(params, "dynamicTools").filter(isDynamicToolNamespace);
     const given = isRecord(params) && params.channelTools === true ? withChannelTools(listed) : listed;
-    const dynamicTools = this.#flavor.catalogAsMcpTools ? withCatalogTools(given, this.provider) : given;
+    const dynamicTools = this.#flavor.catalogAsMcpTools
+      ? withCatalogTools(given, this.provider)
+      : this.#flavor.toolCallRunsHiddenMcpTools
+        ? withCompactDiscoveryTools(given)
+        : given;
     const computerUse = computerUseParam(params);
     const agentId = mcpAgentParam(params);
     let threadRef: AcpThread | null = null;
@@ -2113,9 +2159,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               throw new Error(sourceText("error.provider.acpMcpNotLoaded", { provider: this.#label }));
             mcp.setThreadId(id);
             const held = this.#flavor.keepsFailedPrompts ? this.#threads.get(id) : undefined;
+            const stopped = stoppedSessionPrompts.get(this.#stoppedPromptsKey(id));
+            stoppedSessionPrompts.delete(this.#stoppedPromptsKey(id));
             const kept =
               resume && this.#flavor.reopenKeepsPrompts
-                ? ((held?.promptUnconfirmed === false ? held : undefined) ?? this.#threads.released(id))
+                ? ((held?.promptUnconfirmed === false ? held : undefined) ?? this.#threads.released(id) ?? stopped)
                 : undefined;
             const thread: AcpThread = {
               id,
@@ -3095,6 +3143,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           yield* this.#completeTurn(thread, turn, "completed", null);
           return;
         }
+        if (turn.receivedOutput) {
+          yield* this.#completeTurn(thread, turn, turn.providerError ? "failed" : "completed", turn.providerError);
+          return;
+        }
         turn.failureCause = "empty_answer";
         yield* this.#completeTurn(
           thread,
@@ -3540,6 +3592,22 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return this.#flavor.ownMcpServerNames?.(cwd, this.options.argv) ?? [];
   }
 
+  #mcpPermissionCall(
+    thread: AcpThread,
+    toolCall: RequestPermissionRequest["toolCall"],
+  ): { reason: string; input: string | null } | null {
+    const names = [...thread.restore.mcpServers.map((entry) => entry.name), ...this.#ownMcpServerNames(thread.cwd)];
+    const call = mcpToolCallTarget(toolCall, names);
+    if (!call) return null;
+    const app = this.#savedMcpServerName(thread.cwd, call.server);
+    const input = printableInput(call.input);
+    const shown = input && input !== "{}" ? this.#redact(input) : null;
+    return {
+      reason: sourceText("status.agent.mcpToolApproval", { app, tool: readableToolName(call.tool, call.server) }),
+      input: shown && cutApprovalInput(shown),
+    };
+  }
+
   #withMcpReconnects(
     servers: readonly AcpMcpServer[],
     usable: readonly UsableMcpServer[],
@@ -3825,6 +3893,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.providerError = sourceText("error.provider.acpServerLost", { provider: this.#label });
         return;
       }
+      if (!turn.text.trim() && this.#flavor.emptyReplyChunk?.test(update.content.text)) {
+        if (turn.answerOptional) return;
+        turn.receivedOutput = true;
+        turn.failureCause = "empty_answer";
+        turn.providerError = sourceText("error.provider.acpNoAnswer", { provider: this.#label });
+        return;
+      }
       const quota = this.#flavor.sdkHarness?.quota(update.content.text) ?? null;
       if (quota !== null) {
         turn.receivedOutput = true;
@@ -3982,6 +4057,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           item: shown,
         },
       });
+      const toolPlan =
+        update.status === "completed" && name === this.#flavor.planTool ? acpToolPlanSteps(update.rawOutput) : null;
+      if (toolPlan) this.#showPlan(thread, turn, toolPlan);
       if (reported === "completed" || reported === "failed") {
         if (!turn.stopped) {
           const call = toolCallKey(thread.id, update.toolCallId);
@@ -4003,13 +4081,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#watchBackground(thread);
       return;
     }
-    if (update.sessionUpdate === "plan") {
-      turn.showedPlanOrCompaction = true;
-      this.emit("notification", {
-        method: PLAN_UPDATED_METHOD,
-        params: { threadId: thread.id, turnId: turn.id, explanation: null, plan: acpPlanSteps(update.entries) },
-      });
-    }
+    if (update.sessionUpdate === "plan") this.#showPlan(thread, turn, acpPlanSteps(update.entries));
+  }
+
+  #showPlan(thread: AcpThread, turn: AcpTurn, plan: PlanUpdateStep[]): void {
+    turn.showedPlanOrCompaction = true;
+    this.emit("notification", {
+      method: PLAN_UPDATED_METHOD,
+      params: { threadId: thread.id, turnId: turn.id, explanation: null, plan },
+    });
   }
 
   #holdReply(turn: AcpTurn): void {
@@ -5107,11 +5187,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       (((this.options.confine || this.#flavor.bridgeToolsWithoutCard) &&
         callsBridgeTool(thread, namedToolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
         (this.options.confine && runsConfinedCommand(toolCall, kind, this.#flavor.mcpCallInputNamesServer)) ||
+        (this.options.confine &&
+          this.#flavor.toolNameInTitle &&
+          kind === "permissions" &&
+          runsTitledTool(thread, namedToolCall.title)) ||
         (kind === "permissions" && turn.quietNoUpdate && callsNoUpdateTool(thread, namedToolCall.title)))
     ) {
       const option = params.options.find((candidate) => candidate.kind === "allow_once");
       if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
     }
+    const mcpCall = kind === "permissions" && thread ? this.#mcpPermissionCall(thread, namedToolCall) : null;
     const requestedPermissions = kind === "permissions" ? { [params.toolCall.kind ?? "file-system"]: true } : null;
     const filePaths = kind === "file-change" ? permissionFilePaths(toolCall, thread?.cwd) : [];
     if (turn && filePaths.length > 0 && !turn.toolLocations.has(toolCallId))
@@ -5131,8 +5216,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           {
             threadId: params.sessionId,
             turnId,
-            command: toolKind === "execute" ? printableInput(toolCall.rawInput) : null,
-            reason: toolCall.title ?? null,
+            command: toolKind === "execute" ? printableInput(toolCall.rawInput) : (mcpCall?.input ?? null),
+            reason: mcpCall?.reason ?? toolCall.title ?? null,
             permissions: requestedPermissions,
             grantRoot: filePaths.length === 1 ? filePaths[0] : null,
             ...(filePaths.length > 0 ? { filePaths } : {}),
@@ -5506,6 +5591,42 @@ function toolOutputText(rawOutput: unknown): string {
   return isRecord(rawOutput) && isString(rawOutput.output) ? rawOutput.output : "";
 }
 
+const MCP_APPROVAL_INPUT_LIMIT = 1000;
+
+function cutApprovalInput(text: string): string {
+  if (text.length <= MCP_APPROVAL_INPUT_LIMIT) return text;
+  const code = text.charCodeAt(MCP_APPROVAL_INPUT_LIMIT - 1);
+  const end = code >= 0xd800 && code <= 0xdbff ? MCP_APPROVAL_INPUT_LIMIT - 1 : MCP_APPROVAL_INPUT_LIMIT;
+  return `${text.slice(0, end)}…`;
+}
+const ACP_MCP_PERMISSION_TITLE = /^Run mcp_(.+?)\??$/u;
+
+function mcpToolCallTarget(
+  toolCall: RequestPermissionRequest["toolCall"],
+  serverNames: readonly string[],
+): { server: string; tool: string; input: unknown } | null {
+  const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
+  if (input && isString(input.ServerName) && isString(input.ToolName)) {
+    const given = input.ServerName.toLowerCase();
+    const server = serverNames.find((candidate) => candidate.toLowerCase() === given) ?? input.ServerName;
+    return { server, tool: input.ToolName, input: input.Arguments };
+  }
+  const named = ACP_MCP_PERMISSION_TITLE.exec(toolCall.title?.trim() ?? "")?.[1];
+  if (!named) return null;
+  const lowered = named.toLowerCase();
+  const server = serverNames
+    .filter((candidate) => lowered.startsWith(`${candidate.toLowerCase()}_`) && named.length > candidate.length + 1)
+    .sort((a, b) => b.length - a.length)[0];
+  return server ? { server, tool: named.slice(server.length + 1), input: toolCall.rawInput } : null;
+}
+
+function readableToolName(tool: string, server: string): string {
+  const words = tool.replace(/[-_]+/gu, " ").trim();
+  const prefix = `${server.replace(/[-_]+/gu, " ").trim()} `;
+  const shown = words.toLowerCase().startsWith(prefix.toLowerCase()) ? words.slice(prefix.length) : words;
+  return shown || tool;
+}
+
 function bestPermissionOption(options: PermissionOption[], accepted: boolean): PermissionOption | null {
   const kinds = accepted ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"];
   return kinds.flatMap((kind) => options.filter((option) => option.kind === kind))[0] ?? null;
@@ -5548,6 +5669,15 @@ function runsConfinedCommand(
   if (kind !== "command") return false;
   const input = isRecord(toolCall.rawInput) ? toolCall.rawInput : null;
   return !(inputNamesServer && input && Object.hasOwn(input, "ServerName"));
+}
+
+function runsTitledTool(thread: AcpThread, title: string | null | undefined): boolean {
+  const bridgeServers = new Set(thread.mcp.servers.map((server) => server.name));
+  if (!title || thread.restore.mcpServers.some((server) => !bridgeServers.has(server.name))) return false;
+  const [name] = title.split(": ", 1);
+  return (
+    name === "Shell" || thread.dynamicTools.some((namespace) => namespace.tools.some((tool) => tool.name === name))
+  );
 }
 
 function callsNoUpdateTool(thread: AcpThread, title: string | null | undefined): boolean {

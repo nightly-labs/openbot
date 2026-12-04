@@ -1376,6 +1376,8 @@ export const messages = {
     "Conecta uma vez com estas configurações e mostra o número de ferramentas. Nada é salvo.",
   "mobile.server.mcp.testFailed": "O servidor MCP não respondeu.",
   "mobile.server.mcp.connected": { one: "Conectado · {count} ferramenta", other: "Conectado · {count} ferramentas" },
+  "mobile.server.mcp.noTools":
+    "Conectado, mas o servidor não oferece ferramentas. Confira quais ferramentas estão ativadas nas configurações do serviço e teste de novo.",
   "mobile.server.mcp.signInOnComputer":
     "Este servidor MCP pede login. Entre pelo OpenBot em um computador e teste de novo.",
   "mobile.server.mcp.signIn": "Entrar",
@@ -1484,6 +1486,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Instalar atualizações automaticamente",
   "mobile.server.update.autoInstallDescription":
     "{name} reinicia para aplicar uma atualização baixada quando seus agentes estão ociosos. Os membros são desconectados por um breve período e se reconectam automaticamente.",
+  "mobile.server.update.earlyAccessTitle": "Acesso antecipado",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} recebe cada versão enquanto ela é liberada, antes da maioria dos servidores.",
   "mobile.server.update.waitingFor": "Aguardando {reasons}.",
   "mobile.server.update.disabledTitle": "As atualizações remotas estão desativadas",
   "mobile.server.update.disabledDescription":

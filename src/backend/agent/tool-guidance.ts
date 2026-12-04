@@ -158,12 +158,14 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "html_preview":
       return [
         "OpenBot renders GitHub-flavored Markdown tables: a header row, a separator row with three or more dashes per column, and one or more data rows. A fenced ```mermaid block shows a diagram. A fenced ```html block shows a static page next to its code: inline CSS, inline SVG, and data: URLs only, with no scripts or network loads.",
-        "When a chart, a table, a diagram, an image collage, or a mockup needs scripts or a CDN library, publish a self-contained page with openbot.html_render before your final answer. OpenBot shows it above the answer, so do not announce or repeat it; add only what it does not say.",
+        "Draw a chart of data with a fenced ```chart block, not a page. When a custom chart, a table, a diagram, an image collage, or a mockup needs scripts or a CDN library, publish a self-contained page with openbot.html_render before your final answer. OpenBot shows it above the answer, so do not announce or repeat it; add only what it does not say.",
       ].join("\n");
     case "list_media_models":
     case "generate_image":
     case "generate_video":
       return "openbot.list_media_models (with tool_call) gives the model ids, options and prices; use them when the user names a model, an option or a price. Each call makes one file and spends credits: make no variants that the user did not ask for. To edit a picture, give its local path in images. When the user declines or skips, tell the user and do not try again. Use plain words, not field names.";
+    case "dashboard":
+      return "Use the Dashboard for numbers that the user wants to see again, not for a one-time answer. List the cards first and update a card that shows the same thing, instead of adding a second card. Keep each chart small: the data rows that the card needs, not a full history.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
     case "react_to_user_message":

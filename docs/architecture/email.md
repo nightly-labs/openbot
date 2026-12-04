@@ -62,8 +62,10 @@ A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailb
 - `catchAll` (an entry without it reads as false) lets the account send from each address on the
   domain of its primary address. The user changes it in the Aliases dialog.
 - `email-preferences.json`: the switch `enabled` (off when the file or the field is missing), tags (`id`, `name`, `hue`), sender rules (`accountId`, `address`,
-  `folderPath`) and folder icons (`accountId`, `path`, `icon`: one emoji). A folder rename or delete
-  moves or removes its icon and the icons of its subfolders. A file without `icons` reads as no
+  `folderPath`), domain rules (`domainRules`: `accountId`, `domain` in lower case, `folderPath`; a file
+  without the field reads as no domain rules) and folder icons (`accountId`, `path`, `icon`: one emoji). A folder rename or delete
+  moves or removes its icon and the icons of its subfolders, and the sender and domain rules that
+  point to them. A file without `icons` reads as no
   icons. The IMAP server does not keep the icon.
 - A tag on a message is an IMAP keyword equal to the tag ID: `$ob-<name slug>-<6 random hex>`. The
   random part makes sure that a new tag never gets the keyword of a deleted tag. A server whose
@@ -107,7 +109,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   except on a loopback host (Proton Mail Bridge).
 - One IMAP client for each account is used again for operations. Each folder operation holds the
   mailbox lock. Reads use `BODY.PEEK`, so a read does not set `\Seen`; the page sets it when a thread
-  opens.
+  opens. An operation on one folder takes a free pooled client that already has that folder selected,
+  when there is one, so it does not send `SELECT` again.
 - SMTP uses a pool of one connection for each account. It closes after 60 s without a send, and it
   never sends a message again after a failure. A send returns when the server accepts the message.
   The Sent copy and `\Answered` on the replied message run after that, and then `email-changed` goes
@@ -119,6 +122,10 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   these addresses as the user (`ownsEmailAddress`). A catch-all address counts as the user only in
   the Sent folder, because other people on the domain can have their own mailboxes. A change of the
   aliases or of `catchAll` clears the read-message cache of the account.
+- The Rules row under New email opens the Rules dialog (`packages/ui/src/features/email/EmailRules.tsx`).
+  It adds a rule for an address or a `@domain`, lists all sender and domain rules with a search,
+  changes the folder of a rule and removes a rule. A rule points to a folder of the user; the inbox
+  is not a choice.
 - New email lists the primary address and the aliases in its From menu. A reply shows a From menu
   only when the account has aliases or `catchAll`. With `catchAll`, the menu has "Other address", a
   field for the part before `@`. A reply starts on the primary address or an alias that got the
@@ -126,7 +133,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   `catchAll`, the same search for an address on the domain; else the primary address.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
-  the sender rules. The first pass of a connection without rules takes the newest UID from the
+  the rules: a sender rule for the exact address wins; else the domain rule with the longest domain
+  that is the sender's domain or a parent of it (`@example.com` also matches `@mail.example.com`). The first pass of a connection without rules takes the newest UID from the
   `SELECT` and does not search; after that, new mail searches only the UIDs after the last seen UID. New mail, an expunge and
   a flag change load the cached inbox pages again and send `email-changed` when they changed. After
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
@@ -154,7 +162,7 @@ other caches are in memory only.
 | Folder lists | Main (`email-sync.ts`) | account | all accounts | Each folder has a version from `STATUS`: `UIDVALIDITY`, messages, unseen, `UIDNEXT` and `HIGHESTMODSEQ`. |
 | First pages | Main (`email-sync.ts`) | account, folder, flag, tag | 400 | The page of a list without search or `before`, with the folder version when it loaded. Thread summaries are made when the page is read, so tag and alias changes need no fetch. |
 | List rows | Main | account, folder, `UIDVALIDITY`, UID | 5,000 | A cached row fetches only its flags again. |
-| Read messages | Main | account, folder, `UIDVALIDITY`, UID | 120 | A thread fetches only the flags of cached messages, and the sources of the others in batches of 8 MB. |
+| Read messages | Main | account, folder, `UIDVALIDITY`, UID | 120 | A thread fetches only the flags of cached messages. For the others, one `FETCH` gets the headers, the structure and the first 256 KB of the source. A larger source up to 5 MB is fetched again in batches of 8 MB. |
 | Thread results | Main (`email-thread-cache.ts`) | account, drafts, message refs | 400 and 48 MB | The read messages of a thread, with the `UIDVALIDITY` and the version of each folder that it read. |
 | Next pages | Main | account, folder, flag, tag, `before` | 60 | A page with `before`, valid while the folder version is the same, and for at most 60 s when the version cannot show flag changes. An own edit drops all pages of the account. |
 | Place lists | Renderer | mailbox filter and place, no search | 30 | A place shows its last list at once. It refreshes the list when it is older than 15 s or after `email-changed`. Flag, tag, move and Mark all as read edits change the cached lists too. |
@@ -285,7 +293,7 @@ Drafts stay in the IMAP Drafts folder of the account. OpenBot keeps no copy in S
 | --- | --- |
 | Sent mail | The service APPENDs the sent message to the Sent folder with `\Seen`, unless the server has `X-GM-EXT-1` (Gmail saves sent mail itself): `EmailAccount.savesSent`. |
 | Archive | The folder with the `\Archive` role. Gmail: `\All`. Else an `Archive` folder that the service makes once. |
-| Replies in a thread | A thread also reads the messages in the Sent folder whose `In-Reply-To` or `References` name the thread. |
+| Replies in a thread | A thread also reads the messages in the Sent folder whose `In-Reply-To` or `References` name the thread (the 10 newest IDs), and in Drafts for the thread view. Sent and Drafts are searched in parallel, on their own pooled clients, and a folder with no messages in the folder list is not searched. When the list gave the message IDs of all thread refs, the search starts with the read of the thread; it is done again only when the read gives other IDs. |
 
 ## Joined servers
 
@@ -295,11 +303,14 @@ shared team inbox. `email-changed` goes to each member client that has the capab
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
 
-Hosts in the support window that speak `email-v1` without the newer features stay supported. Two
+Hosts in the support window that speak `email-v1` without the newer features stay supported. These
 optional capabilities gate the newer features:
 
 - `email-suggest-v1`: the reply suggestions and the wand. The client hides the wand when the host
   does not have it.
+- `email-domain-rules-v1`: domain rules (`EmailOverview.domainRules`, the change `domain-rule-set`).
+  The Rules dialog accepts only addresses when the host does not have it, and the desktop refuses
+  `domain-rule-set` to such a host. The field is optional, so an older peer keeps its decoder.
 - `email-files-v1`: attachment download and `EmailSendInput.attachments`. The client hides the
   paperclip, the drop target and the save action when the host does not have it, and the desktop
   refuses a send with files to such a host. `EmailAttachment.part` and
@@ -342,6 +353,34 @@ shows as a plain folder.
   addresses but no files: IMAP drafts are text only. When the host lost the drafts,
   for example after a restart, the send fails with `files-gone` (HTTP 409), and the user removes the
   files and attaches them again.
+
+## HTML mail and inline pictures
+
+- The host keeps the `text/html` part of a message in the optional `EmailMessage.html`, at most
+  `EMAIL_LIMITS.html` characters, with comments, scripts and the title removed (`mailHtml`). The
+  optional `EmailMessage.inline` lists the inline picture parts (`Content-ID`, part, size) that the
+  HTML uses as `cid:` URLs, at most `EMAIL_LIMITS.inlinePictures`. It lists only the types in
+  `EMAIL_INLINE_PICTURE_TYPES` (and `image/jpg`, `image/pjpeg`) up to
+  `EMAIL_LIMITS.inlinePictureBytes`, so a client never downloads a part that it refuses. An older
+  peer ignores both fields.
+  When a thread is larger than one WebRTC frame, the host first removes `html` and `inline` from the
+  oldest messages, and then removes messages. Such a message shows its plain text.
+- The renderer cleans the HTML again (`packages/ui/src/features/email/email-html.ts`): it removes
+  scripts, frames, forms, embedded objects, SVG, `meta`, `base` and `link`, all `on*` attributes, and
+  each link that is not `http`, `https` or `mailto`. It then shows the HTML in an `iframe` with
+  `sandbox="allow-same-origin"` (no scripts), `srcdoc`, no referrer and its own Content Security
+  Policy: `default-src 'none'`, `img-src data:`, inline styles only, no forms and no base URL. The
+  parent frame policy also applies.
+- A click on an `http` or `https` link opens the system browser through `openUrl`. A `mailto` link
+  opens a new email with its recipients and subject. Other links do nothing.
+- Remote pictures and remote style URLs do not load, so a sender cannot see when the mail is read.
+  "Show pictures" adds `https:` to `img-src` for that message until the thread closes, and changes
+  `http` picture URLs to `https`.
+- `cid:` pictures load through `email:inlinePicture` (desktop) or `EMAIL_ROUTES.attachment` (web
+  client), with the capability `email-files-v1`. The client accepts only PNG, JPEG, GIF, WebP and BMP
+  bytes up to `EMAIL_LIMITS.inlinePictureBytes` (5 MB) and shows them as `data:` URLs. It keeps the
+  newest 60 pictures. Without the capability the message shows with no inline pictures.
+- In plain text messages, `http` and `https` URLs are links.
 
 ## Dictation
 
@@ -460,6 +499,28 @@ after the last `-- ` line. A plain email sends it as text. A template design sho
 the last `-- ` line as its sign-off. The unreleased file format of the first signature build (one
 signature per mailbox) is not read; the store drops it.
 
+A signature can also be a card (`EmailSignatureCard`): a logo, a full name, a job title, up to 6
+detail lines, up to 4 links (label and URL) and an accent color. The signature dialog has a Text/Card
+switch. The card form shows a preview, made with `renderSignatureCardEmail`
+(`@openbot/brand/email-designs`), the same call that the host uses. A link URL must be `https`,
+`http`, `mailto` or `tel`; the form adds `https://`, `mailto:` or `tel:` when the user types none.
+The host keeps the cards next to the signatures (`cards` in the library file, in the same byte
+budget), and a card logo stays as a kept picture. The signature `text` is the plain-text version of
+the card (`signatureCardText`: the name, the title, the lines and `label: url` for each link), so the
+composer, the plain text part and `email-templates-v1` peers use it as before. A text save of the
+same signature (`save-signature`) removes its card, and a delete removes it too.
+
+The composer shows the card preview under the text while the text ends with the card text. The send
+input then has the optional `signature` ID. The host finds the card of that signature and adds an
+HTML part: a template design puts the card in place of its sign-off, and a plain email gets a simple
+HTML body with the text and the card. The logo goes as an inline part (`cid:<id>@openbot`). When the
+text has no `-- ` sign-off, the host sends no card.
+
+A host advertises `email-signature-cards-v1` with email. The routes `signature-cards` and
+`save-signature-card` (`EMAIL_SIGNATURE_CARD_ROUTES`) need it, and an older host refuses the unknown
+`signature` field, so the desktop with a joined server and the web client show the Text/Card switch
+and send the ID only with the capability. Mobile has no email feature.
+
 In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
 `<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
 marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and
@@ -490,7 +551,6 @@ are not composer templates.
 ## Not in v1
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
-- Attachment download and send. The page shows the names and sizes.
 - The phone app.
 - Agent access to mail.
 
@@ -499,7 +559,8 @@ are not composer templates.
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
   `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the
-  progress events of the first sync.
+  progress events of the first sync, and its step `domain-rule` checks that a domain rule moves new
+  mail out of the inbox.
 - `scripts/email-sync-smoke.ts` changes a smoke message and a smoke folder from a second IMAP client
   and measures when the running dev app (`CDP_PORT`) shows each change. It writes
   `.openbot-build/email-sync-smoke/report.json`.
@@ -518,3 +579,5 @@ are not composer templates.
 - `src/main/email/email-account-store-redaction.test.ts` tests password redaction.
 - `src/main/email/email-errors-redaction.test.ts` tests that the logged mail server replies have no
   saved password and no mail address.
+- `packages/ui/src/features/email/email-html.dom.test.ts` tests the HTML cleanup and the frame
+  policy.

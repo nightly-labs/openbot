@@ -3,6 +3,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.claudeWriteOutside": "寫入 {path}，位置在助手工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清空，將從這裡開始新對話。",
   "status.agent.instructionsChanged": "更新了它的指令",
@@ -99,6 +100,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "正在更新記憶…",
   "status.agent.skillUsing": "正在使用技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
+  "status.agent.dashboardUpdating": "正在更新儀表板…",
   "status.agent.skillReading": "正在讀取技能…",
   "status.agent.toolStepFailed": "工具步驟失敗；正在檢視結果並決定下一步…",
   "status.agent.toolResultReviewing": "正在檢視最新的工具結果…",
