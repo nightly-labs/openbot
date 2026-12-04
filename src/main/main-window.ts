@@ -894,7 +894,7 @@ export function createComputerUseHighlightWindow(bounds: Rectangle): BrowserWind
   });
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "floating" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  window.setIgnoreMouseEvents(true, { forward: true });
+  window.setIgnoreMouseEvents(true);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
