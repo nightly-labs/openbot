@@ -1721,7 +1721,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<AcpConnection, ProviderClientOperationError> {
     const transport: AcpConnection = this.#newTransport(() => {
       const thread = owner();
-      if (thread?.transport === transport) thread.needsResume = true;
+      if (thread?.transport !== transport) return;
+      thread.needsResume = true;
+      thread.workHold?.commands.clear();
     });
     this.#openingSessionProcesses.add(transport);
     const startTimeout = this.#startTimeout(
@@ -5059,9 +5061,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const keptWakes = Math.max(0, (kept?.left ?? 0) - endedCommandWake);
     const left = status === "completed" && !turn.stopped ? keptWakes + selfWakes : 0;
     if (left > 0) {
-      const wakeWindowMs = commandWake ? ACP_WORK_HOLD_MAX_MS : ACP_BACKGROUND_WATCH_MS;
+      const wakeCommands = commandWake ? commands : kept ? stillRunning : "";
+      const wakeWindowMs = wakeCommands ? ACP_WORK_HOLD_MAX_MS : ACP_BACKGROUND_WATCH_MS;
       const until = selfWakes > 0 ? Date.now() + wakeWindowMs : (kept?.until ?? 0);
-      const wake = { left, until, commands: commandWake ? commands : kept ? stillRunning : "" };
+      const wake = { left, until, commands: wakeCommands };
       this.#selfWakes.set(thread, wake);
       this.#showCommandWait(thread, wake.commands !== "");
       Effect.runFork(this.#watchSelfWake(thread, wake).pipe(Effect.forkIn(this.#scope)));

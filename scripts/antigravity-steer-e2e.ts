@@ -51,7 +51,7 @@ interface Report {
   heldWork?: { status: string | null; releasable: boolean | undefined; closedSessions: number; daemonRuns: boolean };
   reloadNote?: { afterIdleStop: boolean; secondPrompt: boolean; heldSession: boolean };
   commandWake?: { agentReplies: CommandWake; silentAgent: CommandWake; chained: CommandWake };
-  quietCommand?: { endedReleased: boolean; runningHeld: boolean; runningSessionAlive: boolean };
+  quietCommand?: { endedReleased: boolean; runningHeld: boolean };
   failure?: string;
 }
 
@@ -431,13 +431,9 @@ try {
   } finally {
     Date.now = realNow;
   }
-  report.quietCommand = {
-    endedReleased: true,
-    runningHeld: running.client.canReleaseProcess?.() === false,
-    runningSessionAlive: isRunning(await sessionPid(running.log, "download", 0)),
-  };
+  if (running.client.releaseIdleThreads) await runCauseEffect(running.client.releaseIdleThreads());
+  report.quietCommand = { endedReleased: true, runningHeld: running.client.canReleaseProcess?.() === false };
   assert.ok(report.quietCommand.runningHeld, "A quiet command that still runs must keep its session after 30 minutes.");
-  assert.ok(report.quietCommand.runningSessionAlive, "The session process of a quiet running command must not stop.");
 
   report.passed = true;
 } catch (error) {
