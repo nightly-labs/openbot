@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. O Painel, as novas configurações de notificação, o Acesso antecipado, as regras de domínio de e-mail e as assinaturas em cartão, e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Uma nova página Painel mostra gráficos, números e notas que seus agentes colocam nela quando você pede. Mova e redimensione os cartões, ou peça ao agente para atualizar um deles. Um cartão também pode se atualizar sozinho em um intervalo, sem rodada do modelo e sem custo.",
+          "Configurações › Notificações tem um novo design. Escolha os tipos de notificação que você recebe em todos os seus servidores, e adicione exceções para um servidor, um agente ou um canal, com dispositivos próprios e silenciamento por um tempo.",
+          "“Entre dispositivos” define por quanto tempo o computador precisa ficar inativo antes de o celular receber as notificações, de 30 segundos a 10 minutos, ou nunca.",
+          "Ative o Acesso antecipado em Configurações › Atualizações para receber cada versão enquanto ela é liberada, antes da maioria dos computadores. Um servidor em que você entrou tem a mesma opção em Configurações do servidor › Atualizações.",
+          "Na caixa de mensagem, Tab indenta um item de lista com marcadores ou numerada, e Shift+Tab o move de volta um nível.",
+          "O E-mail tem uma janela de Regras, e uma regra pode mover todos os e-mails de um domínio, como @example.com, para uma pasta. Assinaturas de e-mail agora podem ser cartões com logotipo, seu nome, seu cargo, detalhes e links."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Os agentes desenham gráficos com mais confiabilidade: desenham um gráfico no lugar de arte em texto e não repetem os valores do gráfico em uma tabela.",
+          "O contador de não lidas de um agente na barra lateral agora também conta as novas respostas em seus tópicos.",
+          "Uma conversa de e-mail longa abre na mensagem mais recente. As mensagens mais antigas se recolhem em uma linha que você pode abrir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um chat com muitos blocos de código, tabelas ou fórmulas abre bem mais rápido. Antes, a janela podia travar de 20 a 50 segundos.",
+          "O app não trava mais quando você envia uma mensagem em um chat de grupo longo, ou quando um agente começa ou termina um trabalho ali.",
+          "Digitar no editor de e-mail voltou a ser rápido em uma caixa de e-mail com muitas pastas.",
+          "Os agentes Hermes, Grok, Gemini (Antigravity), OpenCode e OMP não recebem mais as instruções completas do OpenBot depois de uma pausa de 10 minutos ou mais, então usam menos tokens.",
+          "A caixa de mensagem mantém o cursor enquanto um agente abre ou carrega páginas no navegador.",
+          "O chat de um agente continua depois que o disco ficou cheio no fim de uma rodada. Libere espaço no disco e envie uma nova mensagem, e suas mensagens na fila começam.",
+          "Um agente agora pode enviar arquivos para uma pessoa em uma mensagem direta do Slack.",
+          "Quando você lê um tópico em um dispositivo, ele agora também aparece como lido nos seus outros dispositivos."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [

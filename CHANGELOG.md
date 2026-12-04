@@ -6,6 +6,182 @@ All notable changes to OpenBot will be documented here. The project follows
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-04
+
+### Added
+
+- Settings > Notifications has a new design on the desktop app and the web client. A switch for each
+  kind of notification (questions, approvals, sign-in requests, browser handoffs, task replies,
+  failures, routine results, channel messages and thread replies) sets what you hear about on all
+  your servers. Under "Exceptions", a server, an agent or a channel can have its own kinds, its own
+  devices (computer, phone) and a mute for a time. Edit opens the settings of an exception in a side
+  panel. A mute does not stop questions and approvals. The choices are the same on all your devices.
+- "Between devices" sets how long the computer must be idle before your phone gets the
+  notifications, from 30 seconds to 10 minutes. You can also turn it off, so that your phone gets
+  the notifications while you use your computer.
+- **Update each joined server to this version to use the new notification settings on it.** A server
+  with an older version keeps the settings that it had before.
+- Turn on Early access in Settings > Updates. OpenBot then gets each release while it rolls out,
+  before most computers get it. A "May be unstable" label shows next to it. A paused rollout still
+  stops it.
+- Turn on Early access for a joined server in Server Settings > Updates, on the desktop and in the
+  web client. The server must also be on the new version.
+- In the message box on desktop and on the web, Tab now indents a bulleted or numbered list item, and
+  Shift+Tab moves it back out. Select more items to move them together. On other lines, Tab works as
+  before.
+- Email has a Rules dialog. Open it from Rules under New email. It shows all your rules with a search,
+  and you can change the folder of a rule or remove it there.
+- An email rule can now move all mail from a domain to a folder, such as `@example.com`. A domain rule
+  also matches its subdomains, and a rule for an exact address wins over a domain rule. On a joined
+  server, the server must also be on the new version to use domain rules.
+- Email signatures can now be cards. In the signature dialog, select "Card" and add a logo, your name,
+  your job title, detail lines such as a phone number, links such as "Schedule a meeting", and an
+  accent color. The email shows the card under your text, and a mail app that shows only text gets the
+  same details as text. On a joined server, the server must also be on the new version.
+- The composer shows a preview of the card or template below your text. To hide or show it, use
+  "Hide preview" or "Show preview" in the template menu.
+- The avatar of each email in the list shows how many messages its thread has.
+- A server sends the phone app one list of what needs you across all agents: questions, approvals, browser steps, failed threads and new thread replies, so the iPhone and Android app can show each item with its summary and pictures. The list shows only the agents that you can open.
+- A new Dashboard page in the page rail. Agents put charts, numbers and notes on it when you ask them
+  to. You can move and resize the cards, change their size from the card menu, remove them, or ask the
+  agent to update a card. The Dashboard can also open in its own window. The page shows in the rail
+  when it has a card or when you pin it; until then, it is in the "More" menu of the rail. On a joined
+  server, the server must also be on the new version.
+- An agent can keep a Dashboard card up to date by itself, such as the CPU use or a value from an API.
+  OpenBot runs the agent's command again at the interval that the agent sets, with no model turn and no
+  cost. A card that updates by itself shows a mark, and the mark changes when the last update failed.
+- When you point to a gauge, it shows the part that remains.
+
+### Changed
+
+- Agents now draw charts more reliably and with fewer words: they draw a chart block in place of text art
+  and do not repeat the chart values in a table.
+- The website has a page for GitHub Copilot in Providers, and a guide that shows how to talk to your
+  agents from WhatsApp.
+- The guide "AI Agent Workflow: From Task to Finished Result" now opens "AI Agent Workflows: 12
+  Repeatable Processes for Small Teams", which also shows one complete task.
+- A long thread opens at the newest message. The older messages fold into an "N earlier messages"
+  line that you can open.
+- When the composer is narrow, the template and signature names collapse first, then "Discard"
+  becomes an icon, so the controls stay on one line.
+- The composer does not show "Saving…" or "Draft saved" anymore. It still tells you when a draft
+  cannot be saved.
+- The unread badge of an agent in the sidebar now counts the new replies in its threads too. Before, new thread replies showed a dot with no number.
+- The server now sends a small blurred preview (a thumbhash) of each JPEG and PNG picture with the
+  message, to the phone app. The phone shows it while the picture downloads. The server must also be
+  on the new version.
+
+### Fixed
+
+- A chart block with no header line no longer loses its first row in a timeline, a calendar, a flow, a
+  candlestick or a scatter chart.
+- A chart block with a chart type as its fence name, such as ```` ```gauge ````, now draws.
+- A gauge shows its label, such as "CPU", and a unit "percent" shows as "%".
+- A pie chart legend no longer shows the same percent two times.
+- Whole currency amounts in charts no longer show ".00".
+- A "Provider error" toast no longer shows again and again when an agent tries to react to a teammate
+  message or a routine run. The agent now gets a note that the turn has no message from you.
+- Codex live voice no longer reads a short agent answer with its formatting. Before, lists, bold text and
+  quotes in the answer made the spoken reply sound awkward.
+- The message box keeps the cursor while an agent opens or loads pages in the browser. Before, each page
+  that loaded took the keyboard focus for a short time, and the letters that you typed then did not
+  go into the message box.
+- An agent can fill a saved authenticator code from the Vault on two-step pages where the code box has
+  the name "twofa", for example on Redmine. Before, OpenBot refused these boxes, told you that the agent
+  selected the wrong field, and you had to type the code. The server must also be on the new version.
+- On Windows, a file that you attach just after a download no longer fails one time with a red error. Before,
+  an antivirus scan could hold the file for a short time, and you had to select retry. Now OpenBot waits a
+  few seconds and adds the file.
+- On a Mac, Bitwarden now connects when its CLI was installed with npm and Homebrew Node. Before, the
+  connection failed with "Could not read Bitwarden" because the CLI could not find Node.
+- On a hosted server, the agent browser showed the digits of many web pages in the emoji font, so the digits were too wide and amounts were cut off. The server now has a text font for these pages. The server must also be on the new version.
+- Bitwarden now connects to a self-hosted Bitwarden or Vaultwarden server whose certificate comes from a
+  root certificate that the computer trusts, such as a company certificate in the macOS Keychain.
+- On Linux, the Dynamic Island no longer stays a black box after the computer wakes from sleep.
+- Stop the app from freezing when you send a message in a long group chat, or when an agent starts or
+  finishes work there. Before, OpenBot read the full history of the group chat for each of these
+  steps.
+- The Gemini usage ring works again behind a proxy that you set in the Gemini provider variables. Before,
+  chat used the proxy but the usage check did not, so the ring showed that usage could not be read.
+- A chat with many code blocks, tables or formulas now opens much faster. Before, the window could freeze for 20 to
+  50 seconds while it opened such a chat.
+- Custom agents that run the Gemini (Antigravity) CLI, such as `agy acp`, can now use the OpenBot and
+  browser tools, as the built-in Gemini (Antigravity) agents do. Before, the CLI left out the tool that
+  finds them, and the agent said that the browser and OpenBot tools were not available.
+- An agent can now send files to a person in a Slack direct message. Before, only the text arrived and
+  the files were skipped. When a file does not arrive in Slack, the agent now gets the reason and can
+  tell you.
+- The OpenClaw and Hermes Agent comparisons no longer say to choose them to talk to your agents in
+  WhatsApp. OpenBot agents also answer in WhatsApp.
+- After you save the new notification settings, a reply in a side thread shows a notification on
+  the computer when you turned on "Thread replies". Before, these replies showed only on the phone.
+- Keep the other members of a server connected when an owner or admin removes a member, or when a
+  member leaves. Before, each app connected to the server reloaded its connection.
+- After it has started, OpenBot no longer freezes behind the box "A JavaScript error occurred in the main process" when an
+  unexpected error occurs, for example when the disk is full. Before, the phone app and other connected devices lost the
+  computer and showed "reconnecting" until somebody clicked OK on the computer. OpenBot now writes the error to its log
+  and continues to work.
+- When you reply to an agent's question from one of its routines, the agent no longer sends the same
+  confirmation two or three times. The automatic finish check no longer reads the routine's instruction
+  as your request. On a joined server, the server must also be on the new version.
+- In an agent's Skills settings, a skill with local changes now shows when a newer version is available,
+  and has an "Update" button that installs it after you confirm. Before, the skill showed only its old
+  version, and the update was under "Repair" in the "⋯" menu.
+- The OpenBot browser extension no longer changes the downloads of other extensions, except in the
+  30 seconds after an agent uses a page. Before, a file that another extension saved into a folder
+  went into the Downloads folder with a new name, and download managers could not take over
+  downloads.
+- When GPT live voice cannot start on a joined server because ChatGPT is not ready there, the phone, the
+  web client and a joined desktop now show the reason, for example "ChatGPT CLI is not ready or signed
+  in.", and not a general server error. The server must also be on the new version.
+- An agent's chat continues after the disk of the computer or server was full when a turn ended. When you free disk space and send a new message, the stuck turn ends as interrupted and your queued messages start. Before, the chat showed "Thinking…" and the queued messages waited until OpenBot restarted.
+- The queue of an agent with many long finished messages stays live on the phone and in other clients. Before, the queue became too large to sync, so its live updates stopped and the server logged "Sync entity is too large." The server must also be on the new version for this fix.
+- A server now answers a request for a chat link to a folder with a clear message: the link points
+  to a folder, so ask the agent for a link to a file in it. Before, the server sent an unknown error
+  for a link to a shared folder. The phone app, the desktop app with a joined server and the web
+  client show the new message when the server is also on the new version.
+- Hosted servers: OpenBot and its agents now connect to all services over IPv4. Before, only Google
+  services used IPv4, from a fixed list of Google addresses. A new Google address, or another provider
+  that also put the IPv6 address of a server in the Netherlands in another country, could refuse each
+  request with a location error. An existing server gets the fix when the hosting team updates it.
+- Control computer now shows the screen when the computer is on a network that blocks UDP, such as
+  many office, school and hotel networks. The computer now sends its screen through the relay over
+  TCP or TLS on port 443. Before, the phone showed a dark screen. The computer, or the joined server,
+  must be on the new version.
+- The Usage view now shows a cost for Claude Fable 5.2. Before, Fable 5.2 usage showed about $0. Earlier
+  Fable 5.2 usage also gets its cost.
+- WhatsApp: a message that you send to Meta AI or to another AI agent chat in WhatsApp no longer
+  reaches your agent as a "Message yourself" message, and the agent does not reply to it. The computer,
+  or the joined server, that runs WhatsApp must be on the new version.
+- The browser extension installs a new version when it is not in use. Before, Chrome kept the old
+  version while browser sharing was on, until Chrome restarted.
+- The browser extension keeps its server connection when you close the side panel, and when the
+  saved server is not in the server list. Before, it started a new connection each time.
+- Typing in the email composer is fast again in a mailbox with many folders. Before, each draft save
+  stopped the app for up to 1.5 seconds.
+- The card and template preview updates while you type, with no delay.
+- When you read a thread on one device, it now shows as read on your other devices and in the web client too. Before, it stayed unread there until the thread changed again.
+- A Hermes, Grok, Gemini (Antigravity), OpenCode or OMP agent no longer gets the full OpenBot instructions
+  again in the chat after its idle provider process stopped. Before, each message after a pause of 10
+  minutes or more added a new copy, which used more tokens and made the chat compact sooner. Hermes
+  agents also keep them when an idle chat opens again. On a joined server, the server must also be on
+  the new version.
+- A Claude routine run that is more than 1 hour before the next scheduled run of the same agent now
+  keeps its prompt cache for 5 minutes, not 1 hour. Before, each such run paid for a 1-hour cache that
+  no later run used. Runs that are closer together keep the longer cache. When you set the cache time
+  to 1 hour in Settings, routines keep it. On a joined server, the server must also be on the new
+  version.
+- Computer Use agents no longer try to install or use the screen text reader ("perception"), which
+  OpenBot does not include. Before, an agent could use a step on it, get an error that the extension
+  is not installed, and tell you about a problem that you could not fix.
+- Storage now counts a file with more than one hard link only one time. Before, the agent workspace,
+  cache, download and runtime figures added the same file data again for each link, so they showed
+  more space than the files use. The computer, or the joined server, must be on the new version.
+- The browser extension connects to your server again after a network drop, and keeps the same
+  connection session. Before, it stayed offline, and a later try started a new session.
+- When the account service is busy, the extension and the web app try again on the
+  same connection session. Before, each try started a new session.
+
 ## [0.83.0] - 2026-12-03
 
 ### Added

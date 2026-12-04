@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Pulpit, nowe ustawienia powiadomień, Wczesny dostęp, reguły domen e-mail oraz podpisy w formie karty, a także wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Nowa strona Pulpit pokazuje wykresy, liczby i notatki, które agenci umieszczają na niej, gdy o to poprosisz. Przesuwaj karty i zmieniaj ich rozmiar albo poproś agenta o aktualizację jednej z nich. Karta może też aktualizować się sama w określonym odstępie czasu, bez tury modelu i bez kosztów.",
+          "Ustawienia › Powiadomienia mają nowy wygląd. Wybierz rodzaje powiadomień, które dostajesz na wszystkich swoich serwerach, i dodaj wyjątki dla serwera, agenta lub kanału, z ich własnymi urządzeniami i wyciszeniem na określony czas.",
+          "„Między urządzeniami” ustawia, jak długo komputer musi być bezczynny, zanim telefon dostanie powiadomienia: od 30 sekund do 10 minut albo nigdy.",
+          "Włącz Wczesny dostęp w Ustawienia › Aktualizacje, aby dostawać każde wydanie podczas jego wdrażania, zanim dostanie je większość komputerów. Dołączony serwer ma ten sam przełącznik w Ustawienia serwera › Aktualizacje.",
+          "W polu wiadomości Tab wcina element listy punktowanej lub numerowanej, a Shift+Tab cofa go o jeden poziom.",
+          "Poczta ma okno Reguły, a reguła może przenieść całą pocztę z domeny, na przykład @example.com, do folderu. Podpisy e-mail mogą być teraz kartami z logo, twoim imieniem, stanowiskiem, danymi i linkami."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenci rysują wykresy pewniej: rysują wykres zamiast tekstowej grafiki i nie powtarzają wartości wykresu w tabeli.",
+          "Licznik nieprzeczytanych przy agencie na pasku bocznym liczy teraz także nowe odpowiedzi w jego wątkach.",
+          "Długi wątek e-mail otwiera się przy najnowszej wiadomości. Starsze wiadomości zwijają się do jednej linii, którą możesz otworzyć."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Czat z wieloma blokami kodu, tabelami lub wzorami otwiera się dużo szybciej. Wcześniej okno mogło zamarznąć na 20 do 50 sekund.",
+          "Aplikacja już nie zamarza, gdy wysyłasz wiadomość w długim czacie grupowym albo gdy agent tam zaczyna lub kończy pracę.",
+          "Pisanie w edytorze wiadomości e-mail jest znów szybkie w skrzynce z wieloma folderami.",
+          "Agenci Hermes, Grok, Gemini (Antigravity), OpenCode i OMP nie dostają już po przerwie 10 minut lub dłuższej pełnych instrukcji OpenBot, dzięki czemu zużywają mniej tokenów.",
+          "Pole wiadomości zachowuje kursor, gdy agent otwiera lub wczytuje strony w przeglądarce.",
+          "Czat agenta jest kontynuowany po tym, jak zabrakło miejsca na dysku w chwili zakończenia tury. Zwolnij miejsce na dysku i wyślij nową wiadomość, a twoje wiadomości w kolejce ruszą.",
+          "Agent może teraz wysyłać pliki do osoby w wiadomości bezpośredniej w Slacku.",
+          "Gdy przeczytasz wątek na jednym urządzeniu, na pozostałych też będzie oznaczony jako przeczytany."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [
