@@ -43,6 +43,7 @@ let lists = 0;
 let sessionStarts = 0;
 let sessionCreates = 0;
 let sessionEnds = 0;
+let signalOpens = 0;
 let activeSession: string | null = null;
 const mock = Bun.serve({
   hostname: "127.0.0.1",
@@ -50,6 +51,8 @@ const mock = Bun.serve({
   fetch(request, server) {
     const path = new URL(request.url).pathname;
     if (path === "/signal" && server.upgrade(request)) return undefined;
+    if (path === "/v1/mobile-auth/session" && request.method === "GET")
+      return Response.json({ id: "retry-e2e-user", email: "retry-e2e@example.com" });
     if (path === "/v2/remote/hosts/" && request.method === "GET") {
       lists += 1;
       if (answer === "revoked") return Response.json({ error: "session_invalid" }, { status: 401 });
@@ -83,6 +86,7 @@ const mock = Bun.serve({
   },
   websocket: {
     open(socket) {
+      signalOpens += 1;
       socket.send(
         JSON.stringify({ type: "error", version: 1, code: "host_unavailable", message: "The host is offline." }),
       );
@@ -106,6 +110,7 @@ const context = await chromium.launchPersistentContext(profile, {
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const phases: Phase[] = [];
+let panelPhase: { sessionStarts: number; sessionCreates: number; sessionEnds: number } | null = null;
 let passed = false;
 
 async function until<T>(label: string, read: () => Promise<T>, ready: (value: T) => boolean): Promise<T> {
@@ -221,9 +226,36 @@ try {
   );
   assert.equal(offline.sessionEnds, 0, "A failed connect must keep its remote session for the next try.");
   assert.equal(offline.sessionCreates, 1, "Each try after the first must use the same remote session.");
+
+  const panelStartsBefore = sessionStarts;
+  const panelCreatesBefore = sessionCreates;
+  const panelEndsBefore = sessionEnds;
+  const extensionId = new URL(worker.url()).host;
+  const panel = await context.newPage();
+  const panelSignals = signalOpens;
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await until(
+    "the side panel connect",
+    async () => signalOpens,
+    (count) => count > panelSignals,
+  );
+  const closedSignals = signalOpens;
+  await panel.close();
+  await until(
+    "the offscreen connect after the side panel closed",
+    async () => signalOpens,
+    (count) => count > closedSignals,
+  );
+  panelPhase = {
+    sessionStarts: sessionStarts - panelStartsBefore,
+    sessionCreates: sessionCreates - panelCreatesBefore,
+    sessionEnds: sessionEnds - panelEndsBefore,
+  };
+  assert.equal(panelPhase.sessionEnds, 0, "Closing the side panel must keep the remote session for sharing.");
+  assert.equal(panelPhase.sessionCreates, 0, "The offscreen page must use the session of the side panel.");
   passed = true;
 } finally {
-  const path = writeReport(NAME, { burst: BURST, phases, passed });
+  const path = writeReport(NAME, { burst: BURST, phases, panel: panelPhase, passed });
   process.stdout.write(`${path}\n`);
   await context.close().catch(() => undefined);
   rmSync(profile, { recursive: true, force: true });
