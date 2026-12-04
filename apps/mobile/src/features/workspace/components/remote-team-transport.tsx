@@ -3,10 +3,8 @@ import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import type { RemoteTeamDirectoryClient } from "@openbot/team-client";
 import { runTeamEffect } from "@openbot/team-client";
-import { bytesToBase64 } from "@openbot/team-client/base64";
 import {
   createRemoteCommandMailbox,
-  type RemoteDownloadProgress,
   type RemoteDownloadWatch,
   type RemoteFileUpload,
   type RemoteLargeDownload,
@@ -15,11 +13,9 @@ import {
   type RemoteTeamConnectionUpdate,
   type RemoteTeamDiagnostic,
   type RemoteTeamEvent,
-  type RemoteUploadProgress,
 } from "@openbot/team-client/remote-peer";
 import type { DOMProps } from "expo/dom";
 import * as Crypto from "expo-crypto";
-import { File, FileMode } from "expo-file-system";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ConnectPhase } from "@/features/analytics/connection";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
@@ -41,19 +37,15 @@ import {
   isBackgroundRead,
 } from "@/features/workspace/model/request-lanes";
 import { rememberSignalHome, signalHomeOf, signalHomesGeneration } from "@/features/workspace/model/signal-homes";
-import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
 import type { NetworkChange } from "@/shared/lib/network-change";
 import { currentText } from "@/shared/lib/text";
 import RemoteTeamBridge, { type RemoteTeamBridgeHandle } from "./remote-team-bridge.dom";
 import {
   createBootstrapTickets,
+  createTeamFileTransfers,
   diagnosticLevel,
-  keepDownloadedFile,
-  partialFile,
   type RemoteTeamCommandInput,
-  removePartialFile,
-  savedTo,
   settleTeamRequest,
   teamCommand,
 } from "./team-transport-shared";
@@ -177,53 +169,25 @@ export const RemoteTeamTransport = memo(
       setBridgeKey((key) => key + 1);
     }, []);
 
-    const uploadListeners = useRef(new Map<string, (fraction: number) => void>());
-    const downloadListeners = useRef(new Map<string, (received: number, total: number) => void>());
-    const uploadFiles = useRef(new Map<string, number>());
-    const downloadFiles = useRef(new Set<string>());
+    const transfers = useRef<ReturnType<typeof createTeamFileTransfers> | null>(null);
+    transfers.current ??= createTeamFileTransfers(() => {
+      const cancelUpload = bridge.current?.cancelUpload;
+      if (typeof cancelUpload === "function") cancelUpload(null);
+    });
+    const fileTransfers = transfers.current;
     const enqueue = useCallback(
       (
         next: RemoteTeamCommandInput,
         onUploadProgress?: (fraction: number) => void,
         onDownloadProgress?: (received: number, total: number) => void,
-      ): Promise<RemoteTeamCommandResult> => {
-        const id = Crypto.randomUUID();
-        const command = teamCommand(id, next);
-        const fileRef = command.type === "request" ? command.upload?.file?.ref : undefined;
-        const saved = command.type === "request" ? command.largeDownload : undefined;
-        const savedFile = saved?.file;
-        if (!onUploadProgress && !onDownloadProgress && !fileRef && !savedFile) return mailbox.send(command);
-        if (onUploadProgress) uploadListeners.current.set(id, onUploadProgress);
-        if (onDownloadProgress) downloadListeners.current.set(id, onDownloadProgress);
-        if (fileRef) uploadFiles.current.set(fileRef, (uploadFiles.current.get(fileRef) ?? 0) + 1);
-        if (savedFile) downloadFiles.current.add(savedFile);
-        const sent =
-          saved && savedFile
-            ? mailbox.send(command).then(
-                async (result) => {
-                  downloadFiles.current.delete(savedFile);
-                  if (savedTo(result, savedFile)) await keepDownloadedFile(savedFile, saved.maxBytes);
-                  else removePartialFile(savedFile);
-                  return result;
-                },
-                (error: unknown) => {
-                  downloadFiles.current.delete(savedFile);
-                  removePartialFile(savedFile);
-                  throw error;
-                },
-              )
-            : mailbox.send(command);
-        return sent.finally(() => {
-          uploadListeners.current.delete(id);
-          downloadListeners.current.delete(id);
-          if (savedFile) downloadFiles.current.delete(savedFile);
-          if (!fileRef) return;
-          const count = (uploadFiles.current.get(fileRef) ?? 1) - 1;
-          if (count > 0) uploadFiles.current.set(fileRef, count);
-          else uploadFiles.current.delete(fileRef);
-        });
-      },
-      [mailbox],
+      ): Promise<RemoteTeamCommandResult> =>
+        fileTransfers.run(
+          teamCommand(Crypto.randomUUID(), next),
+          (command) => mailbox.send(command),
+          onUploadProgress,
+          onDownloadProgress,
+        ),
+      [mailbox, fileTransfers],
     );
 
     useImperativeHandle(
@@ -356,40 +320,14 @@ export const RemoteTeamTransport = memo(
     useEffect(() => {
       if (props.active) bootstrapTickets.startEarly(props.hostId);
     }, [props.active, props.hostId, bootstrapTickets]);
-    const uploadFile = (ref: string) => {
-      if (!uploadFiles.current.has(ref)) throw new Error("The file is not part of an upload.");
-      if (uploadCancelled(ref)) {
-        const cancelUpload = bridge.current?.cancelUpload;
-        if (typeof cancelUpload === "function") cancelUpload(null);
-        throw new Error("The upload was cancelled.");
-      }
-      return new File(ref);
-    };
     const [actions] = useState(() => ({
-      digestUploadFile: async (ref: string) => uploadFile(ref).digest("SHA-256"),
-      writeDownloadFile: async ({ ref, base64, append }: { ref: string; base64: string; append: boolean }) => {
-        if (!downloadFiles.current.has(ref)) throw new Error("The file is not part of a download.");
-        await partialFile(ref).write(base64, { encoding: "base64", append });
-      },
-      readUploadFile: async ({ ref, offset, length }: { ref: string; offset: number; length: number }) => {
-        const handle = uploadFile(ref).open(FileMode.ReadOnly);
-        try {
-          handle.offset = offset;
-          return bytesToBase64(await handle.readBytes(length));
-        } finally {
-          handle.close();
-        }
-      },
+      ...fileTransfers.actions,
       endSession: (sessionId: string) => runTeamEffect(latest.current.props.directory.endSession(sessionId)),
       getBootstrap: async (hostId: string, clientPublicKey: string, existingSessionId: string | null) => {
         const ticket = await bootstrapTickets.ticket(hostId, clientPublicKey, existingSessionId);
         latest.current.props.onPhase?.("ticket");
         return ticket;
       },
-      onUploadProgress: async ({ commandId, sent, total }: RemoteUploadProgress) =>
-        uploadListeners.current.get(commandId)?.(total > 0 ? sent / total : 1),
-      onDownloadProgress: async ({ commandId, received, total }: RemoteDownloadProgress) =>
-        downloadListeners.current.get(commandId)?.(received, total),
       onAccountProfileChanged: () => latest.current.refreshProfile(),
       onBrowserViewEvent: async (event: BrowserViewBridgeEvent) => {
         const listener = viewListeners.current.get(event.viewId);

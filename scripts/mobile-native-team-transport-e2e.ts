@@ -871,6 +871,7 @@ try {
 
   await step("A closed transport refuses requests and the host sees the phone leave", async () => {
     const disconnectsBefore = counts.hostDisconnects;
+    const sessionEndsBefore = counts.sessionEnds;
     transport.close();
     opened.phone = null;
     const refused = await transport.client.request("GET", TEAM_API_ROUTES.agents.all, agentsOf).then(
@@ -878,9 +879,9 @@ try {
       () => true,
     );
     assert.ok(refused, "The closed transport still sent a request.");
-    await until(() => counts.sessionEnds > 0);
+    await until(() => counts.sessionEnds > sessionEndsBefore);
     await until(() => counts.hostDisconnects > disconnectsBefore || links.size === 0);
-    return { openHostLinks: links.size, sessionEnds: counts.sessionEnds };
+    return { openHostLinks: links.size, sessionEndsOnClose: counts.sessionEnds - sessionEndsBefore };
   });
 
   report.passed = report.steps.every((entry) => entry.passed);

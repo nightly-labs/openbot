@@ -13,19 +13,23 @@ import { isQueueEditRoute, QueueEditRejectedError } from "@openbot/contracts/tea
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import { type RemoteTeamDirectoryClient, runTeamEffect } from "@openbot/team-client";
+import { bytesToBase64 } from "@openbot/team-client/base64";
 import type {
+  RemoteDownloadProgress,
   RemoteFileUpload,
   RemoteLargeDownload,
   RemoteTeamCommand,
   RemoteTeamCommandResult,
   RemoteTeamDiagnostic,
+  RemoteUploadProgress,
 } from "@openbot/team-client/remote-peer";
 import { remoteWorkspaceReadTimeout } from "@openbot/team-client/remote-recovery";
 import { referenceFrom } from "@openbot/user-errors";
-import { File } from "expo-file-system";
+import { File, FileMode } from "expo-file-system";
 import { supportLog, supportLogUrl } from "@/features/support/model/support-log";
 import { InactiveRequestError } from "@/features/workspace/model/pending-approvals";
 import { referencedError } from "@/features/workspace/model/referenced-error";
+import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
 import { currentText } from "@/shared/lib/text";
 
 export type RemoteTeamCommandInput =
@@ -61,16 +65,16 @@ export function teamCommand(id: string, next: RemoteTeamCommandInput): RemoteTea
   };
 }
 
-export const partialFile = (uri: string) => new File(`${uri}.part`);
+const partialFile = (uri: string) => new File(`${uri}.part`);
 
-export function removePartialFile(uri: string) {
+function removePartialFile(uri: string) {
   try {
     const part = partialFile(uri);
     if (part.exists) part.delete();
   } catch {}
 }
 
-export async function keepDownloadedFile(uri: string, size: number) {
+async function keepDownloadedFile(uri: string, size: number) {
   const file = new File(uri);
   if (file.exists && file.size === size) return removePartialFile(uri);
   try {
@@ -83,9 +87,87 @@ export async function keepDownloadedFile(uri: string, size: number) {
   }
 }
 
-export function savedTo(result: RemoteTeamCommandResult, uri: string) {
+function savedTo(result: RemoteTeamCommandResult, uri: string) {
   const file = isDynamicRecord(result.body) ? result.body.file : undefined;
   return result.ok && isDynamicRecord(file) && file.ref === uri;
+}
+
+export function createTeamFileTransfers(cancelUpload: () => void) {
+  const uploadListeners = new Map<string, (fraction: number) => void>();
+  const downloadListeners = new Map<string, (received: number, total: number) => void>();
+  const uploadFiles = new Map<string, number>();
+  const downloadFiles = new Set<string>();
+  const uploadFile = (ref: string) => {
+    if (!uploadFiles.has(ref)) throw new Error("The file is not part of an upload.");
+    if (uploadCancelled(ref)) {
+      cancelUpload();
+      throw new Error("The upload was cancelled.");
+    }
+    return new File(ref);
+  };
+  return {
+    run(
+      command: RemoteTeamCommand,
+      send: (command: RemoteTeamCommand) => Promise<RemoteTeamCommandResult>,
+      onUploadProgress?: (fraction: number) => void,
+      onDownloadProgress?: (received: number, total: number) => void,
+    ): Promise<RemoteTeamCommandResult> {
+      const id = command.id;
+      const fileRef = command.type === "request" ? command.upload?.file?.ref : undefined;
+      const saved = command.type === "request" ? command.largeDownload : undefined;
+      const savedFile = saved?.file;
+      if (!onUploadProgress && !onDownloadProgress && !fileRef && !savedFile) return send(command);
+      if (onUploadProgress) uploadListeners.set(id, onUploadProgress);
+      if (onDownloadProgress) downloadListeners.set(id, onDownloadProgress);
+      if (fileRef) uploadFiles.set(fileRef, (uploadFiles.get(fileRef) ?? 0) + 1);
+      if (savedFile) downloadFiles.add(savedFile);
+      const sent =
+        saved && savedFile
+          ? send(command).then(
+              async (result) => {
+                downloadFiles.delete(savedFile);
+                if (savedTo(result, savedFile)) await keepDownloadedFile(savedFile, saved.maxBytes);
+                else removePartialFile(savedFile);
+                return result;
+              },
+              (error: unknown) => {
+                downloadFiles.delete(savedFile);
+                removePartialFile(savedFile);
+                throw error;
+              },
+            )
+          : send(command);
+      return sent.finally(() => {
+        uploadListeners.delete(id);
+        downloadListeners.delete(id);
+        if (savedFile) downloadFiles.delete(savedFile);
+        if (!fileRef) return;
+        const count = (uploadFiles.get(fileRef) ?? 1) - 1;
+        if (count > 0) uploadFiles.set(fileRef, count);
+        else uploadFiles.delete(fileRef);
+      });
+    },
+    actions: {
+      digestUploadFile: async (ref: string) => uploadFile(ref).digest("SHA-256"),
+      readUploadFile: async ({ ref, offset, length }: { ref: string; offset: number; length: number }) => {
+        const handle = uploadFile(ref).open(FileMode.ReadOnly);
+        try {
+          handle.offset = offset;
+          return bytesToBase64(await handle.readBytes(length));
+        } finally {
+          handle.close();
+        }
+      },
+      writeDownloadFile: async ({ ref, base64, append }: { ref: string; base64: string; append: boolean }) => {
+        if (!downloadFiles.has(ref)) throw new Error("The file is not part of a download.");
+        await partialFile(ref).write(base64, { encoding: "base64", append });
+      },
+      onUploadProgress: async ({ commandId, sent, total }: RemoteUploadProgress) =>
+        uploadListeners.get(commandId)?.(total > 0 ? sent / total : 1),
+      onDownloadProgress: async ({ commandId, received, total }: RemoteDownloadProgress) =>
+        downloadListeners.get(commandId)?.(received, total),
+    },
+  };
 }
 
 export function diagnosticLevel(step: RemoteTeamDiagnostic["step"]): "warn" | "info" {

@@ -4,7 +4,6 @@ import type { SyncServerMessage } from "@openbot/contracts/team-protocol/sync-v1
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import { runTeamEffect } from "@openbot/team-client";
-import { bytesToBase64 } from "@openbot/team-client/base64";
 import type { RemoteTeamDirectoryClient } from "@openbot/team-client/remote-directory";
 import {
   createRemoteTeamPeer,
@@ -16,7 +15,6 @@ import {
 } from "@openbot/team-client/remote-peer";
 import { createTeamRequestId } from "@openbot/team-client/request-id";
 import * as Crypto from "expo-crypto";
-import { File, FileMode } from "expo-file-system";
 import * as Network from "expo-network";
 import type { ConnectPhase } from "@/features/analytics/connection";
 import { type BrowserViewBridgeEvent, createBrowserViewBridge } from "@/features/browser/model/browser-view-bridge";
@@ -34,17 +32,13 @@ import {
 } from "@/features/workspace/model/request-lanes";
 import { rememberSignalHome, signalHomeOf, signalHomesGeneration } from "@/features/workspace/model/signal-homes";
 import { StrictUtf8Decoder } from "@/features/workspace/model/strict-utf8-decoder";
-import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
 import { currentText } from "@/shared/lib/text";
 import type { RemoteTeamTransportRef } from "./remote-team-transport";
 import {
   createBootstrapTickets,
+  createTeamFileTransfers,
   diagnosticLevel,
-  keepDownloadedFile,
-  partialFile,
   type RemoteTeamCommandInput,
-  removePartialFile,
-  savedTo,
   settleTeamRequest,
   teamCommand,
 } from "./team-transport-shared";
@@ -119,23 +113,14 @@ export function createNativeTeamTransport(
   let previousPeerClosed: Promise<void> = Promise.resolve();
   const tickets = createBootstrapTickets(() => directory);
   const backgroundLane = createRequestLimiter(BACKGROUND_READS_IN_FLIGHT);
-  const uploadListeners = new Map<string, (fraction: number) => void>();
-  const downloadListeners = new Map<string, (received: number, total: number) => void>();
-  const uploadFiles = new Map<string, number>();
-  const downloadFiles = new Set<string>();
   const viewListeners = new Map<string, (event: BrowserViewBridgeEvent) => void>();
   const desktopListeners = new Map<string, (event: RemoteDesktopRelayEvent) => void>();
   const signalHomesFrom = signalHomesGeneration();
   let knownSignalHome = signalHomeOf(hostId);
 
-  const uploadFile = (ref: string) => {
-    if (!uploadFiles.has(ref)) throw new Error("The file is not part of an upload.");
-    if (uploadCancelled(ref)) {
-      void peer.cancelUpload().catch(() => undefined);
-      throw new Error("The upload was cancelled.");
-    }
-    return new File(ref);
-  };
+  const transfers = createTeamFileTransfers(() => {
+    void peer.cancelUpload().catch(() => undefined);
+  });
 
   const actions: { current: RemoteTeamPeerActions } = {
     current: {
@@ -177,23 +162,7 @@ export function createNativeTeamTransport(
         views.receive(data);
         desktopStreams.receive(data);
       },
-      onUploadProgress: async ({ commandId, sent, total }) =>
-        uploadListeners.get(commandId)?.(total > 0 ? sent / total : 1),
-      onDownloadProgress: async ({ commandId, received, total }) => downloadListeners.get(commandId)?.(received, total),
-      digestUploadFile: async (ref) => uploadFile(ref).digest("SHA-256"),
-      readUploadFile: async ({ ref, offset, length }) => {
-        const handle = uploadFile(ref).open(FileMode.ReadOnly);
-        try {
-          handle.offset = offset;
-          return bytesToBase64(await handle.readBytes(length));
-        } finally {
-          handle.close();
-        }
-      },
-      writeDownloadFile: async ({ ref, base64, append }) => {
-        if (!downloadFiles.has(ref)) throw new Error("The file is not part of a download.");
-        await partialFile(ref).write(base64, { encoding: "base64", append });
-      },
+      ...transfers.actions,
     },
   };
 
@@ -252,41 +221,12 @@ export function createNativeTeamTransport(
     onDownloadProgress?: (received: number, total: number) => void,
   ): Promise<RemoteTeamCommandResult> => {
     if (closed) return Promise.reject(unavailable());
-    const id = Crypto.randomUUID();
-    const command = teamCommand(id, next);
-    const fileRef = command.type === "request" ? command.upload?.file?.ref : undefined;
-    const saved = command.type === "request" ? command.largeDownload : undefined;
-    const savedFile = saved?.file;
-    if (onUploadProgress) uploadListeners.set(id, onUploadProgress);
-    if (onDownloadProgress) downloadListeners.set(id, onDownloadProgress);
-    if (fileRef) uploadFiles.set(fileRef, (uploadFiles.get(fileRef) ?? 0) + 1);
-    if (savedFile) downloadFiles.add(savedFile);
-    const executed = peer.execute(command);
-    const sent =
-      saved && savedFile
-        ? executed.then(
-            async (result) => {
-              downloadFiles.delete(savedFile);
-              if (savedTo(result, savedFile)) await keepDownloadedFile(savedFile, saved.maxBytes);
-              else removePartialFile(savedFile);
-              return result;
-            },
-            (error: unknown) => {
-              downloadFiles.delete(savedFile);
-              removePartialFile(savedFile);
-              throw error;
-            },
-          )
-        : executed;
-    return sent.finally(() => {
-      uploadListeners.delete(id);
-      downloadListeners.delete(id);
-      if (savedFile) downloadFiles.delete(savedFile);
-      if (!fileRef) return;
-      const count = (uploadFiles.get(fileRef) ?? 1) - 1;
-      if (count > 0) uploadFiles.set(fileRef, count);
-      else uploadFiles.delete(fileRef);
-    });
+    return transfers.run(
+      teamCommand(Crypto.randomUUID(), next),
+      (command) => peer.execute(command),
+      onUploadProgress,
+      onDownloadProgress,
+    );
   };
 
   const client: RemoteTeamTransportRef = {
