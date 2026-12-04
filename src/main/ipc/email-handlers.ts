@@ -4,6 +4,7 @@ import { type EmailAttachmentInput, type EmailInlinePicture, emailInlinePictureT
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SUGGEST_CAPABILITY,
@@ -73,7 +74,8 @@ interface EmailRemoteServers {
       | typeof EMAIL_DRAFTS_CAPABILITY
       | typeof EMAIL_SUGGEST_CAPABILITY
       | typeof EMAIL_FILES_CAPABILITY
-      | typeof EMAIL_TEMPLATES_CAPABILITY,
+      | typeof EMAIL_TEMPLATES_CAPABILITY
+      | typeof EMAIL_DOMAIN_RULES_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -177,7 +179,10 @@ export function emailIpcHandlers({
       }),
       apply: scopedHandler(parseEmailChange, {
         local: (change) => Effect.runPromise(email.apply(change)),
-        remote: (change, serverId) => remote(serverId, EMAIL_ROUTES.apply, decodeRemoteEmailApplyResult, change),
+        remote: (change, serverId) => {
+          if (change.kind === "domain-rule-set") requireEmail(serverId, EMAIL_DOMAIN_RULES_CAPABILITY);
+          return remote(serverId, EMAIL_ROUTES.apply, decodeRemoteEmailApplyResult, change);
+        },
       }),
       send: scopedHandler(parseEmailSend, {
         local: (input) => Effect.runPromise(email.send(input)),

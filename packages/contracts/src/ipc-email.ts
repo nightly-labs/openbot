@@ -139,6 +139,12 @@ export interface EmailRule {
   folderPath: string;
 }
 
+export interface EmailDomainRule {
+  accountId: string;
+  domain: string;
+  folderPath: string;
+}
+
 export interface EmailSettings {
   enabled: boolean;
 }
@@ -167,6 +173,7 @@ export interface EmailOverview {
   folders: EmailFolder[];
   tags: EmailTag[];
   rules: EmailRule[];
+  domainRules?: EmailDomainRule[];
   order?: EmailOrder;
   sync?: EmailSyncStatus[];
 }
@@ -330,7 +337,8 @@ export type EmailChange =
   | { kind: "tag-delete"; tagId: string }
   | { kind: "tag-order"; tagIds: string[] }
   | { kind: "folder-order"; accountId: string; paths: string[] }
-  | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null };
+  | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null }
+  | { kind: "domain-rule-set"; accountId: string; domain: string; folderPath: string | null };
 
 export type EmailChangeKind = EmailChange["kind"];
 
@@ -520,6 +528,7 @@ export interface EmailSuggestResult {
 export const EMAIL_EMPTY_OVERVIEW: EmailOverview = { accounts: [], folders: [], tags: [], rules: [] };
 
 const ADDRESS_PATTERN = /^[^\s@<>()",;:\\[\]]+@[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/u;
+const DOMAIN_PATTERN = /^[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/u;
 const HOST_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/u;
 const HELP_URL_PATTERN = /^https:\/\/[^\s]+$/u;
 
@@ -549,6 +558,25 @@ function isFilledText(value: unknown, maximum: number): value is string {
 
 export function isEmailAddress(value: unknown): value is string {
   return isBoundedString(value, EMAIL_LIMITS.address) && ADDRESS_PATTERN.test(value);
+}
+
+export function isEmailDomain(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_LIMITS.address) && DOMAIN_PATTERN.test(value);
+}
+
+export type EmailSenderMatch = { address: string } | { domain: string };
+
+export function emailSenderMatch(input: string): EmailSenderMatch | null {
+  const value = input.trim().toLowerCase();
+  const domain = value.startsWith("@") ? value.slice(1) : value;
+  if (isEmailAddress(value)) return { address: value };
+  return isEmailDomain(domain) ? { domain } : null;
+}
+
+export function emailDomainCovers(domain: string, address: string): boolean {
+  const own = emailDomainOf(address);
+  const wanted = domain.toLowerCase();
+  return own === wanted || own.endsWith(`.${wanted}`);
 }
 
 export function isEmailHue(value: unknown): value is number {
@@ -673,6 +701,19 @@ export function isEmailRule(value: unknown): value is EmailRule {
   );
 }
 
+export function isEmailDomainRule(value: unknown): value is EmailDomainRule {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.accountId) &&
+    isEmailDomain(value.domain) &&
+    isFolderPath(value.folderPath)
+  );
+}
+
+function isEmailDomainRuleList(value: unknown): value is EmailDomainRule[] {
+  return isListOf(value, EMAIL_LIMITS.rules, isEmailDomainRule);
+}
+
 export function isEmailSettings(value: unknown): value is EmailSettings {
   return isDynamicRecord(value) && hasOnly(value, ["enabled"]) && isBoolean(value.enabled);
 }
@@ -722,6 +763,7 @@ export function isEmailOverview(value: unknown): value is EmailOverview {
     isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolder) &&
     isListOf(value.tags, EMAIL_LIMITS.tags, isEmailTag) &&
     isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule) &&
+    isOptional(value.domainRules, isEmailDomainRuleList) &&
     isOptional(value.order, isEmailOrder) &&
     isOptional(value.sync, isEmailSyncStatusList)
   );
@@ -995,6 +1037,7 @@ const CHANGE_KEYS: Record<EmailChangeKind, readonly string[]> = {
   "tag-order": ["tagIds"],
   "folder-order": ["accountId", "paths"],
   "rule-set": ["accountId", "address", "folderPath"],
+  "domain-rule-set": ["accountId", "domain", "folderPath"],
 };
 
 const CHANGE_KINDS: readonly EmailChangeKind[] = [
@@ -1014,6 +1057,7 @@ const CHANGE_KINDS: readonly EmailChangeKind[] = [
   "tag-order",
   "folder-order",
   "rule-set",
+  "domain-rule-set",
 ];
 
 function isFolderName(value: unknown): value is string {
@@ -1065,6 +1109,8 @@ function isChangeBody(value: DynamicRecord, kind: EmailChangeKind): boolean {
       return (
         isIdentifier(value.accountId) && isEmailAddress(value.address) && isNullable(value.folderPath, isFolderPath)
       );
+    case "domain-rule-set":
+      return isIdentifier(value.accountId) && isEmailDomain(value.domain) && isNullable(value.folderPath, isFolderPath);
   }
 }
 

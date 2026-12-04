@@ -2,6 +2,7 @@ import type { ServerSummary } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -26,6 +27,7 @@ export function serverEmailFeatures(server: ServerSummary | undefined): EmailFea
   return {
     suggest: serverSupportsCapability(server, EMAIL_SUGGEST_CAPABILITY),
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
+    domainRules: serverSupportsCapability(server, EMAIL_DOMAIN_RULES_CAPABILITY),
   };
 }
 

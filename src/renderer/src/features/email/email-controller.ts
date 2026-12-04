@@ -1445,6 +1445,17 @@ export function createEmailController(
     get canUseFiles() {
       return features().files;
     },
+    get canUseDomainRules() {
+      return features().domainRules;
+    },
+    async setRule(accountId, match, folderPath) {
+      const change: EmailChange =
+        "domain" in match
+          ? { kind: "domain-rule-set", accountId, domain: match.domain, folderPath }
+          : { kind: "rule-set", accountId, address: match.address, folderPath };
+      const result = await changeSetting(change);
+      return result?.ok === true;
+    },
     setPlace,
     setQuery(query) {
       if (data.query === query) return;

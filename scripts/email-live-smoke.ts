@@ -14,6 +14,7 @@ import {
   type EmailServer,
   type EmailSyncStatus,
   type EmailThreadSummary,
+  emailDomainOf,
 } from "@openbot/contracts/ipc";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
@@ -585,6 +586,45 @@ async function main(): Promise<void> {
           folderPath: null,
         });
         return "set and removed";
+      });
+
+      await step("domain-rule", async () => {
+        const folderPath = state.smokeFolder;
+        if (!folderPath) throw new Error("no smoke folder");
+        const domain = emailDomainOf(address).toUpperCase();
+        await apply({ kind: "domain-rule-set", accountId: accountId(), domain, folderPath });
+        const saved = (await Effect.runPromise(service.overview())).domainRules ?? [];
+        if (!saved.some((rule) => rule.domain === domain.toLowerCase() && rule.folderPath === folderPath))
+          throw new Error("the overview does not show the domain rule");
+        const subject = `${marker} domain rule`;
+        const sent = await Effect.runPromise(
+          service.send({
+            accountId: accountId(),
+            from: address,
+            to: [address],
+            cc: [],
+            subject,
+            text: subject,
+            replyTo: null,
+            attachments: [],
+          }),
+        );
+        if (!sent.ok) throw new Error(`send failed: ${sent.error}`);
+        const started = Date.now();
+        let moved = false;
+        while (!moved && Date.now() - started < ARRIVAL_TIMEOUT_MS) {
+          const page = await Effect.runPromise(service.list({ accountId: accountId(), folderPath }));
+          moved = page.threads.some((thread) => thread.subject.includes(subject));
+          if (!moved) await new Promise((done) => setTimeout(done, ARRIVAL_POLL_MS));
+        }
+        if (!moved) throw new Error("the domain rule did not move the new message");
+        const inbox = await Effect.runPromise(service.list({ accountId: accountId(), folderPath: state.inbox }));
+        if (inbox.threads.some((thread) => thread.subject.includes(subject)))
+          throw new Error("the moved message stays in the inbox");
+        await apply({ kind: "domain-rule-set", accountId: accountId(), domain, folderPath: null });
+        const left = (await Effect.runPromise(service.overview())).domainRules ?? [];
+        if (left.length > 0) throw new Error("the domain rule stays after it is removed");
+        return JSON.stringify({ domain: domain.toLowerCase(), movedMs: Date.now() - started });
       });
 
       await step("move-and-archive", async () => {

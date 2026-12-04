@@ -15,6 +15,7 @@ import {
   type EmailPerson,
   type EmailPictureType,
   type EmailRule,
+  type EmailSenderMatch,
   type EmailSendInput,
   type EmailSignature,
   type EmailSignatureInput,
@@ -110,6 +111,8 @@ export interface EmailModel {
   move(key: string, folderPath: string): void;
   archive(key: string): void;
   fileSender(accountId: string, address: string, folderPath: string | null): void;
+  readonly canUseDomainRules: boolean;
+  setRule(accountId: string, match: EmailSenderMatch, folderPath: string | null): Promise<boolean>;
   createFolder(accountId: string, parentPath: string | null, name: string): Promise<string | null>;
   renameFolder(accountId: string, path: string, name: string): void;
   deleteFolder(accountId: string, path: string): void;
