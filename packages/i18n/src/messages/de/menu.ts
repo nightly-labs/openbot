@@ -20,6 +20,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "Wenn du OpenBot beendest, stoppen die Agenten. Lass OpenBot laufen, damit sie fertig werden. Öffne OpenBot, um das Fenster wieder zu zeigen.",
   "menu.closeKeepRunning": "Weiterlaufen",
+  "menu.closeChoiceTitle": "OpenBot nach dem Schließen des Fensters weiterlaufen lassen?",
+  "menu.closeChoiceBody":
+    "Dann laufen Agenten, Routinen und der Fernzugriff weiter, und das OpenBot-Symbol im Infobereich öffnet das Fenster wieder. Wenn du OpenBot beendest, stoppen sie, bis du OpenBot wieder öffnest. Du kannst das später unter Einstellungen > App-Verhalten ändern.",
   "menu.trayOpen": "OpenBot öffnen",
   "menu.trayQuit": "OpenBot beenden",
   "menu.trayTooltip": "OpenBot",

@@ -27,6 +27,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "إذا أنهيت OpenBot، يتوقف الوكلاء. أبقه قيد التشغيل ليُكملوا عملهم. لإظهار النافذة مرة أخرى، افتح OpenBot.",
   "menu.closeKeepRunning": "إبقاء التشغيل",
+  "menu.closeChoiceTitle": "هل تريد إبقاء OpenBot قيد التشغيل بعد إغلاق النافذة؟",
+  "menu.closeChoiceBody":
+    "عندها تستمر الوكلاء والمهام الدورية والوصول عن بُعد، وتفتح أيقونة OpenBot في علبة النظام النافذة من جديد. إذا أنهيت OpenBot، تتوقف حتى تفتحه مرة أخرى. يمكنك تغيير ذلك لاحقًا في الإعدادات > سلوك التطبيق.",
   "menu.trayOpen": "فتح OpenBot",
   "menu.trayQuit": "إنهاء OpenBot",
   "menu.trayTooltip": "OpenBot",

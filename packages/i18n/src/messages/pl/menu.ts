@@ -25,6 +25,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "Jeśli zamkniesz OpenBot, agenci się zatrzymają. Zostaw go uruchomionego, aby skończyli. Aby znowu pokazać okno, otwórz OpenBot.",
   "menu.closeKeepRunning": "Nie zamykaj",
+  "menu.closeChoiceTitle": "Czy OpenBot ma działać po zamknięciu okna?",
+  "menu.closeChoiceBody":
+    "Wtedy agenci, rutyny i dostęp zdalny działają dalej, a ikona OpenBot w zasobniku systemowym otwiera okno ponownie. Jeśli zakończysz, zatrzymają się do ponownego otwarcia OpenBot. Możesz to później zmienić w Ustawienia > Działanie aplikacji.",
   "menu.trayOpen": "Otwórz OpenBot",
   "menu.trayQuit": "Zamknij OpenBot",
   "menu.trayTooltip": "OpenBot",
