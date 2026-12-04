@@ -241,6 +241,7 @@ export function createMarketplaceController(
   const hostServerId = createMemo(() => props.hostServerId);
   const libraryAllowed = createMemo(() => props.skillLibrary === true);
   const mcpSignInRequest = createMemo(() => props.mcpSignInRequest ?? null);
+  const [savedServerSignIn, setSavedServerSignIn] = createSignal<string | null>(null);
 
   const [error, setErrorText] = createSignal<string | null>(null);
   const [errorCode, setErrorCode] = createSignal<string | null>(null);
@@ -1321,8 +1322,12 @@ export function createMarketplaceController(
       if (!props.pluginServerId || (props.pluginHostName && !signInRelay())) return undefined;
       return mcpSignIn;
     },
-    signInRequest: mcpSignInRequest,
-    endSignInRequest: () => props.onMcpSignInRequestHandled?.(),
+    signInRequest: () => savedServerSignIn() ?? mcpSignInRequest(),
+    endSignInRequest: () => {
+      if (untrack(savedServerSignIn) === null) props.onMcpSignInRequestHandled?.();
+      else setSavedServerSignIn(null);
+    },
+    requestSignIn: (id) => setSavedServerSignIn(id),
   };
 
   const mcpSignIn: McpServerSignIn = {

@@ -631,6 +631,7 @@ export function MarketplaceStory(props: StoryProps) {
     }),
     signInRequest: () => null,
     endSignInRequest: () => {},
+    requestSignIn: () => {},
   };
   const model: MarketplaceModel = {
     listAgents: async (query) => page<MarketplaceAgentSummary>(agents, query),
