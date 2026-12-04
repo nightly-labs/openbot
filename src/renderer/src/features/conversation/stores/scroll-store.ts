@@ -300,12 +300,20 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     if (missed?.identity !== visit.identity || missed.messageId !== visit.messageId) return 0;
     return visit.count;
   });
+  let notedUnreadBoundary: string | undefined;
   function noteMissedUnreadBoundary(): void {
     const { identity, messageId } = untrack(visitUnread);
-    if (messageId && deps.props.onOpenSearchMessage) setMissedUnreadBoundary({ identity, messageId });
+    const key = `${identity}:${messageId ?? ""}`;
+    if (!messageId || !deps.props.onOpenSearchMessage || key === notedUnreadBoundary) return;
+    notedUnreadBoundary = key;
+    setMissedUnreadBoundary({ identity, messageId });
   }
   function dismissUnreadJump(): void {
     setMissedUnreadBoundary(null);
+  }
+  function resetUnreadJump(): void {
+    notedUnreadBoundary = undefined;
+    dismissUnreadJump();
   }
   const unreadBoundaryMessageId = createMemo(() => {
     const firstUnreadMessageId = visitUnread().messageId;
@@ -520,15 +528,12 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const identity = visitUnread().identity;
     const loadsBoundary =
       timelineIndexById().get(unreadBoundary) === undefined && Boolean(deps.props.onOpenSearchMessage);
-    if (loadsBoundary) {
-      deps.sticky.setStickToLatest(false);
-      await deps.props.onOpenSearchMessage?.(unreadBoundary);
-    }
+    deps.sticky.setStickToLatest(false);
+    if (loadsBoundary) await deps.props.onOpenSearchMessage?.(unreadBoundary);
     const divider = await renderedUnreadDivider(identity);
     if (!divider) return;
     dismissUnreadJump();
     const firstUnreadMessage = divider.nextElementSibling instanceof HTMLElement ? divider.nextElementSibling : divider;
-    deps.sticky.setStickToLatest(false);
     scrollToUnreadBoundary(scrollElement, firstUnreadMessage, loadsBoundary ? "auto" : undefined);
     if (deps.props.unreadCount > 0) await markUnreadMessages();
     requestAnimationFrame(() => {
@@ -573,6 +578,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     unreadJumpCount,
     noteMissedUnreadBoundary,
     dismissUnreadJump,
+    resetUnreadJump,
     updateScrollFade,
     updateVirtualScrollMargin,
     updateUnreadDividerVisibility,

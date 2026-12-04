@@ -963,6 +963,7 @@ export function createConversationViewScope(props: ConversationProps) {
     unreadJumpCount,
     noteMissedUnreadBoundary,
     dismissUnreadJump,
+    resetUnreadJump,
   } = scroll;
   const replyJump = createReplyJumpStore({
     props,
@@ -2269,6 +2270,7 @@ export function createConversationViewScope(props: ConversationProps) {
     ({ identity, loaded, boundaryId, boundaryIndex }) => {
       if (identity !== unreadOpening.identity) {
         unreadOpening = { identity, pending: true, boundaryId: undefined, holding: false, settled: false };
+        resetUnreadJump();
       }
       if (boundaryId !== unreadOpening.boundaryId) unreadOpening.holding = false;
       if (!unreadOpening.pending || !loaded) return;
