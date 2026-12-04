@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "448aeaf0aa5662ef8fc26989091c41ae684e04788dc90b029ade0bd35513fd3d",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -289,6 +289,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54",
+    },
+    {
+      slug: "juicer",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "500fc8a66e24810eccfa1f75c9a31b04efa36c88b8db1819e7b82282a9e8756f",
     },
     {
       slug: "composio",
@@ -3405,6 +3411,59 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.bulkpublish.com",
     privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
     termsUrl: "https://www.bulkpublish.com/terms/",
+    skills: [],
+  },
+  juicer: {
+    slug: "juicer",
+    name: "Juicer",
+    tagline: "Social publishing, feeds and brand tracking",
+    description:
+      "Juicer lets agents schedule and publish social media posts to your connected channels, see what is scheduled, published or failed, and retry or reschedule a post. Agents can also build a social feed for your website from your accounts or a hashtag, moderate its posts, return the embed code and report how a feed or post performed. Public post and profile lookups show what people say about your brand. Sign in to your Juicer account through the browser, or paste an API key from the API dashboard in Juicer. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "Juicer",
+    iconUrl: "https://raw.githubusercontent.com/juicer-io/skills/main/.claude-plugin/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-week", text: "What do I have scheduled to go out this week in Juicer?" },
+      { id: "prompt-failed", text: "Did any of my posts fail? Show me which ones, but do not retry them yet." },
+      { id: "prompt-feed", text: "List my Juicer feeds and give me the embed code for the first one." },
+    ],
+    apps: [
+      {
+        id: "app-juicer-mcp",
+        name: "Juicer",
+        description:
+          "Publishing, website feeds, moderation, analytics and public post lookups, over Juicer's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://raw.githubusercontent.com/juicer-io/skills/main/.claude-plugin/icon.png",
+        server: {
+          name: "juicer",
+          transport: "http",
+          url: "https://api.juicer.io/mcp",
+          auth: [
+            { id: "juicer-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "juicer-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Juicer API dashboard › Create key",
+                },
+              ],
+              docsUrl: "https://developers.juicer.io/authentication",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.juicer.io",
+    privacyPolicyUrl: "https://www.juicer.io/privacy",
+    termsUrl: "https://www.juicer.io/terms",
     skills: [],
   },
   composio: {

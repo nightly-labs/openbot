@@ -273,6 +273,12 @@
       "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
     },
     {
+      "slug": "juicer",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "500fc8a66e24810eccfa1f75c9a31b04efa36c88b8db1819e7b82282a9e8756f"
+    },
+    {
       "slug": "composio",
       "version": "1.2.1",
       "featured": false,

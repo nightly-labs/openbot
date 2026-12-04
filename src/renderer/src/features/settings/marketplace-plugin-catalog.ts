@@ -2072,6 +2072,65 @@ const BULKPUBLISH: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/bulkpublish",
 };
 
+const JUICER: MarketplacePluginDetail = {
+  id: "plugin-juicer",
+  slug: "juicer",
+  name: "Juicer",
+  tagline: "Social publishing, feeds and brand tracking",
+  description:
+    "Juicer lets agents schedule and publish social media posts to your connected channels, see what is scheduled, published or failed, and retry or reschedule a post. Agents can also build a social feed for your website from your accounts or a hashtag, moderate its posts, return the embed code and report how a feed or post performed. Public post and profile lookups show what people say about your brand. Sign in to your Juicer account through the browser, or paste an API key from the API dashboard in Juicer. Agents can publish a post immediately, so review each post before you approve it.",
+  category: "automation",
+  creatorName: "Juicer",
+  iconUrl: "https://raw.githubusercontent.com/juicer-io/skills/main/.claude-plugin/icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-week", text: "What do I have scheduled to go out this week in Juicer?" },
+    { id: "prompt-failed", text: "Did any of my posts fail? Show me which ones, but do not retry them yet." },
+    { id: "prompt-feed", text: "List my Juicer feeds and give me the embed code for the first one." },
+  ],
+  apps: [
+    {
+      id: "app-juicer-mcp",
+      name: "Juicer",
+      description:
+        "Publishing, website feeds, moderation, analytics and public post lookups, over Juicer's MCP server with browser sign-in or an API key.",
+      iconUrl: "https://raw.githubusercontent.com/juicer-io/skills/main/.claude-plugin/icon.png",
+      server: {
+        name: "juicer",
+        transport: "http",
+        url: "https://api.juicer.io/mcp",
+        auth: [
+          { id: "juicer-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "juicer-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Juicer API dashboard › Create key",
+              },
+            ],
+            docsUrl: "https://developers.juicer.io/authentication",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://www.juicer.io",
+  privacyPolicyUrl: "https://www.juicer.io/privacy",
+  termsUrl: "https://www.juicer.io/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/juicer",
+};
+
 const COMPOSIO: MarketplacePluginDetail = {
   id: "plugin-composio",
   slug: "composio",
@@ -10930,6 +10989,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   POSTIZ,
   TRYPOST,
   BULKPUBLISH,
+  JUICER,
   COMPOSIO,
   CLICKUP,
   COINBASE,
