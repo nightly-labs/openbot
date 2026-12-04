@@ -5,7 +5,10 @@ import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
 
 const CHUNK_BYTES = 64 * 1_024;
 
-function byteRange(header: string | null, size: number): { start: number; end: number } | "unsatisfiable" | null {
+export function byteRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | "unsatisfiable" | null {
   const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/u.exec(header ?? "") ?? [];
   if (first === "" && last === "") return null;
   if (first !== "" && last !== "" && Number(last) < Number(first)) return null;
@@ -31,6 +34,47 @@ export function bytesResponse(bytes: Uint8Array, headers: Record<string, string>
       ...rangeHeaders,
       "Content-Length": String(end + 1 - start),
       ...(requested ? { "Content-Range": `bytes ${start}-${end}/${bytes.byteLength}` } : {}),
+    },
+  });
+}
+
+export interface PieceSource {
+  size: number;
+  pieceBytes: number;
+  readAhead: () => number;
+  piece: (index: number) => Promise<Uint8Array>;
+}
+
+export function pieceResponse(
+  source: PieceSource,
+  headers: Record<string, string>,
+  requested: { start: number; end: number },
+): Response {
+  const { size, pieceBytes, readAhead, piece } = source;
+  const lastIndex = Math.floor((size - 1) / pieceBytes);
+  let position = requested.start;
+  let prefetched = Math.floor(position / pieceBytes);
+  const body = new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      const index = Math.floor(position / pieceBytes);
+      const needed = piece(index);
+      for (; prefetched < Math.min(lastIndex, index + readAhead()); prefetched += 1)
+        piece(prefetched + 1).catch(() => undefined);
+      const bytes = await needed;
+      const pieceStart = index * pieceBytes;
+      const until = Math.min(bytes.byteLength, requested.end + 1 - pieceStart);
+      controller.enqueue(bytes.subarray(position - pieceStart, until));
+      position = pieceStart + until;
+      if (position > requested.end) controller.close();
+    },
+  });
+  return new Response(body, {
+    status: 206,
+    headers: {
+      ...headers,
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(requested.end + 1 - requested.start),
+      "Content-Range": `bytes ${requested.start}-${requested.end}/${size}`,
     },
   });
 }

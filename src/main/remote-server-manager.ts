@@ -93,6 +93,10 @@ import {
 } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { AGENT_WAITS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
+import {
+  ATTACHMENT_RANGES_CAPABILITY,
+  attachmentRangePath,
+} from "@openbot/contracts/team-protocol/attachment-ranges-v1";
 import { BROWSER_EGRESS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { BROWSER_PROXIES_ROUTES } from "@openbot/contracts/team-protocol/browser-proxies-v1";
 import { decodeBrowserViewSessionResponse } from "@openbot/contracts/team-protocol/browser-view-v1";
@@ -163,6 +167,7 @@ import {
   type RemoteAttachment,
   RemoteAttachmentCache,
 } from "./remote-attachment-cache";
+import { attachmentPieceRange, RemoteAttachmentPieces } from "./remote-attachment-pieces";
 import type { RemoteConnectTrace } from "./remote-connect-trace";
 import {
   decodeConversationPageFromHost,
@@ -324,6 +329,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   readonly sync: RemoteServerSync;
   readonly #attachments = new RemoteAttachmentCache();
   readonly #attachmentPreviews = new RemoteAttachmentCache(Date.now, REMOTE_ATTACHMENT_PREVIEW_LIMITS);
+  readonly #attachmentPieces = new RemoteAttachmentPieces();
   readonly #pictures: RemotePictureCache;
   readonly #attachmentStops = new Map<string, Deferred.Deferred<never, RemoteWorkflowError>>();
   readonly #localLevels: LocalNotificationLevels | null;
@@ -959,6 +965,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   forgetCachedAttachments(serverId: string): void {
     this.#attachments.forget(serverId);
     this.#attachmentPreviews.forget(serverId);
+    this.#attachmentPieces.forget(serverId);
   }
 
   readonly syncRemoteHosts = Effect.fn("RemoteManager.syncRemoteHosts")(
@@ -1788,6 +1795,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#presence.forget(serverId);
     this.#attachments.forget(serverId);
     this.#attachmentPreviews.forget(serverId);
+    this.#attachmentPieces.forget(serverId);
   }
 
   #forgetPictures(serverId: string): void {
@@ -2701,6 +2709,45 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  supportsAttachmentRanges(serverId: string): boolean {
+    return this.supportsCapability(serverId, ATTACHMENT_RANGES_CAPABILITY);
+  }
+
+  attachmentPieceReadAhead(serverId: string): number {
+    return this.#attachmentPieces.readAhead(serverId);
+  }
+
+  readonly downloadAttachmentPiece = Effect.fn("RemoteManager.downloadAttachmentPiece")(
+    function* (
+      this: RemoteServerManager,
+      attachmentId: string,
+      serverId: string,
+      size: number,
+      index: number,
+    ): Effect.fn.Return<RemoteAttachment, RemoteWorkflowError, RemoteRequest> {
+      const server = yield* remoteDecode(() => this.#store.require(serverId));
+      const range = attachmentPieceRange(index, size);
+      return yield* this.#attachmentPieces.get(server.id, attachmentId, index, () =>
+        this.#owned(
+          Effect.gen({ self: this }, function* () {
+            const url = new URL(attachmentRangePath(attachmentId, range), server.apiUrl);
+            const response = yield* this.#client.fetch(server, url);
+            yield* this.#rejectHostError(response, url);
+            const bytes = new Uint8Array(yield* remoteCall(() => response.arrayBuffer()));
+            if (bytes.byteLength !== range.length)
+              return yield* new RemoteWorkflowError({ cause: new Error("The attachment range has the wrong size.") });
+            return {
+              bytes,
+              name: contentDispositionFileName(response.headers.get("content-disposition"), attachmentId),
+              mimeType: response.headers.get("content-type") ?? "application/octet-stream",
+            };
+          }),
+        ),
+      );
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   stopAttachmentDownload(attachmentId: string, serverId: string): void {
     const stop = this.#attachmentStops.get(JSON.stringify([serverId, attachmentId]));
     if (stop)
@@ -2828,6 +2875,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#client.clear();
       this.#attachments.clear();
       this.#attachmentPreviews.clear();
+      this.#attachmentPieces.clear();
       if (this.#remoteViewerProxy) yield* this.#remoteViewerProxy.stop().pipe(Effect.catch(() => Effect.void));
       if (this.#webrtcTransport) yield* this.#webrtcTransport.stop().pipe(Effect.catch(() => Effect.void));
       yield* Scope.close(this.#scope, Exit.void);
