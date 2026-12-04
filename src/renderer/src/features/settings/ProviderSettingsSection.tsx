@@ -9,7 +9,9 @@ import {
   type CustomProviderSummary,
   customProviderOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
+  firstChatModel,
   isCustomProviderHarness,
+  isKnownNonChatModel,
   type ManagedProviderId,
   type ProviderApiKeyStatus,
   type ProviderRuntimeDownload,
@@ -152,7 +154,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
   };
   const firstEndpointModel = () => {
     const endpoint = customProviders().find((item) => item.models.length > 0);
-    const firstModel = endpoint?.models[0];
+    const firstModel = endpoint && firstChatModel(endpoint.models, (model) => model.id);
     return endpoint && firstModel ? savedCustomModelId(endpoint.id, endpoint.harness, firstModel.id) : null;
   };
 
@@ -191,7 +193,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
     }
   }
   async function selectSavedEndpoint(value: SaveCustomProviderInput): Promise<void> {
-    const firstModel = value.models[0];
+    const firstModel = value.models.find((model) => !isKnownNonChatModel(model.id));
     if (props.defaultProvider && firstModel) {
       await selectProvider(
         value.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS,
