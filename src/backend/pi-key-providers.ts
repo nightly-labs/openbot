@@ -84,6 +84,24 @@ const KEY_EXTENSIONS = {
 }
 `,
   },
+  openllm: {
+    variable: "OPENBOT_PI_OPENLLM_API_KEY",
+    source: `export default function (pi) {${readKey("openllm", "OPENBOT_PI_OPENLLM_API_KEY")}
+  const compat = { supportsStore: false, supportsDeveloperRole: false, supportsLongCacheRetention: false };
+  const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const model = (id, name) => ({
+    id, name, reasoning: false, input: ["text", "image"], contextWindow: 200000, maxTokens: 32000, cost, compat,
+  });
+  pi.registerProvider("openllm", {
+    baseUrl: "https://www.openllm.sh/v1",
+    api: "openai-completions",
+    apiKey,
+    authHeader: true,
+    models: [model("ultra", "Ultra"), model("plus", "Plus"), model("lite", "Lite")],
+  });
+}
+`,
+  },
 } as const satisfies Record<KeyOnlyProviderId, { variable: string; source: string }>;
 
 export const createPiKeyExtension = Effect.fn("PiKeyProviders.createExtension")(function* (
