@@ -491,7 +491,7 @@ async function verify() {
   );
   record(
     "verify",
-    "the program of the user got SIGTERM before the archive, so its last write userAfter",
+    "the program of the user got SIGTERM before the archive, so its last write moved",
     fieldOf(userAfter, "flushed") === "1",
     { flushed: fieldOf(userAfter, "flushed") },
   );
@@ -504,17 +504,17 @@ async function verify() {
   );
   record(
     "verify",
-    "the /tmp file and the /tmp folder userAfter",
+    "the /tmp file and the /tmp folder moved",
     fieldOf(userAfter, "tmp") === state.marker && fieldOf(userAfter, "tmp-dir") === state.marker,
     { tmp: fieldOf(userAfter, "tmp"), dir: fieldOf(userAfter, "tmp-dir") },
   );
   record(
     "verify",
-    "the rclone cache userAfter and the other cache did not",
+    "the rclone cache moved and the other cache did not",
     fieldOf(userAfter, "cache-kept") === state.marker && fieldOf(userAfter, "cache-dropped") === "absent",
     { kept: fieldOf(userAfter, "cache-kept"), dropped: fieldOf(userAfter, "cache-dropped") },
   );
-  record("verify", "the crontab with the @reboot line userAfter", fieldOf(userAfter, "crontab") === "1", {
+  record("verify", "the crontab with the @reboot line moved", fieldOf(userAfter, "crontab") === "1", {
     crontab: fieldOf(userAfter, "crontab"),
   });
   const report = new Map(
@@ -526,15 +526,15 @@ async function verify() {
       }),
   );
   const [expected, extracted] = report.get("members") ?? [];
-  const [restored, listed] = report.get("tmp") ?? [];
+  const [restored, listed, present = "0"] = report.get("tmp") ?? [];
   const [crontabBefore, crontabAfter] = report.get("crontab") ?? [];
   record(
     "verify",
-    "the move report counts the same files in the archive and on the new machine, all /tmp entries, the same crontab and each @reboot job started",
+    "the move report counts the same files outside /tmp in the archive and on the new machine, each /tmp entry, the same crontab and each @reboot job started",
     expected !== undefined &&
       Number(expected) > 0 &&
       extracted === expected &&
-      restored === listed &&
+      Number(restored) + Number(present) === Number(listed) &&
       Number(restored) >= 2 &&
       crontabBefore !== undefined &&
       /^[0-9a-f]{64}$/u.test(crontabBefore) &&

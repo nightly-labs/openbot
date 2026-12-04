@@ -680,7 +680,7 @@ export_data() {
     fi
   done < <(added_trees | sort -u)
   for folder in "$@"; do members+=("./${folder#/}"); done
-  local tmp_paths
+  local tmp_paths counted=("${members[@]}")
   tmp_paths=$(tmp_entries)
   while read -r tree; do
     [ -n "$tree" ] && members+=("./${tree#/}")
@@ -713,12 +713,12 @@ export_data() {
     printf '%s\n' "$commands" | sed '/^$/d'
     added_packages | sed 's/^/apt=/'
     printf '%s\n' "$notes" | sed '/^$/d; s/^/skipped=/'
-    printf '%s' "$tmp_paths" | sed '/^$/d; s/^/tmp=/'
+    sed '/^$/d; s/^/tmp=/' <<<"$tmp_paths"
     printf 'crontab=%s\n' "$(cat "$MOVED_CRONTAB" 2>/dev/null | crontab_sum)"
   } >"$MANIFEST"
   chmod 0600 "$MANIFEST"
   printf 'members=%s\n' "$(tar --create --file /dev/null --verbose --numeric-owner --acls --xattrs --one-file-system \
-    --anchored --directory / "${excluded[@]}" "./${MANIFEST#/}" "./${USER_HOME#/}" "./${KEYRING_HOME#/}" "${members[@]}" \
+    --anchored --directory / "${excluded[@]}" "./${MANIFEST#/}" "./${USER_HOME#/}" "./${KEYRING_HOME#/}" "${counted[@]}" \
     2>/dev/null | wc -l)" >>"$MANIFEST"
 
   local created=0
@@ -955,7 +955,7 @@ report_commands() {
 import_data() {
   [ "$#" -ge 1 ] && [ -f "$1" ] || fail "usage: $0 import <archive> [<folder>...]"
   local archive=$1 folder manifest version installed sums clis groups missing line trees present members group
-  local tmp_paths="" tmp_listed=0 extracted
+  local tmp_paths="" tmp_listed=0 tmp_present=0 extracted
   stop_offer
   is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
   openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
@@ -993,7 +993,10 @@ import_data() {
     [ -n "$line" ] || continue
     tmp_listed=$((tmp_listed + 1))
     [[ $line =~ ^/(var/)?tmp/[^/]+$ ]] && [[ ${line##*/} =~ $SAFE_NAME ]] || continue
-    [ ! -e "$line" ] && [ ! -L "$line" ] || continue
+    if [ -e "$line" ] || [ -L "$line" ]; then
+      tmp_present=$((tmp_present + 1))
+      continue
+    fi
     tmp_paths+="$line"$'\n'
     members+=("./${line#/}")
   done < <(sed -n 's/^tmp=//p' <<<"$manifest")
@@ -1016,7 +1019,8 @@ import_data() {
     members+=("./${folder#/}")
   done
   extracted=$(runuser -u "$SERVICE_USER" -- tar --extract --verbose --file - --no-same-owner --same-permissions --acls \
-    --xattrs --xattrs-include='user.*' --directory / "${members[@]}" <"$archive" | wc -l) ||
+    --xattrs --xattrs-include='user.*' --directory / "${members[@]}" <"$archive" |
+    awk '!/^\.\/(var\/)?tmp\// { count++ } END { print count + 0 }') ||
     fail "The archive was not restored. Run \"$0 discard $(hostname)\", then run the import again."
   rm -f "$MANIFEST"
   sha256sum --check --quiet <<<"$sums" ||
@@ -1035,7 +1039,7 @@ import_data() {
     printf '%s' "$tmp_paths" | sed 's/^/tmp=/'
     line=$(sed -n 's/^members=//p' <<<"$manifest" | grep -E '^[0-9]+$' || true)
     if [ -n "$line" ] && [ -z "$present" ]; then echo "report_members=$line $extracted"; fi
-    echo "report_tmp=$(grep -c . <<<"$tmp_paths" || true) $tmp_listed"
+    echo "report_tmp=$(grep -c . <<<"$tmp_paths" || true) $tmp_listed $tmp_present"
     line=$(sed -n 's/^crontab=//p' <<<"$manifest" | grep -E '^([0-9a-f]{64}|none)$' || true)
     if [ -n "$line" ]; then echo "report_crontab=$line"; fi
   } >"$IMPORT_STATE"

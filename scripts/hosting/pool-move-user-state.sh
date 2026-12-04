@@ -4,20 +4,24 @@ export LC_ALL=C
 
 HOME_DIR=/home/user
 MOUNT=$HOME_DIR/pool-move-e2e-mount
-RCLONE_VERSION=v1.68.2
+RCLONE_RELEASE_TAG=v1.68.2
 
 seed() {
   [ "$#" -eq 1 ] && [[ $1 =~ ^[0-9a-f]{64}$ ]] || {
     echo "usage: $0 seed <marker>" >&2
     exit 1
   }
-  runuser -u user -- env MARKER="$1" RCLONE_VERSION="$RCLONE_VERSION" bash -s <<'EOF'
+  runuser -u user -- env MARKER="$1" RELEASE="$RCLONE_RELEASE_TAG" bash -s <<'EOF'
 set -euo pipefail
 cd "$HOME"
+fusermount3 -u pool-move-e2e-mount 2>/dev/null || true
+pkill -u "$(id -u)" -f pool-move-e2e-flush || true
+while pgrep -u "$(id -u)" -f pool-move-e2e-flush >/dev/null; do sleep 0.2; done
+rm -f pool-move-e2e-boot.log pool-move-e2e-flush.log
 mkdir -p .local/bin pool-move-e2e-source pool-move-e2e-mount .cache/rclone-e2e .cache/pool-move-e2e-dropped
 if [ ! -x .local/bin/rclone ]; then
   work=$(mktemp -d)
-  curl -fsSL -o "$work/rclone.zip" "https://downloads.rclone.org/$RCLONE_VERSION/rclone-$RCLONE_VERSION-linux-amd64.zip"
+  curl -fsSL -o "$work/rclone.zip" "https://downloads.rclone.org/$RELEASE/rclone-$RELEASE-linux-amd64.zip"
   unzip -q -j "$work/rclone.zip" "*/rclone" -d "$work"
   install -m 0755 "$work/rclone" .local/bin/rclone
   rm -rf "$work"

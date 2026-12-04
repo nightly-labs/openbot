@@ -504,8 +504,9 @@ const moveProblems = (report: MoveReport) => {
   const problems: string[] = [];
   const [expected, extracted] = report.get("members") ?? [];
   if (expected !== undefined && extracted !== expected) problems.push(`${extracted} of ${expected} files restored`);
-  const [restored = "0", listed = "0"] = report.get("tmp") ?? [];
-  if (Number(restored) < Number(listed)) problems.push(`${restored} of ${listed} /tmp entries restored`);
+  const [restored = "0", listed = "0", present = "0"] = report.get("tmp") ?? [];
+  if (Number(restored) + Number(present) < Number(listed))
+    problems.push(`${restored} of ${listed} /tmp entries restored`);
   const [before = "", after = ""] = report.get("crontab") ?? [];
   if (before !== "" && before !== after) problems.push("the crontab is not the crontab of the old machine");
   const [, notStarted = "0"] = report.get("reboot_jobs") ?? [];
