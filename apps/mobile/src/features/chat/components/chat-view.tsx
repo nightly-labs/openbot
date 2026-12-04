@@ -568,15 +568,16 @@ export function ChatView({
       queueSends.current.delete(id);
     }
     const received = outboxMessages.filter((message) => message.messageId !== null);
-    if (received.some((message) => message.messageId !== null && !messageAliases.has(message.messageId)))
-      setMessageAliases((current) => {
-        const next = new Map(current);
-        for (const message of received) if (message.messageId) next.set(message.messageId, outboxRowId(message));
-        return next;
-      });
+    const receivedAliases = new Map(
+      received.flatMap((message) => (message.messageId ? [[message.messageId, outboxRowId(message)] as const] : [])),
+    );
+    if ([...receivedAliases].some(([id, rowId]) => messageAliases.get(id) !== rowId))
+      setMessageAliases((current) => new Map([...current, ...receivedAliases]));
     if (!received.length) return;
-    const queuedReceipts = (queue?.deliveries ?? []).filter((delivery) => queuedMessageIds.has(delivery.id));
-    const drawn = [...projectedMessages, ...queueReceiptMessages(queuedReceipts)];
+    const settledReceipts = (queue?.deliveries ?? []).filter(
+      (delivery) => delivery.status !== "starting" && delivery.status !== "running",
+    );
+    const drawn = [...projectedMessages, ...queueReceiptMessages(settledReceipts)];
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
@@ -597,7 +598,6 @@ export function ChatView({
     messageAliases,
     projectedMessages,
     queue?.deliveries,
-    queuedMessageIds,
     outbox,
     queryClient,
     target.serverId,

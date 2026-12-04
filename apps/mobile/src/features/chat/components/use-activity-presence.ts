@@ -39,6 +39,7 @@ export function useHeldActivitySpace(active: boolean, holdUntilChanged: string |
   if (wasActive !== active) {
     setWasActive(active);
     setHeld(active ? null : { until: holdUntilChanged, height: measured });
+    if (active) setMeasured(0);
   }
   const onLayout = useCallback(
     (event: LayoutChangeEvent) => {

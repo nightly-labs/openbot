@@ -2030,6 +2030,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   const listRows = useListRows(rows, routineRowType);
   const emptyReplyKey = playbackActive
     ? rows
+        .slice(tailIndex + 1)
         .filter(
           (row) =>
             isBareReply(row) &&
