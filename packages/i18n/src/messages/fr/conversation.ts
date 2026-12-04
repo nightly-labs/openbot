@@ -174,6 +174,7 @@ export const messages = {
   "conversation.voice.end": "Terminer la conversation vocale",
   "conversation.voice.error": "Impossible de démarrer la conversation vocale.",
   "conversation.voice.notSent": "Le message n’a pas été envoyé. Parlez à nouveau.",
+  "conversation.voice.replyFailed": "L’agent n’a pas pu répondre. Le chat indique la raison.",
   "conversation.voice.offline": "Le serveur n’est pas connecté. La conversation reprend quand il se reconnecte.",
   "conversation.speech.label": "{name} lit la réponse à voix haute",
   "conversation.speech.stop": "Arrêter la lecture",

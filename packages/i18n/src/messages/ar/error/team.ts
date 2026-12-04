@@ -75,6 +75,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "إضافة الوكلاء غير مدعومة في هذا الاتصال.",
   "error.team.agentHideUnsupported": "إخفاء الوكلاء غير مدعوم في هذا الاتصال.",
   "error.team.agentColorsUnsupported": "هذا الاتصال لا يدعم ألوان الوكلاء.",
+  "error.team.agentVoicesUnsupported": "هذا الاتصال لا يدعم أصوات الوكلاء.",
   "error.team.chatColorsUnsupported": "ألوان الدردشة غير مدعومة في هذا الاتصال.",
   "error.team.routineRunPlaceUnsupported": "لا يمكن لهذا الاتصال تغيير مكان تشغيل المهمة الدورية.",
   "error.team.routinePauseReasonsUnsupported": "لا يمكن لهذا الاتصال عرض سبب إيقاف المهمة الدورية مؤقتًا.",
@@ -95,6 +96,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "لا يدعم هذا الاتصال مجلدات مسارات العمل.",
   "error.team.agentNotificationLevelsUnsupported":
     "لا يمكن لهذا الخادم حفظ مستوى الإشعارات الخاص بك لكل وكيل. حدّث OpenBot على الحاسوب الذي يشغّله.",
+  "error.team.notificationRulesUnsupported":
+    "لا يمكن لهذا الخادم حفظ قواعد الإشعارات الخاصة بك. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.team.sidebarPinsUnsupported":
     "لا يمكن لهذا الخادم حفظ دردشاتك المثبّتة لكل أجهزتك. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.team.agentInstructionsUnsupported": "تعديل تعليمات الوكيل غير مدعوم في هذا الاتصال.",

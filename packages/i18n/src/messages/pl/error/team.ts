@@ -75,6 +75,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "To połączenie nie obsługuje dodawania agentów.",
   "error.team.agentHideUnsupported": "To połączenie nie obsługuje ukrywania agentów.",
   "error.team.agentColorsUnsupported": "To połączenie nie obsługuje kolorów agentów.",
+  "error.team.agentVoicesUnsupported": "To połączenie nie obsługuje głosów agentów.",
   "error.team.chatColorsUnsupported": "To połączenie nie obsługuje kolorów czatu.",
   "error.team.routineRunPlaceUnsupported": "To połączenie nie może zmienić miejsca uruchamiania rutyny.",
   "error.team.routinePauseReasonsUnsupported": "To połączenie nie może pokazać, dlaczego rutyna jest wstrzymana.",
@@ -95,6 +96,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ten serwer nie może zapisać Twojego poziomu powiadomień dla każdego agenta. Zaktualizuj OpenBot na komputerze, na którym działa.",
+  "error.team.notificationRulesUnsupported":
+    "Ten serwer nie może zapisać Twoich reguł powiadomień. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.sidebarPinsUnsupported":
     "Ten serwer nie może zapisać przypiętych czatów dla wszystkich Twoich urządzeń. Zaktualizuj OpenBot na komputerze, na którym działa.",
   "error.team.agentInstructionsUnsupported": "To połączenie nie obsługuje edytowania instrukcji agentów.",

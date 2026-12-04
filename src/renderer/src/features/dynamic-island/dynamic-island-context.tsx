@@ -47,7 +47,7 @@ const DynamicIsland = createSimpleContext({
     }
 
     function publishPresentation(): void {
-      if (platform.landingPreview || platform.chatWindow || presentationScheduled) return;
+      if (platform.landingPreview || platform.secondaryWindow || presentationScheduled) return;
       if (!untrack(islandCanShow)) return;
       presentationScheduled = true;
       const send = () => {

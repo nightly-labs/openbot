@@ -411,6 +411,12 @@ Threat model:
   Otherwise the command stops with "A program that is not OpenBot holds the control socket".
   `sudo openbot restart` starts all processes of the service again. The check needs `ss` from
   `iproute2`, which is in the package list.
+- The check also needs the `unix_diag` kernel feature. Without it (for example, the Raspberry Pi
+  OS kernel), `ss` reads `/proc/net/unix`, which does not show the file of the socket. Then root
+  cannot check the program, so the command stops with exit code 3 and gives the same command for
+  the service user (`sudo -u <service user> -H openbot <command>`). The install script then sends the claim
+  and its status requests as the service user. `sudo openbot uninstall` cannot sign out first, so it
+  tells the user to remove the server in the app.
 - In a container, root does not get this check: the root file system can be read-only, and root
   has no `CAP_SYS_PTRACE` to read the files of the app process in `/proc`. The documented commands
   run as the user `openbot`.

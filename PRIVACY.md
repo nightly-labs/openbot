@@ -238,7 +238,7 @@ It also records the topic and result of a contact form send, and whether a retur
 completed or was cancelled, for a plan, a license or the billing portal. The contact form message,
 name and email are not sent to analytics.
 The production desktop app records application, sign-in, onboarding, agent, message, turn, prompt,
-approval, queue, routine, workflow, team, browser, search, Remote Desktop, update, marketplace, memory,
+approval, queue, routine, workflow, team, server opening time, browser, search, Remote Desktop, update, marketplace, memory,
 provider, voice transcription, voice conversation, spoken reply, voice model download, spoken reply setting,
 reaction, Hosted Site, hosted server offer, hosted server plans, plan and member limits, license,
 contact sales, provider usage limit, agent template, phone connection, connector, Computer Use
@@ -277,9 +277,11 @@ public plugin catalog (`/v1/plugins/catalog`) from the account service without a
 the Marketplace when it opens, and a host at start and then every 30 minutes. The request carries no
 user data. The phone sends no request to a plugin vendor until the user connects
 that vendor's app. A key the user types, or the grant of a browser sign-in, goes only to the user's
-own host over the encrypted Team channel.
+own host over the encrypted Team channel. The desktop and web Marketplace also read the plugin app
+icons from the account service, so a computer sends no request to a plugin vendor to show an icon.
 Mobile properties include app version/build, iOS or Android, result, timing, bounded connection stage,
-connection step times, the kind of connection path (direct or relayed, and UDP, TCP or TLS), whether
+connection step times, the time from the app start to the first connection attempt, the time a
+server takes to show after the user picks it, the kind of connection path (direct or relayed, and UDP, TCP or TLS), whether
 the phone uses a VPN or a proxy app (never its name or an address), counts, coarse attachment size buckets, and provider/model/reasoning metadata where available.
 Mobile does not read the Android install referrer from Google Play. It never sends scanned QR values,
 install-referrer URLs or route identifiers. It does not
@@ -1160,10 +1162,14 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   same folder. The mail itself stays on the mail server. So that the page opens at once, OpenBot keeps
   the folder list and the first page of up to 160 mail lists (subject, sender, recipients, date, flags
   and a short preview, no bodies or attachments) in `email-cache.bin` in the same folder, encrypted
-  with the key of the operating system's secret storage. Without secret storage it keeps no such file.
+  with the key of the operating system's secret storage. So that a conversation opens at once, it also
+  keeps the text of the conversations that you opened and of the 20 newest conversations of the inbox
+  (sender, recipients, subject, date, flags, message text and the names and sizes of attachments, not
+  the attachment files) in `email-threads.bin`, encrypted the same way: at most 400 conversations
+  and 24 MB, the oldest removed first. Without secret storage it keeps neither file.
   Remove mailbox deletes the account and its rules from these files and its mail from
-  `email-cache.bin`; turning Email off deletes `email-cache.bin`. The password is redacted from logs,
-  exports and diagnostics.
+  `email-cache.bin` and `email-threads.bin`; turning Email off deletes both files. The password is
+  redacted from logs, exports and diagnostics.
 - The xAI API key for spoken replies is kept in
   `~/Library/Application Support/OpenBot/xai-api-key.json`, encrypted by the operating system's
   secret storage. The app window never receives the key back. Remove key in **Settings → Voice**
@@ -1323,6 +1329,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   sets only their own levels, and the host applies them to the desktop notifications of this computer
   and to the notifications that it sends to that member's phones. A removed member's levels are
   deleted. It is never sent to the OpenBot account service.
+- `~/Library/Application Support/OpenBot/openbot-notification-rules-v1.json` holds the notification
+  rules that the owner and each member of this host saved: which kinds of notification they get, on which
+  devices, the mute of the server, of each agent and of each channel, and when the phone waits for them
+  to be away, by member ID, agent ID and channel ID. Each member reads and sets only their own rules, and
+  the host applies them as it applies the levels. A removed member's rules are deleted. It is never sent
+  to the OpenBot account service.
 - `~/Library/Application Support/OpenBot/openbot-sidebar-pins-v1.json` holds the agents and channels
   that the owner and each member of this host pinned, in their order, by member ID, with agent and
   channel IDs only. Each member reads and sets only their own list, so their desktop app, web client
@@ -1470,7 +1482,8 @@ Network traffic can also occur when:
   site can see that the visit came from OpenBot. It adds nothing else. It does not change a link that already has a `utm_source`,
   a link to a local or private address, or a link with sign-in or signature values such as `state`,
   `code`, `token` or `X-Amz-Signature`;
-- a chat shows content from another web site. "Load remote content in chats" is on by default. The
+- a chat shows content from another web site. "Load remote content in chats" is on by default, and
+  a server on a version before 0.81.0, which does not have the setting, counts as on. The
   server owner or an admin can turn it off for everyone on the server. When the setting is on, the
   device that shows the chat loads these pictures, the site icon of each link (`/favicon.ico` on
   the link's site), diagram pictures, and the content that pages load, from the addresses in the
@@ -2087,8 +2100,10 @@ the mailbox; on a joined server every member of the server reads and sends the m
 as a shared team inbox.
 
 - **Stored on the host.** The account settings and the encrypted password, as "Data stored on the
-  OpenBot computer" says, and the names and colors of tags and the sender rules. No message is stored
-  by OpenBot.
+  OpenBot computer" says, and the names and colors of tags and the sender rules. To open the page and
+  conversations at once, OpenBot keeps an encrypted copy of the first page of the mail lists and of
+  recently opened and the newest inbox conversations, without attachment files. Remove mailbox and
+  turning Email off delete it. The mail server stays the source of the mail.
 - **Stored on the mail server.** Tags are IMAP keywords on the messages, sent mail is saved in the Sent
   folder when the server does not do it itself, and moves, archive, trash, read and star changes are
   changes of the messages on the server.
@@ -2096,6 +2111,11 @@ as a shared team inbox.
   goes, after the recording stops, to the model provider that you chose there (or to the default
   provider of the computer that runs OpenBot) with a request to clean it up. Only the dictated part
   goes; typed text and the mail in the thread do not. It is off by default.
+- **Reply suggestions.** Only when you press the wand button in a reply, or ask it for a new reply,
+  the newest 12 messages of that thread, your name and address, the text in the reply field and the
+  instruction that you write go to the model provider that you chose in the composer gear menu (or to
+  the default provider of the computer that runs OpenBot), with a request to write replies. Nothing
+  goes before you press the button.
 - **Sender pictures.** When a sender's address is the email of a server member, the mail list shows
   that member's OpenBot avatar. While "Load remote content in chats" is on, the device that shows the
   list also asks the main site of a sender's domain for its icon (`/apple-touch-icon.png`, then
@@ -2104,7 +2124,11 @@ as a shared team inbox.
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
   the list shows initials only.
-- **Not sent elsewhere.** Apart from dictation cleanup, OpenBot sends no mail content to its account
+- **Pictures in HTML mail.** OpenBot shows HTML mail with no scripts and does not load its remote
+  pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
+  message does the device that shows it load that message's pictures from the sender's servers, over
+  HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
+- **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.
 

@@ -1,11 +1,11 @@
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession, MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Duration, Effect, Fiber, Layer, Option, Schema } from "effect";
 import { sha256 } from "./crypto";
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
-import { SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
-import type { SessionTruth } from "./session-truth";
+import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
+import type { SessionTruth, SessionTruthValid } from "./session-truth";
 import type {
   AuthRepository,
   AuthUser,
@@ -59,6 +59,31 @@ function cachedSession(row: SessionUserRow): CachedSession {
   return { sessionId: row.session_id, user: mapUser(row), expiresAt: row.expires_at, mobile: row.mobile === 1 };
 }
 
+type PickedSession<R> = { readonly truth: SessionTruthValid } | { readonly truth: null; readonly row: R };
+
+const pickSession = Effect.fn("D1AuthRepository.pickSession")(function* <R, E, D>(
+  truth: Effect.Effect<SessionTruthValid | null>,
+  select: Effect.Effect<R, E, D>,
+  waitMs: number,
+  slow: () => void,
+): Effect.fn.Return<PickedSession<R>, E, D> {
+  const truthFiber = yield* Effect.forkChild(truth);
+  const early = yield* Fiber.join(truthFiber).pipe(Effect.timeoutOption(Duration.millis(waitMs)));
+  if (Option.isSome(early)) {
+    if (early.value) return { truth: early.value };
+    return { truth: null, row: yield* select };
+  }
+  slow();
+  const selectFiber = yield* Effect.forkChild(select);
+  const first = yield* Effect.raceFirst(Fiber.join(truthFiber), Fiber.await(selectFiber).pipe(Effect.as(null)));
+  if (first) {
+    yield* Fiber.interrupt(selectFiber);
+    return { truth: first };
+  }
+  yield* Fiber.interrupt(truthFiber);
+  return { truth: null, row: yield* Fiber.join(selectFiber) };
+});
+
 export interface D1AuthRepositoryOptions {
   sessionCache?: SessionCache;
   sessionTruth?: SessionTruth | null;
@@ -82,7 +107,6 @@ interface HostBindingRow {
   user_id: string;
 }
 
-const SESSION_ACTIVITY_UPDATE_INTERVAL_MS = 6 * 60 * 60_000;
 const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
 const sessionActivityWrites = new WeakMap<D1Database, Map<string, number>>();
 export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days WHERE account_id = ?";
@@ -195,6 +219,7 @@ export class D1AuthRepository implements AuthRepository {
     locator: SessionLocator,
     now: number,
     reads: SessionReads,
+    userId?: string,
   ): Effect.fn.Return<CachedSession | null, AuthStoreError, AuthDatabase> {
     const database = yield* AuthDatabase;
     const value = "tokenHash" in locator ? locator.tokenHash : locator.sessionId;
@@ -202,21 +227,58 @@ export class D1AuthRepository implements AuthRepository {
     const cache = reads === "strict" ? null : this.#sessionCache;
     const lookup = cache ? yield* cache.lookup(sessionCacheKey(locator), now) : null;
     if (lookup?.cached) return lookup.cached;
-    let row = yield* selectSessionRow<SessionUserRow>(
-      database,
-      sql,
-      value,
-      now,
-      reads === "strict" ? "primary" : reads,
-    );
-    if (
-      row &&
-      cache &&
-      lookup?.mark != null &&
-      reads === "replica" &&
-      cache.recentlyChanged(row.session_id, row.id, now)
-    ) {
-      row = yield* selectSessionRow<SessionUserRow>(database, sql, value, now, "primary");
+    const mark = lookup?.mark ?? null;
+    const select = Effect.gen(function* () {
+      const first = yield* selectSessionRow<SessionUserRow>(
+        database,
+        sql,
+        value,
+        now,
+        reads === "strict" ? "primary" : reads,
+      );
+      if (
+        first &&
+        cache &&
+        mark !== null &&
+        reads === "replica" &&
+        cache.recentlyChanged(first.session_id, first.id, now)
+      ) {
+        return yield* selectSessionRow<SessionUserRow>(database, sql, value, now, "primary");
+      }
+      return first;
+    });
+    const truth = this.#sessionTruth;
+    let row: SessionUserRow | null;
+    if (truth?.read && userId && "sessionId" in locator && cache && mark !== null) {
+      const sessionId = locator.sessionId;
+      const picked = yield* pickSession(
+        truth.read({
+          userId,
+          sessionId,
+          now,
+          changedSince: (at) => cache.changedAfter(sessionId, userId, at),
+        }),
+        select,
+        truth.readWaitMs,
+        () => truth.count("read.slow", now),
+      );
+      if (picked.truth) {
+        const valid = picked.truth;
+        if (laterUtcDay(valid.usedAt, now)) yield* this.#updateSessionActivityEffect(sessionId, valid.usedAt, now);
+        truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
+        truth.verifyRead({ sessionId, now, session: valid });
+        const session: CachedSession = {
+          sessionId,
+          user: mapUser(valid.user),
+          expiresAt: valid.expiresAt,
+          mobile: valid.mobile,
+        };
+        yield* cache.store(sessionCacheKey(locator), session, mark, now);
+        return session;
+      }
+      row = picked.row;
+    } else {
+      row = yield* select;
     }
     if (!row) {
       this.#sessionTruth?.compareAuth({ locator, now, found: null });
@@ -239,6 +301,9 @@ export class D1AuthRepository implements AuthRepository {
     changed: { keys?: readonly SessionCacheKey[]; subjects: readonly SessionCacheSubject[] },
     now: number,
   ): Effect.fn.Return<void> {
+    this.#sessionTruth?.changed(
+      changed.subjects.flatMap((subject) => (subject.startsWith("user:") ? [subject.slice("user:".length)] : [])),
+    );
     if (this.#sessionCache) yield* this.#sessionCache.forget(changed, now);
   });
 
@@ -515,7 +580,7 @@ export class D1AuthRepository implements AuthRepository {
       now: number,
       reads: SessionReads = "primary",
     ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
-      const session = yield* this.#readSession({ sessionId }, now, reads);
+      const session = yield* this.#readSession({ sessionId }, now, reads, userId);
       return session && session.user.id === userId ? session.user : null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

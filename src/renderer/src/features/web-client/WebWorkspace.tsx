@@ -8,6 +8,7 @@ import {
   type AgentModelChoice,
   type AgentProviderId,
   type AgentStatus,
+  type AgentVoiceChanges,
   type AgentWaitsSnapshot,
   type AppInfo,
   type AvatarColor,
@@ -32,10 +33,12 @@ import {
   LEGACY_RESPONSE_STYLE,
   type McpSignInState,
   mediaApprovalDefaultModelUpdate,
+  NO_AGENT_VOICE,
   type RoutineFields,
   type ServerConnectionState,
   type ServerSummary,
   STORAGE_CAPABILITY,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import type { PricingOrder } from "@openbot/contracts/license";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
@@ -77,7 +80,13 @@ import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
-import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY } from "@openbot/contracts/team-protocol/email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { HOST_AGENT_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
@@ -359,6 +368,7 @@ import {
   serverRotatesHostKey,
 } from "../servers/server-capabilities";
 import { createServerConnectionToast } from "../servers/server-connection-toast";
+import { createServerOpenTiming } from "../servers/server-open-timing";
 import { type HostPersonalityCalls, loadServerPersonality, serverResponseStyle } from "../servers/server-personality";
 import {
   offerServerUpdate,
@@ -929,6 +939,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     notifyChannelReplies,
     refreshLevels,
     applyLevels: applyAgentLevels,
+    applyRules: applyNotificationRules,
     mutedAgentIds,
   } = createWebNotificationRouting({
     workspace,
@@ -944,6 +955,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           )
         : null,
     readAgentLevels: workspace.runtime.listAgentNotificationLevels,
+    readRules: workspace.runtime.notificationRules,
     hiddenAgentIds: (hostId) =>
       hostId === workspace.state.host?.hostId && hiddenAgentsWork() ? hiddenAgentIds() : noAgentIds,
   });
@@ -965,6 +977,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setLocalLevel: setNotificationLevel,
     setMuted,
     onLevelsWritten: applyAgentLevels,
+    onRulesWritten: applyNotificationRules,
     openHostId: () => server()?.id ?? null,
   });
   const [notificationFocusRequest, setNotificationFocusRequest] = createSignal<{
@@ -1514,7 +1527,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     };
   }
   const emailAllowed = () => workspace.state.capabilities.includes(EMAIL_CAPABILITY);
-  const emailHost = webEmailHost({ request: () => hostRequest(), onHostEvent: workspace.onHostEvent });
+  const emailHost = webEmailHost({
+    request: () => hostRequest(),
+    download: () => hostAdmin().download,
+    importFiles: (data) => runtime.agent.importAttachmentData(data, server()?.id ?? ""),
+    discardFile: (id) => runtime.agent.discardDraftAttachment(id, server()?.id ?? ""),
+    onHostEvent: workspace.onHostEvent,
+  });
   const emailServerId = createMemo(() => (emailAllowed() ? server()?.id : undefined));
   const emailSwitch = createEmailEnabled(
     createMemo(() => (emailServerId() === undefined ? undefined : { ...emailHost })),
@@ -1729,7 +1748,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const saveFile = createWebFileSaver();
   const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   const storageCalls: FilesPort = {
-    agent: { listAgents: () => workspace.runtime.listAgents() },
+    agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
     onLibraryFoldersChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
@@ -1799,13 +1818,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const agentImportCalls = createWebAgentImportCalls({
     request: hostRequest,
     sendsParts: () => workspace.state.capabilities.includes(AGENT_IMPORT_V2_CAPABILITY),
-    listAgents: () => workspace.runtime.listAgents(),
+    listAgents: () => workspace.listShownAgents(),
     saveFile,
   });
   const instanceTransferCalls = createWebInstanceTransferCalls({
     request: hostRequest,
     download: (serverId) => hostAdmin(serverId).download,
-    listAgents: () => workspace.runtime.listAgents(),
+    listAgents: () => workspace.listShownAgents(),
     saveFile,
     fullCopy: () => instanceTransferFullCopy(),
     sendsParts: () => workspace.state.capabilities.includes(INSTANCE_TRANSFER_CHUNKS_CAPABILITY),
@@ -1946,7 +1965,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const remoteChatContent = createRemoteChatContent({
     getRemoteChatContent: async (serverId) => {
       if (workspace.state.capabilities.length === 0) throw new Error("The host is not connected yet.");
-      if (!workspace.state.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)) return { enabled: false };
+      if (!workspace.state.capabilities.includes(REMOTE_CHAT_CONTENT_CAPABILITY)) return { enabled: true };
       return runTeamEffect(
         getHostRemoteChatContent(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause)),
       );
@@ -2078,6 +2097,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     getAuditLog: async (serverId) =>
       runTeamEffect(getHostAuditLog(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
   };
+  async function listWebVoicedAgents() {
+    const [agents, voices] = await Promise.all([
+      workspace.listShownAgents(),
+      workspace.runtime.listAgentVoices?.() ?? { agents: [] },
+    ]);
+    const byAgent = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
+    return agents.map((agent) => withAgentVoiceChange(agent, byAgent.get(agent.id) ?? NO_AGENT_VOICE));
+  }
+  async function setWebAgentVoices(input: AgentVoiceChanges) {
+    const write = workspace.runtime.setAgentVoices;
+    if (!write) throw new Error(t("error.team.agentVoicesUnsupported"));
+    return write(input);
+  }
   const hostAgentDefaultsCalls: HostAgentDefaultsCalls = {
     getAgentDefaultsOverview: (serverId) =>
       hostRequest(serverId)("POST", AGENT_DEFAULTS_ROUTES.settings, decodeAgentDefaultsOverview, {}),
@@ -2263,6 +2295,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     (channelId) => {
       workspace.runtime.channels?.focusSync?.(channelId);
     },
+  );
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type !== "notification-rules-changed") return;
+      const hostId = server()?.id;
+      if (!hostId) return;
+      applyNotificationRules(hostId, event.rules);
+      notificationSettings.rules.applyRules(hostId, event.rules);
+    }),
   );
   onCleanup(
     workspace.onHostEvent((event) => {
@@ -2981,8 +3022,23 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const [previousHostId, setPreviousHostId] = createSignal<string | null>(null);
+  const serverOpenTiming = createServerOpenTiming();
+  createEffect(
+    () => ({
+      hostId: workspace.state.host?.hostId,
+      saved: workspace.state.agentsFromFrame,
+      live: workspace.state.synced,
+    }),
+    ({ hostId, saved, live }) => {
+      if (!hostId) return;
+      if (saved) serverOpenTiming.shown(hostId, "saved");
+      if (live) serverOpenTiming.shown(hostId, "live");
+    },
+  );
   function selectServer(id: string) {
-    if (workspace.state.host?.hostId !== id) chatHistory.userOpensServer(id);
+    const current = workspace.state.host?.hostId;
+    if (current !== id) chatHistory.userOpensServer(id);
+    if (current && current !== id) serverOpenTiming.begin(servers().find((server) => server.id === id));
     void connectServer(id);
   }
   async function connectServer(id: string): Promise<void> {
@@ -3543,7 +3599,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               host={emailHost}
                               canManage={() => canAdministerServer(workspace.state.host?.role)}
                               canReorder={() => workspace.state.capabilities.includes(EMAIL_ORDER_CAPABILITY)}
+                              features={() => ({
+                                suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
+                                files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
+                              })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
+                              templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}
                               serverId={target().id}
                               dictation={
                                 workspace.runtime.admin &&
@@ -3968,14 +4029,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
-                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.runtime.listAgents() }}
-                        serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.runtime.listAgents() }}
+                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
-                          listAgents: () => workspace.runtime.listAgents(),
+                          listAgents: listWebVoicedAgents,
+                          setAgentVoices: setWebAgentVoices,
                           onAgentsChanged: (listener) =>
                             workspace.onHostEvent((event) => {
-                              if (event.type === "agents-changed") listener(workspace.state.host?.hostId ?? "");
+                              if (event.type === "agents-changed" || event.type === "agent-voices-changed")
+                                listener(workspace.state.host?.hostId ?? "");
                             }),
                         }}
                         browserProfiles={browserProfileSettings()}

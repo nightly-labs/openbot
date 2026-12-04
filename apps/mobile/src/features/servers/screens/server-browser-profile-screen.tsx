@@ -302,7 +302,7 @@ export function ServerBrowserProfileScreen() {
               disabled={pending}
               leading={
                 <View className="size-8 items-center justify-center">
-                  <Plus size={18} color={accent} strokeWidth={2} />
+                  <Plus size={18} color={accent} />
                 </View>
               }
               onPress={() => openBrowserProfileAgentsPage(stack, serverId, profile.id)}

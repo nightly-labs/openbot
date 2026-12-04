@@ -61,7 +61,6 @@ const config: KnipConfig = {
       ignoreDependencies: [
         "@speed-highlight/core",
         "class-variance-authority",
-        "marked",
         "solid-recharts",
         "solid-sonner",
         "expo",
@@ -80,7 +79,7 @@ const config: KnipConfig = {
       ignoreUnresolved: ["scripts/.+\\.ts"],
     },
     "apps/auth-api": {
-      entry: ["*.ts", "src/email-relay-entry.ts", "scripts/*.ts"],
+      entry: ["*.ts", "src/email-relay-entry.ts", "src/objects-entry.ts", "scripts/*.ts"],
       project: ["src/**/*.{ts,tsx,css}", "test/**/*.ts", "scripts/**/*.ts", "*.ts"],
       ignoreDependencies: ["cloudflare"],
     },

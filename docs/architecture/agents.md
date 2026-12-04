@@ -150,6 +150,18 @@ the same origin, because the agent sends the brief to itself, but it arrives as
 `origin` field, so it needs no capability and also applies with an older host. The host decides it
 for the phone push.
 
+One such turn notifies: the turn that answers a person. When a teammate's answer starts the turn,
+and the answer leads back through the agent's own requests to a person's message in its chat
+(`MailboxStore.userRequestOfReply`), the host sets `answersUser` on `turn-completed`. It sets it only
+in the agent's main chat, only on a turn that is not quiet and does not continue, and only when the
+agent waits for no other teammate (`MailboxStore.awaitsTeammate`). A coordinator
+that delegates and ends its turn writes the final answer in such a turn. A lead that works for a
+manager does not: its request chain starts at the manager's request, not at a person. The host sends
+the mark to a joined client as `user-answer-turn-completed` when the client has
+`user-answer-turn-v1`; the client reads it as `turn-completed` with `origin: "agent"` and
+`answersUser`. An older client gets the plain event and stays quiet, as before. The notification
+level still applies: "Needs me" shows no completed turn.
+
 `quiet` reaches remote clients too, through the optional `quiet-turn-v1` capability
 (`packages/contracts/src/team-protocol/quiet-turn-v1.ts`). The host sends a client with the
 capability a `quiet-turn-completed` event in place of `turn-completed`. The client transport changes
@@ -505,10 +517,17 @@ changed, on this computer and on a joined host.
 - As for channels, only a person's message can use `edit_workflow`, `delete_workflow`,
   `run_workflow`, in the agent's own chat or in a side thread that the person opened or branched
   (`AgentTasks.isPersonThread`: origin `user`, no routine, no messaging link or channel). A routine or
-  workflow run, an external chat, a thread that the agent started, an agent message or a team
-  member's message gets a tool failure: a run can carry text from outside, such as a webhook body, and
-  a run can send messages and post to outside services. Reads stay open. No tool waits for a run, so
-  the guidance tells the agent to read the run once and report what still runs.
+  workflow run, an external chat, a thread that the agent started or an agent message gets a tool
+  failure: a run can carry text from outside, such as a webhook body, and a run can send messages and
+  post to outside services. Reads stay open. No tool waits for a run, so the guidance tells the agent
+  to read the run once and report what still runs.
+- A team member's message on a server can use all workflow tools with the rights that the member has
+  on Workflows (`workflow-access.ts`, the same rules as `workflows-v1`): a change or a delete needs the
+  manage level for each step agent, before and after the change, a run needs the chat level, and only
+  an owner or admin can add or change an output to a messaging place or a step that needs an admin.
+  Only an owner or admin reads a webhook URL. A member does not see a workflow that names an agent
+  that the member cannot access, or that this app cannot read; a non-admin member also does not see
+  one that names a deleted agent. Run steps of an agent that the member cannot access are left out.
 - `delete_workflow` also waits for the person's approval card (`awaitToolApproval` with `alwaysAsk`),
   also for an agent with Full access: a delete loses the runs and versions. A decline is a tool
   failure that tells the agent not to try again. The guidance tells the agent not to ask in chat
@@ -802,7 +821,11 @@ open-thread limit.
 
 The agent starts a side thread with the `start_task` OpenBot tool, up to 8 open tasks. On desktop and
 the web, it opens as a tab of the agent and does not take focus. An agent has at most 50
-open tasks (`INPUT_LIMITS.agentTasks`, the size of the task list), so each open task stays visible. A message to a
+open tasks (`INPUT_LIMITS.agentTasks`, the size of the task list), so each open task stays visible. Below that
+limit, `start_task` archives nothing. When a new task would leave no free place, it archives the oldest
+idle tasks that the agent started, that hold no teammate request and that have no message from a person,
+to keep one place free for a new thread of the user, a branch or a routine (#20815). When no task
+qualifies, the new task can take the last place, and at the limit `start_task` fails. A message to a
 running task waits in the task, or steers the turn when the agent's busy-message mode is "steer"
 and the provider steers natively, as in the main chat. Stop interrupts the task turn; close moves
 the task to "Closed" on the phone and to "Archived" on desktop and the web when no message of it waits, starts or runs, and reopen moves it back. Boot recovery registers the task threads and
@@ -1084,11 +1107,12 @@ as after a usage limit, when the agent is set to switch without asking (#8406, #
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the
 narration after the turn's last tool step the answer, and removes the empty rows. Outside a channel,
-this applies whether the turn did a step or not. A turn that did a step and wrote no such narration
-ends as before: its output can be a file or an image, or teammates or subagents still work for it. A
-teammate's such turn sends the note of its work (#8214). A channel turn keeps the rule above, since
-text after `channel_result` is a step there. Voice on the desktop does not read the answer again when
-it read that narration as a progress update.
+this applies whether the turn did a step or not. In a channel, it applies only to a turn that did no
+step (#19226): text after `channel_result` is a step there, and a turn with no step has not posted a
+result. A turn that did a step and wrote no such narration ends as before: its output can be a file
+or an image, or teammates or subagents still work for it. A teammate's such turn sends the note of
+its work (#8214). Voice on the desktop does not read the answer again when it read that narration as
+a progress update.
 `scripts/codex-empty-lead-turn-e2e.ts` checks these paths.
 
 A message to an agent that runs a turn follows the busy-message mode: "steer" takes it into the

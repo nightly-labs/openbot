@@ -73,6 +73,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "当前连接不支持添加助手。",
   "error.team.agentHideUnsupported": "当前连接不支持隐藏助手。",
   "error.team.agentColorsUnsupported": "当前连接不支持助手颜色。",
+  "error.team.agentVoicesUnsupported": "当前连接不支持助手声音。",
   "error.team.chatColorsUnsupported": "当前连接不支持聊天颜色。",
   "error.team.routineRunPlaceUnsupported": "当前连接无法更改自动化任务的运行位置。",
   "error.team.routinePauseReasonsUnsupported": "当前连接无法显示自动化任务暂停的原因。",
@@ -93,6 +94,7 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":
     "此服务器无法为每个助手保存你自己的通知级别。请在运行它的电脑上更新 OpenBot。",
+  "error.team.notificationRulesUnsupported": "此服务器无法保存你的通知规则。请在运行它的电脑上更新 OpenBot。",
   "error.team.sidebarPinsUnsupported": "此服务器无法为你的所有设备保存已置顶的聊天。请在运行它的电脑上更新 OpenBot。",
   "error.team.agentInstructionsUnsupported": "当前连接不支持编辑助手指令。",
   "error.team.agentPublishUnsupported": "当前连接不支持发布助手。",

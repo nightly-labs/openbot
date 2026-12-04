@@ -117,6 +117,7 @@ import type {
   MediaApprovalCreditsUpdate,
   MessagingOverview,
   MessagingWorkspaceInput,
+  NotificationRules,
   OnePasswordConnectorStatus,
   PasswordManagerConnectInput,
   PasswordManagerId,
@@ -126,6 +127,7 @@ import type {
   QueueSnapshot,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
+  RemoveNotificationExceptionInput,
   RemoveWhatsAppSenderInput,
   RenameWorkflowInput,
   ResetAgentSessionSettingInput,
@@ -154,6 +156,8 @@ import type {
   SetMcpAccessInput,
   SetMessagePinnedInput,
   SetMessagingEnabledInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
   SetRoutineResultDestinationInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
@@ -430,6 +434,14 @@ export interface MobileWorkspaceContextValue {
     level: ServerNotificationLevel | null,
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
+  canSetNotificationRules: (serverId: string) => boolean;
+  loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
+  setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
+  setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
+  removeNotificationException: (
+    input: RemoveNotificationExceptionInput,
+    serverId: string,
+  ) => Promise<NotificationRules>;
   updateServerIdentity: (
     serverId: string,
     input: { serverName?: string; logo?: AvatarImageInput | null },
@@ -471,6 +483,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canChooseCreditAsks: (serverId: string) => boolean;
+  loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
+  setCreditAsksMuted: (muted: boolean, serverId: string) => Promise<CreditAsksMuted>;
   canManageMemoryReview: (serverId: string) => boolean;
   loadMemoryReview: (serverId: string) => Promise<HostMemoryReview>;
   setMemoryReview: (interval: number, serverId: string) => Promise<HostMemoryReview>;
@@ -482,6 +497,7 @@ export interface MobileWorkspaceContextValue {
   setBrowsingMemory: (enabled: boolean, serverId: string) => Promise<HostBrowsingMemory>;
   canManageRemoteChatContent: (serverId: string) => boolean;
   servesRemoteChatContent: (serverId: string) => boolean;
+  predatesRemoteChatContent: (serverId: string) => boolean;
   loadRemoteChatContent: (serverId: string) => Promise<HostRemoteChatContent>;
   setRemoteChatContent: (enabled: boolean, serverId: string) => Promise<HostRemoteChatContent>;
   canManageServerPersonality: (serverId: string) => boolean;
@@ -856,6 +872,12 @@ export interface MobileWorkspaceContextValue {
     tapped?: boolean,
     wanted?: () => boolean,
   ) => Promise<RemoteFileUpload>;
+  hasAttachmentCopies: (serverId: string) => boolean;
+  downloadAttachmentCopy: (
+    serverId: string,
+    attachmentId: string,
+    wanted?: () => boolean,
+  ) => Promise<RemoteFileUpload | null>;
   prioritizeAttachmentDownload: (serverId: string, attachmentId: string) => void;
   whenServerBack: (serverId: string, stop: Error) => Promise<void>;
   downloadMessageFile: (serverId: string, file: MessageFileTarget) => Promise<RemoteFileUpload>;
@@ -877,6 +899,10 @@ interface McpSignInRelay {
   status: (flowId: string) => Promise<SignInRelayStatus>;
   complete: (flowId: string, query: string) => Promise<SignInRelayStatus>;
   cancel: (flowId: string) => Promise<void>;
+}
+
+interface CreditAsksMuted {
+  muted: boolean;
 }
 
 export type MobileWorkspaceCapabilityCheck =
@@ -913,7 +939,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadServerStorage"
   | "canOrganizeLibrary"
   | "canControlComputer"
-  | "canSetAgentNotificationLevel";
+  | "canSetAgentNotificationLevel"
+  | "canSetNotificationRules";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">
@@ -932,11 +959,13 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canChooseCreditAsks"
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"
   | "canManageRemoteChatContent"
   | "servesRemoteChatContent"
+  | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
   | "canManageServerRoles"

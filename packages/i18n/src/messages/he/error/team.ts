@@ -74,6 +74,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "הוספת סוכנים אינה נתמכת בחיבור הזה.",
   "error.team.agentHideUnsupported": "הסתרת סוכנים אינה נתמכת בחיבור הזה.",
   "error.team.agentColorsUnsupported": "צבעי סוכנים אינם נתמכים בחיבור הזה.",
+  "error.team.agentVoicesUnsupported": "קולות סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.chatColorsUnsupported": "צבעי צ'אטים אינם נתמכים בחיבור הזה.",
   "error.team.routineRunPlaceUnsupported": "החיבור הזה אינו יכול לשנות היכן שגרה רצה.",
   "error.team.routinePauseReasonsUnsupported": "החיבור הזה אינו יכול להציג מדוע שגרה מושהית.",
@@ -94,6 +95,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":
     "השרת הזה אינו יכול לשמור רמת התראות אישית לכל סוכן. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.notificationRulesUnsupported":
+    "השרת הזה אינו יכול לשמור את כללי ההתראות שלך. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.sidebarPinsUnsupported":
     "השרת הזה אינו יכול לשמור את הצ'אטים המוצמדים שלך בכל המכשירים. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.agentInstructionsUnsupported": "עריכת הוראות סוכן אינה נתמכת בחיבור הזה.",

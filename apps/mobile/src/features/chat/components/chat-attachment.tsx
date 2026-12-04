@@ -183,8 +183,8 @@ function ChatVisualAttachment(props: ChatAttachmentProps) {
         )}
         {cut ? (
           <View pointerEvents="none" className="absolute inset-x-0 bottom-2.5 items-center">
-            <View className="rounded-full bg-background/70 px-2.5 py-1">
-              <Typography.Paragraph type="body-xs" className="font-semibold text-foreground">
+            <View className="rounded-full bg-action px-2.5 py-1">
+              <Typography.Paragraph type="body-xs" className="font-semibold text-action-foreground">
                 {t("mobile.chat.attachment.seeAll")}
               </Typography.Paragraph>
             </View>
@@ -223,7 +223,13 @@ function ChatFileAttachment({
   const tooLarge = download === "desktop";
   const ask = download === "ask";
   const image = showsAsImage(attachment) && download === "download";
-  const { pending, localUri, uri, dimensions, query, sharing, share } = useAttachmentFile(serverId, attachment, image);
+  const { pending, localUri, uri, dimensions, query, sharing, share } = useAttachmentFile(
+    serverId,
+    attachment,
+    image,
+    !image,
+    true,
+  );
   const viewable = image && !attachment.id.startsWith("mobile-draft-attachment-");
   const source = useChatImageSource(viewable ? attachment.id : null, FRAME_RADIUS);
   const maxWidth = Math.min(MAX_FRAME_WIDTH, width - 80);

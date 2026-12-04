@@ -38,6 +38,8 @@ export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
     avatarHue: stored.avatarHue,
     ...(stored.avatarColor == null ? {} : { avatarColor: stored.avatarColor }),
     ...(stored.chatColor === undefined ? {} : { chatColor: stored.chatColor }),
+    ...(stored.liveVoice === undefined ? {} : { liveVoice: stored.liveVoice }),
+    ...(stored.spokenVoice === undefined ? {} : { spokenVoice: stored.spokenVoice }),
     avatarUrl: stored.avatarUrl,
     ...(stored.marketplaceSource === undefined ? {} : { marketplaceSource: stored.marketplaceSource }),
     updatedAt: stored.updatedAt,

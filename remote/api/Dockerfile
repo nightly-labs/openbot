@@ -4,6 +4,7 @@ COPY package.json bun.lock ./
 COPY patches ./patches
 COPY apps/auth-api/package.json ./apps/auth-api/package.json
 COPY packages/ui/package.json ./packages/ui/package.json
+COPY packages/charts/package.json ./packages/charts/package.json
 COPY packages/brand/package.json ./packages/brand/package.json
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/i18n/package.json ./packages/i18n/package.json
