@@ -3069,7 +3069,7 @@ export class AttentionRegistry {
         turnId,
         author: "assistant",
         source: "assistant",
-        text: questionPromptText(questions, null),
+        text: questionPromptText(editedPreviewQuestions(questions, uiBlock?.spec, undefined), null),
         createdAt: new Date().toISOString(),
         status: "completed",
         itemType: "question_prompt",
@@ -3105,7 +3105,10 @@ export class AttentionRegistry {
       message.uiBlock.spec = edited.spec;
       message.questionPrompt.questions = editedQuestions;
     }
-    message.text = questionPromptText(message.questionPrompt.questions, resolution);
+    message.text = questionPromptText(
+      editedPreviewQuestions(message.questionPrompt.questions, message.uiBlock?.spec, preview),
+      resolution,
+    );
     if (message.uiBlock && uiBlockState) {
       const vault = message.uiBlock.vault && vaultSaved ? { ...message.uiBlock.vault, saved: vaultSaved } : undefined;
       const frozen = normalizeConversationUiBlock({

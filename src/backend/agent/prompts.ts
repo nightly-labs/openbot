@@ -437,10 +437,11 @@ export function editedPreviewQuestions(
   spec: UiBlockSpec | undefined,
   preview: string | undefined,
 ): AgentPromptQuestion[] {
-  if (preview === undefined || spec?.type !== "confirm") return questions;
+  const fullPreview = preview ?? (spec?.type === "confirm" ? spec.preview : undefined);
+  if (!fullPreview || spec?.type !== "confirm") return questions;
   return uiBlockFallbackQuestions({ ...spec, preview: "" }).map((question) =>
     question.id === UI_CONFIRM_ACTION_QUESTION_ID
-      ? { ...question, question: `${question.question}\n\n${preview}` }
+      ? { ...question, question: question.question ? `${question.question}\n\n${fullPreview}` : fullPreview }
       : question,
   );
 }
