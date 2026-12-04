@@ -21,6 +21,7 @@ import {
   decodeChannelRoutineRuns,
   decodeChannelRoutines,
   decodeChannelSummaries,
+  decodeCreditsAskMuted,
   decodeInstalledSkills,
   decodeLibraryFoldersSnapshot,
   decodeMachineMetrics,
@@ -175,6 +176,10 @@ import {
 } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { MCP_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-access-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
+import {
+  MEDIA_APPROVAL_CHOICE_CAPABILITY,
+  MEDIA_APPROVAL_CHOICE_ROUTES,
+} from "@openbot/contracts/team-protocol/media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
@@ -588,6 +593,8 @@ type HostRequestActions = Pick<
   | "setAgentMemoryLimit"
   | "loadMediaApprovalCredits"
   | "setMediaApprovalCredits"
+  | "loadCreditAsksMuted"
+  | "setCreditAsksMuted"
   | "loadMemoryReview"
   | "setMemoryReview"
   | "loadSkillLearning"
@@ -915,6 +922,8 @@ export function createHostRequestActions({
       MEDIA_APPROVAL_CREDITS_CAPABILITY,
       "mobile.server.settings.mediaApprovalCreditsUnsupported",
     );
+  const creditAsksApi = (serverId: string) =>
+    capabilityApi(serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY, "error.team.mediaApprovalChoiceUnsupported");
   const memoryReviewAdmin = (serverId: string) =>
     capabilityApi(serverId, MEMORY_REVIEW_CAPABILITY, "mobile.server.settings.learningUnsupported");
   const skillLearningAdmin = (serverId: string) =>
@@ -1006,6 +1015,12 @@ export function createHostRequestActions({
       runTeamRequest(getHostMediaApprovalCredits(mediaApprovalCreditsAdmin(serverId))),
     setMediaApprovalCredits: async (update, serverId) =>
       runTeamRequest(setHostMediaApprovalCredits(mediaApprovalCreditsAdmin(serverId), update)),
+    loadCreditAsksMuted: async (serverId) =>
+      creditAsksApi(serverId)("POST", MEDIA_APPROVAL_CHOICE_ROUTES.mutedRead, decodeCreditsAskMuted, {}),
+    setCreditAsksMuted: async (muted, serverId) => {
+      await creditAsksApi(serverId)("POST", MEDIA_APPROVAL_CHOICE_ROUTES.muted, ignoreResponse, { muted });
+      return { muted };
+    },
     loadMemoryReview: async (serverId) => runTeamRequest(getHostMemoryReview(memoryReviewAdmin(serverId))),
     setMemoryReview: async (interval, serverId) =>
       runTeamRequest(setHostMemoryReview(memoryReviewAdmin(serverId), interval)),

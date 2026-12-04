@@ -473,6 +473,7 @@ export const messages = {
   "mobile.chat.outbox.saveFailed": "บันทึกข้อความที่รอส่งบนโทรศัพท์เครื่องนี้ไม่ได้ เปิดแอปไว้จนกว่าข้อความจะถูกส่ง",
   "mobile.chat.failure.title": "ไม่ได้ตอบ",
   "mobile.chat.failure.fallback": "เอเจนต์หยุดก่อนที่จะตอบได้ ส่งข้อความอีกครั้งเพื่อลองใหม่",
+  "mobile.chat.failure.verifyAccount": "ยืนยันบัญชี",
   "mobile.chat.reply.to": "ตอบกลับ: {text}",
   "mobile.chat.reply.attachment": "ไฟล์แนบ",
   "mobile.chat.reply.unavailable": "ข้อความใช้งานไม่ได้",

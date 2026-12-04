@@ -510,6 +510,7 @@ export const messages = {
   "mobile.chat.failure.title": "Sin respuesta",
   "mobile.chat.failure.fallback":
     "El agente se detuvo antes de poder responder. Vuelve a enviar el mensaje para intentarlo de nuevo.",
+  "mobile.chat.failure.verifyAccount": "Verificar cuenta",
   "mobile.chat.reply.to": "Respuesta a: {text}",
   "mobile.chat.reply.attachment": "Archivo adjunto",
   "mobile.chat.reply.unavailable": "Mensaje no disponible",

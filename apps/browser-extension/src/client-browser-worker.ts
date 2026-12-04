@@ -163,6 +163,9 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   let changeTimer: ReturnType<typeof setTimeout> | undefined;
   const downloadGuards = new Map<string, DownloadGuard>();
   const deadlines = new Map<string, number>();
+  let listeningForDownloads = false;
+  let downloadDecisions = 0;
+  let downloadListenerTimer: ReturnType<typeof setTimeout> | undefined;
 
   function guardSite(site: string, event: ClientBrowserCommandEvent, labels: AskLabels): DownloadGuard {
     const guard = downloadGuards.get(site) ?? { event, labels, until: 0, allowed: 0, outcomes: null };
@@ -170,7 +173,41 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     guard.labels = labels;
     guard.until = Date.now() + DOWNLOAD_GUARD_MS;
     downloadGuards.set(site, guard);
+    listenForDownloads();
     return guard;
+  }
+
+  function listenForDownloads(): void {
+    if (!listeningForDownloads) chrome.downloads.onDeterminingFilename.addListener(holdDownload);
+    listeningForDownloads = true;
+    stopListeningForDownloadsAfter(DOWNLOAD_GUARD_MS);
+  }
+
+  function stopListeningForDownloadsAfter(delay: number): void {
+    clearTimeout(downloadListenerTimer);
+    downloadListenerTimer = setTimeout(stopListeningForDownloadsIfIdle, delay);
+  }
+
+  function stopListeningForDownloadsIfIdle(): void {
+    if (downloadDecisions > 0) return;
+    const openUntil = Math.max(0, ...[...downloadGuards.values()].map((guard) => guard.until));
+    const now = Date.now();
+    if (openUntil > now) {
+      stopListeningForDownloadsAfter(openUntil - now);
+      return;
+    }
+    chrome.downloads.onDeterminingFilename.removeListener(holdDownload);
+    listeningForDownloads = false;
+  }
+
+  function forgetDownloadListenerOfStoppedWorker(): void {
+    chrome.downloads.onDeterminingFilename.addListener(holdDownload);
+    chrome.downloads.onDeterminingFilename.removeListener(holdDownload);
+  }
+
+  function endDownloadDecision(): void {
+    downloadDecisions -= 1;
+    stopListeningForDownloadsIfIdle();
   }
 
   async function hold(): Promise<void> {
@@ -384,7 +421,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
     if (change.groupId !== undefined || change.url || change.title) changed();
   });
   chrome.tabs.onRemoved.addListener(() => changed());
-  chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+  function holdDownload(item: chrome.downloads.DownloadItem, suggest: () => void): true | undefined {
     const guard = guardOf(item);
     if (!guard) {
       suggest();
@@ -397,21 +434,25 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
       guard.allowed -= 1;
       decision = Promise.resolve();
     } else decision = allow(guard.event, guard.labels, "download", page, name);
-    const outcome = decision.then(
-      () => {
-        suggest();
-        return `The person allowed the download of ${name}.`;
-      },
-      async (error: unknown) => {
-        await chrome.downloads.cancel(item.id).catch(() => undefined);
-        suggest();
-        const code = error instanceof BrowserCommandError ? error.code : "failed";
-        return `The download of ${name} did not start: ${code === "denied" ? "the person denied it" : code === "timeout" ? "the person did not answer" : "it failed"}.`;
-      },
-    );
+    downloadDecisions += 1;
+    const outcome = decision
+      .then(
+        () => {
+          suggest();
+          return `The person allowed the download of ${name}.`;
+        },
+        async (error: unknown) => {
+          await chrome.downloads.cancel(item.id).catch(() => undefined);
+          suggest();
+          const code = error instanceof BrowserCommandError ? error.code : "failed";
+          return `The download of ${name} did not start: ${code === "denied" ? "the person denied it" : code === "timeout" ? "the person did not answer" : "it failed"}.`;
+        },
+      )
+      .finally(endDownloadDecision);
     guard.outcomes?.push(outcome);
     return true;
-  });
+  }
+  forgetDownloadListenerOfStoppedWorker();
   chrome.tabs.onActivated.addListener(() => changed());
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;

@@ -517,6 +517,7 @@ export const messages = {
   "mobile.chat.failure.title": "Nicht beantwortet",
   "mobile.chat.failure.fallback":
     "Der Agent hat gestoppt, bevor er antworten konnte. Sende die Nachricht erneut, um es noch einmal zu versuchen.",
+  "mobile.chat.failure.verifyAccount": "Konto bestätigen",
   "mobile.chat.reply.to": "Antwort auf: {text}",
   "mobile.chat.reply.attachment": "Anhang",
   "mobile.chat.reply.unavailable": "Nachricht nicht verfügbar",

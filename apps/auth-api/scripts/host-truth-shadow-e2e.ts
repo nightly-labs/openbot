@@ -382,7 +382,7 @@ try {
     authSessionHash: tokenHash(signInToken("guest")),
   });
   const guestMembership = (await truth("h-shadow")).source?.memberships.find((row) => row.user_id === "guest");
-  await measured("membership removed with an open session", 3, "h-shadow", "shadow", {
+  await measured("membership removed with an open session", 2, "h-shadow", "shadow", {
     op: "revoke-member",
     hostId: "h-shadow",
     actorUserId: "owner",
@@ -966,7 +966,7 @@ try {
       ownerSession.ok &&
       !endedTicket.ok &&
       epochBefore !== null &&
-      epochAfter === epochBefore + 1 &&
+      epochAfter === epochBefore &&
       epochTicket.ok &&
       epochTicket.authEpoch === epochAfter &&
       primaryHostReads(epochTicket).length === 0 &&

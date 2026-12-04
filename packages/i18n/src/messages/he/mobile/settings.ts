@@ -37,6 +37,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "התשלום נכשל",
   "mobile.settings.billing.status.unpaid": "לא שולם",
   "mobile.settings.billing.status.paused": "מושהה",
+  "mobile.settings.credits.useLoadFailed": "לא ניתן לטעון את הגדרות הקרדיטים של השרת הזה.",
   "mobile.settings.support.help": "קבלת עזרה",
   "mobile.settings.support.discord": "פתיחת פנייה ב-Discord",
   "mobile.settings.support.discordHint": "הדרך המהירה ביותר לקבל עזרה",

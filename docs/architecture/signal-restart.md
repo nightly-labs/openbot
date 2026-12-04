@@ -94,8 +94,8 @@ The waves spread the host and client reconnects over 90 s, and the new process c
 a drain. The write is atomic (temporary file, then rename) with mode 600. A join sends the same
 sealed state from memory, not from the file.
 
-The snapshot holds IDs and times only: used ticket IDs, revoked auth epochs, revoked and ended
-session IDs, route floors, the trusted resume tokens by token ID (`jti`) with host ID, session ID,
+The snapshot holds IDs and times only: used ticket IDs, revoked auth epochs, revoked memberships,
+revoked and ended session IDs, route floors, the trusted resume tokens by token ID (`jti`) with host ID, session ID,
 auth epoch and expiry, the ticket and route cutoffs, and the time of the last auth event. It holds no
 token, ticket, body or secret.
 
@@ -326,8 +326,9 @@ All hosts do this at the same time, so a restart sent a burst to the Worker and 
   `openbot_remote_auth_failures_total`. It also drops its token on a 1013 close, and when a resumed
   socket closes before it is online. Then it gets new route tickets after the backoff, so a home that
   is down or a host that moved to another home does not keep it on the old home.
-- **Checks that stay.** The route floors, auth epochs, revoked sessions and ended sessions apply to
-  a resumed socket as to a socket with tickets. A route revoked before the move is not delivered.
+- **Checks that stay.** The route floors, auth epochs, revoked memberships, revoked sessions and
+  ended sessions apply to a resumed socket as to a socket with tickets. A route revoked before the
+  move is not delivered.
 
 `scripts/signal-ingress-resume-e2e.ts` tests this with the real `SignalIngress` and two handoffs and a
 cold start. It writes `.openbot-build/signal-ingress-resume/report.json`.

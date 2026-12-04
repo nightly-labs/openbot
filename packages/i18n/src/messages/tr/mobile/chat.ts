@@ -503,6 +503,7 @@ export const messages = {
     "Bekleyen mesajlar bu telefona kaydedilemedi. Gönderilene kadar uygulamayı açık tutun.",
   "mobile.chat.failure.title": "Yanıtlanmadı",
   "mobile.chat.failure.fallback": "Ajan yanıt veremeden durdu. Tekrar denemek için mesajı tekrar gönderin.",
+  "mobile.chat.failure.verifyAccount": "Hesabı doğrula",
   "mobile.chat.reply.to": "Şuna yanıt: {text}",
   "mobile.chat.reply.attachment": "Ek",
   "mobile.chat.reply.unavailable": "Mesaj kullanılamıyor",

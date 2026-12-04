@@ -1,6 +1,7 @@
 export type RemoteAuthEvent =
   | { type: "remote-auth-changed"; hostId: string; authEpoch: number }
   | { type: "remote-session-ended"; hostId: string; sessionId: string }
+  | { type: "remote-membership-revoked"; hostId: string; membershipId: string; revokedAt: number }
   | { type: "account-servers-changed"; userId: string }
   | { type: "account-profile-changed"; userId: string }
   | { type: "slack-route-revoked"; appId: string; teamId: string; through: number }

@@ -494,6 +494,7 @@ export const messages = {
     "대기 중인 메시지를 이 휴대폰에 저장할 수 없어요. 메시지가 전송될 때까지 앱을 열어 두세요.",
   "mobile.chat.failure.title": "답변하지 못함",
   "mobile.chat.failure.fallback": "에이전트가 답변하기 전에 멈췄어요. 메시지를 다시 보내 보세요.",
+  "mobile.chat.failure.verifyAccount": "계정 인증",
   "mobile.chat.reply.to": "답장 대상: {text}",
   "mobile.chat.reply.attachment": "첨부 파일",
   "mobile.chat.reply.unavailable": "메시지를 사용할 수 없음",

@@ -73,6 +73,7 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.credits.title": "Credits",
   "mobile.settings.credits.loading": "Loading credits…",
   "mobile.settings.credits.loadFailed": "Could not load credits.",
+  "mobile.settings.credits.useLoadFailed": "Could not load the credit settings of this server.",
   "mobile.settings.credits.unavailable": "Credits are not available on this account server.",
   "mobile.settings.credits.you": "You",
   "mobile.settings.credits.yours": "Your credits",

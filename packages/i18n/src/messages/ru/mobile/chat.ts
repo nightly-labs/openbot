@@ -589,6 +589,7 @@ export const messages = {
     "Не удалось сохранить ожидающие сообщения на этом телефоне. Не закрывайте приложение, пока они не будут отправлены.",
   "mobile.chat.failure.title": "Нет ответа",
   "mobile.chat.failure.fallback": "Агент остановился, не успев ответить. Отправьте сообщение снова, чтобы повторить.",
+  "mobile.chat.failure.verifyAccount": "Подтвердить аккаунт",
   "mobile.chat.reply.to": "Ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Сообщение недоступно",

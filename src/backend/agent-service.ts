@@ -684,6 +684,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #busyMessageMode: () => BusyMessageMode;
   readonly #defaultTaskLimit: () => number;
   readonly #stoppedTurns = new Map<string, string>();
+  readonly #unsavedTurnEnds = new Map<string, string>();
   readonly #failedStops = new Map<string, string>();
   readonly #steersAfterTurnStart = new Map<string, { agentId: string; taskId: string | null; threadId: string }>();
 
@@ -1979,7 +1980,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             ? this.#settleStaleTurn(agentId, threadId, turnId, channelLaneId)
             : null,
         orphanedDeliveryRecovery: (agentId) =>
-          this.#mayRecoverOrphanedDeliveries(agentId) ? this.#recoverOrphanedDeliveries(agentId) : null,
+          this.#mayRecoverOrphanedDeliveries(agentId)
+            ? this.#recoverOrphanedDeliveries(agentId)
+            : this.#unsavedTurnEndRecovery(agentId),
         turnRestarting: (turnId) => this.#turn.forgetEnded(turnId),
         stopNote: (threadId) => this.#turn.stopNote(threadId),
         clearStopNote: (threadId, sent) => this.#turn.clearStopNote(threadId, sent),
@@ -4171,15 +4174,59 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #turnRunsNowhere(agentId: string, turnId: string, channelLaneId?: string): boolean {
     return (
-      !this.#stopping &&
       this.#turn.hasEnded(turnId) &&
+      this.#closedTurnRunsNowhere(agentId, turnId, channelLaneId) &&
+      this.#mailbox.findDeliveriesByTurn(agentId, turnId).length === 0
+    );
+  }
+
+  #unsavedTurnEndRunsNowhere(agentId: string, turnId: string): boolean {
+    return (
+      (this.#unsavedTurnEnds.has(turnId) || this.#turn.hasEnded(turnId)) && this.#closedTurnRunsNowhere(agentId, turnId)
+    );
+  }
+
+  #closedTurnRunsNowhere(agentId: string, turnId: string, channelLaneId?: string): boolean {
+    return (
+      !this.#stopping &&
       this.#turn.turnStartedAt(turnId) === null &&
       !this.#turn.isCompleting(turnId) &&
-      this.#mailbox.findDeliveriesByTurn(agentId, turnId).length === 0 &&
       this.#mailbox.startingDeliveriesForAgent(agentId, channelLaneId).length === 0 &&
       this.#turn.workingCodexChildren(agentId, turnId).length === 0
     );
   }
+
+  #unsavedTurnEndRecovery(agentId: string) {
+    const queued = this.#mailbox.laneQueuedIds(agentId, null).join("\n");
+    const turnIds = this.#mailbox
+      .laneRunningTurnIds(agentId, null)
+      .filter(
+        (turnId) => this.#unsavedTurnEnds.get(turnId) !== queued && this.#unsavedTurnEndRunsNowhere(agentId, turnId),
+      );
+    if (turnIds.length === 0) return null;
+    return Effect.forEach(turnIds, (turnId) => this.#settleUnsavedTurnEnd(agentId, turnId, queued), { discard: true });
+  }
+
+  readonly #settleUnsavedTurnEnd = Effect.fn("AgentService.settleUnsavedTurnEnd")(function* (
+    this: AgentService,
+    agentId: string,
+    turnId: string,
+    queued: string,
+  ) {
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    if (deliveries.length === 0 || !this.#unsavedTurnEndRunsNowhere(agentId, turnId)) return;
+    const firstDelivery = deliveries[0]?.delivery.id;
+    const threadId =
+      this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId ??
+      (firstDelivery ? this.#deliveryThreadId(firstDelivery) : null);
+    logger.warn("A chat turn ended, but its messages were not saved as done. It ends as interrupted.", {
+      agentId,
+      turnId,
+    });
+    this.#unsavedTurnEnds.delete(turnId);
+    yield* this.#turn.settleOrphanedTurn(agentId, threadId, turnId, "interrupted");
+    if (this.#mailbox.findDeliveriesByTurn(agentId, turnId).length > 0) this.#unsavedTurnEnds.set(turnId, queued);
+  });
 
   #mayRecoverOrphanedDeliveries(agentId: string): boolean {
     if (this.#stopping || !this.#boot.hasOrphanedOwnChatDelivery(agentId)) return false;

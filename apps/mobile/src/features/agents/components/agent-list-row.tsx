@@ -4,7 +4,7 @@ import { Typography } from "heroui-native";
 import { memo, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useAgentChatPreview } from "@/features/agents/components/agent-chat-preview";
-import { AgentAndroidMenu, AgentContextMenuLink, agentChatHref } from "@/features/agents/components/agent-context-menu";
+import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/components/agent-context-menu";
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, AgentWaitChip, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
@@ -16,6 +16,7 @@ import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/ag
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
+import { agentOpenHref, useWaitingThreadTaskId } from "@/features/agents/components/use-waiting-thread";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import {
   agentListWaitReason,
@@ -34,10 +35,11 @@ import { typeScale } from "@/shared/lib/type-scale";
 function agentRowHref(
   agent: MobileAgent,
   waitingChannelId: string | undefined,
+  waitingThreadTaskId: string | null,
   activity: MobileAgentActivity | undefined,
 ): Href {
   if (waitingChannelId && activity) return waitingChannelHref(waitingChannelId, agent.serverId, agent.id, activity);
-  return agentChatHref(agent);
+  return agentOpenHref(agent, waitingThreadTaskId);
 }
 
 interface AgentListRowProps {
@@ -72,8 +74,10 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const unreadCount = useAgentListUnreadCount(agent.id);
   const unreadThreads = useAgentListUnreadThreads(agent.id);
   const waitReason = agentListWaitReason(activity);
-  const openHref = agentRowHref(agent, waitingChannel?.id, activity);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingChannel);
+  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
+  const opensMainChat = !waitingChannel && !waitingThreadTaskId;
+  const openHref = agentRowHref(agent, waitingChannel?.id, waitingThreadTaskId, activity);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -105,7 +109,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
 
   const row = (
     <ChatLinkPressable
-      chatId={waitingChannel?.id ?? agent.id}
+      chatId={waitingChannel?.id ?? waitingThreadTaskId ?? agent.id}
       accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
@@ -113,7 +117,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
         if (event.nativeEvent.actionName === "pin") toggleAgentPin(agent.id);
       }}
       className="w-full"
-      onPressIn={agentChatPreview.onPressIn}
+      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}
@@ -168,7 +172,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
         <AgentContextMenuLink
           agent={agent}
           href={openHref}
-          preview={waitingChannel ? null : agentChatPreview.preview}
+          preview={opensMainChat ? agentChatPreview.preview : null}
           dormant={dormant}
         >
           {row}

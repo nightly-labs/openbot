@@ -164,6 +164,16 @@ export const messages = {
     "Cette compétence a des modifications locales dans l’espace de travail de l’agent. La désinstallation supprime ces fichiers. L’historique de discussion reste.",
   "mobile.agent.skill.uninstalling": "Désinstallation…",
   "mobile.agent.skill.uninstallFailed": "Impossible de désinstaller {name}.",
+  "mobile.agent.skill.updateTo": "Mettre à jour vers v{version}",
+  "mobile.agent.skill.updateNamed": "Mettre à jour {name} vers v{version}",
+  "mobile.agent.skill.repair": "Réparer",
+  "mobile.agent.skill.repairNamed": "Réparer {name}",
+  "mobile.agent.skill.updating": "Mise à jour…",
+  "mobile.agent.skill.updateFailed": "Impossible de mettre à jour {name}.",
+  "mobile.agent.skill.replaceTitle": "Remplacer les modifications locales de {name} ?",
+  "mobile.agent.skill.replaceBody":
+    "Cette compétence a des modifications locales dans l’espace de travail de l’agent. OpenBot va les remplacer par la v{version}. Vos modifications seront perdues. L’historique de discussion reste.",
+  "mobile.agent.skill.replace": "Remplacer",
   "mobile.agent.skill.enableFailed": "Impossible d’activer {name}.",
   "mobile.agent.skill.disableFailed": "Impossible de désactiver {name}.",
   "mobile.agent.skill.manageUnsupported":

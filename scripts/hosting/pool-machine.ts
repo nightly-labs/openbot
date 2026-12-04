@@ -29,11 +29,21 @@ const REMOVE_IMAGE_USER = `if [ ! -e /opt/OpenBot ] && [ "$(id -u ubuntu 2>/dev/
   sed -i '/^ubuntu /d' /etc/sudoers.d/90-cloud-init-users 2>/dev/null || true
 fi`;
 
+function bootstrapCommand(keys: string) {
+  return `bash ${MACHINE_HOSTING}/leaseweb-bootstrap.sh '${keys}'`;
+}
+
 export function prepareScript(hostname: string, release: PoolRelease, authApi: string, keys: string) {
   return `${hostingCopy()}
 ${REMOVE_IMAGE_USER}
 bash ${MACHINE_HOSTING}/move-from-boat.sh prepare ${hostname} 1000 1000 '${release.url}' ${release.sha256} '${authApi}'
-bash ${MACHINE_HOSTING}/leaseweb-bootstrap.sh '${keys}'
+${bootstrapCommand(keys)}
+`;
+}
+
+export function bootstrapScript(keys: string) {
+  return `${hostingCopy()}
+${bootstrapCommand(keys)}
 `;
 }
 

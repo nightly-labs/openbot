@@ -481,6 +481,7 @@ export const messages = {
   "mobile.chat.outbox.saveFailed": "無法在這台手機上儲存待發訊息。請保持應用開啟，直到它們傳送完成。",
   "mobile.chat.failure.title": "未得到回答",
   "mobile.chat.failure.fallback": "助手在回答之前就停止了。請重新發送訊息再試一次。",
+  "mobile.chat.failure.verifyAccount": "驗證帳號",
   "mobile.chat.reply.to": "回覆：{text}",
   "mobile.chat.reply.attachment": "附件",
   "mobile.chat.reply.unavailable": "訊息不可用",

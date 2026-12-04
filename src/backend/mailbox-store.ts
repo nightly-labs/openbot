@@ -1275,6 +1275,16 @@ export class MailboxStore {
     );
   }
 
+  laneRunningTurnIds(agentId: string, taskId: string | null): string[] {
+    const messages = this.#messagesById();
+    const turnIds = this.#deliveriesFor(agentId).flatMap((delivery) =>
+      delivery.status === "running" && delivery.turnId !== null && this.#laneOf(delivery, messages) === taskId
+        ? [delivery.turnId]
+        : [],
+    );
+    return [...new Set(turnIds)];
+  }
+
   laneQueuedIds(agentId: string, taskId: string | null): string[] {
     const messages = this.#messagesById();
     return this.#queuedFor(agentId)

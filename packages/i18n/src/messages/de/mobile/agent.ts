@@ -164,6 +164,16 @@ export const messages = {
     "Diese Fähigkeit hat lokale Änderungen im Arbeitsbereich des Agenten. Beim Deinstallieren werden diese Dateien gelöscht. Der Chatverlauf bleibt erhalten.",
   "mobile.agent.skill.uninstalling": "Wird deinstalliert…",
   "mobile.agent.skill.uninstallFailed": "{name} konnte nicht deinstalliert werden.",
+  "mobile.agent.skill.updateTo": "Auf v{version} aktualisieren",
+  "mobile.agent.skill.updateNamed": "{name} auf v{version} aktualisieren",
+  "mobile.agent.skill.repair": "Reparieren",
+  "mobile.agent.skill.repairNamed": "{name} reparieren",
+  "mobile.agent.skill.updating": "Wird aktualisiert…",
+  "mobile.agent.skill.updateFailed": "{name} konnte nicht aktualisiert werden.",
+  "mobile.agent.skill.replaceTitle": "Lokale Änderungen in {name} ersetzen?",
+  "mobile.agent.skill.replaceBody":
+    "Diese Fähigkeit hat lokale Änderungen im Arbeitsbereich des Agenten. OpenBot ersetzt sie durch v{version}. Deine Änderungen gehen verloren. Der Chatverlauf bleibt erhalten.",
+  "mobile.agent.skill.replace": "Ersetzen",
   "mobile.agent.skill.enableFailed": "{name} konnte nicht aktiviert werden.",
   "mobile.agent.skill.disableFailed": "{name} konnte nicht deaktiviert werden.",
   "mobile.agent.skill.manageUnsupported":

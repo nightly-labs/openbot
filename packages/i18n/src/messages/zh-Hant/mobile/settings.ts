@@ -37,6 +37,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "付款失敗",
   "mobile.settings.billing.status.unpaid": "未付款",
   "mobile.settings.billing.status.paused": "已暫停",
+  "mobile.settings.credits.useLoadFailed": "無法載入此伺服器的點數設定。",
   "mobile.settings.support.help": "取得幫助",
   "mobile.settings.support.discord": "在 Discord 上提交工單",
   "mobile.settings.support.discordHint": "獲得幫助的最快方式",

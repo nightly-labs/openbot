@@ -38,6 +38,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "支払いに失敗",
   "mobile.settings.billing.status.unpaid": "未払い",
   "mobile.settings.billing.status.paused": "一時停止中",
+  "mobile.settings.credits.useLoadFailed": "このサーバーのクレジット設定を読み込めませんでした。",
   "mobile.settings.support.help": "ヘルプ",
   "mobile.settings.support.discord": "Discord でチケットを作成",
   "mobile.settings.support.discordHint": "いちばん早くサポートを受けられます",

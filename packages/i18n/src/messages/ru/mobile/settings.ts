@@ -43,6 +43,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "Платёж не прошёл",
   "mobile.settings.billing.status.unpaid": "Не оплачен",
   "mobile.settings.billing.status.paused": "Приостановлен",
+  "mobile.settings.credits.useLoadFailed": "Не удалось загрузить настройки кредитов этого сервера.",
   "mobile.settings.support.help": "Получить помощь",
   "mobile.settings.support.discord": "Открыть тикет в Discord",
   "mobile.settings.support.discordHint": "Самый быстрый способ получить помощь",

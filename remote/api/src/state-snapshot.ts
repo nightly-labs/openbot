@@ -24,6 +24,7 @@ export const SignalRefusals = Schema.Struct({
   usedTicketIds: Schema.Array(Expiring),
   revokedEpochs: Schema.Array(Expiring),
   revokedSessions: Schema.Array(Expiring),
+  revokedMemberships: Schema.optional(Schema.Array(Expiring)),
   endedHostSessions: Schema.Array(Schema.Tuple([Schema.String, Schema.Array(Expiring)])),
   slackRouteFloors: Schema.Array(Expiring),
   telegramRouteFloors: Schema.Array(Expiring),
