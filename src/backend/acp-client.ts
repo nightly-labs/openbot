@@ -4934,6 +4934,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
           ...(turn.needsFreshSession ? { freshSession: true } : {}),
+          ...(turn.failureCause === null && this.#flavor.continuesAfterWork?.(error)
+            ? { continuesAfterWork: true }
+            : {}),
         },
       });
     }

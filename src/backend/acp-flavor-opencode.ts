@@ -318,6 +318,8 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
   failureCause: openCodeFailureCause,
+  continuesAfterWork: (error) =>
+    error instanceof RequestError && isRecord(error.data) && error.data.errorName === "output-limit",
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
