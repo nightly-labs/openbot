@@ -280,6 +280,14 @@ when it is newer than the container. For an install, it makes the container agai
 with the same data. It writes the state of the request to `update-status`, which the container mounts
 read-only.
 
+After each download and each start, `openbot-instance` removes the OpenBot images that have no tag
+and that no container uses (`docker image prune` with the label `org.opencontainers.image.source` of
+OpenBot). Each release adds about 1.4 GB, so without this the disk of the host fills up. Images of
+other programs, tagged images (`OPENBOT_TAG`) and the images that a container uses stay. A host with
+an older copy of the `docker` folder keeps all old images: copy the new folder to the host, then run
+`docker image prune --filter label=org.opencontainers.image.source=https://github.com/nightly-labs/openbot`
+once.
+
 `setup` installs the units. `create`, `up` and `upgrade` make the folders, add the tmpfs of the
 requests to `/etc/fstab` and enable the path unit of the instance. An instance with `OPENBOT_TAG` in
 its env file keeps that tag and offers no update in the app. An instance made before this release gets them with `setup`, then
