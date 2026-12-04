@@ -102,6 +102,10 @@ export function applyTaskEvent(
     void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
     return;
   }
+  if (event.type === "browser-takeover-resolved") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
+    return;
+  }
   if (event.type === "agent-tasks-changed") {
     const key = queryKeys.agentTasks(scope, serverId, event.snapshot.agentId);
     const stored = queryClient.getQueryData<AgentTasksSnapshot>(key);
