@@ -153,6 +153,7 @@ export const messages = {
   "status.agent.location.submit": "Partager",
   "status.agent.location.shared": "Position partagée",
   "status.agent.nextStepContinues": "L’agent s’est arrêté avant l’étape suivante. Il continue ({current} sur {limit}).",
+  "status.agent.answerConfirmed": "L’agent a vérifié à nouveau son travail. La réponse ci-dessus reste correcte.",
   "status.agent.planContinues": "Le plan a des étapes en cours. L’agent continue ({current} sur {limit}).",
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",

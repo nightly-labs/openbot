@@ -179,8 +179,9 @@ The state of one message delivery to this agent. Use the delivery ID from the me
 ```
 
 `status` is `queued`, `starting`, `running`, `completed`, `failed`, `interrupted` or `cancelled`.
-`answer` is the agent's last answer in the turn. It is `null` until the delivery ends, and when the
-agent gave no answer. A delivery to another agent, or one that is gone, gives `404`. This read does
+`answer` is the agent's last answer in the turn. When OpenBot continued the request automatically
+and the agent only confirmed its earlier answer, `answer` is that earlier answer. It is `null` until
+the delivery ends, and when the agent gave no answer. A delivery to another agent, or one that is gone, gives `404`. This read does
 not use the request limit.
 
 ### `POST /v1/agents/:agentId/settings`

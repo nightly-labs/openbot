@@ -2501,6 +2501,16 @@ export class MailboxStore {
     return serves(agentId, turnId, true);
   }
 
+  requestTurnIds(agentId: string, turnId: string): string[] {
+    for (const delivery of this.#state.deliveries) {
+      if (delivery.recipientAgentId !== agentId) continue;
+      const turnIds = delivery.planContinuation?.turnIds ?? [];
+      const index = turnIds.indexOf(turnId);
+      if (index >= 0) return turnIds.slice(0, index + 1);
+    }
+    return [turnId];
+  }
+
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
     return this.#contexts(
       this.#state.deliveries.filter(

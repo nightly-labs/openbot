@@ -178,6 +178,7 @@ export const messages = {
   "status.agent.vaultField.phone": "טלפון",
   "status.agent.vaultField.email": "כתובת אימייל",
   "status.agent.nextStepContinues": "הסוכן נעצר לפני השלב הבא שלו. הוא ממשיך ({current} מתוך {limit}).",
+  "status.agent.answerConfirmed": "הסוכן בדק שוב את העבודה שלו. התשובה למעלה עדיין נכונה.",
   "status.agent.planContinues": "בתוכנית יש שלבים פתוחים. הסוכן ממשיך ({current} מתוך {limit}).",
   "status.agent.planStopped": "הסוכן עצר כשבתוכנית שלו יש שלבים פתוחים. שלחו הודעה כדי להמשיך.",
   "status.agent.turnStopped": "הסוכן עצר.",

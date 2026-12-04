@@ -186,6 +186,7 @@ export const messages = {
   "status.agent.vaultField.phone": "الهاتف",
   "status.agent.vaultField.email": "عنوان البريد الإلكتروني",
   "status.agent.nextStepContinues": "توقف الوكيل قبل خطوته التالية. سيتابع ({current} من {limit}).",
+  "status.agent.answerConfirmed": "تحقق الوكيل من عمله مرة أخرى. تبقى الإجابة أعلاه صحيحة.",
   "status.agent.planContinues": "في الخطة خطوات مفتوحة. سيتابع الوكيل ({current} من {limit}).",
   "status.agent.planStopped": "توقف الوكيل وفي خطته خطوات مفتوحة. أرسل رسالة للمتابعة.",
   "status.agent.turnStopped": "توقف الوكيل.",
