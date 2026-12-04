@@ -6,6 +6,7 @@ export const messages = {
   "error.update.notReady": "更新尚未准备好安装。",
   "error.update.restartFailed": "OpenBot 无法重启以安装更新。",
   "error.update.downloadStalled": "更新下载停止响应，请重试。",
+  "error.update.downloadStopped": "更新下载已停止。请检查网络连接，然后重试。",
   "error.update.installFailed": "无法安装更新。请退出并重新打开 OpenBot 后重试。",
   "error.update.notInstalled": "上次重启未能安装更新。请重启以重试。",
   "error.update.notInstalledAgain": "更新再次未能安装。请重启以打开下载页面，并从那里安装 OpenBot。",
