@@ -350,6 +350,8 @@ export const messages = {
     "OpenBot kon de inloggegevens van deze server niet lezen. Controleer het serveradres en probeer het opnieuw.",
   "error.backend.mcpSignInAnswerUnreadable":
     "De inlogserver stuurde een antwoord dat OpenBot niet kan lezen. Als de dienst je een API-sleutel of token geeft, voeg die dan toe aan de instellingen van deze server en test de verbinding opnieuw.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "Deze server stuurde inloginformatie die OpenBot niet kan gebruiken. Misschien kent de server zijn eigen adres niet: stel in de app die de server uitvoert de URL in en log opnieuw in. Of, als de dienst je een API-sleutel of token geeft, voeg die dan toe bij Headers en test de verbinding opnieuw.",
   "error.backend.mcpServerExited":
     "De server is gestopt voordat hij antwoordde. Voer de opdracht uit in een terminal om de fout te zien.",
   "error.backend.mcpServerExitedWithOutput": "De server is gestopt voordat hij antwoordde. Hij schreef: {detail}",

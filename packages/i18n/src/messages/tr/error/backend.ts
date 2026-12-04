@@ -330,6 +330,8 @@ export const messages = {
     "OpenBot bu sunucunun oturum açma bilgilerini okuyamadı. Sunucu adresini denetleyin ve yeniden deneyin.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Oturum açma sunucusu OpenBot'un okuyamadığı bir yanıt gönderdi. Hizmet size bir API anahtarı veya belirteç veriyorsa bunu bu sunucunun ayarlarına ekleyin, ardından bağlantıyı yeniden test edin.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "Bu sunucu, OpenBot'un kullanamadığı oturum açma bilgileri gönderdi. Sunucu kendi adresini bilmiyor olabilir: sunucuyu çalıştıran uygulamada sunucunun URL'sini ayarlayın, ardından yeniden oturum açın. Ya da hizmet size bir API anahtarı veya belirteç veriyorsa bunu Başlıklar altına ekleyin, ardından bağlantıyı yeniden test edin.",
   "error.backend.mcpServerExited":
     "Sunucu yanıt vermeden durdu. Hatasını görmek için komutu bir terminalde çalıştırın.",
   "error.backend.mcpServerExitedWithOutput": "Sunucu yanıt vermeden durdu. Yazdığı: {detail}",
