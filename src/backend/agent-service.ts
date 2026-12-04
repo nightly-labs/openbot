@@ -225,7 +225,7 @@ import {
 } from "./agent/attention-registry";
 import type { AvatarImageDecoder } from "./agent/avatar-file";
 import { backgroundModel, withBackgroundEffort } from "./agent/background-model";
-import { BootRecovery } from "./agent/boot-recovery";
+import { BootRecovery, type DeliveryLane } from "./agent/boot-recovery";
 import type { AgentBrowserProfiles } from "./agent/browser-profile-tool";
 import { BrowserUploads } from "./agent/browser-uploads";
 import type { ChatVisualPreviewHost } from "./agent/chat-visual-preview";
@@ -1978,8 +1978,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#turnRunsNowhere(agentId, turnId, channelLaneId)
             ? this.#settleStaleTurn(agentId, threadId, turnId, channelLaneId)
             : null,
-        orphanedDeliveryRecovery: (agentId) =>
-          this.#mayRecoverOrphanedDeliveries(agentId) ? this.#recoverOrphanedDeliveries(agentId) : null,
+        orphanedDeliveryRecovery: (agentId, laneId) =>
+          this.#mayRecoverOrphanedDeliveries({ agentId, laneId })
+            ? this.#recoverOrphanedDeliveries({ agentId, laneId })
+            : null,
         turnRestarting: (turnId) => this.#turn.forgetEnded(turnId),
         stopNote: (threadId) => this.#turn.stopNote(threadId),
         clearStopNote: (threadId, sent) => this.#turn.clearStopNote(threadId, sent),
@@ -4181,26 +4183,28 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #mayRecoverOrphanedDeliveries(agentId: string): boolean {
-    if (this.#stopping || !this.#boot.hasOrphanedOwnChatDelivery(agentId)) return false;
-    const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+  #mayRecoverOrphanedDeliveries(lane: DeliveryLane): boolean {
+    if (this.#stopping || !this.#boot.hasOrphanedLaneDelivery(lane)) return false;
+    const agent = this.#store.list().find((candidate) => candidate.id === lane.agentId);
     return agent !== undefined && this.#providers.clientFor(providerForAgent(agent)) !== null;
   }
 
   readonly #recoverOrphanedDeliveries = Effect.fn("AgentService.recoverOrphanedDeliveries")(function* (
     this: AgentService,
-    agentId: string,
+    lane: DeliveryLane,
   ) {
-    if (!this.#mayRecoverOrphanedDeliveries(agentId)) return;
-    logger.warn("A message that no provider runs held the agent's queue. OpenBot settles it again.", { agentId });
-    yield* this.#boot
-      .reconcileUnresolvedDeliveries(agentId)
-      .pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() => this.#emitError("delivery_reconcile_failed", failure.cause, agentId)),
-        ),
-      );
-    if (!this.#boot.hasOrphanedOwnChatDelivery(agentId)) this.#drain.scheduleDrain(agentId);
+    if (!this.#mayRecoverOrphanedDeliveries(lane)) return;
+    const { agentId, laneId } = lane;
+    logger.warn("A message that no provider runs held the agent's queue. OpenBot settles it again.", {
+      agentId,
+      ...(laneId === null ? {} : { lane: laneId }),
+    });
+    const reportFailure = (failure: { cause: unknown }) =>
+      Effect.sync(() => this.#emitError("delivery_reconcile_failed", failure.cause, agentId));
+    yield* this.#boot.reconcileUnresolvedDeliveries(lane).pipe(Effect.catch(reportFailure));
+    if (this.#boot.hasOrphanedLaneDelivery(lane)) return;
+    if (laneId !== null) yield* this.channels.settleAgentDeliveries(agentId).pipe(Effect.catch(reportFailure));
+    this.#drain.scheduleDrain(agentId);
   });
 
   readonly #settleStaleTurn = Effect.fn("AgentService.settleStaleTurn")(function* (

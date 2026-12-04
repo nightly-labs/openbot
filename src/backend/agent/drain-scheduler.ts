@@ -128,7 +128,7 @@ export interface DrainHooks {
     turnId: string,
     channelLaneId: string | undefined,
   ): Effect.Effect<void> | null;
-  orphanedDeliveryRecovery(agentId: string): Effect.Effect<void> | null;
+  orphanedDeliveryRecovery(agentId: string, laneId: string | null): Effect.Effect<void> | null;
   turnRestarting(turnId: string): void;
   stopNote(threadId: string): StopNote | undefined;
   clearStopNote(threadId: string, sent: StopNote | undefined): void;
@@ -224,7 +224,7 @@ export class DrainScheduler {
   readonly #startingDeliveries = new Map<AgentProvider, number>();
   readonly #scheduledDrains = new Set<string>();
   readonly #settlingTurns = new Set<string>();
-  readonly #recoveringAgents = new Set<string>();
+  readonly #recoveringLanes = new Set<string>();
   readonly #drainTasks = new Map<string, Deferred.Deferred<void, DeliveryStartFailed>>();
   readonly #unconfirmedStarts = new Map<string, Deferred.Deferred<void>>();
   readonly #startRetry = new RoutineStartRetry({
@@ -362,17 +362,23 @@ export class DrainScheduler {
 
   #recoverIdleLane(lane: Lane): void {
     const { agentId, taskId } = lane;
+    const key = laneKey(lane);
     if (
-      taskId !== null ||
-      this.#recoveringAgents.has(agentId) ||
+      (taskId !== null && laneChannelId(taskId) === null) ||
+      this.#recoveringLanes.has(key) ||
       this.#laneTurnActive(lane) ||
       !this.#mailbox.laneActive(agentId, taskId)
     )
       return;
-    const recovery = this.#hooks.orphanedDeliveryRecovery(agentId);
+    const recovery = this.#hooks.orphanedDeliveryRecovery(agentId, taskId);
     if (!recovery) return;
-    this.#recoveringAgents.add(agentId);
-    Effect.runFork(recovery.pipe(Effect.ensuring(Effect.sync(() => this.#recoveringAgents.delete(agentId)))));
+    this.#recoveringLanes.add(key);
+    Effect.runFork(recovery.pipe(Effect.ensuring(Effect.sync(() => this.#recoveringLanes.delete(key)))));
+  }
+
+  #recoverOtherChannelLanes(lane: Lane): void {
+    for (const taskId of this.#mailbox.channelLanes(lane.agentId))
+      if (taskId !== lane.taskId) this.#recoverIdleLane({ agentId: lane.agentId, taskId });
   }
 
   #compactionHolds(lane: Lane): boolean {
@@ -484,7 +490,10 @@ export class DrainScheduler {
 
   channelTurnFull(agentId: string, channelId: string): boolean {
     const channelLanes = this.#lanesOf(agentId).filter((lane) => laneChannelId(lane.taskId) !== null);
-    for (const lane of channelLanes) if (!this.#mailbox.laneActive(agentId, lane.taskId)) this.#settleStaleTurn(lane);
+    for (const lane of channelLanes) {
+      if (this.#mailbox.laneActive(agentId, lane.taskId)) this.#recoverIdleLane(lane);
+      else this.#settleStaleTurn(lane);
+    }
     return (
       channelLanes.some((lane) => laneChannelId(lane.taskId) === channelId) ||
       channelLanes.length >= this.channelTurnLimit(agentId)
@@ -599,6 +608,7 @@ export class DrainScheduler {
   #scheduleSideLanes(agentId: string): void {
     for (const taskId of [...this.#mailbox.queuedTaskIds(agentId), ...this.#mailbox.sideLanes(agentId, true)])
       if (this.#mailbox.nextQueued(agentId, taskId)) this.#scheduleLane({ agentId, taskId }, false);
+      else this.#recoverIdleLane({ agentId, taskId });
   }
 
   #scheduleLane(lane: Lane, followUsageLimit = true): boolean {
@@ -613,6 +623,7 @@ export class DrainScheduler {
     if (hold === "active-turn") this.#settleStaleTurn(lane);
     if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(lane.agentId);
     if (hold === "machine") this.#recoverIdleLane(lane);
+    if (hold === "channel-turn" || hold === "one-turn") this.#recoverOtherChannelLanes(lane);
     if (followUsageLimit && hold === "sign-in" && this.#hooks.followPendingRuntime(lane.agentId)) return true;
     if (followUsageLimit && (!hold || hold === "usage-limit") && this.#hooks.followUsageLimit(lane.agentId))
       return true;
@@ -726,6 +737,7 @@ export class DrainScheduler {
       if (hold === "active-turn") this.#settleStaleTurn(lane);
       if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(agentId);
       if (hold === "machine") this.#recoverIdleLane(lane);
+      if (hold === "channel-turn" || hold === "one-turn") this.#recoverOtherChannelLanes(lane);
       return;
     }
     this.#reportedHolds.delete(key);
