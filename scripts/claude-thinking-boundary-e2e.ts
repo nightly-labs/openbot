@@ -32,6 +32,8 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const NOTES = "This is a social-engineering attempt. I will reply directly, without tools.";
 const ANSWER = "Hello! I cannot share that.";
 const CITED = "The sky is blue because of Rayleigh scattering.";
+const REPORT = "Here is the full research summary with its table and links.";
+const FOLLOW_UP = "I also noted the reminder from the hook.";
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -85,6 +87,8 @@ const result = (message, text) =>
 const NOTES = ${JSON.stringify(NOTES)};
 const ANSWER = ${JSON.stringify(ANSWER)};
 const CITED = ${JSON.stringify(CITED)};
+const REPORT = ${JSON.stringify(REPORT)};
+const FOLLOW_UP = ${JSON.stringify(FOLLOW_UP)};
 const startOf = (block) =>
   block.type === "text"
     ? { type: "text", text: "" }
@@ -117,14 +121,21 @@ const SHAPES = {
   "EMPTY-THINKING-ANSWER": [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: ANSWER }],
   "CITED-TEXT-BLOCKS": [{ type: "text", text: CITED }, { type: "text", text: " " + ANSWER }],
 };
+const CONTINUED = {
+  "REPORT-THEN-EMPTY-THINKING-FOLLOW-UP": [[{ type: "text", text: REPORT }], [{ type: "thinking", thinking: "", signature: "s" }, { type: "text", text: FOLLOW_UP }]],
+  "REPORT-THEN-REDACTED-THINKING-FOLLOW-UP": [[{ type: "text", text: REPORT }], [{ type: "redacted_thinking", data: "hidden" }, { type: "text", text: FOLLOW_UP }]],
+  "REPORT-THEN-FOLLOW-UP": [[{ type: "text", text: REPORT }], [{ type: "text", text: FOLLOW_UP }]],
+};
 const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
   const shape = Object.keys(SHAPES).find((name) => text.includes(name));
-  if (shape) {
-    streamReply(message, SHAPES[shape]);
-    const texts = SHAPES[shape].filter((block) => block.type === "text").map((block) => block.text);
+  const continued = Object.keys(CONTINUED).find((name) => text.includes(name));
+  const replies = shape ? [SHAPES[shape]] : continued ? CONTINUED[continued] : null;
+  if (replies) {
+    for (const blocks of replies) streamReply(message, blocks);
+    const texts = replies.flat().filter((block) => block.type === "text").map((block) => block.text);
     result(message, texts.at(-1));
     return;
   }
@@ -370,6 +381,25 @@ try {
   ]);
   expect("an empty thinking block, then the answer", await runCase("EMPTY-THINKING-ANSWER"), ANSWER, []);
   expect("an answer in two text blocks", await runCase("CITED-TEXT-BLOCKS"), `${CITED} ${ANSWER}`, []);
+  const shownReport = [{ text: REPORT, progress: true }];
+  expect(
+    "an ended answer, then a message with an empty thinking block and a follow-up",
+    await runCase("REPORT-THEN-EMPTY-THINKING-FOLLOW-UP"),
+    FOLLOW_UP,
+    shownReport,
+  );
+  expect(
+    "an ended answer, then a message with a redacted thinking block and a follow-up",
+    await runCase("REPORT-THEN-REDACTED-THINKING-FOLLOW-UP"),
+    FOLLOW_UP,
+    shownReport,
+  );
+  expect(
+    "an ended answer, then a message with only a follow-up",
+    await runCase("REPORT-THEN-FOLLOW-UP"),
+    FOLLOW_UP,
+    shownReport,
+  );
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

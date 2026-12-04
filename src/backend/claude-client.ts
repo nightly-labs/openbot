@@ -389,6 +389,7 @@ interface ActiveTurn {
   narrationCount: number;
   thinkingBoundary: boolean;
   stopHookBlocked: boolean;
+  replyEnded: boolean;
   thinking: string;
   thinkingStarted: boolean;
   thinkingBlocks: Map<string, string>;
@@ -2298,6 +2299,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       narrationCount: 0,
       thinkingBoundary: false,
       stopHookBlocked: false,
+      replyEnded: false,
       thinking: "",
       thinkingStarted: false,
       thinkingBlocks: new Map<string, string>(),
@@ -2710,9 +2712,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const delta = isRecord(event) ? event.delta : null;
       const block = isRecord(event) ? event.content_block : null;
       if (isRecord(event) && event.type === "message_start") {
-        this.#closeBlockedReply(runtime);
+        this.#closeFinishedReply(runtime);
         runtime.streamMessage = { id: getString(event.message, "id"), thinkingBlocks: new Map<number, string>() };
       } else if (isRecord(event) && event.type === "message_delta") {
+        if (runtime.activeTurn && isRecord(delta) && delta.stop_reason === "end_turn")
+          runtime.activeTurn.replyEnded = true;
         const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
         if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
       } else if (
@@ -2781,7 +2785,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (message.error === "billing_error") turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
       if (message.error && message.error !== "max_output_tokens") return;
-      this.#closeBlockedReply(runtime);
+      this.#closeFinishedReply(runtime);
       const thinking = messageThinking(message.message);
       if (thinking) {
         const before = textBeforeThinking(message.message);
@@ -3239,10 +3243,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
-  #closeBlockedReply(runtime: ThreadRuntime): void {
+  #closeFinishedReply(runtime: ThreadRuntime): void {
     const turn = runtime.activeTurn;
-    if (!turn?.stopHookBlocked) return;
+    if (!turn || (!turn.stopHookBlocked && !turn.replyEnded)) return;
     turn.stopHookBlocked = false;
+    turn.replyEnded = false;
     this.#reconcileText(runtime, [...turn.assistantMessages.values()].join(""));
     this.#flushNarration(runtime);
   }
