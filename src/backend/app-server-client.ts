@@ -24,6 +24,8 @@ import {
   type AppServerNotification,
   type AppServerRequest,
   decodeRecordResponse,
+  getRecord,
+  getString,
   isRecord,
   type RequestId,
   type ResponseDecoder,
@@ -70,6 +72,7 @@ const CODEX_STOP_GRACE_MS = 10_000;
 const ABANDONED_PROCESS_BACKGROUND_HOLD_MS = 10 * 60_000;
 const CODEX_TURN_STALL_MS = 15 * 60_000;
 const CODEX_TOOL_STALL_MS = 60 * 60_000;
+const CODEX_RETRY_STALL_MS = 25 * 60_000;
 const CODEX_STALL_CHECK_MS = 60_000;
 const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reasoning", "userMessage", "plan"]);
 
@@ -89,6 +92,7 @@ interface TurnClock {
   turnId: string;
   lastActivityAt: number;
   openItems: Set<string>;
+  retrying: boolean;
 }
 const THREAD_WORK_METHODS: ReadonlySet<string> = new Set([
   "thread/start",
@@ -129,6 +133,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly turnContext = true;
   readonly imageInput = (): boolean => true;
   readonly modelAddressVariable?: string;
+  readonly cliVersion?: string;
   readonly #turnContext: TurnContext;
   readonly #executable: string;
   readonly #requestTimeoutMs: number;
@@ -139,6 +144,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #interruptedTurns = new Set<string>();
   readonly #openTurns = new Set<string>();
   readonly #liveTurns = new Set<string>();
+  readonly #unsandboxedTurns = new Set<string>();
   readonly #stopWatches = new Map<string, { timer: ReturnType<typeof setTimeout>; requests: RequestId[] }>();
   readonly #abandonedTurns = new Map<string, { threadId: string; at: number }>();
   readonly #subagentParents = new Map<string, string>();
@@ -169,9 +175,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     configOverrides: readonly string[] = [],
     modelAddressVariable?: string,
     launchProcess?: ProcessLaunch,
+    cliVersion?: string,
   ) {
     super();
     this.#launchProcess = launchProcess;
+    if (cliVersion) this.cliVersion = cliVersion;
     this.#turnContext = turnContext;
     this.#executable = executable;
     this.#requestTimeoutMs = requestTimeoutMs;
@@ -343,6 +351,15 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (!this.running) return;
     yield* this.request("thread/name/set", { threadId, name }, decodeRecordResponse);
+  });
+
+  readonly threadProjectId = Effect.fn("CodexAppServer.threadProjectId")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    if (!this.running) return null;
+    const read = yield* this.request("thread/read", { threadId, includeTurns: false }, decodeRecordResponse);
+    return getString(getRecord(read, "thread"), "projectId") || null;
   });
 
   readonly readHistory = Effect.fn("CodexAppServer.readHistory")(function* (
@@ -590,7 +607,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       this.#openTurns.add(params.threadId);
       const turn = isRecord(result) ? result.turn : undefined;
       if (!isRecord(turn) || !isString(turn.id)) return;
-      this.#liveTurns.add(JSON.stringify([params.threadId, turn.id]));
+      const turnKey = JSON.stringify([params.threadId, turn.id]);
+      this.#liveTurns.add(turnKey);
+      if (isRecord(params.sandboxPolicy) && params.sandboxPolicy.type === "dangerFullAccess")
+        this.#unsandboxedTurns.add(turnKey);
       if (
         process.platform === "linux" &&
         isString(params.cwd) &&
@@ -610,7 +630,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const compacted =
       method === "thread/compacted" ||
       (method === "item/completed" && isRecord(params.item) && params.item.type === "contextCompaction");
-    if (failed || compacted) this.#turnContext.resend(params.threadId);
+    if (compacted) this.#turnContext.noteCompaction(params.threadId);
+    else if (failed) this.#turnContext.resend(params.threadId);
   }
 
   #warnSandboxFailure(method: string, params: unknown): void {
@@ -630,7 +651,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       item.status !== "failed" ||
       !isString(item.aggregatedOutput) ||
       !(WINDOWS_SANDBOX_FAILURE.test(item.aggregatedOutput) || LINUX_SANDBOX_FAILURE.test(item.aggregatedOutput)) ||
-      this.#sandboxWarnings.get(threadId) === params.turnId
+      this.#sandboxWarnings.get(threadId) === params.turnId ||
+      this.#unsandboxedTurns.has(JSON.stringify([threadId, params.turnId]))
     )
       return;
     this.#warnSandboxUnavailable(threadId, params.turnId);
@@ -783,6 +805,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #endStopWatch(key: string): void {
     this.#liveTurns.delete(key);
+    this.#unsandboxedTurns.delete(key);
     const watch = this.#stopWatches.get(key);
     if (watch) clearTimeout(watch.timer);
     this.#stopWatches.delete(key);
@@ -826,6 +849,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         turnId,
         lastActivityAt: Date.now(),
         openItems: new Set(),
+        retrying: false,
       });
       this.#startStallCheck();
     }
@@ -835,13 +859,17 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       if (method === "item/started") clock.openItems.add(item.id);
       else if (method === "item/completed") clock.openItems.delete(item.id);
     }
-    this.#noteTurnActivity(params.threadId);
+    if (isRecord(item) && item.type === "userMessage") return;
+    this.#noteTurnActivity(params.threadId, method === "error" && params.willRetry === true);
   }
 
-  #noteTurnActivity(threadId: string): void {
+  #noteTurnActivity(threadId: string, retry = false): void {
     const now = Date.now();
-    for (const clock of this.#turnClocks.values())
-      if (this.#isSubagentOf(threadId, clock.threadId)) clock.lastActivityAt = now;
+    for (const clock of this.#turnClocks.values()) {
+      if (!this.#isSubagentOf(threadId, clock.threadId) || (retry && clock.retrying)) continue;
+      clock.retrying = retry;
+      clock.lastActivityAt = now;
+    }
   }
 
   #forgetTurnClock(turnKey: string): void {
@@ -869,7 +897,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const [key, clock] of this.#turnClocks) {
       if (asleep > CODEX_STALL_CHECK_MS) clock.lastActivityAt = Math.min(now, clock.lastActivityAt + asleep);
       const silentFor = now - clock.lastActivityAt;
-      const limit = clock.openItems.size > 0 ? CODEX_TOOL_STALL_MS : CODEX_TURN_STALL_MS;
+      const limit =
+        clock.openItems.size > 0 ? CODEX_TOOL_STALL_MS : clock.retrying ? CODEX_RETRY_STALL_MS : CODEX_TURN_STALL_MS;
       if (
         silentFor < limit ||
         this.#subagentParents.has(clock.threadId) ||
@@ -963,6 +992,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const watch of this.#stopWatches.values()) clearTimeout(watch.timer);
     this.#stopWatches.clear();
     this.#liveTurns.clear();
+    this.#unsandboxedTurns.clear();
     this.#abandonedTurns.clear();
     this.#subagentParents.clear();
     this.#stoppedParents.clear();

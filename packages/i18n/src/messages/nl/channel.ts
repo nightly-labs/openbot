@@ -18,6 +18,8 @@ export const messages = {
   "channel.conversation.waitPlace": "Wachten - {name} begint als er een plek vrij is. Nu bezig: {working}",
   "channel.conversation.waitFolder": "Wachten - {holder} gebruikt de map {folder} vóór {name}",
   "channel.conversation.waitBrowser": "Wachten - {holder} gebruikt de browser vóór {name}",
+  "channel.conversation.waitHere": "Wachten - {name} maakt eerst een andere taak af",
+  "channel.conversation.askSomeoneElse": "Iemand anders vragen",
   "channel.conversation.archivedNotice": "Verwijderd kanaal. Alleen voorvertoning.",
   "channel.composer.label": "Bericht aan kanaal",
   "channel.composer.placeholder": "Bericht aan {name}",

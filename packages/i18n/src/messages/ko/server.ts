@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name}이(가) 제때 시작되지 않았어요",
   "server.connection.sleeping": "{name}이(가) 잠들어 있어요",
   "server.connection.waking": "{name} 시작하는 중",
+  "server.connection.moving": "{name}을(를) {plan}(으)로 옮기는 중",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "클라우드 제공자가 지금 새 시작을 제한하고 있어요. OpenBot이 곧 다시 시도해요.",
   "server.connection.updating": "{name} 업데이트 중",
@@ -182,6 +183,8 @@ export const messages = {
   "server.hosted.detail.create.key": "일회용 로그인 키를 추가하는 중",
   "server.hosted.detail.start.boot": "머신을 켜는 중",
   "server.hosted.detail.start.restore": "데이터 복원 중",
+  "server.hosted.detail.start.moveSave": "데이터 저장 중",
+  "server.hosted.detail.start.moveCopy": "새 머신으로 데이터 복사 중",
   "server.hosted.detail.start.app": "OpenBot을 시작하는 중",
   "server.hosted.detail.start.wait": "OpenBot의 응답을 기다리는 중",
   "server.hosted.detail.connect.signIn": "내 계정으로 로그인하는 중",
@@ -357,6 +360,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "소유자와 관리자에게 CRM 페이지를 보여 주고, 에이전트가 CRM을 읽게 하며, Stripe를 동기화합니다. 끄더라도 데이터는 남습니다.",
+  "server.settings.experimentalEmail": "이메일",
+  "server.settings.experimentalEmailDescription":
+    "모든 멤버에게 이메일 페이지를 보여 주고, 메일함에서 새 메일을 확인합니다. 끄더라도 계정은 남습니다.",
   "server.settings.agentDefaultsTitle": "에이전트 기본값",
   "server.settings.threadsCard": "스레드 및 시간대",
   "server.settings.creditsCard": "크레딧",
@@ -713,6 +719,9 @@ export const messages = {
   "server.update.autoInstallTitle": "업데이트 자동 설치",
   "server.update.autoInstallDescription":
     "에이전트가 대기 상태일 때 {name}이(가) 다운로드한 업데이트로 다시 시작해요. 멤버는 잠시 연결이 끊어졌다가 자동으로 다시 연결돼요.",
+  "server.update.earlyAccessTitle": "앞서 체험",
+  "server.update.earlyAccessDescription": "{name}은(는) 각 릴리스가 배포되는 동안 대부분의 서버보다 먼저 받아요.",
+  "server.update.earlyAccessUnstable": "불안정할 수 있어요",
   "server.update.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "server.update.disabledTitle": "원격 업데이트가 꺼져 있어요",
   "server.update.disabledDescription":
@@ -777,6 +786,7 @@ export const messages = {
   "server.update.reason.browserControl": "에이전트의 브라우저 제어",
   "server.update.reason.updateOperation": "다른 업데이트 단계",
   "server.update.reason.initialization": "OpenBot 시작",
+  "server.update.reason.openQuestion": "에이전트 질문에 대한 답변",
   "server.update.reason.other": "기타 작업",
   "server.restartNotice.waitingTitle": "업데이트를 설치하기 위해 {name}이(가) 다시 시작돼요",
   "server.restartNotice.waitingVersionTitle": "OpenBot {version}을(를) 설치하기 위해 {name}이(가) 다시 시작돼요",

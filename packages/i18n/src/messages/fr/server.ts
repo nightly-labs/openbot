@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} n’a pas démarré à temps",
   "server.connection.sleeping": "{name} est en veille",
   "server.connection.waking": "Démarrage de {name}",
+  "server.connection.moving": "Déplacement de {name} vers {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Le fournisseur cloud limite les nouveaux démarrages pour le moment. OpenBot réessaiera bientôt.",
@@ -175,6 +176,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Ajout d’une clé de connexion à usage unique",
   "server.hosted.detail.start.boot": "Mise sous tension de la machine",
   "server.hosted.detail.start.restore": "Restauration des données",
+  "server.hosted.detail.start.moveSave": "Enregistrement de vos données",
+  "server.hosted.detail.start.moveCopy": "Copie des données vers la nouvelle machine",
   "server.hosted.detail.start.app": "Démarrage d’OpenBot",
   "server.hosted.detail.start.wait": "Attente de la réponse d’OpenBot",
   "server.hosted.detail.connect.signIn": "Connexion en votre nom",
@@ -361,6 +364,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "Affiche la page CRM aux propriétaires et administrateurs, permet aux agents de lire le CRM et synchronise Stripe. Si vous le désactivez, les données restent.",
+  "server.settings.experimentalEmail": "E-mail",
+  "server.settings.experimentalEmailDescription":
+    "Affiche la page E-mail à tous les membres et vérifie les nouveaux messages dans les boîtes. Si vous le désactivez, les comptes restent.",
   "server.settings.agentDefaultsTitle": "Valeurs par défaut des agents",
   "server.settings.threadsCard": "Fils et fuseau horaire",
   "server.settings.creditsCard": "Crédits",
@@ -680,6 +686,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Installer les mises à jour automatiquement",
   "server.update.autoInstallDescription":
     "{name} redémarre sur une mise à jour téléchargée quand ses agents sont inactifs. Les membres sont déconnectés brièvement, puis se reconnectent automatiquement.",
+  "server.update.earlyAccessTitle": "Accès anticipé",
+  "server.update.earlyAccessDescription":
+    "{name} reçoit chaque version pendant son déploiement, avant la plupart des serveurs.",
+  "server.update.earlyAccessUnstable": "Peut être instable",
   "server.update.waitingFor": "En attente : {reasons}.",
   "server.update.disabledTitle": "Les mises à jour à distance sont désactivées",
   "server.update.disabledDescription":
@@ -744,6 +754,7 @@ export const messages = {
   "server.update.reason.browserControl": "le contrôle du navigateur par un agent",
   "server.update.reason.updateOperation": "une autre étape de mise à jour",
   "server.update.reason.initialization": "le démarrage d’OpenBot",
+  "server.update.reason.openQuestion": "une réponse à la question d’un agent",
   "server.update.reason.other": "d’autres travaux",
   "server.restartNotice.waitingTitle": "{name} redémarre pour installer une mise à jour",
   "server.restartNotice.waitingVersionTitle": "{name} redémarre pour installer OpenBot {version}",

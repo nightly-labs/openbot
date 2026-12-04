@@ -18,6 +18,8 @@ export const messages = {
   "channel.conversation.waitPlace": "In attesa - {name} inizia quando si libera un posto. Al lavoro ora: {working}",
   "channel.conversation.waitFolder": "In attesa - {holder} usa la cartella {folder} prima di {name}",
   "channel.conversation.waitBrowser": "In attesa - {holder} usa il browser prima di {name}",
+  "channel.conversation.waitHere": "In attesa - {name} prima termina un'altra attività",
+  "channel.conversation.askSomeoneElse": "Chiedi a un altro",
   "channel.conversation.archivedNotice": "Canale eliminato. Solo anteprima.",
   "channel.composer.label": "Messaggio al canale",
   "channel.composer.placeholder": "Scrivi a {name}",

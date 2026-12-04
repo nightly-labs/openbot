@@ -17,6 +17,8 @@ export const messages = defineMessages("channel", {
   "channel.conversation.waitPlace": "Waiting - {name} starts when a place is free. Working now: {working}",
   "channel.conversation.waitFolder": "Waiting - {holder} uses the folder {folder} before {name}",
   "channel.conversation.waitBrowser": "Waiting - {holder} uses the browser before {name}",
+  "channel.conversation.waitHere": "Waiting - {name} finishes another task first",
+  "channel.conversation.askSomeoneElse": "Ask someone else",
   "channel.conversation.archivedNotice": "Deleted channel. Preview only.",
   "channel.composer.label": "Message to channel",
   "channel.composer.placeholder": "Message {name}",

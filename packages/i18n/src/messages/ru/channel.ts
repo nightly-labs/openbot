@@ -18,6 +18,8 @@ export const messages = {
   "channel.conversation.waitPlace": "Ожидание — {name} начнёт, когда освободится место. Сейчас работают: {working}",
   "channel.conversation.waitFolder": "Ожидание — сначала папку {folder} использует {holder}, затем {name}",
   "channel.conversation.waitBrowser": "Ожидание — сначала браузер использует {holder}, затем {name}",
+  "channel.conversation.waitHere": "Ожидание — {name} сначала завершит другую задачу",
+  "channel.conversation.askSomeoneElse": "Спросить другого",
   "channel.conversation.archivedNotice": "Канал удалён. Только просмотр.",
   "channel.composer.label": "Сообщение в канал",
   "channel.composer.placeholder": "Сообщение: {name}",

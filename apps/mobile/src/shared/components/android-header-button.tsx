@@ -53,7 +53,7 @@ export function AndroidHeaderButton({
           >
             {Icon ? (
               <GlassCircle glass={hasGlass ? glass : undefined}>
-                <Icon color={foreground} size={22} strokeWidth={2} />
+                <Icon color={foreground} size={22} />
               </GlassCircle>
             ) : (
               <Typography.Paragraph weight="medium" style={{ color: foreground }}>
@@ -83,7 +83,7 @@ export function AndroidStackBackButton({ glass: hasGlass, onPress }: { glass: bo
       }}
     >
       <GlassCircle glass={hasGlass ? glass : undefined}>
-        <ArrowLeft color={String(foreground)} size={22} strokeWidth={2} style={MIRROR_IN_RTL} />
+        <ArrowLeft color={String(foreground)} size={22} style={MIRROR_IN_RTL} />
       </GlassCircle>
     </Pressable>
   );

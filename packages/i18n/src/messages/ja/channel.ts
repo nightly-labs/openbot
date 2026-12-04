@@ -17,6 +17,8 @@ export const messages = {
   "channel.conversation.waitPlace": "待機中 - 空きができると {name} が開始します。作業中: {working}",
   "channel.conversation.waitFolder": "待機中 - {holder} がフォルダー {folder} を {name} より先に使っています",
   "channel.conversation.waitBrowser": "待機中 - {holder} がブラウザーを {name} より先に使っています",
+  "channel.conversation.waitHere": "待機中 - {name} が先に別のタスクを終えます",
+  "channel.conversation.askSomeoneElse": "他のメンバーに頼む",
   "channel.conversation.archivedNotice": "削除済みのチャンネルです。プレビューのみです。",
   "channel.composer.label": "チャンネルへのメッセージ",
   "channel.composer.placeholder": "{name} へのメッセージ",

@@ -1,0 +1,593 @@
+import { parseChatChart } from "@openbot/contracts/chat-chart";
+import {
+  DASHBOARD_LIMITS,
+  DASHBOARD_SIZES,
+  type DashboardCard,
+  type DashboardSizeName,
+  dashboardChartType,
+  dashboardNearestSize,
+  dashboardSizeFits,
+} from "@openbot/contracts/ipc";
+import type { AppTextKey } from "@openbot/i18n";
+import {
+  AppWindow,
+  Button,
+  buttonVariants,
+  DropdownMenu,
+  Ellipsis,
+  GripVertical,
+  IconButton,
+  LabelTooltip,
+  LabelTooltipTrigger,
+  LayoutDashboard,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
+} from "@openbot/ui";
+import { useChatChartView } from "@openbot/ui/features/conversation/chat-chart-view";
+import { PageHeader } from "@openbot/ui/features/window/PageHeader";
+import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, flush, Show } from "solid-js";
+
+export type DashboardViewProps = Readonly<{
+  cards: readonly DashboardCard[];
+  loaded: boolean;
+  agentName: (agentId: string) => string | undefined;
+  onMove: (cardId: string, beforeCardId: string | null) => void;
+  onResize: (cardId: string, cols: number, rows: number) => void;
+  onRemove: (cardId: string) => void;
+  onAskUpdate?: ((card: DashboardCard) => void) | undefined;
+  onOpenWindow?: (() => void) | undefined;
+  class?: string | undefined;
+}>;
+
+type GridSize = { cols: number; rows: number };
+type LiveSize = { id: string; width: number; height: number; settling: boolean };
+
+const SIZE_LABELS = {
+  small: "dashboard.size.small",
+  wide: "dashboard.size.wide",
+  tall: "dashboard.size.tall",
+  large: "dashboard.size.large",
+  largeTall: "dashboard.size.largeTall",
+  full: "dashboard.size.full",
+  largeExtraTall: "dashboard.size.largeExtraTall",
+  fullTall: "dashboard.size.fullTall",
+  fullExtraTall: "dashboard.size.fullExtraTall",
+} as const satisfies Record<DashboardSizeName, AppTextKey>;
+
+const GRID_ROW = 136;
+const GRID_GAP = 8;
+const CARD_CHROME = 60;
+const LAYOUT_DURATION = 160;
+const LAYOUT_EASING = "cubic-bezier(0.2, 0, 0, 1)";
+const SCROLLED_CHARTS = new Set(["heatmap", "gantt"]);
+const RESIZE_KEYS: Readonly<Record<string, GridSize>> = {
+  ArrowRight: { cols: 1, rows: 0 },
+  ArrowLeft: { cols: -1, rows: 0 },
+  ArrowDown: { cols: 0, rows: 1 },
+  ArrowUp: { cols: 0, rows: -1 },
+};
+const MOVE_KEYS: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
+function reducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function bodyHeight(rows: number): number {
+  return rows * GRID_ROW + (rows - 1) * GRID_GAP - CARD_CHROME;
+}
+
+function cardPixels(size: GridSize, column: number): { width: number; height: number } {
+  return {
+    width: size.cols * column + (size.cols - 1) * GRID_GAP,
+    height: size.rows * GRID_ROW + (size.rows - 1) * GRID_GAP,
+  };
+}
+
+function movedIds(ids: readonly string[], id: string, target: string): string[] {
+  const from = ids.indexOf(id);
+  const to = ids.indexOf(target);
+  if (from < 0 || to < 0 || from === to) return [...ids];
+  const next = [...ids];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  return next;
+}
+
+function beforeCardId(ids: readonly string[], id: string): string | null {
+  return ids[ids.indexOf(id) + 1] ?? null;
+}
+
+function startPointerDrag(event: PointerEvent, move: (event: PointerEvent) => void, end: () => void): boolean {
+  const handle = event.currentTarget;
+  if (!(handle instanceof HTMLElement) || event.button !== 0) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  handle.setPointerCapture(event.pointerId);
+  const finish = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", finish);
+    handle.removeEventListener("pointercancel", finish);
+    end();
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", finish);
+  handle.addEventListener("pointercancel", finish);
+  return true;
+}
+
+function cardUnder(event: PointerEvent): string | undefined {
+  const element = document.elementFromPoint(event.clientX, event.clientY);
+  return element?.closest<HTMLElement>("[data-dashboard-card]")?.dataset.dashboardCard;
+}
+
+function createDashboardGrid(props: DashboardViewProps) {
+  const [dragOrder, setDragOrder] = createSignal<readonly string[] | null>(null);
+  const [dragging, setDragging] = createSignal<string | null>(null);
+  const [span, setSpan] = createSignal<({ id: string } & GridSize) | null>(null);
+  const [live, setLive] = createSignal<LiveSize | null>(null);
+  let grid: HTMLDivElement | undefined;
+  let animating = 0;
+
+  const cards = createMemo(() => {
+    const order = dragOrder();
+    const byId = new Map(props.cards.map((card) => [card.id, card]));
+    const listed = order ? order.flatMap((id) => byId.get(id) ?? []) : props.cards;
+    const resized = span();
+    return resized
+      ? listed.map((card) => (card.id === resized.id ? { ...card, cols: resized.cols, rows: resized.rows } : card))
+      : [...listed];
+  });
+
+  const slots = () => (grid ? [...grid.querySelectorAll<HTMLElement>("[data-dashboard-card]")] : []);
+
+  const animateLayout = (change: () => void) => {
+    if (!grid || reducedMotion()) {
+      change();
+      return;
+    }
+    const before = new Map(slots().map((slot) => [slot, slot.getBoundingClientRect()]));
+    change();
+    flush();
+    const running: Promise<unknown>[] = [];
+    for (const slot of slots()) {
+      const previous = before.get(slot);
+      if (!previous) continue;
+      const next = slot.getBoundingClientRect();
+      for (const animation of slot.getAnimations()) animation.cancel();
+      const dx = previous.left - next.left;
+      const dy = previous.top - next.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      const animation = slot.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+        duration: LAYOUT_DURATION,
+        easing: LAYOUT_EASING,
+      });
+      running.push(animation.finished.catch(() => undefined));
+    }
+    if (running.length === 0) return;
+    animating += 1;
+    void Promise.all(running).then(() => {
+      animating -= 1;
+    });
+  };
+
+  const current = (id: string) => cards().find((card) => card.id === id);
+
+  const fittedSize = (card: DashboardCard, cols: number, rows: number) =>
+    dashboardNearestSize(card.body, clamp(cols, 1, DASHBOARD_LIMITS.columns), clamp(rows, 1, DASHBOARD_LIMITS.rows));
+
+  const resize = (card: DashboardCard, cols: number, rows: number) => {
+    const next = fittedSize(card, cols, rows);
+    if (!next || (next.cols === card.cols && next.rows === card.rows)) return;
+    animateLayout(() => props.onResize(card.id, next.cols, next.rows));
+  };
+
+  const move = (id: string, before: string | null) => {
+    animateLayout(() => props.onMove(id, before));
+  };
+
+  const startMove = (event: PointerEvent, id: string) => {
+    const started = startPointerDrag(
+      event,
+      (pointer) => {
+        if (animating > 0) return;
+        const target = cardUnder(pointer);
+        if (!target || target === id) return;
+        animateLayout(() => setDragOrder((order) => movedIds(order ?? cards().map((card) => card.id), id, target)));
+      },
+      () => {
+        const order = dragOrder();
+        setDragging(null);
+        if (!order) return;
+        const before = beforeCardId(order, id);
+        const original = props.cards.map((card) => card.id);
+        if (beforeCardId(original, id) !== before) props.onMove(id, before);
+        setDragOrder(null);
+      },
+    );
+    if (started) setDragging(id);
+  };
+
+  const startResize = (event: PointerEvent, card: DashboardCard) => {
+    const handle = event.currentTarget;
+    const slot = handle instanceof HTMLElement ? handle.closest<HTMLElement>("[data-dashboard-card]") : null;
+    if (!slot || !grid) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startWidth = slot.offsetWidth;
+    const startHeight = slot.offsetHeight;
+    const column = (grid.clientWidth - GRID_GAP * (DASHBOARD_LIMITS.columns - 1)) / DASHBOARD_LIMITS.columns;
+    const minimum = cardPixels(fittedSize(card, 1, 1) ?? { cols: 1, rows: 1 }, column);
+    const maximumHeight = cardPixels({ cols: 1, rows: DASHBOARD_LIMITS.rows }, column).height;
+    const started = startPointerDrag(
+      event,
+      (pointer) => {
+        if (!grid) return;
+        const maximumWidth = grid.getBoundingClientRect().right - slot.getBoundingClientRect().left;
+        const width = clamp(startWidth + pointer.clientX - startX, minimum.width, maximumWidth);
+        const height = clamp(startHeight + pointer.clientY - startY, minimum.height, maximumHeight);
+        setLive({ id: card.id, width, height, settling: false });
+        const shown = current(card.id) ?? card;
+        const next = fittedSize(
+          card,
+          Math.round((width + GRID_GAP) / (column + GRID_GAP)),
+          Math.round((height + GRID_GAP) / (GRID_ROW + GRID_GAP)),
+        );
+        if (!next || (next.cols === shown.cols && next.rows === shown.rows)) return;
+        animateLayout(() => setSpan({ id: card.id, ...next }));
+      },
+      () => {
+        const shown = current(card.id) ?? card;
+        const size = live();
+        if (shown.cols !== card.cols || shown.rows !== card.rows) props.onResize(card.id, shown.cols, shown.rows);
+        setSpan(null);
+        const target = cardPixels(shown, column);
+        const settled = !size || (Math.abs(size.width - target.width) < 1 && Math.abs(size.height - target.height) < 1);
+        if (settled || reducedMotion()) {
+          setLive(null);
+          return;
+        }
+        setLive({ id: card.id, width: target.width, height: target.height, settling: true });
+      },
+    );
+    if (started) setLive({ id: card.id, width: startWidth, height: startHeight, settling: false });
+  };
+
+  const settle = (id: string) => {
+    const size = live();
+    if (size?.id === id && size.settling) setLive(null);
+  };
+
+  const resizeKey = (event: KeyboardEvent, card: DashboardCard) => {
+    const step = RESIZE_KEYS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    resize(card, card.cols + step.cols, card.rows + step.rows);
+  };
+
+  const moveKey = (event: KeyboardEvent, id: string) => {
+    const step = MOVE_KEYS[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const ids = cards().map((card) => card.id);
+    const from = ids.indexOf(id);
+    const target = ids[clamp(from + step, 0, ids.length - 1)];
+    if (!target || target === id) return;
+    const order = movedIds(ids, id, target);
+    move(id, beforeCardId(order, id));
+    const handle = event.currentTarget;
+    if (handle instanceof HTMLElement) requestAnimationFrame(() => handle.focus());
+  };
+
+  return {
+    cards,
+    dragging,
+    live,
+    attach: (element: HTMLDivElement) => {
+      grid = element;
+    },
+    resize,
+    remove: (id: string) => animateLayout(() => props.onRemove(id)),
+    startMove,
+    startResize,
+    settle,
+    resizeKey,
+    moveKey,
+  };
+}
+
+type DashboardGrid = ReturnType<typeof createDashboardGrid>;
+
+function OpenWindowButton(props: { onOpen: (() => void) | undefined }) {
+  const { t } = useText();
+  return (
+    <Show when={props.onOpen}>
+      {(open) => (
+        <IconButton
+          variant="ghost"
+          label={t("dashboard.page.openWindow")}
+          tooltip={t("dashboard.page.openWindow")}
+          onClick={() => open()()}
+        >
+          <AppWindow aria-hidden="true" />
+        </IconButton>
+      )}
+    </Show>
+  );
+}
+
+function sizeName(card: DashboardCard): string {
+  return DASHBOARD_SIZES.find((size) => size.cols === card.cols && size.rows === card.rows)?.name ?? "";
+}
+
+function CardMenu(props: {
+  card: DashboardCard;
+  agent: string | undefined;
+  onSize: (cols: number, rows: number) => void;
+  onAskUpdate: (() => void) | undefined;
+  onRemove: () => void;
+}) {
+  const { t } = useText();
+  const sizes = () => DASHBOARD_SIZES.filter((size) => dashboardSizeFits(props.card.body, size.cols, size.rows));
+  const askUpdate = () => {
+    const agent = props.agent;
+    const ask = props.onAskUpdate;
+    return agent && ask ? { agent, ask } : null;
+  };
+  return (
+    <DropdownMenu.Root placement="bottom-end" gutter={4}>
+      <DropdownMenu.Trigger
+        class={buttonVariants({ variant: "ghost", size: "icon-xs", class: "dashboard-card-action" })}
+        aria-label={t("dashboard.card.options", { title: props.card.title })}
+      >
+        <Ellipsis aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content aria-label={t("dashboard.card.options", { title: props.card.title })}>
+          <DropdownMenu.RadioGroup value={sizeName(props.card)}>
+            <For each={sizes()}>
+              {(size) => (
+                <DropdownMenu.RadioItem value={size.name} onSelect={() => props.onSize(size.cols, size.rows)}>
+                  <span>{t(SIZE_LABELS[size.name])}</span>
+                </DropdownMenu.RadioItem>
+              )}
+            </For>
+          </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator />
+          <Show when={askUpdate()}>
+            {(update) => (
+              <DropdownMenu.Item onSelect={() => update().ask()}>
+                <RefreshCw class="size-4" aria-hidden="true" />
+                <span>{t("dashboard.card.askUpdate", { agent: update().agent })}</span>
+              </DropdownMenu.Item>
+            )}
+          </Show>
+          <DropdownMenu.Item onSelect={() => props.onRemove()}>
+            <Trash2 class="size-4" aria-hidden="true" />
+            <span>{t("dashboard.card.remove")}</span>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function ChartBody(props: { card: DashboardCard; source: string; height: number }) {
+  const { t } = useText();
+  const view = useChatChartView();
+  const spec = createMemo(() => parseChatChart(props.source));
+  const scrolled = () => SCROLLED_CHARTS.has(dashboardChartType(props.card.body) ?? "");
+  const chart = () => {
+    const parsed = spec();
+    return parsed && view ? { parsed, view } : null;
+  };
+  return (
+    <Show when={chart()} fallback={<p class="dashboard-card-unavailable">{t("dashboard.card.chartUnavailable")}</p>}>
+      {(ready) => {
+        const Chart = ready().view;
+        const drawn = (): JSX.Element => (
+          <Chart
+            spec={ready().parsed}
+            title={props.card.title}
+            fit={{ height: props.height, legend: props.card.rows > 1, narrow: props.card.cols === 1 }}
+          />
+        );
+        return (
+          <Show when={scrolled()} fallback={drawn()}>
+            <section class="dashboard-card-scroll" tabindex="0" aria-label={props.card.title}>
+              {drawn()}
+            </section>
+          </Show>
+        );
+      }}
+    </Show>
+  );
+}
+
+function CardBody(props: { card: DashboardCard; height: number }) {
+  const body = () => props.card.body;
+  const chartSource = () => {
+    const value = body();
+    return value.kind === "chart" ? value.source : null;
+  };
+  const stat = () => {
+    const value = body();
+    return value.kind === "stat" ? value : null;
+  };
+  const text = () => {
+    const value = body();
+    return value.kind === "text" ? value.text : null;
+  };
+  const plotAttribute = () => (body().kind === "text" ? undefined : "");
+  return (
+    <div class="dashboard-card-body" data-plot={plotAttribute()}>
+      <Show when={chartSource()}>
+        {(source) => <ChartBody card={props.card} source={source()} height={props.height} />}
+      </Show>
+      <Show when={stat()}>
+        {(value) => (
+          <div class="dashboard-stat">
+            <div class="dashboard-stat-value">{value().value}</div>
+            <Show when={value().caption}>{(caption) => <div class="dashboard-stat-caption">{caption()}</div>}</Show>
+          </div>
+        )}
+      </Show>
+      <Show when={text()}>{(value) => <p class="dashboard-text">{value()}</p>}</Show>
+    </div>
+  );
+}
+
+function cardSource(agent: string | undefined, request: string | undefined, t: ReturnType<typeof useText>["t"]) {
+  if (agent && request) return t("dashboard.card.source", { agent, request });
+  return agent ?? request ?? "";
+}
+
+function DashboardGridCard(props: {
+  card: DashboardCard;
+  grid: DashboardGrid;
+  agentName: (agentId: string) => string | undefined;
+  onAskUpdate: ((card: DashboardCard) => void) | undefined;
+}) {
+  const { t } = useText();
+  const agent = () => props.agentName(props.card.agentId);
+  const source = () => cardSource(agent(), props.card.request, t);
+  const draggingAttribute = () => (props.grid.dragging() === props.card.id ? "" : undefined);
+  const liveSize = () => {
+    const size = props.grid.live();
+    return size?.id === props.card.id ? size : null;
+  };
+  const resizingAttribute = () => (liveSize() ? "" : undefined);
+  const settlingAttribute = () => (liveSize()?.settling ? "" : undefined);
+  const cardStyle = () => {
+    const size = liveSize();
+    return size ? { width: `${size.width}px`, height: `${size.height}px` } : {};
+  };
+  const height = () => {
+    const size = liveSize();
+    return size && !size.settling ? size.height - CARD_CHROME : bodyHeight(props.card.rows);
+  };
+  const askUpdate = () => {
+    const ask = props.onAskUpdate;
+    if (!ask) return undefined;
+    const card = props.card;
+    return () => ask(card);
+  };
+  return (
+    <div
+      class="dashboard-slot"
+      data-dashboard-card={props.card.id}
+      data-resizing={resizingAttribute()}
+      style={{ "grid-column": `span ${props.card.cols}`, "grid-row": `span ${props.card.rows}` }}
+    >
+      <article
+        class="dashboard-card"
+        data-dragging={draggingAttribute()}
+        data-settling={settlingAttribute()}
+        aria-label={props.card.title}
+        style={cardStyle()}
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget) props.grid.settle(props.card.id);
+        }}
+      >
+        <header class="dashboard-card-header">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            class="dashboard-grip"
+            aria-label={t("dashboard.card.move", { title: props.card.title })}
+            aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+            onPointerDown={(event) => props.grid.startMove(event, props.card.id)}
+            onKeyDown={(event) => props.grid.moveKey(event, props.card.id)}
+          >
+            <GripVertical aria-hidden="true" />
+          </Button>
+          <div class="dashboard-card-titles">
+            <span class="dashboard-card-title">{props.card.title}</span>
+            <Show when={source()}>
+              <span class="dashboard-card-source">{source()}</span>
+            </Show>
+          </div>
+          <Show when={props.card.refresh}>{(refresh) => <RefreshMark failed={refresh().failure !== undefined} />}</Show>
+          <CardMenu
+            card={props.card}
+            agent={agent()}
+            onSize={(cols, rows) => props.grid.resize(props.card, cols, rows)}
+            onAskUpdate={askUpdate()}
+            onRemove={() => props.grid.remove(props.card.id)}
+          />
+        </header>
+        <CardBody card={props.card} height={height()} />
+        <Button
+          variant="ghost"
+          class="dashboard-resize"
+          aria-label={t("dashboard.card.resize", { title: props.card.title })}
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+          onPointerDown={(event) => props.grid.startResize(event, props.card)}
+          onKeyDown={(event) => props.grid.resizeKey(event, props.card)}
+        />
+      </article>
+    </div>
+  );
+}
+
+function RefreshMark(props: Readonly<{ failed: boolean }>) {
+  const { t } = useText();
+  const label = () => t(props.failed ? "dashboard.card.autoUpdateFailed" : "dashboard.card.autoUpdate");
+  const failedAttribute = () => (props.failed ? "true" : undefined);
+  return (
+    <LabelTooltip content={label()}>
+      <LabelTooltipTrigger
+        as="span"
+        class="dashboard-refresh-mark"
+        role="img"
+        tabindex={0}
+        aria-label={label()}
+        data-failed={failedAttribute()}
+      >
+        <Show when={props.failed} fallback={<RefreshCw aria-hidden="true" />}>
+          <TriangleAlert aria-hidden="true" />
+        </Show>
+      </LabelTooltipTrigger>
+    </LabelTooltip>
+  );
+}
+
+export function DashboardView(props: DashboardViewProps) {
+  const { t } = useText();
+  const grid = createDashboardGrid(props);
+  const pageClass = () => (props.class ? `dashboard-page ${props.class}` : "dashboard-page");
+  const empty = () => props.loaded && props.cards.length === 0;
+  return (
+    <section class={pageClass()} aria-label={t("dashboard.page.title")}>
+      <PageHeader title={t("dashboard.page.title")} frame="window">
+        <OpenWindowButton onOpen={props.onOpenWindow} />
+      </PageHeader>
+      <div class="dashboard-scroll">
+        <Show when={empty()}>
+          <div class="dashboard-empty">
+            <LayoutDashboard aria-hidden="true" />
+            <p>{t("dashboard.page.empty")}</p>
+          </div>
+        </Show>
+        <div class="dashboard-grid" ref={grid.attach}>
+          <For each={grid.cards()} keyed={(card) => card.id}>
+            {(card) => (
+              <DashboardGridCard
+                card={card()}
+                grid={grid}
+                agentName={props.agentName}
+                onAskUpdate={props.onAskUpdate}
+              />
+            )}
+          </For>
+        </div>
+      </div>
+    </section>
+  );
+}

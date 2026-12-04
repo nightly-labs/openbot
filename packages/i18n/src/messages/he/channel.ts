@@ -17,6 +17,8 @@ export const messages = {
   "channel.conversation.waitPlace": "ממתין - {name} יתחיל כשיתפנה מקום. עובדים עכשיו: {working}",
   "channel.conversation.waitFolder": "ממתין - {holder} משתמש בתיקייה {folder} לפני {name}",
   "channel.conversation.waitBrowser": "ממתין - {holder} משתמש בדפדפן לפני {name}",
+  "channel.conversation.waitHere": "ממתין - {name} מסיים קודם משימה אחרת",
+  "channel.conversation.askSomeoneElse": "לשאול מישהו אחר",
   "channel.conversation.archivedNotice": "הערוץ נמחק. תצוגה בלבד.",
   "channel.composer.label": "הודעה לערוץ",
   "channel.composer.placeholder": "הודעה אל {name}",

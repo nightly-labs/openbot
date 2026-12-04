@@ -17,6 +17,8 @@ export const messages = {
   "channel.conversation.waitPlace": "等待中 - 有空位後 {name} 將開始。正在工作：{working}",
   "channel.conversation.waitFolder": "等待中 - {holder} 先於 {name} 使用資料夾 {folder}",
   "channel.conversation.waitBrowser": "等待中 - {holder} 先於 {name} 使用瀏覽器",
+  "channel.conversation.waitHere": "等待中 - {name} 先完成另一項任務",
+  "channel.conversation.askSomeoneElse": "改問其他成員",
   "channel.conversation.archivedNotice": "已刪除的頻道，僅供預覽。",
   "channel.composer.label": "發訊息到頻道",
   "channel.composer.placeholder": "發訊息給 {name}",

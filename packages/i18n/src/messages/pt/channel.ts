@@ -19,6 +19,8 @@ export const messages = {
     "Aguardando - {name} começa quando houver um lugar livre. Trabalhando agora: {working}",
   "channel.conversation.waitFolder": "Aguardando - {holder} usa a pasta {folder} antes de {name}",
   "channel.conversation.waitBrowser": "Aguardando - {holder} usa o navegador antes de {name}",
+  "channel.conversation.waitHere": "Aguardando - {name} termina outra tarefa primeiro",
+  "channel.conversation.askSomeoneElse": "Perguntar a outro",
   "channel.conversation.archivedNotice": "Canal excluído. Somente visualização.",
   "channel.composer.label": "Mensagem para o canal",
   "channel.composer.placeholder": "Mensagem para {name}",

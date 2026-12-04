@@ -16,6 +16,8 @@ export const messages = {
   "channel.conversation.waitPlace": "กำลังรอ - {name} จะเริ่มเมื่อมีที่ว่าง กำลังทำงาน: {working}",
   "channel.conversation.waitFolder": "กำลังรอ - {holder} ใช้โฟลเดอร์ {folder} ก่อน {name}",
   "channel.conversation.waitBrowser": "กำลังรอ - {holder} ใช้เบราว์เซอร์ก่อน {name}",
+  "channel.conversation.waitHere": "กำลังรอ - {name} ทำงานอื่นให้เสร็จก่อน",
+  "channel.conversation.askSomeoneElse": "ถามคนอื่น",
   "channel.conversation.archivedNotice": "ช่องที่ลบแล้ว ดูได้อย่างเดียว",
   "channel.composer.label": "ข้อความถึงช่อง",
   "channel.composer.placeholder": "ส่งข้อความถึง {name}",

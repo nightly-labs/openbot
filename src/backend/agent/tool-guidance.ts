@@ -95,6 +95,7 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "update_profile":
     case "update_agents":
     case "set_browser_profile":
+    case "add_agent_folders":
     case "delete_agent":
     case "read_agent":
     case "list_models":
@@ -109,6 +110,7 @@ function openbotGuidance(namespace: string, tool: string): string {
         "For a color, pass avatarHue, never an image. For an image the user gives or asks for, pass avatarPath: a square PNG, JPEG, or WebP copy up to 512 KB; keep the original. Make a GIF an animated WebP, or tell the user Upload image in agent settings keeps it animated. Only avatarSeed removes an image.",
         "To delete agents, call openbot.delete_agent once with all their ids; the owner approves one card. First move what the user wants to keep to an agent that stays. The user deletes you from your sidebar menu.",
         "To keep the sign-ins of clients or teams apart when the user asks, put each team on one browser profile with openbot.set_browser_profile. Reuse a name from read_agent's browserProfileNames. Do not suggest another browser.",
+        "When the user names folders that an agent works in, such as a notes vault, pass them as folders of openbot.create_agent, or call openbot.add_agent_folders for an existing agent.",
         "To give an agent a local skill, call openbot.list_local_skills, then openbot.install_local_skill with its agentId. Use openbot.set_skill_enabled and openbot.uninstall_skill with the skillId from read_agent. update_profile can limit access to the workspace, turn Computer Use off, or change notifications. Only the user can widen Access or turn Computer Use on, so say when a task needs that. Change MCP servers with the MCP server tools, only when the user asks.",
       ].join("\n");
     case "list_sections":
@@ -156,12 +158,14 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "html_preview":
       return [
         "OpenBot renders GitHub-flavored Markdown tables: a header row, a separator row with three or more dashes per column, and one or more data rows. A fenced ```mermaid block shows a diagram. A fenced ```html block shows a static page next to its code: inline CSS, inline SVG, and data: URLs only, with no scripts or network loads.",
-        "When a chart, a table, a diagram, an image collage, or a mockup needs scripts or a CDN library, publish a self-contained page with openbot.html_render before your final answer. OpenBot shows it above the answer, so do not announce or repeat it; add only what it does not say.",
+        "Draw a chart of data with a fenced ```chart block, not a page. When a custom chart, a table, a diagram, an image collage, or a mockup needs scripts or a CDN library, publish a self-contained page with openbot.html_render before your final answer. OpenBot shows it above the answer, so do not announce or repeat it; add only what it does not say.",
       ].join("\n");
     case "list_media_models":
     case "generate_image":
     case "generate_video":
       return "openbot.list_media_models (with tool_call) gives the model ids, options and prices; use them when the user names a model, an option or a price. Each call makes one file and spends credits: make no variants that the user did not ask for. To edit a picture, give its local path in images. When the user declines or skips, tell the user and do not try again. Use plain words, not field names.";
+    case "dashboard":
+      return "Use the Dashboard for numbers that the user wants to see again, not for a one-time answer. List the cards first and update a card that shows the same thing, instead of adding a second card. Keep each chart small: the data rows that the card needs, not a full history.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
     case "react_to_user_message":

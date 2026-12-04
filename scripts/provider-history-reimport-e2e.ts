@@ -86,6 +86,16 @@ const teammateQuestionDelivery: DeliveryContext = {
   },
 };
 
+const FILLER_REPLIED_DELIVERY_ID = "teammate-filler-replied-delivery";
+const FILLER_RESULT_DELIVERY_ID = "teammate-filler-result-delivery";
+const FILLER_ANSWER = "(empty)";
+const fillerRequestDelivery = (id: string, turnId: string): DeliveryContext => ({
+  ...teammateRequestDelivery,
+  delivery: { ...teammateRequestDelivery.delivery, id, messageId: `${id}-message`, turnId },
+});
+const fillerRepliedDelivery = fillerRequestDelivery(FILLER_REPLIED_DELIVERY_ID, "claude-filler-replied-turn");
+const fillerResultDelivery = fillerRequestDelivery(FILLER_RESULT_DELIVERY_ID, "claude-filler-result-turn");
+
 interface Report {
   schemaVersion: 1;
   generatedAt: string;
@@ -136,11 +146,20 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
                   ? teammateRequestDelivery
                   : deliveryId === QUESTION_DELIVERY_ID
                     ? teammateQuestionDelivery
-                    : null,
+                    : deliveryId === FILLER_REPLIED_DELIVERY_ID
+                      ? fillerRepliedDelivery
+                      : deliveryId === FILLER_RESULT_DELIVERY_ID
+                        ? fillerResultDelivery
+                        : null,
           findMessageDelivery: () => null,
           quietRoutineDelivery: (deliveryId) => deliveryId === QUIET_DELIVERY_ID || deliveryId === FAILED_DELIVERY_ID,
           quietTeammateThread: true,
-          requestAnswered: (deliveryId) => deliveryId === REQUEST_DELIVERY_ID || deliveryId === QUESTION_DELIVERY_ID,
+          requestAnswered: (deliveryId) =>
+            deliveryId === REQUEST_DELIVERY_ID ||
+            deliveryId === QUESTION_DELIVERY_ID ||
+            deliveryId === FILLER_REPLIED_DELIVERY_ID ||
+            deliveryId === FILLER_RESULT_DELIVERY_ID,
+          requestReplied: (deliveryId) => deliveryId === FILLER_REPLIED_DELIVERY_ID,
         }),
       );
     };
@@ -449,6 +468,38 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       .readConversation(agentId, threadId)
       .messages.find((message) => message.turnId === questionTurnId && message.text === QUESTION_ANSWER);
 
+    const importFillerTurn = async (sessionId: string, deliveryId: string, turnId: string, startedAt: number) => {
+      const result = await runImport(sessionId, "claude", [
+        {
+          turnId,
+          status: "completed",
+          startedAt,
+          itemOffset: 0,
+          complete: true,
+          items: [
+            { type: "userMessage", id: `${turnId}-prompt`, clientId: deliveryId, content: [] },
+            { type: "agentMessage", id: `${turnId}-answer`, text: FILLER_ANSWER, status: "completed" },
+          ],
+        },
+      ]);
+      const answers = database
+        .readConversation(agentId, threadId)
+        .messages.filter((message) => message.turnId === turnId && message.author === "assistant");
+      return { result, answers };
+    };
+    const fillerReplied = await importFillerTurn(
+      "claude-filler-replied-session",
+      FILLER_REPLIED_DELIVERY_ID,
+      fillerRepliedDelivery.delivery.turnId ?? "",
+      13,
+    );
+    const fillerResult = await importFillerTurn(
+      "claude-filler-result-session",
+      FILLER_RESULT_DELIVERY_ID,
+      fillerResultDelivery.delivery.turnId ?? "",
+      14,
+    );
+
     database.connection
       .prepare("UPDATE provider_history_turns SET imported = 0 WHERE session_id = ? AND turn_id = ?")
       .run("codex-session", "codex-turn-3");
@@ -519,6 +570,12 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           claudeQuestion.turns === 1 &&
           questionAnswer !== undefined &&
           questionAnswer.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+        claudeRepliedRequestDropsFillerAnswer: fillerReplied.result.turns === 1 && fillerReplied.answers.length === 0,
+        claudeSentResultKeepsFillerAnswer:
+          fillerResult.result.turns === 1 &&
+          fillerResult.answers.length === 1 &&
+          fillerResult.answers[0]?.text === FILLER_ANSWER &&
+          fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
         importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
         compactedRowIsHashOfItem: hashMatchesItem,

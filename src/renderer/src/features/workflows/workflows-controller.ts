@@ -1138,9 +1138,14 @@ export function createWorkflowsController(
     },
     get onSetPaused() {
       if (!host.pauseSupported()) return undefined;
-      return (workflowId: string, paused: boolean) => {
-        host.workflows.setPaused({ workflowId, paused }).catch(report);
-      };
+      return (workflowId: string, paused: boolean) =>
+        host.workflows.setPaused({ workflowId, paused }).then(
+          () => true,
+          (error: unknown) => {
+            report(error);
+            return false;
+          },
+        );
     },
     get onExport() {
       if (!host.portableSupported()) return undefined;

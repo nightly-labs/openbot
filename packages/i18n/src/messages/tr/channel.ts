@@ -18,6 +18,8 @@ export const messages = {
   "channel.conversation.waitPlace": "Bekliyor - {name}, yer açılınca başlayacak. Şu an çalışanlar: {working}",
   "channel.conversation.waitFolder": "Bekliyor - {folder} klasörünü önce {holder}, sonra {name} kullanacak",
   "channel.conversation.waitBrowser": "Bekliyor - tarayıcıyı önce {holder}, sonra {name} kullanacak",
+  "channel.conversation.waitHere": "Bekliyor - {name} önce başka bir görevi bitiriyor",
+  "channel.conversation.askSomeoneElse": "Başkasına sor",
   "channel.conversation.archivedNotice": "Silinmiş kanal. Yalnızca önizleme.",
   "channel.composer.label": "Kanala mesaj",
   "channel.composer.placeholder": "{name} kanalına mesaj gönder",

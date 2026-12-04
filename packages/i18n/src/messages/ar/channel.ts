@@ -18,6 +18,8 @@ export const messages = {
   "channel.conversation.waitPlace": "في الانتظار - يبدأ {name} عندما يتوفر مكان. يعمل الآن: {working}",
   "channel.conversation.waitFolder": "في الانتظار - يستخدم {holder} المجلد {folder} قبل {name}",
   "channel.conversation.waitBrowser": "في الانتظار - يستخدم {holder} المتصفح قبل {name}",
+  "channel.conversation.waitHere": "في الانتظار - ينهي {name} مهمة أخرى أولًا",
+  "channel.conversation.askSomeoneElse": "اسأل عضوًا آخر",
   "channel.conversation.archivedNotice": "قناة محذوفة. معاينة فقط.",
   "channel.composer.label": "رسالة إلى القناة",
   "channel.composer.placeholder": "راسل {name}",
