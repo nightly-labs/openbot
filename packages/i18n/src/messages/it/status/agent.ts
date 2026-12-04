@@ -155,6 +155,7 @@ export const messages = {
   "status.agent.location.shared": "Posizione condivisa",
   "status.agent.nextStepContinues":
     "L'agente si è fermato prima del passaggio successivo. Continua ({current} di {limit}).",
+  "status.agent.answerConfirmed": "L’agente ha ricontrollato il suo lavoro. La risposta sopra resta corretta.",
   "status.agent.planContinues": "Il piano ha passaggi aperti. L'agente continua ({current} di {limit}).",
   "status.agent.planStopped": "L'agente si è fermato con passaggi aperti nel piano. Invia un messaggio per continuare.",
   "status.agent.turnStopped": "L'agente si è fermato.",

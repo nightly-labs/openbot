@@ -185,6 +185,7 @@ export const messages = {
   "status.agent.vaultField.phone": "โทรศัพท์",
   "status.agent.vaultField.email": "ที่อยู่อีเมล",
   "status.agent.nextStepContinues": "เอเจนต์หยุดก่อนขั้นตอนถัดไป และกำลังทำต่อ ({current} จาก {limit})",
+  "status.agent.answerConfirmed": "เอเจนต์ตรวจงานอีกครั้งแล้ว คำตอบด้านบนยังถูกต้อง",
   "status.agent.planContinues": "แผนยังมีขั้นตอนที่ค้างอยู่ เอเจนต์กำลังทำต่อ ({current} จาก {limit})",
   "status.agent.planStopped": "เอเจนต์หยุดโดยที่แผนยังมีขั้นตอนค้างอยู่ ส่งข้อความเพื่อทำต่อ",
   "status.agent.turnStopped": "เอเจนต์หยุดแล้ว",

@@ -150,6 +150,7 @@ export const messages = {
   "status.agent.location.submit": "Compartir",
   "status.agent.location.shared": "Ubicación compartida",
   "status.agent.nextStepContinues": "El agente se detuvo antes del siguiente paso. Continúa ({current} de {limit}).",
+  "status.agent.answerConfirmed": "El agente revisó su trabajo de nuevo. La respuesta de arriba sigue siendo correcta.",
   "status.agent.planContinues": "El plan tiene pasos pendientes. El agente continúa ({current} de {limit}).",
   "status.agent.planStopped": "El agente se detuvo con pasos pendientes en su plan. Envía un mensaje para continuar.",
   "status.agent.turnStopped": "El agente se detuvo.",
