@@ -25,39 +25,29 @@ export class RunawayRepetitionWatch {
 }
 
 function isRunawayRepetition(text: string): boolean {
-  if (!isRepetitionDominated(text)) return false;
-  const lines = text
+  if (lineRepetitionDominated(text) && mostlyRepeatedLines(text)) return true;
+  const run = dominantPeriodicRun(text);
+  return run !== null && mostlyRepeatedLines(text.slice(run.left, run.right));
+}
+
+function nonEmptyLines(text: string): string[] {
+  return text
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
+}
+
+function mostlyRepeatedLines(text: string): boolean {
+  const lines = nonEmptyLines(text);
   if (lines.length < MIN_REPEATS) return true;
   return new Set(lines).size <= lines.length * DISTINCT_LINE_RATIO;
 }
 
-function isRepetitionDominated(text: string): boolean {
-  return lineRepetitionDominated(text) || windowCountDominated(text) || periodicRunDominated(text);
-}
-
 function lineRepetitionDominated(text: string): boolean {
   const counts = new Map<string, number>();
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (line) counts.set(line, (counts.get(line) ?? 0) + 1);
-  }
+  for (const line of nonEmptyLines(text)) counts.set(line, (counts.get(line) ?? 0) + 1);
   for (const [line, count] of counts)
     if (count >= MIN_REPEATS && count * line.length >= text.length * DOMINANCE_RATIO) return true;
-  return false;
-}
-
-function windowCountDominated(text: string): boolean {
-  const needed = Math.max(MIN_REPEATS, Math.ceil((text.length * DOMINANCE_RATIO) / REPEAT_WINDOW));
-  const counts = new Map<string, number>();
-  for (let start = 0; start + REPEAT_WINDOW <= text.length; start++) {
-    const window = text.slice(start, start + REPEAT_WINDOW);
-    const count = (counts.get(window) ?? 0) + 1;
-    if (count >= needed) return true;
-    counts.set(window, count);
-  }
   return false;
 }
 
@@ -75,9 +65,9 @@ interface PeriodicRun {
   period: number;
 }
 
-function periodicRunDominated(text: string): boolean {
+function dominantPeriodicRun(text: string): PeriodicRun | null {
   const lastStart = text.length - REPEAT_WINDOW;
-  if (lastStart < 1) return false;
+  if (lastStart < 1) return null;
   const rejected: PeriodicRun[] = [];
   for (const start of anchorStarts(lastStart)) {
     const anchor = text.slice(start, start + REPEAT_WINDOW);
@@ -90,11 +80,11 @@ function periodicRunDominated(text: string): boolean {
       if (rejected.some((run) => run.left <= start && start < run.right && period % run.period === 0)) continue;
       const run = expandRun(text, start, period);
       const covered = run.right - run.left;
-      if (covered >= MIN_REPEATS * period && covered >= text.length * DOMINANCE_RATIO) return true;
+      if (covered >= MIN_REPEATS * period && covered >= text.length * DOMINANCE_RATIO) return run;
       rejected.push(run);
     }
   }
-  return false;
+  return null;
 }
 
 function expandRun(text: string, start: number, period: number): PeriodicRun {
