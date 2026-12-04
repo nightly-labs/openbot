@@ -634,10 +634,17 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   useEffect(() => {
     rowActivation.setKeys(rows.map(listRowKey));
   }, [rowActivation, rows]);
-  const endListTouch = (event: GestureResponderEvent) => {
-    rowActivation.onTouchEnd(event);
-    orderHold.onTouchEnd(event);
-  };
+  const startListTouch = useCallback(() => {
+    rowActivation.onTouchStart();
+    orderHold.onTouchStart();
+  }, [rowActivation, orderHold]);
+  const endListTouch = useCallback(
+    (event: GestureResponderEvent) => {
+      rowActivation.onTouchEnd(event);
+      orderHold.onTouchEnd(event);
+    },
+    [rowActivation, orderHold],
+  );
   const keptSectionIds = useRef<readonly string[]>(NO_SECTION_IDS);
   const visibleSectionIds = useMemo(() => {
     keptSectionIds.current = chatListSectionIds(rows, keptSectionIds.current);
@@ -942,12 +949,11 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                   keyExtractor={listRowKey}
                   renderItem={renderItem}
                   onViewableItemsChanged={rowActivation.showVisible}
-                  onTouchStart={() => {
-                    rowActivation.onTouchStart();
-                    orderHold.onTouchStart();
-                  }}
+                  onTouchStart={startListTouch}
                   onTouchEnd={endListTouch}
                   onTouchCancel={endListTouch}
+                  onScrollBeginDrag={orderHold.onScrollBeginDrag}
+                  onScrollEndDrag={orderHold.onScrollEndDrag}
                   onMomentumScrollBegin={orderHold.onMomentumScrollBegin}
                   onMomentumScrollEnd={orderHold.onMomentumScrollEnd}
                   initialNumToRender={LIST_BATCH}

@@ -8,26 +8,30 @@ export interface ListOrderHold {
   cancel: () => void;
   onTouchStart: () => void;
   onTouchEnd: (event: GestureResponderEvent) => void;
+  onScrollBeginDrag: () => void;
+  onScrollEndDrag: () => void;
   onMomentumScrollBegin: () => void;
   onMomentumScrollEnd: () => void;
 }
 
 function createListOrderHold(release: () => void): ListOrderHold {
   let touching = false;
+  let scrolling = false;
   let gliding = false;
   let deferred = false;
   const releaseDeferred = () => {
-    if (touching || gliding || !deferred) return;
+    if (touching || scrolling || gliding || !deferred) return;
     deferred = false;
     release();
   };
   return {
-    holds: () => touching || gliding,
+    holds: () => touching || scrolling || gliding,
     defer() {
       deferred = true;
     },
     cancel() {
       touching = false;
+      scrolling = false;
       gliding = false;
       releaseDeferred();
     },
@@ -38,6 +42,13 @@ function createListOrderHold(release: () => void): ListOrderHold {
     onTouchEnd(event) {
       if (event.nativeEvent.touches.length > 0) return;
       touching = false;
+      releaseDeferred();
+    },
+    onScrollBeginDrag() {
+      scrolling = true;
+    },
+    onScrollEndDrag() {
+      scrolling = false;
       releaseDeferred();
     },
     onMomentumScrollBegin() {
