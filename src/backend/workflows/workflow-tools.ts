@@ -121,13 +121,13 @@ const runsSchema = z
 export const WORKFLOW_TOOL_DEFINITIONS = [
   {
     name: "list_workflows",
-    description: "List the workflows of this computer: id, title, step count and last run.",
+    description: "List workflows: id, title, steps, last run.",
     shape: listSchema.shape,
   },
   {
     name: "read_workflow",
     description:
-      "Read a workflow's nodes, edges and triggers. Fields are the ones a run uses. layout adds positions and sizes.",
+      "Read a workflow: nodes with run fields (e.g. github repositories), edges, manual/schedule/webhook triggers. layout adds positions, sizes.",
     shape: readSchema.shape,
   },
   {
