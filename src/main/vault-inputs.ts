@@ -29,8 +29,10 @@ function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
 }
 
-function userError(key: Extract<keyof SourceMessages, `error.vault.${string}`>): Error {
-  return new Error(sourceText(key));
+export class VaultInputError extends Error {}
+
+function userError(key: Extract<keyof SourceMessages, `error.vault.${string}`>): VaultInputError {
+  return new VaultInputError(sourceText(key));
 }
 
 function rawText(value: unknown, field: string, limit: number): string {
