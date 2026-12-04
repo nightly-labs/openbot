@@ -3513,8 +3513,13 @@ export class MailboxStore {
         return false;
       const previousTurnId = delivery.turnId;
       const previousStatus = delivery.status;
+      const message = this.#messageById(delivery.messageId);
       const reopensPersonSteer =
-        previousStatus === "completed" && this.#messageById(delivery.messageId)?.sender.kind === "user";
+        previousStatus === "completed" &&
+        message?.sender.kind === "user" &&
+        message.channelId === undefined &&
+        message.messaging === undefined &&
+        message.messagingReturn === undefined;
       delivery.turnId = turnId;
       if (reopensPersonSteer) delivery.status = "running";
       this.#changes.deliveryIds.add(delivery.id);
