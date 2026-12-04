@@ -79,7 +79,7 @@ import {
 } from "@/features/chat/components/chat-routine-marker";
 import { ChatSubagents } from "@/features/chat/components/chat-subagents";
 import { ChatTurnStepsRow } from "@/features/chat/components/chat-turn-steps-row";
-import { useActivityPresence } from "@/features/chat/components/use-activity-presence";
+import { useActivityPresence, useHeldActivitySpace } from "@/features/chat/components/use-activity-presence";
 import { CHAT_ROW_GAP, type ChatMotion } from "@/features/chat/components/use-chat-motion";
 import { useFoldScrollAnchor } from "@/features/chat/components/use-fold-scroll-anchor";
 import {
@@ -215,7 +215,7 @@ function ChatBubble({
   style: ComponentProps<typeof Animated.View>["style"];
 }>) {
   const shown = useSharedValue(collapsed ? 0 : 1);
-  useEffect(() => {
+  useLayoutEffect(() => {
     shown.set(collapsed ? 0 : withTiming(1, REPLY_APPEAR));
   }, [collapsed, shown]);
   const background = useAnimatedStyle(() => ({ opacity: shown.get() }));
@@ -497,6 +497,19 @@ function playbackEligible(message: VisibleMessage) {
     !message.superseded &&
     !message.progress &&
     (!message.speaker || message.speaker.kind === "agent")
+  );
+}
+
+function isBareReply(message: VisibleMessage): boolean {
+  return (
+    message.kind === "message" &&
+    message.author === "agent" &&
+    !message.speaker &&
+    !message.sender &&
+    !message.replyToMessageId &&
+    !message.attachments?.length &&
+    !message.imageGeneration &&
+    !message.videoGeneration
   );
 }
 
@@ -2015,6 +2028,26 @@ export const ChatMessageList = memo(function ChatMessageList({
     [routineGroupsState],
   );
   const listRows = useListRows(rows, routineRowType);
+  const emptyReplyKey = playbackActive
+    ? rows
+        .slice(tailIndex + 1)
+        .filter(
+          (row) =>
+            isBareReply(row) &&
+            awaitingFirstWord(row, arrivals.has(row.id), revealedIds.has(row.id), replySession.progress) &&
+            !dayLabels.has(row.id) &&
+            !turnSummaries?.has(row.id) &&
+            row.id !== unreadLineRowId &&
+            row.id !== rowBranchDivider?.rowId &&
+            row.id !== highlightedRowId,
+        )
+        .map((row) => row.id)
+        .join("\n")
+    : "";
+  const emptyReplySize = useMemo(() => {
+    const ids = new Set(emptyReplyKey ? emptyReplyKey.split("\n") : []);
+    return (row: VisibleMessage) => (ids.has(row.id) ? CHAT_ROW_GAP : undefined);
+  }, [emptyReplyKey]);
   const unreadLine = useMemo(
     () => ({ color: unreadLineColor, animated: unreadLineAnimated }),
     [unreadLineColor, unreadLineAnimated],
@@ -2165,6 +2198,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     (activities?.length ? activities : [activity]).flatMap((entry) => activitySpec(entry) ?? []),
     motion.sendSettling,
   );
+  const activitySpace = useHeldActivitySpace(activityRows.length > 0, tailRow?.id ?? null);
 
   const historyVisible = motion.historyVisible;
   const startReached = useLatest(() => {
@@ -2220,6 +2254,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         dataKey={dataKey}
         keyExtractor={rowKey}
         getItemType={routineRowType}
+        getFixedItemSize={emptyReplySize}
         renderItem={renderRow}
         recycleItems={false}
         estimatedItemSize={ESTIMATED_ROW_SIZE}
@@ -2261,6 +2296,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       listRows,
       dataKey,
       routineRowType,
+      emptyReplySize,
       estimatedListSize,
       drawDistance,
       listStartsAtEnd,
@@ -2321,7 +2357,10 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const listFooter = (
     <>
-      <Animated.View style={motion.responseStyle}>
+      <Animated.View
+        style={[motion.responseStyle, activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null]}
+        onLayout={activitySpace.onLayout}
+      >
         {activityRows.map((spec) => (
           <ChatActivityRow
             key={spec.key}
