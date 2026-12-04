@@ -1,12 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
-import type { LucideIcon } from "lucide-react-native";
-import BellOff from "lucide-react-native/icons/bell-off";
-import Camera from "lucide-react-native/icons/camera";
 import Copy from "lucide-react-native/icons/copy";
-import ImageOff from "lucide-react-native/icons/image-off";
-import MapPinOff from "lucide-react-native/icons/map-pin-off";
-import MicOff from "lucide-react-native/icons/mic-off";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,6 +14,7 @@ import {
   type StateSheetAction,
   useStateLayer,
 } from "@/shared/components/states/state-layer-store";
+import { PERMISSION_ICON } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isIOS } from "@/shared/lib/platform";
@@ -30,17 +25,9 @@ const EXIT_MS = 80;
 const SHEET_GAP = 8;
 const SHEET_RADIUS = isIOS ? 40 : 28;
 
-const PERMISSION_ICON: Record<StatePermission, LucideIcon> = {
-  camera: Camera,
-  microphone: MicOff,
-  photos: ImageOff,
-  notifications: BellOff,
-  location: MapPinOff,
-};
-
-export function StateLayer() {
+export function StateLayer({ hidden }: { hidden: boolean }) {
   const sheet = useStateLayer((state) => state.sheets[0] ?? null);
-  if (!sheet) return null;
+  if (!sheet || hidden) return null;
   const sheetView = <StateSheetPanel key={sheet.id} sheet={sheet} />;
   if (isIOS)
     return (
@@ -58,12 +45,18 @@ export function StateLayer() {
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={() => {
-        if (sheet.kind !== "confirm" || sheet.onDismiss || sheet.actions.some((action) => action.tone === "plain"))
-          dismissSheet(sheet);
+        if (sheetDismissible(sheet)) dismissSheet(sheet);
       }}
     >
       {sheetView}
     </Modal>
+  );
+}
+
+function sheetDismissible(sheet: StateSheet): boolean {
+  if (sheet.dismissible !== undefined) return sheet.dismissible;
+  return (
+    sheet.kind !== "confirm" || sheet.onDismiss !== undefined || sheet.actions.some((action) => action.tone === "plain")
   );
 }
 
@@ -83,7 +76,7 @@ function StateSheetPanel({ sheet }: { sheet: StateSheet }) {
   const reduced = useReducedMotion();
   const scrim = String(useCSSVariable("--openbot-bg-overlay") ?? "rgba(0,0,0,0.4)");
   const hasPlain = sheet.actions.some((action) => action.tone === "plain");
-  const dismissible = sheet.kind !== "confirm" || sheet.onDismiss !== undefined || hasPlain;
+  const dismissible = sheetDismissible(sheet);
   const extraClose = dismissible && !hasPlain && sheet.actions.some((action) => action.onPress !== undefined);
   const single = sheet.actions.length === 1 && !extraClose;
   const permission = sheet.kind === "permission";
@@ -138,7 +131,7 @@ function StateSheetPanel({ sheet }: { sheet: StateSheet }) {
         <View className="mt-5 gap-1.5 self-stretch">
           {sheet.actions.map((action) => (
             <Button
-              key={action.label}
+              key={action.id}
               size="lg"
               variant={
                 action.tone === "destructive" ? "danger" : action.tone === "primary" || single ? "primary" : "ghost"

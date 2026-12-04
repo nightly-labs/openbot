@@ -189,7 +189,6 @@ function AccountPage({
       const failed = currentText();
       if (kind === "rename") {
         setRenameError({ text: failed.errorMessage(cause, failed.t("mobile.server.providers.accountFailed")), cause });
-        void haptics.notification("error");
       } else
         showFailureAlert(
           cause,

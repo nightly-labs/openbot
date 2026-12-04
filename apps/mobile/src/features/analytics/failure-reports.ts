@@ -90,21 +90,31 @@ export function reportMobileNotification(
 export function showFailureAlert(
   error: unknown,
   operation: FailureProperties["operation"],
-  ...[title, message, buttons]: Parameters<typeof Alert.alert>
+  ...alert: Parameters<typeof Alert.alert>
 ): void {
-  reportMobileNotification(error, operation, "alert");
+  showFailureAlertWithContext(error, operation, {}, ...alert);
+}
+
+export function showFailureAlertWithContext(
+  error: unknown,
+  operation: FailureProperties["operation"],
+  context: Partial<Pick<FailureProperties, "provider" | "model">>,
+  ...[title, message, buttons, options]: Parameters<typeof Alert.alert>
+): void {
+  reportMobileNotification(error, operation, "alert", context);
   presentFailureSheet({
     title: title ?? "",
     message: message ?? undefined,
     reference: errorReference(error) ?? undefined,
     buttons,
+    options,
   });
 }
 
 export function showWarningAlert(
   operation: FailureProperties["operation"],
-  ...[title, message, buttons]: Parameters<typeof Alert.alert>
+  ...[title, message, buttons, options]: Parameters<typeof Alert.alert>
 ): void {
   reportMobileNotification(undefined, operation, "alert", { severity: "warning", source: "system" });
-  presentFailureSheet({ kind: "warning", title: title ?? "", message: message ?? undefined, buttons });
+  presentFailureSheet({ kind: "warning", title: title ?? "", message: message ?? undefined, buttons, options });
 }

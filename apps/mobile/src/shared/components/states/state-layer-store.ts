@@ -5,6 +5,7 @@ export type StateSheetKind = "failure" | "warning" | "confirm" | "permission";
 export type StateSheetTone = "primary" | "destructive" | "plain";
 
 export interface StateSheetAction {
+  id: number;
   label: string;
   tone: StateSheetTone;
   onPress?: () => void;
@@ -19,6 +20,7 @@ export interface StateSheet {
   permission?: StatePermission;
   actions: StateSheetAction[];
   onDismiss?: () => void;
+  dismissible?: boolean;
 }
 
 interface StateLayerState {
@@ -29,9 +31,14 @@ export const useStateLayer = create<StateLayerState>(() => ({ sheets: [] }));
 
 let nextId = 1;
 
-export function pushStateSheet(sheet: Omit<StateSheet, "id">): number {
+export type StateSheetActionInput = Omit<StateSheetAction, "id">;
+
+export function pushStateSheet(
+  sheet: Omit<StateSheet, "id" | "actions"> & { actions: StateSheetActionInput[] },
+): number {
   const id = nextId++;
-  useStateLayer.setState((state) => ({ sheets: [...state.sheets, { ...sheet, id }] }));
+  const actions = sheet.actions.map((action) => ({ ...action, id: nextId++ }));
+  useStateLayer.setState((state) => ({ sheets: [...state.sheets, { ...sheet, actions, id }] }));
   return id;
 }
 

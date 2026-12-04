@@ -54,6 +54,16 @@ function DeviceUnlockIcon({ kind, size, color }: { kind: DeviceUnlockKind | null
   return <LockKeyhole size={size} color={color} />;
 }
 
+export function useAppLockShown(): boolean {
+  const { session } = useMobileSession();
+  const status = useAppLock((state) => state.status);
+  const enabled = useAppLock((state) => appLockEnabled(state.config));
+  const locked = useAppLock((state) => state.locked);
+  const covered = useAppLock((state) => state.covered);
+  if (!session) return false;
+  return status === "failed" || status === "loading" || (enabled && (covered || (status === "ready" && locked)));
+}
+
 export function AppLockOverlay() {
   const { loading, session } = useMobileSession();
   const status = useAppLock((state) => state.status);

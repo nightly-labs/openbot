@@ -2,7 +2,7 @@ import { type AlertButton, type AlertOptions, Linking } from "react-native";
 import {
   pushStateSheet,
   type StatePermission,
-  type StateSheetAction,
+  type StateSheetActionInput,
   type StateSheetKind,
 } from "@/shared/components/states/state-layer-store";
 import { haptics } from "@/shared/lib/haptics";
@@ -19,10 +19,10 @@ const PERMISSION_TEXT = {
   location: { title: "mobile.shared.permission.location.title", body: "mobile.shared.permission.location.body" },
 } as const;
 
-function sheetActions(buttons: readonly AlertButton[]): { actions: StateSheetAction[]; onDismiss?: () => void } {
+function sheetActions(buttons: readonly AlertButton[]): { actions: StateSheetActionInput[]; onDismiss?: () => void } {
   const cancel = buttons.find((button) => button.style === "cancel");
   let primaryTaken = false;
-  const actions: StateSheetAction[] = buttons
+  const actions: StateSheetActionInput[] = buttons
     .filter((button) => button.style !== "cancel")
     .map((button) => {
       const tone = button.style === "destructive" ? "destructive" : primaryTaken ? "plain" : "primary";
@@ -44,18 +44,28 @@ export function presentFailureSheet({
   message,
   reference,
   buttons,
+  options,
 }: {
   kind?: Extract<StateSheetKind, "failure" | "warning">;
   title: string;
   message?: string;
   reference?: string;
   buttons?: readonly AlertButton[];
+  options?: AlertOptions;
 }): void {
   const { t } = currentText();
   const given = buttons?.length ? sheetActions(buttons) : null;
   const actions = given?.actions.length ? given.actions : [{ label: t("common.close"), tone: "primary" as const }];
   void haptics.notification(kind === "failure" ? "error" : "warning");
-  pushStateSheet({ kind, title, message, reference, actions, onDismiss: given?.onDismiss });
+  pushStateSheet({
+    kind,
+    title,
+    message,
+    reference,
+    actions,
+    onDismiss: given?.onDismiss ?? options?.onDismiss,
+    dismissible: options?.cancelable === false ? false : undefined,
+  });
 }
 
 export function showConfirmSheet(
@@ -72,7 +82,8 @@ export function showConfirmSheet(
     title,
     message,
     actions: given.actions,
-    onDismiss: options?.cancelable === false ? undefined : (given.onDismiss ?? options?.onDismiss),
+    onDismiss: given.onDismiss ?? options?.onDismiss,
+    dismissible: options?.cancelable === false ? false : undefined,
   });
 }
 

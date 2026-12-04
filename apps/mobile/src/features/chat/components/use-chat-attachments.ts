@@ -15,7 +15,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useRef, useState } from "react";
 import { attachmentSizeBucket } from "@/features/analytics/events";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { isAndroid } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
@@ -264,6 +264,12 @@ export function useChatAttachments(
     try {
       if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
       if (!(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        mobileAnalytics.track("attachment_action", {
+          action: "select",
+          result: "failed",
+          failure_code: "permission_denied",
+        });
+        reportMobileNotification(undefined, "turn", "alert");
         showPermissionSheet("camera", t("mobile.chat.attachment.cameraPermission"));
         return false;
       }

@@ -19,7 +19,7 @@ import Animated, { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { MobileConversationAnalytics } from "@/features/analytics/conversation";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { showFailureAlertWithContext } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
@@ -375,6 +375,11 @@ export function ChatView({
       setEditDraft((current) => (typeof value === "function" ? value(current ?? "") : value));
     },
     [setSharedDraft],
+  );
+  const failureAgent = target.kind === "agent" ? serverAgents.find((agent) => agent.id === target.id) : undefined;
+  const failureContext = useMemo(
+    () => (failureAgent ? { provider: failureAgent.provider, model: failureAgent.model } : {}),
+    [failureAgent],
   );
   const [sendRetryVersion, setSendRetryVersion] = useState(0);
   const queryClient = useQueryClient();
@@ -921,15 +926,16 @@ export function ChatView({
       void haptics.impact();
       stopTurn(turnId).catch((error: unknown) => {
         setStoppingTurnId((current) => (current === turnId ? null : current));
-        showFailureAlert(
+        showFailureAlertWithContext(
           error,
           "turn",
+          failureContext,
           t("mobile.chat.composer.stopFailed"),
           errorMessage(error, t("mobile.chat.tryAgain")),
         );
       });
     };
-  }, [stopTurn, activeTurnId, errorMessage, t]);
+  }, [stopTurn, activeTurnId, errorMessage, t, failureContext]);
 
   function sendMessage(value: string): void {
     if (!canSend) return;
@@ -938,7 +944,13 @@ export function ChatView({
     if (!body && files.length === 0) return;
     if (files.length > INPUT_LIMITS.attachments) {
       const message = t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments });
-      showFailureAlert(new Error(message), "turn", t("mobile.chat.attachment.addFailed"), message);
+      showFailureAlertWithContext(
+        new Error(message),
+        "turn",
+        failureContext,
+        t("mobile.chat.attachment.addFailed"),
+        message,
+      );
       return;
     }
     if (answersQuestion && questionForm && files.length === 0) {
@@ -1028,9 +1040,10 @@ export function ChatView({
     try {
       restored = await outbox.edit(clientMessageId);
     } catch (error) {
-      showFailureAlert(
+      showFailureAlertWithContext(
         error,
         "turn",
+        failureContext,
         t("mobile.chat.outbox.editFailed"),
         errorMessage(error, t("mobile.chat.tryAgain")),
       );

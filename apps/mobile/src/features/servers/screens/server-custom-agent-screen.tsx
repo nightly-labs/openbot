@@ -144,7 +144,6 @@ function CustomAgentForm({
     } catch (cause) {
       if (kind === "save") {
         setError({ text: errorMessage(cause, t("mobile.server.customAgents.saveFailed")), cause });
-        void haptics.notification("error");
       } else {
         const failed = currentText();
         showFailureAlert(

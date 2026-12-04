@@ -108,7 +108,6 @@ export function ServerStorageScreen() {
               void haptics.notification("success");
             })
             .catch((cause: unknown) => {
-              void haptics.notification("error");
               const text = currentText();
               showFailureAlert(
                 cause,

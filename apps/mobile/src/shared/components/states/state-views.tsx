@@ -1,15 +1,37 @@
 import { errorReference } from "@openbot/user-errors";
 import { Button, Typography } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
+import BellOff from "lucide-react-native/icons/bell-off";
+import Camera from "lucide-react-native/icons/camera";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleArrowUp from "lucide-react-native/icons/circle-arrow-up";
+import ImageOff from "lucide-react-native/icons/image-off";
 import Lock from "lucide-react-native/icons/lock";
+import MapPinOff from "lucide-react-native/icons/map-pin-off";
+import MicOff from "lucide-react-native/icons/mic-off";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { ErrorReference } from "@/shared/components/error-reference";
+import type { StatePermission } from "@/shared/components/states/state-layer-store";
 import { useText } from "@/shared/lib/text";
+
+export const PERMISSION_ICON: Record<StatePermission, LucideIcon> = {
+  camera: Camera,
+  microphone: MicOff,
+  photos: ImageOff,
+  notifications: BellOff,
+  location: MapPinOff,
+};
+
+const PERMISSION_TITLE = {
+  camera: "mobile.shared.permission.camera.title",
+  microphone: "mobile.shared.permission.microphone.title",
+  photos: "mobile.shared.permission.photos.title",
+  notifications: "mobile.shared.permission.notifications.title",
+  location: "mobile.shared.permission.location.title",
+} as const satisfies Record<StatePermission, string>;
 
 export type UnavailableCause = "permission" | "update" | "offline";
 
@@ -170,6 +192,32 @@ export function UnavailableView({
             <Button.Label>{actionLabel}</Button.Label>
           </Button>
         ) : null
+      }
+    />
+  );
+}
+
+export function PermissionNeededView({
+  permission,
+  message,
+  canAskAgain,
+  onAsk,
+}: {
+  permission: StatePermission;
+  message: string;
+  canAskAgain: boolean;
+  onAsk: () => void;
+}) {
+  const { t } = useText();
+  return (
+    <CenteredState
+      icon={PERMISSION_ICON[permission]}
+      title={t(PERMISSION_TITLE[permission])}
+      message={message}
+      action={
+        <Button size="md" variant="secondary" onPress={onAsk}>
+          <Button.Label>{t(canAskAgain ? "common.continue" : "mobile.shared.permission.openSettings")}</Button.Label>
+        </Button>
       }
     />
   );

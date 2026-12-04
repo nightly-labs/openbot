@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { Alert, Button, Card, Spinner, Surface, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import ScanLine from "lucide-react-native/icons/scan-line";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import Animated, {
@@ -18,6 +18,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { PermissionNeededView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
@@ -257,10 +258,10 @@ export function QrScanner({
   }, [getPermission, permission?.granted]);
 
   const permissionHandled = useRef(false);
-  useEffect(() => {
-    if (!permission || permission.granted || permissionHandled.current) return;
-    permissionHandled.current = true;
-    const reason = pairing ? t("mobile.auth.camera.pairingReason") : t("mobile.auth.camera.invitationReason");
+  const cameraReason = pairing ? t("mobile.auth.camera.pairingReason") : t("mobile.auth.camera.invitationReason");
+  const askCamera = useCallback(() => {
+    if (!permission || permission.granted) return;
+    const reason = cameraReason;
     if (!permission.canAskAgain) {
       showPermissionSheet("camera", reason);
       return;
@@ -281,7 +282,12 @@ export function QrScanner({
           });
         if (!granted) showPermissionSheet("camera", reason);
       });
-  }, [pairing, permission, requestPermission, t]);
+  }, [cameraReason, pairing, permission, requestPermission]);
+  useEffect(() => {
+    if (!permission || permission.granted || permissionHandled.current) return;
+    permissionHandled.current = true;
+    askCamera();
+  }, [askCamera, permission]);
 
   async function connect(data: string): Promise<void> {
     if (!scanEnabled || scanLocked.current) return;
@@ -325,7 +331,14 @@ export function QrScanner({
     return (
       <>
         {!embedded ? <Stack.Screen options={{ headerTintColor: foregroundColor }} /> : null}
-        <View className="flex-1 bg-background" />
+        <View className="flex-1 bg-background" style={{ paddingLeft: sideLeft, paddingRight: sideRight }}>
+          <PermissionNeededView
+            permission="camera"
+            message={cameraReason}
+            canAskAgain={permission.canAskAgain}
+            onAsk={askCamera}
+          />
+        </View>
         {renderOverlay?.(false)}
       </>
     );

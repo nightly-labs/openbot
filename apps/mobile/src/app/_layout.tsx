@@ -17,7 +17,7 @@ import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useCSSVariable, useUniwind, withUniwind } from "uniwind";
 
 import { MobileAnalyticsLifecycle } from "@/features/analytics/lifecycle";
-import { AppLockOverlay } from "@/features/app-lock/components/app-lock-overlay";
+import { AppLockOverlay, useAppLockShown } from "@/features/app-lock/components/app-lock-overlay";
 import { installAppLock } from "@/features/app-lock/model/app-lock";
 import { UpdateRequiredOverlay } from "@/features/app-update/components/update-required-overlay";
 import { DevelopmentConnectLinkHandler } from "@/features/auth/components/development-connect-link-handler";
@@ -103,6 +103,7 @@ const SESSION_FADE_MS = 300;
 const SLOW_LAUNCH_MS = 700;
 
 function RootNavigator() {
+  const appLockShown = useAppLockShown();
   const { t } = useText();
   const { loading, session } = useMobileSession();
   const pathname = usePathname();
@@ -213,7 +214,7 @@ function RootNavigator() {
         <BloubStage nativeSplashHidden={nativeHidden} onLayout={() => reportArtwork("stage")} />
         <ThemeSweep />
         <UpdateRequiredOverlay />
-        <StateLayer />
+        <StateLayer hidden={appLockShown} />
         <AppLockOverlay />
       </View>
     </SplashContentReadyContext.Provider>

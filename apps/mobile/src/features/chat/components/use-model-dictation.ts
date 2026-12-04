@@ -4,7 +4,7 @@ import { referenceFrom } from "@openbot/user-errors";
 import { CodedError } from "expo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSharedValue, withTiming } from "react-native-reanimated";
-import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { reportMobileNotification, showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { AUTOMATIC_DICTATION_LANGUAGE, useDictationLanguage } from "@/features/settings/model/dictation-language";
 import { ElevenLabsError, scribeToken } from "@/features/voice/model/elevenlabs";
@@ -135,6 +135,7 @@ function voiceServerLanguage(): string | null {
 export function showNotice(notice: DictationNotice, error?: unknown): void {
   const { t } = currentText();
   if (notice.openSettings) {
+    reportMobileNotification(error, "voice", "alert");
     showPermissionSheet("microphone", t(notice.message));
     return;
   }
