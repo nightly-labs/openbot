@@ -31,7 +31,10 @@ export async function checkRestoredAttachments(input: {
   if (!input.pendingKeys.delete(key)) return;
   const attachments = untrack(() => input.drafts()[key]?.attachments ?? []);
   const found = await Promise.all(attachments.map((attachment) => hostHasAttachment(attachment, input.target)));
-  const missing = attachments.filter((_, index) => !found[index]);
+  const stillAttached = new Set(
+    untrack(() => input.drafts()[key]?.attachments ?? []).map((attachment) => attachment.id),
+  );
+  const missing = attachments.filter((attachment, index) => !found[index] && stillAttached.has(attachment.id));
   if (missing.length === 0) return;
   const missingIds = new Set(missing.map((attachment) => attachment.id));
   input.setDrafts((current) => {
@@ -55,7 +58,7 @@ async function hostHasAttachment(attachment: DraftAttachment, target: Conversati
   const id = encodeURIComponent(attachment.id);
   const url =
     target.serverId === LOCAL_SERVER_ID
-      ? `openbot-attachment://file/${id}`
+      ? `openbot-attachment://file/${id}?check=1`
       : `openbot-remote-attachment://${encodeURIComponent(target.serverId)}/${id}?check=1`;
   const response = await fetch(url).catch(() => null);
   void response?.body?.cancel();

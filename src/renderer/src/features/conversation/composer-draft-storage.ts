@@ -1,5 +1,4 @@
 import { rewriteAttachmentReferences } from "@openbot/contracts/attachment-references";
-import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { type DraftAttachment, isAttachmentSummary } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createEffect, onCleanup } from "solid-js";
@@ -129,10 +128,7 @@ function storableDrafts(
 }
 
 function uniqueAttachments(attachments: DraftAttachment[]): DraftAttachment[] {
-  return [...new Map(attachments.map((attachment) => [attachment.id, attachment])).values()].slice(
-    0,
-    INPUT_LIMITS.attachments,
-  );
+  return [...new Map(attachments.map((attachment) => [attachment.id, attachment])).values()];
 }
 
 function storableThreadDrafts(drafts: Drafts): Record<string, string> {
@@ -160,5 +156,5 @@ function decodeThreadDrafts(value: unknown): Drafts {
 }
 
 function storedAttachments(value: unknown): DraftAttachment[] {
-  return Array.isArray(value) ? value.filter(isAttachmentSummary).slice(0, INPUT_LIMITS.attachments) : [];
+  return Array.isArray(value) ? value.filter(isAttachmentSummary) : [];
 }

@@ -483,9 +483,18 @@ export function createConversationViewScope(props: ConversationProps) {
     syncAttachmentImports();
     conversationRuntime(props).agent.discardAttachmentImport?.(requestId);
   };
+  const reattachingUploads = new Map<string, string>();
   const retryUpload = (requestId: string) => {
-    if (isMissingAttachmentUpload(requestId)) attachmentUploads.remove(requestId);
+    const missingTarget = isMissingAttachmentUpload(requestId) ? attachmentUploads.get(requestId)?.target : undefined;
+    if (missingTarget) reattachingUploads.set(composerDraftKey(missingTarget), requestId);
     else conversationRuntime(props).agent.retryAttachmentImport?.(requestId);
+  };
+  const finishReattach = (target: ConversationTarget) => {
+    const key = composerDraftKey(target);
+    const requestId = reattachingUploads.get(key);
+    if (!requestId) return;
+    reattachingUploads.delete(key);
+    attachmentUploads.remove(requestId);
   };
   createEffect(
     () => {
@@ -1780,6 +1789,7 @@ export function createConversationViewScope(props: ConversationProps) {
         const target = retried?.target ?? currentTarget();
         if (target?.serverId === event.serverId) {
           resources.importTargetAgents.set(event.requestId, target);
+          finishReattach(target);
           clearConversationError(target);
           importSounds.started(event.requestId);
           if (event.files.length > 0) attachmentUploads.start(event.requestId, target, event.files);

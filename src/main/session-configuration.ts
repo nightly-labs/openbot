@@ -140,6 +140,13 @@ export function configureAttachmentProtocol({
     try {
       const url = new URL(request.url);
       const id = url.pathname.split("/").filter(Boolean).at(-1);
+      if (id && asksForCheck(url)) {
+        const found = await runCauseEffect(mailbox.resolveAttachment(id)).then(
+          (resolved) => (resolved ? 204 : 404),
+          () => 502,
+        );
+        return new Response(null, { status: found, headers: attachmentCorsHeaders(request.headers.get("Origin")) });
+      }
       const attachment = id ? await runCauseEffect(mailbox.resolveAttachment(id)) : null;
       if (!id || !attachment) return new Response("Not found", { status: 404 });
       const copy =
