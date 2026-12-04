@@ -97,7 +97,12 @@ import {
   fillFieldsFailure,
   fillPreparedFields,
 } from "./browser-fill-fields";
-import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
+import {
+  type CommittedPageAtDeadline,
+  describeBrowserTarget,
+  stopLoadingAndWait,
+  waitForLoading,
+} from "./browser-navigation";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
@@ -3152,13 +3157,17 @@ export class BrowserCdpEngine {
   readonly settle = Effect.fn("BrowserCdp.settle")(function* (
     this: BrowserCdpEngine,
     timeoutMs = ACTION_TIMEOUT_MS,
+    pageAtDeadline: CommittedPageAtDeadline = "stop",
   ): Effect.fn.Return<void, BrowserOperationError> {
     const deadline = Date.now() + timeoutMs;
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
         while (true) {
           const navigationGeneration = this.#navigationGeneration;
-          if (this.#contents.isLoading()) yield* waitForLoading(this.#contents, Math.max(1, deadline - Date.now()));
+          if (this.#contents.isLoading()) {
+            yield* waitForLoading(this.#contents, Math.max(1, deadline - Date.now()), pageAtDeadline);
+            if (pageAtDeadline === "keep" && Date.now() >= deadline) return;
+          }
           const quiet = yield* waitForDomQuietAcrossTargets(
             send,
             this.#snapshotTargets(),
