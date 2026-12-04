@@ -127,6 +127,7 @@ import {
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
+import { withinToolSchemaLimit } from "./mcp-tool-schema-limit";
 import { PendingServerRequests } from "./pending-server-requests";
 import type { SpawnTarget } from "./process-confinement";
 import {
@@ -2035,8 +2036,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 ).pipe(toProviderClientOperationError),
               ),
             );
+            const schemaLimit = this.#flavor.mcpToolSchemaLimitBytes;
+            const checked =
+              schemaLimit === undefined
+                ? usable
+                : yield* withinToolSchemaLimit(usable, schemaLimit, this.options.confine === undefined);
             const handoff = acpMcpServers(
-              usable,
+              checked,
               ownMcpServerNames,
               this.#flavor.mcpServerName,
               relaysStdio,
