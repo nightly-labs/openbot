@@ -613,11 +613,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           join(this.#runtimeRoot(provider), target),
           resolve(command),
         ).split(sep);
-        if (!version || version === ".." || folder !== "bin" || !name || rest.length > 0) continue;
+        if (!version || version.startsWith(".") || folder !== "bin" || !name || rest.length > 0) continue;
         const spec = runtimeSpec(provider, target, this.#lock);
         const names = [spec.executableName, ...(providerRuntimeDescriptor(provider).legacyExecutableNames ?? [])];
         const status = this.#statuses[provider];
-        if (!names.includes(name) || status.phase !== "ready" || !status.version) return null;
+        if (!names.includes(name) || status.phase === "not-downloaded" || !status.version) return null;
         if (this.#isBlocked(provider, status.version)) return null;
         const executable = this.executablePath(provider);
         return executable && (yield* pathExists(executable)) ? executable : null;
