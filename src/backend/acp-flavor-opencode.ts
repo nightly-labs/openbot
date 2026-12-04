@@ -106,6 +106,19 @@ function isOpenCodeServerLost(error: unknown): boolean {
   );
 }
 
+const KEYLESS_ENDPOINT_REFUSAL_NAMES: ReadonlySet<string> = new Set(["provider.auth", "provider.quota"]);
+const KEYLESS_ENDPOINT_REFUSAL_STATUSES: ReadonlySet<number> = new Set([401, 402, 403]);
+
+function isKeylessEndpointRefusal(error: unknown, endpoint: AcpCustomEndpoint | null): boolean {
+  if (!endpoint || endpoint.hasCredentials) return false;
+  if (!(error instanceof RequestError) || error.code !== -32603 || !isRecord(error.data)) return false;
+  const { errorName, status } = error.data;
+  return (
+    (typeof errorName === "string" && KEYLESS_ENDPOINT_REFUSAL_NAMES.has(errorName)) ||
+    (typeof status === "number" && KEYLESS_ENDPOINT_REFUSAL_STATUSES.has(status))
+  );
+}
+
 function openCodeAuthRequired(
   error: unknown,
   model: string | null,
@@ -115,7 +128,8 @@ function openCodeAuthRequired(
   refusalStatus: () => number | null,
   savedKeyShadowed: () => boolean,
 ): string | null {
-  if (!(error instanceof RequestError) || error.code !== -32000) return null;
+  if (!(error instanceof RequestError)) return null;
+  if (error.code !== -32000 && !isKeylessEndpointRefusal(error, endpoint)) return null;
   if (endpoint)
     return sourceText(
       endpoint.hasCredentials
@@ -259,8 +273,9 @@ const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {
   SseError: "provider_internal_error",
 };
 
-function openCodeFailureCause(error: unknown): CauseCode | null {
+function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null): CauseCode | null {
   if (!(error instanceof RequestError)) return null;
+  if (isKeylessEndpointRefusal(error, endpoint)) return "authentication";
   if (isOpenCodeSafetyRefusal(error)) return "content_blocked";
   if (NVIDIA_MODEL_NOT_SERVED.test(error.message)) return "model_not_found";
   if (NVIDIA_MODEL_DEGRADED.test(error.message)) return "provider_unavailable";
@@ -317,7 +332,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     }
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
-  failureCause: openCodeFailureCause,
+  failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
