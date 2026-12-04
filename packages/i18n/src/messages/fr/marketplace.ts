@@ -102,6 +102,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Mentions et messages directs dans Discord",
   "marketplace.app.telegramTagline": "Groupes et discussions privées dans Telegram",
   "marketplace.app.whatsappTagline": "Votre propre discussion et les personnes que vous autorisez dans WhatsApp",
+  "marketplace.app.wechatTagline": "Discussions directes par connexion QR WeChat",
   "marketplace.app.bitwardenTagline": "Connectez-vous aux sites avec les identifiants d’un dossier partagé",
   "marketplace.app.protonPassTagline": "Connectez-vous aux sites avec les identifiants d’un coffre partagé",
   "marketplace.xApp.title": "X",

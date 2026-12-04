@@ -78,4 +78,8 @@ export const messages = {
     "WhatsApp がこの回答の一部を受け付けなかったため、相手には一部しか届いていません。",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "WhatsApp で回答し、チームに依頼します",
+  "status.messaging.wechatNoAgent":
+    "WeChat にエージェントが割り当てられていません。Marketplace > Apps > WeChat から WeChat Orchestrator を追加してください。",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "WeChat で返信しチームに連携",
 } as const satisfies PartialTranslation<typeof source>;

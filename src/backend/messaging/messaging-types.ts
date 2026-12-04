@@ -338,4 +338,5 @@ export interface MessagingDriver {
   readonly requiredCredential: string;
   createAdapter(credentials: Record<string, string>, options: MessagingDriverOptions): MessagingAdapter;
   createTransport(credentials: Record<string, string>, identity: ConnectionIdentity): MessagingTransport;
+  forgetConnection?(credentials: Record<string, string>): void;
 }

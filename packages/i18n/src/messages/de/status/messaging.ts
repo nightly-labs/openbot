@@ -80,4 +80,7 @@ export const messages = {
     "WhatsApp hat diese Antwort nicht vollständig angenommen, daher hat die Person nur einen Teil erhalten.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp-Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "Antwortet in WhatsApp und fragt das Team",
+  "status.messaging.wechatNoAgent": "WeChat ist noch kein Agent zugewiesen.",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "Antwortet in WeChat und fragt das Team",
 } as const satisfies PartialTranslation<typeof source>;

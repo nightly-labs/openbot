@@ -13,6 +13,7 @@ import { createOnePasswordConnector } from "./onepassword-connector";
 import { type OnePasswordConnectorPort, onePasswordConnectorPort } from "./onepassword-connector-port";
 import { createPasswordManagerConnector } from "./password-manager-connector";
 import { type PasswordManagerPort, passwordManagerPort } from "./password-manager-port";
+import { createWeChatConnector, type WeChatPort } from "./wechat-connector";
 import { createWhatsAppConnector, type WhatsAppPort } from "./whatsapp-connector";
 
 export type ConnectorSet = Partial<Record<ConnectorId, ConnectorController>>;
@@ -24,6 +25,7 @@ export interface ConnectorTransports {
   passwordManagers?: () => PasswordManagerPort;
   messaging?: MessagingApi;
   whatsapp?: () => WhatsAppPort;
+  wechat?: () => WeChatPort;
 }
 
 export const LOCAL_CONNECTOR_TRANSPORTS = {
@@ -41,6 +43,7 @@ export function createConnectorSet(transports: ConnectorTransports, options: Mes
     set.telegram = createMessagingConnector("telegram", messaging, options);
   }
   if (transports.whatsapp) set.whatsapp = createWhatsAppConnector(transports.whatsapp, options);
+  if (transports.wechat) set.wechat = createWeChatConnector(transports.wechat, options);
   if (transports.github) set.github = createGitHubConnector(transports.github, options.hostName);
   if (transports.onePassword) set.onepassword = createOnePasswordConnector(transports.onePassword, options.hostName);
   if (transports.bitwarden) set.bitwarden = createBitwardenConnector(transports.bitwarden, options.hostName);

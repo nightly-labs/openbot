@@ -79,4 +79,7 @@ export const messages = {
     "WhatsApp heeft dit antwoord niet volledig geaccepteerd, dus de persoon heeft maar een deel ontvangen.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp-orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "Antwoordt in WhatsApp en vraagt het team",
+  "status.messaging.wechatNoAgent": "Er is nog geen agent toegewezen aan WeChat.",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "Antwoordt in WeChat en vraagt het team",
 } as const satisfies PartialTranslation<typeof source>;

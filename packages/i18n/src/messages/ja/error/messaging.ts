@@ -23,6 +23,7 @@ export const messages = {
   "error.messaging.telegramServiceUnavailable":
     "OpenBot は現在 Telegram に接続できません。しばらくしてからもう一度お試しください。",
   "error.messaging.whatsappNotConnected": "この WhatsApp 番号は接続されていません。",
+  "error.messaging.wechatNotConnected": "この WeChat ボットは接続されていません。",
   "error.messaging.whatsappUnsupported": "このコンピューターは WhatsApp に接続できません。",
   "error.messaging.whatsappTooManySenders": "1 つの WhatsApp 番号で許可できる連絡先とグループは最大 200 件です。",
   "error.messaging.whatsappNumberNotFound":

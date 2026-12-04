@@ -19,6 +19,7 @@ export const messages = {
     "OpenBot 无法从这台电脑与其服务建立安全连接。扫描 HTTPS 流量的安全软件，或这台电脑上错误的日期和时间，可能导致此问题。请检查后重试。",
   "error.messaging.telegramServiceUnavailable": "OpenBot 当前无法连接 Telegram，请稍后重试。",
   "error.messaging.whatsappNotConnected": "该 WhatsApp 号码未连接。",
+  "error.messaging.wechatNotConnected": "此微信机器人未连接。",
   "error.messaging.whatsappUnsupported": "这台电脑无法连接 WhatsApp。",
   "error.messaging.whatsappTooManySenders": "一个 WhatsApp 号码最多可允许 200 个联系人和群组。",
   "error.messaging.whatsappNumberNotFound": "此号码没有 WhatsApp 账号。请连同国家代码一起输入，例如 +44 7700 900123。",

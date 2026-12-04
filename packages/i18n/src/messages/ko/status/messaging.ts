@@ -76,4 +76,7 @@ export const messages = {
   "status.messaging.whatsappPartlyDelivered": "WhatsApp이 이 답변의 일부를 받지 않아 상대방에게 일부만 전달되었습니다.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "WhatsApp에서 답변하고 팀에 요청해요",
+  "status.messaging.wechatNoAgent": "아직 WeChat에 할당된 에이전트가 없습니다.",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "WeChat에서 답변하고 팀과 협업",
 } as const satisfies PartialTranslation<typeof source>;

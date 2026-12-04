@@ -72,4 +72,7 @@ export const messages = {
   "status.messaging.whatsappPartlyDelivered": "WhatsApp 沒有接受這條回答的全部內容，所以對方只收到了一部分。",
   "status.messaging.whatsappOrchestratorName": "WhatsApp 排程助手",
   "status.messaging.whatsappOrchestratorTitle": "在 WhatsApp 中回答並排程團隊",
+  "status.messaging.wechatNoAgent": "尚未為微信分配智慧體。請開啟「市場」>「應用」>「微信」新增微信排程助手。",
+  "status.messaging.wechatOrchestratorName": "微信排程助手",
+  "status.messaging.wechatOrchestratorTitle": "在微信中回覆並協調團隊",
 } as const satisfies PartialTranslation<typeof source>;
