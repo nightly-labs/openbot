@@ -11,6 +11,7 @@ import {
   type CanUseTool,
   createSdkMcpServer,
   type ElicitationResult,
+  type HookCallbackMatcher,
   type ModelInfo,
   type OnElicitation,
   type Options,
@@ -331,6 +332,20 @@ function claudeTerminalTools(channelTools: boolean): readonly string[] {
     : [CLAUDE_TERMINAL_NO_UPDATE_TOOL];
 }
 
+const CLAUDE_QUIET_END_REASON = "This turn ended after routine_no_update, as planned.";
+
+function claudeQuietEndHook(endsQuiet: () => boolean): HookCallbackMatcher {
+  return {
+    matcher: CLAUDE_TERMINAL_NO_UPDATE_TOOL,
+    hooks: [
+      async (input) =>
+        input.hook_event_name === "PostToolUse" && endsQuiet()
+          ? { continue: false, stopReason: CLAUDE_QUIET_END_REASON }
+          : {},
+    ],
+  };
+}
+
 function terminalToolRefusal(namespace: string, name: string, content: CallToolResult["content"]): boolean {
   if (namespace !== "openbot" || !claudeTerminalTools(true).includes(`mcp__openbot__${name}`)) return false;
   const [first] = content;
@@ -418,6 +433,7 @@ interface ActiveTurn {
   hostRequests: number;
   personRequests: number;
   stopRequested: boolean;
+  quietNoUpdate: boolean;
   refusedPrompt: string | null;
   clearedConversation: boolean;
 }
@@ -1972,17 +1988,28 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               ? { settings: flagSettings }
               : {}),
           ...(sandbox && !settingsFile ? { sandbox } : {}),
-          ...(config.workspaceOnly
+          ...(config.workspaceOnly || handoff
             ? {
-                hooks: claudeWorkspaceHooks(
-                  config.cwd,
-                  config.additionalDirectories,
-                  config.excludedFolders,
-                  () => config.writeAreas,
-                ),
-                managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS,
+                hooks: {
+                  ...(config.workspaceOnly
+                    ? claudeWorkspaceHooks(
+                        config.cwd,
+                        config.additionalDirectories,
+                        config.excludedFolders,
+                        () => config.writeAreas,
+                      )
+                    : {}),
+                  ...(handoff
+                    ? {
+                        PostToolUse: [
+                          claudeQuietEndHook(() => this.#threads.get(threadId)?.activeTurn?.quietNoUpdate === true),
+                        ],
+                      }
+                    : {}),
+                },
               }
             : {}),
+          ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),
           mcpServers,
           env: {
@@ -2327,6 +2354,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       hostRequests: 0,
       personRequests: 0,
       stopRequested: false,
+      quietNoUpdate: false,
       refusedPrompt: null,
       clearedConversation: false,
     };
@@ -3548,7 +3576,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (Array.isArray(result.contentItems)) {
       for (const item of result.contentItems) content.push(...dynamicContent(item));
     }
-    return { content, isError: result.success === false || terminalToolRefusal(namespace, name, content) };
+    const isError = result.success === false || terminalToolRefusal(namespace, name, content);
+    if (turn && !isError && namespace === "openbot" && name === ROUTINE_NO_UPDATE_TOOL) turn.quietNoUpdate = true;
+    return { content, isError };
   });
 
   readonly #requestUserInputEffect = Effect.fn("ClaudeAgentClient.requestUserInput")(function* (
