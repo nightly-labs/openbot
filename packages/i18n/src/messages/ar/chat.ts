@@ -271,6 +271,8 @@ export const messages = {
   "chat.usageLimit.wait": "انتظار إعادة التعيين",
   "chat.usageLimit.send": "إرسال إلى {model}",
   "chat.usageLimit.failed": "تعذّر تغيير النموذج. حاول مرة أخرى.",
+  "chat.usageLimit.workspaceOnly":
+    "لا تعمل النماذج الاحتياطية لهذا الوكيل مع «مساحة العمل فقط» على Windows وLinux. لاستخدامها، غيّر الأذونات إلى «وصول كامل» في إعدادات الوكيل، أو أضف نموذجًا احتياطيًا من Claude أو ChatGPT.",
   "chat.marker.marketplaceSuggestion": "اقترح تطبيقًا من المتجر",
   "chat.marker.settingLink": "عرض إعدادًا",
   "chat.settingLink.desktopOnly": "افتحه في تطبيق OpenBot على حاسوبك.",

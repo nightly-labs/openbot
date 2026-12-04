@@ -373,6 +373,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "ย้าย {model} ลง",
   "mobile.agent.backupModels.remove": "นำ {model} ออก",
   "mobile.agent.backupModels.unavailable": "ไม่พร้อมใช้งานตอนนี้ · ข้าม",
+  "mobile.agent.backupModels.workspaceOnly": "ใช้กับเฉพาะเวิร์กสเปซไม่ได้ · ข้าม",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
