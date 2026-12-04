@@ -287,7 +287,7 @@ export function QuestionPromptBubble(props: QuestionPromptBubbleProps) {
 
   function composerAnswerAvailable(): boolean {
     const question = currentQuestion();
-    return Boolean(question && state.step < total() && acceptsComposerAnswer(question) && !busy());
+    return Boolean(question && state.step === total() - 1 && acceptsComposerAnswer(question) && !busy());
   }
 
   function answerFromComposer(text: string): boolean {
