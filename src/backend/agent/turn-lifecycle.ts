@@ -1336,6 +1336,11 @@ export class TurnLifecycle {
       return false;
     }
     if (deliveries.every(({ delivery }) => this.#mailbox.isAgentSetupDelivery(delivery.id))) return false;
+    if (this.#ownTaskReports(deliveries)) {
+      logger.info("A turn for a task report ended quietly.", { agentId, turnId, provider: source.provider });
+      dropEmptyAttempts(messages, turnId);
+      return false;
+    }
     const channelTask = this.#channelTask(snapshot.threadId, deliveries);
     if (channelTask && this.#answerWithNarration(messages, turnId, running.narration)) {
       logger.info("A channel turn's last narration became its answer.", {
@@ -1371,6 +1376,31 @@ export class TurnLifecycle {
     const taskId = this.#taskForThread(agentId, threadId);
     if (taskId === null && this.#conversation.isExecutionThread(publicThreadId)) return false;
     return this.#mailbox.teammateStillWorks(agentId, taskId);
+  }
+
+  #ownTaskReports(deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(
+        ({ delivery, senderTaskId, channelId }) =>
+          senderTaskId !== undefined &&
+          channelId === undefined &&
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId === delivery.recipientAgentId &&
+          this.#mailbox.heldRequestIdsOf(delivery.messageId).length === 0 &&
+          this.#mailbox.requesterIds(delivery.messageId).length === 0,
+      )
+    );
+  }
+
+  #silentTaskReportTurn(agentId: string, turnId: string): boolean {
+    const running = this.#runningTurns.get(turnId);
+    return (
+      running?.acted === false &&
+      running.narration === null &&
+      !this.#reportedFailures.has(turnId) &&
+      this.#ownTaskReports(this.#mailbox.findDeliveriesByTurn(agentId, turnId))
+    );
   }
 
   #channelTask(threadId: string | null, deliveries: readonly DeliveryContext[]): boolean {
@@ -2168,6 +2198,21 @@ export class TurnLifecycle {
         ) {
           this.#quietEmptyAnswers.add(errorTurnId);
           logger.info("A turn that answered its teammate requests ended with no text.", {
+            agentId,
+            turnId: errorTurnId,
+            provider: source.provider,
+          });
+          return;
+        }
+        if (
+          notification.method === "error" &&
+          causeCode === "empty_answer" &&
+          agentId &&
+          errorTurnId &&
+          this.#silentTaskReportTurn(agentId, errorTurnId)
+        ) {
+          this.#quietEmptyAnswers.add(errorTurnId);
+          logger.info("A turn for a task report ended quietly.", {
             agentId,
             turnId: errorTurnId,
             provider: source.provider,
@@ -3105,16 +3150,20 @@ export class TurnLifecycle {
         (this.#continuesQuietTurns(running?.continues, deliveries) ||
           this.#quietRoutineTurn(agentId, snapshot.threadId, deliveries, noUpdateCalled, resultSent) ||
           lateResult);
+      const silentTaskReport =
+        settles && running?.acted === false && writesNoAnswer(snapshot, turnId) && this.#ownTaskReports(deliveries);
+      if (silentTaskReport) dropEmptyAttempts(snapshot.messages, turnId);
       const quiet =
-        settles &&
-        (quietTurn
-          ? settleQuietRoutineTurn(
-              snapshot,
-              turnId,
-              noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
-              running?.client.provider ?? this.#store.get(agentId)?.provider,
-            )
-          : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
+        silentTaskReport ||
+        (settles &&
+          (quietTurn
+            ? settleQuietRoutineTurn(
+                snapshot,
+                turnId,
+                noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
+                running?.client.provider ?? this.#store.get(agentId)?.provider,
+              )
+            : quietChannelRun && settleQuietChannelTurn(snapshot, turnId)));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
       if (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))
         this.#hooks.routineRunEndedQuiet?.(turnId);
@@ -3133,6 +3182,7 @@ export class TurnLifecycle {
         outcome === "completed" &&
         reportedFailure === undefined &&
         running !== undefined &&
+        !silentTaskReport &&
         !channelTurn &&
         !routineSession &&
         (!taskTurn || laneTaskId !== null) &&
