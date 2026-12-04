@@ -315,6 +315,12 @@
       "detailSha256": "b3240d4ee6c9aea1eaad99aecd02e92773657b48918776f07a9cb25d0ab76e8b"
     },
     {
+      "slug": "adlicio",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "00a15c0573670f1f2880ed76566f75c1ad398a1fbb4811dd96deb01c68f97b45"
+    },
+    {
       "slug": "adobe-analytics",
       "version": "1.0.0",
       "featured": false,
