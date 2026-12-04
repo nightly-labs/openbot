@@ -92,7 +92,14 @@ import {
   takeComposerRequest,
   useComposerRequest,
 } from "../model/composer-requests";
-import { type OutboxMessage, outboxChatKey, outboxChatMessage, outboxRowId, outboxTargetKey } from "../model/outbox";
+import {
+  type OutboxMessage,
+  outboxChatKey,
+  outboxChatMessage,
+  outboxHostCopyOverdue,
+  outboxRowId,
+  outboxTargetKey,
+} from "../model/outbox";
 import type { OutboxDraft, OutboxStore } from "../model/outbox-store";
 import { queueReceiptMessages, queueRowsWithHeldEdit } from "../model/queue-edit-draft";
 import { retainConfirmedAttachments } from "../model/upload-chat-attachments";
@@ -554,6 +561,14 @@ export function ChatView({
       ),
     [projectedMessages, pendingMessages, messageAliases, queuedMessageIds],
   );
+  const hostCaughtUp =
+    ready &&
+    showsOnline(server) &&
+    server?.resuming !== true &&
+    !catchingUp &&
+    !detached &&
+    activeTurnId === null &&
+    !activity;
   useEffect(() => {
     const projectedIds = sendBaselines.current.size ? new Set(projectedMessages.map((message) => message.id)) : null;
     for (const id of sendBaselines.current.keys()) {
@@ -576,20 +591,23 @@ export function ChatView({
       });
     if (!received.length) return;
     const drawn = [...projectedMessages, ...queueReceiptMessages(queue?.deliveries ?? [])];
+    const now = Date.now();
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
-        retainConfirmedAttachments(
+        (retainConfirmedAttachments(
           drawn,
           message.messageId,
           [...outbox.filesInMemory(message.clientMessageId)],
           (id, file) => {
             queryClient.setQueryData(queryKeys.chatAttachment(target.serverId, id), file);
           },
-        ),
+        ) ||
+          (hostCaughtUp && outboxHostCopyOverdue(message, now))),
     );
     if (settled.length) outbox.settle(settled.map((message) => message.clientMessageId));
   }, [
+    hostCaughtUp,
     outboxMessages,
     outboxSnapshot.storing,
     messageAliases,

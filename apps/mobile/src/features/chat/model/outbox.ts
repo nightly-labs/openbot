@@ -29,12 +29,15 @@ export interface OutboxMessage {
   repeatSafe: boolean;
   state: OutboxState;
   messageId: string | null;
+  sentAt?: string;
   error: string | null;
   returned: boolean;
   stopped: boolean;
 }
 
 const OUTBOX_RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+const HOST_COPY_WAIT_MS = 60 * 1000;
 
 const OUTBOX_ROW_PREFIX = "outbox:";
 
@@ -84,6 +87,10 @@ export function outboxRetrySafe(message: OutboxMessage, now: number): boolean {
   if (message.firstAttemptAt === null) return true;
   if (!message.repeatSafe) return false;
   return message.target.kind === "channel" || now - Date.parse(message.firstAttemptAt) < OUTBOX_RETRY_WINDOW_MS;
+}
+
+export function outboxHostCopyOverdue(message: OutboxMessage, now: number): boolean {
+  return message.sentAt !== undefined && now - Date.parse(message.sentAt) >= HOST_COPY_WAIT_MS;
 }
 
 export interface PersistedOutbox {
