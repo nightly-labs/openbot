@@ -175,6 +175,8 @@ export const messages = {
   "chat.usageLimit.wait": "Attendre la réinitialisation",
   "chat.usageLimit.send": "Envoyer à {model}",
   "chat.usageLimit.failed": "Le modèle n’a pas pu être changé. Réessayez.",
+  "chat.usageLimit.workspaceOnly":
+    "Les modèles de secours de cet agent ne fonctionnent pas avec Espace de travail seul sous Windows et Linux. Pour les utiliser, passez Accès à Accès complet dans les réglages de l’agent, ou ajoutez un modèle de secours de Claude ou ChatGPT.",
   "chat.marker.marketplaceSuggestion": "A suggéré une app de la Marketplace",
   "chat.marker.settingLink": "A montré un réglage",
   "chat.settingLink.desktopOnly": "Ouvrez-le dans l'app OpenBot sur votre ordinateur.",

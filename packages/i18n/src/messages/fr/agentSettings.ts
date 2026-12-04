@@ -98,6 +98,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "Retirer {model}",
   "agentSettings.backupModels.limited": "Limite d’utilisation atteinte · ignoré",
   "agentSettings.backupModels.unavailable": "Indisponible pour le moment · ignoré",
+  "agentSettings.backupModels.workspaceOnly": "Incompatible avec Espace de travail seul · ignoré",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
