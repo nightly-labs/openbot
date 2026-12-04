@@ -8,6 +8,7 @@ import {
 import { supportedAttachmentExtensions } from "@openbot/contracts/attachment-files";
 import {
   type AccountUsageLimit,
+  type AgentModelChoice,
   type AgentWait,
   type ClientAgentModelOption,
   CUSTOM_PROVIDER_DEFAULT_INPUTS,
@@ -446,9 +447,23 @@ export function ConversationComposer() {
     const email = status?.accounts?.find((account) => account.id === agentAccountId())?.email ?? status?.email;
     return JSON.stringify([props.agent?.provider, agentAccountId(), email]);
   };
+  const backupHasUsage = (choice: AgentModelChoice) =>
+    !isKnownAgentProvider(choice.provider) ||
+    spentUsageWindow(
+      props.accountUsage?.limits,
+      choice.provider,
+      choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID,
+      choice.model,
+      now(),
+    )?.covers !== true;
   const backupTakesOver = () => {
-    const agentId = props.agent?.id;
-    return agentId !== undefined && props.usageLimitBackupReady?.(agentId) === true;
+    const agent = props.agent;
+    if (!agent || props.usageLimitBackupReady?.(agent.id) !== true) return false;
+    const current = (choice: AgentModelChoice) =>
+      choice.provider === agent.provider &&
+      choice.model === agent.model &&
+      (choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === agentAccountId();
+    return (agent.backupModels?.order ?? []).some((choice) => !current(choice) && backupHasUsage(choice));
   };
   const usageNotice = () => {
     const spent = usageExhausted();
