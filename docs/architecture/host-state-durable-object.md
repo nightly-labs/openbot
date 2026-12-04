@@ -57,12 +57,18 @@ a copy saves no query on this route.
 
 Users, sign-in sessions, licenses, billing, hosted servers, invitations and transfers stay in D1
 only. The host list still reads name, role, `hidden_at` and the hosted server columns from D1 on
-each call, in a light query with no JSON subqueries.
+each call, in a light query with no JSON subqueries. `GET /v2/remote/hosts` reads the caller's
+pending incoming owner transfers in the same statement (a `json_group_array` column on each row), so
+the host list and its transfers cost 1 D1 query, not 2. The transfers have the same staleness as the
+host rows: replica lag at the client bookmark. `GET /v2/remote/owner-transfers` keeps its own query
+for older clients.
 
 ## Fill and invalidation
 
 - Each change path writes D1 first, then calls `invalidate()`. Invalidation adds 1 to the generation
-  and deletes all copies.
+  and deletes all copies. A session end and a `signal_home` change call `invalidate("access")`: it
+  deletes the credential, the session copies and the bookmark, and keeps `v1:listing`, because these
+  changes do not change a column of the listing.
 - A read that finds no copy, or a copy of 10 min or more, reads D1. Then it calls
   `fill(generation, now, entries)` with the copies and the newest D1 bookmark of the read. The object
   refuses the fill when the generation changed after the read, so a slow reader cannot put back an

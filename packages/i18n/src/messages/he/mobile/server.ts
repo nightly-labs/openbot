@@ -13,6 +13,8 @@ export const messages = {
   "mobile.server.remoteDesktop.appUpdate": "יש לעדכן את האפליקציה כדי לשלוט במחשב.",
   "mobile.server.remoteDesktop.streamNotReady": "המחשב לא שלח את המסך שלו. אפשר לנסות שוב.",
   "mobile.server.remoteDesktop.failed": "לא ניתן לשלוט במחשב.",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "הרשת חסמה את החיבור למסך של המחשב. אפשר לחבר את הטלפון לאותה רשת Wi-Fi של המחשב, או לנסות שוב ברשת אחרת.",
   "mobile.server.remoteDesktop.paused": "השליטה מרחוק הופסקה כשיצאת מהאפליקציה.",
   "mobile.server.remoteDesktop.reconnect": "חיבור מחדש",
   "mobile.server.remoteDesktop.keyboard": "מקלדת",
@@ -217,6 +219,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "ממתין לתשלום",
   "mobile.server.hosted.state.setup": "בהגדרה",
   "mobile.server.hosted.state.restoring": "משחזר נתונים",
+  "mobile.server.hosted.state.moving": "עובר",
   "mobile.server.hosted.state.starting": "מתחיל",
   "mobile.server.hosted.state.running": "פועל",
   "mobile.server.hosted.state.stopped": "נעצר",
@@ -1768,9 +1771,13 @@ export const messages = {
   "mobile.server.mcp.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומציג את מספר הכלים. דבר לא נשמר.",
   "mobile.server.mcp.testFailed": "שרת ה-MCP לא ענה.",
   "mobile.server.mcp.connected": { one: "מחובר · כלי אחד", two: "מחובר · שני כלים", other: "מחובר · {count} כלים" },
+  "mobile.server.mcp.noTools":
+    "מחובר, אבל השרת לא מציג כלים. יש לבדוק אילו כלים מופעלים בהגדרות של השירות עצמו ואז לבדוק שוב.",
   "mobile.server.mcp.signInOnComputer": "שרת ה-MCP הזה דורש התחברות. יש להתחבר מ-OpenBot במחשב ואז לבדוק שוב.",
   "mobile.server.mcp.signIn": "התחברות",
   "mobile.server.mcp.signInHere": "שרת MCP זה מבקש ממך להתחבר. הקש על התחברות ואז בדוק שוב.",
+  "mobile.server.mcp.signInNotOffered":
+    "השרת הזה לא מאפשר ל-OpenBot להתחבר. שרת שמקבל מפתח בכתובת שלו או בכותרות לא צריך התחברות: הקש על בדיקת חיבור כדי לראות אם הוא מוצא את הכלים. אם הוא לא מוצא כלים, התחבר בדרך אחרת, למשל דרך שרת MCP מקומי.",
   "mobile.server.mcp.signedInDescription": "{server} מחובר לשרת ה-MCP הזה.",
   "mobile.server.mcp.signOut": "התנתקות",
   "mobile.server.mcp.saveFailed": "לא ניתן לשמור את השינוי. אפשר לנסות שוב.",
@@ -1869,6 +1876,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "התקנת עדכונים אוטומטית",
   "mobile.server.update.autoInstallDescription":
     "{name} מופעל מחדש לתוך עדכון שהורד כשהסוכנים שלו לא פעילים. חברים מתנתקים לזמן קצר ומתחברים שוב אוטומטית.",
+  "mobile.server.update.earlyAccessTitle": "גישה מוקדמת",
+  "mobile.server.update.earlyAccessDescription": "{name} מקבל כל גרסה בזמן ההפצה שלה, לפני רוב השרתים.",
   "mobile.server.update.waitingFor": "ממתין ל{reasons}.",
   "mobile.server.update.disabledTitle": "עדכונים מרחוק כבויים",
   "mobile.server.update.disabledDescription":

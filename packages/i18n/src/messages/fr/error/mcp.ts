@@ -6,6 +6,8 @@ export const messages = {
   "error.mcp.redirectNotSignIn": "Cette adresse ne fait pas partie d’une connexion.",
   "error.mcp.redirectRefused": "La connexion a été refusée. Revenez à OpenBot, puis réessayez.",
   "error.mcp.redirectNoSignIn": "Cette connexion n’est plus active. Revenez dans OpenBot et relancez la connexion.",
+  "error.mcp.redirectNotWaiting":
+    "OpenBot sur cet ordinateur n’attend pas cette connexion. Si vous l’avez lancée dans l’application web OpenBot, dans l’application mobile ou sur un autre ordinateur, copiez l’adresse complète de cette page depuis la barre d’adresse et collez-la dans la fenêtre de connexion de cet appareil. Si vous l’avez lancée sur cet ordinateur, revenez dans OpenBot et relancez la connexion.",
   "error.mcp.redirectSignedIn": "OpenBot est connecté. Vous pouvez fermer cette fenêtre.",
   "error.mcp.redirectNotSaved": "La connexion n’a pas abouti. Revenez dans OpenBot pour en voir la raison.",
   "error.mcp.signInFileUnreadable": "Impossible de lire le fichier de connexion MCP.",

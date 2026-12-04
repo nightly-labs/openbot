@@ -12,6 +12,7 @@ import {
 import {
   InvalidClientError,
   InvalidGrantError,
+  InvalidRequestError,
   OAuthError,
   ServerError,
   TemporarilyUnavailableError,
@@ -173,6 +174,7 @@ export interface McpSignIn {
   otherAddress: () => string | null;
   registrationStatus: () => number | null;
   registrationRedirectRefused: () => boolean;
+  signInServerHost: () => string | null;
   watchRegistration: (fetch: FetchLike) => FetchLike;
   cancelled: () => boolean;
   exchangeFailed: () => boolean;
@@ -458,6 +460,11 @@ export class McpOAuth implements McpOAuthAuthority {
                   fetchFn: this.#fetch(key, controller.signal),
                 }),
               ).pipe(
+                Effect.mapError((error) =>
+                  provider.appSecretMissing(error.cause)
+                    ? mcpFailure(new Error(sourceText("error.backend.mcpSignInAppSecretMissing")))
+                    : error,
+                ),
                 Effect.tapError(() =>
                   Effect.sync(() => {
                     exchangeFailed = true;
@@ -486,6 +493,7 @@ export class McpOAuth implements McpOAuthAuthority {
       otherAddress: () => provider.otherAddress,
       registrationStatus: () => provider.registrationStatus,
       registrationRedirectRefused: () => provider.redirectRefused,
+      signInServerHost: () => provider.signInServerHost,
       watchRegistration: (fetch) => provider.watchRegistration(fetch),
       cancelled: () => cancelled,
       exchangeFailed: () => exchangeFailed,
@@ -1008,6 +1016,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     return this.#redirectRefused;
   }
 
+  get signInServerHost(): string | null {
+    const url = this.#discoveryState?.authorizationServerUrl;
+    return (url && URL.parse(url)?.hostname) || null;
+  }
+
   watchRegistration(fetch: FetchLike): FetchLike {
     return async (input, init) => {
       const registrationUrl = this.#registrationUrl();
@@ -1233,6 +1246,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     });
     return "lost";
   });
+
+  appSecretMissing(cause: unknown): boolean {
+    const { app } = this.#record();
+    return cause instanceof InvalidRequestError && app !== undefined && app.clientSecret === undefined;
+  }
 
   recordSecret(value: string | undefined): void {
     if (value) this.#secrets.add(value);
@@ -1908,8 +1926,8 @@ function tokenEndpointAuthMethod(
   methods: string[] | undefined,
 ): Pick<OAuthClientMetadata, "token_endpoint_auth_method"> {
   if (methods?.includes("none")) return { token_endpoint_auth_method: "none" };
-  if (methods?.includes("client_secret_post") && !methods.includes("client_secret_basic"))
-    return { token_endpoint_auth_method: "client_secret_post" };
+  if (methods?.includes("client_secret_basic")) return { token_endpoint_auth_method: "client_secret_basic" };
+  if (methods?.includes("client_secret_post")) return { token_endpoint_auth_method: "client_secret_post" };
   return {};
 }
 

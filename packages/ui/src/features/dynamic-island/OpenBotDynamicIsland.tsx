@@ -8,6 +8,7 @@ import type {
   DynamicIslandFailureItem,
   DynamicIslandPresentation,
   DynamicIslandPromptItem,
+  DynamicIslandQuestionItem,
   DynamicIslandTakeoverItem,
 } from "@openbot/contracts/ipc";
 import {
@@ -79,6 +80,7 @@ export interface OpenBotDynamicIslandProps {
   presentation: DynamicIslandPresentation;
   state: DynamicIslandViewState;
   displayMode?: "notch" | "island";
+  builtInDisplay?: boolean;
   notchSize?: DynamicIslandNotchSize | undefined;
   variant?: AppVariant;
   widthPercent?: number;
@@ -131,6 +133,8 @@ const STATUS_COMPACT_AVATAR_OVERLAP = 6;
 const STATUS_COMPACT_NOTCH_EDGE_PADDING = 12;
 const STATUS_COMPACT_ISLAND_INLINE_PADDING = 8;
 const STATUS_COMPACT_BADGE_CHROME_WIDTH = 32;
+const STATUS_COMPACT_BADGE_FONT_SIZE = 13;
+const STATUS_COMPACT_NAME_FONT_SIZE = 11;
 const STATUS_COMPACT_NOTCH_MIN_WIDTH = 360;
 const STATUS_COMPACT_ISLAND_MIN_WIDTH = 212;
 const STATUS_COMPACT_NAME_MAX_WIDTH = { notch: 72, island: 96 } as const;
@@ -288,8 +292,10 @@ function compactStatusGeometry(
 
   const badge = OPENBOT_ISLAND_MODE_CONFIG[mode].badge;
   if (!badge) return undefined;
-  const badgeWidth = Math.ceil(measureCompactText(t(badge.label), 600) + STATUS_COMPACT_BADGE_CHROME_WIDTH);
-  const measuredNameWidth = agent ? measureCompactText(agent.name, 600) : 0;
+  const badgeWidth = Math.ceil(
+    measureCompactText(t(badge.label), 600, STATUS_COMPACT_BADGE_FONT_SIZE) + STATUS_COMPACT_BADGE_CHROME_WIDTH,
+  );
+  const measuredNameWidth = agent ? measureCompactText(agent.name, 600, STATUS_COMPACT_NAME_FONT_SIZE) : 0;
   const notchNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.notch, Math.ceil(measuredNameWidth));
   const islandNameWidth = Math.min(STATUS_COMPACT_NAME_MAX_WIDTH.island, Math.ceil(measuredNameWidth));
   const workingAvatarStackWidth =
@@ -305,18 +311,10 @@ function compactStatusGeometry(
   const notchTrailingWidth = STATUS_COMPACT_NOTCH_EDGE_PADDING + badgeWidth;
   const notchWidthDelta = physicalNotchWidth - STATUS_COMPACT_NOTCH_WIDTH;
   const notchContentWidth = physicalNotchWidth + 2 * Math.max(notchLeadingWidth, notchTrailingWidth);
-  const notchWidth = clampCompactWidth(
-    notchContentWidth,
-    STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta,
-    STATUS_COMPACT_BASE_WIDTH.notch + notchWidthDelta,
-  );
+  const notchWidth = compactWidthAtLeast(notchContentWidth, STATUS_COMPACT_NOTCH_MIN_WIDTH + notchWidthDelta);
   const islandSideWidth = Math.max(islandLeadingContentWidth, badgeWidth);
   const islandContentWidth = STATUS_COMPACT_ISLAND_INLINE_PADDING * 2 + islandSideWidth * 2;
-  const islandWidth = clampCompactWidth(
-    islandContentWidth,
-    STATUS_COMPACT_ISLAND_MIN_WIDTH,
-    STATUS_COMPACT_BASE_WIDTH.island,
-  );
+  const islandWidth = compactWidthAtLeast(islandContentWidth, STATUS_COMPACT_ISLAND_MIN_WIDTH);
 
   return {
     notch: { width: notchWidth, minimum: Math.min(notchWidth, Math.ceil(notchContentWidth / 2) * 2) },
@@ -380,29 +378,29 @@ function interpolateIdleWidth(defaultWidth: number, minimum: number, percent: nu
   return Math.ceil((minimum + (defaultWidth - minimum) * progress) / 2) * 2;
 }
 
-function clampCompactWidth(width: number, minimum: number, maximum: number): number {
-  const evenWidth = Math.ceil(width / 2) * 2;
-  return Math.min(maximum, Math.max(minimum, evenWidth));
+function compactWidthAtLeast(width: number, minimum: number): number {
+  return Math.max(minimum, Math.ceil(width / 2) * 2);
 }
 
-function measureCompactText(text: string, weight: number): number {
+function measureCompactText(text: string, weight: number, fontSize: number): number {
   const hasCanvas = !navigator.userAgent.includes("jsdom");
   if (hasCanvas) {
     try {
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
       if (context) {
-        context.font = `${weight} 11px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+        context.font = `${weight} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
         return context.measureText(text).width;
       }
     } catch {}
   }
-  return Array.from(text).reduce((width, character) => {
+  const estimatedWidth = Array.from(text).reduce((width, character) => {
     if (character === " ") return width + 3;
     if (/[ilI1.,'`]/.test(character)) return width + 3.5;
     if (/[mwMW@%]/.test(character)) return width + 8.5;
     return width + 6;
   }, 0);
+  return (estimatedWidth * fontSize) / STATUS_COMPACT_NAME_FONT_SIZE;
 }
 
 export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Element {
@@ -598,7 +596,7 @@ export function OpenBotDynamicIsland(props: OpenBotDynamicIslandProps): JSX.Elem
       <AmbientMotion when={ambientMotion()}>
         <DynamicIsland
           label={
-            props.displayMode === "island"
+            props.displayMode === "island" && props.builtInDisplay !== true
               ? t("island.label.externalDisplay", { label: t(config().label) })
               : t(config().label)
           }
@@ -1308,6 +1306,7 @@ function QuestionContent(props: {
   const { t } = useText();
   const [questionIndex, setQuestionIndex] = createSignal(0);
   const [answers, setAnswers] = createSignal<Record<string, string[]>>({});
+  const [picks, setPicks] = createSignal<Record<string, string[]>>({});
   const [questionTransitioning, setQuestionTransitioning] = createSignal(false);
   let questionPrompt: HTMLSpanElement | undefined;
   let questionStep: HTMLDivElement | undefined;
@@ -1323,6 +1322,7 @@ function QuestionContent(props: {
       setQuestionTransitioning(false);
       setQuestionIndex(0);
       setAnswers({});
+      setPicks({});
     },
   );
   const questions = () => props.item.questions;
@@ -1346,6 +1346,19 @@ function QuestionContent(props: {
       : undefined;
   };
   const questionText = () => currentQuestion()?.question ?? props.item.detail ?? props.item.title;
+  const choosingSeveral = () => directAnswerAvailable() && currentQuestion()?.multiSelect === true;
+  const pickedLabels = (question: DynamicIslandQuestionItem): string[] => {
+    const picked = picks()[question.id] ?? [];
+    return (question.options ?? []).map((option) => option.label).filter((label) => picked.includes(label));
+  };
+  const currentPickCount = () => {
+    const question = currentQuestion();
+    return question ? pickedLabels(question).length : 0;
+  };
+  const isPicked = (label: string) => {
+    const question = currentQuestion();
+    return question ? pickedLabels(question).includes(label) : false;
+  };
   const openInOpenBot = () =>
     props.onAction({
       type: "review-attention",
@@ -1354,10 +1367,32 @@ function QuestionContent(props: {
       requestId: props.item.requestId,
     });
 
+  function togglePick(label: string): void {
+    const question = currentQuestion();
+    if (!question || questionTransitioning()) return;
+    const picked = picks()[question.id] ?? [];
+    setPicks({
+      ...picks(),
+      [question.id]: picked.includes(label) ? picked.filter((item) => item !== label) : [...picked, label],
+    });
+  }
+
   function answerWith(label: string): boolean | Promise<boolean> | undefined {
     const question = currentQuestion();
-    if (!question || !(directAnswerAvailable() || typedAnswerAvailable()) || questionTransitioning()) return false;
-    const nextAnswers = { ...answers(), [question.id]: [label] };
+    if (!question) return false;
+    return submitAnswer(question, question.multiSelect ? [...pickedLabels(question), label] : [label]);
+  }
+
+  function submitPicks(): boolean | Promise<boolean> | undefined {
+    const question = currentQuestion();
+    if (!question) return false;
+    const labels = pickedLabels(question);
+    return labels.length > 0 ? submitAnswer(question, labels) : false;
+  }
+
+  function submitAnswer(question: DynamicIslandQuestionItem, answer: string[]): boolean | Promise<boolean> | undefined {
+    if (!(directAnswerAvailable() || typedAnswerAvailable()) || questionTransitioning()) return false;
+    const nextAnswers = { ...answers(), [question.id]: answer };
     if (questionIndex() < questions().length - 1) {
       props.onHaptic?.();
       void showNextQuestion(nextAnswers);
@@ -1455,7 +1490,13 @@ function QuestionContent(props: {
                     <Button
                       variant="ghost"
                       aria-label={t("island.question.option", { label: option.label, description: option.description })}
-                      onClick={() => answerWith(option.label)}
+                      aria-pressed={
+                        currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
+                      }
+                      data-checked={isPicked(option.label) ? "" : undefined}
+                      onClick={() =>
+                        currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
+                      }
                     >
                       <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
                         {index() + 1}
@@ -1489,12 +1530,20 @@ function QuestionContent(props: {
         <Show when={!props.actionError && props.remainingCount > 0}>
           <small class="dynamic-island-surface-more">{t("island.moreRequests", { count: props.remainingCount })}</small>
         </Show>
+        <Show when={!props.actionError && props.remainingCount === 0 && choosingSeveral()}>
+          <small class="dynamic-island-surface-more">{t("prompt.question.chooseAll")}</small>
+        </Show>
         <Button size="sm" variant="ghost" onClick={props.onClose}>
           {t("island.action.later")}
         </Button>
-        <Button size="sm" onClick={openInOpenBot}>
+        <Button size="sm" variant={choosingSeveral() ? "ghost" : "default"} onClick={openInOpenBot}>
           {t("island.action.answerInOpenBot")}
         </Button>
+        <Show when={choosingSeveral()}>
+          <Button size="sm" disabled={currentPickCount() === 0} onClick={submitPicks}>
+            {questionIndex() < questions().length - 1 ? t("prompt.question.next") : t("common.done")}
+          </Button>
+        </Show>
       </div>
     </div>
   );

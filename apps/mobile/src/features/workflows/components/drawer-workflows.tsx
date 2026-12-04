@@ -146,11 +146,11 @@ const PinnedWorkflowRow = memo(function PinnedWorkflowRow({
         }}
       >
         {waits ? (
-          <UserRoundCheck color={String(warning)} size={16} strokeWidth={2} />
+          <UserRoundCheck color={String(warning)} size={16} />
         ) : runs ? (
           <ActivityIndicator size="small" color={String(secondary)} />
         ) : (
-          <Play color={String(foreground)} fill={String(foreground)} size={12} strokeWidth={2} />
+          <Play color={String(foreground)} fill={String(foreground)} size={12} />
         )}
       </Pressable>
     </View>

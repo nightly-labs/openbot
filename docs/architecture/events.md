@@ -275,7 +275,9 @@ owner or admin changes a Slack node (`route-workflows.ts`).
 - Signal accepts the `X-OpenBot-*` headers, or the Standard Webhooks `webhook-*` or `svix-*`
   headers. It relays a Standard Webhooks request only to an ingress socket whose hello lists
   `standard-webhooks` in `webhookFormats`; for an older host it answers `401`. The host checks the
-  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`.
+  `v1` signature (`verifyStandardWebhookSignature`) and uses the complete body as `data`. A
+  routine event type also matches the top-level `event_type` string of the body
+  (`ReceivedWebhookEvent.alternateEventType`); the stored and shown type stays `type`.
 - Released schedule-only routine views do not show webhook routines. Their delete and test routes
   answer "routine gone" for a webhook routine, because they have no administrator check. Only a
   schedule routine writes a conversation event.
