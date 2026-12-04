@@ -34,6 +34,9 @@ for i in $(seq 1 "$SLOTS"); do systemctl is-active -q "openbot-ci-runner@$i" && 
 [ "$active" -eq "$SLOTS" ] && ok "$active of $SLOTS slots active" || bad "$active of $SLOTS slots active"
 cap=$(systemctl show -p MemoryMax --value openbot-ci.slice)
 [ "$cap" = "$(numfmt --from=iec "$SLICE_MEMORY_MAX")" ] && ok "slice MemoryMax $SLICE_MEMORY_MAX" || bad "slice MemoryMax $cap is not $SLICE_MEMORY_MAX"
+if [ -d /etc/needrestart/conf.d ]; then
+  [ -r /etc/needrestart/conf.d/openbot-ci.conf ] && ok "needrestart keeps the CI units" || bad "needrestart can restart the CI units and stop running jobs"
+fi
 failures=$(ls "$STATE/vms" 2>/dev/null | grep -c failures || true)
 [ "$failures" -eq 0 ] && ok "no slot in failure backoff" || warn "$failures slots in failure backoff (cleared by their next job)"
 exit $fail
