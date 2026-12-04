@@ -431,6 +431,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "O limite de leitura não está mais disponível.",
   "error.backend.sharedFileOutside": "O arquivo compartilhado deve estar dentro do diretório compartilhado.",
   "error.backend.sharedPathIsFolder": "O caminho compartilhado é uma pasta, não um arquivo.",
+  "error.backend.pathIsFolder":
+    "Este link aponta para uma pasta, não para um arquivo. Peça ao agente um link para um arquivo da pasta.",
   "error.backend.sharedPathNotFile": "O caminho compartilhado não é um arquivo.",
   "error.backend.workspaceFileOutside":
     "O arquivo do espaço de trabalho deve estar dentro do espaço de trabalho do agente.",

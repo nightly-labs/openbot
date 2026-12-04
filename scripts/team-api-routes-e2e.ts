@@ -651,7 +651,10 @@ import { canConfineProcesses } from "../src/backend/process-confinement";
 import { RoutineResultError } from "../src/backend/routine-results/routine-results";
 import type { OwnedRoutineRecord } from "../src/backend/routine-store";
 import { TeamChatStore } from "../src/backend/team-chat-store";
-import { resolveSharedFile as resolveSharedFileOnDisk } from "../src/backend/workspace-paths";
+import {
+  resolveSharedFile as resolveSharedFileOnDisk,
+  resolveWorkspaceFile as resolveWorkspaceFileOnDisk,
+} from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
 import type { AgentAccessState } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
@@ -1048,6 +1051,8 @@ writeFileSync(attachmentPath, attachmentBytes);
 const sharedPath = join(files, "shared.txt");
 writeFileSync(sharedPath, "shared file bytes\n");
 const workspacePath = join(files, "notes.md");
+const folderLinkName = "reports";
+mkdirSync(join(files, folderLinkName), { recursive: true });
 writeFileSync(workspacePath, "# workspace notes\n");
 const pictureAttachmentPath = join(files, "picture.png");
 writeFileSync(pictureAttachmentPath, "the whole picture\n");
@@ -1660,12 +1665,23 @@ const fakeAgents: TeamApiAgents = {
       ),
     ),
   resolveWorkspaceFile: (agentId, path) =>
-    Effect.sync(() => {
-      record("resolveWorkspaceFile", agentId, path);
-      return path === "big.bin"
-        ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
-        : { path: workspacePath, name: "notes.md", size: readFileSync(workspacePath).length, insideWorkspace: true };
-    }),
+    path === folderLinkName
+      ? resolveWorkspaceFileOnDisk({ id: agentId, workspacePath: files }, path).pipe(
+          Effect.mapError(
+            (failure) => new AgentLifecycleFailed({ operation: "resolve workspace file", cause: failure.cause }),
+          ),
+        )
+      : Effect.sync(() => {
+          record("resolveWorkspaceFile", agentId, path);
+          return path === "big.bin"
+            ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
+            : {
+                path: workspacePath,
+                name: "notes.md",
+                size: readFileSync(workspacePath).length,
+                insideWorkspace: true,
+              };
+        }),
   resolveLocalWorkspaceFile: (agentId, path, options) =>
     Effect.sync(() => {
       record("resolveLocalWorkspaceFile", agentId, path, options?.exactPath === true);
@@ -16756,6 +16772,20 @@ try {
           response.headers.get("content-disposition") === "attachment; filename*=UTF-8''shared.txt",
       ),
       [summary(sharedAtLine), summary(sharedAtAnchor)],
+    );
+    const sharedFolder = await call("GET", `${TEAM_API_ROUTES.sharedFiles}?path=${folderLinkName}`, {
+      token: bobToken,
+    });
+    const workspaceFolder = await call(
+      "GET",
+      `${TEAM_API_ROUTES.workspaceFiles}?botId=agent-ada&path=${folderLinkName}`,
+      { token: bobToken },
+    );
+    check(
+      "a link to a folder gets 400 with the folder text from the shared-file and workspace-file routes",
+      errorIs(sharedFolder, 400, sourceText("error.backend.pathIsFolder")) &&
+        errorIs(workspaceFolder, 400, sourceText("error.backend.pathIsFolder")),
+      [summary(sharedFolder), summary(workspaceFolder)],
     );
     const workspaceMissing = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?path=notes.md`, { token: bobToken });
     const workspace = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?botId=agent-ada&path=notes.md`, {

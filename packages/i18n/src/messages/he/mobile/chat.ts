@@ -316,6 +316,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "הצגת לשונית הדפדפן {name}",
   "mobile.chat.markdown.openFile": "פתיחת הקובץ {name}",
   "mobile.chat.markdown.openFileFailed": "לא ניתן לפתוח את הקובץ",
+  "mobile.chat.markdown.folderLink":
+    "הקישור הזה מוביל לתיקייה. הטלפון יכול לפתוח רק קבצים. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
   "mobile.chat.message.reply": "תשובה",
   "mobile.chat.message.branch": "הסתעפות מכאן",
   "mobile.chat.message.branchFailed": "לא ניתן ליצור הסתעפות מהצ'אט.",

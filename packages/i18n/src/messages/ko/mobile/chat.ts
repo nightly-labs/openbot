@@ -315,6 +315,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "브라우저 탭 {name} 표시",
   "mobile.chat.markdown.openFile": "파일 {name} 열기",
   "mobile.chat.markdown.openFileFailed": "파일을 열 수 없습니다",
+  "mobile.chat.markdown.folderLink":
+    "이 링크는 폴더를 가리킵니다. 휴대폰에서는 파일만 열 수 있습니다. 폴더 안의 파일 링크를 에이전트에게 요청하세요.",
   "mobile.chat.message.reply": "답장",
   "mobile.chat.message.branch": "여기서 분기",
   "mobile.chat.message.branchFailed": "채팅을 분기할 수 없어요.",
