@@ -25,7 +25,17 @@ const UNREAD_FILTER = [
   ...READ_EXCLUDED_ITEM_TYPE_PREFIXES.map((prefix) => `COALESCE(item_type, '') NOT LIKE '${prefix}%'`),
 ].join(" AND ");
 
+const UNREAD_MEMO_CURSORS_PER_THREAD = 64;
+const UNREAD_MEMO_THREADS = 4096;
+
+interface ThreadUnreadMemo {
+  readonly changeSequence: number | null;
+  readonly states: Map<string | null, ConversationReadState>;
+}
+
 export class ConversationReadStore {
+  readonly #unreadMemo = new Map<string, ThreadUnreadMemo>();
+
   constructor(readonly database: OpenBotDatabase) {}
 
   listStates(
@@ -262,6 +272,23 @@ export class ConversationReadStore {
   }
 
   #stateFromDatabase(threadId: string, throughMessageId: string | null): ConversationReadState {
+    if (this.database.connection.isTransaction) return this.#unreadStateFromDatabase(threadId, throughMessageId);
+    const changeSequence = this.database.threadMessageChangeSequence(threadId);
+    let memo = this.#unreadMemo.get(threadId);
+    if (memo?.changeSequence !== changeSequence) {
+      memo = { changeSequence, states: new Map() };
+      if (this.#unreadMemo.size >= UNREAD_MEMO_THREADS) this.#unreadMemo.clear();
+      this.#unreadMemo.set(threadId, memo);
+    }
+    const known = memo.states.get(throughMessageId);
+    if (known) return { ...known };
+    const state = this.#unreadStateFromDatabase(threadId, throughMessageId);
+    if (memo.states.size >= UNREAD_MEMO_CURSORS_PER_THREAD) memo.states.clear();
+    memo.states.set(throughMessageId, state);
+    return { ...state };
+  }
+
+  #unreadStateFromDatabase(threadId: string, throughMessageId: string | null): ConversationReadState {
     const boundaryKey = throughMessageId ? this.#messageOrderKey(threadId, throughMessageId) : undefined;
     const afterBoundary = boundaryKey ? `AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)` : "";
     const parameters = boundaryKey ? [threadId, ...boundaryKey] : [threadId];

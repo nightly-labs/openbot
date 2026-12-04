@@ -29,6 +29,7 @@ import {
   databaseRows,
   decodeConversationMessageJson,
   decodeConversationThreadRow,
+  optionalNumberColumn,
   optionalStringColumn,
   requiredNumberColumn,
   requiredStringColumn,
@@ -286,11 +287,23 @@ export class ConversationQueries {
   readConversationRevision(agentId: string, threadId: string | null): number {
     if (!threadId) return 0;
     const row = databaseRow(
-      this.#core.connection
-        .prepare("SELECT last_event_sequence FROM projection_threads WHERE thread_id = ? AND agent_id = ?")
+      this.#core
+        .statement("SELECT last_event_sequence FROM projection_threads WHERE thread_id = ? AND agent_id = ?")
         .get(threadId, agentId),
     );
     return row ? requiredNumberColumn(row, "last_event_sequence") : 0;
+  }
+
+  threadMessageChangeSequence(threadId: string): number | null {
+    const row = databaseRow(
+      this.#core
+        .statement(
+          `SELECT MAX(sequence) AS sequence FROM sync_message_changes
+           WHERE scope = 'thread' AND owner_id = ?`,
+        )
+        .get(threadId),
+    );
+    return row ? optionalNumberColumn(row, "sequence") : null;
   }
 
   readConversationRuntime(

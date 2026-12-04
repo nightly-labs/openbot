@@ -342,6 +342,8 @@ export class MailboxStore {
   #state: StoredState = structuredClone(EMPTY_STATE);
   #taskRunsInProvider: (agentId: string, taskId: string) => boolean = () => false;
   #keptConversationIndex: ConversationIndex | undefined;
+  #stateGeneration = 0;
+  #generationSource: Pick<StoredState, "messages" | "deliveries" | "idempotency"> | undefined;
   #keptTaskRequestDeliveries: KeptTaskRequestDeliveries | undefined;
   #keptConversationStructure: ConversationStructure | undefined;
   #keptRequestHolders: KeptIndex<StoredMessage, Map<string, Set<string>>> | undefined;
@@ -1076,6 +1078,25 @@ export class MailboxStore {
     index.deliveriesLength = deliveries.length;
     this.#keptTaskRequestDeliveries = index;
     return index;
+  }
+
+  savedStateGeneration(): number | null {
+    if (this.#hasUnsavedChanges()) return null;
+    const source = this.#generationSource;
+    const state = this.#state;
+    if (
+      source?.messages !== state.messages ||
+      source.deliveries !== state.deliveries ||
+      source.idempotency !== state.idempotency
+    ) {
+      this.#stateGeneration += 1;
+      this.#generationSource = {
+        messages: state.messages,
+        deliveries: state.deliveries,
+        idempotency: state.idempotency,
+      };
+    }
+    return this.#stateGeneration;
   }
 
   #hasUnsavedChanges(): boolean {
@@ -2138,6 +2159,7 @@ export class MailboxStore {
 
   #idempotencyChanged(): void {
     this.#idempotencyRevision += 1;
+    this.#stateGeneration += 1;
     this.#keptConversationIndex = undefined;
   }
 
@@ -3109,6 +3131,7 @@ export class MailboxStore {
 
   restorePersistedState(): void {
     this.#state = normalizeStoredState(readStoredMailboxState(this.#database.readMailboxState()).state);
+    this.#stateGeneration += 1;
     this.#keptConversationIndex = undefined;
     if (!this.#database.connection.isTransaction) this.#clearChanges();
   }
@@ -4304,6 +4327,7 @@ export class MailboxStore {
     replaceAll = false,
   ): void {
     this.#keptConversationIndex = undefined;
+    this.#stateGeneration += 1;
     const ownsTransaction = !this.#database.connection.isTransaction;
     const wrote = replaceAll
       ? this.#database.replaceMailboxState(commandId, this.#state, eventType, fileDeletions, true)
@@ -4324,6 +4348,7 @@ export class MailboxStore {
   };
 
   #clearChanges(): void {
+    this.#stateGeneration += 1;
     if (this.#keptOpenDeliveries?.source === this.#state.deliveries) this.#openDeliveryIndex();
     else this.#keptOpenDeliveries = undefined;
     for (const keys of Object.values(this.#changes)) keys.clear();
