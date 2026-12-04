@@ -117,6 +117,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} отменил это сообщение до его начала. Отправьте сообщение ещё раз.",
   "error.agent.toolLoopStopped":
     "{provider} много раз повторил неудачный шаг, поэтому OpenBot остановил этот ход. Отправьте сообщение ещё раз или выберите другую модель.",
+  "error.agent.repeatedStepStopped":
+    "{provider} много раз повторил один и тот же шаг, поэтому OpenBot остановил этот ход. Отправьте сообщение ещё раз или выберите другую модель.",
   "error.agent.answerCutOff":
     "Агент остановился, не закончив ответ, поэтому ответ неполный. Отправьте сообщение ещё раз.",
   "error.agent.compactionConnectionLost":
