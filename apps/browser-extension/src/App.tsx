@@ -18,7 +18,7 @@ import {
   verifyEmailCode,
 } from "./account";
 import { identify, type SignInMethod, track } from "./analytics";
-import { BrowserAsks } from "./BrowserSharing";
+import { BrowserAsks, useSharingEnabled } from "./BrowserSharing";
 import { ChannelScreen } from "./ChannelScreen";
 import { ChatScreen } from "./ChatScreen";
 import { ConnectingScreen } from "./ConnectingScreen";
@@ -238,6 +238,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   let browserLink: ClientBrowserLink | null = null;
   const [presence, setPresence] = createSignal<ClientBrowserPresence>({ sharing: false, tabs: [] });
   const [canShare, setCanShare] = createSignal(false);
+  const sharingEnabled = useSharingEnabled();
   const connectStep = createSlowStep();
 
   const host = () => view.hosts.find((entry) => entry.hostId === view.hostId) ?? null;
@@ -457,7 +458,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       return true;
     };
     chrome.runtime.onMessage.addListener(fromX);
-    const leave = () => void connection?.abandon();
+    const leave = () => void (sharingEnabled() ? connection?.abandon() : connection?.dispose());
     const networkBack = () => reconnects.networkRestored(view.hostId);
     window.addEventListener("pagehide", leave);
     window.addEventListener("online", networkBack);
