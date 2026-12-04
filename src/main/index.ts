@@ -1561,6 +1561,7 @@ if (!hasSingleInstanceLock) {
   void app
     .whenReady()
     .then(async () => {
+      hideExceptionErrorBox();
       performance.mark("openbot:when-ready");
       replaceInvalidLinuxSystemLanguages();
       powerMonitor.on("suspend", () => runMarker?.suspend());

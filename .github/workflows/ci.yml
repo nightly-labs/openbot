@@ -564,6 +564,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun run test:sync-log
 
+      - name: Run the queue window E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:queue-window
+
       - name: Run the joined-server sync E2E test
         if: ${{ !cancelled() }}
         run: bun run test:remote-sync

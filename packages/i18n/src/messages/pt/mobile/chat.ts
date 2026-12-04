@@ -503,6 +503,7 @@ export const messages = {
     "Não foi possível salvar as mensagens em espera neste celular. Mantenha o app aberto até que sejam enviadas.",
   "mobile.chat.failure.title": "Sem resposta",
   "mobile.chat.failure.fallback": "O agente parou antes de responder. Envie a mensagem novamente para tentar de novo.",
+  "mobile.chat.failure.verifyAccount": "Verificar conta",
   "mobile.chat.reply.to": "Resposta a: {text}",
   "mobile.chat.reply.attachment": "Anexo",
   "mobile.chat.reply.unavailable": "Mensagem indisponível",
