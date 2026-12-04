@@ -1,6 +1,6 @@
 import { chmod, copyFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
-import { parseWhatsAppPhoneNumber } from "@openbot/contracts/ipc";
+import { MESSAGING_LIMITS, parseWhatsAppPhoneNumber } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { WhatsAppStoreUnreadable } from "@openbot/whatsapp/auth-store";
 import {
@@ -123,6 +123,15 @@ export function maskedNumber(number: string): string {
   return number.length <= 4 ? number : `+${"•".repeat(Math.max(0, number.length - 4))}${number.slice(-4)}`;
 }
 
+export function whatsAppWorkspaceName(profileName: string | undefined, number: string): string {
+  const masked = maskedNumber(number);
+  const name = profileName
+    ?.trim()
+    .slice(0, Math.max(0, MESSAGING_LIMITS.name - masked.length - 3))
+    .trim();
+  return name ? `${name} (${masked})` : masked.slice(0, MESSAGING_LIMITS.name);
+}
+
 class WhatsAppAdapter implements MessagingAdapter {
   readonly platform = "whatsapp" as const;
   readonly searchesHistory = true;
@@ -160,10 +169,9 @@ class WhatsAppAdapter implements MessagingAdapter {
       const identity = whatsAppIdentity(this.#handle);
       if (!identity)
         return Effect.fail(new MessagingAdapterError({ cause: new MessagingConnectionError("invalid_token") }));
-      const name = this.#handle.store.creds.me?.name?.trim();
       return Effect.succeed({
         workspaceId: identity.number,
-        workspaceName: name ? `${name} (${maskedNumber(identity.number)})` : maskedNumber(identity.number),
+        workspaceName: whatsAppWorkspaceName(this.#handle.store.creds.me?.name, identity.number),
         botUserId: identity.number,
         appId: "whatsapp",
         missingScopes: [],

@@ -372,7 +372,7 @@ export function isWhatsAppSender(value: unknown): value is WhatsAppSender {
   );
 }
 
-function isWhatsAppPairingRequest(value: unknown): value is WhatsAppPairingRequest {
+export function isWhatsAppPairingRequest(value: unknown): value is WhatsAppPairingRequest {
   return (
     isDynamicRecord(value) &&
     typeof value.code === "string" &&
