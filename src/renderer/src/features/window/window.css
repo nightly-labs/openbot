@@ -1185,11 +1185,11 @@
   }
 }
 
-.app-window > .app-frame:is(.app-frame-chat-window, .app-frame-email-window) {
+.app-window > .app-frame:is(.app-frame-chat-window, .app-frame-email-window, .app-frame-dashboard-window) {
   grid-template-columns: 0 0 minmax(0, 1fr);
 }
 
-:is(.app-frame-chat-window, .app-frame-email-window) > .left-panel-resizer {
+:is(.app-frame-chat-window, .app-frame-email-window, .app-frame-dashboard-window) > .left-panel-resizer {
   display: none;
 }
 

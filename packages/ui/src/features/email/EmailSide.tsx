@@ -10,6 +10,7 @@ import {
   DropdownMenu,
   FilePen,
   Folder,
+  FolderInput,
   FolderPlus,
   IconButton,
   Inbox,
@@ -28,6 +29,7 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
 import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
+import { EmailRulesDialog, emailRuleCount } from "./EmailRules";
 import {
   EMAIL_KEYS,
   EMAIL_PLACE_NAMES,
@@ -610,6 +612,7 @@ export function EmailSide(props: {
     return place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
   };
   const sidePlaces = () => SIDE_PLACES.filter((place) => place !== "drafts" || view.model.drafts);
+  const [rulesOpen, setRulesOpen] = createSignal(false);
   return (
     <nav id="email-side" class="email-side" aria-label={t("email.side.label")}>
       <PanelResizer
@@ -636,6 +639,16 @@ export function EmailSide(props: {
               onClick={() => view.setComposing(true)}
             />
           </li>
+          <li>
+            <SideRow
+              view={view}
+              icon={<FolderInput aria-hidden="true" />}
+              name={t("email.rules.title")}
+              count={emailRuleCount(view.data.overview)}
+              current={rulesOpen()}
+              onClick={() => setRulesOpen(true)}
+            />
+          </li>
         </ul>
         <ul class="email-side-list">
           <For each={sidePlaces()}>
@@ -656,6 +669,9 @@ export function EmailSide(props: {
           </Show>
         </span>
       </div>
+      <Show when={rulesOpen()}>
+        <EmailRulesDialog view={view} onClose={() => setRulesOpen(false)} />
+      </Show>
     </nav>
   );
 }

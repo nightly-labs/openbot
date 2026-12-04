@@ -12,6 +12,8 @@ export const messages = {
   "mobile.server.remoteDesktop.appUpdate": "อัปเดตแอปเพื่อควบคุมคอมพิวเตอร์",
   "mobile.server.remoteDesktop.streamNotReady": "คอมพิวเตอร์ไม่ได้ส่งหน้าจอมา ลองอีกครั้ง",
   "mobile.server.remoteDesktop.failed": "ไม่สามารถควบคุมคอมพิวเตอร์ได้",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "เครือข่ายบล็อกการเชื่อมต่อกับหน้าจอของคอมพิวเตอร์ เชื่อมต่อโทรศัพท์กับ Wi-Fi เดียวกับคอมพิวเตอร์ หรือลองอีกครั้งบนเครือข่ายอื่น",
   "mobile.server.remoteDesktop.paused": "การควบคุมระยะไกลหยุดแล้วเมื่อคุณออกจากแอป",
   "mobile.server.remoteDesktop.reconnect": "เชื่อมต่อใหม่",
   "mobile.server.remoteDesktop.keyboard": "แป้นพิมพ์",
@@ -1742,6 +1744,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "ติดตั้งอัปเดตโดยอัตโนมัติ",
   "mobile.server.update.autoInstallDescription":
     "{name} จะรีสตาร์ตเข้าสู่อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกจะถูกตัดการเชื่อมต่อชั่วครู่และเชื่อมต่อใหม่โดยอัตโนมัติ",
+  "mobile.server.update.earlyAccessTitle": "เข้าถึงก่อน",
+  "mobile.server.update.earlyAccessDescription": "{name} จะได้รับแต่ละรุ่นระหว่างที่ทยอยเผยแพร่ ก่อนเซิร์ฟเวอร์ส่วนใหญ่",
   "mobile.server.update.waitingFor": "กำลังรอ {reasons}",
   "mobile.server.update.disabledTitle": "ปิดการอัปเดตระยะไกลอยู่",
   "mobile.server.update.disabledDescription":

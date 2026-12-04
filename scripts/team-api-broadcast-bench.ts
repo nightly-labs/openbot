@@ -403,6 +403,7 @@ const fakeAgents: TeamApiAgents = {
   pendingMediaApproval: unused("pendingMediaApproval"),
   pendingCreditsHold: unused("pendingCreditsHold"),
   pendingPrompts: unused("pendingPrompts"),
+  attentionQueue: unused("attentionQueue"),
   respondToPrompt: unused("respondToPrompt"),
   respondToApproval: unused("respondToApproval"),
   respondToMediaApproval: unused("respondToMediaApproval"),

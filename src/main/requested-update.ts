@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type {
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   ScheduledUpdateRestart,
@@ -44,6 +45,9 @@ interface RequestedUpdateUpdater {
   setScheduledRestart(restart: ScheduledUpdateRestart | null): void;
   getAutoDownload(): boolean;
   setAutoDownload(enabled: boolean): Effect.Effect<void>;
+  getEarlyAccess(): boolean;
+  setEarlyAccess(enabled: boolean): Effect.Effect<void>;
+  followsStagedRollout(): boolean;
   on(event: "status", listener: (status: UpdateStatus) => void): unknown;
   off(event: "status", listener: (status: UpdateStatus) => void): unknown;
 }
@@ -198,6 +202,19 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
     return this.snapshot();
   }).bind(this);
 
+  earlyAccess(): HostUpdateEarlyAccess {
+    return { earlyAccess: this.#updater.getEarlyAccess(), stagedRollout: this.#updater.followsStagedRollout() };
+  }
+
+  readonly changeEarlyAccess = Effect.fn("RequestedUpdate.changeEarlyAccess")(function* (
+    this: RequestedUpdate,
+    earlyAccess: boolean,
+  ) {
+    yield* remoteDecode(() => this.#assertAllowed());
+    this.emit("preference", yield* this.setPreference({ earlyAccess }));
+    return this.earlyAccess();
+  }).bind(this);
+
   readonly setPreference = Effect.fn("RequestedUpdate.setPreference")(function* (
     this: RequestedUpdate,
     change: UpdatePreferenceChange,
@@ -206,6 +223,7 @@ export class RequestedUpdate extends EventEmitter<{ preference: [UpdatePreferenc
       Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause })),
     );
     yield* this.#updater.setAutoDownload(preference.autoDownload);
+    yield* this.#updater.setEarlyAccess(preference.earlyAccess);
     this.#allowed = preference.allowRemoteUpdates;
     this.#autoInstall = preference.autoInstall;
     if (this.#schedule && !this.#restarting()) {

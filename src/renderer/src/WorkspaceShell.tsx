@@ -24,6 +24,7 @@ import { useDirectMessages } from "./features/conversation/direct-messages-conte
 import { WorkspaceConversation } from "./features/conversation/WorkspaceConversation";
 import { WorkspaceDirectConversation } from "./features/conversation/WorkspaceDirectConversation";
 import { useCustomAgentUsagePolling } from "./features/custom-agents/custom-agent-usage-polling";
+import { serverHasDashboard } from "./features/dashboard/dashboard-access";
 import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
@@ -65,6 +66,7 @@ export function WorkspaceShell(props: {
   const platform = usePlatform();
   const chatWindow = platform.chatWindow !== null;
   const emailWindow = platform.emailWindow;
+  const dashboardWindow = platform.dashboardWindow;
   const secondaryWindow = platform.secondaryWindow;
   const { sourceText, t, errorMessage } = useText();
   const scope = useServerScope();
@@ -138,6 +140,24 @@ export function WorkspaceShell(props: {
       },
     );
   }
+  if (dashboardWindow) {
+    createEffect(
+      () => t("dashboard.page.title"),
+      (title) => {
+        document.title = title;
+      },
+    );
+    createEffect(
+      () => {
+        if (!serversLoaded()) return false;
+        const server = servers().find((candidate) => candidate.id === dashboardWindow.serverId);
+        return server === undefined || (!!server.compatibility?.hostAppVersion && !serverHasDashboard(server));
+      },
+      (closed) => {
+        if (closed) window.close();
+      },
+    );
+  }
   const tasksSupported = () => activeServerSupportsCapability(AGENT_TASKS_CAPABILITY);
   createEffect(
     () => {
@@ -175,6 +195,16 @@ export function WorkspaceShell(props: {
       if (usage.state.serverId === null || usage.state.view !== "email") return false;
       if (usage.emailEnabled() === false) return true;
       return !!server?.compatibility?.hostAppVersion && !serverHasEmail(server);
+    },
+    (unsupported) => {
+      if (unsupported) usage.closeUsage();
+    },
+  );
+  createEffect(
+    () => {
+      const server = activeServer();
+      if (dashboardWindow || usage.state.serverId === null || usage.state.view !== "dashboard") return false;
+      return !!server?.compatibility?.hostAppVersion && !serverHasDashboard(server);
     },
     (unsupported) => {
       if (unsupported) usage.closeUsage();
@@ -392,6 +422,7 @@ export function WorkspaceShell(props: {
   const frameClass = () => {
     if (chatWindow) return "app-frame-chat-window";
     if (emailWindow) return "app-frame-email-window";
+    if (dashboardWindow) return "app-frame-dashboard-window";
     return windowAgentDock() ? "app-frame-agent-dock" : undefined;
   };
 
