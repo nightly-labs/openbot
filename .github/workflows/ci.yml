@@ -127,7 +127,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
-          BACKLOG_MIN: 8
+          BACKLOG_MIN: 4
           GITHUB_MAX: 18
           OVERFLOW_JOBS: 8
         run: |
