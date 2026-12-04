@@ -428,12 +428,18 @@ export class ChannelStore {
   }
 
   messagesMentioning(channelId: string, afterSequence: number, values: readonly string[]): ChannelMessage[] {
-    if (!values.length) return [];
-    return this.#messagesWhere(`sequence > ? AND (${values.map(() => "instr(message_json, ?) > 0").join(" OR ")})`, [
-      channelId,
-      afterSequence,
-      ...values.map(verbatimJsonPart),
-    ]);
+    const [value, ...others] = values;
+    if (value === undefined) return [];
+    if (!others.length)
+      return this.#messagesWhere("sequence > ? AND instr(message_json, ?) > 0", [
+        channelId,
+        afterSequence,
+        verbatimJsonPart(value),
+      ]);
+    return this.#messagesWhere(
+      "sequence > ? AND EXISTS (SELECT 1 FROM json_each(?) WHERE instr(message_json, value) > 0)",
+      [channelId, afterSequence, JSON.stringify(values.map(verbatimJsonPart))],
+    );
   }
 
   contextResetMessages(channelId: string): ChannelMessage[] {
