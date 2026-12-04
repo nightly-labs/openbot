@@ -164,7 +164,7 @@ function changeFor(
   agentId: string,
   newCardId: () => string,
 ): { change: Exclude<DashboardChange, DashboardRefreshChange>; body?: DashboardCardBody } | { error: string } {
-  const body = bodyFrom(args);
+  const body = args.action === "add" || args.action === "update" ? bodyFrom(args) : null;
   if (body && "error" in body) return body;
   const needsCardId = { error: `${args.action} needs cardId.` };
   switch (args.action) {
@@ -233,6 +233,11 @@ export function runDashboardTool(
   const planned = changeFor(args, agentId, newCardId);
   if ("error" in planned) return Effect.succeed(openBotToolFailure(planned.error));
   const { change } = planned;
+  if (change.type === "update" && change.patch.refresh !== undefined) {
+    const maker = dashboard.getSnapshot().cards.find((card) => card.id === change.cardId)?.agentId;
+    if (maker !== undefined && maker !== agentId)
+      return Effect.succeed(openBotToolFailure("Only the agent that made this card can change its refresh."));
+  }
   const sizedCard = (snapshot: DashboardSnapshot) => {
     switch (change.type) {
       case "add":

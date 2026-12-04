@@ -296,6 +296,7 @@ export function applyDashboardChange(
     case "add": {
       if (current.cards.length >= DASHBOARD_LIMITS.cards) refuse("card-limit");
       if (current.cards.some((card) => card.id === change.card.id)) refuse("taken-id");
+      if (change.card.beforeCardId) requireCard(current, change.card.beforeCardId);
       const body = cleanBody(change.card.body);
       const wanted = defaultSize(body);
       const cols = change.card.cols ?? wanted.cols;

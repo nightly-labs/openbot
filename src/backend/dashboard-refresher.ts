@@ -9,6 +9,7 @@ import {
 import { Effect } from "effect";
 import type { DashboardStore } from "./dashboard-store";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
+import { stopWindowsProcessTree } from "./windows-process-tree";
 
 const RUN_TIMEOUT_MS = 20_000;
 const OUTPUT_LIMIT = 64 * 1024;
@@ -57,21 +58,36 @@ function runShellCommand(run: DashboardCommandRun): Promise<string> {
       signal,
       ...(context.cwd === undefined ? {} : { cwd: context.cwd }),
     }).then(({ stdout }) => stdout);
+  return runPowerShellCommand(run);
+}
+
+function runPowerShellCommand({ command, context, timeout, signal }: DashboardCommandRun): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(
+    let timedOut = false;
+    const child = execFile(
       "powershell.exe",
       ["-NoProfile", "-NonInteractive", "-Command", command],
       {
         env: context.env,
-        timeout,
         maxBuffer: OUTPUT_LIMIT,
-        signal,
         windowsHide: true,
         encoding: "utf8",
         ...(context.cwd === undefined ? {} : { cwd: context.cwd }),
       },
-      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      (error, stdout) => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", stopTree);
+        if (!error) return resolve(stdout);
+        reject(timedOut ? Object.assign(error, { killed: true }) : error);
+      },
     );
+    const stopTree = () => void Effect.runPromise(stopWindowsProcessTree(child).pipe(Effect.ignore));
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stopTree();
+    }, timeout);
+    signal.addEventListener("abort", stopTree, { once: true });
+    if (signal.aborted) stopTree();
   });
 }
 
@@ -109,8 +125,11 @@ export function dashboardBodyFromOutput(previous: DashboardCardBody, output: str
         .map((line) => line.trim())
         .filter(Boolean);
       if (value === undefined) return null;
+      const shownValue = clip(value, DASHBOARD_LIMITS.statValue);
       const shown = caption === undefined ? previous.caption : clip(caption, DASHBOARD_LIMITS.statCaption);
-      return shown === undefined ? { kind: "stat", value } : { kind: "stat", value, caption: shown };
+      return shown === undefined
+        ? { kind: "stat", value: shownValue }
+        : { kind: "stat", value: shownValue, caption: shown };
     }
     case "text": {
       const text = output.trim();
@@ -261,8 +280,7 @@ export class DashboardRefresher {
     let output: string;
     try {
       const context = await Effect.runPromise(this.#sources.context(card.agentId));
-      const timeout = Math.min(RUN_TIMEOUT_MS, (card.refresh?.everySeconds ?? 0) * 1000 || RUN_TIMEOUT_MS);
-      output = await this.#runCommand({ command, context, timeout, signal });
+      output = await this.#runCommand({ command, context, timeout: RUN_TIMEOUT_MS, signal });
     } catch (error) {
       return signal.aborted ? "gone" : commandFailure(error);
     }

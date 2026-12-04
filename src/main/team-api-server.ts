@@ -539,7 +539,7 @@ import { routeConversationFiles } from "./team-api/route-conversation-files";
 import { routeConversationUnreadFrom } from "./team-api/route-conversation-unread-from";
 import { routeCrm } from "./team-api/route-crm";
 import { routeCustomAgents } from "./team-api/route-custom-agents";
-import { routeDashboard } from "./team-api/route-dashboard";
+import { dashboardForMember, routeDashboard } from "./team-api/route-dashboard";
 import { routeDirect } from "./team-api/route-direct";
 import { routeDiscordAccess } from "./team-api/route-discord-access";
 import { routeEmail } from "./team-api/route-email";
@@ -2342,7 +2342,12 @@ export class TeamApiServer {
                         this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
                       ),
                     }
-                  : optional,
+                  : optional.type === "dashboard-changed"
+                    ? {
+                        type: optional.type,
+                        cards: this.#memberDashboardCards(agents(), protocol, connection.capabilities, member),
+                      }
+                    : optional,
         );
         if (connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           outgoing = withAttachmentDimensions(outgoing, optional, this.#attachmentSizes);
@@ -3201,6 +3206,19 @@ export class TeamApiServer {
     const serverId = this.#options.store.getIdentity()?.serverId;
     if (!access || !serverId) return "manage";
     return agentAccessLevel(access.levels(serverId), this.#accessMember(member), agentId);
+  }
+
+  #memberDashboardCards(
+    agents: readonly AgentSummary[],
+    protocol: number,
+    capabilities: ReadonlySet<string>,
+    member: AccessMember,
+  ): number {
+    const dashboard = this.#options.dashboard;
+    if (!dashboard) return 0;
+    const hidden = this.#hiddenAgentIdsOf(agents, protocol, capabilities, member);
+    return dashboardForMember(dashboard.snapshot(), member.role, hidden, () => new Set(agents.map((agent) => agent.id)))
+      .cards.length;
   }
 
   #blockedAgentIds(

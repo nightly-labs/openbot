@@ -1,7 +1,9 @@
 import {
   canAdministerServer,
   type DashboardCard,
+  type DashboardSnapshot,
   parseDashboardAction,
+  type TeamRole,
   withoutDashboardAgents,
 } from "@openbot/contracts/ipc";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
@@ -15,6 +17,24 @@ import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAgentLevel } from "./request-helpers";
 
 type AgentVisibility = (agentId: string) => boolean;
+
+export function dashboardForMember(
+  snapshot: DashboardSnapshot,
+  role: TeamRole,
+  hiddenAgentIds: ReadonlySet<string>,
+  agentIds: () => ReadonlySet<string>,
+): DashboardSnapshot {
+  return withoutDashboardAgents(snapshot, dashboardAgentShown(role, hiddenAgentIds, agentIds));
+}
+
+function dashboardAgentShown(
+  role: TeamRole,
+  hiddenAgentIds: ReadonlySet<string>,
+  agentIds: () => ReadonlySet<string>,
+): AgentVisibility {
+  const livingAgentIds = canAdministerServer(role) ? null : agentIds();
+  return (agentId) => !hiddenAgentIds.has(agentId) && (livingAgentIds === null || livingAgentIds.has(agentId));
+}
 
 function requireCardAccess(
   context: TeamApiRequestContext,
@@ -37,9 +57,7 @@ export async function routeDashboard(
   if (!dashboard || !capabilities.has(DASHBOARD_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.dashboardUnsupported"));
   const body = await readJson(request);
-  const livingAgentIds = canAdministerServer(member.role) ? null : agentIds();
-  const shown: AgentVisibility = (agentId) =>
-    !hiddenAgentIds.has(agentId) && (livingAgentIds === null || livingAgentIds.has(agentId));
+  const shown = dashboardAgentShown(member.role, hiddenAgentIds, agentIds);
   if (url.pathname === DASHBOARD_ROUTES.read) return json(200, withoutDashboardAgents(dashboard.snapshot(), shown));
   const action = parseDashboardAction(body);
   try {
