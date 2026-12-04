@@ -6,19 +6,16 @@ import Mic from "lucide-react-native/icons/mic";
 import Square from "lucide-react-native/icons/square";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useEffect, useRef, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
-import {
-  SettingsContent,
-  SettingsNote,
-  SettingsRow,
-  SettingsSection,
-} from "@/features/settings/components/settings-content";
+import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
 import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { showConfirmSheet, showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { speechNative } from "../model/speech-native";
 import {
@@ -53,8 +50,13 @@ async function storePhoneProfile(embedding: number[]): Promise<void> {
   await saveVoiceSettings({ onlyMyVoice: true });
 }
 
+export interface VoiceProfileError {
+  text: string;
+  cause?: unknown;
+}
+
 export function useVoiceRecording(
-  onError: (message: string | null) => void,
+  onError: (error: VoiceProfileError | null) => void,
   store: (embedding: number[]) => Promise<void>,
 ) {
   const [recording, setRecording] = useState<Recording>({ phase: "idle" });
@@ -72,7 +74,7 @@ export function useVoiceRecording(
   const save = async (pcm: Uint8Array) => {
     const { t } = currentText();
     if ((pcm.byteLength / SAMPLE_BYTES_PER_SECOND) * 1_000 < SHORTEST_RECORDING_MS) {
-      onError(t("mobile.settings.voice.profile.tooShort"));
+      onError({ text: t("mobile.settings.voice.profile.tooShort") });
       setRecording({ phase: "idle" });
       busy.current = false;
       return;
@@ -81,8 +83,8 @@ export function useVoiceRecording(
     try {
       await store(await voiceEmbedding(pcm));
       void haptics.notification("success");
-    } catch {
-      onError(t("mobile.settings.voice.profile.failed"));
+    } catch (cause) {
+      onError({ text: t("mobile.settings.voice.profile.failed"), cause });
       void haptics.notification("error");
     }
     setRecording({ phase: "idle" });
@@ -101,11 +103,10 @@ export function useVoiceRecording(
     if (!native || !startCapture || busy.current) return;
     busy.current = true;
     onError(null);
-    const { t } = currentText();
     const permission = await speechRecognition?.requestMicrophonePermissionsAsync();
     if (!permission?.granted) {
       busy.current = false;
-      onError(t("mobile.chat.dictation.microphoneOffTitle"));
+      showPermissionSheet("microphone");
       return;
     }
     chunks.current = [];
@@ -133,12 +134,12 @@ export function useVoiceRecording(
     native.setConversation?.(true, isIOS || useVoiceSettings.getState().interruptions);
     try {
       await startCapture("stream");
-    } catch {
+    } catch (cause) {
       stopper.current = null;
       close();
       busy.current = false;
       setRecording({ phase: "idle" });
-      onError(t("mobile.settings.voice.profile.failed"));
+      onError({ text: currentText().t("mobile.settings.voice.profile.failed"), cause });
     }
   };
 
@@ -183,7 +184,7 @@ export function ModelSection() {
 export function VoiceProfileScreen() {
   const { t } = useText();
   const { theme } = useUniwind();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<VoiceProfileError | null>(null);
   const settingsReady = useVoiceSettings((state) => state.ready);
   const onlyMyVoice = useVoiceSettings((state) => state.onlyMyVoice);
   const profileReady = useVoiceProfile((state) => state.ready);
@@ -196,14 +197,14 @@ export function VoiceProfileScreen() {
   }, []);
 
   const remove = () =>
-    Alert.alert(t("mobile.settings.voice.profile.deleteTitle"), t("mobile.settings.voice.profile.deleteBody"), [
+    showConfirmSheet(t("mobile.settings.voice.profile.deleteTitle"), t("mobile.settings.voice.profile.deleteBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),
         style: "destructive",
         onPress: () => {
-          void Promise.all([deleteVoiceProfile(), saveVoiceSettings({ onlyMyVoice: false })]).catch(() =>
-            setError(currentText().t("mobile.settings.saveFailed")),
+          void Promise.all([deleteVoiceProfile(), saveVoiceSettings({ onlyMyVoice: false })]).catch((cause: unknown) =>
+            setError({ text: currentText().t("mobile.settings.voice.removeFailed"), cause }),
           );
         },
       },
@@ -229,7 +230,9 @@ export function VoiceProfileScreen() {
             label={t("mobile.settings.voice.profile.title")}
             dark={theme === "dark"}
             onValueChange={(next) =>
-              void saveVoiceSettings({ onlyMyVoice: next }).catch(() => setError(t("mobile.settings.saveFailed")))
+              void saveVoiceSettings({ onlyMyVoice: next }).catch((cause: unknown) =>
+                setError({ text: t("mobile.settings.saveFailed"), cause }),
+              )
             }
           />
         </SettingsRow>
@@ -263,7 +266,7 @@ export function VoiceProfileScreen() {
           </SettingsRow>
         </SettingsSection>
       ) : null}
-      {error ? <SettingsNote>{error}</SettingsNote> : null}
+      <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
     </SettingsContent>
   );
 }

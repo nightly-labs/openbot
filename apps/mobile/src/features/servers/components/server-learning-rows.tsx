@@ -19,10 +19,12 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { HostSettingSection } from "@/features/servers/components/host-setting-section";
 import { RESPONSE_STYLE_LABEL_KEYS, useServerPersonality } from "@/features/servers/model/use-server-personality";
-import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SettingsRow } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
@@ -33,13 +35,13 @@ function useHostSetting<T>(key: QueryKey, load: () => Promise<T>, loadFailed: st
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: key, retry: false, staleTime: 0, gcTime: 0, queryFn: load });
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
 
   function save(operation: () => Promise<T>, failed = saveFailed) {
     if (saving) return;
     void haptics.selection();
     setSaving(true);
-    setSaveError(null);
+    setFailure(null);
     operation()
       .then(async (saved) => {
         await queryClient.cancelQueries({ queryKey: key, exact: true });
@@ -48,13 +50,12 @@ function useHostSetting<T>(key: QueryKey, load: () => Promise<T>, loadFailed: st
       })
       .catch((cause: unknown) => {
         void haptics.notification("error");
-        setSaveError(errorMessage(cause, failed));
+        setFailure({ message: errorMessage(cause, failed), cause });
       })
       .finally(() => setSaving(false));
   }
 
-  const error = saveError ?? (query.isError ? errorMessage(query.error, loadFailed) : null);
-  return { value: query.data, saving, error, save };
+  return { value: query.data, query, loadFailed, saving, failure, save };
 }
 
 export function ServerPersonalityRow({ serverId }: { serverId: string }) {
@@ -62,27 +63,30 @@ export function ServerPersonalityRow({ serverId }: { serverId: string }) {
   const { theme } = useUniwind();
   const { query, save } = useServerPersonality(serverId);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SaveFailure | null>(null);
   const current = query.data?.responseStyle;
 
   function choose(style: ResponseStyle) {
     if (saving || style === current) return;
     void haptics.selection();
     setSaving(true);
-    setSaveError(null);
+    setFailure(null);
     save({ responseStyle: style })
       .then(() => void haptics.notification("success"))
       .catch((cause: unknown) => {
         void haptics.notification("error");
-        setSaveError(errorMessage(cause, t("mobile.server.settings.personalitySaveFailed")));
+        setFailure({ message: errorMessage(cause, t("mobile.server.settings.personalitySaveFailed")), cause });
       })
       .finally(() => setSaving(false));
   }
 
-  const error =
-    saveError ?? (query.isError ? errorMessage(query.error, t("mobile.server.settings.personalityLoadFailed")) : null);
   return (
-    <SettingsSection footer={error ?? t("mobile.server.settings.responseStyleDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.responseStyleDescription")}
+      failure={failure}
+      query={query}
+      loadFailed={t("mobile.server.settings.personalityLoadFailed")}
+    >
       <SettingsRow
         leading={<RowIcon icon={Smile} />}
         disclosure={false}
@@ -101,7 +105,7 @@ export function ServerPersonalityRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.route.personality")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -121,7 +125,12 @@ export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.memoryLimitDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.memoryLimitDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={Brain} />}
         disclosure={false}
@@ -145,7 +154,7 @@ export function ServerMemoryLimitRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.settings.memoryLimit")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -165,7 +174,12 @@ export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
       ? t("mobile.server.settings.memoryReviewOff")
       : t("mobile.server.settings.memoryReviewTurns", { count: interval });
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.memoryReviewDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.memoryReviewDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={BrainCog} />}
         disclosure={false}
@@ -189,7 +203,7 @@ export function ServerMemoryReviewRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.settings.memoryReview")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -212,7 +226,12 @@ export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.skillLearningDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.skillLearningDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow
         leading={<RowIcon icon={BookOpen} />}
         disclosure={false}
@@ -236,7 +255,7 @@ export function ServerSkillLearningRow({ serverId }: { serverId: string }) {
       >
         <Typography.Paragraph>{t("mobile.server.settings.skillLearning")}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -252,7 +271,12 @@ export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.browsingMemoryDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.browsingMemoryDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow leading={<RowIcon icon={MousePointerClick} />}>
         <SettingsSwitch
           value={current?.enabled ?? false}
@@ -264,7 +288,7 @@ export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
           }}
         />
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -280,7 +304,12 @@ export function ServerRemoteChatContentRow({ serverId }: { serverId: string }) {
   );
   const current = setting.value;
   return (
-    <SettingsSection footer={setting.error ?? t("mobile.server.settings.remoteChatContentDescription")}>
+    <HostSettingSection
+      footer={t("mobile.server.settings.remoteChatContentDescription")}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow leading={<RowIcon icon={Globe} />}>
         <SettingsSwitch
           value={current?.enabled ?? false}
@@ -292,7 +321,7 @@ export function ServerRemoteChatContentRow({ serverId }: { serverId: string }) {
           }}
         />
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }
 
@@ -326,9 +355,13 @@ export function ServerMediaApprovalCreditsRow({ serverId }: { serverId: string }
     if (credits !== current.credits) setting.save(() => setMediaApprovalCredits({ credits }, serverId));
   }
 
-  const error = invalid ? t("error.team.mediaApprovalCreditsInvalid") : setting.error;
   return (
-    <SettingsSection footer={error}>
+    <HostSettingSection
+      footer={invalid ? t("error.team.mediaApprovalCreditsInvalid") : undefined}
+      failure={setting.failure}
+      query={setting.query}
+      loadFailed={setting.loadFailed}
+    >
       <SettingsRow leading={<RowIcon icon={Bot} />}>
         <SettingsSwitch
           value={current?.agents ?? false}
@@ -388,6 +421,6 @@ export function ServerMediaApprovalCreditsRow({ serverId }: { serverId: string }
           }}
         />
       </SettingsRow>
-    </SettingsSection>
+    </HostSettingSection>
   );
 }

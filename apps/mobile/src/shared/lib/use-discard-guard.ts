@@ -1,7 +1,7 @@
 import { usePreventRemove } from "expo-router/react-navigation";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 
 export function useDiscardGuard(
@@ -29,7 +29,7 @@ export function useDiscardGuard(
     }
     if (busy?.()) return;
     if (warn) void haptics.notification("warning");
-    Alert.alert(t("mobile.agent.discard.title"), t("mobile.agent.discard.body"), [
+    showConfirmSheet(t("mobile.agent.discard.title"), t("mobile.agent.discard.body"), [
       { text: t("mobile.agent.discard.keepEditing"), style: "cancel" },
       { text: t("mobile.agent.discard.discard"), style: "destructive", onPress: discard },
     ]);

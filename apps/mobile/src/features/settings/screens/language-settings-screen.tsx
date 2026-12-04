@@ -1,11 +1,11 @@
 import { APP_LANGUAGE_OPTIONS } from "@openbot/i18n/languages";
 import { Typography } from "heroui-native";
-import { useState } from "react";
 import { useUniwind } from "uniwind";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { saveAppLanguage, useAppLanguage } from "@/features/settings/model/app-language";
 import { offerLayoutRestart } from "@/features/settings/model/layout-direction";
+import { useSaveFailure } from "@/features/settings/model/save-failure";
 import { useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
@@ -14,10 +14,10 @@ function AppLanguageSection({ dark }: { dark: boolean }) {
   const { t } = useText();
   const language = useAppLanguage();
   const colors = useBloubColors();
-  const [error, setError] = useState<string | null>(null);
-  const offerRestart = () => offerLayoutRestart(colors.dark ? colors.dimBody : colors.body, setError);
+  const { failure, fail, clear } = useSaveFailure();
+  const offerRestart = () => offerLayoutRestart(colors.dark ? colors.dimBody : colors.body, fail);
   return (
-    <SettingsSection footer={error ?? t("mobile.settings.language.footer")}>
+    <SettingsSection failure={failure} footer={t("mobile.settings.language.footer")}>
       <SettingsRow
         trailing={
           <SettingsPicker
@@ -30,12 +30,9 @@ function AppLanguageSection({ dark }: { dark: boolean }) {
             dark={dark}
             label={t("mobile.settings.language.row")}
             onChange={(next) => {
-              setError(null);
+              clear();
               void haptics.selection();
-              void saveAppLanguage(next).then(offerRestart, () => {
-                setError(t("mobile.settings.saveFailed"));
-                void haptics.notification("error");
-              });
+              void saveAppLanguage(next).then(offerRestart, fail);
             }}
           />
         }

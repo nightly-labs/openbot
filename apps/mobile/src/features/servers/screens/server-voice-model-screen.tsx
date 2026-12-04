@@ -4,6 +4,8 @@ import { Typography } from "heroui-native";
 import Check from "lucide-react-native/icons/check";
 import { useState } from "react";
 import { useCSSVariable } from "uniwind";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { serverVoiceModels, useServerVoiceModel } from "@/features/servers/model/use-server-voice-model";
 import {
   SettingsContent,
@@ -11,6 +13,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
@@ -20,18 +23,25 @@ export function ServerVoiceModelScreen() {
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { available, query, change } = useServerVoiceModel(serverId);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
   const snapshot = query.data;
-  if (!available || !snapshot)
+  if (!available)
+    return (
+      <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerVoiceModel(serverId)} />
+    );
+  if (!snapshot)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.settings.voiceModelUnsupported")
-            : query.isError
-              ? errorMessage(query.error, t("mobile.server.settings.voiceModelLoadFailed"))
-              : t("mobile.server.settings.voiceModelLoading")}
-        </SettingsNote>
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.settings.voiceModelLoadFailed")}
+            error={query.error}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.settings.voiceModelLoading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const models = serverVoiceModels(snapshot);
@@ -46,7 +56,7 @@ export function ServerVoiceModelScreen() {
     change(next)
       .catch((cause: unknown) => {
         void haptics.notification("error");
-        setError(errorMessage(cause, t("mobile.server.settings.voiceModelSaveFailed")));
+        setError({ message: errorMessage(cause, t("mobile.server.settings.voiceModelSaveFailed")), cause });
       })
       .finally(() => setPending(false));
   }
@@ -73,11 +83,6 @@ export function ServerVoiceModelScreen() {
 
   return (
     <SettingsContent>
-      {error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {error}
-        </Typography.Paragraph>
-      ) : null}
       <SettingsSection footer={t("mobile.server.settings.voiceModelDescription")}>
         {models.map((model) => {
           const chosen = model.id === selected?.id;
@@ -111,6 +116,7 @@ export function ServerVoiceModelScreen() {
           </SettingsRow>
         </SettingsSection>
       ) : null}
+      <SaveError error={error?.message ?? null} cause={error?.cause} className="px-4" />
     </SettingsContent>
   );
 }

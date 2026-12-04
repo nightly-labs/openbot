@@ -23,7 +23,6 @@ export const messages = {
   "mobile.channel.task.resume": "Riprendi",
   "mobile.channel.task.reassign": "Riassegna",
   "mobile.channel.task.cancel": "Annulla attività",
-  "mobile.channel.loadFailed": "Impossibile caricare i canali. Riprova.",
   "mobile.channel.actions.historyStale":
     "L'attività è stata modificata, ma non è stato possibile aggiornare la cronologia della chat.",
   "mobile.channel.actions.refreshFailed": "Impossibile aggiornare la cronologia dell'attività. Riprova.",
@@ -44,7 +43,6 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Canale eliminato. Solo anteprima.",
   "mobile.channel.chat.waitBusy": "In attesa - {name} sta lavorando in {channel}",
   "mobile.channel.chat.waitFull": "In attesa - {name} inizia quando termina un'attività in corso",
-  "mobile.channel.records.connect": "Connettiti al server per modificare questo canale.",
   "mobile.channel.records.loadFailed": "Impossibile caricare le impostazioni del canale.",
   "mobile.channel.records.gone": "Questo elemento non è più disponibile.",
   "mobile.channel.records.enabled": "Attiva",
@@ -113,7 +111,6 @@ export const messages = {
   "mobile.channel.deleteHistory.confirm": "Elimina cronologia",
   "mobile.channel.deleteHistory.failed": "Impossibile eliminare la cronologia",
   "mobile.channel.deleteHistory.failedBody": "L'host non ha potuto eliminare la cronologia.",
-  "mobile.channel.form.unavailable": "Connettiti a un server desktop che supporta i canali per apportare modifiche.",
   "mobile.channel.form.invalidName": "Inserisci un nome di canale valido.",
   "mobile.channel.picture.title": "Immagine del canale",
   "mobile.channel.picture.photo": "Immagine",
@@ -143,4 +140,8 @@ export const messages = {
   "mobile.channel.picture.icon.store": "Negozio",
   "mobile.channel.picture.icon.workflow": "Flusso di lavoro",
   "mobile.channel.picture.icon.card": "Carta",
+  "mobile.channel.list.loadFailed": "Impossibile caricare i canali.",
+  "mobile.channel.actions.loadFailed": "Impossibile caricare le azioni dell'attività.",
+  "mobile.channel.actions.refreshFailedTitle": "Impossibile aggiornare la cronologia",
+  "mobile.channel.actions.changeFailedTitle": "Impossibile cambiare l'attività",
 } as const satisfies PartialTranslation<typeof source>;

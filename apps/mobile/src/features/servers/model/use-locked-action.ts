@@ -8,14 +8,16 @@ export function useLockedAction() {
   const locked = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cause, setCause] = useState<unknown>();
   async function perform(
     operation: (cancel: () => void) => Promise<void>,
-    failure?: (error: unknown) => string,
+    failure?: (error: unknown) => string | null,
   ): Promise<void> {
     if (locked.current) return;
     locked.current = true;
     setBusy(true);
     setError(null);
+    setCause(undefined);
     try {
       let cancelled = false;
       await operation(() => {
@@ -23,14 +25,16 @@ export function useLockedAction() {
       });
       if (!cancelled) void haptics.notification("success");
     } catch (caught) {
-      setError(failure?.(caught) ?? t("mobile.server.settings.updateFailed"));
-      void haptics.notification("error");
+      const message = failure ? failure(caught) : t("mobile.server.settings.updateFailed");
+      setError(message);
+      setCause(caught);
+      if (message !== null) void haptics.notification("error");
     } finally {
       locked.current = false;
       setBusy(false);
     }
   }
-  return { busy, error, perform };
+  return { busy, error, cause, perform };
 }
 
 export function useLockedMutation(after: { success?: () => void; settled?: () => void } = {}) {

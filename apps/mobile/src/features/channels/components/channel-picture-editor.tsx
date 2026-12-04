@@ -45,7 +45,7 @@ export function ChannelPictureEditor({
 }) {
   const { t, errorMessage } = useText();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
   const lock = useRef(false);
   const icon = knownChannelIcon(channel.icon);
   const hasImage = Boolean(channel.imageUrl);
@@ -57,13 +57,13 @@ export function ChannelPictureEditor({
     if (lock.current || disabled) return;
     lock.current = true;
     setBusy(true);
-    setError(null);
+    setFailure(null);
     try {
       await action();
       void haptics.notification("success");
     } catch (cause) {
       void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.channel.form.saveFailed")));
+      setFailure({ message: errorMessage(cause, t("mobile.channel.form.saveFailed")), cause });
     } finally {
       lock.current = false;
       setBusy(false);
@@ -181,7 +181,7 @@ export function ChannelPictureEditor({
           ))}
         </View>
       </PictureSection>
-      <SaveError error={error} />
+      <SaveError error={failure?.message ?? null} cause={failure?.cause} />
     </View>
   );
 }

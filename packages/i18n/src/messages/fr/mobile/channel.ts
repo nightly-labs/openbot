@@ -23,7 +23,6 @@ export const messages = {
   "mobile.channel.task.resume": "Reprendre",
   "mobile.channel.task.reassign": "Réattribuer",
   "mobile.channel.task.cancel": "Annuler la tâche",
-  "mobile.channel.loadFailed": "Impossible de charger les canaux. Réessayez.",
   "mobile.channel.actions.historyStale":
     "La tâche a été modifiée, mais l’historique de la discussion n’a pas pu être actualisé.",
   "mobile.channel.actions.refreshFailed": "Impossible d’actualiser l’historique de la tâche. Réessayez.",
@@ -44,7 +43,6 @@ export const messages = {
   "mobile.channel.chat.deletedNotice": "Canal supprimé. Aperçu seulement.",
   "mobile.channel.chat.waitBusy": "En attente – {name} travaille dans {channel}",
   "mobile.channel.chat.waitFull": "En attente – {name} commence quand une tâche en cours se termine",
-  "mobile.channel.records.connect": "Connectez-vous au serveur pour modifier ce canal.",
   "mobile.channel.records.loadFailed": "Impossible de charger les réglages du canal.",
   "mobile.channel.records.gone": "Cet élément n’est plus disponible.",
   "mobile.channel.records.enabled": "Activée",
@@ -114,8 +112,6 @@ export const messages = {
   "mobile.channel.deleteHistory.confirm": "Supprimer l’historique",
   "mobile.channel.deleteHistory.failed": "Impossible de supprimer l’historique",
   "mobile.channel.deleteHistory.failedBody": "L’hôte n’a pas pu supprimer l’historique.",
-  "mobile.channel.form.unavailable":
-    "Connectez-vous à un serveur de bureau qui prend en charge les canaux pour faire des modifications.",
   "mobile.channel.form.invalidName": "Saisissez un nom de canal valide.",
   "mobile.channel.picture.title": "Image du canal",
   "mobile.channel.picture.photo": "Image",
@@ -145,4 +141,8 @@ export const messages = {
   "mobile.channel.picture.icon.store": "Boutique",
   "mobile.channel.picture.icon.workflow": "Flux de travail",
   "mobile.channel.picture.icon.card": "Carte",
+  "mobile.channel.list.loadFailed": "Impossible de charger les canaux.",
+  "mobile.channel.actions.loadFailed": "Impossible de charger les actions de la tâche.",
+  "mobile.channel.actions.refreshFailedTitle": "Impossible d’actualiser l’historique",
+  "mobile.channel.actions.changeFailedTitle": "Impossible de modifier la tâche",
 } as const satisfies PartialTranslation<typeof source>;

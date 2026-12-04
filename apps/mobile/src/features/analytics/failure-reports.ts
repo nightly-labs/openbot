@@ -10,9 +10,10 @@ import {
 import { errorReference } from "@openbot/user-errors";
 import { Effect } from "effect";
 import { randomUUID } from "expo-crypto";
-import { Alert, type AlertButton, Platform } from "react-native";
+import type { Alert } from "react-native";
+import { Platform } from "react-native";
 import { nativeApplicationVersion } from "@/shared/lib/native-application";
-import { currentText } from "@/shared/lib/text";
+import { presentFailureSheet } from "@/shared/lib/state-feedback";
 
 const storage: ReportStorage = {
   read: () =>
@@ -89,35 +90,21 @@ export function reportMobileNotification(
 export function showFailureAlert(
   error: unknown,
   operation: FailureProperties["operation"],
-  ...args: Parameters<typeof Alert.alert>
+  ...[title, message, buttons]: Parameters<typeof Alert.alert>
 ): void {
   reportMobileNotification(error, operation, "alert");
-  const reference = errorReference(error);
-  if (!reference) {
-    Alert.alert(...args);
-    return;
-  }
-  const [title, message, buttons, options] = args;
-  const { t } = currentText();
-  const code = t("error.reference.label", { code: reference });
-  const kept: AlertButton[] = buttons?.length ? buttons : [{ text: t("common.close"), style: "cancel" }];
-  const copy: AlertButton[] =
-    kept.length < 3
-      ? [
-          {
-            text: t("error.reference.copy"),
-            onPress: () =>
-              void import("expo-clipboard").then((clipboard) => clipboard.setStringAsync(reference)).catch(() => false),
-          },
-        ]
-      : [];
-  Alert.alert(title, message ? `${message}\n\n${code}` : code, [...kept, ...copy], options);
+  presentFailureSheet({
+    title: title ?? "",
+    message: message ?? undefined,
+    reference: errorReference(error) ?? undefined,
+    buttons,
+  });
 }
 
 export function showWarningAlert(
   operation: FailureProperties["operation"],
-  ...args: Parameters<typeof Alert.alert>
+  ...[title, message, buttons]: Parameters<typeof Alert.alert>
 ): void {
   reportMobileNotification(undefined, operation, "alert", { severity: "warning", source: "system" });
-  Alert.alert(...args);
+  presentFailureSheet({ kind: "warning", title: title ?? "", message: message ?? undefined, buttons });
 }
