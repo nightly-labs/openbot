@@ -25,6 +25,9 @@ const AGENT_MODEL = "agent-model";
 const KEYED_ENDPOINT = "vault";
 const KEYED_PATH = "/keyed/v1";
 const KEY = "e2e-endpoint-key";
+const STRICT_ENDPOINT = "strict";
+const STRICT_PATH = "/strict/v1";
+const EFFORT_REFUSAL = "AI.Error.InvalidRequest: reasoning_effort is supported only for OpenAI reasoning models.";
 const CAPPED_MODEL = "capped-model";
 const WIDE_MODEL = "wide-model";
 const GUESSED_MODEL = "guessed-model";
@@ -156,6 +159,11 @@ const server = createServer((request: IncomingMessage, response: ServerResponse)
         response.end(JSON.stringify({ error: { message: "The API key is invalid", type: "authentication_error" } }));
         return;
       }
+    }
+    if (path.startsWith(STRICT_PATH) && read.reasoningEffort !== null) {
+      response.writeHead(400, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: { message: EFFORT_REFUSAL, type: "invalid_request_error" } }));
+      return;
     }
     if (stream && read.userText?.includes(READ_PDF)) {
       response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
@@ -488,6 +496,31 @@ try {
   assert.equal(refused.error, sourceText("error.provider.customEndpointAccessRefused", { provider: "Vault" }));
   const missing = await keyedTurn(null);
   assert.equal(missing.error, sourceText("error.provider.customEndpointKeyMissing", { provider: "Vault" }));
+
+  const strict = requireProviderDriver("opencode").createClient(cli, 60_000, {
+    apiKey: () => null,
+    customProviders: () => [
+      {
+        ...endpoint,
+        id: STRICT_ENDPOINT,
+        name: "Strict",
+        baseUrl: `${origin}${STRICT_PATH}`,
+        models: [{ id: AGENT_MODEL, name: "Agent model" }],
+      },
+    ],
+    mcpServers: () => [],
+    providerStateDirectory: join(root, "provider-state"),
+  });
+  clients.push(strict);
+  strict.start();
+  const strictThread = await startThread(strict, { cwd: workspace, model: `${STRICT_ENDPOINT}/${AGENT_MODEL}` });
+  const strictTurn = await runTurn(strict, strictThread, { effort: "high", text: "Say one word.", timeoutMs: 120_000 });
+  report.turns.push(strictTurn);
+  assert.ok(
+    report.requests.some((request) => request.path.startsWith(STRICT_PATH) && request.reasoningEffort === "high"),
+    "The strict endpoint must get the effort of the turn.",
+  );
+  assert.equal(strictTurn.error, sourceText("error.provider.customEndpointEffortRefused", { provider: "Strict" }));
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
