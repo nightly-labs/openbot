@@ -38,7 +38,13 @@ interface Report {
   providerRefused?: { error: string; keyRefused: string };
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
-  savedKeyActivated?: { credentials: unknown[][]; error: string; rotated: unknown[][]; removed: unknown[][] };
+  savedKeyActivated?: {
+    credentials: unknown[][];
+    error: string;
+    switchedBack: unknown[][];
+    rotated: unknown[][];
+    removed: unknown[][];
+  };
   sameGoKey?: { error: string };
   mediaTools?: {
     goKeyOnly: (boolean | null)[];
@@ -492,10 +498,30 @@ try {
     credentialStore.close();
     return rows;
   };
-  storedKey = "rotated";
+  const switchedBack = new DatabaseSync(join(openCodeData, "opencode.db"));
+  switchedBack
+    .prepare("UPDATE credential SET active = CASE WHEN id = 'cred_2' THEN 1 ELSE 0 END WHERE integration_id = ?")
+    .run("opencode-go");
+  switchedBack.close();
   await runCauseEffect(prepareStart(authCli, savedKeyContext));
   assert.deepEqual(
     (await authEntries()).slice(2).map((entry) => entry.argv?.[2]),
+    ["switch"],
+    "After the user switches OpenCode back to its own key, OpenBot only switches to its existing copy again.",
+  );
+  const switchedBackCredentials = readGoCredentials();
+  assert.deepEqual(
+    switchedBackCredentials,
+    [
+      ["old", 0],
+      ["expired-v2", 1],
+    ],
+    "The saved key is active again, with no second copy.",
+  );
+  storedKey = "rotated";
+  await runCauseEffect(prepareStart(authCli, savedKeyContext));
+  assert.deepEqual(
+    (await authEntries()).slice(3).map((entry) => entry.argv?.[2]),
     ["import", "switch", "logout"],
     "A new saved key is added and made active, and the earlier copy is removed.",
   );
@@ -520,6 +546,7 @@ try {
   report.savedKeyActivated = {
     credentials: goCredentials,
     error: activatedError,
+    switchedBack: switchedBackCredentials,
     rotated: rotatedCredentials,
     removed: removedCredentials,
   };

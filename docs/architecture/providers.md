@@ -781,7 +781,8 @@ order upstream), and a system `opencode auth logout` of OpenCode 1 edits only `a
 So before a start of OpenCode 2, `prepareStart` (`activateSavedOpenCodeGoKey`) compares the newest
 active `opencode-go` row with the stored key. When they differ, it runs the same OpenCode CLI with
 `--standalone auth import` (the key on stdin, never in argv) and `--standalone auth switch`, which adds
-the stored key as the credential `cred_openbot_<sha256 prefix>` and makes it active. `--standalone` uses a
+the stored key as the credential `cred_openbot_<sha256 prefix>` and makes it active. When that copy is
+already in the store, for example after the user switched back to their own key, only the switch runs. `--standalone` uses a
 private OpenCode server, not the shared background service. The old row stays, inactive, so
 `opencode auth switch` can select it again; OpenBot then switches back at its next start. Each start
 also runs `--standalone auth logout` for each `cred_openbot_*` row that is not the stored key: after a

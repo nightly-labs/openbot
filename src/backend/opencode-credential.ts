@@ -57,24 +57,26 @@ const useSavedOpenCodeGoKey = Effect.fn("OpenCode.useSavedGoKey")(function* (
       timeoutMs: OPENCODE_AUTH_TIMEOUT_MS,
     });
   const credentialId = apiKey ? savedKeyCredentialId(apiKey) : null;
+  const copies = yield* readOpenBotCredentialIds(env);
   const storedKey = yield* readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, env);
   if (apiKey && credentialId && storedKey !== null && storedKey !== apiKey) {
-    yield* runAuth(
-      ["import"],
-      JSON.stringify([
-        {
-          id: credentialId,
-          integrationID: OPENCODE_GO_PROVIDER,
-          label: "OpenBot",
-          active: true,
-          value: { type: "key", key: apiKey },
-        },
-      ]),
-    );
+    if (!copies.includes(credentialId))
+      yield* runAuth(
+        ["import"],
+        JSON.stringify([
+          {
+            id: credentialId,
+            integrationID: OPENCODE_GO_PROVIDER,
+            label: "OpenBot",
+            active: true,
+            value: { type: "key", key: apiKey },
+          },
+        ]),
+      );
     yield* runAuth(["switch", OPENCODE_GO_PROVIDER, credentialId]);
     logger.info("OpenCode now uses the OpenCode Go key saved in OpenBot.");
   }
-  const earlierCopies = (yield* readOpenBotCredentialIds(env)).filter((id) => id !== credentialId);
+  const earlierCopies = copies.filter((id) => id !== credentialId);
   for (const id of earlierCopies) yield* runAuth(["logout", OPENCODE_GO_PROVIDER, id]);
   if (earlierCopies.length > 0)
     logger.info("OpenBot removed its earlier OpenCode Go keys from OpenCode.", { count: earlierCopies.length });
