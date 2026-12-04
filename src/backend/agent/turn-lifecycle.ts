@@ -474,6 +474,7 @@ export class TurnLifecycle {
   readonly #turnErrors = new Map<string, string>();
   readonly #turnCauses = new Map<string, CauseCode>();
   readonly #freshSessionTurns = new Set<string>();
+  readonly #contextFullTurns = new Set<string>();
   readonly #turnRetries = new Map<string, number>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
@@ -706,6 +707,7 @@ export class TurnLifecycle {
     this.#turnErrors.clear();
     this.#turnCauses.clear();
     this.#freshSessionTurns.clear();
+    this.#contextFullTurns.clear();
     this.#turnRetries.clear();
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
@@ -2235,7 +2237,14 @@ export class TurnLifecycle {
           if (causeCode === "stalled" || (isRecord(params) && params.stoppedBy === "openbot"))
             this.#openBotStops.set(errorTurnId, causeCode === "turn_limit" ? "toolLoop" : "stalled");
           if (isRecord(params) && params.freshSession === true) this.#freshSessionTurns.add(errorTurnId);
-          if (refusedSessionFailure(source.provider, message, undefined, false, causeCode) !== null) return;
+          if (
+            isCodexContextOverflow(source.provider, message, error?.codexErrorInfo) &&
+            !(threadId && this.#compaction.isCompactionTurn(threadId, errorTurnId))
+          ) {
+            this.#contextFullTurns.add(errorTurnId);
+            return;
+          }
+          if (refusedSessionFailure(source.provider, message) !== null) return;
           const errorInfo = error?.codexErrorInfo;
           if (
             (source.provider === "codex" && typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo)) ||
@@ -2823,8 +2832,10 @@ export class TurnLifecycle {
       const imageLimitChat = this.#imageLimitChat(agentId, threadId, turnId);
       const imageLimitRepeated =
         imageLimitChat !== null && this.#imageLimitedChats.get(imageLimitChat.key) === imageLimitChat.model;
-      const refusedFailure =
-        running !== undefined && status === "failed" && reportedError !== undefined
+      const contextFull = this.#contextFullTurns.delete(turnId) && running !== undefined && status === "failed";
+      const refusedFailure = contextFull
+        ? sourceText("error.provider.codexContextFull", { provider: agentProviderName("codex") })
+        : running !== undefined && status === "failed" && reportedError !== undefined
           ? refusedSessionFailure(
               running.client.provider,
               reportedError,
@@ -2833,7 +2844,6 @@ export class TurnLifecycle {
                 localServer: running.client.servesLocalModel?.(threadId) ?? false,
               },
               imageLimitRepeated,
-              failureCause ?? null,
             )
           : null;
       const refused = running !== undefined && refusedFailure !== null;
@@ -2904,7 +2914,7 @@ export class TurnLifecycle {
         (taskTurn || !this.#conversation.isExecutionThread(snapshot.threadId)) &&
         deliveries.every(({ delivery }) => !this.#refusedRetries.has(delivery.id));
       if (runsAgainAfterRefusal && !running.produced) {
-        if (isCodexContextOverflow(running.client.provider, reportedError ?? "", failureCause ?? null))
+        if (contextFull && !taskTurn)
           this.#hooks.emitError(
             "agent_warning",
             sourceText("error.provider.codexContextRestarted", {

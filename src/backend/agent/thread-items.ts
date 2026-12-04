@@ -12,7 +12,7 @@ import {
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
-import { type CauseCode, classifyFailure } from "@openbot/telemetry";
+import { classifyFailure } from "@openbot/telemetry";
 import {
   type AgentProvider,
   MissingClaudeSessionError,
@@ -231,10 +231,10 @@ function isClaudeContextOverflow(provider: AgentProvider, message: string): bool
   return provider === "claude" && /^Prompt is too long\b/.test(message);
 }
 
-export function isCodexContextOverflow(provider: AgentProvider, message: string, cause: CauseCode | null): boolean {
+export function isCodexContextOverflow(provider: AgentProvider, message: string, errorInfo: unknown): boolean {
   return (
     provider === "codex" &&
-    (cause === "context_too_long" || /\bran out of room in the model's context window\b/iu.test(message))
+    (errorInfo === "contextWindowExceeded" || /\bran out of room in the model's context window\b/iu.test(message))
   );
 }
 
@@ -273,7 +273,6 @@ export function refusedSessionFailure(
   message: string,
   modelWindow: ModelWindow = UNKNOWN_MODEL_WINDOW,
   imageLimitRepeated = false,
-  cause: CauseCode | null = null,
 ): string | null {
   if (isForeignReasoningError(message))
     return sourceText("error.provider.foreignReasoning", { provider: providerLabel(provider) });
@@ -315,8 +314,6 @@ export function refusedSessionFailure(
   if (isMissingClaudeSession(provider, message)) return sourceText("error.provider.claudeSessionMissing");
   if (isMissingOpenCodeSession(provider, message)) return sourceText("error.provider.opencodeSessionMissing");
   if (isClaudeContextOverflow(provider, message)) return sourceText("error.provider.claudeContextFull");
-  if (isCodexContextOverflow(provider, message, cause))
-    return sourceText("error.provider.codexContextFull", { provider: providerLabel(provider) });
   if (isPiContextOverflow(provider, message))
     return sourceText("error.provider.requestTooLarge", { provider: providerLabel(provider) });
   return null;

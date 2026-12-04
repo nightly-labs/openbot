@@ -76,11 +76,17 @@ const answer = (message) => {
     }
     case "turn/start": {
       const turnId = "turn-" + (++turns);
-      const { fullThreads = [], everyThreadFull = false } = control();
+      const { fullThreads = [], everyThreadFull = false, otherError = false } = control();
       const overflow = everyThreadFull || fullThreads.includes(params.threadId);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       setTimeout(() => {
+        if (otherError) {
+          const error = { message: "The request has too many tokens for this model.", additionalDetails: null };
+          write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
+          write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error } } });
+          return;
+        }
         if (overflow) {
           const error = { message: full, codexErrorInfo: "contextWindowExceeded", additionalDetails: null };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
@@ -215,8 +221,9 @@ try {
   await runCauseEffect(agents.initialize());
 
   const cases = [
-    { name: "a new session takes the message", everyThreadFull: false, status: "completed", turns: 2 },
-    { name: "the new session is full too", everyThreadFull: true, status: "failed", turns: 2 },
+    { name: "a new session takes the message", control: "full", status: "completed", retried: true },
+    { name: "the new session is full too", control: "every", status: "failed", retried: true },
+    { name: "another size error keeps the session", control: "other", status: "failed", retried: false },
   ] as const;
 
   for (const [index, entry] of cases.entries()) {
@@ -242,9 +249,9 @@ try {
     await writeFile(
       controlPath,
       JSON.stringify(
-        entry.everyThreadFull
-          ? { everyThreadFull: true, fullThreads: [firstSession] }
-          : { fullThreads: [firstSession] },
+        entry.control === "other"
+          ? { otherError: true }
+          : { everyThreadFull: entry.control === "every", fullThreads: [firstSession] },
       ),
     );
     const eventsBefore = events.length;
@@ -278,14 +285,23 @@ try {
       entry.status,
       `${entry.name}: ${result.deliveryError ?? result.deliveryStatus}`,
     );
-    assert.equal(result.turnStarts.length, entry.turns, `${entry.name}: the message did not run exactly twice`);
     assert.equal(result.turnStarts[0]?.threadId, firstSession, `${entry.name}: the first try used another session`);
-    assert.notEqual(result.turnStarts[1]?.threadId, firstSession, `${entry.name}: the retry kept the full session`);
-    assert.ok(result.turnStarts[1]?.carriesHandoff, `${entry.name}: the new session had no chat history`);
-    assert.equal(result.compactStarts, 0, `${entry.name}: OpenBot compacted the full session`);
-    assert.deepEqual(result.warnings, [restartedText], `${entry.name}: the restart notice`);
-    assert.ok(!JSON.stringify(result).includes("Start a new thread"), `${entry.name}: the Codex text reached the user`);
-    if (entry.status === "failed") assert.equal(result.deliveryError, fullText, `${entry.name}: the failure text`);
+    if (entry.retried) {
+      assert.equal(result.turnStarts.length, 2, `${entry.name}: the message did not run exactly twice`);
+      assert.notEqual(result.turnStarts[1]?.threadId, firstSession, `${entry.name}: the retry kept the full session`);
+      assert.ok(result.turnStarts[1]?.carriesHandoff, `${entry.name}: the new session had no chat history`);
+      assert.equal(result.compactStarts, 0, `${entry.name}: OpenBot compacted the full session`);
+      assert.deepEqual(result.warnings, [restartedText], `${entry.name}: the restart notice`);
+      assert.ok(
+        !JSON.stringify(result).includes("Start a new thread"),
+        `${entry.name}: the Codex text reached the user`,
+      );
+      if (entry.status === "failed") assert.equal(result.deliveryError, fullText, `${entry.name}: the failure text`);
+    } else {
+      assert.equal(result.turnStarts.length, 1, `${entry.name}: OpenBot sent the message again`);
+      assert.deepEqual(result.warnings, [], `${entry.name}: a restart notice showed`);
+      assert.ok(!JSON.stringify(result).includes(fullText), `${entry.name}: the chat-full text showed`);
+    }
     result.passed = true;
   }
   report.passed = true;
