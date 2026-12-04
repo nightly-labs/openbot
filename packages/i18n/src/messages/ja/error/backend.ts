@@ -61,6 +61,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot はサインインウィンドウでページを読み込めませんでした。インターネット接続を確認してから、サインインウィンドウをもう一度開いてください。",
   "error.backend.browserSignInReadFailed": "OpenBot はウィンドウからサインインを読み取れませんでした。",
+  "error.backend.browserSignInSitePrompt":
+    "このサイトは独自のユーザー名とパスワードを求めています。OpenBot はこの種類のサインインをこのコンピューターから送信できません。",
   "error.backend.browserStopUnsupported": "このリモートホストはページの読み込みを停止できません。",
   "error.backend.browserLocationFailed": "ページの位置情報を設定できませんでした。",
   "error.backend.browserPermissionsUnsupported": "このリモートホストは位置情報のリクエストに応答できません。",
@@ -417,6 +419,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "フォルダーが存在しないか、すでに削除されています。",
   "error.backend.libraryFolderOtherAgent": "ファイルは、そのエージェントのフォルダーにのみ入れられます。",
   "error.backend.libraryFolderMoveInvalid": "このフォルダーはそこへ移動できません。",
+  "error.backend.dashboardCardLimit": "ダッシュボードに置けるカードは {limit} 枚までです。",
+  "error.backend.dashboardCardGone": "カードが存在しないか、すでに削除されています。",
+  "error.backend.dashboardCardSize": "カードをこのサイズにすることはできません。",
+  "error.backend.dashboardChart": "カードのグラフが無効です。",
+  "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
+  "error.backend.dashboardRefresh": "自動更新には、コマンドと 10 秒から 1 日までの間隔が必要です。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",
@@ -426,6 +434,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "既読の位置はもう使用できません。",
   "error.backend.sharedFileOutside": "共有ファイルは共有ディレクトリ内にある必要があります。",
   "error.backend.sharedPathIsFolder": "共有パスはファイルではなくフォルダーです。",
+  "error.backend.pathIsFolder":
+    "このリンクはファイルではなくフォルダーを指しています。フォルダー内のファイルへのリンクをエージェントに頼んでください。",
   "error.backend.sharedPathNotFile": "共有パスがファイルではありません。",
   "error.backend.workspaceFileOutside":
     "ワークスペースのファイルはエージェントのワークスペース内にある必要があります。",

@@ -77,6 +77,11 @@ const Navigation = createSimpleContext({
         void appPort().openChatWindow({ serverId: chatWindow.serverId, agentId });
         return false;
       }
+      const pageWindow = platform.emailWindow ?? platform.dashboardWindow;
+      if (pageWindow) {
+        void appPort().openChatWindow({ serverId: pageWindow.serverId, agentId });
+        return false;
+      }
       windowPage.showAgents();
       channels.close();
       const previousAgentId = activeAgentId();
@@ -160,7 +165,7 @@ const Navigation = createSimpleContext({
         selectAgent(agentId);
         return;
       }
-      if (!selectAgent(agentId) && platform.chatWindow) return;
+      if (!selectAgent(agentId) && platform.secondaryWindow) return;
       void openAgentMessage(agentId, messageId);
     }
 

@@ -18,11 +18,13 @@ import type {
   BusyMessageModePreference,
   ChatBackgroundColor,
   ChatWindowTarget,
+  DashboardWindowTarget,
   DeleteHostedSiteInput,
   DeleteLibrarySkillsInput,
   DynamicIslandAction,
   DynamicIslandPreference,
   DynamicIslandPresentation,
+  EmailWindowTarget,
   ExternalDestination,
   ExternalLinkPreference,
   HostUpdateSettingsChange,
@@ -183,6 +185,16 @@ export function parseChatWindowTarget(input: unknown): ChatWindowTarget {
   return { serverId: requireString(input.serverId, "Server"), agentId: requireString(input.agentId, "Agent") };
 }
 
+export function parseEmailWindowTarget(input: unknown): EmailWindowTarget {
+  if (!isDynamicRecord(input)) throw new Error("A server is required.");
+  return { serverId: requireString(input.serverId, "Server") };
+}
+
+export function parseDashboardWindowTarget(input: unknown): DashboardWindowTarget {
+  if (!isDynamicRecord(input)) throw new Error("A server is required.");
+  return { serverId: requireString(input.serverId, "Server") };
+}
+
 export function parseExternalLinkPreference(input: unknown): ExternalLinkPreference {
   const target = isDynamicRecord(input) ? decodeExternalLinkTarget(input.target) : null;
   if (!target) throw new Error("The external link setting is required.");
@@ -276,7 +288,11 @@ export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPre
 }
 
 export function parseUpdatePreference(input: unknown): UpdatePreferenceChange {
-  return parseSwitches(input, ["autoDownload", "allowRemoteUpdates", "autoInstall"], "Update preference is required.");
+  return parseSwitches(
+    input,
+    ["autoDownload", "allowRemoteUpdates", "autoInstall", "earlyAccess"],
+    "Update preference is required.",
+  );
 }
 
 export function parseHostUpdateSettings(input: unknown): HostUpdateSettingsChange {

@@ -1,9 +1,11 @@
 import {
   type DraftAttachment,
+  EMAIL_FOLDER_NAME_WILDCARDS,
   type EmailAccount,
   type EmailFolder,
   type EmailTag,
   emailDraftsFolder,
+  emailFolderNameAllowed,
 } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
@@ -13,11 +15,16 @@ import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
   EMAIL_PLACE_NAMES,
+  type EmailChosenTemplate,
   type EmailFilter,
+  type EmailFolderEntry,
+  type EmailFolderIndex,
   type EmailListItem,
   type EmailModel,
   type EmailPlace,
   filterMatches,
+  folderDelimiter,
+  folderIndex,
   folderLabel,
   folderTree,
   freeTagHue,
@@ -31,6 +38,8 @@ import {
   senderName,
   sortedTags,
 } from "./email-model";
+
+const NO_FOLDERS: readonly EmailFolderEntry[] = [];
 
 export type EmailFolderNaming =
   | { kind: "new"; accountId: string; parentPath: string | null; key?: string | undefined; sender?: boolean }
@@ -50,6 +59,7 @@ export interface EmailComposeDraft {
   cc: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
   attachments: DraftAttachment[];
 }
 
@@ -141,9 +151,18 @@ export function createEmailView(
   const account = (accountId: string) => accountById(overview(), accountId);
   const folder = (accountId: string, path: string): EmailFolder | undefined =>
     overview()?.folders.find((entry) => entry.accountId === accountId && entry.path === path);
-  const tree = (accountId: string) => folderTree(overview(), accountId, model.drafts);
-  const childrenOf = (accountId: string, parent: string | null) =>
-    tree(accountId).filter((entry) => entry.parent === parent);
+  const folderIndexes = createMemo(() => {
+    const found = overview();
+    const withDrafts = model.drafts;
+    const indexes = new Map<string, EmailFolderIndex>();
+    for (const entry of found?.accounts ?? []) {
+      indexes.set(entry.id, folderIndex(folderTree(found, entry.id, withDrafts)));
+    }
+    return indexes;
+  });
+  const tree = (accountId: string): readonly EmailFolderEntry[] => folderIndexes().get(accountId)?.list ?? NO_FOLDERS;
+  const childrenOf = (accountId: string, parent: string | null): readonly EmailFolderEntry[] =>
+    folderIndexes().get(accountId)?.children.get(parent) ?? NO_FOLDERS;
   const pathLabel = (accountId: string, path: string) => folderLabel(overview(), accountId, path);
   const inboxOf = (accountId: string) => {
     const found = overview();
@@ -338,6 +357,14 @@ export function createEmailView(
         entry.path !== except &&
         sameName(entry.name, name),
     );
+  const nameRefused = (accountId: string, name: string) => {
+    const delimiter = folderDelimiter(overview(), accountId);
+    if (emailFolderNameAllowed(name, delimiter)) return false;
+    warnTaken(
+      t("email.folders.badName", { characters: [...EMAIL_FOLDER_NAME_WILDCARDS, delimiter].filter(Boolean).join(" ") }),
+    );
+    return true;
+  };
   const commitNaming = (raw: string) => {
     const naming = state.naming;
     const name = raw.trim();
@@ -352,6 +379,7 @@ export function createEmailView(
         cancelNaming();
         return true;
       }
+      if (nameRefused(naming.accountId, name)) return false;
       if (siblingTaken(naming.accountId, current?.parentPath ?? null, name, naming.path)) {
         warnTaken(t("email.folders.taken", { name }));
         return false;
@@ -360,6 +388,7 @@ export function createEmailView(
       model.renameFolder(naming.accountId, naming.path, name);
       return true;
     }
+    if (nameRefused(naming.accountId, name)) return false;
     if (siblingTaken(naming.accountId, naming.parentPath, name)) {
       warnTaken(t("email.folders.taken", { name }));
       return false;
@@ -385,7 +414,7 @@ export function createEmailView(
   };
 
   const folderDeletable = (entry: EmailFolder) =>
-    entry.total === 0 && !tree(entry.accountId).some((item) => item.parent === entry.path);
+    entry.total === 0 && childrenOf(entry.accountId, entry.path).length === 0;
 
   const startNewTag = (key?: string) =>
     setState((draft) => {

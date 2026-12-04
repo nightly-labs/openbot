@@ -5,6 +5,7 @@ import { type AgentNotificationLevelEntry, isAgentNotificationLevelsSnapshot } f
 import { type AgentRuntimeSnapshot, isAgentRuntimeSnapshot } from "./ipc-agent-runtime";
 import type { AccountUsage, AgentStatus } from "./ipc-agent-status";
 import { type AgentTasksSnapshot, isAgentTasksSnapshot } from "./ipc-agent-tasks";
+import { type AgentVoiceEntry, isAgentVoices } from "./ipc-agent-voices";
 import { type AgentWaitsSnapshot, isAgentWaitsSnapshot } from "./ipc-agent-waits";
 import { type ClientAgentSummary, isClientAgentSummary } from "./ipc-agents";
 import {
@@ -32,6 +33,7 @@ import {
 } from "./ipc-conversations";
 import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
+import { isNotificationRules, type NotificationRules } from "./ipc-notification-rules";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
@@ -87,12 +89,14 @@ export type AgentEvent =
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
+  | { type: "email-templates-changed" }
   | { type: "email-sync-changed"; accounts: EmailSyncStatus[] }
   | { type: "vault-changed" }
   | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
   | { type: "library-folders-changed" }
+  | { type: "dashboard-changed"; cards: number }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -104,11 +108,13 @@ export type AgentEvent =
   | { type: "hidden-agents-changed"; agents: HiddenAgent[] }
   | { type: "agent-colors-changed"; agents: AgentColorEntry[] }
   | { type: "chat-colors-changed"; agents: AgentChatColorEntry[]; members: MemberChatColorEntry[] }
+  | { type: "agent-voices-changed"; agents: AgentVoiceEntry[] }
   | {
       type: "agent-notification-levels-changed";
       server: ServerNotificationLevel | null;
       agents: AgentNotificationLevelEntry[];
     }
+  | { type: "notification-rules-changed"; rules: NotificationRules }
   | { type: "sidebar-pins-changed"; items: SidebarPin[]; updatedAt: string | null }
   | { type: "agent-access-changed"; revision: number }
   | { type: "conversation"; snapshot: ConversationSnapshot }
@@ -128,6 +134,7 @@ export type AgentEvent =
   | { type: "queue-changed"; snapshot: QueueSnapshot }
   | { type: "waits-changed"; snapshot: AgentWaitsSnapshot }
   | { type: "agent-tasks-changed"; snapshot: AgentTasksSnapshot }
+  | { type: "agent-thread-reads-changed"; agentId: string }
   | { type: "agent-task-conversation"; taskId: string; snapshot: ConversationSnapshot }
   | {
       type: "agent-task-conversation-delta";
@@ -246,8 +253,11 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isWorkflowSpotEvent(value);
     case "email-sync-changed":
       return isEmailSyncStatusList(value.accounts);
+    case "dashboard-changed":
+      return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
     case "email-changed":
+    case "email-templates-changed":
     case "vault-changed":
     case "near-wallet-changed":
     case "browser-profiles-changed":
@@ -268,8 +278,12 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentColors({ agents: value.agents });
     case "chat-colors-changed":
       return isChatColors({ agents: value.agents, members: value.members });
+    case "agent-voices-changed":
+      return isAgentVoices({ agents: value.agents });
     case "agent-notification-levels-changed":
       return isAgentNotificationLevelsSnapshot({ server: value.server, agents: value.agents });
+    case "notification-rules-changed":
+      return isNotificationRules(value.rules);
     case "sidebar-pins-changed":
       return isSidebarPinsSnapshot({ items: value.items, updatedAt: value.updatedAt });
     case "agent-access-changed":
@@ -318,6 +332,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentWaitsSnapshot(value.snapshot);
     case "agent-tasks-changed":
       return isAgentTasksSnapshot(value.snapshot);
+    case "agent-thread-reads-changed":
+      return isIdentifier(value.agentId);
     case "agent-task-conversation":
       return isIdentifier(value.taskId) && isConversationSnapshot(value.snapshot);
     case "agent-task-conversation-delta":

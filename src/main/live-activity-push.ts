@@ -60,6 +60,7 @@ export interface LiveActivityPushOptions {
   randomBytes(size: number): Uint8Array;
   memberActive(memberId: string): boolean;
   sideThreadOfTurn?(agentId: string, turnId: string): string | null;
+  quietAgentIds?(memberId: string): ReadonlySet<string>;
   logger?: { warn(message: string, ...values: unknown[]): void };
 }
 
@@ -344,7 +345,8 @@ export class LiveActivityPushService {
 
   #read(registration: Registration) {
     const { value, viewer, coordinator } = registration;
-    const hidden = viewer.hiddenAgentIds();
+    const quiet = this.#options.quietAgentIds?.(viewer.memberId);
+    const hidden = quiet?.size ? new Set([...viewer.hiddenAgentIds(), ...quiet]) : viewer.hiddenAgentIds();
     const snapshot = visibleSnapshot(this.#options.agents.getRuntimeSnapshot(), hidden);
     coordinator.applyEvent({ serverId: value.serverId, event: { type: "runtime-snapshot", snapshot } }, value.serverId);
     const reads = this.#options.agents.listConversationReads(viewer.memberId, viewer.readOptions);

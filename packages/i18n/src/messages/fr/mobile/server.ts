@@ -1374,10 +1374,14 @@ export const messages = {
     "Se connecte une fois avec ces réglages et affiche le nombre d’outils. Rien n’est enregistré.",
   "mobile.server.mcp.testFailed": "Le serveur MCP n’a pas répondu.",
   "mobile.server.mcp.connected": { one: "Connecté · {count} outil", other: "Connecté · {count} outils" },
+  "mobile.server.mcp.noTools":
+    "Connecté, mais le serveur ne propose aucun outil. Vérifiez quels outils sont activés dans les réglages du service, puis testez à nouveau.",
   "mobile.server.mcp.signInOnComputer":
     "Ce serveur MCP demande une connexion. Connectez-vous depuis OpenBot sur un ordinateur, puis testez à nouveau.",
   "mobile.server.mcp.signIn": "Se connecter",
   "mobile.server.mcp.signInHere": "Ce serveur MCP demande une connexion. Touchez Se connecter, puis testez à nouveau.",
+  "mobile.server.mcp.signInNotOffered":
+    "Ce serveur ne permet pas à OpenBot de se connecter. Un serveur qui accepte une clé dans son adresse ou dans les en-têtes n’a pas besoin de connexion : touchez Tester la connexion pour voir s’il trouve les outils. S’il n’en trouve aucun, connectez-vous autrement, par exemple avec un serveur MCP local.",
   "mobile.server.mcp.signedInDescription": "{server} est connecté à ce serveur MCP.",
   "mobile.server.mcp.signOut": "Se déconnecter",
   "mobile.server.mcp.saveFailed": "Impossible d’enregistrer la modification. Réessayez.",
@@ -1482,6 +1486,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Installer les mises à jour automatiquement",
   "mobile.server.update.autoInstallDescription":
     "{name} redémarre sur une mise à jour téléchargée quand ses agents sont inactifs. Les membres sont déconnectés brièvement, puis se reconnectent automatiquement.",
+  "mobile.server.update.earlyAccessTitle": "Accès anticipé",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} reçoit chaque version pendant son déploiement, avant la plupart des serveurs.",
   "mobile.server.update.waitingFor": "En attente : {reasons}.",
   "mobile.server.update.disabledTitle": "Les mises à jour à distance sont désactivées",
   "mobile.server.update.disabledDescription":

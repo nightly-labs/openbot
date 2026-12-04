@@ -70,6 +70,42 @@ export function fitVoiceServerRoutes(routes: VoiceServerRoutes, models: VoiceSer
   return { dictation, speech, transcriptionModel, speechModel, voice };
 }
 
+const PUNCTUATED_TRANSCRIPTION_SAMPLES: Readonly<Record<string, string>> = {
+  ar: "سأقرأ التقرير صباح الغد، ثم أرسل لك ملاحظاتي. الجزء الثاني يحتاج إلى وقت أطول، لذلك يمكننا أن نتحدث عنه يوم الجمعة.",
+  de: "Ich lese den Bericht morgen früh, und dann schicke ich dir meine Notizen. Der zweite Teil braucht mehr Zeit, also können wir am Freitag darüber sprechen.",
+  en: "I will read the report tomorrow morning, and then I will send you my notes. The second part needs more time, so we can talk about it on Friday.",
+  es: "Leeré el informe mañana por la mañana y luego te enviaré mis notas. La segunda parte necesita más tiempo, así que podemos hablar de ella el viernes.",
+  fr: "Je lirai le rapport demain matin, puis je t'enverrai mes notes. La deuxième partie demande plus de temps, donc nous pourrons en parler vendredi.",
+  he: "אקרא את הדוח מחר בבוקר, ואחר כך אשלח לך את ההערות שלי. החלק השני דורש יותר זמן, אז נוכל לדבר עליו ביום שישי.",
+  it: "Leggerò il rapporto domani mattina, poi ti manderò i miei appunti. La seconda parte richiede più tempo, quindi possiamo parlarne venerdì.",
+  ja: "明日の朝、報告書を読んで、それからメモを送ります。後半はもう少し時間がかかるので、金曜日に話しましょう。",
+  ko: "내일 아침에 보고서를 읽고, 그다음에 메모를 보낼게요. 두 번째 부분은 시간이 더 필요해서, 금요일에 이야기할 수 있어요.",
+  nl: "Ik lees het rapport morgenochtend, en daarna stuur ik je mijn aantekeningen. Het tweede deel kost meer tijd, dus we kunnen er vrijdag over praten.",
+  pl: "Przeczytam raport jutro rano, a potem wyślę ci moje notatki. Druga część wymaga więcej czasu, więc możemy o niej porozmawiać w piątek.",
+  pt: "Vou ler o relatório amanhã de manhã, e depois envio as notas. A segunda parte precisa de mais tempo, por isso podemos falar sobre ela na sexta-feira.",
+  ru: "Я прочитаю отчёт завтра утром, а потом отправлю тебе свои заметки. Вторая часть требует больше времени, поэтому мы можем обсудить её в пятницу.",
+  tr: "Raporu yarın sabah okuyacağım, sonra notlarımı sana göndereceğim. İkinci bölüm daha fazla zaman istiyor, bu yüzden cuma günü konuşabiliriz.",
+};
+
+const PROMPTLESS_TRANSCRIPTION_MODEL = /diarize/i;
+
+export function voiceTranscriptionPrompt(model: string, language: string | null): string | null {
+  if (!language || PROMPTLESS_TRANSCRIPTION_MODEL.test(model)) return null;
+  return PUNCTUATED_TRANSCRIPTION_SAMPLES[language] ?? null;
+}
+
+function comparableTranscript(text: string): string {
+  return text.trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+function promptEchoes(prompt: string): string[] {
+  return [prompt, ...prompt.split(/(?<=[.?!。？！])\s*/u)].map(comparableTranscript).filter(Boolean);
+}
+
+export function transcriptWithoutPromptEcho(text: string, prompt: string | null): string {
+  return prompt && promptEchoes(prompt).includes(comparableTranscript(text)) ? "" : text;
+}
+
 export function shortVoiceServerModel(model: string | null): string {
   if (!model) return "";
   return model.split("/").pop() || model;

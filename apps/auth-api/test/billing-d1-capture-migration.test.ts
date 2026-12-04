@@ -151,7 +151,7 @@ describe("billing D1 capture migration 0093", () => {
 });
 
 describe("billing D1 schema 0001", () => {
-  it("copies the credit tables of the main D1 without foreign keys or triggers", () => {
+  it("copies the credit tables and the audit triggers of the main D1 without foreign keys", () => {
     const main = tracked(migratedDatabase());
     const billing = tracked(migratedBillingDatabase());
     for (const entry of BILLING_D1_TABLES) {
@@ -164,7 +164,16 @@ describe("billing D1 schema 0001", () => {
       expect(indexes(billing, entry.name), entry.name).toEqual(indexes(main, entry.name));
       expect(billing.prepare("SELECT * FROM pragma_foreign_key_list(?)").all(entry.name), entry.name).toEqual([]);
     }
-    expect(billing.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all()).toEqual([]);
+    const triggers = billing
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'")
+      .all()
+      .map((row) => String(row.name));
+    const mainAuditTriggers = main
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'credit_audit%' ORDER BY name")
+      .all()
+      .map((row) => String(row.name));
+    expect(mainAuditTriggers.length).toBeGreaterThan(0);
+    expect(triggers.filter((name) => !name.startsWith("billing_d1_")).sort()).toEqual(mainAuditTriggers);
     expect(billing.prepare("SELECT epoch, lease_until FROM billing_d1_state").all()).toEqual([
       { epoch: 0, lease_until: 0 },
     ]);
