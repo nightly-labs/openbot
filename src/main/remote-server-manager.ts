@@ -2822,6 +2822,16 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return this.#attachmentPieces.readAhead(serverId);
   }
 
+  prepareAttachmentPlayback(attachmentId: string, serverId: string, size: number): Effect.Effect<void> {
+    return this.#attachmentPieces.learnDuration(serverId, attachmentId, size, (index) =>
+      this.downloadAttachmentPiece(attachmentId, serverId, size, index),
+    );
+  }
+
+  attachmentSafeBufferBytes(serverId: string, attachmentId: string, size: number, remainingBytes: number): number {
+    return this.#attachmentPieces.safeBufferBytes(serverId, attachmentId, size, remainingBytes);
+  }
+
   readonly downloadAttachmentPiece = Effect.fn("RemoteManager.downloadAttachmentPiece")(
     function* (
       this: RemoteServerManager,

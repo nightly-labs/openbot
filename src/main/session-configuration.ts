@@ -25,7 +25,7 @@ import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./conten
 import { filePreviewPages } from "./file-preview-pages";
 import { byteRange, bytesResponse, fileResponse, pieceResponse } from "./file-response";
 import { canAnswerRemoteRanges, type RemoteAttachment } from "./remote-attachment-cache";
-import { REMOTE_ATTACHMENT_PIECE_BYTES } from "./remote-attachment-pieces";
+import { REMOTE_ATTACHMENT_BUFFER_PIECES, REMOTE_ATTACHMENT_PIECE_BYTES } from "./remote-attachment-pieces";
 import { RemoteRequestError } from "./remote-server-errors";
 import type { RemoteServerManager } from "./remote-server-manager";
 import { parseRemoteAvatarUrl, remoteAttachmentPreviewSize } from "./remote-server-urls";
@@ -186,17 +186,22 @@ export function configureAttachmentProtocol({
         const piece = (index: number) =>
           runCauseEffect(remoteServers.downloadAttachmentPiece(attachmentId, serverId, size, index));
         const first = await piece(Math.floor(range.start / REMOTE_ATTACHMENT_PIECE_BYTES));
-        if (playableMediaKind(first.mimeType) !== null)
+        if (playableMediaKind(first.mimeType) !== null) {
+          await runCauseEffect(remoteServers.prepareAttachmentPlayback(attachmentId, serverId, size));
           return pieceResponse(
             {
               size,
               pieceBytes: REMOTE_ATTACHMENT_PIECE_BYTES,
+              bufferPieces: REMOTE_ATTACHMENT_BUFFER_PIECES,
               readAhead: () => remoteServers.attachmentPieceReadAhead(serverId),
+              safeBufferBytes: (remainingBytes) =>
+                remoteServers.attachmentSafeBufferBytes(serverId, attachmentId, size, remainingBytes),
               piece: (index) => piece(index).then((loaded) => loaded.bytes),
             },
             shownHeaders(first),
             range,
           );
+        }
       }
       const attachment = await runCauseEffect(
         asksForPreview(url)

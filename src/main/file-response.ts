@@ -41,7 +41,9 @@ export function bytesResponse(bytes: Uint8Array, headers: Record<string, string>
 export interface PieceSource {
   size: number;
   pieceBytes: number;
+  bufferPieces: number;
   readAhead: () => number;
+  safeBufferBytes: (remainingBytes: number) => number;
   piece: (index: number) => Promise<Uint8Array>;
 }
 
@@ -50,22 +52,67 @@ export function pieceResponse(
   headers: Record<string, string>,
   requested: { start: number; end: number },
 ): Response {
-  const { size, pieceBytes, readAhead, piece } = source;
-  const lastIndex = Math.floor((size - 1) / pieceBytes);
+  const { size, pieceBytes, bufferPieces, readAhead, safeBufferBytes, piece } = source;
+  const lastIndex = Math.floor(requested.end / pieceBytes);
+  const loaded = new Set<number>();
   let position = requested.start;
-  let prefetched = Math.floor(position / pieceBytes);
+  let next = Math.floor(position / pieceBytes);
+  let inFlight = 0;
+  let failed = false;
+  let cancelled = false;
+  let started = false;
+  let wake = (): void => undefined;
+  const pump = () => {
+    const limit = Math.min(lastIndex, Math.floor(position / pieceBytes) + bufferPieces);
+    for (; !cancelled && inFlight < readAhead() && next <= limit; next += 1) {
+      const index = next;
+      inFlight += 1;
+      piece(index)
+        .then(
+          () => loaded.add(index),
+          () => {
+            failed = true;
+          },
+        )
+        .finally(() => {
+          inFlight -= 1;
+          wake();
+          pump();
+        });
+    }
+  };
+  const bufferedEnough = () => {
+    let end = Math.floor(position / pieceBytes);
+    while (end <= lastIndex && loaded.has(end)) end += 1;
+    const loadedEnd = Math.min(size, end * pieceBytes);
+    const needed = Math.min(
+      safeBufferBytes(size - loadedEnd),
+      (bufferPieces - 1) * pieceBytes,
+      requested.end + 1 - position,
+    );
+    return loadedEnd - position >= needed;
+  };
   const body = new ReadableStream<Uint8Array>({
     pull: async (controller) => {
       const index = Math.floor(position / pieceBytes);
-      const needed = piece(index);
-      for (; prefetched < Math.min(lastIndex, index + readAhead()); prefetched += 1)
-        piece(prefetched + 1).catch(() => undefined);
-      const bytes = await needed;
+      pump();
+      if (!started || !loaded.has(index))
+        while (!cancelled && !failed && !bufferedEnough())
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+      started = true;
+      const bytes = await piece(index);
+      if (cancelled) return;
       const pieceStart = index * pieceBytes;
       const until = Math.min(bytes.byteLength, requested.end + 1 - pieceStart);
       controller.enqueue(bytes.subarray(position - pieceStart, until));
       position = pieceStart + until;
       if (position > requested.end) controller.close();
+    },
+    cancel: () => {
+      cancelled = true;
+      wake();
     },
   });
   return new Response(body, {
