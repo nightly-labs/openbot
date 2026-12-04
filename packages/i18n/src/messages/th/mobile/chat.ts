@@ -278,7 +278,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "ถามคำถามข้างเคียง",
   "mobile.chat.sideQuestion.send": "ถามคำถามข้างเคียง",
   "mobile.chat.sideQuestion.emptyTitle": "ถามเกี่ยวกับแชทนี้",
-  "mobile.chat.sideQuestion.emptyBody": "{name} จะอ่านแชทนี้เพื่อตอบ ไม่มีอะไรจากที่นี่ถูกส่งกลับไปในแชท",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} จะอ่านแชทนี้เพื่อตอบ ไม่มีอะไรจากที่นี่ถูกส่งกลับไปในแชท คำถามและคำตอบเหล่านี้จะอยู่เฉพาะตอนที่แอปทำงานอยู่",
   "mobile.chat.sideQuestion.error": "เอเจนต์ไม่ได้ตอบ คำถามของคุณกลับไปอยู่ในช่องด้านล่างแล้ว",
   "mobile.chat.sideQuestion.delete": "ลบคำถามข้างเคียง",
   "mobile.chat.sideQuestion.deleteTitle": "ลบคำถามข้างเคียงนี้ไหม",
