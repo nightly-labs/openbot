@@ -108,6 +108,13 @@ export const messages = defineMessages("settings", {
   "settings.quitGuard.working": "While agents work",
   "settings.quitGuard.always": "Always",
   "settings.quitGuard.never": "Never",
+  "settings.useGpu.title": "Use the graphics card",
+  "settings.useGpu.description":
+    "Turn this off if the Dynamic Island or the agent dock shows black spots. Animations are less smooth without it.",
+  "settings.useGpu.restartTitle": "Restart needed",
+  "settings.useGpu.restartDescription":
+    "OpenBot uses this choice after a restart. It restarts when the agents are idle.",
+  "settings.useGpu.restart": "Restart OpenBot",
   "settings.externalLinks.title": "Open external links in",
   "settings.externalLinks.description":
     "Links in chats, sign-in pages and billing pages open here. With OpenBot, only links in the main window's chats with agents on this computer open in OpenBot. Other links open in the default browser.",
