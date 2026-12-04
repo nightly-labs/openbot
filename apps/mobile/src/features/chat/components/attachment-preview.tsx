@@ -1,5 +1,5 @@
 import { attachmentFileExtension } from "@openbot/contracts/attachment-files";
-import { knownImageSize } from "@openbot/contracts/image-size";
+import { IMAGE_SIZE_HEADER_BYTES, imageSizeFromBytes, knownImageSize } from "@openbot/contracts/image-size";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
@@ -34,7 +34,7 @@ import {
 } from "../model/large-files";
 import { shareTypeOptions } from "../model/share-file-type";
 import { shareFilesNative } from "../model/share-files-native";
-import { fileWantedOrDropped, mediaCopyFile, mediaFile, requestFile, writeMediaFile } from "./use-media-file";
+import { fileWantedOrDropped, holdFile, mediaCopyFile, mediaFile, requestFile, writeMediaFile } from "./use-media-file";
 
 const dimensionCache = createImageDimensionCache({
   read: () => {
@@ -54,6 +54,10 @@ export function knownImageDimensions(id: string): ImageDimensions | null {
 
 function knownDimensions(attachment: AttachmentSummary): ImageDimensions | null {
   return dimensionCache.get(attachment.id) ?? knownImageSize(attachment);
+}
+
+export function thumbhashPlaceholder(attachment: Pick<AttachmentSummary, "thumbhash">) {
+  return attachment.thumbhash ? { thumbhash: attachment.thumbhash } : undefined;
 }
 
 export function showsAsImage(attachment: Pick<AttachmentSummary, "kind" | "previewKind">): boolean {
@@ -126,15 +130,27 @@ function mediaTarget(serverId: string, attachment: AttachmentSummary): string | 
 }
 
 function keptFile(serverId: string, attachment: AttachmentSummary): (RemoteFileUpload & { fileUri: string }) | null {
-  const large = attachment.size > MOBILE_ATTACHMENT_BYTES;
-  if (!large && (!attachment.mimeType.startsWith("image/") || !knownDimensions(attachment))) return null;
   try {
     const file = mediaFile(serverId, attachment);
     if (!file.exists || file.size !== attachment.size) return null;
+    rememberKeptImageDimensions(attachment, file);
     return { name: attachment.name, mimeType: attachment.mimeType, base64: "", fileUri: file.uri };
   } catch {
     return null;
   }
+}
+
+function rememberKeptImageDimensions(attachment: AttachmentSummary, file: File) {
+  if (!attachment.mimeType.startsWith("image/") || knownDimensions(attachment)) return;
+  try {
+    const handle = file.open();
+    try {
+      const size = imageSizeFromBytes(handle.readBytesSync(IMAGE_SIZE_HEADER_BYTES));
+      if (size) rememberImageDimensions(attachment.id, size);
+    } finally {
+      handle.close();
+    }
+  } catch {}
 }
 
 async function writeFileData(file: File, data: RemoteFileUpload & { fileUri?: string }) {
@@ -295,8 +311,12 @@ async function loadAttachmentFile(
     wanted,
   );
   if (data.file) return { ...data, base64: "", fileUri: data.file.ref };
-  const fileUri = large || data.mimeType.startsWith("image/") ? await keepFile(serverId, attachment, data) : undefined;
-  return fileUri && large ? { ...data, base64: "", fileUri } : { ...data, fileUri };
+  if (data.mimeType.startsWith("image/") && !knownDimensions(attachment)) {
+    const size = imageDimensions(data.base64);
+    if (size) rememberImageDimensions(attachment.id, size);
+  }
+  const fileUri = await keepFile(serverId, attachment, data);
+  return fileUri ? { ...data, base64: "", fileUri } : data;
 }
 
 function attachmentFileQuery(
@@ -453,6 +473,13 @@ export function useAttachmentFile(
       ),
     );
   };
+  const warmFullFile = () => {
+    const queryKey = queryKeys.chatAttachment(serverId, attachment.id);
+    if (!copy || queryClient.getQueryData(queryKey)) return () => {};
+    const release = holdFile(queryKey);
+    void queryClient.prefetchQuery(fileQuery(false)).finally(release);
+    return release;
+  };
   async function share() {
     requestLargeFile(serverId, attachment.id);
     setSharing(true);
@@ -522,6 +549,7 @@ export function useAttachmentFile(
     copyImage,
     query,
     sharing,
+    warmFullFile,
     busy: sharing || query.isFetching,
     share: () => void share(),
   };

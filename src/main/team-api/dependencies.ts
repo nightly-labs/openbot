@@ -602,6 +602,7 @@ export type TeamApiMailbox = Pick<MailboxStore, "resolveAttachment"> &
   Partial<Pick<MailboxStore, "attachmentPaths" | "knownAttachmentSizes">>;
 export interface TeamApiAttachmentPreviews {
   file(attachmentId: string, source: PreviewFile): Effect.Effect<PreviewFile | null>;
+  thumbhash?(attachmentId: string, source: PreviewFile): Effect.Effect<string | null, unknown>;
 }
 export type TeamApiSidebarLayout = Pick<
   SidebarLayoutStore,

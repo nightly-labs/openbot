@@ -57,6 +57,10 @@ adding a module or moving ownership between workspaces.
   The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
   (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
   removal delete it too.
+  The phone also keeps the chat and Library files that it downloaded, up to 512 MB, in its system
+  cache (`apps/mobile/src/features/chat/model/chat-media-folder.ts`), so it does not download them
+  again after a start. Sign-out, session expiry and server removal delete them. Decided by the
+  developer on 2026-12-04.
   The iPhone Notification Service Extension also keeps up to 20 recent sealed main-chat reply
   previews in `push-notification-inbox/` in the App Group
   (`apps/mobile/plugins/notification-service/NotificationService.swift`,

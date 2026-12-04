@@ -49,19 +49,22 @@ interface WaitingDownload {
   start: () => void;
 }
 
-export function createDownloadQueue(): DownloadQueue {
-  let running = false;
+export const SMALL_DOWNLOADS_IN_FLIGHT = 3;
+
+export function createDownloadQueue(inFlight = 1): DownloadQueue {
+  let running = 0;
   const tappedTasks: WaitingDownload[] = [];
   const otherTasks: WaitingDownload[] = [];
   function startNext() {
     const next = tappedTasks.shift() ?? otherTasks.shift();
-    running = next !== undefined;
-    next?.start();
+    if (next) next.start();
+    else running -= 1;
   }
   return {
     async run(key, task, tapped = false) {
-      if (running) await new Promise<void>((start) => (tapped ? tappedTasks : otherTasks).push({ key, start }));
-      else running = true;
+      if (running >= inFlight)
+        await new Promise<void>((start) => (tapped ? tappedTasks : otherTasks).push({ key, start }));
+      else running += 1;
       try {
         return await task();
       } finally {

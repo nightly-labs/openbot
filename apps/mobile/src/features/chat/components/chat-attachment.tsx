@@ -16,7 +16,7 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import Download from "lucide-react-native/icons/download";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import ImageOff from "lucide-react-native/icons/image-off";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
@@ -28,7 +28,13 @@ import { attachmentFrame, FILL, FRAME_RADIUS, MAX_FRAME_WIDTH } from "../model/a
 import { storeCodePreview } from "../model/code-preview-store";
 import { type ImageDimensions, sameShape } from "../model/image-dimensions";
 import { fileLimitText, MOBILE_LARGE_FILE_BYTES, useAttachmentDownload } from "../model/large-files";
-import { attachmentTypeLabel, rememberImageDimensions, showsAsImage, useAttachmentFile } from "./attachment-preview";
+import {
+  attachmentTypeLabel,
+  rememberImageDimensions,
+  showsAsImage,
+  thumbhashPlaceholder,
+  useAttachmentFile,
+} from "./attachment-preview";
 import { ChatCodePreview } from "./chat-code-preview";
 import { useChatImageSource } from "./chat-image-viewer";
 import { HtmlPage } from "./html-page";
@@ -223,13 +229,15 @@ function ChatFileAttachment({
   const tooLarge = download === "desktop";
   const ask = download === "ask";
   const image = showsAsImage(attachment) && download === "download";
-  const { pending, localUri, uri, dimensions, query, sharing, share } = useAttachmentFile(
+  const { pending, localUri, uri, dimensions, query, sharing, share, warmFullFile } = useAttachmentFile(
     serverId,
     attachment,
     image,
     !image,
     true,
   );
+  const opened = useRef(false);
+  const releaseFullFile = useRef<(() => void) | null>(null);
   const viewable = image && !attachment.id.startsWith("mobile-draft-attachment-");
   const source = useChatImageSource(viewable ? attachment.id : null, FRAME_RADIUS);
   const maxWidth = Math.min(MAX_FRAME_WIDTH, width - 80);
@@ -259,7 +267,20 @@ function ChatFileAttachment({
               accessibilityLabel={t("mobile.chat.attachment.preview", { name: attachment.name })}
               accessibilityState={{ disabled: pending || !uri || failed }}
               disabled={pending || !uri || failed}
-              onPress={() => source.open?.(attachment)}
+              onPressIn={() => {
+                opened.current = false;
+                releaseFullFile.current?.();
+                releaseFullFile.current = warmFullFile();
+              }}
+              onPressOut={() =>
+                requestAnimationFrame(() => {
+                  if (!opened.current) releaseFullFile.current?.();
+                })
+              }
+              onPress={() => {
+                opened.current = true;
+                source.open?.(attachment);
+              }}
               style={FILL}
             >
               {failed ? (
@@ -291,6 +312,8 @@ function ChatFileAttachment({
                   <Animated.View style={[FILL, revealStyle]}>
                     <Image
                       source={uri}
+                      placeholder={thumbhashPlaceholder(attachment)}
+                      placeholderContentFit="contain"
                       transition={localUri ? 0 : 220}
                       contentFit="contain"
                       accessibilityLabel={attachment.name}
