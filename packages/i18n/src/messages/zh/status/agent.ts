@@ -171,6 +171,7 @@ export const messages = {
   "status.agent.vaultField.phone": "电话",
   "status.agent.vaultField.email": "邮箱地址",
   "status.agent.nextStepContinues": "助手在下一步之前停下了。继续工作（{current}/{limit}）。",
+  "status.agent.answerConfirmed": "助手再次检查了工作。上面的回答仍然正确。",
   "status.agent.planContinues": "计划还有未完成的步骤。助手继续工作（{current}/{limit}）。",
   "status.agent.planStopped": "助手已停止，但计划还有未完成的步骤。发送消息即可继续。",
   "status.agent.turnStopped": "助手已停止。",

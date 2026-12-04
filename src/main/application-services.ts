@@ -2542,8 +2542,10 @@ export async function createApplicationServices({
     modelsChanged: () => service.notifyProviderSettingsChanged(),
   });
   await runCauseEffect(modelVisibility.load());
-  const turnAnswer = (agentId: string, turnId: string): string | null =>
-    latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
+  const turnAnswer = (agentId: string, requestTurnId: string): string | null => {
+    const turnId = mailbox.answerTurnId(agentId, requestTurnId);
+    return latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
+  };
   const automation = new AutomationServer({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),

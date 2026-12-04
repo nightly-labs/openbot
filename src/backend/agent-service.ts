@@ -6846,7 +6846,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     }
   }
 
-  #turnAnswer(agentId: string, turnId: string, threadId?: string): string | null {
+  #turnAnswer(agentId: string, requestTurnId: string, threadId?: string): string | null {
+    const turnId = this.#mailbox.answerTurnId(agentId, requestTurnId);
     const ofTurn = (messages: readonly ConversationMessage[]) =>
       messages.filter((message) => message.turnId === turnId);
     const snapshot = threadId
