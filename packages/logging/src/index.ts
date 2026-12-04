@@ -270,7 +270,10 @@ function jsonUnescaped(text: string): string {
 
 function hidesSecret(text: string, emails: boolean): boolean {
   const decoded = jsonUnescaped(text);
-  return JSON_ONLY_SECRET_SHAPE.test(decoded) || (decoded !== text && applyTextRules(decoded, emails) !== decoded);
+  return (
+    JSON_ONLY_SECRET_SHAPE.test(decoded) ||
+    (decoded !== text && (applyTextRules(decoded, emails) !== decoded || markRegisteredSecrets(decoded) !== decoded))
+  );
 }
 
 function keptOrUnscanned(text: string, emails: boolean): string {
