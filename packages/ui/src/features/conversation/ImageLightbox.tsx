@@ -876,6 +876,10 @@ export function ImageLightbox(props: {
           style={{ "--image-lightbox-widest": widestRatio() }}
           data-closing={closing() ? "" : undefined}
           onOpenAutoFocus={(event: Event) => event.preventDefault()}
+          onFocusOut={(event: FocusEvent) => {
+            if (event.relatedTarget === null && event.target instanceof HTMLButtonElement && event.target.disabled)
+              content?.focus({ preventScroll: true });
+          }}
           onPointerDown={(event: PointerEvent) => {
             swiped = false;
             swipeStart =

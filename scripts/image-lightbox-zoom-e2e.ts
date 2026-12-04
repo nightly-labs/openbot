@@ -182,6 +182,13 @@ try {
     (value) => value === fittedPercent,
     UI_WAIT_MS,
   );
+  const zoomIn = viewer().getByRole("button", { name: english("chat.preview.zoomIn"), exact: true });
+  while (await zoomIn.isEnabled()) {
+    await zoomIn.click();
+    await settledBox();
+  }
+  await desktop.keyboard.press("0");
+  await waitFor(desktop, "0 fits after the zoom limit", percent, (value) => value === fittedPercent, UI_WAIT_MS);
   report.keys = { fitPercent, zoomInPercent, buttonFitPercent };
 
   const doublePoint = centre(await settledBox());
