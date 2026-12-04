@@ -74,6 +74,8 @@ const CODEX_TURN_STALL_MS = 15 * 60_000;
 const CODEX_TOOL_STALL_MS = 60 * 60_000;
 const CODEX_RETRY_STALL_MS = 25 * 60_000;
 const CODEX_STALL_CHECK_MS = 60_000;
+const APP_TOOLS_REFRESH_INTERVAL_MS = 60_000;
+const APP_TOOLS_REFRESH_WAIT_MS = 3_000;
 const OUTPUT_ITEM_TYPES: ReadonlySet<unknown> = new Set(["agentMessage", "reasoning", "userMessage", "plan"]);
 
 const logger = createOpenBotLogger("codex-app-server");
@@ -162,6 +164,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #nextId = 1;
   #stopping = false;
   #probing = false;
+  #chatgptSignIn = false;
+  #appToolsRefreshedAt: number | null = null;
 
   readonly #extraEnv: Readonly<Record<string, string>> | undefined;
   readonly #configOverrides: readonly string[];
@@ -197,6 +201,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
     this.#stopping = false;
     this.#linuxSandboxFailure = null;
+    this.#chatgptSignIn = false;
+    this.#appToolsRefreshedAt = null;
     this.#decoder = new JsonLineDecoder();
     this.#serverRequestIds.clear();
     const target = cliSpawnTarget(this.#executable, [
@@ -279,6 +285,23 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (!resumes) this.#turnContext.forget(threadId);
     if (!this.running) return;
     yield* this.request("thread/unsubscribe", { threadId }, decodeRecordResponse);
+  });
+
+  readonly refreshAppTools = Effect.fn("CodexAppServer.refreshAppTools")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    const now = Date.now();
+    if (!this.#chatgptSignIn) return;
+    if (this.#appToolsRefreshedAt !== null && now - this.#appToolsRefreshedAt < APP_TOOLS_REFRESH_INTERVAL_MS) return;
+    this.#appToolsRefreshedAt = now;
+    const refreshed = yield* Effect.result(
+      this.request("app/list", { threadId, forceRefetch: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
+    );
+    if (Result.isFailure(refreshed))
+      logger.warn("Codex did not refresh the ChatGPT app tools before a turn.", {
+        timedOut: refreshed.failure.cause instanceof RequestTimeoutError,
+      });
   });
 
   readonly holdsBackgroundWork = Effect.fn("CodexAppServer.holdsBackgroundWork")(function* (
@@ -460,6 +483,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         resolve: (value) => {
           answered = true;
           this.#trackTurnContext(method, params, value);
+          if (method === "account/read")
+            this.#chatgptSignIn = getString(getRecord(value, "account"), "type") === "chatgpt";
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
