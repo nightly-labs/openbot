@@ -1104,7 +1104,8 @@ A turn that a failed sign-in, a rate limit, a provider that does not answer, a d
 a timeout ended after work started continues on the backup model, with the work steps of the turn,
 as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
 OpenCode's `output-limit` error (the model's reply passed its output limit three times) does the
-same, but only when a backup model is ready: another account of the same model has the same limit.
+same, but only when the first ready backup is another model: another account of the same model has
+the same limit.
 The ACP flavor marks the error with `continuesAfterWork`, and its cause stays
 `provider_internal_error`, so other errors of that cause still stop after work (#22756).
 
