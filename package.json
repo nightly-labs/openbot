@@ -529,6 +529,7 @@
     "test:team-session-revoke": "bun scripts/team-session-revoke-e2e.ts",
     "test:sync": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/sync-e2e.ts",
     "test:sync-log": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/sync-log-e2e.ts",
+    "test:queue-window": "bun scripts/queue-window-e2e.ts",
     "test:web-sync": "bun scripts/web-sync-e2e.ts",
     "test:extension-sync": "bun scripts/browser-extension-sync-e2e.ts",
     "test:server-mute": "bun scripts/server-mute-e2e.ts",
