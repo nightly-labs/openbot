@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "Utiliser l’app {app} : {tool}",
   "status.agent.claudeWriteOutside":
     "Écrire {path}, hors de l’espace de travail de l’agent, du dossier partagé et des dossiers temporaires.",
   "status.agent.contextCleared": "Contexte effacé. Une nouvelle discussion commence ici.",
@@ -155,6 +156,7 @@ export const messages = {
   "status.agent.planContinues": "Le plan a des étapes en cours. L’agent continue ({current} sur {limit}).",
   "status.agent.planStopped":
     "L’agent s’est arrêté avec des étapes en cours dans son plan. Envoyez un message pour continuer.",
+  "status.agent.turnStopped": "L’agent s’est arrêté.",
   "status.agent.continuationLimitReached":
     "L’agent s’est arrêté avant la fin de la demande. Il ne peut plus continuer seul. Envoyez un message pour continuer.",
   "status.agent.compactionContinues":

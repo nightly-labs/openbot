@@ -54,6 +54,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot ไม่สามารถโหลดหน้าในหน้าต่างลงชื่อเข้าใช้ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วเปิดหน้าต่างลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.browserSignInReadFailed": "OpenBot ไม่สามารถอ่านการลงชื่อเข้าใช้จากหน้าต่างได้",
+  "error.backend.browserSignInSitePrompt":
+    "เว็บไซต์นี้ขอชื่อผู้ใช้และรหัสผ่านของตัวเอง OpenBot ส่งการลงชื่อเข้าใช้แบบนี้จากคอมพิวเตอร์เครื่องนี้ไม่ได้",
   "error.backend.browserStopUnsupported": "โฮสต์ระยะไกลนี้หยุดการโหลดหน้าไม่ได้",
   "error.backend.browserLocationFailed": "ไม่สามารถตั้งตำแหน่งสำหรับหน้านี้ได้",
   "error.backend.browserPermissionsUnsupported": "โฮสต์ระยะไกลนี้ตอบคำขอตำแหน่งไม่ได้",

@@ -3,6 +3,7 @@ import {
   EMAIL_LIMITS,
   EMAIL_PICTURE_ERROR,
   type EmailApplyResult,
+  type EmailAttachmentInput,
   type EmailChange,
   type EmailDraftRef,
   type EmailErrorCode,
@@ -50,6 +51,7 @@ const INBOX: EmailPlace = { kind: "inbox" };
 const PLACE_CACHE_SIZE = 30;
 const THREAD_CACHE_SIZE = 40;
 const SUGGESTION_CACHE_SIZE = 20;
+const INLINE_PICTURE_CACHE = 60;
 const THREAD_FRESH_MS = 30_000;
 const MEMORY_SIZE = 4;
 const PLACE_FRESH_MS = 15_000;
@@ -315,6 +317,8 @@ export function createEmailController(
     pictures: {},
   });
   const requestedPictures = new Set<string>();
+  const [inlinePictures, setInlinePictures] = createStore<Record<string, string>>({});
+  const requestedInlinePictures = new Map<string, string>();
   let libraryLoad: Promise<void> | null = null;
   let libraryStale = false;
   let libraryFailed = false;
@@ -733,6 +737,41 @@ export function createEmailController(
         });
       })
       .catch(() => requestedPictures.delete(id));
+  }
+
+  function inlinePictureMessage(ref: EmailMessageRef): string {
+    return JSON.stringify([ref.folderPath, ref.uid]);
+  }
+
+  function evictInlinePictures(): void {
+    const shown = new Set((data.thread?.messages ?? []).map((message) => inlinePictureMessage(message.ref)));
+    const evicted: string[] = [];
+    for (const [key, message] of requestedInlinePictures) {
+      if (requestedInlinePictures.size - evicted.length <= INLINE_PICTURE_CACHE) break;
+      if (!shown.has(message)) evicted.push(key);
+    }
+    if (evicted.length === 0) return;
+    for (const key of evicted) requestedInlinePictures.delete(key);
+    setInlinePictures((draft) => {
+      for (const key of evicted) delete draft[key];
+    });
+  }
+
+  function requestInlinePicture(key: string, input: EmailAttachmentInput): void {
+    if (requestedInlinePictures.has(key)) return;
+    requestedInlinePictures.set(key, inlinePictureMessage(input.ref));
+    queueMicrotask(() => {
+      if (!disposed) evictInlinePictures();
+    });
+    void host
+      .inlinePicture(input)
+      .then((picture) => {
+        if (disposed || !requestedInlinePictures.has(key)) return;
+        setInlinePictures((draft) => {
+          draft[key] = `data:${picture.type};base64,${picture.data}`;
+        });
+      })
+      .catch(() => requestedInlinePictures.delete(key));
   }
 
   function changed(cause: EmailChangeCause): void {
@@ -1669,6 +1708,14 @@ export function createEmailController(
         failed(error);
         return null;
       }
+    },
+    inlinePictureUrl(accountId, ref, part) {
+      if (!features().files) return null;
+      const key = [accountId, ref.folderPath, ref.uid, part].join("\n");
+      const url = inlinePictures[key];
+      if (url === undefined)
+        requestInlinePicture(key, { accountId, ref: { folderPath: ref.folderPath, uid: ref.uid }, part });
+      return url ?? null;
     },
     async saveAttachment(accountId, ref, part) {
       try {

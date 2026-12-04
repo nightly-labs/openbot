@@ -148,6 +148,11 @@
   width: min(420px, 100%);
 }
 
+.message-media-before:has(.image-generation-fitted) {
+  width: fit-content;
+  max-width: min(420px, 100%);
+}
+
 .message-media-before:has(.image-gallery) {
   width: min(520px, 100%);
 }
@@ -1423,6 +1428,10 @@ button.chat-action-target:active,
   max-width: min(420px, 100%);
 }
 
+.message-entry .ui-bubble:has(.image-generation-fitted) {
+  width: fit-content;
+}
+
 .message-entry .ui-bubble:has(.media-generation) {
   width: min(480px, 100%);
   max-width: min(480px, 100%);
@@ -1452,6 +1461,10 @@ button.chat-action-target:active,
   margin: 0;
 }
 
+.image-generation-fitted {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .message-image-attachments {
   display: grid;
   min-width: 0;
@@ -1475,7 +1488,8 @@ button.chat-action-target:active,
 
 .image-generation-stage {
   position: relative;
-  width: min(100%, 420px);
+  width: var(--image-generation-width, min(100%, 420px));
+  max-width: 100%;
   overflow: hidden;
   aspect-ratio: var(--image-generation-ratio);
   border-radius: var(--openbot-radius-lg);
@@ -1672,6 +1686,10 @@ button.chat-action-target:active,
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.image-generation-fitted .image-generation-preview img {
+  object-fit: scale-down;
 }
 
 .image-generation-preview:focus-visible {

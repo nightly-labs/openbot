@@ -88,6 +88,20 @@ window only by `app` or `window` title removes the cursor, because only the driv
 The driver skips the reads between the steps of a batch and does one read at the end. The tap keeps
 the `screenshot_width` of that end read (`observation.state` in the answer) as of a direct read.
 
+OpenBot draws no overlay when it runs as a native Wayland app (`--ozone-platform=wayland`), because
+Wayland does not let an app keep a window above other apps or out of the dock (#9655), or on niri
+(`x11OverlaysShow`). Then, when agents share the user's display and the driver uses its native
+Wayland routes, OpenBot asks the compositor for `zwlr_layer_shell_v1` at startup. When the
+compositor has it (Hyprland, Sway, labwc, KWin), the runtime starts `serve` without `--no-overlay`
+and the driver draws the cursor on a layer-shell surface on each output (#20933). The driver never
+starts its X11 overlay while `WAYLAND_DISPLAY` is set. This cursor has the driver's look, and no rim
+marks the window. The compositor draws it into the outputs, so desktop captures show it. The cursor
+tools, `move_cursor` included, stay hidden: the driver draws the cursor at each `click` and
+`scroll`. When the compositor does not have it, as on GNOME, or the request fails, `serve` keeps
+`--no-overlay`, and the agent instructions say that no cursor shows, so that the agent tells the
+user in one plain sentence. The driver's GNOME Shell helper is not used, so the instructions always
+match the screen.
+
 The rim (`chooseTarget` in `computer-use-target-window.ts`) marks only a window that the agent
 named in the past 60 s: the `window_id` of its last call, or the top window under its last desktop
 point (a desktop-scope click), which is the window that the driver clicks. When
