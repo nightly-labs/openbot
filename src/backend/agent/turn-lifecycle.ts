@@ -2141,6 +2141,7 @@ export class TurnLifecycle {
             return;
           }
         }
+        let waitsForBackup = false;
         const quotaReported =
           error?.codexErrorInfo === "usageLimitExceeded" ||
           (isUsageLimitDiagnostic(message) &&
@@ -2160,6 +2161,7 @@ export class TurnLifecycle {
         ) {
           const backupReadyAt = this.#hooks.backupReadyAt(agentId);
           if (backupReadyAt !== null) this.#limitedTurns.set(errorTurnId, backupReadyAt);
+          waitsForBackup = backupReadyAt !== null;
         }
         if (quotaReported || (errorTurnId !== null && this.#limitedTurns.has(errorTurnId))) {
           const planLimit =
@@ -2208,7 +2210,7 @@ export class TurnLifecycle {
           }
           const held = planLimit || (errorTurnId !== null && this.#limitedTurns.has(errorTurnId));
           if (held && notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
-            const rateLimit = causeCode === "rate_limit" && !quotaReported;
+            const rateLimit = waitsForBackup && !quotaReported;
             this.#heldTurnTexts.set(errorTurnId, { text: shownMessage, rateLimit });
             logger.warn("A provider limit holds the agent's model.", {
               agentId,
