@@ -43,6 +43,7 @@ import { mcpSecretValues, redactMcpModelText, redactMcpRecord, redactMcpValues }
 import type { CustomProviderSource } from "./opencode-config";
 import { PendingServerRequests } from "./pending-server-requests";
 import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-custom-endpoints";
+import { KeptSafeItems, redactionKey } from "./pi-kept-safe-items";
 import { createPiKeyExtension } from "./pi-key-providers";
 import { createPiMcpExtension, type PiMcpExtension, piMcpServerKeys, piMcpStartFailures } from "./pi-mcp";
 import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages";
@@ -223,6 +224,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   readonly #threads = new Map<string, PiThread>();
   readonly #released = new Map<string, unknown>();
   readonly #secrets = new Set<string>();
+  readonly #keptSafeItems = new KeptSafeItems<ThreadItem, LogValue>();
   readonly #opening = Semaphore.makeUnsafe(1);
   readonly #starting = new Set<PiRpc>();
   #scope = Scope.makeUnsafe();
@@ -1399,23 +1401,44 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   #safeParams(method: string, params: DynamicRecord): LogValue {
     const values = this.#secretValues();
-    const safe = withOwnIds(redactMcpRecord(params, values), params);
+    const kept = method === "item/completed" ? this.#keepSafeToolResult(params.item, values) : null;
+    const safe = withOwnIds(redactMcpRecord(isRecord(kept) ? { ...params, item: null } : params, values), params);
     if (!isRecord(safe)) return safe;
     const delta = MODEL_TEXT_DELTAS.has(method) && isString(params.delta) ? params.delta : null;
     return {
       ...safe,
       ...(delta === null ? {} : { delta: redactMcpModelText(delta, values) }),
-      ...(isRecord(safe.item) ? { item: withSafeModelText(safe.item, params.item, values) } : {}),
+      ...(isRecord(kept)
+        ? { item: structuredClone(kept) }
+        : isRecord(safe.item)
+          ? { item: withSafeModelText(safe.item, params.item, values) }
+          : {}),
     };
+  }
+
+  #keepSafeToolResult(item: unknown, values: readonly string[]): LogValue {
+    if (!isFinishedToolItem(item)) return null;
+    const safe = safeItemValue(item, values);
+    this.#keptSafeItems.keep(item, redactionKey(values), safe);
+    return safe;
   }
 
   #safeItems(items: ThreadItem[]): ThreadItem[] {
     const values = this.#secretValues();
+    const key = redactionKey(values);
     return items.flatMap((item) => {
-      const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, values);
+      const value = this.#keptSafeItems.take(item, key) ?? safeItemValue(item, values);
       return isRecord(value) && isString(value.type) ? [{ ...value, type: value.type }] : [];
     });
   }
+}
+
+function isFinishedToolItem(item: unknown): item is ThreadItem {
+  return isRecord(item) && item.type === "dynamicToolCall" && item.status !== "inProgress";
+}
+
+function safeItemValue(item: ThreadItem, values: readonly string[]): LogValue {
+  return withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, values);
 }
 
 const MODEL_TEXT_ITEMS = new Set(["agentMessage", "reasoning"]);
