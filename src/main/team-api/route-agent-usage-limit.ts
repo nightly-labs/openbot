@@ -5,6 +5,7 @@ import {
   isReasoningEffort,
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
+import { AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-backups-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_LIST_LIMIT,
@@ -41,6 +42,13 @@ export async function routeAgentUsageLimit(
         .slice(0, AGENT_USAGE_LIMIT_LIST_LIMIT),
       usageLimitedModels: (snapshot.usageLimitedModels ?? []).filter(visible).slice(0, AGENT_USAGE_LIMIT_LIST_LIMIT),
       failedModels: (snapshot.failedModels ?? []).filter(visible).slice(0, AGENT_USAGE_LIMIT_LIST_LIMIT),
+      ...(capabilities.has(AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY)
+        ? {
+            usageLimitBackups: (snapshot.usageLimitBackups ?? [])
+              .filter((agentId) => !hiddenAgentIds.has(agentId))
+              .slice(0, AGENT_USAGE_LIMIT_LIST_LIMIT),
+          }
+        : {}),
     });
   }
   const agentId = stringField(body, "agentId");

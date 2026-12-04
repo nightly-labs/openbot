@@ -2581,6 +2581,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       attention: this.#attention,
       usageLimits: this.#usageLimits,
       waitsForLimit: (agentId) => this.#waitsForLimit(agentId),
+      failsOverAtLimit: (agentId) => this.#mayFailOver(agentId),
     });
   }
 
@@ -4642,7 +4643,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#drain.scheduleDrain(agent.id);
     }
     const isHeld = !this.#usageLimits.mayDrain(agent.id);
-    if (providerChanged || wasHeld !== isHeld) this.#emitRuntimeSnapshot();
+    if (providerChanged || wasHeld !== isHeld || (!isHeld && input.backupModels !== undefined))
+      this.#emitRuntimeSnapshot();
     if (wasHeld && !isHeld) {
       this.#drain.scheduleDrain(agent.id);
       yield* this.channels

@@ -125,6 +125,7 @@ export interface ConversationProps {
   agentStatus: AgentStatus;
   agentsConnecting?: boolean | undefined;
   accountUsage?: AccountUsage | null | undefined;
+  usageLimitBackupReady?: ((agentId: string) => boolean) | undefined;
   providerRuntimeStatuses?: Partial<Record<AgentProviderId, ProviderRuntimeStatus>> | undefined;
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onUpdateCustomProvider?: ((input: UpdateCustomProviderInput) => Promise<CustomProviderRestart>) | undefined;

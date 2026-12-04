@@ -139,6 +139,7 @@ export function AgentEventBridge() {
     setTurnStepLines,
     setFailedTurns,
     setUsageLimits,
+    setUsageLimitBackups,
     setSubagentTurns,
     setBackgroundWork,
     setUsageLimitedModels,
@@ -620,6 +621,12 @@ export function AgentEventBridge() {
       (snapshot.usageLimits ?? []).map((limit) => [limit.agentId, limit.resetsAt]),
     );
     setUsageLimits((current) => keepEqualRecord(current, usageLimits));
+    setUsageLimitBackups((current) =>
+      keepEqualRecord(
+        current,
+        Object.fromEntries((snapshot.usageLimitBackups ?? []).map((agentId) => [agentId, true as const])),
+      ),
+    );
     setWaitedUsageLimits((current) =>
       Object.keys(current).every((agentId) => agentId in usageLimits)
         ? current
