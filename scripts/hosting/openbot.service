@@ -10,6 +10,8 @@ User=@SERVICE_USER@
 RuntimeDirectory=openbot
 RuntimeDirectoryMode=0700
 Environment=XDG_RUNTIME_DIR=/run/openbot
+Environment=OPENBOT_SERVICE_UMASK=1
+UMask=0077
 ExecStartPre=-+/opt/OpenBot/hosted/openbot-hosted-update trigger
 ExecStartPre=-+/opt/OpenBot/hosted/openbot-hosted-keyring start
 ExecStart=/opt/OpenBot/hosted/openbot-hosted-server

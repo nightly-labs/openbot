@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-umask 077
+[ "${OPENBOT_SERVICE_UMASK:-}" = 1 ] || umask 077
 
 service_openbot() {
   local comm
