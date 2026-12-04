@@ -407,7 +407,7 @@ export function AgentEventBridge() {
           ),
         );
         if (event.status === "completed") {
-          markReplyCompleted(event.agentId);
+          if (!event.quiet) markReplyCompleted(event.agentId);
           if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow)
             playCompletionSoundForAgentEvent(event, agentList());
           if (!platform.secondaryWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();
