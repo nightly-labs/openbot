@@ -51,7 +51,7 @@ export async function routeFiles(
       attachmentUploads.withPermits(1)(
         Effect.gen(function* () {
           const bytes = yield* remoteCall(() => readBinary(request, ATTACHMENT_LIMITS.fileBytes));
-          return yield* agents.prepareImportedAttachments([], [{ name, mimeType, bytes }]);
+          return yield* agents.prepareImportedAttachments([], [{ name, mimeType, bytes }], { preserveOnRestart: true });
         }),
       ),
     );
