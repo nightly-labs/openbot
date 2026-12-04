@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ const ANSI = [/\x1b\[[0-9;?]*[a-zA-Z]/gu, /\x1b\][^\x07]*\x07/gu];
 const DROPPED = new Set(["BROWSER", "ELECTRON_RUN_AS_NODE", "WSL_DISTRO_NAME"]);
 
 interface Terminal {
+  readonly pid: number;
   write(data: string): void;
   kill(): void;
   onData(listener: (data: string) => void): void;
@@ -60,6 +62,19 @@ class DevinUsageFailed extends Schema.TaggedError<DevinUsageFailed>()("DevinUsag
 
 function plain(text: string): string {
   return ANSI.reduce((value, pattern) => value.replace(pattern, ""), text);
+}
+
+function terminate(terminal: Terminal | null): void {
+  if (!terminal) return;
+  const pid = terminal.pid;
+  try {
+    terminal.kill();
+  } catch {}
+  if (process.platform !== "win32" || !pid) return;
+  // node-pty closes the console but leaves the process tree it started behind.
+  try {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+  } catch {}
 }
 
 async function readOnce(options: {
@@ -116,9 +131,7 @@ async function readOnce(options: {
     }
     return { rateLimits: { limitId: "devin", ...limits }, rateLimitsByLimitId: null };
   } finally {
-    try {
-      holder.terminal?.kill();
-    } catch {}
+    terminate(holder.terminal);
     await rm(folder, { recursive: true, force: true }).catch(() => undefined);
   }
 }
