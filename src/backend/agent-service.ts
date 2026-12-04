@@ -4991,16 +4991,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #modelChoiceReady(choice: AgentModelChoice): boolean {
-    const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-    const provider = this.getStatus().providers?.find((status) => status.id === choice.provider);
-    const accounts = provider?.accounts;
     return (
-      provider !== undefined &&
-      provider.off !== true &&
-      provider.state === "available" &&
-      (accounts === undefined
-        ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID
-        : accounts.some((account) => account.id === accountId && account.state === "connected")) &&
+      this.#providers.accountReady(choice.provider, choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
       this.#agentModels(choice).some((model) => model.provider === choice.provider && model.id === choice.model)
     );
   }

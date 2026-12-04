@@ -9,3 +9,6 @@
   stop responding for some seconds.
 - The message search index of an upgraded server now fills in its own task at start. Before, it
   filled only during thread compaction, and after an error it stopped for 6 hours.
+- A server with many provider accounts in a pool now checks which accounts are ready with less
+  work. Before, OpenBot copied the model list of every account for each pool account that it
+  checked, so the app and joined devices could stop responding for some seconds.
