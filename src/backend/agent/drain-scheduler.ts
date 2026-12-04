@@ -1480,6 +1480,7 @@ export class DrainScheduler {
                 { agentId: delivery.recipientAgentId, taskId: laneId },
                 unstarted,
                 attempt,
+                confirmedTurnId,
                 releaseReservation,
               ),
             );
@@ -1665,6 +1666,7 @@ export class DrainScheduler {
     lane: Lane,
     deliveryIds: readonly string[],
     attempt: StartAttempt,
+    confirmedTurnId: string | null,
     releaseReservation: () => void,
   ) {
     let wait = Math.max(0, attempt.startedAt + TURN_START_GRACE_MS - Date.now());
@@ -1673,8 +1675,11 @@ export class DrainScheduler {
       if (this.#hooks.isStopping()) return;
       const stalled = deliveryIds.filter((id) => this.#stillUnstarted(id, attempt));
       if (stalled.length === 0) break;
-      if (!this.#startMayStillConfirm(lane)) {
-        yield* this.#settleUnstarted(lane.agentId, stalled, releaseReservation, null, false);
+      const confirmedTurnRuns = confirmedTurnId !== null && this.#hooks.turnRunning(confirmedTurnId);
+      if (!confirmedTurnRuns && !this.#startMayStillConfirm(lane)) {
+        if (confirmedTurnId === null)
+          yield* this.#settleUnstarted(lane.agentId, stalled, releaseReservation, null, false);
+        else yield* this.#settleEndedConfirmedStart(lane.agentId, stalled, releaseReservation);
         this.#settleStaleTurn(lane);
         break;
       }
@@ -1682,6 +1687,23 @@ export class DrainScheduler {
     }
     this.#forgetStartAttempt(deliveryIds, attempt);
   });
+
+  readonly #settleEndedConfirmedStart = Effect.fn("DrainScheduler.settleEndedConfirmedStart")(
+    function* (this: DrainScheduler, agentId: string, deliveryIds: readonly string[], releaseReservation: () => void) {
+      for (const id of deliveryIds) {
+        yield* this.#mailbox.markTerminal(id, "interrupted", null).pipe(toDeliveryStartFailed);
+        if (this.#channels?.store.assignmentForDelivery(id))
+          yield* this.#channels.deliveryFailed(id, CHANNEL_START_FAILED).pipe(toDeliveryStartFailed);
+        this.#messaging?.deliverySettled(id, "interrupted");
+      }
+      releaseReservation();
+      this.#mailboxSync.emitQueue(agentId);
+      this.scheduleDrain(agentId);
+    },
+    Effect.catch((failure) =>
+      Effect.sync(() => this.#hooks.emitError("delivery_reconciliation_pending", failure.cause)),
+    ),
+  );
 
   settleUnconfirmedStart(deliveryId: string): Effect.Effect<void> {
     const settleNow = this.#unconfirmedStarts.get(deliveryId);

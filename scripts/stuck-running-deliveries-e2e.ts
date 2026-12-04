@@ -701,6 +701,8 @@ try {
     await waitFor(() => isTerminal(status(mailbox, stuckId)), STALLED_START_MS);
     details.afterGrace = status(mailbox, stuckId);
     if (details.afterGrace !== "interrupted") return "The unstarted message still holds the queue.";
+    details.afterGraceError = mailbox.getDelivery(stuckId)?.delivery.error ?? null;
+    if (details.afterGraceError !== null) return "A message whose turn ran is shown as not started.";
     const nextId = (await runCauseEffect(second.agents.sendMessage({ agentId: target.agentId, text: "Third." })))
       .deliveries[0]?.id;
     if (!nextId) return "The next message has no delivery.";
