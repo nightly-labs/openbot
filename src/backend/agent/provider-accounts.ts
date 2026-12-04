@@ -866,7 +866,9 @@ export class ProviderAccounts {
           ) {
             this.#usage.delete(account.id);
             return yield* accountFailure(
-              sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
+              provider === "claude"
+                ? sourceText("error.provider.claudeAccountAlreadyAdded")
+                : sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
             );
           }
           const reading = this.#host
