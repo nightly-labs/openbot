@@ -64,6 +64,7 @@ export function ServerProviderAccountScreen() {
   const pool = admin?.accounts?.setPool
     ? accounts.list.data?.pools?.find((entry) => entry.provider === provider)?.pool
     : undefined;
+  const offRow = rows.find((row) => row.id === provider && row.status?.off === true);
   if (!available || !admin?.accounts || !provider || !account)
     return (
       <SettingsContent>
@@ -97,7 +98,13 @@ export function ServerProviderAccountScreen() {
           ? admin.signOut
           : null
       }
-      off={rows.some((row) => row.id === provider && row.status?.off === true)}
+      offNote={
+        offRow
+          ? admin.providerUse
+            ? t("mobile.server.providers.turnOnToUse", { name: offRow.name })
+            : t("mobile.server.providers.turnOnOnComputer")
+          : null
+      }
       onChanged={accounts.refresh}
       onStatusChanged={refreshStatus}
     />
@@ -114,7 +121,7 @@ function AccountPage({
   pool,
   usageResets,
   signOut,
-  off,
+  offNote,
   onChanged,
   onStatusChanged,
 }: {
@@ -127,7 +134,7 @@ function AccountPage({
   pool: ProviderAccountPool | undefined;
   usageResets: ProviderAdmin["usageResets"];
   signOut: ProviderAdmin["signOut"];
-  off: boolean;
+  offNote: string | null;
   onChanged: () => Promise<void>;
   onStatusChanged: () => Promise<void>;
 }) {
@@ -255,7 +262,9 @@ function AccountPage({
             </SettingsRow>
           </SettingsSection>
         ) : null
-      ) : !off && (accounts.canSignIn(provider) || codeSignIn) ? (
+      ) : offNote && (accounts.canSignIn(provider) || codeSignIn) ? (
+        <SettingsNote>{offNote}</SettingsNote>
+      ) : accounts.canSignIn(provider) || codeSignIn ? (
         <SettingsSection footer={t("mobile.server.providers.relayHint")}>
           {accounts.canSignIn(provider) ? (
             <SettingsRow
