@@ -38,6 +38,7 @@ const APP = "300000000000000001";
 const GUILD = "100000000000000001";
 const CHANNEL = "110000000000000001";
 const HIDDEN = "110000000000000002";
+const HELP = "110000000000000003";
 
 interface Step {
   name: string;
@@ -97,21 +98,37 @@ const VIEW_AND_SEND = (VIEW_CHANNEL | (1n << 11n)).toString();
 const DISCORD_EPOCH_MS = 1_420_070_400_000n;
 const snowflake = (agoMs: number, index: number) =>
   (((BigInt(Date.now() - agoMs) - DISCORD_EPOCH_MS) << 22n) + BigInt(index)).toString();
-const message = (id: string, username: string, content: string) => ({
+interface MessageExtra {
+  mentions?: { id: string }[];
+  author?: { id: string; username: string; bot: boolean };
+}
+const message = (id: string, username: string, content: string, extra: MessageExtra = {}) => ({
   id,
   content,
   timestamp: new Date(Number((BigInt(id) >> 22n) + DISCORD_EPOCH_MS)).toISOString(),
   author: { id: "200000000000000001", username },
   attachments: [],
   embeds: [],
+  ...extra,
 });
+const mentioning = { mentions: [{ id: APP }] };
 const MESSAGES: Record<string, unknown[]> = {
   [CHANNEL]: [
     message(snowflake(120_000, 1), "anna", "We ship the report on Friday."),
     message(snowflake(60_000, 2), "tom", "Who books the room?"),
   ],
   [HIDDEN]: [message(snowflake(60_000, 3), "eve", "Salaries for next year.")],
+  [HELP]: [
+    message(snowflake(90_000, 4), "anna", `<@${APP}> cevap ver lan`, mentioning),
+    message(snowflake(80_000, 5), "tom", "Lunch at noon?"),
+    message(snowflake(70_000, 6), "tom", `<@!${APP}>`, mentioning),
+    message(snowflake(60_000, 7), "helper", `<@${APP}> status`, {
+      ...mentioning,
+      author: { id: "200000000000000002", username: "helper", bot: true },
+    }),
+  ],
 };
+let olderSignal = false;
 
 const rest = {
   request: (input: DiscordRestRequest) =>
@@ -122,6 +139,7 @@ const rest = {
       if (input.route === `/guilds/${GUILD}/channels`)
         return Effect.succeed([
           { id: CHANNEL, type: 0, name: "general" },
+          { id: HELP, type: 0, name: "help" },
           {
             id: HIDDEN,
             type: 0,
@@ -160,6 +178,7 @@ signal.handle(
     name: "Nightly",
     channels: [
       { id: CHANNEL, type: 0, name: "general" },
+      { id: HELP, type: 0, name: "help" },
       { id: HIDDEN, type: 0, name: "board" },
     ],
   }),
@@ -182,7 +201,13 @@ const ingress: MessagingIngress = {
       Effect.fail(new MessagingAdapterError({ cause: new DiscordApiError(request.op, code) }));
     if (!decoded) return refused("invalid_request");
     return signalApi.call(decoded, null).pipe(
-      Effect.map((result) => decode(JSON.parse(JSON.stringify(result)))),
+      Effect.map((result) =>
+        decode(
+          JSON.parse(JSON.stringify(result), (key, value) =>
+            olderSignal && key === "mentionsOpenBot" ? undefined : value,
+          ),
+        ),
+      ),
       Effect.catch((failure) => refused(failure.code)),
     );
   },
@@ -291,7 +316,10 @@ try {
     await step("the place list shows the channel that OpenBot can view, and not the hidden one", async () => {
       const listed = await call(threads, "messaging_list_places", { connection });
       assert.ok(listed.success, JSON.stringify(listed.result));
-      assert.deepEqual(listed.result.places, [{ id: CHANNEL, name: "#general", kind: "channel" }]);
+      assert.deepEqual(listed.result.places, [
+        { id: CHANNEL, name: "#general", kind: "channel" },
+        { id: HELP, name: "#help", kind: "channel" },
+      ]);
       return listed.result;
     });
 
@@ -430,6 +458,45 @@ try {
       const routine = await call(threads, "messaging_history", { connection, place: CHANNEL, limit: 1 });
       assert.equal(routine.success, true, JSON.stringify(routine.result));
       return read.result;
+    });
+
+    await step(
+      "history marks each message that mentions OpenBot, also a message with only the mention (#21880)",
+      async () => {
+        const read = await call(threads, "messaging_history", { connection, place: HELP });
+        assert.ok(read.success, JSON.stringify(read.result));
+        const messages = Array.isArray(read.result.messages) ? read.result.messages.map(record) : [];
+        assert.deepEqual(
+          messages.map((entry) => [entry.author, entry.text, entry.mentionsOpenBot]),
+          [
+            ["anna", "cevap ver lan", true],
+            ["tom", "Lunch at noon?", false],
+            ["tom", "", true],
+            ["helper (bot)", "status", false],
+          ],
+        );
+        return { messages };
+      },
+    );
+
+    await step("history from an older Signal has no mention field, and the read still works", async () => {
+      olderSignal = true;
+      try {
+        const read = await call(threads, "messaging_history", { connection, place: HELP });
+        assert.ok(read.success, JSON.stringify(read.result));
+        const messages = Array.isArray(read.result.messages) ? read.result.messages.map(record) : [];
+        assert.deepEqual(
+          messages.map((entry) => [entry.author, entry.text, "mentionsOpenBot" in entry]),
+          [
+            ["anna", "cevap ver lan", false],
+            ["tom", "Lunch at noon?", false],
+            ["helper (bot)", "status", false],
+          ],
+        );
+        return { messages };
+      } finally {
+        olderSignal = false;
+      }
     });
 
     await step("a named place accepts the channel scope", async () => {
