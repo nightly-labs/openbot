@@ -47,6 +47,7 @@ import {
   decodeCompanySignInSettings,
   decodeCreditsAskMuted,
   decodeCreditsHoldResult,
+  decodeDashboardSnapshot,
   decodeHermesImportPreview,
   decodeHermesImportResult,
   decodeHostAgentLimit,
@@ -80,6 +81,7 @@ import {
   decodeMediaApprovalRead,
   decodeOptionalBrowserComputerSharing,
   decodeOptionalBrowserProxyList,
+  decodeOptionalDashboardSnapshot,
   decodeOptionalLibraryFoldersSnapshot,
   decodeOptionalMachineMetrics,
   decodeOptionalStorageDisk,
@@ -460,7 +462,7 @@ const attachmentImportListeners = new Set<(event: AttachmentImportEvent) => void
 const secondaryWindowServerId = (() => {
   const query = new URLSearchParams(window.location.search);
   const kind = query.get("window");
-  return kind === "chat" || kind === "email" ? query.get("server") : null;
+  return kind === "chat" || kind === "email" || kind === "dashboard" ? query.get("server") : null;
 })();
 let selectedServerId: string = secondaryWindowServerId ?? LOCAL_SERVER_ID;
 
@@ -875,6 +877,7 @@ const openbotApi: OpenBotDesktopApi = {
     getChatWindows: decodeChatWindowTargets,
     chatWindows: decodeChatWindowTargets,
     openEmailWindow: decodeVoid,
+    openDashboardWindow: decodeVoid,
     quitShortcutHint: decodeQuitShortcutHint,
   }),
   ...bridgeGroup(IPC_ENDPOINTS.providers, {
@@ -1847,6 +1850,8 @@ const openbotApi: OpenBotDesktopApi = {
     openLocation: decodeVoid,
     getLibraryFolders: decodeOptionalLibraryFoldersSnapshot,
     changeLibraryFolders: decodeLibraryFoldersSnapshot,
+    getDashboard: decodeOptionalDashboardSnapshot,
+    changeDashboard: decodeDashboardSnapshot,
     getRemovableRuntimes: decodeRemovableRuntimes,
     removeRemovableRuntimes: decodeRemovableRuntimes,
   }),

@@ -82,6 +82,19 @@ answers the full snapshot that the member can see. `library-folders-v1` has no e
 admin deletes leaves its folder. A host without the capability reads as null, and a change is refused
 before any request. The instance transfer does not carry the folders.
 
+The optional `dashboard-v1` capability (`team-protocol/dashboard-v1.ts`, protocol 10 only) adds
+`POST /v1/dashboard` and `POST /v1/dashboard/actions` for the Dashboard, one grid of cards for each
+host. Only agents add cards and change their content, with the deferred `openbot.dashboard` tool. Users
+move, resize and remove cards. The host keeps the cards in `openbot-dashboard-v1.json` in its user
+data (`src/backend/dashboard-store.ts`), and `src/main/dashboard-service.ts` applies each change for
+the `storage:getDashboard` and `storage:changeDashboard` IPC of this computer and for the route.
+Every member reads the cards of each agent that they can see. A member changes a card only with `chat`
+access to its agent. A card of an agent that they cannot see, or that the host does not have, gets
+404; each other refused change is 400. Each route answers the full snapshot that the member can see.
+The same capability sends the `dashboard-changed` event with the number of cards that the member can see. The read is a passive route. A
+deleted agent loses its cards. A host without the capability reads as null, and a change is refused
+before any request. Mobile does not show the Dashboard. The instance transfer does not carry the cards.
+
 The optional `machine-resources-v1` capability (`team-protocol/machine-resources-v1.ts`) adds the
 machine part at the top of Server settings › Storage, for an owner or admin only. `POST
 /v1/admin/host/machine/metrics` answers the disk, memory and CPU use of the machine that runs the
