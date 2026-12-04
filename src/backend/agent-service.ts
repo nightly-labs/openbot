@@ -312,6 +312,7 @@ import {
 import { ProfileSave, standingProfileChanged, toProfileSaveFailed } from "./agent/profile-save";
 import { pickPoolAccount, pickSpreadPoolAccount } from "./agent/provider-account-pool";
 import type { ProviderAccountStore } from "./agent/provider-account-store";
+import { ProviderAccounts } from "./agent/provider-accounts";
 import {
   isBalanceDiagnostic,
   isGeminiLicenseRefusal,
@@ -326,6 +327,7 @@ import {
   quietRoutineRun,
   quietTeammateDelivery,
   quietTeammateTurnDelivery,
+  teammateRequest,
 } from "./agent/routine-quiet-runs";
 import { type RoutineMutationOptions, RoutineScheduler, toRoutineOperationFailed } from "./agent/routine-scheduler";
 import { localTimezone } from "./agent/routine-tools";
@@ -338,6 +340,7 @@ import type { SkillLearner } from "./agent/skill-learning";
 import type { LocalSkillTools } from "./agent/skill-tools";
 import {
   agentProviderAccount,
+  isCodexTurnNotRunning,
   isRequestTimeout,
   providerForAgent,
   providerLabel,
@@ -671,6 +674,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #attention: AttentionRegistry;
   readonly #images: ImageGenRuntime;
   readonly #threads: ThreadLifecycle;
+  readonly #threadsWithoutGitHub = new Map<string, number>();
   readonly #codexIdleSessions: CodexIdleSessions;
   readonly #memoryHold: MemoryHold;
   readonly #usageLimits: UsageLimitGate;
@@ -1963,6 +1967,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             Effect.forkIn(this.#scope, { startImmediately: true }),
             Effect.asVoid,
           ),
+        signInCoversAccount: (provider) => ProviderAccounts.support(provider) !== undefined,
       },
     });
     this.#drain = new DrainScheduler({
@@ -2345,6 +2350,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
+      threadMissesGitHub: (threadId) => this.#threadMissesGitHub(threadId),
       ...(options.passwordManagerConnected === undefined
         ? {}
         : { passwordManagerConnected: options.passwordManagerConnected }),
@@ -3099,6 +3105,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly notifyGitHubConnectorChanged = Effect.fn("AgentService.notifyGitHubConnectorChanged")(function* (
     this: AgentService,
   ) {
+    const marks = this.#threads.threadRuntimeMarks();
     yield* this.#mcp
       .changed("now", [GITHUB_CONNECTOR_MCP_SERVER_NAME])
       .pipe(
@@ -3106,8 +3113,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "refresh GitHub tools", cause: failure.cause }),
         ),
       );
+    this.#threadsWithoutGitHub.clear();
+    for (const [threadId, mark] of marks)
+      if (this.#threads.threadRuntimeUnchanged(threadId, mark)) this.#threadsWithoutGitHub.set(threadId, mark);
     yield* this.#providers.reloadAgentEnvironment();
   }).bind(this);
+
+  #threadMissesGitHub(threadId: string): boolean {
+    const mark = this.#threadsWithoutGitHub.get(threadId);
+    if (mark === undefined) return false;
+    if (this.#threads.threadRuntimeUnchanged(threadId, mark)) return true;
+    this.#threadsWithoutGitHub.delete(threadId);
+    return false;
+  }
 
   notifyAgentsChanged(): void {
     this.#attention.answerGrantedRequests();
@@ -5691,15 +5709,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     options: { exactPath?: boolean } = {},
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* resolveWorkspaceFile(agent, inputPath, {
-      ...localWorkspaceAccess(agent),
-      ...(options.exactPath
-        ? { exactPath: true }
+    return yield* resolveWorkspaceFile(
+      agent,
+      inputPath,
+      options.exactPath
+        ? { ...localWorkspaceAccess(agent), exactPath: true }
         : {
+            ...userViewAccess(agent),
             fileHistory: this.#turn.fileHistory.paths(agent.id, agent.threadId),
             workFolders: this.#turn.fileHistory.folders(agent.id, agent.threadId),
-          }),
-    }).pipe(
+          },
+    ).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "resolve local workspace file", cause: failure.cause }),
       ),
@@ -5725,7 +5745,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     inputPath: string,
   ) {
     const agent = yield* lifecycleStep("find workspace agent", () => this.#agentForFile(agentId));
-    return yield* listWorkspaceDirectory(agent, inputPath, localWorkspaceAccess(agent)).pipe(
+    return yield* listWorkspaceDirectory(agent, inputPath, userViewAccess(agent)).pipe(
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "list local workspace directory", cause: failure.cause }),
       ),
@@ -7624,6 +7644,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ),
         );
     const waitingTurnId = snapshot.activeTurnId;
+    const answersQuestion =
+      targetThreadId !== null &&
+      waitingTurnId !== null &&
+      this.#attention.asksUserInTurn(agent.id, targetThreadId, waitingTurnId);
     const releaseQuestions = Effect.sync(() => {
       if (!targetThreadId) return;
       if (!welcome && !agentSetup && !lateAnswer) this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId);
@@ -7640,6 +7664,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       true,
       false,
       steerFirst ? releaseQuestions : Effect.void,
+      answersQuestion,
     );
     if (!task) {
       this.#emit({ type: "agents-changed", agents: this.listAgents() });
@@ -7685,6 +7710,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     explain: boolean,
     wait: boolean,
     afterSteer: Effect.Effect<void> = Effect.void,
+    answersQuestion = false,
   ): Effect.fn.Return<AgentMessageSteer> {
     const notSteered = <Reason extends AgentMessageSteer>(reason: Reason) => afterSteer.pipe(Effect.as(reason));
     const steerTurnId = this.#turnToSteer(agent.id, task?.taskId ?? null, snapshot);
@@ -7714,6 +7740,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return yield* notSteered("routine-run");
     }
     if (!steers) return yield* notSteered("recipient-queues");
+    if (explain && !answersQuestion && this.#servesAgentRequest(agent.id, steerTurnId, task?.taskId ?? null)) {
+      yield* this.#markSteerFallback(agent.id, deliveryId, "steer-failed");
+      return yield* notSteered("recipient-queues");
+    }
     const steer = this.#steerSentMessage(
       agent,
       snapshot.threadId ?? agent.threadId,
@@ -7858,6 +7888,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ? undefined
         : this.#conversation.workingTaskSnapshots(agentId).find((candidate) => candidate.threadId === threadId);
     return threadId !== null && snapshot ? { taskId, threadId, snapshot } : null;
+  }
+
+  #servesAgentRequest(agentId: string, turnId: string, taskId: string | null): boolean {
+    return this.#turnDeliveries(agentId, turnId, taskId).some(
+      ({ delivery }) => teammateRequest(delivery) && !this.#mailbox.steeredIntoOtherWork(delivery.id),
+    );
   }
 
   #personTurn(agentId: string, turnId: string, taskId: string | null): boolean {
@@ -8043,11 +8079,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const session = this.#runningSession(agent, targetThreadId);
     if (!session) return false;
     this.#images.interrupt(agentId, session, turnId);
-    const response = yield* client
-      .request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse)
-      .pipe(
-        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
-      );
+    const response = yield* client.request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse).pipe(
+      Effect.catchIf(
+        (failure) => !mayStop && isCodexTurnNotRunning(failure.cause) && this.#turnRunsOnlyInSnapshot(agentId, turnId),
+        () => Effect.succeed({ turnActive: false }),
+      ),
+      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
+    );
     if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
       if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
         logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
@@ -8457,4 +8495,8 @@ function failureMessages(error: unknown): string[] {
 
 function localWorkspaceAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
   return { allowOutside: !workspaceAccessEnforced(agent), allowedRoots: effectiveAgentFolders(agent) };
+}
+
+function userViewAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
+  return { ...localWorkspaceAccess(agent), allowOutside: true };
 }

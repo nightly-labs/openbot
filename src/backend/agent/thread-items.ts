@@ -87,6 +87,13 @@ export function isCodexRolloutPending(error: unknown): boolean {
   );
 }
 
+export function isCodexTurnNotRunning(error: unknown): boolean {
+  return (
+    error instanceof AppServerError &&
+    (/^thread not found:/i.test(error.message) || error.message === "no active turn to interrupt")
+  );
+}
+
 function isCodexMissingThreadError(error: unknown): boolean {
   return (
     error instanceof AppServerError &&
@@ -217,7 +224,7 @@ function isMissingOpenCodeSession(provider: AgentProvider, message: string): boo
 }
 
 function reachedSessionTurnLimit(message: string): boolean {
-  return /\bsession_turn_limit_exceeded\b/.test(message);
+  return /\bsession_turn_limit_exceeded\b|\bhas reached \d+ model turns\b/iu.test(message);
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {

@@ -1103,6 +1103,20 @@ on its card.
 A turn that a failed sign-in, a rate limit, a provider that does not answer, a dropped connection or
 a timeout ended after work started continues on the backup model, with the work steps of the turn,
 as after a usage limit, when the agent is set to switch without asking (#8406, #14512).
+A failed sign-in (`authentication`) holds the whole provider account, not only the model that failed,
+when one sign-in covers the account (a provider with `ProviderAccounts.support`: ChatGPT, Claude,
+Grok, Antigravity and Cursor). `UsageLimitGate.isFailed` is then true for each model of that account
+while a refused hold of the account lasts. Pi, OpenCode and other providers that can use a different
+key for each model keep the hold on the one model. `TurnLifecycle` records the hold when the error comes, before the end of the turn picks a backup,
+so no backup model on the refused account runs, and a backup on another provider or account takes over.
+A completed turn on that account, or a new sign-in (`credentialChanged`), ends the hold (#19025).
+
+A task report of the agent's own task (`senderTaskId`, sent by the agent to itself) can also end with
+no text and no step (#19076). The task tab and the report row in the main chat already show the
+result, so the turn completes quietly, with no error, no toast and no new row, as Hermes Agent ends an
+empty turn for a background completion. This applies to the empty completion and to an `empty_answer`
+error from the provider. A report that teammates wait for (its message has held requests or
+requesters) keeps the error, so `endedTaskReportNote` still tells them.
 
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the
@@ -1117,6 +1131,9 @@ a progress update.
 
 A message to an agent that runs a turn follows the busy-message mode: "steer" takes it into the
 running turn, "queue" starts it after the turn. The default is "steer" (`DEFAULT_BUSY_MESSAGE_MODE`).
+A user message does not steer into a turn that runs a request from another agent: it waits with the
+`steer-failed` mark and runs as its own turn, because the agent can answer only the other agent and
+end the turn (#20454). A manual Steer on the queued message still takes it into that turn.
 Server Settings > Agents changes the app default, and each agent can set its own mode. The preference file
 exists only after the user changes the setting, so a stored "queue" stays "queue". A remote client
 reads the host's default from `agent-host-settings-v1`, so a host on an older version keeps its

@@ -1297,12 +1297,15 @@ async function presentApplication(): Promise<void> {
     () => (windowsOpenInBackground() ? Promise.resolve() : (app.dock?.show() ?? Promise.resolve())),
   );
   await Effect.runPromise(
-    installLinuxDesktopEntry({ platform: process.platform, environment: process.env, iconPath: appIconPath }),
+    installLinuxDesktopEntry({
+      platform: process.platform,
+      environment: process.env,
+      iconPath: appIconPath,
+      isPackaged: app.isPackaged,
+      executablePath: process.execPath,
+    }),
   );
-  if (
-    process.platform === "linux" ||
-    ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged)
-  ) {
+  if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged) {
     if (!app.setAsDefaultProtocolClient("openbot")) {
       logger.warn("Unable to register the openbot:// scheme. Invitation links will not open OpenBot.");
     }

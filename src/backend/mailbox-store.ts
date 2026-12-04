@@ -2810,6 +2810,22 @@ export class MailboxStore {
     );
   }
 
+  isFirstRequestSinceAsked(agentId: string, teammateId: string, messageId: string): boolean {
+    const directRequest = (message: StoredMessage, senderId: string, recipientId: string) =>
+      message.sender.kind === "agent" &&
+      message.sender.agentId === senderId &&
+      message.expectsReply !== false &&
+      !message.channelId &&
+      this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === recipientId);
+    const messages = this.#state.messages;
+    const asked = messages.findLastIndex((message) => directRequest(message, agentId, teammateId));
+    if (asked < 0) return false;
+    const first = messages
+      .slice(asked + 1)
+      .find((message) => message.replyToMessageId === null && directRequest(message, teammateId, agentId));
+    return first?.id === messageId;
+  }
+
   hasOwnReplyFrom(deliveryId: string): boolean {
     const delivery = this.#deliveryById(deliveryId);
     if (!delivery?.turnId) return false;
@@ -2968,6 +2984,31 @@ export class MailboxStore {
       if (message.replyToMessageId !== null && turnRequestIds.has(message.replyToMessageId)) return false;
       return this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === recipientAgentId);
     });
+  }
+
+  hasReplyFromTurn(agentId: string, turnId: string, requestId: string, recipientAgentId: string): boolean {
+    const turnIds = this.#sourceTurnIds();
+    return this.#state.messages.some(
+      (message) =>
+        message.sender.kind === "agent" &&
+        message.sender.agentId === agentId &&
+        message.replyToMessageId === requestId &&
+        turnIds.get(message.id) === turnId &&
+        this.#deliveriesOfMessage(message.id).some((delivery) => delivery.recipientAgentId === recipientAgentId),
+    );
+  }
+
+  sentFromTurn(agentId: string, turnId: string): { recipientAgentIds: string[]; text: string }[] {
+    const turnIds = this.#sourceTurnIds();
+    return this.#state.messages
+      .filter(
+        (message) =>
+          message.sender.kind === "agent" && message.sender.agentId === agentId && turnIds.get(message.id) === turnId,
+      )
+      .map((message) => ({
+        recipientAgentIds: this.#deliveriesOfMessage(message.id).map((delivery) => delivery.recipientAgentId),
+        text: message.text,
+      }));
   }
 
   hasRequestFromTurn(agentId: string, turnId: string): boolean {

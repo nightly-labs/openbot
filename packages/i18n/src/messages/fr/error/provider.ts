@@ -269,6 +269,14 @@ export const messages = {
     "Le point de terminaison « {provider} » a besoin d’une clé d’API. Ajoutez la clé dans Réglages du serveur → Fournisseurs, puis réessayez.",
   "error.provider.customEndpointEffortRefused":
     "Le point de terminaison « {provider} » a refusé l’effort de raisonnement de ce modèle. Dans Réglages du serveur → Fournisseurs, modifiez « {provider} ». Sous Effort, gardez seulement les niveaux que ce modèle accepte, ou choisissez Sans raisonnement. Puis réessayez.",
+  "error.provider.customEndpointNotFound":
+    "OpenBot ne trouve pas {host}, l’adresse du point de terminaison « {provider} ». Vérifiez son URL de base dans Réglages du serveur → Fournisseurs. Si l’adresse est correcte, vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot. Puis réessayez.\n{detail}",
+  "error.provider.customEndpointRefused":
+    "Le point de terminaison « {provider} » sur {host} n’a pas accepté la connexion, ou l’a fermée. Vérifiez que son serveur fonctionne et qu’aucun pare-feu ni proxy ne le bloque. Puis réessayez.\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "L’ordinateur qui exécute OpenBot n’approuve pas le certificat de sécurité du point de terminaison « {provider} » sur {host}. Dans Réglages du serveur → Fournisseurs, utilisez une adresse avec un certificat approuvé, ou ajoutez le certificat à cet ordinateur. Puis réessayez.\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot n’a pas pu se connecter au point de terminaison « {provider} » sur {host}. Vérifiez son URL de base dans Réglages du serveur → Fournisseurs, et la connexion réseau de l’ordinateur qui exécute OpenBot. Puis réessayez.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "Votre clé d’API OpenCode a expiré. Créez une nouvelle clé dans OpenCode Console, collez-la dans les réglages d’OpenCode, puis réessayez.",
   "error.provider.opencodeKeyRefused":
