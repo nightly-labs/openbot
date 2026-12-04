@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Het Dashboard, de nieuwe meldingsinstellingen, Vroege toegang, de regels voor e-maildomeinen en handtekeningen als kaart, en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Een nieuwe Dashboard-pagina toont grafieken, getallen en notities die je agents erop zetten wanneer je erom vraagt. Verplaats en verklein de kaarten, of vraag de agent om er een bij te werken. Een kaart kan ook zelf op een interval bijwerken, zonder modelbeurt en zonder kosten.",
+          "Instellingen › Meldingen heeft een nieuw ontwerp. Kies welke soorten meldingen je op al je servers krijgt, en voeg uitzonderingen toe voor een server, een agent of een kanaal, met hun eigen apparaten en een tijdelijke demping.",
+          "“Tussen apparaten” bepaalt hoe lang de computer niet actief moet zijn voordat je telefoon de meldingen krijgt, van 30 seconden tot 10 minuten, of nooit.",
+          "Zet Vroege toegang aan in Instellingen › Updates om elke release te krijgen terwijl hij wordt uitgerold, voordat de meeste computers hem krijgen. Een aangesloten server heeft dezelfde schakelaar in Serverinstellingen › Updates.",
+          "In het berichtvak laat Tab een lijstitem met opsommingstekens of nummers inspringen, en Shift+Tab zet het weer één niveau terug.",
+          "E-mail heeft een dialoogvenster Regels, en een regel kan alle e-mail van een domein, zoals @example.com, naar een map verplaatsen. E-mailhandtekeningen kunnen nu kaarten zijn met een logo, je naam, je functietitel, gegevens en links."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents tekenen grafieken betrouwbaarder: ze tekenen een grafiek in plaats van tekstkunst en herhalen de waarden van de grafiek niet in een tabel.",
+          "De ongelezen-teller van een agent in de zijbalk telt nu ook de nieuwe antwoorden in zijn threads mee.",
+          "Een lang e-mailgesprek opent bij het nieuwste bericht. De oudere berichten vouwen samen tot één regel die je kunt openen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een chat met veel codeblokken, tabellen of formules opent veel sneller. Eerder kon het venster 20 tot 50 seconden bevriezen.",
+          "De app bevriest niet meer als je een bericht stuurt in een lange groepschat, of als een agent daar werk start of afrondt.",
+          "Typen in de e-mailcomposer is weer snel in een postvak met veel mappen.",
+          "Agents van Hermes, Grok, Gemini (Antigravity), OpenCode en OMP krijgen na een pauze van 10 minuten of langer niet meer de volledige OpenBot-instructies opnieuw, zodat ze minder tokens gebruiken.",
+          "Het berichtvak behoudt de cursor terwijl een agent pagina's in de browser opent of laadt.",
+          "De chat van een agent gaat door nadat de schijf vol was toen een beurt eindigde. Maak schijfruimte vrij en stuur een nieuw bericht, dan starten je wachtende berichten.",
+          "Een agent kan nu bestanden sturen naar een persoon in een privébericht in Slack.",
+          "Als je een thread op het ene apparaat leest, staat hij nu ook als gelezen op je andere apparaten."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [
