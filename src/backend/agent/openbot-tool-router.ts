@@ -1095,6 +1095,7 @@ export class OpenBotToolRouter {
               tool === "organize_library" ||
               tool === "send_message" ||
               tool === "messaging_post" ||
+              tool === "messaging_react" ||
               tool === "web_search" ||
               tool === "list_sites" ||
               tool === "create_server_install_command";
