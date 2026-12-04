@@ -34,7 +34,12 @@ import {
   watchPictureFile,
   watchServerPicture,
 } from "./model/watch-pictures";
-import { buildWatchSnapshot, questionsToLoad, watchPlatformText } from "./model/watch-snapshot";
+import {
+  buildWatchSnapshot,
+  questionsToLoad,
+  WATCH_SNAPSHOT_LIVE_KEYS,
+  watchPlatformText,
+} from "./model/watch-snapshot";
 import {
   knownWatchKey,
   rememberWatchKeys,
@@ -188,7 +193,7 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
       }, SEND_DELAY_MS);
     };
     schedule();
-    const unsubscribe = liveState.subscribe(schedule);
+    const unsubscribe = liveState.subscribeKeys(WATCH_SNAPSHOT_LIVE_KEYS, schedule);
     const channelUnsubscribes = servers.map((server) => actions.channelStore.subscribe(server.id, schedule));
     return () => {
       stopped = true;

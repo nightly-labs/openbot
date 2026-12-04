@@ -262,7 +262,7 @@ account** setting in account settings is off, these events and the error reports
 carry only the random install ID that "Install ID" describes, and no name, email or account. When the
 setting is on, they are linked to your account.
 
-The configured production mobile app records app opens and foreground returns, sign-in QR pairing
+The configured production mobile app records app opens and foreground returns, how long a cold start took until the first screen shows, sign-in QR pairing
 and camera-permission outcomes, host connection attempts and losses, conversation-load outcomes,
 message and prompt-answer submissions, attachment operations, agent/routine/memory actions,
 server selection/join/leave, search result counts, pin/unpin, hide/unhide, Usage views and sign-out.

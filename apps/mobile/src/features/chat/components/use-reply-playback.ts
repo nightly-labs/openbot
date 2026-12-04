@@ -16,6 +16,20 @@ export interface ReplyPlayback {
   onComplete: () => void;
 }
 
+const REVEAL_STEP_MS = 100;
+
+function revealStep(words: readonly string[], from: number) {
+  let count = 0;
+  let delay = 0;
+  let last = "";
+  while (from + count < words.length && delay < REVEAL_STEP_MS) {
+    last = words[from + count] ?? "";
+    delay += replyWordDelay(last);
+    count += 1;
+  }
+  return { count, delay, last };
+}
+
 function resumable(playback: ReplyPlayback | undefined, total: number) {
   if (!playback?.revealed) return false;
   const position = playback.progress.get(playback.id) ?? 0;
@@ -89,9 +103,10 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
         return;
       }
       played = true;
-      show(position + 1);
-      callbacks.current?.onWord(word, position - 1);
-      timer = setTimeout(tick, position < words.length ? replyWordDelay(word) : 180);
+      const step = revealStep(words, position);
+      show(position + step.count);
+      callbacks.current?.onWord(step.last, position - 1);
+      timer = setTimeout(tick, position < words.length ? step.delay : 180);
     };
     timer = setTimeout(tick, 32);
     return () => clearTimeout(timer);
