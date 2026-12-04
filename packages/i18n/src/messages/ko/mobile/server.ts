@@ -1409,6 +1409,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "업데이트 자동 설치",
   "mobile.server.update.autoInstallDescription":
     "에이전트가 대기 상태가 되면 {name}이(가) 다시 시작해 다운로드된 업데이트를 설치해요. 멤버는 잠시 연결이 끊겼다가 자동으로 다시 연결돼요.",
+  "mobile.server.update.earlyAccessTitle": "앞서 체험",
+  "mobile.server.update.earlyAccessDescription":
+    "{name}은(는) 각 릴리스가 배포되는 동안 대부분의 서버보다 먼저 받아요.",
   "mobile.server.update.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "mobile.server.update.disabledTitle": "원격 업데이트가 꺼져 있어요",
   "mobile.server.update.disabledDescription":
