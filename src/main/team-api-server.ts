@@ -256,6 +256,7 @@ import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-prot
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -272,6 +273,7 @@ import {
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/host-personality-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@openbot/contracts/team-protocol/host-signal-home-v1";
+import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import {
   HOST_RESTART_EVENT,
   type HostRestartEvent,
@@ -302,6 +304,7 @@ import { MODEL_STEERING_CAPABILITY } from "@openbot/contracts/team-protocol/mode
 import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY, withNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plugin-catalog-v1";
@@ -522,7 +525,7 @@ import { routeBrowserProxies } from "./team-api/route-browser-proxies";
 import { routeBrowsingMemory } from "./team-api/route-browsing-memory";
 import { routeCacheExpiryCompaction } from "./team-api/route-cache-expiry-compaction";
 import { routeChannelFolders } from "./team-api/route-channel-folders";
-import { routeChannels } from "./team-api/route-channels";
+import { routeChannels, visiblePeerChannels } from "./team-api/route-channels";
 import { chatColorsOf, routeChatColors, visibleChatColors } from "./team-api/route-chat-colors";
 import { routeChannelCompactAvailability, routeChatHistory } from "./team-api/route-chat-history";
 import { routeClaudeCompactWindow } from "./team-api/route-claude-compact-window";
@@ -575,6 +578,7 @@ import { routeMessageDelete } from "./team-api/route-message-delete";
 import { routeMessagePins } from "./team-api/route-message-pins";
 import { routeModelVisibility } from "./team-api/route-model-visibility";
 import { routeNearWallet } from "./team-api/route-near-wallet";
+import { routeNotificationRules, visibleNotificationRules } from "./team-api/route-notification-rules";
 import { routeOnePasswordConnector } from "./team-api/route-onepassword-connector";
 import { routePasswordManagers } from "./team-api/route-password-managers";
 import { routePendingApproval } from "./team-api/route-pending-approval";
@@ -801,6 +805,7 @@ export class TeamApiServer {
   readonly #liveVoiceSessions = new TeamLiveVoiceSessions();
   #stopNotificationLevelsListener: (() => void) | null = null;
   #stopSidebarPinsListener: (() => void) | null = null;
+  #stopNotificationRulesListener: (() => void) | null = null;
   #localTypingAgentId: string | null = null;
   readonly #workflowPresence: WorkflowPresenceRelay<EventClientState | "local">;
   readonly #reportedUnrepresentableAgents = new Set<string>();
@@ -948,6 +953,8 @@ export class TeamApiServer {
       this.#options.agentNotificationLevels?.subscribe((memberId) => this.#sendNotificationLevels(memberId)) ?? null;
     this.#stopSidebarPinsListener =
       this.#options.sidebarPins?.subscribe((memberId) => this.#sendSidebarPins(memberId)) ?? null;
+    this.#stopNotificationRulesListener =
+      this.#options.notificationRules?.subscribe((memberId) => this.#sendNotificationRules(memberId)) ?? null;
     this.#heartbeat = setInterval(() => {
       for (const [client, connection] of this.#eventClients) {
         if (!this.#options.store.authenticate(connection.token)) {
@@ -979,6 +986,8 @@ export class TeamApiServer {
     this.#stopNotificationLevelsListener = null;
     this.#stopSidebarPinsListener?.();
     this.#stopSidebarPinsListener = null;
+    this.#stopNotificationRulesListener?.();
+    this.#stopNotificationRulesListener = null;
     yield* Scope.close(this.#legacyConversationScope, Exit.void);
     this.#legacyConversationScope = Scope.makeUnsafe();
     for (const [client, connection] of this.#eventClients) {
@@ -1216,6 +1225,28 @@ export class TeamApiServer {
       const member = this.#connectionMember(connection);
       const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
       client.send(JSON.stringify({ type: "agent-notification-levels-changed", ...levels.snapshot(memberId, hidden) }));
+    }
+  }
+
+  #sendNotificationRules(memberId: string): void {
+    const rules = this.#options.notificationRules;
+    if (!rules) return;
+    for (const [client, connection] of this.#eventClients) {
+      if (
+        connection.memberId !== memberId ||
+        !connection.capabilities.has(NOTIFICATION_RULES_CAPABILITY) ||
+        client.readyState !== webSockets.WebSocket.OPEN
+      )
+        continue;
+      const member = this.#connectionMember(connection);
+      const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
+      const channels = this.#options.channels;
+      const visible = visibleNotificationRules(rules.rules(memberId), hidden, () =>
+        channels
+          ? new Set(visiblePeerChannels(channels, member, hidden).map((channel) => channel.id))
+          : new Set<string>(),
+      );
+      client.send(JSON.stringify({ type: "notification-rules-changed", rules: visible }));
     }
   }
 
@@ -1596,6 +1627,15 @@ export class TeamApiServer {
       )
         return;
       if ((await routeSidebarPins(context, this.#options.sidebarPins, hidden)) === "handled") return;
+      if (
+        (await routeNotificationRules(context, {
+          rules: this.#options.notificationRules,
+          agents: this.#options.agents,
+          channels: this.#options.channels,
+          hiddenAgentIds: hidden,
+        })) === "handled"
+      )
+        return;
       if ((await routeAgentTasks(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentQueueTask(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentActiveQueues(context, this.#options.agents, hidden)) === "handled") return;
@@ -3570,7 +3610,11 @@ export class TeamApiServer {
         if (capability === PROVIDER_DEFAULT_CAPABILITY) return this.#options.admin?.defaultProvider !== undefined;
         if (capability === AGENT_ACCESS_CAPABILITY) return this.#options.agentAccess !== undefined;
         if (capability === SERVER_AUDIT_CAPABILITY) return this.#options.serverAudit !== undefined;
-        if (capability === HOST_UPDATE_CAPABILITY || capability === HOST_MEMBER_UPDATE_CAPABILITY)
+        if (
+          capability === HOST_UPDATE_CAPABILITY ||
+          capability === HOST_MEMBER_UPDATE_CAPABILITY ||
+          capability === HOST_UPDATE_EARLY_ACCESS_CAPABILITY
+        )
           return this.#options.admin?.update !== undefined;
         if (capability === EVENTS_CAPABILITY) return this.#options.events !== undefined;
         if (capability === ROUTINE_RECOVERY_CAPABILITY) return this.#options.events !== undefined;
@@ -3605,7 +3649,8 @@ export class TeamApiServer {
           capability === EMAIL_ORDER_CAPABILITY ||
           capability === EMAIL_SUGGEST_CAPABILITY ||
           capability === EMAIL_FILES_CAPABILITY ||
-          capability === EMAIL_TEMPLATES_CAPABILITY
+          capability === EMAIL_TEMPLATES_CAPABILITY ||
+          capability === EMAIL_DOMAIN_RULES_CAPABILITY
         )
           return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
@@ -3639,6 +3684,7 @@ export class TeamApiServer {
         if (capability === AGENT_NOTIFICATION_LEVELS_CAPABILITY)
           return this.#options.agentNotificationLevels !== undefined;
         if (capability === SIDEBAR_PINS_CAPABILITY) return this.#options.sidebarPins !== undefined;
+        if (capability === NOTIFICATION_RULES_CAPABILITY) return this.#options.notificationRules !== undefined;
         if (capability === WATCH_RELAY_TEAM_CAPABILITY) return this.#options.watchRelay?.available() === true;
         if (capability === PLUGIN_CATALOG_CAPABILITY) return this.#options.pluginCatalogLoaded?.() === true;
         return true;

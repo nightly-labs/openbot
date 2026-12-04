@@ -25,6 +25,22 @@ const EXPIRE_BATCH = 50;
 const WELCOME_TENTHS = creditTenths(CREDIT_WELCOME);
 const WELCOME_SOURCE = "welcome";
 const WELCOME_ENDS_AT = Date.UTC(9999, 11, 31);
+const WELCOME_KNOWN_LIMIT = 5_000;
+const welcomeGrantedUsers = new WeakMap<D1Database, Set<string>>();
+
+function welcomeGranted(database: D1Database, userId: string): boolean {
+  return welcomeGrantedUsers.get(database)?.has(userId) ?? false;
+}
+
+function rememberWelcomeGranted(database: D1Database, userId: string): void {
+  let users = welcomeGrantedUsers.get(database);
+  if (!users) {
+    users = new Set();
+    welcomeGrantedUsers.set(database, users);
+  }
+  if (users.size >= WELCOME_KNOWN_LIMIT) users.clear();
+  users.add(userId);
+}
 
 function gmailInboxSql(email: string): string {
   const plus = `CASE WHEN instr(${email}, '+') BETWEEN 1 AND instr(${email}, '@') THEN instr(${email}, '+') ELSE instr(${email}, '@') END`;
@@ -267,18 +283,20 @@ export class CreditGrants {
     this: CreditGrants,
     userId: string,
   ): Effect.fn.Return<boolean, Failure> {
+    if (welcomeGranted(this.#database, userId)) return false;
     const user = yield* this.#welcomeUser(userId);
     if (!user) return false;
     const known = yield* billingCall(() =>
       this.#billing
         .prepare(
-          `SELECT CASE WHEN EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?1) THEN 1
+          `SELECT CASE WHEN EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?1) THEN 2
                        WHEN ${welcomeInboxTakenSql("?2", "?3")} THEN 1
                        ELSE 0 END AS closed`,
         )
         .bind(welcomeGrantId(userId), userId, user.email)
         .first<{ closed: number }>(),
     );
+    if (known?.closed === 2) rememberWelcomeGranted(this.#database, userId);
     if (known?.closed) return false;
     return yield* this.#issueWelcome(user);
   }).bind(this);
@@ -341,6 +359,7 @@ export class CreditGrants {
       ]),
     );
     if (!inserted?.results.length) return false;
+    rememberWelcomeGranted(this.#database, userId);
     this.#analytics.track(userId, {
       name: "credit_action",
       action: "granted",

@@ -130,6 +130,9 @@ class StagedReleaseUpdater extends EventEmitter {
   };
   getAutoDownload = () => true;
   setAutoDownload = () => Effect.void;
+  getEarlyAccess = () => false;
+  setEarlyAccess = () => Effect.void;
+  followsStagedRollout = () => false;
   setIdleRestart = () => {};
 }
 
@@ -230,7 +233,12 @@ function readiness() {
 function desktopUpdate(maximumWaitMs?: number) {
   const updater = new StagedReleaseUpdater();
   let readinessChecks = 0;
-  const preference: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: true };
+  const preference: UpdatePreference = {
+    autoDownload: true,
+    allowRemoteUpdates: true,
+    autoInstall: true,
+    earlyAccess: false,
+  };
   const requested = new RequestedUpdate({
     updater,
     describeReadiness: () => {

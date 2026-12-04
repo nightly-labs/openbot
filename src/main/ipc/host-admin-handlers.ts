@@ -13,6 +13,7 @@ import {
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
+  decodeHostUpdateEarlyAccess,
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeMachineAlertSettings,
@@ -118,6 +119,10 @@ import {
   HOST_TURN_LIMITS_CAPABILITY,
   HOST_TURN_LIMITS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import {
+  HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
+  HOST_UPDATE_EARLY_ACCESS_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import {
   HOST_VOICE_MODEL_CAPABILITY,
@@ -276,6 +281,13 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_CAPABILITY))
       throw new Error(sourceText("error.team.hostUpdateUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostUpdateStatus, { method: "POST", body }));
+  }
+  function remoteEarlyAccess(serverId: string, route: string, body: { earlyAccess?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY))
+      throw new Error(sourceText("error.team.hostUpdateUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostUpdateEarlyAccess, { method: "POST", body }),
+    );
   }
   function remoteTimezone(serverId: string, route: string, body: { timezone?: string | null }) {
     if (!remoteServers.supportsCapability(serverId, HOST_TIMEZONE_CAPABILITY))
@@ -527,6 +539,15 @@ export function hostAdminIpcHandlers({
       setUpdateSettings: scopedHandler(parseHostUpdateSettings, {
         local: localUpdate,
         remote: (settings, serverId) => remoteUpdate(serverId, HOST_UPDATE_ROUTES.settings, settings),
+      }),
+      getUpdateEarlyAccess: scopedQueryHandler({
+        local: localUpdate,
+        remote: (serverId) => remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.read, {}),
+      }),
+      setUpdateEarlyAccess: scopedHandler(parseEarlyAccessEnabled, {
+        local: localUpdate,
+        remote: (earlyAccess, serverId) =>
+          remoteEarlyAccess(serverId, HOST_UPDATE_EARLY_ACCESS_ROUTES.set, { earlyAccess }),
       }),
       getTimezone: scopedQueryHandler({
         local: () => serverTimezone.get(),
@@ -825,6 +846,11 @@ function parseSkillLearningText(value: unknown): string {
 
 function parseRemoteChatContentEnabled(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error(sourceText("error.team.remoteChatContentRequired"));
+  return value;
+}
+
+function parseEarlyAccessEnabled(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Early access setting is required.");
   return value;
 }
 

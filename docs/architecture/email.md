@@ -62,8 +62,10 @@ A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailb
 - `catchAll` (an entry without it reads as false) lets the account send from each address on the
   domain of its primary address. The user changes it in the Aliases dialog.
 - `email-preferences.json`: the switch `enabled` (off when the file or the field is missing), tags (`id`, `name`, `hue`), sender rules (`accountId`, `address`,
-  `folderPath`) and folder icons (`accountId`, `path`, `icon`: one emoji). A folder rename or delete
-  moves or removes its icon and the icons of its subfolders. A file without `icons` reads as no
+  `folderPath`), domain rules (`domainRules`: `accountId`, `domain` in lower case, `folderPath`; a file
+  without the field reads as no domain rules) and folder icons (`accountId`, `path`, `icon`: one emoji). A folder rename or delete
+  moves or removes its icon and the icons of its subfolders, and the sender and domain rules that
+  point to them. A file without `icons` reads as no
   icons. The IMAP server does not keep the icon.
 - A tag on a message is an IMAP keyword equal to the tag ID: `$ob-<name slug>-<6 random hex>`. The
   random part makes sure that a new tag never gets the keyword of a deleted tag. A server whose
@@ -120,6 +122,10 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   these addresses as the user (`ownsEmailAddress`). A catch-all address counts as the user only in
   the Sent folder, because other people on the domain can have their own mailboxes. A change of the
   aliases or of `catchAll` clears the read-message cache of the account.
+- The Rules row under New email opens the Rules dialog (`packages/ui/src/features/email/EmailRules.tsx`).
+  It adds a rule for an address or a `@domain`, lists all sender and domain rules with a search,
+  changes the folder of a rule and removes a rule. A rule points to a folder of the user; the inbox
+  is not a choice.
 - New email lists the primary address and the aliases in its From menu. A reply shows a From menu
   only when the account has aliases or `catchAll`. With `catchAll`, the menu has "Other address", a
   field for the part before `@`. A reply starts on the primary address or an alias that got the
@@ -127,7 +133,8 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   `catchAll`, the same search for an address on the domain; else the primary address.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
-  the sender rules. The first pass of a connection without rules takes the newest UID from the
+  the rules: a sender rule for the exact address wins; else the domain rule with the longest domain
+  that is the sender's domain or a parent of it (`@example.com` also matches `@mail.example.com`). The first pass of a connection without rules takes the newest UID from the
   `SELECT` and does not search; after that, new mail searches only the UIDs after the last seen UID. New mail, an expunge and
   a flag change load the cached inbox pages again and send `email-changed` when they changed. After
   a failure it waits 30 s, and doubles the wait up to 5 minutes.
@@ -296,11 +303,14 @@ shared team inbox. `email-changed` goes to each member client that has the capab
 thread that is larger than one WebRTC frame loses its oldest part, and the list `next` cursor moves
 with it.
 
-Hosts in the support window that speak `email-v1` without the newer features stay supported. Two
+Hosts in the support window that speak `email-v1` without the newer features stay supported. These
 optional capabilities gate the newer features:
 
 - `email-suggest-v1`: the reply suggestions and the wand. The client hides the wand when the host
   does not have it.
+- `email-domain-rules-v1`: domain rules (`EmailOverview.domainRules`, the change `domain-rule-set`).
+  The Rules dialog accepts only addresses when the host does not have it, and the desktop refuses
+  `domain-rule-set` to such a host. The field is optional, so an older peer keeps its decoder.
 - `email-files-v1`: attachment download and `EmailSendInput.attachments`. The client hides the
   paperclip, the drop target and the save action when the host does not have it, and the desktop
   refuses a send with files to such a host. `EmailAttachment.part` and
@@ -527,7 +537,8 @@ are not composer templates.
 - `scripts/email-live-smoke.ts` drives the service against a real mailbox
   (`EMAIL_SMOKE_ADDRESS`, `EMAIL_SMOKE_PASSWORD`) and writes
   `.openbot-build/email-live-smoke/report.json`. Its step `first-sync-progress` records the
-  progress events of the first sync.
+  progress events of the first sync, and its step `domain-rule` checks that a domain rule moves new
+  mail out of the inbox.
 - `scripts/email-sync-smoke.ts` changes a smoke message and a smoke folder from a second IMAP client
   and measures when the running dev app (`CDP_PORT`) shows each change. It writes
   `.openbot-build/email-sync-smoke/report.json`.

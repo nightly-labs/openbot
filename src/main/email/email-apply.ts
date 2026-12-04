@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type {
+  EmailDomainRule,
   EmailFolder,
   EmailFolderIcon,
   EmailFolderPlace,
@@ -244,13 +245,18 @@ function isInside(path: string, folder: string, delimiter: string): boolean {
   return path === folder || (delimiter.length > 0 && path.startsWith(`${folder}${delimiter}`));
 }
 
-export function rulesAfterRename(
-  rules: readonly EmailRule[],
+interface FolderRule {
+  accountId: string;
+  folderPath: string;
+}
+
+export function rulesAfterRename<T extends FolderRule>(
+  rules: readonly T[],
   accountId: string,
   from: string,
   to: string,
   delimiter: string,
-): EmailRule[] {
+): T[] {
   return rules.map((rule) =>
     rule.accountId === accountId && isInside(rule.folderPath, from, delimiter)
       ? { ...rule, folderPath: `${to}${rule.folderPath.slice(from.length)}` }
@@ -258,12 +264,12 @@ export function rulesAfterRename(
   );
 }
 
-export function rulesAfterDelete(
-  rules: readonly EmailRule[],
+export function rulesAfterDelete<T extends FolderRule>(
+  rules: readonly T[],
   accountId: string,
   path: string,
   delimiter: string,
-): EmailRule[] {
+): T[] {
   return rules.filter((rule) => rule.accountId !== accountId || !isInside(rule.folderPath, path, delimiter));
 }
 
@@ -402,6 +408,22 @@ export function setRule(
   if (others.length >= EMAIL_LIMITS.rules) return { ok: false, error: requestRefused("rule-limit") };
   const rule: EmailRule = { accountId, address: lower, folderPath };
   return { ok: true, preferences: { ...current, rules: [...others, rule] }, id: null };
+}
+
+export function setDomainRule(
+  current: EmailPreferences,
+  list: FolderList | null,
+  accountId: string,
+  domain: string,
+  folderPath: string | null,
+): PreferenceChange {
+  const lower = domain.toLowerCase();
+  const others = current.domainRules.filter((rule) => rule.accountId !== accountId || rule.domain !== lower);
+  if (folderPath === null) return { ok: true, preferences: { ...current, domainRules: others }, id: null };
+  if (!list || !folderAt(list, folderPath)?.selectable) return { ok: false, error: emailError("missing") };
+  if (others.length >= EMAIL_LIMITS.rules) return { ok: false, error: requestRefused("rule-limit") };
+  const rule: EmailDomainRule = { accountId, domain: lower, folderPath };
+  return { ok: true, preferences: { ...current, domainRules: [...others, rule] }, id: null };
 }
 
 export function setFolderIcon(

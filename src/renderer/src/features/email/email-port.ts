@@ -46,6 +46,7 @@ export type EmailChangeCause = "change" | "templates" | "resync";
 export interface EmailFeatures {
   suggest: boolean;
   files: boolean;
+  domainRules: boolean;
 }
 
 export interface EmailHost {

@@ -270,6 +270,7 @@ import { createMockLicense } from "./mock-license";
 import { createMockLinkAccount } from "./mock-link-account";
 import { createMockMessaging } from "./mock-messaging";
 import { createMockNearWallet } from "./mock-near-wallet";
+import { createMockNotificationRules } from "./mock-notification-rules";
 import { createMockOnePasswordConnector } from "./mock-onepassword-connector";
 import { createMockPasswordManagers } from "./mock-password-managers";
 import { createMockProviderRuntimes, type MockProviderRuntimeOptions } from "./mock-provider-runtimes";
@@ -600,6 +601,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     agentNotificationLevels.set(key, levels);
     return levels;
   };
+  const notificationRules = createMockNotificationRules({
+    agentIds: (serverId) =>
+      (serverId === storyForeignServerId ? [...agents, STORY_FOREIGN_AGENT] : agents).map((agent) => agent.id),
+    channelIds: () => (options.channels ?? []).map((seed) => seed.channel.id),
+  });
   const notificationLevelsSnapshot = (levels: ReadonlyMap<string, ServerNotificationLevel>) => ({
     server: null,
     agents: [...levels].map(([agentId, level]) => ({ agentId, level })),
@@ -721,7 +727,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const models = clone(options.models ?? STORY_MODELS);
   const snapshots = clone(options.snapshots ?? STORY_SNAPSHOTS);
   let updateStatus = clone(options.updateStatus ?? STORY_UPDATE_STATUS);
-  let updatePreference: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };
+  let updatePreference: UpdatePreference = {
+    autoDownload: true,
+    allowRemoteUpdates: true,
+    autoInstall: false,
+    earlyAccess: false,
+  };
   const usage = clone(options.usage ?? STORY_USAGE);
   const usageResets = new Map<string, number>();
   let agentCounter = agents.length;
@@ -2274,6 +2285,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         else levels.set(agentId, level);
         return notificationLevelsSnapshot(levels);
       },
+      getNotificationRules: notificationRules.getNotificationRules,
+      setNotificationDefaults: notificationRules.setNotificationDefaults,
+      setNotificationException: notificationRules.setNotificationException,
+      removeNotificationException: notificationRules.removeNotificationException,
       readAgentSessionSettings: async (agentId) => clone(previewSessionSettings(agentId)),
       setAgentSessionSetting: async ({ agentId, settingId, value }) => {
         const settings = previewSessionSettings(agentId);

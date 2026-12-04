@@ -6,7 +6,7 @@ import {
   TEAM_PROTOCOL_V2_MAX_FILE_BYTES,
 } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
-import { Deferred, Effect, Schema } from "effect";
+import { Deferred, Effect, Schema, Semaphore } from "effect";
 
 export class FileTransferError extends Schema.TaggedError<FileTransferError>()("FileTransferError", {
   message: Schema.String,
@@ -52,15 +52,13 @@ export function createRemoteFileSender<E, R>(
   reader?: RemoteFileReader,
 ) {
   const pending = new Map<string, PendingUpload>();
+  const uploadTurn = Semaphore.makeUnsafe(1);
   const sendFrame = (data: string | ArrayBuffer) => send(data).pipe(Effect.mapError(fileTransferError));
-  const upload = Effect.fn("RemoteFileSender.upload")(function* (
+  const transfer = Effect.fnUntraced(function* (
     input: RemoteFileUpload,
     onProgress?: (sent: number, total: number) => void,
   ) {
-    const busy = () => new FileTransferError({ message: sourceText("error.remote.attachmentBusy") });
-    if (pending.size !== 0) return yield* busy();
     const source = yield* uploadSource(input);
-    if (pending.size !== 0) return yield* busy();
     const transferId = createId();
     const opened = Deferred.makeUnsafe<void, FileTransferError>();
     const delivered = Deferred.makeUnsafe<void, FileTransferError>();
@@ -132,6 +130,12 @@ export function createRemoteFileSender<E, R>(
         }),
       ),
     );
+  });
+  const upload = Effect.fn("RemoteFileSender.upload")(function* (
+    input: RemoteFileUpload,
+    onProgress?: (sent: number, total: number) => void,
+  ) {
+    return yield* uploadTurn.withPermits(1)(transfer(input, onProgress));
   });
   const uploadSource = Effect.fn("RemoteFileSender.source")(function* (input: RemoteFileUpload) {
     const tooLarge = () => new FileTransferError({ message: sourceText("error.remote.attachmentTooLarge") });

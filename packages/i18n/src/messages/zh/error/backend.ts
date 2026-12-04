@@ -357,6 +357,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "读取边界已不可用。",
   "error.backend.sharedFileOutside": "共享文件必须位于共享目录内。",
   "error.backend.sharedPathIsFolder": "共享路径是文件夹，不是文件。",
+  "error.backend.pathIsFolder": "此链接指向文件夹，而不是文件。请让助手提供文件夹中某个文件的链接。",
   "error.backend.sharedPathNotFile": "共享路径不是文件。",
   "error.backend.workspaceFileOutside": "工作区文件必须位于助手工作区内。",
   "error.backend.workspacePathNotFile": "工作区路径不是文件。",

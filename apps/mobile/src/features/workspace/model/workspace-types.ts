@@ -95,6 +95,7 @@ import type {
   HostTimezoneSettings,
   HostTurnLimits,
   HostTurnLimitsInput,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   HostVoiceModel,
@@ -117,6 +118,7 @@ import type {
   MediaApprovalCreditsUpdate,
   MessagingOverview,
   MessagingWorkspaceInput,
+  NotificationRules,
   OnePasswordConnectorStatus,
   PasswordManagerConnectInput,
   PasswordManagerId,
@@ -126,6 +128,7 @@ import type {
   QueueSnapshot,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
+  RemoveNotificationExceptionInput,
   RemoveWhatsAppSenderInput,
   RenameWorkflowInput,
   ResetAgentSessionSettingInput,
@@ -154,6 +157,8 @@ import type {
   SetMcpAccessInput,
   SetMessagePinnedInput,
   SetMessagingEnabledInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
   SetRoutineResultDestinationInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
@@ -430,6 +435,14 @@ export interface MobileWorkspaceContextValue {
     level: ServerNotificationLevel | null,
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
+  canSetNotificationRules: (serverId: string) => boolean;
+  loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
+  setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
+  setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
+  removeNotificationException: (
+    input: RemoveNotificationExceptionInput,
+    serverId: string,
+  ) => Promise<NotificationRules>;
   updateServerIdentity: (
     serverId: string,
     input: { serverName?: string; logo?: AvatarImageInput | null },
@@ -471,6 +484,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canChooseCreditAsks: (serverId: string) => boolean;
+  loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
+  setCreditAsksMuted: (muted: boolean, serverId: string) => Promise<CreditAsksMuted>;
   canManageMemoryReview: (serverId: string) => boolean;
   loadMemoryReview: (serverId: string) => Promise<HostMemoryReview>;
   setMemoryReview: (interval: number, serverId: string) => Promise<HostMemoryReview>;
@@ -585,6 +601,7 @@ export interface MobileWorkspaceContextValue {
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
   canReadServerRelease: (serverId: string) => boolean;
+  canSetServerEarlyAccess: (serverId: string) => boolean;
   loadServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   checkServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   startServerUpdate: (
@@ -594,6 +611,8 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<HostUpdateStatus>;
   cancelServerUpdate: (serverId: string) => Promise<HostUpdateStatus>;
   setServerUpdateSettings: (settings: HostUpdateSettingsChange, serverId: string) => Promise<HostUpdateStatus>;
+  loadServerEarlyAccess: (serverId: string) => Promise<HostUpdateEarlyAccess>;
+  setServerEarlyAccess: (earlyAccess: boolean, serverId: string) => Promise<HostUpdateEarlyAccess>;
   loadServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   checkServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   canViewHostedSites: (serverId: string) => boolean;
@@ -886,6 +905,10 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
+interface CreditAsksMuted {
+  muted: boolean;
+}
+
 export type MobileWorkspaceCapabilityCheck =
   | "browserViewSupport"
   | "canEditQueue"
@@ -920,7 +943,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadServerStorage"
   | "canOrganizeLibrary"
   | "canControlComputer"
-  | "canSetAgentNotificationLevel";
+  | "canSetAgentNotificationLevel"
+  | "canSetNotificationRules";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">
@@ -939,6 +963,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canChooseCreditAsks"
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"
@@ -966,6 +991,7 @@ type ServerCheckKey =
   | "canManageBrowserProxies"
   | "serverUpdateAccess"
   | "canReadServerRelease"
+  | "canSetServerEarlyAccess"
   | "canViewHostedSites"
   | "canDeleteHostedSites"
   | "canManageProviders"

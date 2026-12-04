@@ -359,7 +359,8 @@ export function threadHere(view: EmailViewState, item: EmailListItem) {
 export function senderHere(view: EmailViewState, item: EmailListItem) {
   return (path: string | null) => {
     const rule = view.ruleOf(item.accountId, item.from.address);
-    return path === null ? rule === undefined : rule?.folderPath === path;
+    if (path !== null) return rule?.folderPath === path;
+    return rule === undefined || rule.folderPath === view.inboxOf(item.accountId)?.path;
   };
 }
 

@@ -744,6 +744,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Instaluj aktualizacje automatycznie",
   "server.update.autoInstallDescription":
     "{name} uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie zostają na chwilę rozłączeni i łączą się ponownie automatycznie.",
+  "server.update.earlyAccessTitle": "Wczesny dostęp",
+  "server.update.earlyAccessDescription":
+    "{name} otrzymuje każde wydanie w trakcie wdrażania, przed większością serwerów.",
+  "server.update.earlyAccessUnstable": "Może być niestabilny",
   "server.update.waitingFor": "Oczekiwanie na: {reasons}.",
   "server.update.disabledTitle": "Zdalne aktualizacje są wyłączone",
   "server.update.disabledDescription":

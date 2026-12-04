@@ -23,6 +23,7 @@ import {
   type EmailTemplateLibrary,
   type EmailTemplateStyle,
   type EmailThreadSummary,
+  emailDomainCovers,
 } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import {
@@ -36,6 +37,7 @@ import {
   folderLabel,
   placeMatches,
   placeSources,
+  roleFolder,
   ruleOf,
   senderName,
 } from "@openbot/ui/features/email/email-model";
@@ -1258,9 +1260,19 @@ export function createEmailController(
     return result;
   }
 
+  function inboxExceptionPath(accountId: string, lower: string): string | null {
+    const overview = data.overview;
+    if (!overview) return null;
+    const covered = (overview.domainRules ?? []).some(
+      (rule) => rule.accountId === accountId && emailDomainCovers(rule.domain, lower),
+    );
+    return covered ? (roleFolder(overview, accountId, "inbox")?.path ?? null) : null;
+  }
+
   async function fileSender(accountId: string, address: string, folderPath: string | null): Promise<void> {
     const previous = ruleOf(data.overview, accountId, address)?.folderPath ?? null;
     const lower = address.toLowerCase();
+    const savedPath = folderPath ?? inboxExceptionPath(accountId, lower);
     const name = senderName(
       data.threads.find((entry) => entry.from.address.toLowerCase() === lower)?.from ?? { name: "", address },
     );
@@ -1275,7 +1287,7 @@ export function createEmailController(
                 entry.folderPath !== folderPath,
             )
             .map((entry) => entry.key);
-    const rule = await changeSetting({ kind: "rule-set", accountId, address, folderPath });
+    const rule = await changeSetting({ kind: "rule-set", accountId, address, folderPath: savedPath });
     if (disposed || !rule?.ok) return;
     const relocation = folderPath === null ? null : relocate(keys, folderPath);
     const count = relocation?.saved.length ?? 0;
@@ -1444,6 +1456,17 @@ export function createEmailController(
     },
     get canUseFiles() {
       return features().files;
+    },
+    get canUseDomainRules() {
+      return features().domainRules;
+    },
+    async setRule(accountId, match, folderPath) {
+      const change: EmailChange =
+        "domain" in match
+          ? { kind: "domain-rule-set", accountId, domain: match.domain, folderPath }
+          : { kind: "rule-set", accountId, address: match.address, folderPath };
+      const result = await changeSetting(change);
+      return result?.ok === true;
     },
     setPlace,
     setQuery(query) {

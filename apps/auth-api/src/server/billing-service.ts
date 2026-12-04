@@ -211,6 +211,7 @@ export interface SubscriptionSync {
 export interface BillingServiceOptions {
   database: D1Database;
   billing: D1Database;
+  billingReads?: D1Database | null;
   secretKey: string;
   webhookSecret: string | null;
   licenseTrialEnd?: number | null;
@@ -363,6 +364,7 @@ export class BillingService {
     this.credits = new CreditService({
       database,
       billing: options.billing,
+      billingReads: options.billingReads ?? null,
       stripe,
       secretKey: options.secretKey,
       checkoutTax: (customerId) => this.#checkoutTax(customerId).pipe(Effect.provide(this.#layer)),

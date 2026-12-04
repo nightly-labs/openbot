@@ -68,6 +68,22 @@ Macs.
   lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
   their shards. The step summary gives the counts. When the step fails, the lanes stay on
   `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
+- **Pre-boot (`PREBOOT=1`).** A host with this config value runs `preboot-slot.sh` for each slot (`slot.sh`
+  starts it). It keeps two VMs, in two lanes (ports `ocitap<n>` and `ocitap<n + 128>`, addresses
+  `.<10 + n>` and `.<138 + n>`). While one VM runs a job, the other boots, starts its network, writes
+  `READY` to the virtio-serial port `org.openbot.jit` and waits. When the job ends, the slot asks GitHub
+  for a JIT configuration and writes it to that port, so the next runner starts about 1 s after the
+  last job. The waiting VM has no runner, so a slot never takes two jobs. A VM that does not get
+  ready in 300 s, or that runs no job, counts as a failure with the usual backoff. The guest uses
+  the port only when it exists, so an image works with and without `PREBOOT`. Each slot keeps one
+  more VM (about 0.7 GB while it waits): use it only where `SLICE_MEMORY_MAX` has that room. To turn
+  it on, set `PREBOOT=1`, rebuild the image (`systemctl start openbot-ci-image.service`: an image
+  from before the change does not write `READY`, so each VM fails), and run `/opt/openbot-ci/net.sh`
+  (it adds the second taps) before the slots restart. Each lane has its own console log,
+  `slot<n>.lane<l>.console.log`. After each job the loop restarts itself when `preboot-slot.sh` or
+  `slot-lib.sh` changed, so a new version takes effect without stopping a job. On
+  `openbot-ci-4` (nested VMs, 11 s boot) the next job started about 4 s after the last one ended,
+  against about 17 s without it.
 - **Few short jobs.** Each job costs about 35 s of runner time before its first step: the VM
   turnaround (18 s) and the job setup (17 s). Jobs of less than 2 minutes are steps of a longer job
   of the same lane: Local scripts CLI E2E is in Team API routes E2E, and Share extension page E2E and
@@ -143,7 +159,8 @@ All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the 
 used the other hosts' slots. `EXTRA_LABELS` in the config can still add labels.
 
 The runner units are in `openbot-ci.slice` with `CPUWeight=50` and `MemoryMax=$SLICE_MEMORY_MAX`
-(`net.sh` sets it). After a VM ends, systemd starts the slot again in 2 s. When a slot cannot
+(`net.sh` sets it). After a VM ends, systemd starts the slot again in 1 s, and it never stops
+restarting a slot (`StartLimitIntervalSec=0`). When a slot cannot
 register or start a VM, or the VM ran no job, `slot.sh` counts a failure in
 `$STATE/vms/slot<N>.failures` and waits 10 s before the next start, then longer, up to 5 minutes,
 so a GitHub outage or a broken image does not use up the token's API limit. A VM that ran a job
@@ -175,7 +192,7 @@ Time between two jobs on one slot, p50 on 2026-12-03 (84 VMs, all three hosts):
 | runner start to `Listening for Jobs` | not measured | 2.9–3.6 s |
 | `wait_job` (includes the line above) | 20–69 s | 6.0–7.5 s |
 | `shutdown` and the slot noticing it | 8–9 s | 0.1–1.6 s |
-| unit restart | 2–3 s | 2.1 s |
+| unit restart | 2–3 s | 2.1 s, then 1.1 s with `RestartSec=1` |
 | VMs that ran no job | 7–20 % | 0 % |
 | Total | about 85 s | 15–20 s |
 
@@ -184,6 +201,34 @@ The guest stops with a forced poweroff after it writes its report: its disk is d
 shutdown has no use. Closing the serial port waits until the report is sent. The image build
 downloads use `curl --retry`, because the CI VMs of the host share its address and
 `codeload.github.com` can answer 429.
+
+### Capacity
+
+Measured on 2026-12-03 (10 Lilith slots and three developers):
+
+| Item | Value |
+| --- | --- |
+| CI runs in a busy hour (10:00 to 18:00) | about 33, at most 43 |
+| Self-hosted slot time in a busy hour | about 2400 slot-minutes, at most 3028 |
+| Slot time of a full run (all lanes, including 35 s of setup for each job) | about 89 minutes (94 before the faster `i18n:check`) |
+| One slot at 90 % use | 54 slot-minutes an hour |
+| Slots on 2026-12-03 evening | 56 (25, 9, 10 and 12) |
+
+Three times the pull requests need about 7200 slot-minutes in a busy hour: about 133 slots, or
+fewer when a run costs less. The GitHub overflow adds up to 18 GitHub-hosted jobs. Size a new host
+by its CPU and memory: about 1.5 CPU threads for each slot (`openbot-ci` with 32 threads is at
+93 to 95 % CPU with 23 to 25 slots), and 4 GB for each small slot and 7 GB for each big slot in
+`SLICE_MEMORY_MAX`. A host with no other service keeps about 10 % of its memory for itself; a host
+with a node or validator keeps the service peak plus 50 % and 4 GB. Jobs on the nested VMs of
+`openbot-ci-4` took about as long as on `openbot-ci-2` and `openbot-ci-3`; their boot took 11 s
+instead of 6 s.
+
+Ubuntu's automatic updates (`unattended-upgrades`) run `needrestart`, which restarts the services
+that use an upgraded library. On 2026-12-04 at 06:51 it restarted all ten slots of `openbot-ci-3`
+after a libssl and util-linux update, and every running job stopped. `install.sh` therefore installs
+`needrestart.conf` as `/etc/needrestart/conf.d/openbot-ci.conf`, which keeps the `openbot-ci-*`
+units out of these restarts. Each slot uses the new libraries from its next VM on, and running jobs
+finish. `ci-host.sh check` fails on a host with `needrestart` and without this file.
 
 ## How a host works
 
@@ -218,7 +263,27 @@ token in `/etc/openbot-ci/github-token`, which expires on 2026-12-31. No token g
 
 ## Install
 
-The host needs KVM inside it: bare metal, or a VM with nested virtualization (Contabo VDS has it;
+From a computer with SSH access to the new host and to a runner host that has the App key, run:
+
+```sh
+scripts/ci-runners/ci-host.sh install <ssh-host> <runner-prefix> <slots> <big-slots> <slice-memory-max> \
+  [<apt-mirror> <apt-security-mirror>]
+scripts/ci-runners/ci-host.sh check <ssh-host>
+```
+
+`install` stops when the host has no `/dev/kvm`. It copies `scripts/ci-runners/`, runs `install.sh`,
+allows only key login over SSH, copies the App key and its IDs from `KEY_FROM` (default
+`openbot-ci-2`; an empty copy never replaces the key), writes the config, runs `net.sh` (taps and
+slice limit for the new `SLOTS`), and builds the image. It then starts slot 1, waits until the host
+reaches its VM, and runs the isolation probe; it starts the other slots only when GitHub and npm are
+`OPEN`, the `CONTROL` line says that the host reaches slot 1, and every other line is `BLOCKED`.
+When the probe fails, it stops slot 1 again. It can run again on a host whose last slot runs: it
+then keeps the image and skips the probe. `check` lists what a working host needs (KVM, key-only SSH, config, App key and token,
+image, network, timer, all slots active, slice limit) and exits with 1 when a line fails.
+On 2026-12-03, `openbot-ci` still allowed SSH password login; it also runs the IOTA node, so
+change it only with whoever runs that node.
+
+The manual steps follow. The host needs KVM inside it: bare metal, or a VM with nested virtualization (Contabo VDS has it;
 Contabo Cloud VPS and Leaseweb VPS do not). Check `ls /dev/kvm` and `grep -c svm /proc/cpuinfo`
 first. Allow only key login over SSH (`PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`),
 because the host keeps the App key. Copy `scripts/ci-runners/` to the host and run these commands
@@ -258,6 +323,8 @@ journalctl -u 'openbot-ci-runner@*' -o cat | grep 'vm stats'
 tail -f /var/lib/openbot-ci/vms/slot3.console.log
 systemctl start openbot-ci-image.service
 ```
+
+With `PREBOOT=1`, the console logs are `slot3.lane0.console.log` and `slot3.lane1.console.log`.
 
 A slot that stops removes its runner from GitHub. A runner that a slot could not remove stays
 offline in the organization settings; you can delete it there.
