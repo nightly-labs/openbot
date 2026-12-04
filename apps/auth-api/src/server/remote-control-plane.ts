@@ -128,6 +128,7 @@ import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const TICKET_TTL_SECONDS = 180;
+const MEMBERSHIP_REVOKE_SKEW_SECONDS = 10;
 const LEGACY_SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/u;
 const AUTH_EVENT_RETRY_MS = 60_000;
 const AUTH_EVENT_SEND_CONCURRENCY = 6;
@@ -2609,7 +2610,7 @@ export class RemoteControlPlane {
                     type: "remote-membership-revoked",
                     hostId: input.hostId,
                     membershipId: input.membershipId,
-                    revokedAt: Math.floor(now / 1_000),
+                    revokedAt: Math.floor(now / 1_000) + MEMBERSHIP_REVOKE_SKEW_SECONDS,
                   },
                   now,
                   applied,
