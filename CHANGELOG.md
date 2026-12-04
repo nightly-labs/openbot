@@ -67,6 +67,9 @@ All notable changes to OpenBot will be documented here. The project follows
 - The composer does not show "Saving…" or "Draft saved" anymore. It still tells you when a draft
   cannot be saved.
 - The unread badge of an agent in the sidebar now counts the new replies in its threads too. Before, new thread replies showed a dot with no number.
+- The server now sends a small blurred preview (a thumbhash) of each JPEG and PNG picture with the
+  message, to the phone app. The phone shows it while the picture downloads. The server must also be
+  on the new version.
 
 ### Fixed
 
