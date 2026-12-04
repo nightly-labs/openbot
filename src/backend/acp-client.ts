@@ -4910,6 +4910,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#completeMessage(thread, turn, "final_answer", failureReport);
     if (status === "failed" && error) {
       const detail = this.#redact(failureText(error));
+      const endpoint = this.options.customEndpoint?.(thread.currentModelId) ?? null;
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;
       if (verification) turn.failureCause ??= "authentication";
@@ -4921,7 +4922,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           (text) => this.#redact(text),
           (text) => this.emit("diagnostic", this.#redact(text)),
           thread.currentModelId,
-          this.options.customEndpoint?.(thread.currentModelId) ?? null,
+          endpoint,
           this.options.savedKey?.(thread.currentModelId) ?? false,
           (provider) => this.options.providerKeyStored?.(provider) ?? false,
           this.#label,
@@ -4930,7 +4931,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           answer,
         ) ??
         detail;
-      const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer);
+      const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer, endpoint);
       this.emit("notification", {
         method: "error",
         params: {
@@ -5869,9 +5870,15 @@ function failureDetail(error: RequestError): string | null {
   return typeof detail === "string" && detail ? detail : null;
 }
 
-function acpFailureCause(error: unknown, flavor: AcpFlavor, sentence: string, answer: string): CauseCode {
-  if (error instanceof RequestError) return acpRequestCause(error, flavor, sentence, answer);
-  const flavored = flavor.failureCause?.(error, answer) ?? null;
+function acpFailureCause(
+  error: unknown,
+  flavor: AcpFlavor,
+  sentence: string,
+  answer: string,
+  endpoint: AcpCustomEndpoint | null,
+): CauseCode {
+  if (error instanceof RequestError) return acpRequestCause(error, flavor, sentence, answer, endpoint);
+  const flavored = flavor.failureCause?.(error, answer, endpoint) ?? null;
   if (flavored) return flavored;
   if (error === "max_tokens" || error === "max_turn_requests") return "turn_limit";
   if (error === "refusal") return "content_blocked";
@@ -5879,10 +5886,17 @@ function acpFailureCause(error: unknown, flavor: AcpFlavor, sentence: string, an
   return cause === "unknown" && error instanceof AgentProcessExitError ? "provider_exited" : cause;
 }
 
-function acpRequestCause(error: RequestError, flavor: AcpFlavor, sentence: string, answer: string): CauseCode {
+function acpRequestCause(
+  error: RequestError,
+  flavor: AcpFlavor,
+  sentence: string,
+  answer: string,
+  endpoint: AcpCustomEndpoint | null,
+): CauseCode {
   if (error.code === -32000) return "authentication";
   const status = dataHttpStatus(error.data);
-  const structured = flavor.failureCause?.(error, answer) ?? (status === null ? null : httpStatusCause(status));
+  const structured =
+    flavor.failureCause?.(error, answer, endpoint) ?? (status === null ? null : httpStatusCause(status));
   const cause = structuredCause(structured, textCause(classifyFailure(failureText(error)), sentence));
   if (cause !== "unknown") return cause;
   if (error.code === -32600 || error.code === -32601 || error.code === -32602) return "invalid_request";
