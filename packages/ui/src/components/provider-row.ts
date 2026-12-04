@@ -112,13 +112,18 @@ export function createProviderRow(option: () => ProviderPickerOption, host: Prov
     );
   };
   const signingIn = () => connecting() && option().signInPending !== false && browserConnect() && runtimeReady();
-  const hostSignInHint = () =>
-    !off() &&
-    option().id === "antigravity" &&
-    runtimeStatus()?.phase === "ready" &&
-    !available() &&
-    !connecting() &&
-    connectKind() === null;
+  const hostSignInHint = (): AppTextKey | null => {
+    const hint = HOST_SIGN_IN_HINT[option().id];
+    return hint &&
+      !off() &&
+      runtimeStatus()?.phase === "ready" &&
+      !available() &&
+      !connecting() &&
+      connectKind() === null &&
+      alternative() === null
+      ? hint
+      : null;
+  };
   const statusMessage = () => {
     if (off() || connecting() || hostSignInHint()) return undefined;
     const runtime = runtimeStatus();
@@ -304,6 +309,11 @@ export function providerVisualState(
 }
 
 export type ProviderAction = "download" | "cancel" | "connect" | "reconnect" | "restart" | "retry";
+
+const HOST_SIGN_IN_HINT: Partial<Record<AgentProviderId, AppTextKey>> = {
+  antigravity: "provider.gemini.hostSignIn",
+  devin: "provider.devin.hostSignIn",
+};
 
 export const PROVIDER_ACTION_TEXT = {
   download: "common.download",

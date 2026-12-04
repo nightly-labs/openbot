@@ -33,6 +33,8 @@ export const messages = {
   "provider.status.off": "已关闭",
   "provider.gemini.hostSignIn":
     "要连接 Gemini，请在主机上打开 OpenBot，然后在“服务器设置 > 服务商”中选择“连接”。Google 登录需要该主机上有浏览器，不支持远程登录。",
+  "provider.devin.hostSignIn":
+    "要连接 Devin，请在服务器的电脑上打开 OpenBot，然后在“服务器设置 > 服务商”中选择“连接”。",
 
   "provider.key.free": "免费",
 

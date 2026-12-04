@@ -33,6 +33,8 @@ export const messages = {
   "provider.status.off": "꺼짐",
   "provider.gemini.hostSignIn":
     "Gemini를 연결하려면 호스트에서 OpenBot을 열고 서버 설정 > 제공자에서 연결을 선택하세요. Google 로그인에는 해당 호스트의 브라우저가 필요해요. 원격 로그인은 지원하지 않아요.",
+  "provider.devin.hostSignIn":
+    "Devin을 연결하려면 서버 컴퓨터에서 OpenBot을 열고 서버 설정 > 제공자에서 연결을 선택하세요.",
 
   "provider.key.free": "무료",
 

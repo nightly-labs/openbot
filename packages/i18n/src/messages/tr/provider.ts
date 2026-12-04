@@ -34,6 +34,8 @@ export const messages = {
   "provider.status.off": "Kapalı",
   "provider.gemini.hostSignIn":
     "Gemini'yi bağlamak için ana makinede OpenBot'u açın ve Sunucu ayarları > Sağlayıcılar bölümünde Bağlan'ı seçin. Google ile oturum açmak için o ana makinede bir tarayıcı gerekir. Uzaktan oturum açma desteklenmez.",
+  "provider.devin.hostSignIn":
+    "Devin'i bağlamak için sunucu bilgisayarında OpenBot'u açın ve Sunucu ayarları > Sağlayıcılar bölümünde Bağlan'ı seçin.",
   "provider.key.free": "Ücretsiz",
 
   "provider.action.connect": "Bağlan",

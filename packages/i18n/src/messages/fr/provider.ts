@@ -37,6 +37,8 @@ export const messages = {
   "provider.status.off": "Désactivé",
   "provider.gemini.hostSignIn":
     "Pour connecter Gemini, ouvrez OpenBot sur l’hôte et sélectionnez « Connecter » dans Réglages du serveur > Fournisseurs. La connexion Google nécessite un navigateur sur cet hôte. La connexion à distance n’est pas prise en charge.",
+  "provider.devin.hostSignIn":
+    "Pour connecter Devin, ouvrez OpenBot sur l’ordinateur du serveur et sélectionnez « Connecter » dans Réglages du serveur > Fournisseurs.",
   "provider.key.free": "Gratuit",
 
   "provider.action.connect": "Connecter",
