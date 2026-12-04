@@ -452,6 +452,10 @@ export class MessagingThreads {
       );
     const call = parseMessagingOutboundTool(tool, args);
     if ("error" in call) return openBotToolFailure(call.error);
+    if (call.tool === "messaging_post" && call.replyTo && this.#mailbox.replyReferenceMessageId(call.replyTo))
+      return openBotToolFailure(
+        "replyTo is an OpenBot message ID, not a thread or message id of the platform. Nothing was posted. Use an id from openbot.messaging_history of that place, or leave replyTo out.",
+      );
     const enabled = this.store.connections().filter((record) => record.enabled);
     if (call.tool === "messaging_list_places" && !call.connection)
       return openBotToolResult({
