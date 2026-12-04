@@ -4540,8 +4540,11 @@ export class ProviderRuntime implements ProviderPort {
       if (this.#restartsWhenIdle.has(provider)) continue;
       if (this.#status.providers?.find((row) => row.id === provider)?.state === "not-installed") continue;
       if (yield* isExecutable(cli.executable)) continue;
+      const client = this.#clients.get(provider);
+      if (client?.canReleaseProcess?.() === false) continue;
       logger.info("A provider CLI was removed.", { provider });
-      yield* this.#restartWhenIdle(provider, false).pipe(Effect.ignore);
+      if (client) yield* this.#releaseClient(provider, client);
+      yield* this.#restartWhenIdle(provider, false).pipe(Effect.ignore, Effect.forkIn(this.#scope));
     }
   });
 
