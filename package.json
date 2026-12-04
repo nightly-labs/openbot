@@ -564,6 +564,7 @@
     "test:analytics-redaction": "bun scripts/analytics-redaction-e2e.ts",
     "test:remote-connect-analytics": "bun scripts/remote-connect-analytics-e2e.ts",
     "test:mobile-reconnect": "bun scripts/mobile-reconnect-e2e.ts",
+    "test:mobile-native-transport": "bun scripts/mobile-native-team-transport-e2e.ts",
     "test:mobile-stream-reconcile": "bun scripts/mobile-stream-reconcile-e2e.ts",
     "test:mobile-agent-list": "bun scripts/mobile-agent-list-e2e.ts",
     "test:account-access-token": "bun scripts/account-access-token-e2e.ts",
