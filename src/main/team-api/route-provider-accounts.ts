@@ -31,7 +31,7 @@ import {
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
-import { sourceText } from "@openbot/i18n/source";
+import { matchingSourceKeys, type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseProviderId } from "../ipc/app-inputs";
@@ -128,7 +128,11 @@ export async function routeProviderAccounts(
       );
       return json(200, {});
     case PROVIDER_ACCOUNTS_ROUTES.remove:
-      await runCauseEffect(accounts.remove(parseProviderId(body.provider), requiredAccount(accountId)));
+      try {
+        await runCauseEffect(accounts.remove(parseProviderId(body.provider), requiredAccount(accountId)));
+      } catch (error) {
+        rethrowRefusal(error, REMOVE_REFUSALS);
+      }
       return json(200, {});
     default:
       if (!isString(body.agentId)) throw new HttpError(400, "agentId is invalid.");
@@ -273,6 +277,20 @@ export async function routeProviderAccountCode(
     if (error instanceof Error) throw new HttpError(409, redactText(error.message));
     throw error;
   }
+}
+
+const REMOVE_REFUSALS: ReadonlySet<string> = new Set<keyof SourceMessages>([
+  "error.provider.accountDefault",
+  "error.provider.accountNotFound",
+  "error.provider.accountUsesKey",
+  "error.provider.accountInUse",
+  "error.provider.accountsUnsupported",
+]);
+
+export function rethrowRefusal(error: unknown, refusals: ReadonlySet<string>): never {
+  if (error instanceof Error && matchingSourceKeys(error.message).some((key) => refusals.has(key)))
+    throw new HttpError(409, redactText(error.message));
+  throw error;
 }
 
 function requiredAccount(accountId: string | null): string {
