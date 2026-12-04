@@ -1,4 +1,4 @@
-import type { RespondToPromptInput } from "@openbot/contracts/ipc";
+import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -50,7 +50,7 @@ function ChannelChat({
   serverId: string;
   questionAgentId: string | null;
 }) {
-  const { t, sourceText } = useText();
+  const { t, sourceText, format } = useText();
   const leaveChat = useLeaveChat();
   const agents = useMobileWorkspaceSelector((current) => current.agents, sameAgentsApartFromMessage);
   const server = useMobileWorkspaceSelector((current) => current.servers.find((item) => item.id === serverId));
@@ -167,15 +167,28 @@ function ChannelChat({
   const activities = useMemo(() => (online ? memberWork : []), [online, memberWork]);
   const statusNotes = useMemo(() => {
     if (archived || !online) return [];
+    const agentName = (id: string | undefined) =>
+      id === undefined ? undefined : serverAgents.find((agent) => agent.id === id)?.name;
+    const note = (wait: ChannelTaskWait, name: string): string => {
+      if (wait.reason === "agent-busy") return t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName });
+      if (wait.reason === "resource") {
+        const holder = agentName(wait.holderAgentId);
+        if (holder && wait.resource === "browser") return t("mobile.channel.chat.waitBrowser", { name, holder });
+        if (holder && wait.folderName)
+          return t("mobile.channel.chat.waitFolder", { name, folder: wait.folderName, holder });
+        return t("mobile.channel.chat.waitFull", { name });
+      }
+      const working = (wait.workingAgentIds ?? []).flatMap((id) => agentName(id) ?? []);
+      return working.length
+        ? t("mobile.channel.chat.waitPlace", { name, working: format.list(working) })
+        : t("mobile.channel.chat.waitFull", { name });
+    };
     const notes = (page?.waits ?? []).flatMap((wait) => {
-      const name = serverAgents.find((agent) => agent.id === wait.agentId)?.name;
-      if (!name) return [];
-      return wait.reason === "agent-busy"
-        ? [t("mobile.channel.chat.waitBusy", { name, channel: wait.channelName })]
-        : [t("mobile.channel.chat.waitFull", { name })];
+      const name = agentName(wait.agentId);
+      return name ? [note(wait, name)] : [];
     });
     return [...new Set(notes)];
-  }, [archived, online, page?.waits, serverAgents, t]);
+  }, [archived, online, page?.waits, serverAgents, t, format]);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
     const entries = page?.messages ?? [];
