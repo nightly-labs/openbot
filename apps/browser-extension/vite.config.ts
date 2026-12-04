@@ -22,12 +22,13 @@ function analyticsUrl(apiUrl: string, development: boolean): string {
 }
 
 const X_CONTENT_SCRIPT = "x-content.js";
+const X_PAGES = ["https://x.com/*", "https://twitter.com/*"];
 
 function extensionManifest(apiUrl: string, webUrl: string, development: boolean): Plugin {
   return {
     name: "openbot-extension-manifest",
     generateBundle() {
-      const hostPermissions = [`${new URL(apiUrl).origin}/*`];
+      const hostPermissions = [`${new URL(apiUrl).origin}/*`, ...X_PAGES];
       if (development) hostPermissions.push("http://localhost/*", "http://127.0.0.1/*");
       const manifest = {
         manifest_version: 3,
@@ -49,6 +50,7 @@ function extensionManifest(apiUrl: string, webUrl: string, development: boolean)
           "tabGroups",
           "debugger",
           "downloads",
+          "scripting",
         ],
         host_permissions: hostPermissions,
         externally_connectable: {
@@ -59,11 +61,7 @@ function extensionManifest(apiUrl: string, webUrl: string, development: boolean)
         },
         content_scripts: [
           {
-            matches: [
-              "https://x.com/*",
-              "https://twitter.com/*",
-              ...(development ? ["http://127.0.0.1/x-fixture/*"] : []),
-            ],
+            matches: [...X_PAGES, ...(development ? ["http://127.0.0.1/x-fixture/*"] : [])],
             js: [X_CONTENT_SCRIPT],
             css: ["x-content.css"],
             run_at: "document_idle",

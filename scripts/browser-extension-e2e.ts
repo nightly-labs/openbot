@@ -187,7 +187,7 @@ interface Report {
   dictation?: { micShown: boolean; transcript: string; draftHasWords: boolean };
   x?: {
     serviceRules: { answersRules: boolean; sameHashAnswersNull: boolean };
-    unchangedWithoutAgent: boolean | null;
+    notReadyWithoutAgent: boolean | null;
     armedWithServedRules: boolean;
     xAgentId: string;
     taskId: string;
@@ -769,7 +769,7 @@ try {
     await replyBox.click();
     await xPage.keyboard.type(`@OpenBot_ ${xQuestion}`);
   }
-  let unchangedWithoutAgent: boolean | null = null;
+  let notReadyWithoutAgent: boolean | null = null;
   if (!(await xAgent())) {
     await writeReply();
     await waitFor(
@@ -781,10 +781,11 @@ try {
     const ready = await page.evaluate<boolean>(
       'chrome.runtime.sendMessage({ kind: "openbot-x-offscreen", action: "status" }).then((value) => value?.ready === true)',
     );
-    await xPage.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    unchangedWithoutAgent = ready !== true && (await reply.getAttribute("data-openbot-x")) === null;
+    const blocked = xPage.locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="blocked"]');
+    await blocked.waitFor({ timeout: 60_000 });
+    notReadyWithoutAgent = ready !== true && ((await blocked.getAttribute("title")) ?? "").includes("has no X agent");
     await shot(xPage, "6-x-without-agent");
-    assert.ok(unchangedWithoutAgent, "The reply button changed with no X agent on the host.");
+    assert.ok(notReadyWithoutAgent, "The reply button did not say that the server has no X agent.");
     const seeded = spawnSync("bun", ["run", "marketplace:seed:local"], {
       cwd: resolve(EXTENSION, "../.."),
       stdio: "ignore",
@@ -803,7 +804,7 @@ try {
   );
   await writeReply();
   await xPage
-    .locator('[data-testid="replyComposerSubmit"][data-openbot-x="armed"]')
+    .locator('[data-testid="replyComposerSubmit"][data-openbot-x-reply="armed"]')
     .waitFor({ timeout: 60_000 })
     .catch(async (error: unknown) => {
       const known = await page.evaluate<string>(
@@ -854,7 +855,7 @@ try {
   await waitFor(host.page, "the queue of posts is empty", outbox, (count) => count === 0);
   report.x = {
     serviceRules,
-    unchangedWithoutAgent,
+    notReadyWithoutAgent,
     armedWithServedRules: true,
     xAgentId,
     taskId: xTask.id,
@@ -874,7 +875,7 @@ try {
   await xPage.goto(`${xBase}${X_REDESIGN_PATH}`);
   await xPage.locator("textarea").click();
   await xPage.keyboard.type(`@OpenBot_ ${redesignQuestion}`);
-  const redesignReply = xPage.locator('button.bg-btn-primary[data-openbot-x="armed"]');
+  const redesignReply = xPage.locator('button.bg-btn-primary[data-openbot-x-reply="armed"]');
   await redesignReply.waitFor({ timeout: 60_000 });
   await shot(xPage, "8a-x-redesign-armed");
   await redesignReply.click();

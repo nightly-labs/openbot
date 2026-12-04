@@ -23,7 +23,10 @@ declare namespace chrome {
   export namespace runtime {
     const id: string;
     function getURL(path: string): string;
-    function getManifest(): { version: string };
+    function getManifest(): {
+      version: string;
+      content_scripts?: { matches: string[]; js?: string[]; css?: string[] }[];
+    };
     interface MessageSender {
       tab?: tabs.Tab;
       url?: string;
@@ -97,6 +100,7 @@ declare namespace chrome {
       groupId: number;
       status?: string;
       lastAccessed?: number;
+      discarded?: boolean;
     }
     function create(properties: {
       url: string;
@@ -107,6 +111,7 @@ declare namespace chrome {
     function getCurrent(): Promise<Tab | undefined>;
     function get(tabId: number): Promise<Tab>;
     function query(filter: {
+      url?: string[];
       groupId?: number;
       active?: boolean;
       lastFocusedWindow?: boolean;
@@ -137,6 +142,10 @@ declare namespace chrome {
       removeListener(listener: (tabId: number) => void): void;
     };
     const onActivated: { addListener(listener: (info: { tabId: number; windowId: number }) => void): void };
+  }
+  export namespace scripting {
+    function executeScript(injection: { target: { tabId: number }; files: string[] }): Promise<unknown[]>;
+    function insertCSS(injection: { target: { tabId: number }; files: string[] }): Promise<void>;
   }
   export namespace tabGroups {
     const TAB_GROUP_ID_NONE: number;

@@ -816,10 +816,23 @@ There are three parts:
 
 - **Content script** (`src/x-content.ts`, built as one IIFE file, `x-content.js`). It finds the parts of
   an X page with CSS selectors only. When a reply mentions @OpenBot_ and the server answers `ready`, it
-  sets `data-openbot-x` on the reply button, and CSS gives the button the OpenBot look and motion. A
+  sets `data-openbot-x-reply="armed"` on the reply button, and CSS gives the button the OpenBot look and motion. A
   click (or Cmd/Ctrl+Enter) is stopped in the capture phase. The script reads the post, the posts above
   it and the author's next posts (no replies by other people), gives them to the worker, and clicks the
-  button again with `data-openbot-x-pass`, so X posts the reply at once.
+  button again with `data-openbot-x-reply-pass`, so X posts the reply at once.
+  When the answer is not `ready` for a reason that the user can fix (signed out, no X agent on the
+  server that the extension uses, or no connection to the server), the answer has a `hint` text. The
+  script then sets `data-openbot-x-reply="blocked"`: the button shows a grey OpenBot logo, and its hover
+  text gives the reason and the next step. A click on it is not stopped, so X posts a normal reply. A
+  short state (`not-asked`, `panel-connecting`) has no hint and changes nothing.
+  Chrome does not put a new content script into the tabs that are open when the extension installs or
+  updates, and the old copy there can no longer reach the extension. So `onInstalled` loads the script
+  and its CSS (`chrome.scripting`) into each open X tab. A new copy first sends a cancelable page event
+  (`openbot-x-reply-copy`); a live copy cancels it, and then the new copy does not start, so a tab never
+  runs two live copies. A copy stops itself (observer, listeners, the buttons that it marked with its
+  own `data-openbot-x-reply-owner` id) when `chrome.runtime.id` is gone. The attribute names changed
+  from `data-openbot-x` to `data-openbot-x-reply`, so a copy from an earlier release that still runs
+  in a tab cannot un-arm the new copy's button or stop its click.
   Each part has selectors for the earlier X web app (`data-testid`) and for the X web app of November
   2026, which has no test ids: its text box is a `textarea`, so the script reads its value. That app
   shows no `<time datetime>`, so the time comes from the status ID in the post link (an X ID holds its
@@ -961,6 +974,7 @@ Chrome Web Store permission notes (for the store listing):
 | `debugger` | When the user shares tabs, the user's own agents read and use the user's open tabs (page text, screenshots, clicks and typing), after the user allows each site. Chrome shows its debugging bar while it is attached. |
 | `tabs` | Lists the address and title of the user's open tabs for the user's agents, and opens or closes a tab when an agent asks. |
 | `tabGroups` | Puts the tabs that an agent works in into the "OpenBot" tab group, so the user sees them. |
+| `scripting` | After an install or update, loads the X reply script into the x.com and twitter.com tabs that are already open, so a mention works there without a page reload. Chrome shows no warning for it, and x.com and twitter.com in `host_permissions` are the hosts of the content script, so Chrome shows no new host warning. |
 | `downloads` | Holds a download that starts on a site where the user's agent works until the user allows it in the side panel, and cancels it when the user denies it. The extension does not read, open or list the user's files. |
 
 The Team API E2E (`scripts/team-api-routes-e2e.ts`, "A member's shared Chrome tabs") checks the

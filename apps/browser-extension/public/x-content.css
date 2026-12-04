@@ -1,9 +1,13 @@
-html body [data-openbot-x] {
+html body [data-openbot-x-reply] {
+  --openbot-x-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Crect width='240' height='240' rx='50' fill='%23fff'/%3E%3Cpolyline points='43.55 93.61 64.69 81.41 36.48 108.04 79.67 83.11 35.93 122.88 91.58 90.74 38.9 132.69 97.66 98.76 42.44 138.88 100.43 105.4 46.9 143.83 101.97 112.04 55.08 149.51 101.83 122.52 73.01 152.43 94.14 140.23' fill='none' stroke='%23a24ed8' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='145.65 93.61 166.79 81.41 140.83 101.52 175.58 81.46 138.3 109.53 183.18 83.63 137.55 117.43 189.67 87.33 139.67 129.39 197.88 95.78 142.92 136.32 201.52 102.48 149.03 143.86 204.07 112.08 159.14 150.37 203.51 124.75 169.28 152.61 199.82 134.98' fill='none' stroke='%23a24ed8' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  flex-direction: row;
+  align-items: center;
+}
+
+html body [data-openbot-x-reply]:not([data-openbot-x-reply="blocked"]) {
   position: relative;
   isolation: isolate;
   overflow: visible;
-  flex-direction: row;
-  align-items: center;
   border-color: transparent;
   color: rgb(255 255 255);
   background-color: rgb(236 72 153);
@@ -27,33 +31,38 @@ html body [data-openbot-x] {
     box-shadow 300ms ease;
 }
 
-html body [data-openbot-x] * {
+html body [data-openbot-x-reply]:not([data-openbot-x-reply="blocked"]) * {
   color: rgb(255 255 255);
 }
 
-html body [data-openbot-x]::before {
+html body [data-openbot-x-reply]::before {
   content: "";
+  display: inline-block;
+  vertical-align: middle;
   width: 18px;
   height: 18px;
   flex: none;
   margin-inline: -2px 6px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Crect width='240' height='240' rx='50' fill='%23fff'/%3E%3Cpolyline points='43.55 93.61 64.69 81.41 36.48 108.04 79.67 83.11 35.93 122.88 91.58 90.74 38.9 132.69 97.66 98.76 42.44 138.88 100.43 105.4 46.9 143.83 101.97 112.04 55.08 149.51 101.83 122.52 73.01 152.43 94.14 140.23' fill='none' stroke='%23a24ed8' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpolyline points='145.65 93.61 166.79 81.41 140.83 101.52 175.58 81.46 138.3 109.53 183.18 83.63 137.55 117.43 189.67 87.33 139.67 129.39 197.88 95.78 142.92 136.32 201.52 102.48 149.03 143.86 204.07 112.08 159.14 150.37 203.51 124.75 169.28 152.61 199.82 134.98' fill='none' stroke='%23a24ed8' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  background: var(--openbot-x-logo) center / contain no-repeat;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
 }
 
-html body [data-openbot-x="armed"] {
+html body [data-openbot-x-reply="blocked"]::before {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+html body [data-openbot-x-reply="armed"] {
   animation:
     openbot-x-tint 720ms cubic-bezier(0.4, 0, 0.2, 1) both,
     openbot-x-drift 3.2s 720ms ease-in-out infinite alternate;
 }
 
-html body [data-openbot-x="armed"]::before {
+html body [data-openbot-x-reply="armed"]::before {
   animation: openbot-x-grow 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-html body [data-openbot-x="armed"]::after {
+html body [data-openbot-x-reply="armed"]::after {
   content: "";
   position: absolute;
   inset: -3px;
@@ -64,15 +73,15 @@ html body [data-openbot-x="armed"]::after {
   animation: openbot-x-ring 2.4s 720ms ease-out infinite both;
 }
 
-html body [data-openbot-x="armed"]:active {
+html body [data-openbot-x-reply="armed"]:active {
   transform: scale(0.96);
 }
 
-html body [data-openbot-x="leaving"] {
+html body [data-openbot-x-reply="leaving"] {
   animation: openbot-x-untint 220ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-html body [data-openbot-x="leaving"]::before {
+html body [data-openbot-x-reply="leaving"]::before {
   animation: openbot-x-shrink 220ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
@@ -136,9 +145,9 @@ html body [data-openbot-x="leaving"]::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html body [data-openbot-x],
-  html body [data-openbot-x]::before,
-  html body [data-openbot-x]::after {
+  html body [data-openbot-x-reply],
+  html body [data-openbot-x-reply]::before,
+  html body [data-openbot-x-reply]::after {
     animation: none;
   }
 }
