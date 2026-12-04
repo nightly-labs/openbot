@@ -839,6 +839,7 @@ try {
       "Calling the endpoint gives 200 now.",
       "Retrying with sudo gave the same error.",
       "Calling the endpoint gave 200 now.",
+      "Server restarted. Running on port 3000 now.",
     ]),
   );
 
