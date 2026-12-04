@@ -165,6 +165,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   const deadlines = new Map<string, number>();
   let listeningForDownloads = false;
   let downloadDecisions = 0;
+  let downloadListenerTimer: ReturnType<typeof setTimeout> | undefined;
 
   function guardSite(site: string, event: ClientBrowserCommandEvent, labels: AskLabels): DownloadGuard {
     const guard = downloadGuards.get(site) ?? { event, labels, until: 0, allowed: 0, outcomes: null };
@@ -179,12 +180,22 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   function listenForDownloads(): void {
     if (!listeningForDownloads) chrome.downloads.onDeterminingFilename.addListener(holdDownload);
     listeningForDownloads = true;
-    setTimeout(stopListeningForDownloadsIfIdle, DOWNLOAD_GUARD_MS);
+    stopListeningForDownloadsAfter(DOWNLOAD_GUARD_MS);
+  }
+
+  function stopListeningForDownloadsAfter(delay: number): void {
+    clearTimeout(downloadListenerTimer);
+    downloadListenerTimer = setTimeout(stopListeningForDownloadsIfIdle, delay);
   }
 
   function stopListeningForDownloadsIfIdle(): void {
+    if (downloadDecisions > 0) return;
+    const openUntil = Math.max(0, ...[...downloadGuards.values()].map((guard) => guard.until));
     const now = Date.now();
-    if (downloadDecisions > 0 || [...downloadGuards.values()].some((guard) => guard.until > now)) return;
+    if (openUntil > now) {
+      stopListeningForDownloadsAfter(openUntil - now);
+      return;
+    }
     chrome.downloads.onDeterminingFilename.removeListener(holdDownload);
     listeningForDownloads = false;
   }
