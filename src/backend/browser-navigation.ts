@@ -29,10 +29,40 @@ export function navigateAndWait(
   return watchNavigation(contents, initiate, timeoutMs, committedPage);
 }
 
-export function waitForLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
-  return Effect.suspend(() =>
-    contents.isLoading() ? watchNavigation(contents, undefined, timeoutMs, "stop") : Effect.void,
-  );
+export function waitForLoading(
+  contents: WebContents,
+  timeoutMs: number,
+  pageAtDeadline: CommittedPageAtDeadline = "stop",
+): Effect.Effect<void, BrowserOperationError> {
+  return Effect.suspend(() => {
+    if (!contents.isLoading()) return Effect.void;
+    return pageAtDeadline === "stop"
+      ? watchNavigation(contents, undefined, timeoutMs, "stop")
+      : waitWhileLoading(contents, timeoutMs);
+  });
+}
+
+function waitWhileLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+  return Effect.callback<void, BrowserOperationError>((resume) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      contents.off("did-stop-loading", done);
+      contents.off("destroyed", destroyed);
+    };
+    const done = () => {
+      cleanup();
+      resume(Effect.void);
+    };
+    const destroyed = () => {
+      cleanup();
+      resume(Effect.fail(browserFailure(new Error(TAB_CLOSED))));
+    };
+    const timer = setTimeout(done, timeoutMs);
+    timer.unref();
+    contents.once("did-stop-loading", done);
+    contents.once("destroyed", destroyed);
+    return Effect.sync(cleanup);
+  });
 }
 
 export const stopLoadingAndWait = Effect.fn("Browser.stopLoadingAndWait")((contents: WebContents) => {

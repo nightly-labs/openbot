@@ -25,6 +25,7 @@ import { TimeoutError, withTimeout } from "./with-timeout";
 const ACTION_POST_DISPATCH_TIMEOUT_MS = 10_000;
 const OPERATION_UNWIND_GRACE_MS = 1_000;
 const OPERATION_DEADLINE_BACKSTOP_MS = 250;
+const EVALUATION_SETTLE_LIMIT_MS = 3_000;
 const PAINT_NUDGE_FIRST_MS = 250;
 const PAINT_NUDGE_LONGEST_MS = 2_000;
 const PAINT_NUDGES_IN_FLIGHT = 2;
@@ -607,6 +608,37 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
     ),
 );
 
+export function pageStillLoading(tab: BrowserHostTab): boolean {
+  return !tab.contents.isDestroyed() && tab.contents.isLoading();
+}
+
+const settleAfterEvaluation = Effect.fn("BrowserTab.settleAfterEvaluation")(function* (
+  tab: BrowserHostTab,
+  timeoutMs: number,
+  keepQueueBlocked: KeepQueueBlocked,
+) {
+  if (timeoutMs <= 0) return;
+  const settle = yield* Effect.forkIn(tab.engine.settle(timeoutMs, "keep"), tab.scope, { startImmediately: true });
+  yield* withTimeout(
+    keepDrawnDuring(tab, Fiber.join(settle)),
+    timeoutMs + OPERATION_DEADLINE_BACKSTOP_MS,
+    "Browser evaluate settle timed out.",
+  ).pipe(
+    Effect.onInterrupt(() =>
+      Effect.sync(() => {
+        if (tab.engine.cancelPendingCommands()) settle.interruptUnsafe();
+        keepQueueBlocked(Fiber.await(settle));
+      }),
+    ),
+    Effect.catch((error) => {
+      if (!isTimeoutError(error instanceof TimeoutError ? error : error.cause))
+        return Effect.fail(error instanceof TimeoutError ? browserFailure(error) : error);
+      keepQueueBlocked(unwindStalledOperation(tab, settle));
+      return Effect.void;
+    }),
+  );
+});
+
 export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
   (
     tab: BrowserHostTab,
@@ -639,15 +671,16 @@ export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
           timeoutMessage,
           keepQueueBlocked,
         );
-        const settleTimeout = yield* browserSync(() => remainingTime(deadline, timeoutMessage));
-        yield* boundEngineOperation(
+        yield* settleAfterEvaluation(
           tab,
-          tab.engine.settle(settleTimeout),
-          settleTimeout,
-          timeoutMessage,
+          Math.min(deadline - Date.now(), EVALUATION_SETTLE_LIMIT_MS),
           keepQueueBlocked,
         );
-        tab.diagnostics.action({ action: "evaluate", outcome: "success" });
+        tab.diagnostics.action({
+          action: "evaluate",
+          outcome: "success",
+          ...(pageStillLoading(tab) ? { detail: "Evaluation completed; the page still loads." } : {}),
+        });
         return value;
       }).pipe(
         Effect.tapError((error) =>
