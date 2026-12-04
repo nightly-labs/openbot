@@ -644,7 +644,8 @@ function memoryInstructions(
 }
 
 function longJobStart() {
-  if (process.platform === "win32") return "run your own long job detached (nohup) to outlive the call";
+  if (process.platform === "win32")
+    return `detach your own long job from your process tree and job, because Start-Process and background jobs stop with your session: write it to a .ps1 file as & { ... } *> <log path>, then run Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "<.ps1 path>"'; CurrentDirectory='<folder>'}; when its ReturnValue is not 0, tell the user that the job cannot continue after your turn`;
   if (process.platform === "darwin")
     return "detach your own long job: perl -MPOSIX -e 'fork and wait,exit;setsid;fork and exit;exec @ARGV' nohup ... >log 2>&1 </dev/null";
   return "detach your own long job: setsid nohup ... >log 2>&1 &";
@@ -659,7 +660,11 @@ function automationInstructions(agentId: string, root: string): string {
     waitId: "<waitId>",
     platform: process.platform,
   });
-  return `The user lets local scripts wake you through one of your routines. Use this instead of polling when a command must run after your turn ends, such as a long build, a download, or a worker CLI. Create a paused routine (active false) with openbot.create_routine whose instruction says what to do with the result, or reuse one that list_routines shows. Start the long command in its own process group, as for any long job, so that it continues after your turn, and run this command after it in the same detached process, also when the long command fails (join them with ";", not "&&"), with a short payload such as the exit status and the log path: ${command} Before you end your turn, open a wait with openbot.await_event and put its waitId in the command, so that the run continues the user's request; leave out waitId when no request waits for the result. Then end your turn. OpenBot runs the routine and adds the payload to its task. The command reads a secret token from a file: never print, copy, or send the token, and do not use this for work that ends within your turn.`;
+  const start =
+    process.platform === "win32"
+      ? "Put the long command in a .ps1 file and start that file detached, as for any long job, so that it continues after your turn, and put this command after it in the same file"
+      : "Start the long command in its own process group, as for any long job, so that it continues after your turn, and run this command after it in the same detached process";
+  return `The user lets local scripts wake you through one of your routines. Use this instead of polling when a command must run after your turn ends, such as a long build, a download, or a worker CLI. Create a paused routine (active false) with openbot.create_routine whose instruction says what to do with the result, or reuse one that list_routines shows. ${start}, also when the long command fails (join them with ";", not "&&"), with a short payload such as the exit status and the log path: ${command} Before you end your turn, open a wait with openbot.await_event and put its waitId in the command, so that the run continues the user's request; leave out waitId when no request waits for the result. Then end your turn. OpenBot runs the routine and adds the payload to its task. The command reads a secret token from a file: never print, copy, or send the token, and do not use this for work that ends within your turn.`;
 }
 
 const MAX_HOME_SKILLS_IN_INSTRUCTIONS = 100;
