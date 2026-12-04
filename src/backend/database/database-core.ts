@@ -80,6 +80,7 @@ export class DatabaseCore {
         yield* storedSync(() => {
           this.#db = db;
           this.#migrate(closedCleanly || problems !== null);
+          db.exec("PRAGMA temp_store = MEMORY");
         });
         yield* storedIO(() => chmod(this.path, 0o600));
       }),
