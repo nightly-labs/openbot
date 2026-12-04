@@ -495,6 +495,7 @@ export const messages = defineMessages("mobile.chat", {
     "Could not save waiting messages on this phone. Keep the app open until they are sent.",
   "mobile.chat.failure.title": "Not answered",
   "mobile.chat.failure.fallback": "The agent stopped before it could answer. Send the message again to try again.",
+  "mobile.chat.failure.verifyAccount": "Verify account",
   "mobile.chat.reply.to": "Reply to: {text}",
   "mobile.chat.reply.attachment": "Attachment",
   "mobile.chat.reply.unavailable": "Message unavailable",
