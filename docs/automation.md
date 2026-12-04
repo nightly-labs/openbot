@@ -163,8 +163,9 @@ Send `{ "text": "Ask me which build to run", "clientMessageId": "bridge-message-
 works, the message waits for the current turn to end and starts a turn of its own. It does not join
 the running turn, also when the agent adds chat messages to a running turn. Messages that wait together
 can start one turn, and then each of their deliveries gives the answer of that turn. The message does
-not close a question that waits for the person: it waits behind it. To answer a question
-from a script, use [`prompts/:requestId/answer`](#post-v1agentsagentidpromptsrequestidanswer). The response is
+not close a question that waits for the person. When the question holds the running turn, the message
+waits for the answer. A script can read the question with [`pending`](#get-v1agentsagentidpending) and
+answer it with [`prompts/:requestId/answer`](#post-v1agentsagentidpromptsrequestidanswer). The response is
 `202 { "messageId": string, "deliveries": [{ "id": string, "recipientAgentId": string,
 "status": string, "position": number | null }] }`.
 
