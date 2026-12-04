@@ -1976,12 +1976,9 @@ export class ChannelService {
   }
 
   hasActiveWork(): boolean {
-    if (this.store.hasAssignmentInState(ACTIVE_ASSIGNMENT_STATES)) return true;
-    return this.store
-      .ids()
-      .some((channelId) =>
-        this.store.tasks(channelId).some((task) => task.state === "queued" || task.state === "running"),
-      );
+    return (
+      this.store.hasAssignmentInState(ACTIVE_ASSIGNMENT_STATES) || this.store.hasTaskInState(["queued", "running"])
+    );
   }
 
   queueHold(agentId: string): QueueHold | null {
