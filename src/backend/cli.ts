@@ -27,6 +27,7 @@ const MINIMUM_CLAUDE_VERSION = [2, 1, 232] as const;
 const MINIMUM_GROK_VERSION = [1, 0, 5] as const;
 const MINIMUM_CLINE_VERSION = [3, 0, 68] as const;
 const MINIMUM_KIMI_VERSION = [1, 52, 0] as const;
+const OLDEST_CURSOR_ACP_BUILD = "2026.09.28-64d2043";
 
 interface ResolvedCli {
   executable: string;
@@ -394,7 +395,6 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
     let found = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
-      found = true;
       const attempt = yield* Effect.result(
         Effect.gen(function* () {
           const { stdout, launch } = yield* readCliVersion(candidate, "cursor", input.launchProcess);
@@ -402,7 +402,11 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
           return { executable: candidate.executable, version, source: candidate.source, ...launch };
         }).pipe(Effect.catchDefect((cause) => Effect.fail(providerFailure(cause)))),
       );
-      if (Result.isSuccess(attempt)) return attempt.success;
+      if (Result.isSuccess(attempt)) {
+        if (olderVersion(attempt.success.version, OLDEST_CURSOR_ACP_BUILD)) continue;
+        return attempt.success;
+      }
+      found = true;
       const error = attempt.failure.cause;
 
       if (isCliTimeout(error)) throw error;
@@ -683,6 +687,10 @@ export function claudeTakesPromptSnapshotFlag(version: string): boolean {
   return isMinimumVersion(version, [2, 1, 263]);
 }
 
+export function codexTakesDynamicSubagentTools(version: string): boolean {
+  return isMinimumVersion(version, [0, 162, 0]);
+}
+
 export function antigravityTakesStateFolders(version: string): boolean {
   return isMinimumVersion(version, [1, 5, 3]);
 }
@@ -714,6 +722,7 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
   let found = false;
   let outdated: CodexCliError | undefined;
   let failedSource: "system" | "managed" | undefined;
+  let windowsBlocked = false;
   for (const candidate of candidates) {
     if (provider === "muse" && isWindowsLauncherScript(candidate.executable)) continue;
     if (!(yield* isExecutable(candidate.executable))) continue;
@@ -733,6 +742,7 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
     else if (isCliTimeout(cause)) return yield* Effect.fail(attempt.failure);
     else {
       failedSource ??= candidate.source;
+      windowsBlocked ||= isWindowsSpawnBlock(cause);
       const failure = startFailure(cause);
       const logged = `${candidate.executable}\0${failure.code}\0${failure.signal ?? ""}`;
       if (!loggedStartFailures.has(logged)) {
@@ -744,15 +754,27 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
   if (outdated) return yield* Effect.fail(providerFailure(outdated));
   const key = !found
     ? "error.provider.nativeMissing"
-    : failedSource === "managed"
-      ? "error.provider.nativeManagedNotStarted"
-      : "error.provider.nativeNotStarted";
+    : windowsBlocked
+      ? "error.provider.windowsBlocked"
+      : failedSource === "managed"
+        ? "error.provider.nativeManagedNotStarted"
+        : "error.provider.nativeNotStarted";
   return yield* Effect.fail(
     providerFailure(
       new CodexCliError(sourceText(key, { provider: agentProviderName(provider) }), found ? "invalid" : "missing"),
     ),
   );
 });
+
+function isWindowsSpawnBlock(cause: unknown): boolean {
+  return (
+    process.platform === "win32" &&
+    isDynamicRecord(cause) &&
+    cause.code === "UNKNOWN" &&
+    typeof cause.syscall === "string" &&
+    cause.syscall.startsWith("spawn")
+  );
+}
 
 function startFailure(cause: unknown): { code: string | number | null; signal?: string } {
   if (cause instanceof CodexCliError) return { code: cause.code };
@@ -1063,7 +1085,7 @@ export function forgetWindowsLookups(): void {
   registryPathRead = null;
 }
 
-function windowsSystemTool(name: string): string {
+export function windowsSystemTool(name: string): string {
   return win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", name);
 }
 

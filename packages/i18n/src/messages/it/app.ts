@@ -59,6 +59,8 @@ export const messages = {
   "app.rail.library": "Libreria",
   "app.rail.providers": "Provider",
   "app.rail.crm": "CRM",
+  "app.rail.email": "Email",
+  "app.rail.dashboard": "Dashboard",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Impostazioni",
   "app.rail.hideItem": "Nascondi {name}",

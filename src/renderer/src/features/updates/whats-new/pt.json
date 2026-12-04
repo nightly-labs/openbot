@@ -1,5 +1,129 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. O Painel, as novas configurações de notificação, o Acesso antecipado, as regras de domínio de e-mail e as assinaturas em cartão, e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Uma nova página Painel mostra gráficos, números e notas que seus agentes colocam nela quando você pede. Mova e redimensione os cartões, ou peça ao agente para atualizar um deles. Um cartão também pode se atualizar sozinho em um intervalo, sem rodada do modelo e sem custo.",
+          "Configurações › Notificações tem um novo design. Escolha os tipos de notificação que você recebe em todos os seus servidores, e adicione exceções para um servidor, um agente ou um canal, com dispositivos próprios e silenciamento por um tempo.",
+          "“Entre dispositivos” define por quanto tempo o computador precisa ficar inativo antes de o celular receber as notificações, de 30 segundos a 10 minutos, ou nunca.",
+          "Ative o Acesso antecipado em Configurações › Atualizações para receber cada versão enquanto ela é liberada, antes da maioria dos computadores. Um servidor em que você entrou tem a mesma opção em Configurações do servidor › Atualizações.",
+          "Na caixa de mensagem, Tab indenta um item de lista com marcadores ou numerada, e Shift+Tab o move de volta um nível.",
+          "O E-mail tem uma janela de Regras, e uma regra pode mover todos os e-mails de um domínio, como @example.com, para uma pasta. Assinaturas de e-mail agora podem ser cartões com logotipo, seu nome, seu cargo, detalhes e links."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Os agentes desenham gráficos com mais confiabilidade: desenham um gráfico no lugar de arte em texto e não repetem os valores do gráfico em uma tabela.",
+          "O contador de não lidas de um agente na barra lateral agora também conta as novas respostas em seus tópicos.",
+          "Uma conversa de e-mail longa abre na mensagem mais recente. As mensagens mais antigas se recolhem em uma linha que você pode abrir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um chat com muitos blocos de código, tabelas ou fórmulas abre bem mais rápido. Antes, a janela podia travar de 20 a 50 segundos.",
+          "O app não trava mais quando você envia uma mensagem em um chat de grupo longo, ou quando um agente começa ou termina um trabalho ali.",
+          "Digitar no editor de e-mail voltou a ser rápido em uma caixa de e-mail com muitas pastas.",
+          "Os agentes Hermes, Grok, Gemini (Antigravity), OpenCode e OMP não recebem mais as instruções completas do OpenBot depois de uma pausa de 10 minutos ou mais, então usam menos tokens.",
+          "A caixa de mensagem mantém o cursor enquanto um agente abre ou carrega páginas no navegador.",
+          "O chat de um agente continua depois que o disco ficou cheio no fim de uma rodada. Libere espaço no disco e envie uma nova mensagem, e suas mensagens na fila começam.",
+          "Um agente agora pode enviar arquivos para uma pessoa em uma mensagem direta do Slack.",
+          "Quando você lê um tópico em um dispositivo, ele agora também aparece como lido nos seus outros dispositivos."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. Rascunhos, modelos e anexos do E-mail, a voz de cada agente, os novos modelos de fala de um servidor, o esforço de raciocínio dos modelos de reserva e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "O E-mail salva seus rascunhos enquanto você digita. Você pode anexar arquivos, adicionar Cc, usar “Responder a todos” e escrever com modelos e assinaturas que cria em “Gerenciar modelos…” e “Gerenciar assinaturas…”. E-mails em HTML aparecem com o layout original, e as imagens externas só carregam quando você seleciona “Mostrar imagens”.",
+          "O botão da varinha em uma resposta de E-mail mostra 3 respostas sugeridas da conversa. Quando a resposta já tem texto, a varinha a deixa mais curta, mais amigável ou mais formal.",
+          "Dê a cada agente a sua própria voz. Escolha uma voz feminina ou masculina nas configurações do agente, ou use “Dar a cada agente uma voz própria” em Configurações do servidor › Agentes.",
+          "Use quatro novos modelos de reconhecimento de voz para ditado: Parakeet Ultra, Qwen3-ASR, SenseVoice Small e Zipformer Thai. Escolha seus idiomas em Configurações › Voz, e os modelos que os reconhecem bem aparecem primeiro.",
+          "Comente elementos na vista completa do navegador. Clique em um elemento da página, escreva uma nota sobre ele e envie suas notas ao agente pela caixa de mensagem.",
+          "A extensão do Chrome pode entrar com o app OpenBot. Digite seu e-mail na extensão e toque no mesmo número no app do computador, no app web ou no app do celular."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Configurações › Voz tem um novo design. Dois cartões mostram o modelo de reconhecimento de voz e a voz das respostas em uso. “Alterar” abre uma lista de todos os modelos, com pesquisa e filtro.",
+          "O botão “Iniciar conversa por voz” agora fica ao lado do microfone. Você pode iniciar uma chamada enquanto a caixa de mensagem tem texto ou enquanto o agente trabalha.",
+          "Cada modelo de reserva de um agente agora tem seu próprio esforço de raciocínio. Um modelo de reserva sem esforço definido segue o esforço do modelo principal.",
+          "Em um servidor, um membro da equipe agora pode pedir a um agente que crie, altere, execute ou exclua um fluxo de trabalho. O agente usa as mesmas permissões que o membro tem na página Fluxos de trabalho."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "No Windows, uma atualização agora fecha o último processo do OpenBot antes de substituir os arquivos. Se a atualização ainda não conseguir substituir a versão anterior, o OpenBot abre de novo na versão anterior e mostra “Falha na instalação” com “Reiniciar”. Antes, o OpenBot fechava e não voltava.",
+          "No Windows, o OpenBot agora abre em velocidade normal depois que você reinicia ou desliga o computador enquanto ele está em execução. Antes, a abertura seguinte verificava o banco de dados inteiro antes de a janela aparecer.",
+          "Os agentes agora mantêm o idioma das respostas que as instruções deles indicam, também depois de um pedido de um membro da equipe e depois que um chat longo é resumido. Antes, as linhas de progresso, as perguntas e algumas respostas muitas vezes mudavam para o inglês.",
+          "Uma atualização de um agente da Loja agora mantém as rotinas como você as definiu. Antes, uma rotina que você ativou podia ficar pausada e perder a agenda.",
+          "Em uma conexão lenta com um servidor em que você entrou, abrir muitos chats ao mesmo tempo não faz mais a conexão cair e reconectar cerca de uma vez por minuto.",
+          "Um agente com processo de provedor próprio, como um agente em uma segunda conta do Gemini, agora inicia só um processo quando muitas mensagens ou rotinas começam ao mesmo tempo. Antes, os processos extras ficavam na memória.",
+          "Digitar em um menu de mensagem aberto não abre mais “Excluir esta mensagem?”. Antes, uma palavra que começava com “e” selecionava Excluir, e o texto digitado se perdia."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Atualize também para esta versão cada servidor em que você entrou. O limite de agentes, a carteira cripto NEAR, os agentes que continuam sozinhos e muitas das correções abaixo funcionam em um servidor só quando o servidor tem esta versão.",
+      "Entre de novo, uma vez, nos sites que você usa no navegador integrado. A partir de agora, esses logins continuam depois que o OpenBot reinicia ou instala uma atualização."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Use um painel Terminal no painel lateral de um agente local. É um terminal completo que começa na pasta do agente. O shell continua rodando quando você fecha o painel. Ele termina quando você apaga o agente ou fecha o OpenBot.",
+          "Arraste uma aba do painel lateral para mudar a ordem, para movê-la a outro grupo ou para dividir um grupo. Uma zona tracejada mostra onde a aba vai ficar. O painel lateral tem no máximo 3 grupos.",
+          "Defina quantos agentes um servidor pode ter. Proprietários e administradores escolhem de 1 a 500 em Configurações do servidor › Padrões dos agentes › Agentes neste servidor. O padrão continua 100. Enquanto um servidor tiver mais de 100 agentes, os apps do OpenBot de versões anteriores não podem se conectar a ele até serem atualizados.",
+          "Dite na caixa de mensagem do app web. O servidor escreve o texto com o próprio modelo de reconhecimento de voz, que descobre o idioma que você fala. O servidor precisa estar na versão 0.78.0 ou posterior.",
+          "Configure a carteira cripto NEAR de um servidor em que você entrou. Proprietários e administradores fazem isso em Configurações do servidor › Vault › Cripto, no app para computador ou no cliente web. A assinatura com a passkey abre no navegador do seu computador. Os cartões de pagamento dos chats desse servidor também funcionam.",
+          "Mude o plano de um servidor hospedado em Cobrança. Escolha “Alterar plano” no menu do servidor. Um upgrade começa agora, e você paga só pelos dias que faltam no período. Um plano menor começa na renovação. Depois de um upgrade, o servidor passa para uma máquina do novo plano quando ninguém o está usando, ou quando você escolhe “Mover agora”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Carregar conteúdo remoto nos chats” volta a ficar ligado por padrão. As páginas dos agentes rodam logo, e imagens, ícones de sites e diagramas nos chats carregam sem clique, como antes da 0.81.0. Se você desligou a configuração, ela continua desligada. Proprietários e administradores podem desligá-la em Configurações do servidor › Geral › Privacidade.",
+          "Um agente silenciado não mostra contagem de não lidas. As respostas não lidas dele não entram nos contadores das pastas, na aba Não lidas, no filtro Não lidas nem no dock de agentes. Perguntas e aprovações continuam aparecendo. Reative as notificações do agente para ver a contagem de novo.",
+          "Um servidor em que você entrou e que já abriu antes mostra os agentes e chats de uma vez quando você troca para ele. O OpenBot carrega os dados novos em segundo plano e não mostra tela de carregamento.",
+          "Um pool de contas não move mais agentes entre contas do Gemini. O Google pode suspender contas que uma ferramenta troca automaticamente. Cada agente do Gemini fica na conta que você escolheu para ele."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Um agente que termina o turno sem resposta agora continua sozinho quando o trabalho não está pronto. Antes, o pedido parava com um aviso e você precisava perguntar de novo.",
+          "Um agente com etapas abertas no plano continua trabalhando enquanto ainda tem etapas pendentes. Antes, ele parava depois de um turno que não marcava uma etapa como concluída, e você precisava enviar uma mensagem ou clicar em “Continuar trabalhando”.",
+          "Um agente cujo tópico espera sua resposta ou aprovação agora aparece em “Precisa de você” na barra lateral. Clique no agente para abrir esse tópico. Antes, só as perguntas do chat principal apareciam ali, e você precisava achar a pergunta na página Tópicos.",
+          "Um chat não volta mais para uma mensagem antiga quando chega uma mensagem nova. Antes, isso acontecia depois de você abrir uma mensagem antiga a partir de uma mensagem fixada, de um resultado de busca, de um link de resposta ou de uma notificação, quando o chat não conseguia mostrá-la. Agora o chat vai para esse lugar uma vez e depois fica onde você está.",
+          "No Windows, o OpenBot não fecha mais depois de algumas redefinições do driver de GPU. Agentes e rotinas continuam. Quando a GPU continua falhando, o OpenBot reinicia uma vez quando os agentes estão ociosos e desenha pela CPU até o próximo início.",
+          "No macOS, o OpenBot não puxa mais você de volta para o seu Space quando você desliza para outro Space ou troca de Space. Antes, o Dynamic Island ou o dock de agentes faziam o macOS voltar para a janela do OpenBot um pouco depois, inclusive em tela cheia.",
+          "O OpenBot não trava mais por segundos após o início quando você tem chats longos. A limpeza em segundo plano dos eventos antigos de chat agora roda em partes curtas e começa 1 minuto depois de o app abrir. O servidor precisa estar nesta versão para receber a correção."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

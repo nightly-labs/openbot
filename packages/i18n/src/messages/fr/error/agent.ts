@@ -59,6 +59,10 @@ export const messages = {
   "error.agent.modelUnavailable": "Le modèle d’agent sélectionné est indisponible.",
   "error.agent.modelProviderNotConnected":
     "Le modèle d’agent sélectionné « {model} » est indisponible : {provider} n’est pas connecté.",
+  "error.agent.modelProviderFailed":
+    "Le modèle d’agent sélectionné « {model} » est indisponible. {provider} a une erreur : {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Le modèle d’agent sélectionné « {model} » est indisponible. Vérifiez {provider} dans Réglages du serveur > Fournisseurs, puis réessayez. Dernière erreur : {detail}",
   "error.agent.modelProviderSignInRequired":
     "Le modèle d’agent sélectionné « {model} » est indisponible : {provider} demande une connexion. Connectez-vous à {provider}, puis réessayez.",
   "error.agent.modelProviderNotInstalled":
@@ -77,6 +81,9 @@ export const messages = {
   "error.agent.modelNotListed": "Le modèle « {model} » n’est pas disponible. Modèles disponibles : {models}.",
   "error.agent.providerNotListed":
     "Aucun modèle {provider} n’est disponible pour le moment. Appelez list_models pour voir les modèles disponibles.",
+  "error.agent.providerNotReady":
+    "{provider} ne peut pas fonctionner pour le moment : {reason} L’utilisateur corrige cela dans {settings}.",
+  "error.agent.providerOff": "{provider} est désactivé. L’utilisateur l’active dans {settings}.",
   "error.agent.creatorModelNotListed":
     "Votre modèle « {model} » n’est pas dans la liste des modèles pour le moment, donc le nouvel agent ne peut pas démarrer avec. Réessayez dans quelques secondes, ou indiquez dans provider et model un modèle que list_models affiche.",
   "error.agent.reasoningEffortUnsupported":
@@ -151,6 +158,8 @@ export const messages = {
     "Le travail d'un autre agent utilise encore le dossier de cet agent. Supprimez à nouveau cet agent quand ce travail se termine, ou après avoir redémarré OpenBot.",
   "error.agent.deleteFolderLocked":
     "Un autre programme utilise encore le dossier de cet agent, par exemple un programme que l’agent a lancé. Fermez ce programme ou redémarrez l’ordinateur sur lequel cet agent fonctionne, puis supprimez à nouveau l’agent.",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot n’a pas l’autorisation de supprimer certains fichiers du dossier de cet agent. Demandez à l’administrateur de l’ordinateur sur lequel cet agent fonctionne de les supprimer, puis supprimez à nouveau l’agent.",
   "error.agent.deleteWhenFolderFree":
     "Le travail d'un autre agent utilise encore le dossier de cet agent. OpenBot supprime cet agent quand ce travail se termine.",
   "error.agent.duplicationBusy": "Cet agent est déjà en cours de duplication.",
@@ -180,6 +189,8 @@ export const messages = {
     "Les modèles de secours ne peuvent être réglés que sur l’ordinateur qui exécute l’agent.",
   "error.agent.backupModelsAtLimit":
     "Aucun modèle de secours ne peut prendre le relais : chacun a atteint sa limite d’utilisation ou a échoué il y a peu. Les modèles d’un même compte peuvent partager une limite. Pour continuer, ajoutez un modèle de secours d’un autre fournisseur ou d’un autre compte, ou attendez la réinitialisation.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Aucun modèle de secours ne peut prendre le relais : sous Windows et Linux, ceux de cet agent ne fonctionnent pas avec Espace de travail seul. Passez Accès à Accès complet dans les réglages de l’agent, ajoutez un secours de Claude ou ChatGPT, ou attendez la réinitialisation.",
   "error.agent.taskLimitLocalOnly": "La limite de tâches se règle uniquement sur l’ordinateur qui exécute l’agent.",
   "error.agent.localScriptsOff": "Cet agent n’autorise pas les scripts locaux.",
   "error.agent.localScriptsRateLimited":

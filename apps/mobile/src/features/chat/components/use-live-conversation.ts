@@ -1,5 +1,5 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
-import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
+import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
   type ChannelMessage,
   type ChannelTask,
@@ -22,11 +22,18 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { useCarPlayConnected } from "@/features/car-play/car-play-native";
 import { supportLog } from "@/features/support/model/support-log";
 import { type ReplyReading, replyVoiceFailureText, streamReply } from "@/features/voice/model/reply-voice";
 import { conversationAudioSupported, speechNative } from "@/features/voice/model/speech-native";
 import { playVoiceCue, voiceCuesOn } from "@/features/voice/model/voice-cues";
-import { applyVoiceProfile, loadVoiceProfile, useVoiceProfile } from "@/features/voice/model/voice-profile";
+import {
+  applyVoiceProfile,
+  loadCarVoiceProfile,
+  loadVoiceProfile,
+  useCarVoiceProfile,
+  useVoiceProfile,
+} from "@/features/voice/model/voice-profile";
 import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
 import { isIOS } from "@/shared/lib/platform";
@@ -192,11 +199,20 @@ export function useLiveConversation(input: LiveConversationInput): LiveConversat
   const onlyMyVoice = useVoiceSettings((current) => current.onlyMyVoice);
   const voiceProfile = useVoiceProfile((current) => current.embedding);
   const profileReady = useVoiceProfile((current) => current.ready);
+  const carPlay = useCarPlayConnected();
+  const carOnlyMyVoice = useVoiceSettings((current) => current.carOnlyMyVoice);
+  const carProfile = useCarVoiceProfile((current) => current.embedding);
+  const carProfileReady = useCarVoiceProfile((current) => current.ready);
   useEffect(() => {
-    if (!state.open) return;
+    if (!state.open || carPlay) return;
     if (!profileReady) void loadVoiceProfile();
     else void applyVoiceProfile(onlyMyVoice ? voiceProfile : null);
-  }, [state.open, profileReady, onlyMyVoice, voiceProfile]);
+  }, [state.open, carPlay, profileReady, onlyMyVoice, voiceProfile]);
+  useEffect(() => {
+    if (!state.open || !carPlay) return;
+    if (!carProfileReady) void loadCarVoiceProfile();
+    else void applyVoiceProfile(carOnlyMyVoice ? carProfile : null);
+  }, [state.open, carPlay, carProfileReady, carOnlyMyVoice, carProfile]);
   useEffect(() => {
     const module = speechNative;
     if (!converses || !module || !conversationAudioSupported) return;
@@ -562,7 +578,7 @@ function createController({
         update.text.trim() &&
         !readTexts.has(update.id) &&
         !readUpdates.ids.has(update.id) &&
-        isNarrationItemId(update.id, provider)
+        isProgressBubbleItemId(update.id, provider)
       ) {
         readUpdates.ids.add(update.id);
         readAnswer(update, false, true);

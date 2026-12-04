@@ -1,5 +1,129 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Het Dashboard, de nieuwe meldingsinstellingen, Vroege toegang, de regels voor e-maildomeinen en handtekeningen als kaart, en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Een nieuwe Dashboard-pagina toont grafieken, getallen en notities die je agents erop zetten wanneer je erom vraagt. Verplaats en verklein de kaarten, of vraag de agent om er een bij te werken. Een kaart kan ook zelf op een interval bijwerken, zonder modelbeurt en zonder kosten.",
+          "Instellingen › Meldingen heeft een nieuw ontwerp. Kies welke soorten meldingen je op al je servers krijgt, en voeg uitzonderingen toe voor een server, een agent of een kanaal, met hun eigen apparaten en een tijdelijke demping.",
+          "“Tussen apparaten” bepaalt hoe lang de computer niet actief moet zijn voordat je telefoon de meldingen krijgt, van 30 seconden tot 10 minuten, of nooit.",
+          "Zet Vroege toegang aan in Instellingen › Updates om elke release te krijgen terwijl hij wordt uitgerold, voordat de meeste computers hem krijgen. Een aangesloten server heeft dezelfde schakelaar in Serverinstellingen › Updates.",
+          "In het berichtvak laat Tab een lijstitem met opsommingstekens of nummers inspringen, en Shift+Tab zet het weer één niveau terug.",
+          "E-mail heeft een dialoogvenster Regels, en een regel kan alle e-mail van een domein, zoals @example.com, naar een map verplaatsen. E-mailhandtekeningen kunnen nu kaarten zijn met een logo, je naam, je functietitel, gegevens en links."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents tekenen grafieken betrouwbaarder: ze tekenen een grafiek in plaats van tekstkunst en herhalen de waarden van de grafiek niet in een tabel.",
+          "De ongelezen-teller van een agent in de zijbalk telt nu ook de nieuwe antwoorden in zijn threads mee.",
+          "Een lang e-mailgesprek opent bij het nieuwste bericht. De oudere berichten vouwen samen tot één regel die je kunt openen."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een chat met veel codeblokken, tabellen of formules opent veel sneller. Eerder kon het venster 20 tot 50 seconden bevriezen.",
+          "De app bevriest niet meer als je een bericht stuurt in een lange groepschat, of als een agent daar werk start of afrondt.",
+          "Typen in de e-mailcomposer is weer snel in een postvak met veel mappen.",
+          "Agents van Hermes, Grok, Gemini (Antigravity), OpenCode en OMP krijgen na een pauze van 10 minuten of langer niet meer de volledige OpenBot-instructies opnieuw, zodat ze minder tokens gebruiken.",
+          "Het berichtvak behoudt de cursor terwijl een agent pagina's in de browser opent of laadt.",
+          "De chat van een agent gaat door nadat de schijf vol was toen een beurt eindigde. Maak schijfruimte vrij en stuur een nieuw bericht, dan starten je wachtende berichten.",
+          "Een agent kan nu bestanden sturen naar een persoon in een privébericht in Slack.",
+          "Als je een thread op het ene apparaat leest, staat hij nu ook als gelezen op je andere apparaten."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. Concepten, sjablonen en bijlagen van E-mail, de stem van elke agent, de nieuwe spraakmodellen van een server, de redeneerniveaus van reservemodellen en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "E-mail bewaart je concepten terwijl je typt. Je kunt bestanden bijvoegen, Cc toevoegen, “Allen antwoorden” gebruiken en schrijven met sjablonen en handtekeningen die je maakt in “Sjablonen beheren…” en “Handtekeningen beheren…”. HTML-mail toont zijn opmaak, en externe afbeeldingen laden pas als je “Afbeeldingen tonen” selecteert.",
+          "De toverstaf-knop in een E-mail-antwoord toont 3 antwoordsuggesties uit de conversatie. Als het antwoord al tekst heeft, maakt de toverstaf het korter, vriendelijker of formeler.",
+          "Geef elke agent een eigen stem. Kies een vrouwelijke of mannelijke stem in de instellingen van de agent, of gebruik “Geef elke agent een eigen stem” in Serverinstellingen › Agents.",
+          "Gebruik vier nieuwe spraakherkenningsmodellen voor dicteren: Parakeet Ultra, Qwen3-ASR, SenseVoice Small en Zipformer Thai. Kies je talen in Instellingen › Spraak, en de modellen die ze goed kennen staan eerst.",
+          "Becommentarieer elementen in de volledige browserweergave. Klik op een element van de pagina, schrijf er een notitie bij en stuur je notities vanuit het berichtvak naar de agent.",
+          "De Chrome-extensie kan inloggen met de OpenBot-app. Typ je e-mailadres in de extensie en tik daarna op hetzelfde nummer in de desktopapp, de webapp of de telefoonapp."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Instellingen › Spraak heeft een nieuw ontwerp. Twee kaarten tonen het spraakherkenningsmodel en de antwoordstem die in gebruik zijn. “Wijzigen” opent een lijst met alle modellen, met zoeken en een filter.",
+          "De knop “Spraakgesprek starten” staat nu naast de microfoon. Je kunt een gesprek starten terwijl het berichtvak tekst heeft of terwijl de agent werkt.",
+          "Elk reservemodel van een agent heeft nu zijn eigen redeneerniveau. Een reservemodel zonder ingesteld niveau volgt het niveau van het hoofdmodel.",
+          "Op een server kan een teamlid een agent nu vragen een workflow te maken, te wijzigen, uit te voeren of te verwijderen. De agent gebruikt dezelfde rechten die het teamlid op de pagina Workflows heeft."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Op Windows sluit een update nu het laatste OpenBot-proces voordat hij de bestanden vervangt. Als een update de vorige versie nog steeds niet kan vervangen, opent OpenBot opnieuw de vorige versie en toont het “Installatie mislukt” met “Herstarten”. Eerder sloot OpenBot en kwam het niet terug.",
+          "Op Windows opent OpenBot nu op normale snelheid na een herstart of uitschakeling van de computer terwijl het draait. Eerder controleerde de volgende start de volledige database voordat het venster verscheen.",
+          "Agents houden nu de antwoordtaal aan die hun instructies noemen, ook na een verzoek van een teamlid en nadat een lange chat is samengevat. Eerder veranderden hun voortgangsregels, vragen en sommige antwoorden vaak in het Engels.",
+          "Een update van een agent van de Marktplaats behoudt nu zijn routines zoals je ze hebt ingesteld. Eerder kon een routine die je aanzette gepauzeerd raken en zijn planning verliezen.",
+          "Bij een trage verbinding met een aangesloten server zorgt het tegelijk openen van veel chats er niet meer voor dat de verbinding ongeveer elke minuut wegvalt en opnieuw verbindt.",
+          "Een agent met een eigen providerproces, zoals een agent op een tweede Gemini-account, start nu maar één proces wanneer veel berichten of routines tegelijk beginnen. Eerder bleven extra processen in het geheugen.",
+          "Typen in een open berichtmenu opent niet langer “Dit bericht verwijderen?”. Eerder selecteerde een woord dat met “v” begon Verwijderen, en ging de getypte tekst verloren."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De instelling voor het aantal agents, de NEAR-cryptowallet, de agents die zelf verderwerken en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft.",
+      "Log één keer opnieuw in op de websites die je gebruikt in de ingebouwde browser. Vanaf nu blijven deze inloggegevens bewaard na een herstart van OpenBot of een update."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gebruik een Terminal-paneel in het zijpaneel van een lokale agent. Het is een volledige terminal die start in de map van de agent. De shell blijft draaien als je het paneel sluit. Hij stopt wanneer je de agent verwijdert of OpenBot afsluit.",
+          "Sleep een tab van het zijpaneel om de volgorde te wijzigen, naar een andere groep te verplaatsen of een groep te splitsen. Een gestreepte zone laat zien waar de tab komt. Het zijpaneel heeft maximaal 3 groepen.",
+          "Stel in hoeveel agents een server kan hebben. Eigenaren en beheerders kiezen een getal van 1 tot 500 in Serverinstellingen › Standaarden voor agents › Agents op deze server. De standaard blijft 100. Zolang een server meer dan 100 agents heeft, kunnen OpenBot-apps van een oudere versie geen verbinding met de server maken totdat ze zijn bijgewerkt.",
+          "Dicteer in het berichtvak van de webapp. De server zet de tekst om met zijn eigen spraakherkenningsmodel, dat de taal herkent die je spreekt. De server moet versie 0.78.0 of later hebben.",
+          "Stel de NEAR-cryptowallet van een server waarbij je bent aangesloten in. Eigenaren en beheerders doen dit in Serverinstellingen › Kluis › Crypto, in de desktopapp of in de webclient. De handtekening van de toegangssleutel opent in de browser van je eigen computer. Chatbetaalkaarten voor die server werken ook.",
+          "Wijzig het abonnement van een gehoste server in Facturering. Kies “Abonnement wijzigen” in het menu van de server. Een upgrade gaat meteen in, en je betaalt alleen voor de resterende dagen van de periode. Een kleiner abonnement gaat in bij de verlenging. Na een upgrade verhuist de server naar een machine van het nieuwe abonnement wanneer niemand hem gebruikt, of wanneer je “Nu verhuizen” kiest."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Externe inhoud laden in chats” staat weer standaard aan. Agentpagina’s werken meteen, en afbeeldingen, sitepictogrammen en diagrammen in chats laden zonder klik, zoals vóór 0.81.0. Als je de instelling hebt uitgezet, blijft hij uit. Eigenaren en beheerders kunnen hem uitzetten in Serverinstellingen › Algemeen › Privacy.",
+          "Een gedempte agent toont geen aantal ongelezen berichten. De ongelezen antwoorden tellen niet mee in de mapaantallen, het tabblad Ongelezen, het filter Ongelezen of het agentdock. Een vraag of goedkeuring verschijnt nog wel. Zet de demping van de agent uit om het aantal weer te zien.",
+          "Een server waarbij je bent aangesloten en die je eerder opende, toont zijn agents en chats meteen wanneer je naar die server overschakelt. OpenBot laadt de nieuwe gegevens op de achtergrond en toont geen laadscherm.",
+          "Een accountpool verplaatst agents niet meer tussen Gemini-accounts. Google kan accounts opschorten die een tool automatisch wisselt. Elke Gemini-agent blijft op het account dat je voor hem kiest."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Een agent die zijn beurt eindigt zonder antwoord, gaat nu vanzelf verder als het werk niet af is. Eerder stopte het verzoek met een melding en moest je opnieuw vragen.",
+          "Een agent met open stappen in zijn plan gaat door terwijl hij er nog aan werkt. Eerder stopte hij na een beurt die geen stap als klaar markeerde, en moest je een bericht sturen of op “Verder werken” klikken.",
+          "Een agent waarvan de thread op je antwoord of goedkeuring wacht, verschijnt nu in “Heeft je nodig” in de zijbalk. Klik op de agent om die thread te openen. Eerder verschenen daar alleen vragen uit de hoofdchat, en moest je de vraag op de pagina Threads zoeken.",
+          "Een chat springt niet meer terug naar een oud bericht wanneer er een nieuw bericht binnenkomt. Eerder gebeurde dit nadat je een oud bericht had geopend vanuit een vastgemaakt bericht, een zoekresultaat, een antwoordlink of een melding, wanneer de chat dat bericht niet kon tonen. Nu gaat de chat één keer naar die plek en blijft daarna staan waar jij bent.",
+          "Op Windows sluit OpenBot zich niet meer na enkele resets van het GPU-stuurprogramma. Agents en routines blijven doorgaan. Als de GPU blijft falen, start OpenBot één keer opnieuw wanneer de agents inactief zijn, en tekent het via de CPU tot de volgende start.",
+          "Op macOS haalt OpenBot je niet meer terug naar zijn bureaublad wanneer je veegt of naar een ander bureaublad schakelt. Eerder bracht het Dynamic Island of het agentdock macOS even later terug naar het OpenBot-venster, ook vanuit volledig scherm.",
+          "OpenBot bevriest na een start niet meer enkele seconden wanneer je lange chats hebt. De achtergrondopschoning van oude chatgebeurtenissen werkt nu in korte stappen en start 1 minuut nadat de app opent. Een server moet deze versie hebben om de oplossing te krijgen."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

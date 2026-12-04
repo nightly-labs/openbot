@@ -150,7 +150,7 @@ export const messages = {
   "composer.fastMode.confirm": "開啟",
   "composer.unsavedKey.title": "先儲存金鑰嗎？",
   "composer.unsavedKey.description": "你在表單中輸入了金鑰，但還沒有儲存。如果現在傳送訊息，表單會關閉，金鑰會丟失。",
-  "composer.unsavedKey.save": "儲存併發送",
+  "composer.unsavedKey.save": "儲存並發送",
   "composer.unsavedKey.send": "不帶金鑰傳送",
   "composer.context.label": "上下文已用 {percent}",
   "composer.context.labelEstimated": "上下文約已用 {percent}",
