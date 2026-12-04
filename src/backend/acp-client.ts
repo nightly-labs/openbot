@@ -1356,7 +1356,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     decoder: ResponseDecoder<T>,
     timeoutMs?: number,
   ): Effect.fn.Return<T, ProviderClientOperationError> {
-    if (!this.running) return yield* providerFailure(this.#notRunning());
+    if (!this.running)
+      return yield* providerFailure(
+        method === "thread/start" || method === "thread/resume"
+          ? this.#notRunning()
+          : new Error("ACP client is not running."),
+      );
     switch (method) {
       case "initialize":
         yield* this.#ensureInitializedEffect(timeoutMs);
@@ -1770,12 +1775,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (pending) return yield* Deferred.await(pending);
     const check = Deferred.makeUnsafe<boolean>();
     this.#mainSignInCheck = check;
-    const discovered = yield* Effect.result(this.#discoverModels());
-    const signedIn = Result.isSuccess(discovered) || !isAuthenticationError(discovered.failure.cause);
-    this.#mainSignInCheck = null;
-    yield* Deferred.succeed(check, signedIn);
-    return signedIn;
-  }, Effect.uninterruptible);
+    return yield* Effect.result(this.#discoverModels()).pipe(
+      Effect.map((discovered) => Result.isSuccess(discovered) || !isAuthenticationError(discovered.failure.cause)),
+      Effect.onExit((exit) =>
+        Effect.suspend(() => {
+          if (this.#mainSignInCheck === check) this.#mainSignInCheck = null;
+          return Deferred.succeed(check, Exit.isSuccess(exit) ? exit.value : true);
+        }),
+      ),
+    );
+  });
 
   #explainSessionEnd(transport: AcpConnection, error: unknown): Effect.Effect<ProviderClientOperationError> {
     return transport.explainEnd(error, transport.ended).pipe(
