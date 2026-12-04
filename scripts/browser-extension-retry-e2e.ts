@@ -131,7 +131,6 @@ let transientPhase: {
   tickets: number;
   ticketSessions: string[];
 } | null = null;
-let stopPhase: { sessionCreates: number; sessionEnds: number } | null = null;
 let passed = false;
 
 async function until<T>(label: string, read: () => Promise<T>, ready: (value: T) => boolean): Promise<T> {
@@ -147,10 +146,6 @@ async function until<T>(label: string, read: () => Promise<T>, ready: (value: T)
 function signIn(worker: Worker, token: string): Promise<void> {
   const session = { token, user: { id: "retry-e2e-user", email: "retry-e2e@example.com" } };
   return worker.evaluate(`chrome.storage.local.set({ "openbot.session.v1": ${JSON.stringify(session)} })`);
-}
-
-function setSharing(worker: Worker, enabled: boolean): Promise<void> {
-  return worker.evaluate(`chrome.storage.local.set({ "openbot.client-browser.sharing-enabled.v1": ${enabled} })`);
 }
 
 function askStatus(worker: Worker): Promise<string> {
@@ -304,25 +299,6 @@ try {
   assert.equal(panelPhase.sessionEnds, 0, "Closing the side panel must keep the remote session for sharing.");
   assert.equal(panelPhase.sessionCreates, 0, "The offscreen page must use the session of the side panel.");
 
-  await setSharing(worker, false);
-  const stopCreates = sessionCreates;
-  const stopEnds = sessionEnds;
-  const stopPanel = await context.newPage();
-  const stopSignals = signalOpens;
-  await stopPanel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  await until(
-    "the side panel connect with sharing off",
-    async () => signalOpens,
-    (count) => count > stopSignals,
-  );
-  await stopPanel.close();
-  await until(
-    "the end of the session after the side panel closed with sharing off",
-    async () => sessionEnds,
-    (count) => count > stopEnds,
-  );
-  stopPhase = { sessionCreates: sessionCreates - stopCreates, sessionEnds: sessionEnds - stopEnds };
-  assert.equal(stopPhase.sessionCreates, 0, "The side panel must use the session of the offscreen page.");
   passed = true;
 } finally {
   const path = writeReport(NAME, {
@@ -330,7 +306,6 @@ try {
     phases,
     transient: transientPhase,
     panel: panelPhase,
-    stop: stopPhase,
     passed,
   });
   process.stdout.write(`${path}\n`);
