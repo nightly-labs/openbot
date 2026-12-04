@@ -397,6 +397,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "읽기 경계를 더 이상 사용할 수 없어요.",
   "error.backend.sharedFileOutside": "공유 파일은 공유 디렉터리 안에 있어야 해요.",
   "error.backend.sharedPathIsFolder": "공유 경로가 파일이 아니라 폴더예요.",
+  "error.backend.pathIsFolder":
+    "이 링크는 파일이 아니라 폴더를 가리킵니다. 폴더 안의 파일 링크를 에이전트에게 요청하세요.",
   "error.backend.sharedPathNotFile": "공유 경로가 파일이 아니에요.",
   "error.backend.workspaceFileOutside": "워크스페이스 파일은 에이전트 워크스페이스 안에 있어야 해요.",
   "error.backend.workspacePathNotFile": "워크스페이스 경로가 파일이 아니에요.",

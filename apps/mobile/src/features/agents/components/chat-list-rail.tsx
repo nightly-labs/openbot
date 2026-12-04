@@ -9,6 +9,7 @@ import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { agentOpenHref, useWaitingThreadTaskId } from "@/features/agents/components/use-waiting-thread";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import {
   agentListWaitReason,
@@ -86,11 +87,12 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
-  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId);
+  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingThreadTaskId);
   return (
-    <Link href={{ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } }} asChild>
+    <Link href={agentOpenHref(agent, waitingThreadTaskId)} asChild>
       <ChatLinkPressable
-        chatId={agent.id}
+        chatId={waitingThreadTaskId ?? agent.id}
         onOpen={prefetchChat}
         accessibilityRole="button"
         accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadCount, unreadThreads)}

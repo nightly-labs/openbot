@@ -399,6 +399,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Показать вкладку браузера {name}",
   "mobile.chat.markdown.openFile": "Открыть файл {name}",
   "mobile.chat.markdown.openFileFailed": "Не удалось открыть файл",
+  "mobile.chat.markdown.folderLink":
+    "Эта ссылка ведёт на папку. Телефон может открывать только файлы. Попросите агента дать ссылку на файл в этой папке.",
   "mobile.chat.message.reply": "Ответить",
   "mobile.chat.message.branch": "Ответвить отсюда",
   "mobile.chat.message.branchFailed": "Не удалось создать ответвление чата.",
@@ -589,6 +591,7 @@ export const messages = {
     "Не удалось сохранить ожидающие сообщения на этом телефоне. Не закрывайте приложение, пока они не будут отправлены.",
   "mobile.chat.failure.title": "Нет ответа",
   "mobile.chat.failure.fallback": "Агент остановился, не успев ответить. Отправьте сообщение снова, чтобы повторить.",
+  "mobile.chat.failure.verifyAccount": "Подтвердить аккаунт",
   "mobile.chat.reply.to": "Ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Сообщение недоступно",

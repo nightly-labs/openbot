@@ -41,6 +41,7 @@ import {
   StreamingTailText,
   StreamRevealProvider,
 } from "@/features/chat/components/streaming-tail-text";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useFontScale } from "@/shared/lib/font-scale";
@@ -259,7 +260,7 @@ function LinkFileReference({
       text
     );
   }
-  const label = markdownInlinePlainText(token.text) || token.href;
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
   return (
     <FileReference
       name={fileReferenceName(messageLinkFilePath(href))}
@@ -493,7 +494,7 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
   );
 }
 
-function openMessageLink(url: string): void {
+export function openMessageLink(url: string): void {
   void haptics.impact("soft");
   openLinkUrl(url);
 }
@@ -569,9 +570,10 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     }
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
+      const text = decodeHtmlEntities(token.text);
       return (
         <Fragment key={offset}>
-          {sourceEntries(plainMentionParts(token.text, presentation.agents), (part) => part.text).map(
+          {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
             ({ value: part, offset: partOffset }) =>
               part.agent ? (
                 <AgentMention key={partOffset} agent={part.agent} presentation={presentation} />
@@ -612,7 +614,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
       const url = webLink(token.href);
       const label = tokenIs(token, "image")
-        ? token.text || presentation.t("mobile.chat.markdown.image")
+        ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
         if (isFileLink(token))
@@ -749,7 +751,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     () =>
       token.header.map((_, column) => {
         const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(row[column]?.text ?? "").length),
+          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
         );
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
@@ -1012,7 +1014,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
         ]}
       >
         {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : token.text}
+        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
       </Text>
     );
   }
