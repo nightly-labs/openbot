@@ -1168,7 +1168,8 @@ ran `/usage` as a billed prompt: OpenBot stops reading usage with that executabl
 
 An idle account, and an idle default provider, start no agent process to read their usage
 (`usageLeavesSession`): they keep the reading of their last process until a window of it resets. Then
-`readIdleUsage` runs only the usage command, with the usage gate's pacing, so the ring stays. A Gemini account is never in an account pool
+`readIdleUsage` runs only the usage command, with the usage gate's pacing, so the ring stays. When a read
+fails, the host does not show a kept reading with a window that reset after that reading was taken. A Gemini account is never in an account pool
 (`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
 switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
 and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.

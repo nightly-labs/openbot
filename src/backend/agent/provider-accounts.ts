@@ -734,20 +734,22 @@ export class ProviderAccounts {
   }).bind(this);
 
   #accountUsage(account: StoredProviderAccount, model: string | undefined): Effect.Effect<AccountUsageLimit | null> {
-    const kept = () => this.#usage.get(account.id)?.limit ?? null;
+    const reading = () => this.#usage.get(account.id)?.limit ?? null;
+    const readingSince = (since: number) => {
+      const limit = reading();
+      return limit && !usageWindowResetSince(limit, since) ? limit : null;
+    };
+    const kept = () => readingSince(this.#usageGate(account.id).readAt);
     const state = this.#states.get(account.id)?.state;
-    if (state === "checking" || state === "error") {
-      const reading = kept();
-      return Effect.succeed(reading && !usageWindowResetSince(reading, 0) ? reading : null);
-    }
+    if (state === "checking" || state === "error") return Effect.succeed(readingSince(0));
     if (state !== "connected") return Effect.succeed(null);
     return this.#usageGate(account.id)
       .run({
         read: this.#readUsage(account, model),
         kept,
         stale: (readAt) => {
-          const reading = kept();
-          return reading !== null && usageWindowResetSince(reading, readAt);
+          const limit = reading();
+          return limit !== null && usageWindowResetSince(limit, readAt);
         },
       })
       .pipe(

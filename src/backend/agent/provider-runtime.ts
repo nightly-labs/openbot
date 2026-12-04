@@ -1072,10 +1072,12 @@ export class ProviderRuntime implements ProviderPort {
         .sort((left, right) => agentProviderDescriptor(left).pickerOrder - agentProviderDescriptor(right).pickerOrder);
       const collected = new Map<string, AccountUsage["limits"][number]>();
       const logFailure = (provider: AgentProvider) => this.#logUsageFailure(provider);
-      const keptReading = (provider: AgentProvider) =>
-        this.#usageUnreported.has(provider)
-          ? null
-          : (this.#lastUsage.get(provider) ?? (this.#usageReadFailed.has(provider) ? readFailedLimit(provider) : null));
+      const keptReading = (provider: AgentProvider) => {
+        if (this.#usageUnreported.has(provider)) return null;
+        const last = this.#lastUsage.get(provider);
+        if (last && !usageWindowResetSince(last, this.#usageGate(provider).readAt)) return last;
+        return this.#usageReadFailed.has(provider) ? readFailedLimit(provider) : null;
+      };
       const readOwn = (provider: AgentProvider) =>
         Effect.gen({ self: this }, function* () {
           let usage: AccountUsage;
