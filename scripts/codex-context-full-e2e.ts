@@ -262,7 +262,6 @@ try {
       const status = mailbox.getDelivery(deliveryId)?.delivery.status;
       return status === "completed" || status === "failed" || status === "interrupted" ? status : null;
     });
-    await new Promise((done) => setTimeout(done, 1_500));
     const after = protocol().slice(before);
     const own = events.slice(eventsBefore).filter((event) => event.agentId === agent.id);
     const result: CaseReport = {
