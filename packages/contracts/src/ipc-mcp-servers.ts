@@ -232,7 +232,7 @@ export function decodeMcpSignInStatus(value: unknown): McpSignInStatus {
 
 function pastedAddressUrl(address: string): URL {
   const pasted = address.trim();
-  return new URL(/^[a-z][a-z\d+.-]*:\/\//iu.test(pasted) ? pasted : `http://${pasted}`);
+  return new URL(/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?[/?]/iu.test(pasted) ? `http://${pasted}` : pasted);
 }
 
 export function relayCallbackQuery(address: string, state: string | null): string | null {
