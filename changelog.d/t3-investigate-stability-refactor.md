@@ -3,3 +3,9 @@
 - A server with many agents and a long queue now chooses the next turn faster. Before, OpenBot copied
   every agent and read the full delivery history of each agent each time it checked the queue, so
   the app and joined devices could stop responding for some seconds.
+- A server with many agents now opens chats, marks them read and sends chat updates with less work.
+  Before, each page read checked the full mailbox and counted the unread messages again, and each
+  update read the state of all agents and all conversations, so the app and joined devices could
+  stop responding for some seconds.
+- The message search index of an upgraded server now fills in its own task at start. Before, it
+  filled only during thread compaction, and after an error it stopped for 6 hours.
