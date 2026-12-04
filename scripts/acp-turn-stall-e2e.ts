@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
@@ -14,6 +15,7 @@ import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
 import { type AgentClient, ProviderSessionBusyError } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { acceptsConnections } from "../src/backend/network-address";
 import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type TurnResult } from "./provider-fakes/host";
 
@@ -25,6 +27,7 @@ const FIRST_UPDATE_MS = 1_000;
 const RETRY_STALL_MS = 4_000;
 const RETRY_MS = RETRY_STALL_MS * 1.1;
 const RATE_RETRY_MS = RETRY_STALL_MS * 0.75;
+const ENDPOINT_CHECK_MS = STALL_MS / 2;
 
 interface LogEntry {
   event: string;
@@ -43,6 +46,7 @@ interface Report {
   retryForever?: { status: string | null; error: string | null; elapsedMs: number };
   rateLimitRetry?: { status: string | null; reply: string; elapsedMs: number };
   endpointStall?: { status: string | null; error: string | null };
+  unreachableEndpoint?: { status: string | null; error: string | null; elapsedMs: number };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
   tool?: { status: string | null; elapsedMs: number };
@@ -97,6 +101,7 @@ async function open(
   firstUpdateMs?: number,
   turnStallMs: number | null = STALL_MS,
   argv: readonly string[] = ["acp"],
+  endpointCheckMs?: number,
 ): Promise<AgentClient> {
   const executable = join(root, provider, "bin", provider);
   await installFakeAgent(executable, "stall", {
@@ -114,10 +119,25 @@ async function open(
     ...(turnStallMs !== null ? { turnStallMs } : {}),
     ...(customEndpoint ? { customEndpoint } : {}),
     ...(firstUpdateMs ? { firstUpdateMs } : {}),
+    ...(endpointCheckMs ? { endpointCheckMs } : {}),
   });
   clients.push(client);
   client.start();
   return client;
+}
+
+async function listeningServer(): Promise<{ server: Server; url: string }> {
+  const server = createServer(() => {});
+  await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object", "The test endpoint listens on a port.");
+  return { server, url: `http://127.0.0.1:${address.port}/v1` };
+}
+
+async function closedEndpointUrl(): Promise<string> {
+  const { server, url } = await listeningServer();
+  await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  return url;
 }
 
 async function openStrict(name: string, env: Readonly<Record<string, string>>): Promise<AgentClient> {
@@ -298,12 +318,56 @@ try {
     "A stall on a custom endpoint names the endpoint.",
   );
 
+  const closedUrl = await closedEndpointUrl();
+  const unreachable = await open(
+    "opencode",
+    OPENCODE_ACP_FLAVOR,
+    join(root, "unreachable-endpoint.jsonl"),
+    {},
+    () => ({
+      name: "My Lab",
+      hasCredentials: false,
+      stallMs: STALL_MS * 10,
+      answers: acceptsConnections(closedUrl, 1_000),
+    }),
+    undefined,
+    STALL_MS,
+    ["acp"],
+    ENDPOINT_CHECK_MS,
+  );
+  const unreachableThread = await startThread(unreachable, { cwd: workspace });
+  const unreachableTurn = await timed(() =>
+    runTurn(unreachable, unreachableThread, { text: "hang", timeoutMs: STALL_MS * 20 }),
+  );
+  report.unreachableEndpoint = {
+    status: unreachableTurn.value.status,
+    error: unreachableTurn.value.error,
+    elapsedMs: unreachableTurn.elapsedMs,
+  };
+  assert.equal(unreachableTurn.value.status, "failed", "A turn to an endpoint that cannot be reached fails.");
+  assert.equal(
+    unreachableTurn.value.error,
+    sourceText("error.agent.endpointUnreachable", { provider: "My Lab" }),
+    "The error says that the endpoint cannot be reached and names it.",
+  );
+  assert.ok(unreachableTurn.elapsedMs < STALL_MS * 10, "The turn ended before the endpoint's silence limit.");
+
+  const reachable = await listeningServer();
   const slow = await open(
     "opencode",
     OPENCODE_ACP_FLAVOR,
     join(root, "slow-endpoint.jsonl"),
     { FAKE_QUIET_MS: String(STALL_MS * 2) },
-    () => ({ name: "My Lab", hasCredentials: false, stallMs: STALL_MS * 10 }),
+    () => ({
+      name: "My Lab",
+      hasCredentials: false,
+      stallMs: STALL_MS * 10,
+      answers: acceptsConnections(reachable.url, 1_000),
+    }),
+    undefined,
+    STALL_MS,
+    ["acp"],
+    ENDPOINT_CHECK_MS,
   );
   const slowThread = await startThread(slow, { cwd: workspace });
   const slowTurn = await timed(() => runTurn(slow, slowThread, { text: "quiet", timeoutMs: STALL_MS * 10 }));
@@ -311,6 +375,7 @@ try {
   assert.equal(slowTurn.value.status, "completed", "A slow endpoint turn is not ended at the agent's limit.");
   assert.equal(slowTurn.value.reply, "working, done", "The slow endpoint's answer is complete.");
   assert.ok(slowTurn.elapsedMs >= STALL_MS * 2, "The endpoint was silent for longer than the agent's limit.");
+  reachable.server.close();
 
   const slowFlavor = await open(
     "cline",

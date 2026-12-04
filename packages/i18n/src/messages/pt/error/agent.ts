@@ -115,6 +115,8 @@ export const messages = {
   "error.agent.endpointRemoved": "O endpoint usado por este agente foi removido. Escolha outro modelo para ele.",
   "error.agent.turnStalled":
     "{provider} parou de responder, então o OpenBot encerrou este turno. Envie a mensagem novamente ou escolha outro modelo.",
+  "error.agent.endpointUnreachable":
+    "O computador que executa este agente não consegue se conectar a {provider}, então o OpenBot encerrou este turno. Verifique se {provider} está em execução e se este computador consegue alcançá-lo, ou escolha outro modelo.",
   "error.agent.stepStalled":
     'A etapa "{detail}" ficou muito tempo sem avançar, então o OpenBot encerrou este turno. Envie a mensagem novamente.',
   "error.agent.promptCancelled": "{provider} cancelou esta mensagem antes de ela começar. Envie a mensagem novamente.",
