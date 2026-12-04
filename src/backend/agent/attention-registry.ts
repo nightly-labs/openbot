@@ -118,6 +118,7 @@ import {
   browserTakeoverReleasedResult,
   browserTakeoverResult,
   browserTakeoverWaitingResult,
+  codexAppReconnectText,
   commandText,
   declinedMcpElicitationText,
   detachedPromptResult,
@@ -2500,6 +2501,8 @@ export class AttentionRegistry {
         request.id,
         mcpToolCallConsent(params) ? MCP_TOOL_CONSENT_UNANSWERABLE : { action: "cancel", content: null, _meta: null },
       );
+      const reconnect = codexAppReconnectText(params);
+      if (reconnect) this.#emitError("mcp_safety_handoff", reconnect, agentId);
       return;
     }
 
