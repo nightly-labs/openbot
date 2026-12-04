@@ -13,6 +13,7 @@ export const messages = {
   "status.provider.modelRetryServerError": "ผู้ให้บริการโมเดลไม่ว่างหรือมีข้อผิดพลาด {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryOutOfMemory":
     "เซิร์ฟเวอร์โมเดลมีหน่วยความจำไม่พอสำหรับแชทนี้ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt} แชทใหม่ใช้หน่วยความจำน้อยกว่า",
+  "status.provider.modelRetryRateLimited": "ผู้ให้บริการโมเดลจำกัดจำนวนคำขอ {provider} กำลังลองอีกครั้ง: ครั้งที่ {attempt}",
   "status.provider.modelRetryRecovered": "ผู้ให้บริการโมเดลตอบกลับอีกครั้งแล้ว",
   "status.provider.modelAttemptRetried": "โมเดลหยุดก่อนทำงานเสร็จ {provider} ลองอีกครั้งแล้ว",
   "status.provider.retryRecovered": "{provider} ได้รับคำตอบจากเซิร์ฟเวอร์ของตนอีกครั้งแล้ว",

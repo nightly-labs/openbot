@@ -16,6 +16,8 @@ export const messages = {
     "モデルプロバイダーが混雑しているか、エラーが発生しています。{provider} が再試行しています: {attempt} 回目。",
   "status.provider.modelRetryOutOfMemory":
     "モデルサーバーのメモリーがこのチャットには足りません。{provider} が再試行しています: {attempt} 回目。新しいチャットなら必要なメモリーが少なくなります。",
+  "status.provider.modelRetryRateLimited":
+    "モデルプロバイダーがリクエスト数を制限しています。{provider} が再試行しています: {attempt} 回目。",
   "status.provider.modelRetryRecovered": "モデルプロバイダーが再び応答しています。",
   "status.provider.modelAttemptRetried": "モデルが途中で停止しました。{provider} がもう一度試しました。",
   "status.provider.retryRecovered": "{provider} がサーバーから再び応答を受け取っています。",

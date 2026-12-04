@@ -24,7 +24,7 @@ interface AcpRetryNotice {
   readonly unreachable: boolean;
 }
 
-export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
+export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError" | "rateLimited";
 
 interface AcpRetryUpdate {
   readonly attempt: number;
