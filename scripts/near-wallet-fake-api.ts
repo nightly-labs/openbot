@@ -689,6 +689,8 @@ export class FakeAgentApi {
               : { revision, policy_hash: null, transaction_hash: null },
       };
     }
+    const deposit = [...this.depositsByKey.values()].find((item) => item.correlation_id === correlationId);
+    if (deposit) return deposit;
     const execution = this.executions.get(correlationId);
     if (!execution) return null;
     return {

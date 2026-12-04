@@ -337,7 +337,11 @@ export class NearWalletService implements NearWallet {
       const saved = this.#store
         .read()
         .deposits.find((deposit) => deposit.agentId === wallet.agentId && deposit.assetId === input.assetId);
-      if (saved?.address && depositOpenUntil(saved) - DEPOSIT_REUSE_MARGIN_MS > now)
+      if (
+        saved?.address &&
+        depositOpenUntil(saved) - DEPOSIT_REUSE_MARGIN_MS > now &&
+        (yield* this.#depositWaiting(saved))
+      )
         return this.#depositView(saved, saved.address);
       const api = yield* this.#grantClient();
       const pending = saved && !saved.address && saved.createdAt + REPLAY_WINDOW_MS > now ? saved : null;
@@ -368,7 +372,10 @@ export class NearWalletService implements NearWallet {
       );
       const details = answer.details;
       const address = typeof details.deposit_address === "string" ? details.deposit_address : null;
-      if (!address) return yield* nearFailure(sourceText("error.connector.nearUnexpected", { detail: "deposit" }));
+      if (!address) {
+        yield* this.#forgetDeposit(request.idempotencyKey);
+        return yield* nearFailure(sourceText("error.connector.nearUnexpected", { detail: "deposit" }));
+      }
       const opened: NearStoredDeposit = {
         ...request,
         address,
@@ -385,6 +392,17 @@ export class NearWalletService implements NearWallet {
         .withPermit(operation)
         .pipe(Effect.mapError((error) => nearFailure(redactText(failureText(error.cause))))),
   ).bind(this);
+
+  readonly #depositWaiting = Effect.fn("NearWallet.depositWaiting")(function* (
+    this: NearWalletService,
+    deposit: NearStoredDeposit,
+  ) {
+    const correlationId = deposit.correlationId;
+    if (!correlationId) return false;
+    const api = yield* this.#partnerClient();
+    const status = yield* nearCall((signal) => api.getStatus(correlationId, { signal })).pipe(Effect.result);
+    return Result.isSuccess(status) && status.success.status === "PENDING_DEPOSIT";
+  });
 
   #depositView(deposit: NearStoredDeposit, address: string): NearDepositAddress {
     return {
