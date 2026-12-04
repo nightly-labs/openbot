@@ -32,6 +32,7 @@ import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
+import { useBackdropRemoval } from "./backdrop-removal";
 import { RailHelpMenu } from "./RailHelpMenu";
 import { useWindowPage } from "./window-page-context";
 
@@ -53,6 +54,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     return info && info.platform !== "darwin" ? { variant: info.variant } : undefined;
   };
   const usageRows = usePlanLimitRows();
+  const backdropRemoval = useBackdropRemoval();
   const mediaCredits = createWorkflowMediaCredits(
     () => (windowPage.page() === "workflows" ? usage.state.serverId : null),
     desktopMediaCredits,
@@ -209,6 +211,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
           onOpenUrl={appPort().openUrl}
         />
       }
+      onRemoveBackdrop={backdropRemoval()}
     />
   );
 }
