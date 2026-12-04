@@ -575,10 +575,12 @@ export function ChatView({
         return next;
       });
     if (!received.length) return;
-    const drawn = [...projectedMessages, ...queueReceiptMessages(queue?.deliveries ?? [])];
+    const queuedReceipts = (queue?.deliveries ?? []).filter((delivery) => queuedMessageIds.has(delivery.id));
+    const drawn = [...projectedMessages, ...queueReceiptMessages(queuedReceipts)];
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
+        messageAliases.get(message.messageId) === outboxRowId(message) &&
         retainConfirmedAttachments(
           drawn,
           message.messageId,
@@ -595,6 +597,7 @@ export function ChatView({
     messageAliases,
     projectedMessages,
     queue?.deliveries,
+    queuedMessageIds,
     outbox,
     queryClient,
     target.serverId,
