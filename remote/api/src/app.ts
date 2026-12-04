@@ -159,6 +159,7 @@ const authEventSchema = z.discriminatedUnion("type", [
     type: z.literal("remote-membership-revoked"),
     hostId: z.string().min(1),
     membershipId: z.string().min(1),
+    revokedAt: z.number().int().nonnegative(),
   }),
   z.object({
     type: z.literal("slack-route-revoked"),
@@ -212,7 +213,8 @@ export function applyAuthEvent(signal: SignalService, event: RemoteAuthEvent): v
     signal.revokeTelegramRoute(event.botId, event.chatId, event.through);
   else if (event.type === "discord-route-revoked") signal.revokeDiscordRoute(event.guildId, event.through);
   else if (event.type === "webhook-route-revoked") signal.revokeWebhookRoute(event.routeId, event.through);
-  else if (event.type === "remote-membership-revoked") signal.revokeMembership(event.hostId, event.membershipId);
+  else if (event.type === "remote-membership-revoked")
+    signal.revokeMembership(event.hostId, event.membershipId, event.revokedAt);
   else signal.revokeSession(event.sessionId, event.hostId);
 }
 

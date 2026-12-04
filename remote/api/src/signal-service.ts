@@ -1288,13 +1288,11 @@ export class SignalService {
     }
   }
 
-  revokeMembership(hostId: string, membershipId: string): void {
-    this.#revokedMemberships.set(
-      membershipKey(hostId, membershipId),
-      Math.floor(Date.now() / 1_000) + ENDED_SESSION_MEMORY_SECONDS,
-    );
+  revokeMembership(hostId: string, membershipId: string, revokedAt: number): void {
+    const key = membershipKey(hostId, membershipId);
+    this.#revokedMemberships.set(key, Math.max(this.#revokedMemberships.get(key) ?? 0, revokedAt));
     for (const peer of this.#hostPeers(hostId)) {
-      if (peer.peer !== "client" || peer.claims.membershipId !== membershipId) continue;
+      if (peer.peer !== "client" || peer.claims.membershipId !== membershipId || peer.claims.iat > revokedAt) continue;
       if (peer.connectionId) this.#dropConnection(peer.connectionId, peer.socket.id);
       this.#fail(peer.socket, "session_revoked", "Remote access was revoked.", 1008);
     }
@@ -1459,6 +1457,7 @@ export class SignalService {
         hostId: claims.hostId,
         sessionId: claims.watchSessionId,
         membershipId: claims.membershipId,
+        iat: claims.iat,
         role: claims.role,
         authEpoch: claims.authEpoch,
       })
@@ -2910,9 +2909,14 @@ export class SignalService {
     return expiresAt !== undefined && expiresAt > nowSeconds;
   }
 
-  #membershipRevoked(hostId: string, membershipId: string, nowSeconds = Math.floor(Date.now() / 1_000)): boolean {
-    const expiresAt = this.#revokedMemberships.get(membershipKey(hostId, membershipId));
-    return expiresAt !== undefined && expiresAt > nowSeconds;
+  #membershipRevoked(
+    hostId: string,
+    membershipId: string,
+    issuedAt: number,
+    nowSeconds = Math.floor(Date.now() / 1_000),
+  ): boolean {
+    const revokedAt = this.#revokedMemberships.get(membershipKey(hostId, membershipId));
+    return revokedAt !== undefined && issuedAt <= revokedAt && revokedAt + ENDED_SESSION_MEMORY_SECONDS > nowSeconds;
   }
 
   #sessionRevoked(sessionId: string, nowSeconds = Math.floor(Date.now() / 1_000)): boolean {
@@ -2931,8 +2935,8 @@ export class SignalService {
     for (const [sessionId, expiresAt] of this.#revokedSessions) {
       if (expiresAt <= nowSeconds) this.#revokedSessions.delete(sessionId);
     }
-    for (const [membership, expiresAt] of this.#revokedMemberships) {
-      if (expiresAt <= nowSeconds) this.#revokedMemberships.delete(membership);
+    for (const [membership, revokedAt] of this.#revokedMemberships) {
+      if (revokedAt + ENDED_SESSION_MEMORY_SECONDS <= nowSeconds) this.#revokedMemberships.delete(membership);
     }
     for (const [hostId, sessions] of this.#endedHostSessions) {
       for (const [sessionId, expiresAt] of sessions) if (expiresAt <= nowSeconds) sessions.delete(sessionId);
@@ -2956,12 +2960,18 @@ export class SignalService {
     hostId: string;
     sessionId: string;
     membershipId?: string;
+    iat?: number;
     role: string;
     authEpoch: number;
   }): boolean {
     if ((this.#revokedEpochs.get(claims.hostId) ?? 0) > claims.authEpoch) return true;
     if (claims.role === "host") return false;
-    if (claims.membershipId !== undefined && this.#membershipRevoked(claims.hostId, claims.membershipId)) return true;
+    if (
+      claims.membershipId !== undefined &&
+      claims.iat !== undefined &&
+      this.#membershipRevoked(claims.hostId, claims.membershipId, claims.iat)
+    )
+      return true;
     return this.#sessionRevoked(claims.sessionId);
   }
 

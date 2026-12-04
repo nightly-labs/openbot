@@ -2605,7 +2605,12 @@ export class RemoteControlPlane {
           ...(revokingAccess
             ? [
                 this.#authEventStatement(
-                  { type: "remote-membership-revoked", hostId: input.hostId, membershipId: input.membershipId },
+                  {
+                    type: "remote-membership-revoked",
+                    hostId: input.hostId,
+                    membershipId: input.membershipId,
+                    revokedAt: Math.floor(now / 1_000),
+                  },
                   now,
                   applied,
                 ),

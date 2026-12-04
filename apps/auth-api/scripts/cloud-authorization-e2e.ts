@@ -219,7 +219,8 @@ function membershipRevokedEvents(database: DatabaseSync, membershipId: string) {
       .prepare(
         `SELECT count(*) AS count FROM remote_auth_events
           WHERE json_extract(payload, '$.type') = 'remote-membership-revoked'
-            AND json_extract(payload, '$.hostId') = ? AND json_extract(payload, '$.membershipId') = ?`,
+            AND json_extract(payload, '$.hostId') = ? AND json_extract(payload, '$.membershipId') = ?
+            AND json_type(payload, '$.revokedAt') = 'integer'`,
       )
       .get(HOST_ID, membershipId)?.count,
   );
