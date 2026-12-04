@@ -35,6 +35,13 @@ function picture(): Electron.NativeImage {
   return nativeImage.createFromBitmap(pixels, { width: WIDTH, height: HEIGHT });
 }
 
+function oversizedPng(png: Buffer): Buffer {
+  const header = Buffer.from(png);
+  header.writeUInt32BE(10_000, 16);
+  header.writeUInt32BE(10_000, 20);
+  return header;
+}
+
 interface CopyResult {
   source: string;
   copied: boolean;
@@ -70,6 +77,7 @@ async function main() {
       bytes: Buffer.concat([plainJpeg.subarray(0, 2), ROTATED_EXIF, plainJpeg.subarray(2)]),
       type: "image/jpeg",
     },
+    huge: { bytes: oversizedPng(png), type: "image/png" },
     webp: { bytes: Buffer.from("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ", "latin1"), type: "image/webp" },
   };
   const requested: string[] = [];
@@ -89,6 +97,7 @@ async function main() {
     "openbot-attachment://file/png?preview=1",
     "openbot-remote-attachment://server-1/rotated-jpeg?preview=1&size=640",
     "openbot-attachment://file/webp",
+    "openbot-attachment://file/huge",
     "openbot-attachment://file/missing",
     "https://example.com/picture.png",
   ]) {
@@ -98,8 +107,8 @@ async function main() {
     results.push({ source, copied, requested: [...requested], ...(await clipboardState()) });
   }
 
-  const [local, remote, webp, missing, web] = results;
-  assert.ok(local && remote && webp && missing && web);
+  const [local, remote, webp, huge, missing, web] = results;
+  assert.ok(local && remote && webp && huge && missing && web);
   assert.equal(local.copied, true, "A local chat picture is copied.");
   assert.deepEqual(local.requested, ["openbot-attachment://file/png"], "The full local picture is read, not its copy.");
   assert.deepEqual(local.clipboardTypes, ["image/png"], "Only the picture goes on the clipboard.");
@@ -108,7 +117,7 @@ async function main() {
   assert.deepEqual(remote.requested, ["openbot-remote-attachment://server-1/rotated-jpeg"]);
   assert.deepEqual(remote.clipboardTypes, ["image/png"], "Only the picture goes on the clipboard.");
   assert.deepEqual(remote.clipboardSize, { width: HEIGHT, height: WIDTH }, "A turned photo is copied upright.");
-  for (const skipped of [webp, missing, web]) {
+  for (const skipped of [webp, huge, missing, web]) {
     assert.equal(skipped.copied, false, `${skipped.source} is left to the Chromium copy.`);
     assert.ok(skipped.clipboardTypes.includes("text/plain"), "A skipped picture does not change the clipboard.");
   }
