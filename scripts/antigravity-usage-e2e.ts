@@ -20,6 +20,7 @@ const FIRST = "first@example.com";
 const SECOND = "second@example.com";
 const SIGNED_OUT = "signed-out@example.com";
 const PROMPTED = "prompted@example.com";
+const USAGE_COMMAND = "usage-command@example.com";
 const SAVED_KEY = "fake-gemini-key";
 const PROVIDER_PROXY = "http://proxy.example.test:3128";
 const PROVIDER_VARIABLES: Readonly<Record<string, string>> = {
@@ -38,6 +39,50 @@ const usageAnswer = (groups: unknown[]) => ({
   num_turns: 0,
   command: { name: "usage", data: { groups } },
 });
+
+const RECORDED_USAGE_COMMAND_1_5_22 = {
+  conversation_id: "",
+  status: "SUCCESS",
+  response: "",
+  command: {
+    name: "usage",
+    data: {
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            {
+              id: "gemini-weekly",
+              name: "Weekly Limit Remaining",
+              window: "weekly",
+              remaining_fraction: 0.4327886402606964,
+              reset_time: "2026-12-08T06:54:52Z",
+            },
+            {
+              id: "gemini-5h",
+              name: "Five Hour Limit Remaining",
+              window: "5h",
+              remaining_fraction: 0,
+              reset_time: "2026-12-02T20:37:12Z",
+            },
+          ],
+        },
+        {
+          name: "Claude and GPT models",
+          buckets: [
+            {
+              id: "3p-5h",
+              name: "Five Hour Limit Remaining",
+              window: "5h",
+              remaining_fraction: 1,
+              reset_time: "1970-01-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
 
 const FIRST_USAGE = usageAnswer([
   {
@@ -218,7 +263,13 @@ process.env.GEMINI_API_KEY = "a-key-in-the-app-environment";
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 await writeFile(
   answers,
-  JSON.stringify({ [FIRST]: FIRST_USAGE, [SECOND]: SECOND_USAGE, [SIGNED_OUT]: "signin", [PROMPTED]: "prompt" }),
+  JSON.stringify({
+    [FIRST]: FIRST_USAGE,
+    [SECOND]: SECOND_USAGE,
+    [SIGNED_OUT]: "signin",
+    [PROMPTED]: "prompt",
+    [USAGE_COMMAND]: RECORDED_USAGE_COMMAND_1_5_22,
+  }),
 );
 
 async function entries(): Promise<LogEntry[]> {
@@ -430,13 +481,25 @@ try {
   assert.ok(processStopped, "the command does not wait for a sign-in");
 
   const usageCli = await install("1.5.23");
-  process.env.GEMINI_HOME = (await signedInHome("usage-command-gemini", FIRST)).home;
+  process.env.GEMINI_HOME = (await signedInHome("usage-command-gemini", USAGE_COMMAND)).home;
   const usageCommand = await readUsage(usageCli, "CLI 1.5.22 and later", [null]);
   process.env.GEMINI_HOME = (await signedInHome("usage-command-signed-out-gemini", SIGNED_OUT)).home;
   report.usageCommand = { ...usageCommand, signedOut: await readUsage(usageCli, "usage command signed out", [null]) };
   assert.deepEqual(usageCommand.usageRuns[0]?.argv, ["usage", "--json"], "CLI 1.5.22 and later run agy usage --json");
-  assert.equal(usageCommand.usageRuns[0]?.email, FIRST, "the usage command reads the account's own token");
-  assert.deepEqual(usageCommand.readings[0]?.rateLimits, gemini, "agy usage --json gives the usage");
+  assert.equal(usageCommand.usageRuns[0]?.email, USAGE_COMMAND, "the usage command reads the account's own token");
+  assert.deepEqual(
+    usageCommand.readings[0]?.rateLimits,
+    {
+      limitId: "antigravity",
+      primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: at("2026-12-02T20:37:12Z") },
+      secondary: {
+        usedPercent: 100 - 0.4327886402606964 * 100,
+        windowDurationMins: 10_080,
+        resetsAt: at("2026-12-08T06:54:52Z"),
+      },
+    },
+    "the recorded agy usage --json answer of CLI 1.5.22 gives the Gemini usage",
+  );
   assertNoReading(report.usageCommand.signedOut, 1);
   assert.equal(report.usageCommand.signedOut.readings[0]?.failed, true, "a sign-in error is a failed read");
 
