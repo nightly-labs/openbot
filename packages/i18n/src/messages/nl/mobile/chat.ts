@@ -562,6 +562,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider} is niet aangemeld",
   "mobile.chat.providerSignIn.action": "Aanmelden",
   "mobile.chat.providerSignIn.open": "{label}. Providerinstellingen openen",
+  "mobile.chat.usageLimit.title": "Gebruikslimiet van {model} bereikt",
+  "mobile.chat.usageLimit.body":
+    "Je bericht is nog niet gestart. Stuur het nu naar een ander model, of wacht tot de limiet voorbij is.",
+  "mobile.chat.usageLimit.send": "Sturen naar {model}",
+  "mobile.chat.usageLimit.wait": "Wachten op de reset",
+  "mobile.chat.usageLimit.remember": "Volgende keer wisselen zonder te vragen",
+  "mobile.chat.usageLimit.failed": "Het model kon niet worden gewijzigd. Probeer het opnieuw.",
   "mobile.chat.queue.replyState.asked": "Gevraagd",
   "mobile.chat.queue.replyState.working": "Bezig",
   "mobile.chat.queue.replyState.replied": "Beantwoord",

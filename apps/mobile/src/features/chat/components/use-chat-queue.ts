@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
+  type AgentModelChoice,
   type AgentTask,
   type ConversationMessage,
   isQueuedAgentReply,
@@ -42,6 +43,7 @@ import { ChatUploadCancelledError, uploadChatAttachments } from "../model/upload
 import type { ChatAttachment } from "./use-chat-attachments";
 
 const EMPTY_DELIVERIES: QueueDelivery[] = [];
+const EMPTY_MODELS: AgentModelChoice[] = [];
 const EMPTY_MESSAGES: readonly ConversationMessage[] = [];
 
 const DRAFT_ERROR_KEYS = {
@@ -446,6 +448,10 @@ export function useChatQueue(
       restartingProvider: query.data?.hold?.reason === "provider-restart" ? query.data.hold.provider : null,
       signInProvider: query.data?.hold?.reason === "sign-in" ? query.data.hold.provider : null,
       usageLimit,
+      limitedModels:
+        usageLimit && usageLimits.data
+          ? [...usageLimits.data.usageLimitedModels, ...usageLimits.data.failedModels]
+          : EMPTY_MODELS,
       edit,
       confirmed,
       busy,
@@ -546,6 +552,7 @@ export function useChatQueue(
       editUnavailable,
       query.data,
       usageLimit,
+      usageLimits.data,
       edit,
       confirmed,
       busy,

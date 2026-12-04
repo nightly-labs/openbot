@@ -599,6 +599,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider} non ha eseguito l’accesso",
   "mobile.chat.providerSignIn.action": "Accedi",
   "mobile.chat.providerSignIn.open": "{label}. Apri le impostazioni del provider",
+  "mobile.chat.usageLimit.title": "Limite di utilizzo di {model} raggiunto",
+  "mobile.chat.usageLimit.body":
+    "Il tuo messaggio non è partito. Invialo subito a un altro modello oppure attendi la fine del limite.",
+  "mobile.chat.usageLimit.send": "Invia a {model}",
+  "mobile.chat.usageLimit.wait": "Attendi il ripristino",
+  "mobile.chat.usageLimit.remember": "La prossima volta, cambia senza chiedere",
+  "mobile.chat.usageLimit.failed": "Non è stato possibile cambiare il modello. Riprova.",
   "mobile.chat.queue.replyState.asked": "Interpellato",
   "mobile.chat.queue.replyState.working": "Al lavoro",
   "mobile.chat.queue.replyState.replied": "Ha risposto",

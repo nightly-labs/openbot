@@ -584,6 +584,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider}에 로그인되어 있지 않습니다",
   "mobile.chat.providerSignIn.action": "로그인",
   "mobile.chat.providerSignIn.open": "{label}. 제공자 설정 열기",
+  "mobile.chat.usageLimit.title": "{model} 사용 한도에 도달했어요",
+  "mobile.chat.usageLimit.body":
+    "메시지가 아직 시작되지 않았어요. 지금 다른 모델로 보내거나 한도가 끝날 때까지 기다려 주세요.",
+  "mobile.chat.usageLimit.send": "{model}(으)로 보내기",
+  "mobile.chat.usageLimit.wait": "초기화까지 대기",
+  "mobile.chat.usageLimit.remember": "다음부터는 묻지 않고 전환",
+  "mobile.chat.usageLimit.failed": "모델을 변경할 수 없어요. 다시 시도해 주세요.",
   "mobile.chat.queue.replyState.asked": "요청함",
   "mobile.chat.queue.replyState.working": "작업 중",
   "mobile.chat.queue.replyState.replied": "답변함",

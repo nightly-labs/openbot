@@ -690,6 +690,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider} nie jest zalogowany",
   "mobile.chat.providerSignIn.action": "Zaloguj się",
   "mobile.chat.providerSignIn.open": "{label}. Otwórz ustawienia dostawcy",
+  "mobile.chat.usageLimit.title": "Osiągnięto limit użycia modelu {model}",
+  "mobile.chat.usageLimit.body":
+    "Praca nad twoją wiadomością jeszcze się nie zaczęła. Wyślij ją teraz do innego modelu albo poczekaj, aż limit się skończy.",
+  "mobile.chat.usageLimit.send": "Wyślij do {model}",
+  "mobile.chat.usageLimit.wait": "Poczekaj na reset",
+  "mobile.chat.usageLimit.remember": "Następnym razem przełącz bez pytania",
+  "mobile.chat.usageLimit.failed": "Nie udało się zmienić modelu. Spróbuj ponownie.",
   "mobile.chat.queue.replyState.asked": "Zapytano",
   "mobile.chat.queue.replyState.working": "Pracuje",
   "mobile.chat.queue.replyState.replied": "Odpowiedziano",
