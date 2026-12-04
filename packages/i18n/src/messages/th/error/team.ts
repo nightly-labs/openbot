@@ -91,9 +91,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "การเชื่อมต่อนี้ไม่สามารถหยุดการเรียกใช้งานประจำ",
   "error.team.sidebarFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ซ้อนในโฟลเดอร์",
   "error.team.libraryFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์คลัง",
+  "error.team.dashboardUnsupported": "การเชื่อมต่อนี้ไม่รองรับแดชบอร์ด",
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บระดับการแจ้งเตือนของคุณสำหรับแต่ละเอเจนต์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
+  "error.team.notificationRulesUnsupported":
+    "เซิร์ฟเวอร์นี้ไม่สามารถเก็บกฎการแจ้งเตือนของคุณ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.sidebarPinsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บแชทที่ปักหมุดไว้สำหรับอุปกรณ์ทั้งหมดของคุณ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.agentInstructionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแก้ไขคำสั่งของเอเจนต์",
@@ -203,6 +206,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการรอที่เปิดอยู่",
   "error.team.pendingApprovalUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำขออนุมัติทั้งหมด",
   "error.team.pendingPromptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำถามที่เปิดอยู่",
+  "error.team.attentionQueueUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านรายการสิ่งที่ต้องการคุณ",
   "error.team.phoneFeedbackUnsupported": "การเชื่อมต่อนี้ไม่รองรับการส่งรายงานจากแอปโทรศัพท์",
   "error.team.messagePinsUnsupported": "การเชื่อมต่อนี้ไม่รองรับข้อความที่ปักหมุด",
   "error.team.queuedMessageThreadUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเรียกใช้ข้อความในคิวเป็นเธรดใหม่",

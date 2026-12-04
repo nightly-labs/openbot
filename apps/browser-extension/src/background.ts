@@ -35,6 +35,7 @@ const RULES_CHECK_MS = 60 * 60 * 1_000;
 const OFFSCREEN_PAGE = "offscreen.html";
 const PANEL_PAGE = "sidepanel.html";
 const OUTBOX_ALARM = "openbot-x-outbox";
+const UPDATE_ALARM_PREFIX = "openbot-update:";
 
 let creating: Promise<void> | null = null;
 
@@ -260,9 +261,27 @@ async function queuePost(payload: XReplyPayload): Promise<void> {
   await flushOutbox();
 }
 
+function extensionBusy(): boolean {
+  return panels.size > 0 || activeOffscreenRequests > 0 || flushing !== null || clientBrowser.busy();
+}
+
+async function installUpdateWhenIdle(version: string): Promise<void> {
+  if (version === chrome.runtime.getManifest().version) return;
+  if (extensionBusy()) {
+    await chrome.alarms.create(`${UPDATE_ALARM_PREFIX}${version}`, { delayInMinutes: 1 });
+    return;
+  }
+  chrome.runtime.reload();
+}
+
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === OUTBOX_ALARM) void flushOutbox();
+  else if (alarm.name.startsWith(UPDATE_ALARM_PREFIX))
+    void installUpdateWhenIdle(alarm.name.slice(UPDATE_ALARM_PREFIX.length)).catch(() => undefined);
 });
+chrome.runtime.onUpdateAvailable.addListener(
+  (details) => void installUpdateWhenIdle(details.version).catch(() => undefined),
+);
 chrome.runtime.onStartup.addListener(() => void flushOutbox(true));
 chrome.runtime.onInstalled.addListener((details) => {
   void flushOutbox(true);

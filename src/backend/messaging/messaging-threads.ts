@@ -142,6 +142,7 @@ export interface MessagingOutbound {
         messageId: string;
         url?: string;
         skippedFiles?: string[];
+        skippedReasons?: Record<string, string>;
         ping?: MessagingPostPing;
       }
     | { posted: true; messageId?: string; skippedFiles?: string[]; ping?: MessagingPostPing }

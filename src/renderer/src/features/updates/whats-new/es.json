@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. El Panel, los nuevos ajustes de notificaciones, el Acceso anticipado, las reglas de dominios de correo y las firmas en tarjeta, y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Una nueva página Panel muestra gráficos, números y notas que tus agentes colocan en ella cuando se lo pides. Mueve y cambia el tamaño de las tarjetas, o pide al agente que actualice una. Una tarjeta también puede actualizarse sola a intervalos, sin respuesta del modelo y sin coste.",
+          "Ajustes › Notificaciones tiene un diseño nuevo. Elige qué tipos de notificaciones recibes en todos tus servidores, y añade excepciones para un servidor, un agente o un canal, con sus propios dispositivos y un silencio temporal.",
+          "«Entre dispositivos» define cuánto tiempo debe estar inactivo el equipo antes de que tu teléfono reciba las notificaciones: de 30 segundos a 10 minutos, o nunca.",
+          "Activa el Acceso anticipado en Ajustes › Actualizaciones para recibir cada versión mientras se despliega, antes que la mayoría de los equipos. Un servidor al que te has unido tiene el mismo interruptor en Ajustes del servidor › Actualizaciones.",
+          "En el cuadro de mensaje, Tab aumenta la sangría de un elemento de lista con viñetas o numerado, y Shift+Tab la reduce.",
+          "Correo tiene un cuadro de Reglas, y una regla puede mover todo el correo de un dominio, como @example.com, a una carpeta. Las firmas de correo ahora pueden ser tarjetas con un logotipo, tu nombre, tu cargo, datos y enlaces."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Los agentes dibujan gráficos con más fiabilidad: dibujan un gráfico en lugar de arte de texto y no repiten los valores del gráfico en una tabla.",
+          "El contador de no leídos de un agente en la barra lateral ahora cuenta también las nuevas respuestas de sus hilos.",
+          "Un hilo largo de correo se abre en el mensaje más reciente. Los mensajes más antiguos se pliegan en una línea que puedes abrir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Un chat con muchos bloques de código, tablas o fórmulas se abre mucho más rápido. Antes, la ventana podía congelarse de 20 a 50 segundos.",
+          "La app ya no se congela cuando envías un mensaje en un chat de grupo largo, ni cuando un agente empieza o termina su trabajo allí.",
+          "Escribir en el redactor de correo vuelve a ser rápido en un buzón con muchas carpetas.",
+          "Los agentes Hermes, Grok, Gemini (Antigravity), OpenCode y OMP ya no reciben de nuevo las instrucciones completas de OpenBot tras una pausa de 10 minutos o más, así que usan menos tokens.",
+          "El cuadro de mensaje conserva el cursor mientras un agente abre o carga páginas en el navegador.",
+          "El chat de un agente continúa después de que el disco se llenara cuando terminó un turno. Libera espacio en disco y envía un mensaje nuevo, y tus mensajes en cola empezarán.",
+          "Un agente ya puede enviar archivos a una persona en un mensaje directo de Slack.",
+          "Cuando lees un hilo en un dispositivo, ahora aparece como leído también en tus otros dispositivos."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [

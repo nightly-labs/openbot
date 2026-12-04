@@ -333,6 +333,10 @@ export const Keyboard: Story = {
   render: () => <SettingsModalStory initialOpen initialTab="keyboard" />,
 };
 
+export const Updates: Story = {
+  render: () => <SettingsModalStory initialOpen initialTab="updates" />,
+};
+
 export const VoiceWhisperHungarian: Story = {
   render: () => (
     <SettingsModalStory

@@ -25,8 +25,8 @@ in preview and test. Only the E2E sets `"read"`.
 | `read` | `compare`, plus the object copy answers host credential checks. A revoking write syncs the copy before the response. |
 
 `HOST_TRUTH_SAMPLE` (production `"1"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
-are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000) is
-read only in `read`.
+are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000,
+production `"50"`) is read only in `read`.
 
 ## Sync after a write
 
@@ -84,8 +84,8 @@ logo, failed Signal home) come from one replica read of `HOST_COPY_CREDENTIALS_S
 4. Each other case goes to the existing D1 path: `unsynced`, `stale`, `deleted`, a wrong token, a
    timeout (`slow`) and an object error (`failed`). A wrong token reads no replica row.
 
-Revocations: token rotation, `revokeHostCredential`, an `auth_epoch` increase (membership change,
-owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
+Revocations: token rotation, `revokeHostCredential`, a membership change, an `auth_epoch` increase
+(owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
 copy inline (limit 1 s) before the HostState invalidation and before the response. If the sync fails,
 the stale mark makes the next read go to D1. Session checks, session ends and the sign-out trigger
 stay on D1: the session ticket route has no host ID, and the sign-in row is not in the copy.
@@ -159,7 +159,7 @@ The truth tables use `WITHOUT ROWID`, so a row with a text primary key writes 1 
 | Session start with an open session | 0 |
 | Session ticket, host ticket, reconnect, route (reads) | 0 |
 | Session end | 1 |
-| Membership removed with an open session | 3 |
+| Membership removed with an open session | 2 |
 | Session ended by the sign-out trigger, copied by the event delivery | 1 |
 | Host deleted (host, 2 memberships, 1 session) | 4 |
 | Compare on an empty copy (3 tables, host, 2 memberships) | 9 |

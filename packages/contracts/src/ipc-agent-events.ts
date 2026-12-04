@@ -33,6 +33,7 @@ import {
 } from "./ipc-conversations";
 import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
+import { isNotificationRules, type NotificationRules } from "./ipc-notification-rules";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
@@ -95,6 +96,7 @@ export type AgentEvent =
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
   | { type: "library-folders-changed" }
+  | { type: "dashboard-changed"; cards: number }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -112,6 +114,7 @@ export type AgentEvent =
       server: ServerNotificationLevel | null;
       agents: AgentNotificationLevelEntry[];
     }
+  | { type: "notification-rules-changed"; rules: NotificationRules }
   | { type: "sidebar-pins-changed"; items: SidebarPin[]; updatedAt: string | null }
   | { type: "agent-access-changed"; revision: number }
   | { type: "conversation"; snapshot: ConversationSnapshot }
@@ -131,6 +134,7 @@ export type AgentEvent =
   | { type: "queue-changed"; snapshot: QueueSnapshot }
   | { type: "waits-changed"; snapshot: AgentWaitsSnapshot }
   | { type: "agent-tasks-changed"; snapshot: AgentTasksSnapshot }
+  | { type: "agent-thread-reads-changed"; agentId: string }
   | { type: "agent-task-conversation"; taskId: string; snapshot: ConversationSnapshot }
   | {
       type: "agent-task-conversation-delta";
@@ -249,6 +253,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isWorkflowSpotEvent(value);
     case "email-sync-changed":
       return isEmailSyncStatusList(value.accounts);
+    case "dashboard-changed":
+      return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
     case "email-changed":
     case "email-templates-changed":
@@ -276,6 +282,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentVoices({ agents: value.agents });
     case "agent-notification-levels-changed":
       return isAgentNotificationLevelsSnapshot({ server: value.server, agents: value.agents });
+    case "notification-rules-changed":
+      return isNotificationRules(value.rules);
     case "sidebar-pins-changed":
       return isSidebarPinsSnapshot({ items: value.items, updatedAt: value.updatedAt });
     case "agent-access-changed":
@@ -324,6 +332,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentWaitsSnapshot(value.snapshot);
     case "agent-tasks-changed":
       return isAgentTasksSnapshot(value.snapshot);
+    case "agent-thread-reads-changed":
+      return isIdentifier(value.agentId);
     case "agent-task-conversation":
       return isIdentifier(value.taskId) && isConversationSnapshot(value.snapshot);
     case "agent-task-conversation-delta":

@@ -1216,6 +1216,8 @@ server that runs already, see [The plan of a custom server](#the-plan-of-a-custo
   OpenBot is online and that D1 shows the owner as the active owner of the server.
 - A run that stops can run again with the same arguments: it continues with the same reference,
   does not install again when the owner is signed in, and stops when another account is signed in.
+  It restarts the server when the server has no `/etc/openbot/bootstrapped` from a finished bootstrap.
+  A server that an older bootstrap prepared has no mark, so its next run restarts it one time.
 - Its output has no email and no key. The report of the checks is in
   `.openbot-build/leaseweb-bootstrap/`.
 
@@ -1237,12 +1239,16 @@ The steps of the command:
    again, and a boot fault must show now. `leaseweb-bootstrap-e2e.ts --restart=yes` does this and
    checks the result.
 
-The bootstrap does not restart OpenBot, and a second run gives the same state:
+The bootstrap does not restart OpenBot, and a second run gives the same state. Its last step writes
+`/etc/openbot/bootstrapped`, and a run removes this file before its first change, so the file tells
+that the last run finished. When another apt process holds a lock, such as the first automatic update
+after an install, the `apt-get` steps wait and try again for up to 10 minutes. The bootstrap e2e holds
+the apt lists lock during one run to check this, and installs `age` again when that run did not.
 
 | Part | Result | Files |
 | --- | --- | --- |
 | SSH | Keys only, no forwarding. The operator keys sign in as root, and as no other user. | `/etc/ssh/sshd_config.d/00-openbot-hardening.conf`, `/etc/ssh/openbot-operator-keys/root` |
-| Egress rules | The service user cannot connect to the CloudStack router (the DHCP server, which gives metadata and a reset root password to each process that asks), nor to private, link-local and multicast addresses. It also cannot connect to the IPv6 addresses of Google services (`goog.json` without `cloud.json` from `https://www.gstatic.com/ipranges/`), so Gemini and other Google services connect over IPv4. Google can put an IPv6 range of Leaseweb in a country where Gemini refuses requests (#15812). No user can connect to TCP port 25. | `/usr/local/sbin/openbot-egress-firewall`, `/etc/openbot/egress-router`, `openbot-egress-firewall.service`, `openbot.service.d/10-egress-firewall.conf` |
+| Egress rules | The service user cannot connect to the CloudStack router (the DHCP server, which gives metadata and a reset root password to each process that asks), nor to private, link-local and multicast addresses. It cannot connect to an IPv6 address, so each connection of OpenBot and its agents uses IPv4: a refused IPv6 attempt makes the client use IPv4 at once. Google put the IPv6 range of the Leaseweb pool in Amsterdam in Russia, and Gemini refused each request (#15812). A provider that uses another location database can do the same, and a list of provider ranges gets old. Root keeps IPv6. No user can connect to TCP port 25. | `/usr/local/sbin/openbot-egress-firewall`, `/etc/openbot/egress-router`, `openbot-egress-firewall.service`, `openbot.service.d/10-egress-firewall.conf` |
 | Updates | Security updates each day. They restart neither the server nor OpenBot. Ubuntu (`needrestart`) restarts each other service that uses an updated library. | `/etc/apt/apt.conf.d/20auto-upgrades`, `52openbot-unattended`, `/etc/needrestart/conf.d/50-openbot.conf` |
 | Kernel | A new kernel gets a boot entry: the bootstrap installs `grub-pc` when the image has no `update-grub`. The boot arguments of the image stay. | `/etc/default/grub.d/50-openbot.cfg` |
 
@@ -1534,7 +1540,10 @@ The Worker cannot connect to a machine, and it has no Leaseweb key. So the machi
    SHA-256 of the token in `operator_hosts.assign_token_hash` (migration 0055), and runs
    `move-from-boat.sh offer leaseweb:<VPS ID>` on the machine with the token on standard input. `offer`
    refuses a machine that has the data of a server. It writes the token to `/etc/openbot-pool/token`
-   (root only) and starts `openbot-pool-wait.service`.
+   (root only) and starts `openbot-pool-wait.service`. When a machine has OpenBot and no
+   `/etc/openbot/bootstrapped`, `prepare` runs the bootstrap again and restarts the machine before the
+   offer: an earlier run stopped, or ran before the bootstrap wrote this mark. `prepare` does not
+   change a machine that is ready, also when it has no mark.
 2. The unit sends `POST /v2/hosting/pool/assignment` with `{hostId, token}` each 10 seconds. The Worker
    compares the hash, stores the time in `operator_hosts.seen_at` (at most one write each 60 seconds)
    and answers `{"state":"waiting"}`. A wrong token gets `401 hosted_pool_token_invalid`; the unit then

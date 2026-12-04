@@ -457,7 +457,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       return true;
     };
     chrome.runtime.onMessage.addListener(fromX);
-    const leave = () => void connection?.dispose();
+    const leave = () => void connection?.abandon();
     const networkBack = () => reconnects.networkRestored(view.hostId);
     window.addEventListener("pagehide", leave);
     window.addEventListener("online", networkBack);

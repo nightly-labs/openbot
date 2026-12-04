@@ -935,6 +935,11 @@ window.
   for 30 s after an agent acts on a site, Chrome holds each new download from that site (by referrer or
   address) until the person answers. Allow once lets it go on; Deny or no answer cancels it. A download
   link asks before the click. A download that the person starts on such a site in those 30 s asks too.
+  The worker adds the listener only while such a 30 s window is open or a download waits for an
+  answer, and removes it after: Chrome counts each answer of a listener, also an empty `suggest()`, as
+  a filename choice, so a listener that stays on replaces the name and folder that other extensions
+  and download managers give their downloads. At start, the worker adds and removes the listener once
+  to clear a registration that a stopped worker left.
   A browser that Playwright drives skips the listener, so this check runs in a Chrome that Playwright
   only connects to.
 

@@ -62,12 +62,18 @@ Macs.
 - **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
   organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
   wait and the GitHub-hosted jobs (every job without an `openbot-ci`, `openbot-ci-big` or `self-hosted` label, such as release builds on macOS or Windows) that run or wait in the other runs of all workflows (step "Choose the runner of the
-  overflow lanes", output `overflow_runner`). When 8 or more self-hosted jobs wait and the 8 jobs of
+  overflow lanes", output `overflow_runner`). When 4 or more self-hosted jobs wait and the 8 jobs of
   the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
   `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (3 shards each, the largest small
   lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
   their shards. The step summary gives the counts. When the step fails, the lanes stay on
   `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
+  These lanes take the same time on GitHub as on the self-hosted slots, or less (6 hours on
+  2026-12-04, p50: Signal E2E 4.2 and 4.2 minutes, Team API and reverse actions E2E 3.9 and 4.4,
+  Tests (desktop) 2.4 and 2.4, Storybook build 1.2 and 1.4). `BACKLOG_MIN` went from 8 to 4 that
+  day: at 42 runs an hour all hosts were 79 to 87 % busy, small jobs waited 3.0 minutes and big jobs
+  4.8 minutes (p90), and GitHub ran about 5 jobs at a time. `GITHUB_MAX` stays at 18, so `detect`
+  and the other GitHub-hosted jobs of each run still start at once.
 - **Pre-boot (`PREBOOT=1`).** A host with this config value runs `preboot-slot.sh` for each slot (`slot.sh`
   starts it). It keeps two VMs, in two lanes (ports `ocitap<n>` and `ocitap<n + 128>`, addresses
   `.<10 + n>` and `.<138 + n>`). While one VM runs a job, the other boots, starts its network, writes
@@ -117,7 +123,7 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 | `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 25 | 6 | `90G` | `openbot-ci-1` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 9 | 3 | `33G` | `openbot-ci-2` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 18 GB, caps 20 + 8 GB) | 10 | 0 | `32G` | `openbot-ci-3` |
-| `openbot-ci-4` | Contabo Cloud VDS XXL (`V16`): EPYC 7282, 12 cores and 24 threads, 94 GB, NVMe | nothing | 12 | 2 | `80G` | `openbot-ci-4` |
+| `openbot-ci-4` | Contabo Cloud VDS XXL (`V16`): EPYC 7282, 12 cores and 24 threads, 94 GB, NVMe | nothing | 12 | 6 | `80G` | `openbot-ci-4` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
 `openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Three
@@ -152,6 +158,16 @@ still keeps its validator peak plus 50 % and 4 GB. `openbot-ci-2` and `openbot-c
 less than that rule for the IOTA node; the CI VMs have `OOMScoreAdjust=500`, so under memory
 pressure the kernel stops a CI VM first. The two new slots on `openbot-ci` are a trial: its CPU was
 at 93 to 95 % (p95) before them, and its jobs took 14 % longer than on the other hosts.
+
+On 2026-12-04 `openbot-ci-4` went from 2 to 4 big slots. In the busy hours the big jobs waited
+longer than the small ones: in 2 hours, API shard 5 waited 9.1 minutes (p90), API shard 1 7.0 and
+Check 5.3, while small jobs waited 3.1 minutes and `openbot-ci` ran at 95 % CPU (p95). On
+`openbot-ci-4` the CPU was at 54 % (p95) and the slice peak was 47.5 GB. Each slot there has two
+VMs (pre-boot), so the 2 new big slots add at most 4 × 3 GB to the peak: 59.5 GB, below `80G`.
+Later that day the big queue stayed long (p90 4.7 minutes over 30 minutes) while the GitHub
+overflow had cut the small queue to 1.9 minutes. All 13 big slots were full in 18 % of the samples:
+each run asks for 5 big jobs at the same time. The slice peak on `openbot-ci-4` was 55.2 GB, so it
+went to 6 big slots, at most 12 GB more: 67.2 GB, below `80G`.
 
 All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the long jobs off the
 1700X (`Check API` took 784 s there, and 542 s on the 3700X), but with the shards each part takes
@@ -222,6 +238,13 @@ by its CPU and memory: about 1.5 CPU threads for each slot (`openbot-ci` with 32
 with a node or validator keeps the service peak plus 50 % and 4 GB. Jobs on the nested VMs of
 `openbot-ci-4` took about as long as on `openbot-ci-2` and `openbot-ci-3`; their boot took 11 s
 instead of 6 s.
+
+Ubuntu's automatic updates (`unattended-upgrades`) run `needrestart`, which restarts the services
+that use an upgraded library. On 2026-12-04 at 06:51 it restarted all ten slots of `openbot-ci-3`
+after a libssl and util-linux update, and every running job stopped. `install.sh` therefore installs
+`needrestart.conf` as `/etc/needrestart/conf.d/openbot-ci.conf`, which keeps the `openbot-ci-*`
+units out of these restarts. Each slot uses the new libraries from its next VM on, and running jobs
+finish. `ci-host.sh check` fails on a host with `needrestart` and without this file.
 
 ## How a host works
 

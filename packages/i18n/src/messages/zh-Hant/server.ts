@@ -702,6 +702,9 @@ export const messages = {
   "server.update.autoInstallTitle": "自動安裝更新",
   "server.update.autoInstallDescription":
     "{name} 會在助手空閒時重新啟動並應用已下載的更新。成員會短暫斷開，隨後自動重新連線。",
+  "server.update.earlyAccessTitle": "搶先體驗",
+  "server.update.earlyAccessDescription": "{name} 會在每個版本分批推送期間，先於大多數伺服器收到它。",
+  "server.update.earlyAccessUnstable": "可能不穩定",
   "server.update.waitingFor": "正在等待{reasons}。",
   "server.update.disabledTitle": "遠端更新已關閉",
   "server.update.disabledDescription":

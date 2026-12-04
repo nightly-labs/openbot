@@ -82,6 +82,7 @@
     "HOST_TRUTH_MODE": "compare",
     "HOST_TRUTH_SAMPLE": "1",
     "HOST_TRUTH_SWEEP": "200",
+    "HOST_TRUTH_READ_WAIT_MS": "50",
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
     "HOST_LIVE_MODE": "on",
@@ -90,7 +91,8 @@
     "BILLING_D1_BACKFILL_ROWS": "2000",
     "SESSION_TRUTH_MODE": "read",
     "SESSION_TRUTH_COMPARE_SAMPLE": "10",
-    "SESSION_TRUTH_SWEEP_USERS": "300"
+    "SESSION_TRUTH_SWEEP_USERS": "300",
+    "SESSION_TRUTH_READ_WAIT_MS": "50"
   },
   "durable_objects": {
     "bindings": [
