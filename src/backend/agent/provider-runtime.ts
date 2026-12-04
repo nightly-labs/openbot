@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, isAbsolute } from "node:path";
 import { RequestError } from "@agentclientprotocol/sdk";
 import type {
   AccountUsage,
@@ -63,6 +63,7 @@ import {
   cliPathEnvironment,
   cliSpawnTarget,
   forgetWindowsLookups,
+  isExecutable,
   isVersion,
 } from "./../cli";
 import { readCursorUsage } from "./../cursor-usage";
@@ -1473,6 +1474,7 @@ export class ProviderRuntime implements ProviderPort {
         Effect.runFork(
           Effect.exit(this.#releaseIdleProviders()).pipe(
             Effect.andThen(Effect.exit(this.#hooks.afterIdleCheck?.() ?? Effect.void)),
+            Effect.andThen(Effect.exit(this.#restartRemovedClis())),
             Effect.andThen(this.#rereadModels()),
             Effect.forkIn(this.#scope),
           ),
@@ -3919,6 +3921,7 @@ export class ProviderRuntime implements ProviderPort {
                     : error;
               const message = this.#redactMcp(failed instanceof Error ? failed.message : String(failed));
               const failure = providerFailureStatus(provider, failed, cli?.version);
+              if (failure.state === "not-installed") this.#modelCatalog.forget(provider);
               this.#setStatus({
                 providers: updateProviderStatus(this.#status.providers, provider, {
                   ...failure,
@@ -4527,6 +4530,19 @@ export class ProviderRuntime implements ProviderPort {
     const client = this.#clients.get(provider);
     if (client) this.#hooks.onModelsRelisted?.(provider, this.configRevision(client));
     return true;
+  });
+
+  readonly #restartRemovedClis = Effect.fn("ProviderRuntime.restartRemovedClis")(function* (this: ProviderRuntime) {
+    if (this.#hooks.isStopping() || this.#status.phase !== "ready") return;
+    for (const [provider, cli] of [...this.#cli]) {
+      if (!isAbsolute(cli.executable) || this.#off.has(provider) || this.#providerInUse(provider)) continue;
+      if (!this.#clients.has(provider) && !this.#released.has(provider)) continue;
+      if (this.#restartsWhenIdle.has(provider)) continue;
+      if (this.#status.providers?.find((row) => row.id === provider)?.state === "not-installed") continue;
+      if (yield* isExecutable(cli.executable)) continue;
+      logger.info("A provider CLI was removed.", { provider });
+      yield* this.#restartWhenIdle(provider, false).pipe(Effect.ignore);
+    }
   });
 
   readonly #rereadModels = Effect.fn("ProviderRuntime.rereadModels")(function* (this: ProviderRuntime) {
