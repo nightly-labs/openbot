@@ -1827,24 +1827,29 @@ export class MessagingService {
       ),
     );
     if (!("posted" in posted)) return posted;
-    const skippedFiles = files.length
+    const upload = files.length
       ? yield* live.adapter.upload(target, files).pipe(
-          Effect.map((uploaded) => uploaded.skipped),
+          Effect.map((uploaded) => ({ skipped: uploaded.skipped, reason: null })),
           Effect.catch((failure) =>
             Effect.sync(() => {
               this.#warn(failure.cause);
-              return files.map((file) => file.name);
+              return { skipped: files.map((file) => file.name), reason: refusal(failure) };
             }),
           ),
         )
-      : [];
+      : { skipped: [], reason: null };
+    const skippedFiles = upload.skipped;
     const sentFiles = files.map((file) => file.name).filter((name) => !skippedFiles.includes(name));
     live.adapter.rememberPost?.(
       target,
       posted.messageId,
       sentFiles.length ? `${text}\nFiles: ${sentFiles.join(", ")}` : text,
     );
-    return skippedFiles.length ? { ...posted, skippedFiles } : posted;
+    if (!skippedFiles.length) return posted;
+    const { reason } = upload;
+    return reason
+      ? { ...posted, skippedFiles, skippedReasons: Object.fromEntries(skippedFiles.map((name) => [name, reason])) }
+      : { ...posted, skippedFiles };
   });
 
   readonly #outboundDiscord = Effect.fn("MessagingService.outboundDiscord")(function* (
