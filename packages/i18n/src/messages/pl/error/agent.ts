@@ -55,6 +55,9 @@ export const messages = {
   "error.agent.modelUnavailable": "Wybrany model agenta jest niedostępny.",
   "error.agent.modelProviderNotConnected":
     "Wybrany model agenta „{model}” jest niedostępny: {provider} nie jest połączony.",
+  "error.agent.modelProviderFailed": "Wybrany model agenta „{model}” jest niedostępny. {provider} ma błąd: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Wybrany model agenta „{model}” jest niedostępny. Sprawdź {provider} w Ustawienia serwera > Dostawcy, a potem spróbuj ponownie. Ostatni błąd: {detail}",
   "error.agent.modelProviderSignInRequired":
     "Wybrany model agenta „{model}” jest niedostępny: {provider} wymaga zalogowania. Zaloguj się do {provider} i spróbuj ponownie.",
   "error.agent.modelProviderNotInstalled":
@@ -73,6 +76,8 @@ export const messages = {
   "error.agent.modelNotListed": "Model „{model}” jest niedostępny. Dostępne modele: {models}.",
   "error.agent.providerNotListed":
     "Żaden model {provider} nie jest teraz dostępny. Wywołaj list_models, aby zobaczyć dostępne modele.",
+  "error.agent.providerNotReady": "{provider} nie może teraz działać: {reason} Użytkownik naprawia to w {settings}.",
+  "error.agent.providerOff": "{provider} jest wyłączony. Użytkownik włącza go w {settings}.",
   "error.agent.creatorModelNotListed":
     "Twojego modelu „{model}” nie ma teraz na liście modeli, więc nowy agent nie może na nim wystartować. Spróbuj ponownie za kilka sekund albo ustaw provider i model na model, który pokazuje list_models.",
   "error.agent.reasoningEffortUnsupported":
@@ -168,6 +173,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "Modele zapasowe można ustawić tylko na komputerze, na którym działa agent.",
   "error.agent.backupModelsAtLimit":
     "Żaden model zapasowy nie może teraz przejąć pracy: każdy osiągnął limit użycia lub niedawno zawiódł. Modele jednego konta mogą mieć wspólny limit. Aby kontynuować teraz, dodaj model zapasowy od innego dostawcy lub z innego konta albo poczekaj na odnowienie limitu.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Żaden model zapasowy nie może przejąć pracy: w Windows i Linux modele zapasowe tego agenta nie działają z ustawieniem Tylko obszar roboczy. Zmień Dostęp na Pełny dostęp w ustawieniach agenta, dodaj model zapasowy od Claude lub ChatGPT albo poczekaj na odnowienie limitu.",
   "error.agent.taskLimitLocalOnly": "Limit zadań można ustawić tylko na komputerze, na którym działa agent.",
   "error.agent.localScriptsOff": "Ten agent nie zezwala na lokalne skrypty.",
   "error.agent.localScriptsRateLimited":

@@ -62,6 +62,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot konnte die Seite im Anmeldefenster nicht laden. Prüfe die Internetverbindung und öffne das Anmeldefenster dann erneut.",
   "error.backend.browserSignInReadFailed": "OpenBot konnte die Anmeldung im Fenster nicht lesen.",
+  "error.backend.browserSignInSitePrompt":
+    "Diese Website fragt nach ihrem eigenen Benutzernamen und Passwort. OpenBot kann diese Art der Anmeldung nicht von diesem Computer senden.",
   "error.backend.browserStopUnsupported": "Dieser entfernte Host kann das Laden einer Seite nicht stoppen.",
   "error.backend.browserLocationFailed": "Der Standort für die Seite konnte nicht festgelegt werden.",
   "error.backend.browserPermissionsUnsupported": "Dieser entfernte Host kann Standortanfragen nicht beantworten.",
@@ -205,7 +207,8 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Behalte höchstens {limit} Anhangsentwürfe.",
   "error.backend.recipientRequired": "Mindestens ein Empfänger ist erforderlich.",
   "error.backend.recipientLimit": "Eine Nachricht kann höchstens {limit} Empfänger haben.",
-  "error.backend.attachmentDraftGone": "Der Anhangsentwurf existiert nicht mehr: {id}",
+  "error.backend.attachmentDraftGone":
+    "Eine angehängte Datei ist nicht mehr verfügbar. Entferne sie und hänge sie erneut an.",
   "error.backend.attachmentInQueueEdit": "Ein Anhang gehört zu einer Bearbeitung der Warteschlange.",
   "error.backend.messageEmpty": "Die Nachricht darf nicht leer sein.",
   "error.backend.attachLimit": "Hänge höchstens {limit} Dateien an.",
@@ -369,6 +372,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Der Server ist nicht gestartet: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot konnte den MCP-Server {name} nicht starten, weil sein Programm nicht auf dem Computer installiert ist, auf dem OpenBot läuft. Installiere die App, die {name} bereitstellt, auf diesem Computer, oder schalte {name} unter Marketplace, Apps aus.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} kann den MCP-Server {name} nicht verwenden, weil sein Tool {tool} ein Eingabeformat hat, das {provider} nicht unterstützt. {provider}-Agenten arbeiten ohne {name}. Agenten mit anderen Anbietern können ihn weiter verwenden.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} hat nicht mehr gewartet, bevor der Server gestartet ist. Seine Agenten erhalten die Tools dieses Servers daher nicht.",
   "error.backend.mcpServerStoppedDuringCall":
@@ -432,6 +437,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Der Ordner existiert nicht oder wurde bereits gelöscht.",
   "error.backend.libraryFolderOtherAgent": "Eine Datei kann nur in einen Ordner ihres Agenten verschoben werden.",
   "error.backend.libraryFolderMoveInvalid": "Dieser Ordner kann nicht dorthin verschoben werden.",
+  "error.backend.dashboardCardLimit": "Das Dashboard kann nur {limit} Karten enthalten.",
+  "error.backend.dashboardCardGone": "Die Karte existiert nicht oder wurde bereits entfernt.",
+  "error.backend.dashboardCardSize": "Die Karte kann diese Größe nicht haben.",
+  "error.backend.dashboardChart": "Das Diagramm auf der Karte ist ungültig.",
+  "error.backend.dashboardContent": "Titel oder Inhalt der Karte ist leer oder zu lang.",
+  "error.backend.dashboardRefresh":
+    "Die automatische Aktualisierung braucht einen Befehl und ein Intervall von 10 Sekunden bis 1 Tag.",
   "error.backend.workflowFolderLimit": "Ein Server kann bis zu {limit} Workflow-Ordner haben.",
   "error.backend.workflowFolderPlacementLimit": "In den Ordnern sind zu viele Workflows.",
   "error.backend.sectionNameDuplicate": "Abschnittsnamen müssen eindeutig sein.",
@@ -441,6 +453,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Die Leseposition ist nicht mehr verfügbar.",
   "error.backend.sharedFileOutside": "Die geteilte Datei muss im geteilten Verzeichnis liegen.",
   "error.backend.sharedPathIsFolder": "Der geteilte Pfad ist ein Ordner, keine Datei.",
+  "error.backend.pathIsFolder":
+    "Dieser Link führt zu einem Ordner, nicht zu einer Datei. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
   "error.backend.sharedPathNotFile": "Der geteilte Pfad ist keine Datei.",
   "error.backend.workspaceFileOutside": "Die Arbeitsbereichsdatei muss im Arbeitsbereich des Agenten liegen.",
   "error.backend.workspacePathNotFile": "Der Arbeitsbereichspfad ist keine Datei.",
@@ -536,6 +550,7 @@ export const messages = {
     "Der Server hat mit {status} geantwortet. Prüfe den API-Schlüssel oder andere Zugangsdaten.",
   "error.backend.mcpServerHttpUrl":
     "Der Server hat mit {status} geantwortet. Prüfe die URL. Der Link ist möglicherweise falsch, abgelaufen oder gelöscht.",
+  "error.backend.mcpServerTemporaryFailure": "{host} hat gerade ein Problem. Versuche es in ein paar Minuten erneut.",
   "error.backend.mcpServerBearerKey":
     "Dieser Server nutzt einen API-Schlüssel, keine Anmeldung. Setze unter Header den Schlüssel auf Authorization und den Wert auf Bearer, ein Leerzeichen und deinen API-Schlüssel.",
   "error.backend.mcpSignInAppUrl": "Die Anmelde-App braucht eine gültige Server-URL.",

@@ -101,7 +101,7 @@
 }
 
 .image-lightbox-mac-controls .image-lightbox-toolbar {
-  padding-inline-start: 82px;
+  padding-inline-start: calc(82px * var(--window-buttons-scale, 1));
 }
 
 .image-lightbox-caption {

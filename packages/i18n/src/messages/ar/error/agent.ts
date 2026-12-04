@@ -50,6 +50,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "فشل إعداد الوكيل وتعذّرت إزالة الوكيل غير المكتمل.",
   "error.agent.modelUnavailable": "نموذج الوكيل المحدد غير متاح.",
   "error.agent.modelProviderNotConnected": "نموذج الوكيل المحدد «{model}» غير متاح: {provider} غير متصل.",
+  "error.agent.modelProviderFailed": "نموذج الوكيل المحدد «{model}» غير متاح. في {provider} خطأ: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "نموذج الوكيل المحدد «{model}» غير متاح. افحص {provider} في إعدادات الخادم > المزوّدون، ثم حاول مرة أخرى. آخر خطأ: {detail}",
   "error.agent.modelProviderSignInRequired":
     "نموذج الوكيل المحدد «{model}» غير متاح: {provider} يحتاج إلى تسجيل الدخول. سجّل الدخول إلى {provider} ثم حاول مرة أخرى.",
   "error.agent.modelProviderNotInstalled": "نموذج الوكيل المحدد «{model}» غير متاح: {provider} غير مثبّت.",
@@ -63,6 +66,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "النموذج المحدد لا ينتمي إلى هذا المزوّد.",
   "error.agent.modelNotListed": "النموذج «{model}» غير متاح. النماذج المتاحة: {models}.",
   "error.agent.providerNotListed": "لا يتوفر أي نموذج من {provider} الآن. استدعِ list_models لعرض النماذج المتاحة.",
+  "error.agent.providerNotReady": "لا يمكن تشغيل {provider} الآن: {reason} يصلح المستخدم ذلك في {settings}.",
+  "error.agent.providerOff": "{provider} متوقف. يشغّله المستخدم في {settings}.",
   "error.agent.creatorModelNotListed":
     "نموذجك «{model}» غير موجود في قائمة النماذج الآن، لذلك لا يمكن أن يبدأ الوكيل الجديد عليه. حاول مرة أخرى بعد بضع ثوانٍ، أو عيّن provider وmodel إلى نموذج يعرضه list_models.",
   "error.agent.reasoningEffortUnsupported":
@@ -153,6 +158,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "لا يمكن تعيين النماذج الاحتياطية إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.backupModelsAtLimit":
     "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: كل نموذج بلغ حد الاستخدام أو فشل قبل قليل. قد تتشارك نماذج الحساب الواحد حدًا واحدًا. للمتابعة الآن، أضف نموذجًا احتياطيًا من مزوّد آخر أو حساب آخر، أو انتظر إعادة تعيين الحد.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "لا يمكن لأي نموذج احتياطي أن يتولى العمل الآن: على Windows وLinux، لا تعمل النماذج الاحتياطية لهذا الوكيل مع «مساحة العمل فقط». للمتابعة الآن، غيّر الأذونات إلى «وصول كامل» في إعدادات الوكيل، أو أضف نموذجًا احتياطيًا من Claude أو ChatGPT، أو انتظر إعادة تعيين الحد.",
   "error.agent.taskLimitLocalOnly": "لا يمكن تعيين حد المهام إلا على الحاسوب الذي يشغّل الوكيل.",
   "error.agent.localScriptsOff": "لا يسمح هذا الوكيل بالسكربتات المحلية.",
   "error.agent.localScriptsRateLimited":

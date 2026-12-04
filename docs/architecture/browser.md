@@ -133,7 +133,9 @@ because a frame in another process can keep its active element after the page ta
 The browser session and service-worker fallback remove the `OpenBot/` and `Electron/` user-agent
 tokens. They keep the installed Chromium major version and host platform, and give the other version
 parts as `0.0.0` (`Chrome/156.0.0.0`), as Chrome does: some bot checks refuse the full version that
-Electron sends. The `Accept-Language` header adds the base language of each regional language
+Electron sends. On Linux the platform is `X11; Linux x86_64` on each CPU, as Chrome does, because
+Electron names the real CPU (`Linux aarch64`) while Chromium gives `navigator.platform` as
+`Linux x86_64`. The architecture hint keeps the real CPU (`arm`), as Chrome does. The `Accept-Language` header adds the base language of each regional language
 (`en-GB,en;q=0.9`), also as Chrome does. The session sets it, not the request hook, so a value that
 a page sets on its own request stays: a site can sign that header. The header leaves out a system
 language that is not a valid language tag. On Linux, Electron gives `c` for the `C.UTF-8` locale and
@@ -167,11 +169,14 @@ does, because V8 stops that check at a Proxy and bot checks find a Proxy that wa
 turn on the `Runtime` domain: while it is on, Chromium formats each console argument for DevTools,
 and DataDome and other bot checks see that from the page (`Error.prepareStackTrace` runs). On a
 Linux server with no GPU, WebGL runs on SwiftShader, which bot checks read as headless Chrome. There,
-the WebGL vendor and renderer names in each tab are those of a common Intel laptop GPU; the
-rendering, the limits and the extensions stay those of SwiftShader. The preload does not run in a
+the WebGL vendor and renderer names in each tab are those of a common Intel laptop GPU, or on ARM64
+those of a Raspberry Pi GPU, so that they agree with the architecture hint. The preload gives the
+page function the host CPU (`process.arch`) as its argument. The rendering, the limits and the
+extensions stay those of SwiftShader. The preload does not run in a
 worker, so WebGL on an `OffscreenCanvas` in a worker still names SwiftShader. A computer with a GPU
 keeps its real names. The check is `bun scripts/browser-fingerprint-e2e.ts`; on Linux it uses the server GPU
-switches, so CI checks the SwiftShader case. Its report is
+switches, so CI checks the SwiftShader case. It also builds a copy of the preload with `process.arch`
+set to `arm64` and checks the ARM64 names. Its report is
 `.openbot-build/browser-fingerprint-e2e/report.json`.
 Website popups are adopted into managed `WebContentsView` tabs through Electron's window creation
 hook. Native guests retain their opener, request body, and the browser session of the opener. Local tab and
@@ -857,11 +862,19 @@ resolves fields before consent and checks the document and origin again before e
 stops recording, suppresses page diagnostics, blocks inspection and capture, rejects remote input,
 and invalidates existing live-view streams. Capture protection remains after same-document navigation
 or an uncertain submission. After a completed submit action without document replacement, the host
-waits up to five seconds, then empties the filled fields and their `value` attributes, which React
-keeps in step with the value. When every field is empty and an automation-world scan finds the
-value in no title, URL, text node, value, or attribute, including open shadow roots, it keeps the
-document so a single-page sign-in can show its next step, and blocks evaluation and recording in the
-opener group until a main-frame navigation, which also clears history. Otherwise it loads the current
+waits up to five seconds, then empties the filled code fields and the `value` attributes of all
+filled fields, which React keeps in step with the value. After `method=password` it keeps the value
+of the `type=password` fields, because a site that asks for a code or a later wizard step on the same
+page sends the password again. A page can write that attribute again (React does on its next
+render); snapshots and results still hide the value. When an automation-world scan finds the value in
+no title, URL, text node, value (other than that of a password input that holds a kept password), or
+attribute, including open shadow roots, it keeps the document so a single-page sign-in can show its
+next step, and blocks evaluation and recording in the opener group until a main-frame navigation,
+which also clears history. While it keeps a password, text, css and role-name targets, text or
+address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
+The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
+holds the password (as a whole address value when the password is shorter than 8 characters), adds a
+load diagnostic for it, and does not save such an address. Otherwise it loads the current
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,

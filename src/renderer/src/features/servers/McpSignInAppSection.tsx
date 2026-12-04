@@ -30,6 +30,7 @@ export function McpSignInAppSection(props: {
   hostName?: string | undefined;
   relayed?: boolean | undefined;
   disabled: boolean;
+  onStored?: ((stored: McpSignInAppState) => void) | undefined;
   bindSaveDraft?: (save: SaveMcpSignInAppDraft | undefined) => void;
 }) {
   const { t, errorMessage } = useText();
@@ -55,6 +56,7 @@ export function McpSignInAppSection(props: {
       current.clearSecret = false;
       current.scope = stored.app?.scope ?? "";
     });
+    props.onStored?.(stored);
   }
 
   createEffect(

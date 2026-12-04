@@ -12,6 +12,7 @@ import {
 } from "./host-live";
 import {
   HOST_TRUTH_TABLES,
+  type HostTruthAnswer,
   type HostTruthApplied,
   type HostTruthComparison,
   type HostTruthCopy,
@@ -352,5 +353,13 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   truthCopy(): HostTruthCopy {
     return this.#truth.copy();
+  }
+
+  readTruth(): HostTruthAnswer {
+    return this.#truth.read();
+  }
+
+  markTruthStale(at: number): void {
+    this.#truth.markStale(at);
   }
 }

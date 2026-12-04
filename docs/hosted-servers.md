@@ -1216,6 +1216,8 @@ server that runs already, see [The plan of a custom server](#the-plan-of-a-custo
   OpenBot is online and that D1 shows the owner as the active owner of the server.
 - A run that stops can run again with the same arguments: it continues with the same reference,
   does not install again when the owner is signed in, and stops when another account is signed in.
+  It restarts the server when the server has no `/etc/openbot/bootstrapped` from a finished bootstrap.
+  A server that an older bootstrap prepared has no mark, so its next run restarts it one time.
 - Its output has no email and no key. The report of the checks is in
   `.openbot-build/leaseweb-bootstrap/`.
 
@@ -1237,12 +1239,16 @@ The steps of the command:
    again, and a boot fault must show now. `leaseweb-bootstrap-e2e.ts --restart=yes` does this and
    checks the result.
 
-The bootstrap does not restart OpenBot, and a second run gives the same state:
+The bootstrap does not restart OpenBot, and a second run gives the same state. Its last step writes
+`/etc/openbot/bootstrapped`, and a run removes this file before its first change, so the file tells
+that the last run finished. When another apt process holds a lock, such as the first automatic update
+after an install, the `apt-get` steps wait and try again for up to 10 minutes. The bootstrap e2e holds
+the apt lists lock during one run to check this, and installs `age` again when that run did not.
 
 | Part | Result | Files |
 | --- | --- | --- |
 | SSH | Keys only, no forwarding. The operator keys sign in as root, and as no other user. | `/etc/ssh/sshd_config.d/00-openbot-hardening.conf`, `/etc/ssh/openbot-operator-keys/root` |
-| Egress rules | The service user cannot connect to the CloudStack router (the DHCP server, which gives metadata and a reset root password to each process that asks), nor to private, link-local and multicast addresses. It also cannot connect to the IPv6 addresses of Google services (`goog.json` without `cloud.json` from `https://www.gstatic.com/ipranges/`), so Gemini and other Google services connect over IPv4. Google can put an IPv6 range of Leaseweb in a country where Gemini refuses requests (#15812). No user can connect to TCP port 25. | `/usr/local/sbin/openbot-egress-firewall`, `/etc/openbot/egress-router`, `openbot-egress-firewall.service`, `openbot.service.d/10-egress-firewall.conf` |
+| Egress rules | The service user cannot connect to the CloudStack router (the DHCP server, which gives metadata and a reset root password to each process that asks), nor to private, link-local and multicast addresses. It cannot connect to an IPv6 address, so each connection of OpenBot and its agents uses IPv4: a refused IPv6 attempt makes the client use IPv4 at once. Google put the IPv6 range of the Leaseweb pool in Amsterdam in Russia, and Gemini refused each request (#15812). A provider that uses another location database can do the same, and a list of provider ranges gets old. Root keeps IPv6. No user can connect to TCP port 25. | `/usr/local/sbin/openbot-egress-firewall`, `/etc/openbot/egress-router`, `openbot-egress-firewall.service`, `openbot.service.d/10-egress-firewall.conf` |
 | Updates | Security updates each day. They restart neither the server nor OpenBot. Ubuntu (`needrestart`) restarts each other service that uses an updated library. | `/etc/apt/apt.conf.d/20auto-upgrades`, `52openbot-unattended`, `/etc/needrestart/conf.d/50-openbot.conf` |
 | Kernel | A new kernel gets a boot entry: the bootstrap installs `grub-pc` when the image has no `update-grub`. The boot arguments of the image stay. | `/etc/default/grub.d/50-openbot.cfg` |
 
@@ -1276,7 +1282,7 @@ Leaseweb accounts use one scheme:
 | Reference | Use | Example |
 | --- | --- | --- |
 | None (no reference, or an empty one) | Not used. **Only a VPS with no reference can be taken for a new use.** | |
-| `pool` | In the hosted pool. It does not tell whether a server has the VPS: a purchase gives a VPS to a server in D1 and does not change the reference. `leaseweb-pool.ts status` shows the free ones. Only `leaseweb-pool.ts` and [Move a server from boat](#move-a-server-from-boat) use a pool VPS. Before 2026-11-13 a free pool VPS had `pool-free`; the script reads it as `pool`. | `pool` |
+| `pool` | In the hosted pool. It does not tell whether a server has the VPS: a purchase gives a VPS to a server in D1 and does not change the reference. `leaseweb-pool.ts status` shows the free ones. Only `leaseweb-pool.ts` and [Move a server from boat](#move-a-server-from-boat) use a pool VPS. Before 2026-11-13 a free pool VPS had `pool-free`; the script reads it as `pool`. Contabo refuses two instances with the same display name, so a Contabo pool machine gets `pool-<12 hex>`, a new random name each time; the script and the Worker read it as `pool`. | `pool`, `pool-0123456789ab` |
 | `<owner email> <first 8 characters of the OpenBot server ID>` | In the hosted pool, with a hosted server. `move` sets it for a moved server, and `sync` for a server that started on the machine. A label for the Leaseweb panel only: `sync` sets `pool` again on a free pool VPS that still has one. Do not decide from it whether a VPS is free. | `jane@example.com 1a2b3c4d` |
 | `custom-<NN> <customer> <owner email>` | A server for one customer, not in the pool. `<NN>` is the next number after the highest on all accounts; `leaseweb-pool.ts custom` sets it. `<customer>` is one word in small letters. | `custom-01 acme jane@example.com` |
 | `openbot-signal-<home>` | A Signal machine (see `docs/remote-session-deployment.md`). | `openbot-signal-us` |
@@ -1423,13 +1429,13 @@ Unlike Leaseweb, the script buys a Contabo machine through the API (`buy`).
 - Region `EU` only, stored as the location `CEU-01`. The Worker offers `CEU-01` to each currency, after
   the first Leaseweb location of that currency (`poolLocations` in `hosted-server-service.ts`).
 - `buy` orders a 12-month term, the image `ubuntu-26.04` (or `ubuntu-24.04` when Contabo has no 26.04),
-  the default user `root`, and the display name `pool`. Contabo has no root password that the script can
+  the default user `root`, and a new display name `pool-<12 hex>`. Contabo has no root password that the script can
   read, so `buy` and each reinstall give the operator keys of at most 500 characters (the limit of a
   Contabo secret) as SSH key secrets named `openbot-operator-<hash>`. One of them must be a key of this
   computer. `prepare` then runs the bootstrap, which installs all the operator keys. A reinstall by
   `sync` (deleted or archived server) or `prepare --reinstall` thus needs `OPERATOR_KEYS_HOST` too; it
   reads the keys before it changes D1 or the machine.
-- `buy` refuses to order while an instance with the reference `pool` is not in D1, so that an order
+- `buy` refuses to order while an instance with a pool reference is not in D1, so that an order
   that timed out is not placed two times. Run `add` for it first.
 - `prepare` and `move` refuse a Contabo instance that is not `running` yet.
 - The display name of a Contabo instance is its reference, with the same scheme as
@@ -1468,10 +1474,10 @@ Worker is named in a pool alert once an hour. It never buys `VPS02`. Decided by 
 `apps/auth-api/src/server/contabo-pool-refill.ts`) holds a 10-minute lease in
 `hosted_pool_refill_lease`, so two runs never buy at the same time, and:
 
-1. Adopts each Contabo instance with the display name `pool` that D1 does not have. An order whose
+1. Adopts each Contabo instance with the display name `pool` or `pool-<12 hex>` that D1 does not have. An order whose
    answer was lost is thus counted, not bought again.
-2. Buys the missing machines of each product (`V153` or `V155`, region `EU`, 12 months, display name
-   `pool`, the `openbot-operator-*` SSH key secrets) and adds each one to `operator_hosts` with
+2. Buys the missing machines of each product (`V153` or `V155`, region `EU`, 12 months, a new display
+   name `pool-<12 hex>`, the `openbot-operator-*` SSH key secrets) and adds each one to `operator_hosts` with
    `prepare_requested_at = 0`.
 3. Reinstalls each such machine that Contabo shows `running` with cloud-init user data
    (`contabo-pool-user-data.ts`). The user data holds the host ID, the account service URL, a new offer
@@ -1503,6 +1509,10 @@ The machine takes its hosting scripts from the newest release, so a release must
 (`contabo` in `openbot-pool-wait`, the gateway fallback of the bootstrap). With an older release the
 self-prepare stops with "cannot run a Contabo pool machine", and the Worker tries again 45 minutes later.
 
+A refused order names the reason of Contabo in the log and in the alert. Until 2026-12-03 the Worker
+ordered each machine with the display name `pool`, and Contabo refused each order after the first
+machine with 400 "There is already an instance with the same display name".
+
 The refill runs when the Worker has the secrets `CONTABO_CLIENT_ID`, `CONTABO_CLIENT_SECRET`,
 `CONTABO_API_USER` and `CONTABO_API_PASSWORD` and the variable `CONTABO_POOL_AUTH_API_URL` (set for
 production in `wrangler.jsonc`). Setting the four secrets turns it on; deleting one turns it off:
@@ -1530,7 +1540,10 @@ The Worker cannot connect to a machine, and it has no Leaseweb key. So the machi
    SHA-256 of the token in `operator_hosts.assign_token_hash` (migration 0055), and runs
    `move-from-boat.sh offer leaseweb:<VPS ID>` on the machine with the token on standard input. `offer`
    refuses a machine that has the data of a server. It writes the token to `/etc/openbot-pool/token`
-   (root only) and starts `openbot-pool-wait.service`.
+   (root only) and starts `openbot-pool-wait.service`. When a machine has OpenBot and no
+   `/etc/openbot/bootstrapped`, `prepare` runs the bootstrap again and restarts the machine before the
+   offer: an earlier run stopped, or ran before the bootstrap wrote this mark. `prepare` does not
+   change a machine that is ready, also when it has no mark.
 2. The unit sends `POST /v2/hosting/pool/assignment` with `{hostId, token}` each 10 seconds. The Worker
    compares the hash, stores the time in `operator_hosts.seen_at` (at most one write each 60 seconds)
    and answers `{"state":"waiting"}`. A wrong token gets `401 hosted_pool_token_invalid`; the unit then
@@ -2096,6 +2109,40 @@ complete, the server stays on the old VPS and `sync` logs a warning to examine i
 4. It erases the old VPS and gives it back to the pool, and posts a `🚚 Moved` alert.
 5. The restore report of the new VPS sets `observed_state = 'running'` and clears `move_started_at`.
 
+Before the download, `move-from-boat.sh restore` installs the newest release with `openbot-hosted-update
+stage` and `apply`, and disables OpenBot again. A ready VPS does not update itself, and the import refuses
+an archive of a newer OpenBot. On 2026-12-03 a move thus failed on a VPS with 0.81.3 for an archive of
+0.82.0, after the download of 11 GB, and the server stayed offline until an operator released it.
+
+A waiting machine also installs a release that `openbot-hosted-update` staged (`move-from-boat.sh update`,
+at most 6 hours after the release), so the restore and a new server usually start on the newest release.
+`update` stops at once when the updater runs, and the machine tries again 10 minutes later. When `apply`
+fails, `update` disables OpenBot again.
+
+When the restore fails, `openbot-pool-wait` deletes the offer token of the machine and sends
+`{"failed": <server ID>, "machineFault": <true | false>}` with the token. `machineFault` is true when
+`move-from-boat.sh restore` stopped before the download with status 3: no `age`, no prepared install,
+OpenBot enabled, or no update to the newest release. The Worker then releases the server at once, as after
+3 hours with no report: it sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`, clears
+the token of the machine, and posts a `🛠️ Pool restore lost` alert. It adds 1 to `restore_failures`
+(migration 0100) for a failure that is not a fault of the machine, and for a restore with no report in 3
+hours. The next cron gives the restore to the next ready machine. The machine leaves the pool, because it
+can have a part of the data. A Worker from before this change answers the report as a poll; the machine
+then stops as before, and the Worker releases the server after 3 hours.
+
+After `POOL_RESTORE_MAX_FAILURES` (2) failed restores, the Worker gives the server no more machines, so a
+damaged archive does not take all of the pool, and posts one `🛠️ Restore waits` alert. Examine the
+archive and the machines, then set the count back:
+
+```bash
+bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
+  bunx wrangler d1 execute openbot-auth --remote --command \
+  "UPDATE hosted_servers SET restore_failures = 0 WHERE server_id = '<server ID>'"
+```
+
+A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks the Worker side, and
+`bun scripts/hosting/pool-wait-restore-failure-e2e.ts` (Docker) checks the machine side.
+
 When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS, and
 deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
@@ -2318,11 +2365,11 @@ bunx dotenvx run -f apps/auth-api/.env.production -fk <root>/.env.keys -- \
 | --- | --- |
 | `status` | Read only. Free and ready machines of each location and product, each free machine that is not ready, each new server that waits for its sign-in, and the work of `sync`. |
 | `boat` | Read only. Each server on boat with a paid plan that does not end: `move` it. Also the number of servers on boat whose plan ends, is past due, or ended. A customer who takes back a cancel, or pays a past-due plan, comes back on this list. |
-| `buy <starter\|standard\|pro> [--count=<n>] [--keys=<file>]` | Contabo only. Buys 1 to 10 machines for the plan through the Contabo API (see [Contabo VPS](#contabo-vps)), each with the reference `pool`, and adds each to the pool. Run `prepare` for each when Contabo shows it `running`. |
-| `add <machine>...` | Adds bought machines. A machine is a Leaseweb VPS ID, or `contabo:<instance ID>`. It reads the location and the product from Leaseweb or Contabo, and sets the reference `pool` when the machine has none. It refuses a machine with another reference, and a Contabo machine of a region or product that the pool does not use. |
+| `buy <starter\|standard\|pro> [--count=<n>] [--keys=<file>]` | Contabo only. Buys 1 to 10 machines for the plan through the Contabo API (see [Contabo VPS](#contabo-vps)), each with a new reference `pool-<12 hex>`, and adds each to the pool. Run `prepare` for each when Contabo shows it `running`. |
+| `add <machine>...` | Adds bought machines. A machine is a Leaseweb VPS ID, or `contabo:<instance ID>`. It reads the location and the product from Leaseweb or Contabo, and sets the reference `pool` (`pool-<12 hex>` on Contabo) when the machine has none. It refuses a machine with another reference, and a Contabo machine of a region or product that the pool does not use. |
 | `remove <machine>...` | Takes a free machine out of the pool, for example before its contract ends. It refuses a machine that a server has. |
 | `sync` | Stops OpenBot where a plan ended, starts it where the owner renewed, and reinstalls each machine of a deleted server. It reinstalls only a machine of the pool. It also sets the reference of each machine on which a new server started, and `pool` on each free machine with the old `pool-free` or an owner reference. It changes no other reference. |
-| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself, so run `prepare` again after each release. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
+| `prepare <machine>... [--keys=<file>] [--reinstall]` | Installs the newest release, disabled, on free machines, runs the bootstrap with the operator keys of the core server and of `<file>`, restarts each machine, and offers it for a new server. A prepared machine with no server data and an older OpenBot gets the newest release (`move-from-boat.sh upgrade`); `move` does the same. A disabled OpenBot does not update itself. A machine that got its hosting scripts from 2026-12-03 or later installs each release that its updater stages while it waits; run `prepare` again for older machines and for new hosting scripts. A free machine that has the data of a server (a start that failed) is skipped; `--reinstall` erases it first. |
 | `move <server ID> <machine \| auto> [--keys=<file>]` | Moves one server from boat to a free machine. See [Move a server from boat](#move-a-server-from-boat). It prepares the machine when necessary. The machine takes no new server from then on. `auto` selects the machine when the move starts, and takes the next one when a new customer gets it first. |
 
 `sync` connects as root over SSH with the key of the operator. Not confirmed: SSH from a server of the
@@ -2369,6 +2416,8 @@ Each message is one line: an emoji and a bold word for the event, then the parts
 | A server starts on boat: no ready machine, the pool query failed, or its pool machine did not start it | `⛵ **Boat start** · <plan> server · <currency> · <server ID prefix> · <reason>` | `move` it when a machine is ready. `leaseweb-pool.ts boat` lists it. |
 | A pool start is lost (no sign-in in 4 minutes) | `🛠️ **Pool start lost** · <plan> server · <server ID prefix> · machine <host ID> · prepare it again` | `prepare --reinstall` the machine. |
 | `sync` puts the data of an ended plan in B2 and frees its machine | ``📦 **Archived** · <plan> server · `<email>` · <server ID prefix> · <size> in B2 · VPS <VPS ID> free · <cancelled or payment failed> · <time>`` | `prepare` the machine. |
+| A restore fails: the machine reports it, the machine has no `restoreVersion`, or no report comes in 3 hours | `🛠️ **Pool restore lost** · <plan> server · <server ID prefix> · machine <host ID> · <reason>` | Examine the machine; it can have customer data. `prepare --reinstall` it. |
+| An archived server waits for a restore machine: no ready machine, or `restore_failures` reached 2 | `🛠️ **Restore waits** · <plan> server · <currency> · <server ID prefix> · <reason>` | Add or `prepare` a machine, or examine the archive and set `restore_failures = 0`. |
 | A machine reports a finished restore | `♻️ **Restored** · <plan> server · <server ID prefix> · machine <host ID> · <time>` | None. |
 | A server plan starts (a new subscription) | ``🆕 **New** server · `<email>` · <plan> · <amount>`` | None. |
 | A license starts (a new subscription) | ``🆕 **New** license · `<email>` · <tier> · <n> users · <amount>`` | None. |
