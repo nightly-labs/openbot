@@ -569,11 +569,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   >({});
   const sidebarByServerRef = useRef(sidebarByServer);
   sidebarByServerRef.current = sidebarByServer;
-  const applySidebarLayout = useCallback((serverId: string, layout: SidebarLayoutSnapshot) => {
+  const applySidebarLayout = useCallback((serverId: string, layout: SidebarLayoutSnapshot, hostState = false) => {
     if (removedServers.current.has(serverId)) return;
     setSidebarByServer((current) => {
       const previous = current[serverId]?.layout;
-      if (previous && previous.revision > layout.revision) return current;
+      if (!hostState && previous && previous.revision > layout.revision) return current;
       return { ...current, [serverId]: { layout, error: null } };
     });
   }, []);
@@ -1702,7 +1702,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const sections = reads.sections
         ? reads.sections.then(
             (layout) => {
-              if (context.isCurrent()) applySidebarLayout(serverId, layout);
+              if (context.isCurrent()) applySidebarLayout(serverId, layout, true);
             },
             (error: unknown) => {
               if (!context.isCurrent()) return;
@@ -2222,7 +2222,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           applyHostSidebarPins(serverId, snapshot.items);
       },
       sidebarLayout: (serverId, snapshot) => {
-        if (kept(serverId)) applySidebarLayout(serverId, snapshot);
+        if (kept(serverId)) applySidebarLayout(serverId, snapshot, true);
       },
       notificationLevels: (serverId, snapshot) => {
         if (kept(serverId)) setSyncedNotificationLevels(serverId, snapshot);
