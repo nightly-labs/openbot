@@ -1,6 +1,6 @@
 import type { AgentMessage } from "@openbot/ui/data";
 import { prefersReducedMotion } from "@openbot/ui/utils";
-import { createEffect, onCleanup } from "solid-js";
+import { createEffect, flush, onCleanup } from "solid-js";
 import { matchesShortcut } from "../../../keyboard-shortcut-preference";
 import type { ChatSearchMatch } from "../chat-search";
 import { clearChatSearchHighlights, findChatSearchMatches, renderChatSearchHighlights } from "../chat-search";
@@ -28,6 +28,7 @@ export interface SearchStoreDeps {
 export function createSearchStore(deps: SearchStoreDeps) {
   let chatSearchInput: HTMLInputElement | undefined;
   let chatSearchReturnFocus: HTMLElement | undefined;
+  let pendingReturnFocus: { frame: number; element: HTMLElement } | undefined;
 
   let chatSearchFrame: number | undefined;
   let chatSearchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -173,14 +174,22 @@ export function createSearchStore(deps: SearchStoreDeps) {
   });
 
   function openChatSearch(): void {
-    if (!deps.chatSearchOpen() && document.activeElement instanceof HTMLElement) {
+    if (pendingReturnFocus) {
+      cancelAnimationFrame(pendingReturnFocus.frame);
+      chatSearchReturnFocus = pendingReturnFocus.element;
+      pendingReturnFocus = undefined;
+    } else if (!deps.chatSearchOpen() && document.activeElement instanceof HTMLElement) {
       chatSearchReturnFocus = document.activeElement;
     }
     deps.setChatSearchOpen(true);
-    requestAnimationFrame(() => {
-      chatSearchInput?.focus();
-      chatSearchInput?.select();
-    });
+    flush();
+    if (chatSearchInput?.isConnected) focusChatSearchInput();
+    else requestAnimationFrame(focusChatSearchInput);
+  }
+
+  function focusChatSearchInput(): void {
+    chatSearchInput?.focus();
+    chatSearchInput?.select();
   }
 
   function closeChatSearch(restoreFocus = true): void {
@@ -194,7 +203,11 @@ export function createSearchStore(deps: SearchStoreDeps) {
     clearChatSearchHighlights();
     const returnFocus = chatSearchReturnFocus;
     if (restoreFocus && returnFocus?.isConnected) {
-      requestAnimationFrame(() => returnFocus.focus());
+      const frame = requestAnimationFrame(() => {
+        pendingReturnFocus = undefined;
+        returnFocus.focus();
+      });
+      pendingReturnFocus = { frame, element: returnFocus };
     }
     chatSearchReturnFocus = undefined;
   }
