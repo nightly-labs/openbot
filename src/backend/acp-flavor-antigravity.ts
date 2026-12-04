@@ -76,6 +76,8 @@ function geminiMcpLoadFailure(text: string): { name: string; reason: string } | 
 const GEMINI_NETWORK_FAILURE =
   /\bconnection reset by peer\b|\bunexpected EOF\b|\bforcibly closed by the remote host\b/u;
 
+const GEMINI_NOT_FOUND = /\bError 404, Message: .+?, Status: (?:NOT_FOUND|404\b)|\bNOT_FOUND \(code 404\)/u;
+
 const GEMINI_REQUEST_FAILURES = [
   ["error.provider.antigravityLocationUnsupported", /\bUser location is not supported\b/iu],
   ["error.provider.antigravityLicenseRefused", GEMINI_LICENSE_REFUSED],
@@ -99,6 +101,7 @@ const GEMINI_REQUEST_FAILURES = [
     "error.provider.antigravityServiceFailure",
     /\b(?:status|code|HTTP(?:\/[\d.]+)?)\W{0,4}50[0-4]\b|\bservice unavailable\b|\boverloaded\b|\bdeadline exceeded\b|\binternal server error\b/iu,
   ],
+  ["error.provider.antigravityServiceFailure", GEMINI_NOT_FOUND],
   ["error.provider.antigravitySignInRefused", GEMINI_INVALID_CREDENTIALS],
   [
     "error.provider.antigravityToolFormatRefused",
@@ -152,12 +155,11 @@ function geminiAnswerFailure(answer: string): { message: string; key: GeminiRequ
   return { message: shownFailureDetail(text), key };
 }
 
-const GEMINI_NOT_FOUND = /\bError 404, Message: .+?, Status: (?:NOT_FOUND|404\b)|\bNOT_FOUND \(code 404\)/u;
-
 function geminiTurnFailureCause(answer: string, reachedModel: boolean): CauseCode | null {
   if (geminiMcpLoadFailure(answer.replace(GEMINI_WARNING_ANSWER, "")) !== null) return null;
   const { key } = geminiAnswerFailure(answer);
-  if (key) return GEMINI_FAILURE_CAUSES[key] ?? null;
+  const cause = key ? GEMINI_FAILURE_CAUSES[key] : undefined;
+  if (cause) return cause;
   return reachedModel && GEMINI_NOT_FOUND.test(answer) ? "provider_unavailable" : null;
 }
 
