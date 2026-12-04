@@ -228,9 +228,14 @@ let openStartRecovery: StartRecovery | null = null;
 const SERVER_SAFE_MODE_LIFETIME_MS = 60 * 60 * 1_000;
 process.on("unhandledRejection", (reason) => reportMainProcessFailure("unhandledRejection", reason));
 process.on("uncaughtExceptionMonitor", (error, origin) => reportMainProcessFailure(origin, error));
-process.on("uncaughtException", keepRunningWithoutErrorBox);
 
-function keepRunningWithoutErrorBox(): void {}
+let exceptionErrorBoxHidden = false;
+
+function hideExceptionErrorBox(): void {
+  if (exceptionErrorBoxHidden) return;
+  exceptionErrorBoxHidden = true;
+  process.on("uncaughtException", () => {});
+}
 
 type ExitReason =
   | "main_window_closed"
@@ -299,6 +304,7 @@ const localServerControl = localServerChild
       logger.error("The local server has no control pipe from the desktop app:", toLogValue(cause)),
     )
   : null;
+if (serverMode || hostedServer || localServerChild) hideExceptionErrorBox();
 if (serverMode || hostedServer || localServerChild) keepWindowsHidden();
 if (developmentProfile && process.env.OPENBOT_DEV_WINDOW_FOCUS === "background") openWindowsInBackground();
 if (localServerChild && process.platform === "darwin") app.dock?.hide();
@@ -716,6 +722,7 @@ function attachWindowsSessionEndHandlers(window: BrowserWindow): void {
     windowsGpu.setSessionEnding(true);
     isQuitting = true;
     quitStarted = true;
+    hideExceptionErrorBox();
     void runCauseEffect(windows.flushMainWindowBounds()).catch((error) =>
       logger.error("Unable to save the main window position during Windows session end:", toLogValue(error)),
     );
@@ -1553,6 +1560,7 @@ if (!hasSingleInstanceLock) {
   void app
     .whenReady()
     .then(async () => {
+      hideExceptionErrorBox();
       performance.mark("openbot:when-ready");
       replaceInvalidLinuxSystemLanguages();
       powerMonitor.on("suspend", () => runMarker?.suspend());
@@ -2124,6 +2132,7 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", (event) => {
   if (systemSessionEnding) recordExit("session_end");
+  hideExceptionErrorBox();
   isQuitting = true;
   quitStarted = true;
   if (systemSessionEnding) {
@@ -2192,6 +2201,7 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
   recordExit("quit");
   shutdownStarted = true;
   isQuitting = true;
+  hideExceptionErrorBox();
   forceExitAfterShutdownDeadline(deadlineMs);
   shutdownPromise = (async () => {
     try {
