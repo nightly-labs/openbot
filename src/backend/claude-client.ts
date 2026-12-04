@@ -398,6 +398,7 @@ interface ActiveTurn {
   assistantMessages: Map<string, string>;
   toolCalls: Map<string, { name: string; input: Record<string, string> }>;
   usageLimit: { resetsAt: number | null; text: string | null } | null;
+  subagentLimit: { resetsAt: number | null; text: string } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
   accessDenied: boolean;
@@ -2307,6 +2308,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       assistantMessages: new Map<string, string>(),
       toolCalls: new Map<string, { name: string; input: Record<string, string> }>(),
       usageLimit: null,
+      subagentLimit: null,
       ranTools: false,
       authenticationFailed: false,
       accessDenied: false,
@@ -2378,11 +2380,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const text = messageText(message.message);
     const refusal = claudeUsageLimitRefusal(message);
     if (isSpentBalanceDiagnostic(text) || (!refusal && !isPlanLimitDiagnostic(text))) return;
-    if (runtime.activeTurn && !runtime.activeTurn.unprompted) return;
-    runtime.subagentLimit = {
-      resetsAt: refusal?.resetsAt ?? null,
-      text: text || sourceText("error.provider.usageLimitReached"),
-    };
+    const limit = { resetsAt: refusal?.resetsAt ?? null, text: text || sourceText("error.provider.usageLimitReached") };
+    if (runtime.activeTurn && !runtime.activeTurn.unprompted) runtime.activeTurn.subagentLimit = limit;
+    else runtime.subagentLimit = limit;
   }
 
   #outputTurn(runtime: ThreadRuntime): ActiveTurn {
@@ -2739,11 +2739,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#flushNarration(runtime);
       } else if (event && isRecord(event) && event.type === "content_block_delta" && isRecord(delta)) {
         if (delta.type === "text_delta" && isString(delta.text)) {
-          this.#outputTurn(runtime);
+          this.#outputTurn(runtime).subagentLimit = null;
           this.#closeThinkingBoundary(runtime);
           this.#bufferText(runtime, delta.text);
         } else if (delta.type === "thinking_delta" && isString(delta.thinking)) {
-          this.#outputTurn(runtime);
+          this.#outputTurn(runtime).subagentLimit = null;
           this.#appendThinking(runtime, this.#streamThinkingBlock(runtime, event.index, false), delta.thinking);
         }
       }
@@ -2781,6 +2781,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (message.error === "billing_error") turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
       if (message.error && message.error !== "max_output_tokens") return;
+      turn.subagentLimit = null;
       this.#closeBlockedReply(runtime);
       const thinking = messageThinking(message.message);
       if (thinking) {
@@ -2945,15 +2946,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       turn.toolCalls.clear();
       const limitError = apiError && (message.api_error_status == null || message.api_error_status === 429);
-      const held = turn.unprompted ? runtime.subagentLimit : null;
+      const held = turn.unprompted ? runtime.subagentLimit : turn.subagentLimit;
       if (turn.unprompted) runtime.subagentLimit = null;
+      const silentAfterRefusal = turn.unprompted
+        ? !turn.seenText && !fallback && !turn.ranTools
+        : !turn.stopRequested &&
+          (!fallback || fallback === CLAUDE_NO_RESPONSE_TEXT || (apiError && message.api_error_status === 429));
       const subagentLimit =
         held &&
         (held.resetsAt ?? Number.POSITIVE_INFINITY) * 1_000 > Date.now() &&
         turn.usageLimit?.text == null &&
-        !turn.seenText &&
-        !fallback &&
-        !turn.ranTools &&
+        silentAfterRefusal &&
         !turn.balanceSpent &&
         !turn.billingFailed &&
         !turn.authenticationFailed &&
