@@ -196,6 +196,7 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
 ]);
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
+const CODEX_COMPACTION_ERROR_PREFIX = "Error running remote compact task:";
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
 
 function failedTurnImages(deliveries: readonly DeliveryContext[]): string[] {
@@ -221,6 +222,10 @@ function safetyBlockText(providerId: AgentProviderId, reason: string, dropped: b
   return dropped
     ? sourceText("error.provider.codexSafetyBlocked", { provider, reason })
     : sourceText("error.provider.codexSafetyBlockedKept", { provider, reason });
+}
+
+function compactionSafetyBlockText(providerId: AgentProviderId): string {
+  return sourceText("error.provider.codexCompactionSafetyBlocked", { provider: agentProviderName(providerId) });
 }
 
 function isRefusedGeminiToken(provider: string | undefined, message: string): boolean {
@@ -482,6 +487,7 @@ export class TurnLifecycle {
   readonly #refusedRetries = new Set<string>();
   readonly #stoppedTaskDeliveries = new Map<string, { agentId: string; threadId: string }>();
   readonly #safetyBlockedTurns = new Map<string, AgentProviderId>();
+  readonly #compactionSafetyBlocks = new Set<string>();
   readonly #sessionFailures = new Map<string, number>();
   readonly #imageLimitedChats = new Map<string, string | null>();
   readonly #noUpdateTurns = new Set<string>();
@@ -721,6 +727,7 @@ export class TurnLifecycle {
     this.#channelResultNotes.clear();
     this.#refusedRetries.clear();
     this.#safetyBlockedTurns.clear();
+    this.#compactionSafetyBlocks.clear();
     this.#sessionFailures.clear();
     this.#imageLimitedChats.clear();
     this.#lastEventAt.clear();
@@ -2136,6 +2143,12 @@ export class TurnLifecycle {
             (source.provider === "claude" && isRecord(params) && params.contentBlocked === true)
           ) {
             this.#safetyBlockedTurns.set(errorTurnId, source.provider);
+            if (
+              source.provider === "codex" &&
+              ((threadId && this.#observedCompactions.get(threadId) === errorTurnId) ||
+                message.startsWith(CODEX_COMPACTION_ERROR_PREFIX))
+            )
+              this.#compactionSafetyBlocks.add(errorTurnId);
             return;
           }
         }
@@ -2731,15 +2744,18 @@ export class TurnLifecycle {
       const refused = running !== undefined && refusedFailure !== null;
       const blockedProvider = this.#safetyBlockedTurns.get(turnId);
       this.#safetyBlockedTurns.delete(turnId);
-      const safetyBlock = blockedProvider
-        ? yield* this.#dropSafetyBlockedTurn(
-            blockedProvider,
-            running?.acted === false && !running.carriedHistory ? running.client : null,
-            threadId,
-            turnId,
-            reportedError ?? "",
-          )
-        : null;
+      const compactionSafetyBlock = this.#compactionSafetyBlocks.delete(turnId);
+      const safetyBlock = !blockedProvider
+        ? null
+        : compactionSafetyBlock
+          ? compactionSafetyBlockText(blockedProvider)
+          : yield* this.#dropSafetyBlockedTurn(
+              blockedProvider,
+              running?.acted === false && !running.carriedHistory ? running.client : null,
+              threadId,
+              turnId,
+              reportedError ?? "",
+            );
       const limited = status === "failed" && this.#limitedTurns.has(turnId);
       const resetsAt = this.#limitedTurns.get(turnId) ?? null;
       this.#limitedTurns.delete(turnId);
@@ -3616,7 +3632,9 @@ export class TurnLifecycle {
     this.#safetyBlockedTurns.delete(turnId);
     this.#hooks.emitError(
       "agent_error",
-      safetyBlockText(provider, this.#turnErrors.get(turnId) ?? "", false),
+      this.#compactionSafetyBlocks.delete(turnId)
+        ? compactionSafetyBlockText(provider)
+        : safetyBlockText(provider, this.#turnErrors.get(turnId) ?? "", false),
       agentId,
       {
         causeCode: "content_blocked",
