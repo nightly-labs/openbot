@@ -221,7 +221,14 @@ export class ModelCatalog {
         }),
       { concurrency: "unbounded" },
     );
-    this.#models = withPublicIds(discovered.flatMap((entry) => entry.models));
+    const current = this.#models;
+    this.#models = withPublicIds(
+      discovered.flatMap((entry) =>
+        scope && entry.provider !== scope.provider
+          ? current.filter((model) => model.provider === entry.provider)
+          : entry.models,
+      ),
+    );
     return {
       fresh: new Set(discovered.filter((entry) => entry.fresh).map((entry) => entry.provider)),
       timedOut: timeouts,
