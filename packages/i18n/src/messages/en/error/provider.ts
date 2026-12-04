@@ -269,6 +269,8 @@ export const messages = defineMessages("error.provider", {
     "The model server ran out of memory for this chat. Start a new chat, or load the model with a smaller context length and enter the same window in its OpenBot provider settings.",
   "error.provider.opencodeContextTooSmall":
     "This chat does not fit in the model's context window. In Ollama or LM Studio, load the model with a larger context length, and enter the same window in its OpenBot provider settings. Or choose a larger model.",
+  "error.provider.customEndpointContextTooSmall":
+    "This chat does not fit in the model's context window. Enter the model's real context window in its OpenBot provider settings, or choose a model with a larger window.",
   "error.provider.opencodeFreeLimit":
     "The free OpenCode models reached their usage limit. All free models share this limit. To continue, paste an OpenCode Go key in the OpenCode settings, or choose a model from another provider.",
   "error.provider.opencodeProviderFailed":
