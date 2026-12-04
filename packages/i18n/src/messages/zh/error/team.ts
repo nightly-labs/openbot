@@ -200,6 +200,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "此连接不支持未关闭的等待。",
   "error.team.pendingApprovalUnsupported": "此连接不支持读取完整的批准请求。",
   "error.team.pendingPromptsUnsupported": "此连接不支持读取待回答的问题。",
+  "error.team.attentionQueueUnsupported": "此连接不支持读取需要你处理的事项列表。",
   "error.team.phoneFeedbackUnsupported": "此连接不支持从手机应用发送报告。",
   "error.team.messagePinsUnsupported": "此连接不支持置顶消息。",
   "error.team.queuedMessageThreadUnsupported": "此连接不支持将排队的消息作为新线程运行。",
