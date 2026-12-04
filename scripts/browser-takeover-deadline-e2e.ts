@@ -86,6 +86,7 @@ function preparedSecret(): PreparedBrowserSecret {
     agentScriptedOrigin: false,
     agentScriptTabs: [],
     vaultFillable: false,
+    confirmation: false,
     withCode: false,
     submit: (secret) =>
       fillFailure
@@ -888,11 +889,12 @@ try {
   });
 
   await step(
-    "a sign-in of another username than the only saved login gets the card, not that login (#12070)",
+    "a sign-in of another username than the only saved login, or a new password form, gets the card, not that login (#12070, #22613)",
     async () => {
       const vaultFills: string[] = [];
       const vaultEvents: AgentEvent[] = [];
       let savedUsername: string | null = "a@example.test";
+      let newPasswordForm = false;
       const vaultRegistry = new AttentionRegistry({
         conversation: {
           agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
@@ -915,6 +917,7 @@ try {
             Effect.sync(() => ({
               ...preparedSecret(),
               vaultFillable: true,
+              confirmation: newPasswordForm,
               submit: (secret: string) =>
                 Effect.sync(() => {
                   vaultFills.push(secret);
@@ -940,7 +943,7 @@ try {
         },
       });
       const cards = () => vaultEvents.filter((event) => event.type === "browser-takeover-requested").length;
-      const signIn = (username?: string) => {
+      const signIn = (username?: string, loginId?: string) => {
         const id = nextRequest++;
         return runCauseEffect(
           vaultRegistry.surfaceBrowserTakeover(client, {
@@ -955,10 +958,14 @@ try {
               arguments: {
                 tabId: TAB,
                 method: "password",
-                targets: [{ kind: "css", selector: "#password" }],
+                targets: [
+                  { kind: "css", selector: "#password" },
+                  ...(newPasswordForm ? [{ kind: "css", selector: "#confirm" }] : []),
+                ],
                 submission: "click",
                 submitTarget: { kind: "css", selector: "#submit" },
                 ...(username === undefined ? {} : { username }),
+                ...(loginId === undefined ? {} : { loginId }),
               },
             },
           }),
@@ -997,7 +1004,41 @@ try {
       assert.equal(noSavedUsername.status, "completed");
       assert.equal(vaultFills.at(-1), VAULT_SECRET, "the login with no username was not filled");
       assert.equal(cards(), shown + 1, "a card opened for the login with no username");
-      return { typed, same, unnamed, noSavedUsername };
+      newPasswordForm = true;
+      savedUsername = "b@example.test";
+      const fillsBeforeReset = vaultFills.length;
+      const resetShown = cards();
+      const reset = signIn("b@example.test");
+      let resetAnswered = false;
+      void reset.finally(() => {
+        resetAnswered = true;
+      });
+      while (cards() === resetShown && !resetAnswered) await new Promise((done) => setImmediate(done));
+      assert.equal(vaultFills.length, fillsBeforeReset, "the saved password was filled into a new password form");
+      const resetCard = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+      assert(resetCard?.secret, "no password card for the new password form");
+      assert.equal(resetCard.vaultSkip, undefined, "the card names a vault reason for a new password form");
+      await runCauseEffect(
+        vaultRegistry.respondToBrowserSecret({
+          requestId: resetCard.requestId,
+          agentId: AGENT,
+          decision: "submit",
+          secret: SECRET,
+        }),
+      );
+      const newPassword = answerOf(await reset);
+      assert.equal(newPassword.status, "completed");
+      assert.equal(vaultFills.at(-1), SECRET, "the card did not fill the new password that the user typed");
+      assert.match(
+        JSON.stringify(newPassword),
+        /sets a new password/u,
+        "the agent was not told why no login was filled",
+      );
+      const namedLogin = answerOf(await signIn("b@example.test", "openbot:a"));
+      assert.equal(namedLogin.status, "completed");
+      assert.equal(vaultFills.at(-1), VAULT_SECRET, "the named saved login was not filled into the new password form");
+      assert.equal(cards(), resetShown + 1, "a card opened for a named saved login");
+      return { typed, same, unnamed, noSavedUsername, newPassword, namedLogin };
     },
   );
 
