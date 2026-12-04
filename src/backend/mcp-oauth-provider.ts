@@ -173,6 +173,7 @@ export interface McpSignIn {
   otherAddress: () => string | null;
   registrationStatus: () => number | null;
   registrationRedirectRefused: () => boolean;
+  signInServerHost: () => string | null;
   watchRegistration: (fetch: FetchLike) => FetchLike;
   cancelled: () => boolean;
   exchangeFailed: () => boolean;
@@ -486,6 +487,7 @@ export class McpOAuth implements McpOAuthAuthority {
       otherAddress: () => provider.otherAddress,
       registrationStatus: () => provider.registrationStatus,
       registrationRedirectRefused: () => provider.redirectRefused,
+      signInServerHost: () => provider.signInServerHost,
       watchRegistration: (fetch) => provider.watchRegistration(fetch),
       cancelled: () => cancelled,
       exchangeFailed: () => exchangeFailed,
@@ -1006,6 +1008,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
 
   get redirectRefused(): boolean {
     return this.#redirectRefused;
+  }
+
+  get signInServerHost(): string | null {
+    const url = this.#discoveryState?.authorizationServerUrl;
+    return (url && URL.parse(url)?.hostname) || null;
   }
 
   watchRegistration(fetch: FetchLike): FetchLike {
