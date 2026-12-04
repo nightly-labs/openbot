@@ -24,6 +24,7 @@ export type D1ReadSampler = (sql: string, values: readonly unknown[]) => void;
 const observedDatabases = new WeakMap<D1Database, D1Database>();
 const replicaDatabases = new WeakMap<D1Database, D1Database>();
 const primaryDatabases = new WeakMap<D1Database, D1Database>();
+const replicaRoutes = new WeakMap<D1Database, D1Database>();
 
 let unrecoveredOverloadAt = Number.NEGATIVE_INFINITY;
 
@@ -211,8 +212,12 @@ export function sampledD1(database: D1Database, sampler: D1ReadSampler): D1Datab
   return new ObservedDatabase(database instanceof ObservedDatabase ? database.source : database, "request", sampler);
 }
 
+export function setReplicaRoute(database: D1Database, replica: D1Database): void {
+  replicaRoutes.set(database, replica);
+}
+
 export function replicaD1(database: D1Database): D1Database {
-  return observedWith(database, "replica", replicaDatabases);
+  return replicaRoutes.get(database) ?? observedWith(database, "replica", replicaDatabases);
 }
 
 export function primaryD1(database: D1Database): D1Database {
