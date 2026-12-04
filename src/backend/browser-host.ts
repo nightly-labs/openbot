@@ -2878,8 +2878,8 @@ export class BrowserHost {
         const crashed = () => (this.#tabs.get(tabId)?.crashes ?? 0) !== crashesAtStart;
         let evaluatedWhileLoading = false;
         const noteEvaluation = (step: BrowserStep, outcome: BrowserStepOutcome) => {
-          if (step.action === "evaluate" && outcome.status === "ok" && this.#tabStillLoading(tabId))
-            evaluatedWhileLoading = true;
+          if (step.action === "evaluate" && outcome.status === "ok")
+            evaluatedWhileLoading = this.#tabStillLoading(tabId);
         };
         const run: BrowserScriptResult = yield* runBrowserScript({
           script: args.script,
