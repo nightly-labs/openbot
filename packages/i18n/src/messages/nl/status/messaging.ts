@@ -44,17 +44,17 @@ export const messages = {
   "status.messaging.telegramLinked":
     "OpenBot is verbonden met deze chat. Noem {bot} of reageer op een bericht van OpenBot om de agents iets te vragen.",
   "status.messaging.telegramNotLinked":
-    "OpenBot is niet verbonden met deze chat. Open de OpenBot-app, ga naar Marktplaats → Apps → Telegram en kies 'Toevoegen aan een groep' of 'Open een directe chat' om te verbinden.",
+    "OpenBot is niet verbonden met deze chat. Open de OpenBot-app, ga naar Marktplaats → Apps → Telegram. Kies op een computer eerst 'Verbind Telegram', of 'Koppel een chat' als je al gekoppelde chats hebt. Kies daarna 'Toevoegen aan een groep' of 'Open een directe chat' om te verbinden.",
   "status.messaging.telegramLinkTaken":
     "Een ander OpenBot-account is verbonden met deze chat. Om hem met jouw OpenBot te verbinden, verbreek je eerst de verbinding in het andere account: Marktplaats → Apps → Telegram → 'Verbreken'.",
   "status.messaging.telegramLinkLimit":
     "Deze OpenBot-server heeft het maximale aantal Telegram-chats. Om deze chat te verbinden, verbreek je in OpenBot de verbinding met een andere chat: Marktplaats → Apps → Telegram.",
   "status.messaging.telegramLinkExpired":
-    "Deze link is verlopen of al gebruikt. Ga in OpenBot naar Marktplaats → Apps → Telegram en kies opnieuw 'Open een directe chat' of 'Toevoegen aan een groep'.",
+    "Deze link is verlopen of al gebruikt. Ga in OpenBot naar Marktplaats → Apps → Telegram. Kies op een computer eerst 'Verbind Telegram', of 'Koppel een chat' als je al gekoppelde chats hebt. Kies daarna opnieuw 'Open een directe chat' of 'Toevoegen aan een groep'.",
   "status.messaging.telegramLinkFailed":
-    "OpenBot kon deze chat niet verbinden. Wacht een paar minuten. Ga dan in OpenBot naar Marktplaats → Apps → Telegram en kies opnieuw 'Toevoegen aan een groep' of 'Open een directe chat'.",
+    "OpenBot kon deze chat niet verbinden. Wacht een paar minuten. Ga dan in OpenBot naar Marktplaats → Apps → Telegram. Kies op een computer eerst 'Verbind Telegram', of 'Koppel een chat' als je al gekoppelde chats hebt. Kies vervolgens opnieuw 'Toevoegen aan een groep' of 'Open een directe chat'.",
   "status.messaging.telegramLinkRefusedGroup":
-    "OpenBot kon deze groep niet verbinden. Mogelijke oorzaken: de link is verlopen, de OpenBot-server heeft het maximale aantal chats, of een ander OpenBot-account is verbonden met deze groep. Ga in OpenBot naar Marktplaats → Apps → Telegram en kies opnieuw 'Toevoegen aan een groep'.",
+    "OpenBot kon deze groep niet verbinden. Mogelijke oorzaken: de link is verlopen, de OpenBot-server heeft het maximale aantal chats, of een ander OpenBot-account is verbonden met deze groep. Ga in OpenBot naar Marktplaats → Apps → Telegram. Kies op een computer eerst 'Verbind Telegram', of 'Koppel een chat' als je al gekoppelde chats hebt. Kies daarna opnieuw 'Toevoegen aan een groep'.",
   "status.messaging.telegramOrchestratorName": "Telegram-orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Antwoordt in Telegram en vraagt het team",
   "status.messaging.whatsappNoAgent":

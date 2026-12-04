@@ -129,7 +129,8 @@ OpenBot account and a name for this computer (**Server settings**), because Tele
 updates to OpenBot's Signal service, which passes them to this computer. Signal holds the bot token;
 this computer never has it.
 
-1. Open **Marketplace → Apps → Telegram**.
+1. Open **Marketplace → Apps → Telegram**, and select **Connect Telegram** (**Link a chat** when
+   chats are already linked). The phone app shows the next buttons on the page.
 2. Select **Add to a group** or **Open a direct chat**. Telegram opens with a one-use link (it is
    valid for 15 minutes). Pick the group, or select **Start**. The chat appears in OpenBot by itself.
 3. Pick the model of the Telegram Orchestrator, and select **Add agent**. One orchestrator answers

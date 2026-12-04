@@ -43,17 +43,17 @@ export const messages = {
   "status.messaging.telegramLinked":
     "OpenBot מחובר לצ'אט הזה. אפשר לתייג את {bot} או להשיב להודעה של OpenBot כדי לשאול את הסוכנים.",
   "status.messaging.telegramNotLinked":
-    "OpenBot לא מחובר לצ'אט הזה. כדי לחבר אותו, יש לפתוח את אפליקציית OpenBot, לעבור אל חנות ← אפליקציות ← Telegram ולבחור „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
+    "OpenBot לא מחובר לצ'אט הזה. כדי לחבר אותו, יש לפתוח את אפליקציית OpenBot, לעבור אל חנות ← אפליקציות ← Telegram. במחשב, יש לבחור קודם „חיבור Telegram”, או „קישור צ'אט” אם כבר יש צ'אטים מקושרים. לאחר מכן יש לבחור „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
   "status.messaging.telegramLinkTaken":
     "חשבון OpenBot אחר מחובר לצ'אט הזה. כדי לחבר אותו ל-OpenBot שלך, קודם יש לנתק אותו בחשבון האחר: חנות ← אפליקציות ← Telegram ← „ניתוק”.",
   "status.messaging.telegramLinkLimit":
     "בשרת OpenBot הזה יש את המספר המרבי של צ'אטים ב-Telegram. כדי לחבר את הצ'אט הזה, יש לנתק צ'אט אחר ב-OpenBot: חנות ← אפליקציות ← Telegram.",
   "status.messaging.telegramLinkExpired":
-    "תוקף הקישור הזה פג או שכבר השתמשו בו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „פתיחת צ'אט ישיר” או „הוספה לקבוצה”.",
+    "תוקף הקישור הזה פג או שכבר השתמשו בו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram. במחשב, יש לבחור קודם „חיבור Telegram”, או „קישור צ'אט” אם כבר יש צ'אטים מקושרים. לאחר מכן יש לבחור שוב „פתיחת צ'אט ישיר” או „הוספה לקבוצה”.",
   "status.messaging.telegramLinkFailed":
-    "ל-OpenBot לא הצליח לחבר את הצ'אט הזה. יש להמתין כמה דקות, ואז ב-OpenBot לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
+    "ל-OpenBot לא הצליח לחבר את הצ'אט הזה. יש להמתין כמה דקות, ואז ב-OpenBot לעבור אל חנות ← אפליקציות ← Telegram. במחשב, יש לבחור קודם „חיבור Telegram”, או „קישור צ'אט” אם כבר יש צ'אטים מקושרים. אחר כך יש לבחור שוב „הוספה לקבוצה” או „פתיחת צ'אט ישיר”.",
   "status.messaging.telegramLinkRefusedGroup":
-    "ל-OpenBot לא הצליח לחבר את הקבוצה הזו. סיבות אפשריות: תוקף הקישור פג, בשרת OpenBot יש את המספר המרבי של צ'אטים, או שחשבון OpenBot אחר מחובר לקבוצה הזו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram ולבחור שוב „הוספה לקבוצה”.",
+    "ל-OpenBot לא הצליח לחבר את הקבוצה הזו. סיבות אפשריות: תוקף הקישור פג, בשרת OpenBot יש את המספר המרבי של צ'אטים, או שחשבון OpenBot אחר מחובר לקבוצה הזו. ב-OpenBot יש לעבור אל חנות ← אפליקציות ← Telegram. במחשב, יש לבחור קודם „חיבור Telegram”, או „קישור צ'אט” אם כבר יש צ'אטים מקושרים. לאחר מכן יש לבחור שוב „הוספה לקבוצה”.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "עונה ב-Telegram ושואל את הצוות",
   "status.messaging.whatsappNoAgent": "עדיין אין סוכן שיכול לענות כאן. יש להוסיף את WhatsApp Orchestrator ב-OpenBot.",

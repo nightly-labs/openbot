@@ -44,17 +44,17 @@ export const messages = {
   "status.messaging.telegramLinked":
     "OpenBot bu sohbete bağlandı. Ajanlara sormak için {bot} adını anın veya OpenBot'un bir mesajını yanıtlayın.",
   "status.messaging.telegramNotLinked":
-    'OpenBot bu sohbete bağlı değil. Bağlamak için OpenBot uygulamasını açın, Pazaryeri → Uygulamalar → Telegram\'a gidin ve "Bir gruba ekle" veya "Doğrudan sohbet aç" seçeneğini seçin.',
+    'OpenBot bu sohbete bağlı değil. Bağlamak için OpenBot uygulamasını açın, Pazaryeri → Uygulamalar → Telegram\'a gidin. Bilgisayarda önce "Telegram\'a bağlan" seçeneğini, zaten bağlı sohbetleriniz varsa "Sohbet bağla" seçeneğini seçin. Ardından "Bir gruba ekle" veya "Doğrudan sohbet aç" seçeneğini seçin.',
   "status.messaging.telegramLinkTaken":
     'Bu sohbete başka bir OpenBot hesabı bağlı. Sohbeti kendi OpenBot\'unuza bağlamak için önce diğer hesapta bağlantısını kesin: Pazaryeri → Uygulamalar → Telegram → "Bağlantıyı kes".',
   "status.messaging.telegramLinkLimit":
     "Bu OpenBot sunucusu en fazla Telegram sohbeti sayısına ulaştı. Bu sohbeti bağlamak için OpenBot'ta başka bir sohbetin bağlantısını kesin: Pazaryeri → Uygulamalar → Telegram.",
   "status.messaging.telegramLinkExpired":
-    'Bu bağlantının süresi doldu veya bağlantı zaten kullanıldı. OpenBot\'ta Pazaryeri → Uygulamalar → Telegram\'a gidin ve yeniden "Doğrudan sohbet aç" veya "Bir gruba ekle" seçeneğini seçin.',
+    'Bu bağlantının süresi doldu veya bağlantı zaten kullanıldı. OpenBot\'ta Pazaryeri → Uygulamalar → Telegram\'a gidin. Bilgisayarda önce "Telegram\'a bağlan" seçeneğini, zaten bağlı sohbetleriniz varsa "Sohbet bağla" seçeneğini seçin. Ardından yeniden "Doğrudan sohbet aç" veya "Bir gruba ekle" seçeneğini seçin.',
   "status.messaging.telegramLinkFailed":
-    'OpenBot bu sohbeti bağlayamadı. Birkaç dakika bekleyin. Ardından OpenBot\'ta Pazaryeri → Uygulamalar → Telegram\'a gidin ve yeniden "Bir gruba ekle" veya "Doğrudan sohbet aç" seçeneğini seçin.',
+    'OpenBot bu sohbeti bağlayamadı. Birkaç dakika bekleyin. Ardından OpenBot\'ta Pazaryeri → Uygulamalar → Telegram\'a gidin. Bilgisayarda önce "Telegram\'a bağlan" seçeneğini, zaten bağlı sohbetleriniz varsa "Sohbet bağla" seçeneğini seçin. Sonra yeniden "Bir gruba ekle" veya "Doğrudan sohbet aç" seçeneğini seçin.',
   "status.messaging.telegramLinkRefusedGroup":
-    "OpenBot bu grubu bağlayamadı. Olası nedenler: bağlantının süresi doldu, OpenBot sunucusu en fazla sohbet sayısına ulaştı veya bu gruba başka bir OpenBot hesabı bağlı. OpenBot'ta Pazaryeri → Uygulamalar → Telegram'a gidin ve yeniden \"Bir gruba ekle\" seçeneğini seçin.",
+    'OpenBot bu grubu bağlayamadı. Olası nedenler: bağlantının süresi doldu, OpenBot sunucusu en fazla sohbet sayısına ulaştı veya bu gruba başka bir OpenBot hesabı bağlı. OpenBot\'ta Pazaryeri → Uygulamalar → Telegram\'a gidin. Bilgisayarda önce "Telegram\'a bağlan" seçeneğini, zaten bağlı sohbetleriniz varsa "Sohbet bağla" seçeneğini seçin. Ardından yeniden "Bir gruba ekle" seçeneğini seçin.',
   "status.messaging.telegramOrchestratorName": "Telegram Düzenleyicisi",
   "status.messaging.telegramOrchestratorTitle": "Telegram'da yanıt verir ve ekibe sorar",
   "status.messaging.whatsappNoAgent":
