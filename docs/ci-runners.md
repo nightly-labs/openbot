@@ -223,6 +223,13 @@ with a node or validator keeps the service peak plus 50 % and 4 GB. Jobs on the 
 `openbot-ci-4` took about as long as on `openbot-ci-2` and `openbot-ci-3`; their boot took 11 s
 instead of 6 s.
 
+Ubuntu's automatic updates (`unattended-upgrades`) run `needrestart`, which restarts the services
+that use an upgraded library. On 2026-12-04 at 06:51 it restarted all ten slots of `openbot-ci-3`
+after a libssl and util-linux update, and every running job stopped. `install.sh` therefore installs
+`needrestart.conf` as `/etc/needrestart/conf.d/openbot-ci.conf`, which keeps the `openbot-ci-*`
+units out of these restarts. Each slot uses the new libraries from its next VM on, and running jobs
+finish. `ci-host.sh check` fails on a host with `needrestart` and without this file.
+
 ## How a host works
 
 - Each slot (`openbot-ci-runner@<n>.service`) is a loop. It asks GitHub for a one-time runner
