@@ -225,6 +225,7 @@ import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
+import { clearNotificationRules, setNotificationRules } from "@/features/settings/model/notification-rules";
 import { ShareExtensionSync } from "@/features/share/share-extension-sync";
 import { useShortcutVoiceServerId } from "@/features/shortcuts/model/shortcut-voice-request";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
@@ -2065,6 +2066,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         setSyncedNotificationLevels(serverId, { server: event.server, agents: event.agents });
         return;
       }
+      if (event.type === "notification-rules-changed") {
+        setNotificationRules(serverId, event.rules);
+        return;
+      }
       syncEventQueries(queryClient, queryScope, serverId, event);
       if (event.type === "channels-changed") channelStore.changed(serverId, event.channelId);
       if (
@@ -2360,6 +2365,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     supports: hostRequests.checks.canSetAgentNotificationLevel,
     load: hostRequests.actions.loadAgentNotificationLevels,
   });
+  useEffect(() => clearNotificationRules, []);
   const workflows = useMemo(
     () =>
       createWorkflowActions({
