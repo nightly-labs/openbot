@@ -186,9 +186,7 @@ export const messages = {
     "{provider} reageerde niet op tijd. De computer is misschien bezet. Vernieuw de aanbieders om het opnieuw te proberen.",
   "error.provider.stoppedBeforeStart": "{provider} stopte voordat dit bericht begon. Stuur het bericht opnieuw.",
   "error.provider.sessionStartTimedOut":
-    "{provider} opende niet op tijd een nieuwe chat, dus dit bericht is niet begonnen. Open op de computer waarop OpenBot draait Aanbieders, kies {provider} en klik op Herstarten. Probeer het daarna opnieuw.",
-  "error.provider.sessionResumeTimedOut":
-    "{provider} opende deze chat niet op tijd, dus dit bericht is niet begonnen. Open op de computer waarop OpenBot draait Aanbieders, kies {provider} en klik op Herstarten. Probeer het daarna opnieuw.",
+    "{provider} opende niet op tijd een nieuwe chat, dus dit bericht is niet begonnen. Stuur het bericht opnieuw.",
   "error.provider.acpSessionOpenTimedOut":
     "{provider} opende deze chat niet op tijd, dus dit bericht is niet begonnen. Stuur het bericht opnieuw.",
   "error.provider.serviceUnreachable":
