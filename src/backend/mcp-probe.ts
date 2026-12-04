@@ -25,7 +25,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Effect, Result, Schema, Semaphore } from "effect";
+import { Effect, Exit, Result, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { causeHelpers } from "./effect-boundary";
 import {
@@ -199,6 +199,8 @@ function toolCallFailure(
 
 const MCP_TOOL_SESSION_IDLE_MS = 15 * 60_000;
 
+const MCP_TOOL_SESSION_SWEEP_MS = 60_000;
+
 const MCP_TOOL_SESSION_TERMINATE_TIMEOUT_MS = 5_000;
 
 interface KeptMcpToolSession {
@@ -234,6 +236,8 @@ function toolSessionExpired(error: unknown, transport: StreamableHTTPClientTrans
 export class McpToolSessions {
   readonly #kept = new Map<string, KeptMcpToolSession>();
   readonly #lock = Semaphore.makeUnsafe(1);
+  readonly #scope = Scope.makeUnsafe();
+  #sweeping = false;
 
   readonly call = Effect.fnUntraced(function* (
     this: McpToolSessions,
@@ -242,9 +246,6 @@ export class McpToolSessions {
     name: string,
     args: McpToolArguments,
   ): Effect.fn.Return<McpToolCallOutcome> {
-    yield* this.#closeWhere(
-      (session) => session.active === 0 && Date.now() - session.usedAt > MCP_TOOL_SESSION_IDLE_MS,
-    );
     const key = `${owner}\u0000${server.config.id}`;
     const first = yield* this.#callOnce(key, server, name, args);
     if (!first.expired) return first.outcome;
@@ -257,6 +258,7 @@ export class McpToolSessions {
 
   readonly close = Effect.fnUntraced(function* (this: McpToolSessions) {
     yield* this.#closeWhere(() => true);
+    yield* Scope.close(this.#scope, Exit.void);
   });
 
   readonly #callOnce = Effect.fnUntraced(function* (
@@ -271,8 +273,6 @@ export class McpToolSessions {
       return { expired: false, outcome: toolCallFailure(opened.failure.cause, server, null) };
     const session = opened.success;
     const reused = session.connected;
-    session.active += 1;
-    session.seen.challenge = null;
     const called = yield* Effect.result(
       session.connect.pipe(
         Effect.tap(() =>
@@ -289,14 +289,21 @@ export class McpToolSessions {
       session.connected = false;
       yield* this.#retire(session);
     }
-    return { expired, outcome: toolCallFailure(called.failure.cause, server, session.seen.challenge) };
+    const refused = [401, 403].includes(httpStatus(called.failure.cause) ?? 0);
+    return {
+      expired,
+      outcome: toolCallFailure(called.failure.cause, server, refused ? session.seen.challenge : null),
+    };
   });
 
   #open(key: string, server: ResolvedMcpServer): Effect.Effect<KeptMcpToolSession, McpProbeFailure> {
     return Effect.gen({ self: this }, function* () {
       const fingerprint = toolSessionFingerprint(server);
       const current = this.#kept.get(key);
-      if (current?.fingerprint === fingerprint) return { session: current, stale: null };
+      if (current?.fingerprint === fingerprint) {
+        current.active += 1;
+        return { session: current, stale: null };
+      }
       const seen: { challenge: McpChallenge | null } = { challenge: null };
       const made = yield* Effect.try({
         try: () => {
@@ -321,7 +328,7 @@ export class McpToolSessions {
         connected: false,
         retired: false,
         ended: false,
-        active: 0,
+        active: 1,
         usedAt: Date.now(),
       };
       this.#kept.set(key, session);
@@ -329,6 +336,7 @@ export class McpToolSessions {
     }).pipe(
       (opening) => this.#lock.withPermit(opening),
       Effect.tap(({ stale }) => (stale ? this.#retire(stale) : Effect.void)),
+      Effect.tap(() => this.#watchIdle()),
       Effect.map(({ session }) => session),
     );
   }
@@ -354,11 +362,27 @@ export class McpToolSessions {
   #closeWhere(selected: (session: KeptMcpToolSession) => boolean): Effect.Effect<void> {
     return Effect.suspend(() => {
       const closing = [...this.#kept.values()].filter(selected);
-      for (const session of closing) {
-        this.#kept.delete(session.key);
-        session.retired = true;
-      }
-      return Effect.forEach(closing, (session) => this.#end(session), { concurrency: "unbounded", discard: true });
+      return Effect.forEach(closing, (session) => this.#retire(session), { concurrency: "unbounded", discard: true });
+    });
+  }
+
+  #watchIdle(): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      if (this.#sweeping) return Effect.void;
+      this.#sweeping = true;
+      const sweep: Effect.Effect<void> = Effect.sleep(MCP_TOOL_SESSION_SWEEP_MS).pipe(
+        Effect.andThen(
+          this.#closeWhere((session) => session.active === 0 && Date.now() - session.usedAt > MCP_TOOL_SESSION_IDLE_MS),
+        ),
+        Effect.andThen(
+          Effect.suspend(() => {
+            if (this.#kept.size > 0) return sweep;
+            this.#sweeping = false;
+            return Effect.void;
+          }),
+        ),
+      );
+      return sweep.pipe(Effect.forkIn(this.#scope), Effect.asVoid);
     });
   }
 
