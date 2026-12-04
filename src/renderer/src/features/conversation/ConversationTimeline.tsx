@@ -1,3 +1,4 @@
+import { a2uiReply } from "@openbot/contracts/a2ui";
 import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
@@ -75,6 +76,7 @@ import {
   toggleSpokenReply,
 } from "../speech/speech-replies";
 import { cycleSpeechSpeed, speechSpeed } from "../speech/speech-speed";
+import { A2uiReply } from "./A2uiReply";
 import { groupedMessageIds } from "./agent-message-timeline";
 import { ChatVisualReply, shownVisualReply } from "./ChatVisualReply";
 import { ConversationBrowserLocation } from "./ConversationBrowserLocation";
@@ -128,7 +130,8 @@ function rowDrawsTime(message: AgentMessage): boolean {
     message.kind !== "memory-changes" &&
     message.kind !== "near-payment" &&
     message.kind !== "thinking" &&
-    chatVisualReply(message) === null
+    chatVisualReply(message) === null &&
+    a2uiReply(message) === null
   );
 }
 
@@ -765,7 +768,8 @@ export function ConversationTimeline() {
       next.kind === "memory-changes" ||
       next.kind === "near-payment" ||
       next.kind === "thinking" ||
-      shownVisualReply(next, runtime.visualPage)
+      shownVisualReply(next, runtime.visualPage) ||
+      a2uiReply(next)
     )
       return undefined;
     if (!rowContinuesRun(next, current, rowDayMarker(next, current) !== null)) return undefined;
@@ -1474,7 +1478,7 @@ export function ConversationTimeline() {
                   );
                 }
                 const initialVisual = untrack(() => shownVisualReply(initialMessage, runtime.visualPage));
-                if (initialVisual) {
+                if (initialVisual || untrack(() => a2uiReply(initialMessage))) {
                   return (
                     <div
                       data-index={virtualRow.index}
@@ -1514,14 +1518,21 @@ export function ConversationTimeline() {
                             "chat-visual-with-author": Boolean(channel) && author().kind === "agent",
                           }}
                         >
-                          <ChatVisualReply
-                            message={message() ?? initialMessage}
-                            initial={initialVisual}
-                            onMessage={addPageText}
-                            onContext={(text) => setPageContext(message() ?? initialMessage, text)}
-                            onUse={() => keepPageDrawn((message() ?? initialMessage).id)}
-                            onQuote={quoteSelection}
-                          />
+                          <Show
+                            when={initialVisual}
+                            fallback={<A2uiReply message={message() ?? initialMessage} onMessage={addPageText} />}
+                          >
+                            {(visual) => (
+                              <ChatVisualReply
+                                message={message() ?? initialMessage}
+                                initial={visual()}
+                                onMessage={addPageText}
+                                onContext={(text) => setPageContext(message() ?? initialMessage, text)}
+                                onUse={() => keepPageDrawn((message() ?? initialMessage).id)}
+                                onQuote={quoteSelection}
+                              />
+                            )}
+                          </Show>
                         </article>
                       </ChatRowBoundary>
                     </div>

@@ -1,3 +1,4 @@
+import { A2UI_ITEM_TYPE, A2UI_MIME_TYPE } from "@openbot/contracts/a2ui";
 import { serializeAttachmentReference } from "@openbot/contracts/attachment-references";
 import type { AgentEvent, AttachmentSummary, DraftAttachment, QueueSnapshot } from "@openbot/contracts/ipc";
 import {
@@ -2589,4 +2590,107 @@ export const NaturalSendLoopAtRowLimit: Story = {
 export const NaturalSendLoopLongHistory: Story = {
   args: NaturalSendLoop.args,
   render: (storyArgs) => <NaturalSendLoopConversation args={storyArgs} historyRows={300} />,
+};
+
+const incidentMessages: RendererAgentMessage[] = [
+  { id: "incident-user", author: "you", body: "Tell me when checkout breaks.", time: "10:00", kind: "text" },
+  {
+    id: "incident-agent",
+    author: "agent",
+    body: "Checkout started to fail two minutes ago.",
+    time: "10:04",
+    kind: "text",
+  },
+];
+
+const INCIDENT = "incident";
+const incidentSurface = [
+  {
+    version: "1.0",
+    createSurface: {
+      surfaceId: INCIDENT,
+      catalogId: "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    },
+  },
+  {
+    version: "1.0",
+    updateDataModel: {
+      surfaceId: INCIDENT,
+      path: "/",
+      value: { status: "Open", errors: "14%", users: "1 284", severity: ["1"], log: "" },
+    },
+  },
+  {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: INCIDENT,
+      components: [
+        { id: "root", component: "Column", children: ["head", "stats", "line", "severity", "buttons", "log"] },
+        { id: "head", component: "Row", justify: "spaceBetween", children: ["title", "status"] },
+        { id: "title", component: "Text", text: "### Checkout API returns 502" },
+        { id: "status", component: "Text", text: { "@path": "/status" }, variant: "caption" },
+        { id: "stats", component: "Row", justify: "spaceBetween", children: ["errors", "users"] },
+        { id: "errors", component: "Column", children: ["errors_label", "errors_value"] },
+        { id: "errors_label", component: "Text", text: "Error rate", variant: "caption" },
+        { id: "errors_value", component: "Text", text: { "@path": "/errors" } },
+        { id: "users", component: "Column", children: ["users_label", "users_value"] },
+        { id: "users_label", component: "Text", text: "Users affected", variant: "caption" },
+        { id: "users_value", component: "Text", text: { "@path": "/users" } },
+        { id: "line", component: "Divider" },
+        {
+          id: "severity",
+          component: "ChoicePicker",
+          label: "Severity",
+          variant: "mutuallyExclusive",
+          options: ["1", "2", "3"].map((value) => ({ label: `SEV ${value}`, value })),
+          value: { "@path": "/severity" },
+        },
+        { id: "buttons", component: "Row", justify: "end", children: ["investigate", "acknowledge"] },
+        { id: "investigate_label", component: "Text", text: "Investigate" },
+        {
+          id: "investigate",
+          component: "Button",
+          child: "investigate_label",
+          action: { event: { name: "investigate", context: {} } },
+        },
+        { id: "acknowledge_label", component: "Text", text: "Acknowledge" },
+        {
+          id: "acknowledge",
+          component: "Button",
+          variant: "primary",
+          child: "acknowledge_label",
+          action: { event: { name: "acknowledge", context: { severity: { "@path": "/severity" } } } },
+        },
+        { id: "log", component: "Text", text: { "@path": "/log" }, variant: "caption" },
+      ],
+    },
+  },
+];
+
+const incidentFile = JSON.stringify(incidentSurface);
+
+export const IncidentA2ui: Story = {
+  args: {
+    messages: [
+      ...incidentMessages,
+      {
+        id: "incident-a2ui",
+        author: "agent",
+        body: "Checkout incident",
+        time: "10:04",
+        kind: "text",
+        itemType: A2UI_ITEM_TYPE,
+        attachments: [
+          {
+            id: "incident-a2ui-file",
+            name: "Checkout incident.json",
+            size: incidentFile.length,
+            mimeType: A2UI_MIME_TYPE,
+            kind: "file",
+            previewUrl: `data:${A2UI_MIME_TYPE},${encodeURIComponent(incidentFile)}`,
+          },
+        ],
+      },
+    ],
+  },
 };

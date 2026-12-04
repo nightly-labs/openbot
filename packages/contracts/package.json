@@ -38,6 +38,8 @@
     "./chat-math": "./src/chat-math.ts",
     "./chat-chart": "./src/chat-chart.ts",
     "./chat-preview": "./src/chat-preview.ts",
+    "./a2ui": "./src/a2ui.ts",
+    "./a2ui-catalog": "./src/a2ui-catalog.ts",
     "./chat-visual": "./src/chat-visual.ts",
     "./chat-tag-references": "./src/chat-tag-references.ts",
     "./conversation-narration": "./src/conversation-narration.ts",
@@ -429,6 +431,7 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@a2ui/web_core": "0.16.1",
     "emoji-regex": "10.6.0",
     "fflate": "catalog:",
     "marked": "catalog:"
