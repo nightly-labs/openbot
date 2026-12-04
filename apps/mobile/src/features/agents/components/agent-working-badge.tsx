@@ -16,7 +16,7 @@ import ballLilac from "@/assets/plush/ball-lilac.webp";
 import ballMint from "@/assets/plush/ball-mint.webp";
 import ballPink from "@/assets/plush/ball-pink.webp";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
-import { useReducedMotion } from "@/shared/lib/motion";
+import { useMotionPreference } from "@/shared/lib/motion";
 import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
 
 const BALLS = [
@@ -87,11 +87,19 @@ function HoppingBall({
   );
 }
 
-export function AgentWorkingBadge({ avatarSize, ringColor }: { avatarSize: number; ringColor?: string }) {
+export function AgentWorkingBadge({
+  avatarSize,
+  ringColor,
+  still = false,
+}: {
+  avatarSize: number;
+  ringColor?: string;
+  still?: boolean;
+}) {
   const [background] = useThemeColor(["background"]);
   const [surface] = useCSSVariable(["--openbot-bg-surface"]);
-  const reducedMotion = useReducedMotion();
-  const hopping = useScreenFocusedWhile(!reducedMotion) && !reducedMotion;
+  const wantsHop = useMotionPreference("agentFaces") && !still;
+  const hopping = useScreenFocusedWhile(wantsHop) && wantsHop;
   const clock = useSharedValue(0);
   useEffect(() => {
     if (!hopping) {

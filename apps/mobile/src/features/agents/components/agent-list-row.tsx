@@ -98,7 +98,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const waitBadge = waitReason ? (
     <AgentWaitBadge reason={waitReason} />
   ) : mood === "working" ? (
-    <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
+    <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} still={dormant} />
   ) : unreadCount > 0 || unreadThreads ? (
     <AgentUnreadBadge count={unreadCount} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : null;
