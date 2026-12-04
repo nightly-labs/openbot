@@ -12,6 +12,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.remoteDesktop.appUpdate": "Update the app to control a computer.",
   "mobile.server.remoteDesktop.streamNotReady": "The computer did not send its screen. Try again.",
   "mobile.server.remoteDesktop.failed": "Could not control the computer.",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "The network blocked the connection to the computer's screen. Connect the phone to the same Wi-Fi as the computer, or try again on another network.",
   "mobile.server.remoteDesktop.paused": "Remote control stopped when you left the app.",
   "mobile.server.remoteDesktop.reconnect": "Reconnect",
   "mobile.server.remoteDesktop.keyboard": "Keyboard",
