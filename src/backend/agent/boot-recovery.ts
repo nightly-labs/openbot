@@ -13,6 +13,7 @@ import { mergeConversationSnapshots } from "../conversation-snapshots";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import { LineTooLongError } from "../jsonl";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
+import type { RetentionPrune } from "../openbot-database";
 import { providerSync } from "../provider-client-effects";
 import {
   compactImportedProviderHistory,
@@ -594,11 +595,13 @@ export class BootRecovery {
 
   readonly #compactThreadEventsOnce = Effect.fn("BootRecovery.compactThreadEvents")(function* (this: BootRecovery) {
     const pruned = { threadActivitiesRemoved: 0, syncTombstonesRemoved: 0 };
+    let prune: RetentionPrune | null = null;
     for (;;) {
       const stepStarted = performance.now();
       const step = yield* Effect.sync(() => {
         try {
-          return this.#store.database.pruneRetentionStep();
+          prune ??= this.#store.database.startRetentionPrune();
+          return prune.step();
         } catch (error) {
           eventLogger.warn("Could not prune old database retention records.", {
             name: error instanceof Error ? error.name : typeof error,

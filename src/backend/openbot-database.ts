@@ -51,7 +51,7 @@ import {
   type ProviderHistoryTurnCursor,
 } from "./database/provider-history-store";
 import { type ProviderSession, ProviderSessions } from "./database/provider-sessions";
-import { type RetentionPruneResult, RetentionPruner, type RetentionPruneStep } from "./database/retention-pruner";
+import { RetentionPrune, type RetentionPruneResult } from "./database/retention-pruner";
 import { withTransaction } from "./database/sqlite-transaction";
 import { ThreadEventCompaction, type ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 import { ThreadReplay } from "./database/thread-replay";
@@ -78,6 +78,7 @@ import { keepNewMessagesAfterStored } from "./database/thread-message-order";
 import { perfTimed } from "./perf-probe-hooks";
 
 export type { ProviderSession } from "./database/provider-sessions";
+export type { RetentionPrune } from "./database/retention-pruner";
 export type { ThreadEventCompactionBatch } from "./database/thread-event-compaction";
 export type { StoredThreadSummary } from "./database/thread-summaries";
 
@@ -105,7 +106,6 @@ export class OpenBotDatabase {
   readonly #providerHistory: ProviderHistoryStore;
   readonly #summaries: ThreadSummaries;
   readonly #threadEvents: ThreadEventCompaction;
-  readonly #retention: RetentionPruner;
 
   constructor(
     readonly userDataPath: string,
@@ -124,7 +124,6 @@ export class OpenBotDatabase {
     this.#providerHistory = new ProviderHistoryStore({ core: this.#core });
     this.#summaries = new ThreadSummaries({ core: this.#core });
     this.#threadEvents = new ThreadEventCompaction({ core: this.#core });
-    this.#retention = new RetentionPruner(this.#core);
   }
 
   get path(): string {
@@ -721,11 +720,11 @@ export class OpenBotDatabase {
   }
 
   pruneRetention(): RetentionPruneResult {
-    return this.#retention.pruneAll();
+    return this.startRetentionPrune().runToEnd();
   }
 
-  pruneRetentionStep(): RetentionPruneStep {
-    return this.#retention.step();
+  startRetentionPrune(): RetentionPrune {
+    return new RetentionPrune(this.#core);
   }
 
   backfillMessageSearchBatch(batchSize?: number): number {
