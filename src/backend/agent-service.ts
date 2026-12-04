@@ -6699,8 +6699,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   listConversationReads(
     memberId: string,
     options?: ConversationMarkerExclusions,
+    agentIds?: ReadonlySet<string>,
   ): Record<string, ConversationReadState> {
-    return this.#reader.listReads(memberId, options);
+    return this.#reader.listReads(memberId, options, agentIds);
   }
 
   adoptConversationReads(sourceMemberId: string, targetMemberId: string): void {

@@ -118,6 +118,21 @@ async function allCrmCustomers(crm: Pick<TeamApiCrm, "customers">): Promise<CrmC
 export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollection<TeamSyncViewer>[] {
   const encode = (viewer: TeamSyncViewer, method: string, path: string, value: object) =>
     sources.response(viewer, method, path, value);
+  const conversationReadRows = (viewer: TeamSyncViewer, agentIds?: ReadonlySet<string>) => {
+    const reads = visibleConversationReads(
+      sources.agents(),
+      viewer.member.id,
+      viewer.capabilities,
+      viewer.hiddenAgentIds,
+      agentIds,
+    );
+    const body = encode(viewer, "GET", TEAM_API_ROUTES.agents.conversationReads, reads);
+    if (!isDynamicRecord(body)) throw new Error("Team sync conversation reads are not a record.");
+    return listRows(
+      CONVERSATION_READS_SYNC_COLLECTION,
+      Object.entries(body).map(([agentId, state]) => (isDynamicRecord(state) ? { ...state, agentId } : state)),
+    );
+  };
   return [
     {
       name: CHANNELS_SYNC_COLLECTION.name,
@@ -203,18 +218,10 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
     {
       name: CONVERSATION_READS_SYNC_COLLECTION.name,
       read(viewer) {
-        const reads = visibleConversationReads(
-          sources.agents(),
-          viewer.member.id,
-          viewer.capabilities,
-          viewer.hiddenAgentIds,
-        );
-        const body = encode(viewer, "GET", TEAM_API_ROUTES.agents.conversationReads, reads);
-        if (!isDynamicRecord(body)) throw new Error("Team sync conversation reads are not a record.");
-        return listRows(
-          CONVERSATION_READS_SYNC_COLLECTION,
-          Object.entries(body).map(([agentId, state]) => (isDynamicRecord(state) ? { ...state, agentId } : state)),
-        );
+        return conversationReadRows(viewer);
+      },
+      readKeys(viewer, _param, keys) {
+        return conversationReadRows(viewer, new Set(keys));
       },
     },
     {
