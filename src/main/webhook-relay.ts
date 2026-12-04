@@ -32,6 +32,7 @@ export class WebhookRelay implements HostWebhookRelay {
   #release: (() => void) | null = null;
   #publicOrigin: { hostId: string; url: string } | null = null;
   #removed = false;
+  #credentialReplaced = false;
 
   constructor(options: WebhookRelayOptions) {
     this.#options = options;
@@ -42,7 +43,7 @@ export class WebhookRelay implements HostWebhookRelay {
   }
 
   removed(): boolean {
-    return this.#removed;
+    return this.#removed && !this.connected();
   }
 
   ensureHost(): Effect.Effect<void> {
@@ -53,7 +54,8 @@ export class WebhookRelay implements HostWebhookRelay {
     return this.#options.connectAgain().pipe(
       Effect.tap(() =>
         Effect.sync(() => {
-          this.#removed = false;
+          this.#credentialReplaced = false;
+          this.refresh();
         }),
       ),
     );
@@ -79,6 +81,7 @@ export class WebhookRelay implements HostWebhookRelay {
 
   setAccountActive(active: boolean): void {
     this.#removed = false;
+    this.#credentialReplaced = false;
     if (this.#release) this.#options.ingress.reconnect();
     if (!active) this.setEnabled(false);
   }
@@ -96,15 +99,19 @@ export class WebhookRelay implements HostWebhookRelay {
     const hostId = yield* this.#host();
     const register = this.#options.account.registerWebhookRoute(hostId, routeId);
     yield* register.pipe(
-      Effect.catch((failure) =>
-        hasAuthCode(failure, "host_unauthorized") && !this.#removed
-          ? this.#ensureHost(true).pipe(Effect.andThen(register))
-          : Effect.fail(failure),
-      ),
+      Effect.catch((failure) => {
+        if (!hasAuthCode(failure, "host_unauthorized") || this.#removed || this.#credentialReplaced)
+          return Effect.fail(failure);
+        return Effect.sync(() => {
+          this.#credentialReplaced = true;
+        }).pipe(Effect.andThen(this.#ensureHost(true)), Effect.andThen(register));
+      }),
       Effect.mapError((failure) =>
         hasAuthCode(failure, "webhook_route_conflict") ? new WebhookRouteConflict() : failure,
       ),
     );
+    this.#removed = false;
+    this.#credentialReplaced = false;
     if (this.#publicOrigin?.hostId !== hostId) {
       const ticket = yield* this.#options.account.issueRemoteHostTicket(hostId);
       const url = new URL(ticket.signalUrl);

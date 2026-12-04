@@ -300,7 +300,8 @@ export class HostEventsService implements HostEventsApi {
 
   readonly connectAgain = Effect.fn("HostEvents.connectAgain")(function* (this: HostEventsService) {
     yield* this.#options.relay.connectAgain().pipe(Effect.mapError(({ cause }) => new HostEventsFailure({ cause })));
-    yield* this.syncRoutes({ all: true });
+    if (!(yield* this.syncRoutes({ all: true })))
+      return yield* eventFailure(sourceText("error.backend.webhookRouteUnavailable"));
   }).bind(this);
 
   readonly listRoutines = Effect.fn("HostEvents.listRoutines")(function* (
