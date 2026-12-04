@@ -889,7 +889,7 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
-export interface CreditAsksMuted {
+interface CreditAsksMuted {
   muted: boolean;
 }
 
