@@ -653,6 +653,7 @@ function customFailureCause(error: unknown): CauseCode | null {
 }
 
 const OMP_ACP_FLAVOR: AcpFlavor = {
+  relayStdioMcpServers: "unconfined-working-directory",
   reopenKeepsPrompts: true,
   sessionNotFound: ompSessionNotFound,
   emptyAnswerFailure: customEmptyAnswerFailure,
