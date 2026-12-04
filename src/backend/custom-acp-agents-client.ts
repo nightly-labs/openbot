@@ -824,6 +824,10 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
                 this.#lastModels.set(config.id, models);
                 return Effect.succeed(models);
               }
+              if ((this.#emptyLists.get(config.id)?.rereads ?? 0) >= EMPTY_LIST_REREADS) {
+                this.#lastModels.set(config.id, models);
+                return Effect.succeed(models);
+              }
               const kept = this.#lastModels.get(config.id) ?? models;
               return this.#rereadEmptyList(config, params).pipe(Effect.as(kept));
             }),
@@ -836,7 +840,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     this: CustomAcpAgentsClient,
     config: CustomAgentConfig,
     params: unknown,
-  ) {
+  ): Effect.fn.Return<void> {
     const state = this.#emptyLists.get(config.id) ?? { rereads: 0, pending: false };
     this.#emptyLists.set(config.id, state);
     if (state.pending || state.rereads >= EMPTY_LIST_REREADS) return;
@@ -850,7 +854,14 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
     const reread = Effect.suspend(() => {
       state.pending = false;
       if (!this.#running || this.#emptyLists.get(config.id) !== state) return Effect.void;
-      return this.#readModels(config, params, EMPTY_LIST_REREAD_MS).pipe(Effect.andThen(announceListed), Effect.ignore);
+      return this.#readModels(config, params, EMPTY_LIST_REREAD_MS).pipe(
+        Effect.andThen(announceListed),
+        Effect.catch(() =>
+          this.#running && this.#emptyLists.get(config.id) === state
+            ? this.#rereadEmptyList(config, params)
+            : Effect.void,
+        ),
+      );
     });
     yield* Effect.forkDetach(Effect.sleep(EMPTY_LIST_REREAD_MS).pipe(Effect.andThen(reread)), {
       startImmediately: true,

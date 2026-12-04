@@ -23,6 +23,7 @@ interface Report {
   announcedAfterMs?: number;
   lateList?: string[];
   emptySession?: { error: string; sessionOpens: number; modelSets: number };
+  defaultModelStarts?: boolean;
   refusedModel?: { error: string; modelSets: number };
 }
 
@@ -121,6 +122,14 @@ try {
   );
   assert.ok(report.emptySession.sessionOpens >= 2, "The session opens one more time before the error.");
   assert.equal(report.emptySession.modelSets, 0, "OpenBot does not send a model to a session with no models.");
+  const onDefault = await runCauseEffect(
+    empty.client.request("thread/start", { model: "empty/default", cwd: workspace }, (value) => value, 20_000),
+  );
+  report.defaultModelStarts = Boolean(onDefault);
+  assert.ok(
+    report.defaultModelStarts,
+    "An agent on the default model still starts a chat when the CLI lists no models.",
+  );
 
   const refused = await customAgy("refused", 0);
   await listModels(refused.client);
