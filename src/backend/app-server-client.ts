@@ -310,6 +310,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return this.#holdsOnlyAbandonedTurns();
   });
 
+  blockedThreads(): ReadonlySet<string> {
+    return this.#abandonedThreads();
+  }
+
   #abandonedThreads(): ReadonlySet<string> {
     return new Set([...this.#abandonedTurns.values()].map(({ threadId }) => threadId));
   }
