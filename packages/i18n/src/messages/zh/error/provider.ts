@@ -475,6 +475,8 @@ export const messages = {
     "Gemini 无法打开此电脑上的设置文件，因此无法登录。请退出其他使用 Gemini 的应用，然后退出并重新打开 OpenBot。",
   "error.provider.geminiVerificationRequired":
     "Gemini 回答前，Google 需要验证你的账号。在浏览器中验证你的 Google 账号，然后重新发送消息。",
+  "error.provider.geminiVerificationMovedToBackup":
+    "Gemini 使用此账号前，Google 需要验证它。OpenBot 已将你的消息发送到下一个备用模型。要再次使用此账号，请在浏览器中验证它。",
   "error.provider.keyProviderRefused": "{provider} 拒绝了已保存的 API 密钥。请在设置中更换或移除该密钥，然后重试。",
   "error.provider.keyProviderNoBalance": "已保存 API 密钥的 {provider} 账户没有余额。请为账户充值，然后重试。",
   "error.provider.keyProviderLowCredit":
