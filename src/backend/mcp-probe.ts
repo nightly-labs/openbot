@@ -268,21 +268,28 @@ export class McpToolSessions {
     name: string,
     args: McpToolArguments,
   ) {
-    const opened = yield* Effect.result(this.#open(key, server));
+    const opened = yield* Effect.result(
+      Effect.acquireUseRelease(
+        this.#open(key, server),
+        (session) => {
+          const reused = session.connected;
+          return Effect.result(
+            session.connect.pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  session.connected = true;
+                }),
+              ),
+              Effect.andThen(callToolOnClient(session.client, name, args)),
+            ),
+          ).pipe(Effect.map((called) => ({ session, reused, called })));
+        },
+        (session) => this.#leave(session),
+      ),
+    );
     if (Result.isFailure(opened))
       return { expired: false, outcome: toolCallFailure(opened.failure.cause, server, null) };
-    const session = opened.success;
-    const reused = session.connected;
-    const called = yield* Effect.result(
-      session.connect.pipe(
-        Effect.tap(() =>
-          Effect.sync(() => {
-            session.connected = true;
-          }),
-        ),
-        Effect.andThen(callToolOnClient(session.client, name, args)),
-      ),
-    ).pipe(Effect.ensuring(this.#leave(session)));
+    const { session, reused, called } = opened.success;
     if (Result.isSuccess(called)) return { expired: false, outcome: { result: called.success } };
     const expired = reused && toolSessionExpired(called.failure.cause, session.transport);
     if (expired) {
@@ -335,7 +342,9 @@ export class McpToolSessions {
       return { session, stale: current ?? null };
     }).pipe(
       (opening) => this.#lock.withPermit(opening),
-      Effect.tap(({ stale }) => (stale ? this.#retire(stale) : Effect.void)),
+      Effect.tap(({ stale }) =>
+        stale ? this.#retire(stale).pipe(Effect.forkIn(this.#scope), Effect.asVoid) : Effect.void,
+      ),
       Effect.tap(() => this.#watchIdle()),
       Effect.map(({ session }) => session),
     );
