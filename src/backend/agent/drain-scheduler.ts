@@ -508,7 +508,7 @@ export class DrainScheduler {
   }
 
   #providerHold(agentId: string): "providers-not-ready" | "provider-cli-replaced" | "endpoint-reload" | null {
-    if (!this.#providers.isReady()) return "providers-not-ready";
+    if (!this.#providersReady(agentId)) return "providers-not-ready";
     if (this.#deliveryProviders(agentId).some((provider) => this.#providers.isReplacingCli(provider)))
       return "provider-cli-replaced";
     if (this.awaitsEndpointReload(agentId)) return "endpoint-reload";
@@ -605,7 +605,7 @@ export class DrainScheduler {
     const key = laneKey(lane);
     if (this.#hooks.isStopping() || this.#scheduledDrains.has(key)) return false;
     const hold =
-      (!this.#providers.isReady() && "providers-not-ready") ||
+      (!this.#providersReady(lane.agentId) && "providers-not-ready") ||
       (this.#drainingLanes.has(key) && "drain-running") ||
       this.#heldBy(lane) ||
       (this.#heldByMachine(lane) && "machine");
@@ -1641,6 +1641,11 @@ export class DrainScheduler {
   #waitsForSignIn(delivery: DeliveryContext["delivery"] | undefined): boolean {
     if (!delivery) return true;
     return !(this.#channels?.store.assignmentForDelivery(delivery.id) || this.#messaging?.ownsDelivery(delivery.id));
+  }
+
+  #providersReady(agentId: string): boolean {
+    if (this.#providers.isReady()) return true;
+    return this.#deliveryProviders(agentId).every((provider) => this.#providers.startsOnNextRequest(provider));
   }
 
   #deliveryProviders(agentId: string): AgentProvider[] {
