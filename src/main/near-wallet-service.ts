@@ -414,16 +414,22 @@ export class NearWalletService implements NearWallet {
   }
 
   #saveDeposit(deposit: NearStoredDeposit, now: number) {
-    return this.#store.update((record) => ({
-      ...record,
-      deposits: [
-        deposit,
-        ...record.deposits.filter(
-          (saved) =>
-            saved.agentId === deposit.agentId && saved.assetId !== deposit.assetId && depositOpenUntil(saved) > now,
-        ),
-      ].slice(0, MAX_SAVED_DEPOSITS),
-    }));
+    return this.#store.update((record) =>
+      record.wallet?.agentId === deposit.agentId
+        ? {
+            ...record,
+            deposits: [
+              deposit,
+              ...record.deposits.filter(
+                (saved) =>
+                  saved.agentId === deposit.agentId &&
+                  saved.assetId !== deposit.assetId &&
+                  depositOpenUntil(saved) > now,
+              ),
+            ].slice(0, MAX_SAVED_DEPOSITS),
+          }
+        : record,
+    );
   }
 
   #forgetDeposit(idempotencyKey: string) {
