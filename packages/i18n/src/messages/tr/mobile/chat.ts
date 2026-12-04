@@ -594,6 +594,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider} oturumu açık değil",
   "mobile.chat.providerSignIn.action": "Oturum aç",
   "mobile.chat.providerSignIn.open": "{label}. Sağlayıcı ayarlarını aç",
+  "mobile.chat.usageLimit.title": "{model} kullanım sınırına ulaşıldı",
+  "mobile.chat.usageLimit.body":
+    "Mesajınız başlamadı. Şimdi başka bir modele gönderin veya sınır bitene kadar bekleyin.",
+  "mobile.chat.usageLimit.send": "{model} modeline gönder",
+  "mobile.chat.usageLimit.wait": "Sıfırlanmayı bekle",
+  "mobile.chat.usageLimit.remember": "Bir dahaki sefere sormadan değiştir",
+  "mobile.chat.usageLimit.failed": "Model değiştirilemedi. Tekrar deneyin.",
   "mobile.chat.queue.replyState.asked": "Soruldu",
   "mobile.chat.queue.replyState.working": "Çalışıyor",
   "mobile.chat.queue.replyState.replied": "Yanıtlandı",

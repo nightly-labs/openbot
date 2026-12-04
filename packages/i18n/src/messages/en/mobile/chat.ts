@@ -585,6 +585,13 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.providerSignIn.title": "{provider} is not signed in",
   "mobile.chat.providerSignIn.action": "Sign in",
   "mobile.chat.providerSignIn.open": "{label}. Open provider settings",
+  "mobile.chat.usageLimit.title": "{model} usage limit reached",
+  "mobile.chat.usageLimit.body":
+    "Your message has not started. Send it to another model now, or wait until the limit ends.",
+  "mobile.chat.usageLimit.send": "Send to {model}",
+  "mobile.chat.usageLimit.wait": "Wait for the reset",
+  "mobile.chat.usageLimit.remember": "Next time, switch without asking",
+  "mobile.chat.usageLimit.failed": "The model could not be changed. Try again.",
   "mobile.chat.queue.replyState.asked": "Asked",
   "mobile.chat.queue.replyState.working": "Working",
   "mobile.chat.queue.replyState.replied": "Replied",

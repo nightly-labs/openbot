@@ -591,6 +591,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider} にサインインしていません",
   "mobile.chat.providerSignIn.action": "サインイン",
   "mobile.chat.providerSignIn.open": "{label}。プロバイダー設定を開く",
+  "mobile.chat.usageLimit.title": "{model} の使用量の上限に達しました",
+  "mobile.chat.usageLimit.body":
+    "メッセージはまだ開始されていません。今すぐ別のモデルに送信するか、上限が解除されるまでお待ちください。",
+  "mobile.chat.usageLimit.send": "{model} に送信",
+  "mobile.chat.usageLimit.wait": "リセットを待つ",
+  "mobile.chat.usageLimit.remember": "次回から確認せずに切り替える",
+  "mobile.chat.usageLimit.failed": "モデルを変更できませんでした。もう一度お試しください。",
   "mobile.chat.queue.replyState.asked": "依頼済み",
   "mobile.chat.queue.replyState.working": "作業中",
   "mobile.chat.queue.replyState.replied": "返信済み",
