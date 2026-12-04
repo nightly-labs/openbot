@@ -84,6 +84,7 @@ export interface AcpFlavor {
     answer: string,
   ): string;
   failureCause?(error: unknown, answer: string): CauseCode | null;
+  continuesAfterWork?(error: unknown): boolean;
   failureReport?: RegExp;
   emptyAnswerFailure?(
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },

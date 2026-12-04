@@ -78,7 +78,7 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "如果 {model} 在 {name} 開始輸出之前就用完了額度，{name} 會詢問你要用哪個模型。",
   "agentSettings.backupModels.introAutomatic":
-    "如果 {model} 用完了額度，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。",
+    "如果 {model} 用完了額度，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。在服務中斷、連線斷開或回覆過長之後，{name} 也會繼續已開始的工作。",
   "agentSettings.backupModels.ask": "切換前詢問",
   "agentSettings.backupModels.order": "順序",
   "agentSettings.backupModels.listLabel": "備用模型（按順序）",
