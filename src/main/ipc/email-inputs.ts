@@ -12,6 +12,7 @@ import {
   type EmailPictureUpload,
   type EmailSendInput,
   type EmailSettings,
+  type EmailSignatureCardInput,
   type EmailSignatureDefault,
   type EmailSignatureInput,
   type EmailSuggestInput,
@@ -32,6 +33,7 @@ import {
   isEmailPictureUpload,
   isEmailSendInput,
   isEmailSettings,
+  isEmailSignatureCardInput,
   isEmailSignatureDefault,
   isEmailSignatureInput,
   isEmailSuggestInput,
@@ -115,6 +117,11 @@ export function parseEmailTemplateRef(value: unknown): EmailTemplateRef {
 
 export function parseEmailSignatureInput(value: unknown): EmailSignatureInput {
   if (!isEmailSignatureInput(value)) throw new Error("Invalid email signature.");
+  return value;
+}
+
+export function parseEmailSignatureCardInput(value: unknown): EmailSignatureCardInput {
+  if (!isEmailSignatureCardInput(value)) throw new Error("Invalid email signature.");
   return value;
 }
 
