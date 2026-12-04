@@ -658,10 +658,14 @@ export class BrowserHost {
       const syncBackgroundWindow = () => {
         if (this.#syncBackgroundWindow()) this.#syncAttachedView();
       };
+      const syncShownWindow = () => {
+        this.#syncBackgroundWindow();
+        this.#syncAttachedView();
+      };
       window.on("hide", syncBackgroundWindow);
-      window.on("show", syncBackgroundWindow);
+      window.on("show", syncShownWindow);
       window.on("minimize", syncBackgroundWindow);
-      window.on("restore", syncBackgroundWindow);
+      window.on("restore", syncShownWindow);
       window.once("closed", () => this.#closeBackgroundWindow());
     }
     this.#memoryLow = options.memoryLow ?? (() => false);
@@ -927,9 +931,9 @@ export class BrowserHost {
     yield* browserSync(() => {
       if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return;
       const next = this.#createView(undefined, this.#tabSession(tab));
+      tab.view = next;
       this.#mountView(next);
       next.setBounds(view.getBounds());
-      tab.view = next;
       tab.contents = next.webContents;
       tab.engine = engine.forContents(next.webContents);
       this.#bindTabEvents(tab);
