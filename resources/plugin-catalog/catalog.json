@@ -471,6 +471,12 @@
       "detailSha256": "bfb11d5db75b91c9af3097590644a61a8358eb6ef3d5f6be08a36cf9b49e80ac"
     },
     {
+      "slug": "breakreach",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "eb9d4a6985aaca268389e17e6ca68c02b63d98281ca514df67dcb813c0557dfa"
+    },
+    {
       "slug": "brex",
       "version": "1.0.0",
       "featured": false,

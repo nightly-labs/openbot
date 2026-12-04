@@ -243,6 +243,43 @@ Troubleshooting:
   instance (`NEXT_PUBLIC_BACKEND_URL`) followed by `/mcp`, and the same
   `Authorization` header, in the MCP servers settings.
 
+## Breakreach
+
+The listing connects to Breakreach's own MCP server at
+`https://api.breakreach.com/mcp` (<https://www.breakreach.com/developers>).
+It answers 401 with a `Bearer` challenge that names
+`https://api.breakreach.com/.well-known/oauth-protected-resource`, and the
+authorization server has dynamic client registration
+(`https://api.breakreach.com/oauth/register`) with mandatory S256, so the user
+signs in through the browser and types no key. Registration returns a public
+client and no secret. It accepts any https redirect and plain http on
+`localhost`, `127.0.0.1` or `[::1]` on any port and path, so a sign-in that
+another computer opens finishes too. Access tokens last 30 days. The refresh
+token does not rotate: a refresh returns the same token with a new expiry, so a
+retried refresh never disconnects the account. The server lists no scopes; the
+token carries the rights of the user who signed in, over the workspaces that
+user belongs to.
+
+The same address also takes the API key from Settings > API & MCP in Breakreach
+as `Authorization: Bearer <key>`, so the listing keeps a key flow as a second
+way in. Keys start with `br_`.
+
+Reading works on an account with no plan. Every tool that changes something
+answers instead with a sentence that names the plans and a link, so an agent
+can relay it; publishing and scheduling need an active trial or plan, from $29
+a month. `create_post` takes `publishNow`, a date, or the next free slot of the
+account's own schedule; `publishNow` publishes immediately. Every tool declares
+`readOnlyHint`, `destructiveHint` and `openWorldHint`.
+
+Troubleshooting:
+
+- A tool answers "This Breakreach account has no active plan yet": the account
+  can read but not publish. Start the trial from the link the answer gives.
+- "Invalid API key": the key is wrong or was deleted. Make a new one in
+  Settings > API & MCP, or sign in instead.
+- A tool says an account must be reconnected: the social network revoked our
+  token. Reconnect that account in Breakreach, then run the tool again.
+
 ## TryPost
 
 The listing connects to TryPost's own MCP server at `https://app.trypost.it/mcp/trypost`
