@@ -361,13 +361,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   readonly #releaseIdle = Effect.fn("PiAgentClient.releaseIdle")(function* (this: PiAgentClient, thread: PiThread) {
-    const done = yield* Effect.gen({ self: this }, function* () {
-      if (thread.turn || this.#threads.get(thread.id) !== thread) return;
-      if (thread.configured) this.#released.set(thread.id, thread.params);
-      this.#threads.delete(thread.id);
-      yield* this.#close(thread);
-    }).pipe(thread.gate.withPermitsIfAvailable(1));
+    const done = yield* this.#release(thread).pipe(thread.gate.withPermitsIfAvailable(1));
     if (Option.isNone(done) && !thread.turn && this.#threads.get(thread.id) === thread) this.#armIdle(thread);
+  });
+
+  readonly #release = Effect.fn("PiAgentClient.release")(function* (this: PiAgentClient, thread: PiThread) {
+    if (thread.turn || this.#threads.get(thread.id) !== thread) return;
+    if (thread.configured) this.#released.set(thread.id, thread.params);
+    this.#threads.delete(thread.id);
+    yield* this.#close(thread);
   });
 
   readonly #threadExited = Effect.fn("PiAgentClient.threadExited")(function* (
@@ -486,7 +488,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       case "turn/steer": {
         const id = yield* providerSync(() => requiredString(params, "threadId"));
         const live = this.#threads.get(id);
-        if (method === "turn/start" && live?.toolsMissing) yield* this.#releaseIdle(live);
+        if (method === "turn/start" && live?.toolsMissing) yield* live.gate.withPermit(this.#release(live));
         const thread = yield* this.#thread(id, params);
         response = yield* thread.gate.withPermit(
           method === "turn/steer" ? this.#steer(thread, params) : this.#prompt(thread, params),
@@ -1121,7 +1123,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (!turn || turn.finishing) return;
     turn.lastActivityAt = Date.now();
     if (record.type === "agent_settled") {
-      const toolless = thread.toolsMissing && !turn.stalled && !turn.failure && !turn.stopped;
+      const toolless = thread.toolsMissing && !turn.unprompted && !turn.stalled && !turn.failure && !turn.stopped;
       if (toolless) logger.warn("A Pi turn ran without OpenBot's tools. Pi opens again.", { provider: this.provider });
       const failure =
         turn.stalled ??
