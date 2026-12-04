@@ -495,6 +495,10 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
 
 function openMessageLink(url: string): void {
   void haptics.impact("soft");
+  openLinkUrl(url);
+}
+
+export function openLinkUrl(url: string): void {
   void Linking.openURL(url).catch((error: unknown) => {
     void haptics.notification("error");
     const { t } = currentText();
