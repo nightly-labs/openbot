@@ -17,6 +17,8 @@ export const messages = {
     "Dostawca modelu jest zajęty lub zwrócił błąd. {provider} ponawia próbę: próba {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Serwerowi modelu zabrakło pamięci na ten czat. {provider} ponawia próbę: próba {attempt}. Nowy czat potrzebuje mniej pamięci.",
+  "status.provider.modelRetryRateLimited":
+    "Dostawca modelu ogranicza liczbę żądań. {provider} ponawia próbę: próba {attempt}.",
   "status.provider.modelRetryRecovered": "Dostawca modelu znowu odpowiada.",
   "status.provider.modelAttemptRetried": "Model zatrzymał się przed końcem. {provider} spróbował ponownie.",
   "status.provider.retryRecovered": "{provider} znów otrzymuje odpowiedzi ze swojego serwera.",

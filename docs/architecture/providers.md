@@ -963,8 +963,10 @@ failure or a lost network comes sooner, and each of its notices keeps the turn o
 
 A provider failure, such as the 502 or 504 of an overloaded endpoint, gets 10 attempts in about 90 s.
 `retryUpdate` of `OPENCODE_ACP_FLAVOR` shows each retry after a provider failure (`provider.internal`),
-a timeout or a lost connection as the turn's status, with the attempt number: OpenCode does not say
-how many attempts it makes. The first output after it replaces the status. When OpenCode gives up, a
+a timeout, a lost connection or a rate limit (`provider.rate-limit`) as the turn's status, with the
+attempt number: OpenCode does not say how many attempts it makes. A rate limit can make OpenCode wait
+for the provider's retry-after time, up to 15 minutes for each attempt, so without this status the chat
+showed only that it waited (#22155). The first output after it replaces the status. When OpenCode gives up, a
 `provider.internal` error shows `error.provider.opencodeProviderFailed`, also when its text matches
 no OpenCode 1 pattern (#10129).
 

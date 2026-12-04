@@ -13,6 +13,7 @@ export const messages = {
   "status.provider.modelRetryServerError": "ספק המודל עמוס או שיש בו שגיאה. {provider} מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "לשרת המודל נגמר הזיכרון עבור השיחה הזו. {provider} מנסה שוב: ניסיון {attempt}. שיחה חדשה צריכה פחות זיכרון.",
+  "status.provider.modelRetryRateLimited": "ספק המודל מגביל את מספר הבקשות. {provider} מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryRecovered": "ספק המודל עונה שוב.",
   "status.provider.modelAttemptRetried": "המודל נעצר לפני שסיים. {provider} ניסה שוב.",
   "status.provider.retryRecovered": "{provider} מקבל שוב תשובות מהשרת שלו.",

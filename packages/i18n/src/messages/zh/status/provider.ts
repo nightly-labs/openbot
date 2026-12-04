@@ -13,6 +13,7 @@ export const messages = {
   "status.provider.modelRetryServerError": "模型提供商繁忙或出错。{provider} 正在重试：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":
     "模型服务器的内存不足以处理此聊天。{provider} 正在重试：第 {attempt} 次。新的聊天需要的内存更少。",
+  "status.provider.modelRetryRateLimited": "模型提供商限制了请求次数。{provider} 正在重试：第 {attempt} 次。",
   "status.provider.modelRetryRecovered": "模型提供商已恢复响应。",
   "status.provider.modelAttemptRetried": "模型在完成前停止了。{provider} 已重新尝试。",
   "status.provider.retryRecovered": "{provider} 已重新从其服务器收到响应。",

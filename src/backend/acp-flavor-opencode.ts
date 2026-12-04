@@ -38,10 +38,11 @@ function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
   return isRecord(retry) && typeof retry.attempt === "number";
 }
 
-const OPENCODE_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
-  ["provider.internal", false],
-  ["provider.timeout", false],
-  ["provider.transport", true],
+const OPENCODE_RETRY_CAUSES: ReadonlyMap<string, AcpRetryCause> = new Map([
+  ["provider.internal", "serverError"],
+  ["provider.timeout", "serverError"],
+  ["provider.transport", "unreachable"],
+  ["provider.rate-limit", "rateLimited"],
 ]);
 
 const TEXT_TOOL_CALL_TAG = String.raw`(?:[\w.-]+:|[|｜]DSML[|｜])?(?:function_calls?|tool_calls?|invoke|execute)`;
@@ -57,14 +58,10 @@ function openCodeRetryUpdate(update: SessionUpdate): { attempt: number; cause: A
   const retry = update._meta["opencode/retry"];
   if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.attempt !== "number") return null;
   const type = retry.error.type;
-  const unreachable = typeof type === "string" ? OPENCODE_RETRY_TYPES.get(type) : undefined;
-  if (unreachable === undefined) return null;
-  const cause = unreachable
-    ? "unreachable"
-    : OPENCODE_OUT_OF_MEMORY.test(String(retry.error.message ?? ""))
-      ? "outOfMemory"
-      : "serverError";
-  return { attempt: Math.max(1, retry.attempt - 1), cause };
+  const cause = typeof type === "string" ? OPENCODE_RETRY_CAUSES.get(type) : undefined;
+  if (cause === undefined) return null;
+  const outOfMemory = cause === "serverError" && OPENCODE_OUT_OF_MEMORY.test(String(retry.error.message ?? ""));
+  return { attempt: Math.max(1, retry.attempt - 1), cause: outOfMemory ? "outOfMemory" : cause };
 }
 
 export function isOpenCodeStarting(error: unknown): boolean {
