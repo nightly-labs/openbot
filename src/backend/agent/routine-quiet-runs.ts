@@ -170,6 +170,13 @@ export function writesNoAnswer(snapshot: ConversationSnapshot, turnId: string): 
   );
 }
 
+export function keepsQuietAnswer(snapshot: ConversationSnapshot, turnId: string): boolean {
+  return snapshot.messages.some(
+    (message) =>
+      message.turnId === turnId && message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE && message.text.trim() !== "",
+  );
+}
+
 export function keptQuietAnswer(message: ConversationMessage): boolean {
   return isTextAnswer(message) && message.text.trim() !== "" && !isNoUpdateAnswer(message.text);
 }

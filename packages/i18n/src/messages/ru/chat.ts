@@ -292,6 +292,7 @@ export const messages = {
   "chat.marker.run.running": "Регулярная задача выполняется",
   "chat.marker.run.needsAttention": "Регулярная задача требует внимания",
   "chat.marker.run.completed": "Регулярная задача завершена",
+  "chat.marker.run.nothingNew": "Нет новостей от регулярной задачи",
   "chat.marker.run.failed": "Регулярная задача завершилась ошибкой",
   "chat.marker.run.interrupted": "Регулярная задача прервана",
   "chat.marker.run.cancelled": "Регулярная задача отменена",

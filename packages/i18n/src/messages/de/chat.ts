@@ -229,6 +229,7 @@ export const messages = {
   "chat.marker.run.running": "Routine läuft",
   "chat.marker.run.needsAttention": "Routine benötigt Aufmerksamkeit",
   "chat.marker.run.completed": "Routine abgeschlossen",
+  "chat.marker.run.nothingNew": "Nichts Neues von Routine",
   "chat.marker.run.failed": "Routine fehlgeschlagen",
   "chat.marker.run.interrupted": "Routine unterbrochen",
   "chat.marker.run.cancelled": "Routine abgebrochen",

@@ -84,6 +84,7 @@ import {
   type Routine,
   type RoutineResultConnectionOption,
   type RoutineResultDestination,
+  routineQuietRunItemId,
   STORAGE_CAPABILITY,
   type StorageUsage,
   type StoredFileRow,
@@ -1890,6 +1891,14 @@ const fakeAgents: TeamApiAgents = {
           text: "Reply",
           createdAt: "2026-11-05T08:00:00.000Z",
           status: "completed",
+        },
+        {
+          id: routineQuietRunItemId("run-quiet"),
+          author: "assistant",
+          text: "",
+          createdAt: "2026-11-05T08:00:30.000Z",
+          status: "completed",
+          itemType: ROUTINE_QUIET_ANSWER_ITEM_TYPE,
         },
         {
           id: "quiet-report",
@@ -8932,9 +8941,9 @@ try {
     const through = (response: Awaited<ReturnType<typeof call>>) =>
       field(field(response.body, "readState"), "throughMessageId");
     check(
-      "a conversation keeps a quiet routine answer, and a read through it, only for a client with routine-quiet-answers-v1",
+      "a conversation keeps quiet routine answers and quiet run items, and a read through them, only for a client with routine-quiet-answers-v1",
       withQuiet.status === 200 &&
-        isDeepStrictEqual(ids(withQuiet), ["run-answer", "quiet-report"]) &&
+        isDeepStrictEqual(ids(withQuiet), ["run-answer", routineQuietRunItemId("run-quiet"), "quiet-report"]) &&
         through(withQuiet) === "quiet-report" &&
         withoutQuiet.status === 200 &&
         isDeepStrictEqual(ids(withoutQuiet), ["run-answer"]) &&

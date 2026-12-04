@@ -25,6 +25,7 @@ export const messages = {
   "mobile.chat.routine.running": "루틴 실행 중",
   "mobile.chat.routine.needsAttention": "루틴 확인 필요",
   "mobile.chat.routine.completed": "루틴을 완료함",
+  "mobile.chat.routine.nothingNew": "새 소식 없는 루틴",
   "mobile.chat.routine.failed": "루틴 실패",
   "mobile.chat.routine.interrupted": "루틴 중단됨",
   "mobile.chat.routine.cancelled": "루틴을 취소함",

@@ -25,6 +25,7 @@ export const messages = {
   "mobile.chat.routine.running": "Выполняется регулярная задача",
   "mobile.chat.routine.needsAttention": "Регулярной задаче нужно внимание",
   "mobile.chat.routine.completed": "Регулярная задача завершена",
+  "mobile.chat.routine.nothingNew": "Нет новостей от регулярной задачи",
   "mobile.chat.routine.failed": "Регулярная задача не выполнена",
   "mobile.chat.routine.interrupted": "Регулярная задача прервана",
   "mobile.chat.routine.cancelled": "Регулярная задача отменена",

@@ -222,6 +222,7 @@ export const messages = {
   "chat.marker.run.running": "Çalışan rutin",
   "chat.marker.run.needsAttention": "Rutin dikkat gerektiriyor",
   "chat.marker.run.completed": "Tamamlanan rutin",
+  "chat.marker.run.nothingNew": "Yeni bir şey olmayan rutin",
   "chat.marker.run.failed": "Başarısız rutin",
   "chat.marker.run.interrupted": "Kesintiye uğrayan rutin",
   "chat.marker.run.cancelled": "İptal edilen rutin",

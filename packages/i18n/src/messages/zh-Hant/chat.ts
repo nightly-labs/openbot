@@ -221,6 +221,7 @@ export const messages = {
   "chat.marker.run.running": "自動化任務執行中",
   "chat.marker.run.needsAttention": "自動化任務需要關注",
   "chat.marker.run.completed": "已完成自動化任務",
+  "chat.marker.run.nothingNew": "無新內容的自動化任務",
   "chat.marker.run.failed": "自動化任務失敗",
   "chat.marker.run.interrupted": "自動化任務已中斷",
   "chat.marker.run.cancelled": "已取消自動化任務",

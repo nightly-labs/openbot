@@ -113,6 +113,7 @@ import {
   isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
+  keepsQuietAnswer,
   mayBecomeNoUpdateAnswer,
   quietRunStepsMessage,
   quietTeammateDelivery,
@@ -308,7 +309,7 @@ export interface TurnHooks {
   redactMcp(text: string): string;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   awaitsChannelResult(agentId: string, taskId: string | null): boolean;
-  routineRunEndedQuiet?(turnId: string): void;
+  routineRunEndedQuiet?(turnId: string, keptAnswer: boolean): void;
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
@@ -3057,7 +3058,12 @@ export class TurnLifecycle {
           : quietChannelRun && settleQuietChannelTurn(snapshot, turnId));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
       if (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))
-        this.#hooks.routineRunEndedQuiet?.(turnId);
+        this.#hooks.routineRunEndedQuiet?.(
+          turnId,
+          !routineSession &&
+            snapshot.threadId === this.#store.get(agentId)?.threadId &&
+            keepsQuietAnswer(snapshot, turnId),
+        );
       if (settles && running?.unprompted && deliveries.length === 0 && running.continues.length > 0)
         keepNewest(this.#followUpTurns, turnId);
       if (!quiet) this.#quietChannelTurns.delete(turnId);

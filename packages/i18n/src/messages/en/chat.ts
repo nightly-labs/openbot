@@ -221,6 +221,7 @@ export const messages = defineMessages("chat", {
   "chat.marker.run.running": "Running routine",
   "chat.marker.run.needsAttention": "Routine needs attention",
   "chat.marker.run.completed": "Completed routine",
+  "chat.marker.run.nothingNew": "Nothing new from routine",
   "chat.marker.run.failed": "Routine failed",
   "chat.marker.run.interrupted": "Routine interrupted",
   "chat.marker.run.cancelled": "Cancelled routine",

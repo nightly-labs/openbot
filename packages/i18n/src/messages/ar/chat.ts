@@ -335,6 +335,7 @@ export const messages = {
   "chat.marker.run.running": "جارٍ تشغيل المهمة الدورية",
   "chat.marker.run.needsAttention": "المهمة الدورية تحتاج إلى انتباه",
   "chat.marker.run.completed": "اكتملت المهمة الدورية",
+  "chat.marker.run.nothingNew": "لا جديد من المهمة الدورية",
   "chat.marker.run.failed": "فشلت المهمة الدورية",
   "chat.marker.run.interrupted": "انقطعت المهمة الدورية",
   "chat.marker.run.cancelled": "أُلغيت المهمة الدورية",

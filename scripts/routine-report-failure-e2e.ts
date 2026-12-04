@@ -9,6 +9,7 @@ import {
   latestTurnAnswer,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type RoutineRun,
+  routineQuietRunId,
   routineQuietStepsItemId,
   routineRunConversationEvent,
 } from "@openbot/contracts/ipc";
@@ -953,6 +954,29 @@ try {
     "A quiet script run whose only step is routine_no_update keeps no steps row",
     quietMarkerRun.run.status === "succeeded" && quietMarkerRows !== null && quietMarkerRows.length === 0,
     { run: quietMarkerRun.run, rows: quietMarkerRows },
+  );
+  const mainChat = (await runCauseEffect(agents.readConversation(checker.id))).messages;
+  const quietRunItem = (run: RoutineRun) => mainChat.find((message) => routineQuietRunId(message) === run.id);
+  const quietRunItems = {
+    quietMarker: quietRunItem(quietMarkerRun.run),
+    quietSteps: quietRunItem(quietStepsRun.run),
+    quietEmpty: quietRunItem(quietEmptyRun.run),
+    quietOk: quietRunItem(quietOkRun.run),
+    quietFailed: quietRunItem(quietFailedRun.run),
+    failedThenQuiet: quietRunItem(failedThenQuietRun.run),
+  };
+  pass(
+    "A quiet run saves one empty hidden item for its run in the main chat, also when its thread keeps text, and a failed run saves none",
+    [quietRunItems.quietMarker, quietRunItems.quietSteps, quietRunItems.quietEmpty, quietRunItems.quietOk].every(
+      (item) =>
+        item?.author === "assistant" &&
+        item.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE &&
+        item.text === "" &&
+        item.turnId === undefined,
+    ) &&
+      quietRunItems.quietFailed === undefined &&
+      quietRunItems.failedThenQuiet === undefined,
+    quietRunItems,
   );
   const routineTurns = (turnId: string | null) =>
     events.filter((event) => event.type === "thread-turn-completed" && event.routine && event.turn.turnId === turnId);

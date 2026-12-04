@@ -26,6 +26,7 @@ export const messages = {
   "mobile.chat.routine.running": "ルーティンを実行中",
   "mobile.chat.routine.needsAttention": "ルーティンの確認が必要です",
   "mobile.chat.routine.completed": "ルーティンが完了しました",
+  "mobile.chat.routine.nothingNew": "新着なしのルーティン",
   "mobile.chat.routine.failed": "ルーティンが失敗しました",
   "mobile.chat.routine.interrupted": "ルーティンが中断されました",
   "mobile.chat.routine.cancelled": "ルーティンがキャンセルされました",

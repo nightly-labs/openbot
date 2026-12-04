@@ -221,6 +221,7 @@ export const messages = {
   "chat.marker.run.running": "루틴 실행 중",
   "chat.marker.run.needsAttention": "루틴 확인 필요",
   "chat.marker.run.completed": "루틴을 완료함",
+  "chat.marker.run.nothingNew": "새 소식 없는 루틴",
   "chat.marker.run.failed": "루틴 실패",
   "chat.marker.run.interrupted": "루틴 중단됨",
   "chat.marker.run.cancelled": "루틴을 취소함",

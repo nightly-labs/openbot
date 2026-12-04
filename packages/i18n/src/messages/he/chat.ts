@@ -224,6 +224,7 @@ export const messages = {
   "chat.marker.run.running": "שגרה רצה",
   "chat.marker.run.needsAttention": "השגרה דורשת תשומת לב",
   "chat.marker.run.completed": "שגרה הושלמה",
+  "chat.marker.run.nothingNew": "אין חדש מהשגרה",
   "chat.marker.run.failed": "השגרה נכשלה",
   "chat.marker.run.interrupted": "השגרה הופסקה",
   "chat.marker.run.cancelled": "שגרה בוטלה",
