@@ -65,10 +65,10 @@ const STATES_WORK = new RegExp(
   "i",
 );
 const STATE_WORD =
-  "(?:works?|worked|pass(?:es|ed)?|fails?|failed|is|are|was|were|be|been|succeed(?:s|ed)?|runs?|ran|loads?|loaded|shows?|showed|looks?|looked|returns?|returned|takes?|took|keeps?|kept|crash(?:es|ed)?|seems?|feels?|stays?|does|did|has|have|had|can|could|will|would|should|no|not|never|(?:does|did|is|are|was|were|can|won|has|have)n['’]t)";
-const ACTION_WORDS = String.raw`(?:\s+(?!${STATE_WORD}(?![\w'’]))(?:[^\s.!?]|\.(?=\S))+){0,6}`;
+  "(?:works?|worked|pass(?:es|ed)?|fails?|failed|is|are|was|were|be|been|succeed(?:s|ed)?|runs?|ran|loads?|loaded|shows?|showed|looks?|looked|returns?|returned|takes?|took|keeps?|kept|crash(?:es|ed)?|fixed|solved|helped|resolved|seems?|feels?|stays?|does|did|has|have|had|can|could|will|would|should|no|not|never|(?:does|did|is|are|was|were|can|won|has|have)n['’]t)";
+const ACTION_WORD = String.raw`\s+(?!${STATE_WORD}(?![\w'’]))(?:[^\s.!?,;]|\.(?=\S))+`;
 const DOES_WORK_NOW = new RegExp(
-  String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:${ACTION_GERUND}\s+(?:now|${ACTION_OBJECT}\b(?!\s+a\s+day\b)${NOT_WAITING}${ACTION_WORDS}\s+now)|(?:retrying|starting|restarting|trying\s+again)\s+(?:with|by)\b${NOT_WAITING}[^,;.!?\n]{1,120})[\s.!…]*$`,
+  String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:${ACTION_GERUND}\s+(?:now|${ACTION_OBJECT}\b(?!\s+a\s+day\b)${NOT_WAITING}(?:${ACTION_WORD}){0,6}\s+now)|(?:retrying|starting|restarting|trying\s+again)\s+(?:with|by)\b${NOT_WAITING}(?:${ACTION_WORD}){1,6})[\s.!…]*$`,
   "i",
 );
 

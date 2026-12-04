@@ -808,6 +808,8 @@ try {
       "Calling it a day.",
       "Done now.",
       "Starting with version 2, the flag is gone.",
+      "Retrying with a longer timeout fixed it.",
+      "Starting with a clean cache solved it.",
       "Asking for your approval now.",
       "I'm starting to see the cause.",
       "I'll call you later.",
