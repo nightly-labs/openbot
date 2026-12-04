@@ -19,6 +19,9 @@ export const messages = {
   "error.email.keywords": "このメールサーバーはメッセージにタグを保持できません。",
   "error.email.duplicate": "これはすでに存在します。",
   "error.email.missing": "これはもう存在しません。メールを再読み込みしてください。",
+  "error.email.tooLarge": "ファイルが大きすぎます。ファイルの数を減らすか、小さいファイルを送信してください。",
+  "error.email.filesGone": "添付したファイルはサーバーにもうありません。削除してから、もう一度添付してください。",
   "error.email.secretStorage": "OpenBot はこのコンピューターにメールのパスワードを保存できません。",
   "error.email.saveFailed": "OpenBot はこのコンピューターにメールの設定を保存できません。",
+  "error.email.noReply": "モデルが返信を作成しませんでした。もう一度お試しください。",
 } as const satisfies PartialTranslation<typeof source>;

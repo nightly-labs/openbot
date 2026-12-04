@@ -100,7 +100,7 @@ import {
   SharedAgentInstallOverlay,
 } from "./WorkspaceOverlayViews";
 
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
   snoozedUntil: () =>
     appPort()
@@ -160,7 +160,7 @@ function ExtensionSignIns(props: AccountProps) {
     window.removeEventListener("focus", focus);
   });
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <ExtensionSignInPrompt
         calls={{
           list: () => appPort().auth.listExtensionSignInRequests(),
@@ -194,7 +194,7 @@ function OwnerTransfers() {
     window.removeEventListener("focus", focus);
   });
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <OwnerTransferPrompt
         calls={{
           list: () => appPort().auth.listOwnerTransfers(),
@@ -274,7 +274,7 @@ function PlanReminder() {
   const platform = usePlatform();
   const { allServers, callbacks } = useServerActions();
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <ServerPlanReminder
         servers={allServers()}
         planDeletesAt={callbacks.planDeletesAt}
@@ -719,6 +719,7 @@ function ServerSettings() {
     const local = server.kind === "local";
     if (!server.active || (!local && server.id !== providerAdminServerId())) return undefined;
     const endpoints = local ? localEndpoints : hostCustomProviders;
+    const refreshEndpoints = () => void endpoints.refreshCustomProviders().catch(() => undefined);
     const detectionOf = () => (local ? detection : hostDetection());
     return {
       get defaultProvider() {
@@ -840,12 +841,13 @@ function ServerSettings() {
       get onShown() {
         const store = detectionOf();
         const readsUse = !local && server.id === providerUseServerId();
-        if (!store && !readsUse) return undefined;
         return () => {
+          refreshEndpoints();
           if (store) void store.scan();
           if (readsUse) refreshHostProviderUse();
         };
       },
+      refreshCustomProviders: refreshEndpoints,
     };
   };
 
@@ -1109,7 +1111,7 @@ function AppSettings(props: AccountProps) {
         preferencesLoadFailed={preferencesLoadFailed()}
         onRetryPreferencesLoad={reloadPreferences}
         appInfo={platform.appInfo()}
-        chatWindow={platform.chatWindow !== null}
+        chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
         servers={servers()}
         agentDock={agentDockSettings()}
@@ -1136,7 +1138,7 @@ function AppSettings(props: AccountProps) {
         onGetMobileConnectLink={auth.getMobileConnectLink}
         onCreateMobileConnectLink={auth.createMobileConnectLink}
         onRevokeMobileConnectLink={auth.revokeMobileConnectLink}
-        onListMobileConnectedDevices={auth.listMobileConnectedDevices}
+        onListMobileConnectedDevices={() => auth.listMobileConnectedDevices(activeServer()?.id ?? LOCAL_SERVER_ID)}
         onRevokeMobileConnectedDevice={auth.revokeMobileConnectedDevice}
         onGetRemoteNetworkRoute={() => settingsPort().getRemoteNetworkRoute()}
         onSetRemoteNetworkRoute={(route) => settingsPort().setRemoteNetworkRoute({ route })}

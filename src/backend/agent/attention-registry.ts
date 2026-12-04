@@ -945,6 +945,18 @@ export class AttentionRegistry {
     }));
   }
 
+  pendingAttention(): {
+    prompts: RuntimeAttention["pendingPrompts"];
+    approvals: AgentApproval[];
+    takeovers: BrowserTakeoverRequest[];
+  } {
+    return {
+      prompts: this.pendingPrompts(),
+      approvals: [...this.#approvals.values()].map((pending) => structuredClone(pending.approval)),
+      takeovers: [...this.#takeovers.values()].map((pending) => structuredClone(pending.request)),
+    };
+  }
+
   runtimeAttention(): RuntimeAttention {
     const attentionComplete =
       this.#prompts.size + this.#approvals.size + this.#takeovers.size <= AGENT_RUNTIME_ATTENTION_LIMIT;
@@ -1664,7 +1676,9 @@ export class AttentionRegistry {
       threadId: publicThreadId,
       turnId,
       tabId,
-      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) ? { reason } : {}),
+      ...(params.tool === "request_takeover" && isOneOf(BROWSER_TAKEOVER_REASONS, reason) && !tab.httpSignIn
+        ? { reason }
+        : {}),
     };
     const call = takeoverCall();
     const pending: PendingBrowserTakeover = {
@@ -2861,7 +2875,7 @@ export class AttentionRegistry {
     this.#scriptSkippedLogins.delete(tabId);
     const withCode = pending.secret.withCode;
     const codeFields =
-      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" in a form whose visible text names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
+      'A code field has autocomplete="one-time-code", or is a text, tel, or number input with a word such as otp, totp, authentication code, or verification code in its id, name, aria-label, placeholder, title, or label, or a field named "code" or "passcode" whose form, or the nearest part of the page around it, shows text that names an authenticator app and no email or SMS. Its name and label have no backup, recovery, mail, phone, SMS, name, label, promo, coupon, voucher, discount, gift, invite, referral, zip, postal, country, card, CVC, CVV, or CSC word.';
     if (pending.secret.vaultFillable !== true)
       return skip(
         "field-kind",

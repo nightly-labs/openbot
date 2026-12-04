@@ -135,7 +135,7 @@ function PlansReady({
           <SettingsRow
             leading={
               <View className="mr-1">
-                <Cloud color={foreground} size={22} strokeWidth={1.8} />
+                <Cloud color={foreground} size={22} />
               </View>
             }
             supportingText={t("mobile.settings.billing.offers.serverHint")}
@@ -159,7 +159,7 @@ function PlansReady({
         <SettingsRow
           leading={
             <View className="mr-1">
-              <Ticket color={foreground} size={22} strokeWidth={1.8} />
+              <Ticket color={foreground} size={22} />
             </View>
           }
           supportingText={t("mobile.server.hosted.joinHint")}
@@ -361,7 +361,7 @@ function OwnedServerRow({ server, listed }: { server: HostedServerSummary; liste
         inSetup ? (
           <View className="flex-row items-center gap-1">
             {label}
-            <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+            <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} />
           </View>
         ) : (
           label

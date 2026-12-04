@@ -1,13 +1,15 @@
-import type { AgentEvent, ServerNotificationLevel, ServerSummary } from "@openbot/contracts/ipc";
+import type { AgentEvent, NotificationRules, ServerNotificationLevel, ServerSummary } from "@openbot/contracts/ipc";
 import {
   agentEventAgentId,
   agentEventCanNotify,
   agentEventNeedsUser,
   agentNotificationLevel,
 } from "@openbot/team-client/agent-notifications";
+import { notificationKindForAgentEvent, notificationRulesAllow } from "@openbot/team-client/notification-rules";
 import { Effect } from "effect";
 import type { Notification } from "electron";
 import type { NotificationPreferenceStore } from "./notification-preference-store";
+import { notificationRulesAllowMutableKind } from "./notification-rule-filters";
 
 export function desktopShowsAgentEvent(
   event: AgentEvent,
@@ -34,6 +36,31 @@ export function desktopAgentEventLevel(
   return level === "all" || (level === "needs-me" && agentEventNeedsUser(event)) ? level : null;
 }
 
+export interface DesktopRulesTarget {
+  now: number;
+  channelId?: string | null;
+  hiddenAgentIds?: ReadonlySet<string> | null;
+  sideThread?: boolean;
+}
+
+export function desktopRulesAgentEventLevel(
+  event: AgentEvent,
+  server: Pick<ServerSummary, "notificationsMuted"> | undefined,
+  enabled: boolean,
+  rules: NotificationRules,
+  { now, channelId = null, hiddenAgentIds = null, sideThread = false }: DesktopRulesTarget,
+): "all" | null {
+  if (!enabled || !server || server.notificationsMuted) return null;
+  if (event.type === "usage-limit-reached")
+    return notificationRulesAllowMutableKind(rules, null, "computer", now) ? "all" : null;
+  if (!agentEventCanNotify(event) && event.type !== "subagent-failed") return null;
+  const kind = notificationKindForAgentEvent(event, { sideThread });
+  if (!kind) return null;
+  const agentId = agentEventAgentId(event);
+  const hidden = agentId !== null && hiddenAgentIds?.has(agentId) === true;
+  return notificationRulesAllow(rules, { kind, agentId, channelId }, "computer", now, hidden) ? "all" : null;
+}
+
 export const RETAINED_NOTIFICATION_LIMIT = 50;
 const retained = new Set<Notification>();
 
@@ -54,6 +81,12 @@ export function showRetainedNotification(notification: Notification): void {
     retained.delete(oldest);
   }
   notification.show();
+}
+
+export function forgetRetainedNotifications(): boolean {
+  const anyRetained = retained.size > 0;
+  retained.clear();
+  return anyRetained;
 }
 
 export function closeRetainedNotification(notification: Notification): void {

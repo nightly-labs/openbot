@@ -403,6 +403,7 @@ const fakeAgents: TeamApiAgents = {
   pendingMediaApproval: unused("pendingMediaApproval"),
   pendingCreditsHold: unused("pendingCreditsHold"),
   pendingPrompts: unused("pendingPrompts"),
+  attentionQueue: unused("attentionQueue"),
   respondToPrompt: unused("respondToPrompt"),
   respondToApproval: unused("respondToApproval"),
   respondToMediaApproval: unused("respondToMediaApproval"),
@@ -438,6 +439,8 @@ const browser: TeamApiBrowser = {
   answerViewDialog: unused("answerViewDialog"),
   importSignIn: unused("importSignIn"),
   answerHttpSignIn: unused("answerHttpSignIn"),
+  changeElementNotes: unused("changeElementNotes"),
+  takeElementNotes: unused("takeElementNotes"),
 };
 
 const mailbox: TeamApiMailbox = { resolveAttachment: () => Effect.succeed(null) };

@@ -50,6 +50,8 @@ interface AgentMarketplaceAgents {
     instruction: string;
     active: boolean;
     trigger: { schedule: RoutineSchedule };
+    createdAt: string;
+    updatedAt: string;
   }>;
   resolveAvatar(agentId: string): { path: string; mimeType: AvatarImageInput["mimeType"] } | null;
   createAgentProfile(input: {
@@ -251,7 +253,14 @@ export class AgentMarketplaceService {
               .map((skill) => skill.skillId),
           )
         : new Set<string>();
+      const ownedRoutineIds = new Set(existing?.marketplaceSource?.routineIds ?? []);
+      const currentRoutines = existing ? this.agents.listRoutines(agent.id) : [];
+      const unmatchedOwnedRoutines = currentRoutines.filter((routine) => ownedRoutineIds.has(routine.id));
+      const userRoutineNames = new Set(
+        currentRoutines.filter((routine) => !ownedRoutineIds.has(routine.id)).map((routine) => routine.name),
+      );
       const createdRoutineIds: string[] = [];
+      const nextRoutineIds: string[] = [];
       {
         const outcome = yield* Effect.result(
           Effect.gen({ self: this }, function* () {
@@ -262,6 +271,12 @@ export class AgentMarketplaceService {
                 .pipe(toAgentMarketplaceFailure);
             }
             for (const routine of detail.routines) {
+              const keptIndex = unmatchedOwnedRoutines.findIndex((owned) => owned.name === routine.name);
+              if (keptIndex >= 0) {
+                nextRoutineIds.push(...unmatchedOwnedRoutines.splice(keptIndex, 1).map((owned) => owned.id));
+                continue;
+              }
+              if (userRoutineNames.has(routine.name)) continue;
               const created = yield* marketplaceSync(() =>
                 this.agents.createRoutine(
                   {
@@ -276,6 +291,7 @@ export class AgentMarketplaceService {
                 ),
               );
               createdRoutineIds.push(created.id);
+              nextRoutineIds.push(created.id);
             }
             if (existing) {
               agent = yield* this.agents
@@ -301,10 +317,13 @@ export class AgentMarketplaceService {
                 versionId: detail.versionId,
                 version: detail.version,
                 skillIds: [...nextSkillIds],
-                routineIds: createdRoutineIds,
+                routineIds: nextRoutineIds,
               }),
             );
-            for (const routineId of existing?.marketplaceSource?.routineIds ?? []) {
+            const nextRoutineNames = new Set(detail.routines.map((routine) => routine.name));
+            for (const { id: routineId } of unmatchedOwnedRoutines.filter(
+              (owned) => !nextRoutineNames.has(owned.name) && owned.updatedAt === owned.createdAt,
+            )) {
               yield* this.agents
                 .deleteRoutine({ agentId: agent.id, routineId }, { recordConversationEvent: false })
                 .pipe(Effect.catch(() => Effect.void));

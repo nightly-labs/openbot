@@ -12,6 +12,8 @@ export const messages = {
   "mobile.server.remoteDesktop.appUpdate": "อัปเดตแอปเพื่อควบคุมคอมพิวเตอร์",
   "mobile.server.remoteDesktop.streamNotReady": "คอมพิวเตอร์ไม่ได้ส่งหน้าจอมา ลองอีกครั้ง",
   "mobile.server.remoteDesktop.failed": "ไม่สามารถควบคุมคอมพิวเตอร์ได้",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "เครือข่ายบล็อกการเชื่อมต่อกับหน้าจอของคอมพิวเตอร์ เชื่อมต่อโทรศัพท์กับ Wi-Fi เดียวกับคอมพิวเตอร์ หรือลองอีกครั้งบนเครือข่ายอื่น",
   "mobile.server.remoteDesktop.paused": "การควบคุมระยะไกลหยุดแล้วเมื่อคุณออกจากแอป",
   "mobile.server.remoteDesktop.reconnect": "เชื่อมต่อใหม่",
   "mobile.server.remoteDesktop.keyboard": "แป้นพิมพ์",
@@ -1639,9 +1641,13 @@ export const messages = {
   "mobile.server.mcp.testDescription": "เชื่อมต่อหนึ่งครั้งด้วยการตั้งค่าเหล่านี้และแสดงจำนวนเครื่องมือ ไม่มีการบันทึกใดๆ",
   "mobile.server.mcp.testFailed": "เซิร์ฟเวอร์ MCP ไม่ตอบกลับ",
   "mobile.server.mcp.connected": { other: "เชื่อมต่อแล้ว · {count} เครื่องมือ" },
+  "mobile.server.mcp.noTools":
+    "เชื่อมต่อแล้ว แต่เซิร์ฟเวอร์ไม่มีเครื่องมือ ตรวจสอบว่าเปิดเครื่องมือใดไว้ในการตั้งค่าของบริการนั้น แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signInOnComputer": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ ลงชื่อเข้าใช้จาก OpenBot บนคอมพิวเตอร์ แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signIn": "ลงชื่อเข้าใช้",
   "mobile.server.mcp.signInHere": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ แตะลงชื่อเข้าใช้ แล้วทดสอบอีกครั้ง",
+  "mobile.server.mcp.signInNotOffered":
+    "เซิร์ฟเวอร์นี้ไม่ให้ OpenBot ลงชื่อเข้าใช้ เซิร์ฟเวอร์ที่รับคีย์ในที่อยู่หรือในเฮดเดอร์ไม่ต้องลงชื่อเข้าใช้ แตะทดสอบการเชื่อมต่อเพื่อดูว่าพบเครื่องมือหรือไม่ หากไม่พบเครื่องมือ ให้เชื่อมต่อด้วยวิธีอื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
   "mobile.server.mcp.signedInDescription": "{server} ลงชื่อเข้าใช้เซิร์ฟเวอร์ MCP นี้แล้ว",
   "mobile.server.mcp.signOut": "ออกจากระบบ",
   "mobile.server.mcp.saveFailed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้ ลองอีกครั้ง",
@@ -1738,6 +1744,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "ติดตั้งอัปเดตโดยอัตโนมัติ",
   "mobile.server.update.autoInstallDescription":
     "{name} จะรีสตาร์ตเข้าสู่อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกจะถูกตัดการเชื่อมต่อชั่วครู่และเชื่อมต่อใหม่โดยอัตโนมัติ",
+  "mobile.server.update.earlyAccessTitle": "เข้าถึงก่อน",
+  "mobile.server.update.earlyAccessDescription": "{name} จะได้รับแต่ละรุ่นระหว่างที่ทยอยเผยแพร่ ก่อนเซิร์ฟเวอร์ส่วนใหญ่",
   "mobile.server.update.waitingFor": "กำลังรอ {reasons}",
   "mobile.server.update.disabledTitle": "ปิดการอัปเดตระยะไกลอยู่",
   "mobile.server.update.disabledDescription":

@@ -149,6 +149,32 @@ export function mobileChatsOutsideFolders(
   return new Set([...chatIds].filter((chatId) => !sectionIds.has(layout.agentAssignments[chatId] ?? "")));
 }
 
+function sidebarItemKey(item: MobileSidebarItem): string {
+  return `${item.kind}:${item.id}`;
+}
+
+export function keepSidebarItemOrder(
+  held: readonly MobileSidebarItem[],
+  next: readonly MobileSidebarItem[],
+): MobileSidebarItem[] {
+  const ranks = new Map(held.map((item, index) => [sidebarItemKey(item), index]));
+  const ranked: { item: MobileSidebarItem; rank: number }[] = [];
+  let anchor = -1;
+  let added = 0;
+  for (const item of next) {
+    const rank = ranks.get(sidebarItemKey(item));
+    if (rank !== undefined) {
+      anchor = rank;
+      added = 0;
+      ranked.push({ item, rank });
+    } else if (item.kind !== "waiting" && item.kind !== "unread") {
+      added += 1;
+      ranked.push({ item, rank: anchor + added / (next.length + 1) });
+    }
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).map(({ item }) => item);
+}
+
 export function moveSidebarChat(
   layout: SidebarLayoutSnapshot,
   action: Extract<SidebarLayoutAction, { type: "move-agent" | "assign" }>,

@@ -18,7 +18,7 @@ export const sha256 = Effect.fn("Crypto.sha256")(function* (value: string) {
 
 export const hmacSha256 = Effect.fn("Crypto.hmacSha256")(function* (secret: string, value: string) {
   const encoder = new TextEncoder();
-  const key = yield* cryptoCall(() => importHmacSha256Key(secret, "sign"));
+  const key = yield* cryptoCall(() => sharedHmacSha256Key(secret, "sign"));
   const digest = yield* cryptoCall(() => crypto.subtle.sign("HMAC", key, encoder.encode(value)));
   return encodeBase64Url(new Uint8Array(digest));
 });
@@ -42,6 +42,19 @@ export function importHmacSha256Key(secret: string, usage: "sign" | "verify"): P
   return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
     usage,
   ]);
+}
+
+const SHARED_HMAC_KEY_LIMIT = 32;
+const sharedHmacKeys = new Map<string, CryptoKey>();
+
+export async function sharedHmacSha256Key(secret: string, usage: "sign" | "verify"): Promise<CryptoKey> {
+  const cacheKey = `${usage}:${secret}`;
+  const known = sharedHmacKeys.get(cacheKey);
+  if (known) return known;
+  const key = await importHmacSha256Key(secret, usage);
+  if (sharedHmacKeys.size >= SHARED_HMAC_KEY_LIMIT) sharedHmacKeys.clear();
+  sharedHmacKeys.set(cacheKey, key);
+  return key;
 }
 
 export function encodeBase64Url(value: Uint8Array): string {

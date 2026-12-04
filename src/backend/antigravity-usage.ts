@@ -90,6 +90,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   readonly version: string;
   readonly appDataDir: string;
   readonly model: string | null;
+  readonly providerVariables: Readonly<Record<string, string>>;
 }) {
   if (!antigravityReportsUsage(options.version) || executablesThatPrompt.has(options.executable)) return NO_USAGE;
   const tokenFile = join(options.appDataDir, ANTIGRAVITY_TOKEN_FILE);
@@ -99,7 +100,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   const kept = keptReadings.get(key);
   if (kept && Date.now() - kept.at < KEPT_READING_MS) return antigravityRateLimits(kept.groups, options.model);
   const requestedAt = Date.now();
-  const output = yield* runUsageCommand(options.executable, tokenFile);
+  const output = yield* runUsageCommand(options.executable, tokenFile, options.providerVariables);
   if (answerRanPrompt(output)) {
     executablesThatPrompt.add(options.executable);
     logger.warn("The Antigravity CLI ran /usage as a prompt, so OpenBot stops reading the Gemini plan usage with it.");
@@ -116,10 +117,14 @@ class AntigravityUsageFailed extends Schema.TaggedError<AntigravityUsageFailed>(
   cause: Schema.Defect(),
 }) {}
 
-const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (executable: string, tokenFile: string) {
+const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (
+  executable: string,
+  tokenFile: string,
+  providerVariables: Readonly<Record<string, string>>,
+) {
   return yield* Effect.acquireUseRelease(
     privateHome(tokenFile),
-    (home) => collectUsageOutput(executable, home),
+    (home) => collectUsageOutput(executable, home, providerVariables),
     (home) => Effect.promise(() => rm(home, { recursive: true, force: true })),
   );
 });
@@ -151,9 +156,9 @@ async function linkTokenFile(tokenFile: string, target: string): Promise<void> {
   }
 }
 
-function usageEnvironment(home: string): NodeJS.ProcessEnv {
+function usageEnvironment(home: string, providerVariables: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
-  for (const [name, value] of Object.entries(process.env)) {
+  for (const [name, value] of Object.entries({ ...process.env, ...providerVariables })) {
     const upper = name.toUpperCase();
     if (value === undefined || DROPPED_VARIABLE.test(upper) || DROPPED_VARIABLES.has(upper)) continue;
     env[name] = value;
@@ -168,14 +173,18 @@ function usageEnvironment(home: string): NodeJS.ProcessEnv {
   };
 }
 
-function collectUsageOutput(executable: string, home: string): Effect.Effect<string, AntigravityUsageFailed> {
+function collectUsageOutput(
+  executable: string,
+  home: string,
+  providerVariables: Readonly<Record<string, string>>,
+): Effect.Effect<string, AntigravityUsageFailed> {
   const target = cliSpawnTarget(executable, USAGE_ARGS);
   return Effect.acquireUseRelease(
     Effect.try({
       try: () =>
         spawn(target.command, target.args, {
           cwd: home,
-          env: usageEnvironment(home),
+          env: usageEnvironment(home, providerVariables),
           stdio: ["ignore", "pipe", "pipe"],
           shell: false,
           windowsHide: process.platform === "win32",

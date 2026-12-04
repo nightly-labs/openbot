@@ -645,7 +645,7 @@ export class McpGateway {
         this.reportSignInFailure(provider, drop.name, drop.detail);
         continue;
       }
-      this.#hooks.emitError("mcp_server_not_started", dropText(provider, drop));
+      this.#hooks.emitError("mcp_server_not_started", this.redact(dropText(provider, drop)));
     }
   }
 
@@ -696,6 +696,12 @@ export class McpGateway {
 
 function dropText(provider: AgentProvider, drop: McpServerDrop): string {
   if (drop.reason === "failed_in_provider") return drop.detail;
+  if (drop.reason === "unsupported_schema")
+    return sourceText("error.backend.mcpServerToolSchemaUnsupported", {
+      provider: providerLabel(provider),
+      name: drop.name,
+      tool: drop.detail,
+    });
   if (drop.reason === "command_not_found" && isProgramPath(drop.detail))
     return sourceText("error.backend.mcpServerProgramMissing", { name: drop.name });
   return `${providerLabel(provider)} did not get the MCP server "${drop.name}". ${drop.detail}`;
