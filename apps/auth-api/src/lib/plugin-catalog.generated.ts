@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "b1e8f1ed6871249a8a9149c8bd2b268a71af6f3d0f21bfdcbf914898c1ac80df",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -841,12 +841,6 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "91e0e08b776ade344b4128d798cc95ffb513deca4768aa1bb6a93876984f4a2f",
-    },
-    {
-      slug: "heyreach",
-      version: "1.0.0",
-      featured: false,
-      detailSha256: "affb224fa6519d44327bc724015d2f449c7a386dcfd73a3a12241123204591da",
     },
     {
       slug: "highlevel",
@@ -6634,45 +6628,6 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://hex.tech",
     privacyPolicyUrl: "https://learn.hex.tech/docs/legal/privacy",
     termsUrl: "https://learn.hex.tech/docs/legal/terms-and-conditions",
-    skills: [],
-  },
-  heyreach: {
-    slug: "heyreach",
-    name: "HeyReach",
-    tagline: "LinkedIn outreach campaigns",
-    description:
-      "HeyReach lets agents read LinkedIn outreach campaigns, lead lists, and conversations in the signed-in HeyReach workspace. Each user signs in to their own HeyReach account through the browser.",
-    category: "automation",
-    creatorName: "HeyReach",
-    iconUrl:
-      "https://cdn.prod.website-files.com/6a295ff72cf042cd2bb5d03a/6a2961149bef90a92f912aea_HQ-Favicon-1000x1000.png",
-    version: "1.0.0",
-    prompts: [
-      { id: "prompt-campaign-stats", text: "How are my active campaigns doing on acceptance and reply rates?" },
-      { id: "prompt-replies", text: "List the leads who replied this week and what they said." },
-      {
-        id: "prompt-draft-message",
-        text: "Draft a short LinkedIn follow-up for a lead who accepted but did not reply.",
-      },
-    ],
-    apps: [
-      {
-        id: "app-heyreach-mcp",
-        name: "HeyReach",
-        description: "Campaign, lead list, and conversation access, over HeyReach's MCP server with browser sign-in.",
-        iconUrl:
-          "https://cdn.prod.website-files.com/6a295ff72cf042cd2bb5d03a/6a2961149bef90a92f912aea_HQ-Favicon-1000x1000.png",
-        server: {
-          name: "heyreach",
-          transport: "http",
-          url: "https://mcp.heyreach.io/mcp",
-          auth: [{ id: "heyreach-oauth", kind: "link", label: "Sign in" }],
-        },
-      },
-    ],
-    websiteUrl: "https://www.heyreach.io",
-    privacyPolicyUrl: "https://www.heyreach.io/privacy-policy",
-    termsUrl: "https://www.heyreach.io/terms-of-service",
     skills: [],
   },
   highlevel: {

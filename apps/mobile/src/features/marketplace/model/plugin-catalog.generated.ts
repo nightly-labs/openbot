@@ -4782,41 +4782,6 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
-    slug: "heyreach",
-    name: "HeyReach",
-    tagline: "LinkedIn outreach campaigns",
-    description:
-      "HeyReach lets agents read LinkedIn outreach campaigns, lead lists, and conversations in the signed-in HeyReach workspace. Each user signs in to their own HeyReach account through the browser.",
-    category: "automation",
-    creatorName: "HeyReach",
-    version: "1.0.0",
-    prompts: [
-      { id: "prompt-campaign-stats", text: "How are my active campaigns doing on acceptance and reply rates?" },
-      { id: "prompt-replies", text: "List the leads who replied this week and what they said." },
-      {
-        id: "prompt-draft-message",
-        text: "Draft a short LinkedIn follow-up for a lead who accepted but did not reply.",
-      },
-    ],
-    websiteUrl: "https://www.heyreach.io",
-    privacyPolicyUrl: "https://www.heyreach.io/privacy-policy",
-    termsUrl: "https://www.heyreach.io/terms-of-service",
-    featured: false,
-    apps: [
-      {
-        id: "app-heyreach-mcp",
-        name: "HeyReach",
-        description: "Campaign, lead list, and conversation access, over HeyReach's MCP server with browser sign-in.",
-        server: {
-          name: "heyreach",
-          transport: "http",
-          url: "https://mcp.heyreach.io/mcp",
-          auth: [{ id: "heyreach-oauth", kind: "link", label: "Sign in" }],
-        },
-      },
-    ],
-  },
-  {
     slug: "highlevel",
     name: "HighLevel",
     tagline: "CRM and marketing workspace",
