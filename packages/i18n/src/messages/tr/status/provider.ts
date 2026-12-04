@@ -17,7 +17,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "Model sunucusunun belleği bu sohbet için yetmedi. {provider} yeniden deniyor: deneme {attempt}. Yeni bir sohbet daha az bellek gerektirir.",
   "status.provider.modelRetryRateLimited":
-    "Model sağlayıcı istek sayısını sınırlıyor. {provider} yeniden deniyor: {attempt}. deneme.",
+    "Model sağlayıcısı istek sayısını sınırlıyor. {provider} yeniden deniyor: deneme {attempt}.",
   "status.provider.modelRetryRecovered": "Model sağlayıcısı yeniden yanıt veriyor.",
   "status.provider.modelAttemptRetried": "Model bitirmeden durdu. {provider} yeniden denedi.",
   "status.provider.retryRecovered": "{provider} sunucusundan yeniden yanıt alıyor.",
