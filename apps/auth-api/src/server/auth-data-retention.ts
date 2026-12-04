@@ -44,9 +44,16 @@ function marked(name: keyof AuthRetentionResult, table: string, column: string) 
   return { name, table, where: `${column} IS NOT NULL`, parameters: [] };
 }
 
+function remoteSessionRetentionOperations(now: number): AuthRetentionOperation[] {
+  const remoteCutoff = now - 10 * 60_000;
+  return [
+    expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
+    markedBefore("remoteSessions", "remote_sessions", "ended_at", remoteCutoff),
+  ];
+}
+
 export function authRetentionOperations(now: number): AuthRetentionOperation[] {
   const linkCutoff = now - 24 * 60 * 60_000;
-  const remoteCutoff = now - 10 * 60_000;
   return [
     expiredBefore("challenges", "email_login_challenges", "expires_at", now),
     expiredBefore("sessions", "auth_sessions", "expires_at", now),
@@ -54,8 +61,7 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
     expiredBefore("creditCodeLimits", "credit_code_limits", "window_start", now - CREDIT_CODE_LIMIT_WINDOW_MS),
     expiredBefore("teamTickets", "team_auth_tickets", "expires_at", now),
     marked("teamTickets", "team_auth_tickets", "consumed_at"),
-    expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
-    markedBefore("remoteSessions", "remote_sessions", "ended_at", remoteCutoff),
+    ...remoteSessionRetentionOperations(now),
     expiredBefore("watchSessions", "watch_sessions", "expires_at", now),
     marked("watchSessions", "watch_sessions", "revoked_at"),
     expiredBefore("remoteInvites", "remote_invites", "expires_at", linkCutoff),
@@ -177,6 +183,16 @@ const pruneRateLimits = Effect.fn("AuthRetention.pruneRateLimits")(function* (no
   }
   return deleted;
 });
+
+const pruneRemoteSessions = Effect.fn("AuthRetention.pruneRemoteSessions")(function* (now: number) {
+  let deleted = 0;
+  for (const operation of remoteSessionRetentionOperations(now)) deleted += yield* pruneOperation(operation, null);
+  return deleted;
+});
+
+export function pruneExpiredRemoteSessions(database: D1Database, now: number) {
+  return pruneRemoteSessions(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
+}
 
 export function pruneExpiredRateLimits(database: D1Database, now: number) {
   return pruneRateLimits(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
