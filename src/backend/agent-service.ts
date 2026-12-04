@@ -6218,10 +6218,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ...this.#modelForAccount({ ...agent, provider }, undefined),
       });
     yield* this.#moveQueuedRuntimesOffAccount(provider, accountId);
+    const removed = yield* this.#providers.removeProviderAccount(provider, accountId);
     yield* this.#dropAccountReferences(
       (choiceProvider, choiceAccount) => choiceProvider === provider && choiceAccount === accountId,
     );
-    return yield* this.#providers.removeProviderAccount(provider, accountId);
+    return removed;
   });
 
   readonly #removeProviderAccountAfterTurns = Effect.fn("AgentService.removeProviderAccountAfterTurns")(function* (

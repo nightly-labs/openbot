@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -139,7 +139,7 @@ const SIZES: Record<Scale, Sizes> = {
 };
 
 const SEED = 20_261_204;
-const RUN_ROOT = "/tmp/openbot-hsb";
+const RUN_ROOT = `/tmp/openbot-hsb-${createHash("sha256").update(process.cwd()).digest("hex").slice(0, 12)}`;
 const ACCOUNTS_FILE = "openbot-provider-accounts-v1.json";
 const TEAM_FILE = "openbot-team-server-v2.json";
 const APP_VERSION = "0.82.0";

@@ -26,7 +26,7 @@ interface ReconciledThreadKey {
   readonly revision: number;
   readonly messageChangeSequence: number | null;
   readonly mailboxGeneration: number;
-  readonly live: ConversationSnapshot | undefined;
+  readonly live: WeakRef<ConversationSnapshot> | undefined;
   readonly liveRevision: number | undefined;
   readonly liveMessageCount: number | undefined;
 }
@@ -189,7 +189,7 @@ export class MailboxSync {
       revision: this.#database.readConversationRevision(agentId, threadId),
       messageChangeSequence: this.#database.threadMessageChangeSequence(threadId),
       mailboxGeneration,
-      live,
+      live: live ? new WeakRef(live) : undefined,
       liveRevision: live?.revision,
       liveMessageCount: live?.messages.length,
     };
@@ -310,7 +310,7 @@ function sameReconciledThreadKey(left: ReconciledThreadKey, right: ReconciledThr
     left.revision === right.revision &&
     left.messageChangeSequence === right.messageChangeSequence &&
     left.mailboxGeneration === right.mailboxGeneration &&
-    left.live === right.live &&
+    left.live?.deref() === right.live?.deref() &&
     left.liveRevision === right.liveRevision &&
     left.liveMessageCount === right.liveMessageCount
   );
