@@ -494,6 +494,8 @@ export const messages = {
   "server.settings.removeTitle": "Rimuovi il server",
   "server.settings.removeDescription":
     "Rimuovi questo server dal servizio account per tutti i membri. Usalo quando il suo computer non è più disponibile.",
+  "server.settings.deleteDescription":
+    "Elimina in modo permanente questo server con i suoi agenti, le conversazioni e i file. Confermi nel passaggio successivo.",
   "server.settings.removeConfirmTitle": "Rimuovere {name}?",
   "server.settings.removeConfirmDescription":
     "Questo rimuove il server dal servizio account per tutti i membri e termina l'accesso remoto. I file e le chat sul suo computer restano intatti. Per usarlo di nuovo, registralo da quel computer.",

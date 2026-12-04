@@ -515,6 +515,8 @@ export const messages = {
   "server.settings.removeTitle": "Server verwijderen",
   "server.settings.removeDescription":
     "Verwijder deze server uit de accountservice voor alle leden. Gebruik dit als de computer ervan niet meer beschikbaar is.",
+  "server.settings.deleteDescription":
+    "Wis deze server definitief met de agents, gesprekken en bestanden. Je bevestigt dit in de volgende stap.",
   "server.settings.removeConfirmTitle": "{name} verwijderen?",
   "server.settings.removeConfirmDescription":
     "Hiermee verwijder je de server uit de accountservice voor alle leden en stopt de externe toegang. Bestanden en chats op de computer ervan blijven intact. Registreer hem vanaf die computer om hem weer te gebruiken.",
