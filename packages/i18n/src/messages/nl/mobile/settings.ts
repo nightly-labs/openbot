@@ -38,6 +38,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "Betaling mislukt",
   "mobile.settings.billing.status.unpaid": "Onbetaald",
   "mobile.settings.billing.status.paused": "Gepauzeerd",
+  "mobile.settings.credits.useLoadFailed": "Kan de creditinstellingen van deze server niet laden.",
   "mobile.settings.support.help": "Hulp krijgen",
   "mobile.settings.support.discord": "Open een ticket op Discord",
   "mobile.settings.support.discordHint": "De snelste weg naar hulp",
