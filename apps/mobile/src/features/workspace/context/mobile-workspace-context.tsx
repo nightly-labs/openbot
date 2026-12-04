@@ -209,6 +209,7 @@ import { decodeMobileBrowserTabs, mobileHttpSignIns } from "@/features/browser/m
 import { useCarPlayConnected } from "@/features/car-play/car-play-native";
 import { CarPlaySync } from "@/features/car-play/car-play-sync";
 import { MobileChannelStore } from "@/features/channels/model/channel-store";
+import { deleteServerChatMedia, retainChatMediaServers } from "@/features/chat/model/chat-media-folder";
 import { deleteServerDrafts } from "@/features/chat/model/composer-drafts";
 import {
   forgetLocationAlwaysAllowed,
@@ -315,7 +316,7 @@ import {
   reducePendingApprovals,
 } from "@/features/workspace/model/pending-approvals";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
-import { createDownloadQueue } from "@/features/workspace/model/request-lanes";
+import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
 import {
   hasCapability,
   requireCapability,
@@ -756,6 +757,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         clearTimeout(firstConnectionTimers.current.get(serverId));
         firstConnectionTimers.current.delete(serverId);
         deleteServerAvatars(serverId);
+        deleteServerChatMedia(serverId);
         connectionWaits.drop(
           serverId,
           new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady")),
@@ -821,6 +823,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         void workspaceCache?.retain([...available]).catch(() => undefined);
         retainPushNotificationInboxServers([...available]);
         retainAgentBackdrops([...available]);
+        retainChatMediaServers([...available]);
         retainLocationAlwaysAllowed([...available]);
         retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
@@ -931,8 +934,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     };
   }, [directoryRefresh]);
 
-  const [attachmentDownloads] = useState(createDownloadQueue);
-  const [largeAttachmentDownloads] = useState(createDownloadQueue);
+  const [attachmentDownloads] = useState(() => createDownloadQueue(SMALL_DOWNLOADS_IN_FLIGHT));
+  const [largeAttachmentDownloads] = useState(() => createDownloadQueue());
   const syncWrites = useRef<MobileServerSync | null>(null);
   const request = useCallback(
     async <T,>(
