@@ -197,6 +197,7 @@ import {
   AGENT_USAGE_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import { AGENT_VOICES_CAPABILITY, AGENT_VOICES_ROUTES } from "@openbot/contracts/team-protocol/agent-voices-v1";
+import { AGENT_WAITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-waits-events-v1";
 import {
   AGENT_WAITS_CAPABILITY,
   AGENT_WAITS_REQUEST_TEXT_LIMIT,
@@ -17336,6 +17337,58 @@ try {
       });
     return { socket, events, arrived };
   };
+
+  {
+    const waitsChanged = (agentId: string, note: string): AgentEvent => ({
+      type: "waits-changed",
+      snapshot: {
+        agentId,
+        waits: [
+          {
+            id: "wait-event",
+            agentId,
+            note,
+            requestMessageId: "message-wait-event",
+            requestText: "Tell me when the build finishes.",
+            routineId: null,
+            createdAt: new Date(0).toISOString(),
+            wokenAt: null,
+            wakeDeliveryId: null,
+          },
+        ],
+      },
+    });
+    const emit = (event: AgentEvent) => {
+      for (const listener of agentEventListeners) listener(event);
+    };
+    const isWaitsInvalidated = (event: DynamicRecord) => event.type === "waits-invalidated";
+    const isWaitsChanged = (event: DynamicRecord) => event.type === "waits-changed";
+    const withEvents = await openEventSocket([AGENT_WAITS_CAPABILITY, AGENT_WAITS_EVENTS_CAPABILITY]);
+    const withoutEvents = await openEventSocket([AGENT_WAITS_CAPABILITY]);
+    emit(waitsChanged("agent-ada", "first close"));
+    const invalidated = await withEvents.arrived(isWaitsInvalidated, 5_000);
+    emit(waitsChanged("agent-pi", "hidden agent"));
+    accessLevels = { revision: 97, everyone: { "agent-ada": "view" }, roles: [] };
+    emit(waitsChanged("agent-ada", "view only"));
+    accessLevels = { revision: 98, everyone: {}, roles: [] };
+    emit({ type: "conversation-invalidated", agentId: "agent-ada", revision: 93_000 });
+    const barrier = (event: DynamicRecord) => event.type === "conversation-invalidated" && event.revision === 93_000;
+    const withBarrier = await withEvents.arrived(barrier, 5_000);
+    const withoutBarrier = await withoutEvents.arrived(barrier, 5_000);
+    withEvents.socket.close();
+    withoutEvents.socket.close();
+    const received = withEvents.events.filter(isWaitsInvalidated);
+    check(
+      "a wait change reaches a client with agent-waits-events-v1 as the agent ID only, and no client without it, no hidden agent and no member who can only view",
+      invalidated &&
+        withBarrier &&
+        withoutBarrier &&
+        isDeepStrictEqual(received, [{ type: "waits-invalidated", agentId: "agent-ada" }]) &&
+        !withEvents.events.some(isWaitsChanged) &&
+        !withoutEvents.events.some((event) => isWaitsInvalidated(event) || isWaitsChanged(event)),
+      { with: withEvents.events.map((event) => event.type), without: withoutEvents.events.map((event) => event.type) },
+    );
+  }
 
   {
     const capabilities = [MESSAGE_PINS_CAPABILITY];

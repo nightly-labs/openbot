@@ -2594,7 +2594,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   const [selectedWaits, setSelectedWaits] = createSignal<AgentWaitsSnapshot | null>(null);
   let waitsRequest = 0;
-  const loadSelectedWaits = (agentId: string | null, supported: boolean) => {
+  const loadSelectedWaits = (agentId: string | null, supported: boolean, keepOnFailure = false) => {
     waitsRequest += 1;
     const request = waitsRequest;
     const listWaits = workspace.runtime.listWaits;
@@ -2607,7 +2607,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         if (request === waitsRequest) setSelectedWaits(snapshot);
       },
       () => {
-        if (request === waitsRequest) setSelectedWaits(null);
+        if (request === waitsRequest && !keepOnFailure) setSelectedWaits(null);
       },
     );
   };
@@ -2623,6 +2623,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   createEffect(waitsKey, ({ agentId, supported }) => loadSelectedWaits(agentId, supported));
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type !== "waits-invalidated" || event.agentId !== workspace.state.selectedId) return;
+      loadSelectedWaits(event.agentId, workspace.state.capabilities.includes(AGENT_WAITS_CAPABILITY), true);
+    }),
+  );
   const visibleWaits = () => {
     const snapshot = selectedWaits();
     return snapshot && snapshot.agentId === workspace.state.selectedId ? snapshot.waits : undefined;

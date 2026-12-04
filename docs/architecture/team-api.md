@@ -557,8 +557,12 @@ The optional `agent-waits-v1` capability (protocol 9 only) adds `POST /v1/agent-
 agent in the composer of a joined server, with Cancel. `src/main/team-api/route-agent-waits.ts` owns
 the authorization. A hidden or missing agent gets 404; a cancel needs `chat` on the agent (else 403).
 The host cuts each request text to 2,000 characters. A wait that is already closed gets 409 with the
-host's sentence. The host sends no event when a wait changes, so a client reads the list again after a
-cancel and when a turn of the agent starts or ends.
+host's sentence. A client reads the list again after a cancel and when a turn of the agent starts or
+ends. The optional `agent-waits-events-v1` capability (protocol 10 only) adds the event
+`{ type: "waits-invalidated", agentId }` (`team-protocol/agent-waits-events-v1.ts`). The host sends it
+each time a wait of the agent opens, wakes, closes or is cancelled, also in a side thread or a channel,
+and only to a member with `chat` on the agent. The event has no wait data: the client reads the list
+again. A client of a host without the capability keeps only the turn reads.
 
 The optional `pending-approval-v1` capability (protocol 9 only) adds `POST /v1/agent-approvals/read`
 (`agentId`, `requestId`). It returns `{ approval }`, the whole copy of one approval that the agent waits
