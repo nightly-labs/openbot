@@ -55,6 +55,7 @@ function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps
     <SettingsSection title={serverName} footer={setting.error}>
       <SettingsRow leading={<SwitchIcon icon={Bot} />}>
         <CreditSwitch
+          key={current ? "loaded" : "loading"}
           value={current?.agents ?? false}
           disabled={!current}
           label={t("mobile.server.settings.mediaApprovalAgents")}
@@ -66,6 +67,7 @@ function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps
       </SettingsRow>
       <SettingsRow leading={<SwitchIcon icon={BellRing} />}>
         <CreditSwitch
+          key={current ? "loaded" : "loading"}
           value={current?.askWhenBlocked ?? true}
           disabled={!current}
           label={t("mobile.server.settings.mediaApprovalAsk")}
@@ -98,6 +100,7 @@ function MemberCreditAskSwitch({ serverId, serverName }: CreditUseSwitchesProps)
     <SettingsSection title={serverName} footer={setting.error}>
       <SettingsRow leading={<SwitchIcon icon={BellRing} />}>
         <CreditSwitch
+          key={current ? "loaded" : "loading"}
           value={current ? !current.muted : true}
           disabled={!current}
           label={t("mobile.server.settings.mediaApprovalAsk")}

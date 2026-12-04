@@ -3,9 +3,12 @@ import { Capsule, HStack, Image, Spacer, Text, ZStack } from "@expo/ui/swift-ui"
 import {
   Animation,
   accessibilityAddTraits,
+  accessibilityElement,
   accessibilityLabel,
   animation,
   background,
+  contentShape,
+  disabled as disabledModifier,
   foregroundStyle,
   frame,
   glassEffect,
@@ -17,6 +20,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
 import { useCreditSwitchColors } from "./credit-switch-colors";
 import type { SettingsSwitchProps } from "./settings-controls.types";
@@ -35,6 +39,7 @@ export function CreditSwitch({ value, disabled, label, dark, onValueChange }: Se
   const colors = useCreditSwitchColors();
   const reducedMotion = useReducedMotion();
   const reducedTransparency = useReducedTransparency();
+  const labelFont = useNativeLabelFont();
   const glass = isLiquidGlassAvailable() && !reducedTransparency;
   const thumbColor = value ? colors.thumbOn : colors.thumbOff;
   const thumbSurface = glass
@@ -42,18 +47,25 @@ export function CreditSwitch({ value, disabled, label, dark, onValueChange }: Se
     : background(thumbColor, shapes.circle());
   return (
     <Host matchContents={{ vertical: true }} style={{ width: "100%" }} colorScheme={dark ? "dark" : "light"}>
-      <HStack spacing={12}>
-        <Text>{label}</Text>
+      <HStack
+        spacing={12}
+        modifiers={[
+          contentShape(shapes.rectangle()),
+          onTapGesture(() => {
+            if (!disabled) onValueChange(!value);
+          }),
+          accessibilityElement("ignore"),
+          accessibilityLabel(label),
+          accessibilityAddTraits(value ? ["isToggle", "isSelected"] : ["isToggle"]),
+          disabledModifier(disabled),
+        ]}
+      >
+        <Text modifiers={labelFont}>{label}</Text>
         <Spacer />
         <ZStack
           modifiers={[
             frame({ width: TRACK_WIDTH, height: TRACK_HEIGHT }),
             opacity(disabled ? DISABLED_OPACITY : 1),
-            onTapGesture(() => {
-              if (!disabled) onValueChange(!value);
-            }),
-            accessibilityLabel(label),
-            accessibilityAddTraits(value ? ["isToggle", "isSelected"] : ["isToggle"]),
             animation(reducedMotion ? REDUCED_MOVE : MOVE, value),
           ]}
         >
