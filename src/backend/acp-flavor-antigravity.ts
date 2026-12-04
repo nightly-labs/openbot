@@ -101,7 +101,6 @@ const GEMINI_REQUEST_FAILURES = [
     "error.provider.antigravityServiceFailure",
     /\b(?:status|code|HTTP(?:\/[\d.]+)?)\W{0,4}50[0-4]\b|\bservice unavailable\b|\boverloaded\b|\bdeadline exceeded\b|\binternal server error\b/iu,
   ],
-  ["error.provider.antigravityServiceFailure", GEMINI_NOT_FOUND],
   ["error.provider.antigravitySignInRefused", GEMINI_INVALID_CREDENTIALS],
   [
     "error.provider.antigravityToolFormatRefused",
@@ -109,6 +108,7 @@ const GEMINI_REQUEST_FAILURES = [
   ],
   ["error.provider.antigravityRequestRejected", GEMINI_INVALID_ARGUMENT],
   ["error.provider.antigravityNetwork", GEMINI_NETWORK_FAILURE],
+  ["error.provider.antigravityServiceFailure", GEMINI_NOT_FOUND],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
 type GeminiRequestFailureKey = (typeof GEMINI_REQUEST_FAILURES)[number][0];
@@ -158,8 +158,7 @@ function geminiAnswerFailure(answer: string): { message: string; key: GeminiRequ
 function geminiTurnFailureCause(answer: string, reachedModel: boolean): CauseCode | null {
   if (geminiMcpLoadFailure(answer.replace(GEMINI_WARNING_ANSWER, "")) !== null) return null;
   const { key } = geminiAnswerFailure(answer);
-  const cause = key ? GEMINI_FAILURE_CAUSES[key] : undefined;
-  if (cause) return cause;
+  if (key && key !== "error.provider.antigravityServiceFailure") return GEMINI_FAILURE_CAUSES[key] ?? null;
   return reachedModel && GEMINI_NOT_FOUND.test(answer) ? "provider_unavailable" : null;
 }
 

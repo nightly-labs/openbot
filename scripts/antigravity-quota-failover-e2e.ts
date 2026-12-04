@@ -406,19 +406,30 @@ try {
       }),
     );
     await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    const before = prompts().length;
     const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "LOST-NOW" }));
     const deliveryId = receipt.deliveries[0]?.id;
     assert.ok(deliveryId, `${name}: the message has a delivery`);
-    const error = await waitFor(`${name}: the error`, () => mailbox.getDelivery(deliveryId)?.delivery.error);
+    const status = await waitFor(`${name}: the message to end`, () => {
+      const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+      return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+    });
+    await waitFor(`${name}: the queue to settle`, () => idle(agent.id));
+    const error = mailbox.getDelivery(deliveryId)?.delivery.error ?? "";
+    const sent = prompts()
+      .slice(before)
+      .map((prompt) => prompt.model);
     const plain = sourceText("error.provider.antigravityServiceFailure", { detail: "" }).trim();
     report.cases.push({
       name,
-      status: mailbox.getDelivery(deliveryId)?.delivery.status ?? "unknown",
+      status,
       model: "gemini-lost-c",
       prompts: [],
       errors: 0,
-      passed: error.includes(plain),
+      passed: status === "failed" && sent.length === 1 && error.includes(plain),
     });
+    assert.equal(status, "failed", `${name}: the message fails`);
+    assert.deepEqual(sent, ["gemini-lost-c"], `${name}: OpenBot sends the message one time only`);
     assert.ok(
       error.includes(plain),
       `${name}: the error says that the Gemini service did not complete the request: ${error}`,
