@@ -92,6 +92,13 @@ await Promise.all([
   access(resolve(resourcesPath, "remote-desktop-runtime/sources/sunshine-v2026.516.143833-openbot.patch")),
   access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-openbot-source.tar.gz")),
   access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-openbot.patch")),
+  access(
+    resolve(
+      resourcesPath,
+      "remote-desktop-runtime/sources/webrtc-rs-c9675e222245e95c056e2dcc0195fb076ffa9b89-openbot-source.tar.gz",
+    ),
+  ),
+  access(resolve(resourcesPath, "remote-desktop-runtime/sources/webrtc-rs-0.17.1-openbot.patch")),
   access(resolve(remoteRuntimePath, "Sunshine.app/Contents/MacOS/Sunshine")),
   access(resolve(remoteRuntimePath, "web-server")),
   access(resolve(remoteRuntimePath, "streamer")),

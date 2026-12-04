@@ -590,6 +590,7 @@
     "./features/crm/crm-state": "./src/features/crm/crm-state.ts",
     "./features/crm/crm.css": "./src/features/crm/crm.css",
     "./features/email/EmailDictation": "./src/features/email/EmailDictation.tsx",
+    "./features/email/EmailRules": "./src/features/email/EmailRules.tsx",
     "./features/email/EmailView": "./src/features/email/EmailView.tsx",
     "./features/email/email-model": "./src/features/email/email-model.ts",
     "./features/email/email-state": "./src/features/email/email-state.ts",

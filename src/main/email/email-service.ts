@@ -65,6 +65,7 @@ import {
   renameFolder,
   rulesAfterDelete,
   rulesAfterRename,
+  setDomainRule,
   setFlags,
   setFolderIcon,
   setKeywords,
@@ -275,6 +276,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const watcher = new EmailWatcher({
     rules: (accountId) => preferences.get().rules.filter((rule) => rule.accountId === accountId),
+    domainRules: (accountId) => preferences.get().domainRules.filter((rule) => rule.accountId === accountId),
     onMail: (accountId) => sync.kick(accountId),
     onState: (accountId, error) => {
       if (states.get(accountId) === error) return;
@@ -559,6 +561,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
       tags: prefs.tags,
       rules: prefs.rules,
+      domainRules: prefs.domainRules,
       order: prefs.order,
       sync: syncStatus(),
     };
@@ -664,6 +667,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* preferences.update((current) => ({
       ...current,
       rules: current.rules.filter((rule) => rule.accountId !== ref.accountId),
+      domainRules: current.domainRules.filter((rule) => rule.accountId !== ref.accountId),
       icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
       order: { ...current.order, folders: current.order.folders.filter((entry) => entry.accountId !== ref.accountId) },
     }));
@@ -997,8 +1001,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const ruleChange = Effect.fn("EmailService.ruleChange")(function* (
     accountId: string,
-    address: string,
     folderPath: string | null,
+    set: (current: EmailPreferences, folders: FolderList | null) => ReturnType<typeof setRule>,
   ) {
     if (!accounts.get(accountId)) return { ok: false, error: "missing" } satisfies EmailApplyResult;
     const folders =
@@ -1006,7 +1010,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         ? Result.succeed<FolderList | null>(null)
         : yield* Effect.result(withSession(accountId, (session) => knownFolders(session, accountId, [folderPath])));
     if (Result.isFailure(folders)) return failed(folders.failure) satisfies EmailApplyResult;
-    return yield* changePreferences((current) => setRule(current, folders.success, accountId, address, folderPath));
+    return yield* changePreferences((current) => set(current, folders.success));
   });
 
   const iconChange = Effect.fn("EmailService.iconChange")(function* (
@@ -1124,6 +1128,13 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
               ? {
                   ...current,
                   rules: rulesAfterRename(current.rules, change.accountId, moved.from, moved.to, folders.delimiter),
+                  domainRules: rulesAfterRename(
+                    current.domainRules,
+                    change.accountId,
+                    moved.from,
+                    moved.to,
+                    folders.delimiter,
+                  ),
                   icons: placesAfterRename(current.icons, change.accountId, moved.from, moved.to, folders.delimiter),
                   order: {
                     ...current.order,
@@ -1147,6 +1158,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
           (current, folders) => ({
             ...current,
             rules: rulesAfterDelete(current.rules, change.accountId, change.path, folders.delimiter),
+            domainRules: rulesAfterDelete(current.domainRules, change.accountId, change.path, folders.delimiter),
             icons: placesAfterDelete(current.icons, change.accountId, change.path, folders.delimiter),
             order: {
               ...current.order,
@@ -1182,7 +1194,13 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       case "tag-delete":
         return yield* changePreferences((current) => deleteTag(current, change.tagId));
       case "rule-set":
-        return yield* ruleChange(change.accountId, change.address, change.folderPath);
+        return yield* ruleChange(change.accountId, change.folderPath, (current, folders) =>
+          setRule(current, folders, change.accountId, change.address, change.folderPath),
+        );
+      case "domain-rule-set":
+        return yield* ruleChange(change.accountId, change.folderPath, (current, folders) =>
+          setDomainRule(current, folders, change.accountId, change.domain, change.folderPath),
+        );
     }
   });
 
