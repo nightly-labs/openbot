@@ -320,6 +320,7 @@ export interface ProviderHooks {
   onProvidersReady(): Effect.Effect<void, ProviderOperationFailed>;
   onProviderLost(client: AgentClient): void;
   onClientStopped(client: AgentClient): Effect.Effect<void>;
+  onLostWorkHandedOver?(client: AgentClient, threadIds: readonly string[]): Effect.Effect<void>;
   isStopping(): boolean;
   isProviderBusy(provider: AgentProvider): boolean;
   isProviderBusyApartFrom?(provider: AgentProvider, agentId: string): boolean;
@@ -370,6 +371,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #emitError: (code: string, error: unknown, agentId?: string, context?: FailureContext) => void;
   readonly #requestTimeoutMs: number;
   readonly #longStartTimeoutMs: number;
+  readonly #backgroundWorkWaitMs: number;
   readonly #clientFactory: AgentClientFactory | null;
   readonly #bundledExecutables: BundledProviderExecutables;
   readonly #credentials: ProviderClientContext;
@@ -473,6 +475,7 @@ export class ProviderRuntime implements ProviderPort {
     emitError: (code: string, error: unknown, agentId?: string, context?: FailureContext) => void;
     requestTimeoutMs: number;
     longStartTimeoutMs?: number;
+    backgroundWorkWaitMs?: number;
     preferredProvider: AgentProvider;
     preferredModel?: AgentModelId | null;
     clientFactory: AgentClientFactory | null;
@@ -494,6 +497,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#emitError = options.emitError;
     this.#requestTimeoutMs = options.requestTimeoutMs;
     this.#longStartTimeoutMs = options.longStartTimeoutMs ?? LONG_START_TIMEOUT_MS;
+    this.#backgroundWorkWaitMs = options.backgroundWorkWaitMs ?? PROVIDER_BACKGROUND_WORK_WAIT_MS;
     this.#preferredProvider = options.preferredProvider;
     this.#preferredModel = options.preferredModel ?? null;
     this.#clientFactory = options.clientFactory;
@@ -976,7 +980,7 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   #holdsBackgroundWork(provider: AgentProvider, waitingSince: number): boolean {
-    if (Date.now() - waitingSince >= PROVIDER_BACKGROUND_WORK_WAIT_MS) return false;
+    if (Date.now() - waitingSince >= this.#backgroundWorkWaitMs) return false;
     return this.#clients.get(provider)?.runsBackgroundWork?.() === true;
   }
 
@@ -2467,7 +2471,7 @@ export class ProviderRuntime implements ProviderPort {
     while (true) {
       yield* this.#awaitIdleForUpdate(provider, signal, onWait, waitingSince);
       const status = yield* this.#runProviderConnectionCommand(provider, () =>
-        this.#updateProviderCli(provider, install),
+        this.#updateProviderCli(provider, install, waitingSince),
       );
       if (status) return status;
     }
@@ -2512,6 +2516,7 @@ export class ProviderRuntime implements ProviderPort {
     this: ProviderRuntime,
     provider: AgentProvider,
     install: () => Effect.Effect<string, ProviderOperationFailed>,
+    waitingSince: number,
   ) {
     const start = this.#providerStarts.get(provider);
     if (start) yield* Deferred.await(start);
@@ -2530,7 +2535,7 @@ export class ProviderRuntime implements ProviderPort {
       providerStep(() => {
         if ((provider === "codex" && this.#codexLogin.pending) || this.#cliLogin.has(provider))
           throw new Error(sourceText("error.provider.cliSigningIn", { provider: providerLabel(provider) }));
-        if (this.#hooks.isProviderBusy(provider)) return false;
+        if (this.#hooks.isProviderBusy(provider) || this.#holdsBackgroundWork(provider, waitingSince)) return false;
         this.#updatesWhenIdle.delete(provider);
         this.#setProviderConnectionState(provider, "connecting", false);
         this.#replacingCli.add(provider);
@@ -3383,7 +3388,7 @@ export class ProviderRuntime implements ProviderPort {
     client: AgentClient,
     cli: AgentCliInfo,
     account: NonNullable<AccountReadResult["account"]>,
-    options: { isCurrent?: () => boolean; notifyReady?: boolean; disposals?: number } = {},
+    options: { isCurrent?: () => boolean; notifyReady?: boolean; disposals?: number; handsOverLostWork?: boolean } = {},
   ) {
     const disposals = options.disposals ?? this.#disposals;
     const disposed = () => this.#hooks.isStopping() || disposals !== this.#disposals;
@@ -3468,8 +3473,13 @@ export class ProviderRuntime implements ProviderPort {
           return;
         }
         if (previousClient && previousClient !== client) {
+          const handedOver = options.handsOverLostWork ? (previousClient.handOverLostWork?.(client) ?? []) : [];
           yield* previousClient.stop().pipe(Effect.catch(() => Effect.void));
           yield* this.#hooks.onClientStopped(previousClient);
+          if (handedOver.length > 0 && this.#hooks.onLostWorkHandedOver)
+            yield* this.#hooks
+              .onLostWorkHandedOver(client, handedOver)
+              .pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
         }
         if (disposed()) return;
         if (provider === "codex") yield* this.#refreshUsage(client).pipe(Effect.ignore, Effect.forkIn(this.#scope));
@@ -3634,6 +3644,7 @@ export class ProviderRuntime implements ProviderPort {
     yield* this.#activateProviderClient(provider, candidate.client, cli, candidate.account, {
       notifyReady: false,
       disposals,
+      handsOverLostWork: true,
     }).pipe(toProviderOperationFailed);
   }, Effect.uninterruptible);
 

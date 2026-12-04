@@ -464,6 +464,7 @@ export interface AgentServiceOptions {
   mailbox: MailboxStore;
   browser: AgentBrowserHost;
   requestTimeoutMs?: number;
+  providerBackgroundWorkWaitMs?: number;
   contextCompactionTimeoutMs?: number;
   cacheExpiryCompactionDelayMs?: number;
   cacheExpiryCompaction?: () => boolean;
@@ -708,6 +709,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       mailbox,
       browser,
       requestTimeoutMs = 30_000,
+      providerBackgroundWorkWaitMs,
       preferredProvider = "codex",
       preferredModel = null,
       clientFactory = null,
@@ -1157,6 +1159,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               ),
             );
           }),
+        onLostWorkHandedOver: (client, threadIds) => this.#continueHandedOverWork(client, threadIds),
         sharedRoot: () => this.#store.sharedRoot,
         isStopping: () => this.#stopping,
         isProviderBusy: (provider) => this.#isProviderBusy(provider),
@@ -1225,6 +1228,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       emit: (event) => this.#emit(event),
       emitError: (code, error, agentId, context) => this.#emitError(code, error, agentId, context),
       requestTimeoutMs,
+      ...(providerBackgroundWorkWaitMs === undefined ? {} : { backgroundWorkWaitMs: providerBackgroundWorkWaitMs }),
       preferredProvider,
       preferredModel,
       clientFactory,
@@ -6428,6 +6432,31 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
   }
+
+  readonly #continueHandedOverWork = Effect.fn("AgentService.continueHandedOverWork")(function* (
+    this: AgentService,
+    client: AgentClient,
+    threadIds: readonly string[],
+  ) {
+    for (const threadId of threadIds) {
+      const agentId = this.#conversation.agentForThread(threadId);
+      const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+      if (!agent || providerForAgent(agent) !== client.provider) continue;
+      if (this.#tasks.taskForThread(this.#conversation.publicThreadId(agent.id, threadId)) !== null) continue;
+      const resume =
+        this.#conversation.loadedClientFor(threadId) === client
+          ? Effect.void
+          : this.#threads.resumeThread(agent, client, threadId);
+      const woke = yield* Effect.result(
+        resume.pipe(Effect.andThen(client.wakeAfterLostWork?.(threadId) ?? Effect.void)),
+      );
+      if (Result.isFailure(woke))
+        logger.warn("The agent got no turn after a provider update stopped its background work.", {
+          provider: client.provider,
+          error: woke.failure,
+        });
+    }
+  });
 
   #isProviderBusy(provider: AgentProvider): boolean {
     return (
