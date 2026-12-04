@@ -94,6 +94,8 @@ export const messages = {
   "email.thread.attachments": "קבצים מצורפים",
   "email.attachment.save": "שמירת {name}",
   "email.thread.truncated": "ההודעה הזו ארוכה מכדי להציג אותה במלואה.",
+  "email.thread.content": "תוכן ההודעה",
+  "email.thread.showPictures": "הצגת תמונות",
   "email.thread.loading": "טוען את השרשור",
 
   "email.folders.title": "תיקיות",

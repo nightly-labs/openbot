@@ -1,0 +1,301 @@
+import {
+  type ChatChartCell,
+  type ChatChartRow,
+  type ChatChartSpec,
+  normalizeChatChartDate,
+} from "@openbot/contracts/chat-chart";
+import { createMemo, Match, Switch } from "solid-js";
+import { AreaChart } from "./AreaChart";
+import { BarChart } from "./BarChart";
+import { CandlestickChart } from "./CandlestickChart";
+import { formatValue as defaultFormatValue } from "./chart-format";
+import type { ChartCell, ChartRow, ChartSeries, ChartValueFormat, ChartX } from "./chart-types";
+import { FunnelChart, type FunnelStage } from "./FunnelChart";
+import { GanttChart } from "./GanttChart";
+import { Gauge } from "./Gauge";
+import type { GanttTask } from "./gantt-rows";
+import type { GanttScale } from "./gantt-time";
+import { HeatmapChart } from "./HeatmapChart";
+import { LineChart } from "./LineChart";
+import { PieChart } from "./PieChart";
+import { RadarChart } from "./RadarChart";
+import { SankeyChart, type SankeyData } from "./SankeyChart";
+import { ScatterChart } from "./ScatterChart";
+
+export type ChatChartProps = Readonly<{ spec: ChatChartSpec; title: string }>;
+
+const DAY_MS = 86_400_000;
+const RADAR_LEVELS = 5;
+const NICE_STEPS = [1, 2, 2.5, 5, 10];
+const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
+const PREFIX_SYMBOL = /^[$€£¥]$/u;
+const PERCENT_UNIT = /^(%|percent|pct)$/iu;
+const MONTH_ONLY = /^\d{4}-\d{2}$/u;
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+
+const columnKey = (index: number) => `c${index}`;
+
+function unitFormat(unit: string): ChartValueFormat {
+  if (unit === "") return defaultFormatValue;
+  if (CURRENCY_CODES.has(unit)) {
+    const whole = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: unit,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
+    const cents = new Intl.NumberFormat(undefined, { style: "currency", currency: unit, maximumFractionDigits: 2 });
+    return (value) => (Number.isInteger(value) ? whole : cents).format(value);
+  }
+  if (PERCENT_UNIT.test(unit)) return (value) => `${defaultFormatValue(value)}%`;
+  if (PREFIX_SYMBOL.test(unit)) return (value) => `${unit}${defaultFormatValue(value)}`;
+  return (value) => `${defaultFormatValue(value)} ${unit}`;
+}
+
+function isDateColumn(rows: readonly ChatChartRow[], index: number): boolean {
+  return rows.every((row) => {
+    const cell = row[index];
+    return typeof cell === "string" && normalizeChatChartDate(cell) !== undefined;
+  });
+}
+
+function chartDate(text: string): Date {
+  const value = normalizeChatChartDate(text) ?? text;
+  if (MONTH_ONLY.test(value)) return new Date(`${value}-01T00:00`);
+  if (DAY_ONLY.test(value)) return new Date(`${value}T00:00`);
+  return new Date(value);
+}
+
+function chartCell(cell: ChatChartCell, asDate: boolean): ChartCell {
+  return asDate && typeof cell === "string" ? chartDate(cell) : cell;
+}
+
+function chartRows(spec: ChatChartSpec, datesInFirstColumn: boolean): ChartRow[] {
+  const firstIsDate = datesInFirstColumn && isDateColumn(spec.rows, 0);
+  return spec.rows.map((row) =>
+    Object.fromEntries(row.map((cell, index) => [columnKey(index), chartCell(cell, index === 0 && firstIsDate)])),
+  );
+}
+
+function valueSeries(spec: ChatChartSpec): ChartSeries[] {
+  return spec.columns.slice(1).map((label, index) => ({ key: columnKey(index + 1), label }));
+}
+
+function text(cell: ChatChartCell | undefined): string {
+  return cell === null || cell === undefined ? "" : String(cell);
+}
+
+function amount(cell: ChatChartCell | undefined): number {
+  return typeof cell === "number" ? cell : 0;
+}
+
+function funnelStages(spec: ChatChartSpec): FunnelStage[] {
+  return spec.rows.map((row) => ({ label: text(row[0]), value: amount(row[1]) }));
+}
+
+function sankeyData(spec: ChatChartSpec): SankeyData {
+  const names = [...new Set(spec.rows.flatMap((row) => [text(row[0]), text(row[1])]))];
+  return {
+    nodes: names.map((name) => ({ id: name, label: name })),
+    links: spec.rows.map((row) => ({ source: text(row[0]), target: text(row[1]), value: amount(row[2]) })),
+  };
+}
+
+function distinctGroups(spec: ChatChartSpec, index: number): ChartSeries[] {
+  const names = [...new Set(spec.rows.map((row) => text(row[index])).filter((name) => name !== ""))];
+  return names.map((name) => ({ key: name, label: name }));
+}
+
+function ganttTasks(spec: ChatChartSpec): GanttTask[] {
+  return spec.rows.map((row, index) => {
+    const group = text(row[3]);
+    return {
+      id: `task-${index}`,
+      name: text(row[0]),
+      start: ganttInput(text(row[1])),
+      end: ganttInput(text(row[2])),
+      ...(group === "" ? {} : { group }),
+    };
+  });
+}
+
+function ganttInput(value: string): ChartX {
+  return DAY_ONLY.test(value) ? value : chartDate(value);
+}
+
+function ganttTimes(spec: ChatChartSpec): number[] {
+  return spec.rows.flatMap((row) => [chartDate(text(row[1])).getTime(), chartDate(text(row[2])).getTime()]);
+}
+
+function ganttScale(spec: ChatChartSpec): GanttScale {
+  const times = ganttTimes(spec);
+  const days = (Math.max(...times) - Math.min(...times)) / DAY_MS;
+  if (days <= 21) return "day";
+  return days <= 120 ? "week" : "month";
+}
+
+function ganttFocus(spec: ChatChartSpec): { focus?: Date } {
+  const times = ganttTimes(spec);
+  const first = Math.min(...times);
+  const now = Date.now();
+  if (now >= first && now <= Math.max(...times) + DAY_MS) return {};
+  return { focus: new Date(first) };
+}
+
+function radarMax(spec: ChatChartSpec): number {
+  const high = Math.max(0, ...spec.rows.flatMap((row) => row.slice(1).map(amount)));
+  if (high === 0) return RADAR_LEVELS;
+  const raw = high / RADAR_LEVELS;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = NICE_STEPS.map((factor) => factor * magnitude).find((candidate) => candidate >= raw) ?? raw;
+  return step * RADAR_LEVELS;
+}
+
+function gaugeMax(spec: ChatChartSpec): number {
+  const max = spec.rows[0]?.[1];
+  if (typeof max === "number") return max;
+  return Math.max(100, amount(spec.rows[0]?.[0]));
+}
+
+export function ChatChart(props: ChatChartProps) {
+  const format = createMemo(() => unitFormat(props.spec.unit));
+  const datedRows = createMemo(() => chartRows(props.spec, true));
+  const rows = createMemo(() => chartRows(props.spec, false));
+  const series = createMemo(() => valueSeries(props.spec));
+  const funnel = createMemo(() => funnelStages(props.spec));
+  const sankey = createMemo(() => sankeyData(props.spec));
+  const scatterSeries = createMemo(() =>
+    props.spec.columns.length > 2
+      ? distinctGroups(props.spec, 2)
+      : [{ key: columnKey(1), label: props.spec.columns[1] ?? "" }],
+  );
+  const ganttGroups = createMemo(() => distinctGroups(props.spec, 3));
+  const tasks = createMemo(() => ganttTasks(props.spec));
+  const column = (index: number) => props.spec.columns[index] ?? "";
+  const xLabel = () => column(0);
+  return (
+    <Switch>
+      <Match when={props.spec.type === "line"}>
+        <LineChart
+          title={props.title}
+          data={datedRows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          series={series()}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "area"}>
+        <AreaChart
+          title={props.title}
+          data={datedRows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          series={series()}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "bar"}>
+        <BarChart
+          title={props.title}
+          data={rows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          series={series()}
+          stacked={props.spec.stacked}
+          orientation={props.spec.horizontal ? "horizontal" : "vertical"}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "radar"}>
+        <RadarChart
+          title={props.title}
+          max={radarMax(props.spec)}
+          levels={RADAR_LEVELS}
+          data={rows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          series={series()}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "pie"}>
+        <PieChart
+          title={props.title}
+          data={rows()}
+          label={columnKey(0)}
+          value={columnKey(1)}
+          labelHeader={xLabel()}
+          valueLabel={column(1)}
+          innerRadius={0.62}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "funnel"}>
+        <FunnelChart title={props.title} data={funnel()} valueLabel={column(1)} formatValue={format()} />
+      </Match>
+      <Match when={props.spec.type === "scatter"}>
+        <ScatterChart
+          title={props.title}
+          data={rows()}
+          x={columnKey(0)}
+          y={columnKey(1)}
+          xLabel={xLabel()}
+          yLabel={column(1)}
+          series={scatterSeries()}
+          {...(props.spec.columns.length > 2 ? { group: columnKey(2) } : {})}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "heatmap"}>
+        <HeatmapChart
+          title={props.title}
+          data={datedRows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          value={columnKey(1)}
+          valueLabel={column(1)}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "sankey"}>
+        <SankeyChart title={props.title} data={sankey()} valueLabel={column(2)} formatValue={format()} />
+      </Match>
+      <Match when={props.spec.type === "gauge"}>
+        <Gauge
+          title={props.title}
+          label={xLabel()}
+          value={amount(props.spec.rows[0]?.[0])}
+          min={0}
+          max={gaugeMax(props.spec)}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "candlestick"}>
+        <CandlestickChart
+          title={props.title}
+          data={datedRows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          open={columnKey(1)}
+          high={columnKey(2)}
+          low={columnKey(3)}
+          close={columnKey(4)}
+          {...(props.spec.columns.length > 5 ? { volume: columnKey(5) } : {})}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.type === "gantt"}>
+        <GanttChart
+          title={props.title}
+          tasks={tasks()}
+          groups={ganttGroups()}
+          labelTitle={xLabel()}
+          scale={ganttScale(props.spec)}
+          {...ganttFocus(props.spec)}
+          revealed
+        />
+      </Match>
+    </Switch>
+  );
+}

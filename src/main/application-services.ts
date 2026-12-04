@@ -257,6 +257,7 @@ import {
   readDevelopmentHostEmail,
   startDevelopmentRemoteRole,
 } from "./development-remote-bootstrap";
+import { DOWNLOAD_URL } from "./download-url";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
 import type { EmailService } from "./email/email-operations";
@@ -1471,7 +1472,7 @@ export async function createApplicationServices({
   const cpuLimitModule = app.isPackaged
     ? join(process.resourcesPath, "agent-runtime", "cpu-limit.cjs")
     : resolve(__dirname, "../../resources/agent-runtime/cpu-limit.cjs");
-  const certificateEnvironment = await Effect.runPromise(
+  const certificateEnvironment: { SSL_CERT_FILE?: string } = await Effect.runPromise(
     agentCertificateEnvironment(join(app.getPath("userData"), AGENT_CERTIFICATES_FILE)).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
@@ -1992,6 +1993,7 @@ export async function createApplicationServices({
   const bitwardenCliTarget = runtimeTarget(process.platform, process.arch);
   const bitwardenDataDirectory = join(app.getPath("userData"), "provider-state", "bitwarden-host");
   const bitwardenConnector = new BitwardenConnectorService({
+    ...(certificateEnvironment.SSL_CERT_FILE ? { systemCertificatesFile: certificateEnvironment.SSL_CERT_FILE } : {}),
     host: {
       store: new BitwardenConnectorStore(join(app.getPath("userData"), BITWARDEN_CONNECTOR_FILE), secretCipher),
       dataDirectory: bitwardenDataDirectory,
@@ -4394,7 +4396,13 @@ export async function createApplicationServices({
       write: (line) => process.stdout.write(line),
     });
   }
-  configureAttachmentProtocol({ mailbox, agents: service, remoteServers, attachmentPreviews });
+  configureAttachmentProtocol({
+    mailbox,
+    agents: service,
+    remoteServers,
+    attachmentPreviews,
+    translate: language.translate,
+  });
   configureServerLogoProtocols({ teamStore, remoteServers });
   const browserView = new BrowserViewClient({
     servers: remoteServers,
@@ -4568,7 +4576,7 @@ export async function createApplicationServices({
   const installRecordPath = recordsInstallAttempts(process.platform)
     ? join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE)
     : null;
-  const notInstalledVersion = installRecordPath
+  const notInstalledUpdate = installRecordPath
     ? Effect.runSync(readNotInstalledUpdate(installRecordPath, app.getVersion()))
     : null;
   const updater = new UpdateService(updateAdapter, {
@@ -4610,7 +4618,14 @@ export async function createApplicationServices({
           restartFromInstalledCopy: (bundlePath: string) => restartFromInstalledCopy(app, bundlePath, currentVersion),
         }
       : {}),
-    ...(installRecordPath ? { installRecordPath, notInstalledVersion } : {}),
+    ...(installRecordPath
+      ? {
+          installRecordPath,
+          notInstalledUpdate,
+          openDownloadPage: () =>
+            externalLinks.open(DOWNLOAD_URL).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
+        }
+      : {}),
     appImagePath,
     updaterCacheDirectory,
   });
@@ -4680,7 +4695,7 @@ export async function createApplicationServices({
     savePreference: (change) => writeUpdatePreference(updatePreferenceFile, change),
     log: (message) => logger.info(message),
     announce: (state, version) => host.announceRestart(state, version),
-    notInstalledVersion,
+    notInstalledVersion: notInstalledUpdate?.version ?? null,
     clientInUse: hostedServer ? clientInUseSinceStart : undefined,
     maximumIdleWait: hostedServer
       ? { afterMs: HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, providerOperationPending: () => service.hasProviderOperation() }

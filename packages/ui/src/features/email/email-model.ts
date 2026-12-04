@@ -132,6 +132,7 @@ export interface EmailModel {
   closeDraft(draft: string): void;
   suggestReplies(input: EmailSuggestInput, fresh: boolean): Promise<EmailSuggestedReply[] | null>;
   saveAttachment(accountId: string, ref: EmailMessageRef, part: string): Promise<void>;
+  inlinePictureUrl(accountId: string, ref: EmailMessageRef, part: string): string | null;
   addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
   discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
