@@ -43,6 +43,13 @@ interface ArchivedPages {
   loading: boolean;
 }
 
+function deliveriesMissingFrom(task: AgentTask, queue: NonNullable<AgentTask["queue"]>): Set<string> {
+  const listed = new Set(queue.map((delivery) => delivery.id));
+  return new Set(
+    task.queuedMessages.flatMap((message) => (listed.has(message.deliveryId) ? [] : [message.deliveryId])),
+  );
+}
+
 const listIsFull = (snapshot: AgentTasksSnapshot) => snapshot.tasks.length >= INPUT_LIMITS.agentTasks;
 
 const listedBefore = (task: AgentTask, other: AgentTask) =>
@@ -125,6 +132,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   let shown: ReadonlySet<string> = new Set();
   const hidden = new Set<string>();
   const newestMessages = new Map<string, string>();
+  const unlistedDeliveries = new Map<string, ReadonlySet<string>>();
 
   function rememberNewest(taskId: string, snapshot: ConversationSnapshot): string | undefined {
     const before = newestMessages.get(taskId);
@@ -192,12 +200,15 @@ export function createAgentTasks(options: AgentTasksOptions) {
     const tasks = snapshot.tasks.map((task) => {
       const held = stored.get(task.id);
       const next = { ...task };
-      if (task.queue === undefined && (held?.queue || listsQueues)) {
+      if (task.queue !== undefined) unlistedDeliveries.set(task.id, deliveriesMissingFrom(task, task.queue));
+      else if (held?.queue || listsQueues) {
         const waiting = new Set(task.queuedMessages.map((message) => message.deliveryId));
         next.queue = (held?.queue ?? [])
           .filter((delivery) => waiting.has(delivery.id))
           .map((delivery) => ({ ...delivery }));
-        if (next.queue.length < waiting.size || (held && queuedKey(task) !== queuedKey(held))) staleQueue = true;
+        const unlisted = unlistedDeliveries.get(task.id);
+        const missing = [...deliveriesMissingFrom(task, next.queue)].some((id) => !unlisted?.has(id));
+        if (missing || (held && queuedKey(task) !== queuedKey(held))) staleQueue = true;
       }
       if (!held) return next;
       if (task.branch === undefined && held.branch) next.branch = { ...held.branch };
