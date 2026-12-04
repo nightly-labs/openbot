@@ -104,6 +104,8 @@ export const messages = {
   "email.thread.attachments": "Вложения",
   "email.attachment.save": "Сохранить {name}",
   "email.thread.truncated": "Это письмо слишком длинное, чтобы показать его полностью.",
+  "email.thread.content": "Содержимое письма",
+  "email.thread.showPictures": "Показать изображения",
   "email.thread.loading": "Загрузка цепочки",
 
   "email.folders.title": "Папки",
