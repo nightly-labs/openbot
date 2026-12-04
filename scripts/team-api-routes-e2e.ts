@@ -331,6 +331,7 @@ import {
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_ROUTES,
@@ -5105,8 +5106,8 @@ try {
       [summary(compatibility), summary(older)],
     );
     check(
-      "the host advertises email-suggest-v1 and email-files-v1 to a protocol 10 peer only",
-      [EMAIL_SUGGEST_CAPABILITY, EMAIL_FILES_CAPABILITY].every(
+      "the host advertises email-suggest-v1, email-files-v1 and email-domain-rules-v1 to a protocol 10 peer only",
+      [EMAIL_SUGGEST_CAPABILITY, EMAIL_FILES_CAPABILITY, EMAIL_DOMAIN_RULES_CAPABILITY].every(
         (capability) =>
           list(field(compatibility.body, "capabilities")).includes(capability) &&
           !list(field(older.body, "capabilities")).includes(capability),
@@ -5211,6 +5212,11 @@ try {
       call("POST", EMAIL_ROUTES.apply, {
         token: bobToken,
         json: { kind: "tag-create", name: "Later", hue: 999 },
+        ...email,
+      }),
+      call("POST", EMAIL_ROUTES.apply, {
+        token: bobToken,
+        json: { kind: "domain-rule-set", accountId: "account-none", domain: "not a domain", folderPath: null },
         ...email,
       }),
     ]);

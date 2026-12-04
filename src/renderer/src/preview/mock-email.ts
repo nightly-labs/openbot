@@ -8,6 +8,7 @@ import {
   type EmailAttachment,
   type EmailChange,
   type EmailDetectResult,
+  type EmailDomainRule,
   type EmailDraftResult,
   type EmailErrorCode,
   type EmailFolder,
@@ -47,6 +48,7 @@ export interface MockEmailSeed {
   folders?: MockEmailFolder[];
   tags?: EmailTag[];
   rules?: EmailRule[];
+  domainRules?: EmailDomainRule[];
   messages?: MockEmailMessage[];
   templates?: EmailTemplate[];
   signatures?: EmailSignature[];
@@ -128,6 +130,13 @@ function demoRules(): EmailRule[] {
     { accountId: NORTHWIND, address: "booking@flytap.com", folderPath: "Travel" },
     { accountId: NORTHWIND, address: "billing@figma.com", folderPath: "Invoices" },
     { accountId: NORTHWIND, address: "aws-billing@amazon.com", folderPath: "Invoices" },
+  ];
+}
+
+function demoDomainRules(): EmailDomainRule[] {
+  return [
+    { accountId: NORTHWIND, domain: "lumen.design", folderPath: "Clients/Lumen" },
+    { accountId: NORTHWIND, domain: "stripe.com", folderPath: "Invoices" },
   ];
 }
 
@@ -490,6 +499,7 @@ export function mockEmailDemo(now = Date.now()): MockEmailSeed {
     folders: demoFolders(),
     tags: demoTags(),
     rules: demoRules(),
+    domainRules: demoDomainRules(),
     messages: demoMessages(now),
     signatures: [
       { id: "signature-studio", name: "Studio", text: "Anna Kowalska\nNorthwind Studio", updatedAt: now },
@@ -557,6 +567,7 @@ export function mockEmail(
   let folders: MockEmailFolder[] = structuredClone(seed.folders ?? []);
   let tags: EmailTag[] = structuredClone(seed.tags ?? []);
   let rules: EmailRule[] = structuredClone(seed.rules ?? []);
+  let domainRules: EmailDomainRule[] = structuredClone(seed.domainRules ?? []);
   const order: EmailOrder = { tags: [], folders: [] };
   let messages: MockEmailMessage[] = structuredClone(seed.messages ?? []);
   let templates: EmailTemplate[] = structuredClone(seed.templates ?? []);
@@ -618,6 +629,7 @@ export function mockEmail(
     }),
     tags: structuredClone(tags),
     rules: structuredClone(rules),
+    domainRules: structuredClone(domainRules),
     order: structuredClone(order),
     sync: accounts.map(
       (account) =>
@@ -744,6 +756,9 @@ export function mockEmail(
         rules = rules.map((rule) =>
           rule.accountId === change.accountId ? { ...rule, folderPath: renamed(rule.folderPath) } : rule,
         );
+        domainRules = domainRules.map((rule) =>
+          rule.accountId === change.accountId ? { ...rule, folderPath: renamed(rule.folderPath) } : rule,
+        );
         order.folders = order.folders.map((place) =>
           place.accountId === change.accountId ? { ...place, path: renamed(place.path) } : place,
         );
@@ -770,6 +785,7 @@ export function mockEmail(
           (message) => message.accountId !== change.accountId || !removed(message.ref.folderPath),
         );
         rules = rules.filter((rule) => rule.accountId !== change.accountId || !removed(rule.folderPath));
+        domainRules = domainRules.filter((rule) => rule.accountId !== change.accountId || !removed(rule.folderPath));
         order.folders = order.folders.filter((place) => place.accountId !== change.accountId || !removed(place.path));
         return done(null);
       }
@@ -827,6 +843,16 @@ export function mockEmail(
             message.from.address.toLowerCase() === address,
         );
         return done(null, moveTo(change.accountId, selected, target.path));
+      }
+      case "domain-rule-set": {
+        if (!findAccount(change.accountId)) return failure("missing");
+        const domain = change.domain.toLowerCase();
+        domainRules = domainRules.filter((rule) => rule.accountId !== change.accountId || rule.domain !== domain);
+        if (change.folderPath === null) return done(null);
+        const target = findFolder(change.accountId, change.folderPath);
+        if (!target?.selectable) return failure("missing");
+        domainRules.push({ accountId: change.accountId, domain, folderPath: target.path });
+        return done(null);
       }
     }
   };
@@ -892,6 +918,7 @@ export function mockEmail(
       folders = folders.filter((entry) => entry.accountId !== input.accountId);
       messages = messages.filter((message) => message.accountId !== input.accountId);
       rules = rules.filter((rule) => rule.accountId !== input.accountId);
+      domainRules = domainRules.filter((rule) => rule.accountId !== input.accountId);
       defaults = defaults.filter((entry) => entry.accountId !== input.accountId);
       return done(null);
     },
