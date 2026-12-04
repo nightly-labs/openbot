@@ -25,7 +25,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
 import type { ApprovalDecision } from "@/features/chat/components/chat-approval-card";
-import { ChatComposer, type MentionReference, type MentionSkill } from "@/features/chat/components/chat-composer";
+import type { MentionReference, MentionSkill } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
 import { ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import { ChatHeader } from "@/features/chat/components/chat-header";
@@ -33,6 +33,7 @@ import { ChatMessageList } from "@/features/chat/components/chat-message-list";
 import { ChatSyncStatus } from "@/features/chat/components/chat-sync-status";
 import type { ChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
 import type { ComposerContextMeter } from "@/features/chat/components/composer-context-ring";
+import { DraftedChatComposer } from "@/features/chat/components/drafted-chat-composer";
 import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
 import { useChatMotion } from "@/features/chat/components/use-chat-motion";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
@@ -84,14 +85,22 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
 import { mentionDraft } from "../model/chat-mentions";
 import type { ChatTarget } from "../model/chat-target";
-import { getComposerDraft, useComposerDraft } from "../model/composer-drafts";
+import { getComposerDraft, useComposerDraftSetter } from "../model/composer-drafts";
 import {
   deleteComposerFiles,
   takeComposerFocus,
   takeComposerRequest,
   useComposerRequest,
 } from "../model/composer-requests";
-import { type OutboxMessage, outboxChatKey, outboxChatMessage, outboxRowId, outboxTargetKey } from "../model/outbox";
+import {
+  type OutboxMessage,
+  outboxChatKey,
+  outboxChatMessage,
+  outboxHostCopyOverdue,
+  outboxHostCopyWaitLeft,
+  outboxRowId,
+  outboxTargetKey,
+} from "../model/outbox";
 import type { OutboxDraft, OutboxStore } from "../model/outbox-store";
 import { queueReceiptMessages, queueRowsWithHeldEdit } from "../model/queue-edit-draft";
 import { retainConfirmedAttachments } from "../model/upload-chat-attachments";
@@ -196,6 +205,7 @@ const IDLE_CALL = {
   error: null,
   exit: null,
   speakerId: null,
+  spoke: false,
   micOpen: false,
   toggleMute: noCallAction,
   interrupt: noCallAction,
@@ -364,11 +374,10 @@ export function ChatView({
     () => ({ kind: target.kind, serverId: target.serverId, id: target.id }),
     [target.kind, target.serverId, target.id],
   );
-  const [sharedDraft, setSharedDraft] = useComposerDraft(draftChat);
+  const setSharedDraft = useComposerDraftSetter(draftChat);
   const editedMessages = useRef(new Set<string>());
   const [editDraft, setEditDraft] = useState<string | null>(null);
   const draftBeforeEdit = useRef("");
-  const draft = editDraft ?? sharedDraft;
   const setDraft = useCallback(
     (value: SetStateAction<string>) => {
       if (!editedMessages.current.size) return setSharedDraft(value);
@@ -553,6 +562,14 @@ export function ChatView({
       ),
     [projectedMessages, pendingMessages, messageAliases, queuedMessageIds],
   );
+  const hostCaughtUp =
+    ready &&
+    showsOnline(server) &&
+    server?.resuming !== true &&
+    !catchingUp &&
+    !detached &&
+    activeTurnId === null &&
+    !activity;
   useEffect(() => {
     const projectedIds = sendBaselines.current.size ? new Set(projectedMessages.map((message) => message.id)) : null;
     for (const id of sendBaselines.current.keys()) {
@@ -567,17 +584,20 @@ export function ChatView({
       queueSends.current.delete(id);
     }
     const received = outboxMessages.filter((message) => message.messageId !== null);
-    if (received.some((message) => message.messageId !== null && !messageAliases.has(message.messageId)))
-      setMessageAliases((current) => {
-        const next = new Map(current);
-        for (const message of received) if (message.messageId) next.set(message.messageId, outboxRowId(message));
-        return next;
-      });
+    const receivedAliases = new Map(
+      received.flatMap((message) => (message.messageId ? [[message.messageId, outboxRowId(message)] as const] : [])),
+    );
+    if ([...receivedAliases].some(([id, rowId]) => messageAliases.get(id) !== rowId))
+      setMessageAliases((current) => new Map([...current, ...receivedAliases]));
     if (!received.length) return;
-    const drawn = [...projectedMessages, ...queueReceiptMessages(queue?.deliveries ?? [])];
+    const settledReceipts = (queue?.deliveries ?? []).filter(
+      (delivery) => delivery.status !== "starting" && delivery.status !== "running",
+    );
+    const drawn = [...projectedMessages, ...queueReceiptMessages(settledReceipts)];
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
+        messageAliases.get(message.messageId) === outboxRowId(message) &&
         retainConfirmedAttachments(
           drawn,
           message.messageId,
@@ -598,6 +618,24 @@ export function ChatView({
     queryClient,
     target.serverId,
   ]);
+  useEffect(() => {
+    if (!hostCaughtUp) return;
+    const now = Date.now();
+    const waits = outboxMessages.flatMap((message) => {
+      const left = outboxHostCopyWaitLeft(message, now);
+      return left === null ? [] : [Math.max(0, left)];
+    });
+    if (!waits.length) return;
+    const timer = setTimeout(
+      () => {
+        const at = Date.now();
+        const overdue = outboxMessages.filter((message) => outboxHostCopyOverdue(message, at));
+        if (overdue.length) outbox.settle(overdue.map((message) => message.clientMessageId));
+      },
+      Math.min(...waits),
+    );
+    return () => clearTimeout(timer);
+  }, [hostCaughtUp, outboxMessages, outbox]);
   const answersQuestion = Boolean(
     questionForm?.question && !questionForm.question.isSecret && questionForm.replyInChat,
   );
@@ -680,7 +718,7 @@ export function ChatView({
   const dictation = useComposerDictation({
     enabled: isFocused && serverOnline && canSend && !readOnly && !notice,
     focused: isFocused,
-    draft,
+    readDraft: () => editDraft ?? getComposerDraft(draftChat),
     onDraft: setDraft,
   });
   const writable = canSend && !readOnly && !notice;
@@ -735,8 +773,10 @@ export function ChatView({
     toggleMute: liveToggleMute,
     interrupt: liveInterrupt,
     end: liveEnd,
+    sendNow: liveSendNow,
     error: liveError,
     caption: liveCaption,
+    spoke: liveSpoke,
   } = live;
   const voiceName = voiceAgent?.name ?? target.name;
   const liveVoiceMissing = voiceMissing && (conversation !== null || liveChannel !== null);
@@ -755,8 +795,10 @@ export function ChatView({
       toggleMute: liveToggleMute,
       interrupt: liveInterrupt,
       end: liveEnd,
+      sendNow: liveSendNow,
       error: liveError,
       caption: liveCaption,
+      spoke: liveSpoke,
     };
     const openSettings = () => router.push("/settings/voice");
     if (!liveAvailable && !liveOpen)
@@ -778,8 +820,10 @@ export function ChatView({
     liveToggleMute,
     liveInterrupt,
     liveEnd,
+    liveSendNow,
     liveError,
     liveCaption,
+    liveSpoke,
     voiceName,
     usesGptLive,
     liveVoiceMissing,
@@ -805,11 +849,9 @@ export function ChatView({
   const voiceOpen = live.open;
   const dictating = dictation.active;
   const secretRequest =
-    showBrowserRequests && !voiceOpen && !dictating && !attachments.menuOpen
-      ? chatBrowserRequests.find(asksForSecret)
-      : undefined;
+    showBrowserRequests && !dictating && !attachments.menuOpen ? chatBrowserRequests.find(asksForSecret) : undefined;
   const secretQuestion =
-    !secretRequest && !voiceOpen && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
+    !secretRequest && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
       ? questionForm
       : undefined;
   const dark = useColorScheme() === "dark";
@@ -1309,7 +1351,7 @@ export function ChatView({
                 {onPullPastEnd !== null ? (
                   <ChatEndPullRing pull={endPull} target={target} leadAgentId={channelLeadAgentId} />
                 ) : null}
-                {!voiceOpen && (detached || !atLatest) && motion.historyVisible && messages.length > 0 ? (
+                {!voiceOpen && (detached || !motion.atBottom) && motion.historyVisible && messages.length > 0 ? (
                   <View className="absolute -top-14 self-center">
                     <ChatGlassIconButton
                       accessibilityLabel={t("mobile.chat.scrollToLatest")}
@@ -1470,7 +1512,9 @@ export function ChatView({
                     actionForeground={actionForeground}
                   />
                 ) : (
-                  <ChatComposer
+                  <DraftedChatComposer
+                    draftChat={draftChat}
+                    editDraft={editDraft}
                     sendRetryVersion={sendRetryVersion}
                     replyTarget={replyTarget}
                     replyFocusVersion={replyFocusVersion}
@@ -1496,7 +1540,6 @@ export function ChatView({
                     bottomInset={insets.bottom}
                     disabled={!canSend}
                     attachments={attachments}
-                    draft={draft}
                     fallbackBackground={fieldBackground}
                     foreground={foreground}
                     liquidGlassAvailable={liquidGlassAvailable}

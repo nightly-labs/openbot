@@ -149,13 +149,22 @@ the Wear OS watch pushes (`POST /v2/remote/hosts/:hostId/wear-push`); see
 
 The Notification Service Extension of the app (`apps/mobile/plugins/with-notification-service.js`,
 `NotificationService.swift`) opens the seal with the keys that the app writes into the App Group
-file `push-notifications.json`, and shows the agent name and the text. It refuses content that names
-another server than the one whose keys open it. A notification that it cannot open shows the app
-name and the fixed sentence `mobile.app.notification.unreadable` in the language of the app, not an
-empty body. The app writes this sentence into `push-notifications.json` with the keys. The extension
-keeps a copy without file protection in `push-notification-unreadable.txt`, because iOS does not let
-it read the keys file before the first unlock after a restart. Sign-out deletes both files. iOS groups
-the notifications that the extension cannot open into one stack (thread `openbot.unopened`).
+file `push-notifications.json`, and shows the agent name and the text. For main-chat replies with
+previews on, the host also seals up to 1,500 characters of the redacted reply (shortened to fit
+`NOTIFICATION_SEALED_LIMIT`), its message ID, and its timestamp; the extension writes the sealed
+payload into `push-notification-inbox/` in the App Group (at most 20 files, protected until first
+unlock). It deletes the files older than 24 hours only when it stores a new one, so a file stays
+longer while no reply arrives and the app stays closed; the app skips such a file. When the app
+enters the foreground after unlock, it drains those files into an
+in-memory view in `MobileConversationStore` so the reply shows before WebRTC reconnects, and clears
+each preview once live messages arrive; sign-out, session expiry, and server removal delete the
+folder or the removed server's files. It refuses content that names another server than the one
+whose keys open it. A notification that it cannot open shows the app name and the fixed sentence
+`mobile.app.notification.unreadable` in the language of the app, not an empty body. The app writes
+this sentence into `push-notifications.json` with the keys. The extension keeps a copy without file
+protection in `push-notification-unreadable.txt`, because iOS does not let it read the keys file
+before the first unlock after a restart. Sign-out deletes both files. iOS groups the notifications
+that the extension cannot open into one stack (thread `openbot.unopened`).
 
 The app writes the keys file in one step (native module `OpenBotPushKeys`: `Data.write` with
 `.atomic` in `modules/push-keys` on iOS, a temporary file and a rename in `AtomicFiles` of
@@ -521,6 +530,17 @@ started with until it ends, and a task with an active assignment starts no secon
 still waits for channel work on all of the host (`hasActiveWork`). These controls do not restrict
 provider process privileges.
 
+`ChannelService.taskWaits` gives the reason why each queued task waits, and the channel shows it
+above the composer (#6067, #19371). `agent-busy` names the other channel where the owner works.
+`channel-full` names the agents that hold the 2 places (`workingAgentIds`). `resource` names the
+browser, or the last part of the folder path (`folderName`, never the full path), and the agent that
+uses it first (`holderAgentId`): the agent of a running assignment in any channel, or of an older
+queued task that the scheduler lets go first. A peer with `channel-task-waits-v2` (protocol 10) gets
+these fields. A peer with only `channel-task-waits-v1` gets no `resource` wait and a `channel-full`
+wait without names, as before. The host leaves out the names of agents that the viewer cannot see.
+When the active assignments of a channel change, the other channels with a queued task that reserves
+a resource are read again, so the note stays current.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full
@@ -805,8 +825,12 @@ must not reach any host. Only Signal has it (`TELEGRAM_BOT_TOKENS`), and the con
   (`telegram_chat_routes`, `telegram_link_codes`: hashes only, no chat name), routes the chat to that
   host's socket at once, and passes the update on with `linked: true`; the host makes the
   connection only on that flag, because anyone in a routed chat can send a `/start` with any code.
-  The open code holds the host's socket until the link or its expiry, as no connection may hold it. When
-  the Worker refuses the link (`telegram_chat_taken` for a chat of another account, `telegram_chat_limit`,
+  The open code holds the host's socket until the link or its expiry, as no connection may hold it. In a
+  direct chat only its Telegram user can send the code, so a valid code of another account moves the
+  chat to that account; the Worker sends `telegram-route-revoked` for the old route, and the old host
+  shows the chat as not linked. A stale claim, for example after a Disconnect that could not reach the
+  Worker, then cannot block the user. When
+  the Worker refuses the link (`telegram_chat_taken` for a group of another account, `telegram_chat_limit`,
   `telegram_link_invalid` for an expired or used code) or does not answer, Signal does not pass the
   update on. It posts one `status.messaging.telegramLink*` reply in the chat, at most once in 30 s for
   each chat and reason: a generic text in a group (the try-again text when the Worker did not answer),
@@ -1070,6 +1094,9 @@ is one linked number (`workspace_id` is the number in digits).
   and its copy, and an edit changes the text, only when the sender is the saved `author_id`: the sender
   chooses the message id. A group admin's delete of another person's message is not followed. `MessagingService` deletes the rows and copies older than 90 days at start and
   each hour, also those of a number that is off; a disconnect deletes all of them for the connection.
+  `messaging_history` gives each WhatsApp message a `direction` from the saved `author_id`: `outgoing`
+  when it is the linked number (the owner's messages from any device and OpenBot's posts), else
+  `incoming`. The number's own chat and a row with an empty `author_id` get none.
 - **Joined servers.** `connectors-v1` and `routine-results-v1` stay as released: a host leaves
   WhatsApp out of both, and the desktop IPC endpoints `messaging:*-whatsapp-*` are local only. A client
   that sends `routine-results-whatsapp-v1` also gets the WhatsApp numbers in the routine-results

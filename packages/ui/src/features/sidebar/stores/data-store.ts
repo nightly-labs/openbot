@@ -11,7 +11,7 @@ import { createMemo, createSignal } from "solid-js";
 import type { AgentProfile } from "../../../data";
 import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
-import { sidebarSectionResolver, sortByLayoutOrder } from "../sidebar-agent-order";
+import { sidebarSectionResolver, sidebarUnreadGroupIds, sortByLayoutOrder } from "../sidebar-agent-order";
 import {
   SIDEBAR_NO_LIST_FILTER,
   type SidebarChatFacts,
@@ -189,8 +189,9 @@ export function createSidebarDataStore(deps: {
     return heldUnreadKey;
   });
   const unreadIds = createMemo(() => new Set(unreadKey() ? unreadKey().split("\n") : []));
+  const unreadGroupIds = createMemo(() => sidebarUnreadGroupIds(props.layout, unreadIds()));
   const chatInUnreadGroup = (chatId: string) =>
-    chatOrder() === "unread-group" && unreadIds().has(chatId) && !chatWaits(chatId);
+    chatOrder() === "unread-group" && unreadGroupIds().has(chatId) && !chatWaits(chatId);
   const filteredAgents = createMemo(() =>
     listedAgents().filter((agent) => !chatWaits(agent.id) && !chatInUnreadGroup(agent.id) && chatShown(agent.id)),
   );

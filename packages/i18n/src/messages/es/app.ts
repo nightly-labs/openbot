@@ -59,6 +59,8 @@ export const messages = {
   "app.rail.library": "Biblioteca",
   "app.rail.providers": "Proveedores",
   "app.rail.crm": "CRM",
+  "app.rail.email": "Correo",
+  "app.rail.dashboard": "Panel",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Ajustes",
   "app.rail.hideItem": "Ocultar {name}",

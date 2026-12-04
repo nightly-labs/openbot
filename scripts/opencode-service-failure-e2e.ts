@@ -31,6 +31,7 @@ interface StartReport {
 interface Report {
   passed: boolean;
   turn?: { error: string };
+  oversizedEvent?: { error: string };
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -127,6 +128,26 @@ try {
   const { error } = await runTurn(client, await startThread(client, { cwd: workspace }));
   assert.equal(error, sourceText("error.provider.opencodeServiceFailure"), "A failed turn names OpenCode's service.");
   report.turn = { error };
+
+  const oversizedExecutable = join(root, "opencode-oversized-event", "bin", "opencode");
+  await installFakeAgent(oversizedExecutable, "opencode-service-failure", { FAKE_OPENCODE_ERROR_NAME: "SseError" });
+  const oversizedClient = requireProviderDriver("opencode").createClient(
+    { ...cli, executable: oversizedExecutable },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(oversizedClient);
+  oversizedClient.start();
+  const { error: oversizedError } = await runTurn(
+    oversizedClient,
+    await startThread(oversizedClient, { cwd: workspace }),
+  );
+  assert.equal(
+    oversizedError,
+    sourceText("error.provider.opencodeEventTooLarge"),
+    "A turn that OpenCode stopped for an oversized event names the large file.",
+  );
+  report.oversizedEvent = { error: oversizedError };
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",

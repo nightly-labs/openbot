@@ -374,10 +374,6 @@
   overflow: hidden;
 }
 
-.dynamic-island-surface-status-badge-icon {
-  stroke-width: var(--openbot-icon-stroke);
-}
-
 .dynamic-island-surface-question-badge {
   background: var(--openbot-question-badge-soft);
   color: var(--openbot-question-badge-text);
@@ -587,7 +583,6 @@
 .dynamic-island-message-first-footer svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .dynamic-island-surface-attention-panel {
@@ -627,7 +622,6 @@
 .dynamic-island-reply-send svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .dynamic-island-surface-question-step .dynamic-island-reply {
@@ -788,6 +782,11 @@ div.dynamic-island-surface-context-line span {
   line-height: 1;
 }
 
+.dynamic-island-surface-question-options button[data-checked] .dynamic-island-surface-question-option-index {
+  background: var(--openbot-question-option);
+  color: var(--openbot-text-on-status);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .dynamic-island-surface-question-options button:hover:not(:disabled):not([data-disabled]) {
     background: var(--openbot-question-option-hover);
@@ -827,7 +826,6 @@ div.dynamic-island-surface-context-line span {
 .dynamic-island-surface-actions svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .dynamic-island-surface-attention-panel .ui-button {

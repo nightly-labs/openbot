@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "لم يبدأ {name} في الوقت المحدد",
   "server.connection.sleeping": "{name} في وضع السكون",
   "server.connection.waking": "جارٍ بدء {name}",
+  "server.connection.moving": "جارٍ نقل {name} إلى {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "يحدّ مزوّد الخدمة السحابية من عمليات البدء الجديدة الآن. سيعيد OpenBot المحاولة قريبًا.",
@@ -203,6 +204,8 @@ export const messages = {
   "server.hosted.detail.create.key": "جارٍ إضافة مفتاح تسجيل دخول لمرة واحدة",
   "server.hosted.detail.start.boot": "جارٍ تشغيل الجهاز",
   "server.hosted.detail.start.restore": "جارٍ استعادة البيانات",
+  "server.hosted.detail.start.moveSave": "جارٍ حفظ بياناتك",
+  "server.hosted.detail.start.moveCopy": "جارٍ نسخ البيانات إلى الجهاز الجديد",
   "server.hosted.detail.start.app": "جارٍ بدء OpenBot",
   "server.hosted.detail.start.wait": "بانتظار استجابة OpenBot",
   "server.hosted.detail.connect.signIn": "جارٍ تسجيل الدخول باسمك",
@@ -391,6 +394,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "اعرض صفحة CRM للمالكين والمسؤولين، واسمح للوكلاء بقراءة CRM، وزامن Stripe. عند إيقافه تبقى البيانات.",
+  "server.settings.experimentalEmail": "البريد",
+  "server.settings.experimentalEmailDescription":
+    "اعرض صفحة البريد لكل الأعضاء، وافحص صناديق البريد بحثًا عن رسائل جديدة. عند إيقافه تبقى الحسابات.",
   "server.settings.agentDefaultsTitle": "الإعدادات الافتراضية للوكلاء",
   "server.settings.threadsCard": "السلاسل والمنطقة الزمنية",
   "server.settings.creditsCard": "الأرصدة",
@@ -839,6 +845,9 @@ export const messages = {
   "server.update.autoInstallTitle": "تثبيت التحديثات تلقائيًا",
   "server.update.autoInstallDescription":
     "يُعاد تشغيل {name} إلى تحديث تم تنزيله عندما يكون وكلاؤه خاملين. ينقطع اتصال الأعضاء لوقت قصير ثم يعيدون الاتصال تلقائيًا.",
+  "server.update.earlyAccessTitle": "الوصول المبكر",
+  "server.update.earlyAccessDescription": "يتلقى {name} كل إصدار أثناء طرحه، قبل أن تحصل عليه معظم الخوادم.",
+  "server.update.earlyAccessUnstable": "قد يكون غير مستقر",
   "server.update.waitingFor": "بانتظار {reasons}.",
   "server.update.disabledTitle": "التحديثات عن بُعد متوقفة",
   "server.update.disabledDescription":
@@ -902,6 +911,7 @@ export const messages = {
   "server.update.reason.browserControl": "تحكم وكيل في المتصفح",
   "server.update.reason.updateOperation": "خطوة تحديث أخرى",
   "server.update.reason.initialization": "بدء OpenBot",
+  "server.update.reason.openQuestion": "إجابة عن سؤال من وكيل",
   "server.update.reason.other": "عمل آخر",
   "server.restartNotice.waitingTitle": "يُعاد تشغيل {name} لتثبيت تحديث",
   "server.restartNotice.waitingVersionTitle": "يُعاد تشغيل {name} لتثبيت OpenBot {version}",

@@ -63,12 +63,16 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot n’a pas pu charger la page dans la fenêtre de connexion. Vérifiez la connexion internet, puis rouvrez la fenêtre de connexion.",
   "error.backend.browserSignInReadFailed": "OpenBot n’a pas pu lire la connexion dans la fenêtre.",
+  "error.backend.browserSignInSitePrompt":
+    "Ce site demande son propre nom d’utilisateur et son mot de passe. OpenBot ne peut pas envoyer ce type de connexion depuis cet ordinateur.",
   "error.backend.browserStopUnsupported": "Cet hôte distant ne peut pas arrêter le chargement d’une page.",
   "error.backend.browserLocationFailed": "Impossible de définir la position pour la page.",
   "error.backend.browserPermissionsUnsupported": "Cet hôte distant ne peut pas répondre aux demandes de position.",
   "error.backend.browserLocationRequired": "Envoyez la position de l’appareil pour autoriser la demande.",
   "error.backend.browserHttpSignInInactive": "Ce site ne demande plus de connexion. Rechargez la page pour réessayer.",
   "error.backend.browserHttpSignInUnsupported": "Cet hôte distant ne peut pas recevoir une connexion à un site.",
+  "error.backend.browserElementNotesUnavailable":
+    "Les notes sur les éléments de la page ne sont pas disponibles sur cet onglet ou cet hôte.",
   "error.backend.sharedDataLocalOnly": "Les données partagées sont gérées sur l’ordinateur qui exécute ces agents.",
   "error.backend.browserUrlProtocol": "Seules les URL de navigateur HTTP(S) sont autorisées.",
   "error.backend.sunshineNotReady": "Sunshine n’est pas devenu prêt.",
@@ -199,7 +203,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Gardez au maximum {limit} pièces jointes en brouillon.",
   "error.backend.recipientRequired": "Au moins un destinataire est requis.",
   "error.backend.recipientLimit": "Un message peut avoir au maximum {limit} destinataires.",
-  "error.backend.attachmentDraftGone": "Le brouillon de pièce jointe n’existe plus : {id}",
+  "error.backend.attachmentDraftGone": "Un fichier joint n’est plus disponible. Retirez-le, puis joignez-le à nouveau.",
   "error.backend.attachmentInQueueEdit": "Une pièce jointe appartient à une modification de la file d’attente.",
   "error.backend.messageEmpty": "Le message ne peut pas être vide.",
   "error.backend.attachLimit": "Joignez au maximum {limit} fichiers.",
@@ -318,6 +322,8 @@ export const messages = {
     "Le serveur de connexion n’a pas accepté OpenBot à la fin de la connexion. Connectez-vous à nouveau : OpenBot s’enregistre de nouveau auprès du serveur.",
   "error.backend.mcpSignInAppRefused":
     "Le serveur de connexion n’a pas accepté l’app de connexion de ce serveur. Vérifiez l’ID client et le secret client de l’app de connexion, puis reconnectez-vous.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Le serveur de connexion demande un secret client. Saisissez le secret client dans l’app de connexion de ce serveur, puis reconnectez-vous.",
   "error.backend.mcpCommandNotFound": "Commande introuvable : {command}",
   "error.backend.mcpProviderLimit":
     "Cet agent ne peut utiliser qu’un nombre limité de serveurs MCP. Pour utiliser ce serveur, désactivez un serveur MCP dont l’agent n’a pas besoin.",
@@ -356,6 +362,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Le serveur n’a pas démarré : {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot n’a pas pu démarrer le serveur MCP {name}, car son programme n’est pas installé sur l’ordinateur qui exécute OpenBot. Installez l’application qui fournit {name} sur cet ordinateur, ou désactivez {name} dans Marketplace, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} ne peut pas utiliser le serveur MCP {name}, car son outil {tool} a un format d’entrée que {provider} ne prend pas en charge. Les agents {provider} fonctionnent sans {name}. Les agents avec d’autres fournisseurs peuvent toujours l’utiliser.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} a cessé d’attendre avant le démarrage du serveur : ses agents n’ont donc pas les outils de ce serveur.",
   "error.backend.mcpServerStoppedDuringCall": "Le serveur MCP s’est arrêté avant de répondre à cet appel.",
@@ -418,6 +426,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Le dossier n’existe pas ou a déjà été supprimé.",
   "error.backend.libraryFolderOtherAgent": "Un fichier ne peut aller que dans un dossier de son agent.",
   "error.backend.libraryFolderMoveInvalid": "Ce dossier ne peut pas être déplacé ici.",
+  "error.backend.dashboardCardLimit": "Le Tableau de bord ne peut contenir que {limit} cartes.",
+  "error.backend.dashboardCardGone": "La carte n’existe pas ou a déjà été retirée.",
+  "error.backend.dashboardCardSize": "La carte ne peut pas avoir cette taille.",
+  "error.backend.dashboardChart": "Le graphique de la carte n’est pas valide.",
+  "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
+  "error.backend.dashboardRefresh":
+    "La mise à jour automatique nécessite une commande et un intervalle de 10 secondes à 1 jour.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",
@@ -427,6 +442,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "La limite de lecture n’est plus disponible.",
   "error.backend.sharedFileOutside": "Le fichier partagé doit se trouver dans le dossier partagé.",
   "error.backend.sharedPathIsFolder": "Le chemin partagé est un dossier, pas un fichier.",
+  "error.backend.pathIsFolder":
+    "Ce lien pointe vers un dossier, pas vers un fichier. Demandez à l’agent un lien vers un fichier du dossier.",
   "error.backend.sharedPathNotFile": "Le chemin partagé n’est pas un fichier.",
   "error.backend.workspaceFileOutside": "Le fichier doit se trouver dans l’espace de travail de l’agent.",
   "error.backend.workspacePathNotFile": "Le chemin de l’espace de travail n’est pas un fichier.",
@@ -520,6 +537,8 @@ export const messages = {
     "Le serveur a répondu {status}. Vérifiez la clé d’API ou les autres identifiants.",
   "error.backend.mcpServerHttpUrl":
     "Le serveur a répondu {status}. Vérifiez l’URL. Le lien est peut-être erroné, expiré ou supprimé.",
+  "error.backend.mcpServerTemporaryFailure":
+    "{host} rencontre un problème en ce moment. Réessayez dans quelques minutes.",
   "error.backend.mcpServerBearerKey":
     "Ce serveur utilise une clé d’API, pas une connexion. Dans En-têtes, mettez Authorization comme clé et, comme valeur, Bearer, une espace, puis votre clé d’API.",
   "error.backend.mcpSignInAppUrl": "L’app de connexion nécessite une URL de serveur valide.",

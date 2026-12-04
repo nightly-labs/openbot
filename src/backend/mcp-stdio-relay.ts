@@ -26,9 +26,10 @@ import {
   type McpToolCallResult,
 } from "./mcp-probe";
 import type { SpawnTarget } from "./process-confinement";
-import type { ProcessLaunch, StreamedProcess } from "./process-launch";
+import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { stopWindowsProcessTree } from "./windows-process-tree";
 
 export interface StdioMcpLaunch {
   command: string;
@@ -416,6 +417,7 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProces
 
 function stopServer({ child, forceStop }: ServerProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  if (process.platform === "win32") return Effect.runPromise(stopWindowsServerTree(child));
   return new Promise((resolve) => {
     const kill = setTimeout(forceStop, STOP_GRACE_MS);
     const stopped = () => {
@@ -430,3 +432,6 @@ function stopServer({ child, forceStop }: ServerProcess): Promise<void> {
     if (!child.kill("SIGTERM")) stopped();
   });
 }
+
+const stopWindowsServerTree = (child: StreamedProcess): Effect.Effect<void> =>
+  stopUnspawned(child) ? Effect.void : stopWindowsProcessTree(child).pipe(Effect.ignore);

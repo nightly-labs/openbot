@@ -28,6 +28,8 @@ export interface OutboxDelivery {
   progress: (completed: number) => void;
   fileProgress: (fraction: number) => void;
   beforeStore: (repeatSafe: boolean) => Promise<void>;
+  uploaded: readonly string[];
+  keepUploaded: (ids: readonly string[]) => void;
 }
 
 export type OutboxDeliveryResult = { messageId: string | null };
@@ -66,6 +68,7 @@ interface OutboxStoreOptions {
   deliver: OutboxDeliverer;
   describeError: (error: unknown) => string;
   reportFailure?: (error: unknown, message: OutboxMessage) => void;
+  discardUploads?: (message: OutboxMessage, ids: readonly string[]) => void;
   now?: () => number;
   randomId: () => string;
 }
@@ -84,6 +87,7 @@ export class OutboxStore {
   private readonly memoryFiles = new Map<string, ChatAttachment[]>();
   private readonly saving = new Map<string, Promise<void>>();
   private readonly uploads = new Map<string, OutboxUpload>();
+  private readonly keptUploads = new Map<string, readonly string[]>();
   private storing: ReadonlySet<string> = new Set();
   private readonly cancelRequests = new Set<string>();
   private readonly holds = new Set<string>();
@@ -334,6 +338,9 @@ export class OutboxStore {
     const message = this.find(clientMessageId);
     if (!message || !removable(message)) return null;
     this.clearNotSentRetry(clientMessageId);
+    const kept = this.keptUploads.get(clientMessageId);
+    this.keptUploads.delete(clientMessageId);
+    if (kept) this.options.discardUploads?.(message, kept);
     this.messages = this.messages.filter((item) => item !== message);
     if (this.editing.has(clientMessageId))
       this.editing = new Set([...this.editing].filter((id) => id !== clientMessageId));
@@ -439,12 +446,23 @@ export class OutboxStore {
     const sending = this.update(clientMessageId, { state: "sending", error: null });
     if (!sending) return;
     this.cancelRequests.delete(clientMessageId);
-    if (sending.files.length) this.setUpload(clientMessageId, { completed: 0, current: 0, cancelling: false });
+    if (sending.files.length)
+      this.setUpload(clientMessageId, {
+        completed: this.keptUploads.get(clientMessageId)?.length ?? 0,
+        current: 0,
+        cancelling: false,
+      });
     let result: OutboxDeliveryResult;
     try {
       const files = await this.readFiles(sending);
+      const uploaded = this.keptUploads.get(clientMessageId) ?? [];
+      this.keptUploads.delete(clientMessageId);
       result = await this.options.deliver(sending, {
         files,
+        uploaded,
+        keepUploaded: (ids) => {
+          if (ids.length) this.keptUploads.set(clientMessageId, ids);
+        },
         cancelled: () => this.cancelRequests.has(clientMessageId),
         progress: (completed) => this.patchUpload(clientMessageId, { completed, current: 0 }),
         fileProgress: (current) => this.patchUpload(clientMessageId, { current }),
@@ -468,7 +486,11 @@ export class OutboxStore {
     this.finishUpload(clientMessageId);
     this.notSentAttempts.delete(clientMessageId);
     if (result.messageId !== null) {
-      this.update(clientMessageId, { state: "sent", messageId: result.messageId });
+      this.update(clientMessageId, {
+        state: "sent",
+        messageId: result.messageId,
+        sentAt: new Date(this.now()).toISOString(),
+      });
     } else {
       this.messages = this.messages.filter((message) => message.clientMessageId !== clientMessageId);
       this.publish();

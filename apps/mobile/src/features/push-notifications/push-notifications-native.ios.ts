@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import type { NotificationPermission } from "@/features/settings/model/push-notifications";
 import { appGroupFile } from "@/shared/lib/app-group";
 import { KEYS_FILE, TAKEN_UNOPENED_FILE, takeUnopened, UNOPENED_FILE, writeKeysFile } from "./push-notification-files";
+import { clearPushNotificationInbox } from "./push-notification-inbox";
 import { type PushNotificationsNative, SOUND_PREVIEW_KEY } from "./push-notifications-native.types";
 
 const UNREADABLE_TEXT_FILE = "push-notification-unreadable.txt";
@@ -34,6 +35,7 @@ export const pushNotificationsNative: PushNotificationsNative | null = {
       const file = appGroupFile(name);
       if (file?.exists) file.delete();
     }
+    clearPushNotificationInbox();
   },
   async previewSound(sound) {
     await Notifications.scheduleNotificationAsync({
