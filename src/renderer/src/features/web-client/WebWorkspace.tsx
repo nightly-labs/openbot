@@ -82,6 +82,7 @@ import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/disc
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -94,6 +95,7 @@ import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/ho
 import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-release-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
@@ -152,6 +154,7 @@ import {
   getHostRemoteChatContent,
   getHostSkillLearning,
   getHostTimezone,
+  getHostUpdateEarlyAccess,
   getHostUpdateStatus,
   getStorageUsage,
   listHostBackgroundProcesses,
@@ -171,6 +174,7 @@ import {
   setHostRemoteChatContent,
   setHostSkillLearning,
   setHostTimezone,
+  setHostUpdateEarlyAccess,
   setHostUpdateSettings,
   startHostUpdate,
   stopHostBackgroundProcess,
@@ -469,7 +473,7 @@ const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 
 function newAgentAvatar(): Pick<FirstAgentDraft, "avatarSeed" | "avatarHue" | "avatarColor"> {
   const { avatarSeed, avatarHue } = createFirstAgentDraft();
@@ -940,6 +944,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     notifyChannelReplies,
     refreshLevels,
     applyLevels: applyAgentLevels,
+    applyRules: applyNotificationRules,
     mutedAgentIds,
   } = createWebNotificationRouting({
     workspace,
@@ -955,6 +960,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           )
         : null,
     readAgentLevels: workspace.runtime.listAgentNotificationLevels,
+    readRules: workspace.runtime.notificationRules,
     hiddenAgentIds: (hostId) =>
       hostId === workspace.state.host?.hostId && hiddenAgentsWork() ? hiddenAgentIds() : noAgentIds,
   });
@@ -976,6 +982,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setLocalLevel: setNotificationLevel,
     setMuted,
     onLevelsWritten: applyAgentLevels,
+    onRulesWritten: applyNotificationRules,
     openHostId: () => server()?.id ?? null,
   });
   const [notificationFocusRequest, setNotificationFocusRequest] = createSignal<{
@@ -1869,7 +1876,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(
         setHostUpdateSettings(hostRequest(serverId), settings).pipe(Effect.mapError((error) => error.cause)),
       ),
+    getUpdateEarlyAccess: async (serverId) =>
+      runTeamEffect(getHostUpdateEarlyAccess(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setUpdateEarlyAccess: async (earlyAccess, serverId) =>
+      runTeamEffect(
+        setHostUpdateEarlyAccess(hostRequest(serverId), earlyAccess).pipe(Effect.mapError((error) => error.cause)),
+      ),
   };
+  const hostUpdateEarlyAccess = () =>
+    workspace.state.capabilities.includes(HOST_UPDATE_EARLY_ACCESS_CAPABILITY) && serverRoleCanAdminister(server());
   const hostTimezoneCalls: HostTimezoneCalls = {
     getTimezone: async (serverId) =>
       runTeamEffect(getHostTimezone(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
@@ -2293,6 +2308,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     (channelId) => {
       workspace.runtime.channels?.focusSync?.(channelId);
     },
+  );
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type !== "notification-rules-changed") return;
+      const hostId = server()?.id;
+      if (!hostId) return;
+      applyNotificationRules(hostId, event.rules);
+      notificationSettings.rules.applyRules(hostId, event.rules);
+    }),
   );
   onCleanup(
     workspace.onHostEvent((event) => {
@@ -3592,6 +3616,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
                                 signatureCards: workspace.state.capabilities.includes(EMAIL_SIGNATURE_CARDS_CAPABILITY),
+                                domainRules: workspace.state.capabilities.includes(EMAIL_DOMAIN_RULES_CAPABILITY),
                               })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}
@@ -3994,7 +4019,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             : undefined
                         }
                         providers={providerSettings()}
-                        hostUpdate={{ calls: hostUpdateCalls }}
+                        hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
                         hostVoiceModel={{ calls: hostVoiceModelCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}

@@ -748,6 +748,9 @@ export const messages = {
   "server.update.autoInstallTitle": "Installeer updates automatisch",
   "server.update.autoInstallDescription":
     "{name} start opnieuw met een gedownloade update wanneer de agents ervan inactief zijn. Leden worden kort losgekoppeld en verbinden automatisch opnieuw.",
+  "server.update.earlyAccessTitle": "Vroege toegang",
+  "server.update.earlyAccessDescription": "{name} krijgt elke release tijdens de uitrol, vóór de meeste servers.",
+  "server.update.earlyAccessUnstable": "Mogelijk instabiel",
   "server.update.waitingFor": "Wacht op {reasons}.",
   "server.update.disabledTitle": "Updates op afstand staan uit",
   "server.update.disabledDescription":

@@ -282,7 +282,11 @@ export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPre
 }
 
 export function parseUpdatePreference(input: unknown): UpdatePreferenceChange {
-  return parseSwitches(input, ["autoDownload", "allowRemoteUpdates", "autoInstall"], "Update preference is required.");
+  return parseSwitches(
+    input,
+    ["autoDownload", "allowRemoteUpdates", "autoInstall", "earlyAccess"],
+    "Update preference is required.",
+  );
 }
 
 export function parseHostUpdateSettings(input: unknown): HostUpdateSettingsChange {

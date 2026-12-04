@@ -49,6 +49,7 @@ export interface EmailFeatures {
   suggest: boolean;
   files: boolean;
   signatureCards: boolean;
+  domainRules: boolean;
 }
 
 export interface EmailHost {

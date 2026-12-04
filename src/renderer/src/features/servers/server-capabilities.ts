@@ -55,6 +55,7 @@ export function serverSupportsCapability(
       capability === "crm-v1" ||
       capability === "email-v1" ||
       capability === "email-templates-v1" ||
+      capability === "email-domain-rules-v1" ||
       capability === "email-suggest-v1" ||
       capability === "email-files-v1" ||
       capability === "email-sync-v1" ||
@@ -151,6 +152,7 @@ export function serverSupportsCapability(
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||
       capability === "agent-notification-levels-v1" ||
+      capability === "notification-rules-v1" ||
       capability === "sidebar-pins-v1" ||
       capability === "agent-new-chat-v1" ||
       capability === "agent-folders-v1" ||
@@ -187,7 +189,8 @@ export function serverSupportsCapability(
       capability === "owner-transfer-v1" ||
       capability === "provider-detection-v1" ||
       capability === "workspace-directory-v1" ||
-      capability === "agent-voices-v1") &&
+      capability === "agent-voices-v1" ||
+      capability === "host-update-early-access-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;
