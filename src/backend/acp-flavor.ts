@@ -477,7 +477,7 @@ function hermesModelUnresolved(error: RequestError): boolean {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "model_resolution_failed";
 }
 
-const HERMES_CONTEXT_TOO_SMALL = /\bwhich is below the minimum [\d,]+ required by Hermes Agent\b/u;
+const HERMES_CONTEXT_TOO_SMALL = /\bwhich is below the minimum 64,000 required by Hermes Agent\b/u;
 
 function hermesContextTooSmall(error: RequestError): string | null {
   const details = isRecord(error.data) ? error.data.details : null;
