@@ -11,7 +11,7 @@ export const COPILOT_PROVIDER: ProviderPage = {
     {
       icon: "laptop",
       title: "Copilot in a team of agents",
-      text: "A Copilot agent gets its own job, workspace and model, and works in the same channel as Claude Code, Codex or Gemini agents. It reads `AGENTS.md` and `CLAUDE.md`, and the skills in `.github/skills`, `.agents/skills` and `.claude/skills`.",
+      text: "A Copilot agent gets its own job, workspace and model, and works in the same channel as Claude Code, Codex or Gemini agents. It reads AGENTS.md and CLAUDE.md, and the skills in .github/skills, .agents/skills and .claude/skills.",
     },
   ],
   sharedAddOverrides: {
