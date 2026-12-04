@@ -1,8 +1,8 @@
 [Unit]
-Description=Weekly OpenBot fork update (Saturday 04:30)
+Description=OpenBot fork update every 2 days (odd days of the month, 04:30)
 
 [Timer]
-OnCalendar=Sat *-*-* 04:30
+OnCalendar=*-*-01/2 04:30
 Persistent=true
 
 [Install]
