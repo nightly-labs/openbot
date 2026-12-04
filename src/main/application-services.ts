@@ -62,7 +62,7 @@ import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot
 import { fileReportStorage } from "@openbot/telemetry/node";
 import { makeWASocket } from "@openbot/whatsapp/baileys";
 import { makeOpenBotSignalRepository } from "@openbot/whatsapp/signal-repository";
-import { Effect, Fiber, ManagedRuntime, Schema, Semaphore } from "effect";
+import { Effect, Fiber, ManagedRuntime, References, Schema, Semaphore } from "effect";
 import {
   app,
   autoUpdater,
@@ -2788,7 +2788,7 @@ export async function createApplicationServices({
     if (event.type === "agents-changed") Effect.runFork(automation.requestSync());
   });
   teardown.push(TEARDOWN_ORDER.automation, "the automation server", () => Effect.runPromise(automation.stop()));
-  const stopHandoff = (agentId: string, deliveryId: string) => {
+  const stopHandoff = (agentId: string, deliveryId: string, mayStop?: Effect.Effect<boolean>) => {
     const found = mailbox.getDelivery(deliveryId)?.delivery;
     if (
       !found ||
@@ -2798,9 +2798,14 @@ export async function createApplicationServices({
       found.status === "cancelled"
     )
       return Effect.void;
-    return found.status !== "queued" && found.turnId
-      ? service.interrupt(agentId, found.turnId)
-      : service.cancelQueuedMessage(agentId, deliveryId);
+    if (found.status !== "queued" && found.turnId) return service.interrupt(agentId, found.turnId, undefined, mayStop);
+    const cancel = service.cancelQueuedMessage(agentId, deliveryId);
+    return mayStop
+      ? mayStop.pipe(
+          Effect.flatMap((allowed) => (allowed ? cancel : Effect.void)),
+          Effect.provideService(References.PreventSchedulerYield, true),
+        )
+      : cancel;
   };
   const routineFlowRuntime = await Effect.runPromise(
     createRoutineFlows({

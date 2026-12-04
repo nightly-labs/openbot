@@ -2096,6 +2096,16 @@ export class TeamApiServer {
   #routeAgents(context: TeamApiRequestContext, hiddenAgentIds: ReadonlySet<string>): Promise<RouteOutcome> {
     return routeAgents(context, {
       hiddenAgentIds,
+      mayRespondToPrompt: (agentId) => {
+        const current = this.#options.store.authenticateSession(context.token);
+        return (
+          current !== null &&
+          current.sessionId === context.sessionId &&
+          current.member.id === context.member.id &&
+          (context.member.role === "member" || current.member.role !== "member") &&
+          agentAccessRank(this.agentLevel(current.member, agentId)) >= agentAccessRank("chat")
+        );
+      },
       agents: this.#options.agents,
       skills: this.#options.skills,
       sidebarLayout: this.#options.sidebarLayout,

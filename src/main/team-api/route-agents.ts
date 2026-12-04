@@ -79,6 +79,7 @@ import { routeAgentRoutines } from "./route-agent-routines";
 import { searchPageWithinFrame } from "./route-thread-message-search";
 
 export interface AgentRouteDependencies {
+  mayRespondToPrompt?: (agentId: string) => boolean;
   agents: TeamApiAgents;
   skills?: TeamApiOptions["skills"];
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
@@ -113,6 +114,7 @@ export async function routeAgents(
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
+    mayRespondToPrompt,
   }: AgentRouteDependencies,
 ): Promise<RouteOutcome> {
   const { method, url, request, response, member, capabilities, json, empty } = context;
@@ -358,12 +360,18 @@ export async function routeAgents(
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.respond.prompt) {
     const body = await readJson(request);
     const requestId = promptRequestId(body.requestId);
-    requireRequestAgent(agents.agentIdForRequest(requestId));
+    const agentId = agents.agentIdForRequest(requestId);
+    requireRequestAgent(agentId);
     const sender = memberSender(member);
     await runCauseEffect(
       agents.respondToPrompt(
         { requestId, answers: promptAnswers(body.answers) },
-        { ...(sender ? { sender } : {}), privileged: member.role !== "member" },
+        {
+          ...(sender ? { sender } : {}),
+          ...(agentId && mayRespondToPrompt ? { stillAuthorized: () => mayRespondToPrompt(agentId) } : {}),
+          authority: { personId: member.id },
+          privileged: member.role !== "member",
+        },
       ),
     ).catch(refusedPromptAnswer);
     return empty(204);
@@ -385,7 +393,9 @@ export async function routeAgents(
       throw new HttpError(400, sourceText("error.team.secureAuthUnsupported"));
     const input = parseBrowserSecretResponse(await readJson(request));
     requireRequestAgent(input.agentId);
-    await runCauseEffect(agents.respondToBrowserSecret(input)).catch(inactiveAsConflict);
+    await runCauseEffect(
+      agents.respondToBrowserSecret(input, mayRespondToPrompt ? () => mayRespondToPrompt(input.agentId) : undefined),
+    ).catch(inactiveAsConflict);
     return empty(204);
   }
   if (method === "POST" && url.pathname === BROWSER_SECRET_VAULT_ROUTES.respond) {
@@ -395,7 +405,12 @@ export async function routeAgents(
       throw new HttpError(400, sourceText("error.team.vaultUnsupported"));
     const input = parseBrowserSecretResponse({ ...(await readJson(request)), decision: "submit" });
     requireRequestAgent(input.agentId);
-    await runCauseEffect(agents.respondToBrowserSecret({ ...input, saveToVault: true })).catch(inactiveAsConflict);
+    await runCauseEffect(
+      agents.respondToBrowserSecret(
+        { ...input, saveToVault: true },
+        mayRespondToPrompt ? () => mayRespondToPrompt(input.agentId) : undefined,
+      ),
+    ).catch(inactiveAsConflict);
     return json(200, {});
   }
   if (method === "POST" && url.pathname === TEAM_API_ROUTES.respond.browserTakeover) {

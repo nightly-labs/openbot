@@ -121,12 +121,18 @@ export interface VaultItems {
   saveLogin(
     login: VaultTypedLogin,
     agent: VaultAgent,
+    assertCanSave?: () => void,
   ): Effect.Effect<VaultAgentResult & { created: boolean; changed: boolean }, PasswordVaultError>;
   saveApiKey(
     apiKey: VaultAgentApiKey,
     agent: VaultAgent,
     only: boolean,
+    assertCanSave?: () => void,
   ): Effect.Effect<VaultAgentResult & { created: boolean }, PasswordVaultError>;
   removeAgentApiKey(agentId: string, name: string): Effect.Effect<boolean, PasswordVaultError>;
-  addEntered(item: VaultEnteredItem, agent: VaultAgent): Effect.Effect<VaultAgentResult, PasswordVaultError>;
+  addEntered(
+    item: VaultEnteredItem,
+    agent: VaultAgent,
+    assertCanSave?: () => void,
+  ): Effect.Effect<VaultAgentResult, PasswordVaultError>;
 }

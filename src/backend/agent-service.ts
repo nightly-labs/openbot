@@ -229,7 +229,20 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Option,
+  References,
+  Result,
+  Schedule,
+  Schema,
+  Scope,
+  Semaphore,
+} from "effect";
 import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
 import type { AgentFolderGrants } from "./agent/agent-folders-tool";
 import { AgentMemories } from "./agent/agent-memories";
@@ -1061,10 +1074,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
         emitQueue: (agentId) => this.#mailboxSync.emitQueue(agentId),
         scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
-        interrupt: (agentId, turnId) => {
+        interrupt: (agentId, turnId, mayStop) => {
           const threadId = this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId ?? null;
           const taskThreadId = threadId !== null && this.#conversation.isTaskThread(threadId) ? threadId : undefined;
-          return this.interrupt(agentId, turnId, taskThreadId).pipe(toRoutineOperationFailed);
+          return this.interrupt(agentId, turnId, taskThreadId, mayStop).pipe(toRoutineOperationFailed);
         },
         awaitDrain: (agentId) => this.#drain.taskFor(agentId)?.pipe(toRoutineOperationFailed),
         syncMailboxMessages: (snapshot) => this.#mailboxSync.syncMailboxMessages(snapshot),
@@ -1518,6 +1531,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       linkWallet: options.linkWallet ?? null,
       nearWallet: options.nearWallet ?? null,
       agentName: (agentId) => store.get(agentId)?.name,
+      promptAnswerGuard: (agentId, threadId, turnId, kind) =>
+        this.channels.promptAnswerGuard(agentId, threadId, turnId, kind),
       noteVaultChange: (agentId, threadId, turnId, text) => this.#tools.postVaultNote(agentId, threadId, turnId, text),
       apiKeys: options.agentApiKeys ?? null,
       codexSubagentParent: (childThreadId) => this.#turn.codexSubagentParent(childThreadId),
@@ -2613,7 +2628,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         runsTurn: (agentId) => this.#runsTurn(agentId),
         interrupt: (agentId, turnId, mayStop) => {
           this.#turn.markAgentStop(turnId);
-          return this.#interruptTurn(agentId, turnId, undefined, mayStop).pipe(
+          return this.#interruptTurn(agentId, turnId, undefined, mayStop ? Effect.sync(mayStop) : undefined).pipe(
             Effect.tap((stopped) => (stopped ? Effect.void : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)))),
             Effect.tapError(() => Effect.sync(() => this.#turn.forgetOpenBotStop(turnId))),
             toToolOperationFailed,
@@ -8803,7 +8818,28 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : (this.#tasks.threadForDelivery(deliveryId) ?? this.messaging.threadForDelivery(deliveryId));
   }
 
-  interrupt(agentId: string, turnId: string, executionThreadId?: string): Effect.Effect<void, AgentLifecycleFailed> {
+  interrupt(
+    agentId: string,
+    turnId: string,
+    executionThreadId?: string,
+    mayStop?: Effect.Effect<boolean>,
+  ): Effect.Effect<void, AgentLifecycleFailed> {
+    if (mayStop)
+      return this.#interruptTurn(agentId, turnId, executionThreadId, mayStop).pipe(
+        Effect.flatMap((stopped) => {
+          if (stopped || !this.#mailbox.findDeliveriesByTurn(agentId, turnId).length) return Effect.void;
+          return mayStop.pipe(
+            Effect.flatMap((allowed) =>
+              allowed
+                ? new AgentLifecycleFailed({
+                    operation: "interrupt turn",
+                    cause: new Error(sourceText("error.backend.interruptNoSession")),
+                  })
+                : Effect.void,
+            ),
+          );
+        }),
+      );
     return Effect.suspend(() => {
       if (!executionThreadId) this.#stoppedTurns.set(agentId, turnId);
       const taskId = executionThreadId ? this.#tasks.taskForThread(executionThreadId) : null;
@@ -8821,7 +8857,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agentId: string,
     turnId: string,
     executionThreadId?: string,
-    mayStop?: () => boolean,
+    mayStop?: Effect.Effect<boolean>,
   ) {
     const agent = yield* this.#store
       .existing(agentId)
@@ -8874,19 +8910,29 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const snapshot = [...this.#conversation.activeSnapshots()].find(
       ([id, snapshot]) => id === agentId && snapshot.activeTurnId === turnId,
     )?.[1];
-    if (mayStop && (!snapshot || !mayStop())) return false;
     if (!executionThreadId && !snapshot) return false;
+    if (mayStop && !snapshot) return false;
     const targetThreadId = executionThreadId ?? snapshot?.threadId;
     const session = this.#runningSession(agent, targetThreadId);
     if (!session) return false;
-    this.#images.interrupt(agentId, session, turnId);
-    const response = yield* client.request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse).pipe(
+    const sendInterrupt = Effect.suspend(() => {
+      this.#images.interrupt(agentId, session, turnId);
+      return client.request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse);
+    });
+    const guardedInterrupt = mayStop
+      ? mayStop.pipe(
+          Effect.flatMap((allowed) => (allowed ? sendInterrupt : Effect.succeed(null))),
+          Effect.provideService(References.PreventSchedulerYield, true),
+        )
+      : sendInterrupt;
+    const response = yield* guardedInterrupt.pipe(
       Effect.catchIf(
         (failure) => !mayStop && isCodexTurnNotRunning(failure.cause) && this.#turnRunsOnlyInSnapshot(agentId, turnId),
         () => Effect.succeed({ turnActive: false }),
       ),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
     );
+    if (response === null || (mayStop && response.turnActive === false)) return false;
     if (!mayStop && response.turnActive === false && (yield* this.#queuedNotificationsHandled(client, session))) {
       if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
         logger.warn("Stop found a chat turn that its provider does not run. It ends as interrupted.", {
@@ -9053,9 +9099,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
-  respondToBrowserSecret(input: LocalBrowserSecretResponse): Effect.Effect<void, AgentLifecycleFailed> {
+  respondToBrowserSecret(
+    input: LocalBrowserSecretResponse,
+    stillAuthorized?: () => boolean,
+  ): Effect.Effect<void, AgentLifecycleFailed> {
     return this.#attention
-      .respondToBrowserSecret(input)
+      .respondToBrowserSecret(input, undefined, stillAuthorized)
       .pipe(
         Effect.mapError(
           (failure) => new AgentLifecycleFailed({ operation: "respondToBrowserSecret", cause: failure.cause }),

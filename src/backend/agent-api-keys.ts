@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { lstatSync, readlinkSync, unlinkSync } from "node:fs";
 import { lstat, readdir, readFile, readlink, rename, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { API_KEY_NAME_PATTERN } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, type LogValue, registerSecretValue, toLogValue } from "@openbot/logging";
 import { Effect, Result, Schema, Semaphore } from "effect";
+import { InactiveAttentionRequest } from "./agent/inactive-attention-request";
 import { writeFileAtomically } from "./atomic-json-file";
 import { isMissingFileError } from "./file-errors";
-import type { VaultAgent, VaultItems } from "./vault-items";
+import type { VaultAgent, VaultAgentApiKey, VaultItems } from "./vault-items";
 
 const AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
@@ -27,6 +29,9 @@ export class AgentApiKeyFailed extends Schema.TaggedError<AgentApiKeyFailed>()("
 
 const failed = (cause?: unknown) =>
   new AgentApiKeyFailed({ cause: new Error(sourceText("error.backend.apiKeySaveFailed"), { cause }) });
+
+const saveFailed = (cause: unknown) =>
+  cause instanceof InactiveAttentionRequest ? new AgentApiKeyFailed({ cause }) : failed(cause);
 
 export function apiKeyFailureLog(failure: AgentApiKeyFailed): LogValue {
   const { cause } = failure;
@@ -65,6 +70,7 @@ export class AgentApiKeys {
     agent: VaultAgent,
     name: string,
     value: string,
+    assertCanSave?: () => void,
   ) {
     const path = yield* this.#keyPath(agent.id, name);
     registerSecretValue(value);
@@ -74,22 +80,67 @@ export class AgentApiKeys {
       yield* this.#files.withPermit(
         Effect.gen(function* () {
           const copies = yield* readWrittenKeys(folder);
-          yield* writeKeyRecord(
-            folder,
-            copies,
-            [...copies].filter((copy) => copy !== name),
-          );
-          yield* writeFileAtomically(path, value, { createDirectory: true }).pipe(Effect.mapError(failed));
+          const replacesCopy = copies.has(name);
+          if (assertCanSave) yield* Effect.try({ try: assertCanSave, catch: saveFailed });
+          if (replacesCopy) {
+            yield* writeKeyRecord(
+              folder,
+              copies,
+              [...copies].filter((copy) => copy !== name),
+              () => {
+                assertCanSave?.();
+                unlinkKey(path);
+              },
+            );
+          }
+          yield* writeFileAtomically(path, value, {
+            createDirectory: true,
+            beforeCommit: replacesCopy ? () => assertCanSave?.() : assertCanSave,
+          }).pipe(Effect.mapError(({ cause }) => saveFailed(cause)));
         }),
       );
       return { name, path } satisfies SavedApiKey;
     }
-    yield* vault.saveApiKey({ name, key: value }, agent, true).pipe(Effect.mapError(failed));
-    yield* this.#files.withPermit(this.#removeOldKey(agent.id, name));
+    yield* this.#saveVaultKey(vault, agent, { name, key: value }, true, assertCanSave);
+    if (assertCanSave) yield* Effect.try({ try: assertCanSave, catch: saveFailed });
     const keys = yield* this.list(agent.id);
     const saved = keys.find((key) => key.name === name && key.source === undefined);
     return saved ?? (yield* failed());
   });
+
+  readonly saveShared = Effect.fn("AgentApiKeys.saveShared")(function* (
+    this: AgentApiKeys,
+    agent: VaultAgent,
+    name: string,
+    value: string,
+    assertCanSave?: () => void,
+  ) {
+    yield* this.#keyPath(agent.id, name);
+    const vault = this.#readyVault();
+    if (!vault) return yield* new AgentApiKeyFailed({ cause: new Error(sourceText("error.vault.unavailable")) });
+    registerSecretValue(value);
+    const saved = yield* this.#saveVaultKey(vault, agent, { name, key: value }, false, assertCanSave);
+    if (assertCanSave) yield* Effect.try({ try: assertCanSave, catch: saveFailed });
+    const keys = yield* this.list(agent.id);
+    const key = keys.find((entry) => entry.name === name && entry.source === "vault");
+    if (!key) return yield* failed();
+    return { key, created: saved.created };
+  });
+
+  #saveVaultKey(
+    vault: AgentApiKeyVault,
+    agent: VaultAgent,
+    apiKey: VaultAgentApiKey,
+    only: boolean,
+    assertCanSave?: () => void,
+  ) {
+    return this.#files.withPermit(
+      vault.saveApiKey(apiKey, agent, only, assertCanSave).pipe(
+        Effect.mapError(({ cause }) => saveFailed(cause)),
+        Effect.tap(() => this.#removeOldKey(agent.id, apiKey.name, assertCanSave)),
+      ),
+    );
+  }
 
   readonly has = Effect.fn("AgentApiKeys.has")(function* (this: AgentApiKeys, agentId: string, name: string) {
     if (!AGENT_ID_PATTERN.test(agentId) || !API_KEY_NAME_PATTERN.test(name)) return false;
@@ -313,11 +364,17 @@ export class AgentApiKeys {
     }).pipe(Effect.ignore);
   }
 
-  #removeOldKey(agentId: string, name: string): Effect.Effect<boolean, AgentApiKeyFailed> {
+  #removeOldKey(
+    agentId: string,
+    name: string,
+    assertCanRemove?: () => void,
+  ): Effect.Effect<boolean, AgentApiKeyFailed> {
     const folder = join(this.#root, agentId);
     return readWrittenKeys(folder).pipe(
       Effect.flatMap((copies) =>
-        copies.has(name) ? Effect.succeed(false) : removeOldKey(join(folder, name), ownKeyLinkTarget(agentId, name)),
+        copies.has(name)
+          ? Effect.succeed(false)
+          : removeOldKey(join(folder, name), ownKeyLinkTarget(agentId, name), assertCanRemove),
       ),
     );
   }
@@ -363,12 +420,24 @@ function writeKeyRecord(
   folder: string,
   written: ReadonlySet<string>,
   names: Iterable<string>,
+  beforeCommit?: () => void,
 ): Effect.Effect<void, AgentApiKeyFailed> {
   const next = [...new Set(names)].sort();
   if (next.length === written.size && next.every((name) => written.has(name))) return Effect.void;
   return writeFileAtomically(join(folder, WRITTEN_KEYS_FILE), next.map((name) => `${name}\n`).join(""), {
     createDirectory: true,
-  }).pipe(Effect.mapError(failed));
+    beforeCommit,
+  }).pipe(Effect.mapError(({ cause }) => saveFailed(cause)));
+}
+
+function unlinkKey(path: string): boolean {
+  try {
+    unlinkSync(path);
+    return true;
+  } catch (error) {
+    if (!isMissingFileError(error)) throw error;
+    return false;
+  }
 }
 
 function readWrittenKeys(folder: string): Effect.Effect<ReadonlySet<string>, AgentApiKeyFailed> {
@@ -393,7 +462,21 @@ function removeFile(path: string): Effect.Effect<boolean, AgentApiKeyFailed> {
   });
 }
 
-function removeOldKey(path: string, link: string): Effect.Effect<boolean, AgentApiKeyFailed> {
+function removeOldKey(
+  path: string,
+  link: string,
+  assertCanRemove?: () => void,
+): Effect.Effect<boolean, AgentApiKeyFailed> {
+  if (assertCanRemove)
+    return Effect.try({
+      try: () => {
+        const entry = lstatSync(path, { throwIfNoEntry: false });
+        if (!entry || (entry.isSymbolicLink() && readlinkSync(path) === link)) return false;
+        assertCanRemove();
+        return unlinkKey(path);
+      },
+      catch: saveFailed,
+    });
   return Effect.tryPromise({
     try: async () => {
       const entry = await lstat(path).catch((error: unknown) =>

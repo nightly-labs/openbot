@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { AttentionRegistry, type AttentionRegistryOptions } from "../src/backend/agent/attention-registry";
+import { InactiveAttentionRequest } from "../src/backend/agent/inactive-attention-request";
 import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
 import { DIRECT_BROWSER_TOOL_DEFINITIONS, discoverTools } from "../src/backend/agent/tool-catalog";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
@@ -427,11 +428,21 @@ try {
   const vaultCardOutlivesItsCall = async (turnId: string, providerStopsCall: boolean) => {
     const root = await mkdtemp(join(tmpdir(), "openbot-takeover-deadline-e2e-"));
     try {
+      let channelCredential = false;
+      let assignmentCurrent = true;
+      let sessionAuthorized = true;
+      let revokeDuringEncryption = false;
+      const vaultPath = join(root, "openbot-vault.json");
+      const vaultStore = new VaultStore(vaultPath, {
+        encrypt: (value: string) => {
+          if (channelCredential) assignmentCurrent = false;
+          if (revokeDuringEncryption) sessionAuthorized = false;
+          return Buffer.from(value, "utf8").reverse();
+        },
+        decrypt: (value: Buffer) => Buffer.from(value).reverse().toString("utf8"),
+      });
       const vault = new VaultService({
-        store: new VaultStore(join(root, "openbot-vault.json"), {
-          encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
-          decrypt: (value: Buffer) => Buffer.from(value).reverse().toString("utf8"),
-        }),
+        store: vaultStore,
         canPersist: () => true,
       });
       await Effect.runPromise(vault.load());
@@ -440,6 +451,7 @@ try {
         conversation: {
           agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
           publicThreadId: (_agentId, threadId) => threadId,
+          channelForThread: () => (channelCredential ? "channel-1" : null),
           ensureSnapshot: () => snapshot,
           emitConversation: () => {
             snapshot.revision += 1;
@@ -455,6 +467,7 @@ try {
                 candidate.ownerThreadId === params.threadId,
             ),
           beginTakeover: () => Effect.succeed(false),
+          prepareSecret: () => Effect.sync(preparedSecret),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -463,6 +476,7 @@ try {
         emitError: () => {},
         emitRuntimeSnapshot: () => {},
         vaultItems: vault.items,
+        promptAnswerGuard: () => () => assignmentCurrent,
         agentName: () => "Coder",
         lateAnswerTarget: () => ({}),
         sendLateAnswer: (_agentId, _target, text) => lateAnswers.push(text),
@@ -513,7 +527,96 @@ try {
       assert.match(lateAnswers[0] ?? "", /^> Login for the sign-up\n\n\S/u);
       assert(!lateAnswers.some((text) => text.includes(VAULT_SECRET)), "the late answer holds the password");
       assert(!JSON.stringify(client.answers.get(id)).includes(VAULT_SECRET), "the agent got the password");
-      return { waiting, lateAnswer: lateAnswers[0] };
+      const lateAnswerResult = { waiting, lateAnswer: lateAnswers[0] };
+      if (providerStopsCall) return lateAnswerResult;
+      await step("a revoked remote session cannot commit a direct-chat Vault form", async () => {
+        const form = {
+          ...request,
+          id: nextRequest++,
+          params: { ...request.params, turnId: "remote-vault-form" },
+        };
+        await runCauseEffect(vaultRegistry.requestVaultItem(client, form, { ...form.params, ownerAgentId: AGENT }));
+        const formId = vaultRegistry.runtimeAttention().pendingPrompts[0]?.requestId;
+        assert.ok(formId);
+        const formAnswers = uiBlockAnswersFromResponse(spec, {
+          actionId: "submit",
+          values: { website: "example.test", username: "remote-fixture", password: SECRET },
+        });
+        const previousVault = vaultStore.read();
+        const previousBytes = await readFile(vaultPath);
+        revokeDuringEncryption = true;
+        try {
+          await assert.rejects(
+            runCauseEffect(
+              vaultRegistry.respondToPrompt(
+                { requestId: formId, answers: formAnswers },
+                { privileged: true, stillAuthorized: () => sessionAuthorized },
+              ),
+            ),
+            InactiveAttentionRequest,
+          );
+          assert.equal(sessionAuthorized, false);
+          assert.strictEqual(vaultStore.read(), previousVault);
+          assert.deepEqual(await readFile(vaultPath), previousBytes);
+        } finally {
+          revokeDuringEncryption = false;
+          vaultRegistry.clearForTurn(THREAD, form.params.turnId, false);
+        }
+      });
+
+      for (const mode of ["channel assignment", "remote direct-chat session", "remote session after save"] as const) {
+        await step(`a consumed browser password card closes without replying after loss of ${mode}`, async () => {
+          channelCredential = mode === "channel assignment";
+          assignmentCurrent = true;
+          sessionAuthorized = true;
+          revokeDuringEncryption = mode === "remote direct-chat session";
+          const revokeAfterSave = mode === "remote session after save";
+          const unsubscribe = revokeAfterSave
+            ? vault.onChanged(() => {
+                sessionAuthorized = false;
+              })
+            : undefined;
+          const previousVault = vaultStore.read();
+          const previousBytes = await readFile(vaultPath);
+          const before = count("browser-takeover-requested");
+          const beforeSubmitted = submitted.length;
+          const beforeLateAnswers = lateAnswers.length;
+          const pending = callOn(vaultRegistry, "submit_secret", mode);
+          await cardShown(before);
+          const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+          assert.ok(card);
+          try {
+            await assert.rejects(
+              runCauseEffect(
+                vaultRegistry.respondToBrowserSecret(
+                  { requestId: card.requestId, agentId: AGENT, decision: "submit", secret: SECRET, saveToVault: true },
+                  undefined,
+                  channelCredential ? undefined : () => sessionAuthorized,
+                ),
+              ),
+              InactiveAttentionRequest,
+            );
+            assert.equal(submitted.length, beforeSubmitted + 1);
+            assert.equal(channelCredential ? assignmentCurrent : sessionAuthorized, false);
+            assert.deepEqual(vaultRegistry.runtimeAttention().pendingBrowserTakeovers, []);
+            assert.equal(await pending, null);
+            assert.equal(lateAnswers.length, beforeLateAnswers);
+            if (revokeAfterSave) {
+              assert.notStrictEqual(vaultStore.read(), previousVault);
+              assert.notDeepEqual(await readFile(vaultPath), previousBytes);
+            } else {
+              assert.strictEqual(vaultStore.read(), previousVault);
+              assert.deepEqual(await readFile(vaultPath), previousBytes);
+            }
+          } finally {
+            unsubscribe?.();
+            revokeDuringEncryption = false;
+            vaultRegistry.clearForTurn(THREAD, mode, false);
+            await pending;
+          }
+        });
+      }
+      return lateAnswerResult;
     } finally {
       await rm(root, { recursive: true, force: true });
     }

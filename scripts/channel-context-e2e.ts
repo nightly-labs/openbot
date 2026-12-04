@@ -8,9 +8,11 @@ import {
   AGENT_PROVIDERS,
   type AgentEvent,
   type ChannelMessage,
+  type ChannelTask,
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
 } from "@openbot/contracts/ipc";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { boundedHistoryPage, historyMessagePart } from "../src/backend/channel-history";
@@ -40,6 +42,9 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const PERSON = { id: "local", name: "Alex" };
+const REMOTE_PERSON = { id: "remote", name: "Taylor" };
+const NOTE_ASSIGNMENT = "HOLD: Send a note after the dependency. Agent ";
+const DEPENDENCY_NOTE = "The dependency result is ready.";
 const PACKET_STARTS = [
   "You have one assignment in a shared OpenBot channel chat.",
   "You have a new assignment in the same shared OpenBot channel chat.",
@@ -146,18 +151,23 @@ const answer = (message) => {
         write({ method: "item/completed", params: { threadId, turnId, item } });
         write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
       };
-      const call = (args, then) => {
+      const call = (tool, args, then) => {
         const id = "tool-" + (++calls);
         waiting.set(id, (response) => {
           log({ threadId, turnId, method: "tool/result", text: JSON.stringify(response.result ?? response.error) });
           then();
         });
-        write({ id, method: "item/tool/call", params: { threadId, turnId, callId: "call-" + calls, namespace: "openbot", tool: "remember", arguments: args } });
+        write({ id, method: "item/tool/call", params: { threadId, turnId, callId: "call-" + calls, namespace: "openbot", tool, arguments: args } });
       };
       if (assignment.startsWith("REMEMBER")) {
         const text = assignment.slice("REMEMBER: ".length);
-        steps.push(() => call({ text, memoryId: "memory-1" }, () => call({ text }, finish)));
-      } else if (assignment.startsWith("HOLD") || /Current assignment:\\nRequest from [^\\n]*\\n\\nHOLD/.test(text))
+        steps.push(() => call("remember", { text, memoryId: "memory-1" }, () => call("remember", { text }, finish)));
+      } else if (assignment.startsWith(${JSON.stringify(NOTE_ASSIGNMENT)}) && text.includes("The sub-tasks that this assignment waited for have ended."))
+        steps.push(() => call("send_message", {
+          recipientAgentIds: [assignment.slice(${NOTE_ASSIGNMENT.length})],
+          text: ${JSON.stringify(DEPENDENCY_NOTE)},
+        }, finish));
+      else if (assignment.startsWith("HOLD") || /Current assignment:\\nRequest from [^\\n]*\\n\\nHOLD/.test(text))
         steps.push(() => {
           const wait = setInterval(() => {
             if (!existsSync(RELEASE)) return;
@@ -365,6 +375,7 @@ const agents = new AgentService({
   mailbox,
   browser,
   preferredProvider: "codex",
+  channelRemotePerson: (personId) => personId === REMOTE_PERSON.id,
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
   computerUseMcpServer: () => ({
@@ -424,6 +435,218 @@ async function send(
 }
 
 const messages = (channelId: string): ChannelMessage[] => channels().store.messages(channelId);
+
+async function checkDependencyRequesters(channelId: string, parentAgentId: string, childAgentId: string) {
+  const service = channels();
+  const channelStore = service.store;
+  const remoteText = "Check the source numbers.";
+  await runCauseEffect(
+    service.command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text: remoteText,
+        recipientAgentId: childAgentId,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      REMOTE_PERSON,
+    ),
+  );
+  await settled(channelId);
+  const remoteTask = channelStore.tasks(channelId).find((task) => task.instruction === remoteText);
+  assert.ok(remoteTask && remoteTask.state === "completed");
+  const hasIndexedRequester = (taskId: string) => {
+    const task = channelStore.task(channelId, taskId);
+    assert.ok(task);
+    const history = channelStore.taskRequestMessages(channelId, [task]);
+    return (
+      history.hasOrigins &&
+      !history.hasRemoteControl &&
+      history.messages.some(
+        (message) => message?.id === remoteTask.requestMessageId && message.author.id === REMOTE_PERSON.id,
+      )
+    );
+  };
+
+  for (const late of [false, true]) {
+    await rm(release, { force: true });
+    const parentText = late ? "HOLD: Wait for an updated result." : NOTE_ASSIGNMENT + parentAgentId;
+    const packet = await send(channelId, parentAgentId, parentText, null, true);
+    const parentId = facts(packet).task?.id;
+    assert.ok(parentId);
+    const parent = channelStore.task(channelId, parentId);
+    assert.ok(parent);
+    const turnId = await waitFor(
+      "the parent turn to start",
+      () =>
+        channelStore
+          .assignments(channelId)
+          .find((assignment) => assignment.taskId === parentId && assignment.state === "running")?.turnId,
+    );
+    const child = await runCauseEffect(
+      service.tool(channelId, parentAgentId, turnId, randomUUID(), "channel_assign", {
+        recipientAgentId: childAgentId,
+        task: "Return the checked numbers.",
+        expectedResult: "A short result.",
+        sourceMessageIds: [parent.requestMessageId],
+        dependencies: [remoteTask.id],
+      }),
+    );
+    assert.ok(isDynamicRecord(child) && child.accepted === true && typeof child.taskId === "string");
+    if (late) {
+      const childId = child.taskId;
+      await waitFor("the child task to end", () => channelStore.task(channelId, childId)?.state === "completed");
+      const origin = {
+        agentId: childAgentId,
+        threadId: channelStore.context(channelId, childAgentId).threadId,
+        turnId: randomUUID(),
+        origin: "unknown" as const,
+      };
+      assert.ok(service.event({ type: "turn-started", ...origin }));
+      const result = await runCauseEffect(
+        service.tool(channelId, childAgentId, origin.turnId, randomUUID(), "channel_result", {
+          text: "The updated numbers are ready.",
+        }),
+      );
+      service.event({ type: "turn-completed", ...origin, status: "completed" });
+      pass(
+        "A late result adds the remote request message to its running parent",
+        isDynamicRecord(result) &&
+          result.accepted === true &&
+          channelStore.task(channelId, parentId)?.state === "running" &&
+          hasIndexedRequester(parentId),
+      );
+    }
+    writeFileSync(release, "");
+    await settled(channelId);
+    if (!late) {
+      const note = agents.listQueue(parentAgentId).deliveries.find((item) => item.text === DEPENDENCY_NOTE);
+      pass(
+        "A resumed assignment indexes the remote request message and carries its requester in a self-note",
+        hasIndexedRequester(parentId) &&
+          note !== undefined &&
+          mailbox.getDelivery(note.id)?.senderChannelId === channelId &&
+          JSON.stringify(mailbox.requesterIds(note.messageId)) === JSON.stringify([REMOTE_PERSON.id]),
+      );
+    }
+  }
+}
+
+function checkTaskRequesterHistory(): void {
+  const store = channels().store;
+  const channelId = randomUUID();
+  let channel = store.create(channelId, {
+    name: "Requester history",
+    title: "",
+    instructions: "",
+    members: [],
+    leadAgentId: null,
+  });
+  const rootId = randomUUID();
+  const childId = randomUUID();
+  const request = (id: string, taskId: string, authorId: string): ChannelMessage => ({
+    id,
+    channelId,
+    sequence: 0,
+    author: { kind: "member", id: authorId, name: authorId },
+    taskId,
+    superseded: false,
+    message: { id, author: "user", text: id, createdAt: channel.createdAt, status: "completed" },
+  });
+  const task = (id: string, parentTaskId: string | null, requestMessageId: string, revision: number): ChannelTask => ({
+    id,
+    channelId,
+    parentTaskId,
+    rootTaskId: parentTaskId ?? id,
+    ownerAgentId: null,
+    requestMessageId,
+    instruction: "Check the release.",
+    attachmentDraftIds: [],
+    expectedResult: "A short result.",
+    sourceMessageIds: [requestMessageId],
+    dependencies: [],
+    resources: [],
+    state: "completed",
+    revision,
+    assignmentCount: 0,
+    error: null,
+  });
+  const origin = request("original-request", rootId, "remote-origin");
+  const ancestorFollowUp = request("ancestor-follow-up", rootId, "remote-follow-up");
+  const latest = request("latest-request", rootId, PERSON.id);
+  const childOrigin = request("child-request", childId, PERSON.id);
+  const write = (tasks: ChannelTask[], messages: ChannelMessage[]) => {
+    channel = store.update(channel, { tasks, messages });
+  };
+  write([task(rootId, null, origin.id, 0), task(childId, rootId, childOrigin.id, 0)], [origin, childOrigin]);
+  write([task(rootId, null, ancestorFollowUp.id, 1)], [ancestorFollowUp]);
+  const chain = [task(childId, rootId, latest.id, 1), task(rootId, null, latest.id, 2)];
+  write(chain, [latest]);
+  for (let index = 0; index < 64; index += 1) {
+    const unrelatedTaskId = randomUUID();
+    const unrelated = request(`unrelated-request-${index}`, unrelatedTaskId, "unrelated-member");
+    write([task(unrelatedTaskId, null, unrelated.id, 0)], [unrelated]);
+  }
+
+  const db = database.connection;
+  const prepare = db.prepare.bind(db);
+  const statements: string[] = [];
+  db.prepare = (sql) => {
+    statements.push(sql);
+    return prepare(sql);
+  };
+  try {
+    const history = store.taskRequestMessages(channelId, chain);
+    const found = history.messages.map((message) => message?.author.id).sort();
+    pass(
+      "The request chain keeps every earlier requester and excludes unrelated requests",
+      history.hasOrigins &&
+        JSON.stringify(found) === JSON.stringify([PERSON.id, PERSON.id, "remote-follow-up", "remote-origin"]),
+    );
+  } finally {
+    db.prepare = prepare;
+  }
+  const plan = statements.flatMap((sql) =>
+    prepare(`EXPLAIN QUERY PLAN ${sql}`)
+      .all()
+      .map((row) => String(row.detail)),
+  );
+  pass(
+    "Requester history uses task and message keys without reading channel events",
+    !statements.some((sql) => sql.includes("orchestration_events")) &&
+      plan.some((step) => /SEARCH requests USING PRIMARY KEY \(task_id=\?\)/u.test(step)) &&
+      plan.some((step) => /SEARCH projection_channel_messages .*\(channel_id=\? AND message_id=\?\)/u.test(step)),
+    plan.join("\n"),
+  );
+
+  channel = store.deleteMessage(channel, ancestorFollowUp);
+  store.rebuild(channelId);
+  const rebuilt = store.taskRequestMessages(channelId, chain);
+  const deleted = rebuilt.messages.find((message) => message?.id === ancestorFollowUp.id);
+  pass(
+    "Replay keeps the requester of a deleted message",
+    rebuilt.hasOrigins && deleted?.author.id === "remote-follow-up" && deleted.message.text === "",
+  );
+
+  const noOrigin = task(randomUUID(), null, latest.id, 1);
+  const missingMessage = task(randomUUID(), null, "missing-message", 0);
+  write([noOrigin, missingMessage], []);
+  pass(
+    "A revised task without its origin fails the origin check",
+    !store.taskRequestMessages(channelId, [noOrigin]).hasOrigins,
+  );
+  pass(
+    "A missing requester message stays missing",
+    store.taskRequestMessages(channelId, [missingMessage]).messages.includes(null),
+  );
+  store.delete(channelId);
+  pass(
+    "Channel deletion removes its task requester history",
+    !prepare("SELECT 1 FROM projection_channel_task_requests WHERE task_id = ?").get(rootId),
+  );
+}
 
 const isPage = (value: unknown): value is HistoryPage =>
   typeof value === "object" && value !== null && "messages" in value && "cutMessages" in value;
@@ -530,6 +753,7 @@ try {
     writeFileSync(join(OUT, `measure-${MEASURE}.json`), `${JSON.stringify(measured, null, 2)}\n`);
     process.stdout.write(`MEASURE ${join(OUT, `measure-${MEASURE}.json`)}\n`);
   } else {
+    checkTaskRequesterHistory();
     const first = await send(channelId, lead.id, "Plan the release checklist.");
     record("Lead", first);
     const firstBlocks = blocks(first);
@@ -1170,6 +1394,7 @@ try {
     writeFileSync(release, "");
     await settled(channelId);
     channels().memories.deleteByText(channelId, scopedMemory.text);
+    await checkDependencyRequesters(channelId, tester.id, lead.id);
   }
   report.passed = true;
 } catch (error) {
