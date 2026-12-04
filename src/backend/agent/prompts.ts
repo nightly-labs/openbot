@@ -206,13 +206,17 @@ function codexAppName(params: unknown): string | null {
   return getString(authFailure, "connector_name")?.trim() || null;
 }
 
+function markdownLiteral(text: string): string {
+  return text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+}
+
 function codexAppSignInPageQuestion(params: unknown, page: { url: string }): AgentPromptQuestion | null {
   const app = codexAppName(params);
   if (!app || new URL(page.url).hostname !== CHATGPT_HOST) return null;
   return {
     id: MCP_ELICITATION_DECISION_QUESTION_ID,
     header: app.slice(0, INPUT_LIMITS.promptHeader),
-    question: sourceText("status.agent.mcpAppSignInPage", { name: app, url: page.url }),
+    question: sourceText("status.agent.mcpAppSignInPage", { name: markdownLiteral(app), url: page.url }),
     isSecret: false,
     options: mcpSignInPageOptions(),
   };

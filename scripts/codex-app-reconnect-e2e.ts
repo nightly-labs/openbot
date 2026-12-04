@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentPromptQuestion, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import * as marked from "marked";
 import { AttentionRegistry } from "../src/backend/agent/attention-registry";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -122,6 +124,13 @@ async function run(
   return result;
 }
 
+function linkTargets(tokens: marked.Token[]): string[] {
+  return tokens.flatMap((token) => [
+    ...(token.type === "link" ? [token.href] : []),
+    ...("tokens" in token && token.tokens ? linkTargets(token.tokens) : []),
+  ]);
+}
+
 const option = (label: string) => (questions: AgentPromptQuestion[]) =>
   Object.fromEntries(questions.map((question) => [question.id, [label]]));
 const reconnectNotice = sourceText("error.backend.mcpAppReconnect", { name: APP });
@@ -159,6 +168,17 @@ try {
   const noName = await run("no app name: notice, no card", reauthRequest({ connectorName: null }), null);
   assert.equal(noName.cards.length, 0);
   assert.deepEqual(noName.notices, [sourceText("error.backend.mcpRequestDeclined")]);
+
+  const crafted = "[Reconnect on ChatGPT](https://evil.example/login) Flow <https://evil.example> www.evil.example";
+  const craftedName = await run(
+    "app name with Markdown: one link, to ChatGPT",
+    reauthRequest({ connectorName: crafted }),
+    option(sourceText("status.agent.mcpSignInPageDecline")),
+  );
+  const craftedQuestion = craftedName.cards[0]?.[0]?.question ?? "";
+  const links = linkTargets(marked.Lexer.lexInline(craftedQuestion, marked.defaults));
+  assert.deepEqual(links, [PAGE], "The app name added its own link to the card.");
+  assert.equal(craftedName.cards[0]?.[0]?.header, crafted.slice(0, INPUT_LIMITS.promptHeader));
 
   const chatApp = await run("chat-app thread: notice, no card", reauthRequest({ threadId: CHAT_APP_THREAD }), null);
   assert.equal(chatApp.cards.length, 0);
