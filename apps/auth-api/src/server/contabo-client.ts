@@ -15,9 +15,22 @@ export class ContaboApiError extends Schema.TaggedError<ContaboApiError>()("Cont
   status: Schema.Number,
   message: Schema.String,
 }) {
-  constructor(status: number, operation: string) {
-    super({ status, message: `Contabo ${operation} failed: ${status}` });
+  constructor(status: number, operation: string, reason?: string) {
+    super({ status, message: `Contabo ${operation} failed: ${status}${reason ? ` · ${reason}` : ""}` });
   }
+}
+
+const REASON_MAX_LENGTH = 300;
+const ErrorBody = Schema.Struct({ message: Schema.Union([Schema.String, Schema.Array(Schema.String)]) });
+
+function refusalReason(response: Response) {
+  return Effect.tryPromise((): Promise<unknown> => response.json()).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(ErrorBody)),
+    Effect.map(({ message }) =>
+      (typeof message === "string" ? message : message.join("; ")).replace(/\s+/gu, " ").slice(0, REASON_MAX_LENGTH),
+    ),
+    Effect.orElseSucceed(() => undefined),
+  );
 }
 
 const Token = Schema.Struct({ access_token: Schema.String, expires_in: Schema.Number });
@@ -94,7 +107,14 @@ export class ContaboClient {
     });
   }
 
-  #request<S extends Schema.Top>(method: string, path: string, schema: S, operation: string, body?: unknown) {
+  #request<S extends Schema.Top>(
+    method: string,
+    path: string,
+    schema: S,
+    operation: string,
+    body?: unknown,
+    showsRefusalReason = false,
+  ) {
     const client = this;
     return Effect.gen(function* () {
       const token = yield* client.#accessToken();
@@ -111,7 +131,10 @@ export class ContaboClient {
         },
         operation,
       );
-      if (!response.ok) return yield* new ContaboApiError(response.status, operation);
+      if (!response.ok) {
+        const reason = showsRefusalReason ? yield* refusalReason(response) : undefined;
+        return yield* new ContaboApiError(response.status, operation, reason);
+      }
       return yield* decodeJson(response, schema, operation);
     });
   }
@@ -167,15 +190,22 @@ export class ContaboClient {
   }
 
   create(input: { productId: string; imageId: string; sshKeys: number[]; displayName: string }) {
-    return this.#request("POST", "/compute/instances", Data(Created), "order", {
-      productId: input.productId,
-      region: CONTABO_REGION,
-      imageId: input.imageId,
-      sshKeys: input.sshKeys,
-      defaultUser: "root",
-      period: CONTABO_PERIOD_MONTHS,
-      displayName: input.displayName,
-    }).pipe(Effect.map((body) => body.data[0].instanceId));
+    return this.#request(
+      "POST",
+      "/compute/instances",
+      Data(Created),
+      "order",
+      {
+        productId: input.productId,
+        region: CONTABO_REGION,
+        imageId: input.imageId,
+        sshKeys: input.sshKeys,
+        defaultUser: "root",
+        period: CONTABO_PERIOD_MONTHS,
+        displayName: input.displayName,
+      },
+      true,
+    ).pipe(Effect.map((body) => body.data[0].instanceId));
   }
 
   reinstall(instanceId: number, input: { imageId: string; sshKeys: number[]; userData: string }) {

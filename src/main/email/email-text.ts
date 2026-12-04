@@ -54,6 +54,16 @@ export function htmlToText(html: string): string {
   );
 }
 
+export function mailHtml(html: string | undefined): string | null {
+  if (!html) return null;
+  const cleaned = html
+    .replace(/<!--[\s\S]*?-->/gu, "")
+    .replace(/<\s*(script|noscript|template|title)\b[\s\S]*?<\s*\/\s*\1\s*>/giu, "")
+    .trim();
+  if (!cleaned || cleaned.length > EMAIL_LIMITS.html) return null;
+  return cleaned;
+}
+
 export function collapseBlankLines(text: string): string {
   return text
     .replace(/\r\n?/gu, "\n")

@@ -777,9 +777,9 @@ export class ChannelService {
         const current = committed ? yield* channelSync(() => this.store.get(channel.id)) : channel;
         if (current.archived) return yield* channelFailure(new Error(sourceText("error.backend.channelArchived")));
         const text = committed?.text ?? command.text;
-        const messages = yield* channelSync(() => this.store.messages(current.id));
-        const referenced = command.replyToMessageId
-          ? messages.find((message) => message.id === command.replyToMessageId)
+        const replyToMessageId = command.replyToMessageId;
+        const referenced = replyToMessageId
+          ? ((yield* channelSync(() => this.store.message(current.id, replyToMessageId))) ?? undefined)
           : undefined;
         if (command.replyToMessageId && !referenced)
           return yield* channelFailure(new Error(sourceText("error.backend.channelReferenceUnavailable")));
@@ -788,10 +788,11 @@ export class ChannelService {
         const eligible = this.eligibleMembers(current);
         const recipients = this.#recipients(eligible, text, command.recipientAgentId);
         const runningRequest = open.length === 1 && open[0]?.state === "running" ? open[0].requestMessageId : null;
-        const ownRequest = messages.some(
-          (message) =>
-            message.id === runningRequest && message.author.kind === "member" && message.author.id === actor.id,
-        );
+        const runningRequestMessage = runningRequest
+          ? yield* channelSync(() => this.store.message(current.id, runningRequest))
+          : null;
+        const ownRequest =
+          runningRequestMessage?.author.kind === "member" && runningRequestMessage.author.id === actor.id;
         const running = ownRequest ? (open[0]?.ownerAgentId ?? null) : null;
         const addressed =
           running !== null &&
@@ -819,8 +820,14 @@ export class ChannelService {
         const paused = [...pausedRoots, ...heldSubtasks.filter((task) => task.state === "paused")];
         const failed = [...failedRoots, ...heldSubtasks.filter((task) => task.state === "failed")];
         const stoppedTasks = paused.length ? paused : failed;
-        const sequence = (task: ChannelTask) =>
-          messages.find((message) => message.id === task.sourceMessageIds[0])?.sequence ?? 0;
+        const sourceIds = [...paused, ...failed].flatMap((task) => task.sourceMessageIds.slice(0, 1));
+        const sourceSequences = new Map(
+          (yield* channelSync(() => this.store.messagesById(current.id, sourceIds))).map((message) => [
+            message.id,
+            message.sequence,
+          ]),
+        );
+        const sequence = (task: ChannelTask) => sourceSequences.get(task.sourceMessageIds[0] ?? "") ?? 0;
         const newest = (tasks: ChannelTask[]) =>
           tasks.reduce<ChannelTask | undefined>(
             (found, task) => (!found || sequence(task) > sequence(found) ? task : found),
@@ -888,14 +895,17 @@ export class ChannelService {
               error: "The parent request changed.",
             }),
           );
+        const continuedIds = continued.map((item) => item.id);
+        const continuedMessages = yield* channelSync(() => this.store.messagesMentioning(current.id, 0, continuedIds));
         const result = yield* channelSync(() =>
           this.store.update(
             current,
             {
               messages: [
-                ...messages
+                ...continuedMessages
                   .filter(
-                    (entry) => continued.some((item) => item.id === entry.taskId) && entry.author.kind === "agent",
+                    (entry) =>
+                      entry.author.kind === "agent" && entry.taskId !== null && continuedIds.includes(entry.taskId),
                   )
                   .map((entry) => ({ ...entry, superseded: true })),
                 message,
@@ -3253,15 +3263,13 @@ export class ChannelService {
     if (tool === "channel_history") {
       const reset = yield* channelSync(() => this.store.contextResetSequence(channelId));
       if (isString(args.attachmentId)) {
+        const attachmentId = args.attachmentId;
         if (
-          !(yield* channelSync(() => this.store.messages(channelId))).some(
-            (entry) =>
-              entry.sequence > reset &&
-              entry.message.attachments?.some((attachment) => attachment.id === args.attachmentId),
+          !(yield* channelSync(() => this.store.messagesMentioning(channelId, reset, [attachmentId]))).some((entry) =>
+            entry.message.attachments?.some((attachment) => attachment.id === attachmentId),
           )
         )
           return yield* channelFailure(new Error("Attachment not found in this channel."));
-        const attachmentId = args.attachmentId;
         const attachment = yield* this.mailbox.resolveAttachment(attachmentId).pipe(Effect.mapError(channelFailure));
         if (!attachment) return yield* channelFailure(new Error("The attachment is unavailable."));
         return attachment;
@@ -3598,7 +3606,7 @@ export class ChannelService {
     const rootTaskIds = new Set(tasks.filter((item) => item.rootTaskId === root.id).map((item) => item.id));
     const rootRepliedToSource =
       firstSourceMessageId !== undefined &&
-      (yield* channelSync(() => this.store.messages(channelId))).some(
+      (yield* channelSync(() => this.store.messagesMentioning(channelId, 0, [firstSourceMessageId]))).some(
         (message) =>
           message.message.replyToMessageId === firstSourceMessageId &&
           message.taskId !== null &&

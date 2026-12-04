@@ -183,6 +183,7 @@ import {
   isDiscordAccess,
   isDiscordRoleList,
   isHiddenAgentsSnapshot,
+  isNotificationRules,
   isSharedTable,
   isSidebarPinsSnapshot,
   isWhatsAppGroupList,
@@ -201,6 +202,7 @@ import {
   type MediaApprovalCreditsUpdate,
   type MessagingOverview,
   type MessagingWorkspaceInput,
+  type NotificationRules,
   type OnePasswordConnectorStatus,
   type OnePasswordHostConnectInput,
   type PasswordManagerConnectInput,
@@ -222,6 +224,7 @@ import {
   type ProviderUsageResets,
   type PublishAgentTemplateInput,
   type RemoveMcpServerInput,
+  type RemoveNotificationExceptionInput,
   type RemoveProviderAccountInput,
   type RemoveWhatsAppSenderInput,
   type RenameProviderAccountInput,
@@ -248,6 +251,8 @@ import {
   type SetMcpAccessInput,
   type SetMcpServerEnabledInput,
   type SetMessagingEnabledInput,
+  type SetNotificationDefaultsInput,
+  type SetNotificationExceptionInput,
   type SetOwnServerNotificationLevelInput,
   type SetProviderAccountPoolInput,
   type SetProviderApiKeyInput,
@@ -384,6 +389,7 @@ import {
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
@@ -2107,6 +2113,52 @@ export function setOwnServerNotificationLevel(
 ): Effect.Effect<AgentNotificationLevelsSnapshot, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", AGENT_NOTIFICATION_LEVELS_ROUTES.server, decodeAgentNotificationLevels, { level }),
+  );
+}
+
+function decodeNotificationRules(value: unknown): NotificationRules {
+  if (!isNotificationRules(value)) throw new Error("Invalid notification rules response.");
+  return value;
+}
+export function readNotificationRules(
+  request: TeamApiRequest,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() => request("POST", NOTIFICATION_RULES_ROUTES.read, decodeNotificationRules, {}));
+}
+export function setNotificationDefaults(
+  request: TeamApiRequest,
+  input: SetNotificationDefaultsInput,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", NOTIFICATION_RULES_ROUTES.defaults, decodeNotificationRules, {
+      defaults: { ...input.defaults, kinds: [...input.defaults.kinds] },
+    }),
+  );
+}
+export function setNotificationException(
+  request: TeamApiRequest,
+  input: SetNotificationExceptionInput,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", NOTIFICATION_RULES_ROUTES.exception, decodeNotificationRules, {
+      exception: {
+        ...input.exception,
+        kinds: [...input.exception.kinds],
+        devices: { ...input.exception.devices },
+        mute: input.exception.mute && { ...input.exception.mute },
+      },
+    }),
+  );
+}
+export function removeNotificationException(
+  request: TeamApiRequest,
+  input: RemoveNotificationExceptionInput,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", NOTIFICATION_RULES_ROUTES.removeException, decodeNotificationRules, {
+      scope: input.scope,
+      id: input.id,
+    }),
   );
 }
 

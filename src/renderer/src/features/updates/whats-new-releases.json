@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Update each joined server to this version too. Email drafts, templates and attachments, the voice of each agent, the new speech models of a server, the reasoning effort of backup models and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Email saves your drafts while you type. You can attach files, add Cc, use \"Reply all\", and write with templates and signatures that you make in \"Manage templates…\" and \"Manage signatures…\". HTML mail shows with its layout, and remote pictures load only when you select \"Show pictures\".",
+          "The wand button in an Email reply shows 3 reply suggestions from the thread. When the reply already has text, the wand makes it shorter, friendlier or more formal.",
+          "Give each agent its own voice. Choose a female or male voice in the agent settings, or use \"Give each agent its own voice\" in Server Settings › Agents.",
+          "Use four new speech recognition models for dictation: Parakeet Ultra, Qwen3-ASR, SenseVoice Small and Zipformer Thai. Choose your languages in Settings › Voice, and the models that know them well show first.",
+          "Comment on elements in the full browser view. Click an element on the page, write a note about it, and send your notes to the agent from the message box.",
+          "The Chrome extension can sign in with the OpenBot app. Type your email in the extension, then tap the same number in the desktop app, the web app or the phone app."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Settings › Voice has a new design. Two cards show the speech recognition model and the reply voice in use. \"Change\" opens a list of all models with search and a filter.",
+          "The \"Start voice conversation\" button now stays next to the microphone. You can start a call while the message box has text or while the agent works.",
+          "Each backup model of an agent now has its own reasoning effort. A backup model with no effort set follows the effort of the main model.",
+          "On a server, a team member can now ask an agent to create, change, run or delete a workflow. The agent uses the same rights that the member has on the Workflows page."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "On Windows, an update now closes the last OpenBot process before it replaces the files. When an update still cannot replace the earlier version, OpenBot opens again on the earlier version and shows \"Install failed\" with Restart. Before, OpenBot closed and did not come back.",
+          "On Windows, OpenBot now opens at normal speed after you restart or shut down the computer while it runs. Before, the next start checked the full database before the window showed.",
+          "Agents now keep the reply language that their instructions name, also after a teammate's request and after a long chat is summarized. Before, their progress lines, questions and some answers often changed to English.",
+          "An update of a Marketplace agent now keeps its routines as you set them. Before, a routine that you turned on could become paused and lose its schedule.",
+          "On a slow connection to a joined server, opening many chats at once no longer makes the connection drop and reconnect about once a minute.",
+          "An agent with its own provider process, such as an agent on a second Gemini account, now starts only one process when many messages or routines start at the same time. Before, extra processes stayed in memory.",
+          "Typing in an open message menu no longer opens \"Delete this message?\". Before, a word that started with \"d\" selected Delete, and the typed text was lost."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.82.0",
     "date": "2026-12-02",
     "notices": [

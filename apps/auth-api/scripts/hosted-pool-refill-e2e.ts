@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Effect, Exit, Schema } from "effect";
+import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { ContaboClient } from "../src/server/contabo-client";
 import { CONTABO_SELF_PREPARE_STALE_MS, refillContaboPool } from "../src/server/contabo-pool-refill";
 import { sqliteD1 } from "./sqlite-d1";
@@ -94,9 +94,15 @@ function fakeContabo() {
     if (method === "GET" && path === "/secrets/12") return json({ data: [{ secretId: 12, value: OPERATOR_KEYS[1] }] });
     if (method === "POST" && path === "/compute/instances") {
       orders.push(body);
+      if ([...instances.values()].some((instance) => instance.displayName === body.displayName)) {
+        return json(
+          { statusCode: 400, message: "Bad Request There is already an instance with the same display name" },
+          400,
+        );
+      }
       if (failNextOrder === "refuse") {
         failNextOrder = null;
-        return json({ message: "payment required" }, 402);
+        return json({ statusCode: 400, message: ["sshKeys must be an array", "period is invalid"] }, 400);
       }
       const instanceId = nextId++;
       instances.set(instanceId, {
@@ -172,7 +178,7 @@ async function run() {
   machine.run("contabo:202500001", "CEU-01", "VPS01", null, null, null, null);
 
   const contabo = fakeContabo();
-  const orphan = contabo.add({ displayName: "pool", region: "EU", productId: "V155", status: "running" });
+  const orphan = contabo.add({ displayName: "pool-0123456789ab", region: "EU", productId: "V155", status: "running" });
   const foreign = contabo.add({ displayName: "custom-01 acme", region: "EU", productId: "V155", status: "running" });
   contabo.instances.set(202500001, {
     instanceId: 202500001,
@@ -230,16 +236,17 @@ async function run() {
     { first, orders: contabo.orders.map((order) => order.productId) },
   );
   check(
-    "each order is a 12-month EU instance with the reference pool, the newest Ubuntu image, root and the operator key secrets",
-    contabo.orders.every(
-      (order) =>
-        order.region === "EU" &&
-        order.period === 12 &&
-        order.displayName === "pool" &&
-        order.imageId === "image-2604" &&
-        order.defaultUser === "root" &&
-        JSON.stringify(order.sshKeys) === "[11,12]",
-    ),
+    "each order is a 12-month EU instance with its own reference pool-<12 hex>, the newest Ubuntu image, root and the operator key secrets",
+    new Set(contabo.orders.map((order) => order.displayName)).size === contabo.orders.length &&
+      contabo.orders.every(
+        (order) =>
+          order.region === "EU" &&
+          order.period === 12 &&
+          /^pool-[0-9a-f]{12}$/u.test(String(order.displayName)) &&
+          order.imageId === "image-2604" &&
+          order.defaultUser === "root" &&
+          JSON.stringify(order.sshKeys) === "[11,12]",
+      ),
     contabo.orders,
   );
   check(
@@ -367,10 +374,15 @@ async function run() {
   const instancesBeforeRefused = contabo.instances.size;
   const rowsBeforeRefused = rows().length;
   const refused = await refill(late + 20 * MINUTE);
+  const refusedMessage = Exit.isFailure(refused)
+    ? Option.getOrUndefined(Cause.findErrorOption(refused.cause))?.message
+    : undefined;
   check(
-    "a refused order fails the run, and no instance and no row is added",
-    Exit.isFailure(refused) && contabo.instances.size === instancesBeforeRefused && rows().length === rowsBeforeRefused,
-    { failed: Exit.isFailure(refused), instances: contabo.instances.size - instancesBeforeRefused },
+    "a refused order fails the run with the reason of Contabo, and no instance and no row is added",
+    refusedMessage === "Contabo order failed: 400 · sshKeys must be an array; period is invalid" &&
+      contabo.instances.size === instancesBeforeRefused &&
+      rows().length === rowsBeforeRefused,
+    { refusedMessage, instances: contabo.instances.size - instancesBeforeRefused },
   );
 
   database

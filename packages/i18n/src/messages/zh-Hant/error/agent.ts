@@ -66,6 +66,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "所選模型不屬於該供應商。",
   "error.agent.modelNotListed": "模型「{model}」不可用。可用模型：{models}。",
   "error.agent.providerNotListed": "目前沒有可用的 {provider} 模型，請呼叫 list_models 檢視可用模型。",
+  "error.agent.providerNotReady": "{provider} 現在無法執行：{reason} 使用者可在 {settings} 中解決。",
+  "error.agent.providerOff": "{provider} 已關閉。使用者可在 {settings} 中開啟。",
   "error.agent.creatorModelNotListed":
     "你的模型「{model}」目前不在模型清單中，因此新智慧體無法使用它啟動。請幾秒後重試，或將 provider 和 model 設為 list_models 顯示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型「{model}」不支援推理強度「{effort}」。支援的強度：{efforts}。",

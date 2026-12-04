@@ -95,6 +95,7 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "此連線不支援工作流資料夾。",
   "error.team.agentNotificationLevelsUnsupported":
     "此伺服器無法為每個助手儲存你自己的通知級別。請在執行它的電腦上更新 OpenBot。",
+  "error.team.notificationRulesUnsupported": "此伺服器無法儲存你的通知規則。請在執行它的電腦上更新 OpenBot。",
   "error.team.sidebarPinsUnsupported": "此伺服器無法為你的所有裝置儲存已置頂的聊天。請在執行它的電腦上更新 OpenBot。",
   "error.team.agentInstructionsUnsupported": "目前連線不支援編輯助手指令。",
   "error.team.agentPublishUnsupported": "目前連線不支援發布助手。",
