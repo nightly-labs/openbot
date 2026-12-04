@@ -6949,7 +6949,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#signInProviders = signIn;
     for (const provider of changed)
       if (!signIn.has(provider))
-        Effect.runFork(this.#usageLimits.signedIn(provider, null).pipe(Effect.forkIn(this.#scope)));
+        Effect.runFork(this.#usageLimits.credentialChanged(provider, null).pipe(Effect.forkIn(this.#scope)));
     if (changed.length > 0)
       queueMicrotask(() => {
         for (const provider of changed) this.#emitProviderQueues(provider);
