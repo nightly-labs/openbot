@@ -2861,7 +2861,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (message.error === "authentication_failed" || organizationRefused) {
         turn.authenticationFailed = true;
         if (organizationRefused || CLAUDE_ACCESS_DENIED.test(text)) turn.accessDenied = true;
-        queryLogger.warn("Claude refused the sign-in of a turn.", { error: redactText(text) });
+        queryLogger.warn(
+          organizationRefused
+            ? "Claude's organization refused subscription access for a turn."
+            : "Claude refused the sign-in of a turn.",
+          { error: redactText(text) },
+        );
       }
       if (message.error === "billing_error") turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
@@ -3439,6 +3444,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                     : crashed
                       ? { causeCode: "provider_exited" }
                       : {}),
+          ...(signInFailed && turn.accessDenied ? { accessDenied: true } : {}),
           ...(turn.refusedPrompt ? { contentBlocked: true } : {}),
         },
       });
