@@ -152,13 +152,13 @@ async function firstCli(
   names: string[],
   directories: string[],
   resolve: (path: string) => Promise<string> = realpath,
-): Promise<string | null> {
+): Promise<{ path: string; directory: string } | null> {
   for (const directory of new Set(directories.filter(isAbsolute))) {
     for (const name of names) {
       try {
         const path = await resolve(join(directory, name));
         await access(path, constants.X_OK);
-        return path;
+        return { path, directory };
       } catch {}
     }
   }
@@ -177,15 +177,19 @@ const findCli: BitwardenCliFinder = Effect.fn("BitwardenConnector.findCli")(func
   const names = process.platform === "win32" ? ["bw.exe", "bw.cmd"] : ["bw"];
   const directories = [...(process.env.PATH ?? "").split(delimiter), "/opt/homebrew/bin", "/usr/local/bin"];
   const found = yield* Effect.promise(() => firstCli(names, directories));
-  if (found) return { executable: found };
+  if (found && process.platform === "win32") return { executable: found.path };
+  if (found) {
+    const launchFolders = new Set([found.directory, ...(process.env.PATH ?? "").split(delimiter)].filter(isAbsolute));
+    return { executable: found.path, launchPath: [...launchFolders].join(delimiter) };
+  }
   if (process.platform === "win32") {
     const folders = [...(yield* windowsRegistryPathFolders()), ...wingetLinkFolders()];
     const registered = yield* Effect.promise(() => firstCli(names, folders));
-    if (registered) return { executable: registered };
+    if (registered) return { executable: registered.path };
   } else if (searchLoginShell) {
     const folders = (yield* loginSearchPath()).filter(isAbsolute);
     const fromLoginShell = yield* Effect.promise(() => firstCli(names, folders, async (path) => path));
-    if (fromLoginShell) return { executable: fromLoginShell, launchPath: folders.join(delimiter) };
+    if (fromLoginShell) return { executable: fromLoginShell.path, launchPath: folders.join(delimiter) };
   }
   return yield* cliMissing();
 });
@@ -460,15 +464,18 @@ export class BitwardenConnectorService implements PasswordVault {
     const host = this.#host;
     if (!host) return yield* failure();
     const attempt = this.#attempt;
-    const executable = yield* this.#find({ searchLoginShell: false }).pipe(
-      Effect.map((cli) => cli.executable),
-      Effect.catch(() => (host.installCli ? host.installCli(signal) : Effect.fail(failure()))),
+    const cli: BitwardenCli = yield* this.#find({ searchLoginShell: false }).pipe(
+      Effect.catch(() =>
+        host.installCli
+          ? host.installCli(signal).pipe(Effect.map((executable) => ({ executable })))
+          : Effect.fail(failure()),
+      ),
     );
     if (attempt !== this.#attempt || signal.aborted) return yield* failure();
     const abort = new AbortController();
     signal.addEventListener("abort", () => abort.abort(), { once: true });
-    const env = { BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
-    const session: Session = { executable, env, folderId: "", abort };
+    const env = { ...cliPathEnvironment(cli), BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
+    const session: Session = { executable: cli.executable, env, folderId: "", abort };
     this.#session = session;
     return yield* Effect.gen({ self: this }, function* () {
       const output = yield* this.#call(session, ["status"]);
