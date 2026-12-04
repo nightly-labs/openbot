@@ -196,7 +196,9 @@ export class RemoteScreenGateway {
       now: options.now ?? Date.now,
     };
     this.#layer = ScreenDependencies.layer(options);
-    this.#linuxWithoutX11 = options.platform === "linux" && !isX11Session(options.sessionEnvironment ?? process.env);
+    this.#linuxWithoutX11 =
+      options.platform === "linux" &&
+      !hasSupportedLinuxDisplay(options.sessionEnvironment ?? process.env, options.runtimePaths);
     const displays = this.#options.getDisplays?.() ?? [];
     this.#selectedDisplayId = displays.find((display) => display.primary)?.id ?? displays[0]?.id ?? null;
   }
@@ -1422,8 +1424,21 @@ function describeCause(cause: unknown): string {
   return parts.join(": ");
 }
 
+function isWaylandSession(environment: Readonly<Record<string, string | undefined>>): boolean {
+  return Boolean(environment.WAYLAND_DISPLAY) || environment.XDG_SESSION_TYPE === "wayland";
+}
+
 function isX11Session(environment: Readonly<Record<string, string | undefined>>): boolean {
-  return Boolean(environment.DISPLAY) && !environment.WAYLAND_DISPLAY && environment.XDG_SESSION_TYPE !== "wayland";
+  return Boolean(environment.DISPLAY) && !isWaylandSession(environment);
+}
+
+function hasSupportedLinuxDisplay(
+  environment: Readonly<Record<string, string | undefined>>,
+  runtimePaths: RemoteDesktopRuntimePaths | null,
+): boolean {
+  if (environment.OPENBOT_AGENT_DISPLAY) return true;
+  if (isX11Session(environment)) return true;
+  return Boolean(runtimePaths?.supportsWayland) && isWaylandSession(environment);
 }
 
 function sendViewer(
