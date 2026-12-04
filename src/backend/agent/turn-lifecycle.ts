@@ -245,6 +245,8 @@ const CONTINUE_CAUSES: ReadonlySet<CauseCode> = new Set([
   "network",
   "timeout",
 ]);
+const SENT_MESSAGE_NOTE_LIMIT = 10;
+const SENT_MESSAGE_TEXT_LIMIT = 500;
 const POOL_PASS_OVER_CAUSES: ReadonlySet<CauseCode> = new Set([
   "usage_limit",
   "provider_unavailable",
@@ -1572,6 +1574,22 @@ export class TurnLifecycle {
         if (channelId && !(yield* this.#hooks.requeueChannelDelivery(delivery.id, true))) return false;
       return true;
     });
+  }
+
+  #answeredInTurn(agentId: string, turnId: string, delivery: QueueDelivery): boolean {
+    return (
+      delivery.sender.kind === "agent" &&
+      this.#mailbox.hasReplyFromTurn(agentId, turnId, delivery.messageId, delivery.sender.agentId)
+    );
+  }
+
+  #sentMessagesNote(sent: readonly { recipientAgentIds: string[]; text: string }[]): string {
+    if (sent.length === 0) return "";
+    const lines = sent.slice(-SENT_MESSAGE_NOTE_LIMIT).map(({ recipientAgentIds, text }) => {
+      const names = recipientAgentIds.map((id) => `${this.#store.get(id)?.name ?? "agent"} (${id})`).join(", ");
+      return `- To ${names}: ${redactText(text).slice(0, SENT_MESSAGE_TEXT_LIMIT)}`;
+    });
+    return `Messages that this turn already sent with openbot.send_message. Do not send them again:\n${lines.join("\n")}`;
   }
 
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
@@ -2963,9 +2981,12 @@ export class TurnLifecycle {
       const instructionsChange = yield* this.#instructions.finishTurn(agentId, turnId, workspace);
       const routineSession = this.#conversation.isRoutineSession(threadId);
       const failedOnProvider = failover !== undefined && !limited && status === "failed" && running !== undefined;
+      const sentMessages =
+        failedOnProvider || (limited && running !== undefined) ? this.#mailbox.sentFromTurn(agentId, turnId) : [];
       const mayRunAgain = failedOnProvider && !running.acted;
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
-      const stoppedAfterWork = failedOnProvider && this.#carriesWork(agentId, turnId, running);
+      const stoppedAfterWork =
+        failedOnProvider && (sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running));
       const spentAfterWork = stoppedAfterWork && failover.context.causeCode === "usage_limit";
       const failedAfterWork = stoppedAfterWork && CONTINUE_CAUSES.has(failover.context.causeCode);
       const mayContinue = spentAfterWork || failedAfterWork;
@@ -3036,7 +3057,7 @@ export class TurnLifecycle {
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
             })
           : null;
-      const carriesWork = this.#carriesWork(agentId, turnId, running);
+      const carriesWork = sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running);
       const waitsHere = channelTurn
         ? deliveries.some(({ channelId }) => channelId !== undefined)
         : deliveries.every(({ channelId }) => channelId === undefined);
@@ -3048,7 +3069,10 @@ export class TurnLifecycle {
         (yield* this.#channelsKeepDeliveries(deliveries));
       if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
-      const requeue = repeatable && (!channelTurn || continuing);
+      const answeredAtLimit = repeatable
+        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+        : [];
+      const requeue = repeatable && answeredAtLimit.length < deliveries.length && (!channelTurn || continuing);
       const resumed =
         limited && running?.unprompted === true && deliveries.length === 0 && !channelTurn && !routineSession
           ? this.#backgroundWork(agentId, turnId, snapshot, running)
@@ -3059,15 +3083,21 @@ export class TurnLifecycle {
       const backupTakes = () =>
         ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId)) ||
         (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId));
-      const failedOver =
+      const movesToBackup =
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
         deliveries.length > 0 &&
         !channelTask &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
         backupTakes();
+      const answeredDeliveries = movesToBackup
+        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+        : [];
+      const openDeliveries = deliveries.filter((context) => !answeredDeliveries.includes(context));
+      const failedOver = movesToBackup && openDeliveries.length > 0;
+      const answeredOnly = movesToBackup && openDeliveries.length === 0;
       const mayRunHere =
-        !failedOver &&
+        !movesToBackup &&
         (mayRunAgain || (failedOnProvider && tokenRefused)) &&
         failedKey !== null &&
         deliveries.length > 0 &&
@@ -3110,12 +3140,12 @@ export class TurnLifecycle {
               )
               .join("\n")
           : "";
+        const steps =
+          workSteps || (traceSteps ? `Full tool results are unavailable. Verify the saved work.\n${traceSteps}` : "");
         return {
           turnId,
           previousTurnIds: [turnId],
-          workSteps: this.#hooks.redactMcp(
-            workSteps || (traceSteps ? `Full tool results are unavailable. Verify the saved work.\n${traceSteps}` : ""),
-          ),
+          workSteps: this.#hooks.redactMcp([steps, this.#sentMessagesNote(sentMessages)].filter(Boolean).join("\n\n")),
         };
       });
       const subagents = snapshot.messages.find((message) => message.id === `${turnId}:subagents`);
@@ -3160,12 +3190,13 @@ export class TurnLifecycle {
         return;
       }
       if (requeue) {
+        yield* this.#closeAnswered(snapshot, answeredAtLimit);
         yield* this.#requeueTurn(
           agentId,
           threadId,
           turnId,
           snapshot,
-          deliveries,
+          deliveries.filter((context) => !answeredAtLimit.includes(context)),
           continuing ? yield* continuedWork : undefined,
           running?.failureReports,
         );
@@ -3177,10 +3208,12 @@ export class TurnLifecycle {
         if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
           this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
         else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
-        for (const { delivery } of deliveries) {
+        const runAgain = failedOver ? openDeliveries : deliveries;
+        for (const { delivery } of runAgain) {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
         }
+        if (failedOver) yield* this.#closeAnswered(snapshot, answeredDeliveries);
         const marksFailure = failedOver || (channelRunsAgain && backupTakes());
         const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, failover) : null;
         yield* this.#requeueTurn(
@@ -3188,8 +3221,10 @@ export class TurnLifecycle {
           threadId,
           turnId,
           snapshot,
-          deliveries,
-          (failedOver && mayContinue) || (runsAgainHere && !mayRunAgain) ? yield* continuedWork : undefined,
+          runAgain,
+          (failedOver && (mayContinue || sentMessages.length > 0)) || (runsAgainHere && !mayRunAgain)
+            ? yield* continuedWork
+            : undefined,
           running?.failureReports,
         );
         if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
@@ -3200,7 +3235,9 @@ export class TurnLifecycle {
       if (
         failover &&
         failedKey !== null &&
-        ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) || (channelTask && backupTakes()))
+        ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) ||
+          (channelTask && backupTakes()) ||
+          answeredOnly)
       )
         yield* this.#markFailed(agentId, model, failover, yield* this.#spentWindowReset(agentId, model, failover));
       if (failover) this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
@@ -3887,6 +3924,19 @@ export class TurnLifecycle {
     yield* this.#requeueTurn(agentId, threadId, turnId, snapshot, deliveries, continuation);
     yield* this.#hooks.dropRefusedSession(agentId, threadId);
     this.#hooks.scheduleDrain(agentId);
+  }, Effect.uninterruptible);
+
+  readonly #closeAnswered = Effect.fn("TurnLifecycle.closeAnswered")(function* (
+    this: TurnLifecycle,
+    snapshot: ConversationSnapshot,
+    answered: readonly DeliveryContext[],
+  ) {
+    for (const { delivery } of answered) {
+      this.#refusedRetries.delete(delivery.id);
+      this.#failoverRetries.delete(delivery.id);
+      yield* this.#mailbox.markTerminal(delivery.id, "completed", null).pipe(toTurnOperationFailed);
+      this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
+    }
   }, Effect.uninterruptible);
 
   readonly #requeueTurn = Effect.fn("TurnLifecycle.requeueTurn")(function* (
