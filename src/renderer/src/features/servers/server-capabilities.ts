@@ -150,6 +150,7 @@ export function serverSupportsCapability(
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||
       capability === "agent-notification-levels-v1" ||
+      capability === "notification-rules-v1" ||
       capability === "sidebar-pins-v1" ||
       capability === "agent-new-chat-v1" ||
       capability === "agent-folders-v1" ||

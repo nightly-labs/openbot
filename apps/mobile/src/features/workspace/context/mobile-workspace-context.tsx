@@ -90,6 +90,7 @@ import { LOCAL_SERVERS_CAPABILITY } from "@openbot/contracts/team-protocol/local
 import { MAC_APPS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/mac-apps-limit-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { MCP_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-access-v1";
+import { MEDIA_APPROVAL_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
@@ -226,6 +227,7 @@ import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
+import { clearNotificationRules, setNotificationRules } from "@/features/settings/model/notification-rules";
 import { ShareExtensionSync } from "@/features/share/share-extension-sync";
 import { useShortcutVoiceServerId } from "@/features/shortcuts/model/shortcut-voice-request";
 import { ShortcutsSync } from "@/features/shortcuts/shortcuts-sync";
@@ -341,6 +343,7 @@ import {
   withoutTaskTurns,
 } from "@/features/workspace/model/task-cache";
 import {
+  applyAgentErrorLink,
   applyBrowserEvent,
   invalidateAgentsChangedQueries,
   syncEventQueries,
@@ -566,16 +569,31 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const live = foreground || backgroundRefreshing || watchAwake || carPlayConnected || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [sidebarByServer, setSidebarByServer] = useState<
-    Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null }>
+    Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null; stale?: boolean }>
   >({});
   const sidebarByServerRef = useRef(sidebarByServer);
   sidebarByServerRef.current = sidebarByServer;
-  const applySidebarLayout = useCallback((serverId: string, layout: SidebarLayoutSnapshot) => {
+  const applySidebarLayout = useCallback(
+    (serverId: string, layout: SidebarLayoutSnapshot, source: "host" | "change" | "saved" = "change") => {
+      if (removedServers.current.has(serverId)) return;
+      setSidebarByServer((current) => {
+        const held = current[serverId];
+        const previous = held?.layout;
+        const rewind = source === "host" && held?.stale === true;
+        if (previous && previous.revision > layout.revision && !rewind) return current;
+        const stale = source === "saved" && held?.stale === true;
+        return { ...current, [serverId]: { layout, error: null, ...(stale ? { stale } : {}) } };
+      });
+    },
+    [],
+  );
+  const markSidebarLayoutStale = useCallback((serverId: string) => {
     if (removedServers.current.has(serverId)) return;
     setSidebarByServer((current) => {
-      const previous = current[serverId]?.layout;
-      if (previous && previous.revision > layout.revision) return current;
-      return { ...current, [serverId]: { layout, error: null } };
+      const held = current[serverId];
+      return held?.stale
+        ? current
+        : { ...current, [serverId]: { layout: held?.layout ?? null, error: held?.error ?? null, stale: true } };
     });
   }, []);
   const [agents, setAgents] = useState<MobileAgent[]>([]);
@@ -783,6 +801,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       liveState.update("browserTabs", (current) => withoutKeys(current, serverIds));
       liveState.update("browserPermissions", (current) => withoutKeys(current, serverIds));
       liveState.update("browserHttpSignIns", (current) => withoutKeys(current, serverIds));
+      liveState.update("agentErrorLinks", (current) => withoutKeys(current, serverIds));
       const kept = keptHosts.current;
       if (kept?.some((host) => serverIds.has(host.hostId)))
         keepHosts(kept.filter((host) => !serverIds.has(host.hostId)));
@@ -1303,7 +1322,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               cached.hidden.map((agentId) => ({ agentId })),
             );
           if (cached.colors) applyHostColors(id, cached.colors);
-          if (cached.sidebar) applySidebarLayout(id, cached.sidebar);
+          if (cached.sidebar) applySidebarLayout(id, cached.sidebar, "saved");
           pageRestores.current.set(id, { persistLater: false });
           restored.push({ id, readPages: cached.readPages });
           replaceServerAgents(id, cached.agents);
@@ -1592,6 +1611,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return;
       }
       conversationStore.markStale();
+      markSidebarLayoutStale(serverId);
       const known = serverCapabilities.current.get(serverId) ?? keptCapabilities.current.get(serverId);
       const loadReads = () =>
         runTeamEffect(
@@ -1703,7 +1723,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const sections = reads.sections
         ? reads.sections.then(
             (layout) => {
-              if (context.isCurrent()) applySidebarLayout(serverId, layout);
+              if (context.isCurrent()) applySidebarLayout(serverId, layout, "host");
             },
             (error: unknown) => {
               if (!context.isCurrent()) return;
@@ -1712,6 +1732,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               setSidebarByServer((current) => ({
                 ...current,
                 [serverId]: {
+                  ...current[serverId],
                   layout: current[serverId]?.layout ?? null,
                   error: message,
                 },
@@ -1753,6 +1774,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       conversationStore,
       channelStore,
       applySidebarLayout,
+      markSidebarLayoutStale,
       applyConversationReads,
       liveState,
       syncSidebarPins,
@@ -2038,6 +2060,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return next === previous ? current : { ...current, [serverId]: next };
       });
       applyBrowserEvent(liveState, serverId, event);
+      applyAgentErrorLink(liveState, serverId, event);
       if (event.type === "sidebar-layout-changed") {
         applySidebarLayout(serverId, event.layout);
         return;
@@ -2064,6 +2087,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       }
       if (event.type === "agent-notification-levels-changed") {
         setSyncedNotificationLevels(serverId, { server: event.server, agents: event.agents });
+        return;
+      }
+      if (event.type === "notification-rules-changed") {
+        setNotificationRules(serverId, event.rules);
         return;
       }
       syncEventQueries(queryClient, queryScope, serverId, event);
@@ -2223,7 +2250,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           applyHostSidebarPins(serverId, snapshot.items);
       },
       sidebarLayout: (serverId, snapshot) => {
-        if (kept(serverId)) applySidebarLayout(serverId, snapshot);
+        if (kept(serverId)) applySidebarLayout(serverId, snapshot, "host");
       },
       notificationLevels: (serverId, snapshot) => {
         if (kept(serverId)) setSyncedNotificationLevels(serverId, snapshot);
@@ -2361,6 +2388,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     supports: hostRequests.checks.canSetAgentNotificationLevel,
     load: hostRequests.actions.loadAgentNotificationLevels,
   });
+  useEffect(() => clearNotificationRules, []);
   const workflows = useMemo(
     () =>
       createWorkflowActions({
@@ -3223,6 +3251,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         canReadMachineMetrics: (serverId) => administers(serverId, MACHINE_RESOURCES_CAPABILITY),
         canManageAgentMemoryLimit: (serverId) => administers(serverId, AGENT_MEMORY_LIMIT_CAPABILITY),
         canManageMediaApprovalCredits: (serverId) => administers(serverId, MEDIA_APPROVAL_CREDITS_CAPABILITY),
+        canChooseCreditAsks: (serverId) => {
+          const server = servers.find((candidate) => candidate.id === serverId);
+          return Boolean(
+            server && online(server) && hasCapability(capabilities, serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY),
+          );
+        },
         canManageMemoryReview: (serverId) => administers(serverId, MEMORY_REVIEW_CAPABILITY),
         canManageSkillLearning: (serverId) => administers(serverId, SKILL_LEARNING_CAPABILITY),
         canManageBrowsingMemory: (serverId) => administers(serverId, BROWSING_MEMORY_CAPABILITY),

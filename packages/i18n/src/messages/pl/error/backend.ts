@@ -413,6 +413,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Granica odczytu nie jest już dostępna.",
   "error.backend.sharedFileOutside": "Plik współdzielony musi znajdować się w katalogu współdzielonym.",
   "error.backend.sharedPathIsFolder": "Ścieżka współdzielona jest folderem, nie plikiem.",
+  "error.backend.pathIsFolder":
+    "Ten link prowadzi do folderu, a nie do pliku. Poproś agenta o link do pliku w tym folderze.",
   "error.backend.sharedPathNotFile": "Ścieżka współdzielona nie jest plikiem.",
   "error.backend.workspaceFileOutside": "Plik obszaru roboczego musi znajdować się w obszarze roboczym agenta.",
   "error.backend.workspacePathNotFile": "Ścieżka obszaru roboczego nie jest plikiem.",

@@ -441,6 +441,10 @@ import {
   MODEL_VISIBILITY_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
 import { NEAR_WALLET_CAPABILITY, NEAR_WALLET_ROUTES } from "@openbot/contracts/team-protocol/near-wallet-v1";
+import {
+  NOTIFICATION_RULES_CAPABILITY,
+  NOTIFICATION_RULES_ROUTES,
+} from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
@@ -651,7 +655,10 @@ import { canConfineProcesses } from "../src/backend/process-confinement";
 import { RoutineResultError } from "../src/backend/routine-results/routine-results";
 import type { OwnedRoutineRecord } from "../src/backend/routine-store";
 import { TeamChatStore } from "../src/backend/team-chat-store";
-import { resolveSharedFile as resolveSharedFileOnDisk } from "../src/backend/workspace-paths";
+import {
+  resolveSharedFile as resolveSharedFileOnDisk,
+  resolveWorkspaceFile as resolveWorkspaceFileOnDisk,
+} from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
 import type { AgentAccessState } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
@@ -709,6 +716,7 @@ import { MemoryReviewPreferenceStore } from "../src/main/memory-review-preferenc
 import { ModelReleaseCatalog, ModelVisibility } from "../src/main/model-visibility";
 import { NearOperationError } from "../src/main/near-wallet-effects";
 import { NearMemberSigning } from "../src/main/near-wallet-service";
+import { NotificationRulesStore } from "../src/main/notification-rules-store";
 import type { PasswordManagerDriver } from "../src/main/password-managers/driver";
 import { PasswordManagersService } from "../src/main/password-managers/password-managers-service";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
@@ -1048,6 +1056,8 @@ writeFileSync(attachmentPath, attachmentBytes);
 const sharedPath = join(files, "shared.txt");
 writeFileSync(sharedPath, "shared file bytes\n");
 const workspacePath = join(files, "notes.md");
+const folderLinkName = "reports";
+mkdirSync(join(files, folderLinkName), { recursive: true });
 writeFileSync(workspacePath, "# workspace notes\n");
 const pictureAttachmentPath = join(files, "picture.png");
 writeFileSync(pictureAttachmentPath, "the whole picture\n");
@@ -1660,12 +1670,23 @@ const fakeAgents: TeamApiAgents = {
       ),
     ),
   resolveWorkspaceFile: (agentId, path) =>
-    Effect.sync(() => {
-      record("resolveWorkspaceFile", agentId, path);
-      return path === "big.bin"
-        ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
-        : { path: workspacePath, name: "notes.md", size: readFileSync(workspacePath).length, insideWorkspace: true };
-    }),
+    path === folderLinkName
+      ? resolveWorkspaceFileOnDisk({ id: agentId, workspacePath: files }, path).pipe(
+          Effect.mapError(
+            (failure) => new AgentLifecycleFailed({ operation: "resolve workspace file", cause: failure.cause }),
+          ),
+        )
+      : Effect.sync(() => {
+          record("resolveWorkspaceFile", agentId, path);
+          return path === "big.bin"
+            ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
+            : {
+                path: workspacePath,
+                name: "notes.md",
+                size: readFileSync(workspacePath).length,
+                insideWorkspace: true,
+              };
+        }),
   resolveLocalWorkspaceFile: (agentId, path, options) =>
     Effect.sync(() => {
       record("resolveLocalWorkspaceFile", agentId, path, options?.exactPath === true);
@@ -2898,6 +2919,20 @@ const liveVoice: TeamApiLiveVoice = {
           cause: new Error(sourceText("error.voice.live.startFailed", { reason: "realtime session failed" })),
         }),
       );
+    if (input.sdp === "offer-codex-not-ready")
+      return Effect.fail(
+        new AgentLifecycleFailed({
+          operation: "startLiveVoice",
+          cause: new Error(sourceText("error.provider.cliNotReady", { provider: "ChatGPT" })),
+        }),
+      );
+    if (input.sdp === "offer-crashed")
+      return Effect.fail(
+        new AgentLifecycleFailed({
+          operation: "startLiveVoice",
+          cause: new Error("EACCES: permission denied, mkdir '/tmp/openbot-live-voice'"),
+        }),
+      );
     liveVoiceStarts += 1;
     return Effect.succeed({ sessionId: `voice-${liveVoiceStarts}`, sdp: `answer to ${input.sdp}` });
   },
@@ -3009,6 +3044,8 @@ const remoteChatContentFile = join(root, "remote-chat-content.json");
 const remoteChatContent = new RemoteChatContentPreferenceStore(remoteChatContentFile);
 const agentLevelsFile = join(root, "agent-notification-levels.json");
 const agentLevels = new AgentNotificationLevelStore(agentLevelsFile);
+const notificationRulesFile = join(root, "notification-rules.json");
+const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels);
 const sidebarPinsFile = join(root, "sidebar-pins.json");
 const sidebarPinStore = new SidebarPinStore(sidebarPinsFile);
 let customEndpoints: CustomProviderSummary[] = [
@@ -3758,6 +3795,13 @@ try {
       set: (memberId, input) => agentLevels.set(memberId, input),
       setServer: (memberId, level) => agentLevels.setServer(memberId, level),
       subscribe: (listener) => agentLevels.subscribe(listener),
+    },
+    notificationRules: {
+      rules: (memberId) => notificationRules.rules(memberId),
+      setDefaults: (memberId, defaults) => notificationRules.setDefaults(memberId, defaults),
+      setException: (memberId, exception) => notificationRules.setException(memberId, exception),
+      removeException: (memberId, input) => notificationRules.removeException(memberId, input),
+      subscribe: (listener) => notificationRules.subscribe(listener),
     },
     routineRunPlaces: fakeRoutineRunPlaces,
     events: fakeEvents,
@@ -10988,6 +11032,264 @@ try {
   }
 
   {
+    const capabilities = [NOTIFICATION_RULES_CAPABILITY, AGENT_NOTIFICATION_LEVELS_CAPABILITY];
+    const rulesCall = (path: string, token: string, json: unknown, protocol?: number) =>
+      call("POST", path, { token, json, capabilities, ...(protocol === undefined ? {} : { protocol }) });
+    const allKinds = ["input", "approval", "sign-in", "browser", "reply", "failed", "workflow", "channel", "thread"];
+    const withoutReply = allKinds.filter((kind) => kind !== "reply");
+    const devices = { computer: true, phone: true };
+    const exception = (scope: string, id: string, level: string, kinds: string[] = []) => ({
+      scope,
+      id,
+      level,
+      kinds,
+      devices,
+      mute: null,
+    });
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises notification-rules-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(NOTIFICATION_RULES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(NOTIFICATION_RULES_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", NOTIFICATION_RULES_ROUTES.read, { token: bobToken, json: {} });
+    check(
+      "the notification rules routes without the capability get 400 notificationRulesUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.notificationRulesUnsupported")),
+      summary(unsupported),
+    );
+    await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.server, bobToken, { level: "needs-me" });
+    const legacyView = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {});
+    const adaView = await rulesCall(NOTIFICATION_RULES_ROUTES.read, adaToken, {});
+    check(
+      "a member with no saved rules reads the rules made from the levels, and another member reads their own",
+      legacyView.status === 200 &&
+        field(legacyView.body, "saved") === false &&
+        isDeepStrictEqual(field(legacyView.body, "exceptions"), [exception("server", "server", "needs-me")]) &&
+        isDeepStrictEqual(field(legacyView.body, "defaults", "kinds"), allKinds) &&
+        adaView.status === 200 &&
+        field(adaView.body, "saved") === false &&
+        isDeepStrictEqual(field(adaView.body, "exceptions"), []),
+      [summary(legacyView), summary(adaView)],
+    );
+    const defaults = { kinds: withoutReply, phoneOnlyWhenAway: false, awayAfterSeconds: 120, updatedAt: 100 };
+    const defaultsSet = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, { defaults });
+    const levelsAfterDefaults = await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.read, bobToken, {});
+    check(
+      "a member saves the defaults; the rules are saved and keep the server exception from the levels",
+      defaultsSet.status === 200 &&
+        field(defaultsSet.body, "saved") === true &&
+        isDeepStrictEqual(field(defaultsSet.body, "defaults"), defaults) &&
+        isDeepStrictEqual(field(defaultsSet.body, "exceptions"), [exception("server", "server", "needs-me")]) &&
+        isDeepStrictEqual(levelsAfterDefaults.body, { server: "needs-me", agents: [] }),
+      [summary(defaultsSet), summary(levelsAfterDefaults)],
+    );
+    const staleDefaults = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, kinds: [], updatedAt: 50 },
+    });
+    const newerDefaults = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, awayAfterSeconds: 300, updatedAt: 200 },
+    });
+    check(
+      "defaults with an older updatedAt do not replace newer defaults, and newer defaults do",
+      staleDefaults.status === 200 &&
+        isDeepStrictEqual(field(staleDefaults.body, "defaults"), defaults) &&
+        field(newerDefaults.body, "defaults", "awayAfterSeconds") === 300 &&
+        field(newerDefaults.body, "defaults", "updatedAt") === 200,
+      [summary(staleDefaults), summary(newerDefaults)],
+    );
+    const agentSet = await rulesCall(NOTIFICATION_RULES_ROUTES.exception, bobToken, {
+      exception: exception("agent", "agent-ada", "nothing"),
+    });
+    const levelsAfterAgent = await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.read, bobToken, {});
+    check(
+      "an agent exception also writes the nearest level for clients that read only the levels",
+      agentSet.status === 200 &&
+        list(field(agentSet.body, "exceptions")).some((entry) =>
+          isDeepStrictEqual(entry, exception("agent", "agent-ada", "nothing")),
+        ) &&
+        isDeepStrictEqual(levelsAfterAgent.body, {
+          server: "needs-me",
+          agents: [{ agentId: "agent-ada", level: "nothing" }],
+        }),
+      [summary(agentSet), summary(levelsAfterAgent)],
+    );
+    await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.set, bobToken, { agentId: "agent-oc", level: "all" });
+    await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.server, bobToken, { level: null });
+    const afterLegacy = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {});
+    const legacyExceptions = list(field(afterLegacy.body, "exceptions"));
+    check(
+      "a level that an older client writes changes the saved rules of the member",
+      afterLegacy.status === 200 &&
+        field(afterLegacy.body, "saved") === true &&
+        legacyExceptions.some((entry) => isDeepStrictEqual(entry, exception("agent", "agent-oc", "all"))) &&
+        !legacyExceptions.some((entry) => field(entry, "scope") === "server") &&
+        field(afterLegacy.body, "defaults", "updatedAt") === 200,
+      summary(afterLegacy),
+    );
+    const adaAfter = await rulesCall(NOTIFICATION_RULES_ROUTES.read, adaToken, {});
+    const adaLevels = await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.read, adaToken, {});
+    check(
+      "the rules of a member do not change the rules or levels of another member",
+      field(adaAfter.body, "saved") === false &&
+        isDeepStrictEqual(field(adaAfter.body, "exceptions"), []) &&
+        isDeepStrictEqual(adaLevels.body, { server: null, agents: [] }),
+      [summary(adaAfter), summary(adaLevels)],
+    );
+    const missingAgent = await rulesCall(NOTIFICATION_RULES_ROUTES.exception, bobToken, {
+      exception: exception("agent", "agent-none", "all"),
+    });
+    const hiddenAgent = await rulesCall(
+      NOTIFICATION_RULES_ROUTES.exception,
+      bobToken,
+      { exception: exception("agent", "agent-pi", "all") },
+      6,
+    );
+    const missingChannel = await rulesCall(NOTIFICATION_RULES_ROUTES.exception, bobToken, {
+      exception: exception("channel", "channel-none", "all"),
+    });
+    const invalidLevel = await rulesCall(NOTIFICATION_RULES_ROUTES.exception, bobToken, {
+      exception: exception("agent", "agent-ada", "loud"),
+    });
+    const invalidAway = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, awayAfterSeconds: 45, updatedAt: 300 },
+    });
+    check(
+      "an unknown agent, an agent that the client protocol does not show and an unknown channel get 404, and a wrong value gets 400",
+      errorIs(missingAgent, 404, sourceText("error.team.agentNotFound")) &&
+        errorIs(hiddenAgent, 404, sourceText("error.team.agentNotFound")) &&
+        errorIs(missingChannel, 404, sourceText("error.backend.channelNotFound")) &&
+        invalidLevel.status === 400 &&
+        invalidAway.status === 400,
+      [
+        summary(missingAgent),
+        summary(hiddenAgent),
+        summary(missingChannel),
+        summary(invalidLevel),
+        summary(invalidAway),
+      ],
+    );
+    await rulesCall(NOTIFICATION_RULES_ROUTES.exception, bobToken, {
+      exception: exception("agent", "agent-pi", "all"),
+    });
+    const hiddenRead = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {}, 6);
+    const shownRead = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {});
+    check(
+      "the rules of an agent that the client protocol does not show are kept but not sent",
+      !list(field(hiddenRead.body, "exceptions")).some((entry) => field(entry, "id") === "agent-pi") &&
+        list(field(shownRead.body, "exceptions")).some((entry) => field(entry, "id") === "agent-pi"),
+      [summary(hiddenRead), summary(shownRead)],
+    );
+    const removed = await rulesCall(NOTIFICATION_RULES_ROUTES.removeException, bobToken, {
+      scope: "agent",
+      id: "agent-ada",
+    });
+    const levelsAfterRemove = await rulesCall(AGENT_NOTIFICATION_LEVELS_ROUTES.read, bobToken, {});
+    check(
+      "a removed exception leaves the rules and the levels",
+      removed.status === 200 &&
+        !list(field(removed.body, "exceptions")).some((entry) => field(entry, "id") === "agent-ada") &&
+        !list(field(levelsAfterRemove.body, "agents")).some((entry) => field(entry, "agentId") === "agent-ada"),
+      [summary(removed), summary(levelsAfterRemove)],
+    );
+    const reloadedLevels = new AgentNotificationLevelStore(agentLevelsFile);
+    const reloadedRules = new NotificationRulesStore(notificationRulesFile, reloadedLevels);
+    await runCauseEffect(reloadedLevels.load());
+    await runCauseEffect(reloadedRules.load());
+    const levelsFile = JSON.parse(readFileSync(agentLevelsFile, "utf8"));
+    check(
+      "the host keeps the rules after a restart, and the levels file keeps its released version",
+      isDeepStrictEqual(reloadedRules.rules(bobId), notificationRules.rules(bobId)) &&
+        reloadedRules.savedRules(adaId) === null &&
+        isDynamicRecord(levelsFile) &&
+        levelsFile.version === 2,
+      reloadedRules.rules(bobId),
+    );
+
+    const openRulesSocket = async (token: string) => {
+      const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
+        TEAM_PROTOCOL_V1_WEBSOCKET,
+        `openbot-token.${token}`,
+      ]);
+      const events: Json[] = [];
+      const levelEvents: Json[] = [];
+      const waiters = new Set<() => void>();
+      socket.addEventListener("message", (message) => {
+        const value = parseJson(String(message.data));
+        const type = field(value, "type");
+        if (type === "agent-notification-levels-changed") levelEvents.push(value);
+        if (type === "notification-rules-changed") {
+          events.push(value);
+          for (const wake of waiters) wake();
+        }
+      });
+      await new Promise<void>((resolveOpen, reject) => {
+        socket.addEventListener("open", () => resolveOpen(), { once: true });
+        socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
+      });
+      socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities }));
+      const arrived = (deadlineMs: number) =>
+        new Promise<boolean>((resolveArrived) => {
+          if (events.length > 0) return resolveArrived(true);
+          const timer = setTimeout(() => {
+            waiters.delete(wake);
+            resolveArrived(false);
+          }, deadlineMs);
+          const wake = () => {
+            clearTimeout(timer);
+            waiters.delete(wake);
+            resolveArrived(true);
+          };
+          waiters.add(wake);
+        });
+      return { socket, events, levelEvents, arrived };
+    };
+    const changeUntilEvent = async (
+      device: Awaited<ReturnType<typeof openRulesSocket>>,
+      change: () => Promise<unknown>,
+    ) => {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await change();
+        if (await device.arrived(5_000)) return true;
+      }
+      return false;
+    };
+    const bobOther = await openRulesSocket(bobToken);
+    const adaDevice = await openRulesSocket(adaToken);
+    const bobGot = await changeUntilEvent(bobOther, () =>
+      rulesCall(NOTIFICATION_RULES_ROUTES.exception, bobToken, {
+        exception: { ...exception("server", "server", "default"), mute: { until: null } },
+      }),
+    );
+    const adaGot = await changeUntilEvent(adaDevice, () =>
+      rulesCall(NOTIFICATION_RULES_ROUTES.exception, adaToken, {
+        exception: exception("agent", "agent-ada", "needs-me"),
+      }),
+    );
+    const bobEvent = bobOther.events[0];
+    const adaEvent = adaDevice.events[0];
+    const bobLevelEvents = bobOther.levelEvents.length;
+    bobOther.socket.close();
+    adaDevice.socket.close();
+    check(
+      "a change of a member's rules reaches the other devices of that member with the levels, and no other member",
+      bobGot &&
+        adaGot &&
+        bobLevelEvents > 0 &&
+        isDeepStrictEqual(field(bobEvent, "rules", "defaults"), notificationRules.rules(bobId).defaults) &&
+        list(field(bobEvent, "rules", "exceptions")).some((entry) =>
+          isDeepStrictEqual(entry, { ...exception("server", "server", "default"), mute: { until: null } }),
+        ) &&
+        isDeepStrictEqual(field(adaEvent, "rules"), notificationRules.rules(adaId)) &&
+        bobOther.events.every((event) => field(event, "rules", "defaults", "updatedAt") === 200) &&
+        adaDevice.events.every((event) => field(event, "rules", "defaults", "updatedAt") === 0),
+      [bobEvent, adaEvent],
+    );
+  }
+
+  {
     const capabilities = [SIDEBAR_PINS_CAPABILITY];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: 8 });
@@ -16523,6 +16825,26 @@ try {
       errorIs(codexFailed, 409, sourceText("error.voice.live.startFailed", { reason: "realtime session failed" })),
       summary(codexFailed),
     );
+    const codexNotReady = await call("POST", LIVE_VOICE_ROUTES.start, {
+      token: bobToken,
+      ...v9,
+      json: { agentId: "agent-ada", sdp: "offer-codex-not-ready" },
+    });
+    check(
+      "a host whose ChatGPT is not ready answers 409 with that sentence, not a 500 that hides it",
+      errorIs(codexNotReady, 409, sourceText("error.provider.cliNotReady", { provider: "ChatGPT" })),
+      summary(codexNotReady),
+    );
+    const crashed = await call("POST", LIVE_VOICE_ROUTES.start, {
+      token: bobToken,
+      ...v9,
+      json: { agentId: "agent-ada", sdp: "offer-crashed" },
+    });
+    check(
+      "an unexpected live voice start failure stays a 500 and does not send the raw error to the member",
+      errorIs(crashed, 500, sourceText("error.team.requestFailed")),
+      summary(crashed),
+    );
     const revoked = await call("POST", LIVE_VOICE_ROUTES.start, {
       token: bobToken,
       ...v9,
@@ -16756,6 +17078,20 @@ try {
           response.headers.get("content-disposition") === "attachment; filename*=UTF-8''shared.txt",
       ),
       [summary(sharedAtLine), summary(sharedAtAnchor)],
+    );
+    const sharedFolder = await call("GET", `${TEAM_API_ROUTES.sharedFiles}?path=${folderLinkName}`, {
+      token: bobToken,
+    });
+    const workspaceFolder = await call(
+      "GET",
+      `${TEAM_API_ROUTES.workspaceFiles}?botId=agent-ada&path=${folderLinkName}`,
+      { token: bobToken },
+    );
+    check(
+      "a link to a folder gets 400 with the folder text from the shared-file and workspace-file routes",
+      errorIs(sharedFolder, 400, sourceText("error.backend.pathIsFolder")) &&
+        errorIs(workspaceFolder, 400, sourceText("error.backend.pathIsFolder")),
+      [summary(sharedFolder), summary(workspaceFolder)],
     );
     const workspaceMissing = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?path=notes.md`, { token: bobToken });
     const workspace = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?botId=agent-ada&path=notes.md`, {

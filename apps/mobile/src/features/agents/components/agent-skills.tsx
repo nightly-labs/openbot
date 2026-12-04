@@ -83,6 +83,7 @@ export function AgentSkills({
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
+  const [updating, setUpdating] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   function updateSkills(change: (list: InstalledSkill[]) => InstalledSkill[]) {
@@ -157,6 +158,43 @@ export function AgentSkills({
     );
   }
 
+  function update(skill: InstalledSkill) {
+    setUpdating((current) => new Set(current).add(skill.skillId));
+    run(
+      skill,
+      async () => {
+        const saved = await workspace.installAgentSkill(
+          {
+            agentId: agent.id,
+            skillId: skill.skillId,
+            ...(skill.state === "modified" ? { replaceModified: true } : {}),
+          },
+          agent.serverId,
+        );
+        updateSkills((list) => list.map((item) => (item.skillId === skill.skillId ? saved : item)));
+        setUpdating((current) => withoutItem(current, skill.skillId));
+      },
+      currentText().t("mobile.agent.skill.updateFailed", { name: skill.name }),
+      () => setUpdating((current) => withoutItem(current, skill.skillId)),
+    );
+  }
+
+  function confirmUpdate(skill: InstalledSkill) {
+    if (skill.state !== "modified") {
+      update(skill);
+      return;
+    }
+    const { t } = currentText();
+    Alert.alert(
+      t("mobile.agent.skill.replaceTitle", { name: skill.name }),
+      t("mobile.agent.skill.replaceBody", { version: skill.availableVersion }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("mobile.agent.skill.replace"), style: "destructive", onPress: () => update(skill) },
+      ],
+    );
+  }
+
   const managed = skills.filter((skill) => manage && skill.origin !== "workspace");
   const readOnly = skills.filter((skill) => !managed.includes(skill));
   return (
@@ -167,7 +205,9 @@ export function AgentSkills({
           skill={skill}
           busy={busy.has(skill.skillId)}
           removing={removing.has(skill.skillId)}
+          updating={updating.has(skill.skillId)}
           onEnabledChange={(enabled) => setEnabled(skill, enabled)}
+          onUpdate={() => confirmUpdate(skill)}
           onUninstall={() => confirmUninstall(skill)}
         />
       ))}
@@ -201,13 +241,17 @@ function ManagedSkill({
   skill,
   busy,
   removing,
+  updating,
   onEnabledChange,
+  onUpdate,
   onUninstall,
 }: {
   skill: InstalledSkill;
   busy: boolean;
   removing: boolean;
+  updating: boolean;
   onEnabledChange: (enabled: boolean) => void;
+  onUpdate: () => void;
   onUninstall: () => void;
 }) {
   const { t } = useText();
@@ -231,6 +275,26 @@ function ManagedSkill({
         </Host>
         <SkillDescription skill={skill} />
       </SettingsRow>
+      {skill.state !== "installed" ? (
+        <SettingsRow
+          disclosure={false}
+          disabled={busy}
+          accessibilityLabel={
+            hasNewerVersion(skill)
+              ? t("mobile.agent.skill.updateNamed", { name: skill.name, version: skill.availableVersion })
+              : t("mobile.agent.skill.repairNamed", { name: skill.name })
+          }
+          onPress={onUpdate}
+        >
+          <Typography.Paragraph>
+            {updating
+              ? t("mobile.agent.skill.updating")
+              : hasNewerVersion(skill)
+                ? t("mobile.agent.skill.updateTo", { version: skill.availableVersion })
+                : t("mobile.agent.skill.repair")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
       <SettingsRow
         disclosure={false}
         disabled={busy}
@@ -259,12 +323,16 @@ function withoutItem(set: ReadonlySet<string>, item: string): ReadonlySet<string
   return next;
 }
 
+function hasNewerVersion(skill: InstalledSkill): boolean {
+  return skill.availableVersion > skill.installedVersion;
+}
+
 function skillMeta(skill: InstalledSkill, t: MobileTranslate, showDisabled: boolean): string {
   const parts = [
     skill.origin === "workspace"
       ? (skill.location ?? t("mobile.agent.skill.workspaceFolder"))
       : `v${skill.installedVersion}`,
-    skill.state === "update-available"
+    skill.origin !== "workspace" && hasNewerVersion(skill)
       ? t("mobile.agent.skill.updateAvailable", { version: skill.availableVersion })
       : null,
     skill.state === "needs-repair" ? t("mobile.agent.skill.needsRepair") : null,
