@@ -22,6 +22,7 @@ export interface HiggsfieldPlan {
   end: boolean;
   total?: number;
   exclusive?: boolean;
+  framesOnly?: boolean;
   endNeedsStart?: boolean;
   mode?: { text: string; frames: string | null; references: string | null };
   modes?: Readonly<Record<string, readonly WorkflowMediaInput[]>>;
@@ -48,11 +49,13 @@ const NEEDS_INPUT = /exactly one(?![^.|]*\bfor (?:edit|extend)\b)/iu;
 const FRAME_ROLES = ["start_image", "end_image"] as const;
 const conflictWith = (other: string) =>
   new RegExp(
-    `(?:cannot|can ?not|can't) be (?:combined|used)(?: together)? with[^.|]*(?:${other})|mutually exclusive with[^.|]*(?:${other})`,
+    `(?:can ?not|can't) be (?:combined|used)(?: together)? with[^.|]*(?:${other})|mutually exclusive with[^.|]*(?:${other})`,
     "iu",
   );
 const CONFLICTS_WITH_REFERENCES = conflictWith("reference");
-const CONFLICTS_WITH_FRAMES = conflictWith("start_image|end_image|frame");
+const FRAME_WORDS = "start_image|end_image|\\b(?:start|end|first|last) frames?\\b";
+const CONFLICTS_WITH_FRAMES = conflictWith(FRAME_WORDS);
+const MENTIONS_FRAMES = new RegExp(FRAME_WORDS, "iu");
 const FRAMES_OR_REFERENCES_MODELS: ReadonlySet<string> = new Set(["magi_2"]);
 
 const KNOWN_LIMITS: Readonly<
@@ -66,6 +69,10 @@ const KNOWN_LIMITS: Readonly<
   seedance_2_0_mini: { videos: 3, audios: 3 },
   kling4_0: { references: 10, total: 10 },
 };
+
+export const framesConflictWithReferences = (value: string) =>
+  (CONFLICTS_WITH_REFERENCES.test(value) && MENTIONS_FRAMES.test(value)) ||
+  (CONFLICTS_WITH_FRAMES.test(value) && /reference/iu.test(value));
 
 export const text = (value: unknown) => (typeof value === "string" ? value : "");
 const records = (value: unknown): DynamicRecord[] => (Array.isArray(value) ? value.filter(isDynamicRecord) : []);
@@ -383,6 +390,7 @@ export function higgsfieldCatalogEntry(item: DynamicRecord): HiggsfieldCatalogEn
     start: roles.has("start_image") && (!mode || mode.frames !== null),
     end: roles.has("end_image") && (!mode || mode.frames !== null),
     ...(total === undefined ? {} : { total }),
+    ...(framesOrReferences ? { framesOnly: true } : {}),
     ...(framesOrReferences ||
     (mode?.text === "text-to-video" && referenceText !== undefined && !/image-to-video/iu.test(referenceText))
       ? { exclusive: true }

@@ -10,7 +10,12 @@ import {
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Duration, Effect } from "effect";
-import { type HiggsfieldCatalogEntry, type HiggsfieldPlan, higgsfieldCatalogEntry } from "./higgsfield-catalog";
+import {
+  framesConflictWithReferences,
+  type HiggsfieldCatalogEntry,
+  type HiggsfieldPlan,
+  higgsfieldCatalogEntry,
+} from "./higgsfield-catalog";
 import {
   callMediaTool,
   connectSignedIn,
@@ -64,9 +69,6 @@ export interface HiggsfieldMediaRequest {
 const notSignedIn = () => mediaFail(sourceText("error.workflow.higgsfieldSignIn"));
 const timedOut = () => mediaFail(sourceText("error.workflow.higgsfieldTimeout"));
 
-const FRAMES_WITH_REFERENCES =
-  /(?:start_image|end_image)[^.]*cannot be combined with reference|reference[^.]*cannot be combined with (?:start_image|end_image)/iu;
-
 function higgsfieldFailure(reason: string | null, answer: DynamicRecord | null = null): McpMediaFailed {
   const intent = mediaText(answer?.monetization_intent);
   if (
@@ -83,7 +85,7 @@ function higgsfieldFailure(reason: string | null, answer: DynamicRecord | null =
     return mediaFail(sourceText("error.workflow.higgsfieldNeedsPlan"));
   if (answer?.upgrade_url !== undefined || answer?.recovery_tool === "show_plans_and_credits")
     return mediaFail(sourceText("error.workflow.higgsfieldNoCredits"));
-  if (reason && FRAMES_WITH_REFERENCES.test(reason))
+  if (reason && framesConflictWithReferences(reason))
     return mediaFail(sourceText("error.workflow.higgsfieldFramesWithReferences"));
   return reason ? mediaFail(sourceText("error.workflow.higgsfieldFailed", { reason })) : mediaFailed();
 }
@@ -168,7 +170,7 @@ function requestMedias(
       : [];
   };
   const sentPictures = requestPictures(plan, media);
-  if (plan.exclusive && sentPictures.some(isFrame)) return sentPictures;
+  if (plan.framesOnly && sentPictures.some(isFrame)) return sentPictures;
   return [...sentPictures, ...clip("videos"), ...clip("audios")];
 }
 
