@@ -1139,9 +1139,9 @@ export function AgentDock(props: AgentDockProps) {
   createEffect(
     () => props.voice?.phase === "recording",
     (recording, wasRecording) => {
-      if (recording || !wasRecording || props.blurRequest === undefined) return;
+      if (recording || !wasRecording) return;
       untrack(() => {
-        if (!state.pinned && !document.hasFocus()) closeChat(false);
+        if (props.blurRequest !== undefined && !state.pinned && !document.hasFocus()) closeChat(false);
       });
     },
   );
