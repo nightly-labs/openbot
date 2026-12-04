@@ -40,7 +40,7 @@ import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import { EmailTemplatePreview } from "./EmailTemplateMenu";
-import { emailTextSegments } from "./email-html";
+import { EMAIL_READER_INPUTS, emailTextSegments } from "./email-html";
 import {
   EMAIL_KEYS,
   type EmailDraftContent,
@@ -96,6 +96,7 @@ function MessageView(props: {
   collapsed: boolean;
   pictureUrl: PictureUrl | null;
   rich: EmailHtmlHost;
+  onReaderInput: () => void;
 }) {
   const { t } = useText();
   const time = useEmailTime();
@@ -120,7 +121,14 @@ function MessageView(props: {
             when={designOf(props.message, props.pictureUrl)}
             fallback={
               <Show when={props.message.html} fallback={<MessageText text={props.message.text} host={props.rich} />}>
-                {(html) => <EmailHtmlBody message={props.message} html={html()} host={props.rich} />}
+                {(html) => (
+                  <EmailHtmlBody
+                    message={props.message}
+                    html={html()}
+                    host={props.rich}
+                    onReaderInput={props.onReaderInput}
+                  />
+                )}
               </Show>
             }
           >
@@ -183,7 +191,10 @@ function MessagePeople(props: { message: EmailMessage }) {
 }
 
 const FOLD_KEEPS_LAST = 2;
-const FOLLOW_STOPS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+
+function messageKey(message: EmailMessage): string {
+  return `${message.ref.uid}:${message.ref.folderPath}`;
+}
 
 function newestMessageTop(scroller: HTMLElement, list: HTMLElement): number | null {
   const articles = list.querySelectorAll<HTMLElement>(":scope > article");
@@ -223,11 +234,11 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
     const observer = new ResizeObserver(showNewest);
     observer.observe(messages);
     observer.observe(scroller);
-    for (const type of FOLLOW_STOPS) scroller.addEventListener(type, stopFollowing, { passive: true });
+    for (const type of EMAIL_READER_INPUTS) scroller.addEventListener(type, stopFollowing, { passive: true });
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      for (const type of FOLLOW_STOPS) scroller.removeEventListener(type, stopFollowing);
+      for (const type of EMAIL_READER_INPUTS) scroller.removeEventListener(type, stopFollowing);
     };
   });
   const unfold = () => {
@@ -241,7 +252,7 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
         list = element;
       }}
     >
-      <For each={props.messages}>
+      <For each={props.messages} keyed={messageKey}>
         {(message, index) => (
           <>
             <Show when={folded() && index() === keptFirst()}>
@@ -252,10 +263,11 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
             </Show>
             <Show when={shown(index())}>
               <MessageView
-                message={message}
+                message={message()}
                 collapsed={index() < props.messages.length - 1}
                 pictureUrl={props.pictureUrl}
                 rich={props.rich}
+                onReaderInput={stopFollowing}
               />
             </Show>
           </>
