@@ -8,6 +8,7 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { attachmentPreviewKind } from "../model/attachment-file-preview";
+import { noteChatMediaWritten } from "../model/chat-media-folder";
 import { largeDownloadOf } from "../model/large-files";
 import type { MessageFileTarget } from "../model/message-file-target";
 import { attachmentTypeLabel, shareLocalAttachment, showFileFailure } from "./attachment-preview";
@@ -62,6 +63,7 @@ async function localMessageFile(
   const copy = messageFileCopy(serverId, JSON.stringify(source), data.name);
   copy.parentDirectory.create({ intermediates: true, idempotent: true });
   copy.writeSync(data.base64, { encoding: "base64" });
+  noteChatMediaWritten(copy.size);
   return { uri: copy.uri, name: data.name, mimeType, size: copy.size };
 }
 
@@ -80,7 +82,8 @@ async function localAttachment(
       undefined,
       true,
     );
-    if (!data.file) await writeMediaFile(copy, data.base64);
+    if (data.file) noteChatMediaWritten(attachment.size);
+    else await writeMediaFile(copy, data.base64);
   }
   const mimeType = attachment.mimeType || attachmentMimeTypeForName(attachment.name);
   return { uri: copy.uri, name: attachment.name, mimeType, size: attachment.size };

@@ -782,6 +782,15 @@ never sent anywhere. The app replaces it with what the server and the account se
 deletes a server's copy when the account no longer has that server. Sign-out and an expired or
 disconnected session delete all copies and the key. Attachments and files are not in the copy.
 
+The mobile app also keeps the chat and Library files that it downloaded (pictures, the smaller
+picture copies that the server makes, videos, audio and other files), so that it does not download
+them again after a start. They are in the phone's system cache (`Library/Caches` on iOS), in the
+app's private storage, not encrypted by the app, not in a device backup, and the system can delete
+them when the phone is low on storage. The app keeps up to 512 MB and deletes the files that it downloaded
+earliest first. It deletes the files of a server when the account no longer has that server,
+and all of them at sign-out and when the session expires or is disconnected. They are never sent
+anywhere.
+
 The mobile app keeps a support log of up to 5,000 events in the phone's system cache: app version,
 system and device model, app state changes, the route name of each screen that opens (such as
 `chat/[agentId]`, never an ID), the steps of the notification setup (the setting, the permission,

@@ -729,6 +729,7 @@
     "quickjs-emscripten-core": "0.32.0",
     "smol-toml": "catalog:",
     "solid-js": "2.0.3",
+    "thumbhash": "0.1.1",
     "tldts": "7.4.19",
     "ws": "8.23.0",
     "yaml": "catalog:",
