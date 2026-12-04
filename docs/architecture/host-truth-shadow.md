@@ -4,7 +4,7 @@ Step 5.3, item 1: the `HostState` object keeps a copy of the host truth (host cr
 memberships, open remote sessions). D1 stays the truth in every mode. In the modes `shadow` and
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
 checks; see [Read mode](#read-mode). Production goes to `read` after 2 full days with 0
-`compare.host.*` rows (2026-12-03 and 2026-12-04), so not before 2026-12-05. `compare.session.*` rows did not stop the switch:
+`compare.host.*` rows (2026-12-03 and 2026-12-04), so not before 2026-12-05. `compare.session.*` rows do not stop the switch:
 `read` answers host credential checks only, and session checks stay on D1. The rule "HostState is a
 cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
 D1.
