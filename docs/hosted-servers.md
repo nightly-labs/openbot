@@ -1240,7 +1240,8 @@ The steps of the command:
 The bootstrap does not restart OpenBot, and a second run gives the same state. Its last step writes
 `/etc/openbot/bootstrapped`, and a run removes this file before its first change, so the file tells
 that the last run finished. When another apt process holds a lock, such as the first automatic update
-after an install, each `apt-get` tries again for up to 10 minutes.
+after an install, the `apt-get` steps wait and try again for up to 10 minutes. The bootstrap e2e holds
+the apt lists lock during one run to check this, and installs `age` again when that run did not.
 
 | Part | Result | Files |
 | --- | --- | --- |
@@ -1539,7 +1540,8 @@ The Worker cannot connect to a machine, and it has no Leaseweb key. So the machi
    refuses a machine that has the data of a server. It writes the token to `/etc/openbot-pool/token`
    (root only) and starts `openbot-pool-wait.service`. When a machine has OpenBot and no
    `/etc/openbot/bootstrapped`, `prepare` runs the bootstrap again and restarts the machine before the
-   offer: an earlier run stopped, or ran before the bootstrap wrote this mark.
+   offer: an earlier run stopped, or ran before the bootstrap wrote this mark. `prepare` does not
+   change a machine that is ready, also when it has no mark.
 2. The unit sends `POST /v2/hosting/pool/assignment` with `{hostId, token}` each 10 seconds. The Worker
    compares the hash, stores the time in `operator_hosts.seen_at` (at most one write each 60 seconds)
    and answers `{"state":"waiting"}`. A wrong token gets `401 hosted_pool_token_invalid`; the unit then

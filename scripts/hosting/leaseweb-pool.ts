@@ -1688,8 +1688,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     await this.#restartMachine(machine);
   }
 
-  async #bootstrapMachine(machine: Vps) {
-    this.#remote(machine, "bash -s", { input: bootstrapScript(this.#operatorKeys()) });
+  async #bootstrapMachine(machine: Vps, keys: string) {
+    this.#remote(machine, "bash -s", { input: bootstrapScript(keys) });
     await this.#restartMachine(machine);
   }
 
@@ -1810,11 +1810,12 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       if (!this.#apply) continue;
       const started = Date.now();
       const eraseKeys = erase ? await this.#eraseKeys(machine) : [];
+      const bootstrapKeys = bootstrap ? this.#operatorKeys() : undefined;
       this.#withdrawOffer(id);
       if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
       else if (upgrade) this.#upgradeMachine(machine, release);
-      if (bootstrap) await this.#bootstrapMachine(machine);
+      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys);
       await this.#offer(machine);
       logger.info(`${id} is prepared and ready for a new server in ${seconds(Date.now() - started)} s.`);
     }

@@ -31,7 +31,8 @@ systemd-run --quiet --collect --unit=${APT_LOCK_UNIT} python3 ${APT_LOCK_HOLDER}
 `;
 const RELEASE_APT_LOCK = `touch ${APT_LOCK_RELEASE}
 systemctl stop ${APT_LOCK_UNIT} 2>/dev/null || true
-rm -f ${APT_LOCK_HELD} ${APT_LOCK_RELEASE} ${APT_LOCK_HOLDER}`;
+rm -f ${APT_LOCK_HELD} ${APT_LOCK_RELEASE} ${APT_LOCK_HOLDER}
+command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends age >/dev/null`;
 const WRONG_ROUTER = "192.0.2.1";
 const COMMAND_DEADLINE_MS = 300_000;
 const WAIT_DEADLINE_MS = 420_000;
@@ -240,7 +241,11 @@ async function aptLockChecks(host: string, bootstrap: string, expect: Expect): P
     const releases: Promise<string>[] = [];
     const result = await bootstrapRun(host, bootstrap, undefined, (stderr) => {
       if (releases.length === 0 && stderr.includes("Could not get lock"))
-        releases.push(sshOk(host, `[ -e ${FINISHED} ] && echo yes || echo no; touch ${APT_LOCK_RELEASE}`));
+        releases.push(
+          sshOk(host, `[ -e ${FINISHED} ] && echo yes || echo no; touch ${APT_LOCK_RELEASE}`).catch(
+            (error: unknown) => `failed: ${String(error)}`,
+          ),
+        );
     });
     const [finishedWhileWaiting] = await Promise.all(releases);
     expect("a held apt lock: the bootstrap meets the lock", String(releases.length), "1");

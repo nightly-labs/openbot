@@ -22,7 +22,7 @@ command -v nft >/dev/null || fail "This computer has no nft command."
 
 apt_get() {
   local deadline=$((SECONDS + APT_DEADLINE_SECONDS))
-  until apt-get -o DPkg::Lock::Timeout="$APT_DEADLINE_SECONDS" "$@"; do
+  until apt-get -o DPkg::Lock::Timeout="$((deadline > SECONDS ? deadline - SECONDS : 0))" "$@"; do
     [ "$SECONDS" -lt "$deadline" ] || fail "apt-get $1 failed for $APT_DEADLINE_SECONDS seconds."
     echo "apt-get $1 failed. Another apt process can hold a lock. Retry in 10 seconds." >&2
     sleep 10
