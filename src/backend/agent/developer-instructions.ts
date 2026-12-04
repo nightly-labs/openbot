@@ -384,7 +384,7 @@ export interface StopNote {
 
 const OPENBOT_STOP_REASONS: Record<OpenBotStop, string> = {
   stalled: "your provider sent nothing for a long time",
-  toolLoop: "the same tool call failed again and again",
+  toolLoop: "you repeated the same step many times",
   compaction: "the compaction of your context did not end",
   capacity: "your model was at capacity, so OpenBot moved the work to another model",
   quiet: "you had called the no-update tool and sent nothing more",

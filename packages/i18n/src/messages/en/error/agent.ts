@@ -114,6 +114,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.promptCancelled": "{provider} cancelled this message before it started. Send the message again.",
   "error.agent.toolLoopStopped":
     "{provider} repeated a failed step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
+  "error.agent.repeatedStepStopped":
+    "{provider} repeated the same step many times, so OpenBot stopped this turn. Send the message again, or choose another model.",
   "error.agent.answerCutOff":
     "The agent stopped before it finished its answer, so the answer is not complete. Send the message again.",
   "error.agent.compactionConnectionLost":
