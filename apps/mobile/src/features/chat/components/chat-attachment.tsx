@@ -183,8 +183,8 @@ function ChatVisualAttachment(props: ChatAttachmentProps) {
         )}
         {cut ? (
           <View pointerEvents="none" className="absolute inset-x-0 bottom-2.5 items-center">
-            <View className="rounded-full bg-background/70 px-2.5 py-1">
-              <Typography.Paragraph type="body-xs" className="font-semibold text-foreground">
+            <View className="rounded-full bg-action px-2.5 py-1">
+              <Typography.Paragraph type="body-xs" className="font-semibold text-action-foreground">
                 {t("mobile.chat.attachment.seeAll")}
               </Typography.Paragraph>
             </View>
