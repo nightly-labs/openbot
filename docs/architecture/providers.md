@@ -110,7 +110,12 @@ also when the user's `config.toml` turns them on: their `list_available_plugins_
 then tells the user about a prompt that never shows (#8515). It also turns off the skills about the Codex
 app (`CODEX_UNFIT_SKILLS`). This includes `visualize:visualize` of the `visualize` plugin: its chart
 reference (`visualize{"path":…}`) shows only in the Codex apps, so an OpenBot agent shows a chart in
-the ways that OpenBot draws, such as `html_render` (#17594). The thread value of `skills.config`
+the ways that OpenBot draws, such as `html_render` (#17594). Each thread also turns off the
+`presentations`, `documents`, `spreadsheets` and `pdf` plugins of `openai-primary-runtime`, which the
+Codex desktop app installs on macOS and Windows: their skills need `codex_app.load_workspace_dependencies`,
+a tool that only the Codex desktop app gives, so an OpenBot agent makes these files with its shell
+(#22521). The plugin keys do not change the session fingerprint, so a resumed session gets them and is
+not replaced. The thread value of `skills.config`
 replaces the whole list, so the user's own entries go first and OpenBot adds only the skills that no
 entry names. On Codex 0.166 and GPT-6 Luna these settings remove about 1,050 input tokens from each
 request: `request_plugin_install` about 430
