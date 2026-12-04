@@ -5,7 +5,7 @@ import { agentProviderName } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Effect, Fiber, Result, Schema } from "effect";
+import { Deferred, Effect, Fiber, Result, Schema } from "effect";
 import { isTurnContextBlock } from "./agent/developer-instructions";
 import { LOG_TIMESTAMP_PREFIX } from "./agent/provider-diagnostics";
 import { TurnContext } from "./agent/turn-context";
@@ -69,6 +69,7 @@ const LINUX_SANDBOX_PROBE_OUTPUT_LIMIT = 64 * 1024;
 const decodeBackgroundTerminals = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Array(Schema.Unknown) }));
 const SUBAGENT_OWNER_TOOLS: ReadonlySet<unknown> = new Set(["spawnAgent", "resumeAgent", "sendInput"]);
 const CODEX_STOP_GRACE_MS = 10_000;
+const CODEX_THREAD_CLOSE_WAIT_MS = 10_000;
 const ABANDONED_PROCESS_BACKGROUND_HOLD_MS = 10 * 60_000;
 const CODEX_TURN_STALL_MS = 15 * 60_000;
 const CODEX_TOOL_STALL_MS = 60 * 60_000;
@@ -108,6 +109,14 @@ function inputText(content: unknown): string {
   return content
     .flatMap((part) => (isRecord(part) && part.type === "text" && isString(part.text) ? [part.text] : []))
     .join("\n");
+}
+
+function isThreadClosing(error: unknown, threadId: string): boolean {
+  return (
+    error instanceof AppServerError &&
+    error.code === -32_600 &&
+    error.message.startsWith(`thread ${threadId} is closing;`)
+  );
 }
 
 function notificationTurnKey(params: unknown): string | null {
@@ -153,6 +162,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #hostRequests = new Map<string, { threadId: string; turnKey: string }>();
   readonly #steers = new Map<string, SteerInFlight[]>();
   readonly #userInputs = new Map<string, Set<string>>();
+  readonly #threadClosings = new Map<string, Deferred.Deferred<void>>();
   #stallCheck: { timer: ReturnType<typeof setInterval>; at: number } | null = null;
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
@@ -278,8 +288,26 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (!resumes) this.#turnContext.forget(threadId);
     if (!this.running) return;
-    yield* this.request("thread/unsubscribe", { threadId }, decodeRecordResponse);
+    const pending = this.#threadClosings.get(threadId);
+    const closing = pending ?? Deferred.makeUnsafe<void>();
+    this.#threadClosings.set(threadId, closing);
+    const response = yield* this.request("thread/unsubscribe", { threadId }, decodeRecordResponse).pipe(
+      Effect.onError(() =>
+        Effect.sync(() => {
+          if (!pending) this.#threadClosed(threadId);
+        }),
+      ),
+    );
+    if (response.status === "notLoaded" || (response.status === "notSubscribed" && !pending))
+      this.#threadClosed(threadId);
   });
+
+  #threadClosed(threadId: string): void {
+    const closing = this.#threadClosings.get(threadId);
+    if (!closing) return;
+    this.#threadClosings.delete(threadId);
+    Deferred.doneUnsafe(closing, Effect.void);
+  }
 
   readonly holdsBackgroundWork = Effect.fn("CodexAppServer.holdsBackgroundWork")(function* (
     this: CodexAppServerClient,
@@ -441,6 +469,28 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     params: unknown,
     decoder: ResponseDecoder<T>,
     timeoutMs = this.#requestTimeoutMs,
+  ) {
+    const threadId = method === "thread/resume" ? getString(params, "threadId") : null;
+    if (!threadId) return yield* this.#send(method, params, decoder, timeoutMs);
+    const resumed = yield* Effect.result(this.#send(method, params, decoder, timeoutMs));
+    if (Result.isFailure(resumed)) {
+      if (!isThreadClosing(resumed.failure.cause, threadId)) return yield* resumed.failure;
+      const closing = this.#threadClosings.get(threadId);
+      if (closing) yield* Deferred.await(closing).pipe(Effect.timeoutOption(CODEX_THREAD_CLOSE_WAIT_MS));
+    }
+    const response = Result.isSuccess(resumed)
+      ? resumed.success
+      : yield* this.#send(method, params, decoder, timeoutMs);
+    this.#threadClosed(threadId);
+    return response;
+  });
+
+  readonly #send = Effect.fn("CodexAppServer.send")(function* <T>(
+    this: CodexAppServerClient,
+    method: string,
+    params: unknown,
+    decoder: ResponseDecoder<T>,
+    timeoutMs: number,
   ) {
     const id = this.#nextId++;
     const child = this.#process;
@@ -770,6 +820,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           this.#interruptedTurns.delete(JSON.stringify([message.params.threadId, message.params.turn.id]));
         }
         this.#observeTurnContext(message.method, message.params);
+        if (message.method === "thread/closed" && isRecord(message.params) && isString(message.params.threadId))
+          this.#threadClosed(message.params.threadId);
         this.emit("notification", { method: message.method, params });
         this.#warnSandboxFailure(message.method, message.params);
       }
@@ -1000,6 +1052,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#hostRequests.clear();
     this.#steers.clear();
     this.#userInputs.clear();
+    for (const threadId of [...this.#threadClosings.keys()]) this.#threadClosed(threadId);
     if (this.#stallCheck) clearInterval(this.#stallCheck.timer);
     this.#stallCheck = null;
   }
