@@ -49,6 +49,7 @@ import {
   BROWSER_USER_CONTROL_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { BrowserHttpSignInInactiveError } from "../../backend/browser-effects";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiBrowser, TeamApiBrowserView } from "./dependencies";
 import { HttpError } from "./http-error";
@@ -87,6 +88,11 @@ export function visibleControlState(
   return state.sessions.some((session) => session.tabId !== null && hidden(session.tabId))
     ? { sessions: state.sessions.filter((session) => session.tabId === null || !hidden(session.tabId)) }
     : state;
+}
+
+function inactiveSignInAsConflict(error: unknown): never {
+  if (error instanceof BrowserHttpSignInInactiveError) throw new HttpError(409, error.message);
+  throw error;
 }
 
 export async function routeBrowser(
@@ -253,7 +259,7 @@ export async function routeBrowser(
       } catch {
         throw new HttpError(400, "Invalid browser HTTP sign-in answer.");
       }
-      await runCauseEffect(browser.answerHttpSignIn(answer));
+      await runCauseEffect(browser.answerHttpSignIn(answer)).catch(inactiveSignInAsConflict);
     }
     return json(200, { tabs: browserHttpSignInPrompts(browser.listTabs().filter((tab) => !hidden(tab.id))) });
   }

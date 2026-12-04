@@ -80,7 +80,13 @@ import { refuseCookieBanners, stopCookieBanners } from "./browser-consent";
 import { BrowserControlSessions } from "./browser-control-sessions";
 import { browserViewCursor } from "./browser-cursor";
 import { BrowserDiagnostics } from "./browser-diagnostics";
-import { type BrowserOperationError, browserCall, browserFailure, browserSync } from "./browser-effects";
+import {
+  BrowserHttpSignInInactiveError,
+  type BrowserOperationError,
+  browserCall,
+  browserFailure,
+  browserSync,
+} from "./browser-effects";
 import { BrowserElementNotePicker } from "./browser-element-notes";
 import {
   type BrowserHostTab,
@@ -1355,7 +1361,10 @@ export class BrowserHost {
   ): Effect.fn.Return<void, BrowserOperationError> {
     const tab = yield* this.#requireTab(input.tabId);
     const prompt = tab.httpSignIn;
-    if (!prompt) return yield* browserFailure(new Error(sourceText("error.backend.browserHttpSignInInactive")));
+    if (!prompt)
+      return yield* browserFailure(
+        new BrowserHttpSignInInactiveError(sourceText("error.backend.browserHttpSignInInactive")),
+      );
     delete tab.httpSignIn;
     this.#emitChanged();
     if ("cancel" in input) return;
