@@ -85,6 +85,7 @@ export class BootRecovery {
   readonly #orphanedDeliveryIds = new Set<string>();
   readonly #lostToProviderExit = new Set<string>();
   readonly #unreadableHistory = new Set<string>();
+  readonly #restartNoticeThreads = new Set<string>();
   #historyCompacted = false;
   #threadEventsCompacted = false;
 
@@ -195,7 +196,8 @@ export class BootRecovery {
     if (
       threadId !== agent.threadId ||
       !this.#inOwnChatOf(delivery, agent.id) ||
-      delivery.sender.kind === "routine" ||
+      delivery.sender.kind !== "user" ||
+      this.#restartNoticeThreads.has(threadId) ||
       this.#conversation.ensureSnapshot(agent.id, threadId).messages.some((message) => message.id === id)
     )
       return null;
@@ -453,6 +455,7 @@ export class BootRecovery {
           eventType: "turn.reconciled-after-restart",
           detail: { turnId: delivery.turnId, status: terminal },
         });
+        if (restartLine) this.#restartNoticeThreads.add(threadId);
         const snapshot = structuredClone(this.#conversation.ensureSnapshot(agent.id, threadId));
         const changedById = new Map(changedMessages.map((message) => [message.id, message]));
         snapshot.messages = snapshot.messages.map((message) => changedById.get(message.id) ?? message);
