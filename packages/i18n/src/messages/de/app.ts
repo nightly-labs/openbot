@@ -62,6 +62,8 @@ export const messages = {
   "app.rail.email": "E-Mail",
   "app.rail.marketplace": "Marktplatz",
   "app.rail.settings": "Einstellungen",
+  "app.rail.removeBackdrop": "Fensterhintergrund entfernen",
+  "app.rail.backdropRemoved": "Der Fensterhintergrund ist entfernt.",
   "app.rail.hideItem": "{name} ausblenden",
   "app.rail.showItem": "{name} einblenden",
   "app.rail.itemHidden": "{name} ausgeblendet",

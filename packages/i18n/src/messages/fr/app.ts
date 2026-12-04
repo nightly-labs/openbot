@@ -62,6 +62,8 @@ export const messages = {
   "app.rail.email": "E-mail",
   "app.rail.marketplace": "Marketplace",
   "app.rail.settings": "Réglages",
+  "app.rail.removeBackdrop": "Retirer l’arrière-plan",
+  "app.rail.backdropRemoved": "L’arrière-plan est retiré.",
   "app.rail.hideItem": "Masquer {name}",
   "app.rail.showItem": "Afficher {name}",
   "app.rail.itemHidden": "Élément masqué : {name}",

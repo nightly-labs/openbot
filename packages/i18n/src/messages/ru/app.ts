@@ -62,6 +62,8 @@ export const messages = {
   "app.rail.email": "Почта",
   "app.rail.marketplace": "Маркетплейс",
   "app.rail.settings": "Настройки",
+  "app.rail.removeBackdrop": "Убрать фон",
+  "app.rail.backdropRemoved": "Фон убран.",
   "app.rail.hideItem": "Скрыть {name}",
   "app.rail.showItem": "Показать {name}",
   "app.rail.itemHidden": "Скрыто: {name}",

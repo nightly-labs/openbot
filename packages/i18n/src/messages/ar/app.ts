@@ -62,6 +62,8 @@ export const messages = {
   "app.rail.email": "البريد",
   "app.rail.marketplace": "المتجر",
   "app.rail.settings": "الإعدادات",
+  "app.rail.removeBackdrop": "إزالة الخلفية",
+  "app.rail.backdropRemoved": "تمت إزالة الخلفية.",
   "app.rail.hideItem": "إخفاء {name}",
   "app.rail.showItem": "إظهار {name}",
   "app.rail.itemHidden": "تم إخفاء {name}",
