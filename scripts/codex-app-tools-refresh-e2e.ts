@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:https";
 import { join, resolve } from "node:path";
+import { CODEX_FEATURES_CONFIG } from "../src/backend/agent/thread-lifecycle";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { resolveCodexCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -341,29 +342,35 @@ interface Report {
   secondAccountWithoutRefresh?: { selector: boolean };
   secondAccountAfterRefresh?: { selector: boolean; listedTools: boolean };
   refreshWithinLimit?: { toolLists: number };
+  secondAccountAfterResume?: { selector: boolean };
+  firstAccountOnlyAfterResumeRefresh?: { selector: boolean };
   passed?: boolean;
   error?: string;
 }
 
 const report: Report = { codex: cli.version ?? null };
-try {
-  client.start();
+
+async function signIn() {
   await runCauseEffect(
     client.request(
       "initialize",
       {
         clientInfo: { name: "openbot_e2e", title: "OpenBot E2E", version: "0.0.0" },
-        capabilities: { experimentalApi: true },
+        capabilities: { experimentalApi: true, mcpServerOpenaiFormElicitation: true },
       },
       decodeRecordResponse,
     ),
   );
   client.notify("initialized");
   const account = await runCauseEffect(client.request("account/read", { refreshToken: false }, decodeRecordResponse));
-  report.signIn = getString(getRecord(account, "account"), "type");
+  return getString(getRecord(account, "account"), "type");
+}
+try {
+  client.start();
+  report.signIn = await signIn();
   assert.equal(report.signIn, "chatgpt", "the fake ChatGPT sign-in did not load");
   const started = await runCauseEffect(
-    client.request("thread/start", { cwd: HOME, model: MODEL }, decodeRecordResponse),
+    client.request("thread/start", { cwd: HOME, model: MODEL, config: CODEX_FEATURES_CONFIG }, decodeRecordResponse),
   );
   const threadId = getString(getRecord(started, "thread"), "id");
   assert(threadId, "thread/start returned no thread id");
@@ -393,6 +400,20 @@ try {
   };
   await runCauseEffect(client.refreshAppTools(threadId));
   report.refreshWithinLimit = { toolLists: state.toolLists - listsAfterRefresh };
+  await runCauseEffect(client.stop());
+  client.start();
+  assert.equal(await signIn(), "chatgpt", "the fake ChatGPT sign-in did not load after the restart");
+  await runCauseEffect(
+    client.request(
+      "thread/resume",
+      { threadId, cwd: HOME, model: MODEL, config: CODEX_FEATURES_CONFIG },
+      decodeRecordResponse,
+    ),
+  );
+  report.secondAccountAfterResume = { selector: await callDrive("resumed") };
+  state.accounts = 1;
+  await runCauseEffect(client.refreshAppTools(threadId));
+  report.firstAccountOnlyAfterResumeRefresh = { selector: await callDrive("resumed and refreshed") };
 
   assert.deepEqual(report.oneAccount, { selector: false }, "one account must give no account choice");
   assert.deepEqual(
@@ -406,6 +427,12 @@ try {
     "the refresh did not give the loaded thread the account choice",
   );
   assert.deepEqual(report.refreshWithinLimit, { toolLists: 0 }, "a second refresh within the limit listed the tools");
+  assert.deepEqual(report.secondAccountAfterResume, { selector: true }, "the resumed thread lost the account choice");
+  assert.deepEqual(
+    report.firstAccountOnlyAfterResumeRefresh,
+    { selector: false },
+    "the refresh after thread/resume did not remove the account choice",
+  );
   report.passed = true;
 } catch (error) {
   report.passed = false;
