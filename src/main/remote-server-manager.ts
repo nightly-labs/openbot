@@ -3023,6 +3023,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       }
       this.#attachments.clear();
       this.#attachmentPreviews.clear();
+      this.#attachmentPieces.clear();
       yield* this.#pictures.clear();
       if (!transport) return;
       yield* transport.forgetStoredSessions();
