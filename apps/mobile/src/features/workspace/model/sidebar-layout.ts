@@ -140,6 +140,21 @@ export function mobileUnreadItems(
   return [{ kind: "unread", id: "unread", count: chats.length }, ...chats];
 }
 
+function sidebarItemKey(item: MobileSidebarItem): string {
+  return `${item.kind}:${item.id}`;
+}
+
+export function keepSidebarItemOrder(
+  held: readonly MobileSidebarItem[],
+  next: readonly MobileSidebarItem[],
+): MobileSidebarItem[] {
+  const ranks = new Map(held.map((item, index) => [sidebarItemKey(item), index]));
+  return next
+    .map((item, index) => ({ item, rank: ranks.get(sidebarItemKey(item)) ?? held.length + index }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ item }) => item);
+}
+
 export function moveSidebarChat(
   layout: SidebarLayoutSnapshot,
   action: Extract<SidebarLayoutAction, { type: "move-agent" | "assign" }>,
