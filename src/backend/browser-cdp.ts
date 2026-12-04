@@ -101,6 +101,7 @@ import {
   type CommittedPageAtDeadline,
   describeBrowserTarget,
   stopLoadingAndWait,
+  waitForCommit,
   waitForLoading,
 } from "./browser-navigation";
 import { guardedPress } from "./browser-press-guard";
@@ -3160,9 +3161,13 @@ export class BrowserCdpEngine {
     this: BrowserCdpEngine,
     deadline: number,
   ): Effect.fn.Return<"loaded" | "kept" | "done", BrowserOperationError> {
-    const uncommitted = this.#contents.isWaitingForResponse();
-    if (!uncommitted && this.#keptLoadDocument === this.#documentGeneration) return "kept";
-    const until = uncommitted ? deadline : Math.min(deadline, Date.now() + KEPT_LOAD_WAIT_MS);
+    yield* waitForCommit(this.#contents, Math.max(1, deadline - Date.now()));
+    if (this.#contents.isWaitingForResponse()) {
+      yield* stopLoadingAndWait(this.#contents);
+      return "done";
+    }
+    if (this.#keptLoadDocument === this.#documentGeneration) return "kept";
+    const until = Math.min(deadline, Date.now() + KEPT_LOAD_WAIT_MS);
     yield* waitForLoading(this.#contents, Math.max(1, until - Date.now()), "keep");
     if (!this.#contents.isLoading()) return "loaded";
     if (this.#contents.isWaitingForResponse()) yield* stopLoadingAndWait(this.#contents);

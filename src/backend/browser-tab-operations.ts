@@ -617,25 +617,13 @@ const settleAfterEvaluation = Effect.fn("BrowserTab.settleAfterEvaluation")(func
   keepQueueBlocked: KeepQueueBlocked,
 ) {
   if (timeoutMs <= 0) return;
-  const settle = yield* Effect.forkIn(tab.engine.settle(timeoutMs, "keep"), tab.scope, { startImmediately: true });
-  yield* withTimeout(
-    keepDrawnDuring(tab, Fiber.join(settle)),
+  yield* boundEngineOperation(
+    tab,
+    tab.engine.settle(timeoutMs, "keep"),
     timeoutMs + OPERATION_DEADLINE_BACKSTOP_MS,
     "Browser evaluate settle timed out.",
-  ).pipe(
-    Effect.onInterrupt(() =>
-      Effect.sync(() => {
-        if (tab.engine.cancelPendingCommands()) settle.interruptUnsafe();
-        keepQueueBlocked(Fiber.await(settle));
-      }),
-    ),
-    Effect.catch((error) => {
-      if (!isTimeoutError(error instanceof TimeoutError ? error : error.cause))
-        return Effect.fail(error instanceof TimeoutError ? browserFailure(error) : error);
-      keepQueueBlocked(unwindStalledOperation(tab, settle));
-      return Effect.void;
-    }),
-  );
+    keepQueueBlocked,
+  ).pipe(Effect.catch((error) => (isTimeoutError(error.cause) ? Effect.void : Effect.fail(error))));
 });
 
 export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
