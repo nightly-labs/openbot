@@ -14,7 +14,9 @@ import { installFakeAgent, readJsonl, runTurn, startThread, stopClients } from "
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-expired-key-e2e");
 
 interface LogEntry {
-  event: "spawn" | "load" | "prompt";
+  event: "spawn" | "load" | "prompt" | "auth";
+  argv?: string[];
+  inputHasKey?: boolean;
   configKey?: string | null;
   baseURL?: string | null;
   zenKey?: string | null;
@@ -36,6 +38,7 @@ interface Report {
   providerRefused?: { error: string; keyRefused: string };
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
+  savedKeyActivated?: { credentials: unknown[][]; error: string };
   sameGoKey?: { error: string };
   mediaTools?: {
     goKeyOnly: (boolean | null)[];
@@ -431,6 +434,56 @@ try {
   );
   report.ownGoKey = { error: ownGo };
   await runCauseEffect(ninth.stop());
+
+  const prepareStart = requireProviderDriver("opencode").prepareStart;
+  assert.ok(prepareStart, "The OpenCode driver prepares its start.");
+  const authExecutable = join(root, "opencode-auth", "bin", "opencode");
+  await installFakeAgent(authExecutable, "opencode-auth", { FAKE_SAVED_KEY: "expired-v2" });
+  const savedKeyContext = { ...NO_PROVIDER_CREDENTIALS, apiKey: () => storedKey };
+  const authEntries = async () => (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "auth");
+  await runCauseEffect(prepareStart({ ...cli, executable: authExecutable }, savedKeyContext));
+  assert.equal((await authEntries()).length, 0, "OpenCode 1 has no credential store, so OpenBot runs no auth command.");
+  const authCli: AgentCliInfo = { executable: authExecutable, version: "2.2.5", source: "managed" };
+  await runCauseEffect(prepareStart(authCli, savedKeyContext));
+  const activation = await authEntries();
+  assert.deepEqual(
+    activation.map((entry) => entry.argv?.slice(0, 3) ?? []),
+    [
+      ["--standalone", "auth", "import"],
+      ["--standalone", "auth", "switch"],
+    ],
+    "OpenBot adds its saved key to OpenCode's store and makes it active, with a private OpenCode server.",
+  );
+  assert.ok(
+    activation.every((entry) => !entry.argv?.includes("expired-v2")),
+    "The saved key never goes in a command line.",
+  );
+  assert.equal(activation[0]?.inputHasKey, true, "The saved key goes to OpenCode on stdin.");
+  const stored = new DatabaseSync(join(openCodeData, "opencode.db"));
+  const goCredentials = stored
+    .prepare("SELECT value, active FROM credential WHERE integration_id = 'opencode-go' ORDER BY id")
+    .all()
+    .map((row) => [JSON.parse(String(row.value)).key, row.active]);
+  stored.close();
+  assert.deepEqual(
+    goCredentials,
+    [
+      ["old", 0],
+      ["expired-v2", 1],
+    ],
+    "The saved key is the active OpenCode Go credential, and OpenCode's own key stays, inactive (#22487).",
+  );
+  const activated = open(cli);
+  const { error: activatedError } = await runTurn(activated, await startThread(activated, { cwd: workspace }));
+  assert.equal(
+    activatedError,
+    sourceText("error.provider.opencodeKeyRefused"),
+    "After the switch, a refusal names the key saved in OpenBot, which a new key in Settings fixes.",
+  );
+  await runCauseEffect(activated.stop());
+  await runCauseEffect(prepareStart(authCli, savedKeyContext));
+  assert.equal((await authEntries()).length, 2, "When the saved key is already active, OpenBot runs no auth command.");
+  report.savedKeyActivated = { credentials: goCredentials, error: activatedError };
 
   const sameKey = new DatabaseSync(join(openCodeData, "opencode.db"));
   sameKey

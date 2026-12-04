@@ -11,6 +11,7 @@ export class LaunchedProcessFailure extends Schema.TaggedError<LaunchedProcessFa
 export interface LaunchedProcessOutputOptions extends ProcessLaunchOptions {
   readonly timeoutMs?: number | undefined;
   readonly maxBuffer?: number | undefined;
+  readonly input?: string | undefined;
 }
 
 export interface LaunchedProcessOutput {
@@ -127,7 +128,7 @@ export function launchedProcessOutput(
       finish();
     });
     child.stdin.on("error", () => {});
-    child.stdin.end();
+    child.stdin.end(options.input);
     if (options.timeoutMs !== undefined && options.timeoutMs > 0) timer = setTimeout(stop, options.timeoutMs);
 
     return Effect.sync(() => {
