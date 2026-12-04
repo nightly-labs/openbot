@@ -272,7 +272,13 @@ export function parseIdleRestartTarget(input: unknown): IdleRestartTarget {
   return input;
 }
 
-const APP_BEHAVIOR_SWITCHES = ["launchAtLogin", "keepRunningInBackground", "keepAwake", "keepAwakeOnBattery"] as const;
+const APP_BEHAVIOR_SWITCHES = [
+  "launchAtLogin",
+  "keepRunningInBackground",
+  "keepAwake",
+  "keepAwakeOnBattery",
+  "useGpu",
+] as const;
 
 export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPreferenceChange {
   const message = "The app behavior setting is required.";

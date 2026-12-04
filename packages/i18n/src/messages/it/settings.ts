@@ -114,6 +114,13 @@ export const messages = {
   "settings.quitGuard.working": "Mentre gli agenti lavorano",
   "settings.quitGuard.always": "Sempre",
   "settings.quitGuard.never": "Mai",
+  "settings.useGpu.title": "Usa la scheda grafica",
+  "settings.useGpu.description":
+    "Disattivala se la Dynamic Island o il dock degli agenti mostra macchie nere. Senza, le animazioni sono meno fluide.",
+  "settings.useGpu.restartTitle": "Riavvio necessario",
+  "settings.useGpu.restartDescription":
+    "OpenBot usa questa scelta dopo un riavvio. Si riavvia quando gli agenti sono inattivi.",
+  "settings.useGpu.restart": "Riavvia OpenBot",
   "settings.externalLinks.title": "Apri i link esterni in",
   "settings.externalLinks.description":
     "I link nelle chat, nelle pagine di accesso e di fatturazione si aprono qui. Con OpenBot, solo i link nelle chat della finestra principale con agenti su questo computer si aprono in OpenBot. Gli altri link si aprono nel browser predefinito.",
