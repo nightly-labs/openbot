@@ -738,7 +738,7 @@ active tab changes.
 A page `confirm` that an agent action opens goes to that agent. An `alert` in a tab that an agent runs
 (not a person's tab, a takeover, person control or a sign-in) gets OK at once, also one that the agent's
 own click, key press or upload opens (#22759). Its redacted text goes to the agent as a `console`
-warning in the result of the action that is running, or else in the next snapshot. An alert in the 5 s after a person presses the mouse or a key in the tab stays for the
+warning in the result of the action that is running, and in the next snapshot. An alert in the 5 s after a person presses the mouse or a key in the tab stays for the
 person: the engine counts that input only while no agent command holds the debugger, because CDP
 input also fires `before-mouse-event`. Electron shows that box on the main window, so it would block the whole app. Every other
 dialog stays in Electron's native box for a person. `runTabAction` watches for a dialog only while
