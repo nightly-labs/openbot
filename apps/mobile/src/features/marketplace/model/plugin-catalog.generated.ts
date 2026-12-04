@@ -673,6 +673,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "masko",
+    name: "Masko",
+    tagline: "Animated mascots for apps",
+    description:
+      "Masko lets agents create an animated mascot for an app or website: poses with a transparent background, animations with sound, a voice and talking clips, and a canvas that makes the mascot react to what happens in the app. Agents can list mascots and files, check the credit balance, and export GIF, Lottie or video. Each user signs in to their own Masko account through the browser. Generation spends that account's credits, and every paid tool gives its price first.",
+    category: "design",
+    creatorName: "Masko",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-mascots", text: "Which Masko mascots do I have?" },
+      { id: "prompt-new-mascot", text: "Make a friendly fox mascot for my budgeting app with Masko." },
+      { id: "prompt-wave", text: "Animate my Masko mascot waving hello and give me the files." },
+    ],
+    websiteUrl: "https://masko.ai",
+    privacyPolicyUrl: "https://masko.ai/privacy",
+    termsUrl: "https://masko.ai/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-masko-mcp",
+        name: "Masko",
+        description:
+          "Mascots, poses, animations, voices, canvases and exports, over Masko's MCP server with browser sign-in.",
+        server: {
+          name: "masko",
+          transport: "http",
+          url: "https://masko.ai/api/mcp",
+          auth: [{ id: "masko-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "sunra",
     name: "Sunra",
     tagline: "AI images, videos, audio and 3D",

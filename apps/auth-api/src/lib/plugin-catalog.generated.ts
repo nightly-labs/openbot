@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "78c70742cf2381eb4255b2a3c27ecff5975f43ffa1df7e4c780330ada9c9fb9f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -115,6 +115,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "d527206a8519ea548c3438fa2ee3c4c158a33c85557a650fc62686b257236271",
+    },
+    {
+      slug: "masko",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "7ae732b22fcbe4df8f475079ba484051ad52b3c361bdbaa0513108a15d02a49f",
     },
     {
       slug: "sunra",
@@ -2242,6 +2248,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://higgsfield.ai",
     privacyPolicyUrl: "https://higgsfield.ai/privacy-policy",
     termsUrl: "https://higgsfield.ai/terms-of-use-agreement",
+    skills: [],
+  },
+  masko: {
+    slug: "masko",
+    name: "Masko",
+    tagline: "Animated mascots for apps",
+    description:
+      "Masko lets agents create an animated mascot for an app or website: poses with a transparent background, animations with sound, a voice and talking clips, and a canvas that makes the mascot react to what happens in the app. Agents can list mascots and files, check the credit balance, and export GIF, Lottie or video. Each user signs in to their own Masko account through the browser. Generation spends that account's credits, and every paid tool gives its price first.",
+    category: "design",
+    creatorName: "Masko",
+    iconUrl: "https://masko.ai/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-mascots", text: "Which Masko mascots do I have?" },
+      { id: "prompt-new-mascot", text: "Make a friendly fox mascot for my budgeting app with Masko." },
+      { id: "prompt-wave", text: "Animate my Masko mascot waving hello and give me the files." },
+    ],
+    apps: [
+      {
+        id: "app-masko-mcp",
+        name: "Masko",
+        description:
+          "Mascots, poses, animations, voices, canvases and exports, over Masko's MCP server with browser sign-in.",
+        iconUrl: "https://masko.ai/apple-touch-icon.png",
+        server: {
+          name: "masko",
+          transport: "http",
+          url: "https://masko.ai/api/mcp",
+          auth: [{ id: "masko-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://masko.ai",
+    privacyPolicyUrl: "https://masko.ai/privacy",
+    termsUrl: "https://masko.ai/terms",
     skills: [],
   },
   sunra: {
