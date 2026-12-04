@@ -76,6 +76,7 @@ export type ProviderLogoVariant =
   | "devin"
   | "copilot"
   | "mistral"
+  | "commandcode"
   | "acp"
   | "pi"
   | "muse"
@@ -134,6 +135,13 @@ export function providerLogoShape(provider: ProviderLogoVariant): ProviderLogoSh
       return { viewBox: GRID_24, paths: [{ d: OPENROUTER_PATH }] };
     case "hermes":
       return { viewBox: GRID_24, paths: HERMES_PATHS.map((d) => ({ d, evenOdd: true })) };
+    case "commandcode":
+      // A generic command-prompt mark (a chevron and an underscore), not Command Code's own logo, which
+      // is not in this repository yet.
+      return {
+        viewBox: GRID_24,
+        paths: [{ d: "M4.5 5.5 6.9 4l8.3 8-8.3 8-2.4-1.5L11.1 12 4.5 5.5ZM13 17h7v2h-7v-2Z" }],
+      };
     case "sunra":
       return { viewBox: "0 0 32 32", paths: SUNRA_PATHS.map((d) => ({ d })) };
     case "higgsfield":

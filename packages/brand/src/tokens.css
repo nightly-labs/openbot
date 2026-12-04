@@ -426,6 +426,10 @@
   --openbot-provider-current: var(--openbot-text-primary);
 }
 
+[data-provider="commandcode"] {
+  --openbot-provider-current: var(--openbot-text-primary);
+}
+
 [data-provider="acp"] {
   --openbot-provider-current: var(--openbot-text-primary);
 }

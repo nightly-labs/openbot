@@ -23,6 +23,7 @@ export const AGENT_PROVIDERS = [
   "devin",
   "copilot",
   "mistral",
+  "commandcode",
 ] as const;
 export type AgentProviderId = (typeof AGENT_PROVIDERS)[number];
 
@@ -486,6 +487,37 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     approvalsInFullAccess: true,
     foldersInFullAccess: false,
   },
+  // Command Code's CLI (`command-code acp`), installed by the user with npm (`npm i -g command-code`).
+  // Sign-in is `command-code login`, which opens Command Code's page and takes the result on a
+  // loopback address. The CLI serves one working folder for each process, so OpenBot routes each
+  // folder to its own process, as it does for a custom agent. The Windows binary is not `cmd`: that
+  // name is the command shell.
+  commandcode: {
+    id: "commandcode",
+    displayName: "Command Code",
+    cliName: "Command Code CLI",
+    onboardingDescription: "Models with a Command Code plan",
+    signInMessage: "Sign in with Command Code to use Command Code.",
+    installGuideLink: null,
+    defaultModel: "",
+    legacyModelPrefix: null,
+    authKind: "commandcode",
+    pickerOrder: 17,
+    localCodeSignIn: null,
+    signInPageEnd: "callback",
+    skillFolders: [".agents/skills"],
+    homeSkills: "instructions",
+    workspaceInstructionFiles: ["AGENTS.md"],
+    workspaceEnforcement: "confined-process",
+    steer: "deferred",
+    concurrentTurns: false,
+    reportsUsage: false,
+    approvalsInFullAccess: true,
+    foldersInFullAccess: false,
+  },
+  // One provider for every Agent Client Protocol agent the user adds by command. The model id names
+  // the agent (`<customAgentId>/<agentModel>`), so one provider row serves them all and the shipped
+  // provider CHECK lists grow by one word only once.
   acp: {
     id: "acp",
     displayName: "Custom agent",
@@ -590,6 +622,7 @@ export const LOCAL_ONLY_PROVIDERS = [
   "openrouter",
   "hermes",
   "acp",
+  "commandcode",
 ] as const satisfies readonly AgentProviderId[];
 
 export function isLocalOnlyProvider(provider: AgentProviderId): boolean {

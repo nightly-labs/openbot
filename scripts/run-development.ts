@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   developmentChildEnvironment,
@@ -8,9 +9,25 @@ import {
   loadTestDeploymentEnvironment,
   requireDevelopmentValues,
 } from "./development-environment";
-import { resolvePackageBin } from "./package-bin";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+
+/**
+ * The real Node runtime, for Vite. Vite's config loader does not run under Bun: when `bun run` starts a
+ * script, `node` on PATH is Bun's shim (a `bun-node-*` folder), and Vite fails there with
+ * "Cannot find package 'vite-module-runner:import-meta-resolve'". `OPENBOT_DEV_NODE` overrides the search.
+ */
+export function realNodeRuntime(): string {
+  const configured = process.env.OPENBOT_DEV_NODE?.trim();
+  if (configured) return configured;
+  const exe = process.platform === "win32" ? "node.exe" : "node";
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir || /bun-node-/iu.test(dir)) continue;
+    const candidate = join(dir, exe);
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error("Could not find a real Node runtime on PATH. Set OPENBOT_DEV_NODE to its node executable.");
+}
 
 async function main(): Promise<void> {
   const [mode, ...extra] = process.argv.slice(2).filter((argument) => argument !== "--");
@@ -25,8 +42,9 @@ async function main(): Promise<void> {
   let args: string[];
   let cwd = projectRoot;
   if (mode === "api") {
-    executable = resolvePackageBin(projectRoot, "vite");
-    args = ["dev", ...extra];
+    // Vite runs under real Node (see `realNodeRuntime`), not through its `.cmd` shim, which calls `node`.
+    executable = realNodeRuntime();
+    args = [join(projectRoot, "node_modules", "vite", "bin", "vite.js"), "dev", ...extra];
     cwd = join(projectRoot, "apps/auth-api");
   } else if (mode === "remote") {
     args = ["run", "--cwd", join(projectRoot, "remote/api"), "dev", ...extra];

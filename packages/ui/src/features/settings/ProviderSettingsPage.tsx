@@ -708,6 +708,7 @@ const SIGN_OUT_PROVIDERS: ReadonlySet<AgentProviderId> = new Set([
   "copilot",
   "mistral",
   "antigravity",
+  "commandcode",
 ]);
 
 const SIGN_OUT_KEEPS_TERMINAL: ReadonlySet<AgentProviderId> = new Set(["antigravity"]);
