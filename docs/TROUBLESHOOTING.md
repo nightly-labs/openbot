@@ -86,9 +86,9 @@ or restarts does not count either. A server (`OPENBOT_SERVER=1` or a hosted serv
 CPU, and its browser runs WebGL on the CPU (SwiftShader) for sites such as the Figma editor. Its GPU
 process starts on SwiftShader at once and does not try a GPU first: a virtual display has none. If the
 GPU process stops 10 times in a minute, not counting lost GPU contexts, a server quits, and its
-service starts it again. A GPU
-process crash on a server writes `gpu-crash.json` and turns off WebGL at the next start. Chromium
-also renders on the CPU when it blocks the GPU driver, for example in a remote desktop.
+service starts it again. A server does not write or read `gpu-crash.json`, so a GPU process crash
+does not turn off WebGL. Chromium also renders on the CPU when it blocks the GPU driver, for example
+in a remote desktop.
 
 When OpenBot renders on the CPU, dialogs and panels do not blur what is behind them, agent
 avatars do not move, and a theme change does not show its sweep. These effects used the most CPU time.

@@ -205,12 +205,17 @@ try {
   );
   steps.push({ step: "server", ready: launch.ready, gpuProcess: serverGpuProcess });
   process.kill(serverGpuProcess, "SIGSEGV");
-  await until(() => existsSync(join(server, GPU_CRASH_FILE)), "a server GPU crash writes the crash file");
+  await until(
+    () => descendantWithType(launch.ready.pid, "gpu-process", serverGpuProcess),
+    "a new server GPU process after a crash",
+  );
+  assert.equal(existsSync(join(server, GPU_CRASH_FILE)), false, "a server GPU crash writes no crash file");
   await quit(launch);
+  await writeFile(join(server, GPU_CRASH_FILE), JSON.stringify({ version: 2, chromium: crashRecord.chromium }));
   launch = await start(server, 1_000, {}, ["--server"]);
-  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
-  assert.equal(launch.ready.hardwareAccelerationEnabled, false);
-  steps.push({ step: "server after gpu crash", ready: launch.ready });
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "server" });
+  assert.match(launch.ready.webglRenderer ?? "", /SwiftShader/iu, "a server keeps WebGL with an old crash file");
+  steps.push({ step: "server with an old crash file", ready: launch.ready });
   await quit(launch);
   launch = await start(join(root, "server-forced-software"), 1_000, { OPENBOT_DISABLE_GPU: "1" }, ["--server"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "environment-off" });
