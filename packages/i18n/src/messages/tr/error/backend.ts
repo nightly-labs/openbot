@@ -404,6 +404,7 @@ export const messages = {
   "error.backend.directMessageSelf": "Kendinize doğrudan mesaj gönderemezsiniz.",
   "error.backend.readBoundaryUnavailable": "Okuma sınırı artık mevcut değil.",
   "error.backend.sharedFileOutside": "Paylaşılan dosya paylaşılan dizinin içinde olmalıdır.",
+  "error.backend.sharedPathMissing": "Paylaşılan klasörde bu yolda hiçbir şey yok.",
   "error.backend.sharedPathIsFolder": "Paylaşılan yol bir dosya değil, bir klasör.",
   "error.backend.sharedPathNotFile": "Paylaşılan yol bir dosya değil.",
   "error.backend.workspaceFileOutside": "Çalışma alanı dosyası ajan çalışma alanının içinde olmalıdır.",

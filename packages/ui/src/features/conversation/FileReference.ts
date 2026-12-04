@@ -31,9 +31,18 @@ const UNQUOTED_PATH_PATTERNS = [
 ];
 const QUOTED_PATH_PATTERN = /(["'`])([^"'`\r\n]+)\1/gu;
 const FILENAME_CHARACTER_PATTERN = /[\p{L}\p{N}_.-]/u;
+const FILE_NAME_PATTERN = /^(?:.*\.[^.\s/\\]+|Dockerfile|Makefile)$/iu;
 const URL_PREFIX_PATTERN = /^(?:(?:https?:)?\/\/|[A-Za-z]:\/\/)/iu;
+const NEXT_PATH_PATTERN = /^(?:[/\\~]|[A-Za-z]:[/\\]|https?:)/iu;
+const SENTENCE_BREAK_PATTERN = /[.,;:!?]$/u;
+const FILE_NAME_LIMIT = 255;
+const FILE_NAME_EXTRA_WORDS = 4;
 
-export function messageFileReferences(body: string, attachments: AttachmentSummary[] = []): MessageFileReference[] {
+export function messageFileReferences(
+  body: string,
+  attachments: AttachmentSummary[] = [],
+  options: { sharedFolders?: boolean } = {},
+): MessageFileReference[] {
   const references: MessageFileReference[] = [];
   const occupied: TextRange[] = [];
   const attachmentsById = new Map(attachments.map((attachment) => [attachment.id, attachment]));
@@ -51,7 +60,7 @@ export function messageFileReferences(body: string, attachments: AttachmentSumma
     });
   }
 
-  for (const candidate of sharedPathCandidates(body)) {
+  for (const candidate of sharedPathCandidates(body, options.sharedFolders !== false)) {
     if (isOccupied(occupied, candidate)) continue;
     const candidatePath = body.slice(candidate.start, candidate.end);
     if (!isSharedFilePath(candidatePath)) continue;
@@ -111,13 +120,14 @@ function isSharedFilePath(value: string): boolean {
   return segments.some((segment, index) => segment === "OpenBot" && segments[index + 1] === "Shared");
 }
 
-function sharedPathCandidates(body: string): TextRange[] {
+function sharedPathCandidates(body: string, sharedFolders: boolean): TextRange[] {
   const ranges: TextRange[] = [];
   const seen = new Set<string>();
-  const add = (start: number, rawValue: string) => {
+  const add = (start: number, rawValue: string, quoted: boolean) => {
     const value = trimPathPunctuation(rawValue);
     if (!value || URL_PREFIX_PATTERN.test(value) || !isSharedFilePath(value)) return;
-    const end = start + value.length;
+    const end = quoted || endsInFileName(value) ? start + value.length : wholeFileNameEnd(body, start, rawValue);
+    if (!quoted && !sharedFolders && /[/\\]$/u.test(body.slice(start, end))) return;
     const key = `${start}:${end}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -127,18 +137,39 @@ function sharedPathCandidates(body: string): TextRange[] {
   for (const match of body.matchAll(QUOTED_PATH_PATTERN)) {
     const value = match[2] ?? "";
     const start = (match.index ?? 0) + (match[0]?.indexOf(value) ?? 0);
-    add(start, value);
+    add(start, value, true);
   }
 
   for (const expression of UNQUOTED_PATH_PATTERNS) {
     for (const match of body.matchAll(expression)) {
       const value = match[1] ?? match[0] ?? "";
       const offset = match[1] ? (match[0]?.indexOf(value) ?? 0) : 0;
-      add((match.index ?? 0) + offset, value);
+      add((match.index ?? 0) + offset, value, false);
     }
   }
 
   return ranges.sort((left, right) => left.start - right.start || right.end - left.end);
+}
+
+function endsInFileName(path: string): boolean {
+  return FILE_NAME_PATTERN.test(fileName(path));
+}
+
+function wholeFileNameEnd(body: string, start: number, rawValue: string): number {
+  const cutEnd = start + rawValue.length;
+  const folderEnd = start + trimPathPunctuation(rawValue).length;
+  const cutAt = body[cutEnd] ?? "";
+  if (!/[ \t([]/u.test(cutAt) || (/[ \t]/u.test(cutAt) && /[/\\.,;:!?]$/u.test(rawValue))) return folderEnd;
+  const rest = /^[^\r\n"'`<>]*/u.exec(body.slice(cutEnd, cutEnd + FILE_NAME_LIMIT))?.[0] ?? "";
+  for (const [index, word] of [...rest.matchAll(/[^ \t]+/gu)].entries()) {
+    if (index >= FILE_NAME_EXTRA_WORDS) break;
+    const wordStart = word.index ?? 0;
+    if (wordStart > 0 && NEXT_PATH_PATTERN.test(word[0])) break;
+    const value = trimPathPunctuation(body.slice(start, cutEnd + wordStart + word[0].length));
+    if (endsInFileName(value)) return start + value.length;
+    if (SENTENCE_BREAK_PATTERN.test(word[0])) break;
+  }
+  return folderEnd;
 }
 
 function attachmentForPath(path: string, attachments: AttachmentSummary[]): AttachmentSummary | undefined {
@@ -147,7 +178,7 @@ function attachmentForPath(path: string, attachments: AttachmentSummary[]): Atta
 }
 
 function fileName(path: string): string {
-  return path.replaceAll("\\", "/").split("/").at(-1) || "Shared file";
+  return path.replaceAll("\\", "/").split("/").filter(Boolean).at(-1) ?? path;
 }
 
 function attachmentPathRange(body: string, start: number, end: number): TextRange | null {

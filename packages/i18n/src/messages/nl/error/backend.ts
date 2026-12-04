@@ -424,6 +424,7 @@ export const messages = {
   "error.backend.directMessageSelf": "Je kunt geen direct bericht naar jezelf sturen.",
   "error.backend.readBoundaryUnavailable": "De leesgrens is niet meer beschikbaar.",
   "error.backend.sharedFileOutside": "Een gedeeld bestand moet in de gedeelde map staan.",
+  "error.backend.sharedPathMissing": "Er bestaat niets op dit pad in de gedeelde map.",
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",

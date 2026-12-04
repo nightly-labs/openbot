@@ -225,6 +225,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     openSidebarFileExternally,
     openWorkspaceFolder,
     openWorkspaceFolderEntry,
+    openSharedFolder,
     openPreviewPageFile,
     previewQuoteId,
     previewFileKey,
@@ -1106,8 +1107,16 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 onWidthChange={setSidePanelWidth}
                 onOpenLink={(url) => void openExternalMessageUrl(url)}
                 onOpenSharedFile={(path) => openSharedFile(path, "here")}
-                onOpenWorkspaceFile={previewWorkspaceAgentId() ? openWorkspaceFolderEntry : undefined}
-                onOpenWorkspaceFolder={openWorkspaceFolder}
+                onOpenWorkspaceFile={
+                  file().source.kind === "shared-folder"
+                    ? (path) => openSharedFile(path, "here", undefined, file().directory?.path)
+                    : previewWorkspaceAgentId()
+                      ? openWorkspaceFolderEntry
+                      : undefined
+                }
+                onOpenWorkspaceFolder={
+                  file().source.kind === "shared-folder" ? (path) => openSharedFolder(path) : openWorkspaceFolder
+                }
                 onBack={sidebarFileBack() === null ? undefined : openSidebarFileBack}
                 sourceUrl={openedAttachmentUrl(attached()?.previewUrl)}
                 pageUrl={htmlAttachmentPageUrl(attached()) ?? file().preview?.pageUrl}

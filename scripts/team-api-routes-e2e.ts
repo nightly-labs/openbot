@@ -550,6 +550,10 @@ import {
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import {
+  SHARED_DIRECTORY_CAPABILITY,
+  SHARED_DIRECTORY_ROUTES,
+} from "@openbot/contracts/team-protocol/shared-directory-v1";
+import {
   SIDE_QUESTION_CAPABILITY,
   SIDE_QUESTION_ROUTES,
   SIDE_QUESTION_THREADS_CAPABILITY,
@@ -651,7 +655,10 @@ import { canConfineProcesses } from "../src/backend/process-confinement";
 import { RoutineResultError } from "../src/backend/routine-results/routine-results";
 import type { OwnedRoutineRecord } from "../src/backend/routine-store";
 import { TeamChatStore } from "../src/backend/team-chat-store";
-import { resolveSharedFile as resolveSharedFileOnDisk } from "../src/backend/workspace-paths";
+import {
+  listSharedDirectory as listSharedDirectoryOnDisk,
+  resolveSharedFile as resolveSharedFileOnDisk,
+} from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
 import type { AgentAccessState } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
@@ -1049,6 +1056,8 @@ const sharedPath = join(files, "shared.txt");
 writeFileSync(sharedPath, "shared file bytes\n");
 const workspacePath = join(files, "notes.md");
 writeFileSync(workspacePath, "# workspace notes\n");
+mkdirSync(join(files, "plans"), { recursive: true });
+writeFileSync(join(files, "plans", "(copy) logo.ai"), "logo bytes\n");
 const pictureAttachmentPath = join(files, "picture.png");
 writeFileSync(pictureAttachmentPath, "the whole picture\n");
 const picturePreviewPath = join(files, "picture-preview.jpg");
@@ -1657,6 +1666,16 @@ const fakeAgents: TeamApiAgents = {
                 (failure) => new AgentLifecycleFailed({ operation: "resolveSharedFile", cause: failure.cause }),
               ),
             ),
+      ),
+    ),
+  listSharedDirectory: (path) =>
+    Effect.sync(() => record("listSharedDirectory", path)).pipe(
+      Effect.flatMap(() =>
+        listSharedDirectoryOnDisk(files, path).pipe(
+          Effect.mapError(
+            (failure) => new AgentLifecycleFailed({ operation: "listSharedDirectory", cause: failure.cause }),
+          ),
+        ),
       ),
     ),
   resolveWorkspaceFile: (agentId, path) =>
@@ -16757,6 +16776,60 @@ try {
       ),
       [summary(sharedAtLine), summary(sharedAtAnchor)],
     );
+    {
+      const v10 = { capabilities: [SHARED_DIRECTORY_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+      const listCalls = callsOf("listSharedDirectory").length;
+      const unsupported = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: "Shared/" },
+        protocol: TEAM_PROTOCOL_V10,
+      });
+      const folder = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: "~/OpenBot/Shared/plans/" },
+        ...v10,
+      });
+      const top = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: "Shared/" },
+        ...v10,
+      });
+      const outside = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: root },
+        ...v10,
+      });
+      const missing = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: "Shared/no-such-folder/" },
+        ...v10,
+      });
+      const notFolder = await call("POST", SHARED_DIRECTORY_ROUTES.list, {
+        token: bobToken,
+        json: { path: "Shared/shared.txt" },
+        ...v10,
+      });
+      const entries = (response: typeof folder) =>
+        list(field(response.body, "entries")).map((entry) => `${field(entry, "kind")}:${field(entry, "path")}`);
+      check(
+        "shared folders: a member lists a shared folder and its parent, gets 404 for a missing folder, and gets no folder outside the shared root",
+        errorIs(unsupported, 400, sourceText("error.team.workspaceDirectoryUnsupported")) &&
+          callsOf("listSharedDirectory").length === listCalls + 5 &&
+          folder.status === 200 &&
+          field(folder.body, "name") === "plans" &&
+          field(folder.body, "path") === "Shared/plans" &&
+          field(folder.body, "parentPath") === "Shared/" &&
+          entries(folder).join("|") === "file:Shared/plans/(copy) logo.ai" &&
+          top.status === 200 &&
+          field(top.body, "parentPath") === null &&
+          entries(top).includes("directory:Shared/plans") &&
+          entries(top).includes("file:Shared/shared.txt") &&
+          errorIs(outside, 404, sourceText("error.backend.sharedFileOutside")) &&
+          errorIs(missing, 404, sourceText("error.backend.sharedPathMissing")) &&
+          errorIs(notFolder, 400, sourceText("error.backend.workspacePathNotDirectory")),
+        [summary(unsupported), summary(folder), summary(top), summary(outside), summary(missing), summary(notFolder)],
+      );
+    }
     const workspaceMissing = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?path=notes.md`, { token: bobToken });
     const workspace = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?botId=agent-ada&path=notes.md`, {
       token: bobToken,

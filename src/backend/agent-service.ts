@@ -424,6 +424,7 @@ import type { WorkflowTools } from "./workflows/workflow-tools";
 import { type MediaImageRole, type MediaPictureRole, mediaInputText } from "./workflows/workflow-walk";
 import type { WorkflowRunEnd } from "./workflows/workflows";
 import {
+  listSharedDirectory,
   listWorkspaceDirectory,
   type ResolvedSharedFile,
   resolveSharedFile,
@@ -5581,6 +5582,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "resolveSharedFile", cause: failure.cause })),
     );
   }
+
+  readonly listSharedDirectory = Effect.fn("AgentService.listSharedDirectory")(function* (
+    this: AgentService,
+    inputPath: string,
+  ) {
+    return yield* listSharedDirectory(this.#store.sharedRoot, inputPath).pipe(
+      Effect.mapError(
+        (failure) => new AgentLifecycleFailed({ operation: "listSharedDirectory", cause: failure.cause }),
+      ),
+    );
+  }).bind(this);
 
   readonly resolveWorkspaceFile = Effect.fn("AgentService.resolveWorkspaceFile")(function* (
     this: AgentService,

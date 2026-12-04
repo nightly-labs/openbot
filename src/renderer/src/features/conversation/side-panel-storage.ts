@@ -78,7 +78,8 @@ function decodeOwner(value: unknown): SidePanelState | null {
     const source = decodeSource(item.source);
     if (!source || !isStorableSource(source)) return [];
     const key = filePreviewKey(source);
-    return [{ key, name: item.name, folder: source.kind === "workspace-folder", source, unavailable: false }];
+    const folder = source.kind === "workspace-folder" || source.kind === "shared-folder";
+    return [{ key, name: item.name, folder, source, unavailable: false }];
   });
   if (files.length === 0) return null;
   const file = isString(value.file) && files.some((item) => item.key === value.file) ? value.file : null;
@@ -90,7 +91,9 @@ function decodeSource(value: unknown): SidePanelFile["source"] | null {
   if (value.kind === "attachment")
     return isAttachmentSummary(value.attachment) ? { kind: "attachment", attachment: value.attachment } : null;
   if (!isString(value.path)) return null;
-  if (value.kind === "shared") return { kind: "shared", path: value.path };
+  if (value.kind === "shared")
+    return { kind: "shared", path: value.path, folder: isString(value.folder) ? value.folder : undefined };
+  if (value.kind === "shared-folder") return { kind: "shared-folder", path: value.path };
   if (!isString(value.agentId)) return null;
   if (value.kind === "workspace-folder") return { kind: "workspace-folder", agentId: value.agentId, path: value.path };
   if (value.kind !== "workspace") return null;

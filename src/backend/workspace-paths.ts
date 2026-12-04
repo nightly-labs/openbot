@@ -307,6 +307,61 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
     const inside = relative(workspaceRoot, path);
     return inside ? `./${encode(inside)}` : ".";
   };
+  const { entries, truncated } = yield* readDirectoryEntries(resolvedPath, mayAccess, pathFor);
+  const parent = dirname(resolvedPath);
+  return {
+    name: resolvedPath === workspaceRoot ? basename(agent.workspacePath) : basename(resolvedPath),
+    path: pathFor(resolvedPath),
+    root: agent.workspacePath,
+    parentPath:
+      resolvedPath === workspaceRoot || parent === resolvedPath || (!insideWorkspace && !mayAccess(parent))
+        ? null
+        : pathFor(parent),
+    entries,
+    truncated,
+  };
+});
+
+export const listSharedDirectory = Effect.fn("Workspace.listSharedDirectory")(function* (
+  sharedRootPath: string,
+  inputPath: string,
+): Effect.fn.Return<WorkspaceDirectory, AttachmentOperationError> {
+  const sharedRoot = yield* attachmentCall(() => realpath(sharedRootPath));
+  const inside = (path: string) =>
+    [sharedRoot, resolve(sharedRootPath)].some((root) => path === root || isWithin(root, path));
+  const outside = () => refuse("outside", sourceText("error.backend.sharedFileOutside"));
+  const candidatePath = resolve(sharedPathFromInput(sharedRootPath, inputPath));
+  if (!inside(candidatePath)) return yield* outside();
+  const resolvedPath = yield* attachmentCall(() => realpath(candidatePath)).pipe(
+    Effect.catch((error) =>
+      isMissing(error) ? refuse("missing", sourceText("error.backend.sharedPathMissing")) : Effect.fail(error),
+    ),
+  );
+  if (resolvedPath !== sharedRoot && !isWithin(sharedRoot, resolvedPath)) return yield* outside();
+  const metadata = yield* attachmentCall(() => stat(resolvedPath));
+  if (!metadata.isDirectory())
+    return yield* refuse("not-directory", sourceText("error.backend.workspacePathNotDirectory"));
+  const pathFor = (path: string) => `Shared/${relative(sharedRoot, path).split(sep).join("/")}`;
+  const { entries, truncated } = yield* readDirectoryEntries(
+    resolvedPath,
+    (target) => target === sharedRoot || isWithin(sharedRoot, target),
+    pathFor,
+  );
+  return {
+    name: basename(resolvedPath),
+    path: pathFor(resolvedPath),
+    root: sharedRootPath,
+    parentPath: resolvedPath === sharedRoot ? null : pathFor(dirname(resolvedPath)),
+    entries,
+    truncated,
+  };
+});
+
+const readDirectoryEntries = Effect.fn("Workspace.readDirectoryEntries")(function* (
+  resolvedPath: string,
+  mayFollow: (target: string) => boolean,
+  pathFor: (path: string) => string,
+): Effect.fn.Return<Pick<WorkspaceDirectory, "entries" | "truncated">, AttachmentOperationError> {
   const dirents = yield* attachmentCall(() => readdir(resolvedPath, { withFileTypes: true }));
   const candidates: { name: string; target: string; kind: WorkspaceDirectoryEntry["kind"] }[] = [];
   for (const dirent of dirents) {
@@ -318,7 +373,7 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
     }
     if (!dirent.isSymbolicLink()) continue;
     const target = yield* attachmentCall(() => realpath(entryPath)).pipe(Effect.orElseSucceed(() => null));
-    if (target === null || !mayAccess(target)) continue;
+    if (target === null || !mayFollow(target)) continue;
     const linked = yield* attachmentCall(() => stat(target)).pipe(Effect.orElseSucceed(() => null));
     if (linked?.isDirectory() || linked?.isFile())
       candidates.push({ name: dirent.name, target, kind: linked.isDirectory() ? "directory" : "file" });
@@ -343,15 +398,7 @@ export const listWorkspaceDirectory = Effect.fn("Workspace.listWorkspaceDirector
       ),
     { concurrency: 16 },
   );
-  const parent = dirname(resolvedPath);
   return {
-    name: resolvedPath === workspaceRoot ? basename(agent.workspacePath) : basename(resolvedPath),
-    path: pathFor(resolvedPath),
-    root: agent.workspacePath,
-    parentPath:
-      resolvedPath === workspaceRoot || parent === resolvedPath || (!insideWorkspace && !mayAccess(parent))
-        ? null
-        : pathFor(parent),
     entries: shown.filter(
       (entry): entry is WorkspaceDirectoryEntry => entry !== null && entry.path.length <= INPUT_LIMITS.path,
     ),
