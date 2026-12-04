@@ -1606,9 +1606,13 @@
   transition: filter 320ms var(--openbot-ease-out);
 }
 
-.email-reading:has(.email-composer[data-phase="settling"])
-  :is(.email-reading-scroll > :not(.email-composer), .email-composer > *) {
-  filter: blur(6px);
+.email-reading:has(.email-composer[data-phase="settling"]) {
+  --email-settling-filter: blur(6px);
+}
+
+.email-reading-scroll > :not(.email-composer),
+.email-composer > * {
+  filter: var(--email-settling-filter, none);
 }
 
 @keyframes email-glow-drift {
