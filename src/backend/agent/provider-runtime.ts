@@ -4532,14 +4532,24 @@ export class ProviderRuntime implements ProviderPort {
     return true;
   });
 
+  #mayRestartRemovedCli(provider: AgentProvider, cli: AgentCliInfo): boolean {
+    return (
+      isAbsolute(cli.executable) &&
+      this.#cli.get(provider) === cli &&
+      !this.#off.has(provider) &&
+      !this.#providerInUse(provider) &&
+      (this.#clients.has(provider) || this.#released.has(provider)) &&
+      !this.#restartsWhenIdle.has(provider) &&
+      this.#status.providers?.find((row) => row.id === provider)?.state !== "not-installed"
+    );
+  }
+
   readonly #restartRemovedClis = Effect.fn("ProviderRuntime.restartRemovedClis")(function* (this: ProviderRuntime) {
     if (this.#hooks.isStopping() || this.#status.phase !== "ready") return;
     for (const [provider, cli] of [...this.#cli]) {
-      if (!isAbsolute(cli.executable) || this.#off.has(provider) || this.#providerInUse(provider)) continue;
-      if (!this.#clients.has(provider) && !this.#released.has(provider)) continue;
-      if (this.#restartsWhenIdle.has(provider)) continue;
-      if (this.#status.providers?.find((row) => row.id === provider)?.state === "not-installed") continue;
+      if (!this.#mayRestartRemovedCli(provider, cli)) continue;
       if (yield* isExecutable(cli.executable)) continue;
+      if (!this.#mayRestartRemovedCli(provider, cli)) continue;
       const client = this.#clients.get(provider);
       if (client?.canReleaseProcess?.() === false) continue;
       logger.info("A provider CLI was removed.", { provider });
