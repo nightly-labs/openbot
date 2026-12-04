@@ -8,6 +8,7 @@ import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/compon
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, AgentWaitChip, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { AgentDragPreview, useChatDrag, useHoldMenu } from "@/features/agents/components/chat-drag";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
@@ -78,6 +79,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const opensMainChat = !waitingChannel && !waitingThreadTaskId;
   const openHref = agentRowHref(agent, waitingChannel?.id, waitingThreadTaskId, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
+  const mood = agentActivityMood(activity);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -89,11 +91,14 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
       size={CHAT_ROW_AVATAR_SIZE}
       animateIdle={false}
       rings
-      activityMood={agentActivityMood(activity)}
+      thinkingDots={false}
+      activityMood={mood}
     />
   );
   const waitBadge = waitReason ? (
     <AgentWaitBadge reason={waitReason} />
+  ) : mood === "working" ? (
+    <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : unreadCount > 0 || unreadThreads ? (
     <AgentUnreadBadge count={unreadCount} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : null;

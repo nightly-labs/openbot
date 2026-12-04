@@ -5,6 +5,7 @@ import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
@@ -87,6 +88,7 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
+  const mood = agentActivityMood(activity);
   const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingThreadTaskId);
   return (
@@ -110,10 +112,13 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
             size={AVATAR_SIZE}
             animateIdle={false}
             rings
-            activityMood={agentActivityMood(activity)}
+            thinkingDots={false}
+            activityMood={mood}
           />
           {waitReason ? (
             <AgentWaitBadge reason={waitReason} size={16} />
+          ) : mood === "working" ? (
+            <AgentWorkingBadge avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : unreadCount > 0 || unreadThreads ? (
             <AgentUnreadBadge count={unreadCount} avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : null}
