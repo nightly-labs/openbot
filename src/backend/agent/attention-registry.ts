@@ -953,9 +953,7 @@ export class AttentionRegistry {
     return {
       prompts: this.pendingPrompts(),
       approvals: [...this.#approvals.values()].map((pending) => structuredClone(pending.approval)),
-      takeovers: [...this.#takeovers.values()]
-        .filter((pending) => !pending.released)
-        .map((pending) => structuredClone(pending.request)),
+      takeovers: [...this.#takeovers.values()].map((pending) => structuredClone(pending.request)),
     };
   }
 

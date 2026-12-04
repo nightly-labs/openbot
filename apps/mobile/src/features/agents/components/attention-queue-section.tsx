@@ -85,7 +85,6 @@ const ROW_INSET = 15;
 const ROW_END_INSET = 24;
 const AVATAR_GAP = 14;
 const ITEM_INSET = ROW_INSET + CHAT_ROW_AVATAR_SIZE + AVATAR_GAP;
-const ITEM_CARD_PADDING = 12;
 
 const KIND_ICON = {
   failed: TriangleAlert,
@@ -226,7 +225,7 @@ export function AgentThreadReplies({ serverId, entries }: { serverId: string; en
   );
   const actions: QueueActions = { serverId, offline: !online, pendingId: null, archive: () => undefined, markRead };
   return (
-    <View className="gap-2 pt-1 pb-3" style={{ paddingStart: ITEM_INSET, paddingEnd: ROW_END_INSET }}>
+    <View className="gap-4 pt-2.5 pb-3" style={{ paddingStart: ITEM_INSET, paddingEnd: ROW_END_INSET }}>
       {entries.map((entry) => (
         <ItemBlock key={entry.item.id} entry={entry} actions={actions} />
       ))}
@@ -503,6 +502,12 @@ function KindBadge({ kind }: { kind: AttentionQueueKind }) {
   );
 }
 
+function ThreadMark() {
+  const [muted] = useThemeColor(["muted"]);
+  const Icon = KIND_ICON.reply;
+  return <Icon color={String(muted)} size={15} strokeWidth={1.75} />;
+}
+
 function KindChip({ kind }: { kind: AttentionQueueKind }) {
   const { t } = useText();
   const { strong, soft } = useKindColors(kind);
@@ -624,7 +629,7 @@ function AgentGroup({ group, actions }: { group: AgentGroupEntries; actions: Que
   return (
     <View className="pb-3">
       <GroupHeader agent={agent} entries={group.entries} activity={activity} href={chatHref} />
-      <View className="gap-2 pt-1" style={{ paddingStart: ITEM_INSET, paddingEnd: ROW_END_INSET }}>
+      <View className="gap-4 pt-2.5" style={{ paddingStart: ITEM_INSET, paddingEnd: ROW_END_INSET }}>
         {group.entries.map((entry) => (
           <Animated.View
             key={entry.item.id}
@@ -770,16 +775,9 @@ function ItemBlock({
       onLongPress={isAndroid ? () => setMenuKey((key) => key + 1) : undefined}
     >
       {({ pressed }) => (
-        <View
-          className="gap-1 rounded-grouped bg-grouped py-2.5"
-          style={{
-            marginHorizontal: -ITEM_CARD_PADDING,
-            paddingHorizontal: ITEM_CARD_PADDING,
-            opacity: pending ? 0.5 : pressed ? PRESSED_OPACITY : 1,
-          }}
-        >
+        <View className="w-full gap-1" style={{ opacity: pending ? 0.5 : pressed ? PRESSED_OPACITY : 1 }}>
           <View className="flex-row items-center gap-2">
-            {pending ? <Spinner size="sm" /> : kind === "reply" ? null : <KindChip kind={kind} />}
+            {pending ? <Spinner size="sm" /> : kind === "reply" ? <ThreadMark /> : <KindChip kind={kind} />}
             <Typography.Paragraph numberOfLines={1} className="min-w-0 flex-1 font-medium" style={typeScale.chatDetail}>
               {title}
             </Typography.Paragraph>
