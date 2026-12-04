@@ -143,6 +143,8 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   readonly #lastModels = new Map<string, ModelEntry[]>();
   readonly #startReads = new Map<string, StartModelsRead>();
   readonly #lateModels = new Set<string>();
+  readonly #startingChildren = new Set<AgentClient>();
+  #stops = 0;
   #running = false;
 
   constructor(
@@ -264,20 +266,22 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
 
   readonly stop = Effect.fn("CustomAcp.stop")(function* (this: CustomAcpAgentsClient) {
     this.#running = false;
+    this.#stops += 1;
     this.#lateModels.clear();
     this.#startReads.clear();
-    const children = [...this.#children.values()];
+    const started = [...this.#children.values()].filter(Deferred.isDoneUnsafe);
+    const starting = [...this.#startingChildren];
+    this.#startingChildren.clear();
     this.#children.clear();
     this.#sessionKeys.clear();
     this.#sessions.clear();
     this.#requests.clear();
     yield* Effect.forEach(
-      children,
-      (pending) =>
-        Deferred.await(pending).pipe(
-          Effect.flatMap((client) => client.stop()),
-          Effect.catch(() => Effect.void),
-        ),
+      [
+        ...started.map((pending) => Deferred.await(pending).pipe(Effect.flatMap((client) => client.stop()))),
+        ...starting.map((client) => client.stop()),
+      ],
+      (stopChild) => stopChild.pipe(Effect.catch(() => Effect.void)),
       { concurrency: "unbounded", discard: true },
     );
   });
@@ -589,6 +593,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
 
   readonly #startChild = Effect.fn("CustomAcp.startChild")(
     function* (this: CustomAcpAgentsClient, agentId: string, folder: string | null, key: string) {
+      const stops = this.#stops;
       const config = this.#source().find((candidate) => candidate.id === agentId);
       if (!config)
         return yield* new ProviderClientOperationError({
@@ -643,12 +648,21 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
       });
       created.on("diagnostic", (message, origin) => this.emit("diagnostic", this.#redact(message), origin));
       created.once("exit", (error) => this.#childExited(key, folder, created, this.#publicError(error)));
-      yield* customStep(() => created.start());
-      yield* created
-        .request("initialize", {}, decodeRecordResponse, ACP_SESSION_PROCESS_START_TIMEOUT_MS)
-        .pipe(toProviderClientOperationError)
-        .pipe(Effect.onError(() => created.stop().pipe(Effect.catch(() => Effect.void))));
-      return created;
+      yield* customStep(() => {
+        if (stops !== this.#stops) throw new Error("ACP client is not running.");
+        created.start();
+        this.#startingChildren.add(created);
+      });
+      const initialized = yield* Effect.exit(
+        created
+          .request("initialize", {}, decodeRecordResponse, ACP_SESSION_PROCESS_START_TIMEOUT_MS)
+          .pipe(toProviderClientOperationError),
+      );
+      const owned = this.#startingChildren.delete(created);
+      if (owned && Exit.isSuccess(initialized)) return created;
+      if (owned) yield* created.stop().pipe(Effect.catch(() => Effect.void));
+      if (Exit.isFailure(initialized)) return yield* Effect.failCause(initialized.cause);
+      return yield* new ProviderClientOperationError({ cause: new Error("ACP client is not running.") });
     },
     Effect.mapError((error) => new ProviderClientOperationError({ cause: this.#publicError(error.cause) })),
   );
