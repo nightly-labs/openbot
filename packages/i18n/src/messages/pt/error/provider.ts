@@ -602,6 +602,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} aceita no máximo {limit} contas.",
   "error.provider.accountNotFound": "Esta conta de {provider} não está neste computador. Atualize e tente novamente.",
   "error.provider.accountAlreadyAdded": "Esta conta de {provider} já está conectada.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "O espaço de trabalho de {provider} “{workspace}” já está conectado. Para adicionar outro espaço de trabalho, clique de novo em Adicionar conta e escolha o outro espaço de trabalho na página de login. Se a página não pedir um espaço de trabalho, primeiro saia do chatgpt.com no seu navegador.",
+  "error.provider.codexAccountAlreadyAdded":
+    "Esta conta de {provider} já está conectada. Para adicionar outro espaço de trabalho, clique de novo em Adicionar conta e escolha o outro espaço de trabalho na página de login. Se a página não pedir um espaço de trabalho, primeiro saia do chatgpt.com no seu navegador.",
   "error.provider.accountDefault": "A primeira conta de {provider} não pode ser removida.",
   "error.provider.accountUsesKey":
     "Esta conta de {provider} usa a chave de API salva e não tem login. Altere a chave em Configurações do servidor → Provedores.",

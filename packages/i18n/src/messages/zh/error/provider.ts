@@ -529,6 +529,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} 最多只能保存 {limit} 个账号。",
   "error.provider.accountNotFound": "该 {provider} 账号不在本电脑上。请刷新后重试。",
   "error.provider.accountAlreadyAdded": "该 {provider} 账号已连接。",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "{provider} 工作区“{workspace}”已连接。要添加其他工作区，请再次点击“添加账号”，并在登录页面选择另一个工作区。如果页面没有让你选择工作区，请先在浏览器中退出 chatgpt.com。",
+  "error.provider.codexAccountAlreadyAdded":
+    "该 {provider} 账号已连接。要添加其他工作区，请再次点击“添加账号”，并在登录页面选择另一个工作区。如果页面没有让你选择工作区，请先在浏览器中退出 chatgpt.com。",
   "error.provider.accountDefault": "第一个 {provider} 账号无法移除。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",

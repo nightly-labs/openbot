@@ -539,6 +539,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} มีบัญชีได้สูงสุด {limit} บัญชี",
   "error.provider.accountNotFound": "บัญชี {provider} นี้ไม่อยู่บนคอมพิวเตอร์เครื่องนี้ รีเฟรชแล้วลองอีกครั้ง",
   "error.provider.accountAlreadyAdded": "เชื่อมต่อบัญชี {provider} นี้แล้ว",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    'เชื่อมต่อเวิร์กสเปซ {provider} "{workspace}" แล้ว หากต้องการเพิ่มเวิร์กสเปซอื่น ให้คลิกเพิ่มบัญชีอีกครั้งและเลือกเวิร์กสเปซอื่นในหน้าลงชื่อเข้าใช้ หากหน้านั้นไม่ให้เลือกเวิร์กสเปซ ให้ออกจากระบบ chatgpt.com ในเบราว์เซอร์ก่อน',
+  "error.provider.codexAccountAlreadyAdded":
+    "เชื่อมต่อบัญชี {provider} นี้แล้ว หากต้องการเพิ่มเวิร์กสเปซอื่น ให้คลิกเพิ่มบัญชีอีกครั้งและเลือกเวิร์กสเปซอื่นในหน้าลงชื่อเข้าใช้ หากหน้านั้นไม่ให้เลือกเวิร์กสเปซ ให้ออกจากระบบ chatgpt.com ในเบราว์เซอร์ก่อน",
   "error.provider.accountDefault": "นำบัญชี {provider} บัญชีแรกออกไม่ได้",
   "error.provider.accountUsesKey":
     "บัญชี {provider} นี้ใช้ API key ที่บันทึกไว้และไม่มีการลงชื่อเข้าใช้ เปลี่ยนคีย์ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",

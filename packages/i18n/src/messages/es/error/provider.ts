@@ -610,6 +610,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} admite como máximo {limit} cuentas.",
   "error.provider.accountNotFound": "Esta cuenta de {provider} no está en este equipo. Actualiza e inténtalo de nuevo.",
   "error.provider.accountAlreadyAdded": "Esta cuenta de {provider} ya está conectada.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "El espacio de trabajo de {provider} “{workspace}” ya está conectado. Para añadir otro espacio de trabajo, haz clic de nuevo en Añadir cuenta y elige el otro espacio de trabajo en la página de inicio de sesión. Si la página no pide un espacio de trabajo, cierra antes la sesión de chatgpt.com en tu navegador.",
+  "error.provider.codexAccountAlreadyAdded":
+    "Esta cuenta de {provider} ya está conectada. Para añadir otro espacio de trabajo, haz clic de nuevo en Añadir cuenta y elige el otro espacio de trabajo en la página de inicio de sesión. Si la página no pide un espacio de trabajo, cierra antes la sesión de chatgpt.com en tu navegador.",
   "error.provider.accountDefault": "No se puede eliminar la primera cuenta de {provider}.",
   "error.provider.accountUsesKey":
     "Esta cuenta de {provider} usa la clave de API guardada y no tiene inicio de sesión. Cambia la clave en Ajustes del servidor → Proveedores.",
