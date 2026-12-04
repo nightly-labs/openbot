@@ -205,6 +205,11 @@ import {
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
+  ATTACHMENT_RANGE_MAX_BYTES,
+  ATTACHMENT_RANGES_CAPABILITY,
+  attachmentRangePath,
+} from "@openbot/contracts/team-protocol/attachment-ranges-v1";
+import {
   ATTENTION_QUEUE_CAPABILITY,
   ATTENTION_QUEUE_ROUTES,
   decodeAttentionQueueResponse,
@@ -17111,6 +17116,37 @@ try {
         download.headers.get("content-disposition") === "attachment; filename*=UTF-8''report%20one.txt",
       { status: download.status, headers: Object.fromEntries(download.headers) },
     );
+    const ranged = await call("GET", attachmentRangePath("att-1", { start: 11, length: 5 }), { token: bobToken });
+    check(
+      "an attachment range gives only the bytes of that range",
+      ranged.status === 200 &&
+        ranged.text === attachmentBytes.slice(11, 16) &&
+        ranged.headers.get("content-length") === "5" &&
+        ranged.headers.get("content-type") === "text/plain",
+      { status: ranged.status, text: ranged.text, headers: Object.fromEntries(ranged.headers) },
+    );
+    const tail = await call("GET", attachmentRangePath("att-1", { start: attachmentBytes.length - 3, length: 100 }), {
+      token: bobToken,
+    });
+    check(
+      "an attachment range past the end gives the bytes up to the end",
+      tail.status === 200 && tail.text === attachmentBytes.slice(-3),
+      { status: tail.status, text: tail.text },
+    );
+    const badRanges = await Promise.all(
+      [
+        "offset=0&length=0",
+        `offset=0&length=${ATTACHMENT_RANGE_MAX_BYTES + 1}`,
+        "offset=-1&length=5",
+        "offset=1.5&length=5",
+        "offset=3",
+      ].map((query) => call("GET", `${TEAM_API_ROUTES.attachment("att-1")}?${query}`, { token: bobToken })),
+    );
+    check(
+      "an invalid attachment range gets 400",
+      badRanges.every((response) => response.status === 400),
+      badRanges.map((response) => response.status),
+    );
     const missing = await call("GET", TEAM_API_ROUTES.attachment("att-missing"), { token: bobToken });
     check(
       "a missing attachment gets 404 attachmentNotFound",
@@ -17133,6 +17169,12 @@ try {
       "the host advertises attachment-preview-v1 to a protocol 10 peer only",
       decodeTeamProtocolSupportExpanded(previewV10.body).capabilities.includes(ATTACHMENT_PREVIEW_CAPABILITY) &&
         !list(field(previewV9.body, "capabilities")).includes(ATTACHMENT_PREVIEW_CAPABILITY),
+      [summary(previewV10), list(field(previewV9.body, "capabilities")).length],
+    );
+    check(
+      "the host advertises attachment-ranges-v1 to a protocol 10 peer only",
+      decodeTeamProtocolSupportExpanded(previewV10.body).capabilities.includes(ATTACHMENT_RANGES_CAPABILITY) &&
+        !list(field(previewV9.body, "capabilities")).includes(ATTACHMENT_RANGES_CAPABILITY),
       [summary(previewV10), list(field(previewV9.body, "capabilities")).length],
     );
     const preview = await call("GET", TEAM_API_ROUTES.attachmentPreview("att-picture"), { token: bobToken });

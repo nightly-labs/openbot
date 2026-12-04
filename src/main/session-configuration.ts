@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
+import { playableMediaKind } from "@openbot/contracts/attachment-files";
 import { CHAT_VISUAL_PAGE_LIMIT, isChatVisualMimeType } from "@openbot/contracts/chat-visual";
 import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import type { AppTranslate } from "@openbot/i18n";
@@ -22,8 +23,9 @@ import {
 import { inlineContentDisposition } from "./content-disposition";
 import { buildContentSecurityPolicy, readSelfHostedSignalOrigin } from "./content-security-policy";
 import { filePreviewPages } from "./file-preview-pages";
-import { bytesResponse, fileResponse } from "./file-response";
-import { canAnswerRemoteRanges } from "./remote-attachment-cache";
+import { byteRange, bytesResponse, fileResponse, pieceResponse } from "./file-response";
+import { canAnswerRemoteRanges, type RemoteAttachment } from "./remote-attachment-cache";
+import { REMOTE_ATTACHMENT_BUFFER_PIECES, REMOTE_ATTACHMENT_PIECE_BYTES } from "./remote-attachment-pieces";
 import { RemoteRequestError } from "./remote-server-errors";
 import type { RemoteServerManager } from "./remote-server-manager";
 import { parseRemoteAvatarUrl, remoteAttachmentPreviewSize } from "./remote-server-urls";
@@ -162,6 +164,48 @@ export function configureAttachmentProtocol({
       const serverId = decodeURIComponent(url.hostname);
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
       if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
+      const shownHeaders = (attachment: RemoteAttachment) => ({
+        "Content-Type": attachment.mimeType,
+        "Cache-Control": "no-store",
+        ...attachmentCorsHeaders(request.headers.get("Origin")),
+        ...attachmentDocumentHeaders(attachment.mimeType),
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": inlineContentDisposition(attachment.name),
+      });
+      const size = remoteAttachmentPreviewSize(url);
+      const range =
+        size &&
+        !asksForPreview(url) &&
+        remoteServers.supportsAttachmentRanges(serverId) &&
+        !remoteServers.hasCachedAttachment(serverId, attachmentId)
+          ? byteRange(request.headers.get("Range"), size)
+          : null;
+      if (range === "unsatisfiable")
+        return new Response(null, {
+          status: 416,
+          headers: { ...attachmentCorsHeaders(request.headers.get("Origin")), "Content-Range": `bytes */${size}` },
+        });
+      if (size && range) {
+        const piece = (index: number) =>
+          runCauseEffect(remoteServers.downloadAttachmentPiece(attachmentId, serverId, size, index));
+        const first = await piece(Math.floor(range.start / REMOTE_ATTACHMENT_PIECE_BYTES));
+        if (playableMediaKind(first.mimeType) !== null) {
+          await runCauseEffect(remoteServers.prepareAttachmentPlayback(attachmentId, serverId, size));
+          return pieceResponse(
+            {
+              size,
+              pieceBytes: REMOTE_ATTACHMENT_PIECE_BYTES,
+              bufferPieces: REMOTE_ATTACHMENT_BUFFER_PIECES,
+              readAhead: () => remoteServers.attachmentPieceReadAhead(serverId),
+              safeBufferBytes: (remainingBytes) =>
+                remoteServers.attachmentSafeBufferBytes(serverId, attachmentId, size, remainingBytes),
+              piece: (index) => piece(index).then((loaded) => loaded.bytes),
+            },
+            shownHeaders(first),
+            range,
+          );
+        }
+      }
       const attachment = await runCauseEffect(
         asksForPreview(url)
           ? remoteServers.downloadAttachmentPreview(attachmentId, serverId)
@@ -175,14 +219,7 @@ export function configureAttachmentProtocol({
       );
       return bytesResponse(
         attachment.bytes,
-        {
-          "Content-Type": attachment.mimeType,
-          "Cache-Control": "no-store",
-          ...attachmentCorsHeaders(request.headers.get("Origin")),
-          ...attachmentDocumentHeaders(attachment.mimeType),
-          "X-Content-Type-Options": "nosniff",
-          "Content-Disposition": inlineContentDisposition(attachment.name),
-        },
+        shownHeaders(attachment),
         canAnswerRemoteRanges(attachment) ? request.headers.get("Range") : undefined,
       );
     } catch (error) {
