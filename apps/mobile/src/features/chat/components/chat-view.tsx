@@ -592,23 +592,20 @@ export function ChatView({
       });
     if (!received.length) return;
     const drawn = [...projectedMessages, ...queueReceiptMessages(queue?.deliveries ?? [])];
-    const now = Date.now();
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
-        (retainConfirmedAttachments(
+        retainConfirmedAttachments(
           drawn,
           message.messageId,
           [...outbox.filesInMemory(message.clientMessageId)],
           (id, file) => {
             queryClient.setQueryData(queryKeys.chatAttachment(target.serverId, id), file);
           },
-        ) ||
-          (hostCaughtUp && outboxHostCopyOverdue(message, now))),
+        ),
     );
     if (settled.length) outbox.settle(settled.map((message) => message.clientMessageId));
   }, [
-    hostCaughtUp,
     outboxMessages,
     outboxSnapshot.storing,
     messageAliases,
@@ -623,7 +620,7 @@ export function ChatView({
     const now = Date.now();
     const waits = outboxMessages.flatMap((message) => {
       const left = outboxHostCopyWaitLeft(message, now);
-      return left !== null && left > 0 ? [left] : [];
+      return left === null ? [] : [Math.max(0, left)];
     });
     if (!waits.length) return;
     const timer = setTimeout(
