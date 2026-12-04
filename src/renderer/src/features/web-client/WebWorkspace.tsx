@@ -3937,6 +3937,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       hostedServers.closeAddServer();
                       setJoinOpen(true);
                     }}
+                    onDownloadApp={() => void window.open("/download", "_blank", "noopener")}
                     onManageServers={() => setBillingOpen(true)}
                   />
                   <Show when={workspace.runtime.ownerTransfers}>
