@@ -50,6 +50,7 @@ interface FakeTurn {
   subagent?: string;
   later?: string;
   commands?: string[];
+  screenshots?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
 }
 
@@ -90,6 +91,10 @@ const finish = (turn) => {
   if (plan.length > 0) write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
   (turn.script.commands || []).forEach((command, index) => {
     const step = { type: "commandExecution", id: "command-" + turn.turnId + "-" + index, command, cwd: "/tmp", status: "completed", aggregatedOutput: "", exitCode: 0 };
+    write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
+  });
+  (turn.script.screenshots || []).forEach((imageUrl, index) => {
+    const step = { type: "dynamicToolCall", id: "screenshot-" + turn.turnId + "-" + index, tool: "browser", arguments: { action: "screenshot" }, status: "completed", success: true, contentItems: [{ type: "inputText", text: "Took a screenshot." }, { type: "inputImage", imageUrl }] };
     write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
   });
   const item = { type: "agentMessage", id: "message-" + turn.turnId, text: turn.script.answer || "Done.", phase: "final_answer" };
@@ -1679,10 +1684,14 @@ try {
     const mark = loggedTurns().length;
     const checks = loggedChecks().length;
     const gap: Verdict = { verdict: "continue", missing: "Fix the next file." };
-    const stuck: FakeTurn = { steps: [], commands: ["fix file.ts"], answer: "I am still on file.ts." };
+    const stuck = (attempt: number): FakeTurn => ({
+      steps: [],
+      commands: [`fix file.ts --attempt ${attempt}`],
+      answer: "I am still on file.ts.",
+    });
     const id = await send(
       agent.id,
-      `Fix all files. ${verdicts(gap, gap, gap, gap, gap)} ${plan(stuck, stuck, stuck, stuck, stuck)}`,
+      `Fix all files. ${verdicts(gap, gap, gap, gap, gap)} ${plan(stuck(1), stuck(2), stuck(3), stuck(4), stuck(5))}`,
     );
     assert.equal(await settled(id), "completed");
     const turns = turnsSince(mark);
@@ -1712,12 +1721,83 @@ try {
     const doneMark = loggedTurns().length;
     const done = await send(
       finished.id,
-      `Fix all files. ${verdicts(gap, gap, gap, { verdict: "done" })} ${plan(stuck, stuck, stuck, stuck)}`,
+      `Fix all files. ${verdicts(gap, gap, gap, { verdict: "done" })} ${plan(stuck(1), stuck(2), stuck(3), stuck(4))}`,
     );
     assert.equal(await settled(done), "completed");
     assert.equal(turnsSince(doneMark).length, 4);
     assert.equal(stopLines(finished.id).length, 0, "A request that the last continuation finished gets no line.");
     return { turns: turns.length };
+  });
+
+  await check("the finish check stops a request when a continuation only runs the same steps again", async () => {
+    const agent = await createAgent("Checker");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const gap: Verdict = { verdict: "continue", missing: "Verify the totals in totals.csv." };
+    const again: FakeTurn = {
+      steps: [],
+      commands: ["grep total totals.csv"],
+      answer: "I checked again. The totals stay 12 and 30.",
+    };
+    const id = await send(
+      agent.id,
+      `Give me the totals. ${verdicts(gap, gap, gap, gap, gap)} ${plan(
+        { steps: [], commands: ["cat totals.csv"], answer: "The totals are 12 and 30." },
+        { steps: [], commands: ["grep total totals.csv"], answer: "I verified the totals: 12 and 30." },
+        again,
+        again,
+        again,
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    const turns = turnsSince(mark);
+    assert.deepEqual(
+      turns.map((entry) => entry.note),
+      [false, true, true],
+      "A continuation that runs only steps of an earlier turn with the same results is the last one.",
+    );
+    assert.equal(loggedChecks().length - checks, 3, "One check runs after the repeated steps.");
+    assert.equal(stopLines(agent.id).length, 1, "The chat says that the agent stopped.");
+
+    const confirmed = await createAgent("Confirmed");
+    const doneMark = loggedTurns().length;
+    const done = await send(
+      confirmed.id,
+      `Give me the totals. ${verdicts(gap, gap, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["cat totals.csv"], answer: "The totals are 12 and 30." },
+        { steps: [], commands: ["grep total totals.csv"], answer: "I verified the totals: 12 and 30." },
+        again,
+        again,
+      )}`,
+    );
+    assert.equal(await settled(done), "completed");
+    assert.equal(turnsSince(doneMark).length, 3);
+    assert.equal(stopLines(confirmed.id).length, 0, "A request that the last check finds done gets no line.");
+    return { turns: turns.length };
+  });
+
+  await check("the finish check continues a request when the same step returns a new image", async () => {
+    const agent = await createAgent("Watcher");
+    const mark = loggedTurns().length;
+    const gap: Verdict = { verdict: "continue", missing: "Wait until the page shows the result." };
+    const shot = (image: string): FakeTurn => ({
+      steps: [],
+      screenshots: [`data:image/png;base64,${image}`],
+      answer: "I took a new screenshot of the page.",
+    });
+    const id = await send(
+      agent.id,
+      `Wait for the result page. ${verdicts(gap, gap, gap, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["open result page"], answer: "I opened the page." },
+        shot("Zmlyc3Q="),
+        shot("c2Vjb25k"),
+        shot("dGhpcmQ="),
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    assert.equal(turnsSince(mark).length, 4, "A step with the same call and text but a new image is new work.");
+    assert.equal(stopLines(agent.id).length, 0, "A request that the last check finds done gets no line.");
+    return { turns: 4 };
   });
 
   await check(
