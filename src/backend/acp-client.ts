@@ -4291,6 +4291,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #stopRefusedTurn(thread: AcpThread, turn: AcpTurn, reason: string): void {
     turn.failureCause = "invalid_request";
+    turn.stallCancel = "waiting";
     const detail = this.#redact(reason);
     this.emit("diagnostic", `${this.#label} stopped retrying a request that the model refused: ${detail}`);
     Effect.runFork(
