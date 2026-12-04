@@ -281,6 +281,9 @@ const comparisonTableContent = (block: MessageContentBlock) => (block.type === "
 const dataTableContent = (block: MessageContentBlock) => (block.type === "table" ? block : undefined);
 const codeContent = (block: MessageContentBlock) => (block.type === "code" ? block : undefined);
 const textContent = (block: MessageContentBlock) => (block.type === "text" ? block : undefined);
+const MARKDOWN_PICTURE = /!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?|<img\b[^>]*>/giu;
+const holdsTextAttribute = (body: string) =>
+  /[\p{L}\p{N}]/u.test(body.replace(MARKDOWN_PICTURE, "")) ? "" : undefined;
 const imageFileKeys = (files: readonly MessageImageFile[]) =>
   files.map((file) => `${file.kind}:${file.path}`).join("\n");
 
@@ -845,6 +848,7 @@ export function MessageBody(props: {
                         <div
                           class={`message-copy message-markdown${streamingBody.animateTail() ? " t-stream" : ""}`}
                           data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
+                          data-holds-text={holdsTextAttribute(text().text)}
                         >
                           <MarkdownMessageText
                             body={text().text}
