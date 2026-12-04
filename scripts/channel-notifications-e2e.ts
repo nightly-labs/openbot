@@ -21,7 +21,6 @@ import {
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
   TEAM_APP_VERSION_HEADER,
-  TEAM_CAPABILITIES_HEADER,
   TEAM_PROTOCOL_V8,
   TEAM_PROTOCOL_V9,
   TEAM_PROTOCOL_VERSION_HEADER,
@@ -35,12 +34,14 @@ import {
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
   TEAM_CHANNEL_ATTENTION_CAPABILITY,
+  teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import {
   STORAGE_CHANNEL_CAPABILITY,
   STORAGE_CHANNEL_ROUTES,
 } from "@openbot/contracts/team-protocol/storage-channel-v1";
+import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { createFormat, translateFor } from "@openbot/i18n";
 import { defaultNotificationDefaults, notificationException } from "@openbot/team-client/notification-rules";
 import { plugin } from "bun";
@@ -358,7 +359,7 @@ async function wire(
     Accept: "application/json",
     [TEAM_PROTOCOL_VERSION_HEADER]: String(input.protocol ?? TEAM_PROTOCOL_V8),
     [TEAM_APP_VERSION_HEADER]: APP_VERSION,
-    [TEAM_CAPABILITIES_HEADER]: input.capabilities.join(","),
+    ...teamCapabilityHeaders(input.protocol ?? TEAM_PROTOCOL_V8, input.capabilities),
   });
   if (input.body !== undefined) headers.set("Content-Type", "application/json");
   if (input.token) headers.set("Authorization", `Bearer ${input.token}`);
@@ -1048,7 +1049,7 @@ try {
     },
   );
 
-  await step("A queued request names why it waits, only to a peer with channel-task-waits-v1 (#6067)", async () => {
+  await step("A queued request names why it waits and what holds it (#6067, #19371)", async () => {
     assert.ok(V9_PEER_CAPABILITIES.includes(CHANNEL_TASK_WAITS_CAPABILITY), "A protocol 9 peer lacks it.");
     const other = await runCauseEffect(
       channels.command(
@@ -1113,13 +1114,13 @@ try {
       pendingRevision: null,
       pendingOutcome: null,
     });
-    const read = async (capabilities: readonly string[]) => {
+    const read = async (capabilities: readonly string[], protocol: number = TEAM_PROTOCOL_V9) => {
       const response = await wire(port, {
         method: "POST",
         path: CHANNEL_ROUTES.read,
         capabilities,
         token,
-        protocol: TEAM_PROTOCOL_V9,
+        protocol,
         body: { channelId: channel.id },
       });
       assert.equal(response.status, 200, `The page failed: ${JSON.stringify(response.body)}`);
@@ -1165,6 +1166,11 @@ try {
     const work = runningTasks.map(running);
     channels.store.update(channels.store.get(channel.id), { tasks: [fullTask, ...runningTasks], assignments: work });
     const full = waitsOf(await read(V9_PEER_CAPABILITIES));
+    const v10Capabilities = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    const blockerOptions = { ...options, channelTaskWaitsV2: true };
+    const blockersOf = (body: unknown) =>
+      decodeChannelPage(codec.response(CHANNEL_ROUTES.read, 200, body, blockerOptions)).waits ?? null;
+    const fullNamed = blockersOf(await read(v10Capabilities, TEAM_PROTOCOL_V10));
     channels.store.update(channels.store.get(channel.id), {
       tasks: [
         { ...fullTask, state: "cancelled" },
@@ -1173,6 +1179,29 @@ try {
       assignments: work.map((item) => ({ ...item, state: "completed" as const })),
     });
     const after = waitsOf(await read(V9_PEER_CAPABILITIES));
+
+    const folder = join(tmpdir(), "openbot-wait-e2e", "launch-notes");
+    const folderTask: ChannelTask = { ...queued(helper.id), resources: [`workspace:${join(folder, "drafts")}`] };
+    const holderTask: ChannelTask = {
+      ...queued(agent.id, other.id),
+      state: "running",
+      assignmentCount: 1,
+      resources: [`workspace:${folder}`],
+    };
+    const holderWork: ChannelAssignment = { ...running(holderTask), resources: [`workspace:${folder}`] };
+    channels.store.update(channels.store.get(channel.id), { tasks: [folderTask] });
+    channels.store.update(channels.store.get(other.id), { tasks: [holderTask], assignments: [holderWork] });
+    const folderWaits = {
+      released: waitsOf(await read(V9_PEER_CAPABILITIES)),
+      current: blockersOf(await read(v10Capabilities, TEAM_PROTOCOL_V10)),
+      local: channels.page(channel.id).waits ?? null,
+    };
+    channels.store.update(channels.store.get(other.id), {
+      tasks: [{ ...holderTask, state: "completed" }],
+      assignments: [{ ...holderWork, state: "completed" }],
+    });
+    const folderFreed = channels.page(channel.id).waits ?? null;
+    channels.store.update(channels.store.get(channel.id), { tasks: [{ ...folderTask, state: "cancelled" }] });
 
     const busyWait = {
       taskId: busyTask.id,
@@ -1200,7 +1229,25 @@ try {
         after: null,
       },
     );
-    return { ...busy, here, full, after };
+    const folderWait = {
+      taskId: folderTask.id,
+      agentId: helper.id,
+      reason: "resource",
+      resource: "folder",
+      folderName: "drafts",
+      holderAgentId: agent.id,
+    };
+    assert.deepEqual(
+      { fullNamed, ...folderWaits, folderFreed },
+      {
+        fullNamed: [{ taskId: fullTask.id, agentId: helper.id, reason: "channel-full", workingAgentIds: [agent.id] }],
+        released: null,
+        current: [folderWait],
+        local: [folderWait],
+        folderFreed: null,
+      },
+    );
+    return { ...busy, here, full, after, fullNamed, folderWaits, folderFreed };
   });
 
   const withoutChannelFiles = V9_PEER_CAPABILITIES.filter((capability) => capability !== STORAGE_CHANNEL_CAPABILITY);
