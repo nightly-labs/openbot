@@ -2581,7 +2581,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       attention: this.#attention,
       usageLimits: this.#usageLimits,
       waitsForLimit: (agentId) => this.#waitsForLimit(agentId),
-      failsOverAtLimit: (agentId) => this.#mayFailOver(agentId),
+      failsOverAtLimit: (agentId) => this.#usageLimitBackup(agentId) !== undefined,
     });
   }
 
