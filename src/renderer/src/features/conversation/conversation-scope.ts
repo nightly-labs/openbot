@@ -2824,6 +2824,7 @@ export function createConversationViewScope(props: ConversationProps) {
   };
   const setAttachmentPickerElement = (element: HTMLInputElement) => {
     attachmentPicker = element;
+    element.addEventListener("cancel", () => reattachingUploads.clear());
   };
   if (channel)
     createEffect(
