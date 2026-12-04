@@ -162,9 +162,20 @@ export interface ChannelSummary extends Channel {
   threads?: ChannelThread[];
 }
 
+export const CHANNEL_WAIT_AGENT_LIMIT = 16;
+export const CHANNEL_WAIT_FOLDER_NAME_LIMIT = 255;
+
 export type ChannelTaskWait =
   | { taskId: string; agentId: string; reason: "agent-busy"; channelId: string; channelName: string }
-  | { taskId: string; agentId: string; reason: "channel-full" };
+  | { taskId: string; agentId: string; reason: "channel-full"; workingAgentIds?: string[] }
+  | {
+      taskId: string;
+      agentId: string;
+      reason: "resource";
+      resource: "browser" | "folder";
+      folderName?: string;
+      holderAgentId?: string;
+    };
 
 export interface ChannelPage {
   channel: Channel;
@@ -453,7 +464,22 @@ export function decodeChannelPage(value: unknown): ChannelPage {
 
 function isChannelTaskWait(value: unknown): value is ChannelTaskWait {
   if (!isDynamicRecord(value) || !isIdentifier(value.taskId) || !isIdentifier(value.agentId)) return false;
-  if (value.reason === "channel-full") return true;
+  if (value.reason === "channel-full")
+    return (
+      value.workingAgentIds === undefined ||
+      (Array.isArray(value.workingAgentIds) &&
+        value.workingAgentIds.length <= CHANNEL_WAIT_AGENT_LIMIT &&
+        value.workingAgentIds.every(isIdentifier))
+    );
+  if (value.reason === "resource")
+    return (
+      (value.holderAgentId === undefined || isIdentifier(value.holderAgentId)) &&
+      (value.resource === "browser"
+        ? value.folderName === undefined
+        : value.resource === "folder" &&
+          isBoundedString(value.folderName, CHANNEL_WAIT_FOLDER_NAME_LIMIT) &&
+          value.folderName.length > 0)
+    );
   return (
     value.reason === "agent-busy" &&
     isIdentifier(value.channelId) &&
