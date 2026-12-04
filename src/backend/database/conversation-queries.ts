@@ -374,11 +374,7 @@ export class ConversationQueries {
     ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
 
-  readConversationRecoveryMessages(
-    agentId: string,
-    threadId: string | null,
-    activeTurnId: string | null,
-  ): ConversationMessage[] {
+  readConversationRecoveryMessages(agentId: string, threadId: string | null): ConversationMessage[] {
     if (!threadId) return [];
     const rows = databaseRows(
       this.#core.connection
@@ -387,7 +383,7 @@ export class ConversationQueries {
            WHERE thread_id = ?
              AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
              AND (
-               (? IS NOT NULL AND turn_id = ? AND status = 'streaming')
+               status = 'streaming'
                OR json_type(message_json, '$.questionPrompt.resolution') = 'null'
                   AND json_type(message_json, '$.questionPrompt') = 'object'
                OR json_extract(message_json, '$.nearPayment.state') = 'sending'
@@ -399,7 +395,7 @@ export class ConversationQueries {
              )
            ORDER BY created_at, ordinal, message_id`,
         )
-        .all(threadId, agentId, activeTurnId, activeTurnId),
+        .all(threadId, agentId),
     );
     return rows.map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
