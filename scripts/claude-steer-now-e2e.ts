@@ -467,7 +467,7 @@ try {
   );
   if (HELD_API_KEY) {
     report.keyCardStatus = service.keyCard(agent.id, threadId)?.status ?? null;
-    report.hostResults = readFileSync(hostResultLog, "utf8").trim().split("\n");
+    report.hostResults = existsSync(hostResultLog) ? readFileSync(hostResultLog, "utf8").trim().split("\n") : [];
     assert.equal(report.keyCardStatus, "closed", "The new message closes the key card.");
     assert.ok(
       report.hostResults.some((line) => line.includes("skipped") && line.includes("The user wrote a new message")),
