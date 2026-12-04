@@ -1,7 +1,6 @@
 import solidPlugin from "@solidjs/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 import { TEST_TIMEOUT_MS } from "./src/backend/test-deadlines";
-import BalancedSequencer from "./tools/vitest/balanced-sequencer";
 
 export default defineConfig({
   plugins: [solidPlugin()],
@@ -10,7 +9,6 @@ export default defineConfig({
     globals: true,
     restoreMocks: true,
     vmMemoryLimit: "1GiB",
-    sequence: { sequencer: BalancedSequencer },
     forceRerunTriggers: [],
     onConsoleLog(log) {
       if (log.includes("[STRICT_READ_UNTRACKED]")) return false;

@@ -46,9 +46,9 @@ export function deviceUnlockName(kind: DeviceUnlockKind | null, t: MobileText["t
 }
 
 function DeviceUnlockIcon({ kind, size, color }: { kind: DeviceUnlockKind | null; size: number; color: string }) {
-  if (kind === "faceId") return <ScanFace size={size} color={color} strokeWidth={1.75} />;
-  if (kind === "touchId") return <Fingerprint size={size} color={color} strokeWidth={1.75} />;
-  return <LockKeyhole size={size} color={color} strokeWidth={1.75} />;
+  if (kind === "faceId") return <ScanFace size={size} color={color} />;
+  if (kind === "touchId") return <Fingerprint size={size} color={color} />;
+  return <LockKeyhole size={size} color={color} />;
 }
 
 export function AppLockOverlay() {

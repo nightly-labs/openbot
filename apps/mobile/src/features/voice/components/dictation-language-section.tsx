@@ -10,7 +10,7 @@ import {
   useDictationLanguage,
 } from "@/features/settings/model/dictation-language";
 import { haptics } from "@/shared/lib/haptics";
-import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { recognitionLocales, speechRecognition } from "@/shared/lib/speech-recognition";
 import { useText } from "@/shared/lib/text";
 
 export function DictationLanguageSection() {
@@ -21,9 +21,10 @@ export function DictationLanguageSection() {
   const [supported, setSupported] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    const module = speechRecognition;
+    if (!module) return;
     let active = true;
-    void speechRecognition
-      ?.getSupportedLocales({})
+    void recognitionLocales(module)
       .then(({ locales }) => {
         if (active) setSupported(locales);
       })

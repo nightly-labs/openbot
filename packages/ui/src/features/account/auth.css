@@ -518,12 +518,11 @@
 }
 
 .initial-setup-back svg {
-  width: 18px;
+  width: var(--openbot-icon-md);
   fill: none;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .initial-setup-eyebrow {
@@ -603,12 +602,12 @@
 }
 
 .setup-route-icon svg {
-  width: 23px;
+  width: 24px;
   fill: none;
   stroke: currentcolor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .setup-route-icon i {
@@ -875,7 +874,6 @@
   height: 18px;
   grid-column: 2;
   color: var(--openbot-text-secondary);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .provider-picker-option-unavailable .provider-picker-logo,
@@ -945,7 +943,6 @@
 .provider-picker-add-account svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .provider-picker-accounts {

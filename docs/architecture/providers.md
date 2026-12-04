@@ -839,7 +839,10 @@ it gets a model that it does not list, and refuses a model that is still missing
 error, so OpenBot sends the model and lets OpenCode decide. That refusal fails the turn with
 `ProviderModelNotOfferedError`, and so does a reply whose model list still does not have the model:
 OpenCode 1.15 sets any model with no check. Other ACP agents keep the check before the send, because Antigravity
-kept its own model and gave no error for a model that it did not list (#11797).
+kept its own model and gave no error for a model that it did not list (#11797). Antigravity 1.5 can still refuse a
+model that its session lists: the model change gets -32602 `Unknown model ID: <id>`. The Antigravity
+flavor sets `listedModelRefused` to match only that error, so the refusal also becomes
+`ProviderModelNotOfferedError`, and the agent moves to its next backup model (#20373).
 
 The CLI reports no Go quota over ACP. `readOpenCodeGoUsage` (`src/backend/opencode-usage.ts`)
 sends `opencode.ai/zen/go/v1/usage` the key the CLI uses. A saved key is the only key: the CLI
@@ -1209,7 +1212,8 @@ Gemini agent shows no context reading until the CLI sends it again.
 Antigravity 1.4.3 also returns `usage` from `session/prompt`: the tokens of that prompt only, measured
 from the session's total at the turn's start. A restored session starts from its saved total.
 `src/backend/agent/usage-collection.ts` books each prompt result as its own counter (`promptId`, because
-a delivery that runs again keeps its turn ID) and adds `thoughtTokens` to the output. 1.4.1 and earlier return no `usage`.
+a delivery that runs again keeps its turn ID). Since 1.5, `outputTokens` already includes `thoughtTokens`, so OpenBot records
+`outputTokens` as the CLI sends it. 1.4.1 and earlier return no `usage`.
 
 Antigravity 1.3.0 keeps `session/prompt` open until its harness reports
 `STATE_FULLY_IDLE`. A background task can thus keep a turn open after answer text
@@ -1468,6 +1472,11 @@ fails with `-32602` and "Layer 'user-toml': cannot write config file". `AcpFlavo
 reads that failure as a change that applied. A Full access Mistral agent saves the value, so it
 becomes the default of each new Vibe session, also in a terminal. Vibe answers a lost session with
 `-32602` and `{ session_id: <id> }`, which `MISTRAL_ACP_FLAVOR` reads as a missing session.
+An older Vibe cannot read a session that a newer Vibe saved: Vibe 3.1.0 refuses the plugin skill
+names of 3.1.1 and later (`vibe-security:<skill>`), and a block of the newest Vibe moves the copy back
+to the pinned version. Vibe answers that `session/load` with `-31002` and "Invalid Unified session
+store: …". `isUnloadableSession` in `acp-client.ts` reads it as a missing session, so the chat starts a
+new Vibe session with the history handoff, as for a damaged session database (#19447).
 
 No frozen Team API protocol knows `mistral`. The host hides Mistral agents, models, status, and
 sign-in state from peers below protocol 8, and `providers-v8` carries it.
@@ -1798,6 +1807,12 @@ left, and the agent goes back to it when its hold ends. A model the user picks d
 An effort that the user or an agent picks on the backup model is also the effort that the agent goes
 back with, when its own model takes that effort (#16007). Otherwise the agent goes back with the effort
 that it had before the move.
+
+Each backup model can have its own effort (`AgentBackupModelChoice.reasoningEffort`). With no effort
+saved, the backup follows the effort of the agent's own model. The move uses the backup's effort, else
+the `usageLimitReturn` effort, else the agent's effort, and then the effort that the model takes. The
+settings page shows each backup model in the model picker with its effort when the host advertises
+`agent-backup-model-effort-v1`, and the usage-limit card uses the same effort.
 
 Two holds move an agent:
 

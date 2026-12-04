@@ -1,5 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { useCSSVariable } from "uniwind";
+import { CAR_NAME_KEY } from "@/features/car-play/car-play-native";
 import { sheetStackOptions } from "@/shared/components/sheet-page-stack";
 import { sheetBackHaptics } from "@/shared/lib/sheet-back-haptics";
 import { useText } from "@/shared/lib/text";
@@ -25,6 +26,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="groq" options={{ title: t("mobile.settings.voice.groq.title") }} />
       <Stack.Screen name="voice-model-setup" options={{ title: t("mobile.settings.voice.title") }} />
       <Stack.Screen name="voice-profile" options={{ title: t("mobile.settings.voice.profile.title") }} />
+      <Stack.Screen name="voice-carplay" options={{ title: t(CAR_NAME_KEY) }} />
       <Stack.Screen name="elevenlabs-key" options={{ title: t("mobile.settings.voice.elevenLabs.key") }} />
       <Stack.Screen name="voice-server" options={{ title: t("mobile.settings.voice.server.title") }} />
       <Stack.Screen name="quick-actions" options={{ title: t("mobile.settings.quickActions.title") }} />
@@ -34,6 +36,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="agents" options={{ title: t("mobile.settings.agents.title") }} />
       <Stack.Screen name="agent-defaults" options={{ title: t("mobile.settings.agents.title") }} />
       <Stack.Screen name="notifications" options={{ title: t("mobile.settings.notifications.title") }} />
+      <Stack.Screen name="notification-exception" options={{ title: t("mobile.settings.notifications.title") }} />
+      <Stack.Screen name="notification-sound" options={{ title: t("mobile.settings.notifications.sound") }} />
       <Stack.Screen name="privacy" options={{ title: t("mobile.settings.privacy.title") }} />
       <Stack.Screen name="app-lock" options={{ title: t("mobile.appLock.title") }} />
       <Stack.Screen name="app-lock-pin" options={{ title: t("mobile.appLock.pinSetup.title") }} />

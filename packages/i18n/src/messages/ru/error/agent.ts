@@ -54,6 +54,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "Не удалось настроить агента, а неполного агента удалить не получилось.",
   "error.agent.modelUnavailable": "Выбранная модель агента недоступна.",
   "error.agent.modelProviderNotConnected": "Выбранная модель агента «{model}» недоступна: {provider} не подключён.",
+  "error.agent.modelProviderFailed": "Выбранная модель агента «{model}» недоступна. В {provider} ошибка: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Выбранная модель агента «{model}» недоступна. Проверьте {provider} в разделе «Настройки сервера» > «Провайдеры», затем повторите попытку. Последняя ошибка: {detail}",
   "error.agent.modelProviderSignInRequired":
     "Выбранная модель агента «{model}» недоступна: нужно войти в {provider}. Войдите в {provider} и повторите попытку.",
   "error.agent.modelProviderNotInstalled": "Выбранная модель агента «{model}» недоступна: {provider} не установлен.",
@@ -69,6 +72,9 @@ export const messages = {
   "error.agent.modelNotListed": "Модель «{model}» недоступна. Доступные модели: {models}.",
   "error.agent.providerNotListed":
     "Сейчас нет доступных моделей {provider}. Вызовите list_models, чтобы увидеть доступные модели.",
+  "error.agent.providerNotReady":
+    "{provider} сейчас не может работать: {reason} Пользователь исправляет это в {settings}.",
+  "error.agent.providerOff": "{provider} выключен. Пользователь включает его в {settings}.",
   "error.agent.creatorModelNotListed":
     "Вашей модели «{model}» сейчас нет в списке моделей, поэтому новый агент не может начать работу на ней. Повторите попытку через несколько секунд или укажите в provider и model модель, которую показывает list_models.",
   "error.agent.reasoningEffortUnsupported":
@@ -139,6 +145,8 @@ export const messages = {
     "Работа другого агента ещё использует папку этого агента. Удалите агента снова, когда эта работа закончится, или после перезапуска OpenBot.",
   "error.agent.deleteFolderLocked":
     "Другая программа ещё использует папку этого агента, например программа, которую запустил агент. Закройте эту программу или перезагрузите компьютер, на котором работает этот агент, затем удалите агента снова.",
+  "error.agent.deleteFolderNoPermission":
+    "У OpenBot нет прав на удаление некоторых файлов в папке этого агента. Попросите администратора компьютера, на котором работает этот агент, удалить их, затем удалите агента снова.",
   "error.agent.deleteWhenFolderFree":
     "Работа другого агента ещё использует папку этого агента. OpenBot удалит этого агента, когда эта работа закончится.",
   "error.agent.duplicationBusy": "Этот агент уже дублируется.",

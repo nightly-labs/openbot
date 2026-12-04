@@ -61,6 +61,7 @@ export interface HostConnection {
   download: (attachmentId: string) => Promise<HostFile>;
   transcribe: (wav: Uint8Array) => Promise<string>;
   dispose: () => Promise<void>;
+  abandon: () => Promise<void>;
 }
 
 export async function createHostConnection(
@@ -77,17 +78,36 @@ export async function createHostConnection(
     hostKeys: keys,
     verifyHostKeySignature: verifyEd25519Base64Url,
   });
+  let keepSession = false;
+  let startedSession: { hostId: string; sessionId: string } | null = null;
+  async function bootstrap(hostId: string, clientPublicKey: string, sessionId: string | null) {
+    const known = sessionId ?? (startedSession?.hostId === hostId ? startedSession.sessionId : null);
+    const id = known ?? (await runTeamEffect(directory.startSession(hostId)));
+    startedSession = { hostId, sessionId: id };
+    try {
+      const value = await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, id));
+      startedSession = { hostId, sessionId: value.sessionId };
+      return value;
+    } catch (error) {
+      if (sessionId !== null || known === null || !isRefusedSession(error)) throw error;
+      startedSession = null;
+      return bootstrap(hostId, clientPublicKey, null);
+    }
+  }
   const actions: { current: RemoteTeamPeerActions } = {
     current: {
       getBootstrap: async (hostId, clientPublicKey, sessionId) => {
         try {
-          return await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, sessionId));
+          return await bootstrap(hostId, clientPublicKey, sessionId);
         } catch (error) {
           if (isRefusedSession(error)) events.sessionEnded();
           throw error;
         }
       },
-      endSession: (sessionId) => runTeamEffect(directory.endSession(sessionId)),
+      endSession: (sessionId) => {
+        if (startedSession?.sessionId === sessionId) startedSession = null;
+        return keepSession ? Promise.resolve() : runTeamEffect(directory.endSession(sessionId));
+      },
       onConnectionUpdate: async (update) => {
         if (update.code === "session_revoked") events.sessionEnded();
         events.state(update);
@@ -124,6 +144,11 @@ export async function createHostConnection(
     if (!result.ok || (result.status ?? 500) >= 400)
       throw new Error(hostRefusal(result) ?? currentText().t("extension.connection.requestFailed"));
     return result.body ?? null;
+  }
+
+  async function dispose() {
+    generation += 1;
+    await peer.dispose().catch(() => undefined);
   }
 
   return {
@@ -195,9 +220,10 @@ export async function createHostConnection(
       );
       return decodeVoiceTranscription(answer).text;
     },
-    async dispose() {
-      generation += 1;
-      await peer.dispose().catch(() => undefined);
+    dispose,
+    async abandon() {
+      keepSession = true;
+      await dispose();
     },
   };
 }

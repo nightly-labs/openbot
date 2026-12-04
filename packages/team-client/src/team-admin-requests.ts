@@ -26,7 +26,10 @@ import {
   type AgentStatus,
   type AgentTemplatePreview,
   type AgentTemplatePublication,
+  type AgentVoiceChanges,
+  type AgentVoices,
   type AnswerWhatsAppRequestInput,
+  agentVoiceChangeBody,
   assertStorageUsageScope,
   type BackgroundProcess,
   type BitwardenConnectorStatus,
@@ -55,6 +58,7 @@ import {
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   type DeleteBrowserProxyInput,
   type DeleteCustomProviderInput,
+  type DeleteLibrarySkillsInput,
   type DeleteStoredFileInput,
   type DiscordAccess,
   type DiscordRoleList,
@@ -102,6 +106,7 @@ import {
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
+  decodeHostUpdateEarlyAccess,
   decodeHostUpdateStatus,
   decodeHostVaultCodes,
   decodeHostVaultImport,
@@ -110,6 +115,7 @@ import {
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
+  decodeLibrarySkillList,
   decodeMcpAccessSnapshot,
   decodeMcpServerConfigs,
   decodeMcpSignInAppState,
@@ -160,6 +166,7 @@ import {
   type HostTimezoneSettings,
   type HostTurnLimits,
   type HostTurnLimitsInput,
+  type HostUpdateEarlyAccess,
   type HostUpdateSettingsChange,
   type HostUpdateStatus,
   type HostVoiceModel,
@@ -178,12 +185,14 @@ import {
   isDiscordAccess,
   isDiscordRoleList,
   isHiddenAgentsSnapshot,
+  isNotificationRules,
   isSharedTable,
   isSidebarPinsSnapshot,
   isWhatsAppGroupList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
+  type LibrarySkill,
   type McpAccessSnapshot,
   type McpServerConfig,
   type McpSignInAppInput,
@@ -195,6 +204,7 @@ import {
   type MediaApprovalCreditsUpdate,
   type MessagingOverview,
   type MessagingWorkspaceInput,
+  type NotificationRules,
   type OnePasswordConnectorStatus,
   type OnePasswordHostConnectInput,
   type PasswordManagerConnectInput,
@@ -216,6 +226,7 @@ import {
   type ProviderUsageResets,
   type PublishAgentTemplateInput,
   type RemoveMcpServerInput,
+  type RemoveNotificationExceptionInput,
   type RemoveProviderAccountInput,
   type RemoveWhatsAppSenderInput,
   type RenameProviderAccountInput,
@@ -242,6 +253,8 @@ import {
   type SetMcpAccessInput,
   type SetMcpServerEnabledInput,
   type SetMessagingEnabledInput,
+  type SetNotificationDefaultsInput,
+  type SetNotificationExceptionInput,
   type SetOwnServerNotificationLevelInput,
   type SetProviderAccountPoolInput,
   type SetProviderApiKeyInput,
@@ -322,6 +335,7 @@ import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protoc
 import { AGENT_PUBLISH_IMAGE_BYTES, AGENT_PUBLISH_ROUTES } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_SESSION_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-session-settings-v1";
 import { AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
+import { AGENT_VOICES_ROUTES, decodeAgentVoicesSnapshot } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import {
   BACKGROUND_PROCESSES_ROUTES,
   decodeBackgroundProcessesResponse,
@@ -359,6 +373,7 @@ import { HOST_RESTART_ROUTES } from "@openbot/contracts/team-protocol/host-resta
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_ROUTES } from "@openbot/contracts/team-protocol/hosted-sites-v1";
@@ -377,6 +392,7 @@ import {
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { PASSWORD_MANAGERS_ROUTES } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { PROMPT_CACHE_TTL_ROUTES } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
@@ -426,6 +442,7 @@ import { SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-ta
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SIGN_IN_RELAY_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { STORAGE_CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { STORAGE_ROUTES } from "@openbot/contracts/team-protocol/storage-v1";
@@ -593,6 +610,17 @@ export function unpublishAgentTemplate(
   agentId: string,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", AGENT_PUBLISH_ROUTES.unpublish, ignoreResponse, { agentId }));
+}
+
+export function listLibrarySkills(request: TeamApiRequest): Effect.Effect<LibrarySkill[], TeamAdminRequestError> {
+  return adminCall(() => request("POST", SKILL_LIBRARY_ROUTES.list, decodeLibrarySkillList, {}));
+}
+
+export function deleteLibrarySkills(
+  request: TeamApiRequest,
+  input: DeleteLibrarySkillsInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", SKILL_LIBRARY_ROUTES.delete, ignoreResponse, { ...input }));
 }
 
 export function uninstallAgentSkill(
@@ -836,6 +864,21 @@ export function setHostUpdateSettings(
   settings: HostUpdateSettingsChange,
 ): Effect.Effect<HostUpdateStatus, TeamAdminRequestError> {
   return adminCall(() => request("POST", HOST_UPDATE_ROUTES.settings, decodeHostUpdateStatus, settings));
+}
+
+export function getHostUpdateEarlyAccess(
+  request: TeamApiRequest,
+): Effect.Effect<HostUpdateEarlyAccess, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_UPDATE_EARLY_ACCESS_ROUTES.read, decodeHostUpdateEarlyAccess, {}));
+}
+
+export function setHostUpdateEarlyAccess(
+  request: TeamApiRequest,
+  earlyAccess: boolean,
+): Effect.Effect<HostUpdateEarlyAccess, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", HOST_UPDATE_EARLY_ACCESS_ROUTES.set, decodeHostUpdateEarlyAccess, { earlyAccess }),
+  );
 }
 
 export function getHostTimezone(request: TeamApiRequest): Effect.Effect<HostTimezoneSettings, TeamAdminRequestError> {
@@ -2010,6 +2053,20 @@ export function setAgentColor(
   );
 }
 
+export function readAgentVoices(request: TeamApiRequest): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() => request("POST", AGENT_VOICES_ROUTES.read, decodeAgentVoicesSnapshot, {}));
+}
+export function setAgentVoices(
+  request: TeamApiRequest,
+  input: AgentVoiceChanges,
+): Effect.Effect<AgentVoices, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", AGENT_VOICES_ROUTES.set, decodeAgentVoicesSnapshot, {
+      agents: input.agents.map(agentVoiceChangeBody),
+    }),
+  );
+}
+
 function decodeChatColors(value: unknown): ChatColors {
   if (!isChatColors(value)) throw new Error("Invalid chat colors response.");
   return value;
@@ -2053,6 +2110,52 @@ export function setOwnServerNotificationLevel(
 ): Effect.Effect<AgentNotificationLevelsSnapshot, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", AGENT_NOTIFICATION_LEVELS_ROUTES.server, decodeAgentNotificationLevels, { level }),
+  );
+}
+
+function decodeNotificationRules(value: unknown): NotificationRules {
+  if (!isNotificationRules(value)) throw new Error("Invalid notification rules response.");
+  return value;
+}
+export function readNotificationRules(
+  request: TeamApiRequest,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() => request("POST", NOTIFICATION_RULES_ROUTES.read, decodeNotificationRules, {}));
+}
+export function setNotificationDefaults(
+  request: TeamApiRequest,
+  input: SetNotificationDefaultsInput,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", NOTIFICATION_RULES_ROUTES.defaults, decodeNotificationRules, {
+      defaults: { ...input.defaults, kinds: [...input.defaults.kinds] },
+    }),
+  );
+}
+export function setNotificationException(
+  request: TeamApiRequest,
+  input: SetNotificationExceptionInput,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", NOTIFICATION_RULES_ROUTES.exception, decodeNotificationRules, {
+      exception: {
+        ...input.exception,
+        kinds: [...input.exception.kinds],
+        devices: { ...input.exception.devices },
+        mute: input.exception.mute && { ...input.exception.mute },
+      },
+    }),
+  );
+}
+export function removeNotificationException(
+  request: TeamApiRequest,
+  input: RemoveNotificationExceptionInput,
+): Effect.Effect<NotificationRules, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", NOTIFICATION_RULES_ROUTES.removeException, decodeNotificationRules, {
+      scope: input.scope,
+      id: input.id,
+    }),
   );
 }
 

@@ -77,6 +77,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "Esta conexão não oferece suporte à adição de agentes.",
   "error.team.agentHideUnsupported": "Esta conexão não oferece suporte à ocultação de agentes.",
   "error.team.agentColorsUnsupported": "Esta conexão não oferece suporte a cores de agentes.",
+  "error.team.agentVoicesUnsupported": "Esta conexão não oferece suporte a vozes de agentes.",
   "error.team.chatColorsUnsupported": "Esta conexão não oferece suporte a cores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexão não pode alterar onde uma rotina é executada.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexão não pode mostrar por que uma rotina está pausada.",
@@ -97,9 +98,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Esta conexão não pode parar a execução de uma rotina.",
   "error.team.sidebarFoldersUnsupported": "Esta conexão não oferece suporte a pastas dentro de pastas.",
   "error.team.libraryFoldersUnsupported": "Esta conexão não oferece suporte a pastas da Biblioteca.",
+  "error.team.dashboardUnsupported": "Esta conexão não oferece suporte ao Painel.",
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor não pode guardar seu próprio nível de notificações para cada agente. Atualize o OpenBot no computador que o executa.",
+  "error.team.notificationRulesUnsupported":
+    "Este servidor não pode guardar suas regras de notificações. Atualize o OpenBot no computador que o executa.",
   "error.team.sidebarPinsUnsupported":
     "Este servidor não consegue guardar as suas conversas fixadas para todos os seus dispositivos. Atualize o OpenBot no computador que o executa.",
   "error.team.agentInstructionsUnsupported": "Esta conexão não oferece suporte à edição das instruções dos agentes.",
@@ -211,6 +215,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Esta conexão não suporta esperas abertas.",
   "error.team.pendingApprovalUnsupported": "Esta conexão não permite ler uma aprovação completa.",
   "error.team.pendingPromptsUnsupported": "Esta conexão não permite ler as perguntas abertas.",
+  "error.team.attentionQueueUnsupported": "Esta conexão não permite ler a lista do que precisa de você.",
   "error.team.phoneFeedbackUnsupported": "Esta conexão não permite enviar um relato pelo app do celular.",
   "error.team.messagePinsUnsupported": "Esta conexão não oferece suporte a mensagens fixadas.",
   "error.team.queuedMessageThreadUnsupported":

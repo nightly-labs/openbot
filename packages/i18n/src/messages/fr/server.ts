@@ -686,6 +686,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Installer les mises à jour automatiquement",
   "server.update.autoInstallDescription":
     "{name} redémarre sur une mise à jour téléchargée quand ses agents sont inactifs. Les membres sont déconnectés brièvement, puis se reconnectent automatiquement.",
+  "server.update.earlyAccessTitle": "Accès anticipé",
+  "server.update.earlyAccessDescription":
+    "{name} reçoit chaque version pendant son déploiement, avant la plupart des serveurs.",
+  "server.update.earlyAccessUnstable": "Peut être instable",
   "server.update.waitingFor": "En attente : {reasons}.",
   "server.update.disabledTitle": "Les mises à jour à distance sont désactivées",
   "server.update.disabledDescription":
@@ -750,6 +754,7 @@ export const messages = {
   "server.update.reason.browserControl": "le contrôle du navigateur par un agent",
   "server.update.reason.updateOperation": "une autre étape de mise à jour",
   "server.update.reason.initialization": "le démarrage d’OpenBot",
+  "server.update.reason.openQuestion": "une réponse à la question d’un agent",
   "server.update.reason.other": "d’autres travaux",
   "server.restartNotice.waitingTitle": "{name} redémarre pour installer une mise à jour",
   "server.restartNotice.waitingVersionTitle": "{name} redémarre pour installer OpenBot {version}",

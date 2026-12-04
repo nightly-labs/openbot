@@ -48,12 +48,20 @@ const EASE_CLOSE = Easing.bezier(0.32, 0.08, 0.24, 1);
 export function NotificationMatrix({
   initialServerId,
   highlightAgentId,
+  serverIds,
+  title,
 }: {
   initialServerId: string | undefined;
   highlightAgentId: string | undefined;
+  serverIds?: readonly string[];
+  title?: string;
 }) {
   const { t } = useText();
-  const { servers, activeServer } = useMobileWorkspace();
+  const workspace = useMobileWorkspace();
+  const { activeServer } = workspace;
+  const servers = serverIds
+    ? workspace.servers.filter((candidate) => serverIds.includes(candidate.id))
+    : workspace.servers;
   const accent = String(useThemeColor("accent"));
   const [chosenId, setChosenId] = useState(initialServerId);
   const server =
@@ -64,7 +72,7 @@ export function NotificationMatrix({
   const header = (
     <>
       <Typography type="body-xs" className="px-4 text-grouped-secondary">
-        {t("mobile.settings.notifications.whatYouHear")}
+        {title ?? t("mobile.settings.notifications.whatYouHear")}
       </Typography>
       {servers.length > 1 ? (
         <ScrollView

@@ -148,7 +148,7 @@ export function OnboardingIconButton({
       width={size}
       appearDelay={appearDelay}
     >
-      <Icon size={Math.round(size * 0.42)} color={foreground} strokeWidth={2} style={MIRROR_IN_RTL} />
+      <Icon size={Math.round(size * 0.42)} color={foreground} style={MIRROR_IN_RTL} />
     </GlassControl>
   );
 }
@@ -177,7 +177,7 @@ export function OnboardingPillButton({
       appearDelay={appearDelay}
     >
       <View className="flex-row items-center gap-1.5 px-5">
-        {Icon ? <Icon size={16} color={text} strokeWidth={2} /> : null}
+        {Icon ? <Icon size={16} color={text} /> : null}
         <Typography numberOfLines={1} className="font-sans font-medium text-[16px]" style={{ color: text }}>
           {label}
         </Typography>

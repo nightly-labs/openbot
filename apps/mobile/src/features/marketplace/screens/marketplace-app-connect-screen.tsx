@@ -189,7 +189,7 @@ export function MarketplaceAppConnectScreen() {
         </Typography.Paragraph>
       ) : null}
       <View className="flex-row items-start justify-center gap-2 px-4">
-        <Lock color={String(muted)} size={14} strokeWidth={2} style={{ marginTop: 2 }} />
+        <Lock color={String(muted)} size={14} style={{ marginTop: 2 }} />
         <Typography.Paragraph type="body-xs" className="shrink text-grouped-secondary">
           {method.kind === "key" ? t("mobile.marketplace.app.keySecure") : t("mobile.marketplace.app.signInIntro")}
         </Typography.Paragraph>
@@ -210,7 +210,7 @@ function ConnectStep({ index, current, label }: { index: number; current: number
           style={{ backgroundColor: done || active ? String(accent) : String(control) }}
         >
           {done ? (
-            <Check color="#ffffff" size={15} strokeWidth={2.8} />
+            <Check color="#ffffff" size={15} />
           ) : (
             <Typography.Paragraph
               className="font-semibold"

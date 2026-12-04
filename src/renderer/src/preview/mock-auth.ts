@@ -155,6 +155,10 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
         (session) => session.kind !== "mobile" || session.sessionId !== sessionId,
       );
     },
+    listExtensionSignInRequests: async () => ({ requests: [], snoozedUntil: null }),
+    answerExtensionSignInRequest: async () => ({ status: "blocked" as const }),
+    denyExtensionSignInRequest: async () => ({ snoozedUntil: null }),
+    unsnoozeExtensionSignIn: async () => undefined,
     listAccountSessions: async () => clone(accountSessions),
     revokeAccountSession: async (sessionId) => {
       accountSessions = accountSessions.filter((session) => session.sessionId !== sessionId);
@@ -222,6 +226,7 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
       return () => authListeners.delete(listener);
     },
     onOwnerTransfersChanged: () => () => undefined,
+    onExtensionSignInRequestsChanged: () => () => undefined,
   };
 
   return {

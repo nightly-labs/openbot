@@ -177,7 +177,7 @@ function SortableServerRow({
             className="w-11 items-center justify-center self-stretch"
             hitSlop={8}
           >
-            <GripVertical color={color} size={20} strokeWidth={1.8} />
+            <GripVertical color={color} size={20} />
           </View>
         </GestureDetector>
       </View>

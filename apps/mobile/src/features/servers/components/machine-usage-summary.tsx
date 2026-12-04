@@ -209,7 +209,7 @@ function MachineMetricRing({
           <RingArc center={center} radius={radius} stroke={RING_STROKE} color={color} percent={percent} />
         </G>
       </Svg>
-      <Icon size={ICON_SIZE} color={color} strokeWidth={1.75} />
+      <Icon size={ICON_SIZE} color={color} />
     </View>
   );
 }

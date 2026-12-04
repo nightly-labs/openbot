@@ -2,17 +2,11 @@ import type { TranslatedLocale } from "./locale";
 import { createTranslate, type Translate } from "./message";
 import { source as en } from "./messages/en/source";
 import { sourceTranslation } from "./source-catalogs";
+import type { SourceMessages } from "./source-english";
 import { createSourceLocalizer } from "./source-matcher";
 
 export type { TranslatedLocale } from "./locale";
-
-export type SourceMessages = typeof en;
-
-export const sourceText: Translate<SourceMessages> = createTranslate({
-  source: en,
-  locale: "en",
-  sourceLocale: "en",
-});
+export { type SourceMessages, sourceText } from "./source-english";
 
 const localizer = createSourceLocalizer({ source: en, translation: sourceTranslation });
 

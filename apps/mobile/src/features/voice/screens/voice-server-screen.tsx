@@ -65,7 +65,7 @@ function ChoiceRows({
       checked={option === value}
       disclosure={false}
       disabled={disabled}
-      trailing={option === value ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={option === value ? <Check size={18} color={accent} /> : null}
       onPress={() => {
         if (option === value) return;
         void haptics.selection();

@@ -144,7 +144,6 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .direct-message-list {

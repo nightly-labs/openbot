@@ -359,7 +359,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeUpdateStatus,
     { ...updateStatus, phase: "downloading", requiredVersion: "0.70.0" } satisfies UpdateStatus,
   ],
-  ["update preference", decodeUpdatePreference, { autoDownload: true, allowRemoteUpdates: true, autoInstall: false }],
+  [
+    "update preference",
+    decodeUpdatePreference,
+    { autoDownload: true, allowRemoteUpdates: true, autoInstall: false, earlyAccess: true },
+  ],
   ["notification preference", decodeNotificationPreference, { desktopNotifications: true, messagePreview: false }],
   [
     "opened notification",

@@ -29,7 +29,7 @@ import {
 import type { RemoteTicketClaims } from "./protocol";
 import { sameSecret } from "./same-secret";
 import type { SignalService, SignalSibling, SignalSocketCounts, SignalTokens } from "./signal-service";
-import type { TrustedResumeTokenEntry } from "./state-snapshot";
+import { jsonStringStream, type TrustedResumeTokenEntry } from "./state-snapshot";
 import { type RemoteTokenService, RemoteTokenUnavailableError } from "./tokens";
 
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
@@ -40,6 +40,7 @@ const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const CLAIM_TIMEOUT_MILLISECONDS = 2_000;
 const FORWARD_TIMEOUT_MILLISECONDS = 15_000;
 const SYNC_TIMEOUT_MILLISECONDS = 5_000;
+const JOIN_TIMEOUT_MILLISECONDS = 60_000;
 const PING_TIMEOUT_MILLISECONDS = 3_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
@@ -76,7 +77,7 @@ export interface HandoffDependencies {
   readonly tokens: RemoteTokenService;
   readonly runtime: ManagedRuntime.ManagedRuntime<SignalTokens, never>;
   readonly discordApi: () => DiscordApi | null;
-  readonly sealedState: () => string;
+  readonly sealedState: () => Promise<readonly string[]>;
   readonly writeSnapshot: () => Promise<void>;
   readonly handle: (request: Request) => Promise<Response>;
   readonly stopListening: () => void;
@@ -120,6 +121,8 @@ export class SignalHandoff {
   readonly #marker = randomBytes(32).toString("base64url");
   #state: HandoffState = "starting";
   #role: SiblingRole | null = null;
+  #joining = false;
+  #peerAnsweredSinceLink = false;
   #missedPings = 0;
   #lastAnswerAt = 0;
   #pinging = false;
@@ -170,7 +173,14 @@ export class SignalHandoff {
 
   async join(): Promise<JoinResult> {
     if (!this.#dependencies.token || !this.#dependencies.peerPort) return { kind: "alone" };
-    const answer = await this.#request("/handoff/join", "{}", SYNC_TIMEOUT_MILLISECONDS);
+    this.#joining = true;
+    const result = await this.#requestJoin();
+    this.#joining = result.kind === "joined";
+    return result;
+  }
+
+  async #requestJoin(): Promise<JoinResult> {
+    const answer = await this.#request("/handoff/join", "{}", JOIN_TIMEOUT_MILLISECONDS);
     if (answer === "refused") return { kind: "alone" };
     if (answer === "failed") return { kind: "refused" };
     if (answer.status === 404 || answer.status === 405) {
@@ -188,6 +198,8 @@ export class SignalHandoff {
 
   link(role: SiblingRole): void {
     this.#role = role;
+    this.#joining = false;
+    this.#peerAnsweredSinceLink = false;
     this.#missedPings = 0;
     this.#lastAnswerAt = Date.now();
     this.#dependencies.signal.setSibling(this.#sibling(role));
@@ -374,6 +386,7 @@ export class SignalHandoff {
     if (answer === "refused") return "gone";
     if (answer === "failed") return "unanswered";
     await answer.body?.cancel();
+    if (answer.status === 409 && this.#role === "new" && !this.#peerAnsweredSinceLink) return "unanswered";
     if (answer.status === 404 || answer.status === 409) return "gone";
     return answer.ok ? "answered" : "unanswered";
   }
@@ -381,6 +394,7 @@ export class SignalHandoff {
   #countPing(result: "answered" | "gone" | "unanswered", sentAt: number): void {
     if (this.#role === null) return;
     if (result === "answered") {
+      this.#peerAnsweredSinceLink = true;
       this.#missedPings = 0;
       this.#lastAnswerAt = Date.now();
       return;
@@ -408,22 +422,26 @@ export class SignalHandoff {
       };
     const linkedOnly = (handler: (request: Request) => Response | Promise<Response>) =>
       guarded((request) => (this.#role === null ? new Response(null, { status: 409 }) : handler(request)));
+    const linkedOrJoining = (handler: (request: Request) => Response | Promise<Response>) =>
+      guarded((request) =>
+        this.#role === null && !this.#joining ? new Response(null, { status: 409 }) : handler(request),
+      );
     return {
       "/handoff/join": guarded(() => this.#acceptJoin()),
-      "/handoff/ping": linkedOnly(() => Response.json({ state: this.#state })),
-      "/handoff/claim-ticket": linkedOnly(async (request) => {
+      "/handoff/ping": linkedOrJoining(() => Response.json({ state: this.#state })),
+      "/handoff/claim-ticket": linkedOrJoining(async (request) => {
         const body = decodeClaimRequest(await readText(request));
         if (!body) return new Response(null, { status: 400 });
         return Response.json({ claimed: this.#dependencies.signal.claimTicket(body.jti, body.exp) });
       }),
-      "/handoff/auth-event": linkedOnly(async (request) => {
+      "/handoff/auth-event": linkedOrJoining(async (request) => {
         const event = decodeAuthEvent(await request.text());
         if (!event) return new Response(null, { status: 400 });
         applyAuthEvent(this.#dependencies.signal, event);
         this.#dependencies.authEventApplied();
         return new Response(null, { status: 204 });
       }),
-      "/handoff/trusted": linkedOnly(async (request) => {
+      "/handoff/trusted": linkedOrJoining(async (request) => {
         const body = decodeTrustedBatch(await readText(request));
         if (!body) return new Response(null, { status: 400 });
         const signal = this.#dependencies.signal;
@@ -436,7 +454,7 @@ export class SignalHandoff {
         this.#dependencies.signal.importRefusals(body);
         return new Response(null, { status: 204 });
       }),
-      "/handoff/forward": linkedOnly((request) => this.#acceptForward(request)),
+      "/handoff/forward": linkedOrJoining((request) => this.#acceptForward(request)),
       "/handoff/discord-call": linkedOnly((request) => this.#acceptDiscordCall(request)),
       "/handoff/discord-delivery": linkedOnly(async (request) => {
         const body = decodeDiscordDeliveryRequest(await readText(request));
@@ -484,13 +502,14 @@ export class SignalHandoff {
     };
   }
 
-  #acceptJoin(): Response {
+  async #acceptJoin(): Promise<Response> {
     if (this.#role !== null || this.#state !== "ready") return new Response(null, { status: 409 });
     this.link("new");
-    return Response.json(
-      { snapshot: this.#dependencies.sealedState(), discord: this.#dependencies.discordApi() !== null },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const sealed = await this.#dependencies.sealedState();
+    const discord = this.#dependencies.discordApi() !== null;
+    return new Response(jsonStringStream('{"snapshot":', sealed, `,"discord":${discord}}`), {
+      headers: { "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 
   async #acceptForward(request: Request): Promise<Response> {

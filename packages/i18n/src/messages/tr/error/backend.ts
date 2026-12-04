@@ -60,6 +60,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot oturum açma penceresinde sayfayı yükleyemedi. İnternet bağlantısını kontrol edin, ardından oturum açma penceresini yeniden açın.",
   "error.backend.browserSignInReadFailed": "OpenBot pencereden oturumu okuyamadı.",
+  "error.backend.browserSignInSitePrompt":
+    "Bu site kendi kullanıcı adını ve parolasını istiyor. OpenBot bu tür bir oturum açmayı bu bilgisayardan gönderemez.",
   "error.backend.browserStopUnsupported": "Bu uzak ana makine sayfa yüklemesini durduramaz.",
   "error.backend.browserLocationFailed": "Sayfanın konumu ayarlanamadı.",
   "error.backend.browserPermissionsUnsupported": "Bu uzak ana bilgisayar konum isteklerini yanıtlayamaz.",
@@ -67,6 +69,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Bu site artık oturum açmanı istemiyor. Yeniden denemek için sayfayı yenile.",
   "error.backend.browserHttpSignInUnsupported": "Bu uzak ana makine bir siteye oturum açma alamaz.",
+  "error.backend.browserElementNotesUnavailable":
+    "Sayfa öğesi notları bu sekmede veya bu ana bilgisayarda kullanılamıyor.",
   "error.backend.sharedDataLocalOnly": "Paylaşılan veriler bu ajanları çalıştıran bilgisayarda yönetilir.",
   "error.backend.browserUrlProtocol": "Yalnızca HTTP(S) tarayıcı URL'lerine izin verilir.",
   "error.backend.sunshineNotReady": "Sunshine hazır hale gelmedi.",
@@ -392,6 +396,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Klasör yok veya zaten silinmiş.",
   "error.backend.libraryFolderOtherAgent": "Bir dosya yalnızca kendi ajanının klasörüne konabilir.",
   "error.backend.libraryFolderMoveInvalid": "Bu klasör oraya taşınamaz.",
+  "error.backend.dashboardCardLimit": "Pano yalnızca {limit} kart tutabilir.",
+  "error.backend.dashboardCardGone": "Kart yok veya zaten kaldırılmış.",
+  "error.backend.dashboardCardSize": "Kart bu boyutta olamaz.",
+  "error.backend.dashboardChart": "Karttaki grafik geçerli değil.",
+  "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
+  "error.backend.dashboardRefresh":
+    "Otomatik güncelleme için bir komut ve 10 saniye ile 1 gün arasında bir aralık gerekir.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalıdır.",
@@ -401,6 +412,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Okuma sınırı artık mevcut değil.",
   "error.backend.sharedFileOutside": "Paylaşılan dosya paylaşılan dizinin içinde olmalıdır.",
   "error.backend.sharedPathIsFolder": "Paylaşılan yol bir dosya değil, bir klasör.",
+  "error.backend.pathIsFolder":
+    "Bu bağlantı bir dosyayı değil, bir klasörü gösteriyor. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
   "error.backend.sharedPathNotFile": "Paylaşılan yol bir dosya değil.",
   "error.backend.workspaceFileOutside": "Çalışma alanı dosyası ajan çalışma alanının içinde olmalıdır.",
   "error.backend.workspacePathNotFile": "Çalışma alanı yolu bir dosya değil.",

@@ -6,6 +6,7 @@ import {
   ACCOUNT_LIVE_PRESENCE_CAP,
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
+  ACCOUNT_LIVE_SIGN_IN_REQUESTS,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
   type AccountLiveTicketReply,
   type AccountLiveTicketRequest,
@@ -23,6 +24,7 @@ import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } fro
 import {
   type SessionTruthCheckInput,
   type SessionTruthCheckResult,
+  type SessionTruthRead,
   type SessionTruthSnapshot,
   SessionTruthStore,
   type SessionTruthTouch,
@@ -103,6 +105,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #ticketsInFlight = 0;
   #remote: RemoteControlPlane | null = null;
   #truth: SessionTruthStore | null = null;
+  readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -230,6 +233,17 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
+  signInRequests(): number {
+    let sent = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        socket.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
+        sent += 1;
+      } catch {}
+    }
+    return sent;
+  }
+
   sessionTruthSync(snapshot: SessionTruthSnapshot): void {
     this.#sessionTruth().sync(snapshot);
   }
@@ -238,8 +252,20 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return this.#sessionTruth().touch(sessionId, usedAt);
   }
 
-  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult {
-    return this.#sessionTruth().check(input);
+  sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
+    return this.#sessionTruth().read(sessionId, now);
+  }
+
+  sessionTruthStale(at: number): void {
+    this.#sessionTruth().markStale(at);
+  }
+
+  sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult & { readonly ageMs: number } {
+    return { ...this.#sessionTruth().check(input), ageMs: Date.now() - this.#madeAt };
+  }
+
+  sessionTruthPing(): boolean {
+    return true;
   }
 
   #sessionTruth(): SessionTruthStore {

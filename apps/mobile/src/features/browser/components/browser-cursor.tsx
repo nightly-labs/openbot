@@ -113,10 +113,10 @@ function OutlinedIcon({ icon: Icon }: { icon: LucideIcon }) {
   return (
     <View style={{ width: CURSOR_SIZE, height: CURSOR_SIZE }}>
       <View style={{ position: "absolute", inset: 0 }}>
-        <Icon size={CURSOR_SIZE} color={EDGE} strokeWidth={5} />
+        <Icon size={CURSOR_SIZE} color={EDGE} strokeWidth={5} absoluteStrokeWidth={false} />
       </View>
       <View style={{ position: "absolute", inset: 0 }}>
-        <Icon size={CURSOR_SIZE} color={INK} strokeWidth={2} />
+        <Icon size={CURSOR_SIZE} color={INK} strokeWidth={2} absoluteStrokeWidth={false} />
       </View>
     </View>
   );

@@ -11,6 +11,7 @@ import type {
   AgentTurnCompletedEvent,
   ConversationPage,
   ConversationSnapshot,
+  NotificationRules,
 } from "@openbot/contracts/ipc";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { NOTIFICATION_SEALED_LIMIT } from "@openbot/contracts/notification-relay";
@@ -32,6 +33,7 @@ import {
   LIVE_ACTIVITY_SECRET_BYTES,
   liveActivityKeys,
 } from "@openbot/team-client/live-activity-seal";
+import { defaultNotificationDefaults } from "@openbot/team-client/notification-rules";
 import {
   openPushNotification,
   type PushNotificationContent,
@@ -75,6 +77,7 @@ const MAIN_WORK_TURN = "fixture-main-work-turn";
 const NEW_PHONE = "new-phone-session";
 const OLD_PHONE = "old-phone-session";
 const IPHONE = "iphone-session";
+const RULES_PHONE = "rules-phone-session";
 const logger = createOpenBotLogger("thread-notifications-e2e");
 const readOptions = {
   excludeRoutineEvents: true,
@@ -222,6 +225,8 @@ const directory = mkdtempSync(join(tmpdir(), "openbot-thread-notifications-"));
 const storePath = join(directory, "push-notifications.json");
 const store = new PushNotificationStore(storePath);
 
+let memberRules: NotificationRules | null = null;
+
 function notificationService(from: PushNotificationStore): PushNotificationService {
   return new PushNotificationService({
     agents,
@@ -233,6 +238,7 @@ function notificationService(from: PushNotificationStore): PushNotificationServi
         return "sent" as const;
       }),
     hiddenAgentIds: () => new Set(),
+    memberRules: () => memberRules,
     memberActive: (memberId) => memberId === MEMBER,
     lastUseElsewhere: () => null,
     atHostComputer: () => false,
@@ -246,7 +252,10 @@ function notificationService(from: PushNotificationStore): PushNotificationServi
 let phones = notificationService(store);
 
 const secrets = new Map(
-  [NEW_PHONE, OLD_PHONE, IPHONE].map((session) => [session, new Uint8Array(randomBytes(LIVE_ACTIVITY_SECRET_BYTES))]),
+  [NEW_PHONE, OLD_PHONE, IPHONE, RULES_PHONE].map((session) => [
+    session,
+    new Uint8Array(randomBytes(LIVE_ACTIVITY_SECRET_BYTES)),
+  ]),
 );
 const secretOf = (session: string) => {
   const secret = secrets.get(session);
@@ -507,6 +516,44 @@ try {
       `${OLD_PHONE} reply ${ROUTINE_THREAD}`,
     ]);
     return { said, questions };
+  });
+
+  await step("a phone with notification rules keeps its old thread choice until the member saves rules", async () => {
+    registerAndroid(RULES_PHONE, new Set(teamCapabilitiesForProtocol(10)));
+    phones.setThreadReplies(RULES_PHONE, false);
+    const toRulesPhone = (from: number) =>
+      sent
+        .slice(from)
+        .filter((request) => request.push.sessionId === RULES_PHONE)
+        .map((request) => `${opened(request).kind} ${opened(request).threadId}`);
+    const until = async (from: number, requestId: number) => {
+      events.emit("event", prompt(requestId, MAIN_THREAD));
+      await waitFor("rules phone question", () =>
+        toRulesPhone(from).some((line) => line.startsWith("input")) ? true : null,
+      );
+      events.emit("event", { type: "agent-input-resolved", kind: "prompt", requestId, agentId: AGENT });
+      return toRulesPhone(from);
+    };
+    const before = sent.length;
+    events.emit("event", sideTurn("side-turn-rules-1"));
+    const unsaved = await until(before, 60);
+    assert.deepEqual(
+      unsaved,
+      [`input ${MAIN_THREAD}`],
+      "The old Thread replies off choice was ignored with no saved rules.",
+    );
+    memberRules = { saved: true, defaults: defaultNotificationDefaults(), exceptions: [] };
+    const after = sent.length;
+    events.emit("event", sideTurn("side-turn-rules-2"));
+    const saved = await until(after, 61);
+    memberRules = null;
+    phones.remove(RULES_PHONE);
+    assert.deepEqual(
+      saved,
+      [`reply ${SIDE_THREAD}`, `input ${MAIN_THREAD}`],
+      "Saved rules with Thread replies on did not reach the phone.",
+    );
+    return { unsaved, saved };
   });
 
   await step("the choice stays when the phone registers again and when the host restarts", async () => {

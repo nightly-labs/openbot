@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import type {
   EmailErrorCode,
   EmailListPage,
@@ -5,20 +6,41 @@ import type {
   EmailThread,
   EmailThreadSummary,
 } from "@openbot/contracts/ipc";
-import { EMAIL_ADMIN_ROUTES, EMAIL_CAPABILITY, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
+import {
+  EMAIL_ADMIN_ROUTES,
+  EMAIL_CAPABILITY,
+  EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
+  EMAIL_TEMPLATE_ROUTES,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/email-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import type { EmailFile } from "../email/email-operations";
 import { EmailError } from "../email/email-operations";
 import {
   parseEmailAccountInput,
   parseEmailAccountPatch,
   parseEmailAccountRef,
+  parseEmailAttachment,
   parseEmailChange,
   parseEmailDetect,
+  parseEmailDraft,
+  parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
+  parseEmailPictureRef,
+  parseEmailPictureUpload,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSignatureCardInput,
+  parseEmailSignatureDefault,
+  parseEmailSignatureInput,
+  parseEmailSuggest,
+  parseEmailTemplateInput,
+  parseEmailTemplateRef,
   parseEmailThread,
 } from "../ipc/email-inputs";
 import type { TeamApiEmail } from "./dependencies";
@@ -26,7 +48,10 @@ import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-helpers";
 
-const EMAIL_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_ROUTES));
+const DRAFT_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_DRAFTS_ROUTES));
+const EMAIL_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_ROUTES), ...DRAFT_PATHS]);
+const CARD_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_SIGNATURE_CARD_ROUTES));
+const TEMPLATE_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_TEMPLATE_ROUTES), ...CARD_PATHS]);
 
 const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   auth: 502,
@@ -39,6 +64,8 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   keywords: 400,
   duplicate: 400,
   missing: 404,
+  "too-large": 413,
+  "files-gone": 409,
 };
 
 function parse<A>(decode: (value: unknown) => A, body: unknown): A {
@@ -95,10 +122,28 @@ function oldestIndex(messages: readonly EmailMessage[]): number {
   );
 }
 
+function withoutRich({ html: _html, inline: _inline, ...message }: EmailMessage): EmailMessage {
+  return message;
+}
+
+function oldestFirst(messages: readonly EmailMessage[]): number[] {
+  return messages
+    .map((_, index) => index)
+    .sort((a, b) => Date.parse(messages[a]?.at ?? "") - Date.parse(messages[b]?.at ?? ""));
+}
+
 function fittedThread(thread: EmailThread): EmailThread {
   let bytes = bytesOf(thread);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return thread;
   const messages = [...thread.messages];
+  for (const index of oldestFirst(messages)) {
+    const message = messages[index];
+    if (bytes <= WEBRTC_FRAME_BODY_BUDGET) break;
+    if (!message?.html) continue;
+    const plain = withoutRich(message);
+    bytes -= bytesOf(message) - bytesOf(plain);
+    messages[index] = plain;
+  }
   while (messages.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
     const [dropped] = messages.splice(oldestIndex(messages), 1);
     bytes -= bytesOf(dropped) + 1;
@@ -106,14 +151,30 @@ function fittedThread(thread: EmailThread): EmailThread {
   return fitted({ ...thread, messages });
 }
 
+function sendEmailFile(response: ServerResponse, file: EmailFile): "handled" {
+  response.writeHead(200, {
+    "Content-Type": file.type,
+    "Content-Length": String(file.bytes.byteLength),
+    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+  });
+  response.end(file.bytes);
+  return "handled";
+}
+
 export async function routeEmail(
   context: TeamApiRequestContext,
   email: TeamApiEmail | undefined,
 ): Promise<RouteOutcome> {
-  const { method, url, capabilities, member, request, json } = context;
+  const { method, url, capabilities, member, request, response, json } = context;
   const path = url.pathname;
-  if (method !== "POST" || !EMAIL_PATHS.has(path)) return "unmatched";
+  if (method !== "POST" || !(EMAIL_PATHS.has(path) || TEMPLATE_PATHS.has(path))) return "unmatched";
   if (!email || !capabilities.has(EMAIL_CAPABILITY)) throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (DRAFT_PATHS.has(path) && !capabilities.has(EMAIL_DRAFTS_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (TEMPLATE_PATHS.has(path) && !capabilities.has(EMAIL_TEMPLATES_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (CARD_PATHS.has(path) && !capabilities.has(EMAIL_SIGNATURE_CARDS_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
   switch (path) {
@@ -141,8 +202,36 @@ export async function routeEmail(
       return json(200, await run(email.apply(parse(parseEmailChange, body))));
     case EMAIL_ROUTES.send:
       return json(200, await run(email.send(parse(parseEmailSend, body))));
+    case EMAIL_DRAFTS_ROUTES.saveDraft:
+      return json(200, await run(email.saveDraft(parse(parseEmailDraft, body))));
+    case EMAIL_DRAFTS_ROUTES.deleteDraft:
+      return json(200, await run(email.deleteDraft(parse(parseEmailDraftRef, body))));
     case EMAIL_ROUTES.enhance:
       return json(200, await run(email.enhance(parse(parseEmailEnhance, body))));
+    case EMAIL_TEMPLATE_ROUTES.templates:
+      return json(200, fitted(await run(email.templates())));
+    case EMAIL_TEMPLATE_ROUTES.saveTemplate:
+      return json(200, await run(email.saveTemplate(parse(parseEmailTemplateInput, body))));
+    case EMAIL_TEMPLATE_ROUTES.removeTemplate:
+      return json(200, await run(email.removeTemplate(parse(parseEmailTemplateRef, body))));
+    case EMAIL_TEMPLATE_ROUTES.saveSignature:
+      return json(200, await run(email.saveSignature(parse(parseEmailSignatureInput, body))));
+    case EMAIL_TEMPLATE_ROUTES.removeSignature:
+      return json(200, await run(email.removeSignature(parse(parseEmailTemplateRef, body))));
+    case EMAIL_TEMPLATE_ROUTES.setDefaultSignature:
+      return json(200, await run(email.setDefaultSignature(parse(parseEmailSignatureDefault, body))));
+    case EMAIL_SIGNATURE_CARD_ROUTES.cards:
+      return json(200, fitted(await run(email.signatureCards())));
+    case EMAIL_SIGNATURE_CARD_ROUTES.saveCard:
+      return json(200, await run(email.saveSignatureCard(parse(parseEmailSignatureCardInput, body))));
+    case EMAIL_TEMPLATE_ROUTES.addPicture:
+      return json(200, await run(email.addPicture(parse(parseEmailPictureUpload, body))));
+    case EMAIL_TEMPLATE_ROUTES.picture:
+      return json(200, await run(email.picture(parse(parseEmailPictureRef, body))));
+    case EMAIL_ROUTES.suggest:
+      return json(200, await run(email.suggest(parse(parseEmailSuggest, body))));
+    case EMAIL_ROUTES.attachment:
+      return sendEmailFile(response, await run(email.attachment(parse(parseEmailAttachment, body))));
   }
   return "unmatched";
 }

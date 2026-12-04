@@ -12,6 +12,7 @@ import {
 } from "./host-live";
 import {
   HOST_TRUTH_TABLES,
+  type HostTruthAnswer,
   type HostTruthApplied,
   type HostTruthComparison,
   type HostTruthCopy,
@@ -83,6 +84,8 @@ export interface HostStateFill {
   listing?: HostStateCopy<HostStateListing>;
   bookmark?: HostStateCopy<string>;
 }
+
+export type HostStateInvalidation = "all" | "access";
 
 const HOST_STATE_SESSION_COPY_LIMIT = 256;
 
@@ -321,13 +324,14 @@ export class HostState extends DurableObject<WorkerBindings> {
     return true;
   }
 
-  invalidate(): number {
+  invalidate(scope: HostStateInvalidation = "all"): number {
     try {
       this.#ensureSchema();
       const sql = this.ctx.storage.sql;
       const generation = this.ctx.storage.transactionSync(() => {
         const [row] = sql.exec<{ generation: number }>(INVALIDATE).toArray();
-        sql.exec("DELETE FROM host_copy");
+        if (scope === "access") sql.exec("DELETE FROM host_copy WHERE key <> ?", LISTING_KEY);
+        else sql.exec("DELETE FROM host_copy");
         return row?.generation ?? this.#generation + 1;
       });
       this.#generation = generation;
@@ -349,5 +353,13 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   truthCopy(): HostTruthCopy {
     return this.#truth.copy();
+  }
+
+  readTruth(): HostTruthAnswer {
+    return this.#truth.read();
+  }
+
+  markTruthStale(at: number): void {
+    this.#truth.markStale(at);
   }
 }

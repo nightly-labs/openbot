@@ -684,13 +684,6 @@
   white-space: nowrap;
 }
 
-.agent-thread-composer .composer-editor-placeholder {
-  inset-inline-end: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .threads-pane-scroll {
   display: flex;
   min-height: 0;

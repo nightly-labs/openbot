@@ -244,6 +244,16 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationRuntime(agentId, threadId);
   }
 
+  readTurnMessagesOfItemType(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    itemType: string,
+    limit: number,
+  ): ConversationMessage[] {
+    return this.#conversations.readTurnMessagesOfItemType(agentId, threadId, turnId, itemType, limit);
+  }
+
   readAgentHistory(agentId: string, threadId: string, selection: AgentHistorySelection) {
     return this.#agentHistory.read(agentId, threadId, selection);
   }

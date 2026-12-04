@@ -1836,10 +1836,14 @@ export const messages = {
     many: "متصل · {count} أداة",
     other: "متصل · {count} أداة",
   },
+  "mobile.server.mcp.noTools":
+    "متصل، لكن الخادم لا يعرض أي أدوات. تحقّق من الأدوات المفعّلة في إعدادات الخدمة نفسها، ثم اختبر مجددًا.",
   "mobile.server.mcp.signInOnComputer":
     "يطلب منك خادم MCP هذا تسجيل الدخول. سجّل الدخول من OpenBot على حاسوب، ثم اختبر مجددًا.",
   "mobile.server.mcp.signIn": "تسجيل الدخول",
   "mobile.server.mcp.signInHere": "يطلب خادم MCP هذا تسجيل الدخول. اضغط تسجيل الدخول، ثم اختبر مرة أخرى.",
+  "mobile.server.mcp.signInNotOffered":
+    "لا يسمح هذا الخادم لـ OpenBot بتسجيل الدخول. لا يحتاج الخادم الذي يقبل مفتاحًا في عنوانه أو في الرؤوس إلى تسجيل الدخول: اضغط اختبار الاتصال لمعرفة ما إذا كان يجد الأدوات. إذا لم يجد أي أدوات، فاستخدم طريقة أخرى للاتصال، مثل خادم MCP محلي.",
   "mobile.server.mcp.signedInDescription": "{server} مسجّل الدخول إلى خادم MCP هذا.",
   "mobile.server.mcp.signOut": "تسجيل الخروج",
   "mobile.server.mcp.saveFailed": "تعذّر حفظ التغيير. أعد المحاولة.",
@@ -1952,6 +1956,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "تثبيت التحديثات تلقائيًا",
   "mobile.server.update.autoInstallDescription":
     "يُعاد تشغيل {name} على التحديث المنزّل عندما يكون وكلاؤه في وضع الخمول. ينقطع اتصال الأعضاء لوقت قصير ثم يتصلون مجددًا تلقائيًا.",
+  "mobile.server.update.earlyAccessTitle": "الوصول المبكر",
+  "mobile.server.update.earlyAccessDescription": "يتلقى {name} كل إصدار أثناء طرحه، قبل أن تحصل عليه معظم الخوادم.",
   "mobile.server.update.waitingFor": "في انتظار {reasons}.",
   "mobile.server.update.disabledTitle": "التحديثات عن بُعد معطّلة",
   "mobile.server.update.disabledDescription":

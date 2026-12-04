@@ -134,6 +134,15 @@ function watchTexts(t: MobileText["t"], waiting: number): Record<string, string>
   return text;
 }
 
+export const WATCH_SNAPSHOT_LIVE_KEYS = [
+  "activityByServer",
+  "approvalRequests",
+  "threadWaitsByServer",
+  "unreadAgentIds",
+  "unreadCounts",
+] as const satisfies readonly (keyof LiveWorkspaceState)[];
+type WatchSnapshotLiveKey = (typeof WATCH_SNAPSHOT_LIVE_KEYS)[number];
+
 export interface WatchSnapshotInput {
   servers: readonly MobileServer[];
   agents: readonly MobileAgent[];
@@ -142,7 +151,7 @@ export interface WatchSnapshotInput {
   pins: (serverId: string) => readonly SidebarPin[];
   layout: (serverId: string) => SidebarLayoutSnapshot | null;
   paused: boolean;
-  live: LiveWorkspaceState;
+  live: Pick<LiveWorkspaceState, WatchSnapshotLiveKey>;
   conversation: (agentId: string) => MobileConversation | undefined;
   avatar: (agent: MobileAgent) => string | undefined;
   faces: (agent: MobileAgent) => WatchFaces | undefined;

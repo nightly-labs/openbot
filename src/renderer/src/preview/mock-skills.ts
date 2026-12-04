@@ -1,9 +1,11 @@
 import {
+  type DeleteLibrarySkillsInput,
   type GithubSkillSource,
   githubSkillDetail,
   githubSkillId,
   type InstalledSkill,
   isGithubSkillId,
+  type LibrarySkill,
   type MarketplaceSkillDetail,
   type MarketplaceSkillPage,
   type MarketplaceSkillQuery,
@@ -291,10 +293,39 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
     },
   };
 
+  function holders(skillId: string): string[] {
+    return [...installedSkills.entries()]
+      .filter(([, installed]) => installed.some((item) => item.skillId === skillId))
+      .map(([agentId]) => agentId);
+  }
+
+  async function listLibrary(): Promise<LibrarySkill[]> {
+    return localSkills.map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      agentIds: holders(skill.id),
+    }));
+  }
+
+  async function deleteLibrary({ skillIds }: DeleteLibrarySkillsInput): Promise<void> {
+    for (const skillId of skillIds) {
+      for (const agentId of holders(skillId))
+        writeInstalled(
+          agentId,
+          readInstalledSkills(agentId).filter((item) => item.skillId !== skillId),
+        );
+      const index = localSkills.findIndex((item) => item.id === skillId);
+      if (index >= 0) localSkills.splice(index, 1);
+    }
+  }
+
   return {
     skills,
     installedSkills,
     readInstalledSkills,
+    listLibrary,
+    deleteLibrary,
     readGithub: async (link: string) => clone(readMockGithub(link)),
   };
 }

@@ -57,6 +57,10 @@ export const messages = {
   "error.agent.modelUnavailable": "O modelo selecionado para o agente está indisponível.",
   "error.agent.modelProviderNotConnected":
     'O modelo selecionado para o agente, "{model}", está indisponível: {provider} não está conectado.',
+  "error.agent.modelProviderFailed":
+    'O modelo selecionado para o agente, "{model}", está indisponível. {provider} tem um erro: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'O modelo selecionado para o agente, "{model}", está indisponível. Verifique {provider} em Configurações do servidor > Provedores e tente novamente. Último erro: {detail}',
   "error.agent.modelProviderSignInRequired":
     'O modelo selecionado para o agente, "{model}", está indisponível: {provider} precisa de login. Entre no {provider} e tente de novo.',
   "error.agent.modelProviderNotInstalled":
@@ -75,6 +79,8 @@ export const messages = {
   "error.agent.modelNotListed": 'O modelo "{model}" não está disponível. Modelos disponíveis: {models}.',
   "error.agent.providerNotListed":
     "Nenhum modelo de {provider} está disponível agora. Chame list_models para ver os modelos disponíveis.",
+  "error.agent.providerNotReady": "{provider} não pode funcionar agora: {reason} O usuário corrige isso em {settings}.",
+  "error.agent.providerOff": "{provider} está desativado. O usuário o ativa em {settings}.",
   "error.agent.creatorModelNotListed":
     'Seu modelo "{model}" não está na lista de modelos agora, então o novo agente não pode começar nele. Tente de novo em alguns segundos ou defina provider e model com um modelo que list_models mostra.',
   "error.agent.reasoningEffortUnsupported":
@@ -143,6 +149,8 @@ export const messages = {
     "O trabalho de outro agente ainda usa a pasta deste agente. Exclua este agente de novo quando esse trabalho terminar ou depois de reiniciar o OpenBot.",
   "error.agent.deleteFolderLocked":
     "Outro programa ainda usa a pasta deste agente, por exemplo um programa que o agente iniciou. Feche esse programa ou reinicie o computador em que este agente roda e exclua o agente novamente.",
+  "error.agent.deleteFolderNoPermission":
+    "O OpenBot não tem permissão para remover alguns arquivos da pasta deste agente. Peça ao administrador do computador em que este agente roda para removê-los e exclua o agente novamente.",
   "error.agent.deleteWhenFolderFree":
     "O trabalho de outro agente ainda usa a pasta deste agente. O OpenBot exclui este agente quando esse trabalho terminar.",
   "error.agent.duplicationBusy": "Este agente já está sendo duplicado.",

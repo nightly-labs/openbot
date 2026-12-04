@@ -1092,7 +1092,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       thread.heldRecords.push(record);
       return;
     }
-    if (record.type === "compaction_end") this.#turnContext.resend(thread.id);
+    if (record.type === "compaction_end") this.#turnContext.noteCompaction(thread.id);
     if (record.type === "agent_start" && !this.options.profileGeneration && this.#threads.get(thread.id) === thread) {
       if (thread.turn?.finishing) {
         thread.heldRecords = [record];

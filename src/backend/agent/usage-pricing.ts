@@ -99,6 +99,7 @@ const PRICES: Readonly<Record<string, Price>> = {
     short: { input: 1, cached: 0.2, output: 2 },
     long: { from: GROK_LONG, input: 2, cached: 0.4, output: 4 },
   },
+  "claude:claude-fable-5-2": { ...claude(8, 0.2, 40), verified: "2026-12-04" },
   "claude:claude-fable-5-1": claude(10, 0.25, 50),
   "claude:claude-fable-5": claude(10, 1, 50),
   "claude:claude-opus-5-5": claude(4, 0.2, 20),

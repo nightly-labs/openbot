@@ -66,6 +66,7 @@ export const messages = {
   "app.rail.providers": "ผู้ให้บริการ",
   "app.rail.crm": "CRM",
   "app.rail.email": "อีเมล",
+  "app.rail.dashboard": "แดชบอร์ด",
   "app.rail.marketplace": "มาร์เก็ตเพลส",
   "app.rail.settings": "การตั้งค่า",
   "app.rail.hideItem": "ซ่อน {name}",

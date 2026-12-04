@@ -30,7 +30,7 @@ import {
 } from "./billing-errors";
 import type { CreditPurchase } from "./billing-purchase";
 import { paymentReversal } from "./billing-sales";
-import { checkoutTax } from "./billing-tax";
+import type { CheckoutTax } from "./billing-tax";
 import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
@@ -77,9 +77,10 @@ type CreditReturnTarget = "desktop" | "web";
 export interface CreditServiceOptions {
   database: D1Database;
   billing: D1Database;
+  billingReads?: D1Database | null;
   stripe: StripeClient;
   secretKey: string;
-  countryRequired: boolean;
+  checkoutTax: (customerId: string) => Effect.Effect<CheckoutTax | null, Failure>;
   now: () => number;
   ensureCustomer: (user: { id: string; email: string }) => Effect.Effect<string, Failure>;
   analytics?: AccountAnalytics;
@@ -217,9 +218,10 @@ function serverBalancesStatement(billing: D1Database, serverIds: readonly string
 export class CreditService {
   readonly #database: D1Database;
   readonly #billing: D1Database;
+  readonly #billingReads: D1Database | null;
   readonly #stripe: StripeClient;
   readonly #secretKey: string;
-  readonly #countryRequired: boolean;
+  readonly #checkoutTax: CreditServiceOptions["checkoutTax"];
   readonly #now: () => number;
   readonly #ensureCustomer: CreditServiceOptions["ensureCustomer"];
   readonly #analytics: AccountAnalytics;
@@ -229,9 +231,10 @@ export class CreditService {
   constructor(options: CreditServiceOptions) {
     this.#database = options.database;
     this.#billing = options.billing;
+    this.#billingReads = options.billingReads ?? null;
     this.#stripe = options.stripe;
     this.#secretKey = options.secretKey;
-    this.#countryRequired = options.countryRequired;
+    this.#checkoutTax = options.checkoutTax;
     this.#now = options.now;
     this.#ensureCustomer = options.ensureCustomer;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
@@ -246,6 +249,7 @@ export class CreditService {
   ): Effect.fn.Return<CreditsState, Failure> {
     const now = this.#now();
     const replicaServers = serverReads === "replica";
+    const displayReads = replicaServers ? this.#billingReads : null;
     const [[lockedRows, batchedRows], replicaRows, personalRow] = yield* Effect.all(
       [
         billingCall(() =>
@@ -257,7 +261,7 @@ export class CreditService {
         replicaServers
           ? billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<CreditStateRow>())
           : Effect.succeed(null),
-        billingCall(() => personalWalletStatement(this.#billing, userId, now).first<WalletRow>()),
+        billingCall(() => personalWalletStatement(displayReads ?? this.#billing, userId, now).first<WalletRow>()),
       ],
       { concurrency: "unbounded" },
     );
@@ -267,7 +271,7 @@ export class CreditService {
         ? []
         : (yield* billingCall(() =>
             serverBalancesStatement(
-              replicaServers ? replicaD1(this.#billing) : this.#billing,
+              displayReads ?? (replicaServers ? replicaD1(this.#billing) : this.#billing),
               hosts.map((host) => host.server_id),
               now,
             ).all<ServerBalanceRow>(),
@@ -316,7 +320,7 @@ export class CreditService {
   }).bind(this);
 
   activity(userId: string): Effect.Effect<CreditActivity, Failure> {
-    return creditActivity(this.#database, this.#billing, userId);
+    return creditActivity(this.#database, this.#billingReads ?? this.#billing, userId);
   }
 
   createCheckout(input: CreditCheckoutInput): Effect.Effect<{ url: string }, Failure> {
@@ -350,7 +354,7 @@ export class CreditService {
     const price = (yield* this.#prices()).get(creditLookupKey(stop));
     if (!price || !priceHasCurrency(price, request.currency)) return yield* unavailable();
     const customerId = yield* this.#ensureCustomer(user);
-    const tax = yield* checkoutTax(this.#stripe, customerId, this.#countryRequired);
+    const tax = yield* this.#checkoutTax(customerId);
     const url = returnUrl(input.origin, input.target);
     const now = this.#now();
     const metadata: Record<string, string> = {

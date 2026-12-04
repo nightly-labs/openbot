@@ -546,7 +546,7 @@ try {
           const throughB = await postWebhook(homeB, `msg_off_b_${label}`);
           const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
           expect(
-            direct === 202 && throughB === 202,
+            direct === 200 && throughB === 200,
             `a ${direct}, b ${throughB}, ${JSON.stringify({ before, after })}`,
           );
           expect(host.webhooks.includes(`msg_off_a_${label}`), "The host on a did not get the event sent to a.");
@@ -594,7 +594,7 @@ try {
     const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
     const throughEntry = await postWebhook(homeA, "msg_on_entry");
     const direct = await postWebhook(homeB, "msg_on_b");
-    expect(throughEntry === 202 && direct === 202, `entry ${throughEntry}, b ${direct}`);
+    expect(throughEntry === 200 && direct === 200, `entry ${throughEntry}, b ${direct}`);
     expect(host.webhooks.includes("msg_on_entry"), "The host on b did not get the event sent to the entry.");
     expect(host.webhooks.includes("msg_on_b"), "The host on b did not get the event sent to b.");
     const after = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
@@ -605,7 +605,7 @@ try {
       JSON.stringify(wake?.home) === JSON.stringify({ id: "b", url: `http://127.0.0.1:${bSignal}` }),
       JSON.stringify(wake),
     );
-    return "socket ready on b; entry 202 through one forward (a forwarded +1, b received +1); b 202 direct; route-wake answered home b";
+    return "socket ready on b; entry 200 through one forward (a forwarded +1, b received +1); b 200 direct; route-wake answered home b";
   });
 
   await check("A Telegram /start link sent to the entry links the chat to the host on home b", async () => {
@@ -665,7 +665,7 @@ try {
     );
     await readyWithin(resumed);
     const status = await postWebhook(homeA, "msg_resumed");
-    expect(status === 202, `status ${status}`);
+    expect(status === 200, `status ${status}`);
     expect(resumed.webhooks.includes("msg_resumed"), "The resumed host did not get the event.");
     return "resume hello on b got ready with no new tickets; an event sent to the entry reached it";
   });
@@ -682,7 +682,7 @@ try {
     const host = current;
     expect(host !== null && host.url === HOME_B_URL, "No host on b.");
     const held = await postWebhook(homeB, "msg_drain_b");
-    expect(held === 202 && host.webhooks.includes("msg_drain_b"), `held ${held}`);
+    expect(held === 200 && host.webhooks.includes("msg_drain_b"), `held ${held}`);
     const tickets = await ingressTickets("place", ROUTES);
     expect(tickets.signalUrl === ENTRY_URL && tickets.claim === null, `${tickets.signalUrl} ${tickets.claim}`);
     expect(storedIngressHome() === null, `stored ${storedIngressHome()}`);
@@ -690,7 +690,7 @@ try {
     const moved = remember(await connectIngress(tickets));
     const throughB = await postWebhook(homeB, "msg_drain_after_b");
     const direct = await postWebhook(homeA, "msg_drain_after_a");
-    expect(throughB === 202 && direct === 202, `b ${throughB}, a ${direct}`);
+    expect(throughB === 200 && direct === 200, `b ${throughB}, a ${direct}`);
     expect(moved.webhooks.includes("msg_drain_after_b") && moved.webhooks.includes("msg_drain_after_a"), "lost event");
     return "b kept delivering while the host was on b; new tickets named the entry and cleared the stored home; after the move, events to a and b reached the host on a";
   });
@@ -709,7 +709,7 @@ try {
       expect(released.signalUrl === ENTRY_URL && released.claim === null, "A released desktop left the entry.");
       const host = remember(await connectIngress(tickets));
       const status = await postWebhook(homeB, "msg_entry_request");
-      expect(status === 202 && host.webhooks.includes("msg_entry_request"), `status ${status}`);
+      expect(status === 200 && host.webhooks.includes("msg_entry_request"), `status ${status}`);
       return "entry request and released desktop (no field): entry URL, no claim, stored home cleared; events reach the host on a";
     },
   );

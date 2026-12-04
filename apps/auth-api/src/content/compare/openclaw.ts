@@ -6,9 +6,9 @@ const OPENCLAW_DOCS = "https://docs.openclaw.ai";
 export const OPENCLAW_COMPARISON: Comparison = {
   rival: { name: "OpenClaw", mark: "openclaw" },
   answer:
-    "OpenBot and OpenClaw are close: both run AI agents on your own computer, use the AI plans you already pay for, and have apps for desktop, iPhone and Android. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team of separate agents, and to reach them from your phone anywhere with no VPN. Choose OpenClaw if you want to talk to one or more agents in WhatsApp, Signal or iMessage, with an MIT-licensed Gateway.",
+    "OpenBot and OpenClaw are close: both run AI agents on your own computer, use the AI plans you already pay for, and have apps for desktop, iPhone and Android. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team of separate agents, and to reach them from your phone anywhere with no VPN. Both answer in WhatsApp, Telegram, Slack and Discord. Choose OpenClaw if you want to talk to your agents in Signal, iMessage or one of more than 20 other messaging apps, with an MIT-licensed Gateway.",
   chooseOpenBot: [
-    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, Pi and Muse Code as separate agents in one team, each with its own job.",
+    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, GitHub Copilot CLI, Cline, Pi and Muse Code as separate agents in one team, each with its own job.",
     "You want your phone to reach your agents from anywhere, with no VPN, tunnel or public address to set up.",
     "You pay for Google AI Pro or Ultra and want your agents to use that plan.",
     "You want your agents to work 24/7 with no VPS to set up: use a hosted OpenBot server.",
@@ -16,7 +16,7 @@ export const OPENCLAW_COMPARISON: Comparison = {
   rivalPlans:
     "OpenClaw signs in with ChatGPT or Codex, a Claude Code login, SuperGrok or X Premium, and GitHub Copilot, or uses API keys and local models. For new Gemini connections, OpenClaw documents a Google API key or Vertex AI.",
   chooseRival: [
-    "You want to talk to your assistant in WhatsApp, Signal or iMessage.",
+    "You want to talk to your assistant in Signal, iMessage, Microsoft Teams or Matrix.",
     "You need the MIT license, for example for commercial use.",
     "You want many plugins and skills from a large open-source community.",
   ],

@@ -118,7 +118,7 @@ export function ComposerAttachmentTile({
         style={{ backgroundColor: raised }}
         onPress={onRemove}
       >
-        <X color={String(foreground)} size={15} strokeWidth={2.4} />
+        <X color={String(foreground)} size={15} />
       </Pressable>
     </Animated.View>
   );

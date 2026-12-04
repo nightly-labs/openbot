@@ -1,6 +1,13 @@
 import { serializeAttachmentReference } from "@openbot/contracts/attachment-references";
 import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
-import { markdownListLineBreak } from "@openbot/contracts/markdown-lists";
+import {
+  type MarkdownListIndentDirection,
+  type MarkdownListReplacement,
+  markdownListIndent,
+  markdownListLineBreak,
+} from "@openbot/contracts/markdown-lists";
+
+const EDITOR_TOKEN = "\uFFFC";
 
 export function serializeEditor(editor: HTMLDivElement): string {
   return Array.from(editor.childNodes).map(serializeNode).join("");
@@ -223,6 +230,56 @@ export function insertLineBreak(editor: HTMLDivElement): void {
   insertPlainText(editor, "");
 }
 
+function replaceIndentSpan(
+  editor: HTMLDivElement,
+  selection: Selection,
+  text: string,
+  replacements: MarkdownListReplacement[],
+): boolean {
+  const first = replacements[0];
+  const last = replacements.at(-1);
+  if (!first || !last) return false;
+  const span = text.slice(first.start, last.end);
+  if (span.includes(EDITOR_TOKEN)) return false;
+  const target = rangeFromTextOffsets(editor, first.start, last.end);
+  if (!target) return false;
+  const indented = replacements.reduceRight(
+    (result, replacement) =>
+      result.slice(0, replacement.start - first.start) + replacement.text + result.slice(replacement.end - first.start),
+    span,
+  );
+  selection.removeAllRanges();
+  selection.addRange(target);
+  insertPlainText(editor, indented);
+  return true;
+}
+
+export function indentListItems(editor: HTMLDivElement, direction: MarkdownListIndentDirection): boolean {
+  const selection = window.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (!selection || !range || !editor.contains(range.commonAncestorContainer)) return false;
+  const start = editorTextOffset(editor, range.startContainer, range.startOffset);
+  const end = editorTextOffset(editor, range.endContainer, range.endOffset);
+  const text = editorText(editor);
+  const edit = markdownListIndent(text, start, end, direction);
+  if (!edit) return false;
+  if (!replaceIndentSpan(editor, selection, text, edit.replacements)) {
+    for (const replacement of edit.replacements.toReversed()) {
+      const target = rangeFromTextOffsets(editor, replacement.start, replacement.end);
+      if (!target) continue;
+      selection.removeAllRanges();
+      selection.addRange(target);
+      insertPlainText(editor, replacement.text);
+    }
+  }
+  const moved = rangeFromTextOffsets(editor, edit.start, edit.end);
+  if (moved) {
+    selection.removeAllRanges();
+    selection.addRange(moved);
+  }
+  return true;
+}
+
 function isTrailingPlaceholder(node: HTMLElement): boolean {
   return node.tagName === "BR" && !node.nextSibling;
 }
@@ -342,7 +399,7 @@ function editorSegments(root: Node): Node[] {
 export function editorText(root: Node): string {
   return editorSegments(root)
     .map((node) =>
-      node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : node.nodeName === "BR" ? "\n" : "\uFFFC",
+      node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : node.nodeName === "BR" ? "\n" : EDITOR_TOKEN,
     )
     .join("");
 }

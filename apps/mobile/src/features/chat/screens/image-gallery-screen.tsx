@@ -102,7 +102,7 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
               router.back();
             }}
           >
-            <ArrowLeft color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ArrowLeft color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           <View className="min-w-0 flex-1 flex-row justify-center" pointerEvents="none">
             <GlassView
@@ -153,7 +153,7 @@ function GalleryContent({ entry }: { entry: ImageGalleryEntry }) {
                 accessibilityState={{ busy: files.busy }}
                 className="flex-1 items-center justify-center"
               >
-                <Ellipsis color={String(foreground)} size={24} strokeWidth={2} />
+                <Ellipsis color={String(foreground)} size={24} />
               </View>
             </GlassView>
           </MenuView>

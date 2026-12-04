@@ -59,6 +59,10 @@ export const messages = {
   "error.agent.modelUnavailable": "Het gekozen model van de agent is niet beschikbaar.",
   "error.agent.modelProviderNotConnected":
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} is niet verbonden.",
+  "error.agent.modelProviderFailed":
+    "Het gekozen model “{model}” van de agent is niet beschikbaar. {provider} heeft een fout: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "Het gekozen model “{model}” van de agent is niet beschikbaar. Controleer {provider} in Serverinstellingen > Aanbieders en probeer het daarna opnieuw. Laatste fout: {detail}",
   "error.agent.modelProviderSignInRequired":
     "Het gekozen model “{model}” van de agent is niet beschikbaar: {provider} vraagt om aanmelding. Meld je aan bij {provider} en probeer het opnieuw.",
   "error.agent.modelProviderNotInstalled":
@@ -77,6 +81,8 @@ export const messages = {
   "error.agent.modelNotListed": "Model “{model}” is niet beschikbaar. Beschikbare modellen: {models}.",
   "error.agent.providerNotListed":
     "Er is nu geen model van {provider} beschikbaar. Roep list_models aan om de beschikbare modellen te zien.",
+  "error.agent.providerNotReady": "{provider} kan nu niet werken: {reason} De gebruiker lost dit op in {settings}.",
+  "error.agent.providerOff": "{provider} staat uit. De gebruiker zet het aan in {settings}.",
   "error.agent.creatorModelNotListed":
     "Je model ‘{model}’ staat nu niet in de modellijst, dus de nieuwe agent kan er niet mee starten. Probeer het over een paar seconden opnieuw, of zet provider en model op een model dat list_models toont.",
   "error.agent.reasoningEffortUnsupported":
@@ -152,6 +158,8 @@ export const messages = {
     "Werk van een andere agent gebruikt de map van deze agent nog. Verwijder deze agent opnieuw als dat werk klaar is, of nadat je OpenBot opnieuw start.",
   "error.agent.deleteFolderLocked":
     "Een ander programma gebruikt de map van deze agent nog, bijvoorbeeld een programma dat de agent heeft gestart. Sluit dat programma of start de computer waarop deze agent draait opnieuw op en verwijder de agent daarna opnieuw.",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot heeft geen toestemming om enkele bestanden in de map van deze agent te verwijderen. Vraag de beheerder van de computer waarop deze agent draait om ze te verwijderen en verwijder de agent daarna opnieuw.",
   "error.agent.deleteWhenFolderFree":
     "Werk van een andere agent gebruikt de map van deze agent nog. OpenBot verwijdert deze agent als dat werk klaar is.",
   "error.agent.duplicationBusy": "Deze agent wordt al gedupliceerd.",

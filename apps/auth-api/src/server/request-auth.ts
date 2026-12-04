@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
-import { withAccountLiveCredits } from "./account-live";
+import { accountLiveStore, withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
@@ -36,6 +36,7 @@ import {
   createOwnerTransferEmailDelivery,
   createTeamInviteEmailDelivery,
 } from "./email-delivery";
+import { ExtensionSignInError, ExtensionSignInService } from "./extension-sign-in";
 import {
   COUNT_FEEDBACK,
   DELETE_EARLIER_FEEDBACK_DAYS,
@@ -69,6 +70,7 @@ import {
 import { Referrals } from "./referrals";
 import {
   deliverPendingRemoteAuthEvents,
+  inRequestAuthEventLeases,
   notifyAccountProfileChanged,
   RemoteControlPlane,
   RemoteControlPlaneError,
@@ -108,8 +110,18 @@ export function requestAccountAttribution(): AccountAttribution {
   return new AccountAttribution({ database: bindings.DB, analytics: accountAnalytics(bindings) });
 }
 
+const authServices = new WeakMap<WorkerBindings, AuthService>();
+
 export function requestAuthService(): AuthService {
   const bindings = requireWorkerBindings(env);
+  const known = authServices.get(bindings);
+  if (known) return known;
+  const service = buildAuthService(bindings);
+  authServices.set(bindings, service);
+  return service;
+}
+
+function buildAuthService(bindings: WorkerBindings): AuthService {
   const exposeDevelopmentCode = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
   const analytics = accountAnalytics(bindings);
   return new AuthService({
@@ -145,6 +157,30 @@ export function requestCompanySignIn(): CompanySignInService {
     joinServer: (hostId, userId, options) => remote().joinByCompanySignIn(hostId, userId, options),
     sessionTruth: sessionTruth(bindings, schedule),
   });
+}
+
+export function requestExtensionSignIn(): ExtensionSignInService {
+  const bindings = requireWorkerBindings(env);
+  const allowances = sourceIpAllowances(bindings);
+  const live = accountLiveStore(bindings);
+  return new ExtensionSignInService(bindings, {
+    issueCode: (userId, input) => requestCompanySignIn().issueBrowserExtensionCode(userId, input),
+    allowStartIp: allowances.signIn,
+    allowPollIp: allowances.ticket,
+    notify: (userId) =>
+      Effect.sync(() => {
+        if (live) schedule(live.signInRequests(userId));
+      }),
+  });
+}
+
+export function extensionSignInErrorResponse(error: unknown): Response {
+  if (error instanceof ExtensionSignInError) {
+    const response = apiError(error.status, error.code, error.message);
+    if (error.retryAfterSeconds !== undefined) response.headers.set("Retry-After", String(error.retryAfterSeconds));
+    return response;
+  }
+  return authErrorResponse(error);
 }
 
 export function companySignInErrorResponse(error: unknown): Response {
@@ -602,14 +638,25 @@ export function requestOwnerTransferEmailDelivery(): OwnerTransferEmailDelivery 
   return createOwnerTransferEmailDelivery(bindings, accountAnalytics(bindings));
 }
 
+const remoteControlPlanes = new WeakMap<WorkerBindings, RemoteControlPlane>();
+
+function sharedRemoteControlPlane(bindings: WorkerBindings): RemoteControlPlane {
+  if (!inRequestAuthEventLeases()) return new RemoteControlPlane(bindings, { schedule });
+  const known = remoteControlPlanes.get(bindings);
+  if (known) return known;
+  const remote = new RemoteControlPlane(bindings, { schedule });
+  remoteControlPlanes.set(bindings, remote);
+  return remote;
+}
+
 export function requestRemoteControlPlane(): RemoteControlPlane {
-  return new RemoteControlPlane(requireWorkerBindings(env), { schedule });
+  return sharedRemoteControlPlane(requireWorkerBindings(env));
 }
 
 function lazyRemoteControlPlane(bindings: WorkerBindings): () => RemoteControlPlane {
   let remote: RemoteControlPlane | null = null;
   return () => {
-    remote ??= new RemoteControlPlane(bindings, { schedule });
+    remote ??= sharedRemoteControlPlane(bindings);
     return remote;
   };
 }
@@ -644,6 +691,7 @@ function requestHostedBilling(developerKey: string | null = null) {
     developerKey,
     planChanged: (hostId) => remote().planChanged(hostId),
     licenseChanged: (userId) => remote().licenseChanged(userId),
+    flushSessionRevocations: () => Effect.sync(() => schedule(deliverPendingRemoteAuthEvents(bindings, Date.now()))),
     schedule,
   });
 }

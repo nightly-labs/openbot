@@ -24,6 +24,8 @@ declare namespace chrome {
     const id: string;
     function getURL(path: string): string;
     function getManifest(): { version: string };
+    function reload(): void;
+    const onUpdateAvailable: { addListener(listener: (details: { version: string }) => void): void };
     interface MessageSender {
       tab?: tabs.Tab;
       url?: string;
@@ -62,20 +64,25 @@ declare namespace chrome {
     interface Alarm {
       name: string;
     }
-    function create(name: string, info: { when: number }): Promise<void>;
+    function create(name: string, info: { when: number } | { delayInMinutes: number }): Promise<void>;
     function clear(name: string): Promise<boolean>;
     const onAlarm: { addListener(listener: (alarm: Alarm) => void): void };
   }
   export namespace notifications {
     function create(
       id: string,
-      options: { type: "basic"; iconUrl: string; title: string; message: string },
+      options: { type: "basic"; iconUrl: string; title: string; message: string; requireInteraction?: boolean },
     ): Promise<string>;
     function clear(id: string): Promise<boolean>;
     const onClicked: { addListener(listener: (id: string) => void): void };
   }
+  export namespace action {
+    function setBadgeText(details: { text: string }): Promise<void>;
+  }
   export namespace windows {
     const WINDOW_ID_CURRENT: number;
+    function getLastFocused(): Promise<{ id?: number; focused: boolean }>;
+    function getCurrent(): Promise<{ id?: number }>;
   }
   export namespace offscreen {
     function createDocument(details: { url: string; reasons: string[]; justification: string }): Promise<void>;
@@ -173,6 +180,7 @@ declare namespace chrome {
     function cancel(downloadId: number): Promise<void>;
     const onDeterminingFilename: {
       addListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
+      removeListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
     };
   }
   export namespace identity {

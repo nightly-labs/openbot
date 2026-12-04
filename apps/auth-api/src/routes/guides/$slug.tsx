@@ -18,6 +18,9 @@ export const Route = createFileRoute("/guides/$slug")({
         statusCode: 308,
       });
     }
+    if (params.slug === "ai-agent-workflow") {
+      throw redirect({ to: "/guides/$slug", params: { slug: "ai-agent-workflows" }, statusCode: 301 });
+    }
 
     return loadGuide(params.slug);
   },

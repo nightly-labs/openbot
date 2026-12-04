@@ -163,32 +163,43 @@ async function catalogSteering(client: AgentClient): Promise<CatalogSteering> {
 const requests = async (log: string) =>
   (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "steering").length;
 
-async function steerDuringReply(client: AgentClient, thread: string, log: string, messages: readonly string[]) {
+async function steerDuringReply(
+  client: AgentClient,
+  thread: string,
+  log: string,
+  messages: readonly string[],
+  steerAfterMethod?: string,
+) {
   const started = new Map<string, number>();
   const completed: { id: string; text: string; phase: string | null }[] = [];
+  const methods = new Set<string>();
   let events = 0;
   let listener: ((notification: AppServerNotification) => void) | undefined;
-  const replyStarts: (() => void)[] = [];
+  const waiting: (() => void)[] = [];
   const replyStarted = (count: number) =>
     new Promise<void>((resolve) => {
       if (started.size >= count) resolve();
-      else replyStarts.push(() => started.size >= count && resolve());
+      else waiting.push(() => started.size >= count && resolve());
+    });
+  const methodSeen = (method: string) =>
+    new Promise<void>((resolve) => {
+      if (methods.has(method)) resolve();
+      else waiting.push(() => methods.has(method) && resolve());
     });
   const done = new Promise<string | null>((finish, fail) => {
     const timer = setTimeout(() => fail(new Error("The turn did not complete.")), TURN_TIMEOUT_MS);
     listener = (notification) => {
       if (getString(notification.params, "threadId") !== thread) return;
       events += 1;
+      methods.add(notification.method);
       const item = getRecord(notification.params, "item");
       const id = getString(item, "id");
       if (id && getString(item, "type") === "agentMessage") {
-        if (notification.method === "item/started" && !started.has(id)) {
-          started.set(id, events);
-          for (const check of replyStarts) check();
-        }
+        if (notification.method === "item/started" && !started.has(id)) started.set(id, events);
         if (notification.method === "item/completed")
           completed.push({ id, text: getString(item, "text") ?? "", phase: getString(item, "phase") });
       }
+      for (const check of waiting) check();
       if (notification.method === "turn/completed") {
         clearTimeout(timer);
         if (listener) client.off("notification", listener);
@@ -208,6 +219,13 @@ async function steerDuringReply(client: AgentClient, thread: string, log: string
   const turnId = getString(getRecord(response, "turn"), "id");
   if (!turnId) throw new Error("turn/start answers no turn id.");
   await waitForEntry(log, (entry) => entry.event === "prompt" && entry.text === "ask");
+  if (steerAfterMethod)
+    await Promise.race([
+      methodSeen(steerAfterMethod),
+      done.then(() => {
+        throw new Error(`The turn ended before ${steerAfterMethod}.`);
+      }),
+    ]);
   const steerTimes: number[] = [];
   for (const [index, message] of messages.entries()) {
     await replyStarted(index + 1);
@@ -316,7 +334,13 @@ try {
 
   const held = await open("held-reply-at-steer", { FAKE_REPLY_IDS: "1", FAKE_HELD_REPLY: "1" });
   const heldThread = await startThread(held.client, { cwd: root });
-  const heldReplyAtSteer = await steerDuringReply(held.client, heldThread, held.log, ["what is the answer"]);
+  const heldReplyAtSteer = await steerDuringReply(
+    held.client,
+    heldThread,
+    held.log,
+    ["what is the answer"],
+    "thread/tokenUsage/updated",
+  );
   assert.equal(heldReplyAtSteer.status, "completed");
   assert.deepEqual(
     heldReplyAtSteer.replies

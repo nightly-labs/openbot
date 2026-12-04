@@ -12,6 +12,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.remoteDesktop.appUpdate": "Update the app to control a computer.",
   "mobile.server.remoteDesktop.streamNotReady": "The computer did not send its screen. Try again.",
   "mobile.server.remoteDesktop.failed": "Could not control the computer.",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "The network blocked the connection to the computer's screen. Connect the phone to the same Wi-Fi as the computer, or try again on another network.",
   "mobile.server.remoteDesktop.paused": "Remote control stopped when you left the app.",
   "mobile.server.remoteDesktop.reconnect": "Reconnect",
   "mobile.server.remoteDesktop.keyboard": "Keyboard",
@@ -1756,10 +1758,14 @@ export const messages = defineMessages("mobile.server", {
     "Connects one time with these settings and shows the number of tools. Nothing is saved.",
   "mobile.server.mcp.testFailed": "The MCP server did not answer.",
   "mobile.server.mcp.connected": { one: "Connected · {count} tool", other: "Connected · {count} tools" },
+  "mobile.server.mcp.noTools":
+    "Connected, but the server lists no tools. Check which tools are turned on in the service's own settings, then test again.",
   "mobile.server.mcp.signInOnComputer":
     "This MCP server asks you to sign in. Sign in from OpenBot on a computer, then test again.",
   "mobile.server.mcp.signIn": "Sign in",
   "mobile.server.mcp.signInHere": "This MCP server asks you to sign in. Tap Sign in, then test again.",
+  "mobile.server.mcp.signInNotOffered":
+    "This server does not let OpenBot sign in. A server that accepts a key in its address or headers does not need a sign-in: tap Test connection to see if it finds the tools. If it finds no tools, use another way to connect, such as a local MCP server.",
   "mobile.server.mcp.signedInDescription": "{server} is signed in to this MCP server.",
   "mobile.server.mcp.signOut": "Sign out",
   "mobile.server.mcp.saveFailed": "Could not save the change. Try again.",
@@ -1860,6 +1866,9 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.update.autoInstallTitle": "Install updates automatically",
   "mobile.server.update.autoInstallDescription":
     "{name} restarts into a downloaded update when its agents are idle. Members are disconnected for a short time and connect again automatically.",
+  "mobile.server.update.earlyAccessTitle": "Early access",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} receives each release while it rolls out, before most servers get it.",
   "mobile.server.update.waitingFor": "Waiting for {reasons}.",
   "mobile.server.update.disabledTitle": "Remote updates are off",
   "mobile.server.update.disabledDescription":

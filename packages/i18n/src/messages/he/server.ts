@@ -778,6 +778,9 @@ export const messages = {
   "server.update.autoInstallTitle": "התקנת עדכונים אוטומטית",
   "server.update.autoInstallDescription":
     "{name} מופעל מחדש לתוך עדכון שהורד כשהסוכנים שלו לא פעילים. חברים מתנתקים לזמן קצר ומתחברים שוב אוטומטית.",
+  "server.update.earlyAccessTitle": "גישה מוקדמת",
+  "server.update.earlyAccessDescription": "{name} מקבל כל גרסה בזמן ההפצה שלה, לפני רוב השרתים.",
+  "server.update.earlyAccessUnstable": "עלול להיות לא יציב",
   "server.update.waitingFor": "ממתין: {reasons}.",
   "server.update.disabledTitle": "עדכונים מרחוק כבויים",
   "server.update.disabledDescription":
@@ -840,6 +843,7 @@ export const messages = {
   "server.update.reason.browserControl": "שליטה בדפדפן על ידי סוכן",
   "server.update.reason.updateOperation": "שלב עדכון אחר",
   "server.update.reason.initialization": "הפעלת OpenBot",
+  "server.update.reason.openQuestion": "תשובה לשאלה של סוכן",
   "server.update.reason.other": "עבודה אחרת",
   "server.restartNotice.waitingTitle": "{name} יופעל מחדש כדי להתקין עדכון",
   "server.restartNotice.waitingVersionTitle": "{name} יופעל מחדש כדי להתקין את OpenBot {version}",

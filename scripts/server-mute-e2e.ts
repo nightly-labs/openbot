@@ -190,6 +190,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -299,7 +301,7 @@ try {
     turn += 1;
     createRendererForwarders({
       getMainWindow: () => mainWindow,
-      getChatWindows: () => [],
+      getSecondaryWindows: () => [],
       chatWindowTarget: () => null,
       getAgentService: () => agents ?? null,
       getHostService: () => null,
@@ -311,6 +313,7 @@ try {
       desktopNotificationsEnabled: () => true,
       notificationPreviewEnabled: () => false,
       ownAgentNotificationLevels: () => new Map(),
+      ownNotificationRules: () => null,
     }).forwardAgentEvent(LOCAL_SERVER_ID, {
       type: "turn-completed",
       agentId: setup.agentId,

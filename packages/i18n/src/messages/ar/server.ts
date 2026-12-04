@@ -845,6 +845,9 @@ export const messages = {
   "server.update.autoInstallTitle": "تثبيت التحديثات تلقائيًا",
   "server.update.autoInstallDescription":
     "يُعاد تشغيل {name} إلى تحديث تم تنزيله عندما يكون وكلاؤه خاملين. ينقطع اتصال الأعضاء لوقت قصير ثم يعيدون الاتصال تلقائيًا.",
+  "server.update.earlyAccessTitle": "الوصول المبكر",
+  "server.update.earlyAccessDescription": "يتلقى {name} كل إصدار أثناء طرحه، قبل أن تحصل عليه معظم الخوادم.",
+  "server.update.earlyAccessUnstable": "قد يكون غير مستقر",
   "server.update.waitingFor": "بانتظار {reasons}.",
   "server.update.disabledTitle": "التحديثات عن بُعد متوقفة",
   "server.update.disabledDescription":
@@ -908,6 +911,7 @@ export const messages = {
   "server.update.reason.browserControl": "تحكم وكيل في المتصفح",
   "server.update.reason.updateOperation": "خطوة تحديث أخرى",
   "server.update.reason.initialization": "بدء OpenBot",
+  "server.update.reason.openQuestion": "إجابة عن سؤال من وكيل",
   "server.update.reason.other": "عمل آخر",
   "server.restartNotice.waitingTitle": "يُعاد تشغيل {name} لتثبيت تحديث",
   "server.restartNotice.waitingVersionTitle": "يُعاد تشغيل {name} لتثبيت OpenBot {version}",

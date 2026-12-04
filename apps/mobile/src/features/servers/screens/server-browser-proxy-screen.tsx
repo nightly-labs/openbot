@@ -46,7 +46,7 @@ function ProxyIcon({ kind }: { kind: BrowserProxyChoice["kind"] }) {
   const Icon = kind === "computer" ? Monitor : Waypoints;
   return (
     <View className="size-8 items-center justify-center">
-      <Icon size={18} color={muted} strokeWidth={1.75} />
+      <Icon size={18} color={muted} />
     </View>
   );
 }
@@ -111,7 +111,7 @@ export function BrowserProxiesSection({ serverId, stack }: { serverId: string; s
           disclosure={false}
           leading={
             <View className="size-8 items-center justify-center">
-              <Plus size={18} color={accent} strokeWidth={2} />
+              <Plus size={18} color={accent} />
             </View>
           }
           onPress={() => openBrowserProxyPage(stack, serverId)}
@@ -425,7 +425,7 @@ export function BrowserProfileProxyScreen() {
               disabled={pending !== undefined}
               disclosure={false}
               leading={option.choice ? <ProxyIcon kind={option.choice.kind} /> : undefined}
-              trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={selected ? <Check size={18} color={accent} /> : null}
               onPress={() => choose(option.id)}
             >
               <Typography.Paragraph numberOfLines={1}>{option.name}</Typography.Paragraph>
@@ -443,7 +443,7 @@ export function BrowserProfileProxyScreen() {
             disabled={pending !== undefined}
             leading={
               <View className="size-8 items-center justify-center">
-                <Plus size={18} color={accent} strokeWidth={2} />
+                <Plus size={18} color={accent} />
               </View>
             }
             onPress={() => openBrowserProxyPage(stack, serverId, { assignTo: profile.id })}

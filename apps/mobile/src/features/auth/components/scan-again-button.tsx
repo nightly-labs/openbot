@@ -26,7 +26,7 @@ export function ScanAgainButton({ label, onPress }: ScanAgainButtonProps) {
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <RotateCw size={16} color="#ffffff" strokeWidth={2.2} />
+      <RotateCw size={16} color="#ffffff" />
       <Typography.Paragraph className="font-semibold text-white">{label}</Typography.Paragraph>
     </Pressable>
   );

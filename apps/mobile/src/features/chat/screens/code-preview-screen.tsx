@@ -268,7 +268,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             liquidGlassAvailable={liquidGlass}
             onPress={() => selectPart(textPart - 1)}
           >
-            <ChevronLeft color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ChevronLeft color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
           <ChatGlassLabel fallbackBackground={fieldBackground} liquidGlassAvailable={liquidGlass}>
             <Typography.Paragraph type="body-sm" className="font-semibold text-foreground">
@@ -282,7 +282,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             liquidGlassAvailable={liquidGlass}
             onPress={() => selectPart(textPart + 1)}
           >
-            <ChevronRight color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+            <ChevronRight color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
           </ChatGlassIconButton>
         </View>
       ) : null}
@@ -301,7 +301,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
             router.back();
           }}
         >
-          <ArrowLeft color={String(foreground)} size={24} strokeWidth={2} style={MIRROR_IN_RTL} />
+          <ArrowLeft color={String(foreground)} size={24} style={MIRROR_IN_RTL} />
         </ChatGlassIconButton>
         <GlassCapsule liquidGlass={liquidGlass} fallbackBackground={fieldBackground} style={{ flexShrink: 1 }}>
           <Animated.View
@@ -336,7 +336,7 @@ function PreviewContent({ entry }: { entry: CodePreviewEntry }) {
               accessibilityLabel={t("mobile.chat.preview.options")}
               className="flex-1 items-center justify-center"
             >
-              <Ellipsis color={String(foreground)} size={24} strokeWidth={2} />
+              <Ellipsis color={String(foreground)} size={24} />
             </View>
           </GlassCapsule>
         </MenuView>

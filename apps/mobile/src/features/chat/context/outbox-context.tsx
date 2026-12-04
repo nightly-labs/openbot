@@ -66,6 +66,17 @@ function createAccountOutbox(scope: string | null): AccountOutbox {
       );
       reportMobileNotification({ code }, "turn", "banner");
     },
+    discardUploads: (message, ids) => {
+      const current = workspace.current?.();
+      if (!current) return;
+      const { target } = message;
+      for (const id of ids)
+        void (
+          target.kind === "agent"
+            ? current.discardAttachment(target.agentId, id, target.serverId)
+            : current.channelStore.discard(target.serverId, id)
+        ).catch(() => undefined);
+    },
     randomId: Crypto.randomUUID,
   });
   return { store, workspace };
@@ -128,7 +139,13 @@ async function deliverOutboxMessage(
   delivery: OutboxDelivery,
 ): Promise<OutboxDeliveryResult> {
   const { target } = message;
-  const control = { cancelled: delivery.cancelled, progress: delivery.progress, fileProgress: delivery.fileProgress };
+  const control = {
+    cancelled: delivery.cancelled,
+    progress: delivery.progress,
+    fileProgress: delivery.fileProgress,
+    uploaded: delivery.uploaded,
+    keepUploaded: delivery.keepUploaded,
+  };
   if (target.kind === "agent") {
     const repeatSafe = workspace.canRetryMessage(target.serverId);
     const messageId = await uploadChatAttachments(delivery.files, {

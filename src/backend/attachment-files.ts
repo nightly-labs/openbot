@@ -35,7 +35,7 @@ const MAX_ATTACHMENTS = INPUT_LIMITS.attachments;
 const MAX_FILE_BYTES = ATTACHMENT_LIMITS.fileBytes;
 const MAX_TOTAL_BYTES = ATTACHMENT_LIMITS.totalBytes;
 const TRANSFER_MANIFEST_FILE = ".openbot-transfer.json";
-const HELD_TRANSFER_WAITS_MS: readonly number[] = [10, 50, 100, 250, 500, 1000, 1000];
+const HELD_FILE_WAITS_MS: readonly number[] = [10, 50, 100, 250, 500, 1000, 1000];
 
 export interface StoredAttachment extends AttachmentSummary {
   path: string;
@@ -218,7 +218,7 @@ export class AttachmentFiles {
           yield* attachmentCall(() => mkdir(targetDirectory, { recursive: true, mode: 0o700 })).pipe(
             Effect.uninterruptible,
           );
-          yield* attachmentCall(() => copyFile(source.path, targetPath)).pipe(Effect.uninterruptible);
+          yield* retryHeldFile(() => copyFile(source.path, targetPath));
           const copied = yield* attachmentCall(() => stat(targetPath));
           if (copied.size === 0 || copied.size > MAX_FILE_BYTES) {
             yield* attachmentCall(() => rm(targetDirectory, { recursive: true, force: true })).pipe(
@@ -365,15 +365,7 @@ export class AttachmentFiles {
           createdAt,
           attachments: attachments.map(manifestAttachment),
         });
-        for (let attempt = 0; ; attempt += 1) {
-          const renamed = yield* Effect.result(
-            attachmentCall(() => rename(temporaryRoot, finalRoot)).pipe(Effect.uninterruptible),
-          );
-          if (Result.isSuccess(renamed)) break;
-          const wait = HELD_TRANSFER_WAITS_MS[attempt];
-          if (wait === undefined || !isHeldTargetError(renamed.failure.cause)) return yield* renamed.failure;
-          yield* Effect.sleep(wait);
-        }
+        yield* retryHeldFile(() => rename(temporaryRoot, finalRoot));
         yield* this.imageSizes.measure(attachments);
         completed = true;
         return attachments;
@@ -646,6 +638,18 @@ function manifestAttachment(attachment: StoredAttachment): TransferManifest["att
   };
 }
 
+const retryHeldFile = Effect.fn("Attachments.retryHeldFile")(function* (
+  operation: () => Promise<void>,
+): Effect.fn.Return<void, AttachmentOperationError> {
+  for (let attempt = 0; ; attempt += 1) {
+    const result = yield* Effect.result(attachmentCall(operation).pipe(Effect.uninterruptible));
+    if (Result.isSuccess(result)) return;
+    const wait = HELD_FILE_WAITS_MS[attempt];
+    if (wait === undefined || !isHeldTargetError(result.failure.cause)) return yield* result.failure;
+    yield* Effect.sleep(wait);
+  }
+});
+
 const inspectSourceEffect = Effect.fn("Attachments.inspectSource")(function* (
   sourcePath: string,
 ): Effect.fn.Return<{ path: string; size: number }, AttachmentOperationError> {
@@ -664,6 +668,7 @@ const inspectSourceEffect = Effect.fn("Attachments.inspectSource")(function* (
 
 function sanitizeName(path: string): string {
   const value = basename(path)
+    .normalize("NFC")
     .replace(/[^\p{L}\p{M}\p{N}._ -]+/gu, "-")
     .replace(/^\.+/, "")
     .trim();

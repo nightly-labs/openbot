@@ -1,10 +1,10 @@
 {
-  "version": "1.4.15",
+  "version": "1.4.16",
   "highlights": [
-    "Chats open faster, and long chats scroll and stream more smoothly.",
-    "Agents, channels and the newest messages now stay up to date by themselves.",
-    "Change the provider or model of an agent while it works: it uses the new choice from its next turn.",
-    "New privacy setting: \"Load remote content in chats\", in Server Settings > Agents.",
-    "On Android, dictation now continues until you tap Stop."
+    "Voice conversations keep going when you switch apps or lock your iPhone, with controls in the Dynamic Island and on the Lock Screen.",
+    "New Talk to Agent shortcut: start a voice conversation from the Action Button or Siri (iOS 26+).",
+    "Interrupt the agent by speaking, and turn on \"Only my voice\" so people or a TV nearby don't get in.",
+    "Tapping a reply notification now shows the message right away.",
+    "OpenBot now speaks Thai and Traditional Chinese, plus new speech recognition models and crash fixes."
   ]
 }

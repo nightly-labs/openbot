@@ -97,4 +97,33 @@ export const messages = {
   "mobile.auth.error.profileSaveFailed": "Kan je profiel niet opslaan. Controleer je verbinding en probeer opnieuw.",
   "mobile.auth.error.signOutUnconfirmed":
     "Kan het uitloggen niet bevestigen. Controleer je verbinding en probeer opnieuw.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Inloggen bij extensie",
+  "mobile.auth.extensionSignIn.pendingTitle": "Inloggen bij de Chrome-extensie?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome op {platform} vraagt om in te loggen als {email}. Tik op het nummer dat de extensie toont.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome vraagt om in te loggen als {email}. Tik op het nummer dat de extensie toont.",
+  "mobile.auth.extensionSignIn.number": "Nummer {value}",
+  "mobile.auth.extensionSignIn.deny": "Weigeren",
+  "mobile.auth.extensionSignIn.snooze": "Pauzeren",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Nieuwe inlogverzoeken verbergen",
+  "mobile.auth.extensionSignIn.snooze1h": "1 uur",
+  "mobile.auth.extensionSignIn.snooze8h": "8 uur",
+  "mobile.auth.extensionSignIn.snooze24h": "24 uur",
+  "mobile.auth.extensionSignIn.snoozeOff": "Tot ik ze weer aanzet",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Inlogverzoeken gepauzeerd",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot heeft dit verzoek geweigerd. Nieuwe inlogverzoeken van de extensie blijven verborgen tot {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot heeft dit verzoek geweigerd. Nieuwe inlogverzoeken van de extensie blijven verborgen tot je ze weer aanzet in Instellingen > Profiel.",
+  "mobile.auth.extensionSignIn.undo": "Ongedaan maken",
+  "mobile.auth.extensionSignIn.approvedTitle": "Extensie ingelogd",
+  "mobile.auth.extensionSignIn.approvedBody": "De extensie gebruikt nu {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Inloggen geblokkeerd",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Het nummer klopte niet, dus niemand is ingelogd. Als je hier niet om hebt gevraagd, kun je het negeren.",
+  "mobile.auth.extensionSignIn.failedTitle": "Kan niet antwoorden",
+  "mobile.auth.extensionSignIn.failedBody": "OpenBot kan de accountdienst niet bereiken. De extensie wacht nog.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Verzoek verlopen",
+  "mobile.auth.extensionSignIn.expiredBody": "De extensie wacht niet meer. Begin opnieuw in de extensie.",
 } as const satisfies PartialTranslation<typeof source>;

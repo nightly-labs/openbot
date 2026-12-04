@@ -14,7 +14,9 @@ import {
   decodeChannelSummaries,
   IPC_ENDPOINTS,
   LOCAL_SERVER_ID,
+  type NotificationException,
   type NotificationOpenedEvent,
+  type NotificationRules,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import {
@@ -40,6 +42,7 @@ import {
   STORAGE_CHANNEL_ROUTES,
 } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { createFormat, translateFor } from "@openbot/i18n";
+import { defaultNotificationDefaults, notificationException } from "@openbot/team-client/notification-rules";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -85,14 +88,14 @@ plugin({
     class Inert {}
     class RecordingNotification {
       readonly #options: { title: string; body: string };
-      readonly #listeners = new Map<string, (() => void)[]>();
+      readonly #listeners = new Map<string, ((details: { reason?: string }) => void)[]>();
       constructor(options: { title: string; body: string }) {
         this.#options = options;
       }
       static isSupported() {
         return true;
       }
-      on(event: string, listener: () => void) {
+      on(event: string, listener: (details: { reason?: string }) => void) {
         this.#listeners.set(event, [...(this.#listeners.get(event) ?? []), listener]);
         return this;
       }
@@ -100,13 +103,13 @@ plugin({
         shown.push({
           ...this.#options,
           click: () => {
-            for (const listener of this.#listeners.get("click") ?? []) listener();
+            for (const listener of this.#listeners.get("click") ?? []) listener({});
           },
         });
         for (const wake of shownWaiters.splice(0)) wake();
       }
       close() {
-        for (const listener of this.#listeners.get("close") ?? []) listener();
+        for (const listener of this.#listeners.get("close") ?? []) listener({});
       }
     }
     build.module("electron", () => ({
@@ -267,6 +270,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -444,7 +449,7 @@ try {
   assert.ok(channels);
   const forwarders = createRendererForwarders({
     getMainWindow: () => mainWindow,
-    getChatWindows: () => [],
+    getSecondaryWindows: () => [],
     chatWindowTarget: () => null,
     getAgentService: () => agents ?? null,
     getHostService: () => host,
@@ -456,7 +461,9 @@ try {
     desktopNotificationsEnabled: () => true,
     notificationPreviewEnabled: () => false,
     ownAgentNotificationLevels: () => new Map(),
+    ownNotificationRules: () => ownRules,
   });
+  let ownRules: NotificationRules | null = null;
   const changed = () =>
     forwarders.forwardAgentEvent(LOCAL_SERVER_ID, {
       type: "channels-changed",
@@ -580,6 +587,41 @@ try {
     const event = lastOpened();
     assert.equal(event.channelId, undefined, "An own-chat prompt opens a channel.");
     return { title: notification.title, opened: event };
+  });
+
+  await step("Saved rules decide channel replies and channel requests on the desktop", async () => {
+    const rulesWith = (...exceptions: NotificationException[]): NotificationRules => ({
+      saved: true,
+      defaults: { ...defaultNotificationDefaults(), updatedAt: 1 },
+      exceptions,
+    });
+    const at = (seconds: number) => ({ createdAt: new Date(Date.now() + 60_000 + seconds * 1000).toISOString() });
+    const reply = (text: string, seconds: number) => {
+      channels.store.update(channels.store.get(channel.id), {
+        messages: [agentMessage(channel.id, agent, text, at(seconds))],
+      });
+      changed();
+    };
+    const from = shown.length;
+    ownRules = rulesWith(notificationException("channel", channel.id, "nothing"));
+    reply("A reply that the rules keep quiet.", 1);
+    await new Promise((settled) => setImmediate(settled));
+    forwarders.forwardAgentEvent(LOCAL_SERVER_ID, prompt(3, threadId));
+    await new Promise((settled) => setImmediate(settled));
+    const quiet = shown.length - from;
+    ownRules = rulesWith(notificationException("channel", channel.id, "custom", ["channel"]));
+    await runCauseEffect(manager.setNotificationLevel(LOCAL_SERVER_ID, "needs-me"));
+    const notified = nextNotification();
+    reply("A reply that the rules allow.", 2);
+    const notification = await notified;
+    forwarders.forwardAgentEvent(LOCAL_SERVER_ID, prompt(4, threadId));
+    await new Promise((settled) => setImmediate(settled));
+    ownRules = null;
+    await runCauseEffect(manager.setNotificationLevel(LOCAL_SERVER_ID, "all"));
+    assert.equal(quiet, 0, "A channel set to Nothing showed a reply or a request.");
+    assert.equal(notification.title, channelTitle);
+    assert.equal(shown.length - from, 1, "A channel that allows only replies showed a request.");
+    return { quiet, total: shown.length - from };
   });
 
   const port = await step("Start the Team API host with channels, and sign in", async () => {
@@ -1105,6 +1147,19 @@ try {
     });
     channels.store.update(channels.store.get(channel.id), { tasks: [{ ...busyTask, state: "cancelled" }] });
 
+    const hereTask = queued(agent.id);
+    const hereWorkTask: ChannelTask = { ...queued(agent.id), state: "running", assignmentCount: 1 };
+    const hereWork = running(hereWorkTask);
+    channels.store.update(channels.store.get(channel.id), { tasks: [hereTask, hereWorkTask], assignments: [hereWork] });
+    const here = waitsOf(await read(V9_PEER_CAPABILITIES));
+    channels.store.update(channels.store.get(channel.id), {
+      tasks: [
+        { ...hereTask, state: "cancelled" },
+        { ...hereWorkTask, state: "completed" },
+      ],
+      assignments: [{ ...hereWork, state: "completed" }],
+    });
+
     const fullTask = queued(helper.id);
     const runningTasks = [1, 2].map((): ChannelTask => ({ ...queued(agent.id), state: "running", assignmentCount: 1 }));
     const work = runningTasks.map(running);
@@ -1127,16 +1182,25 @@ try {
       channelName: "Release check",
     };
     assert.deepEqual(
-      { ...busy, local, full, after },
+      { ...busy, local, here, full, after },
       {
         released: null,
         current: [busyWait],
         local: [busyWait],
+        here: [
+          {
+            taskId: hereTask.id,
+            agentId: agent.id,
+            reason: "agent-busy",
+            channelId: channel.id,
+            channelName: "Launch room",
+          },
+        ],
         full: [{ taskId: fullTask.id, agentId: helper.id, reason: "channel-full" }],
         after: null,
       },
     );
-    return { ...busy, full, after };
+    return { ...busy, here, full, after };
   });
 
   const withoutChannelFiles = V9_PEER_CAPABILITIES.filter((capability) => capability !== STORAGE_CHANNEL_CAPABILITY);

@@ -5,7 +5,7 @@
   "description": "vidIQ lets agents read YouTube channel and video statistics, keyword data, and trends. Access is read-only, and each user signs in to their own vidIQ account through the browser.",
   "category": "data-analytics",
   "creatorName": "vidIQ",
-  "iconUrl": "https://vidiq.com/favicons/apple-icon-180x180.png",
+  "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
   "version": "1.0.0",
   "prompts": [
     { "id": "prompt-top-videos", "text": "Which of my videos got the most views in the last 90 days?" },
@@ -17,7 +17,7 @@
       "id": "app-vidiq-mcp",
       "name": "vidIQ",
       "description": "YouTube channel analytics and keyword research, over vidIQ's MCP server with browser sign-in.",
-      "iconUrl": "https://vidiq.com/favicons/apple-icon-180x180.png",
+      "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
       "server": {
         "name": "vidiq",
         "transport": "http",

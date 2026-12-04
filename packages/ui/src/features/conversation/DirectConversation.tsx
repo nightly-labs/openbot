@@ -467,7 +467,7 @@ function messageTime(value: string, format: TextValue["format"]): string {
 
 function LockIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16">
+    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 16 16">
       <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
       <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
     </svg>

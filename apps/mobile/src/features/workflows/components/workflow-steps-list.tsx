@@ -60,7 +60,7 @@ export function FlowRowNote({
   }
   return (
     <View className="flex-row items-center gap-1.5 py-2 pr-4" style={{ paddingLeft: rowIndent(row.depth) }}>
-      {row.type === "jump" ? <CornerDownLeft color={muted} size={14} strokeWidth={2} /> : null}
+      {row.type === "jump" ? <CornerDownLeft color={muted} size={14} /> : null}
       <Typography.Paragraph className="shrink text-grouped-secondary" style={typeScale.caption}>
         {row.type === "jump"
           ? t(row.loop ? "mobile.workflow.flow.loop" : "mobile.workflow.flow.jump", { step: labelOf(row.to) })

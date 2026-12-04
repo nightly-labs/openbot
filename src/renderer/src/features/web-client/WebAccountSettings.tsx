@@ -30,6 +30,7 @@ import { ChatBubbleStyleSelect } from "@openbot/ui/features/settings/ChatBubbleS
 import { OwnChatColorTrigger } from "@openbot/ui/features/settings/ChatColorSetting";
 import { LanguageSelect } from "@openbot/ui/features/settings/LanguageSelect";
 import { NotificationMatrix, NotificationScopeTitle } from "@openbot/ui/features/settings/NotificationMatrix";
+import { NotificationRules } from "@openbot/ui/features/settings/NotificationRules";
 import { SendShortcutSelect } from "@openbot/ui/features/settings/SendShortcutSelect";
 import { SettingsDialogShell, type SettingsPagePlacement } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { SettingsProfileTab } from "@openbot/ui/features/settings/SettingsProfileTab";
@@ -104,6 +105,7 @@ export interface WebAccountSettingsProps {
   notifications: WebNotificationSettings;
   notificationFocusRequest?: { serverId: string; nonce: number } | null | undefined;
   keyboardFocusRequest?: number | null | undefined;
+  extensionSignInReloadKey?: unknown;
 }
 
 export default function WebAccountSettings(props: WebAccountSettingsProps) {
@@ -147,11 +149,26 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
     },
     () => activeTab() === "profile",
   );
+  const extensionSignIn = {
+    snoozedUntil: () => props.calls.listExtensionSignIns().then((listed) => listed.snoozedUntil),
+    unsnooze: () => props.calls.unsnoozeExtensionSignIn(),
+  };
   const referral = createReferralStore(
     () => props.referral,
     () => props.open && activeTab() === "referral",
   );
   const navItem = () => TAB_ITEMS[activeTab()];
+  const openFocusRequest = () => (props.open ? (props.notificationFocusRequest ?? null) : null);
+  const focusOnRules = (serverId: string) =>
+    props.notifications.rules.servers().some((server) => server.id === serverId);
+  const rulesFocus = () => {
+    const request = openFocusRequest();
+    return request && focusOnRules(request.serverId) ? request : null;
+  };
+  const matrixFocus = () => {
+    const request = openFocusRequest();
+    return request && !focusOnRules(request.serverId) ? request : null;
+  };
   createEffect(
     () => (props.open ? props.notificationFocusRequest : null),
     (request) => {
@@ -226,6 +243,8 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
             canListSessions
             canRevokeSession
             onSignOut={props.onSignOut}
+            extensionSignIn={extensionSignIn}
+            extensionSignInReloadKey={props.extensionSignInReloadKey}
           />
         </Tabs.Content>
 
@@ -398,26 +417,45 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
               />
             </ItemGroup>
           </SettingsSection>
-          <SettingsSection
-            title={
-              <NotificationScopeTitle
-                title={t("settings.notifications.whatYouHear")}
-                scope="settings.notifications.allDevices"
-              />
-            }
-          >
-            <NotificationMatrix
-              servers={props.notifications.matrixServers()}
-              device="browser"
-              onSetServerLevel={props.notifications.setServerLevel}
-              onSetAgentLevel={props.notifications.setAgentLevel}
-              onMute={props.notifications.mute}
-              onUnmute={props.notifications.unmute}
-              onRetry={props.notifications.retry}
-              focusRequest={props.open ? props.notificationFocusRequest : null}
+          <Show when={props.notifications.rules.servers().length > 0}>
+            <NotificationRules
+              servers={props.notifications.rules.servers()}
+              defaults={props.notifications.rules.defaults()}
+              onSetDefaults={props.notifications.rules.setDefaults}
+              onSetException={props.notifications.rules.setException}
+              onRemoveException={props.notifications.rules.removeException}
+              onRetry={props.notifications.rules.retry}
+              focusRequest={rulesFocus()}
               menuMount={modalElement}
             />
-          </SettingsSection>
+          </Show>
+          <Show when={props.notifications.matrixServers().length > 0}>
+            <SettingsSection
+              title={
+                <NotificationScopeTitle
+                  title={t("settings.notifications.whatYouHear")}
+                  scope="settings.notifications.allDevices"
+                />
+              }
+              description={
+                props.notifications.rules.servers().length > 0
+                  ? t("settings.notificationRules.olderServers")
+                  : undefined
+              }
+            >
+              <NotificationMatrix
+                servers={props.notifications.matrixServers()}
+                device="browser"
+                onSetServerLevel={props.notifications.setServerLevel}
+                onSetAgentLevel={props.notifications.setAgentLevel}
+                onMute={props.notifications.mute}
+                onUnmute={props.notifications.unmute}
+                onRetry={props.notifications.retry}
+                focusRequest={matrixFocus()}
+                menuMount={modalElement}
+              />
+            </SettingsSection>
+          </Show>
           <SettingsSection title={t("settings.notifications.thisBrowser")}>
             <ItemGroup class="settings-modal-card">
               <Item class="settings-modal-row">

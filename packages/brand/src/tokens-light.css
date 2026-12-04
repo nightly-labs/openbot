@@ -65,6 +65,21 @@
   --openbot-chart-storage-chats: #148a61;
   --openbot-chart-storage-downloads: #6f62d6;
   --openbot-chart-storage-runtimes: #a86f00;
+  --openbot-chart-1: #2f74c9;
+  --openbot-chart-2: #c64d1d;
+  --openbot-chart-3: #148a61;
+  --openbot-chart-4: #6f62d6;
+  --openbot-chart-5: #a86f00;
+  --openbot-chart-6: #c4336b;
+  --openbot-chart-7: #0f8aa6;
+  --openbot-chart-8: #d03b3b;
+  --openbot-chart-grid: rgba(20, 20, 20, 0.07);
+  --openbot-chart-baseline: rgba(20, 20, 20, 0.18);
+  --openbot-chart-crosshair: rgba(20, 20, 20, 0.28);
+  --openbot-chart-band-hover: rgba(20, 20, 20, 0.035);
+  --openbot-chart-area-blend: normal;
+  --openbot-chart-area-opacity: 0.2;
+  --openbot-chart-focus-fill-opacity: 0.35;
 
   --openbot-success: #1fa85a;
   --openbot-success-text: #187a41;

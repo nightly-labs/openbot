@@ -63,6 +63,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot no pudo cargar la página en la ventana de inicio de sesión. Comprueba la conexión a internet y vuelve a abrir la ventana de inicio de sesión.",
   "error.backend.browserSignInReadFailed": "OpenBot no pudo leer el inicio de sesión de la ventana.",
+  "error.backend.browserSignInSitePrompt":
+    "Este sitio pide su propio nombre de usuario y contraseña. OpenBot no puede enviar este tipo de inicio de sesión desde este ordenador.",
   "error.backend.browserStopUnsupported": "Este host remoto no puede detener la carga de una página.",
   "error.backend.browserLocationFailed": "No se pudo establecer la ubicación de la página.",
   "error.backend.browserPermissionsUnsupported": "Este host remoto no puede responder a solicitudes de ubicación.",
@@ -70,6 +72,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Este sitio ya no pide iniciar sesión. Vuelve a cargar la página para intentarlo de nuevo.",
   "error.backend.browserHttpSignInUnsupported": "Este host remoto no puede recibir un inicio de sesión en un sitio.",
+  "error.backend.browserElementNotesUnavailable":
+    "Las notas sobre elementos de la página no están disponibles en esta pestaña o este host.",
   "error.backend.sharedDataLocalOnly": "Los datos compartidos se gestionan en el equipo que ejecuta estos agentes.",
   "error.backend.browserUrlProtocol": "Solo se permiten URL HTTP(S) en el navegador.",
   "error.backend.sunshineNotReady": "Sunshine no llegó a estar listo.",
@@ -412,6 +416,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "La carpeta no existe o ya se eliminó.",
   "error.backend.libraryFolderOtherAgent": "Un archivo solo puede ir a una carpeta de su agente.",
   "error.backend.libraryFolderMoveInvalid": "Esta carpeta no se puede mover ahí.",
+  "error.backend.dashboardCardLimit": "El Panel solo puede tener {limit} tarjetas.",
+  "error.backend.dashboardCardGone": "La tarjeta no existe o ya se quitó.",
+  "error.backend.dashboardCardSize": "La tarjeta no puede tener este tamaño.",
+  "error.backend.dashboardChart": "El gráfico de la tarjeta no es válido.",
+  "error.backend.dashboardContent": "El título o el contenido de la tarjeta está vacío o es demasiado largo.",
+  "error.backend.dashboardRefresh":
+    "La actualización automática necesita un comando y un intervalo de 10 segundos a 1 día.",
   "error.backend.workflowFolderLimit": "Un servidor puede tener hasta {limit} carpetas de flujos de trabajo.",
   "error.backend.workflowFolderPlacementLimit": "Hay demasiados flujos de trabajo en las carpetas.",
   "error.backend.sectionNameDuplicate": "Los nombres de las secciones deben ser únicos.",
@@ -421,6 +432,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "El punto de lectura ya no está disponible.",
   "error.backend.sharedFileOutside": "El archivo compartido debe estar dentro del directorio compartido.",
   "error.backend.sharedPathIsFolder": "La ruta compartida es una carpeta, no un archivo.",
+  "error.backend.pathIsFolder":
+    "Este enlace apunta a una carpeta, no a un archivo. Pide al agente un enlace a un archivo de la carpeta.",
   "error.backend.sharedPathNotFile": "La ruta compartida no es un archivo.",
   "error.backend.workspaceFileOutside":
     "El archivo del espacio de trabajo debe estar dentro del espacio de trabajo del agente.",

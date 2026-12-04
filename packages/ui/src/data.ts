@@ -270,6 +270,8 @@ export interface AgentProfile {
   avatarHue: AvatarHue | null;
   avatarColor?: AvatarColor | null;
   chatColor?: AvatarColor | undefined;
+  liveVoice?: ClientAgentSummary["liveVoice"];
+  spokenVoice?: ClientAgentSummary["spokenVoice"];
   avatarUrl: string | null;
   marketplaceSource?: NonNullable<ClientAgentSummary["marketplaceSource"]>;
   updatedAt?: string | null;

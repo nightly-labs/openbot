@@ -207,6 +207,15 @@ A machine with 4 vCPUs has only 4 workers, so 8192 connections for each worker h
 (`ls /proc/<worker pid>/fd | wc -l`) is near 8192, set `worker_connections 32768` and
 `worker_rlimit_nofile 65535`.
 
+Also set `worker_shutdown_timeout` at the top level of `/etc/nginx/nginx.conf`. A reload keeps the old
+workers until their last WebSocket closes, and each old generation keeps about 200 MB for each worker.
+On a 6 GB home, 3 old generations filled the memory, and the kernel stopped Signal (sg, 2026-12-04
+06:24 UTC). Give each home a different value, so that the old sockets of all homes do not close in the
+same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, signal1 `90m`. The value applies only to
+workers that start after it: the reload that adds it keeps the workers of the old configuration until
+you stop them with `kill -TERM <pid>` (only processes that show `nginx: worker process is shutting
+down`).
+
 One source address can open only one connection to the same address and port for each local port, so
 the Linux default port range (32768-60999) limits each hop to about 28,000 connections to Signal.
 On a slots home, Nginx connects to Bun directly, and the configuration spreads these connections over
@@ -240,10 +249,15 @@ The configurations in `nginx/signal.openbot.run.conf` and `nginx/hooks.openbot.r
 from the ACME volume. `hooks.openbot.run` needs its name in `ACME_EXTRA_DOMAINS` (see
 [Hooks name](../docs/remote-session-deployment.md#hooks-name)). Install
 `openbot-remote-nginx-reload.path` and `openbot-remote-nginx-reload.service` into `/etc/systemd/system/` as
-well. The unit reloads Nginx after the certificate is renewed:
+well, and `openbot-remote-cert-changed` into `/usr/local/sbin/`. The unit reloads Nginx after the
+certificate is renewed. The ACME container sets the group and mode of the certificate every 12 hours,
+and this starts the path unit also when the certificate did not change. The script compares the
+certificate with the one of the last reload, so that the unit reloads Nginx only for a new certificate:
 
 ```sh
+sudo install -m 755 remote/nginx/openbot-remote-cert-changed /usr/local/sbin/
 sudo cp remote/nginx/openbot-remote-nginx-reload.* /etc/systemd/system/
+sudo /usr/local/sbin/openbot-remote-cert-changed --record
 sudo systemctl daemon-reload
 sudo systemctl enable --now openbot-remote-nginx-reload.path
 ```
@@ -363,6 +377,11 @@ Some networks (hotels, offices, schools, some countries) allow only TCP 80 and 4
 URLs on 3478 and 5349 fail, and a connection that needs a relay fails with `webrtc/ice/failed`.
 `TURN_TLS_PORT=443` makes Signal give `turns:<relay>:443` in place of `turns:<relay>:5349`. The number
 of URLs, and so of allocations, does not change. The default stays 5349.
+
+The remote desktop streamer on the host uses the same three URLs. It builds with the OpenBot patch of
+webrtc-rs (`vendor/remote-desktop/patches/webrtc-rs-0.17.1-openbot.patch`), which adds TURN over TCP
+and TLS. It makes one allocation for each URL. Before this patch it used only the UDP URL, so a host
+on a network that blocks UDP to the relay had no relay for its screen.
 
 Signal gives one port for all its relays, so set 443 only when the machine of each relay in
 `TURN_HOST` and `TURN_EXTRA_HOSTS` has this setup:

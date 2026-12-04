@@ -1,4 +1,4 @@
-import type { BrowserPreview, BrowserTab, BrowserTeachStep } from "@openbot/contracts/ipc";
+import type { BrowserElementNotesChange, BrowserPreview, BrowserTab, BrowserTeachStep } from "@openbot/contracts/ipc";
 import { BROWSER_TEACH_CAPABILITY } from "@openbot/contracts/team-protocol/browser-teach-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
@@ -394,7 +394,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     !deps.props.runtime &&
     deps.props.server?.kind === "remote" &&
     serverSupportsCapability(deps.props.server, "browser-sign-in") &&
-    webHost(tab?.url) !== null;
+    webHost(tab?.url) !== null &&
+    !tab?.httpSignIn;
 
   const canSignInLocally = (tab: BrowserTab | undefined) =>
     canSendLocalSignIn(tab) && !isLoopbackOAuthPage(tab?.url ?? "");
@@ -406,7 +407,9 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
   };
 
   const takeoverNeedsDesktopSignIn = () =>
-    deps.props.runtime !== undefined && deps.props.browserTakeover?.reason === "sign-in-blocked";
+    deps.props.runtime !== undefined &&
+    deps.props.browserTakeover?.reason === "sign-in-blocked" &&
+    !browserTakeoverTab()?.httpSignIn;
 
   function blockedTakeoverSignIn() {
     const tab = browserTakeoverTab();
@@ -746,6 +749,38 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     if (await setBrowserControl(tabId, "release")) takenBrowserTabIds.delete(tabId);
   }
 
+  const startedBrowserElementPickers = new Map<string, boolean>();
+  function trackElementPicker(change: BrowserElementNotesChange) {
+    if (change.kind === "start") startedBrowserElementPickers.set(change.tabId, false);
+    else if (change.kind === "stop") startedBrowserElementPickers.delete(change.tabId);
+    else if (change.kind === "open" && !browserTabs().find((tab) => tab.id === change.tabId)?.elementNotes?.picking)
+      startedBrowserElementPickers.set(change.tabId, false);
+  }
+
+  async function changeBrowserElementNotes(change: BrowserElementNotesChange) {
+    if (!browserInteractionAvailable() || closingBrowserTabIds.has(change.tabId)) return;
+    trackElementPicker(change);
+    const agentId = deps.props.agent?.id;
+    const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
+    try {
+      await conversationRuntime(deps.props).browser.changeElementNotes(change);
+    } catch (error) {
+      const text = currentText();
+      deps.setComposerError(text.errorMessage(error, text.t("browser.elementNotes.error")), target, error);
+    }
+  }
+
+  async function takeBrowserElementNotes(tabId: string) {
+    const agentId = deps.props.agent?.id;
+    const target = agentId ? { agentId, serverId: deps.props.server?.id ?? "local" } : undefined;
+    try {
+      await conversationRuntime(deps.props).browser.takeElementNotes(tabId);
+    } catch (error) {
+      const text = currentText();
+      deps.setComposerError(text.errorMessage(error, text.t("browser.elementNotes.error")), target, error);
+    }
+  }
+
   let fullViewWasOpen = false;
   createEffect(browserExpandedOpen, (open) => {
     const closed = fullViewWasOpen && !open;
@@ -946,5 +981,8 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     navigateBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,
+    changeBrowserElementNotes,
+    takeBrowserElementNotes,
+    startedBrowserElementPickers,
   };
 }

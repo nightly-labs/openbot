@@ -161,6 +161,12 @@ function geminiTurnFailureCause(answer: string, reachedModel: boolean): CauseCod
   return reachedModel && GEMINI_NOT_FOUND.test(answer) ? "provider_unavailable" : null;
 }
 
+const GEMINI_UNKNOWN_MODEL_ID = /^Unknown model ID: \S+$/u;
+
+function antigravityModelRefused(error: RequestError): boolean {
+  return error.code === -32602 && GEMINI_UNKNOWN_MODEL_ID.test(error.message.trim());
+}
+
 const GEMINI_INTERNAL_ERROR_PREFIX = /^(?:RequestError:\s*)?Internal error:\s*/u;
 const GEMINI_ZERO_LIMIT = /\blimit:\s*0(?!\d|\.\d)/u;
 
@@ -500,6 +506,8 @@ export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   reopenKeepsPrompts: true,
   sessionProcesses: true,
   modelsLoadWithSession: true,
+  listedModelRefused: antigravityModelRefused,
   keepModelsOnRefreshFailure: true,
+  quietAnswerMarker: true,
   noModelsAfterRetry: () => sourceText("error.provider.geminiNoModels"),
 };

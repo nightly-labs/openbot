@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "لوحة المعلومات",
+  "dashboard.page.openWindow": "فتح في نافذة جديدة",
+  "dashboard.page.empty": "اطلب من وكيل إضافة رسم بياني أو رقم أو ملاحظة إلى لوحة المعلومات.",
+  "dashboard.card.options": "خيارات {title}",
+  "dashboard.card.move": "نقل {title}",
+  "dashboard.card.resize": "تغيير حجم {title}",
+  "dashboard.card.askUpdate": "اطلب من {agent} التحديث",
+  "dashboard.card.remove": "إزالة",
+  "dashboard.card.chartUnavailable": "لا يمكن عرض الرسم البياني.",
+  "dashboard.card.autoUpdate": "يتحدّث تلقائيًا",
+  "dashboard.card.autoUpdateFailed": "فشل آخر تحديث تلقائي",
+  "dashboard.card.source": "{agent} · «{request}»",
+  "dashboard.size.small": "صغيرة",
+  "dashboard.size.wide": "عريضة",
+  "dashboard.size.tall": "طويلة",
+  "dashboard.size.large": "كبيرة",
+  "dashboard.size.largeTall": "كبيرة، طويلة",
+  "dashboard.size.full": "بعرض كامل",
+  "dashboard.size.largeExtraTall": "كبيرة، طويلة جدًا",
+  "dashboard.size.fullTall": "بعرض كامل، طويلة",
+  "dashboard.size.fullExtraTall": "بعرض كامل، طويلة جدًا",
+  "dashboard.error.change": "لم يُحفظ تغيير لوحة المعلومات.",
+  "dashboard.error.askUpdate": "لم يُرسل طلب التحديث.",
+  "dashboard.error.tryAgain": "حاول مرة أخرى.",
+  "dashboard.askUpdate.prompt": "حدّث بطاقة لوحة المعلومات «{title}» (المعرّف {id}) ببيانات حالية.",
+} as const satisfies PartialTranslation<typeof source>;

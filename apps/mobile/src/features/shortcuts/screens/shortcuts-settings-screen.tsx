@@ -34,7 +34,6 @@ const BADGE_SIZE = 36;
 const BADGE_CENTER = HERO_PICTURE / 2 + (HERO_PICTURE / 2 - HERO_INSET) * 0.72;
 const BADGE_OFFSET = Math.round(HERO_PICTURE - BADGE_CENTER - BADGE_SIZE / 2);
 const ICON_SIZE = 20;
-const ICON_STROKE = 1.6;
 
 function useChosenAgent() {
   const target = useShortcutAgent((state) => state.target);
@@ -122,7 +121,7 @@ function AgentHero() {
         className="items-center justify-center rounded-full bg-grouped"
         style={{ width: HERO_PICTURE - HERO_INSET * 2, height: HERO_PICTURE - HERO_INSET * 2 }}
       >
-        <AudioWaveform size={32} color={muted} strokeWidth={ICON_STROKE} />
+        <AudioWaveform size={32} color={muted} />
       </View>
     </View>
   );
@@ -181,7 +180,7 @@ function SwitchBadge({ saving }: { saving: boolean }) {
       className="items-center justify-center rounded-full border-[3px] border-sheet bg-grouped"
       style={{ position: "absolute", right: BADGE_OFFSET, bottom: BADGE_OFFSET, width: BADGE_SIZE, height: BADGE_SIZE }}
     >
-      {saving ? <Spinner size="sm" color={ink} /> : <ArrowRightLeft size={16} color={ink} strokeWidth={2.2} />}
+      {saving ? <Spinner size="sm" color={ink} /> : <ArrowRightLeft size={16} color={ink} />}
     </View>
   );
 }
@@ -226,11 +225,7 @@ function ShortcutList() {
       footer={failed ? t("mobile.settings.saveFailed") : undefined}
     >
       {rows.map(({ title, detail, Icon }) => (
-        <SettingsRow
-          key={title}
-          leading={<Icon size={ICON_SIZE} color={muted} strokeWidth={ICON_STROKE} />}
-          supportingText={detail}
-        >
+        <SettingsRow key={title} leading={<Icon size={ICON_SIZE} color={muted} />} supportingText={detail}>
           <Typography.Paragraph>{title}</Typography.Paragraph>
         </SettingsRow>
       ))}
@@ -257,11 +252,7 @@ function ShortcutPlaces() {
   return (
     <SettingsSection title={t("mobile.settings.shortcuts.useWith")}>
       {rows.map(({ title, detail, Icon }) => (
-        <SettingsRow
-          key={title}
-          leading={<Icon size={ICON_SIZE} color={muted} strokeWidth={ICON_STROKE} />}
-          supportingText={detail}
-        >
+        <SettingsRow key={title} leading={<Icon size={ICON_SIZE} color={muted} />} supportingText={detail}>
           <Typography.Paragraph>{title}</Typography.Paragraph>
         </SettingsRow>
       ))}

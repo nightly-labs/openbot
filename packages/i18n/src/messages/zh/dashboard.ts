@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "仪表板",
+  "dashboard.page.openWindow": "在新窗口中打开",
+  "dashboard.page.empty": "请让智能体向仪表板添加图表、数字或备注。",
+  "dashboard.card.options": "{title} 的选项",
+  "dashboard.card.move": "移动 {title}",
+  "dashboard.card.resize": "调整 {title} 的大小",
+  "dashboard.card.askUpdate": "请 {agent} 更新",
+  "dashboard.card.remove": "移除",
+  "dashboard.card.chartUnavailable": "无法显示图表。",
+  "dashboard.card.autoUpdate": "自动更新",
+  "dashboard.card.autoUpdateFailed": "上次自动更新失败",
+  "dashboard.card.source": "{agent} · “{request}”",
+  "dashboard.size.small": "小",
+  "dashboard.size.wide": "宽",
+  "dashboard.size.tall": "高",
+  "dashboard.size.large": "大",
+  "dashboard.size.largeTall": "大，高",
+  "dashboard.size.full": "全宽",
+  "dashboard.size.largeExtraTall": "大，特高",
+  "dashboard.size.fullTall": "全宽，高",
+  "dashboard.size.fullExtraTall": "全宽，特高",
+  "dashboard.error.change": "仪表板更改未保存。",
+  "dashboard.error.askUpdate": "更新请求未发送。",
+  "dashboard.error.tryAgain": "请重试。",
+  "dashboard.askUpdate.prompt": "请用最新数据更新仪表板卡片“{title}”（ID {id}）。",
+} as const satisfies PartialTranslation<typeof source>;

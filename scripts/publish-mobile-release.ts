@@ -22,7 +22,7 @@ const plan = publishPlan(version, stores, args.includes("--skip-older"));
 if (plan.announcementProblems.length > 0) {
   throw new Error(
     [
-      `After the merge, Discord gets a post for ${version}. Write the highlights in ${MOBILE_ANNOUNCEMENT_FILE} (apps/mobile/README.md#discord-announcement), then run this command again:`,
+      `After the merge, you post ${version} on Discord. Write the highlights in ${MOBILE_ANNOUNCEMENT_FILE} (apps/mobile/README.md#discord-announcement), then run this command again:`,
       ...plan.announcementProblems.map((problem) => `- ${problem}`),
     ].join("\n"),
   );
@@ -33,6 +33,6 @@ logger.info(
   [
     `The mobile app v${version} is available on ${stores.map((store) => MOBILE_STORE_NAMES[store]).join(" and ")}.`,
     ...plan.changes.map((change) => `${change.path}: ${change.summary}.`),
-    "Commit the files and merge them to main. After the Worker deploy, Discord gets the post.",
+    "Commit the files and merge them to main. After the Worker deploy, run `gh workflow run mobile-release-announcement.yml --ref main` to post on Discord.",
   ].join(" "),
 );

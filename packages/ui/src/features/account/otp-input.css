@@ -175,8 +175,8 @@
   stroke-dashoffset: 24;
   stroke-linecap: round;
   stroke-linejoin: round;
+  stroke-width: calc(var(--openbot-icon-stroke) * 24 / 16);
 
-  stroke-width: 2;
   animation: otp-check-draw 350ms var(--openbot-duration-fast) var(--openbot-ease-out) forwards;
 }
 

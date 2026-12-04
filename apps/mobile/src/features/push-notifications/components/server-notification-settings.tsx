@@ -41,10 +41,12 @@ function muteEnd(until: number, format: MobileText["format"]): string {
 export function ServerMuteRow({
   serverId,
   enabled,
+  label,
   onError,
 }: {
   serverId: string;
   enabled: boolean;
+  label?: string;
   onError: (message: string | null) => void;
 }) {
   const { t, format } = useText();
@@ -93,7 +95,7 @@ export function ServerMuteRow({
         />
       }
     >
-      <Typography.Paragraph>{t("mobile.settings.notifications.mute")}</Typography.Paragraph>
+      <Typography.Paragraph>{label ?? t("mobile.settings.notifications.mute")}</Typography.Paragraph>
     </SettingsRow>
   );
 }

@@ -40,6 +40,13 @@ import { revokeRoutineWebhooks } from "./webhook-route-store";
 
 const SHOWN_MESSAGE_SQL =
   "(instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)";
+const JSON_ESCAPED_CHARACTERS = /[^ !#-[\]-퟿-￿]/;
+
+function verbatimJsonPart(value: string): string {
+  return value
+    .split(JSON_ESCAPED_CHARACTERS)
+    .reduce((longest, part) => (part.length > longest.length ? part : longest), "");
+}
 
 const CHANNEL_SUMMARY_ROWS_SQL = `SELECT c.channel_json AS channel_json,
   (SELECT m.message_json FROM projection_channel_messages AS m
@@ -410,6 +417,38 @@ export class ChannelStore {
       ).all(channelId, before, limit ?? -1),
     );
     return rows.reverse().map((row) => {
+      const value = JSON.parse(requiredStringColumn(row, "message_json"));
+      if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
+      return value;
+    });
+  }
+
+  messagesAfter(channelId: string, sequence: number): ChannelMessage[] {
+    return this.#messagesWhere("sequence > ?", [channelId, sequence]);
+  }
+
+  messagesMentioning(channelId: string, afterSequence: number, values: readonly string[]): ChannelMessage[] {
+    const [value, ...others] = values;
+    if (value === undefined) return [];
+    if (!others.length)
+      return this.#messagesWhere("sequence > ? AND instr(message_json, ?) > 0", [
+        channelId,
+        afterSequence,
+        verbatimJsonPart(value),
+      ]);
+    return this.#messagesWhere(
+      "sequence > ? AND EXISTS (SELECT 1 FROM json_each(?) WHERE instr(message_json, value) > 0)",
+      [channelId, afterSequence, JSON.stringify(values.map(verbatimJsonPart))],
+    );
+  }
+
+  #messagesWhere(condition: string, parameters: readonly (string | number)[]): ChannelMessage[] {
+    return databaseRows(
+      cachedStatement(
+        this.database.connection,
+        `SELECT message_json FROM projection_channel_messages WHERE channel_id = ? AND ${condition} AND ${SHOWN_MESSAGE_SQL} ORDER BY sequence, message_id`,
+      ).all(...parameters),
+    ).map((row) => {
       const value = JSON.parse(requiredStringColumn(row, "message_json"));
       if (!isChannelMessage(value)) throw new Error("Invalid stored channel message.");
       return value;

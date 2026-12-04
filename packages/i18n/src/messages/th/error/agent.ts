@@ -49,6 +49,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "ตั้งค่าเอเจนต์ไม่สำเร็จ และนำเอเจนต์ที่ไม่สมบูรณ์ออกไม่ได้",
   "error.agent.modelUnavailable": "โมเดลของเอเจนต์ที่เลือกใช้ไม่ได้",
   "error.agent.modelProviderNotConnected": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้เชื่อมต่อ",
+  "error.agent.modelProviderFailed": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ {provider} มีข้อผิดพลาด: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ ตรวจสอบ {provider} ใน การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ แล้วลองอีกครั้ง ข้อผิดพลาดล่าสุด: {detail}",
   "error.agent.modelProviderSignInRequired":
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ต้องลงชื่อเข้าใช้ ลงชื่อเข้าใช้ {provider} แล้วลองอีกครั้ง",
   "error.agent.modelProviderNotInstalled": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ยังไม่ได้ติดตั้ง",
@@ -62,6 +65,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "โมเดลที่เลือกไม่ได้เป็นของผู้ให้บริการนั้น",
   "error.agent.modelNotListed": "โมเดล “{model}” ใช้ไม่ได้ โมเดลที่ใช้ได้: {models}",
   "error.agent.providerNotListed": "ตอนนี้ไม่มีโมเดลของ {provider} ที่ใช้ได้ เรียก list_models เพื่อดูโมเดลที่ใช้ได้",
+  "error.agent.providerNotReady": "{provider} ทำงานไม่ได้ในขณะนี้: {reason} ผู้ใช้แก้ไขได้ใน {settings}",
+  "error.agent.providerOff": "{provider} ปิดอยู่ ผู้ใช้เปิดได้ใน {settings}",
   "error.agent.creatorModelNotListed":
     "โมเดล “{model}” ของคุณไม่อยู่ในรายการโมเดลตอนนี้ เอเจนต์ใหม่จึงเริ่มด้วยโมเดลนี้ไม่ได้ ลองอีกครั้งในอีกไม่กี่วินาที หรือตั้ง provider และ model เป็นโมเดลที่ list_models แสดง",
   "error.agent.reasoningEffortUnsupported": "โมเดล “{model}” ไม่รองรับระดับการใช้เหตุผล “{effort}” ระดับที่รองรับ: {efforts}",
@@ -119,6 +124,8 @@ export const messages = {
     "งานของเอเจนต์อื่นยังใช้โฟลเดอร์ของเอเจนต์นี้อยู่ ลบเอเจนต์นี้อีกครั้งเมื่องานนั้นเสร็จ หรือหลังจากเริ่ม OpenBot ใหม่",
   "error.agent.deleteFolderLocked":
     "โปรแกรมอื่นยังใช้โฟลเดอร์ของเอเจนต์นี้อยู่ เช่น โปรแกรมที่เอเจนต์เปิดไว้ ปิดโปรแกรมนั้นหรือรีสตาร์ตคอมพิวเตอร์ที่เรียกใช้เอเจนต์นี้ แล้วลบเอเจนต์อีกครั้ง",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot ไม่มีสิทธิ์ลบไฟล์บางไฟล์ในโฟลเดอร์ของเอเจนต์นี้ ขอให้ผู้ดูแลระบบของคอมพิวเตอร์ที่เรียกใช้เอเจนต์นี้ลบไฟล์เหล่านั้น แล้วลบเอเจนต์อีกครั้ง",
   "error.agent.deleteWhenFolderFree": "งานของเอเจนต์อื่นยังใช้โฟลเดอร์ของเอเจนต์นี้อยู่ OpenBot จะลบเอเจนต์นี้เมื่องานนั้นเสร็จ",
   "error.agent.duplicationBusy": "กำลังทำสำเนาเอเจนต์นี้อยู่แล้ว",
   "error.agent.waitBeforeDuplicate": "รอให้เอเจนต์ทำงานเสร็จและล้างคิวก่อนทำสำเนา",

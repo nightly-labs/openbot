@@ -174,6 +174,8 @@ export const messages = {
     "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต OpenBot จะลองอีกครั้ง",
   "error.provider.serviceUnreachableRefresh":
     "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วรีเฟรชผู้ให้บริการ",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง",
   "error.provider.acpStartTimedOut": "{provider} เริ่มทำงานไม่เสร็จภายใน {seconds} s คอมพิวเตอร์อาจทำงานหนักอยู่",
   "error.provider.acpModelsTimedOut": "{provider} ไม่ได้แสดงรายการโมเดลภายใน {seconds} s คอมพิวเตอร์อาจทำงานหนักอยู่",
   "error.provider.startStopped": "{provider} เริ่มทำงานไม่สำเร็จหลายครั้งติดต่อกัน OpenBot จึงหยุดลอง รีเฟรชผู้ให้บริการเพื่อลองอีกครั้ง",
@@ -211,6 +213,8 @@ export const messages = {
     "OpenCode ไม่มีการลงชื่อเข้าใช้สำหรับผู้ให้บริการของโมเดลนี้ เลือกโมเดลที่มีป้าย Free หรือเชื่อมต่อผู้ให้บริการ: วางคีย์ OpenCode Go ในการตั้งค่า OpenCode หรือรัน `opencode auth login` ในเทอร์มินัล จากนั้นลองอีกครั้ง",
   "error.provider.opencodeProviderRefused":
     "ผู้ให้บริการโมเดล “{provider}” ปฏิเสธคำขอ OpenCode มีคีย์สำหรับผู้ให้บริการนี้แล้ว สาเหตุจึงอาจเป็นเครือข่ายของคุณ: ผู้ให้บริการบางรายบล็อก VPN พร็อกซี หรือบางประเทศ ปิด VPN หรือใช้เครือข่ายอื่น แล้วลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ คีย์อาจไม่ถูกต้อง: รัน `opencode auth login` ในเทอร์มินัลแล้วป้อนคีย์อีกครั้ง",
+  "error.provider.opencodeProviderKeyRefused":
+    "ผู้ให้บริการโมเดล “{provider}” ปฏิเสธ API key ที่ OpenCode มีสำหรับผู้ให้บริการนี้ รัน `opencode auth login` ในเทอร์มินัลแล้วป้อนคีย์ที่ถูกต้องสำหรับผู้ให้บริการนี้ แล้วลองอีกครั้ง",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode ปฏิเสธโมเดลฟรีนี้ โมเดลฟรีบางตัวใช้ไม่ได้ในทุกประเทศ เลือกโมเดลอื่นที่มีป้าย Free หรือวางคีย์ OpenCode Go ในการตั้งค่า OpenCode แล้วเลือกโมเดล OpenCode Go",
   "error.provider.customEndpointKeyRefused":
@@ -231,6 +235,8 @@ export const messages = {
     "OpenCode Go ปฏิเสธคำขอ API key ใหม่แก้ปัญหานี้ไม่ได้ แพ็กเกจ OpenCode Go ของคุณอาจไม่ได้ใช้งานอยู่ หรือ OpenCode Go อาจบล็อกเครือข่ายของคุณ: บางบริการบล็อก VPN พร็อกซี หรือบางประเทศ ตรวจสอบว่าแพ็กเกจของคุณใช้งานอยู่ใน OpenCode Console หรือปิด VPN แล้วลองอีกครั้ง คุณยังเลือกโมเดลอื่นได้ด้วย",
   "error.provider.opencodeServiceFailure":
     "OpenCode ทำรอบนี้ไม่เสร็จเพราะบริการภายในเครื่องล้มเหลว ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เชื่อมต่อ OpenCode อีกครั้งในการตั้งค่า",
+  "error.provider.opencodeEventTooLarge":
+    "OpenCode หยุดทำงานเพราะเอเจนต์เปิดไฟล์ที่ใหญ่เกินไปสำหรับ OpenCode ทำให้งานของเอเจนต์ OpenCode ทั้งหมดหยุดพร้อมกัน ส่งข้อความอีกครั้ง และบอกเอเจนต์ไม่ให้เปิดไฟล์ที่ใหญ่กว่าประมาณ 7 MB",
   "error.provider.opencodeStillStarting": "OpenCode โหลดไม่เสร็จภายในเวลาที่กำหนด OpenBot จะลองอีกครั้ง",
   "error.provider.opencodeRateLimited":
     "ผู้ให้บริการโมเดลปฏิเสธคำขอเพราะเกินขีดจำกัดอัตรา รอสักครู่หรือเลือกโมเดลอื่น แล้วลองอีกครั้ง\n{detail}",
@@ -394,6 +400,8 @@ export const messages = {
     "ยอดเครดิตของ Anthropic API key ต่ำเกินไป แพ็กเกจ Claude ไม่ได้จ่ายค่าคำขอที่ใช้ API key เพิ่มเครดิตใน Anthropic Console หรือลงชื่อเข้าใช้ Claude ในการตั้งค่าแล้วเลือกบัญชี Claude ในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeAccountNoCredit":
     "ยอดเครดิตของบัญชี Claude ต่ำเกินไป คำขอบางอย่าง เช่น โหมดเร็ว ใช้เครดิตการใช้งานแม้แพ็กเกจ Claude ของคุณยังมีการใช้งานเหลืออยู่ เพิ่มเครดิตการใช้งานในบัญชี Claude หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code ใช้คีย์ API ของ Anthropic ที่ไม่ถูกต้องแทนแพ็กเกจ Claude ของคุณ ลบคีย์นี้ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code ส่งคำขอไปยัง {host} ไม่ใช่ Anthropic: การตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อมกำหนดที่อยู่ API นี้ {host} ปฏิเสธคำขอเพราะยอดเงินในบัญชี ไม่ใช่เพราะแพ็กเกจ Claude ของคุณ เติมเงินในบัญชี {host} หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์\n{detail}",
   "error.provider.claudeServiceBlocked":
@@ -506,6 +514,7 @@ export const messages = {
     "คอมพิวเตอร์เครื่องนี้ไม่มีที่เก็บข้อมูลที่ปลอดภัย จึงบันทึกค่าตัวแปรสภาพแวดล้อมไม่ได้ นำค่าออกแล้วลองอีกครั้ง",
   "error.provider.customAgentNotSaved": "ยังไม่ได้บันทึกเอเจนต์แบบกำหนดเองนี้ รีเฟรชรายการแล้วลองอีกครั้ง",
   "error.provider.customAgentWorkspaceOnly": "{reason} โหมด “เฉพาะเวิร์กสเปซ” บล็อกสิ่งนี้ ลองใช้ “เข้าถึงเต็มรูปแบบ”",
+  "error.provider.customAgentModelsNotListed": "{agent} ไม่ได้แสดงรายการโมเดล {reason}",
   "error.provider.customAgentTooMany": "คุณบันทึกเอเจนต์แบบกำหนดเองได้สูงสุด {count} รายการ",
   "error.provider.customAgentEnvValueMissing": "ป้อนค่าสำหรับ {name}",
   "error.provider.off": "{provider} ปิดอยู่ใน OpenBot เปิดในการตั้งค่าผู้ให้บริการก่อน",

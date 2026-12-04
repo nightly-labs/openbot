@@ -2,13 +2,12 @@
 Description=OpenBot CI runner slot %i
 Requires=openbot-ci-net.service
 After=openbot-ci-net.service
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/opt/openbot-ci/slot.sh %i
 Restart=always
-RestartSec=10
-RestartSteps=6
-RestartMaxDelaySec=300
+RestartSec=1
 Slice=openbot-ci.slice
 RestartPreventExitStatus=64
 OOMScoreAdjust=500

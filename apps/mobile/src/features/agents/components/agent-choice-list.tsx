@@ -47,7 +47,7 @@ export const AgentChoiceRow = memo(function AgentChoiceRow({
           size={32}
         />
       }
-      trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={selected ? <Check size={18} color={accent} /> : null}
       onPress={() => onToggle(id)}
     >
       <Typography.Paragraph numberOfLines={1}>{name}</Typography.Paragraph>
@@ -98,7 +98,7 @@ export function AgentSelectAllMenu({
             accessibilityLabel={label}
             className="size-12 items-center justify-center rounded-full"
           >
-            <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+            <EllipsisVertical color={foreground} size={22} />
           </View>
         </MenuView>
       ),

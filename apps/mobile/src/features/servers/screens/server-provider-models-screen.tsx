@@ -92,7 +92,7 @@ export function ServerProviderModelsScreen() {
         multiple
         disclosure={false}
         supportingText={model.name === model.id ? undefined : model.id}
-        trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={on ? <Check size={18} color={accent} /> : null}
         onPress={() => toggle(model.id)}
       >
         <Typography.Paragraph numberOfLines={1}>{model.name}</Typography.Paragraph>
@@ -208,7 +208,7 @@ function ModelsMenu(props: ModelsMenuProps) {
             accessibilityLabel={label}
             className="size-12 items-center justify-center rounded-full"
           >
-            <EllipsisVertical color={foreground} size={22} strokeWidth={2} />
+            <EllipsisVertical color={foreground} size={22} />
           </View>
         </MenuView>
       ),

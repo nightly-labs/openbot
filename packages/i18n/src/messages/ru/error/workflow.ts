@@ -17,6 +17,8 @@ export const messages = {
     "В этом рабочем процессе есть шаги из более новой версии OpenBot. Обновите OpenBot, чтобы изменить его.",
   "error.workflow.nodeUnsupported":
     "Эта версия OpenBot пока не может выполнять шаги с изображениями, файлами и сообщениями.",
+  "error.workflow.approvalAlone":
+    "Шаг одобрения нельзя запустить отдельно. Запустите процесс целиком или запустите его с этого шага.",
   "error.workflow.interrupted": "OpenBot остановился во время этого шага. Запустите его снова.",
   "error.workflow.agentMissing": "Выберите агента для этого шага.",
   "error.workflow.handoffFailed": "OpenBot не смог отправить этот шаг агенту.",

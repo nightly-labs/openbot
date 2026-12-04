@@ -37,7 +37,7 @@ export const messages = defineMessages("error.voice", {
   "error.voice.live.startFailed":
     "Live voice could not start. Try again later, or turn off live voice in Settings to talk by voice. Reason: {reason}",
   "error.voice.live.hostFailed":
-    "Codex on the server could not start live voice. Ask its owner to update Codex on that computer and sign in with ChatGPT, then try again.",
+    "The server could not start live voice. If it runs an older OpenBot version, ask its owner to update OpenBot on that computer, then try again. Or turn off live voice in Settings to talk by voice.",
   "error.voice.live.signIn": "Sign in to Codex with your ChatGPT account to use live voice.",
   "error.voice.live.chooseAccount":
     "This ChatGPT account cannot use live voice. In Settings → Voice, choose an account whose plan includes voice.",

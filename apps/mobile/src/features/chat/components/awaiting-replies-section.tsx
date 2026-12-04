@@ -35,7 +35,7 @@ export function AwaitingRepliesSection({
   onOpenReply: ((deliveryId: string) => void) | undefined;
   onOpenAgent: (agentId: string) => void;
 }) {
-  const { t } = useText();
+  const { t, sourceText } = useText();
   const [secondaryColor, primaryColor] = useCSSVariable(["--openbot-text-grouped-secondary", "--openbot-text-primary"]);
   const secondary = String(secondaryColor);
   if (rows.length === 0) return null;
@@ -115,7 +115,7 @@ export function AwaitingRepliesSection({
               ) : null}
               {wait?.detail ? (
                 <Typography.Paragraph type="body-sm" numberOfLines={1} className="text-grouped-secondary">
-                  {wait.detail}
+                  {sourceText(wait.detail)}
                 </Typography.Paragraph>
               ) : row.preview ? (
                 <Typography.Paragraph

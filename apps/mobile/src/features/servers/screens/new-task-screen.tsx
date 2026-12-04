@@ -115,7 +115,7 @@ export function NewTaskScreen() {
               disclosure={false}
               leading={<TaskAgentAvatar agent={agent} />}
               supportingText={agent.title.trim() || undefined}
-              trailing={agent.id === chosenId ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={agent.id === chosenId ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 void haptics.selection();
                 setChosenId(agent.id);

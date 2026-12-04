@@ -377,6 +377,7 @@ export class DynamicIslandWindowController {
           }
         }
         this.#show(current);
+        current.webContents.invalidate();
         continue;
       }
       yield* this.#createDisplayWindow(display, bounds).pipe(

@@ -80,7 +80,7 @@ function ChangeMark({ change }: { change: ServerAuditChange }) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Icon color={String(color)} size={16} strokeWidth={2} />
+      <Icon color={String(color)} size={16} />
     </View>
   );
 }

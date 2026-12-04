@@ -1,7 +1,7 @@
 import type { EmailListFlag, EmailPerson } from "@openbot/contracts/ipc";
 import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import type { FetchMessageObject, FetchQueryObject, MessageAddressObject, SearchObject } from "imapflow";
+import type { FetchMessageObject, FetchQueryObject, MailboxObject, MessageAddressObject, SearchObject } from "imapflow";
 import { type BoundedCache, type MessageCacheScope, mailboxKey, messageKey } from "./email-cache";
 import type { ImapSession } from "./email-imap";
 import { hasAttachments, partText, type TextPart, textPart } from "./email-structure";
@@ -34,6 +34,15 @@ function keywordsOf(flags: Set<string> | undefined): string[] {
 }
 
 export type CachedListing = Omit<ListedMessage, "seen" | "flagged" | "keywords">;
+
+export function withoutFlags({
+  seen: _seen,
+  flagged: _flagged,
+  keywords: _keywords,
+  ...listing
+}: ListedMessage): CachedListing {
+  return listing;
+}
 
 function withFlags(listing: CachedListing, flags: Set<string> | undefined): ListedMessage {
   return {
@@ -70,7 +79,7 @@ function searchCriteria(
   before: number | undefined,
   tagId: string | undefined,
   flag: EmailListFlag | undefined,
-): SearchObject {
+): SearchObject | null {
   const trimmed = query?.trim();
   const range: SearchObject = {
     ...(before === undefined ? {} : { uid: `1:${before - 1}` }),
@@ -79,7 +88,7 @@ function searchCriteria(
     ...(flag === "unread" ? { seen: false } : {}),
   };
   if (trimmed) return { ...range, or: [{ subject: trimmed }, { from: trimmed }, { body: trimmed }] };
-  return Object.keys(range).length === 0 ? { all: true } : range;
+  return Object.keys(range).length === 0 ? null : range;
 }
 
 const fetchPreviews = Effect.fn("EmailList.previews")(function* (
@@ -146,6 +155,46 @@ const fetchFlags = Effect.fn("EmailList.flags")(function* (session: ImapSession,
   return new Map(fetched.map((message) => [message.uid, message.flags]));
 });
 
+interface PageUids {
+  uids: number[];
+  more: boolean;
+  flags: Map<number, Set<string> | undefined> | null;
+}
+
+function newestRange(exists: number): number {
+  return Math.max(1, exists - LIST_PAGE_SIZE + 1);
+}
+
+const newestUids = Effect.fn("EmailList.newest")(function* (
+  session: ImapSession,
+  mailbox: MailboxObject,
+  alreadyOpen: boolean,
+) {
+  const fetchFrom = (first: number) =>
+    session.call((client) => client.fetchAll(`${first}:*`, { uid: true, flags: true }));
+  if (alreadyOpen) yield* session.call((client) => client.noop());
+  const counted = mailbox.exists;
+  if (counted === 0) return { uids: [], more: false, flags: null } satisfies PageUids;
+  let first = newestRange(counted);
+  let fetched = yield* fetchFrom(first);
+  if (mailbox.exists !== counted && fetched.length < Math.min(LIST_PAGE_SIZE, mailbox.exists)) {
+    first = newestRange(mailbox.exists);
+    fetched = mailbox.exists === 0 ? [] : yield* fetchFrom(first);
+  }
+  const uids = fetched.map((message) => message.uid).sort((left, right) => right - left);
+  return {
+    uids: uids.slice(0, LIST_PAGE_SIZE),
+    more: first > 1 || uids.length > LIST_PAGE_SIZE,
+    flags: new Map(fetched.map((message) => [message.uid, message.flags])),
+  } satisfies PageUids;
+});
+
+const searchedUids = Effect.fn("EmailList.searched")(function* (session: ImapSession, criteria: SearchObject) {
+  const found = yield* session.call((client) => client.search(criteria, { uid: true }));
+  const uids = [...(found || [])].sort((left, right) => right - left);
+  return { uids: uids.slice(0, LIST_PAGE_SIZE), more: uids.length > LIST_PAGE_SIZE, flags: null } satisfies PageUids;
+});
+
 export const listMessages = Effect.fn("EmailList.messages")(function* (
   session: ImapSession,
   scope: MessageCacheScope,
@@ -158,13 +207,14 @@ export const listMessages = Effect.fn("EmailList.messages")(function* (
   cache: BoundedCache<CachedListing>,
 ) {
   if (search.before !== undefined && search.before <= 1) return { messages: [], next: null } satisfies ListedPage;
+  const openBefore = session.client.mailbox ? session.client.mailbox.path : null;
   return yield* session.withMailbox(scope.folderPath, (mailbox) =>
     Effect.gen(function* () {
-      const found = yield* session.call((client) =>
-        client.search(searchCriteria(search.query, search.before, search.tagId, search.flag), { uid: true }),
-      );
-      const uids = [...(found || [])].sort((left, right) => right - left);
-      const page = uids.slice(0, LIST_PAGE_SIZE);
+      const criteria = searchCriteria(search.query, search.before, search.tagId, search.flag);
+      const listed = criteria
+        ? yield* searchedUids(session, criteria)
+        : yield* newestUids(session, mailbox, openBefore === mailbox.path);
+      const page = listed.uids;
       if (page.length === 0) return { messages: [], next: null } satisfies ListedPage;
       const box = mailboxKey(scope, mailbox);
       const known = new Map<number, CachedListing>();
@@ -172,7 +222,7 @@ export const listMessages = Effect.fn("EmailList.messages")(function* (
         const cached = cache.get(messageKey(box, uid));
         if (cached) known.set(uid, cached);
       }
-      const flags = yield* fetchFlags(session, [...known.keys()]);
+      const flags = listed.flags ?? (yield* fetchFlags(session, [...known.keys()]));
       const fresh = yield* fetchListings(
         session,
         scope.folderPath,
@@ -188,7 +238,7 @@ export const listMessages = Effect.fn("EmailList.messages")(function* (
         return cached && flags.has(uid) ? [withFlags(cached, flags.get(uid))] : [];
       });
       const lowest = page.at(-1) ?? null;
-      return { messages, next: uids.length > page.length ? lowest : null } satisfies ListedPage;
+      return { messages, next: listed.more ? lowest : null } satisfies ListedPage;
     }),
   );
 });

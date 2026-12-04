@@ -76,9 +76,9 @@ function PinAction({
           style={[{ backgroundColor: pinBlocked ? danger : accent }, circleStyle]}
         />
         {pinned ? (
-          <PinOff color={String(foreground)} size={22} strokeWidth={1.8} />
+          <PinOff color={String(foreground)} size={22} />
         ) : (
-          <Pin color={String(foreground)} fill={String(foreground)} size={22} strokeWidth={1.8} />
+          <Pin color={String(foreground)} fill={String(foreground)} size={22} />
         )}
         <Typography.Paragraph type="body-xs" weight="semibold" style={{ color: foreground }}>
           {t(pinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin")}

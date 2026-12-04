@@ -225,7 +225,7 @@ export function WorkflowTriggerScreen() {
                 ? t("mobile.workflow.discord.triggerComputerOnly")
                 : t(choice.description)
             }
-            trailing={choice.type === type ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+            trailing={choice.type === type ? <Check size={18} color={accent} /> : null}
             onPress={() => choose(choice.type)}
           >
             <Typography.Paragraph>{t(choice.title)}</Typography.Paragraph>

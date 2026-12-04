@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "แดชบอร์ด",
+  "dashboard.page.openWindow": "เปิดในหน้าต่างใหม่",
+  "dashboard.page.empty": "ขอให้เอเจนต์เพิ่มแผนภูมิ ตัวเลข หรือบันทึกลงในแดชบอร์ด",
+  "dashboard.card.options": "ตัวเลือกสำหรับ {title}",
+  "dashboard.card.move": "ย้าย {title}",
+  "dashboard.card.resize": "ปรับขนาด {title}",
+  "dashboard.card.askUpdate": "ขอให้ {agent} อัปเดต",
+  "dashboard.card.remove": "นำออก",
+  "dashboard.card.chartUnavailable": "ไม่สามารถแสดงแผนภูมิได้",
+  "dashboard.card.autoUpdate": "อัปเดตอัตโนมัติ",
+  "dashboard.card.autoUpdateFailed": "การอัปเดตอัตโนมัติครั้งล่าสุดล้มเหลว",
+  "dashboard.card.source": "{agent} · “{request}”",
+  "dashboard.size.small": "เล็ก",
+  "dashboard.size.wide": "กว้าง",
+  "dashboard.size.tall": "สูง",
+  "dashboard.size.large": "ใหญ่",
+  "dashboard.size.largeTall": "ใหญ่ สูง",
+  "dashboard.size.full": "เต็มความกว้าง",
+  "dashboard.size.largeExtraTall": "ใหญ่ สูงมาก",
+  "dashboard.size.fullTall": "เต็มความกว้าง สูง",
+  "dashboard.size.fullExtraTall": "เต็มความกว้าง สูงมาก",
+  "dashboard.error.change": "ไม่ได้บันทึกการเปลี่ยนแปลงแดชบอร์ด",
+  "dashboard.error.askUpdate": "ไม่ได้ส่งคำขออัปเดต",
+  "dashboard.error.tryAgain": "ลองอีกครั้ง",
+  "dashboard.askUpdate.prompt": "อัปเดตการ์ดแดชบอร์ด “{title}” (ID {id}) ด้วยข้อมูลปัจจุบัน",
+} as const satisfies PartialTranslation<typeof source>;

@@ -184,7 +184,8 @@ export const makeMessagesSocket = (config: SocketConfig) => {
 			node.attrs.t = unixTimestampSeconds().toString()
 		}
 
-		if (type === 'sender' && (isPnUser(jid) || isLidUser(jid))) {
+		// OPENBOT PATCH: a sender receipt for a bot chat names the bot as recipient, or WhatsApp delivers the message again.
+		if (type === 'sender' && (isPnUser(jid) || isLidUser(jid) || isJidMetaAI(jid))) {
 			node.attrs.recipient = jid
 			node.attrs.to = participant!
 		} else {

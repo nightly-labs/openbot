@@ -19,6 +19,7 @@ export interface MobileAccountLiveOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly liveChanged: (live: boolean) => void;
   readonly presence: (presence: AccountLivePresence) => void;
+  readonly signInRequests: () => void;
 }
 
 const REFUSED_STATUS = /\b401\b/u;
@@ -116,5 +117,6 @@ export function startMobileAccountLive(
     },
     liveChanged: options.liveChanged,
     presence: options.presence,
+    signInRequests: options.signInRequests,
   });
 }

@@ -75,6 +75,10 @@ export function isMcpSignInOnHost(sourceText: string): boolean {
   return matchingSourceKeys(sourceText)[0] === "error.backend.mcpSignInOnHost";
 }
 
+export function isMcpKeyOnly(sourceText: string): boolean {
+  return matchingSourceKeys(sourceText)[0] === "error.backend.mcpServerBearerKey";
+}
+
 export function mcpSignInAddress(sourceText: string): string | undefined {
   return sourceTextValues(sourceText, "error.backend.mcpSignInOtherAddress")?.url;
 }
@@ -104,7 +108,7 @@ export type McpTestState =
   | { status: "testing" }
   | { status: "signing-in" }
   | { status: "passed"; toolCount: number }
-  | { status: "failed"; error: string; kind: McpFailureKind; address?: string };
+  | { status: "failed"; error: string; kind: McpFailureKind; address?: string; keyOnly?: true };
 
 export function mcpSignInRecord(states: readonly McpSignInState[]): Record<string, McpSignInState> {
   return Object.fromEntries(states.map((state) => [state.mcpServerId, state]));
@@ -119,7 +123,12 @@ export function mcpTestMessage(test: McpTestState, t: AppTranslate, hostName?: s
       : t("mcp.panel.signInWaiting", { count });
   }
   if (test.status === "failed") return test.error;
+  if (listsNoTools(test)) return t("mcp.test.noTools");
   return t("mcp.test.connected", { count: test.toolCount });
+}
+
+export function listsNoTools(test: McpTestState | undefined): boolean {
+  return test?.status === "passed" && test.toolCount === 0;
 }
 
 export function emptyMcpConfig(): McpServerConfig {
@@ -168,7 +177,7 @@ export function mcpStatusLabel(config: McpServerConfig, t: AppTranslate, test?: 
   if (test?.status === "testing") return t("mcp.status.testing");
   if (test?.status === "signing-in") return t("mcp.status.signingIn");
   if (test?.status === "failed") return t(FAILURE_LABELS[test.kind]);
-  if (test) return mcpTestMessage(test, t);
+  if (test?.status === "passed") return t("mcp.test.connected", { count: test.toolCount });
   return config.enabled ? t("mcp.status.enabled") : t("mcp.status.disabled");
 }
 

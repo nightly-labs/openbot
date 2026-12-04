@@ -32,8 +32,9 @@ const PLUSH_MOODS: Readonly<Record<AvatarMood, { state: PlushState; expression: 
   asleep: { state: "asleep", expression: null },
 };
 
-export function plushMood(mood: AvatarMood) {
-  return PLUSH_MOODS[mood];
+export function plushMood(mood: AvatarMood, thinkingDots = true) {
+  const plush = PLUSH_MOODS[mood];
+  return plush.state === "thinking" && !thinkingDots ? { state: "idle" as const, expression: plush.expression } : plush;
 }
 
 export const engineState = (state: PlushState): StateId =>

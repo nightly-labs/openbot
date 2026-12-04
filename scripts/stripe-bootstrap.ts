@@ -65,6 +65,7 @@ export const BILLING_WEBHOOK_EVENTS = [
   "refund.failed",
   "charge.dispute.created",
   "charge.dispute.closed",
+  "customer.tax_id.updated",
 ] as const;
 
 const productSchema = z.object({ id: z.string(), active: z.boolean() });

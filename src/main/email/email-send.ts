@@ -1,5 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type { EmailMessageRef, EmailSendInput } from "@openbot/contracts/ipc";
+import {
+  type EmailDesignPicture,
+  type EmailDesignSignatureCard,
+  letterFromText,
+  renderEmailDesign,
+  renderSignatureCardEmail,
+} from "@openbot/brand/email-designs";
+import type {
+  EmailMessageRef,
+  EmailSendInput,
+  EmailSignatureCard,
+  EmailTemplatePicture,
+  EmailTemplateStyle,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -19,6 +32,7 @@ import {
 } from "./email-imap";
 import type { EmailError } from "./email-operations";
 import { domainOf, isLoopbackHost } from "./email-presets";
+import type { StoredPicture } from "./email-template-store";
 import { messageIds, parseHeaderBlock } from "./email-text";
 
 const SEND_TIMEOUT_MS = OPERATION_TIMEOUT_MS + CONNECT_TIMEOUT_MS + 10_000;
@@ -35,8 +49,13 @@ export interface ReplyHeaders {
 
 export interface ComposedMessage {
   raw: Buffer;
+  messageId: string;
   envelope: { from: string; to: string[] };
 }
+
+export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text" | "template"> & {
+  card?: EmailSignatureCard | null;
+};
 
 function smtpOptions(access: MailAccess): SMTPTransportOptions {
   const { smtp } = access.account;
@@ -75,20 +94,125 @@ export const verifySmtp = Effect.fn("EmailSend.verify")(function* (access: MailA
   yield* withTransport(access, (transport) => transport.verify());
 });
 
+const PICTURE_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" } as const;
+
+export type ReadTemplatePicture = (id: string) => Effect.Effect<StoredPicture | null, EmailError>;
+
+export const noTemplatePictures: ReadTemplatePicture = () => Effect.succeed(null);
+
+interface InlinePicture {
+  design: EmailDesignPicture;
+  attachment: Mail.Attachment;
+}
+
+const inlinePicture = Effect.fn("EmailSend.inlinePicture")(function* (
+  picture: EmailTemplatePicture | null,
+  readPicture: ReadTemplatePicture,
+) {
+  if (!picture) return null;
+  const stored = yield* readPicture(picture.id);
+  if (!stored) return null;
+  const cid = `${picture.id}@openbot`;
+  return {
+    design: { src: `cid:${cid}`, width: picture.width, height: picture.height },
+    attachment: {
+      filename: `${picture.id}.${PICTURE_EXTENSIONS[stored.type]}`,
+      content: stored.bytes,
+      contentType: stored.type,
+      cid,
+      contentDisposition: "inline",
+    },
+  } satisfies InlinePicture;
+});
+
+interface InlineCard {
+  design: EmailDesignSignatureCard;
+  logo: InlinePicture | null;
+}
+
+interface HtmlBody {
+  html: string;
+  attachments: Mail.Attachment[];
+}
+
+function inlineAttachments(pictures: readonly (InlinePicture | null)[]): Mail.Attachment[] {
+  const seen = new Set<string>();
+  return pictures.flatMap((entry) => {
+    if (!entry || seen.has(String(entry.attachment.cid))) return [];
+    seen.add(String(entry.attachment.cid));
+    return [entry.attachment];
+  });
+}
+
+const inlineCard = Effect.fn("EmailSend.inlineCard")(function* (input: ComposeInput, readPicture: ReadTemplatePicture) {
+  const card = input.card;
+  if (!card || letterFromText(input.text).signature.length === 0) return null;
+  const logo = yield* inlinePicture(card.logo, readPicture);
+  return { design: { ...card, logo: logo?.design ?? null }, logo } satisfies InlineCard;
+});
+
+const templateBody = Effect.fn("EmailSend.templateBody")(function* (
+  style: EmailTemplateStyle,
+  input: ComposeInput,
+  card: InlineCard | null,
+  readPicture: ReadTemplatePicture,
+) {
+  const logo = yield* inlinePicture(style.logo, readPicture);
+  const picture = yield* inlinePicture(style.picture, readPicture);
+  const rendered = renderEmailDesign({
+    design: style.design,
+    color: style.color,
+    subject: input.subject,
+    text: input.text,
+    logo: logo?.design ?? null,
+    picture: picture?.design ?? null,
+    card: card?.design ?? null,
+    marker: style,
+  });
+  return {
+    html: rendered.html,
+    attachments: inlineAttachments([logo, picture, card?.logo ?? null]),
+  } satisfies HtmlBody;
+});
+
+function cardBody(input: ComposeInput, card: InlineCard): HtmlBody {
+  const html = renderSignatureCardEmail({ subject: input.subject, text: input.text, card: card.design });
+  return { html, attachments: inlineAttachments([card.logo]) };
+}
+
+const htmlBody = Effect.fn("EmailSend.htmlBody")(function* (input: ComposeInput, readPicture: ReadTemplatePicture) {
+  const card = yield* inlineCard(input, readPicture);
+  if (input.template) return yield* templateBody(input.template, input, card, readPicture);
+  return card ? cardBody(input, card) : null;
+});
+
+export interface MailFile {
+  filename: string;
+  contentType: string;
+  content: Buffer;
+}
+
 export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   account: StoredEmailAccount,
-  input: EmailSendInput,
+  input: ComposeInput,
   reply: ReplyHeaders | null,
+  files: readonly MailFile[],
+  readPicture: ReadTemplatePicture,
 ) {
+  const body = yield* htmlBody(input, readPicture);
+  const attachments = [...(body?.attachments ?? []), ...files];
+  const messageId = `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
   const composer = new MailComposer({
     from: { name: account.name, address: input.from },
     to: input.to,
     cc: input.cc,
     subject: input.subject,
     text: input.text,
+    ...(body ? { html: body.html } : {}),
     date: new Date(),
-    messageId: `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`,
+    messageId,
     ...(reply ? { inReplyTo: reply.inReplyTo, references: reply.references } : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
     xMailer: false,
     disableFileAccess: true,
     disableUrlAccess: true,
@@ -96,6 +220,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   const raw = yield* Effect.tryPromise({ try: () => composer.compile().build(), catch: () => emailError("server") });
   return {
     raw,
+    messageId,
     envelope: { from: input.from, to: [...input.to, ...input.cc] },
   } satisfies ComposedMessage;
 });

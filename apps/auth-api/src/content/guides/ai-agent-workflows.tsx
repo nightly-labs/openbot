@@ -234,10 +234,6 @@ export function AIAgentWorkflows() {
 
       <p>
         Read more about{" "}
-        <Link to="/guides/$slug" params={{ slug: "ai-agent-workflow" }}>
-          a single task from brief to finished result
-        </Link>{" "}
-        and{" "}
         <Link to="/guides/$slug" params={{ slug: "ai-teammates-vs-ai-chatbots" }}>
           when to split work between agents
         </Link>

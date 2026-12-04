@@ -13,7 +13,7 @@ import {
 import { reduceAgentActivity } from "../apps/mobile/src/features/workspace/model/agent-activity";
 import { NO_CONTEXT_STATES, reduceContextStates } from "../apps/mobile/src/features/workspace/model/context-states";
 import { LiveWorkspaceStore } from "../apps/mobile/src/features/workspace/model/live-workspace-store";
-import { agentThreadWaitReason, reduceThreadWaits } from "../apps/mobile/src/features/workspace/model/thread-waits";
+import { agentThreadWait, reduceThreadWaits } from "../apps/mobile/src/features/workspace/model/thread-waits";
 import { appendTurnStepLine } from "../apps/mobile/src/features/workspace/model/turn-step-lines";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -177,7 +177,7 @@ interface Counters {
 function rowSelectors(store: Store, agentId: string) {
   return [
     () => store.get().activityByServer[SERVER_ID]?.[agentId],
-    () => agentThreadWaitReason(store.get().threadWaitsByServer[SERVER_ID] ?? [], agentId),
+    () => agentThreadWait(store.get().threadWaitsByServer[SERVER_ID] ?? [], agentId),
     () => store.get().unreadAgentIds.includes(agentId),
     () => store.get().unreadCounts[agentId] ?? 0,
   ] as const;

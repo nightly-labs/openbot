@@ -112,7 +112,7 @@ function AgentChoice({ node, agents }: { node: WorkflowNode; agents: readonly Mo
               animateIdle={false}
             />
           }
-          trailing={agent.id === selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+          trailing={agent.id === selected ? <Check size={18} color={accent} /> : null}
           onPress={() => {
             void haptics.selection();
             setFields(node.id, { agentId: agent.id });
@@ -223,7 +223,7 @@ function OutputChoice({ node, draft }: { node: WorkflowNode; draft: WorkflowDraf
   const notify = shown === null && target !== "github" && target !== "telegram" && target !== "slack";
   const telegramOffered = chats.editable && telegramChats(chats.options ?? []).length > 0;
   const slackOffered = chats.editable && slackWorkspaces(chats.options ?? []).length > 0;
-  const check = (on: boolean) => (on ? <Check size={18} color={accent} strokeWidth={2} /> : null);
+  const check = (on: boolean) => (on ? <Check size={18} color={accent} /> : null);
   const choose = (next: "notify" | keyof typeof TARGET_DEFAULTS) => {
     if (next === target || (next === "notify" && notify)) return;
     void haptics.selection();

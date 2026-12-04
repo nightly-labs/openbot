@@ -675,6 +675,32 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limiet voor vaardigheden bereikt",
   "marketplace.skills.dialog.unread": "Vaardigheden niet gelezen",
   "marketplace.skills.local.gone": "Geen agent heeft deze vaardigheid nu.",
+  "marketplace.skills.library.deleteTitle": "Uit bibliotheek verwijderen",
+  "marketplace.skills.library.deleteDescription":
+    "Verwijdert deze vaardigheid uit de vaardighedenbibliotheek. Agents die haar hebben, verliezen haar ook.",
+  "marketplace.skills.library.confirmTitle": '"{name}" verwijderen?',
+  "marketplace.skills.library.confirmDescription":
+    "De vaardigheid wordt uit de vaardighedenbibliotheek verwijderd. Dit kun je niet ongedaan maken.",
+  "marketplace.skills.library.confirm": "Vaardigheid verwijderen",
+  "marketplace.skills.library.removedFrom": {
+    one: "Verwijderd bij {count} agent",
+    other: "Verwijderd bij {count} agents",
+  },
+  "marketplace.skills.library.unused": "Bij geen enkele agent",
+  "marketplace.skills.library.selectAll": "Alles selecteren",
+  "marketplace.skills.library.deleteCount": { one: "{count} verwijderen", other: "{count} verwijderen" },
+  "marketplace.skills.library.select": "{name} selecteren",
+  "marketplace.skills.library.toDelete": "Te verwijderen vaardigheden",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} vaardigheid verwijderen?",
+    other: "{count} vaardigheden verwijderen?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Geen agent heeft deze vaardigheden. Ze worden uit de vaardighedenbibliotheek verwijderd. Dit kun je niet ongedaan maken.",
+  "marketplace.skills.library.confirmMany": {
+    one: "{count} vaardigheid verwijderen",
+    other: "{count} vaardigheden verwijderen",
+  },
   "marketplace.notice.agentAdded": "{name} toegevoegd.",
   "marketplace.notice.agentUpdated": "{name} bijgewerkt.",
   "marketplace.notice.appConnected": "{name} gekoppeld.",

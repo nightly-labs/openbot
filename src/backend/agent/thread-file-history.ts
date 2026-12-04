@@ -31,6 +31,14 @@ export function shellReadPaths(item: unknown): string[] {
   return localPaths(shownFileCommands(line).flatMap(shellWords));
 }
 
+export function fileChangePaths(item: unknown): string[] {
+  if (!isRecord(item) || item.type !== "fileChange" || getString(item, "status") !== "completed") return [];
+  return getArray(item, "changes").flatMap((change) => {
+    const path = isRecord(change) ? getString(change, "path") : null;
+    return path ? [path] : [];
+  });
+}
+
 export function shellWorkFolders(item: unknown): string[] {
   if (!isRecord(item) || getString(item, "status") !== "completed") return [];
   if (item.type === "commandExecution") {

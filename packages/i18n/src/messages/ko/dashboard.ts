@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "대시보드",
+  "dashboard.page.openWindow": "새 창에서 열기",
+  "dashboard.page.empty": "에이전트에게 대시보드에 차트, 숫자 또는 메모를 추가해 달라고 요청하세요.",
+  "dashboard.card.options": "{title} 옵션",
+  "dashboard.card.move": "{title} 이동",
+  "dashboard.card.resize": "{title} 크기 조정",
+  "dashboard.card.askUpdate": "{agent}에게 업데이트 요청",
+  "dashboard.card.remove": "제거",
+  "dashboard.card.chartUnavailable": "차트를 표시할 수 없습니다.",
+  "dashboard.card.autoUpdate": "자동으로 업데이트돼요",
+  "dashboard.card.autoUpdateFailed": "마지막 자동 업데이트에 실패했어요",
+  "dashboard.card.source": "{agent} · “{request}”",
+  "dashboard.size.small": "작게",
+  "dashboard.size.wide": "넓게",
+  "dashboard.size.tall": "길게",
+  "dashboard.size.large": "크게",
+  "dashboard.size.largeTall": "크게, 길게",
+  "dashboard.size.full": "전체 너비",
+  "dashboard.size.largeExtraTall": "크게, 아주 길게",
+  "dashboard.size.fullTall": "전체 너비, 길게",
+  "dashboard.size.fullExtraTall": "전체 너비, 아주 길게",
+  "dashboard.error.change": "대시보드 변경 사항이 저장되지 않았습니다.",
+  "dashboard.error.askUpdate": "업데이트 요청이 전송되지 않았습니다.",
+  "dashboard.error.tryAgain": "다시 시도하세요.",
+  "dashboard.askUpdate.prompt": "대시보드 카드 “{title}”(ID {id})을 최신 데이터로 업데이트해 주세요.",
+} as const satisfies PartialTranslation<typeof source>;

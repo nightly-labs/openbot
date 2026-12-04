@@ -361,6 +361,25 @@ try {
     },
   );
 
+  await step("a teammate-started turn that answers the person's request goes out", async () => {
+    const from = sent.length;
+    state.unread.set(AGENT_A, 1);
+    state.unread.set(AGENT_B, 1);
+    events.emit("event", reply(AGENT_A, "turn-teammate-quiet", "agent"));
+    events.emit("event", {
+      type: "turn-completed",
+      agentId: AGENT_B,
+      threadId: AGENT_B,
+      turnId: "turn-teammate-answer",
+      status: "completed",
+      origin: "agent",
+      answersUser: true,
+    });
+    const said = await sendsUntil(ANDROID, from, `reply ${AGENT_B}`);
+    assert.deepEqual(said, [`reply ${AGENT_B}`]);
+    return { said };
+  });
+
   await step("a Live Activity replaces the notification only of an event that it shows", async () => {
     phones.register(
       IPHONE,

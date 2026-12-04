@@ -34,6 +34,13 @@ import { AgentListRow } from "@/features/agents/components/agent-list-row";
 import { chatRowSlideIn, chatRowSlideOut, usePinMotion } from "@/features/agents/components/agent-pin-motion";
 import { AgentUnreadGroupHeader, AgentWaitingGroupHeader } from "@/features/agents/components/agent-wait-badge";
 import {
+  AgentThreadReplies,
+  AttentionQueueSection,
+  attentionQueueEntries,
+  type QueueEntry,
+  splitAttentionQueue,
+} from "@/features/agents/components/attention-queue-section";
+import {
   ChatDragProvider,
   type ChatDragScreen,
   sectionDragKey,
@@ -57,7 +64,9 @@ import {
   chatListRows,
   chatListSectionIds,
 } from "@/features/agents/model/chat-list-rows";
+import { useAttentionQueue } from "@/features/agents/model/use-attention-queue";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { serverOpenShown } from "@/features/analytics/server-open";
 import {
   AppUpdateBlock,
   AppUpdateSpacer,
@@ -220,10 +229,12 @@ const TransitioningChatRow = memo(function TransitioningChatRow({
   index,
   reveal,
   collapsed,
+  replies,
 }: ChatRowTarget & {
   index: number;
   reveal: AgentListRevealState;
   collapsed: boolean;
+  replies?: readonly QueueEntry[] | undefined;
 }) {
   const motion = usePinMotion(agent?.id ?? channel?.id ?? "");
   return (
@@ -235,7 +246,10 @@ const TransitioningChatRow = memo(function TransitioningChatRow({
       >
         <AgentListRowReveal index={index} reveal={reveal} skip={motion === "unpin"}>
           {agent ? (
-            <AgentListRow agent={agent} leftInset={15} rightInset={24} />
+            <>
+              <AgentListRow agent={agent} leftInset={15} rightInset={24} />
+              {replies && serverId ? <AgentThreadReplies serverId={serverId} entries={replies} /> : null}
+            </>
           ) : channel && serverId && channelAgents ? (
             <ChannelListRow
               channel={channel}
@@ -293,6 +307,7 @@ type ChatListRow = ChatListRowOf<MobileSidebarItem>;
 const NO_CHAT_IDS: ReadonlySet<string> = new Set();
 const NO_ROWS: readonly ChatListRow[] = [];
 const NO_SECTION_IDS: readonly string[] = [];
+const NO_WAITING_AGENT_IDS: ReadonlySet<string> = new Set();
 
 function listRowKey(row: ChatListRow) {
   return row.key;
@@ -445,18 +460,25 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     );
   }, [agents, activeServer.id, unreadAgentIds, channels.channels]);
   const mutedAgentIds = useMutedAgentIds(activeServer.id);
-  const listedUnreadAgentIds = useMemo(
-    () => (mutedAgentIds.size === 0 ? unreadAgentIds : unreadAgentIds.filter((agentId) => !mutedAgentIds.has(agentId))),
-    [unreadAgentIds, mutedAgentIds],
-  );
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
-  const canMarkAllRead = hasUnread && !markingAllRead && activeServerOnline;
   const markAllChatsRead = () => {
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
     setMarkingAllRead(true);
-    void markAllRead()
+    const threadReads = [...replyEntries.values()]
+      .flat()
+      .flatMap(({ item }) =>
+        item.taskId && item.messageId
+          ? [
+              workspace().markAgentThreadRead(
+                { agentId: item.agentId, taskId: item.taskId, throughMessageId: item.messageId },
+                activeServer.id,
+              ),
+            ]
+          : [],
+      );
+    void Promise.all([markAllRead(), ...threadReads])
       .catch((error: unknown) =>
         showFailureAlert(
           error,
@@ -472,7 +494,31 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     return activeAgents.filter((agent) => !pinned.has(agent.id));
   }, [activeAgents, pinnedAgentIds]);
   const sidebar = sidebarByServer[activeServer.id];
-  const waitingAgentIds = useWaitingAgentIds();
+  const attentionQueue = useAttentionQueue(activeServer.id);
+  const { needs: queueEntries, replies: allReplyEntries } = useMemo(
+    () => splitAttentionQueue(attentionQueueEntries(attentionQueue.data, activeAgents)),
+    [attentionQueue.data, activeAgents],
+  );
+  const replyEntries = useMemo<ReadonlyMap<string, readonly QueueEntry[]>>(
+    () =>
+      mutedAgentIds.size === 0
+        ? allReplyEntries
+        : new Map([...allReplyEntries].filter(([agentId]) => !mutedAgentIds.has(agentId))),
+    [allReplyEntries, mutedAgentIds],
+  );
+  const listedUnreadAgentIds = useMemo(() => {
+    const unread = replyEntries.size === 0 ? unreadAgentIds : [...new Set([...unreadAgentIds, ...replyEntries.keys()])];
+    return mutedAgentIds.size === 0 ? unread : unread.filter((agentId) => !mutedAgentIds.has(agentId));
+  }, [unreadAgentIds, replyEntries, mutedAgentIds]);
+  const canMarkAllRead = (hasUnread || replyEntries.size > 0) && !markingAllRead && activeServerOnline;
+  const queueAgentIds = useMemo<ReadonlySet<string>>(
+    () => (queueEntries.length > 0 ? new Set(queueEntries.map((entry) => entry.agent.id)) : NO_WAITING_AGENT_IDS),
+    [queueEntries],
+  );
+  const listedWaitingAgentIds = useWaitingAgentIds();
+  const queueShown = attentionQueue.supported && (attentionQueue.online || attentionQueue.data !== undefined);
+  const waitingAgentIds = queueShown ? NO_WAITING_AGENT_IDS : listedWaitingAgentIds;
+  const agentIdsOutOfList = queueShown ? queueAgentIds : listedWaitingAgentIds;
   const chatOrder = useChatOrderPreference((state) => state.order);
   const unreadChatIds = useMemo(
     () =>
@@ -489,7 +535,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const items = useMemo(() => {
     if (dragging && chatOrder !== "manual" && heldItems.current) return heldItems.current;
     const layout = sidebar?.layout ?? null;
-    const listedAgents = unpinnedAgents.filter((agent) => !waitingAgentIds.has(agent.id));
+    const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
     const grouped = chatOrder === "unread-group";
@@ -517,6 +563,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     sidebar?.layout,
     unpinnedAgents,
     waitingAgentIds,
+    agentIdsOutOfList,
     openChannels,
     pinnedChannelIds,
     chatOrder,
@@ -540,6 +587,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   useEffect(() => {
     if (listServerId) scroll.scrolled.set(0);
   }, [listServerId, scroll.scrolled]);
+  useEffect(() => {
+    if (listReady && hasSelectedServer) serverOpenShown(listServerId, activeServerOnline ? "live" : "saved");
+  }, [listReady, hasSelectedServer, listServerId, activeServerOnline]);
   const showAgentsScene =
     hasSelectedServer &&
     activeServerOnline &&
@@ -674,10 +724,17 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
           collapsed={row.hidden}
         />
       ) : (
-        <TransitioningChatRow agent={item.agent} index={index + rowOffset} reveal={listReveal} collapsed={row.hidden} />
+        <TransitioningChatRow
+          agent={item.agent}
+          serverId={serverId}
+          replies={replyEntries.get(item.agent.id)}
+          index={index + rowOffset}
+          reveal={listReveal}
+          collapsed={row.hidden}
+        />
       );
     },
-    [serverId, channelAgents, listReveal, rowOffset, toggleSection, visibleSectionIds],
+    [serverId, channelAgents, listReveal, rowOffset, toggleSection, visibleSectionIds, replyEntries],
   );
   const renderItem = useCallback(
     (info: { item: ChatListRow; index: number }) => (
@@ -804,7 +861,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   };
   const openServersButton = (
     <HeaderIconButton accessibilityLabel={t("mobile.agent.home.openServers")} glass={buttonGlass} onPress={openDrawer}>
-      <PanelLeft color={iconColor} size={22} strokeWidth={2} style={MIRROR_IN_RTL} />
+      <PanelLeft color={iconColor} size={22} style={MIRROR_IN_RTL} />
     </HeaderIconButton>
   );
   const headerLeading = (
@@ -848,11 +905,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
           className="size-12 items-center justify-center"
         >
           <HeaderGlass glass={buttonGlass}>
-            {isAndroid ? (
-              <EllipsisVertical color={iconColor} size={22} strokeWidth={2} />
-            ) : (
-              <Ellipsis color={iconColor} size={22} strokeWidth={2} />
-            )}
+            {isAndroid ? <EllipsisVertical color={iconColor} size={22} /> : <Ellipsis color={iconColor} size={22} />}
           </HeaderGlass>
         </View>
       </MenuView>
@@ -975,6 +1028,14 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                             ))
                           : null}
                       </PinnedAgentsGrid>
+                      {queueShown ? (
+                        <AttentionQueueSection
+                          serverId={activeServer.id}
+                          queue={attentionQueue}
+                          entries={queueEntries}
+                          replies={replyEntries}
+                        />
+                      ) : null}
                       <HomeCardTop
                         card={homeCard}
                         background={cardBackground}
@@ -988,7 +1049,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                     serverDirectoryState === "error" && servers.length === 0 ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
                         <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                          <WifiOff color={mutedColor} size={28} strokeWidth={1.6} />
+                          <WifiOff color={mutedColor} size={28} />
                         </View>
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.serversFailed")}</Typography.Heading>
@@ -1013,7 +1074,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                     ) : servers.length === 0 ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
                         <View className="size-16 items-center justify-center rounded-3xl bg-control">
-                          <Layers3 color={mutedColor} size={28} strokeWidth={1.6} />
+                          <Layers3 color={mutedColor} size={28} />
                         </View>
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.noServers")}</Typography.Heading>
@@ -1034,7 +1095,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                       </View>
                     ) : activeAgents.length === 0 && !activeServerOnline ? (
                       <View className="flex-1 items-center justify-center gap-5 px-8 py-16">
-                        <WifiOff color={mutedColor} size={28} strokeWidth={1.6} />
+                        <WifiOff color={mutedColor} size={28} />
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.waiting")}</Typography.Heading>
                           <Typography.Paragraph align="center" className="text-text-secondary">
@@ -1209,7 +1270,7 @@ function NoChatOpen() {
     <View className="flex-1 items-center justify-center gap-5 bg-background px-8">
       <Stack.Screen options={{ headerShown: false, title: "" }} />
       <View className="size-16 items-center justify-center rounded-3xl bg-control">
-        <MessagesSquare color={String(muted)} size={28} strokeWidth={1.6} />
+        <MessagesSquare color={String(muted)} size={28} />
       </View>
       <View className="items-center gap-1.5">
         <Typography.Heading type="h4">{t("mobile.agent.home.noChatOpen")}</Typography.Heading>

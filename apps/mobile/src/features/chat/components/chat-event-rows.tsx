@@ -1,0 +1,163 @@
+import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { Typography } from "heroui-native";
+import type { LucideIcon } from "lucide-react-native";
+import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
+import CirclePause from "lucide-react-native/icons/circle-pause";
+import CircleX from "lucide-react-native/icons/circle-x";
+import FileText from "lucide-react-native/icons/file-text";
+import Globe from "lucide-react-native/icons/globe";
+import Hash from "lucide-react-native/icons/hash";
+import KeyRound from "lucide-react-native/icons/key-round";
+import ListChecks from "lucide-react-native/icons/list-checks";
+import LogIn from "lucide-react-native/icons/log-in";
+import MessageCircle from "lucide-react-native/icons/message-circle";
+import MessageCircleX from "lucide-react-native/icons/message-circle-x";
+import Puzzle from "lucide-react-native/icons/puzzle";
+import { createContext, useContext } from "react";
+import { Pressable, View } from "react-native";
+import type { ChatMessage, ChatNoticeKind } from "@/features/chat/model/chat-messages";
+import { haptics } from "@/shared/lib/haptics";
+import { useText } from "@/shared/lib/text";
+import { ACTIVITY_ICON_SIZE, ChatActivityLine, useActivityColors } from "./chat-activity-line";
+import { openLinkUrl } from "./chat-markdown";
+import { Spinner } from "./chat-subagents";
+
+type SkillRow = Extract<ChatMessage, { kind: "skill" }>;
+type SiteRow = Extract<ChatMessage, { kind: "site" }>;
+type NoticeRow = Extract<ChatMessage, { kind: "notice" }>;
+
+export interface ChatEventActions {
+  openSkills: (() => void) | null;
+  openInstructions: (() => void) | null;
+}
+
+export const ChatEventActionsContext = createContext<ChatEventActions>({ openSkills: null, openInstructions: null });
+
+const SKILL_LABELS = {
+  created: "mobile.chat.skill.created",
+  revised: "mobile.chat.skill.revised",
+  installed: "mobile.chat.skill.installed",
+} as const satisfies Record<SkillRow["action"], MobileTextKey>;
+
+export function SkillEventRow({ message }: { message: SkillRow }) {
+  const { t } = useText();
+  const colors = useActivityColors();
+  const { openSkills } = useContext(ChatEventActionsContext);
+  const label = t(SKILL_LABELS[message.action]);
+  const agents = message.agentCount > 1 ? t("mobile.chat.skill.agentCount", { count: message.agentCount }) : null;
+  return (
+    <ChatActivityLine
+      icon={<Puzzle size={ACTIVITY_ICON_SIZE} color={colors.muted} />}
+      label={label}
+      name={message.skillName}
+      {...(agents ? { meta: agents } : {})}
+      accessibilityLabel={[label, message.skillName, agents].filter(Boolean).join(", ")}
+      {...(openSkills ? { onPress: openSkills } : {})}
+    />
+  );
+}
+
+const SITE_LABELS = {
+  publish: {
+    running: "mobile.chat.site.deploying",
+    succeeded: "mobile.chat.site.published",
+    failed: "mobile.chat.site.deployFailed",
+    interrupted: "mobile.chat.site.deployInterrupted",
+    cancelled: "mobile.chat.site.deployCancelled",
+  },
+  replace: {
+    running: "mobile.chat.site.updating",
+    succeeded: "mobile.chat.site.updated",
+    failed: "mobile.chat.site.updateFailed",
+    interrupted: "mobile.chat.site.updateInterrupted",
+    cancelled: "mobile.chat.site.updateCancelled",
+  },
+  delete: {
+    running: "mobile.chat.site.deleting",
+    succeeded: "mobile.chat.site.deleted",
+    failed: "mobile.chat.site.deleteFailed",
+    interrupted: "mobile.chat.site.deleteInterrupted",
+    cancelled: "mobile.chat.site.deleteCancelled",
+  },
+} as const satisfies Record<SiteRow["action"], Record<SiteRow["status"], MobileTextKey>>;
+
+function SiteIcon({ status }: { status: SiteRow["status"] }) {
+  const colors = useActivityColors();
+  if (status === "running") return <Spinner color={colors.running} size={ACTIVITY_ICON_SIZE} />;
+  if (status === "failed") return <CircleX size={ACTIVITY_ICON_SIZE} color={colors.danger} />;
+  const Icon = status === "succeeded" ? Globe : CirclePause;
+  return <Icon size={ACTIVITY_ICON_SIZE} color={colors.muted} />;
+}
+
+export function SiteEventRow({ message }: { message: SiteRow }) {
+  const { t } = useText();
+  const label = t(SITE_LABELS[message.action][message.status]);
+  const url = message.status === "succeeded" && message.action !== "delete" ? message.url : null;
+  return (
+    <ChatActivityLine
+      icon={<SiteIcon status={message.status} />}
+      label={label}
+      name={message.name}
+      accessibilityLabel={`${label}, ${message.name}`}
+      {...(url ? { onPress: () => openLinkUrl(url) } : {})}
+    />
+  );
+}
+
+const NOTICE_ICONS = {
+  "model-switch": ArrowLeftRight,
+  "channel-change": Hash,
+  "vault-change": KeyRound,
+  "plan-continuation": ListChecks,
+  "sign-in-failure": LogIn,
+  "instructions-change": FileText,
+  "feedback-sent": MessageCircle,
+  "feedback-withdrawn": MessageCircleX,
+} as const satisfies Record<ChatNoticeKind, LucideIcon>;
+
+function noticeAction(message: NoticeRow, actions: ChatEventActions): (() => void) | null {
+  if (message.notice === "instructions-change") return actions.openInstructions;
+  const { url } = message;
+  return url ? () => openLinkUrl(url) : null;
+}
+
+export function NoticeRow({ message }: { message: NoticeRow }) {
+  const { sourceText } = useText();
+  const colors = useActivityColors();
+  const action = noticeAction(message, useContext(ChatEventActionsContext));
+  const text = sourceText(message.text);
+  const Icon = NOTICE_ICONS[message.notice];
+  const color = message.notice === "sign-in-failure" ? colors.danger : colors.muted;
+  const content = (
+    <>
+      <Icon size={ACTIVITY_ICON_SIZE} color={color} style={{ marginTop: 2 }} />
+      <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink" style={{ color }}>
+        {text}
+      </Typography.Paragraph>
+    </>
+  );
+  if (!action)
+    return (
+      <View
+        accessible
+        accessibilityLabel={text}
+        className="max-w-full flex-row items-start gap-1.5 self-start px-1 py-1"
+      >
+        {content}
+      </View>
+    );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={text}
+      hitSlop={8}
+      onPress={() => {
+        void haptics.selection();
+        action();
+      }}
+      className="max-w-full flex-row items-start gap-1.5 self-start px-1 py-1"
+    >
+      {content}
+    </Pressable>
+  );
+}

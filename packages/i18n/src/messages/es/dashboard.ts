@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Panel",
+  "dashboard.page.openWindow": "Abrir en una ventana nueva",
+  "dashboard.page.empty": "Pide a un agente que añada un gráfico, un número o una nota al panel.",
+  "dashboard.card.options": "Opciones de {title}",
+  "dashboard.card.move": "Mover {title}",
+  "dashboard.card.resize": "Cambiar el tamaño de {title}",
+  "dashboard.card.askUpdate": "Pedir a {agent} que lo actualice",
+  "dashboard.card.remove": "Quitar",
+  "dashboard.card.chartUnavailable": "No se puede mostrar el gráfico.",
+  "dashboard.card.autoUpdate": "Se actualiza automáticamente",
+  "dashboard.card.autoUpdateFailed": "La última actualización automática falló",
+  "dashboard.card.source": "{agent} · «{request}»",
+  "dashboard.size.small": "Pequeña",
+  "dashboard.size.wide": "Ancha",
+  "dashboard.size.tall": "Alta",
+  "dashboard.size.large": "Grande",
+  "dashboard.size.largeTall": "Grande, alta",
+  "dashboard.size.full": "Ancho completo",
+  "dashboard.size.largeExtraTall": "Grande, muy alta",
+  "dashboard.size.fullTall": "Ancho completo, alta",
+  "dashboard.size.fullExtraTall": "Ancho completo, muy alta",
+  "dashboard.error.change": "No se guardó el cambio en el panel.",
+  "dashboard.error.askUpdate": "No se envió la solicitud de actualización.",
+  "dashboard.error.tryAgain": "Inténtalo de nuevo.",
+  "dashboard.askUpdate.prompt": "Actualiza la tarjeta del panel «{title}» (ID {id}) con datos actuales.",
+} as const satisfies PartialTranslation<typeof source>;

@@ -54,8 +54,14 @@ export function ServerUpdatesScreen() {
   const accent = String(useCSSVariable("--openbot-accent"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { servers } = useMobileWorkspace();
-  const { checkServerUpdate, startServerUpdate, cancelServerUpdate, setServerUpdateSettings, checkServerRelease } =
-    useMobileWorkspaceActions();
+  const {
+    checkServerUpdate,
+    startServerUpdate,
+    cancelServerUpdate,
+    setServerUpdateSettings,
+    setServerEarlyAccess,
+    checkServerRelease,
+  } = useMobileWorkspaceActions();
   const { access, query, show } = useServerUpdate(serverId, { poll: true });
   const [busy, setBusy] = useState<"check" | "start" | "cancel" | "settings" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +122,10 @@ export function ServerUpdatesScreen() {
 
   function changeSettings(settings: HostUpdateSettingsChange) {
     void act("settings", async () => ({ status: await setServerUpdateSettings(settings, serverId) }));
+  }
+
+  function changeEarlyAccess(earlyAccess: boolean) {
+    void act("settings", async () => ({ earlyAccess: await setServerEarlyAccess(earlyAccess, serverId) }));
   }
 
   function offerUpdate() {
@@ -247,6 +257,19 @@ export function ServerUpdatesScreen() {
               />
             </SettingsRow>
           </SettingsSection>
+          {snapshot.earlyAccess?.stagedRollout ? (
+            <SettingsSection footer={t("mobile.server.update.earlyAccessDescription", { name })}>
+              <SettingsRow>
+                <SettingsSwitch
+                  value={snapshot.earlyAccess.earlyAccess}
+                  disabled={disabled}
+                  label={t("mobile.server.update.earlyAccessTitle")}
+                  dark={theme === "dark"}
+                  onValueChange={changeEarlyAccess}
+                />
+              </SettingsRow>
+            </SettingsSection>
+          ) : null}
         </>
       ) : null}
     </SettingsContent>

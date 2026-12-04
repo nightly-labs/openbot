@@ -225,7 +225,7 @@ function Grades({ model, languages }: { model: VoiceModel; languages: readonly s
 function PlaceIcon({ model }: { model: VoiceModel }) {
   const { muted } = useColors();
   const Icon = model.place === "cloud" ? Cloud : model.place === "server" ? Server : Smartphone;
-  return <Icon size={18} color={muted} strokeWidth={1.8} />;
+  return <Icon size={18} color={muted} />;
 }
 
 function Leading({ model }: { model: VoiceModel }) {
@@ -236,11 +236,11 @@ function Leading({ model }: { model: VoiceModel }) {
       {state.phase === "downloading" ? (
         <Spinner size="sm" />
       ) : state.phase === "error" ? (
-        <CircleAlert size={20} color={danger} strokeWidth={1.8} />
+        <CircleAlert size={20} color={danger} />
       ) : inUse ? (
-        <CircleCheck size={20} color={accent} strokeWidth={2} />
+        <CircleCheck size={20} color={accent} />
       ) : !ready ? (
-        <CircleArrowDown size={20} color={muted} strokeWidth={1.6} />
+        <CircleArrowDown size={20} color={muted} />
       ) : (
         <PlaceIcon model={model} />
       )}
@@ -329,7 +329,7 @@ function ModelDetails({
     <TextAction
       label={t("mobile.settings.voice.stop")}
       tone="muted"
-      icon={<Square size={12} color={muted} strokeWidth={2.2} />}
+      icon={<Square size={12} color={muted} />}
       onPress={() => model.download?.cancel()}
     />
   ) : inUse ? (
@@ -344,7 +344,7 @@ function ModelDetails({
     <TextAction
       label={state.phase === "error" ? t("common.tryAgain") : t("mobile.settings.voice.supertonic.download")}
       tone="accent"
-      icon={<CircleArrowDown size={14} color={accent} strokeWidth={2} />}
+      icon={<CircleArrowDown size={14} color={accent} />}
       disabled={state.phase === "unknown"}
       onPress={() => download(model, onError)}
     />

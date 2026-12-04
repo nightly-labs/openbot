@@ -132,7 +132,7 @@ function RoutineCard({
             onPress();
           }}
         >
-          <Icon size={20} color={String(active ? success : muted)} strokeWidth={1.75} />
+          <Icon size={20} color={String(active ? success : muted)} />
           <View className="min-w-0 flex-1 gap-1">
             <Typography.Paragraph numberOfLines={1}>{routine.name}</Typography.Paragraph>
             <Typography.Paragraph type="body-xs" numberOfLines={2} className="text-grouped-secondary">

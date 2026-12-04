@@ -187,7 +187,6 @@
 .custom-provider-rows > .ui-button svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .custom-provider-dialog-wide .custom-provider-rows > .ui-button {
@@ -205,7 +204,6 @@
 .custom-provider-rows-heading > .custom-provider-discover svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .custom-provider-discovery-status {
@@ -307,7 +305,6 @@
 .custom-provider-preset-chevron {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .custom-provider-preset-copy {
@@ -392,7 +389,6 @@ input.custom-acp-code {
 .detected-providers .detected-providers-icon > svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-button.detected-providers-show-hidden {

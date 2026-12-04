@@ -2,22 +2,43 @@ import {
   type EmailAccountInput,
   type EmailAccountPatch,
   type EmailAccountRef,
+  type EmailAttachmentInput,
   type EmailChange,
   type EmailDetectInput,
+  type EmailDraftInput,
+  type EmailDraftRef,
   type EmailEnhanceInput,
   type EmailListInput,
+  type EmailPictureUpload,
   type EmailSendInput,
   type EmailSettings,
+  type EmailSignatureCardInput,
+  type EmailSignatureDefault,
+  type EmailSignatureInput,
+  type EmailSuggestInput,
+  type EmailTemplateInput,
+  type EmailTemplateRef,
   type EmailThreadInput,
   isEmailAccountInput,
   isEmailAccountPatch,
   isEmailAccountRef,
+  isEmailAttachmentInput,
   isEmailChange,
   isEmailDetectInput,
+  isEmailDraftInput,
+  isEmailDraftRef,
   isEmailEnhanceInput,
   isEmailListInput,
+  isEmailPictureRef,
+  isEmailPictureUpload,
   isEmailSendInput,
   isEmailSettings,
+  isEmailSignatureCardInput,
+  isEmailSignatureDefault,
+  isEmailSignatureInput,
+  isEmailSuggestInput,
+  isEmailTemplateInput,
+  isEmailTemplateRef,
   isEmailThreadInput,
 } from "@openbot/contracts/ipc";
 import { registerSecretValue } from "@openbot/logging";
@@ -69,7 +90,62 @@ export function parseEmailSend(value: unknown): EmailSendInput {
   return value;
 }
 
+export function parseEmailDraft(value: unknown): EmailDraftInput {
+  if (!isEmailDraftInput(value)) throw new Error("Invalid email draft.");
+  return value;
+}
+
+export function parseEmailDraftRef(value: unknown): EmailDraftRef {
+  if (!isEmailDraftRef(value)) throw new Error("Invalid email draft.");
+  return value;
+}
+
 export function parseEmailEnhance(value: unknown): EmailEnhanceInput {
   if (!isEmailEnhanceInput(value)) throw new Error("Invalid email dictation.");
+  return value;
+}
+
+export function parseEmailTemplateInput(value: unknown): EmailTemplateInput {
+  if (!isEmailTemplateInput(value)) throw new Error("Invalid email template.");
+  return value;
+}
+
+export function parseEmailTemplateRef(value: unknown): EmailTemplateRef {
+  if (!isEmailTemplateRef(value)) throw new Error("Invalid email template request.");
+  return value;
+}
+
+export function parseEmailSignatureInput(value: unknown): EmailSignatureInput {
+  if (!isEmailSignatureInput(value)) throw new Error("Invalid email signature.");
+  return value;
+}
+
+export function parseEmailSignatureCardInput(value: unknown): EmailSignatureCardInput {
+  if (!isEmailSignatureCardInput(value)) throw new Error("Invalid email signature.");
+  return value;
+}
+
+export function parseEmailSignatureDefault(value: unknown): EmailSignatureDefault {
+  if (!isEmailSignatureDefault(value)) throw new Error("Invalid email signature default.");
+  return value;
+}
+
+export function parseEmailPictureUpload(value: unknown): EmailPictureUpload {
+  if (!isEmailPictureUpload(value)) throw new Error("Invalid email picture.");
+  return value;
+}
+
+export function parseEmailPictureRef(value: unknown): EmailTemplateRef {
+  if (!isEmailPictureRef(value)) throw new Error("Invalid email picture request.");
+  return value;
+}
+
+export function parseEmailSuggest(value: unknown): EmailSuggestInput {
+  if (!isEmailSuggestInput(value)) throw new Error("Invalid email reply request.");
+  return value;
+}
+
+export function parseEmailAttachment(value: unknown): EmailAttachmentInput {
+  if (!isEmailAttachmentInput(value)) throw new Error("Invalid email attachment request.");
   return value;
 }

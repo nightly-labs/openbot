@@ -35,6 +35,7 @@ import type { DOMProps } from "expo/dom";
 import * as Crypto from "expo-crypto";
 import { File, FileMode } from "expo-file-system";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { ConnectPhase } from "@/features/analytics/connection";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import type {
   BrowserViewBridgeCommand,
@@ -54,6 +55,7 @@ import {
   createRequestLimiter,
   isBackgroundRead,
 } from "@/features/workspace/model/request-lanes";
+import { rememberSignalHome, signalHomeOf, signalHomesGeneration } from "@/features/workspace/model/signal-homes";
 import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
 import { expoGoDomOptions } from "@/shared/lib/expo-go-dom";
 import type { NetworkChange } from "@/shared/lib/network-change";
@@ -108,6 +110,7 @@ interface RemoteTeamTransportProps {
   onTeamEvent: (hostId: string, event: RemoteTeamEvent) => void;
   onSyncEvent?: (hostId: string, value: unknown) => void;
   onNewPage?: () => void;
+  onPhase?: (phase: ConnectPhase) => void;
 }
 
 type RemoteTeamCommandInput =
@@ -454,6 +457,7 @@ export const RemoteTeamTransport = memo(
       [enqueue, sendViewCommand, sendDesktopCommand, backgroundLane, newPage],
     );
 
+    const signalHomesFrom = useRef(signalHomesGeneration());
     const pageLoads = useRef(0);
     const handleReady = useCallback(async () => {
       pageLoads.current += 1;
@@ -464,6 +468,7 @@ export const RemoteTeamTransport = memo(
         `${latest.current.props.hostId} page ready, load ${pageLoads.current}, ${outstanding.length} commands waiting`,
       );
       sendActive(latest.current.props.active);
+      latest.current.props.onPhase?.("bridge");
       if (pageLoads.current > 1) latest.current.props.onNewPage?.();
       deliverCommands(outstanding);
     }, [sendActive, deliverCommands, mailbox]);
@@ -497,6 +502,23 @@ export const RemoteTeamTransport = memo(
       }
       return new File(ref);
     };
+    const bootstrapTicket = async (hostId: string, clientPublicKey: string, existingSessionId: string | null) => {
+      const { directory } = latest.current.props;
+      const early = earlySession.current;
+      earlySession.current = null;
+      const earlySessionId =
+        existingSessionId === null && early?.hostId === hostId && early.directory === directory
+          ? await early.sessionId
+          : null;
+      if (earlySessionId === null)
+        return runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, existingSessionId));
+      return runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, earlySessionId)).catch(
+        async (error: unknown) => {
+          await runTeamEffect(directory.endSession(earlySessionId)).catch(() => undefined);
+          throw error;
+        },
+      );
+    };
     const [actions] = useState(() => ({
       digestUploadFile: async (ref: string) => uploadFile(ref).digest("SHA-256"),
       writeDownloadFile: async ({ ref, base64, append }: { ref: string; base64: string; append: boolean }) => {
@@ -514,21 +536,9 @@ export const RemoteTeamTransport = memo(
       },
       endSession: (sessionId: string) => runTeamEffect(latest.current.props.directory.endSession(sessionId)),
       getBootstrap: async (hostId: string, clientPublicKey: string, existingSessionId: string | null) => {
-        const { directory } = latest.current.props;
-        const early = earlySession.current;
-        earlySession.current = null;
-        const earlySessionId =
-          existingSessionId === null && early?.hostId === hostId && early.directory === directory
-            ? await early.sessionId
-            : null;
-        if (earlySessionId === null)
-          return runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, existingSessionId));
-        return runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, earlySessionId)).catch(
-          async (error: unknown) => {
-            await runTeamEffect(directory.endSession(earlySessionId)).catch(() => undefined);
-            throw error;
-          },
-        );
+        const ticket = await bootstrapTicket(hostId, clientPublicKey, existingSessionId);
+        latest.current.props.onPhase?.("ticket");
+        return ticket;
       },
       onUploadProgress: async ({ commandId, sent, total }: RemoteUploadProgress) =>
         uploadListeners.current.get(commandId)?.(total > 0 ? sent / total : 1),
@@ -567,6 +577,8 @@ export const RemoteTeamTransport = memo(
         latest.current.props.onDiagnostic?.(step, detail);
       },
       onNetworkRestored: async () => latest.current.props.onNetworkRestored?.(),
+      onSignalHome: async (hostId: string, signalUrl: string) =>
+        rememberSignalHome(hostId, signalUrl, signalHomesFrom.current),
       onSyncEvent: async (hostId: string, value: unknown) => latest.current.props.onSyncEvent?.(hostId, value),
       onTeamEvents: async (hostId: string, events: RemoteTeamEvent[]) => {
         const { onTeamEvent } = latest.current.props;
@@ -587,6 +599,8 @@ export const RemoteTeamTransport = memo(
         key={bridgeKey}
         ref={bridge}
         active={props.active}
+        signalHomeHostId={props.hostId}
+        signalHomeUrl={signalHomeOf(props.hostId) ?? null}
         dom={BRIDGE_DOM}
         onCommandResult={handleCommandResult}
         onReady={handleReady}

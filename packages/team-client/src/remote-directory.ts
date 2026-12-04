@@ -126,6 +126,10 @@ function directoryFailure(message: string, reference: string | null = null): Rem
   return new RemoteDirectoryOperationError({ message, reference });
 }
 
+function isGoneSession(error: DirectoryFailure): boolean {
+  return error instanceof RemoteDirectoryError && (error.status === 403 || error.status === 404);
+}
+
 const DIRECTORY_ERROR_TEXT = new Map<string, string>([
   ["invite_already_used", sourceText("error.remote.inviteAlreadyUsed")],
   ["invite_not_found", sourceText("error.remote.inviteNotFound")],
@@ -478,21 +482,19 @@ export class RemoteTeamDirectoryClient {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<RemoteTeamBootstrap, DirectoryFailure> {
       if (existingSessionId) {
         const existing = yield* this.#ticket(existingSessionId, clientPublicKey).pipe(
-          Effect.catch((error) =>
-            error instanceof RemoteDirectoryError && (error.status === 403 || error.status === 404)
-              ? Effect.succeed(null)
-              : Effect.fail(error),
-          ),
+          Effect.catch((error) => (isGoneSession(error) ? Effect.succeed(null) : Effect.fail(error))),
         );
         if (existing) return existing;
       }
       const sessionId = yield* this.startSession(hostId);
       return yield* this.#ticket(sessionId, clientPublicKey).pipe(
         Effect.catch((error) =>
-          this.endSession(sessionId).pipe(
-            Effect.catch(() => Effect.void),
-            Effect.andThen(Effect.fail(error)),
-          ),
+          isGoneSession(error)
+            ? this.endSession(sessionId).pipe(
+                Effect.catch(() => Effect.void),
+                Effect.andThen(Effect.fail(error)),
+              )
+            : Effect.fail(error),
         ),
       );
     });

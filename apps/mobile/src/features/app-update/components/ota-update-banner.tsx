@@ -505,7 +505,7 @@ export function OtaUpdateBlock({
                   : t("mobile.app.update.showAll", { count })}
             </Typography.Paragraph>
             <Animated.View style={chevronStyle}>
-              <ChevronDown size={16} color={colors.eye} strokeWidth={2.2} />
+              <ChevronDown size={16} color={colors.eye} />
             </Animated.View>
           </Pressable>
         </View>

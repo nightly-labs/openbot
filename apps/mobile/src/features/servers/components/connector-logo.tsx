@@ -32,7 +32,7 @@ export function ConnectorLogo({ id, size = 32 }: { id: MobileConnectorId; size?:
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.28) }}
     >
       {id === "bitwarden" ? (
-        <Lock size={mark} color={foreground} strokeWidth={1.75} />
+        <Lock size={mark} color={foreground} />
       ) : (
         <Svg width={mark} height={mark} viewBox="0 0 24 24">
           <Path d={MARK_PATHS[id]} fill={foreground} />

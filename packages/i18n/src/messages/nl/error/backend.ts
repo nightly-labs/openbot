@@ -63,6 +63,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot kon de pagina in het inlogvenster niet laden. Controleer de internetverbinding en open het inlogvenster daarna opnieuw.",
   "error.backend.browserSignInReadFailed": "OpenBot kon de inlog niet uit het venster lezen.",
+  "error.backend.browserSignInSitePrompt":
+    "Deze site vraagt om een eigen gebruikersnaam en wachtwoord. OpenBot kan dit soort aanmelding niet vanaf deze computer versturen.",
   "error.backend.browserStopUnsupported": "Deze externe host kan het laden van een pagina niet stoppen.",
   "error.backend.browserLocationFailed": "Kan de locatie voor de pagina niet instellen.",
   "error.backend.browserPermissionsUnsupported": "Deze externe host kan geen locatieverzoeken beantwoorden.",
@@ -70,6 +72,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Deze site vraagt niet meer om in te loggen. Laad de pagina opnieuw om het nog eens te proberen.",
   "error.backend.browserHttpSignInUnsupported": "Deze externe host kan geen login voor een site overnemen.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notities bij pagina-elementen zijn niet beschikbaar op dit tabblad of deze host.",
   "error.backend.sharedDataLocalOnly": "Gedeelde gegevens worden beheerd op de computer waarop deze agents draaien.",
   "error.backend.browserUrlProtocol": "Alleen HTTP(S)-URL’s zijn toegestaan in de browser.",
   "error.backend.sunshineNotReady": "Sunshine is niet klaar geworden.",
@@ -412,6 +416,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "De map bestaat niet of is al verwijderd.",
   "error.backend.libraryFolderOtherAgent": "Een bestand kan alleen naar een map van zijn agent.",
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
+  "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
+  "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
+  "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
+  "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
+  "error.backend.dashboardRefresh":
+    "De automatische update heeft een opdracht en een interval van 10 seconden tot 1 dag nodig.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -421,6 +432,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "De leesgrens is niet meer beschikbaar.",
   "error.backend.sharedFileOutside": "Een gedeeld bestand moet in de gedeelde map staan.",
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
+  "error.backend.pathIsFolder":
+    "Deze link verwijst naar een map, niet naar een bestand. Vraag de agent om een link naar een bestand in de map.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",
   "error.backend.workspacePathNotFile": "Het werkruimtepad is geen bestand.",

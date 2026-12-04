@@ -50,6 +50,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "助手创建失败，且无法移除不完整的助手。",
   "error.agent.modelUnavailable": "所选的助手模型不可用。",
   "error.agent.modelProviderNotConnected": "所选的助手模型“{model}”不可用：{provider} 未连接。",
+  "error.agent.modelProviderFailed": "所选的助手模型“{model}”不可用。{provider} 出现错误：{detail}",
+  "error.agent.modelProviderFailedCheck":
+    "所选的助手模型“{model}”不可用。请在“服务器设置 > 服务商”中检查 {provider}，然后重试。上次错误：{detail}",
   "error.agent.modelProviderSignInRequired":
     "所选的助手模型“{model}”不可用：{provider} 需要登录。请登录 {provider} 后重试。",
   "error.agent.modelProviderNotInstalled": "所选的助手模型“{model}”不可用：{provider} 未安装。",
@@ -62,6 +65,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "所选模型不属于该服务商。",
   "error.agent.modelNotListed": "模型“{model}”不可用。可用模型：{models}。",
   "error.agent.providerNotListed": "当前没有可用的 {provider} 模型，请调用 list_models 查看可用模型。",
+  "error.agent.providerNotReady": "{provider} 现在无法运行：{reason} 用户可在 {settings} 中解决。",
+  "error.agent.providerOff": "{provider} 已关闭。用户可在 {settings} 中开启。",
   "error.agent.creatorModelNotListed":
     "你的模型“{model}”当前不在模型列表中，因此新智能体无法使用它启动。请几秒后重试，或将 provider 和 model 设为 list_models 显示的模型。",
   "error.agent.reasoningEffortUnsupported": "模型“{model}”不支持推理强度“{effort}”。支持的强度：{efforts}。",
@@ -119,6 +124,8 @@ export const messages = {
     "另一个助手的工作仍在使用此助手的文件夹。请在该工作结束后，或重启 OpenBot 后，再次删除此助手。",
   "error.agent.deleteFolderLocked":
     "另一个程序（例如助手启动的程序）仍在使用此助手的文件夹。请关闭该程序或重启运行此助手的电脑，然后再次删除此助手。",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot 没有权限删除此助手文件夹中的部分文件。请让运行此助手的电脑的管理员删除这些文件，然后再次删除此助手。",
   "error.agent.deleteWhenFolderFree": "另一个助手的工作仍在使用此助手的文件夹。该工作结束后，OpenBot 会删除此助手。",
   "error.agent.duplicationBusy": "该助手正在被复制。",
   "error.agent.waitBeforeDuplicate": "请等该助手结束并清空队列后再复制。",

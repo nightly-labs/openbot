@@ -30,7 +30,7 @@ function FactPill({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   return (
     <View className="flex-row items-center gap-1.5 rounded-full bg-control px-2.5 py-1">
-      <Icon size={FACT_ICON} color={muted} strokeWidth={2} />
+      <Icon size={FACT_ICON} color={muted} />
       <Typography type="body-xs" className="text-grouped-secondary">
         {label}
       </Typography>
@@ -49,7 +49,7 @@ function ServerLine({ plan }: { plan: BillingServerPlan }) {
       {server ? (
         <ServerAvatar server={server} size={AVATAR_SIZE} showStatus={false} />
       ) : (
-        <Cloud size={16} color={muted} strokeWidth={2} />
+        <Cloud size={16} color={muted} />
       )}
       <Typography.Paragraph type="body-sm" numberOfLines={1} className="min-w-0 flex-1 text-grouped-secondary">
         {plan.serverName ?? t("mobile.server.hosted.defaultName")}

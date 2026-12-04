@@ -18,6 +18,7 @@ export interface PlushPictureSpec {
   hue: AvatarHue | null;
   color: AvatarColor | null;
   mood: AvatarMood;
+  thinkingDots?: boolean;
   pixels: number;
   saturation: number;
 }
@@ -32,7 +33,7 @@ export function plushPictureName(spec: PlushPictureSpec): string {
   const key =
     avatarStyleForSeed(spec.seed) === "flat"
       ? flatGeometryKey(spec.seed, spec.mood)
-      : plushGeometry(spec.seed, spec.mood).key;
+      : plushGeometry(spec.seed, spec.mood, spec.thinkingDots).key;
   const color = avatarHeadColor(spec.seed, spec.hue, spec.color);
   return `${nameHash(`${PLUSH_STYLE}|${key}|${color}|${spec.pixels}|${spec.saturation}`)}.png`;
 }
@@ -44,7 +45,7 @@ export async function renderPlushPicture(spec: PlushPictureSpec): Promise<string
   if (avatarStyleForSeed(spec.seed) === "flat") {
     drawFlat(surface.getCanvas(), flatRestFrame(spec.seed, spec.mood), color, spec.pixels, spec.saturation);
   } else {
-    const geometry = plushGeometry(spec.seed, spec.mood);
+    const geometry = plushGeometry(spec.seed, spec.mood, spec.thinkingDots);
     const art = await loadPlushArt(geometry.shape, color, spec.pixels);
     drawPlush(surface.getCanvas(), plushRestFrame(geometry), art, spec.pixels, spec.saturation);
   }

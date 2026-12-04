@@ -233,6 +233,7 @@ import {
 import {
   templateAvailable,
   templateClip,
+  templateStartsByItself,
   WORKFLOW_TEMPLATES,
   WorkflowStart,
   type WorkflowTemplate,
@@ -273,7 +274,7 @@ export interface WorkflowCanvasProps {
   onSelect: (workflowId: string) => void;
   onCreate: (input: { title: string; graph?: WorkflowGraph; paused?: true }) => Promise<boolean>;
   onRename: (workflowId: string, title: string) => void;
-  onSetPaused?: ((workflowId: string, paused: boolean) => void) | undefined;
+  onSetPaused?: ((workflowId: string, paused: boolean) => Promise<boolean>) | undefined;
   onExport?: ((workflowId: string) => Promise<WorkflowFileSaveResult>) | undefined;
   onDelete: (workflowId: string) => Promise<unknown>;
   tabs?: WorkflowCanvasTabs | undefined;
@@ -485,6 +486,18 @@ function textFont(node: HTMLElement) {
 const DRAG_FIELD = "textarea, input.wfn-input, input.wfn-step-name, .wfn-name-field";
 
 const ITEM_FIELD = ".wfn-note-input, .wfn-shape-input, .wfn-text-input, .wfn-step-name";
+
+const READ_ONLY = '[readonly], [aria-readonly="true"]';
+
+const HELD_KEYS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"]);
+
+type TypingField = { field: HTMLElement; place: () => void };
+const typesText = (event: KeyboardEvent) =>
+  event.key === "Dead" ||
+  (event.key.length === 1 &&
+    event.key !== " " &&
+    !event.metaKey &&
+    (!event.ctrlKey || event.getModifierState("AltGraph")));
 
 function caretAt(field: HTMLElement, x: number, y: number): () => void {
   const position = document.caretPositionFromPoint?.(x, y);
@@ -1233,7 +1246,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         graph: liveCanvas ? graphFromSnapshot(liveCanvas) : graph(),
         ...(props.onSetPaused ? { paused: true } : {}),
       });
-    else if (action === "pause" || action === "resume") props.onSetPaused?.(openId(), action === "pause");
+    else if (action === "pause" || action === "resume") void props.onSetPaused?.(openId(), action === "pause");
     else if (action === "export") exportWorkflow();
     else if (action === "import") importInput?.click();
     else if (action === "delete") deleteWorkflow();
@@ -1363,7 +1376,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const switcherPaused = () => (props.onSetPaused ? paused() : undefined);
   const resumeAction = () => {
     const setPaused = props.readOnly ? undefined : props.onSetPaused;
-    return setPaused && (() => setPaused(openId(), false));
+    return setPaused && (() => void setPaused(openId(), false));
   };
   const switcherFolders = () =>
     props.folders && props.onFolderAction
@@ -1906,8 +1919,26 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
   const starting = () =>
     live().length === 0 && strokes().length === 0 && !frozen() && !props.opening && blankFor() !== openId();
   const templateHost = () => ({ t, features: props.features, catalogs: props.catalogs });
-  const templates = createMemo(() => WORKFLOW_TEMPLATES.filter((choice) => templateAvailable(choice, templateHost())));
-  const startFromTemplate = (choice: WorkflowTemplate) => {
+  const templates = createMemo(() =>
+    WORKFLOW_TEMPLATES.filter(
+      (choice) =>
+        templateAvailable(choice, templateHost()) &&
+        (props.onSetPaused !== undefined || !templateStartsByItself(choice)),
+    ),
+  );
+  const [placingTemplate, setPlacingTemplate] = createSignal(false);
+  const pausedForTemplate = async (choice: WorkflowTemplate) => {
+    if (!templateStartsByItself(choice) || paused()) return true;
+    return (await props.onSetPaused?.(openId(), true)) ?? false;
+  };
+  const startFromTemplate = async (choice: WorkflowTemplate) => {
+    if (placingTemplate()) return;
+    const workflowId = openId();
+    setPlacingTemplate(true);
+    const ready = await pausedForTemplate(choice).finally(() => setPlacingTemplate(false));
+    if (ready && workflowId === openId() && starting()) placeTemplate(choice);
+  };
+  const placeTemplate = (choice: WorkflowTemplate) => {
     const template = templateClip(choice, templateHost());
     place(
       {
@@ -2860,7 +2891,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           start: WfnPoint;
           origin: WfnPoint;
           moved: boolean;
-          focus?: { field: HTMLElement; place: () => void };
+          focus?: TypingField & { now: boolean };
           group: readonly { id: string; origin: WfnPoint }[];
           box: Box;
           others: readonly Box[];
@@ -2889,6 +2920,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       | { kind: "place"; start: WfnPoint; moved: boolean }
       | undefined;
     let space = false;
+    let typeInto: (TypingField & { id: string }) | undefined;
     const onResize = new ResizeObserver(() => {
       setViewSize(view());
       if (!cameraMoved) fitView(false);
@@ -3140,9 +3172,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       }
       if (current.kind === "node" && !current.moved) {
         if (current.focus && event.type !== "pointercancel") {
-          const { field, place } = current.focus;
-          field.focus({ preventScroll: true });
-          place();
+          const { field, place, now } = current.focus;
+          if (now) {
+            field.focus({ preventScroll: true });
+            place();
+          } else if (!field.matches(READ_ONLY)) typeInto = { id: current.id, field, place };
         }
         if (current.group.length > 1 && !current.whole) canvas.select([current.id]);
       }
@@ -3314,7 +3348,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           group: moving,
           box,
           others: shownBoxes(live().flatMap((node) => (members.includes(node.id) ? [] : [node.id]))),
-          ...(field && edits ? { focus: { field, place: caretAt(field, event.clientX, event.clientY) } } : {}),
+          ...(field ? { focus: { field, place: caretAt(field, event.clientX, event.clientY), now: edits } } : {}),
         };
       } else if (!target.closest("[data-node-id]")) {
         event.preventDefault();
@@ -3409,11 +3443,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const data = event.clipboardData;
       const active = document.activeElement;
       const pictures = [...(data?.files ?? [])];
-      if (pictures.length === 0 || !allows("asset") || !props.features.uploads) return;
-      if (!inCanvas(root, active) && (!pointer || isEditable(active))) return;
+      if (pictures.length === 0 || (!inCanvas(root, active) && isEditable(active))) return;
+      event.stopPropagation();
+      if (deleted() || editsBlocked() || !allows("asset") || !props.features.uploads) return;
       if (isEditable(active) && data?.types.includes("text/plain")) return;
       event.preventDefault();
-      event.stopPropagation();
       const start = pointer ? toWorld(pointer) : undefined;
       insertFiles(pictures, start);
     };
@@ -3439,12 +3473,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     };
     const onPaste = (event: ClipboardEvent) => {
       const key = event.clipboardData?.getData(CLIP_TYPE);
-      if (deleted() || editsBlocked()) return;
       if (!key || copied()?.key !== key) {
         pastePictures(event);
         return;
       }
-      if (!inCanvas(root, document.activeElement)) return;
+      if (deleted() || editsBlocked() || !inCanvas(root, document.activeElement)) return;
       event.preventDefault();
       pasteNodes(pointer && toWorld(pointer));
     };
@@ -3477,6 +3510,22 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       const inMenu = Boolean(active?.closest("[data-wfn-portal]"));
       const node = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-node-id]") : null;
       const arrow = ARROWS[event.key];
+      const into = typeInto;
+      if (!HELD_KEYS.has(event.key)) typeInto = undefined;
+      if (
+        into?.field.isConnected &&
+        typesText(event) &&
+        !editing &&
+        !takesKeys(active) &&
+        !inMenu &&
+        !editsBlocked() &&
+        ids.length === 1 &&
+        ids[0] === into.id
+      ) {
+        into.field.focus({ preventScroll: true });
+        into.place();
+        return;
+      }
       const action = (() => {
         if (editsBlocked()) {
           if (inMenu) return undefined;
@@ -3529,6 +3578,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     let pointed = false;
     const onPoint = () => {
       pointed = true;
+      typeInto = undefined;
     };
     const clickedButton = (element: Element | null) =>
       pointed &&
@@ -4122,7 +4172,11 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           </div>
         </Show>
         <Show when={starting()}>
-          <WorkflowStart templates={templates()} onTemplate={startFromTemplate} onBlank={() => setBlankFor(openId())} />
+          <WorkflowStart
+            templates={templates()}
+            onTemplate={(choice) => void startFromTemplate(choice)}
+            onBlank={() => setBlankFor(openId())}
+          />
         </Show>
         <Show when={props.frame === "window"}>{corner()}</Show>
         <Show when={props.onExport && !props.readOnly}>

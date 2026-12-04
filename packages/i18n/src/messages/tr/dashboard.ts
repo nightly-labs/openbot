@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Pano",
+  "dashboard.page.openWindow": "Yeni pencerede aç",
+  "dashboard.page.empty": "Bir ajandan panoya grafik, sayı veya not eklemesini isteyin.",
+  "dashboard.card.options": "{title} seçenekleri",
+  "dashboard.card.move": "{title} öğesini taşı",
+  "dashboard.card.resize": "{title} boyutunu değiştir",
+  "dashboard.card.askUpdate": "{agent} ajanından güncellemesini iste",
+  "dashboard.card.remove": "Kaldır",
+  "dashboard.card.chartUnavailable": "Grafik gösterilemiyor.",
+  "dashboard.card.autoUpdate": "Otomatik olarak güncellenir",
+  "dashboard.card.autoUpdateFailed": "Son otomatik güncelleme başarısız oldu",
+  "dashboard.card.source": "{agent} · “{request}”",
+  "dashboard.size.small": "Küçük",
+  "dashboard.size.wide": "Geniş",
+  "dashboard.size.tall": "Uzun",
+  "dashboard.size.large": "Büyük",
+  "dashboard.size.largeTall": "Büyük, uzun",
+  "dashboard.size.full": "Tam genişlik",
+  "dashboard.size.largeExtraTall": "Büyük, çok uzun",
+  "dashboard.size.fullTall": "Tam genişlik, uzun",
+  "dashboard.size.fullExtraTall": "Tam genişlik, çok uzun",
+  "dashboard.error.change": "Pano değişikliği kaydedilmedi.",
+  "dashboard.error.askUpdate": "Güncelleme isteği gönderilmedi.",
+  "dashboard.error.tryAgain": "Tekrar deneyin.",
+  "dashboard.askUpdate.prompt": "“{title}” pano kartını (kimlik {id}) güncel verilerle güncelle.",
+} as const satisfies PartialTranslation<typeof source>;

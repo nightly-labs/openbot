@@ -374,6 +374,26 @@ export class ConversationQueries {
     ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
 
+  readTurnMessagesOfItemType(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    itemType: string,
+    limit: number,
+  ): ConversationMessage[] {
+    return databaseRows(
+      this.#core
+        .statement(
+          `SELECT message_json FROM projection_thread_messages
+           WHERE thread_id = ? AND turn_id = ? AND item_type = ?
+           AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
+           ORDER BY created_at DESC, ordinal DESC, message_id DESC
+           LIMIT ?`,
+        )
+        .all(threadId, turnId, itemType, agentId, limit),
+    ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+  }
+
   readConversationRecoveryMessages(
     agentId: string,
     threadId: string | null,

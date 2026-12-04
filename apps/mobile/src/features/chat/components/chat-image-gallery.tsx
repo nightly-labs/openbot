@@ -38,7 +38,7 @@ import {
   throwVelocity,
 } from "../model/image-stack-motion";
 import { rubberBandClamp } from "../model/image-viewer-geometry";
-import { rememberImageDimensions, useAttachmentFile } from "./attachment-preview";
+import { rememberImageDimensions, thumbhashPlaceholder, useAttachmentFile } from "./attachment-preview";
 import { isViewableImage, useChatImageSource } from "./chat-image-viewer";
 import { UPLOAD_BLUR_RADIUS, useUploadReveal } from "./upload-progress";
 
@@ -267,7 +267,7 @@ function StackCard({
   retries: Map<number, () => boolean>;
 }) {
   const muted = useThemeColor("muted");
-  const { localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, true);
+  const { localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, true, false, true);
   const [loaded, setLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const source = useChatImageSource(isViewableImage(attachment) ? attachment.id : null, FRAME_RADIUS);
@@ -346,6 +346,8 @@ function StackCard({
             <Animated.View style={[FILL, revealStyle]}>
               <Image
                 source={uri}
+                placeholder={thumbhashPlaceholder(attachment)}
+                placeholderContentFit="cover"
                 transition={localUri ? 0 : 220}
                 contentFit="cover"
                 accessible={false}
@@ -380,7 +382,7 @@ export function ChatGalleryTile({
 }) {
   const { t } = useText();
   const muted = useThemeColor("muted");
-  const { pending, localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, true);
+  const { pending, localUri, uri, dimensions, query } = useAttachmentFile(serverId, attachment, true, false, true);
   const [loaded, setLoaded] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const source = useChatImageSource(attachment.id, TILE_RADIUS);
@@ -435,6 +437,8 @@ export function ChatGalleryTile({
             <Skeleton isLoading={!loaded} className="rounded-none" style={FILL} />
             <Image
               source={uri}
+              placeholder={thumbhashPlaceholder(attachment)}
+              placeholderContentFit="cover"
               transition={localUri ? 0 : 220}
               contentFit="cover"
               accessible={false}

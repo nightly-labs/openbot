@@ -5,7 +5,7 @@
   gap: var(--openbot-space-0-5);
 }
 
-.message-preview-expand svg {
+:is(.message-preview-expand, .message-code-wrap) svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
 }
@@ -45,6 +45,11 @@
   display: grid;
   place-items: center;
   background: var(--openbot-bg-sidebar);
+}
+
+.message-preview-body[data-preview-kind="chart"] {
+  place-items: stretch;
+  padding: var(--openbot-space-4);
 }
 
 .message-preview-diagram-scroll {
@@ -145,6 +150,11 @@
 
 .message-preview-dialog-body[data-preview-kind="mermaid"] {
   overflow: hidden;
+}
+
+.message-preview-dialog-body[data-preview-kind="chart"] {
+  align-content: center;
+  padding: var(--openbot-space-6);
 }
 
 .message-preview-canvas {

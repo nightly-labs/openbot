@@ -49,9 +49,14 @@ function readOnlyContact(rules: WhatsAppSenderRules, number: string): boolean {
 
 export function whatsAppNumberForms(number: string): string[] {
   const brazil = /^55([1-9]{2})(9?)([6-9][0-9]{7})$/u.exec(number);
-  if (!brazil) return [number];
-  const [, area, nine, local] = brazil;
-  return [number, nine ? `55${area}${local}` : `55${area}9${local}`];
+  if (brazil) {
+    const [, area, nine, local] = brazil;
+    return [number, nine ? `55${area}${local}` : `55${area}9${local}`];
+  }
+  const mexico = /^52(1?)([2-9][0-9]{9})$/u.exec(number);
+  if (!mexico) return [number];
+  const [, one, local] = mexico;
+  return [number, one ? `52${local}` : `521${local}`];
 }
 
 export function allowsContact(rules: WhatsAppSenderRules, number: string): boolean {

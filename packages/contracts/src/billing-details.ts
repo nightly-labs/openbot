@@ -1,14 +1,29 @@
 import { isDynamicRecord, isString } from "./runtime-values";
 
+export interface BillingAddress {
+  line1: string;
+  line2: string | null;
+  postalCode: string;
+  city: string;
+}
+
 export interface BillingDetails {
   country: string | null;
   vatId: string | null;
+  companyName?: string | null;
+  address?: BillingAddress | null;
   suggestedCountry?: string;
+}
+
+export interface BillingBusiness {
+  companyName: string;
+  address: BillingAddress;
 }
 
 export interface BillingDetailsRequest {
   country: string;
   vatId?: string;
+  business?: BillingBusiness;
 }
 
 export const BILLING_COUNTRIES: readonly string[] = [
@@ -327,14 +342,49 @@ export function normalizeVatId(country: string, value: string): string | null {
   return VAT_NUMBER_PATTERN.test(number) ? `${prefix}${number}` : null;
 }
 
+const BILLING_TEXT_LIMITS = { companyName: 200, line: 200, postalCode: 20, city: 100 } as const;
+
+function billingText(value: unknown, limit: number): string | null {
+  if (!isString(value)) return null;
+  const text = value.trim().replace(/\s+/gu, " ");
+  return text.length > 0 && text.length <= limit ? text : null;
+}
+
+function optionalBillingText(value: unknown, limit: number): string | null | undefined {
+  if (value === undefined || value === null || (isString(value) && value.trim() === "")) return null;
+  return billingText(value, limit) ?? undefined;
+}
+
+export function parseBillingAddress(value: unknown): BillingAddress | null {
+  if (!isDynamicRecord(value)) return null;
+  const line1 = billingText(value.line1, BILLING_TEXT_LIMITS.line);
+  const line2 = optionalBillingText(value.line2, BILLING_TEXT_LIMITS.line);
+  const postalCode = billingText(value.postalCode, BILLING_TEXT_LIMITS.postalCode);
+  const city = billingText(value.city, BILLING_TEXT_LIMITS.city);
+  if (!line1 || line2 === undefined || !postalCode || !city) return null;
+  return { line1, line2, postalCode, city };
+}
+
+export function parseBillingBusiness(companyName: unknown, address: unknown): BillingBusiness | null {
+  const name = billingText(companyName, BILLING_TEXT_LIMITS.companyName);
+  const parsed = parseBillingAddress(address);
+  return name && parsed ? { companyName: name, address: parsed } : null;
+}
+
 export function parseBillingDetails(value: unknown): BillingDetails | null {
   if (!isDynamicRecord(value)) return null;
   const country = value.country === null ? null : isBillingCountry(value.country) ? value.country : undefined;
   const vatId = value.vatId === null ? null : isString(value.vatId) ? value.vatId : undefined;
   if (country === undefined || vatId === undefined) return null;
-  return isBillingCountry(value.suggestedCountry)
-    ? { country, vatId, suggestedCountry: value.suggestedCountry }
-    : { country, vatId };
+  const companyName = billingText(value.companyName, BILLING_TEXT_LIMITS.companyName);
+  const address = parseBillingAddress(value.address);
+  return {
+    country,
+    vatId,
+    ...(companyName ? { companyName } : {}),
+    ...(address ? { address } : {}),
+    ...(isBillingCountry(value.suggestedCountry) ? { suggestedCountry: value.suggestedCountry } : {}),
+  };
 }
 
 export function parseBillingDetailsRequest(value: unknown): BillingDetailsRequest | null {
@@ -342,5 +392,9 @@ export function parseBillingDetailsRequest(value: unknown): BillingDetailsReques
   if (value.vatId === undefined || value.vatId === null || value.vatId === "") return { country: value.country };
   if (!isString(value.vatId)) return null;
   const vatId = normalizeVatId(value.country, value.vatId);
-  return vatId ? { country: value.country, vatId } : null;
+  if (!vatId) return null;
+  if (value.business === undefined || value.business === null) return { country: value.country, vatId };
+  if (!isDynamicRecord(value.business)) return null;
+  const business = parseBillingBusiness(value.business.companyName, value.business.address);
+  return business ? { country: value.country, vatId, business } : null;
 }

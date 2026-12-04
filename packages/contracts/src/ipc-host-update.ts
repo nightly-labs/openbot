@@ -1,4 +1,5 @@
 import {
+  type HostUpdateEarlyAccess,
   type HostUpdateStatus,
   REMOTE_UPDATES_STATES,
   type ScheduledUpdateRestart,
@@ -19,6 +20,12 @@ export function decodeScheduledUpdateRestart(value: unknown): ScheduledUpdateRes
     throw new Error("Invalid scheduled restart.");
   }
   return { requestedBy: value.requestedBy, mode: value.mode, waitingFor: [...value.waitingFor] };
+}
+
+export function decodeHostUpdateEarlyAccess(value: unknown): HostUpdateEarlyAccess {
+  if (!isDynamicRecord(value) || !isBoolean(value.earlyAccess) || !isBoolean(value.stagedRollout))
+    throw new Error("Invalid host update early access.");
+  return { earlyAccess: value.earlyAccess, stagedRollout: value.stagedRollout };
 }
 
 export function decodeHostUpdateStatus(value: unknown): HostUpdateStatus {

@@ -1,20 +1,61 @@
 import type { EmailPerson, EmailTag } from "@openbot/contracts/ipc";
-import { Check, Folder, FolderOpen, LabelTooltip, LabelTooltipTrigger } from "@openbot/ui";
+import {
+  buttonVariants,
+  Check,
+  ContextMenu,
+  DropdownMenu,
+  Ellipsis,
+  Folder,
+  FolderOpen,
+  LabelTooltip,
+  LabelTooltipTrigger,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { For, Show, untrack } from "solid-js";
+import { createContext, createSignal, For, Show, untrack, useContext } from "solid-js";
 import { hueOf, initials, senderName } from "./email-model";
-import type { EmailViewState } from "./email-state";
+import { type EmailOrderItem, type EmailViewState, orderTarget } from "./email-state";
+
+export type SenderPictures = (address: string) => readonly string[];
+
+export interface SenderPictureSource {
+  list: SenderPictures;
+  fail: (url: string) => void;
+}
+
+const NO_PICTURES: SenderPictureSource = { list: () => [], fail: () => undefined };
+
+export const SenderPicturesContext = createContext<SenderPictureSource>(NO_PICTURES);
 
 export function SenderMark(props: { person: EmailPerson; size?: "sm" | "lg" }) {
+  const pictures = useContext(SenderPicturesContext);
+  const [loaded, setLoaded] = createSignal<string | null>(null);
+  const picture = () => pictures.list(props.person.address)[0];
+  const pictureShown = () => picture() !== undefined && picture() === loaded();
   return (
     <span
       class="email-mark"
       data-size={props.size ?? "sm"}
+      data-picture={pictureShown() ? "" : undefined}
       style={{ "--email-mark-hue": String(hueOf(props.person.address.toLowerCase())) }}
       aria-hidden="true"
     >
-      {initials(senderName(props.person)) || props.person.address.slice(0, 1).toUpperCase()}
+      <Show when={!pictureShown()}>
+        {initials(senderName(props.person)) || props.person.address.slice(0, 1).toUpperCase()}
+      </Show>
+      <Show when={picture()} keyed>
+        {(url) => (
+          <img
+            src={url}
+            alt=""
+            decoding="async"
+            referrerpolicy="no-referrer"
+            hidden={loaded() !== url}
+            onLoad={() => setLoaded(url)}
+            onError={() => pictures.fail(url)}
+          />
+        )}
+      </Show>
     </span>
   );
 }
@@ -74,10 +115,49 @@ export function MenuMark(props: { on: boolean }) {
   );
 }
 
-function dropHandlers(view: EmailViewState, target: string) {
+export function SideMenu(props: { label: string; menu: JSX.Element; children: JSX.Element; menuClass?: string }) {
+  return (
+    <ContextMenu.Root modal={false}>
+      <ContextMenu.Trigger as="div" class="email-side-menu">
+        {props.children}
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content class={props.menuClass} aria-label={props.label}>
+          {props.menu}
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  );
+}
+
+export function MoreMenu(props: { label: string; menu: JSX.Element; menuClass?: string }) {
+  return (
+    <DropdownMenu.Root placement="bottom-end" gutter={4}>
+      <DropdownMenu.Trigger
+        class={`${buttonVariants({ variant: "ghost", size: "icon-xs" })} email-folder-action`}
+        aria-label={props.label}
+      >
+        <Ellipsis aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class={props.menuClass}>{props.menu}</DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function rowHandlers(view: EmailViewState, target: string | undefined, order: () => EmailOrderItem | undefined) {
   return {
     onDragOver(event: DragEvent) {
-      if (!view.canDrop(target)) return;
+      const item = order();
+      if (item && view.state.ordering) {
+        if (!view.canOrderDrop(item)) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        view.setOrderTarget(orderTarget(item));
+        return;
+      }
+      if (target === undefined || !view.canDrop(target)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
       view.setDropTarget(target);
@@ -85,13 +165,39 @@ function dropHandlers(view: EmailViewState, target: string) {
     onDragLeave(event: DragEvent) {
       const area = event.currentTarget;
       if (area instanceof Node && event.relatedTarget instanceof Node && area.contains(event.relatedTarget)) return;
-      if (view.state.dropTarget === target) view.setDropTarget(null);
+      if (target !== undefined && view.state.dropTarget === target) view.setDropTarget(null);
+      const item = order();
+      if (item && view.state.orderTarget === orderTarget(item)) view.setOrderTarget(null);
     },
     onDrop(event: DragEvent) {
+      const item = order();
+      if (item && view.state.ordering) {
+        if (view.canOrderDrop(item)) event.preventDefault();
+        view.dropOrder(item);
+        return;
+      }
+      if (target === undefined) return;
       if (view.canDrop(target)) event.preventDefault();
       view.drop(target);
     },
+    onDragStart(event: DragEvent) {
+      const item = order();
+      if (!item || !view.canReorder()) return;
+      if (event.dataTransfer) {
+        event.dataTransfer.setData("application/x-openbot-email-order", orderTarget(item));
+        event.dataTransfer.effectAllowed = "move";
+      }
+      view.startOrder(item);
+    },
+    onDragEnd() {
+      if (view.state.ordering) view.endOrder();
+    },
   };
+}
+
+function isOrdering(view: EmailViewState, item: EmailOrderItem | undefined) {
+  const source = view.state.ordering;
+  return item !== undefined && source !== null && orderTarget(source) === orderTarget(item);
 }
 
 function dropMark(view: EmailViewState, target: string | undefined) {
@@ -105,12 +211,15 @@ export function SideRow(props: {
   count?: number | undefined;
   current: boolean;
   dropTarget?: string | undefined;
+  order?: EmailOrderItem | undefined;
   tooltip?: string | undefined;
   onClick: () => void;
 }) {
   const dropTarget = untrack(() => props.dropTarget);
-  const handlers = dropTarget === undefined ? {} : dropHandlers(props.view, dropTarget);
+  const handlers = rowHandlers(props.view, dropTarget, () => props.order);
   const currentPage = () => (props.current ? "page" : undefined);
+  const draggable = () => (props.order !== undefined && props.view.canReorder() ? "true" : undefined);
+  const orderMark = () => (props.order === undefined ? undefined : props.view.orderMark(props.order));
   return (
     <LabelTooltip content={props.tooltip ?? props.name} placement="right" disabled={props.tooltip === undefined}>
       <LabelTooltipTrigger
@@ -119,6 +228,9 @@ export function SideRow(props: {
         class="email-side-row"
         aria-current={currentPage()}
         data-drop={dropMark(props.view, dropTarget)}
+        data-order-drop={orderMark()}
+        data-ordering={isOrdering(props.view, props.order) ? "" : undefined}
+        draggable={draggable()}
         onClick={() => props.onClick()}
         {...handlers}
       >

@@ -74,6 +74,7 @@ import {
   MessageMenuItems,
   type MessageMenuItemsProps,
 } from "@openbot/ui/features/conversation/MessageRendering";
+import { emptyEndedAnswerLabel } from "@openbot/ui/features/conversation/new-message-tally";
 import { type ChatBubbleStyle, ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { QueuePanel } from "@openbot/ui/features/conversation/QueuePanel";
 import {
@@ -84,6 +85,7 @@ import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
 import { ComposerVoiceControls, type VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { type TextValue, useText } from "@openbot/ui/text";
+import { userErrorKeepsDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
 import {
   children,
@@ -133,6 +135,7 @@ function shownInThread(message: AgentMessage): boolean {
     message.author === "you" ||
     message.streaming === true ||
     message.body.trim().length > 0 ||
+    emptyEndedAnswerLabel(message) !== undefined ||
     (message.attachments?.length ?? 0) > 0 ||
     message.imageGeneration !== undefined ||
     message.videoGeneration !== undefined ||
@@ -697,7 +700,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     if (!reason) return { body: t("conversation.threads.view.failedBody"), details: null };
     const fallback = t("agent.error.continueFailed");
     const body = errorMessage(props.failureText?.(reason) ?? reason, fallback);
-    return { body, details: body === fallback ? reason : null };
+    return { body, details: body === fallback || userErrorKeepsDetails(reason) ? reason : null };
   };
   const running = () =>
     props.task?.state === "running" && !props.approval && !props.waitsForAnswer ? props.task : undefined;
@@ -958,6 +961,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                             if (id) showMessage(id);
                           }}
                           actions={messageActions(message())}
+                          pinned={pinAction(message())?.pinned}
                           steps={stepsInRow() ? stepsDisclosure() : undefined}
                           actionTime={props.compactMessageActions === false}
                           actionsBeside={stepsInRow() || author(message()).kind === "you"}

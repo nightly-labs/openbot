@@ -37,9 +37,9 @@ export const ChatLinkIcon = memo(function ChatLinkIcon({
       style={{ width: size, height: size }}
     >
       {shown && loaded === favicon ? null : url.startsWith("tel:") ? (
-        <PhoneIcon color={String(color)} size={size} strokeWidth={1.8} />
+        <PhoneIcon color={String(color)} size={size} />
       ) : (
-        <LinkIcon color={String(color)} size={size} strokeWidth={1.8} />
+        <LinkIcon color={String(color)} size={size} />
       )}
       {shown ? (
         <Image

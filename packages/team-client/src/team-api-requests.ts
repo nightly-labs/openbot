@@ -104,6 +104,11 @@ import { AGENT_THREAD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/agen
 import { AGENT_THREAD_READS_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import {
+  ATTENTION_QUEUE_ROUTES,
+  type AttentionQueueSnapshot,
+  decodeAttentionQueueResponse,
+} from "@openbot/contracts/team-protocol/attention-queue-v1";
 import { BROWSER_SECRET_VAULT_ROUTES } from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CONTEXT_RESET_ROUTES } from "@openbot/contracts/team-protocol/context-reset-v1";
@@ -274,6 +279,12 @@ export const listAgentTasks = Effect.fn("TeamClient.listAgentTasks")(function* (
   agentId: string,
 ): Effect.fn.Return<AgentTasksSnapshot, TeamRequestError> {
   return yield* teamCall(() => request("POST", AGENT_TASKS_ROUTES.list, decodeAgentTasks, { agentId }));
+});
+
+export const listAttentionQueue = Effect.fn("TeamClient.listAttentionQueue")(function* (
+  request: TeamApiRequest,
+): Effect.fn.Return<AttentionQueueSnapshot, TeamRequestError> {
+  return yield* teamCall(() => request("POST", ATTENTION_QUEUE_ROUTES.list, decodeAttentionQueueResponse, {}));
 });
 
 export const listArchivedAgentTasks = Effect.fn("TeamClient.listArchivedAgentTasks")(function* (

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { UsageSegments } from "@/features/agents/components/usage-segments";
+import { CAR_NAME_KEY, carPlaySupported } from "@/features/car-play/car-play-native";
 import { modelCaptureAvailable } from "@/features/chat/components/use-model-dictation";
 import {
   SettingsContent,
@@ -32,7 +33,13 @@ import { canChangeReplySpeed } from "../model/reply-voice";
 import { conversationAudioSupported, speechNative } from "../model/speech-native";
 import { playVoiceCue } from "../model/voice-cues";
 import { chosenModelId, usePreferredLanguages, voiceModel } from "../model/voice-models";
-import { loadVoiceProfile, speakerModelSupported, useVoiceProfile } from "../model/voice-profile";
+import {
+  loadCarVoiceProfile,
+  loadVoiceProfile,
+  speakerModelSupported,
+  useCarVoiceProfile,
+  useVoiceProfile,
+} from "../model/voice-profile";
 import { saveVoiceSettings, TURN_PAUSE_LIMITS, turnPauseMs, useVoiceSettings } from "../model/voice-settings";
 import { languageListText } from "./voice-languages-screen";
 
@@ -69,7 +76,7 @@ export function ChoiceRow({
       disclosure={false}
       disabled={disabled}
       supportingText={supportingText}
-      trailing={checked ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={checked ? <Check size={18} color={accent} /> : null}
       onPress={onPress}
     >
       <Typography.Paragraph>{label}</Typography.Paragraph>
@@ -86,8 +93,11 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
   const speed = useVoiceSettings((state) => state.speed);
   const onlyMyVoice = useVoiceSettings((state) => state.onlyMyVoice);
   const hasProfile = useVoiceProfile((state) => state.embedding !== null);
+  const carOnlyMyVoice = useVoiceSettings((state) => state.carOnlyMyVoice);
+  const hasCarProfile = useCarVoiceProfile((state) => state.embedding !== null);
   useEffect(() => {
     void loadVoiceProfile();
+    void loadCarVoiceProfile();
   }, []);
   const [dragged, setDragged] = useState<number | null>(null);
   const shown = dragged ?? saved;
@@ -150,6 +160,17 @@ function ConversationSection({ onError }: { onError: (message: string) => void }
           onPress={() => router.push("/settings/voice-profile")}
         >
           <Typography.Paragraph>{t("mobile.settings.voice.profile.title")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {showsInterruptions && ((speakerModelSupported && carPlaySupported) || layoutPreview) ? (
+        <SettingsRow
+          value={t(
+            carOnlyMyVoice && hasCarProfile ? "mobile.settings.voice.profile.on" : "mobile.settings.voice.profile.off",
+          )}
+          disabled={!ready}
+          onPress={() => router.push("/settings/voice-carplay")}
+        >
+          <Typography.Paragraph>{t(CAR_NAME_KEY)}</Typography.Paragraph>
         </SettingsRow>
       ) : null}
       {showsSpeed ? (

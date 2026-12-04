@@ -180,7 +180,7 @@ export function AssetFields({ node, draft }: { node: WorkflowNode; draft: Workfl
               disclosure={false}
               disabled={!editable || uploading}
               leading={<PictureThumbnail serverId={draft.serverId} file={file} />}
-              trailing={file.id === fileId ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={file.id === fileId ? <Check size={18} color={accent} /> : null}
               onPress={() => {
                 if (file.id === fileId) return;
                 void haptics.selection();

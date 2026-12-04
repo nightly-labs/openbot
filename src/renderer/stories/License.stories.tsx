@@ -91,6 +91,20 @@ export const BuyBillingCountrySaved: Story = {
   render: () => <LicenseStory calls={createMockLicense({})} details={{ country: "DE", vatId: "DE123456789" }} />,
 };
 
+export const BuyBillingBusinessSaved: Story = {
+  render: () => (
+    <LicenseStory
+      calls={createMockLicense({})}
+      details={{
+        country: "DE",
+        vatId: "DE123456789",
+        companyName: "Muster GmbH",
+        address: { line1: "Hauptstraße 1", line2: null, postalCode: "10115", city: "Berlin" },
+      }}
+    />
+  ),
+};
+
 export const BuyStarter: Story = story({ used: 1, users: previewLicenseUsers().slice(0, 1) });
 
 export const BuyWithServer: Story = story({

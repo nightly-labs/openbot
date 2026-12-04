@@ -60,10 +60,40 @@ and to its clients. Decided by the developer on 2026-11-29.
   reason in `docs/architecture/`.
 - **Hibernation.** Use `acceptWebSocket`, the WebSocket handlers and `setWebSocketAutoResponse`
   for ping and pong. Do not use `setInterval`. Keep each `serializeAttachment` value under 1 KB.
-  Keep the socket code apart from the business logic: a deploy closes all sockets.
+  Keep the socket code apart from the business logic: a deploy of the objects Worker closes all
+  sockets.
 - **Limits.** Send at most 6 outgoing requests at the same time; put push notifications in batches.
   Bind at most 100 parameters in one query. Delete old rows with an Alarm, and keep each object
   under a few hundred KB.
 - **Schema.** Make each schema change lazy, idempotent and additive: `CREATE TABLE IF NOT EXISTS`,
   and `PRAGMA user_version` in `blockConcurrencyWhile`.
 - **Data.** An object keeps only control-plane state: no chats, files or commands.
+
+### Objects Worker
+
+`AccountLive`, `HostState` and `ApnsProviderToken` run in a separate small Worker,
+`<main Worker name>-objects` (`openbot-auth-api-objects`, `openbot-auth-api-test-objects`). Its
+entry is `src/objects-entry.ts`. `scripts/auth-api-objects-worker.ts` makes its config from the
+built main config, and the main Worker binds the objects with `script_name`. Measured on
+2026-12-03: an object in the 51 MB main Worker started in 1-2 s; in the 1 MB objects Worker it
+starts in about 50 ms. A deploy of the main Worker does not close the live sockets.
+
+- **Deploy order.** The objects Worker deploys first, then the main Worker. CI ("Deploy objects
+  Worker") and `scripts/deploy-auth-api.ts` both do this.
+- **Size.** The objects bundle must stay under 3 MB. Do not import the translation catalogs or
+  other large packages into object code.
+- **Secrets.** The objects Worker gets only the secrets that the objects read
+  (`objectSecrets` in `scripts/auth-api-objects-worker.ts`). A new secret that object code reads
+  must go into that list.
+- **A new class.** Add it to `OBJECT_CLASSES` and to `src/objects-entry.ts`, and add a
+  `new_sqlite_classes` migration with a new tag in `objectsWorkerConfig`. Do not add it to the migrations in
+  `wrangler.jsonc`.
+- **Migrations.** The first objects deploy moved the 3 classes and their data from the main Worker
+  (`transferred_classes`, tag `objects-transfer-v1`). Do not remove or change the old migrations in
+  `wrangler.jsonc`: the main Worker keeps its migration tag, so a main deploy applies none.
+- **Rollback.** Roll back the main Worker with `wrangler rollback <version>`: an older version
+  reaches the objects in the objects Worker. Tested on the test Worker on 2026-12-03. Do not merge a
+  revert of the split, and do not deploy a branch from before it: that build binds the classes in
+  the main Worker, where they are no longer. A move back to the main Worker needs a new
+  `transferred_classes` migration in `wrangler.jsonc`. Do it only in an emergency: wrangler applies
+  all migrations again when the deployed tag is not in the config, so each older config then fails.

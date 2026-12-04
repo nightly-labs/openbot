@@ -82,7 +82,7 @@ export function VaultTwoStepSection({
           onPress={setUp}
           leading={
             <View className="size-8 items-center justify-center rounded-lg bg-control">
-              <ShieldCheck size={18} strokeWidth={1.8} color={muted} />
+              <ShieldCheck size={18} color={muted} />
             </View>
           }
           trailing={

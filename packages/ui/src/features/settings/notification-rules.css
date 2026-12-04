@@ -1,0 +1,205 @@
+.notification-rules {
+  display: grid;
+  gap: var(--openbot-space-6);
+}
+
+.notification-rules-stack {
+  display: grid;
+  gap: var(--openbot-space-4);
+}
+
+.notification-rules-group {
+  display: grid;
+  gap: var(--openbot-space-2);
+}
+
+.notification-rules-group-label {
+  padding: 0 var(--openbot-space-1);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+}
+
+.notification-rules-face {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--openbot-radius-md);
+  --server-plush-logo-size: 32px;
+}
+
+.notification-rules-server-face > .server-rail-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--openbot-radius-md);
+}
+
+.notification-rules-channel-face {
+  background: var(--openbot-bg-control);
+  color: var(--openbot-text-secondary);
+}
+
+.notification-rules-channel-face > svg {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.notification-rules-menu .notification-rules-face {
+  width: 20px;
+  height: 20px;
+  --server-plush-logo-size: 20px;
+}
+
+.notification-rules-menu .notification-rules-menu-chevron {
+  margin-inline-start: auto;
+  color: var(--openbot-text-muted);
+}
+
+.notification-rules-media {
+  width: 32px;
+  justify-content: center;
+}
+
+.ui-item-description.notification-rules-summary {
+  white-space: normal;
+}
+
+.notification-rules-panel-overlay.ui-dialog-overlay {
+  place-items: stretch end;
+  padding: var(--openbot-space-2);
+}
+
+.custom-provider-dialog.notification-rules-panel {
+  width: min(460px, 100%);
+  max-height: none;
+  height: 100%;
+  animation: notification-rules-panel-in var(--openbot-duration-overlay) var(--openbot-ease-out);
+}
+
+@keyframes notification-rules-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--openbot-space-8));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .custom-provider-dialog.notification-rules-panel {
+    animation: none;
+  }
+}
+
+.notification-rules-panel-heading {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.notification-rules-panel-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--openbot-text-lg);
+  font-weight: var(--openbot-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-rules-panel-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--openbot-space-6);
+  overflow-y: auto;
+  padding: var(--openbot-space-4);
+}
+
+.notification-rules-panel-body .settings-modal-card {
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-card);
+  background: transparent;
+}
+
+.notification-rules-panel-note {
+  margin: 0;
+}
+
+.notification-rules-panel-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-3) var(--openbot-space-4);
+  border-top: 1px solid var(--openbot-border);
+}
+
+.notification-rules-levels {
+  display: grid;
+  overflow: hidden;
+}
+
+.notification-rules-level {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-3) var(--openbot-space-4);
+  cursor: pointer;
+  user-select: none;
+}
+
+.notification-rules-level + .notification-rules-level {
+  border-top: 1px solid var(--openbot-border);
+}
+
+.notification-rules-level:hover {
+  background: var(--openbot-bg-control-hover);
+}
+
+.notification-rules-level:has(.notification-rules-level-input:focus-visible) {
+  outline: 2px solid var(--openbot-border-focus);
+  outline-offset: -2px;
+}
+
+.notification-rules-level-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.notification-rules-level-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.notification-rules-level-label {
+  font-size: var(--openbot-text-md);
+  font-weight: var(--openbot-weight-medium);
+  cursor: pointer;
+}
+
+.notification-rules-level-label::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.notification-rules-level-check {
+  display: inline-flex;
+  color: var(--openbot-accent-text);
+}
+
+.notification-rules-level-check > svg {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.notification-rules-detail {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}

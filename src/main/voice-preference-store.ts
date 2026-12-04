@@ -1,5 +1,6 @@
 import {
   DEFAULT_VOICE_SETTINGS,
+  isPreferredVoiceLanguages,
   isVoiceLanguage,
   isVoiceModelId,
   type VoiceSettings,
@@ -29,7 +30,13 @@ export class VoicePreferenceStore {
           parsed.version === 1 &&
           isVoiceModelId(parsed.modelId) &&
           isVoiceLanguage(parsed.language)
-            ? { modelId: parsed.modelId, language: parsed.language }
+            ? {
+                modelId: parsed.modelId,
+                language: parsed.language,
+                preferredLanguages: isPreferredVoiceLanguages(parsed.preferredLanguages)
+                  ? [...parsed.preferredLanguages]
+                  : null,
+              }
             : null,
         ),
       );
@@ -46,14 +53,20 @@ export class VoicePreferenceStore {
 
   readonly set = Effect.fn("VoicePreference.set")(function* (
     this: VoicePreferenceStore,
-    { modelId, language }: VoiceSettings,
+    { modelId, language, preferredLanguages }: VoiceSettings,
   ) {
+    const saved = { modelId, language, preferredLanguages: preferredLanguages ? [...preferredLanguages] : null };
     yield* this.#writes.withPermit(
       Effect.uninterruptible(
-        writePreferenceFile(this.#path, { version: 1, modelId, language }).pipe(
+        writePreferenceFile(this.#path, {
+          version: 1,
+          modelId,
+          language,
+          ...(saved.preferredLanguages ? { preferredLanguages: saved.preferredLanguages } : {}),
+        }).pipe(
           Effect.tap(() =>
             Effect.sync(() => {
-              this.#settings = { modelId, language };
+              this.#settings = saved;
             }),
           ),
         ),

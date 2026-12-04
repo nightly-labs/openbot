@@ -14,6 +14,8 @@ export const messages = defineMessages("channel", {
     "The members passed this task between them too many times. It stopped to prevent a loop.",
   "channel.conversation.noMembers": "Add agents in channel settings to start work.",
   "channel.conversation.waitFull": "Waiting - {name} starts when a running task ends",
+  "channel.conversation.waitHere": "Waiting - {name} finishes another task first",
+  "channel.conversation.askSomeoneElse": "Ask someone else",
   "channel.conversation.archivedNotice": "Deleted channel. Preview only.",
   "channel.composer.label": "Message to channel",
   "channel.composer.placeholder": "Message {name}",

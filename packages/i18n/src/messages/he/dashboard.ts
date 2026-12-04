@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "לוח מחוונים",
+  "dashboard.page.openWindow": "פתיחה בחלון חדש",
+  "dashboard.page.empty": "בקשו מסוכן להוסיף ללוח המחוונים תרשים, מספר או הערה.",
+  "dashboard.card.options": "אפשרויות עבור {title}",
+  "dashboard.card.move": "העברת {title}",
+  "dashboard.card.resize": "שינוי גודל של {title}",
+  "dashboard.card.askUpdate": "בקשה מ-{agent} לעדכן",
+  "dashboard.card.remove": "הסרה",
+  "dashboard.card.chartUnavailable": "לא ניתן להציג את התרשים.",
+  "dashboard.card.autoUpdate": "מתעדכן אוטומטית",
+  "dashboard.card.autoUpdateFailed": "העדכון האוטומטי האחרון נכשל",
+  "dashboard.card.source": "{agent} · „{request}”",
+  "dashboard.size.small": "קטן",
+  "dashboard.size.wide": "רחב",
+  "dashboard.size.tall": "גבוה",
+  "dashboard.size.large": "גדול",
+  "dashboard.size.largeTall": "גדול, גבוה",
+  "dashboard.size.full": "ברוחב מלא",
+  "dashboard.size.largeExtraTall": "גדול, גבוה מאוד",
+  "dashboard.size.fullTall": "ברוחב מלא, גבוה",
+  "dashboard.size.fullExtraTall": "ברוחב מלא, גבוה מאוד",
+  "dashboard.error.change": "השינוי בלוח המחוונים לא נשמר.",
+  "dashboard.error.askUpdate": "בקשת העדכון לא נשלחה.",
+  "dashboard.error.tryAgain": "נסו שוב.",
+  "dashboard.askUpdate.prompt": "עדכן את כרטיס לוח המחוונים „{title}” (מזהה {id}) בנתונים עדכניים.",
+} as const satisfies PartialTranslation<typeof source>;

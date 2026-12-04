@@ -6,10 +6,10 @@ const HERMES_DOCS = "https://hermes-agent.nousresearch.com/docs";
 export const HERMES_AGENT_COMPARISON: Comparison = {
   rival: { name: "Hermes Agent", mark: "hermes-agent" },
   answer:
-    "Both apps run AI agents on your own computer. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team with the plans you already pay for, including Claude Pro or Max and Google AI Pro, and to reach them from iPhone and Android apps. Choose Hermes Agent if you want an open-source agent under the MIT license that learns skills over time and talks to you in messaging apps such as WhatsApp or Signal.",
+    "Both apps run AI agents on your own computer. Choose OpenBot if you want Codex, Claude Code, Gemini and Grok CLI to work as a team with the plans you already pay for, including Claude Pro or Max and Google AI Pro, and to reach them from iPhone and Android apps. Choose Hermes Agent if you want an open-source agent under the MIT license that learns skills over time and talks to you in Signal, SMS, email and many other messaging apps.",
   chooseOpenBot: [
     "You pay for Claude Pro or Max, or Google AI Pro or Ultra, and want your agents to use that plan.",
-    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, Pi and Muse Code as agents in one team, each with its own job.",
+    "You want Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, GitHub Copilot CLI, Cline, Pi and Muse Code as agents in one team, each with its own job.",
     "You want iPhone and Android apps that connect to your own computer.",
     "Coworkers must join your agents on one team host, with shared channels and files.",
   ],
@@ -17,7 +17,7 @@ export const HERMES_AGENT_COMPARISON: Comparison = {
     "Hermes Agent uses API keys from many providers, and supports sign-in with ChatGPT or SuperGrok. GitHub Copilot requires the Labs plugin. As its model, a Claude plan works only on Max with extra usage credits, and a consumer Gemini plan does not work.",
   chooseRival: [
     "You want an agent that makes its own skills and searches its past conversations.",
-    "You want to talk to it in WhatsApp, Signal or email.",
+    "You want to talk to it in Signal, SMS or email.",
     "You need the MIT license, for example for commercial use.",
     "You want Nous Research to host it for you in Hermes Cloud.",
   ],

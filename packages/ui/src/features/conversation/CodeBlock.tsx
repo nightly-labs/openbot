@@ -1,5 +1,5 @@
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
-import { Button, Check, Copy } from "@openbot/ui";
+import { Button, Check, Copy, LabelTooltip, LabelTooltipTrigger, WrapText } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { type ShjLanguage, type ShjToken, tokenize } from "@speed-highlight/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
@@ -132,10 +132,12 @@ export function CodeBlock(props: {
   actions?: JSX.Element;
   trailingActions?: JSX.Element;
   body?: ((code: JSX.Element) => JSX.Element) | undefined;
+  canWrap?: boolean | undefined;
 }) {
   const { t } = useText();
   const [lines, setLines] = createSignal<CodeLine[]>(untrack(() => plainCodeLines(props.block.code)));
   const [copied, setCopied] = createSignal(false);
+  const [wrapped, setWrapped] = createSignal(true);
   let highlightRun = 0;
   let highlighted: HighlightedCode | undefined;
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -204,7 +206,11 @@ export function CodeBlock(props: {
   );
 
   return (
-    <section class="message-code-block" aria-label={t("chat.code.blockLabel", { language: languageLabel() })}>
+    <section
+      class="message-code-block"
+      data-wrap={wrapped() ? "true" : undefined}
+      aria-label={t("chat.code.blockLabel", { language: languageLabel() })}
+    >
       <header class="message-code-header">
         <div class="message-code-heading">
           <Show when={props.block.filename}>
@@ -214,6 +220,22 @@ export function CodeBlock(props: {
         </div>
         <div class="message-code-actions">
           {props.actions}
+          <Show when={props.canWrap !== false}>
+            <LabelTooltip content={t("chat.code.wrapLines")}>
+              <LabelTooltipTrigger
+                as={Button}
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="message-code-copy message-code-wrap"
+                aria-label={t("chat.code.wrapLines")}
+                aria-pressed={wrapped() ? "true" : "false"}
+                onClick={() => setWrapped((wrap) => !wrap)}
+              >
+                <WrapText aria-hidden="true" />
+              </LabelTooltipTrigger>
+            </LabelTooltip>
+          </Show>
           <Button
             type="button"
             variant="ghost"

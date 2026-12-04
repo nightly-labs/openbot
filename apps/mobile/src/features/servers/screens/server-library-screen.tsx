@@ -528,7 +528,7 @@ function FileCard({
           backgroundColor: String(iconBackground),
         }}
       >
-        <Icon color={String(iconColor)} size={large ? 24 : 18} strokeWidth={1.9} />
+        <Icon color={String(iconColor)} size={large ? 24 : 18} />
       </View>
       <View className="gap-0.5">
         <Typography.Paragraph

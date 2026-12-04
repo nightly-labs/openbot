@@ -119,7 +119,7 @@ function AttachmentOption({
           onPressOut={() => setPressed(false)}
           onPress={onPress}
         >
-          {glyph ?? (Icon ? <Icon color={String(foreground)} size={ROW_ICON} strokeWidth={1.9} /> : null)}
+          {glyph ?? (Icon ? <Icon color={String(foreground)} size={ROW_ICON} /> : null)}
           <Typography.Paragraph className="min-w-0 shrink">{label}</Typography.Paragraph>
           {value ? (
             <Typography.Paragraph className="ms-auto text-muted" style={{ fontVariant: ["tabular-nums"] }}>

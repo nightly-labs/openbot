@@ -3,6 +3,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
+import { FeltSurface } from "@/features/agents/components/felt-surface";
 import { useText } from "@/shared/lib/text";
 
 const DESKTOP_AVATAR = 46;
@@ -52,6 +53,7 @@ export function AgentUnreadBadge({
           backgroundColor: String(plum),
         }}
       >
+        <FeltSurface tone="plum" />
         {count > 0 ? (
           <Typography.Paragraph
             className="font-extrabold"

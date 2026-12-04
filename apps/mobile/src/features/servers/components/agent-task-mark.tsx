@@ -19,11 +19,11 @@ export function AgentTaskMark({ task }: { task: AgentTask }) {
       {task.state === "running" ? (
         <View className="size-2 rounded-full" style={{ backgroundColor: accent }} />
       ) : task.state === "queued" || task.outcome === null ? (
-        <Circle color={muted} size={14} strokeWidth={1.8} />
+        <Circle color={muted} size={14} />
       ) : task.outcome === "completed" ? (
-        <Check color={success} size={16} strokeWidth={2} />
+        <Check color={success} size={16} />
       ) : (
-        <X color={danger} size={16} strokeWidth={2} />
+        <X color={danger} size={16} />
       )}
     </View>
   );

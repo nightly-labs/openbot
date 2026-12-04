@@ -7,6 +7,7 @@ const SESSION_CACHE_TTL_MS = 10 * 60_000;
 const SESSION_CHANGES_POLL_MS = 30_000;
 const SESSION_CHANGES_WINDOW_MS = 15 * 60_000;
 const SESSION_CHANGES_STALE_MS = 60_000;
+const CHANGE_CLOCK_SKEW_MS = 2_000;
 export const SESSION_CHANGES_RETENTION_MS = 60 * 60_000;
 
 const CACHE_NAME = "auth-sessions";
@@ -329,6 +330,16 @@ export class SessionCache {
     },
     Effect.orElseSucceed((): SessionLookup => ({ cached: null, mark: null })),
   ).bind(this);
+
+  changedAfter(sessionId: string, userId: string, at: number): boolean {
+    if (!changeList) return true;
+    const list = changeList;
+    return subjects(sessionId, userId).some(
+      (subject) =>
+        (list.changes.get(subject)?.changedAt ?? Number.NEGATIVE_INFINITY) >= at - CHANGE_CLOCK_SKEW_MS ||
+        (localChanges.get(subject) ?? Number.NEGATIVE_INFINITY) >= at - CHANGE_CLOCK_SKEW_MS,
+    );
+  }
 
   recentlyChanged(sessionId: string, userId: string, now: number): boolean {
     if (!changeList) return true;

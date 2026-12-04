@@ -18,14 +18,21 @@ import type { AgentTasksPort } from "./agent-tasks-port";
 
 export type AgentTaskEvent = Extract<
   AgentEvent,
-  { type: "agent-tasks-changed" | "agent-task-conversation" | "agent-task-conversation-delta" }
+  {
+    type:
+      | "agent-tasks-changed"
+      | "agent-task-conversation"
+      | "agent-task-conversation-delta"
+      | "agent-thread-reads-changed";
+  }
 >;
 
 export function isAgentTaskEvent(event: { type: string }): event is AgentTaskEvent {
   return (
     event.type === "agent-tasks-changed" ||
     event.type === "agent-task-conversation" ||
-    event.type === "agent-task-conversation-delta"
+    event.type === "agent-task-conversation-delta" ||
+    event.type === "agent-thread-reads-changed"
   );
 }
 
@@ -490,6 +497,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
 
   function applyEvent(event: AgentTaskEvent): void {
     if (event.type === "agent-tasks-changed") applyTasksChanged(event.snapshot);
+    else if (event.type === "agent-thread-reads-changed") loadUnread(event.agentId);
     else if (event.type === "agent-task-conversation") applyConversation(event.taskId, event.snapshot);
     else applyDelta(event);
   }

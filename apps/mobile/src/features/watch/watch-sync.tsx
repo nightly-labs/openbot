@@ -34,7 +34,12 @@ import {
   watchPictureFile,
   watchServerPicture,
 } from "./model/watch-pictures";
-import { buildWatchSnapshot, questionsToLoad, watchPlatformText } from "./model/watch-snapshot";
+import {
+  buildWatchSnapshot,
+  questionsToLoad,
+  WATCH_SNAPSHOT_LIVE_KEYS,
+  watchPlatformText,
+} from "./model/watch-snapshot";
 import {
   knownWatchKey,
   rememberWatchKeys,
@@ -145,6 +150,12 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
 
   useEffect(() => {
     if (!watchInstalled || !serversReady) return;
+    const timer = setTimeout(() => sendWatchSnapshot(build()), SEND_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [watchInstalled, serversReady, build]);
+
+  useEffect(() => {
+    if (!watchInstalled || !serversReady) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
     const loadWatchKeys = () => {
@@ -174,7 +185,15 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
         requested.current.add(key);
         void actions
           .loadConversation(agentId, serverId)
-          .catch(() => undefined)
+          .then(
+            () => {
+              const stillMissing = questionsToLoad({ servers, live: liveState.get(), conversation }).some(
+                (item) => item.serverId === serverId && item.agentId === agentId,
+              );
+              if (!stillMissing) schedule();
+            },
+            () => undefined,
+          )
           .finally(() => requested.current.delete(key));
       }
     };
@@ -188,7 +207,7 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
       }, SEND_DELAY_MS);
     };
     schedule();
-    const unsubscribe = liveState.subscribe(schedule);
+    const unsubscribe = liveState.subscribeKeys(WATCH_SNAPSHOT_LIVE_KEYS, schedule);
     const channelUnsubscribes = servers.map((server) => actions.channelStore.subscribe(server.id, schedule));
     return () => {
       stopped = true;

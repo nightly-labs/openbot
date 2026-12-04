@@ -719,6 +719,9 @@ export const messages = {
   "server.update.autoInstallTitle": "업데이트 자동 설치",
   "server.update.autoInstallDescription":
     "에이전트가 대기 상태일 때 {name}이(가) 다운로드한 업데이트로 다시 시작해요. 멤버는 잠시 연결이 끊어졌다가 자동으로 다시 연결돼요.",
+  "server.update.earlyAccessTitle": "앞서 체험",
+  "server.update.earlyAccessDescription": "{name}은(는) 각 릴리스가 배포되는 동안 대부분의 서버보다 먼저 받아요.",
+  "server.update.earlyAccessUnstable": "불안정할 수 있어요",
   "server.update.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "server.update.disabledTitle": "원격 업데이트가 꺼져 있어요",
   "server.update.disabledDescription":
@@ -783,6 +786,7 @@ export const messages = {
   "server.update.reason.browserControl": "에이전트의 브라우저 제어",
   "server.update.reason.updateOperation": "다른 업데이트 단계",
   "server.update.reason.initialization": "OpenBot 시작",
+  "server.update.reason.openQuestion": "에이전트 질문에 대한 답변",
   "server.update.reason.other": "기타 작업",
   "server.restartNotice.waitingTitle": "업데이트를 설치하기 위해 {name}이(가) 다시 시작돼요",
   "server.restartNotice.waitingVersionTitle": "OpenBot {version}을(를) 설치하기 위해 {name}이(가) 다시 시작돼요",

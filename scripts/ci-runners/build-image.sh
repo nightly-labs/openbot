@@ -7,12 +7,12 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$IMAGES"
 
 CLOUD=https://cloud-images.ubuntu.com/noble/current
-curl -fsSL -o "$WORK/SHA256SUMS" "$CLOUD/SHA256SUMS"
-curl -fsSL -o "$WORK/cloud.img" "$CLOUD/noble-server-cloudimg-amd64.img"
+curl -fsSL --retry 6 -o "$WORK/SHA256SUMS" "$CLOUD/SHA256SUMS"
+curl -fsSL --retry 6 -o "$WORK/cloud.img" "$CLOUD/noble-server-cloudimg-amd64.img"
 expected=$(awk '$2 == "*noble-server-cloudimg-amd64.img" {print $1}' "$WORK/SHA256SUMS")
 echo "$expected  $WORK/cloud.img" | sha256sum -c -
 
-release=$(curl -fsSL -H @<(printf "Authorization: Bearer %s\n" "$(cat /etc/openbot-ci/github-token)") \
+release=$(curl -fsSL --retry 6 -H @<(printf "Authorization: Bearer %s\n" "$(/opt/openbot-ci/github-token.sh)") \
   https://api.github.com/repos/actions/runner/releases/latest)
 RUNNER_VERSION=$(jq -r '.tag_name' <<< "$release" | sed 's/^v//')
 RUNNER_SHA256=$(jq -r '.body' <<< "$release" | sed -n 's/.*<!-- BEGIN SHA linux-x64 -->\([0-9a-f]\{64\}\)<!-- END SHA linux-x64 -->.*/\1/p')
@@ -30,10 +30,10 @@ cat > "$WORK/user-data" <<EOF
 apt:
   primary:
     - arches: [default]
-      uri: http://mirror.hetzner.com/ubuntu/packages
+      uri: ${APT_MIRROR:-http://mirror.hetzner.com/ubuntu/packages}
   security:
     - arches: [default]
-      uri: http://mirror.hetzner.com/ubuntu/security
+      uri: ${APT_SECURITY_MIRROR:-http://mirror.hetzner.com/ubuntu/security}
 write_files:
   - path: /usr/local/sbin/openbot-ci-boot
     permissions: "0755"

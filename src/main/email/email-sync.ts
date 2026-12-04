@@ -6,9 +6,12 @@ import type { EmailError } from "./email-operations";
 const PAGE_CACHE_SIZE = 400;
 const READ_FRESH_MS = 10_000;
 const SYNC_MS = 30_000;
+const IDLE_SYNC_MS = 5 * 60_000;
+const ACTIVE_MS = 5 * 60_000;
 const FULL_SYNC_MS = 5 * 60_000;
+const KICK_FRESH_MS = 3_000;
 const SYNC_CONCURRENCY = 2;
-const WARM_LIMIT = 80;
+const WARM_LIMIT = 20;
 const SNAPSHOT_PAGES = 160;
 const TAGGED_ROLES: ReadonlySet<EmailFolderRole | null> = new Set([null, "inbox", "archive"]);
 
@@ -110,6 +113,13 @@ export interface EmailSyncOptions<P> {
   listPage: (input: EmailPageInput) => Effect.Effect<P, EmailError>;
   notify: () => void;
   save: (snapshot: EmailSyncSnapshot<P>) => Effect.Effect<void>;
+  paused: (accountId: string) => boolean;
+  progressed: () => void;
+}
+
+interface EmailSyncProgress {
+  loaded: number;
+  total: number;
 }
 
 export interface EmailSyncSnapshot<P> {
@@ -141,7 +151,10 @@ function warmInputs(accountId: string, list: FolderList): EmailPageInput[] {
       { accountId, folderPath: folder.path, flag: "unread" as const },
     ]),
     ...starred.map((folder) => ({ accountId, folderPath: folder.path, flag: "starred" as const })),
-    ...selectable.filter((folder) => folder !== inbox).map((folder) => ({ accountId, folderPath: folder.path })),
+    ...selectable
+      .filter((folder) => folder !== inbox)
+      .sort((left, right) => Number(left.role === null) - Number(right.role === null))
+      .map((folder) => ({ accountId, folderPath: folder.path })),
   ].slice(0, WARM_LIMIT);
 }
 
@@ -153,6 +166,7 @@ export interface EmailSync<P> {
   edited: (accountId: string, paths: readonly string[] | null) => void;
   forget: (accountId: string) => void;
   kick: (accountId: string) => void;
+  progress: (accountId: string) => EmailSyncProgress | undefined;
   restore: (snapshot: EmailSyncSnapshot<P>) => void;
   flush: () => Effect.Effect<void>;
   start: () => Effect.Effect<void>;
@@ -167,8 +181,11 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
   const pending = new Set<string>();
   const planned = new Set<string>();
   const restored = new Set<string>();
+  const progress = new Map<string, EmailSyncProgress>();
   let syncing = false;
   let savedRevision = 0;
+  let readAt = 0;
+  let syncedAt = 0;
   let loop: Scope.Closeable | null = null;
 
   function want(input: EmailPageInput): void {
@@ -224,6 +241,20 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     return Date.now() - at > READ_FRESH_MS;
   }
 
+  function active(): boolean {
+    return Date.now() - readAt < ACTIVE_MS;
+  }
+
+  function refreshLater<A>(
+    accountId: string,
+    cache: FreshCache<A>,
+    key: string,
+    cached: Fresh<A>,
+    load: Effect.Effect<A, EmailError>,
+  ): void {
+    if (stale(cached.at) && !options.paused(accountId)) inBackground(revalidate(cache, key, load));
+  }
+
   function report(work: Effect.Effect<readonly boolean[]>): Effect.Effect<void> {
     return Effect.flatMap(work, (results) =>
       Effect.sync(() => {
@@ -232,19 +263,58 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     );
   }
 
-  function revalidatePages(inputs: readonly EmailPageInput[]): Effect.Effect<boolean[]> {
-    return Effect.forEach(inputs, (input) => revalidate(pages, pageKey(input), loadPage(input)), {
-      concurrency: SYNC_CONCURRENCY,
-    });
+  function syncPage(input: EmailPageInput): Effect.Effect<boolean> {
+    return Effect.suspend(() =>
+      options.paused(input.accountId) ? Effect.succeed(false) : revalidate(pages, pageKey(input), loadPage(input)),
+    );
+  }
+
+  function revalidatePages(inputs: readonly EmailPageInput[], concurrency: number): Effect.Effect<boolean[]> {
+    return Effect.forEach(inputs, syncPage, { concurrency });
   }
 
   function inboxPages(accountId: string): EmailPageInput[] {
     const inbox = folderLists.peek(accountId)?.value.folders.find((folder) => folder.role === "inbox");
     if (!inbox) return [];
-    return [...wanted.values()].filter((input) => input.accountId === accountId && input.folderPath === inbox.path);
+    const since = Date.now() - KICK_FRESH_MS;
+    return [...wanted.entries()].flatMap(([key, input]) => {
+      if (input.accountId !== accountId || input.folderPath !== inbox.path) return [];
+      const cached = pages.peek(key);
+      return cached && cached.at > since ? [] : [input];
+    });
   }
 
-  const syncAccount = Effect.fn("EmailSync.account")(function* (accountId: string, full: boolean) {
+  function setProgress(accountId: string, value: EmailSyncProgress | undefined): void {
+    if (value) progress.set(accountId, value);
+    else if (!progress.delete(accountId)) return;
+    options.progressed();
+  }
+
+  function withProgress(
+    accountId: string,
+    inputs: readonly EmailPageInput[],
+    concurrency: number,
+  ): Effect.Effect<boolean[]> {
+    const total = inputs.length;
+    let loaded = 0;
+    setProgress(accountId, { loaded, total });
+    const counted = (input: EmailPageInput) =>
+      Effect.tap(syncPage(input), () =>
+        Effect.sync(() => {
+          loaded += 1;
+          if (progress.has(accountId)) setProgress(accountId, { loaded, total });
+        }),
+      );
+    return Effect.ensuring(
+      Effect.forEach(inputs, counted, { concurrency }),
+      Effect.sync(() => setProgress(accountId, undefined)),
+    );
+  }
+
+  const syncAccount = Effect.fn("EmailSync.account")(function* (accountId: string, busy: boolean) {
+    if (options.paused(accountId)) return;
+    const first = !planned.has(accountId) && !restored.has(accountId);
+    const full = fullDue(accountId, busy);
     const foldersChanged = yield* revalidate(folderLists, accountId, loadFolders(accountId));
     const list = folderLists.peek(accountId)?.value;
     if (!list) return;
@@ -262,7 +332,10 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
       const cached = pages.peek(pageKey(input));
       return full || !cached || cached.version === null || cached.version !== list.versions[input.folderPath];
     });
-    yield* report(Effect.map(revalidatePages(due), (changed) => [foldersChanged, ...changed]));
+    const concurrency = first || busy ? SYNC_CONCURRENCY : 1;
+    const loading =
+      first && due.length > 0 ? withProgress(accountId, due, concurrency) : revalidatePages(due, concurrency);
+    yield* report(Effect.map(loading, (changed) => [foldersChanged, ...changed]));
   });
 
   function revision(): number {
@@ -289,7 +362,7 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     return options.save(snapshot());
   });
 
-  function fullDue(accountId: string): boolean {
+  function fullDue(accountId: string, busy: boolean): boolean {
     const list = folderLists.peek(accountId)?.value;
     const fromSnapshot = restored.delete(accountId);
     if (list?.modseq) return false;
@@ -297,6 +370,7 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
       fullSyncAt.set(accountId, Date.now());
       return true;
     }
+    if (!busy) return false;
     const last = fullSyncAt.get(accountId) ?? 0;
     if (Date.now() - last < FULL_SYNC_MS) return false;
     fullSyncAt.set(accountId, Date.now());
@@ -311,7 +385,7 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
         const accountId = pending.values().next().value;
         if (accountId === undefined) return Effect.void;
         pending.delete(accountId);
-        return Effect.andThen(syncAccount(accountId, fullDue(accountId)), next());
+        return Effect.andThen(syncAccount(accountId, active()), next());
       });
     return Effect.ensuring(
       Effect.andThen(next(), persist),
@@ -332,8 +406,9 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
     folders: (accountId) =>
       Effect.suspend(() => {
         const cached = folderLists.peek(accountId);
+        readAt = Date.now();
         if (!cached) return loadFolders(accountId);
-        if (stale(cached.at)) inBackground(revalidate(folderLists, accountId, loadFolders(accountId)));
+        refreshLater(accountId, folderLists, accountId, cached, loadFolders(accountId));
         return Effect.succeed(cached.value);
       }),
     cachedFolders: (accountId) => folderLists.peek(accountId)?.value,
@@ -343,8 +418,9 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
         want(input);
         const key = pageKey(input);
         const cached = pages.peek(key);
+        readAt = Date.now();
         if (!cached) return loadPage(input);
-        if (stale(cached.at)) inBackground(revalidate(pages, key, loadPage(input)));
+        refreshLater(input.accountId, pages, key, cached, loadPage(input));
         return Effect.succeed(cached.value);
       }),
     edited: (accountId, paths) => {
@@ -376,11 +452,16 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
       pending.delete(accountId);
       planned.delete(accountId);
       restored.delete(accountId);
+      setProgress(accountId, undefined);
     },
     kick: (accountId) => {
-      inBackground(Effect.map(revalidatePages(inboxPages(accountId)), (changed) => changed.some(Boolean)));
+      if (options.paused(accountId)) return;
+      inBackground(
+        Effect.map(revalidatePages(inboxPages(accountId), SYNC_CONCURRENCY), (changed) => changed.some(Boolean)),
+      );
       Effect.runFork(Effect.forkIn(schedule([accountId]), scope));
     },
+    progress: (accountId) => progress.get(accountId),
     restore: (saved) => {
       const accountIds = new Set(options.accountIds());
       for (const { accountId, list } of saved.folders) {
@@ -401,8 +482,15 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
         if (loop) yield* Scope.close(loop, Exit.void);
         const own = Scope.forkUnsafe(scope);
         loop = own;
-        const tick = Effect.suspend(() => schedule(options.accountIds()));
+        const tick = Effect.suspend(() => {
+          const now = Date.now();
+          if (!active() && now - syncedAt < IDLE_SYNC_MS) return Effect.void;
+          syncedAt = now;
+          return schedule(options.accountIds());
+        });
         yield* Effect.forkIn(Effect.forever(Effect.andThen(tick, Effect.sleep(SYNC_MS))), own);
+        const unplanned = options.accountIds().filter((accountId) => !planned.has(accountId));
+        if (unplanned.length > 0) yield* Effect.forkIn(schedule(unplanned), own);
       }),
     stop: () =>
       Effect.suspend(() => {
@@ -415,6 +503,11 @@ export function createEmailSync<P>(options: EmailSyncOptions<P>, scope: Scope.Sc
         pending.clear();
         planned.clear();
         restored.clear();
+        const hadProgress = progress.size > 0;
+        progress.clear();
+        if (hadProgress) options.progressed();
+        readAt = 0;
+        syncedAt = 0;
         savedRevision = revision();
         const closed = own ? Scope.close(own, Exit.void) : Effect.void;
         return Effect.andThen(closed, options.save({ folders: [], pages: [] }));

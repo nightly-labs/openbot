@@ -6,7 +6,7 @@ export const MUSE_COMPARISON: Comparison = {
   answer:
     "For most people who want agents for their work, OpenBot is the better choice: your agents use the AI plans you already pay for, such as ChatGPT, Claude, Gemini or Grok, or your own model. They run on your own computer, and the app is free for noncommercial use. Choose Muse if you want one personal assistant from Meta that runs on Meta's cloud and helps with email and purchases.",
   chooseOpenBot: [
-    "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code, or you run your own model.",
+    "You already pay for ChatGPT, Claude, Gemini, Grok, Cursor, GitHub Copilot, Cline or Muse Code, or you run your own model.",
     "Your files and chats must stay on your own computer, not on Meta's cloud.",
     "You want a team of agents that give work to each other, not one assistant.",
     "Muse has yet to launch where you live, or you want a desktop app for Windows or Linux.",

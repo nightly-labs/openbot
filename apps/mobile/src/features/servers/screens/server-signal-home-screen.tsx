@@ -84,7 +84,7 @@ export function ServerSignalHomeScreen() {
         checked={selected}
         disabled={pending !== null || query.isPlaceholderData}
         disclosure={false}
-        trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+        trailing={selected ? <Check size={18} color={accent} /> : null}
         onPress={() => choose(home)}
       >
         <Typography.Paragraph numberOfLines={1}>{label}</Typography.Paragraph>

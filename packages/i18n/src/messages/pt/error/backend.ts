@@ -64,6 +64,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "O OpenBot não conseguiu carregar a página na janela de login. Verifique a conexão com a internet e abra a janela de login novamente.",
   "error.backend.browserSignInReadFailed": "O OpenBot não conseguiu ler o login da janela.",
+  "error.backend.browserSignInSitePrompt":
+    "Este site pede o próprio nome de usuário e senha. O OpenBot não pode enviar esse tipo de login a partir deste computador.",
   "error.backend.browserStopUnsupported":
     "Este computador anfitrião remoto não consegue parar o carregamento de uma página.",
   "error.backend.browserLocationFailed": "Não foi possível definir a localização da página.",
@@ -71,6 +73,8 @@ export const messages = {
   "error.backend.browserLocationRequired": "Envie a localização do dispositivo para permitir o pedido.",
   "error.backend.browserHttpSignInInactive": "Este site não pede mais login. Recarregue a página para tentar de novo.",
   "error.backend.browserHttpSignInUnsupported": "Este host remoto não pode receber um login de site.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notas sobre elementos da página não estão disponíveis nesta aba ou neste host.",
   "error.backend.sharedDataLocalOnly":
     "Os dados compartilhados são gerenciados no computador que executa estes agentes.",
   "error.backend.browserUrlProtocol": "Somente URLs HTTP(S) são permitidas no navegador.",
@@ -418,6 +422,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "A pasta não existe ou já foi excluída.",
   "error.backend.libraryFolderOtherAgent": "Um arquivo só pode ir para uma pasta do seu agente.",
   "error.backend.libraryFolderMoveInvalid": "Esta pasta não pode ser movida para lá.",
+  "error.backend.dashboardCardLimit": "O Painel pode ter apenas {limit} cartões.",
+  "error.backend.dashboardCardGone": "O cartão não existe ou já foi removido.",
+  "error.backend.dashboardCardSize": "O cartão não pode ter este tamanho.",
+  "error.backend.dashboardChart": "O gráfico do cartão não é válido.",
+  "error.backend.dashboardContent": "O título ou o conteúdo do cartão está vazio ou é longo demais.",
+  "error.backend.dashboardRefresh":
+    "A atualização automática precisa de um comando e de um intervalo de 10 segundos a 1 dia.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser exclusivos.",
@@ -427,6 +438,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "O limite de leitura não está mais disponível.",
   "error.backend.sharedFileOutside": "O arquivo compartilhado deve estar dentro do diretório compartilhado.",
   "error.backend.sharedPathIsFolder": "O caminho compartilhado é uma pasta, não um arquivo.",
+  "error.backend.pathIsFolder":
+    "Este link aponta para uma pasta, não para um arquivo. Peça ao agente um link para um arquivo da pasta.",
   "error.backend.sharedPathNotFile": "O caminho compartilhado não é um arquivo.",
   "error.backend.workspaceFileOutside":
     "O arquivo do espaço de trabalho deve estar dentro do espaço de trabalho do agente.",

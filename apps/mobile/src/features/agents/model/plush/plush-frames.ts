@@ -49,9 +49,9 @@ export interface PlushGeometry {
   state: PlushState;
 }
 
-export function plushGeometry(seed: string, mood: AvatarMood = "idle"): PlushGeometry {
+export function plushGeometry(seed: string, mood: AvatarMood = "idle", thinkingDots = true): PlushGeometry {
   const profile = bloubAvatarProfile(seed, null);
-  const { state, expression } = plushMood(mood);
+  const { state, expression } = plushMood(mood, thinkingDots);
   const face = plushFace(state, expression ?? profile.expression);
   const silhouette = SHAPE_BY_ID.get(profile.shape);
   if (!silhouette) throw new Error("The plush avatar shape is unknown.");

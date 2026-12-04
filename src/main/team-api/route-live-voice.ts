@@ -9,7 +9,8 @@ import {
   LIVE_VOICE_TRANSCRIPT_LIMIT,
   type LiveVoiceEvent,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
-import { isFixedSourceText, sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgents, TeamApiLiveVoice } from "./dependencies";
 import { HttpError } from "./http-error";
@@ -70,7 +71,7 @@ export function voiceLiveEventFromWire(event: LiveVoiceEvent): VoiceLiveEvent {
 }
 
 function isUserStartFailure(message: string): boolean {
-  return isFixedSourceText(message) || sourceTextValues(message, "error.voice.live.startFailed") !== null;
+  return matchingSourceKeys(message).length > 0;
 }
 
 export interface LiveVoiceRouteOptions {
@@ -126,7 +127,8 @@ export async function routeLiveVoice(
       ),
     );
   } catch (error) {
-    if (error instanceof Error && isUserStartFailure(error.message)) throw new HttpError(409, error.message);
+    if (error instanceof Error && isUserStartFailure(error.message))
+      throw new HttpError(409, redactText(error.message));
     throw error;
   }
   if (!options.hasEventConnection(sessionId, member.id)) {

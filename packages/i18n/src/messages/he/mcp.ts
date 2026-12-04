@@ -31,6 +31,7 @@ export const messages = {
   "mcp.signIn.copyLink": "העתקת קישור",
   "mcp.signIn.pasteHint": "אם מתחברים במכשיר אחר, יש להעתיק את הכתובת שהדפדפן שלו מציג בסוף ולהדביק אותה כאן.",
   "mcp.test.connected": { one: "מחובר · כלי אחד", two: "מחובר · שני כלים", other: "מחובר · {count} כלים" },
+  "mcp.test.noTools": "מחובר, אבל השרת לא מציג כלים. יש לבדוק אילו כלים מופעלים בהגדרות של השירות עצמו ואז לבדוק שוב.",
   "mcp.status.testing": "בודק…",
   "mcp.status.failed": "נכשל",
   "mcp.status.enabled": "מופעל",
@@ -99,6 +100,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "ביטול התחברות",
   "mcp.panel.useAddress": "שימוש בכתובת הזו",
   "mcp.panel.signInTo": "התחברות ל-{name}",
+  "mcp.panel.noSignInNeeded": "{name} לא צריך התחברות. הוא כבר עובד.",
   "mcp.panel.signInWaiting": {
     one: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי דקה.",
     two: "יש לסיים את ההתחברות בדפדפן. OpenBot מפסיק להמתין אחרי שתי דקות.",

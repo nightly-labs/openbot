@@ -59,6 +59,7 @@ export const messages = {
   "app.rail.providers": "제공자",
   "app.rail.crm": "CRM",
   "app.rail.email": "이메일",
+  "app.rail.dashboard": "대시보드",
   "app.rail.marketplace": "마켓플레이스",
   "app.rail.settings": "설정",
   "app.rail.hideItem": "{name} 숨기기",

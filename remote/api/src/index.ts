@@ -19,7 +19,7 @@ import {
   openSnapshot,
   readSnapshotFile,
   type SignalStatePayload,
-  sealSnapshot,
+  sealSnapshotInTurns,
   writeSnapshotFile,
 } from "./state-snapshot";
 import { TelegramBotApi } from "./telegram";
@@ -559,13 +559,27 @@ const statePayload = (): SignalStatePayload => {
     refusals: signal.exportRefusals(),
   };
 };
-const writeSnapshot = async () => {
-  if (!stateDirectory) return;
-  await controlPlane.runPromise(
-    writeSnapshotFile(stateDirectory, sealSnapshot(statePayload(), config.sessionSecret)).pipe(
+const writeSnapshotNow = (directory: string) =>
+  controlPlane.runPromise(
+    Effect.tryPromise(() => sealSnapshotInTurns(statePayload(), config.sessionSecret)).pipe(
+      Effect.flatMap((sealed) => writeSnapshotFile(directory, sealed)),
       Effect.catch(() => Effect.sync(() => console.error("OpenBot Signal could not write its state snapshot."))),
     ),
   );
+let pendingSnapshotWrite: Promise<void> | null = null;
+const writeSnapshot = (): Promise<void> => {
+  if (!stateDirectory) return Promise.resolve();
+  const run = () => writeSnapshotNow(stateDirectory);
+  const write = (pendingSnapshotWrite ?? Promise.resolve()).then(run, run);
+  pendingSnapshotWrite = write;
+  const settle = () => {
+    if (pendingSnapshotWrite === write) pendingSnapshotWrite = null;
+  };
+  void write.then(settle, settle);
+  return write;
+};
+const writeSnapshotWhenIdle = () => {
+  if (pendingSnapshotWrite === null) void writeSnapshot();
 };
 const handoff = new SignalHandoff({
   healthPort: config.healthPort,
@@ -578,7 +592,7 @@ const handoff = new SignalHandoff({
   tokens,
   runtime: signalRuntime,
   discordApi: () => discordApi,
-  sealedState: () => sealSnapshot(statePayload(), config.sessionSecret),
+  sealedState: () => sealSnapshotInTurns(statePayload(), config.sessionSecret),
   writeSnapshot,
   handle: (request) => app.handle(request),
   stopListening: () => {
@@ -649,6 +663,9 @@ const catchUpAuthEvents = async (since: number): Promise<boolean> => {
   }
 };
 
+const laterTime = (first: number | null, second: number | null): number | null =>
+  first === null ? second : second === null ? first : Math.max(first, second);
+
 const restoreState = async (): Promise<void> => {
   const joined = await handoff.join();
   if (joined.kind === "refused") {
@@ -669,7 +686,7 @@ const restoreState = async (): Promise<void> => {
     signal.importRefusals(opened.payload.refusals);
     signal.setCutoffs({ ticket: opened.payload.ticketCutoff, route: opened.payload.routeCutoff });
     tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
-    lastAuthEventAt = opened.payload.lastAuthEventAt;
+    lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
     if (!(await catchUpAuthEvents(opened.payload.writtenAt)))
       console.error("OpenBot Signal could not read the recent auth events. The running process gave its state.");
     console.log("OpenBot Signal joined the running process and took its state.");
@@ -692,7 +709,7 @@ const restoreState = async (): Promise<void> => {
     ticket: signal.cutoffs.ticket,
     route: Math.min(signal.cutoffs.route, opened.payload.routeCutoff),
   });
-  lastAuthEventAt = opened.payload.lastAuthEventAt;
+  lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
   console.log("OpenBot Signal restored its state snapshot.");
 };
 await restoreState();
@@ -737,7 +754,7 @@ const listen = () => {
 listen();
 handoff.ready();
 if (entry.isEntry && handoff.role === null) setTelegramWebhooks();
-const snapshotTimer = stateDirectory ? setInterval(() => void writeSnapshot(), config.snapshotSeconds * 1_000) : null;
+const snapshotTimer = stateDirectory ? setInterval(writeSnapshotWhenIdle, config.snapshotSeconds * 1_000) : null;
 if (stateDirectory) void writeSnapshot();
 console.log(`OpenBot Signal health is at http://${config.healthHost}:${healthServer.port} (${startedAt}).`);
 
@@ -850,6 +867,7 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    await pendingSnapshotWrite?.catch(() => undefined);
     await handoff.releaseDiscord();
     handoff.close();
     healthServer.stop(true);

@@ -57,10 +57,14 @@ type GroupReadFailure = Error & { code?: string | number | null; killed?: boolea
 export function readProcessGroupOutput(
   file: string,
   args: readonly string[],
-  options: { env: NodeJS.ProcessEnv; timeout: number; maxBuffer: number; signal: AbortSignal },
+  options: { env: NodeJS.ProcessEnv; timeout: number; maxBuffer: number; signal: AbortSignal; cwd?: string },
 ): Promise<{ stdout: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, [...args], { env: options.env, detached: true });
+    const child = spawn(file, [...args], {
+      env: options.env,
+      detached: true,
+      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    });
     const leader = child.pid;
     if (leader === undefined) {
       child.once("error", reject);

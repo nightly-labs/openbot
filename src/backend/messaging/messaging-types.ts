@@ -56,6 +56,7 @@ export interface InboundMessage {
   platformMessageId: string;
   isDirect: boolean;
   requiresLink: boolean;
+  mentioned?: boolean;
   authorId: string;
   text: string;
   mentionedUserIds: string[];
@@ -114,6 +115,7 @@ export interface ContextEntry {
   text: string;
   sentAt: string;
   files?: InboundFile[];
+  direction?: "incoming" | "outgoing";
 }
 
 export interface HistoryFilter {

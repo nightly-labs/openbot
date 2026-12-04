@@ -61,7 +61,7 @@ function CreditServerRow({ wallet }: { wallet: CreditServerWallet }) {
               className="text-grouped-secondary"
               onDone={clear}
             />
-            <ChevronRight size={18} color={muted} strokeWidth={1.5} style={MIRROR_IN_RTL} />
+            <ChevronRight size={18} color={muted} style={MIRROR_IN_RTL} />
           </View>
         ) : undefined
       }

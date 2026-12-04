@@ -18,6 +18,7 @@ import { cloudflareAccessHeaders } from "../cloudflare-access-headers";
 import {
   CONTABO_LOCATION_OF_REGION,
   CONTABO_PERIOD_MONTHS,
+  CONTABO_POOL_NAME,
   CONTABO_PRODUCT_OF_PLAN,
   CONTABO_REGION,
   CONTABO_SECRET_VALUE_MAX,
@@ -25,6 +26,7 @@ import {
   type ContaboInstance,
   contaboAddress,
   contaboCredentials,
+  contaboPoolName,
 } from "./contabo-api";
 import {
   ARCHIVE_REGION,
@@ -45,7 +47,7 @@ import {
   wrapArchiveKey,
   wrapKeySecret,
 } from "./pool-archive";
-import { hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
+import { bootstrapScript, hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
@@ -54,7 +56,7 @@ const POOL_REFERENCE = "pool";
 const LEGACY_POOL_REFERENCE = "pool-free";
 const TEST_MACHINE_REFERENCE = /^pool-test-\d{2}$/u;
 const isPoolReference = (reference: string | null) =>
-  reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE;
+  reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE || CONTABO_POOL_NAME.test(reference ?? "");
 const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
   return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
@@ -242,6 +244,7 @@ interface MachineState {
   data: boolean;
   hostKey: string;
   authApi: string;
+  bootstrapped: boolean;
 }
 const MACHINE_STATE = `v=$(sed -n 's/^X-AppImage-Version=//p' /opt/OpenBot/app/*.desktop 2>/dev/null | head -n 1)
 echo "version=$v"
@@ -250,11 +253,12 @@ echo "ids=$(id -u user 2>/dev/null || true):$(id -g user 2>/dev/null || true)"
 echo "enabled=$(systemctl is-enabled openbot.service 2>/dev/null || true)"
 if [ -e /home/user/.config/OpenBot ] || [ -e /home/user/.config/openbot-hosted ] || [ -e /srv/openbot-hosted/keyrings ] || [ -e /srv/openbot-keyring ]; then echo data=yes; else echo data=no; fi
 echo "hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
-echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"`;
+echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi`;
 
 const CUSTOM_STATE = `export LC_ALL=C
 echo "hostname=$(hostname)"
-if [ -s /etc/ssh/openbot-operator-keys/root ]; then echo bootstrap=yes; else echo bootstrap=no; fi
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi
 user=$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || true)
 if [ -n "$user" ] && command -v openbot >/dev/null && systemctl is-active --quiet openbot.service; then
   status=$(runuser -u "$user" -- openbot status 2>/dev/null || true)
@@ -678,7 +682,8 @@ class Pool {
   async #setReference(machine: Vps, reference: string) {
     if (this.#testMachine(machine.reference)) return;
     if (machine.provider === "contabo") {
-      await this.#contaboApi().setDisplayName(machine.id, reference);
+      if (reference === POOL_REFERENCE && CONTABO_POOL_NAME.test(machine.reference ?? "")) return;
+      await this.#contaboApi().setDisplayName(machine.id, reference === POOL_REFERENCE ? contaboPoolName() : reference);
       return;
     }
     const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
@@ -825,8 +830,18 @@ class Pool {
        VALUES (${literal(host, HOST_ID_PATTERN)}, ${literal(location, LOCATION_PATTERN)},
          ${literal(product, PRODUCT_PATTERN)}, ${literal(Date.now())}, NULL)
        ON CONFLICT(host_id) DO UPDATE SET location = excluded.location, product = excluded.product,
-         removed_at = NULL`,
+         removed_at = NULL, prepare_requested_at = NULL`,
     );
+  }
+
+  #handToWorker(machine: Vps) {
+    if (machine.provider !== "contabo") return;
+    const host = literal(machine.host, HOST_ID_PATTERN);
+    const changes = this.#write(
+      `UPDATE operator_hosts SET prepare_requested_at = 0 WHERE host_id = ${host} AND removed_at IS NULL
+         AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
+    );
+    if (changes === 1) logger.info(`${machine.host} is erased. The Worker prepares it and offers it again.`);
   }
 
   async add(hosts: string[]) {
@@ -844,7 +859,7 @@ class Pool {
       if (!this.#apply) continue;
       if (machine.reference === null) {
         await this.#setReference(machine, POOL_REFERENCE);
-        if ((await this.#machine(id)).reference !== POOL_REFERENCE) {
+        if (!isPoolReference((await this.#machine(id)).reference)) {
           logger.warn(`Another operator took ${id}. It stays out of the pool.`);
           continue;
         }
@@ -863,7 +878,7 @@ class Pool {
     const tier = PRODUCT_OF_PLAN[plan];
     const location = CONTABO_LOCATION_OF_REGION[CONTABO_REGION] ?? CONTABO_REGION;
     logger.info(
-      `Buy ${count} Contabo ${product} in ${CONTABO_REGION} for ${CONTABO_PERIOD_MONTHS} months, each with the reference ${POOL_REFERENCE}, and add each to the pool as ${location} ${tier} (${plan}).`,
+      `Buy ${count} Contabo ${product} in ${CONTABO_REGION} for ${CONTABO_PERIOD_MONTHS} months, each with a reference pool-<12 hex>, and add each to the pool as ${location} ${tier} (${plan}).`,
     );
     if (!this.#apply) {
       logger.info("Nothing changed. Run again with --apply.");
@@ -872,14 +887,14 @@ class Pool {
     const api = this.#contaboApi();
     const notStored = await this.#contaboPoolNotStored();
     if (notStored.length > 0) {
-      throw new Error(`${notStored.join(", ")} have the reference ${POOL_REFERENCE} and are not in D1. Run add first.`);
+      throw new Error(`${notStored.join(", ")} have a pool reference and are not in D1. Run add first.`);
     }
     const image = await api.ubuntuImage();
     const keys = await this.#contaboKeys();
     for (let bought = 0; bought < count; bought += 1) {
       let id: string;
       try {
-        id = await api.create(product, image.imageId, keys, POOL_REFERENCE);
+        id = await api.create(product, image.imageId, keys, contaboPoolName());
       } catch (error) {
         const sold = await this.#contaboPoolNotStored().catch(() => []);
         throw new Error(
@@ -1015,7 +1030,14 @@ class Pool {
     for (const { host_id: id } of free) {
       const reference = references.get(id);
       if (reference === undefined) logger.warn(`No API key in the environment shows ${id}.`);
-      if (reference === undefined || reference === POOL_REFERENCE || this.#testMachine(reference)) continue;
+      if (
+        reference === undefined ||
+        reference === POOL_REFERENCE ||
+        CONTABO_POOL_NAME.test(reference) ||
+        this.#testMachine(reference)
+      ) {
+        continue;
+      }
       if (reference !== LEGACY_POOL_REFERENCE && !isOwnerReference(reference)) {
         logger.warn(`Free ${id} has a reference that is not of the pool. Examine it by hand.`);
         continue;
@@ -1058,7 +1080,9 @@ class Pool {
     logger.info(`Reinstall ${machine.host}: server ${row.server_id} is deleted.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
-    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
     await this.#erase(machine, eraseKeys);
     await this.#setReference(machine, POOL_REFERENCE);
     const changes = this.#write(
@@ -1071,6 +1095,7 @@ class Pool {
         ? `${machine.host} is free. Run prepare to offer it for a new server.`
         : `The row of server ${row.server_id} changed.`,
     );
+    if (changes === 1) this.#handToWorker(machine);
   }
 
   #archiveKeys(): { b2: B2Key; wrapSecret: Buffer } {
@@ -1126,6 +1151,7 @@ class Pool {
     );
     if (!archive) return;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
+    this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'stopped'`,
@@ -1135,7 +1161,9 @@ class Pool {
       await this.#deleteStoredArchive({ object_key: objectKey, version_id: versionId, server_id: row.server_id });
       return;
     }
-    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
     try {
       await this.#setReference(machine, POOL_REFERENCE);
       await this.#erase(machine, eraseKeys);
@@ -1146,6 +1174,7 @@ class Pool {
       );
     }
     logger.info(`${machine.host} is free. Run prepare to offer it for a new server.`);
+    this.#handToWorker(machine);
     await this.#alert(
       [
         `📦 **Archived** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
@@ -1218,6 +1247,7 @@ class Pool {
       this.#undoMove(machine, host, server);
       return;
     }
+    this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, observed_state = 'awaiting_payment', updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'
@@ -1233,7 +1263,9 @@ class Pool {
       this.#undoMove(machine, host, server);
       return;
     }
-    this.#write(`UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL WHERE host_id = ${host}`);
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
     try {
       await this.#setReference(machine, POOL_REFERENCE);
       await this.#erase(machine, eraseKeys);
@@ -1244,6 +1276,7 @@ class Pool {
       );
     }
     logger.info(`${machine.host} is free. The Worker restores server ${row.server_id} on a ${target}.`);
+    this.#handToWorker(machine);
     await this.#alert(
       [
         `🚚 **Moved** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
@@ -1529,6 +1562,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       data: values.get("data") !== "no",
       hostKey: values.get("hostkey") ?? "",
       authApi: values.get("authapi") ?? "",
+      bootstrapped: values.get("bootstrap") === "yes",
     };
   }
 
@@ -1654,6 +1688,11 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     await this.#restartMachine(machine);
   }
 
+  async #bootstrapMachine(machine: Vps, keys: string) {
+    this.#remote(machine, "bash -s", { input: bootstrapScript(keys) });
+    await this.#restartMachine(machine);
+  }
+
   #upgradeMachine(machine: Vps, release: Release) {
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
     this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi) });
@@ -1688,7 +1727,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   #withdrawOffer(id: string) {
     const host = literal(id, HOST_ID_PATTERN);
     this.#write(
-      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL
        WHERE host_id = ${host} AND NOT EXISTS(SELECT 1 FROM hosted_servers WHERE operator_host = ${host})`,
     );
     const used = this.#rows(
@@ -1740,6 +1779,10 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       const unknown = state === null && reinstall;
       const erase = unknown || Boolean(state?.user && (state.data || otherService));
       const upgrade = Boolean(state?.user && !state.data && isOlder(state.version, release.version));
+      const bootstrap = Boolean(state?.user && !erase && !state.bootstrapped);
+      const bootstrapAgain = bootstrap
+        ? ", run the bootstrap again because the machine has no mark of a finished bootstrap, and restart"
+        : "";
       if (erase && !reinstall) {
         logger.warn(
           otherService
@@ -1753,21 +1796,26 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       if (unknown)
         logger.info(`${id}: its state is not known; erase the disk, install OpenBot ${release.version}, and restart.`);
       else if (erase) logger.info(`${id}: erase the disk, install OpenBot ${release.version}, and restart.`);
-      else if (upgrade) logger.info(`${id}: install OpenBot ${release.version} over ${state?.version}.`);
+      else if (upgrade)
+        logger.info(`${id}: install OpenBot ${release.version} over ${state?.version}${bootstrapAgain}.`);
       else if (state?.user) {
         if (this.#isReady(id)) {
           logger.info(`${id} has OpenBot ${state.version || "of no known version"} and is ready for a new server.`);
           continue;
         }
-        logger.info(`${id} has OpenBot ${state.version || "of no known version"}. Offer it for a new server.`);
+        logger.info(
+          `${id} has OpenBot ${state.version || "of no known version"}${bootstrapAgain}. Offer it for a new server.`,
+        );
       } else logger.info(`${id}: install OpenBot ${release.version}, run the bootstrap, and restart.`);
       if (!this.#apply) continue;
       const started = Date.now();
       const eraseKeys = erase ? await this.#eraseKeys(machine) : [];
+      const bootstrapKeys = bootstrap ? this.#operatorKeys() : undefined;
       this.#withdrawOffer(id);
       if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
       else if (upgrade) this.#upgradeMachine(machine, release);
+      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys);
       await this.#offer(machine);
       logger.info(`${id} is prepared and ready for a new server in ${seconds(Date.now() - started)} s.`);
     }

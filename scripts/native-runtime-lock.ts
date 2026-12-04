@@ -42,6 +42,19 @@ const sourceRuntimeSchema = z.object({
     }),
   ),
   submodules: z.record(z.string().min(1), commitSchema),
+  vendoredSources: z
+    .array(
+      z.object({
+        name: z.string().regex(/^[A-Za-z0-9_-]+$/u, "Must use a plain directory name."),
+        repository: z.url(),
+        commit: commitSchema,
+        sourceArchive: z.url(),
+        sourceSha256: sha256Schema,
+        license: z.string().min(1),
+        patch: z.object({ path: z.string().min(1), sha256: sha256Schema }),
+      }),
+    )
+    .optional(),
 });
 
 const REMOTE_DESKTOP_TARGETS = ["darwin-arm64", "darwin-x64", "win32-x64", "linux-x64"] as const;
@@ -128,11 +141,12 @@ export function hasPinnedRemoteDesktopArtifacts(lock: NativeRuntimeLock): boolea
 
 async function validateRemoteDesktopInputFiles(lock: NativeRuntimeLock, sourceRoot: string): Promise<void> {
   for (const runtime of [lock.remoteDesktop.sunshine, lock.remoteDesktop.moonlightWeb]) {
-    const patchDigest = createHash("sha256")
-      .update(await readFile(resolve(sourceRoot, runtime.patch.path)))
-      .digest("hex");
-    if (patchDigest !== runtime.patch.sha256)
-      throw new Error(`Runtime patch checksum failed for ${runtime.patch.path}.`);
+    for (const patch of [runtime.patch, ...(runtime.vendoredSources ?? []).map((source) => source.patch)]) {
+      const patchDigest = createHash("sha256")
+        .update(await readFile(resolve(sourceRoot, patch.path)))
+        .digest("hex");
+      if (patchDigest !== patch.sha256) throw new Error(`Runtime patch checksum failed for ${patch.path}.`);
+    }
     for (const override of runtime.overrides) {
       const overrideDigest = createHash("sha256")
         .update(await readFile(resolve(sourceRoot, override.source)))

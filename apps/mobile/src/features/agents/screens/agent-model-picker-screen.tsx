@@ -112,7 +112,7 @@ export function AgentModelPickerScreen() {
                 checked={on}
                 disclosure={false}
                 supportingText={option.name === option.id ? undefined : option.id}
-                trailing={on ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+                trailing={on ? <Check size={18} color={accent} /> : null}
                 onPress={() => {
                   void haptics.selection();
                   request.choose(option);

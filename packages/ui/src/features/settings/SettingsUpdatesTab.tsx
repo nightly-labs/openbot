@@ -1,4 +1,3 @@
-import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
   AlertActions,
@@ -6,6 +5,7 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
+  Badge,
   Button,
   Clock3,
   ConfirmDialog,
@@ -16,11 +16,6 @@ import {
   ItemGroup,
   ItemTitle,
   RotateCcw,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingsSection,
   SwitchField,
 } from "@openbot/ui";
@@ -30,19 +25,11 @@ import { restartReasonKey } from "../updates/restart-reasons";
 import type { GeneralSettingsValue } from "./app-settings";
 import type { SettingsUpdatesStore } from "./stores/updates-store";
 
-type UpdateTrack = "Stable";
-const updateTrackOptions: UpdateTrack[] = ["Stable"];
-const UPDATE_TRACK_LABELS = { Stable: "settings.updates.track.stable" } as const satisfies Record<
-  UpdateTrack,
-  AppTextKey
->;
-
 interface SettingsUpdatesTabProps {
   store: SettingsUpdatesStore;
   onOpenWhatsNew?: (() => void) | undefined;
   value: GeneralSettingsValue;
   onUpdateSetting: <Key extends keyof GeneralSettingsValue>(key: Key, value: GeneralSettingsValue[Key]) => void;
-  selectMount: HTMLElement | undefined;
 }
 
 export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
@@ -155,37 +142,17 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
         </Button>
       </Show>
       <ItemGroup class="settings-modal-card">
-        <Item
-          data-settings-row="settings.updates.track.title"
-          class="settings-modal-row settings-modal-update-track-row"
-        >
-          <ItemContent>
-            <ItemTitle>{t("settings.updates.track.title")}</ItemTitle>
-            <ItemDescription>{t("settings.updates.track.description")}</ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <Select<UpdateTrack>
-              class="settings-modal-select"
-              options={updateTrackOptions}
-              value="Stable"
-              onChange={() => undefined}
-              placement="bottom-end"
-              itemComponent={(selectProps) => (
-                <SelectItem item={selectProps.item}>{t(UPDATE_TRACK_LABELS[selectProps.item.rawValue])}</SelectItem>
-              )}
-            >
-              <SelectTrigger size="sm" aria-label={t("settings.updates.track.title")}>
-                <SelectValue<UpdateTrack>>{(state) => t(UPDATE_TRACK_LABELS[state.selectedOption()])}</SelectValue>
-              </SelectTrigger>
-              <SelectContent mount={props.selectMount} />
-            </Select>
-          </ItemActions>
-        </Item>
         <Item class="settings-modal-row settings-modal-update-row">
           <ItemContent>
             <ItemTitle>{t("settings.updates.version", { version: props.store.installedVersion() })}</ItemTitle>
             <Show when={!managed()}>
-              <ItemDescription>{t("settings.updates.followsStable")}</ItemDescription>
+              <ItemDescription>
+                {t(
+                  props.value.earlyAccessUpdates
+                    ? "settings.updates.followsEarlyAccess"
+                    : "settings.updates.followsStable",
+                )}
+              </ItemDescription>
             </Show>
             <ItemDescription class={props.store.messageClass()}>{props.store.message()}</ItemDescription>
           </ItemContent>
@@ -207,6 +174,21 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
             </ItemActions>
           </Show>
         </Item>
+        <Show when={!managed()}>
+          <SwitchField
+            data-settings-row="settings.updates.earlyAccess.title"
+            checked={props.value.earlyAccessUpdates}
+            disabled={!props.store.presentation().supported}
+            onChange={(checked) => props.onUpdateSetting("earlyAccessUpdates", checked)}
+            label={
+              <span class="settings-modal-early-access-label">
+                {t("settings.updates.earlyAccess.title")}
+                <Badge variant="warning-light">{t("settings.updates.earlyAccess.unstable")}</Badge>
+              </span>
+            }
+            description={t("settings.updates.earlyAccess.description")}
+          />
+        </Show>
         <Show when={props.store.idleRestartOffered()}>
           <Item data-settings-row="settings.updates.idleRestart.title" class="settings-modal-row">
             <ItemContent>

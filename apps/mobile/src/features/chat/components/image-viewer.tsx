@@ -50,7 +50,7 @@ import {
   rubberBandClamp,
   shouldDismiss,
 } from "../model/image-viewer-geometry";
-import { knownImageDimensions, useAttachmentFile } from "./attachment-preview";
+import { knownImageDimensions, thumbhashPlaceholder, useAttachmentFile } from "./attachment-preview";
 import { ChatGlassIconButton, ChatGlassLabel } from "./chat-glass-icon-button";
 
 const OPEN_SPRING = { damping: 30, stiffness: 260, mass: 1 } as const;
@@ -607,6 +607,7 @@ export function ImageViewer({
                 attachment={page.attachment}
                 dimensions={sizeOf(page)}
                 slot={slot}
+                current={slot === shown}
                 fit={fits[slot] ?? box}
                 step={step}
                 reduced={reduced}
@@ -775,7 +776,7 @@ function ViewerThumbnail({
   slot: number;
   position: SharedValue<number>;
 }) {
-  const file = useAttachmentFile(serverId, attachment, true);
+  const file = useAttachmentFile(serverId, attachment, true, false, true);
   const style = useAnimatedStyle(() => {
     const closeness = clamp(1 - Math.abs(position.get() - slot), 0, 1);
     return { opacity: lerp(0.5, 1, closeness), transform: [{ scale: lerp(0.82, 1, closeness) }] };
@@ -815,6 +816,7 @@ function ViewerPicture({
   attachment,
   dimensions,
   slot,
+  current,
   fit,
   step,
   reduced,
@@ -826,6 +828,7 @@ function ViewerPicture({
   attachment: AttachmentSummary;
   dimensions: ImageDimensions;
   slot: number;
+  current: boolean;
   fit: Rect;
   step: number;
   reduced: boolean;
@@ -833,7 +836,9 @@ function ViewerPicture({
   motion: ViewerMotion;
   onSize: (key: string, size: ImageDimensions) => void;
 }) {
-  const file = useAttachmentFile(serverId, attachment, true, true);
+  const file = useAttachmentFile(serverId, attachment, current, true);
+  const copy = useAttachmentFile(serverId, attachment, true, false, true);
+  const uri = file.uri ?? copy.uri;
   const [loaded, setLoaded] = useState(false);
   const knownWidth = file.dimensions?.width;
   const knownHeight = file.dimensions?.height;
@@ -889,9 +894,11 @@ function ViewerPicture({
     <Animated.View pointerEvents="none" style={[{ position: "absolute", overflow: "hidden" }, frameStyle]}>
       <Animated.View style={[{ position: "absolute" }, pictureStyle]}>
         {loaded ? null : <View style={StyleSheet.absoluteFill} className="bg-control" />}
-        {file.uri ? (
+        {uri ? (
           <Image
-            source={file.uri}
+            source={uri}
+            placeholder={copy.uri ? { uri: copy.uri } : thumbhashPlaceholder(attachment)}
+            placeholderContentFit="cover"
             contentFit="cover"
             transition={0}
             accessible={false}

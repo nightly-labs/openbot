@@ -327,7 +327,7 @@ export function AppUpdateBlock({
               {t(expanded ? "mobile.app.update.hideWhatsNew" : "mobile.app.update.whatsNew")}
             </Typography.Paragraph>
             <Animated.View style={chevronStyle}>
-              <ChevronDown size={16} color={colors.eye} strokeWidth={2.2} />
+              <ChevronDown size={16} color={colors.eye} />
             </Animated.View>
           </Pressable>
         </View>

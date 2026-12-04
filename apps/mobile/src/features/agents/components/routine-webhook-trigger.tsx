@@ -258,9 +258,7 @@ export function RoutineWebhookTrigger({
         <SettingsRow
           disclosure={false}
           expanded={eventsOpen}
-          trailing={
-            <Disclosure size={18} color={muted} strokeWidth={1.5} style={eventsOpen ? undefined : MIRROR_IN_RTL} />
-          }
+          trailing={<Disclosure size={18} color={muted} style={eventsOpen ? undefined : MIRROR_IN_RTL} />}
           onPress={() => setEventsOpen((open) => !open)}
         >
           <Typography type="body-xs" className="text-grouped-secondary">

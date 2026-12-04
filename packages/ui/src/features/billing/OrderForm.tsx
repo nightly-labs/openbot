@@ -18,6 +18,7 @@ import {
   type LicensePlan,
   type LicenseTier,
   licenseListMonthly,
+  licenseMonthlyCredits,
   licenseMonthlyPrice,
   licenseOrderMonthly,
   type PricingOrder,
@@ -454,23 +455,32 @@ export function OrderForm(props: OrderFormProps) {
   const teamCustom = () => (contact() ? t("billing.license.change.custom") : undefined);
   const teamSaving = () => (contact() ? undefined : bundleSaving());
   const yearlyPercent = () => yearlyDiscountPercent(plans(), currency());
+  const withCredits = (detail: string, tier: LicenseTier, users: number) => {
+    const credits = licenseMonthlyCredits(tier, users);
+    return t("billing.order.license.withCredits", {
+      detail,
+      credits: t("billing.license.credits.month", { count: credits, amount: format.number(credits) }),
+    });
+  };
   const teamDetail = () => {
     if (contact()) return t("billing.license.change.customDescription", { count: LICENSE_MAX_USERS });
     return teamFits()
-      ? t("billing.order.license.teamDetail", {
-          included: LICENSE_INCLUDED_USERS,
-          price: formatMinorMoney(
-            format,
-            licenseOrderMonthly(licensePlan("team"), LICENSE_INCLUDED_USERS + 1, currency()) -
-              licenseOrderMonthly(licensePlan("team"), LICENSE_INCLUDED_USERS, currency()),
-            currency(),
-          ),
-        })
+      ? withCredits(teamPrice(), "team", members())
       : t("billing.order.license.serverMembers", { count: teamMax() });
   };
+  const teamPrice = () =>
+    t("billing.order.license.teamDetail", {
+      included: LICENSE_INCLUDED_USERS,
+      price: formatMinorMoney(
+        format,
+        licenseOrderMonthly(licensePlan("team"), LICENSE_INCLUDED_USERS + 1, currency()) -
+          licenseOrderMonthly(licensePlan("team"), LICENSE_INCLUDED_USERS, currency()),
+        currency(),
+      ),
+    });
   const starterDetail = () =>
     starterFits()
-      ? t("billing.order.memberCount", { count: 1 })
+      ? withCredits(t("billing.order.memberCount", { count: 1 }), "starter", 1)
       : t("billing.license.starter.inUse", { used: props.used ?? 0 });
   const licenseLine = () =>
     license() === "starter"

@@ -41,7 +41,6 @@
   height: 20px;
   flex: none;
   color: var(--notice-accent);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .composer-notice .ui-button {

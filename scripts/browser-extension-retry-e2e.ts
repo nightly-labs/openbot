@@ -12,7 +12,7 @@ const WAIT_MS = 30_000;
 const BURST = 12;
 const browserExecutable = argument("browser-executable");
 
-type ListAnswer = "empty" | "revoked";
+type ListAnswer = "empty" | "revoked" | "offline";
 
 interface Phase {
   name: string;
@@ -23,22 +23,89 @@ interface Phase {
   lastReason: string;
   sendLists: number;
   sendReached: boolean;
+  sessionStarts: number;
+  sessionCreates: number;
+  sessionEnds: number;
 }
+
+const OFFLINE_HOST = {
+  hostId: "retry-e2e-host",
+  name: "Retry host",
+  logoKey: null,
+  devicePublicKey: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+  membershipId: "retry-e2e-membership",
+  role: "member",
+};
+const SESSION_PATH = /^\/v2\/remote\/sessions\/([^/]+)\/(ticket|end)$/u;
 
 let answer: ListAnswer = "empty";
 let lists = 0;
+let sessionStarts = 0;
+let sessionCreates = 0;
+let sessionEnds = 0;
+let signalOpens = 0;
+let ticketFailures = 0;
+const ticketSessions: string[] = [];
+const activeSessions = new Map<string, string>();
+const endedSessions: string[] = [];
 const mock = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch(request) {
+  fetch(request, server) {
     const path = new URL(request.url).pathname;
+    if (path === "/signal" && server.upgrade(request)) return undefined;
+    if (path === "/v1/mobile-auth/session" && request.method === "GET")
+      return Response.json({ id: "retry-e2e-user", email: "retry-e2e@example.com" });
     if (path === "/v2/remote/hosts/" && request.method === "GET") {
       lists += 1;
-      return answer === "empty"
-        ? Response.json({ hosts: [] })
-        : Response.json({ error: "session_invalid" }, { status: 401 });
+      if (answer === "revoked") return Response.json({ error: "session_invalid" }, { status: 401 });
+      return Response.json({ hosts: answer === "offline" ? [OFFLINE_HOST] : [] });
+    }
+    if (path === "/v2/remote/sessions/" && request.method === "POST") {
+      sessionStarts += 1;
+      const owner = request.headers.get("authorization") ?? "";
+      let sessionId = activeSessions.get(owner);
+      if (!sessionId) {
+        sessionCreates += 1;
+        sessionId = `retry-e2e-session-${sessionCreates}`;
+        activeSessions.set(owner, sessionId);
+      }
+      return Response.json({
+        sessionId,
+        hostId: OFFLINE_HOST.hostId,
+        expiresAt: Date.now() + 3_600_000,
+      });
+    }
+    const session = SESSION_PATH.exec(path);
+    if (session && request.method === "POST" && session[2] === "ticket") {
+      ticketSessions.push(session[1] ?? "");
+      if (ticketFailures > 0) {
+        ticketFailures -= 1;
+        return Response.json({ error: "unavailable" }, { status: 503 });
+      }
+      return Response.json({
+        ticket: "retry-e2e-ticket",
+        expiresAt: Date.now() + 60_000,
+        signalUrl: `ws://127.0.0.1:${server.port}/signal`,
+      });
+    }
+    if (session && request.method === "POST" && session[2] === "end") {
+      sessionEnds += 1;
+      endedSessions.push(session[1] ?? "");
+      for (const [owner, id] of activeSessions) if (id === session[1]) activeSessions.delete(owner);
+      return Response.json({ ok: true });
     }
     return Response.json({ error: "not_found" }, { status: 404 });
+  },
+  websocket: {
+    open(socket) {
+      signalOpens += 1;
+      socket.send(
+        JSON.stringify({ type: "error", version: 1, code: "host_unavailable", message: "The host is offline." }),
+      );
+      socket.close(1013, "The host is offline.");
+    },
+    message() {},
   },
 });
 const apiUrl = `http://127.0.0.1:${mock.port}`;
@@ -56,6 +123,14 @@ const context = await chromium.launchPersistentContext(profile, {
   args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
 });
 const phases: Phase[] = [];
+let panelPhase: { sessionStarts: number; sessionCreates: number; sessionEnds: number } | null = null;
+let transientPhase: {
+  sessionStarts: number;
+  sessionCreates: number;
+  sessionEnds: number;
+  tickets: number;
+  ticketSessions: string[];
+} | null = null;
 let passed = false;
 
 async function until<T>(label: string, read: () => Promise<T>, ready: (value: T) => boolean): Promise<T> {
@@ -107,6 +182,9 @@ async function runPhase(worker: Worker, name: string, token: string, listAnswer:
   answer = listAnswer;
   await signIn(worker, token);
   const before = lists;
+  const startsBefore = sessionStarts;
+  const createsBefore = sessionCreates;
+  const endsBefore = sessionEnds;
   const tab = await context.newPage();
   for (let index = 0; index < BURST; index += 1)
     await tab.goto(`data:text/html,<title>${name} ${index}</title>`, { waitUntil: "load" });
@@ -124,6 +202,9 @@ async function runPhase(worker: Worker, name: string, token: string, listAnswer:
     lastReason,
     sendLists: lists - beforeSend,
     sendReached,
+    sessionStarts: sessionStarts - startsBefore,
+    sessionCreates: sessionCreates - createsBefore,
+    sessionEnds: sessionEnds - endsBefore,
   };
   phases.push(phase);
   return phase;
@@ -155,9 +236,78 @@ try {
   assert.equal(revoked.lists, 1, `A revoked session listed ${revoked.lists} times, expected 1.`);
   assert.match(revoked.lastReason, /^server-failed/u);
   assert.equal(revoked.sendLists, 0, "A send with a refused session must wait for a new sign-in.");
+
+  const offline = await runPhase(worker, "offline server", "retry-e2e-token-4", "offline");
+  assert.match(offline.lastReason, /^server-failed/u);
+  assert.equal(offline.sendReached, false);
+  assert.equal(offline.sessionStarts, 1, "Each try after a dropped connection must reuse the started session.");
+  assert.equal(offline.sessionEnds, 0, "A failed connect must keep its remote session for the next try.");
+  assert.equal(offline.sessionCreates, 1, "Each try after the first must use the same remote session.");
+
+  const transientStarts = sessionStarts;
+  const transientCreates = sessionCreates;
+  const transientEnds = endedSessions.length;
+  const transientTickets = ticketSessions.length;
+  ticketFailures = 2;
+  await signIn(worker, "retry-e2e-token-5");
+  await until(
+    "two failed tickets, one ticket after them and two reconnects after the peer drops",
+    async () => {
+      await askSend(worker);
+      return ticketSessions.length - transientTickets;
+    },
+    (count) => count >= 5,
+  );
+  const used = ticketSessions.slice(transientTickets);
+  transientPhase = {
+    sessionStarts: sessionStarts - transientStarts,
+    sessionCreates: sessionCreates - transientCreates,
+    sessionEnds: endedSessions.slice(transientEnds).filter((id) => used.includes(id)).length,
+    tickets: used.length,
+    ticketSessions: [...new Set(used)],
+  };
+  assert.equal(ticketFailures, 0, "The mock must refuse two tickets.");
+  assert.equal(transientPhase.sessionStarts, 1, "A failed ticket or a dropped peer must not start a new session.");
+  assert.equal(transientPhase.sessionCreates, 1);
+  assert.equal(transientPhase.sessionEnds, 0, "A failed ticket must keep the remote session.");
+  assert.equal(transientPhase.ticketSessions.length, 1, "Each ticket must use the same remote session.");
+
+  const panelStartsBefore = sessionStarts;
+  const panelCreatesBefore = sessionCreates;
+  const panelEndsBefore = sessionEnds;
+  const extensionId = new URL(worker.url()).host;
+  const panel = await context.newPage();
+  const panelSignals = signalOpens;
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await until(
+    "the side panel connect",
+    async () => signalOpens,
+    (count) => count > panelSignals,
+  );
+  const closedSignals = signalOpens;
+  await panel.close();
+  await until(
+    "the offscreen connect after the side panel closed",
+    async () => signalOpens,
+    (count) => count > closedSignals,
+  );
+  panelPhase = {
+    sessionStarts: sessionStarts - panelStartsBefore,
+    sessionCreates: sessionCreates - panelCreatesBefore,
+    sessionEnds: sessionEnds - panelEndsBefore,
+  };
+  assert.equal(panelPhase.sessionEnds, 0, "Closing the side panel must keep the remote session for sharing.");
+  assert.equal(panelPhase.sessionCreates, 0, "The offscreen page must use the session of the side panel.");
+
   passed = true;
 } finally {
-  const path = writeReport(NAME, { burst: BURST, phases, passed });
+  const path = writeReport(NAME, {
+    burst: BURST,
+    phases,
+    transient: transientPhase,
+    panel: panelPhase,
+    passed,
+  });
   process.stdout.write(`${path}\n`);
   await context.close().catch(() => undefined);
   rmSync(profile, { recursive: true, force: true });

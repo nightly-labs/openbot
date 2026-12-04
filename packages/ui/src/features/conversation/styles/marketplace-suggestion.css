@@ -158,8 +158,8 @@
   }
 
   .marketplace-suggestion-controls[data-motion] .marketplace-suggestion-layer > svg path {
-    stroke-dasharray: 24 24;
-    stroke-dashoffset: -24;
+    stroke-dasharray: 14 14;
+    stroke-dashoffset: -14;
     transition: stroke-dashoffset var(--openbot-duration-overlay) var(--openbot-ease-out) var(--openbot-duration-fast);
   }
 

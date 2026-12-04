@@ -54,6 +54,10 @@ export const messages = defineMessages("error.agent", {
   "error.agent.modelUnavailable": "The selected agent model is unavailable.",
   "error.agent.modelProviderNotConnected":
     'The selected agent model "{model}" is unavailable: {provider} is not connected.',
+  "error.agent.modelProviderFailed":
+    'The selected agent model "{model}" is unavailable. {provider} has an error: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'The selected agent model "{model}" is unavailable. Check {provider} in Server settings > Providers, then try again. Last error: {detail}',
   "error.agent.modelProviderSignInRequired":
     'The selected agent model "{model}" is unavailable: {provider} needs sign-in. Sign in to {provider}, then try again.',
   "error.agent.modelProviderNotInstalled":
@@ -71,6 +75,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.modelNotListed": 'Model "{model}" is not available. Available models: {models}.',
   "error.agent.providerNotListed":
     "No {provider} model is available now. Call list_models to see the available models.",
+  "error.agent.providerNotReady": "{provider} cannot run now: {reason} The user fixes it in {settings}.",
+  "error.agent.providerOff": "{provider} is turned off. The user turns it on in {settings}.",
   "error.agent.creatorModelNotListed":
     'Your model "{model}" is not in the model list now, so the new agent cannot start on it. Try again in a few seconds, or set provider and model to a model that list_models shows.',
   "error.agent.reasoningEffortUnsupported":
@@ -136,6 +142,8 @@ export const messages = defineMessages("error.agent", {
     "Work of another agent still uses this agent's folder. Delete this agent again when that work ends, or after you restart OpenBot.",
   "error.agent.deleteFolderLocked":
     "Another program still uses this agent's folder, for example a program that the agent started. Close that program or restart the computer that this agent runs on, then delete the agent again.",
+  "error.agent.deleteFolderNoPermission":
+    "OpenBot does not have permission to remove some files in this agent's folder. Ask the administrator of the computer that this agent runs on to remove them, then delete the agent again.",
   "error.agent.deleteWhenFolderFree":
     "Work of another agent still uses this agent's folder. OpenBot deletes this agent when that work ends.",
   "error.agent.duplicationBusy": "This agent is already being duplicated.",

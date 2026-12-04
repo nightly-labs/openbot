@@ -532,7 +532,6 @@ interface KindResult {
 
 const results: KindResult[] = [];
 const bystanders: Client[] = [];
-const sameHostReconnects: { kind: string; sessions: unknown[] }[] = [];
 
 async function measureKind(
   kind: string,
@@ -540,7 +539,6 @@ async function measureKind(
   client: Client,
   ticketLabel: string,
   revoke: () => Promise<Timed>,
-  hostEpochChanges = false,
 ): Promise<KindResult> {
   const answer = await revoke();
   const arrival = await waitForArrival(client.sessionId, answer.startedAt);
@@ -576,37 +574,15 @@ async function measureKind(
   );
   check(`${kind}: Signal refuses the resume token of the revoked session`, result.resume.refused, result.resume);
   check(`${kind}: the Worker refuses a new ticket for the revoked session`, result.ticket.refused, result.ticket);
-  const unrelated = bystanders.filter((bystander) => !hostEpochChanges || bystander.hostId !== HOST_ID);
   check(
     `${kind}: the unrelated sessions stay connected`,
-    unrelated.every((bystander) => bystander.peer.closedAt === null),
-    unrelated.map((bystander) => ({
+    bystanders.every((bystander) => bystander.peer.closedAt === null),
+    bystanders.map((bystander) => ({
       label: bystander.label,
       hostId: bystander.hostId,
       closeCode: bystander.peer.closeCode,
     })),
   );
-  if (hostEpochChanges) {
-    const sameHost = bystanders.filter((bystander) => bystander.hostId === HOST_ID);
-    const reconnected: { label: string; closeCode: number | null; reconnected: boolean; error?: string }[] = [];
-    for (const bystander of sameHost) {
-      await deadline(bystander.peer.closed, WAIT_MS, -1);
-      const entry = { label: bystander.label, closeCode: bystander.peer.closeCode, reconnected: false };
-      try {
-        const fresh = await openClient(bystander.label, HOST_ID);
-        bystanders[bystanders.indexOf(bystander)] = fresh;
-        reconnected.push({ ...entry, reconnected: true });
-      } catch (error) {
-        reconnected.push({ ...entry, error: error instanceof Error ? error.message : String(error) });
-      }
-    }
-    sameHostReconnects.push({ kind, sessions: reconnected });
-    check(
-      `${kind}: the other members of the host get a new ticket and connect again after the auth epoch change`,
-      reconnected.every((entry) => entry.reconnected),
-      reconnected,
-    );
-  }
   return result;
 }
 
@@ -753,17 +729,11 @@ try {
   );
 
   const removed = await openClient("removed");
-  await measureKind(
-    "remove member",
-    "DELETE /v2/remote/hosts/:hostId/members/:membershipId",
-    removed,
-    "removed",
-    () =>
-      send(`/v2/remote/hosts/${HOST_ID}/members/${encodeURIComponent(`${HOST_ID}:removed`)}`, {
-        method: "DELETE",
-        token: tokens.get("owner")?.token ?? "",
-      }),
-    true,
+  await measureKind("remove member", "DELETE /v2/remote/hosts/:hostId/members/:membershipId", removed, "removed", () =>
+    send(`/v2/remote/hosts/${HOST_ID}/members/${encodeURIComponent(`${HOST_ID}:removed`)}`, {
+      method: "DELETE",
+      token: tokens.get("owner")?.token ?? "",
+    }),
   );
 
   const idleNow = Date.now();
@@ -938,7 +908,6 @@ const report = {
   passed,
   gateMs: GATE_MS,
   kinds: results,
-  sameHostReconnects,
   idleCosts,
   retry,
   overlap,

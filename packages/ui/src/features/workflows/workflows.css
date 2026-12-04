@@ -459,13 +459,12 @@
 .wfn-stage .wfn-hud-tools .wfn-hud-tool svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .wfn-stage .wfn-hud-tools .wfn-hud-add-button svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .wfn-stage .wfn-hud-tools {
@@ -934,7 +933,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   color: inherit;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 @media (prefers-reduced-motion: reduce) {

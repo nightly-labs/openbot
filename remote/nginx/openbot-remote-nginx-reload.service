@@ -4,5 +4,7 @@ After=nginx.service
 
 [Service]
 Type=oneshot
+ExecCondition=/usr/local/sbin/openbot-remote-cert-changed
 ExecStart=/usr/sbin/nginx -t
 ExecStart=/bin/systemctl reload nginx
+ExecStartPost=/usr/local/sbin/openbot-remote-cert-changed --record

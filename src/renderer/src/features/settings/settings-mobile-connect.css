@@ -144,13 +144,12 @@
   border-radius: var(--openbot-radius-pill);
   background: var(--openbot-bg-surface-raised);
   filter: drop-shadow(0 6px 16px var(--openbot-shadow-popover-ambient));
-  stroke-width: var(--openbot-icon-stroke);
   animation: settings-mobile-connect-success-pop 420ms var(--openbot-ease-out) both;
 }
 
 .settings-mobile-connect-success-mark > svg path {
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
+  stroke-dasharray: 15;
+  stroke-dashoffset: 15;
   animation: settings-mobile-connect-check-draw 360ms var(--openbot-duration-fast) var(--openbot-ease-out) forwards;
 }
 

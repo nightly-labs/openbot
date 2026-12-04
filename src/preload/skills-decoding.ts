@@ -26,6 +26,7 @@ import {
   isRoutineSchedule,
   isSkillCategory,
   isSkillNote,
+  type LibrarySkill,
   type MarketplaceAgentDetail,
   type MarketplaceAgentPage,
   type MarketplaceAgentSummary,
@@ -200,6 +201,21 @@ export function decodeGithubSkillSourceFromMain(value: unknown): GithubSkillSour
     path: requiredString(item, "path"),
     skills: item.skills.map(decodeGithubSkill),
   };
+}
+
+export function decodeLibrarySkillsFromMain(value: unknown): LibrarySkill[] {
+  if (!Array.isArray(value)) throw new Error("Invalid library skills.");
+  return value.map((entry) => {
+    const item = decodeRecord(entry, "library skill");
+    if (!isString(item.description) || !Array.isArray(item.agentIds) || !item.agentIds.every(isString))
+      throw new Error("Invalid library skill.");
+    return {
+      id: requiredString(item, "id"),
+      name: requiredString(item, "name"),
+      description: item.description,
+      agentIds: [...item.agentIds],
+    };
+  });
 }
 
 export function decodeInstalledSkillsFromMain(value: unknown): InstalledSkill[] {

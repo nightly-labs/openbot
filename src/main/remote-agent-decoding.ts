@@ -14,6 +14,7 @@ import type {
   DraftAttachment,
   DuplicateAgentResult,
   InstalledSkill,
+  LibrarySkill,
   ProviderUsageResetOutcome,
   ProviderUsageResets,
   QueuedMessageReceipt,
@@ -29,6 +30,7 @@ import {
   decodeHostAnalytics,
   decodeHostProviderAccounts,
   decodeInstalledSkills,
+  decodeLibrarySkillList,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
   decodeUsageCredits,
@@ -63,6 +65,7 @@ import {
   isClientAgentSummary,
   isConversationSnapshot,
   isHiddenAgentsSnapshot,
+  isNotificationRules,
   isQueuedMessageReceipt,
   isQueueSnapshot,
   isRoutine,
@@ -87,6 +90,7 @@ export const decodeAgentNotificationLevelsFromHost = guardedDecoder(
   isAgentNotificationLevelsSnapshot,
   "agent notification levels response",
 );
+export const decodeNotificationRulesFromHost = guardedDecoder(isNotificationRules, "notification rules response");
 export const decodeRemoteAgentTasks = guardedDecoder(isAgentTasksSnapshot, "remote agent tasks");
 export const decodeRemoteArchivedAgentTasks = guardedDecoder(isArchivedAgentTasksPage, "remote archived threads");
 export const decodeRemoteAgentTask = guardedDecoder(isAgentTask, "remote agent task");
@@ -260,6 +264,10 @@ export function decodeAgentSummaries(value: unknown): ClientAgentSummary[] {
 
 export function decodeInstalledSkillsFromHost(value: unknown): InstalledSkill[] {
   return decodeInstalledSkills(value);
+}
+
+export function decodeLibrarySkillsFromHost(value: unknown): LibrarySkill[] {
+  return decodeLibrarySkillList(value);
 }
 
 export function decodeGithubSkillSourceFromHost(value: unknown): GithubSkillSource {

@@ -103,7 +103,7 @@ export function UploadProgressCircle({ progress }: { progress: number }) {
         </Svg>
       </Animated.View>
       <Animated.View style={{ opacity: done ? 1 : 0, transform: [{ scale: done ? 1 : 0.9 }], ...CROSSFADE }}>
-        <Check size={16} strokeWidth={2.6} color={String(accent)} />
+        <Check size={16} color={String(accent)} />
       </Animated.View>
     </View>
   );

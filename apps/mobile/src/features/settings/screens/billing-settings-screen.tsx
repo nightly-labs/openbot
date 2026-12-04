@@ -118,7 +118,7 @@ function PlansLink() {
       <SettingsRow
         leading={
           <View className="mr-1">
-            <Cloud color={foreground} size={22} strokeWidth={1.8} />
+            <Cloud color={foreground} size={22} />
           </View>
         }
         onPress={() => router.push("/settings/server-plans")}

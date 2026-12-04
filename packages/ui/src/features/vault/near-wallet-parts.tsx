@@ -236,7 +236,7 @@ export function SetupSignatures(props: { active: number; failed: boolean; dailyB
         {(signature, index) => (
           <Item class="near-wallet-signature" data-state={state(index())} aria-current={currentStep(state(index()))}>
             <ItemMedia class="near-wallet-signature-icon">
-              <signature.icon size={18} aria-hidden="true" />
+              <signature.icon size={16} aria-hidden="true" />
             </ItemMedia>
             <ItemContent>
               <ItemTitle>{t(signature.title)}</ItemTitle>

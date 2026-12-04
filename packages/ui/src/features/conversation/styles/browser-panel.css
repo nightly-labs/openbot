@@ -85,8 +85,8 @@
 }
 
 .browser-toolbar-icon {
-  width: 15px;
-  height: 15px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
 }
 
 .browser-profile-status,

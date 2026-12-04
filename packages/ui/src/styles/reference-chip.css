@@ -67,7 +67,6 @@ button.reference-chip:is([data-kind="quote"], [data-kind="tab"], [data-kind="thr
 :is(.message-reference-chip, .composer-mention-token) .reference-chip-icon > svg.lucide {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .reference-chip-name {

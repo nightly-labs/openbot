@@ -1300,10 +1300,14 @@ export const messages = {
   "mobile.server.mcp.testDescription": "이 설정으로 한 번 연결해 도구 수를 보여줘요. 아무것도 저장되지 않아요.",
   "mobile.server.mcp.testFailed": "MCP 서버가 응답하지 않았어요.",
   "mobile.server.mcp.connected": { other: "연결됨 · 도구 {count}개" },
+  "mobile.server.mcp.noTools":
+    "연결됐지만 서버에 도구가 없어요. 서비스 자체 설정에서 켜진 도구를 확인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signInOnComputer":
     "이 MCP 서버는 로그인이 필요해요. 컴퓨터의 OpenBot에서 로그인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signIn": "로그인",
   "mobile.server.mcp.signInHere": "이 MCP 서버는 로그인을 요청합니다. 로그인을 탭한 다음 다시 테스트하세요.",
+  "mobile.server.mcp.signInNotOffered":
+    "이 서버는 OpenBot의 로그인을 허용하지 않아요. 주소나 헤더의 키를 받는 서버는 로그인이 필요 없어요. 연결 테스트를 탭해 도구를 찾는지 확인하세요. 도구를 찾지 못하면 로컬 MCP 서버 같은 다른 방법으로 연결하세요.",
   "mobile.server.mcp.signedInDescription": "{server}이(가) 이 MCP 서버에 로그인되어 있어요.",
   "mobile.server.mcp.signOut": "로그아웃",
   "mobile.server.mcp.saveFailed": "변경 사항을 저장하지 못했어요. 다시 시도해 주세요.",
@@ -1405,6 +1409,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "업데이트 자동 설치",
   "mobile.server.update.autoInstallDescription":
     "에이전트가 대기 상태가 되면 {name}이(가) 다시 시작해 다운로드된 업데이트를 설치해요. 멤버는 잠시 연결이 끊겼다가 자동으로 다시 연결돼요.",
+  "mobile.server.update.earlyAccessTitle": "앞서 체험",
+  "mobile.server.update.earlyAccessDescription":
+    "{name}은(는) 각 릴리스가 배포되는 동안 대부분의 서버보다 먼저 받아요.",
   "mobile.server.update.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "mobile.server.update.disabledTitle": "원격 업데이트가 꺼져 있어요",
   "mobile.server.update.disabledDescription":

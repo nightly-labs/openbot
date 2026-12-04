@@ -31,6 +31,19 @@ export function startingModel(
   );
 }
 
+const LIGHT_MODELS: Partial<Record<AgentProvider, readonly AgentModelId[]>> = {
+  claude: ["claude-haiku-5-5"],
+  codex: ["gpt-6-luna", "gpt-5.6-luna"],
+};
+
+export function lightModel(provider: AgentProvider, models: readonly AgentModelOption[]): AgentModelOption | null {
+  for (const id of LIGHT_MODELS[provider] ?? []) {
+    const listed = models.find((model) => model.provider === provider && model.id === id);
+    if (listed) return listed;
+  }
+  return null;
+}
+
 export function modelUnavailableError(
   model: string,
   provider: AgentProvider | undefined,

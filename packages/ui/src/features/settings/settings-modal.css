@@ -50,7 +50,6 @@
 .settings-modal-nav-item svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .settings-modal-nav-item[aria-current="page"] {
@@ -515,6 +514,12 @@
 
 .app-settings-modal-shell .settings-modal-update-actions {
   flex-wrap: wrap;
+}
+
+.settings-modal-early-access-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
 }
 
 .app-settings-modal-shell .settings-modal-update-status {

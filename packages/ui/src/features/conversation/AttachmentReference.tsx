@@ -28,6 +28,7 @@ export function appendAttachmentReferenceVisual(target: HTMLElement, name: strin
     visual.append(label);
   } else {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "ui-glyph-16");
     svg.setAttribute("viewBox", "0 0 20 20");
     const page = document.createElementNS("http://www.w3.org/2000/svg", "path");
     page.setAttribute("d", "M5 2.75h6l4 4v10.5H5z");
@@ -41,7 +42,7 @@ export function appendAttachmentReferenceVisual(target: HTMLElement, name: strin
 
 function AttachmentReferenceFileIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20">
+    <svg class="ui-glyph-16" aria-hidden="true" viewBox="0 0 20 20">
       <path d="M5 2.75h6l4 4v10.5H5z" />
       <path d="M11 2.75v4h4M7.5 11h5M7.5 14h5" />
     </svg>

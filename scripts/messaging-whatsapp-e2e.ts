@@ -72,6 +72,8 @@ const OTHER_LEAD = "48600100700";
 const NO_COUNTRY_CODE = "600100800";
 const BRAZIL_TYPED = "5531988887777";
 const BRAZIL_ACCOUNT = "553188887777";
+const MEXICO_TYPED = "525512345678";
+const MEXICO_ACCOUNT = "5215512345678";
 const GROUP = "120363000000000001@g.us";
 const OTHER_GROUP = "120363000000000002@g.us";
 const PAIRING_CODE: string = "ABCD1234";
@@ -256,7 +258,7 @@ class FakeSocket implements WhatsAppSocket {
     this.#phone.lookups.push(...phoneNumbers);
     if (this.#phone.lookupFails) throw new Error("usync failed");
     return phoneNumbers.map((number) => ({
-      jid: `${number === BRAZIL_TYPED ? BRAZIL_ACCOUNT : number}@s.whatsapp.net`,
+      jid: `${number === BRAZIL_TYPED ? BRAZIL_ACCOUNT : number === MEXICO_TYPED ? MEXICO_ACCOUNT : number}@s.whatsapp.net`,
       exists: !this.#phone.noAccount.has(number),
     }));
   }
@@ -498,7 +500,14 @@ function received(agents: AgentService, chat: string, id: string): boolean {
 }
 
 interface HistoryRead {
-  messages: { author: string; sentAt: string; text: string; files?: { name: string; path?: string }[] }[];
+  messages: {
+    id: string;
+    author: string;
+    sentAt: string;
+    text: string;
+    files?: { name: string; path?: string }[];
+    direction?: "incoming" | "outgoing";
+  }[];
   note: string;
 }
 
@@ -1226,6 +1235,7 @@ try {
       return { pending: 3 };
     });
 
+    let groupThreadKey = "";
     await step(
       "groups: only an allowed group, only a mention starts a conversation, and a reply continues it",
       async () => {
@@ -1296,9 +1306,51 @@ try {
           false,
           "A group that is not allowed started work.",
         );
+        groupThreadKey = link.threadKey;
         return { threadKey: link.threadKey };
       },
     );
+
+    await step("group quiet turn: a dedicated number posts and deletes no status message (#20308)", async () => {
+      const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
+      assert.ok(link, "No conversation for the group mention.");
+      const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+      assert.ok(request, "No request waits in the group.");
+      const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
+      assert.ok(requestId, "The group request has no WhatsApp message.");
+      const sentBefore = phone.sent.length;
+      await runCauseEffect(mailbox.markStarting(request.delivery.id));
+      const scope = Effect.runSync(Scope.make());
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-group-no-reply" };
+      agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      const snapshot = database.readConversation(link.agentId, link.threadId);
+      snapshot.messages.push({
+        id: `${turn.turnId}:answer`,
+        turnId: turn.turnId,
+        author: "assistant",
+        text: "NO_REPLY",
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      });
+      database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
+      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+      await until(
+        () =>
+          phone.sent.some(
+            (sent) =>
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+          ),
+        "the done reaction of the quiet group turn",
+      );
+      const toGroup = phone.sent.slice(sentBefore).filter((sent) => sent.jid === GROUP);
+      assert.ok(
+        !toGroup.some((sent) => "text" in sent.content),
+        "The group got a text post for a turn with no answer.",
+      );
+      assert.ok(!toGroup.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the group.");
+      return { groupSends: toGroup.length };
+    });
 
     await step(
       "posts: one file takes the text as its caption, and a post lost with its socket goes again (#12211)",
@@ -1793,7 +1845,13 @@ try {
         0,
         "The owner's message to a contact that is not allowed was saved.",
       );
-      return { chat: `${LID_FRIEND}@s.whatsapp.net`, ownerReplySaved: true };
+      const read = await readHistory(agents, { place: `${LID_FRIEND}@s.whatsapp.net` });
+      const directionOf = (messageId: string | null | undefined) =>
+        read.messages.find((entry) => entry.id === messageId)?.direction;
+      assert.equal(directionOf(direct.key.id), "incoming", "The contact's message is not marked incoming.");
+      assert.equal(directionOf(ownerReply.key.id), "outgoing", "The owner's message is not marked outgoing.");
+      assert.equal(read.note.includes("are not saved"), false, "The history note says the owner's messages are lost.");
+      return { chat: `${LID_FRIEND}@s.whatsapp.net`, ownerReplySaved: true, directions: true };
     });
 
     await step("LID contacts: posts, edits and reactions to a contact with a LID go to the LID chat", async () => {
@@ -1876,6 +1934,80 @@ try {
         assert.ok(posted.success, posted.contentItems[0]?.text);
         await until(() => phone.textsTo(accountJid).includes("Lembrete"), "the post to the typed number");
         return { saved: BRAZIL_ACCOUNT, postedTo: accountJid };
+      },
+    );
+
+    await step(
+      "Mexican numbers: a contact typed as +52 gets work from the +521 form that WhatsApp sends (#20471)",
+      async () => {
+        const accountJid = `${MEXICO_ACCOUNT}@s.whatsapp.net`;
+        const probe = async (readOnly: boolean) => {
+          const chats = new WhatsAppChatState();
+          const inbound = await whatsAppInbound(message({ chat: accountJid, text: "hola" }), {
+            me: { number: OWNER, lid: null },
+            openedAt: Date.now(),
+            now: Date.now(),
+            rules: {
+              ownNumber: true,
+              contacts: new Map([[MEXICO_TYPED, "Ada"]]),
+              groups: new Set<string>(),
+              readOnly: new Set(readOnly ? [MEXICO_TYPED] : []),
+            },
+            chats,
+            isOwnPost: () => false,
+            threadOf: () => null,
+            numberForLid: async () => null,
+          });
+          return { inbound, saved: chats.recent(accountJid, null, 10).length };
+        };
+        const readOnly = await probe(true);
+        assert.equal(readOnly.inbound, null, "A read-only contact in the other form started work.");
+        assert.equal(readOnly.saved, 1, "A read-only contact in the other form was not saved.");
+        agents.messaging.store.addAllowedSender(connectionId(agents), {
+          id: MEXICO_TYPED,
+          kind: "contact",
+          name: "Ada",
+        });
+        const saved = message({ chat: accountJid, text: "hola, ¿cómo estás?" });
+        phone.current().receive([saved]);
+        await until(() => received(agents, accountJid, saved.key.id ?? ""), "the message of the saved contact");
+        const values = credentials.get(connectionId(agents));
+        assert.ok(values);
+        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
+          connectionId: "whatsapp-e2e",
+          rateLimited: () => {},
+        });
+        await runCauseEffect(adapter.identify());
+        await runCauseEffect(
+          adapter.postAnswer({ platformChannelId: accountJid, replyThreadId: null }, "Respuesta", null),
+        );
+        await until(() => phone.textsTo(accountJid).includes("Respuesta"), "the answer to the saved contact");
+        agents.messaging.store.removeAllowedSender(connectionId(agents), MEXICO_TYPED);
+        const input = parseWhatsAppSenderInput({
+          workspaceId: OWNER,
+          sender: { id: "+52 55 1234 5678", kind: "contact", name: "Ada" },
+        });
+        await runCauseEffect(messaging.addWhatsAppSender(input.workspaceId, input.sender));
+        const ids = messaging.whatsappOverview().accounts[0]?.allowedSenders.map((sender) => sender.id) ?? [];
+        assert.ok(ids.includes(MEXICO_ACCOUNT), "The contact was not saved in the form that WhatsApp has.");
+        assert.ok(!ids.includes(MEXICO_TYPED), "The contact was saved as typed.");
+        const history = await readHistory(agents, { place: accountJid });
+        assert.ok(
+          history.messages.some((entry) => entry.text === "hola, ¿cómo estás?"),
+          "The history of the contact does not show the message.",
+        );
+        const posted = await runCauseEffect(
+          agents.messaging.outboundTool(
+            "agent-whatsapp-e2e",
+            { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
+            "messaging_post",
+            { connection: connectionId(agents), place: "+52 55 1234 5678", text: "Recordatorio" },
+            () => Effect.succeed([]),
+          ),
+        );
+        assert.ok(posted.success, posted.contentItems[0]?.text);
+        await until(() => phone.textsTo(accountJid).includes("Recordatorio"), "the post to the typed number");
+        return { saved: MEXICO_ACCOUNT, postedTo: accountJid, readOnlySaved: readOnly.saved };
       },
     );
 
@@ -2421,6 +2553,7 @@ try {
         [`${STRANGER}@s.whatsapp.net`]: STRANGER,
         [`${LID_FRIEND}@s.whatsapp.net`]: LID_FRIEND,
         [`${BRAZIL_ACCOUNT}@s.whatsapp.net`]: BRAZIL_ACCOUNT,
+        [`${MEXICO_ACCOUNT}@s.whatsapp.net`]: MEXICO_ACCOUNT,
         [`${OTHER_LEAD}@s.whatsapp.net`]: OTHER_LEAD,
         [GROUP]: FRIEND,
       };

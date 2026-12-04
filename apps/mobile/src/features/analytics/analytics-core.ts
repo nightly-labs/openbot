@@ -15,12 +15,14 @@ export interface MobileAnalyticsScope {
 
 const FAILURE_OPERATIONS: Record<MobileEventName, Operation> = {
   mobile_app_opened: "other",
+  mobile_app_started: "other",
   usage_viewed: "other",
   mobile_pairing_action: "team",
   mobile_connection_action: "team",
   agent_input_action: "team",
   conversation_action: "team",
   team_action: "team",
+  server_opened: "team",
   hosted_server_plans_action: "team",
   attachment_action: "attachment",
   message_send: "turn",

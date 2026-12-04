@@ -84,8 +84,6 @@
 }
 
 .window-rail-button {
-  --openbot-icon-stroke: var(--openbot-icon-stroke-lg);
-
   position: relative;
   display: flex;
   width: var(--openbot-control-lg);

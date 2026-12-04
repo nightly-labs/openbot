@@ -182,6 +182,7 @@ const Settings = createSimpleContext({
     let autoDownloadUpdatesChanged = false;
     let allowRemoteUpdatesChanged = false;
     let autoInstallUpdatesChanged = false;
+    let earlyAccessUpdatesChanged = false;
     let notificationPreferenceChanged = false;
     let busyMessageModeChanged = false;
     let agentDefaultsChanged = false;
@@ -218,7 +219,7 @@ const Settings = createSimpleContext({
             window.localStorage.setItem(ANALYTICS_APP_VERSION_STORAGE_KEY, info.version);
           } catch {}
         }
-        if (analyticsOpened || platform.chatWindow) return;
+        if (analyticsOpened || platform.secondaryWindow) return;
         analyticsOpened = true;
         desktopAnalytics.track("desktop_app_opened", {
           setup_completed: setup.completed,
@@ -306,6 +307,14 @@ const Settings = createSimpleContext({
           "autoInstallUpdates",
           settingsPort().update.setPreference({ autoInstall: value.autoInstallUpdates }),
           (preference) => preference.autoInstall,
+        );
+      }
+      if (previous.earlyAccessUpdates !== value.earlyAccessUpdates) {
+        earlyAccessUpdatesChanged = true;
+        persistField(
+          "earlyAccessUpdates",
+          settingsPort().update.setPreference({ earlyAccess: value.earlyAccessUpdates }),
+          (preference) => preference.earlyAccess,
         );
       }
       if (
@@ -491,10 +500,12 @@ const Settings = createSimpleContext({
       const unsubscribeUpdates = settingsPort().update.onPreference((preference) => {
         autoDownloadUpdatesChanged = true;
         autoInstallUpdatesChanged = true;
+        earlyAccessUpdatesChanged = true;
         setGeneralSettings((current) => ({
           ...current,
           autoDownloadUpdates: preference.autoDownload,
           autoInstallUpdates: preference.autoInstall,
+          earlyAccessUpdates: preference.earlyAccess,
         }));
       });
       const unsubscribeIsland = settingsPort().dynamicIsland.onPreference((preference) => {
@@ -588,6 +599,7 @@ const Settings = createSimpleContext({
                 ? current.allowRemoteUpdates
                 : preference.allowRemoteUpdates,
               autoInstallUpdates: autoInstallUpdatesChanged ? current.autoInstallUpdates : preference.autoInstall,
+              earlyAccessUpdates: earlyAccessUpdatesChanged ? current.earlyAccessUpdates : preference.earlyAccess,
             }));
           }),
         settingsPort()
@@ -646,7 +658,7 @@ const Settings = createSimpleContext({
               notificationPreview: preference.messagePreview,
             }));
           }),
-        platform.chatWindow
+        platform.secondaryWindow
           ? Promise.resolve()
           : settingsPort()
               .dynamicIsland.getPreference()
@@ -667,7 +679,7 @@ const Settings = createSimpleContext({
         .getApprovalAutomation()
         .then(setApprovalAutomation)
         .catch(() => undefined);
-      if (platform.chatWindow) return;
+      if (platform.secondaryWindow) return;
       void settingsPort()
         .dynamicIsland.getBuiltInDisplayGeometry()
         .then((geometry) => setBuiltInDisplayGeometry(geometry))

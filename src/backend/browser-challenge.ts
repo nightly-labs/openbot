@@ -37,9 +37,10 @@ const CHALLENGE_SCRIPT = String.raw`(() => {
   const text = raw.length < 8000 && body ? (body.innerText || "").replace(/\s+/g, " ").trim() : "";
   const short = raw.length < 8000 && text.length < 1500;
   const has = (selector) => document.querySelector(selector) !== null;
+  const shown = (element) => element.checkVisibility({ visibilityProperty: true });
   const visible = (element) => {
     const rect = element.getBoundingClientRect();
-    return rect.width > 20 && rect.height > 20;
+    return rect.width > 20 && rect.height > 20 && shown(element);
   };
   const frame = (pattern) =>
     [...document.querySelectorAll("iframe")].some((element) => {
@@ -59,6 +60,7 @@ const CHALLENGE_SCRIPT = String.raw`(() => {
     if (puzzle) return null;
     const widgets = [...document.querySelectorAll("iframe")].filter((element) => {
       const source = element.src || "";
+      if (!shown(element)) return false;
       return (
         (!turnstilePassed && /challenges\.cloudflare\.com/.test(source)) ||
         (!recaptchaPassed && /\/recaptcha\/(api2|enterprise)\/anchor/.test(source) && !/size=invisible/.test(source)) ||

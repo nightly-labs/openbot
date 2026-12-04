@@ -71,7 +71,7 @@ export function CreateLocalServerScreen() {
         <View className="items-center gap-2 px-4">
           <View className="mb-2 size-16 items-center justify-center rounded-full bg-control">
             {createdServer || !created.published ? (
-              <CircleCheck size={34} strokeWidth={1.8} color={success} />
+              <CircleCheck size={34} color={success} />
             ) : (
               <Spinner size="md" color={String(foreground)} />
             )}

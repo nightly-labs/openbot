@@ -1,4 +1,5 @@
 import {
+  decodeDashboardSnapshot,
   decodeLibraryFoldersSnapshot,
   decodeMachineAlertSettings,
   decodeMachineMetrics,
@@ -6,6 +7,7 @@ import {
   type MachineAlertSettings,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
+import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import {
   LIBRARY_FOLDERS_CAPABILITY,
   LIBRARY_FOLDERS_ROUTES,
@@ -29,7 +31,10 @@ export function webMachineCalls(
   request: (serverId: string) => TeamApiRequest,
   hasCapability: (capability: string) => boolean,
 ): SidebarCardsPort & {
-  storage: Pick<OpenBotDesktopApi["storage"], "getLibraryFolders" | "changeLibraryFolders">;
+  storage: Pick<
+    OpenBotDesktopApi["storage"],
+    "getLibraryFolders" | "changeLibraryFolders" | "getDashboard" | "changeDashboard"
+  >;
   hostAdmin: NonNullable<FilesPort["hostAdmin"]>;
 } {
   async function alerts(serverId: string, settings?: MachineAlertSettings) {
@@ -67,6 +72,19 @@ export function webMachineCalls(
           "POST",
           LIBRARY_FOLDERS_ROUTES.actions,
           decodeLibraryFoldersSnapshot,
+          decodeTeamProtocolV2Json(action),
+        );
+      },
+      getDashboard: async (serverId) =>
+        hasCapability(DASHBOARD_CAPABILITY)
+          ? request(serverId)("POST", DASHBOARD_ROUTES.read, decodeDashboardSnapshot, {})
+          : null,
+      changeDashboard: async (action, serverId) => {
+        if (!hasCapability(DASHBOARD_CAPABILITY)) throw new Error(currentText().t("error.team.dashboardUnsupported"));
+        return request(serverId)(
+          "POST",
+          DASHBOARD_ROUTES.actions,
+          decodeDashboardSnapshot,
           decodeTeamProtocolV2Json(action),
         );
       },

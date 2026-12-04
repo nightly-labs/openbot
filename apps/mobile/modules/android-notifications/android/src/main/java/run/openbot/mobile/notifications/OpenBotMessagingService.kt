@@ -27,6 +27,7 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     if (remoteMessage.data["liveUpdate"] != null) {
       LiveUpdates.applyPush(this, remoteMessage.data)
+      HostPushRefresh.received(this)
       return
     }
     val sealed = remoteMessage.data["sealed"]
@@ -52,6 +53,7 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
     val request = NotificationRequest(identifier, shown, ChannelAwareTrigger(channelId(sound)))
     val sent = remoteMessage.sentTime
     NotificationsService.receive(this, Notification(request, if (sent > 0) Date(sent) else Date()))
+    if (opened != null) HostPushRefresh.received(this)
   }
 
   private fun content(opened: OpenedNotification?, unreadable: String?, sound: String?): NotificationContent {
@@ -62,7 +64,7 @@ class OpenBotMessagingService : ExpoFirebaseMessagingService() {
       .setPriority(NotificationPriority.HIGH)
       .setAutoDismiss(true)
     // `expo-notifications` gives the app this object as the notification data.
-    if (opened != null) builder.setBody(opened.data())
+    if (opened != null) builder.setBody(opened.data()).setGroup("${opened.serverId}/${opened.agentId}")
     // Android 8 and later play the sound of the channel. Earlier versions play the sound of the content.
     when {
       sound == null -> builder.setSound(null).setVibrationPattern(null)

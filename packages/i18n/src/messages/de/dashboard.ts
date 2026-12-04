@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Dashboard",
+  "dashboard.page.openWindow": "In neuem Fenster öffnen",
+  "dashboard.page.empty": "Bitte einen Agenten, dem Dashboard ein Diagramm, eine Zahl oder eine Notiz hinzuzufügen.",
+  "dashboard.card.options": "Optionen für {title}",
+  "dashboard.card.move": "{title} verschieben",
+  "dashboard.card.resize": "Größe von {title} ändern",
+  "dashboard.card.askUpdate": "{agent} um Aktualisierung bitten",
+  "dashboard.card.remove": "Entfernen",
+  "dashboard.card.chartUnavailable": "Das Diagramm kann nicht angezeigt werden.",
+  "dashboard.card.autoUpdate": "Aktualisiert sich automatisch",
+  "dashboard.card.autoUpdateFailed": "Die letzte automatische Aktualisierung ist fehlgeschlagen",
+  "dashboard.card.source": "{agent} · „{request}“",
+  "dashboard.size.small": "Klein",
+  "dashboard.size.wide": "Breit",
+  "dashboard.size.tall": "Hoch",
+  "dashboard.size.large": "Groß",
+  "dashboard.size.largeTall": "Groß, hoch",
+  "dashboard.size.full": "Volle Breite",
+  "dashboard.size.largeExtraTall": "Groß, extra hoch",
+  "dashboard.size.fullTall": "Volle Breite, hoch",
+  "dashboard.size.fullExtraTall": "Volle Breite, extra hoch",
+  "dashboard.error.change": "Die Änderung am Dashboard wurde nicht gespeichert.",
+  "dashboard.error.askUpdate": "Die Bitte um Aktualisierung wurde nicht gesendet.",
+  "dashboard.error.tryAgain": "Versuche es erneut.",
+  "dashboard.askUpdate.prompt": "Aktualisiere die Dashboard-Karte „{title}“ (ID {id}) mit aktuellen Daten.",
+} as const satisfies PartialTranslation<typeof source>;

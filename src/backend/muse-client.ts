@@ -850,7 +850,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
       this.#publish(thread, event.item);
       if (event.item.kind === "compaction" && event.item.status === "completed") {
         thread.instructionsSent = null;
-        this.#turnContext.resend(thread.id);
+        this.#turnContext.noteCompaction(thread.id);
       }
       if (thread.turn?.compact && event.item.kind === "compaction" && event.item.status !== "inProgress")
         this.#finish(

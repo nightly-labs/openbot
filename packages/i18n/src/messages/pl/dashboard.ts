@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Pulpit",
+  "dashboard.page.openWindow": "Otwórz w nowym oknie",
+  "dashboard.page.empty": "Poproś agenta, aby dodał do pulpitu wykres, liczbę lub notatkę.",
+  "dashboard.card.options": "Opcje: {title}",
+  "dashboard.card.move": "Przenieś: {title}",
+  "dashboard.card.resize": "Zmień rozmiar: {title}",
+  "dashboard.card.askUpdate": "Poproś {agent} o aktualizację",
+  "dashboard.card.remove": "Usuń",
+  "dashboard.card.chartUnavailable": "Nie można pokazać wykresu.",
+  "dashboard.card.autoUpdate": "Aktualizuje się automatycznie",
+  "dashboard.card.autoUpdateFailed": "Ostatnia automatyczna aktualizacja się nie powiodła",
+  "dashboard.card.source": "{agent} · „{request}”",
+  "dashboard.size.small": "Mała",
+  "dashboard.size.wide": "Szeroka",
+  "dashboard.size.tall": "Wysoka",
+  "dashboard.size.large": "Duża",
+  "dashboard.size.largeTall": "Duża, wysoka",
+  "dashboard.size.full": "Pełna szerokość",
+  "dashboard.size.largeExtraTall": "Duża, bardzo wysoka",
+  "dashboard.size.fullTall": "Pełna szerokość, wysoka",
+  "dashboard.size.fullExtraTall": "Pełna szerokość, bardzo wysoka",
+  "dashboard.error.change": "Nie zapisano zmiany na pulpicie.",
+  "dashboard.error.askUpdate": "Nie wysłano prośby o aktualizację.",
+  "dashboard.error.tryAgain": "Spróbuj ponownie.",
+  "dashboard.askUpdate.prompt": "Zaktualizuj kartę pulpitu „{title}” (ID {id}) aktualnymi danymi.",
+} as const satisfies PartialTranslation<typeof source>;

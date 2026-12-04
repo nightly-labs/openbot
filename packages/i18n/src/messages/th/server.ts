@@ -733,6 +733,9 @@ export const messages = {
   "server.update.autoInstallTitle": "ติดตั้งอัปเดตโดยอัตโนมัติ",
   "server.update.autoInstallDescription":
     "{name} จะรีสตาร์ตเพื่อใช้อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกจะขาดการเชื่อมต่อชั่วครู่และเชื่อมต่ออีกครั้งโดยอัตโนมัติ",
+  "server.update.earlyAccessTitle": "เข้าถึงก่อน",
+  "server.update.earlyAccessDescription": "{name} จะได้รับแต่ละรุ่นระหว่างที่ทยอยเผยแพร่ ก่อนเซิร์ฟเวอร์ส่วนใหญ่",
+  "server.update.earlyAccessUnstable": "อาจไม่เสถียร",
   "server.update.waitingFor": "กำลังรอ{reasons}",
   "server.update.disabledTitle": "การอัปเดตระยะไกลปิดอยู่",
   "server.update.disabledDescription":
@@ -793,6 +796,7 @@ export const messages = {
   "server.update.reason.browserControl": "การควบคุมเบราว์เซอร์โดยเอเจนต์",
   "server.update.reason.updateOperation": "ขั้นตอนอัปเดตอื่น",
   "server.update.reason.initialization": "การเริ่มต้น OpenBot",
+  "server.update.reason.openQuestion": "คำตอบสำหรับคำถามของเอเจนต์",
   "server.update.reason.other": "งานอื่น",
   "server.restartNotice.waitingTitle": "{name} จะรีสตาร์ตเพื่อติดตั้งอัปเดต",
   "server.restartNotice.waitingVersionTitle": "{name} จะรีสตาร์ตเพื่อติดตั้ง OpenBot {version}",

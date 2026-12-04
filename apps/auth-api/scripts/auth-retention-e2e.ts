@@ -251,10 +251,68 @@ async function checkHourlySchedule() {
   );
 }
 
+async function checkRemoteSessionsEachTick() {
+  const database = await migratedDatabase();
+  const tick = Date.UTC(2026, 10, 28, 1, 5);
+  const insert = database.prepare(
+    "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, ended_at, expires_at) VALUES (?1, 'host', ?1, 'membership', ?2, ?3, ?4)",
+  );
+  const ended = 1_200;
+  database.exec("BEGIN");
+  for (let index = 0; index < ended; index += 1)
+    insert.run(`ended-${index}`, tick - HOUR, tick - 20 * 60_000, tick + HOUR);
+  for (let index = 0; index < 30; index += 1) insert.run(`expired-${index}`, tick - HOUR, null, tick - 20 * 60_000);
+  for (let index = 0; index < 20; index += 1)
+    insert.run(`recent-${index}`, tick - HOUR, tick - 5 * 60_000, tick + HOUR);
+  for (let index = 0; index < 20; index += 1) insert.run(`active-${index}`, tick - HOUR, null, tick + HOUR);
+  database.exec("COMMIT");
+  database.exec("INSERT INTO auth_session_changes(kind, subject_id, changed_at) VALUES ('session', 'old', 0)");
+  const d1 = sqliteD1(database);
+  const tables: string[] = [];
+  const counted = sqliteD1(database);
+  counted.prepare = (query: string) => {
+    const match = /^DELETE FROM (\w+)/u.exec(query);
+    if (match?.[1]) tables.push(match[1]);
+    return d1.prepare(query);
+  };
+  const runs: number[] = [];
+  const handler = createWorkerHandler(
+    () => new Response(null, { status: 404 }),
+    (db, now) => {
+      runs.push(now);
+      return pruneExpiredAuthData(db, now);
+    },
+    () => undefined,
+  );
+  await handler.scheduled({ scheduledTime: tick }, { DB: counted });
+  const left = database
+    .prepare("SELECT session_id FROM remote_sessions ORDER BY session_id")
+    .all()
+    .map((row) => String(row.session_id));
+  check(
+    "a five-minute tick that is not at minute 35 deletes the due remote sessions and keeps the others",
+    runs.length === 0 && left.length === 40 && left.every((id) => id.startsWith("recent-") || id.startsWith("active-")),
+    { runs: runs.length, left: left.length },
+  );
+  const hourlyTables = new Set(
+    authRetentionOperations(tick)
+      .map((operation) => operation.table)
+      .filter((table) => table !== "remote_sessions"),
+  );
+  check(
+    "the five-minute tick leaves the other hourly retention tables to minute 35",
+    tables.includes("remote_sessions") &&
+      !tables.some((table) => hourlyTables.has(table)) &&
+      rowCount(database, "auth_session_changes") === 1,
+    { tables: [...new Set(tables)] },
+  );
+}
+
 await checkSameRowsAsReleasedRules();
 await checkIndexedPlans();
 await checkBoundedRuns();
 await checkHourlySchedule();
+await checkRemoteSessionsEachTick();
 
 await mkdir(OUT, { recursive: true });
 const failed = checks.filter((item) => !item.passed);

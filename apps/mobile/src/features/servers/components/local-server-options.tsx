@@ -29,7 +29,7 @@ export function LocalServerRow({
     <SettingsRow
       leading={
         <View className="mr-1">
-          <Monitor color={foreground} size={22} strokeWidth={1.8} />
+          <Monitor color={foreground} size={22} />
         </View>
       }
       supportingText={t("mobile.server.local.optionHint", { name: serverName })}

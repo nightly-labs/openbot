@@ -93,6 +93,59 @@
   text-decoration: line-through;
 }
 
+.backup-models-row[data-picker] .backup-models-state {
+  padding-inline-start: var(--openbot-space-1);
+}
+
+.backup-models-row[data-picker] .provider-model-field-label {
+  display: none;
+}
+
+.backup-models-row[data-picker] .provider-model-popover {
+  width: 340px;
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-field {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 40px;
+  padding-block: var(--openbot-space-1);
+  padding-inline: var(--openbot-space-1) var(--openbot-space-2);
+  background: transparent;
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-name {
+  color: var(--openbot-text-primary);
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-value {
+  display: grid;
+  flex: 1;
+  max-width: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--openbot-space-2);
+  row-gap: 0;
+  margin-inline-start: 0;
+  text-align: start;
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-value .ui-swap {
+  overflow: hidden;
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-mark {
+  grid-row: span 2;
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-effort {
+  grid-column: 2;
+  font-size: var(--openbot-text-sm);
+}
+
+.backup-models-row[data-picker] .provider-model-trigger-effort::before {
+  display: none;
+}
+
 .backup-models-actions {
   display: inline-flex;
   flex: none;

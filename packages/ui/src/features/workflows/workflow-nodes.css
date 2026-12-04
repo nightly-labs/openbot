@@ -71,6 +71,11 @@
   flex: none;
 }
 
+.wfn-label > * {
+  position: relative;
+  z-index: 2;
+}
+
 .wfn-stage .wfn-step-name {
   min-width: 2ch;
   color: var(--openbot-text-muted);
@@ -563,7 +568,6 @@
 .wfn-media-empty svg {
   width: 40px;
   height: 40px;
-  stroke-width: 1.25;
 }
 
 .wfn-overlay {
@@ -1071,7 +1075,6 @@ fieldset.wfn-picker-group {
 :is(.wfn-picker.ui-action-menu, .wfn-drop-menu) .wfn-picker-tile > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .wfn-picker.ui-action-menu .wfn-picker-tile > svg.wfn-model-logo,

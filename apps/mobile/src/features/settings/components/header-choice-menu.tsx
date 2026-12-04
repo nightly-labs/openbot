@@ -59,7 +59,7 @@ export function HeaderChoiceMenu<Value extends string>({
             className="min-h-11 flex-row items-center gap-1 px-2"
           >
             <Typography.Paragraph weight="semibold">{selected}</Typography.Paragraph>
-            <ChevronDown color={foreground} size={18} strokeWidth={1.9} />
+            <ChevronDown color={foreground} size={18} />
           </View>
         </MenuView>
       ),

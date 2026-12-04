@@ -1,4 +1,5 @@
 import {
+  type AgentBackupModels,
   parseSetAgentDefaultChoiceInput,
   parseUpdateAgentAdminSettingsInput,
   parseUpdateAgentBackupModelsInput,
@@ -10,9 +11,11 @@ import {
   parseUpdateAgentPlanCardInput,
   parseUpdateAgentSpeedInput,
   parseUpdateAgentTaskLimitInput,
+  sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
 import {
+  AGENT_BACKUP_MODEL_EFFORT_CAPABILITY,
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
@@ -108,6 +111,17 @@ export async function routeAgentHostSettings(
   }
 }
 
+function keepSavedEfforts(next: AgentBackupModels | null, saved: AgentBackupModels | null): AgentBackupModels | null {
+  if (!next || !saved) return next;
+  return {
+    automatic: next.automatic,
+    order: next.order.map((choice) => {
+      const reasoningEffort = saved.order.find((other) => sameAgentModelChoice(other, choice))?.reasoningEffort;
+      return reasoningEffort === undefined ? choice : { ...choice, reasoningEffort };
+    }),
+  };
+}
+
 export async function routeAgentBackupModels(
   context: TeamApiRequestContext,
   admin: TeamApiAdmin | undefined,
@@ -131,6 +145,11 @@ export async function routeAgentBackupModels(
     } catch (error) {
       throw new HttpError(400, error instanceof Error ? error.message : "Invalid backup models.");
     }
+    if (!capabilities.has(AGENT_BACKUP_MODEL_EFFORT_CAPABILITY))
+      input = {
+        ...input,
+        backupModels: keepSavedEfforts(input.backupModels, settings.readBackupModels(input.agentId).backupModels),
+      };
     return json(200, await runCauseEffect(settings.updateBackupModels(input)));
   } catch (error) {
     if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);

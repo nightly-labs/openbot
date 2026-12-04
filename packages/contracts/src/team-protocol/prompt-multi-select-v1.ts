@@ -1,5 +1,9 @@
+import { isConversationSnapshot } from "../ipc-conversations";
 import { isBoolean, isDynamicRecord, isString } from "../runtime-values";
+import { AGENT_TASKS_ROUTES } from "./agent-tasks-v1";
+import { CHANNEL_ROUTES } from "./channels-v1";
 import { eventConversationKey } from "./conversation-plan-v4";
+import type { OptionalTeamEvent } from "./optional-events";
 import type { TeamProtocolV7BaseJsonObject, TeamProtocolV7BaseJsonValue } from "./v7-base";
 
 export const TEAM_PROMPT_MULTI_SELECT_CAPABILITY = "prompt-multi-select-v1";
@@ -86,4 +90,49 @@ export function withEventPromptMultiSelect(
   const conversation = key ? projected[key] : undefined;
   if (!key || conversation === undefined) return projected;
   return { ...projected, [key]: withConversationPromptMultiSelect(conversation, source[key]) };
+}
+
+function routePath(path: string): string {
+  return new URL(path, "http://openbot.invalid").pathname;
+}
+
+export function withChannelPromptMultiSelect(
+  path: string,
+  projected: TeamProtocolV7BaseJsonValue,
+  source: unknown,
+): TeamProtocolV7BaseJsonValue {
+  if (routePath(path) !== CHANNEL_ROUTES.read) return projected;
+  if (!isDynamicRecord(projected) || !Array.isArray(projected.messages) || !isDynamicRecord(source)) return projected;
+  const fromMessages = new Map<string, unknown>();
+  for (const entry of Array.isArray(source.messages) ? source.messages : []) {
+    if (isDynamicRecord(entry) && isString(entry.id)) fromMessages.set(entry.id, entry.message);
+  }
+  return {
+    ...projected,
+    messages: projected.messages.map((entry) => {
+      if (!isDynamicRecord(entry) || !isString(entry.id) || !isDynamicRecord(entry.message)) return entry;
+      const prompt = entry.message.questionPrompt;
+      const from = fromMessages.get(entry.id);
+      if (!isDynamicRecord(prompt) || !Array.isArray(prompt.questions)) return entry;
+      if (!isDynamicRecord(from) || !isDynamicRecord(from.questionPrompt)) return entry;
+      const questions = withQuestionsMultiSelect(prompt.questions, from.questionPrompt.questions);
+      return { ...entry, message: { ...entry.message, questionPrompt: { ...prompt, questions } } };
+    }),
+  };
+}
+
+export function withAgentTaskPromptMultiSelect(
+  path: string,
+  projected: TeamProtocolV7BaseJsonValue,
+  source: unknown,
+): TeamProtocolV7BaseJsonValue {
+  return routePath(path) === AGENT_TASKS_ROUTES.read ? withConversationPromptMultiSelect(projected, source) : projected;
+}
+
+export function withAgentTaskEventPromptMultiSelect(event: OptionalTeamEvent, source: unknown): OptionalTeamEvent {
+  if (event.type !== "agent-task-conversation" || !isDynamicRecord(source)) return event;
+  const projected: TeamProtocolV7BaseJsonValue = JSON.parse(JSON.stringify(event.snapshot));
+  const snapshot = withConversationPromptMultiSelect(projected, source.snapshot);
+  if (!isConversationSnapshot(snapshot)) throw new Error("Invalid agent task conversation event.");
+  return { ...event, snapshot };
 }

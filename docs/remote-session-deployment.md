@@ -336,7 +336,12 @@ Setup of each machine (Ubuntu 26.04):
    Encrypt blocks the name for an hour. Cloudflare serves the `openbot.run` zone, so `1.1.1.1` sees the
    record at once. This is also necessary for each renewal.
 5. Nginx: the `signal2` vhost with `server_name signal.openbot.run signal-<home>.openbot.run` and
-   `proxy_pass http://127.0.0.1:8081`, plus the `openbot-remote-nginx-reload` path and service units.
+   `proxy_pass http://127.0.0.1:8081`, plus the `openbot-remote-nginx-reload` path and service units
+   and the `/usr/local/sbin/openbot-remote-cert-changed` script, then run the script with `--record`
+   (see the install steps in [remote/README.md](../remote/README.md#production-requirements)). Without
+   the script, the service skips each renewal with no error, and Nginx keeps the old certificate until
+   it expires. Also set `worker_shutdown_timeout` in `/etc/nginx/nginx.conf`, with a value that no
+   other home uses.
 6. Check `/health/ready`, `/health/live` (the commit) and `/health/turn` on `signal-<home>`, and
    `openbot_remote_signal_entry` 0.
 7. Worker variables: add the home to `REMOTE_SIGNAL_HOMES` after `a` and `b`, its webhook URL to

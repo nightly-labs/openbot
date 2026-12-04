@@ -44,6 +44,7 @@ function isTemporaryLookupFailure(failure: MessagingAdapterError): boolean {
 }
 
 const UPLOAD_BYTES = 100 * 1024 * 1024;
+const SLACK_USER_ID = /^[UW][A-Z0-9]+$/;
 const HISTORY_LIMIT = 100;
 const RECENT_THREAD_LIMIT = 200;
 const RECENT_THREAD_PAGES = 5;
@@ -69,6 +70,7 @@ class SlackAdapter implements MessagingAdapter {
   readonly #api: SlackWebApi;
   readonly #names = new Map<string, Deferred.Deferred<string>>();
   readonly #places = new Map<string, Deferred.Deferred<string>>();
+  readonly #directChannels = new Map<string, string>();
   #botUserId = "";
 
   constructor(botToken: string, options: MessagingDriverOptions & { origin?: string | undefined }) {
@@ -223,6 +225,7 @@ class SlackAdapter implements MessagingAdapter {
     target: MessageTarget,
     files: MessagingAnswerFile[],
   ) {
+    const channelId = files.length ? yield* this.#fileChannel(target.platformChannelId) : target.platformChannelId;
     const skipped: string[] = [];
     const uploaded: Array<{ id: string; title: string }> = [];
     for (const file of files) {
@@ -246,10 +249,25 @@ class SlackAdapter implements MessagingAdapter {
     if (uploaded.length)
       yield* this.#api.call("files.completeUploadExternal", {
         files: uploaded,
-        channel_id: target.platformChannelId,
+        channel_id: channelId,
         thread_ts: target.replyThreadId ?? undefined,
       });
     return { skipped, firstId: null };
+  });
+
+  readonly #fileChannel = Effect.fnUntraced(function* (
+    this: SlackAdapter,
+    placeId: string,
+  ): Effect.fn.Return<string, MessagingAdapterError> {
+    if (!SLACK_USER_ID.test(placeId)) return placeId;
+    const known = this.#directChannels.get(placeId);
+    if (known) return known;
+    const opened = yield* this.#api.call("conversations.open", { users: placeId });
+    const channelId = isDynamicRecord(opened.channel) ? opened.channel.id : undefined;
+    if (!isString(channelId))
+      return yield* new MessagingAdapterError({ cause: new SlackApiError("conversations.open", "no_channel") });
+    this.#directChannels.set(placeId, channelId);
+    return channelId;
   });
 
   readonly history = Effect.fnUntraced(function* (

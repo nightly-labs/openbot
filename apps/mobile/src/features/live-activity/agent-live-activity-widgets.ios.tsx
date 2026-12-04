@@ -41,10 +41,11 @@ function agentLiveActivityLayout(
   const stale = environment.isStale === true;
   const tint = stale ? "#8E8E93" : props.tint;
   const islandTint = stale ? tint : (props.compactTint ?? tint);
-  const bannerTint = islandTint === "#FFFFFF" && environment.colorScheme === "light" ? "#1C1C1E" : islandTint;
   const label = stale ? props.staleLabel : props.label;
   const detail = stale ? props.staleDetail : props.detail;
+  const primary = { type: "hierarchical", style: "primary" } as const;
   const secondary = { type: "hierarchical", style: "secondary" } as const;
+  const bannerTint = islandTint === "#FFFFFF" ? primary : islandTint;
   const rows = stale ? [] : props.rows;
   const buttons = stale ? [] : props.buttons;
   const photo = (file: string, size: number, key?: string) =>
@@ -125,10 +126,10 @@ function agentLiveActivityLayout(
       </VStack>
     );
   };
-  const status = (color: string) => (
-    <HStack spacing={5}>
-      <Image systemName={props.symbol} color={color} size={13} />
-      <Text modifiers={[font({ size: 14, weight: "semibold" }), foregroundStyle(color), lineLimit(1)]}>{label}</Text>
+  const status = (color: string | typeof primary) => (
+    <HStack spacing={5} modifiers={[foregroundStyle(color)]}>
+      <Image systemName={props.symbol} size={13} />
+      <Text modifiers={[font({ size: 14, weight: "semibold" }), lineLimit(1)]}>{label}</Text>
     </HStack>
   );
   const text = (

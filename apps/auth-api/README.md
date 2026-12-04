@@ -89,6 +89,19 @@ checks the service against a fake gateway.
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
 Stripe customer keeps as proof of the check. Without it, the check works and has no number.
+When VIES does not answer, the buyer gets reverse charge at once, the ID stays pending
+(`openbot_vat_pending`), and the operators get an alert. The Worker adds the ID to the Stripe customer
+again, so that Stripe checks it again. Each Checkout checks a pending ID in VIES again for at most 5
+seconds, and the `customer.tax_id.updated` webhook applies Stripe's own VIES check when it finishes. When
+one of them confirms the ID, the pending mark goes. When one of them says the ID is not valid, the Worker
+removes the ID, the customer and its open subscriptions go back to Polish VAT, and the operators get an
+alert. An ID that VIES calls not valid at the save is refused.
+A buyer with a VAT ID also gives the company name and address in the billing form. The Worker saves them
+on the Stripe customer with `openbot_business_saved=true`. When the customer has this mark, a VAT ID of
+its country, a name and a full address, Checkout
+does not ask for the address (`billing_address_collection=auto`, no `customer_update`), so the buyer
+cannot change the country there. The page has `openbot_address_locked=true`, and the country check of a
+paid Checkout page skips it. An old app that sends no address gets the address fields in Checkout as before.
 `bun scripts/stripe-vat-migrate.ts` moves the subscriptions that used Stripe Tax to the Tax Rate; it is
 a dry run unless you give `--apply`.
 The Worker variable `BILLING_COUNTRY_REQUIRED=true` refuses a Checkout of an account with no billing

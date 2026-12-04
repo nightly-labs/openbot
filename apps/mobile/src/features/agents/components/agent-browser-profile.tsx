@@ -138,7 +138,7 @@ export function AgentBrowserProfileScreen() {
               disabled={pending !== null}
               disclosure={false}
               leading={<BrowserProfileDot hue={hue(choice)} />}
-              trailing={selected ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+              trailing={selected ? <Check size={18} color={accent} /> : null}
               onPress={() => choose(choice)}
             >
               <Typography.Paragraph numberOfLines={1}>{label(choice, profiles)}</Typography.Paragraph>
@@ -158,7 +158,7 @@ export function AgentBrowserProfileScreen() {
             disabled={pending !== null}
             leading={
               <View className="size-3 items-center justify-center">
-                <Plus size={16} color={accent} strokeWidth={2} />
+                <Plus size={16} color={accent} />
               </View>
             }
             onPress={() => openBrowserProfilePage({ kind: "agent", agentId }, serverId, { assignTo: agentId })}

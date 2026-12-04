@@ -59,7 +59,6 @@
 .routine-trigger-icon svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: 2;
 }
 
 .routine-schedule-picker[data-density="panel"] .routine-trigger-icon {
@@ -645,7 +644,6 @@ code.routine-webhook-secret {
 .routine-webhook-events-toggle > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
   color: var(--openbot-text-muted);
 }
 
@@ -758,7 +756,6 @@ code.routine-webhook-secret {
 .routine-webhook-disclosure-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .routine-webhook-filter {
@@ -812,7 +809,6 @@ code.routine-webhook-secret {
 .routine-webhook-filter-link svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .routine-trigger-menu {

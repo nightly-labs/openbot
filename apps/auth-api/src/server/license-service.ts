@@ -50,7 +50,7 @@ import {
 import { isBillingHistoryLifecycleAction } from "./billing-history";
 import { type BillingPurchase, purchaseEvent, reportPurchase, subscriptionEnd } from "./billing-purchase";
 import type { BillingSales } from "./billing-sales";
-import { checkoutTax } from "./billing-tax";
+import type { CheckoutTax } from "./billing-tax";
 import type { LicenseEmailInput } from "./email-templates";
 import type { RemoteFailure } from "./remote-control-plane";
 import type { SmtpLicenseMessage } from "./smtp-email-delivery";
@@ -146,7 +146,7 @@ export interface LicenseServiceOptions {
   stripe: StripeClient;
   secretKey: string;
   trialEnd?: number | null;
-  countryRequired?: boolean;
+  checkoutTax: (customerId: string) => Effect.Effect<CheckoutTax | null, BillingError | BillingOperationError>;
   now: () => number;
   ensureCustomer: (user: { id: string; email: string }) => Effect.Effect<string, BillingError | BillingOperationError>;
   referralCoupon?: (userId: string) => Effect.Effect<string | null, BillingError | BillingOperationError>;
@@ -172,7 +172,7 @@ export class LicenseService {
   readonly #analytics: AccountAnalytics;
   readonly #sales: BillingSales | null;
   readonly #trialEnd: number | null;
-  readonly #countryRequired: boolean;
+  readonly #checkoutTax: LicenseServiceOptions["checkoutTax"];
   readonly #now: () => number;
   readonly #onLicenseChanged: LicenseServiceOptions["onLicenseChanged"] | null;
   readonly #onLicenseEmail: LicenseServiceOptions["onLicenseEmail"] | null;
@@ -181,7 +181,7 @@ export class LicenseService {
   constructor(options: LicenseServiceOptions) {
     this.#secretKey = options.secretKey;
     this.#trialEnd = options.trialEnd ?? null;
-    this.#countryRequired = options.countryRequired ?? false;
+    this.#checkoutTax = options.checkoutTax;
     this.#now = options.now;
     this.#ensureCustomer = options.ensureCustomer;
     this.#referralCoupon = options.referralCoupon ?? null;
@@ -288,7 +288,7 @@ export class LicenseService {
       if (locked && locked !== request.currency)
         return yield* new BillingError(409, "license_currency", sourceText("error.billing.licenseCurrency"));
       const customerId = yield* this.#ensureCustomer(user);
-      const tax = yield* checkoutTax(dependencies.stripe, customerId, this.#countryRequired);
+      const tax = yield* this.#checkoutTax(customerId);
       const referralCouponId = this.#referralCoupon ? yield* this.#referralCoupon(user.id) : null;
       const returnUrl = licenseReturnUrl(origin, target);
       const trialEnd = this.trialEnd();

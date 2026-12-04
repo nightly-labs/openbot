@@ -533,14 +533,18 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                             </div>
                                           </Button>
                                           <Show when={mutable() && !isFolderSkill(skill())}>
-                                            <Show when={skill().state === "update-available"}>
+                                            <Show when={canUpdate(skill())}>
                                               <Button
                                                 size="sm"
                                                 variant="ghost"
                                                 class="agent-skill-update"
                                                 aria-label={t("skill.updateName", { name: skill().name })}
                                                 disabled={savingId() !== null}
-                                                onClick={() => void install(skill(), false)}
+                                                onClick={() =>
+                                                  skill().state === "modified"
+                                                    ? requestReplace(skill())
+                                                    : void install(skill(), false)
+                                                }
                                               >
                                                 {t("skill.update")}
                                               </Button>
@@ -696,10 +700,12 @@ function SkillMoreMenu(props: {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content class="agent-skill-menu">
-          <Show when={props.skill.state === "update-available"}>
+          <Show when={canUpdate(props.skill)}>
             <DropdownMenu.Item onSelect={props.onUpdate}>{t("skill.update")}</DropdownMenu.Item>
           </Show>
-          <Show when={props.skill.state === "needs-repair" || props.skill.state === "modified"}>
+          <Show
+            when={props.skill.state === "needs-repair" || (props.skill.state === "modified" && !canUpdate(props.skill))}
+          >
             <DropdownMenu.Item onSelect={props.onRepair}>{t("skill.repair")}</DropdownMenu.Item>
           </Show>
           <DropdownMenu.Item class="ui-action-menu-danger" onSelect={props.onUninstall}>
@@ -759,8 +765,13 @@ async function hostSkillDetail(
   };
 }
 
+function canUpdate(skill: InstalledSkill): boolean {
+  if (skill.state === "update-available") return true;
+  return skill.state === "modified" && skill.availableVersion > skill.installedVersion;
+}
+
 function skillMeta(skill: InstalledSkill, t: AppTranslate): string {
-  if (skill.state === "update-available") {
+  if (canUpdate(skill)) {
     return t("skill.versionUpdate", { installed: skill.installedVersion, available: skill.availableVersion ?? "" });
   }
   return t("skill.version", { version: skill.installedVersion });

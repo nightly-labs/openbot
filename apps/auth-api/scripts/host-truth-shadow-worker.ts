@@ -9,6 +9,7 @@ import type {
   HostTruthHost,
   HostTruthMembership,
   HostTruthSession,
+  HostTruthSnapshot,
 } from "../src/server/host-truth-object";
 import { deliverDueRemoteAuthEvents, RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
 import type { AuthUser } from "../src/server/types";
@@ -22,10 +23,31 @@ export class BrokenTruthHostState extends MeasuredHostState {
   }
 }
 
+const SLOW_START_MS = 1_500;
+
+export class SlowTruthHostState extends MeasuredHostState {
+  constructor(...args: ConstructorParameters<typeof MeasuredHostState>) {
+    super(...args);
+    void args[0].blockConcurrencyWhile(() => new Promise<void>((resolve) => setTimeout(resolve, SLOW_START_MS)));
+  }
+}
+
+export class StaleTruthHostState extends MeasuredHostState {
+  override syncTruth(snapshot: HostTruthSnapshot): HostTruthApplied {
+    const copy = this.truthCopy();
+    const rotated =
+      copy.host !== null && snapshot.host !== null && copy.host.machine_token_hash !== snapshot.host.machine_token_hash;
+    if (rotated && copy.stale_at === null) throw new Error("host truth sync unavailable");
+    return super.syncTruth(snapshot);
+  }
+}
+
 interface ProbeEnv {
   DB: D1Database;
   HOST_STATE: DurableObjectNamespace<MeasuredHostState>;
   BROKEN_HOST_STATE: DurableObjectNamespace<BrokenTruthHostState>;
+  SLOW_TRUTH_HOST_STATE: DurableObjectNamespace<SlowTruthHostState>;
+  STALE_TRUTH_HOST_STATE: DurableObjectNamespace<StaleTruthHostState>;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
@@ -44,6 +66,8 @@ export type ProbeRequest =
   | { op: "delete-host"; ownerUserId: string; hostId: string }
   | { op: "delete-user"; userId: string }
   | { op: "ticket"; hostId: string; token: string }
+  | { op: "assert"; hostId: string; token: string }
+  | { op: "revoke-credential"; hostId: string; token: string; user: AuthUser }
   | { op: "route"; guildId: string }
   | { op: "retry" }
   | { op: "sweep" }
@@ -55,9 +79,11 @@ export type ProbeRequest =
 
 export interface ProbeOptions {
   mode: string;
-  object: "healthy" | "broken";
+  object: "healthy" | "broken" | "slow" | "stale";
   clock: number;
   sweep?: string;
+  sample?: string;
+  readWaitMs?: string;
 }
 
 interface TruthState {
@@ -80,6 +106,13 @@ function ticketEpoch(ticket: string): number | null {
 
 function byKey<Row>(key: keyof Row) {
   return (left: Row, right: Row) => String(left[key]).localeCompare(String(right[key]));
+}
+
+function probeNamespace(env: ProbeEnv, object: ProbeOptions["object"]) {
+  if (object === "broken") return env.BROKEN_HOST_STATE;
+  if (object === "slow") return env.SLOW_TRUTH_HOST_STATE;
+  if (object === "stale") return env.STALE_TRUTH_HOST_STATE;
+  return env.HOST_STATE;
 }
 
 async function d1State(env: ProbeEnv, hostId: string): Promise<TruthState> {
@@ -208,6 +241,16 @@ async function run(
       );
       return result.ok ? { ok: true, authEpoch: ticketEpoch(result.value.ticket) } : result;
     }
+    case "assert": {
+      const result = await outcome(plane.assertHostCredential(request.hostId, request.token));
+      return result.ok ? { ok: true } : result;
+    }
+    case "revoke-credential": {
+      const result = await outcome(
+        plane.revokeHostCredential(request.user, { hostId: request.hostId, machineToken: request.token }),
+      );
+      return result.ok ? { ok: true } : result;
+    }
     case "route": {
       const result = await outcome(plane.routeHost({ platform: "discord", guildId: request.guildId }));
       return result.ok ? { ok: true, hostId: result.value } : result;
@@ -227,7 +270,8 @@ async function run(
       return { ok: true, changes: result.meta.changes };
     }
     case "truth": {
-      const copy = await env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId)).truthCopy();
+      const namespace = probeNamespace(env, options.object);
+      const copy = await namespace.get(namespace.idFromName(request.hostId)).truthCopy();
       const d1 = await d1State(env, request.hostId);
       const copied = copyState(copy);
       return { ok: true, source: d1, copy: copied, raw: copy, equal: JSON.stringify(d1) === JSON.stringify(copied) };
@@ -248,7 +292,8 @@ async function run(
     case "writes": {
       const rows: Record<string, number> = {};
       for (const hostId of request.hostIds) {
-        rows[hostId] = await env.HOST_STATE.get(env.HOST_STATE.idFromName(hostId)).rowsWritten();
+        const namespace = probeNamespace(env, options.object);
+        rows[hostId] = await namespace.get(namespace.idFromName(hostId)).rowsWritten();
       }
       return { ok: true, rows };
     }
@@ -288,11 +333,12 @@ export default {
       REMOTE_TICKET_PUBLIC_JWKS: env.REMOTE_TICKET_PUBLIC_JWKS,
       REMOTE_TICKET_KEY_ID: env.REMOTE_TICKET_KEY_ID,
       REMOTE_SIGNAL_URL: "wss://signal.probe.test",
-      HOST_STATE: body.options.object === "broken" ? env.BROKEN_HOST_STATE : env.HOST_STATE,
+      HOST_STATE: probeNamespace(env, body.options.object),
       HOST_STATE_MODE: "off",
       HOST_TRUTH_MODE: body.options.mode,
-      HOST_TRUTH_SAMPLE: "1",
+      HOST_TRUTH_SAMPLE: body.options.sample ?? "1",
       HOST_TRUTH_SWEEP: body.options.sweep ?? "50",
+      HOST_TRUTH_READ_WAIT_MS: body.options.readWaitMs ?? "1000",
     };
     const plane = new RemoteControlPlane(bindings, {
       now: () => body.options.clock,

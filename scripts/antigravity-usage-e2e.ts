@@ -21,6 +21,12 @@ const SECOND = "second@example.com";
 const SIGNED_OUT = "signed-out@example.com";
 const PROMPTED = "prompted@example.com";
 const SAVED_KEY = "fake-gemini-key";
+const PROVIDER_PROXY = "http://proxy.example.test:3128";
+const PROVIDER_VARIABLES: Readonly<Record<string, string>> = {
+  HTTPS_PROXY: PROVIDER_PROXY,
+  AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "0",
+  SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22",
+};
 const WEEK_RESET = "2026-12-03T09:37:26Z";
 const FIVE_HOUR_RESET = "2026-12-01T20:37:26Z";
 const ARGON_RESET = "2026-12-04T10:00:00Z";
@@ -104,7 +110,8 @@ if (process.argv[2] === "-p") {
     target = fs.realpathSync(link);
     email = JSON.parse(fs.readFileSync(link, "utf8")).id_token_email;
   } catch {}
-  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env });
+  const proxy = process.env.HTTPS_PROXY ?? null;
+  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env, proxy });
   const answers = JSON.parse(fs.readFileSync(process.env.FAKE_AGY_ANSWERS, "utf8"));
   const answer = answers[email ?? ""];
   if (answer === undefined || answer === "signin") {
@@ -166,6 +173,7 @@ interface LogEntry {
   target?: string | null;
   email?: string | null;
   env?: FakeEnvironment;
+  proxy?: string | null;
 }
 
 interface UsageCase {
@@ -181,6 +189,7 @@ interface Report {
   cli?: AgentCliInfo;
   firstAccount?: UsageCase & { homeRemoved: boolean; tokenUnchanged: boolean };
   secondAccount?: UsageCase;
+  providerVariables?: UsageCase;
   savedKey?: UsageCase;
   noToken?: UsageCase;
   signedOut?: UsageCase & { processStopped: boolean };
@@ -369,6 +378,20 @@ try {
     secondary: { usedPercent: 100, windowDurationMins: 10_080, resetsAt: at(ARGON_RESET) },
   });
   assert.equal(report.secondAccount.readings[2]?.rateLimits ?? null, null, "no Claude pool, no Claude reading");
+
+  process.env.GEMINI_HOME = (await signedInHome("provider-variables-gemini", FIRST)).home;
+  report.providerVariables = await readUsage(cli, "provider variables", [null], {
+    ...NO_PROVIDER_CREDENTIALS,
+    providerEnvironment: (provider) => (provider === "antigravity" ? PROVIDER_VARIABLES : {}),
+  });
+  const [variablesRun] = report.providerVariables.usageRuns;
+  assert.equal(variablesRun?.proxy, PROVIDER_PROXY, "the usage command gets the proxy of the Gemini provider");
+  assert.deepEqual(
+    variablesRun?.env,
+    { force: "1", update: "true", ssh: "127.0.0.1 0 127.0.0.1 0", key: null, geminiHome: null, wsl: null },
+    "provider variables do not replace the usage command's own sign-in settings",
+  );
+  assert.deepEqual(report.providerVariables.readings[0]?.rateLimits, gemini, "the read gives the usage");
 
   const keyed = await signedInHome("key-gemini", FIRST);
   process.env.GEMINI_HOME = keyed.home;

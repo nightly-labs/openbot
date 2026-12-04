@@ -17,6 +17,7 @@ import { parseBrowserToolArguments } from "../browser-tools";
 import type { GeneratedAttachmentSource } from "../mailbox-store";
 import type { DynamicToolCallParams, DynamicToolResult } from "../protocol";
 import type { AttachmentSourceScope } from "./attachment-gateway";
+import { BROWSER_TAKEOVER_BLOCKS_TOOLS } from "./prompts";
 
 interface BrowserUploadRoot {
   path: string;
@@ -240,7 +241,7 @@ export class BrowserUploads {
                     }
                     if (this.#hasTakeover(agentId, params.threadId, tabId)) {
                       reservation.invalidated = true;
-                      throw new Error("Browser tools are unavailable during user takeover.");
+                      throw new Error(BROWSER_TAKEOVER_BLOCKS_TOOLS);
                     }
                     if (inputId !== uploadTarget.inputId || documentId !== uploadTarget.documentId) {
                       reservation.invalidated = true;

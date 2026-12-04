@@ -685,6 +685,9 @@ export function vaultPromptResult(
 const TAKEOVER_SIGN_IN_MISSING_NEXT =
   "No sign-in came from the user's own device. Take a fresh snapshot. If the page still asks for a sign-in, tell the user in one short sentence that this site accepts only a sign-in from the OpenBot desktop app on their computer, then call request_takeover with reason sign-in-blocked once more so that they can answer the card there. If this result comes again, do not ask again: tell the user and end your turn.";
 
+const TAKEOVER_SIGN_IN_UNCHECKED_NEXT =
+  "OpenBot cannot tell if the site accepted this sign-in. Take a fresh snapshot. If the page still asks for a sign-in, tell the user in one short sentence that the site did not accept the sign-in, and wait for the user. Otherwise continue the task.";
+
 const TAKEOVER_USER_CANCELLED_NEXT =
   "The user selected Cancel. Do not call submit_secret or request_takeover again for this step, and do not try to get the same result another way. Say in your reply that the user cancelled it, and wait for the user before you try again.";
 
@@ -717,10 +720,17 @@ export function browserTakeoverLateNotes(
   signInMissing: boolean,
   secureInputFailed: string | undefined,
   pageReloaded: boolean,
+  signInUnchecked = false,
 ): string {
   const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
-  if (Object.keys(notes).length === 0) return "";
-  return JSON.stringify(signInMissing ? { ...notes, next: TAKEOVER_SIGN_IN_MISSING_NEXT } : notes);
+  const next = signInMissing || signInUnchecked ? completedTakeoverNext(signInMissing, signInUnchecked) : undefined;
+  if (Object.keys(notes).length === 0 && next === undefined) return "";
+  return JSON.stringify(next === undefined ? notes : { ...notes, next });
+}
+
+function completedTakeoverNext(signInMissing: boolean, signInUnchecked: boolean) {
+  if (signInMissing) return TAKEOVER_SIGN_IN_MISSING_NEXT;
+  return signInUnchecked ? TAKEOVER_SIGN_IN_UNCHECKED_NEXT : "Take a fresh snapshot and continue the task.";
 }
 
 export function browserTakeoverResult(
@@ -731,6 +741,7 @@ export function browserTakeoverResult(
   userCancelled = false,
   secureInputFailed?: string,
   pageReloaded = false,
+  signInUnchecked = false,
 ): DynamicToolResult {
   return {
     success: true,
@@ -741,7 +752,7 @@ export function browserTakeoverResult(
           status: decision === "complete" ? "completed" : "cancelled",
           ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
           ...(decision === "complete"
-            ? { next: signInMissing ? TAKEOVER_SIGN_IN_MISSING_NEXT : "Take a fresh snapshot and continue the task." }
+            ? { next: completedTakeoverNext(signInMissing, signInUnchecked) }
             : userCancelled
               ? { next: TAKEOVER_USER_CANCELLED_NEXT }
               : {}),
@@ -750,6 +761,9 @@ export function browserTakeoverResult(
     ],
   };
 }
+
+export const BROWSER_TAKEOVER_BLOCKS_TOOLS =
+  "Browser tools are unavailable during user takeover. A browser card waits for the user in one of your chats. Tell the user in one short sentence to finish the browser step and select “I’m done” on that card, or “Cancel” to stop it. Do not call browser tools again until the user answers the card.";
 
 export function browserTakeoverWaitingResult(tool: string, tabId: string): DynamicToolResult {
   const value = {

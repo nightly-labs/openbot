@@ -146,7 +146,12 @@ export function settledRequestKeys(
 }
 
 export function teammateTurnCompleted(event: AgentEvent): boolean {
-  return event.type === "turn-completed" && event.status === "completed" && event.origin === "agent";
+  return (
+    event.type === "turn-completed" &&
+    event.status === "completed" &&
+    event.origin === "agent" &&
+    event.answersUser !== true
+  );
 }
 
 export function agentEventNeedsUser(event: AgentEvent): boolean {

@@ -62,7 +62,7 @@ export function WorkflowGitHubPickScreen() {
   const query = search.trim().toLowerCase();
   const matches = (values: readonly string[]) =>
     query ? values.filter((value) => value.toLowerCase().includes(query)) : values;
-  const check = (on: boolean) => (on ? <Check size={18} color={accent} strokeWidth={2} /> : null);
+  const check = (on: boolean) => (on ? <Check size={18} color={accent} /> : null);
 
   const choose = (values: Record<string, string>) => {
     void haptics.selection();
