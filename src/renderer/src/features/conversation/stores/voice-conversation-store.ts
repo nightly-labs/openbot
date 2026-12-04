@@ -178,7 +178,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   }
 
   function showSilentMicrophone(current: Turn): void {
-    if (silentMicrophoneNotice !== null || state.error !== null) return;
+    if (state.error !== null) return;
     const notice = silentMicrophoneText(microphoneName(current.stream));
     silentMicrophoneNotice = notice;
     setState((draft) => {
