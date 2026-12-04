@@ -64,6 +64,7 @@ const FAILURE_REASON = "The provider stopped the turn.";
 const OLD_FAILURE_AGENT = "agent-old-failure";
 const LATER_COMPLETED = 150;
 const SYNC_PROTOCOL = 10;
+const SYNC_ROW_HEADROOM_BYTES = Math.floor(SYNC_LIMITS.rowBytes * 0.75);
 
 interface ReadResult {
   protocol: number;
@@ -86,6 +87,7 @@ interface SyncReadResult {
 interface Report {
   frameLimitBytes: number;
   syncRowLimitBytes: number;
+  syncRowHeadroomBytes: number;
   historyDeliveries: number;
   reads: Record<string, ReadResult>;
   syncReads: Record<string, SyncReadResult>;
@@ -97,6 +99,7 @@ interface Report {
 const report: Report = {
   frameLimitBytes: TEAM_PROTOCOL_V2_MAX_JSON_FRAME_BYTES,
   syncRowLimitBytes: SYNC_LIMITS.rowBytes,
+  syncRowHeadroomBytes: SYNC_ROW_HEADROOM_BYTES,
   historyDeliveries: HISTORY,
   reads: {},
   syncReads: {},
@@ -365,7 +368,10 @@ async function checkSyncMatchesWindow(
   const result = report.syncReads[name];
   assert.ok(synced, `${name}: the sync sends the queue row (${result?.errors.join("; ") ?? ""}).`);
   assert.deepEqual(result?.errors, [], `${name}: the host logs no sync error.`);
-  assert.ok((result?.rowBytes ?? Number.POSITIVE_INFINITY) <= SYNC_LIMITS.rowBytes);
+  assert.ok(
+    (result?.rowBytes ?? Number.POSITIVE_INFINITY) <= SYNC_ROW_HEADROOM_BYTES,
+    `${name}: the encoded sync row keeps a quarter of the sync row limit free.`,
+  );
   const http = await read(origin, `${name}-http`, {
     method: "GET",
     path: `/v1/agents/${agentId}/queue`,
