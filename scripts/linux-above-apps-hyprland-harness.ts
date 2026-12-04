@@ -2,8 +2,8 @@ import { appendFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Effect } from "effect";
-import { app, BrowserWindow } from "electron";
-import { keepOverlayOnAllHyprlandWorkspaces } from "../src/main/linux-hyprland-overlay";
+import { app, BaseWindow, BrowserWindow } from "electron";
+import { hideBackgroundWindowOnHyprland, keepOverlayOnAllHyprlandWorkspaces } from "../src/main/linux-hyprland-overlay";
 import {
   keepAboveAppsXWayland,
   restartOnXWaylandForAboveApps,
@@ -62,5 +62,26 @@ async function showOverlay(): Promise<void> {
   });
 }
 
+async function showBackground(): Promise<void> {
+  await app.whenReady();
+  const window = new BaseWindow({
+    title: "OpenBot background",
+    width: 1,
+    height: 1,
+    show: false,
+    transparent: true,
+    frame: false,
+    focusable: false,
+  });
+  hideBackgroundWindowOnHyprland(window, process.env);
+  window.showInactive();
+  process.stdout.write(`@@shown ${JSON.stringify({ pid: process.pid, width: 1, height: 1 })}\n`);
+  createInterface({ input: process.stdin }).on("close", () => {
+    window.destroy();
+    app.exit(0);
+  });
+}
+
 if (process.env.OPENBOT_E2E_SCENARIO === "restart") void checkRestart();
+else if (process.env.OPENBOT_E2E_SCENARIO === "background") void showBackground();
 else void showOverlay();
