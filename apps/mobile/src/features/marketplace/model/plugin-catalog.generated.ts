@@ -6913,6 +6913,34 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "rankwise",
+    name: "Rankwise",
+    tagline: "Rank on Google and get cited by ChatGPT, from your chat",
+    description:
+      "Rankwise plans keywords, writes articles and publishes them to your CMS. It reads your Search Console data and shows which ChatGPT and Perplexity answers cite you. Without an account, it checks whether AI crawlers can read any site and scores a page for AI citation readiness. With a Rankwise sign-in, it works on your own workspace: select Sign in on the app's page and sign in through the browser. It asks before it spends credits or publishes anything.",
+    category: "productivity",
+    creatorName: "Rankwise",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-clicks", text: "Which of my pages lost the most clicks in the last 28 days, and why?" },
+      { id: "prompt-plan", text: "Plan next month's articles from keywords I can win, and add them to my calendar." },
+      { id: "prompt-citations", text: "Which questions does ChatGPT answer without citing my site?" },
+    ],
+    websiteUrl: "https://tryrankwise.com",
+    privacyPolicyUrl: "https://tryrankwise.com/privacy",
+    termsUrl: "https://tryrankwise.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-rankwise-mcp",
+        name: "Rankwise",
+        description:
+          "Keywords, articles, CMS publishing, Search Console data and AI citations, over Rankwise's MCP server. Six tools work with no sign-in; the rest need a browser sign-in.",
+        server: { name: "rankwise", transport: "http", url: "https://tryrankwise.com/api/mcp" },
+      },
+    ],
+  },
+  {
     slug: "readai",
     name: "Read AI",
     tagline: "Meeting reports and transcripts",
