@@ -158,6 +158,7 @@ export interface MessagingAdapter {
     on: boolean,
   ): Effect.Effect<void, MessagingAdapterError>;
   addEmoji?(target: MessageTarget, messageId: string, emoji: string): Effect.Effect<void, MessagingAdapterError>;
+  reactToMessage?(target: MessageTarget, messageId: string): Effect.Effect<void, MessagingAdapterError>;
   postAnswer(
     target: MessageTarget,
     markdown: string,

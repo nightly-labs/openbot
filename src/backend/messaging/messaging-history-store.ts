@@ -22,6 +22,17 @@ export class MessagingHistoryStore {
     this.#database = database;
   }
 
+  has(connectionId: string, platformChannelId: string, messageId: string): boolean {
+    return (
+      this.#database.connection
+        .prepare(
+          `SELECT 1 FROM projection_messaging_history
+       WHERE connection_id = ? AND platform_channel_id = ? AND message_id = ?`,
+        )
+        .get(connectionId, platformChannelId, messageId) !== undefined
+    );
+  }
+
   save(
     connectionId: string,
     platformChannelId: string,

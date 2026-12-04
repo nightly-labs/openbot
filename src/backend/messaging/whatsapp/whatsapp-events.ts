@@ -141,7 +141,13 @@ export async function whatsAppInbound(
   const text = textOf(content);
   if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
   const files = filesOf(content, chatJid, id);
-  context.chats.rememberKey(id, { fromMe: Boolean(key.fromMe), participant: key.participant ?? null, text });
+  context.chats.rememberKey(id, {
+    chatJid,
+    fromMe: Boolean(key.fromMe),
+    participant: key.participant ?? null,
+    text,
+    sentAt: sentAt(message),
+  });
   if (files[0]) context.chats.rememberMedia(files[0].id, message);
 
   const quotedThread = quotedId ? context.threadOf(quotedId) : null;

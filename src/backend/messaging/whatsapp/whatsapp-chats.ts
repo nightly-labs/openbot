@@ -1,3 +1,4 @@
+import type { WhatsAppAuthStore } from "@openbot/whatsapp/auth-store";
 import type { WAMessage } from "@openbot/whatsapp/baileys";
 import { type AuthoredEntry, matchesHistoryFilter } from "../messaging-history-store";
 import type { ContextEntry, HistoryFilter, InboundFile, MessageBody } from "../messaging-types";
@@ -14,9 +15,11 @@ interface RecentMessage extends ContextEntry {
 }
 
 export interface MessageKeyFacts {
+  chatJid: string;
   fromMe: boolean;
   participant: string | null;
   text: string;
+  sentAt?: number;
 }
 
 export interface MenuPost {
@@ -26,6 +29,7 @@ export interface MenuPost {
 }
 
 export class WhatsAppChatState {
+  readonly #store: WhatsAppAuthStore | null;
   readonly #names = new Map<string, string>();
   readonly #groups = new Map<string, string>();
   readonly #recent: RecentMessage[] = [];
@@ -33,6 +37,10 @@ export class WhatsAppChatState {
   readonly #keys = new Map<string, MessageKeyFacts>();
   readonly #media = new Map<string, WAMessage>();
   #archive: WhatsAppArchive | null = null;
+
+  constructor(store: WhatsAppAuthStore | null = null) {
+    this.#store = store;
+  }
 
   attach(archive: WhatsAppArchive): void {
     if (this.#archive?.connectionId === archive.connectionId) return;
@@ -100,10 +108,19 @@ export class WhatsAppChatState {
 
   rememberKey(messageId: string, facts: MessageKeyFacts): void {
     remember(this.#keys, messageId, facts);
+    if (this.#store && facts.chatJid.endsWith("@g.us") && !facts.fromMe && facts.participant)
+      this.#store.putReactionKey(facts.chatJid, messageId, facts.participant, facts.sentAt ?? Date.now());
   }
 
   keyOf(messageId: string): MessageKeyFacts | null {
     return this.#keys.get(messageId) ?? null;
+  }
+
+  author(chatJid: string, messageId: string): string | null {
+    if (this.#archive && !this.#archive.has(chatJid, messageId)) return null;
+    if (this.#store) return this.#store.getReactionKey(chatJid, messageId);
+    const facts = this.#keys.get(messageId);
+    return facts?.chatJid === chatJid && !facts.fromMe ? facts.participant : null;
   }
 
   rememberMedia(fileId: string, message: WAMessage): void {

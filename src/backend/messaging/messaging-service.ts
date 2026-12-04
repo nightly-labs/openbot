@@ -289,6 +289,7 @@ export class MessagingService {
         return record ? this.#summary(record).state === "secret_storage_unavailable" : false;
       },
       stopped: (connectionId) => this.#stopReason(connectionId),
+      react: (connectionId, placeId, messageId) => this.#outboundReact(connectionId, placeId, messageId),
       places: (connectionId) => this.#outboundPlaces(connectionId),
       history: (connectionId, placeId, limit, filter) => this.#outboundHistory(connectionId, placeId, limit, filter),
       post: (connectionId, target, markdown, files, embeds) =>
@@ -1730,6 +1731,24 @@ export class MessagingService {
     );
   });
 
+  readonly #outboundReact = Effect.fn("MessagingService.outboundReact")(function* (
+    this: MessagingService,
+    connectionId: string,
+    placeId: string,
+    messageId: string,
+  ) {
+    const live = this.#live.get(connectionId);
+    if (!live?.identity || live.record.platform !== "whatsapp" || !live.adapter.reactToMessage)
+      return { error: MESSAGING_NOT_RUNNING };
+    const place = yield* live.adapter.places().pipe(Effect.orElseSucceed(() => ({ places: [] })));
+    if (!place.places.some((candidate) => candidate.id === placeId))
+      return { error: "This connection has no allowed group with that id." };
+    return yield* live.adapter.reactToMessage({ platformChannelId: placeId, replyThreadId: null }, messageId).pipe(
+      Effect.as({ reacted: true as const }),
+      Effect.catch((failure) => Effect.succeed({ error: refusal(failure) })),
+    );
+  });
+
   readonly #outboundPost = Effect.fn("MessagingService.outboundPost")(function* (
     this: MessagingService,
     connectionId: string,
@@ -2554,6 +2573,12 @@ function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[
 }
 
 const WHATSAPP_LOCAL_REFUSALS = new Map([
+  [
+    "message_not_found",
+    "OpenBot cannot react to this message: its original WhatsApp key is unavailable or ambiguous. Check the group and message ID. An older saved message may not have that key.",
+  ],
+  ["reaction_own_message", "OpenBot cannot use this reaction on an outgoing message."],
+  ["reaction_in_progress", "A reaction to this message is already in progress. Check its result before retrying."],
   [
     "place_not_allowed",
     "OpenBot sent nothing: the user did not allow this WhatsApp chat. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this chat. Then the post can go to it.",
