@@ -343,6 +343,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Browser-Tab {name} anzeigen",
   "mobile.chat.markdown.openFile": "Datei {name} öffnen",
   "mobile.chat.markdown.openFileFailed": "Datei konnte nicht geöffnet werden",
+  "mobile.chat.markdown.folderLink":
+    "Dieser Link führt zu einem Ordner. Das Telefon kann nur Dateien öffnen. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
   "mobile.chat.message.reply": "Antworten",
   "mobile.chat.message.branch": "Hier abzweigen",
   "mobile.chat.message.branchFailed": "Der Chat konnte nicht abgezweigt werden.",
