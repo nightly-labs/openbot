@@ -3291,9 +3291,8 @@ export class TurnLifecycle {
       }
       const quietRunSteps =
         trace &&
-        quiet &&
-        quietTurn &&
-        deliveries.some(({ delivery }) => delivery.sender.kind === "routine") &&
+        (confirmsAnswer ||
+          (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))) &&
         traceMessage(snapshot.messages, turnId) === undefined
           ? quietRunStepsMessage(turnId, trace, noUpdateSteps)
           : null;

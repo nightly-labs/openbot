@@ -1613,6 +1613,11 @@ try {
         !messages.some((message) => message.author !== "user" && message.text?.includes("[[no-update]]")),
         "The marker is not in the chat.",
       );
+      const confirmingTurn = current.mailbox.getDelivery(id)?.delivery.turnId;
+      assert.ok(
+        messages.some((message) => message.id === `${confirmingTurn}:quiet-steps`),
+        "The confirming turn keeps its steps.",
+      );
       const confirmed = messages.filter(
         (message) => message.itemType === PLAN_CONTINUATION_ITEM_TYPE && message.id.endsWith(":answer-confirmed"),
       );
