@@ -623,7 +623,7 @@ export class DrainScheduler {
     if (hold === "active-turn") this.#settleStaleTurn(lane);
     if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(lane.agentId);
     if (hold === "machine") this.#recoverIdleLane(lane);
-    if (hold === "channel-turn") this.#recoverOtherChannelLanes(lane);
+    if (hold === "channel-turn" || hold === "one-turn") this.#recoverOtherChannelLanes(lane);
     if (followUsageLimit && hold === "sign-in" && this.#hooks.followPendingRuntime(lane.agentId)) return true;
     if (followUsageLimit && (!hold || hold === "usage-limit") && this.#hooks.followUsageLimit(lane.agentId))
       return true;
@@ -737,7 +737,7 @@ export class DrainScheduler {
       if (hold === "active-turn") this.#settleStaleTurn(lane);
       if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(agentId);
       if (hold === "machine") this.#recoverIdleLane(lane);
-      if (hold === "channel-turn") this.#recoverOtherChannelLanes(lane);
+      if (hold === "channel-turn" || hold === "one-turn") this.#recoverOtherChannelLanes(lane);
       return;
     }
     this.#reportedHolds.delete(key);
