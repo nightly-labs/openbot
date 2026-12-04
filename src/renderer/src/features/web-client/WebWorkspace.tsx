@@ -84,6 +84,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -3590,6 +3591,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               features={() => ({
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
+                                signatureCards: workspace.state.capabilities.includes(EMAIL_SIGNATURE_CARDS_CAPABILITY),
                               })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}

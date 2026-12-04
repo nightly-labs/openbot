@@ -511,16 +511,20 @@ function ThreadRow(props: { view: EmailViewState; item: EmailListItem }) {
           }}
           onDragEnd={() => view.endDrag()}
         >
-          <SenderMark person={props.item.from} />
+          <span class="email-row-avatar">
+            <SenderMark person={props.item.from} />
+            <Show when={props.item.count > 1}>
+              <span class="email-row-count" aria-hidden="true">
+                {props.item.count}
+              </span>
+            </Show>
+          </span>
           <span class="email-row-main">
             <span class="email-row-top">
               <span class="email-row-from">{senderName(props.item.from)}</span>
-              <span class="email-row-count">
-                <Show when={props.item.count > 1}>
-                  <span aria-hidden="true">{props.item.count}</span>
-                  <span class="sr-only">{t("email.row.count", { count: props.item.count })}</span>
-                </Show>
-              </span>
+              <Show when={props.item.count > 1}>
+                <span class="sr-only">{t("email.row.count", { count: props.item.count })}</span>
+              </Show>
               <span class="email-row-when">
                 <Show when={props.item.starred}>
                   <Star class="email-row-star" aria-hidden="true" />

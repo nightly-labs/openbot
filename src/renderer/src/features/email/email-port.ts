@@ -26,6 +26,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
   EmailSignatureDefault,
   EmailSignatureInput,
   EmailSignatureResult,
@@ -46,6 +48,7 @@ export type EmailChangeCause = "change" | "templates" | "resync";
 export interface EmailFeatures {
   suggest: boolean;
   files: boolean;
+  signatureCards: boolean;
 }
 
 export interface EmailHost {
@@ -69,6 +72,8 @@ export interface EmailHost {
   saveSignature(input: EmailSignatureInput): Promise<EmailSignatureResult>;
   removeSignature(input: EmailTemplateRef): Promise<EmailSaveResult>;
   setDefaultSignature(input: EmailSignatureDefault): Promise<EmailSaveResult>;
+  signatureCards(): Promise<EmailSignatureCardList>;
+  saveSignatureCard(input: EmailSignatureCardInput): Promise<EmailSignatureResult>;
   addPicture(input: EmailPictureUpload): Promise<EmailPictureResult>;
   picture(input: EmailTemplateRef): Promise<EmailPictureData>;
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
@@ -104,6 +109,8 @@ export function desktopEmailHost(serverId: string): EmailHost {
     saveSignature: (input) => api().saveSignature(input, serverId),
     removeSignature: (input) => api().removeSignature(input, serverId),
     setDefaultSignature: (input) => api().setDefaultSignature(input, serverId),
+    signatureCards: () => api().signatureCards(serverId),
+    saveSignatureCard: (input) => api().saveSignatureCard(input, serverId),
     addPicture: (input) => api().addPicture(input, serverId),
     picture: (input) => api().picture(input, serverId),
     suggest: (input) => api().suggest(input, serverId),

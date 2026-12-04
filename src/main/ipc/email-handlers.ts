@@ -6,6 +6,8 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_TEMPLATE_ROUTES,
   EMAIL_TEMPLATES_CAPABILITY,
@@ -25,6 +27,7 @@ import {
   decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureCardList,
   decodeRemoteEmailSignatureResult,
   decodeRemoteEmailSuggestResult,
   decodeRemoteEmailTemplateLibrary,
@@ -56,6 +59,7 @@ import {
   parseEmailPictureUpload,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSignatureCardInput,
   parseEmailSignatureDefault,
   parseEmailSignatureInput,
   parseEmailSuggest,
@@ -73,7 +77,8 @@ interface EmailRemoteServers {
       | typeof EMAIL_DRAFTS_CAPABILITY
       | typeof EMAIL_SUGGEST_CAPABILITY
       | typeof EMAIL_FILES_CAPABILITY
-      | typeof EMAIL_TEMPLATES_CAPABILITY,
+      | typeof EMAIL_TEMPLATES_CAPABILITY
+      | typeof EMAIL_SIGNATURE_CARDS_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -119,6 +124,10 @@ export function emailIpcHandlers({
   }
   function remoteTemplates<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
     requireEmail(serverId, EMAIL_TEMPLATES_CAPABILITY);
+    return remote(serverId, path, decoder, body);
+  }
+  function remoteCards<T>(serverId: string, path: string, decoder: ResponseDecoder<T>, body: unknown): Promise<T> {
+    requireEmail(serverId, EMAIL_SIGNATURE_CARDS_CAPABILITY);
     return remote(serverId, path, decoder, body);
   }
   async function saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean> {
@@ -181,14 +190,18 @@ export function emailIpcHandlers({
       }),
       send: scopedHandler(parseEmailSend, {
         local: (input) => Effect.runPromise(email.send(input)),
-        remote: ({ draft, ...input }, serverId) => {
+        remote: ({ draft, signature, ...input }, serverId) => {
           if (input.attachments?.length) requireEmail(serverId, EMAIL_FILES_CAPABILITY);
           if (input.template) requireEmail(serverId, EMAIL_TEMPLATES_CAPABILITY);
+          const signed =
+            signature && remoteServers.supportsCapability(serverId, EMAIL_SIGNATURE_CARDS_CAPABILITY)
+              ? { ...input, signature }
+              : input;
           return remote(
             serverId,
             EMAIL_ROUTES.send,
             decodeRemoteEmailSendResult,
-            draft && hasDrafts(serverId) ? { ...input, draft } : input,
+            draft && hasDrafts(serverId) ? { ...signed, draft } : signed,
           );
         },
       }),
@@ -239,6 +252,16 @@ export function emailIpcHandlers({
         local: (input) => Effect.runPromise(email.setDefaultSignature(input)),
         remote: (input, serverId) =>
           remoteTemplates(serverId, EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+      }),
+      signatureCards: scopedQueryHandler({
+        local: () => Effect.runPromise(email.signatureCards()),
+        remote: (serverId) =>
+          remoteCards(serverId, EMAIL_SIGNATURE_CARD_ROUTES.cards, decodeRemoteEmailSignatureCardList, {}),
+      }),
+      saveSignatureCard: scopedHandler(parseEmailSignatureCardInput, {
+        local: (input) => Effect.runPromise(email.saveSignatureCard(input)),
+        remote: (input, serverId) =>
+          remoteCards(serverId, EMAIL_SIGNATURE_CARD_ROUTES.saveCard, decodeRemoteEmailSignatureResult, input),
       }),
       addPicture: scopedHandler(parseEmailPictureUpload, {
         local: (upload) => Effect.runPromise(email.addPicture(upload)),

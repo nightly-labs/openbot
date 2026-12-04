@@ -50,7 +50,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
             canManage={() => canManage}
             templates={() => true}
             canReorder={() => true}
-            features={() => ({ suggest: true, files: true })}
+            features={() => ({ suggest: true, files: true, signatureCards: true })}
             drafts={() => true}
             serverId="local"
             dictation={{}}

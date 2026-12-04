@@ -355,6 +355,13 @@ export const EMAIL_TEMPLATE_LIMITS = {
   libraryBytes: 1_000_000,
 } as const;
 
+export const EMAIL_SIGNATURE_CARD_LIMITS = {
+  field: 200,
+  lines: 6,
+  links: 4,
+  url: 2_000,
+} as const;
+
 export const EMAIL_TEMPLATE_DEFAULT_COLOR = "#7c5cbf";
 
 export interface EmailTemplatePicture {
@@ -396,6 +403,35 @@ export interface EmailSignature {
   name: string;
   text: string;
   updatedAt: number;
+}
+
+export interface EmailSignatureLink {
+  label: string;
+  url: string;
+}
+
+export interface EmailSignatureCard {
+  color: string;
+  logo: EmailTemplatePicture | null;
+  fullName: string;
+  jobTitle: string;
+  lines: string[];
+  links: EmailSignatureLink[];
+}
+
+export interface EmailSignatureCardInput {
+  id: string | null;
+  name: string;
+  card: EmailSignatureCard;
+}
+
+export interface EmailSignatureCardEntry {
+  signatureId: string;
+  card: EmailSignatureCard;
+}
+
+export interface EmailSignatureCardList {
+  cards: EmailSignatureCardEntry[];
 }
 
 export interface EmailSignatureDefault {
@@ -445,6 +481,7 @@ export interface EmailSendInput {
   text: string;
   replyTo: EmailMessageRef | null;
   template?: EmailTemplateStyle;
+  signature?: string;
   attachments?: string[];
   draft?: EmailMessageRef;
 }
@@ -1175,6 +1212,65 @@ export function isEmailSignature(value: unknown): value is EmailSignature {
   );
 }
 
+const LINK_URL_PATTERN = /^(?:https?:\/\/[^\s<>"']+|mailto:[^\s<>"']+|tel:\+?[0-9 ().-]+)$/iu;
+
+function isCardText(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_SIGNATURE_CARD_LIMITS.field);
+}
+
+export function isEmailSignatureLinkUrl(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_SIGNATURE_CARD_LIMITS.url) && LINK_URL_PATTERN.test(value);
+}
+
+export function isEmailSignatureLink(value: unknown): value is EmailSignatureLink {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["label", "url"]) &&
+    isFilledText(value.label, EMAIL_SIGNATURE_CARD_LIMITS.field) &&
+    isEmailSignatureLinkUrl(value.url)
+  );
+}
+
+export function isEmailSignatureCard(value: unknown): value is EmailSignatureCard {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["color", "logo", "fullName", "jobTitle", "lines", "links"]) &&
+    isEmailTemplateColor(value.color) &&
+    isNullable(value.logo, isEmailTemplatePicture) &&
+    isCardText(value.fullName) &&
+    isCardText(value.jobTitle) &&
+    isListOf(value.lines, EMAIL_SIGNATURE_CARD_LIMITS.lines, isCardText) &&
+    isListOf(value.links, EMAIL_SIGNATURE_CARD_LIMITS.links, isEmailSignatureLink)
+  );
+}
+
+export function isEmailSignatureCardInput(value: unknown): value is EmailSignatureCardInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["id", "name", "card"]) &&
+    isNullable(value.id, isIdentifier) &&
+    isFilledText(value.name, EMAIL_TEMPLATE_LIMITS.name) &&
+    isEmailSignatureCard(value.card)
+  );
+}
+
+export function isEmailSignatureCardEntry(value: unknown): value is EmailSignatureCardEntry {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["signatureId", "card"]) &&
+    isIdentifier(value.signatureId) &&
+    isEmailSignatureCard(value.card)
+  );
+}
+
+export function isEmailSignatureCardList(value: unknown): value is EmailSignatureCardList {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["cards"]) &&
+    isListOf(value.cards, EMAIL_TEMPLATE_LIMITS.signatures, isEmailSignatureCardEntry)
+  );
+}
+
 export function isEmailSignatureDefault(value: unknown): value is EmailSignatureDefault {
   return (
     isDynamicRecord(value) &&
@@ -1271,6 +1367,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
       "attachments",
       "draft",
       "template",
+      "signature",
     ]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
@@ -1282,7 +1379,8 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isNullable(value.replyTo, isEmailMessageRef) &&
     (value.attachments === undefined || isFileIds(value.attachments)) &&
     isOptional(value.draft, isEmailMessageRef) &&
-    isOptional(value.template, isEmailTemplateStyle)
+    isOptional(value.template, isEmailTemplateStyle) &&
+    isOptional(value.signature, isIdentifier)
   );
 }
 
