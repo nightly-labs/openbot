@@ -1017,7 +1017,17 @@ The CLI ignores `GEMINI_HOME`. It takes its folders as flags: `--gemini-dir` as 
 and `--app-data-dir` relative to the Gemini home (`antigravityArgv`). A relative `--gemini-dir` logs
 `Failed to resolve GeminiDir ... must be an absolute path ... falling back to default`, and on
 Windows no relative path reaches another drive. OpenBot passes the account's `GEMINI_HOME` (default `~/.gemini`) and
-`antigravity-acp`, the folder that 1.4 used. On macOS the CLI keeps the Google token in one Keychain
+an app data folder (`src/backend/antigravity-app-data.ts`). An added account has its own `GEMINI_HOME` and
+uses `antigravity-acp`, the folder that 1.4 used. The default account uses `openbot-acp` in `~/.gemini`. Other
+tools that start `agy acp --app-data-dir antigravity-acp` use the Keychain in the shared folder, and the CLI
+moves tokens between the Keychain and the token file of that folder, so OpenBot's default account was signed
+out again and again (#23434). Before the first start of a process, `prepareOwnAntigravityAppData` copies
+`~/.gemini/antigravity-acp` to `openbot-acp.copying` without `log` and `crashes` (with a clone where the file
+system has one) and renames it to `openbot-acp`. The sessions and the sign-in come along, so chats resume and
+the user stays signed in. A failed copy is removed and logged, and that process keeps the shared folder; the
+next process tries again. The shared folder is not changed. With no shared folder, OpenBot makes an empty
+`openbot-acp`. CLI 1.5.24 reads its token file and writes its sessions in `openbot-acp` (checked on Linux).
+`scripts/antigravity-own-folder-e2e.ts` covers the copy, a new install, an added account and a failed copy. On macOS the CLI keeps the Google token in one Keychain
 item (`gemini`/`antigravity`) that every account would share. With `WSL_DISTRO_NAME` set it keeps the
 token in the file `antigravity-oauth-token` in the app data folder, so every Antigravity process gets
 `WSL_DISTRO_NAME=OpenBot` (`ANTIGRAVITY_ENV`). The CLI gives the variable to its tools and MCP

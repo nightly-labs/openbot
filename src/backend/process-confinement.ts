@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { workspaceTemporaryPaths } from "./agent/workspace-sandbox";
+import { antigravityAppDataDir, antigravityGeminiHome } from "./antigravity-app-data";
 import { isPathInside } from "./path-containment";
 
 export interface ProcessConfinement {
@@ -82,9 +83,9 @@ export function openCodeDataDirectory(env: NodeJS.ProcessEnv = process.env, home
   return join(env.XDG_DATA_HOME?.trim() || join(home, ".local/share"), "opencode");
 }
 
-export function antigravityStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
-  const geminiHome = env.GEMINI_HOME?.trim() || join(home, ".gemini");
-  const acp = join(geminiHome, "antigravity-acp");
+export function antigravityStatePaths(env: NodeJS.ProcessEnv = process.env): ProviderStatePaths {
+  const geminiHome = antigravityGeminiHome(env);
+  const acp = antigravityAppDataDir(env);
   return {
     writable: [acp, join(geminiHome, "artifacts"), join(geminiHome, "config", "projects")],
     protected: [join(acp, "settings.json"), join(acp, "trusted_workspaces.json")],
