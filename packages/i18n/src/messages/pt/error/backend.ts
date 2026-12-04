@@ -422,6 +422,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "A pasta não existe ou já foi excluída.",
   "error.backend.libraryFolderOtherAgent": "Um arquivo só pode ir para uma pasta do seu agente.",
   "error.backend.libraryFolderMoveInvalid": "Esta pasta não pode ser movida para lá.",
+  "error.backend.dashboardCardLimit": "O Painel pode ter apenas {limit} cartões.",
+  "error.backend.dashboardCardGone": "O cartão não existe ou já foi removido.",
+  "error.backend.dashboardCardSize": "O cartão não pode ter este tamanho.",
+  "error.backend.dashboardChart": "O gráfico do cartão não é válido.",
+  "error.backend.dashboardContent": "O título ou o conteúdo do cartão está vazio ou é longo demais.",
+  "error.backend.dashboardRefresh":
+    "A atualização automática precisa de um comando e de um intervalo de 10 segundos a 1 dia.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser exclusivos.",
