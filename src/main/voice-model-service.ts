@@ -147,6 +147,10 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 
+export function hasVoiceModelFiles(modelId: DownloadedModelId, directory: string): boolean {
+  return VOICE_MODEL_FILES[modelId].every((file) => existsSync(join(directory, file.name)));
+}
+
 const RETIRED_MODEL_FILES: Partial<Record<DownloadedModelId, readonly string[]>> = {
   "whisper-turbo": ["turbo-decoder.int8.onnx"],
 };

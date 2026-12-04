@@ -18,6 +18,7 @@ import {
   customProviderOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type LocalVoiceModelId,
   type QueueSnapshot,
   queueHoldWorker,
   routineRunsTurn,
@@ -155,6 +156,7 @@ export function ConversationComposer() {
     dismissVoiceStopNotice,
     voiceLanguageNotice,
     dismissVoiceLanguageNotice,
+    otherVoiceLanguageModelId,
     chooseOtherVoiceLanguage,
     voiceLiveText,
     voicePhase: sharedVoicePhase,
@@ -752,7 +754,9 @@ export function ConversationComposer() {
             {() => (
               <ComposerNotice
                 tone="info"
-                body={t("composer.voice.languageNotice", { size: format.fileSize(whisperModelBytes()) })}
+                body={t("composer.voice.languageNotice", {
+                  size: format.fileSize(localVoiceModelBytes(otherVoiceLanguageModelId())),
+                })}
                 action={
                   <Button type="button" size="sm" onClick={() => void chooseOtherVoiceLanguage()}>
                     {t("composer.voice.languageNotice.action")}
@@ -1039,11 +1043,8 @@ const QueuePanel = lazy(() =>
   import("@openbot/ui/features/conversation/QueuePanel").then((module) => ({ default: module.QueuePanel })),
 );
 
-function whisperModelBytes(): number {
-  return (
-    VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
-    0
-  );
+function localVoiceModelBytes(modelId: LocalVoiceModelId): number {
+  return VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === modelId ? [model.bytes] : []))[0] ?? 0;
 }
 
 function opencodeModelName(option: ClientAgentModelOption): string {
