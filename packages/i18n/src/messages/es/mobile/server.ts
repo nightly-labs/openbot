@@ -1136,6 +1136,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot abre la página de inicio de sesión del proveedor en este teléfono. Si tienes que copiar algo de vuelta, OpenBot muestra antes los pasos.",
   "mobile.server.providers.connectOnComputer": "Conecta este proveedor en OpenBot en un ordenador.",
+  "mobile.server.providers.turnOnOnComputer": "Activa este proveedor en OpenBot en un ordenador.",
   "mobile.server.providers.signInTo": "Iniciar sesión en {name}",
   "mobile.server.providers.starting": "Iniciando sesión en el servidor…",
   "mobile.server.providers.openPage": "Abrir página de acceso",
@@ -1204,6 +1205,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Instalado",
   "mobile.server.providers.status.notInstalled": "Sin instalar",
   "mobile.server.providers.status.checking": "Comprobando",
+  "mobile.server.providers.status.off": "Apagado",
   "mobile.server.providers.addAccountWithCode": "Añadir cuenta con código",
   "mobile.server.providers.accountSignInWithCode": "Usar código",
   "mobile.server.providers.accountsKeyHint":
@@ -1315,6 +1317,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse usa esta clave, no tu inicio de sesión. Para usar tu inicio de sesión, elimina la clave.",
   "mobile.server.providers.sectionUse": "Uso",
+  "mobile.server.providers.useProvider": "Usar {name}",
+  "mobile.server.providers.turnOnToUse": "Activa {name} para usarlo.",
   "mobile.server.providers.unused": "Ningún agente lo usa",
   "mobile.server.providers.usedByCount": { one: "1 agente lo usa", other: "{count} agentes lo usan" },
   "mobile.server.providers.defaultForNew": "Predeterminado para agentes nuevos",

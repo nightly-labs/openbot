@@ -97,6 +97,7 @@ export function ServerProviderAccountScreen() {
           ? admin.signOut
           : null
       }
+      off={rows.some((row) => row.id === provider && row.status?.off === true)}
       onChanged={accounts.refresh}
       onStatusChanged={refreshStatus}
     />
@@ -113,6 +114,7 @@ function AccountPage({
   pool,
   usageResets,
   signOut,
+  off,
   onChanged,
   onStatusChanged,
 }: {
@@ -125,6 +127,7 @@ function AccountPage({
   pool: ProviderAccountPool | undefined;
   usageResets: ProviderAdmin["usageResets"];
   signOut: ProviderAdmin["signOut"];
+  off: boolean;
   onChanged: () => Promise<void>;
   onStatusChanged: () => Promise<void>;
 }) {
@@ -252,7 +255,7 @@ function AccountPage({
             </SettingsRow>
           </SettingsSection>
         ) : null
-      ) : accounts.canSignIn(provider) || codeSignIn ? (
+      ) : !off && (accounts.canSignIn(provider) || codeSignIn) ? (
         <SettingsSection footer={t("mobile.server.providers.relayHint")}>
           {accounts.canSignIn(provider) ? (
             <SettingsRow

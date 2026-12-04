@@ -1089,6 +1089,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot opent de aanmeldpagina van de provider op deze telefoon. Als je iets moet terugkopiëren, toont OpenBot eerst de stappen.",
   "mobile.server.providers.connectOnComputer": "Verbind deze aanbieder in OpenBot op een computer.",
+  "mobile.server.providers.turnOnOnComputer": "Zet deze aanbieder aan in OpenBot op een computer.",
   "mobile.server.providers.signInTo": "Aanmelden bij {name}",
   "mobile.server.providers.starting": "De login op de server starten…",
   "mobile.server.providers.openPage": "Open inlogpagina",
@@ -1157,6 +1158,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Geïnstalleerd",
   "mobile.server.providers.status.notInstalled": "Niet geïnstalleerd",
   "mobile.server.providers.status.checking": "Controleren",
+  "mobile.server.providers.status.off": "Uit",
   "mobile.server.providers.addAccountWithCode": "Account toevoegen met code",
   "mobile.server.providers.accountSignInWithCode": "Inloggen met code",
   "mobile.server.providers.accountsKeyHint":
@@ -1269,6 +1271,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse gebruikt deze sleutel, niet je login. Verwijder de sleutel om je login te gebruiken.",
   "mobile.server.providers.sectionUse": "Gebruik",
+  "mobile.server.providers.useProvider": "{name} gebruiken",
+  "mobile.server.providers.turnOnToUse": "Zet {name} aan om het te gebruiken.",
   "mobile.server.providers.unused": "Geen agent gebruikt deze",
   "mobile.server.providers.usedByCount": { one: "1 agent gebruikt deze", other: "{count} agents gebruiken deze" },
   "mobile.server.providers.defaultForNew": "Standaard voor nieuwe agents",

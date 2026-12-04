@@ -1364,6 +1364,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot פותח את דף ההתחברות של הספק בטלפון הזה. אם צריך להעתיק משהו בחזרה, OpenBot מציג קודם את השלבים.",
   "mobile.server.providers.connectOnComputer": "יש לחבר את הספק הזה ב-OpenBot במחשב.",
+  "mobile.server.providers.turnOnOnComputer": "יש להפעיל את הספק הזה ב-OpenBot במחשב.",
   "mobile.server.providers.signInTo": "התחברות ל-{name}",
   "mobile.server.providers.starting": "מתחיל את ההתחברות בשרת…",
   "mobile.server.providers.openPage": "פתיחת דף ההתחברות",
@@ -1432,6 +1433,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "מותקן",
   "mobile.server.providers.status.notInstalled": "לא מותקן",
   "mobile.server.providers.status.checking": "בודק",
+  "mobile.server.providers.status.off": "כבוי",
   "mobile.server.providers.accounts": "חשבונות",
   "mobile.server.providers.accountsHint":
     "כל סוכן משתמש בחשבון אחד. את החשבון בוחרים בהגדרות הסוכן. חשבון חדש מתחבר בדף שלו בטלפון הזה.",
@@ -1553,6 +1555,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse משתמש במפתח הזה, לא בהתחברות שלך. כדי להשתמש בהתחברות, יש להסיר את המפתח.",
   "mobile.server.providers.sectionUse": "שימוש",
+  "mobile.server.providers.useProvider": "שימוש ב-{name}",
+  "mobile.server.providers.turnOnToUse": "יש להפעיל את {name} כדי להשתמש בו.",
   "mobile.server.providers.unused": "אף סוכן לא משתמש בו",
   "mobile.server.providers.usedByCount": {
     one: "סוכן אחד משתמש בו",
