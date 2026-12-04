@@ -114,6 +114,12 @@ const HOLD_TEXT = {
 
 const STICK_DISTANCE = 48;
 
+const READER_INPUT_WINDOW_MS = 250;
+
+const UP_SCROLL_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "PageUp", "Home"]);
+
+const DOWN_SCROLL_KEYS: ReadonlySet<string> = new Set(["ArrowDown", "PageDown", "End"]);
+
 const MARKER_ROW_KINDS: ReadonlySet<ChatActionMarkerModel["kind"]> = new Set([
   "skill-lifecycle",
   "instructions-change",
@@ -128,6 +134,26 @@ const MARKER_ROW_KINDS: ReadonlySet<ChatActionMarkerModel["kind"]> = new Set([
 ]);
 const NEAR_SCROLL_VIEWS = 2;
 const OLDER_PRELOAD_VIEWS = 1;
+
+function editableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  );
+}
+
+const DIALOG_SELECTOR = "[role=dialog], [role=alertdialog]";
+
+function innerScrollTakesWheel(target: EventTarget | null, scroller: HTMLElement, deltaY: number): boolean {
+  for (let node = target instanceof Element ? target : null; node && node !== scroller; node = node.parentElement) {
+    if (node.scrollHeight <= node.clientHeight) continue;
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow !== "auto" && overflow !== "scroll") continue;
+    if (deltaY < 0 ? node.scrollTop > 0 : node.scrollTop + node.clientHeight < node.scrollHeight) return true;
+  }
+  return false;
+}
 
 function shownInThread(message: AgentMessage): boolean {
   if (message.kind === "thinking" || message.kind === "memory-changes") return false;
@@ -245,6 +271,7 @@ export interface AgentThreadViewProps {
   backgroundWorkSince?: number | undefined;
   stepsOpenByDefault?: boolean | undefined;
   scrollRef?: ((element: HTMLElement) => void) | undefined;
+  leaveLatestRequest?: number | undefined;
   showFullMessage?: ((message: AgentMessage) => boolean) | undefined;
   sendShortcut?: SendShortcut | undefined;
   onCopyMessage?: ((message: AgentMessage) => void) | undefined;
@@ -343,6 +370,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     atEnd = true;
     newer.onLoad();
   }
+  let leaveRequestAt = Number.NEGATIVE_INFINITY;
+  const shownLeaveRequest = untrack(() => props.leaveLatestRequest);
+  createEffect(
+    () => props.leaveLatestRequest,
+    (request) => {
+      if (request !== undefined && request !== shownLeaveRequest) leaveRequestAt = performance.now();
+    },
+  );
   let shownTaskId = untrack(() => props.task?.id);
   const rotatingActivityLabel = nextAgentActivityLabel();
   const plainActivity = () => props.responseStyle === "natural";
@@ -364,13 +399,64 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     const list = messageList;
     if (!element || !list) return fades.stop;
     let lastTop = element.scrollTop;
-    let lastHeight = element.scrollHeight;
+    let readerUpAt = Number.NEGATIVE_INFINITY;
+    let userActionAt = Number.NEGATIVE_INFINITY;
+    let readerDragging = false;
+    let lastTouchY: number | undefined;
+    const noteReader = (up: boolean) => {
+      readerUpAt = up ? performance.now() : Number.NEGATIVE_INFINITY;
+    };
+    const readerMovesUp = () =>
+      readerDragging ||
+      performance.now() - readerUpAt < READER_INPUT_WINDOW_MS ||
+      performance.now() - userActionAt < READER_INPUT_WINDOW_MS ||
+      performance.now() - leaveRequestAt < READER_INPUT_WINDOW_MS ||
+      element.querySelector("iframe:hover") !== null;
+    const onWheel = (event: WheelEvent) => {
+      if (
+        event.ctrlKey ||
+        event.deltaY === 0 ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+        innerScrollTakesWheel(event.target, element, event.deltaY)
+      )
+        return;
+      noteReader(event.deltaY < 0);
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const y = event.touches.length === 1 ? event.touches[0]?.clientY : undefined;
+      if (y !== undefined && lastTouchY !== undefined && y !== lastTouchY) noteReader(y > lastTouchY);
+      lastTouchY = y;
+    };
+    const onTouchEnd = () => {
+      lastTouchY = undefined;
+    };
+    const onUserPointerDown = (event: PointerEvent) => {
+      const inThread = event.target instanceof Node && element.contains(event.target);
+      readerDragging = inThread;
+      if (inThread || (event.target instanceof Element && event.target.closest(DIALOG_SELECTOR)))
+        userActionAt = performance.now();
+    };
+    const onUserKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") userActionAt = performance.now();
+      else if (editableTarget(event.target)) return;
+      else if (UP_SCROLL_KEYS.has(event.key) || (event.key === " " && event.shiftKey)) noteReader(true);
+      else if (DOWN_SCROLL_KEYS.has(event.key) || event.key === " ") noteReader(false);
+    };
+    const onFocusIn = () => {
+      userActionAt = performance.now();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.buttons === 0) readerDragging = false;
+    };
+    const endDrag = () => {
+      readerDragging = false;
+    };
     const onScroll = () => {
-      const { scrollTop, scrollHeight } = element;
-      if (scrollHeight - scrollTop - element.clientHeight < STICK_DISTANCE) atEnd = true;
-      else if (scrollTop < lastTop && scrollHeight >= lastHeight) atEnd = false;
+      const { scrollTop } = element;
+      if (element.scrollHeight - scrollTop - element.clientHeight < STICK_DISTANCE) atEnd = true;
+      else if (scrollTop < lastTop && readerMovesUp()) atEnd = false;
+      else if (scrollTop < lastTop && atEnd) element.scrollTop = element.scrollHeight;
       lastTop = scrollTop;
-      lastHeight = scrollHeight;
       loadOlderNearTop(element);
     };
     const follow = new ResizeObserver(() => {
@@ -385,9 +471,31 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     if (atEnd) element.scrollTop = element.scrollHeight;
     loadOlderNearTop(element);
     element.addEventListener("scroll", onScroll, { passive: true });
+    element.addEventListener("wheel", onWheel, { passive: true });
+    element.addEventListener("touchmove", onTouchMove, { passive: true });
+    element.addEventListener("touchend", onTouchEnd);
+    element.addEventListener("touchcancel", onTouchEnd);
+    element.addEventListener("focusin", onFocusIn);
+    window.addEventListener("pointerdown", onUserPointerDown, true);
+    window.addEventListener("keydown", onUserKeyDown, true);
+    window.addEventListener("pointermove", onPointerMove, true);
+    window.addEventListener("pointerup", endDrag, true);
+    window.addEventListener("pointercancel", endDrag, true);
+    window.addEventListener("blur", endDrag);
     return () => {
       follow.disconnect();
       element.removeEventListener("scroll", onScroll);
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("touchmove", onTouchMove);
+      element.removeEventListener("touchend", onTouchEnd);
+      element.removeEventListener("touchcancel", onTouchEnd);
+      element.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("pointerdown", onUserPointerDown, true);
+      window.removeEventListener("keydown", onUserKeyDown, true);
+      window.removeEventListener("pointermove", onPointerMove, true);
+      window.removeEventListener("pointerup", endDrag, true);
+      window.removeEventListener("pointercancel", endDrag, true);
+      window.removeEventListener("blur", endDrag);
       fades.stop();
     };
   });
