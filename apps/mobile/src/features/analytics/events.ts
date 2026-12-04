@@ -45,6 +45,7 @@ export const MOBILE_EVENTS = {
     launch_ms: duration,
     route: iceRoute,
     vpn: ["off", "on", "proxy", "unknown"],
+    transport: ["native", "web_view"],
   },
   conversation_opened: { ...outcome, ...agent },
   message_send: {
