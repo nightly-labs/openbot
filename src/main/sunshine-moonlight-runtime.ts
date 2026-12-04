@@ -47,6 +47,8 @@ export class RemoteRuntimeStartError extends Error {
 }
 
 const SOFTWARE_ENCODER_MS = 7 * 24 * 60 * 60 * 1000;
+const ACTIVE_DISPLAY_CHECKS = 3;
+const ACTIVE_DISPLAY_CHECK_INTERVAL_MS = 1_000;
 const MOONLIGHT_STREAMER_SLOTS = 4;
 const SUNSHINE_DEFAULT_BASE_PORT = 47_989;
 const SUNSHINE_PORT_FAMILY_OFFSETS = [-5, 0, 1, 9, 10, 11, 21];
@@ -466,6 +468,18 @@ export class SunshineMoonlightRuntime {
       "sunshine",
       "OpenBot: no picture reached the viewer with the hardware encoder. Sunshine uses the software encoder for 7 days from its next start.\n",
     );
+  }).bind(this);
+
+  readonly hasActiveDisplay = Effect.fn("SunshineMoonlightRuntime.hasActiveDisplay")(function* (
+    this: SunshineMoonlightRuntime,
+  ): Effect.fn.Return<boolean> {
+    if (this.#options.platform !== "win32") return true;
+    for (let check = 1; ; check += 1) {
+      const capturable = yield* this.#readSunshineDisplaysEffect().pipe(Effect.catch(() => Effect.succeed(null)));
+      if (capturable === null || capturable.length > 0) return true;
+      if (check >= ACTIVE_DISPLAY_CHECKS) return false;
+      yield* Effect.sleep(ACTIVE_DISPLAY_CHECK_INTERVAL_MS);
+    }
   }).bind(this);
 
   readonly #softwareEncoderActiveEffect = Effect.fn("SunshineMoonlightRuntime.softwareEncoderActive")(function* (
@@ -920,9 +934,9 @@ export class SunshineMoonlightRuntime {
     return { hostId, hostIds, desktopAppId: desktop.app_id };
   });
 
-  readonly #getSunshineDisplaysEffect = Effect.fn("SunshineMoonlightRuntime.getSunshineDisplays")(function* (
+  readonly #readSunshineDisplaysEffect = Effect.fn("SunshineMoonlightRuntime.readSunshineDisplays")(function* (
     this: SunshineMoonlightRuntime,
-  ): Effect.fn.Return<RemoteDesktopDisplay[], RemoteDesktopOperationError> {
+  ) {
     const native = yield* sunshineJsonEffect(
       yield* desktopSync(() => this.#requireSunshineHttpsPort()),
       "/api/openbot/displays",
@@ -930,8 +944,15 @@ export class SunshineMoonlightRuntime {
       join(this.#options.stateDirectory, "sunshine-cert.pem"),
       sunshineDisplaysSchema,
     );
+    return native.displays;
+  });
+
+  readonly #getSunshineDisplaysEffect = Effect.fn("SunshineMoonlightRuntime.getSunshineDisplays")(function* (
+    this: SunshineMoonlightRuntime,
+  ): Effect.fn.Return<RemoteDesktopDisplay[], RemoteDesktopOperationError> {
+    const native = yield* this.#readSunshineDisplaysEffect();
     const local = this.#options.getDisplays();
-    const displays = native.displays.flatMap((display, index) => {
+    const displays = native.flatMap((display, index) => {
       const metadata =
         local.find((candidate) => candidate.id === display.id) ??
         local.find((candidate) => {

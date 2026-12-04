@@ -24,6 +24,8 @@ export const messages = {
   "error.remote.screenRecordingDenied": "主机未允许 OpenBot 录制屏幕。请在主机上授予屏幕录制权限后重试。",
   "error.remote.windowsSessionDisconnected":
     "主机上的 Windows 会话已断开，没有可共享的屏幕。请在主机的屏幕上登录 Windows，然后重试。",
+  "error.remote.windowsNoActiveDisplay":
+    "主机上没有打开的屏幕，因此没有可共享的画面。请在主机上打开或连接显示器或电视，然后重试。",
   "error.remote.windowsCaptureDenied":
     "主机上的 Windows 不允许 OpenBot 录制屏幕。请在主机的屏幕上解锁 Windows 并关闭所有管理员提示，然后重试。如果问题仍然存在，请重启主机。",
   "error.remote.macScreenLocked": "Mac 已锁定，无法共享屏幕。请在 Mac 的屏幕上解锁，然后重试。",
