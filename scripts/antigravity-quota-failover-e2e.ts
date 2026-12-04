@@ -42,7 +42,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash"];
 const servers = new Map();
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
@@ -200,7 +200,9 @@ function teammateTurn(message, params, text) {
   if (shown) update(sessionId, { sessionUpdate: "tool_call", toolCallId: callId, title: "openbot / tool_call", kind: "other", status: "in_progress", rawInput: { name: "openbot.send_message" } });
   sendMessage(sessionId, args).then(() => {
     if (shown) update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: callId, status: "completed", rawOutput: { ok: true } });
-    done(NL + "\u26A0 Agent execution terminated due to error: Post https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent: read tcp 192.0.2.5:5555->198.51.100.1:443: read: connection reset by peer");
+    done(model === "gemini-reply-q"
+      ? NL + "\u26A0 Usage Limit Reached" + NL + NL + "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 89h21m"
+      : NL + "\u26A0 Agent execution terminated due to error: Post https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent: read tcp 192.0.2.5:5555->198.51.100.1:443: read: connection reset by peer");
   });
   return true;
 }
@@ -842,6 +844,15 @@ try {
     assert.equal(result.model, BACKUP, `${name}: the next message uses the backup model`);
     result.passed = true;
   }
+
+  const lockedTeammate = await askTeammate("teammate replied, then Google locked the plan", "gemini-reply-q");
+  assert.deepEqual(lockedTeammate.replies, ["TEAMMATE-REPLY"], "After a plan lock, the asker gets exactly one reply.");
+  assert.deepEqual(
+    lockedTeammate.result.prompts.map((prompt) => prompt.model),
+    ["gemini-reply-q"],
+    "After a plan lock, the answered request does not run again.",
+  );
+  lockedTeammate.result.passed = true;
 
   const unanswered = await askTeammate("teammate sent a note but no reply, then a network error", "gemini-reply-c");
   assert.deepEqual(

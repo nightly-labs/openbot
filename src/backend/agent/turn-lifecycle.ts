@@ -2880,7 +2880,8 @@ export class TurnLifecycle {
       const instructionsChange = yield* this.#instructions.finishTurn(agentId, turnId, workspace);
       const routineSession = this.#conversation.isRoutineSession(threadId);
       const failedOnProvider = failover !== undefined && !limited && status === "failed" && running !== undefined;
-      const sentMessages = failedOnProvider ? this.#mailbox.sentFromTurn(agentId, turnId) : [];
+      const sentMessages =
+        failedOnProvider || (limited && running !== undefined) ? this.#mailbox.sentFromTurn(agentId, turnId) : [];
       const mayRunAgain = failedOnProvider && !running.acted;
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
       const stoppedAfterWork =
@@ -2955,7 +2956,7 @@ export class TurnLifecycle {
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
             })
           : null;
-      const carriesWork = this.#carriesWork(agentId, turnId, running);
+      const carriesWork = sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running);
       const waitsHere = channelTurn
         ? deliveries.some(({ channelId }) => channelId !== undefined)
         : deliveries.every(({ channelId }) => channelId === undefined);
@@ -2967,7 +2968,10 @@ export class TurnLifecycle {
         (yield* this.#channelsKeepDeliveries(deliveries));
       if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
-      const requeue = repeatable && (!channelTurn || continuing);
+      const answeredAtLimit = repeatable
+        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+        : [];
+      const requeue = repeatable && answeredAtLimit.length < deliveries.length && (!channelTurn || continuing);
       const resumed =
         limited && running?.unprompted === true && deliveries.length === 0 && !channelTurn && !routineSession
           ? this.#backgroundWork(agentId, turnId, snapshot, running)
@@ -3085,12 +3089,13 @@ export class TurnLifecycle {
         return;
       }
       if (requeue) {
+        yield* this.#closeAnswered(snapshot, answeredAtLimit);
         yield* this.#requeueTurn(
           agentId,
           threadId,
           turnId,
           snapshot,
-          deliveries,
+          deliveries.filter((context) => !answeredAtLimit.includes(context)),
           continuing ? yield* continuedWork : undefined,
           running?.failureReports,
         );
@@ -3107,12 +3112,7 @@ export class TurnLifecycle {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
         }
-        for (const { delivery } of failedOver ? answeredDeliveries : []) {
-          this.#refusedRetries.delete(delivery.id);
-          this.#failoverRetries.delete(delivery.id);
-          yield* this.#mailbox.markTerminal(delivery.id, "completed", null).pipe(toTurnOperationFailed);
-          this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
-        }
+        if (failedOver) yield* this.#closeAnswered(snapshot, answeredDeliveries);
         const marksFailure = failedOver || (channelRunsAgain && backupTakes());
         const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, failover) : null;
         yield* this.#requeueTurn(
@@ -3806,6 +3806,19 @@ export class TurnLifecycle {
     yield* this.#requeueTurn(agentId, threadId, turnId, snapshot, deliveries, continuation);
     yield* this.#hooks.dropRefusedSession(agentId, threadId);
     this.#hooks.scheduleDrain(agentId);
+  }, Effect.uninterruptible);
+
+  readonly #closeAnswered = Effect.fn("TurnLifecycle.closeAnswered")(function* (
+    this: TurnLifecycle,
+    snapshot: ConversationSnapshot,
+    answered: readonly DeliveryContext[],
+  ) {
+    for (const { delivery } of answered) {
+      this.#refusedRetries.delete(delivery.id);
+      this.#failoverRetries.delete(delivery.id);
+      yield* this.#mailbox.markTerminal(delivery.id, "completed", null).pipe(toTurnOperationFailed);
+      this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
+    }
   }, Effect.uninterruptible);
 
   readonly #requeueTurn = Effect.fn("TurnLifecycle.requeueTurn")(function* (
