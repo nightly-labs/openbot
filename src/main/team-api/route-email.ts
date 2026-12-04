@@ -11,6 +11,8 @@ import {
   EMAIL_ADMIN_ROUTES,
   EMAIL_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_TEMPLATE_ROUTES,
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -33,6 +35,7 @@ import {
   parseEmailPictureUpload,
   parseEmailSend,
   parseEmailSettings,
+  parseEmailSignatureCardInput,
   parseEmailSignatureDefault,
   parseEmailSignatureInput,
   parseEmailSuggest,
@@ -47,7 +50,8 @@ import { readJson, requireAdmin, WEBRTC_FRAME_BODY_BUDGET } from "./request-help
 
 const DRAFT_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_DRAFTS_ROUTES));
 const EMAIL_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_ROUTES), ...DRAFT_PATHS]);
-const TEMPLATE_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_TEMPLATE_ROUTES));
+const CARD_PATHS: ReadonlySet<string> = new Set(Object.values(EMAIL_SIGNATURE_CARD_ROUTES));
+const TEMPLATE_PATHS: ReadonlySet<string> = new Set([...Object.values(EMAIL_TEMPLATE_ROUTES), ...CARD_PATHS]);
 
 const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   auth: 502,
@@ -118,10 +122,28 @@ function oldestIndex(messages: readonly EmailMessage[]): number {
   );
 }
 
+function withoutRich({ html: _html, inline: _inline, ...message }: EmailMessage): EmailMessage {
+  return message;
+}
+
+function oldestFirst(messages: readonly EmailMessage[]): number[] {
+  return messages
+    .map((_, index) => index)
+    .sort((a, b) => Date.parse(messages[a]?.at ?? "") - Date.parse(messages[b]?.at ?? ""));
+}
+
 function fittedThread(thread: EmailThread): EmailThread {
   let bytes = bytesOf(thread);
   if (bytes <= WEBRTC_FRAME_BODY_BUDGET) return thread;
   const messages = [...thread.messages];
+  for (const index of oldestFirst(messages)) {
+    const message = messages[index];
+    if (bytes <= WEBRTC_FRAME_BODY_BUDGET) break;
+    if (!message?.html) continue;
+    const plain = withoutRich(message);
+    bytes -= bytesOf(message) - bytesOf(plain);
+    messages[index] = plain;
+  }
   while (messages.length > 1 && bytes > WEBRTC_FRAME_BODY_BUDGET) {
     const [dropped] = messages.splice(oldestIndex(messages), 1);
     bytes -= bytesOf(dropped) + 1;
@@ -150,6 +172,8 @@ export async function routeEmail(
   if (DRAFT_PATHS.has(path) && !capabilities.has(EMAIL_DRAFTS_CAPABILITY))
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (TEMPLATE_PATHS.has(path) && !capabilities.has(EMAIL_TEMPLATES_CAPABILITY))
+    throw new HttpError(400, sourceText("error.email.serverTooOld"));
+  if (CARD_PATHS.has(path) && !capabilities.has(EMAIL_SIGNATURE_CARDS_CAPABILITY))
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
@@ -196,6 +220,10 @@ export async function routeEmail(
       return json(200, await run(email.removeSignature(parse(parseEmailTemplateRef, body))));
     case EMAIL_TEMPLATE_ROUTES.setDefaultSignature:
       return json(200, await run(email.setDefaultSignature(parse(parseEmailSignatureDefault, body))));
+    case EMAIL_SIGNATURE_CARD_ROUTES.cards:
+      return json(200, fitted(await run(email.signatureCards())));
+    case EMAIL_SIGNATURE_CARD_ROUTES.saveCard:
+      return json(200, await run(email.saveSignatureCard(parse(parseEmailSignatureCardInput, body))));
     case EMAIL_TEMPLATE_ROUTES.addPicture:
       return json(200, await run(email.addPicture(parse(parseEmailPictureUpload, body))));
     case EMAIL_TEMPLATE_ROUTES.picture:

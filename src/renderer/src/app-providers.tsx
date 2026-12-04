@@ -1,4 +1,9 @@
-import { type ChatWindowTarget, type EmailWindowTarget, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
+import {
+  type ChatWindowTarget,
+  type DashboardWindowTarget,
+  type EmailWindowTarget,
+  LOCAL_SERVER_ID,
+} from "@openbot/contracts/ipc";
 import type { JSX } from "@solidjs/web";
 import { type ParentProps, Show, untrack } from "solid-js";
 import { AnsweredPromptsProvider } from "./answered-prompts";
@@ -14,6 +19,7 @@ import { AgentsProvider } from "./features/agents/agents-context";
 import { BrowserTabsProvider } from "./features/browser/browser-context";
 import { ServerBrowserWindowBridge } from "./features/browser/ServerBrowserWindowBridge";
 import { ChannelsProvider } from "./features/channels/channels-context";
+import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { readStoredComposerDrafts } from "./features/conversation/composer-draft-storage";
 import { ConversationProvider } from "./features/conversation/conversation-context";
 import {
@@ -58,10 +64,11 @@ export interface AppProps {
   peopleEnabled?: boolean | undefined;
   chatWindow?: ChatWindowTarget | null | undefined;
   emailWindow?: EmailWindowTarget | null | undefined;
+  dashboardWindow?: DashboardWindowTarget | null | undefined;
 }
 
 export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
-  const secondaryWindow = Boolean(props.chatWindow || props.emailWindow);
+  const secondaryWindow = Boolean(props.chatWindow || props.emailWindow || props.dashboardWindow);
   const stableConversation = createStableConversationState(
     { onTypingChange: secondaryWindow ? () => undefined : notifyTeamTyping },
     !secondaryWindow,
@@ -75,6 +82,7 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
       peopleEnabled={props.peopleEnabled}
       chatWindow={props.chatWindow}
       emailWindow={props.emailWindow}
+      dashboardWindow={props.dashboardWindow}
     >
       <I18nProvider>
         <AuthProvider>
@@ -100,9 +108,11 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
                                                 <Show when={!secondaryWindow}>
                                                   <AppBootstrap />
                                                 </Show>
-                                                <ServerScopeBoundary stableConversation={stableConversation}>
-                                                  {props.children}
-                                                </ServerScopeBoundary>
+                                                <ChatChartProvider>
+                                                  <ServerScopeBoundary stableConversation={stableConversation}>
+                                                    {props.children}
+                                                  </ServerScopeBoundary>
+                                                </ChatChartProvider>
                                               </AgentReadTrackingProvider>
                                             </WindowPageProvider>
                                           </CreditModelsProvider>

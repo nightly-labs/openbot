@@ -405,6 +405,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "Папка не существует или уже удалена.",
   "error.backend.libraryFolderOtherAgent": "Файл можно поместить только в папку его агента.",
   "error.backend.libraryFolderMoveInvalid": "Эту папку нельзя туда переместить.",
+  "error.backend.dashboardCardLimit": "На Панели может быть только {limit} карточек.",
+  "error.backend.dashboardCardGone": "Карточка не существует или уже удалена.",
+  "error.backend.dashboardCardSize": "Карточка не может быть такого размера.",
+  "error.backend.dashboardChart": "Диаграмма на карточке недопустима.",
+  "error.backend.dashboardContent": "Заголовок или содержимое карточки пустые или слишком длинные.",
+  "error.backend.dashboardRefresh": "Для автоматического обновления нужны команда и интервал от 10 секунд до 1 дня.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Названия разделов должны быть уникальными.",
@@ -414,6 +420,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Граница прочитанного больше недоступна.",
   "error.backend.sharedFileOutside": "Общий файл должен находиться внутри общего каталога.",
   "error.backend.sharedPathIsFolder": "Общий путь — это папка, а не файл.",
+  "error.backend.pathIsFolder":
+    "Эта ссылка ведёт на папку, а не на файл. Попросите агента дать ссылку на файл в этой папке.",
   "error.backend.sharedPathNotFile": "Общий путь не является файлом.",
   "error.backend.workspaceFileOutside":
     "Файл рабочего пространства должен находиться внутри рабочего пространства агента.",

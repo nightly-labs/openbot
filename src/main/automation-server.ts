@@ -270,8 +270,9 @@ export class AutomationServer {
     const agent = this.#requireAgent(agentId);
     if (route === "settings") {
       const { runtime, providerAccountId } = settingsRequest(value);
-      const requested = requestedRuntime(agent, runtime, this.#options.listModels());
-      requireRunnableChange(agent, requested, this.#options.providerStatuses());
+      const statuses = this.#options.providerStatuses();
+      const requested = requestedRuntime(agent, runtime, this.#options.listModels(), statuses);
+      requireRunnableChange(agent, requested, statuses);
       const input: UpdateAgentInput = {
         agentId,
         ...requested,

@@ -73,7 +73,7 @@ export const messages = {
   "error.backend.contextCompactionStopped":
     "此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。每次嘗試都會把整個對話傳送給模型，並消耗你的方案額度。選擇「立即壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionRetrying":
-    "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它併發送你的訊息。",
+    "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它並發送你的訊息。",
   "error.backend.contextCompactionFailed": "壓縮此對話失敗。對話沒有變化。等待中的訊息現在會發送給智慧體。",
   "error.backend.contextCompactionTimedOut":
     "壓縮此對話超時，因此 OpenBot 已停止它。對話沒有變化。等待中的訊息現在會發送給智慧體。",
@@ -351,6 +351,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "該資料夾不存在或已被刪除。",
   "error.backend.libraryFolderOtherAgent": "檔案只能放入其所屬助手的資料夾。",
   "error.backend.libraryFolderMoveInvalid": "無法將此資料夾移到那裡。",
+  "error.backend.dashboardCardLimit": "儀表板最多隻能有 {limit} 張卡片。",
+  "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.dashboardCardSize": "卡片不能使用這個尺寸。",
+  "error.backend.dashboardChart": "卡片上的圖表無效。",
+  "error.backend.dashboardContent": "卡片標題或內容為空或過長。",
+  "error.backend.dashboardRefresh": "自動更新需要一個命令，以及 10 秒到 1 天之間的間隔。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱必須唯一。",
@@ -360,6 +366,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "讀取邊界已不可用。",
   "error.backend.sharedFileOutside": "共享檔案必須位於共享目錄內。",
   "error.backend.sharedPathIsFolder": "共享路徑是資料夾，不是檔案。",
+  "error.backend.pathIsFolder": "此連結指向資料夾，而不是檔案。請讓助手提供資料夾中某個檔案的連結。",
   "error.backend.sharedPathNotFile": "共享路徑不是檔案。",
   "error.backend.workspaceFileOutside": "工作區檔案必須位於助手工作區內。",
   "error.backend.workspacePathNotFile": "工作區路徑不是檔案。",

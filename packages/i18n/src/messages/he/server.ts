@@ -778,6 +778,9 @@ export const messages = {
   "server.update.autoInstallTitle": "התקנת עדכונים אוטומטית",
   "server.update.autoInstallDescription":
     "{name} מופעל מחדש לתוך עדכון שהורד כשהסוכנים שלו לא פעילים. חברים מתנתקים לזמן קצר ומתחברים שוב אוטומטית.",
+  "server.update.earlyAccessTitle": "גישה מוקדמת",
+  "server.update.earlyAccessDescription": "{name} מקבל כל גרסה בזמן ההפצה שלה, לפני רוב השרתים.",
+  "server.update.earlyAccessUnstable": "עלול להיות לא יציב",
   "server.update.waitingFor": "ממתין: {reasons}.",
   "server.update.disabledTitle": "עדכונים מרחוק כבויים",
   "server.update.disabledDescription":

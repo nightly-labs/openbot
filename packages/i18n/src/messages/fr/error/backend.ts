@@ -422,6 +422,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Le dossier n’existe pas ou a déjà été supprimé.",
   "error.backend.libraryFolderOtherAgent": "Un fichier ne peut aller que dans un dossier de son agent.",
   "error.backend.libraryFolderMoveInvalid": "Ce dossier ne peut pas être déplacé ici.",
+  "error.backend.dashboardCardLimit": "Le Tableau de bord ne peut contenir que {limit} cartes.",
+  "error.backend.dashboardCardGone": "La carte n’existe pas ou a déjà été retirée.",
+  "error.backend.dashboardCardSize": "La carte ne peut pas avoir cette taille.",
+  "error.backend.dashboardChart": "Le graphique de la carte n’est pas valide.",
+  "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
+  "error.backend.dashboardRefresh":
+    "La mise à jour automatique nécessite une commande et un intervalle de 10 secondes à 1 jour.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",
@@ -431,6 +438,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "La limite de lecture n’est plus disponible.",
   "error.backend.sharedFileOutside": "Le fichier partagé doit se trouver dans le dossier partagé.",
   "error.backend.sharedPathIsFolder": "Le chemin partagé est un dossier, pas un fichier.",
+  "error.backend.pathIsFolder":
+    "Ce lien pointe vers un dossier, pas vers un fichier. Demandez à l’agent un lien vers un fichier du dossier.",
   "error.backend.sharedPathNotFile": "Le chemin partagé n’est pas un fichier.",
   "error.backend.workspaceFileOutside": "Le fichier doit se trouver dans l’espace de travail de l’agent.",
   "error.backend.workspacePathNotFile": "Le chemin de l’espace de travail n’est pas un fichier.",

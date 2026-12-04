@@ -1,7 +1,8 @@
-import { type EmailDesignPicture, renderEmailDesign } from "@openbot/brand/email-designs";
+import { type EmailDesignPicture, renderEmailDesign, renderSignatureCardEmail } from "@openbot/brand/email-designs";
 import {
   EMAIL_TEMPLATE_DEFAULT_COLOR,
   EMAIL_TEMPLATE_DESIGNS,
+  type EmailSignatureCard,
   type EmailTemplate,
   type EmailTemplateDesign,
   type EmailTemplatePicture,
@@ -12,6 +13,8 @@ import {
   ChevronDown,
   ChevronRight,
   DropdownMenu,
+  Eye,
+  EyeOff,
   FileText,
   PencilLine,
   Settings,
@@ -33,7 +36,6 @@ export const EMAIL_DESIGN_NAMES = {
 const NO_TEMPLATE = "";
 const NO_SIGNATURE = "";
 const DESIGN_KEY_PREFIX = "design:";
-const PREVIEW_SETTLE_MS = 250;
 
 export function designKey(design: EmailTemplateDesign): string {
   return `${DESIGN_KEY_PREFIX}${design}`;
@@ -59,10 +61,16 @@ export interface EmailSignatureChoice {
   onManage: () => void;
 }
 
+export interface EmailPreviewChoice {
+  shown: boolean;
+  onToggle: () => void;
+}
+
 export function EmailTemplateMenu(props: {
   model: EmailModel;
   chosen: EmailChosenTemplate | null;
   signature?: EmailSignatureChoice | undefined;
+  preview?: EmailPreviewChoice | undefined;
   disabled?: boolean;
   onPick: (choice: EmailChosenTemplate | null, template: EmailTemplate | null) => void;
   onManage: () => void;
@@ -88,6 +96,8 @@ export function EmailTemplateMenu(props: {
       template: chosenName() ?? t("email.template.none"),
       signature: signatureName() ?? t("email.signature.none"),
     });
+  const previewLabel = (preview: EmailPreviewChoice) =>
+    t(preview.shown ? "email.template.hidePreview" : "email.template.showPreview");
   const pick = (value: string) => {
     if (value === NO_TEMPLATE) {
       props.onPick(null, null);
@@ -208,6 +218,16 @@ export function EmailTemplateMenu(props: {
               </DropdownMenu.Sub>
             )}
           </Show>
+          <Show when={props.preview}>
+            {(preview) => (
+              <DropdownMenu.Item onSelect={() => preview().onToggle()}>
+                <Show when={preview().shown} fallback={<Eye aria-hidden="true" />}>
+                  <EyeOff aria-hidden="true" />
+                </Show>
+                <span>{previewLabel(preview())}</span>
+              </DropdownMenu.Item>
+            )}
+          </Show>
           <DropdownMenu.Separator />
           <DropdownMenu.Item onSelect={props.onManage}>
             <Settings aria-hidden="true" />
@@ -232,7 +252,7 @@ function contentHeight(document: Document | null): number | null {
   return Math.ceil(document.documentElement.getBoundingClientRect().height);
 }
 
-function designPicture(
+export function designPicture(
   picture: EmailTemplatePicture | null,
   pictureUrl: (id: string) => string | null,
 ): EmailDesignPicture | null {
@@ -246,9 +266,13 @@ export function EmailTemplatePreview(props: {
   subject: string;
   text: string;
   pictureUrl: (id: string) => string | null;
+  card?: EmailSignatureCard | null;
   class?: string;
 }): JSX.Element {
-  const { t } = useText();
+  const card = () => {
+    const chosen = props.card;
+    return chosen ? { ...chosen, logo: designPicture(chosen.logo, props.pictureUrl) } : null;
+  };
   const html = () =>
     renderEmailDesign({
       design: props.style.design,
@@ -257,28 +281,111 @@ export function EmailTemplatePreview(props: {
       text: props.text,
       logo: designPicture(props.style.logo, props.pictureUrl),
       picture: designPicture(props.style.picture, props.pictureUrl),
+      card: card(),
     }).html;
-  const [shown, setShown] = createSignal(untrack(html));
+  return <EmailHtmlPreview html={html()} class={props.class} />;
+}
+
+export function EmailCardPreview(props: {
+  subject: string;
+  text: string;
+  card: EmailSignatureCard;
+  pictureUrl: (id: string) => string | null;
+}): JSX.Element {
+  const html = () =>
+    renderSignatureCardEmail({
+      subject: props.subject,
+      text: props.text,
+      card: { ...props.card, logo: designPicture(props.card.logo, props.pictureUrl) },
+    });
+  return <EmailHtmlPreview html={html()} />;
+}
+
+export function EmailHtmlPreview(props: { html: string; class?: string | undefined }): JSX.Element {
+  const { t } = useText();
   const [height, setHeight] = createSignal<number | null>(null);
-  createEffect(html, (next) => {
-    const timer = setTimeout(() => setShown(next), PREVIEW_SETTLE_MS);
-    return () => clearTimeout(timer);
-  });
+  let frame: HTMLIFrameElement | undefined;
+  let loaded = false;
+  const show = (html: string) => {
+    const document = frame?.contentDocument;
+    if (!loaded || !document) return;
+    replaceDocument(document, html);
+    setHeight(contentHeight(document));
+  };
+  createEffect(
+    () => props.html,
+    (next) => {
+      const pending = requestAnimationFrame(() => show(next));
+      return () => cancelAnimationFrame(pending);
+    },
+  );
   const frameStyle = () => {
     const measured = height();
     return measured === null ? undefined : `--email-template-preview-height: ${measured}px`;
   };
   return (
     <iframe
+      ref={(element) => {
+        frame = element;
+      }}
       class={["email-template-preview", props.class]}
       title={t("email.template.preview")}
       sandbox="allow-same-origin"
       referrerpolicy="no-referrer"
       tabindex="-1"
       scrolling="no"
-      srcdoc={shown()}
+      srcdoc={untrack(() => props.html)}
       style={frameStyle()}
-      onLoad={(event) => setHeight(contentHeight(event.currentTarget.contentDocument))}
+      onLoad={(event) => {
+        const document = event.currentTarget.contentDocument;
+        loaded = true;
+        document?.addEventListener("load", () => setHeight(contentHeight(document)), true);
+        show(props.html);
+      }}
     />
   );
+}
+
+function isElement(node: Node): node is Element {
+  return node.nodeType === Node.ELEMENT_NODE;
+}
+
+function syncAttributes(current: Element, next: Element): void {
+  for (const name of current.getAttributeNames()) {
+    if (!next.hasAttribute(name)) current.removeAttribute(name);
+  }
+  for (const name of next.getAttributeNames()) {
+    const value = next.getAttribute(name) ?? "";
+    if (current.getAttribute(name) !== value) current.setAttribute(name, value);
+  }
+}
+
+function syncChildren(document: Document, current: Node, next: Node): void {
+  const have = [...current.childNodes];
+  const want = [...next.childNodes];
+  want.forEach((node, index) => {
+    const old = have[index];
+    if (!old) {
+      current.appendChild(document.importNode(node, true));
+      return;
+    }
+    if (old.isEqualNode(node)) return;
+    if (old.nodeType === Node.TEXT_NODE && node.nodeType === Node.TEXT_NODE) {
+      old.nodeValue = node.nodeValue;
+      return;
+    }
+    if (isElement(old) && isElement(node) && old.tagName === node.tagName) {
+      syncAttributes(old, node);
+      syncChildren(document, old, node);
+      return;
+    }
+    old.replaceWith(document.importNode(node, true));
+  });
+  for (const extra of have.slice(want.length)) extra.remove();
+}
+
+function replaceDocument(document: Document, html: string): void {
+  const next = new DOMParser().parseFromString(html, "text/html");
+  syncAttributes(document.documentElement, next.documentElement);
+  syncChildren(document, document.documentElement, next.documentElement);
 }

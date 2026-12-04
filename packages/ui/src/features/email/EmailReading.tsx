@@ -32,13 +32,15 @@ import {
   Tag,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { Composer, composeContent, type EmailDraft, FromMenu } from "./EmailCompose";
 import { DictationGlow } from "./EmailDictation";
+import { EmailHtmlBody, type EmailHtmlHost } from "./EmailHtmlBody";
 import { moveTo, senderHere, threadHere } from "./EmailList";
 import { FolderMark, MenuMark, openReply, revealSelectedRow, SenderMark, TagMark, useEmailTime } from "./EmailParts";
 import type { EmailReplySuggester } from "./EmailSuggestions";
 import { EmailTemplatePreview } from "./EmailTemplateMenu";
+import { emailTextSegments } from "./email-html";
 import {
   EMAIL_KEYS,
   type EmailDraftContent,
@@ -60,7 +62,41 @@ import type { EmailViewState } from "./email-state";
 
 type PictureUrl = (id: string) => string | null;
 
-function MessageView(props: { message: EmailMessage; collapsed: boolean; pictureUrl: PictureUrl | null }) {
+function MessageText(props: { text: string; host: EmailHtmlHost }) {
+  return (
+    <For each={paragraphsOf(props.text)}>
+      {(paragraph) => (
+        <p>
+          <For each={emailTextSegments(paragraph)}>
+            {(segment) => (
+              <Show when={segment.kind === "link" ? segment : null} fallback={segment.text}>
+                {(link) => (
+                  <a
+                    href={link().url}
+                    rel="noreferrer noopener"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      props.host.openUrl(link().url);
+                    }}
+                  >
+                    {link().text}
+                  </a>
+                )}
+              </Show>
+            )}
+          </For>
+        </p>
+      )}
+    </For>
+  );
+}
+
+function MessageView(props: {
+  message: EmailMessage;
+  collapsed: boolean;
+  pictureUrl: PictureUrl | null;
+  rich: EmailHtmlHost;
+}) {
   const { t } = useText();
   const time = useEmailTime();
   const [open, setOpen] = createSignal(untrack(() => !props.collapsed));
@@ -82,7 +118,11 @@ function MessageView(props: { message: EmailMessage; collapsed: boolean; picture
           <MessagePeople message={props.message} />
           <Show
             when={designOf(props.message, props.pictureUrl)}
-            fallback={<For each={paragraphsOf(props.message.text)}>{(paragraph) => <p>{paragraph}</p>}</For>}
+            fallback={
+              <Show when={props.message.html} fallback={<MessageText text={props.message.text} host={props.rich} />}>
+                {(html) => <EmailHtmlBody message={props.message} html={html()} host={props.rich} />}
+              </Show>
+            }
           >
             {(design) => (
               <EmailTemplatePreview
@@ -142,23 +182,70 @@ function MessagePeople(props: { message: EmailMessage }) {
   );
 }
 
-const FOLD_KEEPS_FIRST = 1;
 const FOLD_KEEPS_LAST = 2;
+const FOLLOW_STOPS = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
 
-function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUrl | null }) {
+function newestMessageTop(scroller: HTMLElement, list: HTMLElement): number | null {
+  const articles = list.querySelectorAll<HTMLElement>(":scope > article");
+  const newest = articles[articles.length - 1];
+  if (!newest) return null;
+  const inset = Number.parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+  return newest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - inset;
+}
+
+function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUrl | null; rich: EmailHtmlHost }) {
   const { t } = useText();
   const [unfolded, setUnfolded] = createSignal(false);
-  const hidden = () => props.messages.length - FOLD_KEEPS_FIRST - FOLD_KEEPS_LAST;
+  const [firstShown, setFirstShown] = createSignal(true);
+  const keptFirst = () => (firstShown() ? 1 : 0);
+  const hidden = () => props.messages.length - keptFirst() - FOLD_KEEPS_LAST;
   const folded = () => !unfolded() && hidden() > 1;
-  const shown = (index: number) =>
-    !folded() || index < FOLD_KEEPS_FIRST || index >= props.messages.length - FOLD_KEEPS_LAST;
+  const shown = (index: number) => !folded() || index < keptFirst() || index >= props.messages.length - FOLD_KEEPS_LAST;
+  let list: HTMLDivElement | undefined;
+  let following = true;
+  const stopFollowing = () => {
+    following = false;
+  };
+  onSettled(() => {
+    const messages = list;
+    const scroller = messages?.closest<HTMLElement>(".email-reading-scroll");
+    if (!messages || !scroller) return;
+    let frame = 0;
+    const showNewest = () => {
+      if (!following) return;
+      if (scroller.scrollHeight > scroller.clientHeight) setFirstShown(false);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const top = following ? newestMessageTop(scroller, messages) : null;
+        if (top !== null) scroller.scrollTop = top;
+      });
+    };
+    const observer = new ResizeObserver(showNewest);
+    observer.observe(messages);
+    observer.observe(scroller);
+    for (const type of FOLLOW_STOPS) scroller.addEventListener(type, stopFollowing, { passive: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      for (const type of FOLLOW_STOPS) scroller.removeEventListener(type, stopFollowing);
+    };
+  });
+  const unfold = () => {
+    stopFollowing();
+    setUnfolded(true);
+  };
   return (
-    <div class="email-messages">
+    <div
+      class="email-messages"
+      ref={(element) => {
+        list = element;
+      }}
+    >
       <For each={props.messages}>
         {(message, index) => (
           <>
-            <Show when={folded() && index() === FOLD_KEEPS_FIRST}>
-              <Button type="button" variant="ghost" class="email-message-fold" onClick={() => setUnfolded(true)}>
+            <Show when={folded() && index() === keptFirst()}>
+              <Button type="button" variant="ghost" class="email-message-fold" onClick={unfold}>
                 <ChevronsUpDown class="email-message-fold-icon" aria-hidden="true" />
                 {t("email.thread.earlier", { count: hidden() })}
               </Button>
@@ -168,6 +255,7 @@ function ThreadMessages(props: { messages: EmailMessage[]; pictureUrl: PictureUr
                 message={message}
                 collapsed={index() < props.messages.length - 1}
                 pictureUrl={props.pictureUrl}
+                rich={props.rich}
               />
             </Show>
           </>
@@ -617,6 +705,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             replyTo: reply.replyTo,
             attachments: draft.attachments.map((file) => file.id),
             ...(draft.template ? { template: draft.template.style } : {}),
+            ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => {
             restore();
@@ -723,6 +812,7 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
             replyTo: null,
             attachments: draft.attachments.map((file) => file.id),
             ...(draft.template ? { template: draft.template.style } : {}),
+            ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => view.openDraft({ accountId, from: sender, ...draft, draft: key }),
           key,
@@ -737,9 +827,30 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
   );
 }
 
+function richHost(view: EmailViewState, item: () => EmailListItem): EmailHtmlHost {
+  return {
+    pictureUrl: (ref, part) => view.model.inlinePictureUrl(item().accountId, ref, part),
+    openUrl: (url) => view.model.openUrl(url),
+    writeTo(link) {
+      const accountId = item().accountId;
+      view.openDraft({
+        accountId,
+        from: view.account(accountId)?.address ?? "",
+        to: validAddresses(link.to),
+        cc: [],
+        subject: link.subject.slice(0, EMAIL_LIMITS.subject),
+        text: "",
+        template: null,
+        attachments: [],
+      });
+    },
+  };
+}
+
 export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }) {
   const { t } = useText();
   const view = props.view;
+  const rich = richHost(view, () => props.item);
   const messages = () => {
     const open = view.data.thread;
     return open !== null && open.key === props.item.key ? open.messages : null;
@@ -769,7 +880,9 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
                 fallback={
                   <>
                     <For each={[props.item.key]} keyed>
-                      {() => <ThreadMessages messages={sentMessages(list())} pictureUrl={threadPictures(view)} />}
+                      {() => (
+                        <ThreadMessages messages={sentMessages(list())} pictureUrl={threadPictures(view)} rich={rich} />
+                      )}
                     </For>
                     <For each={[props.item.key]} keyed>
                       {() => <ReplyBox view={view} item={props.item} messages={list()} />}
@@ -779,7 +892,7 @@ export function ReadingPane(props: { view: EmailViewState; item: EmailListItem }
               >
                 <Show
                   when={editableDraft(newestDraft(list()) ?? list().at(-1))}
-                  fallback={<ThreadMessages messages={list()} pictureUrl={threadPictures(view)} />}
+                  fallback={<ThreadMessages messages={list()} pictureUrl={threadPictures(view)} rich={rich} />}
                 >
                   <For each={[props.item.key]} keyed>
                     {() => <DraftEditor view={view} item={props.item} messages={list()} />}

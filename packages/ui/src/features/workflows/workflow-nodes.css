@@ -71,6 +71,11 @@
   flex: none;
 }
 
+.wfn-label > * {
+  position: relative;
+  z-index: 2;
+}
+
 .wfn-stage .wfn-step-name {
   min-width: 2ch;
   color: var(--openbot-text-muted);

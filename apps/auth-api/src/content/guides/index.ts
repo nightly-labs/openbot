@@ -1,7 +1,6 @@
 import type { ArticleBody } from "../body";
 import { AgenticAIDefinition } from "./agentic-ai-definition";
 import { AIAgentProductivity } from "./ai-agent-productivity";
-import { AIAgentWorkflow } from "./ai-agent-workflow";
 import { AIAgentWorkflows } from "./ai-agent-workflows";
 import { AIAgentsExamples } from "./ai-agents-examples";
 import { AIAgentsVsAgenticAI } from "./ai-agents-vs-agentic-ai";
@@ -17,15 +16,16 @@ import { OpenBotHostedServers } from "./openbot-hosted-servers";
 import { OpenBotMarketplace } from "./openbot-marketplace";
 import { UpgradeOpenBotHostedServer } from "./upgrade-openbot-hosted-server";
 import { WhatAreAIAgents } from "./what-are-ai-agents";
+import { WhatsAppAIAgent } from "./whatsapp-ai-agent";
 import { WtfIsOpenBot } from "./wtf-is-openbot";
 
 export const GUIDE_BODIES: Readonly<Record<string, ArticleBody>> = {
+  "whatsapp-ai-agent": WhatsAppAIAgent,
   "upgrade-openbot-hosted-server": UpgradeOpenBotHostedServer,
   "is-openbot-open-source": IsOpenBotOpenSource,
   "fix-agent-errors": FixAgentErrors,
   "ai-agent-workflows": AIAgentWorkflows,
   "ai-agent-productivity": AIAgentProductivity,
-  "ai-agent-workflow": AIAgentWorkflow,
   "ai-teammates-vs-ai-chatbots": AITeammatesVsAIChatbots,
   "ai-workspace-vs-chat": AIWorkspaceVsChat,
   "install-openbot-vps": InstallOpenBotVPS,

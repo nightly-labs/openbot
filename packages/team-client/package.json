@@ -31,6 +31,7 @@
     "./routines-once": "./src/routines-once.ts",
     "./runtime-attention": "./src/runtime-attention.ts",
     "./agent-notifications": "./src/agent-notifications.ts",
+    "./notification-rules": "./src/notification-rules.ts",
     "./channel-notifications": "./src/channel-notifications.ts",
     "./webrtc-framing": "./src/webrtc-framing.ts",
     "./workspace-preferences": "./src/workspace-preferences.ts",
