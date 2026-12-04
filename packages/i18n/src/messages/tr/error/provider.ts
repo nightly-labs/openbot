@@ -537,6 +537,8 @@ export const messages = {
     "Gemini bu bilgisayarda ayar dosyasını açamıyor, bu yüzden oturum açamıyor. Gemini kullanan diğer uygulamaları kapatın, ardından OpenBot'u kapatıp yeniden açın.",
   "error.provider.geminiVerificationRequired":
     "Gemini'nin yanıt verebilmesi için Google'ın hesabınızı doğrulaması gerekiyor. Google hesabınızı bir tarayıcıda doğrulayın, ardından mesajınızı yeniden gönderin.",
+  "error.provider.geminiVerificationMovedToBackup":
+    "Gemini'nin bu hesabı kullanabilmesi için Google'ın hesabı doğrulaması gerekiyor. OpenBot mesajınızı sonraki yedek modele gönderdi. Bu hesabı yeniden kullanmak için hesabı bir tarayıcıda doğrulayın.",
   "error.provider.keyProviderRefused":
     "{provider} kayıtlı API anahtarını reddetti. Ayarlar'da anahtarı değiştirin veya kaldırın, ardından yeniden deneyin.",
   "error.provider.keyProviderNoBalance":

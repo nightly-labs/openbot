@@ -35,6 +35,9 @@ const VALIDATION_LOG = `E 403 retrieveUserQuotaSummary ${JSON.stringify(
 ).replaceAll("&", "\\\\u0026")}\n`;
 const VERIFY_MESSAGE = "Google must verify your account before Gemini can answer.";
 const STOPPED_MESSAGE = "Gemini stopped because of an error.";
+const MOVED_MESSAGE = "OpenBot sent your message to the next backup model.";
+const RESEND_TEXT = "send your message again";
+const BACKUP_MODEL = "gemini-backup";
 
 process.env.HOME = home;
 process.env.GEMINI_HOME = join(home, ".gemini");
@@ -47,8 +50,9 @@ if (process.argv[2] === "--version") {
   process.exit(0);
 }
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-verify"];
-const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })), currentModelId: MODELS[0] };
+const MODELS = ["gemini-verify", "gemini-backup"];
+const current = new Map();
+const models = (sessionId) => ({ availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })), currentModelId: current.get(sessionId) ?? MODELS[0] });
 const update = (sessionId, value) => write({ method: "session/update", params: { sessionId, update: value } });
 let sessions = 0;
 function handle(message) {
@@ -56,10 +60,21 @@ function handle(message) {
   if (message.id === undefined) return;
   if (message.method === "initialize")
     return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
-  if (message.method === "session/new") return write({ id: message.id, result: { sessionId: "agy-" + process.pid + "-" + ++sessions, models } });
-  if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: { sessionId: params.sessionId, models } });
+  if (message.method === "session/new") {
+    const sessionId = "agy-" + process.pid + "-" + ++sessions;
+    return write({ id: message.id, result: { sessionId, models: models(sessionId) } });
+  }
+  if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: { sessionId: params.sessionId, models: models(params.sessionId) } });
+  if (message.method === "session/set_model") {
+    current.set(params.sessionId, params.modelId);
+    return write({ id: message.id, result: {} });
+  }
   if (message.method === "session/prompt") {
     const text = params.prompt.map((block) => block.text ?? "").join("");
+    if ((current.get(params.sessionId) ?? MODELS[0]) === "gemini-backup") {
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done on the backup." } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
     if (text.includes("WARN-VERIFY")) {
       update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + "\\u26A0 Verification required. Please complete verification in your browser to continue." } });
       return write({ id: message.id, result: { stopReason: "end_turn" } });
@@ -228,6 +243,58 @@ async function runCase(name: string, text: string, expectedMessage = VERIFY_MESS
   return result;
 }
 
+async function runBackupTakesOver(
+  name: string,
+): Promise<CaseReport & { model: string | undefined; switchReason: string | null }> {
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name,
+      description: "Checks a Gemini account verification that a backup model takes over.",
+      avatarSeed: name.replace(/[^a-z]+/gu, "-"),
+      avatarHue: null,
+      provider: "antigravity",
+      model: "gemini-verify",
+      initialMessage: "Hello.",
+    }),
+  );
+  await waitFor(`${name}: the first turn`, () => idle(agent.id));
+  await runCauseEffect(
+    agents.updateAgent({
+      agentId: agent.id,
+      backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP_MODEL }] },
+    }),
+  );
+  const since = events.length;
+  const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "PLAIN-VERIFY" }));
+  const deliveryId = receipt.deliveries[0]?.id;
+  assert.ok(deliveryId, `${name}: the message has a delivery`);
+  const status = await waitFor(`${name}: the message to end`, () => {
+    const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+    return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
+  });
+  const shown = events.slice(since);
+  const error = shown.find((event) => event.type === "error" && event.agentId === agent.id);
+  const switchError = shown.find((event) => event.type === "model-switch-error" && event.agentId === agent.id);
+  const result = {
+    name,
+    status,
+    error: error?.type === "error" ? { message: error.message, link: error.link ?? null } : null,
+    googleRequests: 0,
+    passed: false,
+    model: store.list().find((candidate) => candidate.id === agent.id)?.model,
+    switchReason: switchError?.type === "model-switch-error" ? switchError.reason : null,
+  };
+  report.cases.push(result);
+  assert.equal(status, "completed", `${name}: the backup answers the message`);
+  assert.equal(result.model, BACKUP_MODEL, `${name}: the agent is on the backup model`);
+  assert.ok(result.error?.message.includes(MOVED_MESSAGE), `${name}: the error says the message moved`);
+  assert.ok(!result.error?.message.includes(RESEND_TEXT), `${name}: the error does not ask to send again`);
+  assert.equal(result.error?.link, ANSWER_LINK, `${name}: the error keeps the verification link`);
+  assert.ok(result.switchReason?.includes(MOVED_MESSAGE), `${name}: the switch toast says the message moved`);
+  assert.ok(!result.switchReason?.includes(RESEND_TEXT), `${name}: the switch toast does not ask to send again`);
+  return result;
+}
+
 async function runNormalAnswer(name: string): Promise<CaseReport> {
   const agent = await runCauseEffect(
     agents.createAgent({
@@ -290,6 +357,9 @@ try {
 
   const normal = await runNormalAnswer("normal answer about verification");
   normal.passed = true;
+
+  const moved = await runBackupTakesOver("backup takes the message");
+  moved.passed = true;
 
   report.passed = true;
 } catch (error) {
