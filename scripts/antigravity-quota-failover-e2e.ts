@@ -42,7 +42,7 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-flash", "gemini-quota-held", "gemini-rate-held"];
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
 const setup = (sessionId) => ({ sessionId, models: { ...models, currentModelId: current.get(sessionId) ?? MODELS[0] } });
@@ -230,6 +230,17 @@ const agents = new AgentService({
 });
 const events: AgentEvent[] = [];
 agents.on("event", (event) => events.push(event));
+
+const skipRoutine = (agentId: string) =>
+  agents.createRoutine({
+    agentId,
+    name: "Daily check",
+    instruction: "Say hello.",
+    active: true,
+    timezone: "UTC",
+    schedule: { kind: "daily", time: "09:00" },
+    limitPolicy: "skip",
+  });
 
 const idle = (agentId: string) =>
   agents
@@ -482,6 +493,59 @@ try {
       `${name}: the limit resets in 89 h 21 min, not in ${limit.resetsAt * 1_000 - sentAt} ms`,
     );
     assert.equal(result.errors, 0, `${name}: work that waits for the reset shows no error`);
+    const skipped = await runCauseEffect(
+      agents.testRoutine({ agentId: agent.id, routineId: skipRoutine(agent.id).id }),
+    );
+    assert.equal(skipped.status, "cancelled", `${name}: a routine that skips at the limit skips its run`);
+    await runCauseEffect(agents.cancelQueuedMessage(agent.id, deliveryId));
+    result.passed = true;
+  }
+
+  const heldBackup = await runCase("quota on a backup model", "gemini-quota-held", true, "QUOTA-NOW");
+  heldBackup.passed = true;
+
+  {
+    const name = "rate limit while the backup model is held";
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks a rate limit while the backup is held.",
+        avatarSeed: "gemini-rate-held",
+        avatarHue: null,
+        provider: "antigravity",
+        model: "gemini-rate-held",
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${name}: the first turn`, () => idle(agent.id));
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: agent.id,
+        backupModels: { automatic: true, order: [{ provider: "antigravity", model: "gemini-quota-held" }] },
+      }),
+    );
+    const since = events.length;
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "RATE-NOW" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${name}: the message has a delivery`);
+    await waitFor(
+      `${name}: the message to wait for the backup`,
+      () =>
+        mailbox.getDelivery(deliveryId)?.delivery.status === "queued" &&
+        agents.getRuntimeSnapshot().usageLimits?.some((entry) => entry.agentId === agent.id),
+    );
+    const run = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: skipRoutine(agent.id).id }));
+    const result: CaseReport = {
+      name,
+      status: run.status,
+      model: store.list().find((candidate) => candidate.id === agent.id)?.model,
+      prompts: [],
+      errors: events.slice(since).filter((event) => event.type === "usage-limit-reached").length,
+      passed: false,
+    };
+    report.cases.push(result);
+    assert.notEqual(run.status, "cancelled", `${name}: a routine that skips at a usage limit still runs`);
+    assert.equal(result.errors, 0, `${name}: no usage limit notice shows for a rate limit`);
     await runCauseEffect(agents.cancelQueuedMessage(agent.id, deliveryId));
     result.passed = true;
   }
