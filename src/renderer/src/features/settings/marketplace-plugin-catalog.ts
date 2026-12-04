@@ -3624,6 +3624,47 @@ const BUILDKITE: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/buildkite",
 };
 
+const CALENDAR0: MarketplacePluginDetail = {
+  id: "plugin-calendar0",
+  slug: "calendar0",
+  name: "calendar0",
+  tagline: "Calendars, tasks and meeting notes",
+  description:
+    "calendar0 lets agents read and change the Google Calendar, Outlook and iCloud calendars you use in calendar0: see what's coming up, find free time and meeting times, and create, move or delete events. Agents can also list, create and update your calendar0 tasks and plan time for them, search your meeting notes and transcripts, and share your booking links. Each user signs in to their own calendar0 account through the browser. A new event with guests sends them invitations, so check it before you approve it.",
+  category: "productivity",
+  creatorName: "calendar0",
+  iconUrl: "https://www.calendar0.app/icons/icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-tomorrow", text: "What's on my calendar tomorrow?" },
+    { id: "prompt-free-time", text: "When am I free on Thursday afternoon?" },
+    { id: "prompt-task", text: "Add a task to renew my passport by Friday and plan an hour for it this week." },
+  ],
+  apps: [
+    {
+      id: "app-calendar0-mcp",
+      name: "calendar0",
+      description:
+        "Events, free time, tasks, meeting notes and booking links, over calendar0's MCP server with browser sign-in.",
+      iconUrl: "https://www.calendar0.app/icons/icon-512.png",
+      server: {
+        name: "calendar0",
+        transport: "http",
+        url: "https://www.calendar0.app/api/mcp",
+        auth: [{ id: "calendar0-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.calendar0.app",
+  privacyPolicyUrl: "https://www.calendar0.app/privacy-policy",
+  termsUrl: "https://www.calendar0.app/terms-of-service",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/calendar0",
+};
+
 const CALENDLY: MarketplacePluginDetail = {
   id: "plugin-calendly",
   slug: "calendly",
@@ -10968,6 +11009,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BROWSERLESS,
   BUFFER,
   BUILDKITE,
+  CALENDAR0,
   CALENDLY,
   CARTESIA,
   CIRCLEBACK,
