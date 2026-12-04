@@ -52,6 +52,15 @@ export interface QueueDelivery {
   steerFallback?: QueueSteerFallback;
 }
 
+export function isTeammateRequest(delivery: QueueDelivery): boolean {
+  return (
+    delivery.sender.kind === "agent" &&
+    delivery.sender.agentId !== delivery.recipientAgentId &&
+    delivery.expectsReply !== false &&
+    !delivery.replyToMessageId
+  );
+}
+
 export function isQueuedAgentReply(delivery: QueueDelivery): boolean {
   return (
     delivery.status === "queued" &&
