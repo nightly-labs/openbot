@@ -7431,6 +7431,34 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "siena-society",
+    name: "Siena Society",
+    tagline: "Find a Thursday dinner with strangers in London",
+    description:
+      "Make new friends in London over dinner. Most guests come alone, so Siena matches a small group of people picked to get on, books the restaurant and sends you the address. You just walk in. In the chat you can see which Thursdays are open, read how a dinner works, and get the link to book your seat. A seat is £9.99, and you pay the restaurant for your own food and drinks. You book and pay on sienasociety.com. Siena runs in London, for people aged 18 and over.",
+    category: "other",
+    creatorName: "Siena Society",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-open", text: "Which Siena dinners can I book in London?" },
+      { id: "prompt-next", text: "Tell me about the next Siena dinner in London." },
+      { id: "prompt-how", text: "How does a Siena dinner work?" },
+    ],
+    websiteUrl: "https://sienasociety.com/?ref=openbot",
+    privacyPolicyUrl: "https://sienasociety.com/privacy",
+    termsUrl: "https://sienasociety.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-siena-society-mcp",
+        name: "Siena Society",
+        description:
+          "Upcoming Siena dinners, how they work and the booking link, over Siena's MCP server. Seven read-only tools work with no sign-in. Your own bookings need a browser sign-in.",
+        server: { name: "siena-society", transport: "http", url: "https://sienasociety.com/mcp" },
+      },
+    ],
+  },
+  {
     slug: "smartlead",
     name: "Smartlead",
     tagline: "Cold email campaigns",

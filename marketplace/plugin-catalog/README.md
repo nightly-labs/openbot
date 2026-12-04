@@ -485,3 +485,16 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Siena Society
+
+The listing connects to Siena's own MCP server at `https://sienasociety.com/mcp`
+(<https://sienasociety.com/auth.md>). The server answers `initialize` with no credential, so the
+listing has no `auth` flow, like the Hugging Face listing. Seven of the eight tools work with no
+account, and all eight only read.
+
+`list_my_bookings` reads the member's own bookings. A call to it with no credential answers 401 with
+a `Bearer` challenge. The protected-resource metadata names `https://sienasociety.com`, which has
+dynamic client registration with S256 and the scope `bookings:read`.
+
+Not checked in OpenBot: the listing itself, and a full sign-in, which needs a Siena account.
