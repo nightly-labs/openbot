@@ -74,9 +74,13 @@ The same file ships inside the AppImage at `resources/linux/openbot.apparmor`. E
 path in the profile if you keep the AppImage outside the usual locations. Do not start OpenBot with
 `--no-sandbox`: that removes the boundary between a renderer and the rest of the computer.
 
-On the first start from an AppImage, OpenBot writes `~/.local/share/applications/openbot.desktop`
-and `~/.local/share/icons/openbot.png`, which is what lets an `openbot://` link - an invitation, or
-a plugin listing - open the app and gives the launcher an icon that stays after the app exits. Delete the two files to undo it.
+At each start of a release build (the AppImage, or an extracted AppImage), OpenBot writes
+`~/.local/share/applications/openbot.desktop` and `~/.local/share/icons/openbot.png`, and makes the
+entry the `openbot://` handler with `xdg-mime` (the `x-scheme-handler/openbot` line in
+`~/.config/mimeapps.list`). An extracted AppImage keeps an entry that starts another installed copy.
+This lets an `openbot://` link - an invitation, or a plugin listing - open the app and gives the
+launcher an icon that stays after the app exits. Delete the two files and the `mimeapps.list` line
+to undo it.
 
 #### Theme palette files
 
