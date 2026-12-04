@@ -24,6 +24,8 @@ declare namespace chrome {
     const id: string;
     function getURL(path: string): string;
     function getManifest(): { version: string };
+    function reload(): void;
+    const onUpdateAvailable: { addListener(listener: (details: { version: string }) => void): void };
     interface MessageSender {
       tab?: tabs.Tab;
       url?: string;
@@ -62,7 +64,7 @@ declare namespace chrome {
     interface Alarm {
       name: string;
     }
-    function create(name: string, info: { when: number }): Promise<void>;
+    function create(name: string, info: { when: number } | { delayInMinutes: number }): Promise<void>;
     function clear(name: string): Promise<boolean>;
     const onAlarm: { addListener(listener: (alarm: Alarm) => void): void };
   }
