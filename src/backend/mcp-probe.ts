@@ -414,21 +414,26 @@ const countOverEffect = Effect.fnUntraced(function* (timeoutMs: number, open: ()
           duration: timeoutMs,
           orElse: () => Effect.fail(new McpProbeFailure({ cause: new McpTimeout(timeoutMs) })),
         }),
-        Effect.catch((failure) => explainClosedEffect(failure, transport)),
+        Effect.catch((failure) => explainWithServerOutputEffect(failure, transport)),
       ),
     ({ client, transport }) => closeQuietlyEffect(client, transport),
   );
 });
 
-const explainClosedEffect = Effect.fnUntraced(function* (
+const explainWithServerOutputEffect = Effect.fnUntraced(function* (
   failure: McpProbeFailure,
   transport: Pick<Transport, "close">,
 ): Effect.fn.Return<never, McpProbeFailure> {
-  if (!(transport instanceof TailedStdioTransport) || !isConnectionClosed(failure.cause))
+  const { cause } = failure;
+  const timedOut = cause instanceof McpTimeout;
+  if (!(transport instanceof TailedStdioTransport) || !(timedOut || isConnectionClosed(cause)))
     return yield* Effect.fail(failure);
   const output = yield* transport.output();
   if (!output.text) return yield* Effect.fail(failure);
-  return yield* Effect.fail(new McpProbeFailure({ cause: new McpServerExit(output.text, output.cut) }));
+  const explained = timedOut
+    ? new McpTimeout(cause.timeoutMs, output.text, output.cut)
+    : new McpServerExit(output.text, output.cut);
+  return yield* Effect.fail(new McpProbeFailure({ cause: explained }));
 });
 
 const MCP_STDERR_SHOWN = 1_000;
@@ -635,7 +640,11 @@ const closeQuietlyEffect = Effect.fnUntraced(function* (client: ProbeClient, tra
 });
 
 class McpTimeout extends Error {
-  constructor(readonly timeoutMs: number) {
+  constructor(
+    readonly timeoutMs: number,
+    readonly output = "",
+    readonly cut = false,
+  ) {
     super(`Timed out after ${timeoutMs}ms.`);
   }
 }
@@ -661,7 +670,7 @@ class McpServerExit extends Error {
   }
 }
 
-function serverOutput(error: McpServerExit, config: McpServerConfig): string {
+function serverOutput(error: McpServerExit | McpTimeout, config: McpServerConfig): string {
   const output = redactMcpSecrets(error.output, config).trim();
   if (!error.cut && output.length <= MCP_STDERR_SHOWN) return output;
   return `…${output.slice(-MCP_STDERR_SHOWN).replace(/^[\uDC00-\uDFFF]/u, "")}`;
@@ -678,9 +687,15 @@ function describeMcpError(error: unknown, config: McpServerConfig, host = mcpSer
   return sourceText("error.backend.mcpRemoteBridge", { reason: described, url: bridgeUrl });
 }
 
+function describeTimeout(error: McpTimeout, config: McpServerConfig): string {
+  const seconds = Math.round(error.timeoutMs / 1000);
+  if (!error.output) return sourceText("error.backend.mcpServerNoAnswer", { seconds });
+  if (isPackageDownloadFailure(error.output)) return sourceText("error.backend.mcpServerDownloadFailed");
+  return sourceText("error.backend.mcpServerNoAnswerWithOutput", { seconds, detail: serverOutput(error, config) });
+}
+
 function describeMcpErrorText(error: unknown, config: McpServerConfig, host: string | null): string {
-  if (error instanceof McpTimeout)
-    return sourceText("error.backend.mcpServerNoAnswer", { seconds: Math.round(error.timeoutMs / 1000) });
+  if (error instanceof McpTimeout) return describeTimeout(error, config);
   if (error instanceof UnauthorizedError) return sourceText("error.backend.mcpSignInNotAccepted");
   if (error instanceof McpServerExit && isPackageDownloadFailure(error.output))
     return sourceText("error.backend.mcpServerDownloadFailed");

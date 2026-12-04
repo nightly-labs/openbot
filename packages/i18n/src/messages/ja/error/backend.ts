@@ -310,6 +310,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "ヘッダー名にはスペースや : ( ) / などの記号を使えません。Authorization のような名前を使い、キーまたはトークンは「値」に入力してください。",
   "error.backend.mcpServerNoAnswer": "サーバーは {seconds} 秒以内に応答しませんでした。",
+  "error.backend.mcpServerNoAnswerWithOutput": "サーバーは {seconds} 秒以内に応答しませんでした。出力: {detail}",
   "error.backend.mcpSignInNotAccepted": "サーバーはそのサインインを受け付けませんでした。",
   "error.backend.mcpSignInGrantRefused":
     "サーバーがサインインを受け付けませんでした。もう一度サインインしてください。問題が続く場合は、アカウントがこのアプリと同じサイトまたはリージョンにあることを確認してください。",

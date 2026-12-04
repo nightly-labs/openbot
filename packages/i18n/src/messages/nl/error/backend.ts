@@ -310,6 +310,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Headernamen mogen geen spaties of tekens zoals : ( ) / bevatten. Gebruik een naam zoals Authorization en zet de sleutel of het token bij Waarde.",
   "error.backend.mcpServerNoAnswer": "De server reageerde niet binnen {seconds} seconden.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "De server reageerde niet binnen {seconds} seconden. Hij schreef: {detail}",
   "error.backend.mcpSignInNotAccepted": "De server heeft die inlog niet geaccepteerd.",
   "error.backend.mcpSignInGrantRefused":
     "De server heeft de aanmelding niet geaccepteerd. Meld je opnieuw aan. Als het probleem blijft, controleer dan of je account op dezelfde site of in dezelfde regio staat als deze app.",

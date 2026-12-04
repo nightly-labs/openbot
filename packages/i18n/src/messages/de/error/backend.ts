@@ -323,6 +323,8 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Header-Namen dürfen keine Leerzeichen oder Zeichen wie : ( ) / enthalten. Verwende einen Namen wie Authorization und trage den Schlüssel oder das Token unter Wert ein.",
   "error.backend.mcpServerNoAnswer": "Der Server hat innerhalb von {seconds} Sekunden nicht geantwortet.",
+  "error.backend.mcpServerNoAnswerWithOutput":
+    "Der Server hat innerhalb von {seconds} Sekunden nicht geantwortet. Er schrieb: {detail}",
   "error.backend.mcpSignInNotAccepted": "Der Server hat diese Anmeldung nicht akzeptiert.",
   "error.backend.mcpSignInGrantRefused":
     "Der Server hat die Anmeldung nicht akzeptiert. Melde dich erneut an. Wenn das Problem bleibt, prüfe, ob dein Konto auf derselben Site oder in derselben Region wie diese App ist.",

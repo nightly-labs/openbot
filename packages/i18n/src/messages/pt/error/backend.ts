@@ -306,6 +306,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Os nomes de cabeçalho não podem ter espaços nem símbolos como : ( ) /. Use um nome como Authorization e coloque a chave ou o token em Valor.",
   "error.backend.mcpServerNoAnswer": "O servidor não respondeu em {seconds} segundos.",
+  "error.backend.mcpServerNoAnswerWithOutput": "O servidor não respondeu em {seconds} segundos. Ele escreveu: {detail}",
   "error.backend.mcpSignInNotAccepted": "O servidor não aceitou esse login.",
   "error.backend.mcpSignInGrantRefused":
     "O servidor não aceitou o login. Entre novamente. Se o problema continuar, verifique se sua conta está no mesmo site ou região que este app.",
