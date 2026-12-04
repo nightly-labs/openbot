@@ -125,6 +125,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} canceló este mensaje antes de que empezara. Envía el mensaje de nuevo.",
   "error.agent.toolLoopStopped":
     "{provider} repitió muchas veces un paso fallido, así que OpenBot detuvo este turno. Envía el mensaje de nuevo o elige otro modelo.",
+  "error.agent.repetitionStopped":
+    "{provider} escribió el mismo texto una y otra vez, así que OpenBot detuvo este turno. Envía el mensaje de nuevo o elige otro modelo.",
   "error.agent.answerCutOff":
     "El agente se detuvo antes de terminar su respuesta, así que la respuesta no está completa. Envía el mensaje de nuevo.",
   "error.agent.compactionConnectionLost":

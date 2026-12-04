@@ -2137,7 +2137,7 @@ export class TurnLifecycle {
           this.#turnErrors.set(errorTurnId, shownMessage);
           this.#turnCauses.set(errorTurnId, causeCode);
           if (causeCode === "stalled" || (isRecord(params) && params.stoppedBy === "openbot"))
-            this.#openBotStops.set(errorTurnId, causeCode === "turn_limit" ? "toolLoop" : "stalled");
+            this.#openBotStops.set(errorTurnId, openBotStopOf(params, causeCode));
           if (isRecord(params) && params.freshSession === true) this.#freshSessionTurns.add(errorTurnId);
           if (refusedSessionFailure(source.provider, message) !== null) return;
           const errorInfo = error?.codexErrorInfo;
@@ -4551,6 +4551,11 @@ function subagentStates(subagents: readonly ConversationSubagent[]): string {
 }
 
 const ENDED_TASK_REPORT_REASON_LIMIT = 2_000;
+
+function openBotStopOf(params: unknown, causeCode: CauseCode): OpenBotStop {
+  if (isRecord(params) && params.openBotStop === "repetition") return "repetition";
+  return causeCode === "turn_limit" ? "toolLoop" : "stalled";
+}
 
 function endedTaskReportNote(reason: string | null, fallback: string): string {
   return [
