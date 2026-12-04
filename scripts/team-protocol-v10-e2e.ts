@@ -557,7 +557,7 @@ try {
   });
   const fingerprints = { localFingerprint: "host-fingerprint", remoteFingerprint: "client-fingerprint" };
 
-  async function connectWebRtc(peerId: string) {
+  async function connectWebRtc(peerId: string, order: "channels-first" | "sign-in-first" = "channels-first") {
     const bridge = new LoopbackBridge();
     const ticket = `ticket-${randomUUID()}`;
     const sessionId = randomUUID();
@@ -598,7 +598,7 @@ try {
         sessionExpiresAt,
       }),
     );
-    bridge.emit("connected", peerId, fingerprints);
+    if (order === "channels-first") bridge.emit("connected", peerId, fingerprints);
     const clientNonce = randomBytes(32).toString("base64url");
     const transcript = teamProtocolV2AuthenticationTranscript({
       hostId: identity.serverId,
@@ -622,6 +622,7 @@ try {
         signature: sign(null, Buffer.from(transcript), clientKeys.privateKey).toString("base64url"),
       }),
     );
+    if (order === "sign-in-first") bridge.emit("connected", peerId, fingerprints);
     const ready = await bridge.rpcFrom(0, (data) => {
       const frame = authFrame(data);
       return frame?.type === "auth-ready" ? frame : null;
@@ -700,6 +701,15 @@ try {
     assert.deepEqual(support.capabilities, protocol9List);
     assert.deepEqual(teamWebRtcClientProtocol(support.protocol), { protocol: TEAM_PROTOCOL_V9, update: null });
     return { names: support.capabilities.length };
+  });
+
+  await step("WebRTC: a sign-in frame that arrives before all data channels open waits for them", async () => {
+    const late = await connectWebRtc("peer-late-channels", "sign-in-first");
+    const frame = await late.call("/v1/compatibility", {
+      capabilities: [...teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)],
+    });
+    assert.ok("result" in frame, JSON.stringify(frame));
+    return { signedIn: true };
   });
 
   await step("WebRTC protocol 10: a baseline capability in `absent` is not served to the client", async () => {
