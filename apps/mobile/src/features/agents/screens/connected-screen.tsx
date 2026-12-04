@@ -495,15 +495,13 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     [chatOrder, listedUnreadAgentIds, openChannels],
   );
   const [dragging, setDragging] = useState(false);
-  const heldItems = useRef<MobileSidebarItem[] | null>(null);
   const sortedItems = useMemo(() => {
-    if (dragging && chatOrder !== "manual" && heldItems.current) return heldItems.current;
     const layout = sidebar?.layout ?? null;
     const listedAgents = unpinnedAgents.filter((agent) => !waitingAgentIds.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
     const grouped = chatOrder === "unread-group";
-    const next = [
+    return [
       ...mobileWaitingItems(
         layout,
         unpinnedAgents.filter((agent) => waitingAgentIds.has(agent.id)),
@@ -521,19 +519,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         aside: grouped ? unread : null,
       }),
     ];
-    heldItems.current = next;
-    return next;
-  }, [
-    sidebar?.layout,
-    unpinnedAgents,
-    waitingAgentIds,
-    openChannels,
-    pinnedChannelIds,
-    chatOrder,
-    unreadChatIds,
-    dragging,
-    t,
-  ]);
+  }, [sidebar?.layout, unpinnedAgents, waitingAgentIds, openChannels, pinnedChannelIds, chatOrder, unreadChatIds, t]);
   const listDrag: ListDrag = dragging ? (chatOrder === "manual" ? "live" : "frozen") : null;
   const { hold: orderHold, items } = useListOrderHold(sortedItems, listDrag);
   const insets = useSafeAreaInsets();
