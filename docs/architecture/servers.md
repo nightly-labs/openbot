@@ -2159,8 +2159,12 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   server does not change the others. Gemini stays shared: Antigravity before 1.5.3 ignores
   `GEMINI_HOME`, and the desktop does not know the CLI version of the child. Other providers also
   stay shared. Claude Code reads its user setup from `CLAUDE_CONFIG_DIR` too, so on such a server
-  "Use my Claude Code setup" loads the `CLAUDE.md`, skills, agents, hooks and plugins of
-  `provider-homes/claude`, not of `~/.claude`. Claude Code also uses a separate macOS Keychain
+  "Use my Claude Code setup" loads the `CLAUDE.md`, skills and agents of `provider-homes/claude`.
+  The child also gets `OPENBOT_CLAUDE_USER_CONFIG_DIR`, the Claude folder of the desktop
+  (`~/.claude` or its own `CLAUDE_CONFIG_DIR`), and each Claude session there gets the hooks and the
+  enabled user plugins of that folder, as an added Claude account does: the hooks in the flag settings
+  file, the plugins as plugin folders (`readClaudeHomeSetup` in `claude-client.ts`). The sign-in
+  values of that folder stay out. Claude Code also uses a separate macOS Keychain
   item when `CLAUDE_CONFIG_DIR` is set. A server without the folder, made by an earlier build, keeps
   the shared homes (`~/.claude`, `~/.codex` and `~/.grok`): a new home would remove its sign-in and the
   Claude session files that its agents resume from. An earlier build ignores the folder.
