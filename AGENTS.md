@@ -57,6 +57,18 @@ adding a module or moving ownership between workspaces.
   The phone also keeps the newest backdrop page that an agent set for its user with `set_backdrop`
   (`apps/mobile/src/features/settings/model/chat-backdrop.ts`); sign-out, session expiry and server
   removal delete it too.
+  The phone also keeps the chat and Library files that it downloaded, up to 512 MB, in its system
+  cache (`apps/mobile/src/features/chat/model/chat-media-folder.ts`), so it does not download them
+  again after a start. Sign-out, session expiry and server removal delete them. Decided by the
+  developer on 2026-12-04.
+  The iPhone Notification Service Extension also keeps up to 20 recent sealed main-chat reply
+  previews in `push-notification-inbox/` in the App Group
+  (`apps/mobile/plugins/notification-service/NotificationService.swift`,
+  `apps/mobile/src/features/push-notifications/push-notification-inbox.ts`) so a tapped reply shows
+  before the server connection finishes. Opening the app deletes them all and shows none that is
+  older than 24 hours. The extension deletes the previews older than 24 hours when it stores a new
+  one, so a preview stays longer only while no reply arrives and the app stays closed. Sign-out,
+  session expiry and server removal delete them.
   The paired Apple Watch keeps a copy of the agents, their states and the requests they wait on, and
   of the channels with the start of their last message (`apps/mobile/src/features/watch/`), also with
   the app lock on. It gets them from the iPhone app or
@@ -74,6 +86,12 @@ adding a module or moving ownership between workspaces.
   joined server (`src/main/remote-picture-cache.ts`,
   `src/renderer/src/features/web-client/web-agent-pictures.ts`), so the saved workspace shows the agent
   pictures while the host is offline. Sign-out, server removal and the end of access delete it.
+  The Home Screen and Lock Screen widgets of the phone (`apps/mobile/src/features/widgets/`) keep a
+  copy of the agents and their pictures and states, the requests they wait on, the start of their
+  last reply, and the names and times of the next routine runs, in the App Group on iOS and in the
+  app storage on Android. With the app lock on, the widgets keep no agent data. Sign-out and session
+  expiry delete it, and server removal removes the data of that server. Decided by the developer on
+  2026-11-30.
 - Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
   sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
   of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.
@@ -221,7 +239,8 @@ as a routine completion or PR step.
    unverified.
 4. Do not run `bun run format`: it rewrites the whole repository. Use
    `biome check --write --max-diagnostics=none <paths>` for changed files.
-5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged`, `check:ui`, and
+5. The pre-commit hook (`.githooks/pre-commit`) runs `check:staged` (and `check:ci-shards --fix`
+   when `.github/workflows/ci.yml` is staged), `check:ui`, and
    `scripts/staged-typecheck.ts` when the commit stages code. The script runs, one at a time, only
    the `typecheck:*` projects that can see a staged file; a root `package.json`, `tsconfig*.json` or
    `bun.lock` selects all of them. `--dry-run [<path>...]` shows the selection. This is the only

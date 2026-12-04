@@ -702,6 +702,29 @@ agent processes never get the partner key, the grant token or a signature.
   `openbot://near-signature?nonce=…&data=…`; a development build uses a loopback listener. Main takes
   only the result of the one waiting nonce (32 random bytes, used once) and checks its shape and the
   passkey key type.
+- **Paused state.** Pause marks the wallet paused on the host first, so payments stop at once, then
+  signs `agent_freeze`. When NEAR answers `wallet_already_frozen` or `wallet_already_unfrozen` at
+  `generate-intent`, OpenBot takes the action as done. So a pause that NEAR did not apply can be
+  turned off again.
+- **Joined servers (`near-wallet-v1`).** The owner and admins of a server manage its wallet from the
+  desktop client and the web client. The host runs the wallet and keeps its file and grant; a client
+  gets only the status. Routes are in
+  [`route-near-wallet.ts`](../../src/main/team-api/route-near-wallet.ts). A member's owner action runs
+  with `NearMemberSigning`: the host does not open its own browser, and the route answers when the
+  signing page is ready (or after 60 s). The client then asks `signing-page` and opens it in its own
+  browser:
+  - **Desktop client:** `returnTo: "app"`. The page returns `openbot://near-signature`, and
+    [`relayed-near-signatures.ts`](../../src/main/relayed-near-signatures.ts) sends it to the server
+    that gave that nonce.
+  - **Web client:** `returnTo: "web"`. The page opens `/near/signed` on the OpenBot site, which gives
+    the result to the open `/app` tab through a `BroadcastChannel` (`openbot:near-signature`). That
+    tab sends it to the host with the `signature` route. A web owner action opens a blank tab in the
+    click, so that the browser does not block the page.
+
+  A client opens a page from the host only when it is `/near/sign` of its signing origin. The host
+  takes a signature only for its one waiting nonce, as on this computer. A vote on a payment from a
+  remote chat card still starts on the host; the card's "Open signing page" button opens the page on
+  the client. Mobile has no wallet screen.
 - **Grant.** OpenBot holds an agent grant for 30 days. Payments use it; Renew signs a new one.
 - **Payments.** An agent calls `request_near_payment`
   ([`attention-registry.ts`](../../src/backend/agent/attention-registry.ts)). All agents can ask, also
@@ -771,7 +794,6 @@ Use `bun run dev:automation` for snapshots and screenshots. Do not drive another
 | --- | --- |
 | A sign-in that returns to a public `https:` address of the provider | The provider finishes it by itself. The host only waits. Nothing comes back to a loopback port. |
 | A sign-in that opens an app on the host, such as Pi, which opens Terminal | The step happens on the host's screen. There is no page address to open somewhere else. |
-| The owner signature of the NEAR Intents wallet | The passkey belongs to the `api.openbot.run` page on the host's browser, and the Agent API checks its origin. The wallet is on this computer only; a joined server has no Crypto tab. |
 | A vault that approves in its desktop app, such as 1Password or Bitwarden | The approval is in the vault app on the host. A relay cannot approve for it. 1Password on a joined server uses a service account token (`onepassword-connector-v1`); Bitwarden uses an API key and the master password (`bitwarden-connector-v1`). Proton Pass signs in on the host and the client opens Proton's page (`password-managers-v1`). |
 | The Slack development return address (`returnUrl`) | Development builds only. It returns to `http://127.0.0.1:<port>/...` on the host, and the relay does not carry it. Use the hosted install. |
 | An agent link for a member who is not an admin | The relay routes are admin only. The link opens as it is, and its callback cannot reach the host. |
@@ -898,7 +920,11 @@ window.
   the newest 20), and becomes the chat to open only when the user clicks that notification.
 - **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
   that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always
-  for this site / Deny), or a notification when no panel is open. The card waits 100 s, then the
+  for this site / Deny). When no side panel is open in the focused Chrome window, the worker also sends
+  a notification that stays until the card is answered or ends; a click on it opens the side panel.
+  Chrome does not give the window of a side panel, so each side panel sends its window ID over its
+  `openbot-panel` port; a panel without one, or a panel page in a tab, counts as not in view.
+  While a card waits, the OpenBot toolbar icon shows the badge "!". The card waits 100 s, then the
   command fails with `timeout`. A command also has a deadline 10 s before the host gives up on it
   (120 s from its arrival): after the deadline it does not act, so the agent is never told "timeout"
   for an action that then runs. These ask every time, also on an allowed site, and have no "Always":
@@ -909,6 +935,11 @@ window.
   for 30 s after an agent acts on a site, Chrome holds each new download from that site (by referrer or
   address) until the person answers. Allow once lets it go on; Deny or no answer cancels it. A download
   link asks before the click. A download that the person starts on such a site in those 30 s asks too.
+  The worker adds the listener only while such a 30 s window is open or a download waits for an
+  answer, and removes it after: Chrome counts each answer of a listener, also an empty `suggest()`, as
+  a filename choice, so a listener that stays on replaces the name and folder that other extensions
+  and download managers give their downloads. At start, the worker adds and removes the listener once
+  to clear a registration that a stopped worker left.
   A browser that Playwright drives skips the listener, so this check runs in a Chrome that Playwright
   only connects to.
 

@@ -186,22 +186,31 @@ const ANTIGRAVITY_DISCOVERY_TOOLS: DynamicToolNamespace["tools"] = [
     description: "Run a catalog tool.",
     inputSchema: {
       type: "object",
-      properties: { name: { type: "string" }, arguments: { type: "object", properties: {}, additionalProperties: {} } },
+      properties: {
+        name: { type: "string" },
+        arguments: { anyOf: [{ type: "object", properties: {}, additionalProperties: {} }, { type: "string" }] },
+      },
       required: ["name"],
     },
   },
 ];
 
-const ANTIGRAVITY_DYNAMIC_TOOLS = dynamicTools(toolDefinitions(catalogFor("antigravity"))).map((namespace) =>
-  namespace.name === OPENBOT_DYNAMIC_TOOLS.name
-    ? {
-        ...namespace,
-        tools: namespace.tools.map(
-          (tool) => ANTIGRAVITY_DISCOVERY_TOOLS.find((compact) => compact.name === tool.name) ?? tool,
-        ),
-      }
-    : namespace,
-);
+export function withCompactDiscoveryTools<
+  Namespace extends { readonly name: string; readonly tools: readonly { readonly name: string }[] },
+>(namespaces: readonly Namespace[]) {
+  return namespaces.map((namespace) =>
+    namespace.name === OPENBOT_DYNAMIC_TOOLS.name
+      ? {
+          ...namespace,
+          tools: namespace.tools.map(
+            (tool) => ANTIGRAVITY_DISCOVERY_TOOLS.find((compact) => compact.name === tool.name) ?? tool,
+          ),
+        }
+      : namespace,
+  );
+}
+
+const ANTIGRAVITY_DYNAMIC_TOOLS = withCompactDiscoveryTools(dynamicTools(toolDefinitions(catalogFor("antigravity"))));
 
 export function toolCatalogNames(provider: AgentProviderId): string {
   return catalogNames(catalogFor(provider));
@@ -301,7 +310,7 @@ export const OPENCODE_DEFERRED_MCP_NOTE =
   "The tools of your MCP servers are not in this catalog. They are in execute: when one is not listed there, find it with search(...) inside execute and call the path that it returns.";
 
 export const ANTIGRAVITY_DEFERRED_MCP_NOTE =
-  'The tools of your MCP servers are not in this catalog. When one is not in your tool list, read its schema in <appDataDir>/mcp/<server>/<tool>.json and run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}.';
+  'The tools of your MCP servers are not in this catalog. When one is not in your tool list, read its schema in <appDataDir>/mcp/<server>/<tool>.json and run it with openbot.tool_call: {"name":"<server>.<tool>","arguments":{...}}. When a key in arguments has a space, colon or parenthesis, send arguments as a JSON string.';
 
 function words(text: string): string[] {
   return text

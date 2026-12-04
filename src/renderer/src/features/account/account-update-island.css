@@ -274,7 +274,6 @@
 .account-update-island__icon.t-icon-swap svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .account-update-island__icon.t-icon-swap .ui-spinner {

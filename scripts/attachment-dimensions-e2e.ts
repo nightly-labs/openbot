@@ -14,11 +14,20 @@ import {
   addAttachmentDimensions,
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
-import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
+import {
+  ATTACHMENT_THUMBHASH_CAPABILITY,
+  isAttachmentThumbhash,
+} from "@openbot/contracts/team-protocol/attachment-thumbhash-v1";
+import {
+  decodeTeamProtocolSupportExpanded,
+  teamCapabilitiesForProtocol,
+  teamCapabilityHeaders,
+} from "@openbot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import { rgbaToThumbHash } from "thumbhash";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -78,6 +87,7 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
     "The WebRTC transports. Their host peer copies the fields from the HTTP answer that this check reads.",
     "The event streams of the phone, the web client and the desktop. They copy the fields with the same helper.",
     "The phone and browser screens. This check reads the wire data that they get.",
+    "The Electron picture decoder that makes the thumbhash (nativeImage). This check gives the host a thumbhash maker without Electron.",
   ],
   steps: [],
 };
@@ -150,6 +160,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, index) => {
@@ -215,6 +227,17 @@ interface Host {
 
 let host: Host | null = null;
 
+const PICTURE_THUMBHASH = Buffer.from(rgbaToThumbHash(1, 1, new Uint8Array([200, 40, 40, 255]))).toString("base64");
+const thumbhashReads: string[] = [];
+const attachmentPreviews = {
+  file: () => Effect.succeed(null),
+  thumbhash: (attachmentId: string) =>
+    Effect.sync(() => {
+      thumbhashReads.push(attachmentId);
+      return PICTURE_THUMBHASH;
+    }),
+};
+
 async function startHost(): Promise<Host> {
   const database = new OpenBotDatabase(userData);
   const agentStore = new AgentStore(userData, home, database);
@@ -231,6 +254,7 @@ async function startHost(): Promise<Host> {
     store: team,
     agents,
     mailbox,
+    attachmentPreviews,
     browser: teamBrowser,
     sidebarLayout: sidebar,
     appVersion: HOST_VERSION,
@@ -254,7 +278,11 @@ function current(): Host {
 }
 
 const CURRENT = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
-const RELEASED = CURRENT.filter((capability) => capability !== TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY);
+const RELEASED = CURRENT.filter(
+  (capability) =>
+    capability !== TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY && capability !== ATTACHMENT_THUMBHASH_CAPABILITY,
+);
+const WITHOUT_THUMBHASH = CURRENT.filter((capability) => capability !== ATTACHMENT_THUMBHASH_CAPABILITY);
 
 async function call(
   method: string,
@@ -292,6 +320,7 @@ interface WireAttachment {
   kind: string;
   width?: number;
   height?: number;
+  thumbhash?: string;
 }
 
 type Route = { label: string; path: string; list: "deliveries" | "messages" };
@@ -314,6 +343,7 @@ function routeAttachments(route: Route, snapshot: unknown): WireAttachment[] {
         kind: String(attachment.kind),
         ...(attachment.width === undefined ? {} : { width: Number(attachment.width) }),
         ...(attachment.height === undefined ? {} : { height: Number(attachment.height) }),
+        ...(attachment.thumbhash === undefined ? {} : { thumbhash: String(attachment.thumbhash) }),
       };
     });
   });
@@ -555,6 +585,88 @@ try {
         wire: checkSizes(routeAttachments(route, response.body), false),
         decoded: routeAttachments(route, decoded).length,
       });
+    }
+    return seen;
+  });
+
+  async function readUntilThumbhashed(route: Route, token: string) {
+    for (let attempt = 1; attempt <= SIZE_READ_ATTEMPTS; attempt += 1) {
+      const response = await read(route, { token });
+      const done = routeAttachments(route, response.body).every(
+        (attachment) => !imageNames.has(attachment.name) || attachment.thumbhash !== undefined,
+      );
+      if (done) return { response, attempts: attempt };
+    }
+    throw new Error(`${route.label} did not get the thumbhashes after ${SIZE_READ_ATTEMPTS} reads.`);
+  }
+
+  function checkThumbhashes(attachments: WireAttachment[], withThumbhash: boolean) {
+    return FILES.map((file) => {
+      const attachment = byName(attachments, file.name);
+      if (withThumbhash && file.expected) {
+        assert.equal(attachment.thumbhash, PICTURE_THUMBHASH, `${file.name} has the wrong thumbhash.`);
+        assert.ok(isAttachmentThumbhash(attachment.thumbhash), `${file.name} has an invalid thumbhash.`);
+      } else assert.equal(attachment.thumbhash, undefined, `${file.name} has a thumbhash.`);
+      return { name: file.name, thumbhash: attachment.thumbhash ?? null };
+    });
+  }
+
+  await step("the host serves the thumbhash capability when it can make thumbhashes", async () => {
+    const response = await call("GET", TEAM_API_ROUTES.compatibility);
+    const served = decodeTeamProtocolSupportExpanded(response.body).capabilities.includes(
+      ATTACHMENT_THUMBHASH_CAPABILITY,
+    );
+    assert.ok(served, `The host does not serve ${ATTACHMENT_THUMBHASH_CAPABILITY}: ${JSON.stringify(response.body)}`);
+    return { served };
+  });
+
+  await step("a current client gets a thumbhash for each picture and none for the text file", async () => {
+    const seen: Array<{ route: string; reads: number; thumbhashes: unknown }> = [];
+    for (const route of routes) {
+      const { response, attempts } = await readUntilThumbhashed(route, token);
+      seen.push({
+        route: route.label,
+        reads: attempts,
+        thumbhashes: checkThumbhashes(routeAttachments(route, response.body), true),
+      });
+    }
+    const [chat] = routes;
+    assert.ok(chat, "The chat route is missing.");
+    const notes = byName(routeAttachments(chat, (await read(chat, { token })).body), "notes.txt");
+    assert.ok(!thumbhashReads.includes(notes.id), "The host made a thumbhash for the text file.");
+    return { seen, hostReads: thumbhashReads.length };
+  });
+
+  await step("the client decoders keep the thumbhash after the frozen protocol codec", async () => {
+    const seen: Array<{ route: string; frozen: unknown; https: unknown }> = [];
+    for (const route of routes) {
+      const response = await read(route, { token });
+      const frozen = decodeTeamProtocolV10WebRtcHttpResponse("GET", route.path, response.status, response.body);
+      addAttachmentDimensions(frozen, response.body);
+      const decoded = await Effect.runPromise(
+        requestJson(`http://127.0.0.1:${current().port}`, route.path, (value) => value, {
+          token,
+          protocol: TEAM_PROTOCOL_V10,
+          appVersion: HOST_VERSION,
+          capabilities: CURRENT,
+        }),
+      );
+      seen.push({
+        route: route.label,
+        frozen: checkThumbhashes(routeAttachments(route, frozen), true),
+        https: checkThumbhashes(routeAttachments(route, decoded), true),
+      });
+    }
+    return seen;
+  });
+
+  await step("a client without the thumbhash capability gets sizes but no thumbhash", async () => {
+    const seen: Array<{ route: string; thumbhashes: unknown }> = [];
+    for (const route of routes) {
+      const response = await read(route, { token, capabilities: WITHOUT_THUMBHASH });
+      const attachments = routeAttachments(route, response.body);
+      checkSizes(attachments, true);
+      seen.push({ route: route.label, thumbhashes: checkThumbhashes(attachments, false) });
     }
     return seen;
   });

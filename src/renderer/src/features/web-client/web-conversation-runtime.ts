@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import type { NearWalletDesktopApi } from "@openbot/contracts/ipc";
 import {
   type AgentEvent,
   type AskSideQuestionInput,
@@ -20,6 +21,7 @@ import {
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
+import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -78,6 +80,7 @@ import { webBrowserProfileCalls } from "./web-browser-profiles";
 import { webDictationPort } from "./web-dictation";
 import { useWebLiveVoice, webLiveVoicePort } from "./web-live-voice";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
+import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
@@ -354,6 +357,7 @@ export function createWebConversationRuntime(
   const routineResults = adminRequest ? webRoutineResultsCalls(adminRequest) : undefined;
   const agentMemoryLimit = adminRequest ? webAgentMemoryLimit(adminRequest) : undefined;
   const administers = (capability: string) => canAdminister?.(capability) === true;
+  let nearWallet: NearWalletDesktopApi | undefined;
   return {
     agent: {
       ...messageLinks,
@@ -467,6 +471,8 @@ export function createWebConversationRuntime(
         throw new Error(currentText().t("error.backend.browserPermissionsUnsupported"));
       },
       answerHttpSignIn: (input) => remote.answerBrowserHttpSignIn(input),
+      changeElementNotes: (change) => remote.changeBrowserElementNotes(change),
+      takeElementNotes: (tabId) => remote.takeBrowserElementNotes(tabId),
       takeControl: (tabId) => remote.takeBrowserControl(tabId),
       releaseControl: (tabId) => remote.releaseBrowserControl(tabId),
       startTeach: (tabId) => remote.startBrowserTeach(tabId),
@@ -522,6 +528,11 @@ export function createWebConversationRuntime(
           agentId: input.agentId,
           messageId: input.messageId,
         });
+    },
+    get nearWallet() {
+      if (!adminRequest || !onHostEvent || !administers(NEAR_WALLET_CAPABILITY)) return undefined;
+      nearWallet ??= webNearWalletApi(adminRequest, onHostEvent);
+      return nearWallet;
     },
     get saveSkillSuggestion() {
       if (!adminRequest || skillLearningEnabled?.() !== true) return undefined;
