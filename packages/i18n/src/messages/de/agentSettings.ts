@@ -98,6 +98,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "{model} entfernen",
   "agentSettings.backupModels.limited": "Nutzungslimit erreicht · übersprungen",
   "agentSettings.backupModels.unavailable": "Gerade nicht verfügbar · übersprungen",
+  "agentSettings.backupModels.workspaceOnly": "Nicht mit „Nur Arbeitsbereich“ · übersprungen",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

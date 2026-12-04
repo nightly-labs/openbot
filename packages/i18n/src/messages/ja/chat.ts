@@ -175,6 +175,8 @@ export const messages = {
   "chat.usageLimit.wait": "リセットを待つ",
   "chat.usageLimit.send": "{model} に送信",
   "chat.usageLimit.failed": "モデルを変更できませんでした。もう一度お試しください。",
+  "chat.usageLimit.workspaceOnly":
+    "Windows と Linux では、このエージェントの予備モデルは「ワークスペースのみ」では動作しません。使うには、エージェント設定で権限を「フルアクセス」に変更するか、Claude または ChatGPT の予備モデルを追加してください。",
   "chat.marker.marketplaceSuggestion": "マーケットプレイスのアプリを提案しました",
   "chat.marker.settingLink": "設定を表示しました",
   "chat.settingLink.desktopOnly": "コンピューターの OpenBot アプリで開いてください。",

@@ -382,6 +382,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "העברת {model} למטה",
   "mobile.agent.backupModels.remove": "הסרת {model}",
   "mobile.agent.backupModels.unavailable": "לא זמין כעת · מדולג",
+  "mobile.agent.backupModels.workspaceOnly": "לא עובד עם סביבת עבודה בלבד · מדולג",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":

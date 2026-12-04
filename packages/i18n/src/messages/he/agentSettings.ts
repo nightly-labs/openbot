@@ -102,6 +102,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "הסרת {model}",
   "agentSettings.backupModels.limited": "מגבלת השימוש הושגה · מדולג",
   "agentSettings.backupModels.unavailable": "אינו זמין כעת · מדולג",
+  "agentSettings.backupModels.workspaceOnly": "לא עובד עם סביבת עבודה בלבד · מדולג",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

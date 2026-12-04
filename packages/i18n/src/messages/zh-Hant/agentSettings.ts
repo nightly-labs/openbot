@@ -90,6 +90,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "移除 {model}",
   "agentSettings.backupModels.limited": "額度已用完 · 已跳過",
   "agentSettings.backupModels.unavailable": "目前不可用 · 已跳過",
+  "agentSettings.backupModels.workspaceOnly": "不支援僅工作區 · 已跳過",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

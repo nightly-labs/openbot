@@ -178,6 +178,8 @@ export const messages = {
   "chat.usageLimit.wait": "Auf das Zurücksetzen warten",
   "chat.usageLimit.send": "An {model} senden",
   "chat.usageLimit.failed": "Das Modell konnte nicht geändert werden. Versuche es erneut.",
+  "chat.usageLimit.workspaceOnly":
+    "Die Ersatzmodelle dieses Agenten funktionieren unter Windows und Linux nicht mit „Nur Arbeitsbereich“. Um sie zu nutzen, stelle in den Agenteneinstellungen „Zugriff“ auf „Voller Zugriff“, oder füge ein Ersatzmodell von Claude oder ChatGPT hinzu.",
   "chat.marker.marketplaceSuggestion": "Marketplace-App vorgeschlagen",
   "chat.marker.settingLink": "Einstellung gezeigt",
   "chat.settingLink.desktopOnly": "Öffne sie in der OpenBot-App auf deinem Computer.",
