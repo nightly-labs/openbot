@@ -8,7 +8,7 @@ import {
   isAgentUsageLimits,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
-import { createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { WebWorkspace } from "./web-client-context";
 
 const decodeUsageLimits = guardedDecoder(isAgentUsageLimits, "agent usage limit response");
@@ -57,7 +57,12 @@ export function createWebUsageLimits(options: {
       if (event.type === "runtime-snapshot") refresh();
     }),
   );
-  refresh();
+  const offered = createMemo(() =>
+    [AGENT_USAGE_LIMIT_CAPABILITY, AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY]
+      .map((capability) => workspace.state.capabilities.includes(capability))
+      .join(),
+  );
+  createEffect(offered, refresh);
   return {
     usageLimits: () => Object.fromEntries(limits().usageLimits.map((limit) => [limit.agentId, limit.resetsAt])),
     usageLimited: (choice: AgentModelChoice) =>
