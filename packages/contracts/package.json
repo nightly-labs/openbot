@@ -396,6 +396,7 @@
     "./team-protocol/attachment-thumbhash-v1": "./src/team-protocol/attachment-thumbhash-v1.ts",
     "./team-protocol/agent-thread-requests-v1": "./src/team-protocol/agent-thread-requests-v1.ts",
     "./team-protocol/agent-usage-limit-v1": "./src/team-protocol/agent-usage-limit-v1.ts",
+    "./team-protocol/agent-usage-limit-backups-v1": "./src/team-protocol/agent-usage-limit-backups-v1.ts",
     "./team-protocol/hermes-import-v1": "./src/team-protocol/hermes-import-v1.ts",
     "./team-protocol/provider-detection-v1": "./src/team-protocol/provider-detection-v1.ts",
     "./team-protocol/live-voice-v1": "./src/team-protocol/live-voice-v1.ts",

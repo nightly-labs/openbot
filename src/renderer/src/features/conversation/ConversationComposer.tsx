@@ -446,11 +446,16 @@ export function ConversationComposer() {
     const email = status?.accounts?.find((account) => account.id === agentAccountId())?.email ?? status?.email;
     return JSON.stringify([props.agent?.provider, agentAccountId(), email]);
   };
+  const backupTakesOver = () => {
+    const agentId = props.agent?.id;
+    return agentId !== undefined && props.usageLimitBackupReady?.(agentId) === true;
+  };
   const usageNotice = () => {
     const spent = usageExhausted();
     return spent &&
       !signInRequired() &&
       spent.covers &&
+      (spent.onCredits || !backupTakesOver()) &&
       dismissedUsageLimits[usageNoticeAccount()]?.[currentChatConversationKey() ?? ""] !== spent.key
       ? spent
       : null;

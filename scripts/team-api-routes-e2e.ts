@@ -192,6 +192,7 @@ import {
   AGENT_THREAD_REQUESTS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-backups-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -1738,6 +1739,7 @@ const fakeAgents: TeamApiAgents = {
       { agentId: "agent-ada", resetsAt: 1_900_000_000 },
       { agentId: "agent-pi", resetsAt: null },
     ],
+    usageLimitBackups: ["agent-ada", "agent-pi"],
     usageLimitedModels: [
       { provider: "claude", model: "claude-sonnet-4-5" },
       { provider: "pi", model: "anthropic/claude-sonnet-4-5" },
@@ -18479,6 +18481,19 @@ try {
           { provider: "codex", model: "gpt-5", providerAccountId: "a0123456789abcdef" },
         ]),
       [summary(listed)],
+    );
+    const withBackups = await call("POST", AGENT_USAGE_LIMIT_ROUTES.list, {
+      token: bobToken,
+      capabilities: [...capabilities, AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY],
+      protocol: 6,
+      json: {},
+    });
+    check(
+      "a peer without agent-usage-limit-backups gets no backup list, and a peer with it gets the agents that a backup takes over at the limit, without an agent it cannot see",
+      field(listed.body, "usageLimitBackups") === undefined &&
+        withBackups.status === 200 &&
+        isDeepStrictEqual(field(withBackups.body, "usageLimitBackups"), ["agent-ada"]),
+      [summary(listed), summary(withBackups)],
     );
     const moved = await call("POST", AGENT_USAGE_LIMIT_ROUTES.switch, { token: bobToken, ...v9, json: move });
     const adminMoved = await call("POST", AGENT_USAGE_LIMIT_ROUTES.switch, {

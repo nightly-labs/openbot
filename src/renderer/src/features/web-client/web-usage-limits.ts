@@ -1,5 +1,6 @@
 import { type AgentModelChoice, sameAgentModelChoice } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
+import { AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-backups-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -63,6 +64,9 @@ export function createWebUsageLimits(options: {
       limits().usageLimitedModels.some((limited) => sameAgentModelChoice(limited, choice)),
     providerFailed: (choice: AgentModelChoice) =>
       limits().failedModels.some((failed) => sameAgentModelChoice(failed, choice)),
+    backupReady: (agentId: string) =>
+      workspace.state.capabilities.includes(AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY) &&
+      (limits().usageLimitBackups ?? []).includes(agentId),
     waited,
     wait: (agentId: string, resetsAt: number | null) => setWaited((current) => ({ ...current, [agentId]: resetsAt })),
   };

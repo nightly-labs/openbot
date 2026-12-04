@@ -50,11 +50,14 @@ export const AGENT_USAGE_LIMIT_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
     AGENT_USAGE_LIMIT_ROUTES.list,
     adminRoute(
       exact([], empty),
-      fields({
-        usageLimits: list(hold, AGENT_USAGE_LIMIT_LIST_LIMIT),
-        usageLimitedModels: list(choice, AGENT_USAGE_LIMIT_LIST_LIMIT),
-        failedModels: list(choice, AGENT_USAGE_LIMIT_LIST_LIMIT),
-      }),
+      fields(
+        {
+          usageLimits: list(hold, AGENT_USAGE_LIMIT_LIST_LIMIT),
+          usageLimitedModels: list(choice, AGENT_USAGE_LIMIT_LIST_LIMIT),
+          failedModels: list(choice, AGENT_USAGE_LIMIT_LIST_LIMIT),
+        },
+        { usageLimitBackups: list(identifier, AGENT_USAGE_LIMIT_LIST_LIMIT) },
+      ),
     ),
   ],
   [
@@ -81,6 +84,7 @@ export interface AgentUsageLimits {
   usageLimits: Array<{ agentId: string; resetsAt: number | null }>;
   usageLimitedModels: AgentModelChoice[];
   failedModels: AgentModelChoice[];
+  usageLimitBackups?: string[];
 }
 
 export function isAgentUsageLimits(value: unknown): value is AgentUsageLimits {
@@ -96,6 +100,8 @@ export function isAgentUsageLimits(value: unknown): value is AgentUsageLimits {
     Array.isArray(value.usageLimitedModels) &&
     value.usageLimitedModels.every(isAgentModelChoice) &&
     Array.isArray(value.failedModels) &&
-    value.failedModels.every(isAgentModelChoice)
+    value.failedModels.every(isAgentModelChoice) &&
+    (value.usageLimitBackups === undefined ||
+      (Array.isArray(value.usageLimitBackups) && value.usageLimitBackups.every(isString)))
   );
 }
