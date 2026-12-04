@@ -471,6 +471,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canChooseCreditAsks: (serverId: string) => boolean;
+  loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
+  setCreditAsksMuted: (muted: boolean, serverId: string) => Promise<CreditAsksMuted>;
   canManageMemoryReview: (serverId: string) => boolean;
   loadMemoryReview: (serverId: string) => Promise<HostMemoryReview>;
   setMemoryReview: (interval: number, serverId: string) => Promise<HostMemoryReview>;
@@ -886,6 +889,10 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
+export interface CreditAsksMuted {
+  muted: boolean;
+}
+
 export type MobileWorkspaceCapabilityCheck =
   | "browserViewSupport"
   | "canEditQueue"
@@ -939,6 +946,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canChooseCreditAsks"
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"

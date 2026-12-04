@@ -45,6 +45,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "فشل الدفع",
   "mobile.settings.billing.status.unpaid": "غير مدفوع",
   "mobile.settings.billing.status.paused": "متوقف مؤقتًا",
+  "mobile.settings.credits.useLoadFailed": "تعذر تحميل إعدادات الرصيد لهذا الخادم.",
   "mobile.settings.support.help": "الحصول على المساعدة",
   "mobile.settings.support.discord": "افتح تذكرة على Discord",
   "mobile.settings.support.discordHint": "أسرع طريقة للحصول على المساعدة",

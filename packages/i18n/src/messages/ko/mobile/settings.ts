@@ -38,6 +38,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "결제 실패",
   "mobile.settings.billing.status.unpaid": "미결제",
   "mobile.settings.billing.status.paused": "일시 중지됨",
+  "mobile.settings.credits.useLoadFailed": "이 서버의 크레딧 설정을 불러오지 못했습니다.",
   "mobile.settings.support.help": "도움 받기",
   "mobile.settings.support.discord": "Discord에서 티켓 열기",
   "mobile.settings.support.discordHint": "가장 빠르게 도움을 받는 방법이에요",

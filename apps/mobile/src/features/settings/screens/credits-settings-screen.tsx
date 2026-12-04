@@ -14,6 +14,7 @@ import { useMobileSession } from "@/features/auth/context/mobile-session-context
 import { CreditCountUp } from "@/features/settings/components/credit-count-up";
 import { CreditExpiringText } from "@/features/settings/components/credit-expiring-text";
 import { CreditStar } from "@/features/settings/components/credit-star";
+import { CreditUseSwitches } from "@/features/settings/components/credit-use-switches";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type CreditMoveHighlight, useCreditMoveHighlight } from "@/features/settings/model/credit-move-highlight";
 import { formatMinorMoney } from "@/features/settings/model/credit-pack-look";
@@ -85,6 +86,7 @@ export function CreditsSettingsScreen() {
   return (
     <SettingsContent>
       <BalanceHero state={state} highlight={highlight} onHighlightDone={clearHighlight} />
+      <CreditUseSwitches />
       <CreditActions state={state} />
     </SettingsContent>
   );
