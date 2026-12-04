@@ -33,6 +33,7 @@ import {
 } from "./ipc-conversations";
 import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
+import { isNotificationRules, type NotificationRules } from "./ipc-notification-rules";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
@@ -112,6 +113,7 @@ export type AgentEvent =
       server: ServerNotificationLevel | null;
       agents: AgentNotificationLevelEntry[];
     }
+  | { type: "notification-rules-changed"; rules: NotificationRules }
   | { type: "sidebar-pins-changed"; items: SidebarPin[]; updatedAt: string | null }
   | { type: "agent-access-changed"; revision: number }
   | { type: "conversation"; snapshot: ConversationSnapshot }
@@ -276,6 +278,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentVoices({ agents: value.agents });
     case "agent-notification-levels-changed":
       return isAgentNotificationLevelsSnapshot({ server: value.server, agents: value.agents });
+    case "notification-rules-changed":
+      return isNotificationRules(value.rules);
     case "sidebar-pins-changed":
       return isSidebarPinsSnapshot({ items: value.items, updatedAt: value.updatedAt });
     case "agent-access-changed":

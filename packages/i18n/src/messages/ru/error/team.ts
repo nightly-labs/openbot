@@ -99,6 +99,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "Это подключение не поддерживает папки рабочих процессов.",
   "error.team.agentNotificationLevelsUnsupported":
     "Этот сервер не может хранить ваш уровень уведомлений для каждого агента. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.notificationRulesUnsupported":
+    "Этот сервер не может хранить ваши правила уведомлений. Обновите OpenBot на компьютере, где он работает.",
   "error.team.sidebarPinsUnsupported":
     "Этот сервер не может хранить закреплённые чаты для всех ваших устройств. Обновите OpenBot на компьютере, на котором он работает.",
   "error.team.agentInstructionsUnsupported": "Это подключение не поддерживает редактирование инструкций агентов.",
