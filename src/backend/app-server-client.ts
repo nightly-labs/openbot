@@ -296,7 +296,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     if (!this.#chatgptSignIn) return;
     const refreshedAt = this.#appToolsRefreshedAt.get(threadId);
     if (refreshedAt !== undefined && now - refreshedAt < APP_TOOLS_REFRESH_INTERVAL_MS) return;
-    this.#appToolsRefreshedAt.set(threadId, now);
+    this.#markAppToolsFresh(threadId);
     const refreshed = yield* Effect.result(
       this.request("app/installed", { threadId, forceRefresh: true }, decodeRecordResponse, APP_TOOLS_REFRESH_WAIT_MS),
     );
@@ -305,6 +305,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         timedOut: refreshed.failure.cause instanceof RequestTimeoutError,
       });
   });
+
+  #markAppToolsFresh(threadId: string | null): void {
+    if (threadId === null) return;
+    const now = Date.now();
+    for (const [id, at] of this.#appToolsRefreshedAt)
+      if (now - at >= APP_TOOLS_REFRESH_INTERVAL_MS) this.#appToolsRefreshedAt.delete(id);
+    this.#appToolsRefreshedAt.set(threadId, now);
+  }
 
   readonly holdsBackgroundWork = Effect.fn("CodexAppServer.holdsBackgroundWork")(function* (
     this: CodexAppServerClient,
@@ -487,6 +495,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           this.#trackTurnContext(method, params, value);
           if (method === "account/read")
             this.#chatgptSignIn = getString(getRecord(value, "account"), "type") === "chatgpt";
+          if (method === "thread/start") this.#markAppToolsFresh(getString(getRecord(value, "thread"), "id"));
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
