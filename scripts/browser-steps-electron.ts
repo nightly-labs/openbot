@@ -634,10 +634,14 @@ async function main(): Promise<void> {
       "The evaluate on a loading page did not say that the page still loads.",
     );
     assert(loadingEvaluateMs < 8_000, `The evaluate waited for the page: ${loadingEvaluateMs} ms.`);
+    const keptStarted = Date.now();
     const kept = JSON.parse(
       text(await call("evaluate", { tabId: settleTab.id, expression: "[window.evaluations, document.readyState]" })),
     );
+    const keptEvaluateMs = Date.now() - keptStarted;
+    measurements.keptEvaluateMs = keptEvaluateMs;
     assert.deepEqual(kept, [1, "interactive"], "The evaluate stopped the page load or ran twice.");
+    assert(keptEvaluateMs < 2_500, `A later evaluate waited for the same load again: ${keptEvaluateMs} ms.`);
     const loadingScript = await runScript({
       tabId: settleTab.id,
       finalSnapshot: false,
@@ -655,9 +659,25 @@ async function main(): Promise<void> {
       ),
       "The script on a loading page did not say that the page still loads.",
     );
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    const leaving = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: '(location.href = "/never-commit", document.title)',
+      timeoutMs: 4_000,
+    });
+    assert.equal(leaving.success, true, `An evaluate that starts a stuck navigation failed: ${text(leaving)}`);
+    const afterLeaving = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    assert.equal(afterLeaving.page.url, `${origin}/form`, "The stuck navigation left the page.");
+    assert.equal(
+      z.object({ loading: z.literal(false) }).safeParse(afterLeaving.raw).success,
+      true,
+      "The evaluate kept a navigation that never commits.",
+    );
     recordCases(
       "evaluate-returns-value-while-page-loads",
       "evaluate-keeps-page-loading",
+      "evaluate-waits-once-per-loading-document",
+      "evaluate-stops-uncommitted-navigation",
       "script-evaluate-while-page-loads",
     );
 

@@ -25,7 +25,6 @@ import { TimeoutError, withTimeout } from "./with-timeout";
 const ACTION_POST_DISPATCH_TIMEOUT_MS = 10_000;
 const OPERATION_UNWIND_GRACE_MS = 1_000;
 const OPERATION_DEADLINE_BACKSTOP_MS = 250;
-const EVALUATION_SETTLE_LIMIT_MS = 3_000;
 const PAINT_NUDGE_FIRST_MS = 250;
 const PAINT_NUDGE_LONGEST_MS = 2_000;
 const PAINT_NUDGES_IN_FLIGHT = 2;
@@ -671,11 +670,7 @@ export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
           timeoutMessage,
           keepQueueBlocked,
         );
-        yield* settleAfterEvaluation(
-          tab,
-          Math.min(deadline - Date.now(), EVALUATION_SETTLE_LIMIT_MS),
-          keepQueueBlocked,
-        );
+        yield* settleAfterEvaluation(tab, deadline - Date.now(), keepQueueBlocked);
         tab.diagnostics.action({
           action: "evaluate",
           outcome: "success",
