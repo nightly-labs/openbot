@@ -3779,6 +3779,16 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
+  openableAttachment = Effect.fn("MailboxStore.openableAttachment")(function* (
+    this: MailboxStore,
+    id: string,
+  ): Effect.fn.Return<{ path: string; mimeType: string; name: string } | null, StoredStateFailure> {
+    const attachment = yield* this.resolveAttachment(id);
+    if (!attachment) return null;
+    const path = yield* this.#files.workingCopy(attachment.path).pipe(toStoredStateFailure);
+    return { ...attachment, path };
+  }, Effect.uninterruptible).bind(this);
+
   listStoredFiles(): MailboxStoredFile[] {
     const firstRecipient = new Map<string, string>();
     for (const delivery of this.#state.deliveries)
@@ -4360,6 +4370,7 @@ export class MailboxStore {
       const removed = yield* Effect.result(
         Effect.gen({ self: this }, function* () {
           yield* this.#files.remove(item.path).pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+          yield* this.#files.removeWorkingCopy(item.path).pipe(toStoredStateFailure);
           yield* storedSync(() => this.#database.completeFileDeletion(item.id));
         }),
       );

@@ -1352,7 +1352,7 @@ function forwardCentralAuth(state: CentralAuthState): void {
                 ),
               );
             yield* services.host.applySignedInAccount(null);
-            yield* services.remoteServers.forgetSavedPictures();
+            yield* services.remoteServers.forgetSavedServerFiles();
           }
           return;
         }

@@ -48,7 +48,8 @@ import { type OpenAttachmentDependencies, openAttachmentForServer } from "./atta
 import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
-interface StorageRemoteServers extends Pick<OpenAttachmentDependencies["remoteServers"], "downloadAttachment"> {
+interface StorageRemoteServers
+  extends Pick<OpenAttachmentDependencies["remoteServers"], "downloadAttachment" | "attachmentCopyDirectory"> {
   forgetCachedAttachments(serverId: string): void;
   supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
   request<T>(

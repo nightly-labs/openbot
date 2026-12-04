@@ -640,6 +640,12 @@ folder; the web client keeps the agent pictures in the Cache storage of openbot.
 The copies stay on that computer or in that browser. They are deleted when you sign out, when
 another account signs in, when the server leaves your list, and when the server ends your access.
 
+When you open a file from a chat on a joined server, the desktop app keeps one copy of that file in
+the `remote-attachment-copies` folder of its data folder, so that the edits that you save in another
+app stay when you open the file again. The copies stay on that computer. They are deleted when you
+sign out, when another account signs in, when the server leaves your list, and when the server is
+removed from your account.
+
 Account avatar URLs are public, long-lived resources. A person who has the complete URL can request
 the avatar without an account session.
 
