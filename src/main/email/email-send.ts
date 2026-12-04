@@ -1,6 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { type EmailDesignPicture, renderEmailDesign } from "@openbot/brand/email-designs";
-import type { EmailMessageRef, EmailSendInput, EmailTemplatePicture, EmailTemplateStyle } from "@openbot/contracts/ipc";
+import {
+  type EmailDesignPicture,
+  type EmailDesignSignatureCard,
+  letterFromText,
+  renderEmailDesign,
+  renderSignatureCardEmail,
+} from "@openbot/brand/email-designs";
+import type {
+  EmailMessageRef,
+  EmailSendInput,
+  EmailSignatureCard,
+  EmailTemplatePicture,
+  EmailTemplateStyle,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -41,7 +53,9 @@ export interface ComposedMessage {
   envelope: { from: string; to: string[] };
 }
 
-export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text" | "template">;
+export type ComposeInput = Pick<EmailSendInput, "from" | "to" | "cc" | "subject" | "text" | "template"> & {
+  card?: EmailSignatureCard | null;
+};
 
 function smtpOptions(access: MailAccess): SMTPTransportOptions {
   const { smtp } = access.account;
@@ -111,9 +125,36 @@ const inlinePicture = Effect.fn("EmailSend.inlinePicture")(function* (
   } satisfies InlinePicture;
 });
 
+interface InlineCard {
+  design: EmailDesignSignatureCard;
+  logo: InlinePicture | null;
+}
+
+interface HtmlBody {
+  html: string;
+  attachments: Mail.Attachment[];
+}
+
+function inlineAttachments(pictures: readonly (InlinePicture | null)[]): Mail.Attachment[] {
+  const seen = new Set<string>();
+  return pictures.flatMap((entry) => {
+    if (!entry || seen.has(String(entry.attachment.cid))) return [];
+    seen.add(String(entry.attachment.cid));
+    return [entry.attachment];
+  });
+}
+
+const inlineCard = Effect.fn("EmailSend.inlineCard")(function* (input: ComposeInput, readPicture: ReadTemplatePicture) {
+  const card = input.card;
+  if (!card || letterFromText(input.text).signature.length === 0) return null;
+  const logo = yield* inlinePicture(card.logo, readPicture);
+  return { design: { ...card, logo: logo?.design ?? null }, logo } satisfies InlineCard;
+});
+
 const templateBody = Effect.fn("EmailSend.templateBody")(function* (
   style: EmailTemplateStyle,
   input: ComposeInput,
+  card: InlineCard | null,
   readPicture: ReadTemplatePicture,
 ) {
   const logo = yield* inlinePicture(style.logo, readPicture);
@@ -125,10 +166,24 @@ const templateBody = Effect.fn("EmailSend.templateBody")(function* (
     text: input.text,
     logo: logo?.design ?? null,
     picture: picture?.design ?? null,
+    card: card?.design ?? null,
     marker: style,
   });
-  const attachments = [logo, picture].flatMap((entry) => (entry ? [entry.attachment] : []));
-  return { html: rendered.html, attachments };
+  return {
+    html: rendered.html,
+    attachments: inlineAttachments([logo, picture, card?.logo ?? null]),
+  } satisfies HtmlBody;
+});
+
+function cardBody(input: ComposeInput, card: InlineCard): HtmlBody {
+  const html = renderSignatureCardEmail({ subject: input.subject, text: input.text, card: card.design });
+  return { html, attachments: inlineAttachments([card.logo]) };
+}
+
+const htmlBody = Effect.fn("EmailSend.htmlBody")(function* (input: ComposeInput, readPicture: ReadTemplatePicture) {
+  const card = yield* inlineCard(input, readPicture);
+  if (input.template) return yield* templateBody(input.template, input, card, readPicture);
+  return card ? cardBody(input, card) : null;
 });
 
 export interface MailFile {
@@ -144,7 +199,7 @@ export const composeMessage = Effect.fn("EmailSend.compose")(function* (
   files: readonly MailFile[],
   readPicture: ReadTemplatePicture,
 ) {
-  const body = input.template ? yield* templateBody(input.template, input, readPicture) : null;
+  const body = yield* htmlBody(input, readPicture);
   const attachments = [...(body?.attachments ?? []), ...files];
   const messageId = `<${randomUUID()}@${domainOf(input.from) || "localhost"}>`;
   const composer = new MailComposer({

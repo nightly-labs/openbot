@@ -80,6 +80,13 @@ function withStoredBranches(snapshot: AgentTasksSnapshot, stored: AgentTasksSnap
   };
 }
 
+function reviewKey(snapshot: AgentTasksSnapshot | undefined): string {
+  return (snapshot?.tasks ?? [])
+    .filter((task) => task.state === "idle" && task.outcome !== null)
+    .map((task) => `${task.id}:${task.outcome}`)
+    .join("|");
+}
+
 function unreadKey(snapshot: AgentTasksSnapshot): string {
   return snapshot.tasks.map((task) => `${task.id}:${task.state}:${task.outcome}:${task.updatedAt}`).join("|");
 }
@@ -90,10 +97,21 @@ export function applyTaskEvent(
   serverId: string,
   event: AgentEvent | TeamRealtimeEvent,
 ): void {
+  if (event.type === "agent-thread-reads-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agentThreadReads(scope, serverId, event.agentId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
+    return;
+  }
+  if (event.type === "browser-takeover-resolved") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
+    return;
+  }
   if (event.type === "agent-tasks-changed") {
     const key = queryKeys.agentTasks(scope, serverId, event.snapshot.agentId);
     const stored = queryClient.getQueryData<AgentTasksSnapshot>(key);
     queryClient.setQueryData(key, withStoredBranches(event.snapshot, stored));
+    if (!stored || reviewKey(stored) !== reviewKey(event.snapshot))
+      void queryClient.invalidateQueries({ queryKey: queryKeys.attentionQueue(scope, serverId), exact: true });
     if (stored && event.snapshot.tasks.some((task) => !stored.tasks.some((entry) => entry.id === task.id)))
       void queryClient.invalidateQueries({ queryKey: key, exact: true });
     if (!stored || unreadKey(stored) !== unreadKey(event.snapshot))
