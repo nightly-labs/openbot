@@ -7,21 +7,31 @@ Current remote connections use Team API protocol v9 over three ordered WebRTC Da
 uses a `MessagePort` and transfers binary data as `ArrayBuffer`. Signal carries SDP and ICE only,
 except the Slack requests of an agent's Slack app (see [Messaging connections](channels-and-messaging.md#messaging-connections)).
 OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC codec, and event stream.
-In Expo Go, an Expo DOM component owns the browser `RTCPeerConnection` inside a hidden WebView and
-passes only serializable, validated commands and events to the native React UI; no native WebRTC
-module or development build is required.
-iOS pauses that WebView while the app is in the background, also when a voice conversation keeps
-the app running. So while a voice conversation in the phone voice mode (speech recognition and a
-reply voice on the phone) is open on iPhone and the app is in the background, the server of the call
-moves to a native transport (`native-team-transport.ts`, with
-`react-native-webrtc`). The native peer uses the same remote session: the account service gives one
-session per sign-in and host, and the host replaces the WebView's connection with the new one. The
-WebView peer is inactive meanwhile, so it does not take the session back. The native peer never ends
-the session, and when the app returns, the WebView peer connects again on it. During each move the
-server shows as resuming for up to 10 s. The native transport carries requests, events and sync;
-browser views, Remote Desktop and file transfers stay on the WebView. A GPT live voice conversation
-does not move: the host closes the local session of the old connection when a new one takes it over,
-and a closed session stops the GPT live voice session of the call.
+On a phone build with the `react-native-webrtc` module, each server connection runs in the React
+Native JavaScript runtime (`native-team-transport.ts`): the shared Team client
+(`createRemoteTeamPeer`) uses the native `RTCPeerConnection` and data channels, and carries requests,
+events, sync, file transfers, browser views and Remote Desktop streams. A server makes no peer
+connection while it is not active, so the active server connects first. The wire protocol is the
+same as on the web view path, so hosts need no change.
+The web view path stays as the fallback: an Expo DOM component owns the browser `RTCPeerConnection`
+inside a hidden WebView and passes only serializable, validated commands and events to the native
+React UI. The app uses it in Expo Go (no native WebRTC module), when the account service turns on the
+`webViewTeamTransport` flag of `/v1/mobile/features`, and for one server for the rest of the app
+run when the native peer of that server stalls two times in ICE gathering or fails to start. The app
+saves the last flag value and uses it at the next cold start; a flag that turns on during a run moves
+the servers to the web view at once. To go back to the web view for all phones, set the `upTo` of
+`webViewTeamTransport` in `apps/auth-api/src/server/mobile-features-config.ts` to the newest store
+version and deploy the account service.
+On the web view path, iOS pauses that WebView while the app is in the background, also when a voice
+conversation keeps the app running. So while a voice conversation in the phone voice mode (speech
+recognition and a reply voice on the phone) is open on iPhone and the app is in the background, the
+server of the call moves to the native transport. The native peer uses the same remote session: the
+account service gives one session per sign-in and host, and the host replaces the WebView's
+connection with the new one. The WebView peer is inactive meanwhile, so it does not take the session
+back. This handover peer never ends the session (a native peer of the foreground path ends it as the web view peer does), and when the app returns, the WebView peer connects
+again on it. During each move the server shows as resuming for up to 10 s. A GPT live voice
+conversation does not move: the host closes the local session of the old connection when a new one
+takes it over, and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
