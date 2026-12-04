@@ -90,6 +90,7 @@ try {
   assert.ok(client.running, "Gemini keeps running after a refusal that the main connection does not confirm.");
   assert.equal(turnAfter.reply, "OK", "The open chat still answers after the refusal.");
 
+  const requestsBeforeExpiry = (await readJsonl<LogEntry>(log)).length;
   await writeFile(refused, "");
   const started = Date.now();
   const error = await Promise.race([
@@ -102,7 +103,7 @@ try {
   const elapsedMs = Date.now() - started;
   const requests = await readJsonl<LogEntry>(log);
   report.requests = requests;
-  refusedPid = requests.find((request) => request.refused)?.pid;
+  refusedPid = requests.slice(requestsBeforeExpiry).find((request) => request.refused)?.pid;
   assert.ok(refusedPid, "The new chat's process asked for a sign-in.");
   const pid = refusedPid;
   await waitFor("the process that asked for a sign-in to end", () => !running(pid));
