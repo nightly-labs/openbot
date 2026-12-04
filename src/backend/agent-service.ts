@@ -4202,8 +4202,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const reportFailure = (failure: { cause: unknown }) =>
       Effect.sync(() => this.#emitError("delivery_reconcile_failed", failure.cause, agentId));
     yield* this.#boot.reconcileUnresolvedDeliveries(lane).pipe(Effect.catch(reportFailure));
+    if (this.#boot.hasOrphanedLaneDelivery(lane)) return;
     if (laneId !== null) yield* this.channels.settleAgentDeliveries(agentId).pipe(Effect.catch(reportFailure));
-    if (!this.#boot.hasOrphanedLaneDelivery(lane)) this.#drain.scheduleDrain(agentId);
+    this.#drain.scheduleDrain(agentId);
   });
 
   readonly #settleStaleTurn = Effect.fn("AgentService.settleStaleTurn")(function* (

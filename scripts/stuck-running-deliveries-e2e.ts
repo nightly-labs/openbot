@@ -815,6 +815,7 @@ try {
     details.bootRecoveryFailed = bootFailed === true;
     details.orphanAfterBoot = afterBoot;
     if (bootFailed !== true) return "The boot recovery failure was not injected.";
+    after.mailbox.markTerminal = markTerminal;
     if (isTerminal(afterBoot)) return "The boot recovery settled the orphan despite the failure.";
 
     await send(after, "Second group-chat request.");
