@@ -12,7 +12,7 @@ interface WebhookRelayAccount {
   issueRemoteHostTicket(hostId: string): Effect.Effect<{ signalUrl: string }, CentralAuthOperationError>;
 }
 
-export type WebhookHostRegistration = "registered" | "removed" | "unchanged";
+type WebhookHostRegistration = "registered" | "removed" | "unchanged";
 
 export interface WebhookRelayOptions {
   account: WebhookRelayAccount;
