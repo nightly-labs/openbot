@@ -78,6 +78,10 @@ interface RequestRow {
   expires_at: number;
 }
 
+type ListedRow =
+  | (RequestRow & { snoozed_until: null })
+  | { id: null; choices: null; platform: null; created_at: null; expires_at: null; snoozed_until: number };
+
 function storeCall<A>(operation: () => Promise<A>): Effect.Effect<A, ExtensionSignInStoreError> {
   return Effect.tryPromise({ try: operation, catch: () => new ExtensionSignInStoreError() });
 }
@@ -367,30 +371,30 @@ export class ExtensionSignInService {
     userId: string,
   ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const now = this.#now();
-    const [requests, snooze] = yield* Effect.all(
-      [
-        storeCall(() =>
-          this.#database
-            .prepare(
-              `SELECT id, choices, platform, created_at, expires_at FROM extension_sign_in_requests
-               WHERE user_id = ? AND status = 'pending' AND expires_at > ?
-               ORDER BY created_at DESC LIMIT ?`,
-            )
-            .bind(userId, now, LISTED_REQUESTS)
-            .all<RequestRow>(),
-        ),
-        storeCall(() =>
-          this.#database
-            .prepare("SELECT snoozed_until FROM extension_sign_in_snoozes WHERE user_id = ? AND snoozed_until > ?")
-            .bind(userId, now)
-            .first<{ snoozed_until: number }>(),
-        ),
-      ],
-      { concurrency: 2 },
+    const rows = yield* storeCall(() =>
+      this.#database
+        .prepare(
+          `SELECT id, choices, platform, created_at, expires_at, NULL AS snoozed_until FROM (
+             SELECT id, choices, platform, created_at, expires_at FROM extension_sign_in_requests
+             WHERE user_id = ?1 AND status = 'pending' AND expires_at > ?2
+             ORDER BY created_at DESC LIMIT ?3
+           )
+           UNION ALL
+           SELECT NULL, NULL, NULL, NULL, NULL, snoozed_until FROM extension_sign_in_snoozes
+           WHERE user_id = ?1 AND snoozed_until > ?2`,
+        )
+        .bind(userId, now, LISTED_REQUESTS)
+        .all<ListedRow>(),
     );
+    const requests: RequestRow[] = [];
+    let snoozedUntil: number | null = null;
+    for (const row of rows.results) {
+      if (row.id === null) snoozedUntil = row.snoozed_until;
+      else requests.push(row);
+    }
     return {
-      requests: requests.results.map(listedRequest).filter((request) => request !== null),
-      snoozedUntil: snooze?.snoozed_until ?? null,
+      requests: requests.map(listedRequest).filter((request) => request !== null),
+      snoozedUntil,
     };
   });
 
