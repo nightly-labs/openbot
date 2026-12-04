@@ -220,10 +220,20 @@ jobs:
         if: runner.os == 'macOS' && steps.runtime-cache.outputs.cache-hit != 'true'
         # Sunshine does not build with OpenSSL 4. Runner images since 2026-10-28 link openssl@4 into the
         # Homebrew prefix, where CMake finds it before the keg-only openssl@3.
+        env:
+          CMAKE_VERSION: 4.1.2
+          CMAKE_SHA256: 3be85f5b999e327b1ac7d804cbc9acd767059e9f603c42ec2765f6ab68fbd367
         run: |
-          brew install cmake ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
+          brew install ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus
           if brew list openssl@4 >/dev/null 2>&1; then brew unlink openssl@4; fi
           brew link --force --overwrite openssl@3
+          cmake_archive="$RUNNER_TEMP/cmake-$CMAKE_VERSION.tar.gz"
+          curl -fsSL -o "$cmake_archive" "https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/cmake-$CMAKE_VERSION-macos-universal.tar.gz"
+          echo "$CMAKE_SHA256  $cmake_archive" | shasum -a 256 -c -
+          tar -xzf "$cmake_archive" -C "$RUNNER_TEMP"
+          cmake_bin="$RUNNER_TEMP/cmake-$CMAKE_VERSION-macos-universal/CMake.app/Contents/bin"
+          "$cmake_bin/cmake" --version
+          echo "$cmake_bin" >> "$GITHUB_PATH"
 
       - name: Set up Windows build dependencies
         if: runner.os == 'Windows' && steps.runtime-cache.outputs.cache-hit != 'true'
