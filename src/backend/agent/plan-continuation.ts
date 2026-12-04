@@ -64,9 +64,9 @@ const STATES_WORK = new RegExp(
   String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:(?:i['’]m|i\s+am)\s+(?:now\s+)?${WORK_GERUND}\b(?!\s+you\b)${NOT_WAITING}${SENTENCE_CHAR}{0,120}[.:…]?|${ACTION_GERUND}\b${NOT_WAITING}${SENTENCE_CHAR}{0,120}(?:…|\.{3}))\s*$`,
   "i",
 );
-const FINISHED_VERB =
-  "(?:works?|worked|pass(?:es|ed)?|fails?|failed|is|are|was|were|succeed(?:s|ed)?|runs?|ran|loads?|loaded|shows?|showed|looks?|looked|returns?|returned)";
-const ACTION_WORDS = String.raw`(?:(?!\b${FINISHED_VERB}\b)${SENTENCE_CHAR}){0,120}?`;
+const STATE_WORD =
+  "(?:works?|worked|pass(?:es|ed)?|fails?|failed|is|are|was|were|be|been|succeed(?:s|ed)?|runs?|ran|loads?|loaded|shows?|showed|looks?|looked|returns?|returned|takes?|took|keeps?|kept|crash(?:es|ed)?|seems?|feels?|stays?|does|did|has|have|had|can|could|will|would|should|no|not|never|(?:does|did|is|are|was|were|can|won|has|have)n['’]t)";
+const ACTION_WORDS = String.raw`(?:\s+(?!${STATE_WORD}(?![\w'’]))(?:[^\s.!?]|\.(?=\S))+){0,6}`;
 const DOES_WORK_NOW = new RegExp(
   String.raw`${SENTENCE_START}(?:(?:ok(?:ay)?|now|so)[,:]?\s+)*(?:${ACTION_GERUND}\s+(?:now|${ACTION_OBJECT}\b(?!\s+a\s+day\b)${NOT_WAITING}${ACTION_WORDS}\s+now)|(?:retrying|starting|restarting|trying\s+again)\s+(?:with|by)\b${NOT_WAITING}[^,;.!?\n]{1,120})[\s.!…]*$`,
   "i",

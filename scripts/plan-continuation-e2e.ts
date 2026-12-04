@@ -803,6 +803,8 @@ try {
       "Testing passed now.",
       "Calling the API works now.",
       "Running the tests passes now.",
+      "Building it takes 3 seconds now.",
+      "Opening the app no longer crashes now.",
       "Calling it a day.",
       "Done now.",
       "Starting with version 2, the flag is gone.",
