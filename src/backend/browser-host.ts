@@ -462,6 +462,11 @@ function runBrowserTool<Name extends BrowserToolName>(
 const AGENT_CODE_CARD_FILL =
   "Card fill is unavailable while a script from evaluate can still run in this page or in another open page of this site. First close or navigate each other tab of this site, also a popup or opener tab where you did not run evaluate. A tab of another chat or agent can also block the fill, and list_tabs does not show it: when no other tab of this site is in list_tabs, ask the user to close the other tabs of this site. Then reload this page with navigate direction=reload, not with evaluate or by opening its address again, take a fresh snapshot, and call fill_card again, or use request_takeover.";
 
+function rendererUnloaded(tab: BrowserHostTab): boolean {
+  if (!tab.pendingRestore) return false;
+  return tab.contents.isDestroyed() || tab.contents.isCrashed() || tab.contents.getURL() === "";
+}
+
 function frameOrigins(contents: WebContents): string[] {
   if (contents.isDestroyed() || contents.mainFrame.isDestroyed()) return [];
   return contents.mainFrame.framesInSubtree.flatMap((frame) => (frame.isDestroyed() ? [] : [frame.origin]));
@@ -745,6 +750,7 @@ export class BrowserHost {
         tabSession,
       );
       if (stored.sharedThreadIds) tab.sharedThreadIds = new Set(stored.sharedThreadIds);
+      tab.pendingRestore = () => loadSavedPage(tab);
       this.#tabs.set(tab.id, tab);
       this.#bindTabEvents(tab);
       tabs.push(tab);
@@ -753,8 +759,6 @@ export class BrowserHost {
     this.#syncAttachedView();
     this.#emitChanged();
 
-    for (const tab of tabs) tab.pendingRestore = () => loadSavedPage(tab);
-    this.#syncBackgroundWindow();
     const activeTab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
     if (activeTab && this.#visible) yield* this.#wake(activeTab);
   }).bind(this);
@@ -932,9 +936,9 @@ export class BrowserHost {
       if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return;
       const next = this.#createView(undefined, this.#tabSession(tab));
       tab.view = next;
+      tab.contents = next.webContents;
       this.#mountView(next);
       next.setBounds(view.getBounds());
-      tab.contents = next.webContents;
       tab.engine = engine.forContents(next.webContents);
       this.#bindTabEvents(tab);
       this.#unmountView(view);
@@ -1106,6 +1110,7 @@ export class BrowserHost {
     );
 
     this.#tabs.set(tab.id, tab);
+    this.#syncBackgroundWindow();
     this.#bindTabEvents(tab);
     this.#activeTabId = tab.id;
     tab.focusOnVisible = focus;
@@ -4373,6 +4378,7 @@ export class BrowserHost {
             tab.hasSharedBrowsingContext = true;
           }
           this.#tabs.set(popup.id, popup);
+          this.#syncBackgroundWindow();
           this.#bindTabEvents(popup);
           tab.popupFailure = undefined;
           this.#activeTabId = popup.id;
@@ -4660,10 +4666,8 @@ export class BrowserHost {
   }
 
   #mainWindowHasAwakeView(): boolean {
-    const sleepingViews = new Set<WebContentsView>();
-    for (const tab of this.#tabs.values()) if (tab.pendingRestore) sleepingViews.add(tab.view);
-    for (const [view, owner] of this.#mountedViews) {
-      if (owner === this.#window && !sleepingViews.has(view)) return true;
+    for (const tab of this.#tabs.values()) {
+      if (this.#mountedViews.get(tab.view) === this.#window && !rendererUnloaded(tab)) return true;
     }
     return false;
   }
