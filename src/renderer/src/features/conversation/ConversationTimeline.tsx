@@ -63,10 +63,11 @@ import {
   serverRoleCanAdminister,
   serverSupportsCapability,
 } from "../servers/server-capabilities";
-import { speechModelReady } from "../speech/speech-model";
+import { speechModelMissing, speechModelReady } from "../speech/speech-model";
 import { recordingGone, speechReading, spokenReply } from "../speech/speech-playback";
 import {
   recordingWaveform,
+  reportSpeechVoiceMissing,
   seekRecording,
   seekSpokenReply,
   toggleReadAloud,
@@ -116,6 +117,11 @@ function markerOnlyMessage(message: AgentMessage): boolean {
 function frozenUiBlock(message: AgentMessage | undefined): ConversationUiBlock | undefined {
   const block = message?.uiBlock;
   return block && block.state.status !== "pending" ? block : undefined;
+}
+
+function linkedFileName(path: string): string {
+  const name = decodedPath(path.replace(/#.*$/u, "")).split(/[/\\]/u).pop() ?? "";
+  return name.replace(/:\d+(?::\d+)?$/u, "");
 }
 
 function rowDrawsTime(message: AgentMessage): boolean {
@@ -203,6 +209,7 @@ export function ConversationTimeline() {
     presentedQueueDeliveries,
     providerUpdateRequired,
     previewAttachment,
+    openAttachedCopy,
     props,
     mcpServers,
     sendCardMessage,
@@ -245,6 +252,7 @@ export function ConversationTimeline() {
     sideThreadOpen,
     messagePins,
   } = useConversationViewScope();
+  const ChannelMessageStatus = channel?.MessageStatus;
   const { t, format } = useText();
   const controller = useConversationController();
   const remoteChatContent = useRemoteChatContent();
@@ -256,7 +264,14 @@ export function ConversationTimeline() {
   const readAloudAction = (message: AgentMessage) => {
     const agentId = props.agent?.id;
     if (props.runtime || !agentId || message.author !== "agent" || message.streaming || !message.body.trim()) return;
-    if (!speechModelReady() || !speechTextFromMarkdown(message.body)) return;
+    const ready = speechModelReady();
+    if (!ready && !speechModelMissing()) return;
+    if (!speechTextFromMarkdown(message.body)) return;
+    if (!ready)
+      return {
+        reading: false,
+        onToggle: () => reportSpeechVoiceMissing(props.appSettingOpener?.("voice.read-replies")),
+      };
     return {
       reading: speechReading()?.messageId === message.id,
       onToggle: () =>
@@ -335,7 +350,7 @@ export function ConversationTimeline() {
       };
     }
     const agentId = props.agent?.id;
-    if (!agentId || !spokenReplyIds().has(message.id) || !readAloudAction(message)) return;
+    if (!agentId || !spokenReplyIds().has(message.id) || !speechModelReady() || !readAloudAction(message)) return;
     const summary = spokenReply(message.id);
     return {
       kind: "reply" as const,
@@ -1020,9 +1035,17 @@ export function ConversationTimeline() {
                     .flatMap((candidate) => candidate.attachments ?? [])
                     .filter((attachment) => attachment.name === path);
                 };
-                const turnAttachment = (path: string) => {
-                  const matches = turnAttachmentsNamed(path);
-                  return matches.length === 1 ? matches[0] : undefined;
+                const linkedAttachment = (path: string) => {
+                  const matches = new Map(
+                    turnAttachmentsNamed(linkedFileName(path)).map(
+                      (attachment) => [attachment.id, attachment] as const,
+                    ),
+                  );
+                  return matches.size === 1 ? matches.values().next().value : undefined;
+                };
+                const attachedCopy = (path: string) => {
+                  const attachment = linkedAttachment(path);
+                  return attachment ? () => openAttachedCopy(attachment, "tab") : undefined;
                 };
                 const imageScope = () => ({
                   serverId: props.server?.id ?? "local",
@@ -1033,11 +1056,17 @@ export function ConversationTimeline() {
                   turnAttachmentsNamed(decodedPath(file.path)).length > 0
                     ? Promise.resolve(null)
                     : (messageImageFiles?.load(file, imageScope()) ?? Promise.resolve(null));
-                const writtenFile = (asWritten: string | undefined) => {
+                const writtenFile = (asWritten: string | undefined, path: string) => {
                   const agentId = workspaceAgentId();
-                  return asWritten && agentId
-                    ? () => openWorkspaceFile(asWritten, undefined, agentId, "tab", turnAttachment(asWritten))
-                    : undefined;
+                  if (!asWritten || !agentId) return undefined;
+                  return () =>
+                    openWorkspaceFile(
+                      asWritten,
+                      undefined,
+                      agentId,
+                      "tab",
+                      linkedAttachment(asWritten) ?? linkedAttachment(path),
+                    );
                 };
                 const hostless = createMemo(() => message()?.id.startsWith(PENDING_SEND_ID_PREFIX) === true);
                 const turnStep = createMemo(() => message()?.itemType === "commentary");
@@ -1227,6 +1256,11 @@ export function ConversationTimeline() {
                                     {(suggestion) => (
                                       <SkillSuggestionChatCard
                                         messageId={message()?.id ?? initialMessage.id}
+                                        pressKey={{
+                                          serverId: props.server?.id ?? "local",
+                                          agentId: props.agent?.id ?? "",
+                                          messageId: message()?.id ?? initialMessage.id,
+                                        }}
                                         suggestion={suggestion()}
                                         outcome={skillSuggestionOutcome(
                                           timelineMessages(),
@@ -1558,7 +1592,7 @@ export function ConversationTimeline() {
                   </Show>
                 );
                 const messageReadAloud = () =>
-                  spokenReplyIds().has((message() ?? initialMessage).id)
+                  spokenReplyIds().has((message() ?? initialMessage).id) && speechModelReady()
                     ? undefined
                     : readAloudAction(message() ?? initialMessage);
                 const menuItems = (): MessageMenuItemsProps => ({
@@ -1635,6 +1669,7 @@ export function ConversationTimeline() {
                             showTime={!continuesRun()}
                             actionRow={!turnStep()}
                             actionTime={rowActionTime()}
+                            pinned={pinAction(message() ?? initialMessage)?.pinned}
                             steps={stepsInRow() ? stepsDisclosure() : undefined}
                             actionsBeside={actionsBeside()}
                             animate={animateEntrance}
@@ -1656,7 +1691,9 @@ export function ConversationTimeline() {
                             onOpenLink={(url) => void openExternalMessageUrl(url)}
                             onPreview={(attachment) => void previewAttachment(attachment)}
                             onAttachmentAction={attachmentAction}
-                            onOpenSharedFile={(path, asWritten) => openSharedFile(path, "tab", writtenFile(asWritten))}
+                            onOpenSharedFile={(path, asWritten) =>
+                              openSharedFile(path, "tab", writtenFile(asWritten, path) ?? attachedCopy(path))
+                            }
                             onOpenWorkspaceFile={
                               workspaceAgentId()
                                 ? (path, asWritten) =>
@@ -1665,8 +1702,8 @@ export function ConversationTimeline() {
                                       undefined,
                                       workspaceAgentId(),
                                       "tab",
-                                      turnAttachment(path),
-                                      writtenFile(asWritten),
+                                      linkedAttachment(path),
+                                      writtenFile(asWritten, path),
                                     )
                                 : undefined
                             }
@@ -1689,6 +1726,11 @@ export function ConversationTimeline() {
                             }
                             actions={
                               <>
+                                <Show when={ChannelMessageStatus ? message()?.id : undefined} keyed>
+                                  {(messageId) =>
+                                    ChannelMessageStatus && <ChannelMessageStatus messageId={messageId} />
+                                  }
+                                </Show>
                                 <Show when={pending()}>
                                   <PendingSendStatus
                                     state={pendingState()}
@@ -1853,6 +1895,7 @@ export function ConversationTimeline() {
                   agentName={ask().agentName}
                   resetsAt={ask().resetsAt}
                   options={ask().options}
+                  workspaceOnlyNote={ask().workspaceOnlyNote}
                   onSend={ask().onSend}
                   onWait={ask().onWait}
                 />

@@ -153,11 +153,11 @@
 
 .ui-action-menu:not([data-menu-layout="grid"])
   :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"])
-  > svg:not(.ui-glyph-20, .ui-glyph-16) {
-  stroke-width: var(--openbot-icon-stroke);
+  > svg:not(.lucide, .ui-glyph-20, .ui-glyph-16) {
+  stroke-width: 2;
 }
 
-.ui-action-menu > hr,
+.ui-action-menu hr,
 .ui-action-menu [role="separator"] {
   height: 1px;
   margin: var(--ui-menu-padding) calc(var(--ui-menu-padding) * -1);
@@ -215,7 +215,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   stroke: var(--ui-menu-bg);
-  stroke-width: 2.5;
 }
 
 .ui-menu-trailing {

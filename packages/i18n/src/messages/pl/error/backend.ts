@@ -61,6 +61,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot nie mógł wczytać strony w oknie logowania. Sprawdź połączenie z internetem, a potem otwórz okno logowania ponownie.",
   "error.backend.browserSignInReadFailed": "OpenBot nie mógł odczytać logowania z okna.",
+  "error.backend.browserSignInSitePrompt":
+    "Ta witryna prosi o własną nazwę użytkownika i hasło. OpenBot nie może wysłać tego rodzaju logowania z tego komputera.",
   "error.backend.browserStopUnsupported": "Ten zdalny host nie może zatrzymać wczytywania strony.",
   "error.backend.browserLocationFailed": "Nie można ustawić lokalizacji dla strony.",
   "error.backend.browserPermissionsUnsupported": "Ten zdalny host nie może odpowiadać na prośby o lokalizację.",
@@ -68,6 +70,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Ta strona nie prosi już o logowanie. Wczytaj stronę ponownie, aby spróbować jeszcze raz.",
   "error.backend.browserHttpSignInUnsupported": "Ten zdalny host nie może przyjąć logowania do strony.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notatki do elementów strony nie są dostępne na tej karcie ani na tym hoście.",
   "error.backend.sharedDataLocalOnly": "Dane współdzielone są zarządzane na komputerze, na którym działają ci agenci.",
   "error.backend.browserUrlProtocol": "Dozwolone są tylko adresy URL HTTP(S).",
   "error.backend.sunshineNotReady": "Sunshine nie osiągnął gotowości.",
@@ -339,6 +343,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Serwer się nie uruchomił: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot nie może uruchomić serwera MCP {name}, ponieważ jego program nie jest zainstalowany na komputerze, na którym działa OpenBot. Zainstaluj na tym komputerze aplikację, która dostarcza {name}, albo wyłącz {name} w Marketplace, Aplikacje.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} nie może użyć serwera MCP {name}, ponieważ jego narzędzie {tool} ma format danych wejściowych, którego {provider} nie obsługuje. Agenci {provider} działają bez {name}. Agenci z innymi dostawcami nadal mogą go używać.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} przestał czekać, zanim serwer się uruchomił, więc jego agenci nie dostają narzędzi tego serwera.",
   "error.backend.mcpServerStoppedDuringCall": "Serwer MCP zatrzymał się, zanim odpowiedział na to wywołanie.",
@@ -400,6 +406,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "Folder nie istnieje lub został już usunięty.",
   "error.backend.libraryFolderOtherAgent": "Plik można przenieść tylko do folderu jego agenta.",
   "error.backend.libraryFolderMoveInvalid": "Tego folderu nie można tam przenieść.",
+  "error.backend.dashboardCardLimit": "Pulpit może mieć tylko {limit} kart.",
+  "error.backend.dashboardCardGone": "Karta nie istnieje lub została już usunięta.",
+  "error.backend.dashboardCardSize": "Karta nie może mieć tego rozmiaru.",
+  "error.backend.dashboardChart": "Wykres na karcie jest nieprawidłowy.",
+  "error.backend.dashboardContent": "Tytuł lub treść karty jest pusta albo za długa.",
+  "error.backend.dashboardRefresh": "Automatyczna aktualizacja wymaga polecenia i odstępu od 10 sekund do 1 dnia.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",
@@ -409,6 +421,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Granica odczytu nie jest już dostępna.",
   "error.backend.sharedFileOutside": "Plik współdzielony musi znajdować się w katalogu współdzielonym.",
   "error.backend.sharedPathIsFolder": "Ścieżka współdzielona jest folderem, nie plikiem.",
+  "error.backend.pathIsFolder":
+    "Ten link prowadzi do folderu, a nie do pliku. Poproś agenta o link do pliku w tym folderze.",
   "error.backend.sharedPathNotFile": "Ścieżka współdzielona nie jest plikiem.",
   "error.backend.workspaceFileOutside": "Plik obszaru roboczego musi znajdować się w obszarze roboczym agenta.",
   "error.backend.workspacePathNotFile": "Ścieżka obszaru roboczego nie jest plikiem.",
@@ -497,6 +511,7 @@ export const messages = {
     "Serwer odpowiedział {status}. Sprawdź klucz API lub inne dane uwierzytelniające.",
   "error.backend.mcpServerHttpUrl":
     "Serwer odpowiedział {status}. Sprawdź URL. Link może być błędny, wygasły lub usunięty.",
+  "error.backend.mcpServerTemporaryFailure": "{host} ma teraz problem. Spróbuj ponownie za kilka minut.",
   "error.backend.mcpServerBearerKey":
     "Ten serwer używa klucza API, a nie logowania. W Nagłówkach ustaw klucz na Authorization, a wartość na Bearer, spację i swój klucz API.",
   "error.backend.mcpSignInAppUrl": "Aplikacja logowania wymaga prawidłowego adresu URL serwera.",

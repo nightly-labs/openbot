@@ -328,6 +328,8 @@ export class QueueControls {
               skippedRoutineRuns: routineRun ? this.#routines.skippedBefore(routineRun) : null,
               workflowRunSource:
                 context.delivery.sender.kind === "routine" ? this.#routines.workflowRunSource(input.deliveryId) : null,
+              workflowStepFeedsWork:
+                context.delivery.sender.kind === "routine" && this.#routines.workflowStepFeedsWork(input.deliveryId),
               wokenWaits: context.delivery.sender.kind === "routine" ? this.#routines.wokenWaits(input.deliveryId) : [],
               continuesWait:
                 context.delivery.sender.kind === "routine" && this.#routines.continuesWait(input.deliveryId),
@@ -337,6 +339,7 @@ export class QueueControls {
                   : undefined,
               answeredRoutine: this.#drain.answeredRoutine(context.delivery),
               followsUpOwnAnswer: this.#mailbox.followsUpOwnAnswer(context.delivery),
+              repeatsHandledResult: this.#mailbox.answersHandledRequest(input.deliveryId),
               taskReport: this.#drain.taskReport(context),
               taskReportWaiting: this.#drain.taskReportWaiting(context),
               tags: this.#hooks.tagReferences(agent.id, publicThreadId),

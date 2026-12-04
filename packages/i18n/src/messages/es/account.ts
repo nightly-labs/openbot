@@ -114,4 +114,29 @@ export const messages = {
   "account.language.next": "Idioma siguiente",
   "account.language.continue": "Continuar",
   "account.language.change": "Cambiar idioma",
+  "account.extensionSignIn.pendingTitle": "¿Iniciar sesión en la extensión?",
+  "account.extensionSignIn.pendingBody":
+    "Chrome en {platform} pide iniciar sesión como {email}. Elige el número que muestra la extensión.",
+  "account.extensionSignIn.pendingBodyUnknown":
+    "Chrome pide iniciar sesión como {email}. Elige el número que muestra la extensión.",
+  "account.extensionSignIn.numbers": "Números",
+  "account.extensionSignIn.deny": "Rechazar",
+  "account.extensionSignIn.snooze": "Posponer",
+  "account.extensionSignIn.snooze1h": "Durante 1 hora",
+  "account.extensionSignIn.snooze8h": "Durante 8 horas",
+  "account.extensionSignIn.snooze24h": "Durante 24 horas",
+  "account.extensionSignIn.snoozeOff": "Hasta que las vuelva a activar",
+  "account.extensionSignIn.approvedTitle": "Sesión iniciada en la extensión",
+  "account.extensionSignIn.approvedBody": "La extensión usa {email} ahora.",
+  "account.extensionSignIn.blockedTitle": "Inicio de sesión bloqueado",
+  "account.extensionSignIn.blockedBody": "El número no coincidía, así que nadie inició sesión.",
+  "account.extensionSignIn.snoozedTitle": "Solicitudes de inicio de sesión pospuestas",
+  "account.extensionSignIn.snoozedBody":
+    "OpenBot rechazó esta solicitud. Las nuevas solicitudes de inicio de sesión de la extensión quedan ocultas hasta {time}.",
+  "account.extensionSignIn.snoozedBodyOff":
+    "OpenBot rechazó esta solicitud. Las nuevas solicitudes de inicio de sesión de la extensión quedan ocultas hasta que las vuelvas a activar en Ajustes > Perfil.",
+  "account.extensionSignIn.expiredTitle": "Solicitud caducada",
+  "account.extensionSignIn.expiredBody": "La extensión dejó de esperar. Vuelve a empezar en la extensión.",
+  "account.extensionSignIn.failed": "No se pudo responder a la solicitud de inicio de sesión.",
+  "account.extensionSignIn.undo": "Deshacer",
 } as const satisfies PartialTranslation<typeof source>;

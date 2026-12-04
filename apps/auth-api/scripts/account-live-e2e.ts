@@ -417,6 +417,15 @@ try {
   await daveAgain.next();
   const idleRows = await rowsWritten("dave");
   check("upgrade, ping and reconnect write 0 rows", idleRows === 0, idleRows);
+  await probe({ op: "sign-in-requests", userId: "dave" });
+  const signInNotice = await daveAgain.next();
+  check(
+    "sign-in request notice reaches the socket",
+    typeof signInNotice === "object" && signInNotice.type === "sign-in-requests",
+    signInNotice,
+  );
+  const signInRows = await rowsWritten("dave");
+  check("sign-in request notice writes 0 rows", signInRows === 0, signInRows);
   await probe({ op: "profile", userId: "dave" });
   await daveAgain.next();
   const firstChangeRows = await rowsWritten("dave");
