@@ -86,7 +86,7 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace, { recursive: true });
 
-  const late = await customAgy("late", 2);
+  const late = await customAgy("late", 1);
   const listed = new Promise<number>((done, fail) => {
     const guard = setTimeout(() => fail(new Error("The model list did not come back.")), LISTED_GUARD_MS);
     late.client.on("notification", (notification) => {
