@@ -1,4 +1,4 @@
-import { registerPublicValues, registerSecretValue } from "@openbot/logging";
+import { registerPublicValues, registerSecretValue, replaceSecretValueGroup } from "@openbot/logging";
 import { describe, expect, it } from "vitest";
 import { redactMcpRecord } from "./mcp-redaction";
 import { KeptSafeItems, redactionKey } from "./pi-kept-safe-items";
@@ -50,6 +50,23 @@ describe("kept safe tool results", () => {
 
     const saved = savedText(kept, item, [secret]);
     expect(saved).not.toContain(secret);
+  });
+
+  it("keeps the scan when the same secrets are saved again", () => {
+    registerSecretValue("repeat-saved-value-55aa");
+    const kept = new KeptSafeItems<ToolResult, unknown>();
+    const item = toolResult("plain rows");
+    const marker = { reused: true };
+    kept.keep(item, redactionKey([]), marker);
+
+    replaceSecretValueGroup("smoke", [{ values: ["group-value-77bb"] }]);
+    const afterGroup = redactionKey([]);
+    replaceSecretValueGroup("smoke", [{ values: ["group-value-77bb"] }]);
+    registerSecretValue("repeat-saved-value-55aa");
+
+    expect(redactionKey([])).toBe(afterGroup);
+    kept.keep(item, afterGroup, marker);
+    expect(kept.take(item, redactionKey([]))).toBe(marker);
   });
 
   it("scans again when a public value changes the redaction state", () => {

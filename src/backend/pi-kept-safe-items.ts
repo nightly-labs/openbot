@@ -1,7 +1,7 @@
 import { redactionStateVersion } from "@openbot/logging";
 
 export function redactionKey(values: readonly string[]): string {
-  return [String(redactionStateVersion()), ...values].join("\u0000");
+  return JSON.stringify([redactionStateVersion(), ...values]);
 }
 
 export class KeptSafeItems<Item extends object, Safe> {
