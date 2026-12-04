@@ -969,6 +969,7 @@ export class BrowserCdpEngine {
       this.#dialogBoxPending = false;
       if (this.#cancelDialogBox) {
         this.#cancelDialogBox = false;
+        this.#alertAccepted = false;
         contents.emit(CANCEL_DIALOGS_EVENT);
         return;
       }
@@ -2310,6 +2311,7 @@ export class BrowserCdpEngine {
 
   releaseDialogs(): void {
     this.#dialogsReleased = true;
+    this.#alertAccepted = false;
     this.#dialogWatches.clear();
     this.#signalDialogChange();
     if (this.#dialog) this.#detachOwnedDebugger();
@@ -2338,6 +2340,7 @@ export class BrowserCdpEngine {
   }
 
   #dialogClosed(): void {
+    this.#alertAccepted = false;
     if (!this.#dialog) return;
     this.#dialog = undefined;
     this.#signalDialogChange();
