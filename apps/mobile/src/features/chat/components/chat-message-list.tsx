@@ -1461,7 +1461,7 @@ function NoAnswerNotice({ text }: { text: string }) {
   );
 }
 
-const SCREEN_MOTION = new Set(["atLatest", "userScrolled"]);
+const SCREEN_MOTION = new Set(["atLatest", "atBottom", "userScrolled"]);
 
 function sameValues<T extends Omit<ChatMessageListProps, "motion"> | ChatMotion>(
   a: T,
@@ -1757,19 +1757,24 @@ export const ChatMessageList = memo(function ChatMessageList({
   const tailRow = rows[tailIndex];
   const tailHasImages = tailRow?.kind === "message" && Boolean(tailRow.attachments?.some(isStackImage));
   const anchorMaxSize = tailHasImages ? undefined : Math.round(screen.height * ANCHOR_SHOWN_SHARE);
-  const onAnchorReady = motion.onAnchorReady;
+  const { onAnchorReady, onEndSpaceChange } = motion;
+  const anchored = tailIndex >= 0;
   const anchoredEndSpace = useMemo<AnchoredEndSpaceConfig | undefined>(
     () =>
-      tailIndex >= 0
+      anchored
         ? {
             anchorIndex: tailIndex,
             anchorOffset: header,
             anchorMaxSize,
             onReady: (info) => onAnchorReady(info, anchorMaxSize),
+            onSizeChanged: onEndSpaceChange,
           }
         : undefined,
-    [tailIndex, header, anchorMaxSize, onAnchorReady],
+    [anchored, tailIndex, header, anchorMaxSize, onAnchorReady, onEndSpaceChange],
   );
+  useEffect(() => {
+    if (!anchored) onEndSpaceChange(0);
+  }, [anchored, onEndSpaceChange]);
   const sharedValues = useMemo(
     () => ({ scrollOffset: motion.scrollOffset, isAtEnd: motion.atEnd }),
     [motion.scrollOffset, motion.atEnd],
