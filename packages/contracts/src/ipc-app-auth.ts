@@ -90,6 +90,7 @@ export interface UpdatePreference {
   autoDownload: boolean;
   allowRemoteUpdates: boolean;
   autoInstall: boolean;
+  earlyAccess: boolean;
 }
 
 export type UpdatePreferenceChange = Partial<UpdatePreference>;
@@ -119,6 +120,11 @@ export interface HostUpdateStatus {
 }
 
 export type HostUpdateSettingsChange = Partial<Pick<UpdatePreference, "autoDownload" | "autoInstall">>;
+
+export interface HostUpdateEarlyAccess {
+  earlyAccess: boolean;
+  stagedRollout: boolean;
+}
 
 export type ProviderRuntimePhase = "not-downloaded" | "downloading" | "finishing" | "ready" | "download-error";
 

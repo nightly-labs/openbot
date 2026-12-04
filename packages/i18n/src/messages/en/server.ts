@@ -781,6 +781,10 @@ export const messages = defineMessages("server", {
   "server.update.autoInstallTitle": "Install updates automatically",
   "server.update.autoInstallDescription":
     "{name} restarts into a downloaded update when its agents are idle. Members are disconnected for a short time and connect again automatically.",
+  "server.update.earlyAccessTitle": "Early access",
+  "server.update.earlyAccessDescription":
+    "{name} receives each release while it rolls out, before most servers get it.",
+  "server.update.earlyAccessUnstable": "May be unstable",
   "server.update.waitingFor": "Waiting for {reasons}.",
   "server.update.disabledTitle": "Remote updates are off",
   "server.update.disabledDescription":

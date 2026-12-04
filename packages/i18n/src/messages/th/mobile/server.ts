@@ -1742,6 +1742,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "ติดตั้งอัปเดตโดยอัตโนมัติ",
   "mobile.server.update.autoInstallDescription":
     "{name} จะรีสตาร์ตเข้าสู่อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกจะถูกตัดการเชื่อมต่อชั่วครู่และเชื่อมต่อใหม่โดยอัตโนมัติ",
+  "mobile.server.update.earlyAccessTitle": "เข้าถึงก่อน",
+  "mobile.server.update.earlyAccessDescription": "{name} จะได้รับแต่ละรุ่นระหว่างที่ทยอยเผยแพร่ ก่อนเซิร์ฟเวอร์ส่วนใหญ่",
   "mobile.server.update.waitingFor": "กำลังรอ {reasons}",
   "mobile.server.update.disabledTitle": "ปิดการอัปเดตระยะไกลอยู่",
   "mobile.server.update.disabledDescription":

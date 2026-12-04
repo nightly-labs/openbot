@@ -3672,6 +3672,8 @@ export async function createApplicationServices({
         requestWhenIdle: (member) => scheduledUpdate().requestWhenIdle(member),
         cancel: () => scheduledUpdate().cancel(),
         changeSettings: (change) => scheduledUpdate().changeSettings(change),
+        earlyAccess: () => scheduledUpdate().earlyAccess(),
+        changeEarlyAccess: (earlyAccess) => scheduledUpdate().changeEarlyAccess(earlyAccess),
       },
       timezone: serverTimezone,
       signalHome: hostSignalHome,
@@ -4583,6 +4585,7 @@ export async function createApplicationServices({
     currentVersion,
     enabled: updaterEnabled,
     autoDownload: updatePreference.autoDownload,
+    earlyAccess: updatePreference.earlyAccess,
     beforeInstall: prepareForUpdateInstall,
     ...(app.isPackaged
       ? {
