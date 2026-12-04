@@ -28,7 +28,7 @@ const { AgentService } = await import("../src/backend/agent-service");
 const { AgentThreadStore } = await import("../src/backend/agent-threads/agent-thread-store");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
-const { MailboxStore } = await import("../src/backend/mailbox-store");
+const { channelLane, MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { StoredStateFailure } = await import("../src/backend/stored-state-effects");
 
@@ -727,7 +727,108 @@ try {
     return null;
   });
 
-  report.passed = report.cases.length === 10 && report.cases.every((entry) => entry.passed);
+  await runCase("j: a group-chat message that boot recovery could not settle frees its lane", async (details) => {
+    const before = current;
+    if (!before) return "No instance runs.";
+    await control({ holdTurns: false, turnMs: 100 });
+    const agent = await runCauseEffect(
+      before.agents.createAgent({
+        name: "Group lane",
+        description: "Checks that a group-chat lane recovers after a restart.",
+        avatarSeed: "group-lane",
+        avatarHue: null,
+        initialMessage: "First message.",
+      }),
+    );
+    await need("the first turn to end", () =>
+      before.agents.listQueue(agent.id).deliveries.every((delivery) => isTerminal(delivery.status)),
+    );
+    await control({ holdTurns: true, turnMs: 0 });
+    const channelId = randomUUID();
+    const lane = channelLane(channelId);
+    const actor = { id: "local", name: "Alex" };
+    const send = (instance: Instance, text: string) =>
+      runCauseEffect(
+        instance.agents.channels.command(
+          {
+            type: "send",
+            operationId: randomUUID(),
+            channelId,
+            text,
+            recipientAgentId: agent.id,
+            replyToMessageId: null,
+            attachmentDraftIds: [],
+          },
+          actor,
+        ),
+      );
+    await runCauseEffect(
+      before.agents.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name: "group-lane",
+            title: "",
+            instructions: "Finish the assigned work.",
+            members: [{ agentId: agent.id }],
+            leadAgentId: agent.id,
+          },
+        },
+        actor,
+      ),
+    );
+    await send(before, "First group-chat request.");
+    const laneDeliveries = (instance: Instance) =>
+      instance.mailbox
+        .unresolvedDeliveries()
+        .filter(
+          ({ delivery }) =>
+            delivery.recipientAgentId === agent.id && instance.mailbox.laneIdForDelivery(delivery.id) === lane,
+        )
+        .map(({ delivery }) => delivery);
+    const orphanId = await need(
+      "the running group-chat delivery",
+      () => laneDeliveries(before).find((delivery) => delivery.status === "running")?.id,
+    );
+    await shutdown(before);
+    current = null;
+
+    await control({ holdTurns: false, turnMs: 100 });
+    const after = await start();
+    current = after;
+    const markTerminal = after.mailbox.markTerminal;
+    let bootFailures = 0;
+    after.mailbox.markTerminal = (deliveryId, terminal, error = null) => {
+      if (deliveryId === orphanId && bootFailures === 0) {
+        bootFailures += 1;
+        return Effect.fail(new StoredStateFailure({ cause: injected("group-chat boot recovery") }));
+      }
+      return markTerminal(deliveryId, terminal, error);
+    };
+    details.initializeError = await initialize(after);
+    const bootFailed = await waitFor(
+      () => bootFailures > 0 && after.errors.some((event) => event.code === "delivery_reconcile_failed"),
+    );
+    const afterBoot = status(after.mailbox, orphanId);
+    details.bootRecoveryFailed = bootFailed === true;
+    details.orphanAfterBoot = afterBoot;
+    if (bootFailed !== true) return "The boot recovery failure was not injected.";
+    if (isTerminal(afterBoot)) return "The boot recovery settled the orphan despite the failure.";
+
+    await send(after, "Second group-chat request.");
+    const nextId = await waitFor(() => laneDeliveries(after).find((delivery) => delivery.id !== orphanId)?.id);
+    const orphan = await waitFor(() => isTerminal(status(after.mailbox, orphanId)) && status(after.mailbox, orphanId));
+    const next = nextId ? await waitFor(() => status(after.mailbox, nextId) === "completed") : null;
+    details.orphan = status(after.mailbox, orphanId);
+    details.next = nextId ? status(after.mailbox, nextId) : null;
+    if (!orphan) return "The group-chat orphan still holds its lane.";
+    if (!nextId || !next) return "The next group-chat request did not run.";
+    return null;
+  });
+
+  report.passed = report.cases.length === 11 && report.cases.every((entry) => entry.passed);
   if (!report.passed) process.exitCode = 1;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
