@@ -1251,8 +1251,11 @@ export class TurnLifecycle {
     )
       return false;
     const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    if (deliveries.length === 0) {
+      this.#noteSelfStartedNoAnswer(agentId, threadId, turnId, source, running);
+      return false;
+    }
     if (
-      deliveries.length === 0 ||
       deliveries.some(({ planContinuation }) => planContinuation !== undefined) ||
       deliveries.every(({ delivery }) => this.#quietTeammateTurnDelivery(delivery)) ||
       (this.#noUpdateTurns.has(turnId) && this.#quietRoutineTurn(agentId, threadId, deliveries, true))
@@ -1419,9 +1422,15 @@ export class TurnLifecycle {
     messages: ConversationMessage[],
     workedBesidesReaction: boolean,
   ): void {
+    const inTask = this.#conversation.isTaskThread(this.#conversation.publicThreadId(agentId, threadId));
     if (
-      this.#conversation.isExecutionThread(this.#conversation.publicThreadId(agentId, threadId)) ||
-      !deliveries.every(({ delivery, channelId }) => delivery.sender.kind === "user" && channelId === undefined) ||
+      !this.#noAnswerNoticeThread(agentId, threadId) ||
+      !deliveries.every(
+        ({ delivery, channelId }) =>
+          channelId === undefined &&
+          (delivery.sender.kind === "user" ||
+            (inTask && delivery.sender.kind === "agent" && delivery.sender.agentId === agentId)),
+      ) ||
       messages.some((message) => message.turnId === turnId && showsOutput(message)) ||
       (!workedBesidesReaction &&
         deliveries.some(
@@ -1430,10 +1439,85 @@ export class TurnLifecycle {
     )
       return;
     logger.info("A turn ended with no answer after its steps.", { agentId, turnId, provider: source.provider });
+    if (inTask) {
+      this.#addNoAnswerNotice(turnId, source.provider, messages);
+      return;
+    }
     keepBounded(this.#heldNoAnswerNotices, turnId, {
       provider: source.provider,
       model: this.#hooks.turnModel(agentId, turnId),
     });
+  }
+
+  #noteSelfStartedNoAnswer(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    source: AgentClient,
+    running: RunningTurn,
+  ): void {
+    if (
+      !running.unprompted ||
+      !running.acted ||
+      !NO_ANSWER_CHECKED_PROVIDERS.has(source.provider) ||
+      this.#noUpdateTurns.has(turnId) ||
+      this.#continuesQuietTurns(running.continues, []) ||
+      this.#conversation.isRoutineSession(threadId) ||
+      !this.#noAnswerNoticeThread(agentId, threadId)
+    )
+      return;
+    const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
+    const { messages } = this.#conversation.ensureSnapshot(agentId, publicThreadId);
+    if (
+      messages.some(
+        (message) => message.turnId === turnId && (message.id === `${turnId}:plan` || showsOutput(message)),
+      ) ||
+      this.#awaitsTeammateInOwnLane(agentId, threadId, publicThreadId)
+    )
+      return;
+    if (this.#answerWithNarration(messages, turnId, running.narration)) {
+      logger.info("A turn's last narration became its answer.", { agentId, turnId, provider: source.provider });
+      return;
+    }
+    logger.info("A turn that the agent started ended with no answer after its steps.", {
+      agentId,
+      turnId,
+      provider: source.provider,
+    });
+    if (this.#conversation.isTaskThread(publicThreadId)) {
+      this.#addNoAnswerNotice(turnId, source.provider, messages);
+      return;
+    }
+    this.#showNoAnswerAfterSteps(
+      agentId,
+      turnId,
+      { provider: source.provider, model: this.#hooks.turnModel(agentId, turnId) },
+      messages,
+    );
+  }
+
+  #noAnswerNoticeThread(agentId: string, threadId: string): boolean {
+    const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
+    return (
+      this.#conversation.channelForThread(publicThreadId) === null &&
+      (!this.#conversation.isExecutionThread(publicThreadId) || this.#conversation.isTaskThread(publicThreadId))
+    );
+  }
+
+  #addNoAnswerNotice(turnId: string, provider: AgentProviderId, messages: ConversationMessage[]): string {
+    const text = sourceText("error.provider.stepsWithoutAnswer", {
+      provider: agentProviderDescriptor(provider).displayName,
+    });
+    messages.push({
+      id: `${turnId}:no-answer`,
+      author: "system",
+      source: "system",
+      status: "completed",
+      createdAt: new Date().toISOString(),
+      itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+      text,
+    });
+    return text;
   }
 
   #heldNoAnswerNotice(turnIds: readonly string[]): HeldNoAnswerNotice | undefined {
@@ -1446,18 +1530,7 @@ export class TurnLifecycle {
     { provider, model }: HeldNoAnswerNotice,
     messages: ConversationMessage[],
   ): void {
-    const notice = sourceText("error.provider.stepsWithoutAnswer", {
-      provider: agentProviderDescriptor(provider).displayName,
-    });
-    messages.push({
-      id: `${turnId}:no-answer`,
-      author: "system",
-      source: "system",
-      status: "completed",
-      createdAt: new Date().toISOString(),
-      itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
-      text: notice,
-    });
+    const notice = this.#addNoAnswerNotice(turnId, provider, messages);
     this.#hooks.emitError("agent_error", notice, agentId, {
       causeCode: "empty_answer",
       provider,
