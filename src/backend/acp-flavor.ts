@@ -486,6 +486,7 @@ const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
 export const HERMES_ACP_FLAVOR: AcpFlavor = {
   loadInsteadOfResume: { missing: (response) => response.modes == null },
+  reopenKeepsPrompts: true,
   sessionNotFound: hermesSessionNotFound,
   lostTurns: HERMES_LOST_TURNS,
   refusesUntilRestart: hermesRefusal,
@@ -679,6 +680,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   "agy-acp-server": CUSTOM_ANTIGRAVITY_FLAVOR,
   hermes: {
     ...CUSTOM_ACP_FLAVOR,
+    reopenKeepsPrompts: true,
     sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
     lostTurns: HERMES_LOST_TURNS,
     refusesUntilRestart: hermesRefusal,

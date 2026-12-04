@@ -32,6 +32,7 @@ interface Step {
 interface Report {
   passed: boolean;
   agents: Partial<Record<Mode, { steps: Step[]; prompts: Prompt[] }>>;
+  reopen?: { steps: Step[]; prompts: Prompt[] };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-instructions-e2e-"));
@@ -43,6 +44,8 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
   await installFakeAgent(executable, "instructions");
+  const hermesExecutable = join(root, "hermes-bin", "hermes");
+  await installFakeAgent(hermesExecutable, "instructions");
 
   const store = new CustomAgentStore({ path: join(root, "custom-agents.json"), cipher: xorCipher });
   await runCauseEffect(store.load());
@@ -61,6 +64,19 @@ try {
       }),
     );
   }
+  await runCauseEffect(
+    store.save({
+      id: "hermes",
+      name: "hermes",
+      command: hermesExecutable,
+      args: [],
+      env: [
+        { name: "FAKE_MODE", value: "context" },
+        { name: "FAKE_LOG", value: join(root, "hermes.jsonl") },
+      ],
+      usagePrompt: null,
+    }),
+  );
 
   const driver = requireProviderDriver("acp");
   const context = {
@@ -221,6 +237,42 @@ try {
       again.startsWith("<openbot_saved_memories>") && again.includes("short answers") && again.includes("Kraków"),
       "memory: after a compaction, the prompt has all memories again.",
     );
+  }
+
+  {
+    const model = "hermes/default";
+    const steps: Step[] = [];
+    let client = open();
+    const thread = await startThread(client, threadParams(model, INSTRUCTIONS));
+    const turn = async (text: string, instructions: boolean) => {
+      const result = await runTurn(client, thread, { model, text });
+      steps.push({ text, instructions, status: result.status });
+    };
+    const reopen = async () => {
+      await runCauseEffect(client.stop());
+      client = open();
+      await runCauseEffect(
+        client.request("thread/resume", { threadId: thread, ...threadParams(model, INSTRUCTIONS) }, (v) => v),
+      );
+    };
+    await turn("one", true);
+    await turn("two", false);
+    await reopen();
+    await turn("three", false);
+    await turn("fail-now", false);
+    await reopen();
+    await turn("four", true);
+    await turn("five", false);
+    await runCauseEffect(client.stop());
+
+    const prompts = await readJsonl<Prompt>(join(root, "hermes.jsonl"));
+    report.reopen = { steps, prompts };
+    assert.deepEqual(
+      prompts.map((prompt) => `${prompt.text}: ${prompt.instructions}`),
+      steps.map((step) => `${step.text}: ${step.instructions}`),
+      "reopen: a Hermes session that a new process loads keeps its instructions, unless the last prompt failed.",
+    );
+    assert.equal(new Set(prompts.map((prompt) => prompt.sessionId)).size, 1, "reopen: the chat keeps its session.");
   }
 
   report.passed = true;
