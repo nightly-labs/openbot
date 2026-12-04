@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Update each joined server to this version too. The Dashboard, the new notification settings, Early access, email domain rules and card signatures, and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "A new Dashboard page shows charts, numbers and notes that your agents put on it when you ask. Move and resize the cards, or ask the agent to update one. A card can also update by itself at an interval, with no model turn and no cost.",
+          "Settings › Notifications has a new design. Choose the kinds of notifications that you get on all your servers, and add exceptions for a server, an agent or a channel, with their own devices and a mute for a time.",
+          "\"Between devices\" sets how long the computer must be idle before your phone gets the notifications, from 30 seconds to 10 minutes, or never.",
+          "Turn on Early access in Settings › Updates to get each release while it rolls out, before most computers get it. A joined server has the same switch in Server Settings › Updates.",
+          "In the message box, Tab indents a bulleted or numbered list item, and Shift+Tab moves it back out.",
+          "Email has a Rules dialog, and a rule can move all mail from a domain, such as @example.com, to a folder. Email signatures can now be cards with a logo, your name, your job title, details and links."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents draw charts more reliably: they draw a chart in place of text art and do not repeat the chart values in a table.",
+          "The unread badge of an agent in the sidebar now counts the new replies in its threads too.",
+          "A long email thread opens at the newest message. The older messages fold into one line that you can open."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A chat with many code blocks, tables or formulas opens much faster. Before, the window could freeze for 20 to 50 seconds.",
+          "The app no longer freezes when you send a message in a long group chat, or when an agent starts or finishes work there.",
+          "Typing in the email composer is fast again in a mailbox with many folders.",
+          "Hermes, Grok, Gemini (Antigravity), OpenCode and OMP agents no longer get the full OpenBot instructions again after a pause of 10 minutes or more, so they use fewer tokens.",
+          "The message box keeps the cursor while an agent opens or loads pages in the browser.",
+          "An agent's chat continues after the disk was full when a turn ended. Free disk space and send a new message, and your queued messages start.",
+          "An agent can now send files to a person in a Slack direct message.",
+          "When you read a thread on one device, it now shows as read on your other devices too."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [
