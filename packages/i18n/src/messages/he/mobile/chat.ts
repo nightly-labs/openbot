@@ -335,6 +335,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "הצגת לשונית הדפדפן {name}",
   "mobile.chat.markdown.openFile": "פתיחת הקובץ {name}",
   "mobile.chat.markdown.openFileFailed": "לא ניתן לפתוח את הקובץ",
+  "mobile.chat.markdown.folderLink":
+    "הקישור הזה מוביל לתיקייה. הטלפון יכול לפתוח רק קבצים. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
   "mobile.chat.message.reply": "תשובה",
   "mobile.chat.message.branch": "הסתעפות מכאן",
   "mobile.chat.message.branchFailed": "לא ניתן ליצור הסתעפות מהצ'אט.",
@@ -502,6 +504,7 @@ export const messages = {
     "לא ניתן לשמור הודעות ממתינות בטלפון הזה. יש להשאיר את האפליקציה פתוחה עד שהן יישלחו.",
   "mobile.chat.failure.title": "לא נענה",
   "mobile.chat.failure.fallback": "הסוכן נעצר לפני שהספיק להשיב. יש לשלוח את ההודעה שוב כדי לנסות שוב.",
+  "mobile.chat.failure.verifyAccount": "אימות החשבון",
   "mobile.chat.reply.to": "תשובה אל: {text}",
   "mobile.chat.reply.attachment": "קובץ מצורף",
   "mobile.chat.reply.unavailable": "ההודעה אינה זמינה",

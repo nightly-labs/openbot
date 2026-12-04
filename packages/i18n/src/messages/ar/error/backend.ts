@@ -387,6 +387,7 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "حد القراءة لم يعد متاحًا.",
   "error.backend.sharedFileOutside": "يجب أن يكون الملف المشترك داخل الدليل المشترك.",
   "error.backend.sharedPathIsFolder": "المسار المشترك مجلد، وليس ملفًا.",
+  "error.backend.pathIsFolder": "يشير هذا الرابط إلى مجلد، وليس إلى ملف. اطلب من الوكيل رابطًا إلى ملف داخل المجلد.",
   "error.backend.sharedPathNotFile": "المسار المشترك ليس ملفًا.",
   "error.backend.workspaceFileOutside": "يجب أن يكون ملف مساحة العمل داخل مساحة عمل الوكيل.",
   "error.backend.workspacePathNotFile": "مسار مساحة العمل ليس ملفًا.",

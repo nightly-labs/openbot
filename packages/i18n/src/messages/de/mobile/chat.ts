@@ -343,6 +343,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Browser-Tab {name} anzeigen",
   "mobile.chat.markdown.openFile": "Datei {name} öffnen",
   "mobile.chat.markdown.openFileFailed": "Datei konnte nicht geöffnet werden",
+  "mobile.chat.markdown.folderLink":
+    "Dieser Link führt zu einem Ordner. Das Telefon kann nur Dateien öffnen. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
   "mobile.chat.message.reply": "Antworten",
   "mobile.chat.message.branch": "Hier abzweigen",
   "mobile.chat.message.branchFailed": "Der Chat konnte nicht abgezweigt werden.",
@@ -517,6 +519,7 @@ export const messages = {
   "mobile.chat.failure.title": "Nicht beantwortet",
   "mobile.chat.failure.fallback":
     "Der Agent hat gestoppt, bevor er antworten konnte. Sende die Nachricht erneut, um es noch einmal zu versuchen.",
+  "mobile.chat.failure.verifyAccount": "Konto bestätigen",
   "mobile.chat.reply.to": "Antwort auf: {text}",
   "mobile.chat.reply.attachment": "Anhang",
   "mobile.chat.reply.unavailable": "Nachricht nicht verfügbar",

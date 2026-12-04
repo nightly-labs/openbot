@@ -336,6 +336,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "{name} tarayıcı sekmesini göster",
   "mobile.chat.markdown.openFile": "{name} dosyasını aç",
   "mobile.chat.markdown.openFileFailed": "Dosya açılamadı",
+  "mobile.chat.markdown.folderLink":
+    "Bu bağlantı bir klasörü gösteriyor. Telefon yalnızca dosyaları açabilir. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
   "mobile.chat.message.reply": "Yanıtla",
   "mobile.chat.message.branch": "Buradan dallandır",
   "mobile.chat.message.branchFailed": "Sohbet dallandırılamadı.",
@@ -503,6 +505,7 @@ export const messages = {
     "Bekleyen mesajlar bu telefona kaydedilemedi. Gönderilene kadar uygulamayı açık tutun.",
   "mobile.chat.failure.title": "Yanıtlanmadı",
   "mobile.chat.failure.fallback": "Ajan yanıt veremeden durdu. Tekrar denemek için mesajı tekrar gönderin.",
+  "mobile.chat.failure.verifyAccount": "Hesabı doğrula",
   "mobile.chat.reply.to": "Şuna yanıt: {text}",
   "mobile.chat.reply.attachment": "Ek",
   "mobile.chat.reply.unavailable": "Mesaj kullanılamıyor",

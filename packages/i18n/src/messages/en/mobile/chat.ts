@@ -333,6 +333,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.markdown.openBrowserTab": "Show browser tab {name}",
   "mobile.chat.markdown.openFile": "Open file {name}",
   "mobile.chat.markdown.openFileFailed": "Could not open file",
+  "mobile.chat.markdown.folderLink":
+    "This link points to a folder. The phone can open only files. Ask the agent for a link to a file in the folder.",
   "mobile.chat.message.reply": "Reply",
   "mobile.chat.message.branch": "Branch from here",
   "mobile.chat.message.branchFailed": "Could not branch the chat.",
@@ -495,6 +497,7 @@ export const messages = defineMessages("mobile.chat", {
     "Could not save waiting messages on this phone. Keep the app open until they are sent.",
   "mobile.chat.failure.title": "Not answered",
   "mobile.chat.failure.fallback": "The agent stopped before it could answer. Send the message again to try again.",
+  "mobile.chat.failure.verifyAccount": "Verify account",
   "mobile.chat.reply.to": "Reply to: {text}",
   "mobile.chat.reply.attachment": "Attachment",
   "mobile.chat.reply.unavailable": "Message unavailable",
