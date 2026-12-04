@@ -189,9 +189,10 @@ export function createTurnSteps(deps: {
       if (message.kind === "thinking") thinking.set(turnId, message);
       else if (message.kind === "memory-changes") memory.set(turnId, message);
       else if (message.kind === "subagents") subagents.set(turnId, message);
-      else if (isTurnAnswer(message) && !answers.has(turnId)) {
+      else if (isTurnAnswer(message)) {
         answers.set(turnId, message.id);
         if (message.createdAt) answerTimes.set(turnId, message.createdAt);
+        else answerTimes.delete(turnId);
       } else if (silentAgentAnswer(message)) silent.add(turnId);
     }
     const thoughtIds = new Set([...thinking.values()].flatMap((message) => message.itemIds ?? []));
@@ -283,10 +284,16 @@ export function createTurnSteps(deps: {
     return turns;
   });
 
+  let stepsAtAnswer: { answerId: string; count: number } | undefined;
+
   return {
     activeSteps: createMemo(() => {
       const turnId = deps.activeTurnId();
-      return turnId && sources().answers.has(turnId) ? NO_STEPS : stepsOf(turnId);
+      const steps = stepsOf(turnId);
+      const answerId = turnId ? sources().answers.get(turnId) : undefined;
+      if (!answerId) return steps;
+      if (stepsAtAnswer?.answerId !== answerId) stepsAtAnswer = { answerId, count: steps.length };
+      return steps.length > stepsAtAnswer.count ? steps : NO_STEPS;
     }),
     workingSteps(turnIds: readonly string[]): AgentStep[] {
       const { answers } = sources();
