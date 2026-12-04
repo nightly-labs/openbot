@@ -31,14 +31,14 @@ import {
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
-import { matchingSourceKeys, type SourceMessages, sourceText } from "@openbot/i18n/source";
+import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { redactText, registerSecretValue } from "@openbot/logging";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseProviderId } from "../ipc/app-inputs";
 import type { TeamApiProviderAccounts } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireAdmin } from "./request-helpers";
+import { readJson, requireAdmin, rethrowRefusal } from "./request-helpers";
 
 const ROUTES: ReadonlySet<string> = new Set(Object.values(PROVIDER_ACCOUNTS_ROUTES));
 
@@ -286,12 +286,6 @@ const REMOVE_REFUSALS: ReadonlySet<string> = new Set<keyof SourceMessages>([
   "error.provider.accountInUse",
   "error.provider.accountsUnsupported",
 ]);
-
-export function rethrowRefusal(error: unknown, refusals: ReadonlySet<string>): never {
-  if (error instanceof Error && matchingSourceKeys(error.message).some((key) => refusals.has(key)))
-    throw new HttpError(409, redactText(error.message));
-  throw error;
-}
 
 function requiredAccount(accountId: string | null): string {
   if (accountId === null) throw new HttpError(400, "accountId is invalid.");

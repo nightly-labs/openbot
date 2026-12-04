@@ -8,10 +8,10 @@ import { parseProviderId } from "../ipc/app-inputs";
 import type { TeamApiProviderSignOut } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireAdmin } from "./request-helpers";
-import { rethrowRefusal } from "./route-provider-accounts";
+import { readJson, requireAdmin, rethrowRefusal } from "./request-helpers";
 
 const SIGN_OUT_REFUSALS: ReadonlySet<string> = new Set<keyof SourceMessages>([
+  "error.provider.off",
   "error.provider.cliBusySignOut",
   "error.provider.signOutUnsupported",
 ]);
