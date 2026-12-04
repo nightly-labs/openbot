@@ -17,6 +17,12 @@ import {
 } from "@openbot/contracts/ipc";
 import { z } from "zod";
 import { agentFoldersArgument } from "./agent-folders-tool";
+import {
+  assignAgentSectionToolSchema,
+  createSectionToolSchema,
+  deleteSectionToolSchema,
+  renameSectionToolSchema,
+} from "./sidebar-tools";
 
 const AVATAR_HUE_NAMES = {
   0: "red",
@@ -257,6 +263,10 @@ const PROFILE_TOOL_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
   ["create_agent", Object.keys(createAgentToolSchema.shape)],
   ["update_profile", Object.keys(updateProfileToolSchema.shape)],
   ["update_agents", Object.keys(updateAgentsToolSchema.shape)],
+  ["create_section", Object.keys(createSectionToolSchema.shape)],
+  ["rename_section", Object.keys(renameSectionToolSchema.shape)],
+  ["delete_section", Object.keys(deleteSectionToolSchema.shape)],
+  ["assign_agent_section", Object.keys(assignAgentSectionToolSchema.shape)],
 ]);
 const BACKUP_MODELS_FIELDS = Object.keys(backupModelsToolSchema.shape).join(", ");
 const BACKUP_MODEL_FIELDS = Object.keys(backupModelToolSchema.shape).join(", ");

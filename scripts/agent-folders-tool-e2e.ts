@@ -9,6 +9,7 @@ import { Effect } from "effect";
 import type { z } from "zod";
 import type { AgentFolderGrants, addAgentFoldersToolSchema } from "../src/backend/agent/agent-folders-tool";
 import type { createAgentToolSchema } from "../src/backend/agent/profile-tools";
+import type { assignAgentSectionToolSchema, createSectionToolSchema } from "../src/backend/agent/sidebar-tools";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-folders-tool-e2e");
@@ -248,7 +249,9 @@ async function logged(name: string, before: number) {
 
 type ToolCall =
   | ({ __tool: "add_agent_folders" } & z.input<typeof addAgentFoldersToolSchema>)
-  | ({ __tool: "create_agent" } & z.input<typeof createAgentToolSchema>);
+  | ({ __tool: "create_agent" } & z.input<typeof createAgentToolSchema>)
+  | ({ __tool: "create_section" } & z.input<typeof createSectionToolSchema>)
+  | ({ __tool: "assign_agent_section"; revision?: number } & z.input<typeof assignAgentSectionToolSchema>);
 
 const callText = (call: ToolCall) => `${CALL_MARK} <<ARGS${JSON.stringify(call)}ARGS>>`;
 
@@ -519,6 +522,48 @@ try {
     "An admin on a joined server can give folders after the owner accepts",
     fromAdmin.success && foldersOf(editor.id).includes(await realpath(adminNotes)),
     fromAdmin.text,
+  );
+
+  const sectionCreated = await callFromChat("create a sidebar section", chief.id, {
+    __tool: "create_section",
+    name: "Writers",
+  });
+  const writers = sidebar.getSnapshot().sections.find((section) => section.name === "Writers");
+  pass("An agent can create a sidebar section", sectionCreated.success && writers !== undefined, sectionCreated.text);
+  if (!writers) throw new Error("The Writers section is missing.");
+
+  const withRevision = await callFromChat("assign with an extra revision", chief.id, {
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: writers.id,
+    revision: sidebar.getSnapshot().revision,
+  });
+  pass(
+    "An extra key in assign_agent_section names the fields that it takes",
+    !withRevision.success && withRevision.text.includes("assign_agent_section takes only: agentId, sectionId."),
+    withRevision.text,
+  );
+
+  const assigned = await callFromChat("assign with the named fields", chief.id, {
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: writers.id,
+  });
+  pass(
+    "The corrected call moves the agent into the section",
+    assigned.success && sidebar.getSnapshot().agentAssignments[editor.id] === writers.id,
+    assigned.text,
+  );
+
+  const ungrouped = await callFromChat("ungroup with a null section", chief.id, {
+    __tool: "assign_agent_section",
+    agentId: editor.id,
+    sectionId: null,
+  });
+  pass(
+    "A null sectionId ungroups the agent",
+    ungrouped.success && sidebar.getSnapshot().agentAssignments[editor.id] === undefined,
+    ungrouped.text,
   );
 
   report.passed = true;
