@@ -100,7 +100,7 @@ import {
   SharedAgentInstallOverlay,
 } from "./WorkspaceOverlayViews";
 
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
   snoozedUntil: () =>
     appPort()
